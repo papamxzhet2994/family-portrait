@@ -1,0 +1,76 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace FamilyPortrait.Core
+{
+    [DisallowMultipleComponent]
+    public sealed class SceneTransition : MonoBehaviour
+    {
+        [SerializeField] private CanvasGroup curtain;
+        [SerializeField, Min(0.01f)] private float entrySeconds = 0.65f;
+        [SerializeField, Min(0.01f)] private float exitSeconds = 0.85f;
+
+        private Coroutine entry;
+        private bool leaving;
+
+        private void Awake()
+        {
+            curtain.alpha = 1f;
+            curtain.blocksRaycasts = true;
+        }
+
+        private void Start()
+        {
+            entry = StartCoroutine(Reveal());
+        }
+
+        public bool Load(string scenePath)
+        {
+            if (leaving)
+                return false;
+
+            int sceneIndex = SceneUtility.GetBuildIndexByScenePath(scenePath);
+            if (sceneIndex < 0)
+            {
+                Debug.LogError($"Scene is missing from the enabled build list: {scenePath}", this);
+                return false;
+            }
+
+            leaving = true;
+            if (entry != null)
+                StopCoroutine(entry);
+
+            curtain.blocksRaycasts = true;
+            StartCoroutine(FadeAndLoad(sceneIndex));
+            return true;
+        }
+
+        private IEnumerator Reveal()
+        {
+            yield return FadeTo(0f, entrySeconds);
+            curtain.blocksRaycasts = false;
+            entry = null;
+        }
+
+        private IEnumerator FadeAndLoad(int sceneIndex)
+        {
+            yield return FadeTo(1f, exitSeconds);
+            yield return SceneManager.LoadSceneAsync(sceneIndex, LoadSceneMode.Single);
+        }
+
+        private IEnumerator FadeTo(float target, float seconds)
+        {
+            float initial = curtain.alpha;
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                yield return null;
+                elapsed += Time.unscaledDeltaTime;
+                curtain.alpha = Mathf.Lerp(initial, target, Mathf.Clamp01(elapsed / seconds));
+            }
+
+            curtain.alpha = target;
+        }
+    }
+}
