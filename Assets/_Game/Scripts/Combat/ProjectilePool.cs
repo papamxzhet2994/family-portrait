@@ -1,0 +1,91 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace FamilyPortrait.Combat
+{
+    [DisallowMultipleComponent]
+    public sealed class ProjectilePool : MonoBehaviour
+    {
+        [SerializeField] private Material ribbonMaterial;
+        [SerializeField] private LayerMask blockingMask = ~0;
+        [SerializeField, Range(12, 96)] private int capacity = 40;
+
+        private CombatProjectile[] projectiles;
+        private Material temporaryMaterial;
+        private int cursor;
+
+        private void Awake()
+        {
+            if (ribbonMaterial == null)
+            {
+                Shader shader = Shader.Find("FamilyPortrait/ScreamRibbon");
+                if (shader != null)
+                {
+                    temporaryMaterial = new Material(shader) { name = "Pooled pressure ribbon" };
+                    ribbonMaterial = temporaryMaterial;
+                }
+            }
+
+            projectiles = new CombatProjectile[Mathf.Clamp(capacity, 12, 96)];
+            for (int i = 0; i < projectiles.Length; i++)
+            {
+                var item = new GameObject("Impulse " + (i + 1), typeof(MeshFilter), typeof(MeshRenderer));
+                item.SetActive(false);
+                item.transform.SetParent(transform, false);
+                var renderer = item.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = ribbonMaterial;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                projectiles[i] = item.AddComponent<CombatProjectile>();
+                projectiles[i].Initialize();
+            }
+        }
+
+        public void SpawnPlayer(Vector3 origin, Vector3 direction, GameObject owner, PlayerStatValues values,
+            bool overloaded, LayerMask mask)
+        {
+            var slot = Rent();
+            if (slot != null)
+                slot.Launch(origin, direction, owner, values.Damage, values.ProjectileSpeed, values.Range,
+                    values.Radius, values.Knockback, false, overloaded, blockingMask.value & mask.value);
+        }
+
+        public void SpawnEnemy(Vector3 origin, Vector3 direction, GameObject owner,
+            float damage = 1f, float speed = 6f, float range = 9f, float knockback = 2f)
+        {
+            var slot = Rent();
+            if (slot != null)
+                slot.Launch(origin, direction, owner, damage, speed, range,
+                    .18f, knockback, true, false, blockingMask);
+        }
+
+        public void Clear()
+        {
+            if (projectiles == null)
+                return;
+            foreach (var projectile in projectiles)
+                projectile.gameObject.SetActive(false);
+        }
+
+        private CombatProjectile Rent()
+        {
+            if (projectiles == null)
+                return null;
+            for (int i = 0; i < projectiles.Length; i++)
+            {
+                int index = (cursor + i) % projectiles.Length;
+                if (projectiles[index].gameObject.activeSelf)
+                    continue;
+                cursor = (index + 1) % projectiles.Length;
+                return projectiles[index];
+            }
+            return null;
+        }
+
+        private void OnDestroy()
+        {
+            if (temporaryMaterial != null)
+                Destroy(temporaryMaterial);
+        }
+    }
+}

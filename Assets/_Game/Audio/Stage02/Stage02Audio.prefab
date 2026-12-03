@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &100000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 400000}
+  - component: {fileID: 11400000}
+  m_Layer: 0
+  m_Name: Childhood I Audio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &400000
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29f14cb9b48c44abb4efad5e93be502b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  musicOutput: {fileID: 6148370071848893034, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
+  ambienceOutput: {fileID: -7832935572325200201, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
+  effectsOutput: {fileID: 5598525776328698761, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
+  beginOnEnable: 1
+  voiceCount: 10
+  crossfadeTime: 1.15
+  safeMusic: {fileID: 8300000, guid: bdb120a2f1705660b1ff6fb887f90072, type: 3}
+  combatStrings: {fileID: 8300000, guid: 0111c5b54b7b5ced9555d6fca77872b4, type: 3}
+  combatMachinery: {fileID: 8300000, guid: ab4fb577c5495899b5ad7dcbcfc4f7d7, type: 3}
+  bedroomAir: {fileID: 8300000, guid: b6bec08b713e50cfae4e4937f4d306fa, type: 3}
+  musicGain: 0.31
+  ambienceGain: 0.21
+  screams:
+  - {fileID: 8300000, guid: 86ac71f664bc5c058aef788acf8251fb, type: 3}
+  - {fileID: 8300000, guid: b0b3fad6dea053ba9e03a80b0f8b46a4, type: 3}
+  - {fileID: 8300000, guid: 936b970c8f1d5279912996704eb9dcd8, type: 3}
+  - {fileID: 8300000, guid: dcfc6c2e686d5f68848e1eb95c022c15, type: 3}
+  overloadedScreams:
+  - {fileID: 8300000, guid: 6baad742501e539280518817488c38f6, type: 3}
+  - {fileID: 8300000, guid: 8ad6042e55545258ba6315f4cbd66b49, type: 3}
+  - {fileID: 8300000, guid: 2a274458e7a7558387ace93b4d58ff2f, type: 3}
+  steps:
+  - {fileID: 8300000, guid: 1a68c9977d1859f3bc644165cf112848, type: 3}
+  - {fileID: 8300000, guid: 303adf7f17df5258b4605be2295ce540, type: 3}
+  - {fileID: 8300000, guid: be120b27833054dfa624ed806325f8d5, type: 3}
+  - {fileID: 8300000, guid: f9fea72cb9de520abf5fa38d5243fa6b, type: 3}
+  doorOpen: {fileID: 8300000, guid: 85656ae5b2c1558b950534091df7a34b, type: 3}
+  doorClose: {fileID: 8300000, guid: 2811bc2f7de551aeba8146aecb656466, type: 3}
+  hit: {fileID: 8300000, guid: e17daa67c6515453872597196159f31f, type: 3}
+  enemyTells:
+  - {fileID: 8300000, guid: 3d350f08510955fd9dc020c9233023b5, type: 3}
+  - {fileID: 8300000, guid: dfc06154caff53dc9b77bf3ed5645160, type: 3}
+  - {fileID: 8300000, guid: 5d2defd114e551a0a3ce661aba262cbe, type: 3}
+  enemyAttacks:
+  - {fileID: 8300000, guid: 9a6ed38bc313590a908aaa05b95dbada, type: 3}
+  - {fileID: 8300000, guid: ea85430f54ad57a08d3225d2b141c64d, type: 3}
+  - {fileID: 8300000, guid: 20c9a8e485e052819e5eb87fd65a83ca, type: 3}
+  enemyDeath: {fileID: 8300000, guid: a382bfc843a25161b64f7c6478c01fef, type: 3}
+  pickup: {fileID: 8300000, guid: 4b7b0a89951b555a8fea2d9be6f4262f, type: 3}
+  death: {fileID: 8300000, guid: 4bab19896fa45e1aabd1e7db205681d7, type: 3}
+  breakable: {fileID: 8300000, guid: 5d6f5dba7fb45984b63d892a0209c620, type: 3}

@@ -1,4 +1,5 @@
 using FamilyPortrait.Environment;
+using FamilyPortrait.Childhood;
 using UnityEngine;
 
 namespace FamilyPortrait.Cinematics
@@ -14,6 +15,7 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private GameObject controls;
         [SerializeField] private GameObject inputUI;
         [SerializeField] private SharedBedroom bedroom;
+        [SerializeField] private Stage02Run childhoodRun;
 
         private AudioSource[] ambience;
 
@@ -80,6 +82,7 @@ namespace FamilyPortrait.Cinematics
             FrameBedroom(gameplayCamera);
             controls.SetActive(true);
             inputUI.SetActive(true);
+            childhoodRun?.Begin();
         }
 
         private void LateUpdate()
