@@ -64,12 +64,12 @@ namespace FamilyPortrait.Editor
             Material brownGlass = IntroArtAssets.Material("Bottle glass", "#564F36", smoothness: .34f);
             Material greenGlass = IntroArtAssets.Material("Olive glass", "#424C36", smoothness: .38f);
             Material blueGlass = IntroArtAssets.Material("Dark sea glass", "#4C605B", smoothness: .37f);
-            Bottle(props, new Vector3(1.62f, .944f, .89f), greenGlass, .66f, -23f, true);
-            Bottle(props, new Vector3(-.69f, .944f, .35f), blueGlass, .73f, 31f, true);
+            Bottle(props, new Vector3(1.62f, .819f, .89f), greenGlass, .66f, -23f, true);
+            Bottle(props, new Vector3(-.45f, .819f, .32f), blueGlass, .73f, 31f, true);
             Bottle(props, new Vector3(3.43f, .906f, 2.84f), brownGlass, .82f, 13f, false);
             for (int i = 0; i < 3; i++)
             {
-                Transform napkin = Box(props, "Paper coaster", .17f + i * .127f, .949f + i * .001f, -.011f - i * .029f,
+                Transform napkin = Box(props, "Paper coaster", .17f + i * .127f, .824f + i * .001f, .19f - i * .029f,
                     .166f, .006f, .153f, i == 2 ? art.Paper : art.Cloth);
                 napkin.localRotation = Quaternion.Euler(0, 24f - i * 14f, i);
             }
@@ -77,9 +77,9 @@ namespace FamilyPortrait.Editor
             Prop("PictureHall", props, new Vector3(-1.34f, 1.16f, 3.278f), 0, .72f);
             Prop("PlasterPeel", props, new Vector3(2.17f, 1.30f, 3.329f), -1f, .57f);
             Prop("Outlet", props, new Vector3(3.93f, .37f, 3.319f), 0, .76f);
-            Point(props, "Warm floor bounce", new Vector3(-.28f, .49f, .72f), "#BC9E74", .45f, 3f);
-            Point(props, "Soft fill for dinner faces", new Vector3(.75f, 1.75f, .08f), "#E5BC99", 1.35f, 4.2f);
-            Point(props, "Photo wall bounce", new Vector3(.64f, 2.31f, 2.28f), "#C8AB8B", .58f, 3.7f);
+            Point(props, "Warm floor bounce", new Vector3(-.28f, .49f, .72f), "#BC9E74", .20f, 3f);
+            Point(props, "Soft fill for dinner faces", new Vector3(.75f, 1.75f, .08f), "#E4D2BD", .46f, 4.2f);
+            Point(props, "Photo wall bounce", new Vector3(.64f, 2.31f, 2.28f), "#C8AB8B", .27f, 3.7f);
         }
 
         private void FurnishHall()

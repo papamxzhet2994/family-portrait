@@ -39,9 +39,8 @@ namespace FamilyPortrait.Childhood
 
         public bool Take(PlayerCombat player)
         {
-            if (!InRange(player.transform) || player.Overloaded)
+            if (!InRange(player.transform) || !player.EquipBrokenMicrophone())
                 return false;
-            player.EquipBrokenMicrophone();
             Stage02Audio.Active?.PlayPickup(transform.position);
             gameObject.SetActive(false);
             return true;

@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using static FamilyPortrait.Editor.ApartmentSet;
 using static FamilyPortrait.Editor.InitialPrototypeBuilder;
 
@@ -74,12 +75,37 @@ namespace FamilyPortrait.Editor
             Remember(renderer);
             for (float side = -1; side <= 1; side += 2)
             {
-                Flat(dressing, "Runner · woven border", new(.55f, .951f, .585f + side * .222f),
-                    new(2.81f, .0025f, .018f), art.Paper);
+                Flat(dressing, "Runner · woven border", new(.55f, .826f, .695f + side * .172f),
+                    new(2.50f, .0025f, .018f), art.Paper);
             }
 
             PaintLight(dining.Find("Window spill"), "#A8B9CF", 1.16f);
             PaintLight(dining.Find("Sodium light in doorway"), "#C8AA80", .68f);
+        }
+
+        internal static void AimDiningKey(Light light)
+        {
+            light.type = LightType.Spot;
+            light.transform.localPosition = new Vector3(-.22f, 1.72f, -.84f);
+            light.transform.localRotation = Quaternion.LookRotation(new Vector3(.78f, 1.25f, 1.87f) - light.transform.localPosition);
+            light.range = 7f;
+            light.spotAngle = 91f;
+            light.innerSpotAngle = 65f;
+            light.renderMode = LightRenderMode.ForcePixel;
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = .92f;
+            light.shadowBias = .045f;
+            light.shadowNormalBias = .23f;
+            // URP stores its custom resolution in the same field exposed by its Light inspector.
+            var lightSettings = new SerializedObject(light);
+            lightSettings.FindProperty("m_Shadows.m_Resolution").intValue = 1024;
+            lightSettings.ApplyModifiedPropertiesWithoutUndo();
+            var data = light.GetUniversalAdditionalLightData();
+            data.usePipelineSettings = false;
+            var settings = new SerializedObject(data);
+            settings.FindProperty("m_AdditionalLightsShadowResolutionTier").intValue =
+                UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierCustom;
+            settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void DressHall(Transform hall, PrototypeArt art)

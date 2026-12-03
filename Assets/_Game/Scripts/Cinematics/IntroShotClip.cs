@@ -9,6 +9,10 @@ namespace FamilyPortrait.Cinematics
         public ExposedReference<Transform> start;
         public ExposedReference<Transform> end;
         [Range(15f, 85f)] public float lens = 42f;
+        [Tooltip("Leave at zero to keep the starting lens.")]
+        [Range(0f, 85f)] public float endLens;
+        [Tooltip("World-space offset from the straight path at the midpoint of the shot.")]
+        public Vector3 pathBend;
         public bool photo;
         public bool childhood;
         public bool gameplay;
@@ -22,6 +26,8 @@ namespace FamilyPortrait.Cinematics
             shot.Start = start.Resolve(graph.GetResolver());
             shot.End = end.Resolve(graph.GetResolver());
             shot.Lens = lens;
+            shot.EndLens = endLens > 0f ? Mathf.Max(15f, endLens) : lens;
+            shot.PathBend = pathBend;
             shot.Photo = photo;
             shot.Childhood = childhood;
             shot.Gameplay = gameplay;
@@ -31,7 +37,8 @@ namespace FamilyPortrait.Cinematics
         public sealed class Shot : PlayableBehaviour
         {
             public Transform Start, End;
-            public float Lens;
+            public float Lens, EndLens;
+            public Vector3 PathBend;
             public bool Photo, Childhood, Gameplay;
         }
     }

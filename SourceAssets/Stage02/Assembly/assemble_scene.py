@@ -164,13 +164,13 @@ def controller(i, go, height, radius):
 """
 
 # Each enemy is an editable root with nested visual FBX, a separate collision capsule, and an attack origin.
-for order, (name, height, radius, shot_y) in enumerate((
-    ("Whisper", 1.42, .28, .96), ("Watcher", 1.39, .32, .91), ("Toy", 1.10, .30, .71),
+for order, (name, height, radius, shot_y, shot_z) in enumerate((
+    ("Whisper", 1.42, .28, .96, .22), ("Watcher", 1.39, .32, 1.10, .48), ("Toy", 1.10, .30, .71, .22),
 )):
     p = P / (name + ".prefab")
     text = HEADER + objects(100000, 400000, name, (143000, 114002, 114001), children=(400010, 400020), active=False)
     text += objects(100010, 400010, "Visual", parent=400000, children=(400011,))
-    text += objects(100020, 400020, "Attack origin", parent=400000, pos=(0, shot_y, .22))
+    text += objects(100020, 400020, "Attack origin", parent=400000, pos=(0, shot_y, shot_z))
     text += nested(100101, MODEL[name], -8679921383154817045, 400011, parent=400010)
     text += controller(143000, 100000, height, radius)
     text += mono(114002, 100000, HP, COMBAT + ".Health", "  maximum: 7\n  invulnerability: 0.05\n")
@@ -185,7 +185,6 @@ for order, (name, height, radius, shot_y) in enumerate((
   obstacleMask:
     serializedVersion: 2
     m_Bits: 3329
-  warningLine: {refzero}
   overrideTuning: 0
 """)
     p.write_text(text)
@@ -194,6 +193,8 @@ for order, (name, height, radius, shot_y) in enumerate((
 scene = A / "Scenes/Childhood.unity"
 base = scene.read_text()
 assert "First playable rooms" not in base, "Refusing to overwrite an integrated or manually edited Stage 02 scene"
+assert base.count("  m_RequiresOpaqueTextureOption: 2\n") == 1, "Expected the original Childhood camera"
+base = base.replace("  m_RequiresOpaqueTextureOption: 2\n", "  m_RequiresOpaqueTextureOption: 1\n")
 frame, player, transition, shadow = 124903783, 275874020, 417953783, 1878801141
 room_components = (980000031, 980000041, 980000051)
 run, hud, pool = 980000002, 980000012, 980000022
@@ -224,6 +225,7 @@ text += mono(run, 980000001, sg("Stage02Run"), C + ".Stage02Run", f"""  player: 
   extension: {ref(geometry_go)}
   passageEnd: {ref(shadow)}
   stageAudio: {ref(audio_mono)}
+  projectiles: {ref(pool)}
   musicDelay: 0.9
   deathDelay: 1.05
 """)
@@ -231,10 +233,10 @@ text += objects(980000010, 980000011, "Childhood HUD", (hud,), parent=room_root,
 text += mono(hud, 980000010, sg("Stage02Hud"), C + ".Stage02Hud", f"""  run: {ref(run)}
   photograph: {xref(2800000, '4b2468ea837e92e4b8b850521cd6aced')}
   debugView: 0
-  lettering: {refzero}
+  viewPrefab: {xref(7155069293288768073, stable(A / 'Prefabs/UI/Childhood HUD View.prefab'))}
 """)
 text += objects(980000020, 980000021, "Shared impulse pool", (pool,), parent=room_root)
-text += mono(pool, 980000020, "3801110c8b7b490fab02b5a24ed82003", COMBAT + ".ProjectilePool", f"""  ribbonMaterial: {xref(2100000, '95b32eb6bd8592247ae6920c5fdc1c82', 2)}
+text += mono(pool, 980000020, "3801110c8b7b490fab02b5a24ed82003", COMBAT + ".ProjectilePool", f"""  ribbonMaterial: {xref(2100000, '641f68256a3e4fd3ba7af0418b6a2350', 2)}
   blockingMask:
     serializedVersion: 2
     m_Bits: 1281

@@ -2,13 +2,14 @@
 
 From the Unity repository root:
   blender -b --python SourceAssets/Stage02/Art/build_models.py
-Optional after --: --preview writes a render to /tmp/Stage02Cast.png.
+Optional after --: --enemies rebuilds the three enemies only, --preview renders the cast.
 """
 import bpy
 import hashlib
 import math
 import sys
 import re
+import tempfile
 from pathlib import Path
 from mathutils import Vector
 
@@ -19,17 +20,17 @@ PREVIEW = '--preview' in sys.argv
 PALETTES = {
     # Linear values, used identically in Blender and Unity Lit.
     'Whisper': {
-        'Ash': (.30,.24,.22), 'Bruise': (.17,.105,.113), 'Canvas': (.20,.204,.151),
-        'Frayed': (.32,.306,.214), 'Cavity': (.022,.010,.013),
-        'Teeth': (.65,.56,.37), 'Stitch': (.44,.335,.245)},
+        'Ash': (.37,.28,.237), 'Bruise': (.18,.086,.084), 'Canvas': (.23,.205,.135),
+        'Frayed': (.37,.335,.228), 'Cavity': (.021,.007,.010),
+        'Teeth': (.68,.55,.35), 'Stitch': (.52,.403,.268)},
     'Watcher': {
-        'Thorn': (.12,.166,.133), 'Skin': (.258,.292,.191), 'Iris': (.58,.28,.071),
-        'Ivory': (.72,.65,.42), 'Pupil': (.019,.014,.006),
-        'Vein': (.35,.132,.093), 'Glint': (.80,.80,.62)},
+        'Thorn': (.12,.17,.145), 'Skin': (.32,.36,.25), 'Iris': (.29,.63,.40),
+        'Ivory': (.72,.68,.49), 'Pupil': (.019,.023,.013),
+        'Vein': (.31,.133,.105), 'Glint': (.70,.88,.72)},
     'Toy': {
-        'Felt': (.385,.142,.124), 'Cloth': (.529,.356,.173), 'Blue': (.145,.262,.315),
-        'Wood': (.373,.252,.148), 'Cavity': (.047,.023,.024),
-        'Iron': (.26,.27,.25), 'Thread': (.69,.609,.403)},
+        'Felt': (.46,.147,.117), 'Cloth': (.56,.40,.22), 'Blue': (.119,.26,.31),
+        'Wood': (.344,.215,.127), 'Cavity': (.047,.023,.024),
+        'Iron': (.31,.29,.233), 'Thread': (.73,.65,.46)},
     'BrokenMicrophone': {
         'Metal': (.29,.32,.32), 'Grille': (.105,.121,.126), 'Grip': (.099,.084,.093),
         'Tape': (.40,.126,.089), 'Cable': (.033,.031,.028), 'Copper': (.48,.23,.102)},
@@ -118,7 +119,7 @@ def path(name,points,r,color,bone,sides=5):
     mesh.materials.append(MATS[color])
     PARTS.append((o,bone))
 
-def rig(head,chest,legs,arms,jaw=None):
+def rig(head,chest,legs,arms,jaw=None,iris=None):
     arm=bpy.data.armatures.new('Puppet')
     ob=bpy.data.objects.new('Puppet',arm)
     bpy.context.collection.objects.link(ob)
@@ -133,6 +134,7 @@ def rig(head,chest,legs,arms,jaw=None):
     make('Chest',chest,'Root')
     make('Head',head,'Chest')
     if jaw: make('Jaw',jaw,'Head')
+    if iris: make('Iris',iris,'Head')
     for s,k in enumerate(('L','R')):
         make('Leg_'+k,legs[s],'Root')
         make('Arm_'+k,arms[s],'Chest')
@@ -166,26 +168,34 @@ def whisper():
     orb('Sackcloth torso',(0,.047,.625),(.235,.176,.29),'Canvas','Chest',rot=-.10)
     orb('Shoulder hump',(-.025,.087,.79),(.212,.150,.169),'Frayed','Chest')
     orb('Nape',(0,.011,.887),(.145,.118,.165),'Bruise','Chest')
-    orb('Heavy head',(.006,-.119,1.188),(.335,.247,.306),'Ash','Head',segments=13,rings=8,rot=.075)
-    orb('Sunken mouth',(.022,-.342,1.067),(.225,.053,.138),'Cavity','Head',segments=12,rings=7,rot=-.12)
-    orb('Lower jaw',(.025,-.219,.995),(.216,.145,.096),'Bruise','Jaw')
-    path('Rough mouth seam',[(-.18,-.279,1.105),(-.113,-.335,1.155),(.005,-.366,1.163),(.125,-.338,1.145),(.206,-.272,1.109)],.021,'Bruise','Head')
+    orb('Heavy sack head',(.006,-.119,1.178),(.329,.264,.307),'Ash','Head',segments=12,rings=8,rot=-.10)
+    orb('Asymmetric crown fold',(-.127,-.017,1.329),(.181,.157,.14),'Frayed','Head',8,5,rot=-.28)
+    orb('Split mouth cavity',(.022,-.360,1.113),(.219,.062,.157),'Cavity','Head',segments=12,rings=7,rot=-.22)
+    orb('Unhinged mandible',(.025,-.247,.999),(.217,.153,.102),'Bruise','Jaw')
+    path('Split upper lip',[(-.21,-.295,1.145),(-.146,-.355,1.218),(-.058,-.388,1.233),(.051,-.409,1.233),(.128,-.367,1.168),(.212,-.310,1.129)],.026,'Bruise','Head',6)
+    path('Dragging lower lip',[(-.196,-.318,1.067),(-.121,-.377,1.013),(-.011,-.399,.995),(.119,-.369,1.014),(.217,-.298,1.063)],.025,'Ash','Jaw',6)
+    for i in range(6):
+        x=-.145+i*.037
+        z=1.46-1.6*(x+.10)**2
+        y=-.213+.19*i/5
+        path('Sewn crown staple',[(x-.013,y,z-.013),(x,y-.006,z+.008),(x+.019,y+.006,z-.014)],.008,'Stitch','Head',4)
     for i,x in enumerate((-.112,-.073,-.03,.024,.073,.122)):
-        y=-.378+.38*abs(x)
-        shaft('Broken front tooth',(x,y,1.142+.009*math.sin(i*2)),(x+.01,y-.004,1.097+.014*math.cos(i*2)),.020,.010,'Teeth','Head',5)
+        y=-.421+.42*abs(x)
+        shaft('Broken front tooth',(x,y,1.209+.009*math.sin(i*2)),(x+.01,y-.004,1.149+.019*math.cos(i*2)),.021,.009,'Teeth','Head',5)
         if i%2==0:
-            shaft('Lower cusp',(x+.012,y+.005,1.010),(x+.016,y-.006,1.043+.007*math.sin(i)),.021,.003,'Teeth','Jaw',5)
+            shaft('Lower cusp',(x+.012,y+.005,1.022),(x+.016,y-.006,1.073+.009*math.sin(i)),.019,.005,'Teeth','Jaw',5)
     for x,z in [(-.134,1.265),(.11,1.285)]:
         orb('Eye indentation',(x,-.320,z),(.076,.056,.031),'Bruise','Head',9,5,rot=x*.9)
-        orb('Opaque eye',(x+.009,-.368,z+.005),(.044,.018,.012),'Cavity','Head',8,5)
+        orb('Opaque eye',(x+.009,-.372,z+.005),(.033,.018,.012),'Cavity','Head',8,5)
+        shaft('Frayed hood flap',(x*1.73,-.148,1.227),(x*2.35,.007,.925),.052,.011,'Canvas','Head',5)
     for k,i in [('L',-1),('R',1)]:
-        a=(i*.185,.017,.785);el=(i*(.25+.027*(i>0)),-.021,.537);w=(i*.24,-.154,.302)
+        a=(i*.185,.017,.785);el=(i*(.27+.042*(i>0)),-.034,.541);w=(i*.29,-.195,.272+.050*(i>0))
         shaft('Torn sleeve',a,el,.097,.06,'Canvas','Arm_'+k)
         shaft('Knuckled forearm',el,w,.062,.047,'Ash','Arm_'+k)
         orb('Hand',w,(.057,.05,.077),'Ash','Arm_'+k,8,5)
         for j in range(3):
-            x=i*(.2+.034*j);y=-.171-.013*j
-            shaft('Fingers',(x,y,.303),(x+i*.009,y-.057,.213+.013*j),.020,.009,'Ash','Arm_'+k,5)
+            x=w[0]+i*(.032*j-.031);y=w[1]-.013*j
+            shaft('Knuckled fingers',(x,y,w[2]),(x+i*.017,y-.066,w[2]-.106+.020*j),.021,.009,'Ash','Arm_'+k,5)
         hip=(i*.10,.044,.464);shin=(i*.13,.09,.20);shoe=(i*.12,-.052,.065)
         shaft('Ragged trousers',hip,shin,.092,.057,'Bruise','Leg_'+k)
         shaft('Shin',shin,(i*.13,.08,.062),.058,.031,'Ash','Leg_'+k)
@@ -197,18 +207,27 @@ def whisper():
 
 def watcher():
     begin('Watcher')
-    root=rig((0,.012,.775),(0,.022,.401),((-.065,.033,.32),(.066,.055,.32)),((-.107,.018,.62),(.108,.025,.62)))
+    root=rig((0,.012,.775),(0,.022,.401),((-.065,.033,.32),(.066,.055,.32)),((-.107,.018,.62),(.108,.025,.62)),
+             iris=(0,-.41,1.124))
     orb('Narrow body',(0,.078,.515),(.156,.136,.268),'Thorn','Chest',rot=.15)
     orb('Neck',(0,.072,.745),(.125,.127,.20),'Skin','Chest')
-    orb('Bilateral brow shell',(0,.010,1.048),(.40,.258,.355),'Thorn','Head',12,7)
-    orb('Oversize sclera',(0,-.163,1.055),(.353,.224,.260),'Ivory','Head',14,8)
-    orb('Honey iris',(0,-.379,1.077),(.169,.030,.159),'Iris','Head',14,7)
-    orb('Vertical pupil',(0,-.406,1.078),(.053,.018,.112),'Pupil','Head',10,7,rot=.1)
-    orb('Eye reflection',(-.035,-.422,1.139),(.041,.009,.038),'Glint','Head',8,4)
+    orb('Scarred orbital shell',(0,.012,1.030),(.383,.274,.357),'Thorn','Head',12,8)
+    orb('Tilted sclera',(0,-.178,1.066),(.341,.228,.270),'Ivory','Head',14,8).rotation_euler.x=-.26
+    orb('Beryl iris',(0,-.388,1.125),(.163,.035,.149),'Iris','Iris',14,7).rotation_euler.x=-.31
+    orb('Shutter pupil',(0,-.418,1.130),(.066,.017,.109),'Pupil','Iris',10,7,rot=.1).rotation_euler.x=-.31
+    orb('Eye reflection',(-.035,-.435,1.179),(.039,.011,.029),'Glint','Iris',8,4).rotation_euler.x=-.31
+    for i in range(10):
+        angle=math.tau*i/10
+        a=(.120*math.cos(angle),-.416+.022*math.sin(angle),1.125+.118*math.sin(angle))
+        b=(a[0]*1.19,a[1]+.006,1.125+(a[2]-1.125)*1.17)
+        shaft('Iris fibres',a,b,.005,.002,'Glint','Iris',4)
     for k,i in [('L',-1),('R',1)]:
         path('Heavy lid',[(0,-.285,1.300),(i*.155,-.295,1.277),(i*.286,-.255,1.208),(i*.345,-.197,1.118),(i*.35,-.181,1.031),(i*.293,-.253,.932),(i*.155,-.284,.846),(0,-.278,.813)],.027,'Skin','Head',6)
         path('Tendon',[(i*.28,-.262,1.161),(i*.22,-.320,1.138),(i*.20,-.339,1.104),(i*.174,-.354,1.094)],.009,'Vein','Head')
         path('Branch tendon',[(i*.22,-.321,1.138),(i*.238,-.304,1.12),(i*.264,-.290,1.093)],.006,'Vein','Head')
+        path('Swept socket ridge',[(i*.303,-.137,1.143),(i*.364,-.067,1.249),(i*.361,.035,1.304),(i*.304,.115,1.31)],.037,'Skin','Head',6)
+        path('Visible neck tendon',[(i*.22,.029,1.00),(i*.17,-.024,.818),(i*.111,-.046,.699)],.024,'Vein','Chest',6)
+        shaft('Split crown thorn',(i*.271,.086,1.259),(i*.347,.124,1.400-.056*(i>0)),.064,.010,'Thorn','Head',6)
         shaft('Shoulder',(i*.104,.034,.624),(i*.239,.059,.438),.056,.04,'Skin','Arm_'+k)
         shaft('Pointed arm',(i*.239,.059,.438),(i*.252,.005,.288),.04,.015,'Thorn','Arm_'+k)
         shaft('Needle shin',(i*.071,.057,.342),(i*.130,.093,.092),.053,.033,'Thorn','Leg_'+k)
@@ -218,16 +237,17 @@ def watcher():
 def toy():
     begin('Toy')
     root=rig((0,.046,.68),(0,.022,.38),((-.137,.035,.34),(.115,.046,.33)),((-.197,.015,.60),(.195,.006,.56)),(0,-.094,.723))
-    orb('Rag doll shell',(0,.034,.481),(.232,.165,.234),'Felt','Chest',10,6)
+    orb('Rag doll shell',(0,.034,.481),(.231,.171,.221),'Felt','Chest',10,6,rot=-.13)
     panel('Visible sewn repair',(.054,-.120,.479),(.092,.012,.108),'Blue','Chest',(0,.23,-.09))
     for j in range(8):
         x=-.091+.023*j
         shaft('Patch seam',(x,-.119,.406+.019*math.sin(.6*j)),(x+.012,-.133,.425+.022*math.sin(.6*j)),.0065,.0065,'Thread','Chest',4)
-    orb('Porcelain mascot head',(-.035,-.019,.847),(.281,.208,.218),'Cloth','Head',11,7,rot=-.19)
+    orb('Chipped mascot mask',(-.035,-.019,.855),(.278,.210,.216),'Cloth','Head',10,7,rot=-.19)
     orb('Flattened muzzle',(.01,-.207,.79),(.155,.052,.086),'Wood','Jaw',10,5,rot=-.10)
     orb('Ragged smile',(.014,-.251,.786),(.132,.009,.024),'Cavity','Jaw',10,5,rot=-.17)
     orb('Broken nose',(.031,-.255,.829),(.053,.023,.033),'Felt','Head',8,5)
-    orb('Intact fabric ear',(-.207,.002,1.017),(.090,.076,.114),'Felt','Head',8,5,rot=-.35)
+    orb('Torn long ear',(-.237,.013,1.062),(.087,.077,.155),'Felt','Head',8,5,rot=-.58)
+    path('Ear repair', [(-.270,-.040,1.174),(-.290,-.050,1.120),(-.253,-.063,1.064),(-.229,-.058,1.027)],.012,'Thread','Head',5)
     shaft('Bare winding stem',(.125,.009,1.012),(.20,.016,1.102),.048,.025,'Iron','Head')
     shaft('Frayed peg',(.195,.014,1.085),(.23,-.007,1.144),.022,.010,'Wood','Head')
     orb('Tight black button',(-.115,-.194,.895),(.060,.028,.052),'Cavity','Head',9,5)
@@ -235,16 +255,26 @@ def toy():
     for x,z in [(-.115,.90),(.081,.924)]:
         for i in [-1,1]:
             shaft('Cross stitch',(x-.024,-.223,z-i*.016),(x+.024,-.224,z+i*.016),.006,.006,'Thread','Head',5)
+    path('Hairline mask crack',[(.148,-.169,1.007),(.121,-.204,.972),(.176,-.165,.938),(.154,-.187,.897)],.011,'Cavity','Head',5)
+    shaft('Winding axle',(0,.134,.486),(0,.274,.486),.045,.04,'Iron','Chest',8)
+    path('Bent winding key',[(-.106,.269,.526),(-.090,.290,.578),(-.021,.296,.565),(0,.274,.486),(.078,.292,.456),(.111,.301,.503)],.028,'Wood','Chest',6)
+    path('Exposed seam spring',[(.128+.076*math.cos(j*.72),-.106+.054*math.sin(j*.72),.384+j*.009)
+                              for j in range(16)],.012,'Iron','Chest',5)
     for k,i in [('L',-1),('R',1)]:
         if i<0:
             shaft('Fabric sleeve',(-.164,.012,.61),(-.327,-.006,.403),.095,.079,'Blue','Arm_'+k)
             orb('Oversize mitten',(-.321,-.079,.322),(.10,.091,.119),'Felt','Arm_'+k,8,5,rot=.25)
         else:
-            shaft('Bent wooden forelimb',(.177,.024,.583),(.306,-.026,.428),.078,.047,'Wood','Arm_'+k)
+            shaft('Bent wooden forelimb',(.177,.024,.583),(.306,-.026,.428),.085,.050,'Wood','Arm_'+k)
+            orb('Prosthetic hinge',(.299,-.023,.450),(.074,.060,.069),'Iron','Arm_'+k,8,5)
             shaft('Bent hook',(.300,-.021,.443),(.399,-.137,.381),.045,.025,'Iron','Arm_'+k)
             shaft('Hook point',(.391,-.135,.379),(.381,-.2,.435),.027,.007,'Iron','Arm_'+k)
         shaft('Exposed leg peg',(i*.111,.044,.368),(i*.15,.039,.127),.063,.040,'Wood','Leg_'+k)
-        orb('Clown shoe',(i*.15,-.027,.068),(.111,.16,.069),'Blue' if i<0 else 'Felt','Leg_'+k,10,5,rot=.03*i)
+        if i<0:
+            orb('Soft clown shoe',(i*.15,-.027,.068),(.112,.164,.069),'Blue','Leg_'+k,10,5)
+        else:
+            panel('Split wooden skate',(.169,-.025,.069),(.101,.161,.043),'Wood','Leg_'+k,(.03,-.08,-.14))
+            shaft('Skate strap',(.081,-.033,.124),(.258,-.069,.126),.018,.015,'Felt','Leg_'+k,6)
     return root,combine(root)
 
 def microphone():
@@ -268,48 +298,69 @@ def microphone():
     path('Broken cable',[(-.252,.056,.052),(-.321,.08,.021),(-.411,.029,.016),(-.37,-.014,.016),(-.309,-.059,.016),(-.342,-.107,.016),(-.459,-.13,.021)],.014,'Cable',None,7)
     return None,combine()
 
-def pose_keys(root,name,index,settings):
+def pose_keys(root,index,settings):
     for pb in root.pose.bones:
         pb.rotation_mode='XYZ'
-        rx,ry,rz,z=settings.get(pb.name,(0,0,0,0))
+        rx,ry,rz,z,s=settings.get(pb.name,q())
         pb.rotation_euler=tuple(math.radians(a) for a in (rx,ry,rz))
         bone_space=pb.bone.matrix_local.to_3x3()
         pb.location=bone_space.inverted() @ v((0,0,z))
         pb.keyframe_insert('rotation_euler',frame=index,group=pb.name)
         if pb.name=='Root':
             pb.keyframe_insert('location',frame=index,group=pb.name)
+        if pb.name=='Iris':
+            pb.scale=(s,s,1)
+            pb.keyframe_insert('scale',frame=index,group=pb.name)
 
-def q(x=0,y=0,z=0,h=0):
-    return x,y,z,h
+def q(x=0,y=0,z=0,h=0,s=1):
+    return x,y,z,h,s
 
 def clips(root):
     # Vertical offset is authored on the skeleton only, never on the collision root.
-    profiles={
-        'Whisper': (16,-23,-43,12,-.055,.035),
-        'Watcher': (12,-19,-16,11,-.04,.025),
-        'Toy': (23,-25,-36,20,-.085,.14)}
-    amplitude, windup, rush, recoil,crouch,lift=profiles[TITLE]
-    idle={'Head':q(2,0,-2),'Chest':q(-2)}
-    walk=lambda t:{'Root':q(h=.035*abs(t)), 'Chest':q(-8,0,t*3), 'Head':q(4,0,-t*4),
-        'Leg_L':q(t*amplitude),'Leg_R':q(-t*amplitude),
-        'Arm_L':q(-t*amplitude*.85),'Arm_R':q(t*amplitude*.85)}
-    wind={'Root':q(h=crouch),'Chest':q(windup),'Head':q(-11,0,2),'Arm_L':q(24,7,-8),
-        'Arm_R':q(30,-7,14),'Jaw':q(17),'Leg_L':q(-10),'Leg_R':q(-14)}
-    strike={'Root':q(h=lift),'Chest':q(-rush),'Head':q(rush*.31,4,0),'Jaw':q(24),
-        'Arm_L':q(-52,3,-8),'Arm_R':q(-62,-6,9),'Leg_L':q(26),'Leg_R':q(-19)}
-    if TITLE=='Watcher':
-        wind.update({'Arm_L':q(-8,15,-9),'Arm_R':q(-6,-15,6),'Head':q(-5,0,0)})
-        strike.update({'Chest':q(18),'Head':q(-8),'Arm_L':q(12),'Arm_R':q(8)})
-    stumble={'Root':q(y=-12,h=-.04),'Chest':q(recoil,4,12),'Head':q(recoil,-16,-7),
-        'Arm_L':q(17,-6,16),'Arm_R':q(34,8,-14),'Jaw':q(15)}
-    death={'Root':q(-65,-25,-18,h=.16),'Chest':q(-9),'Head':q(23,-14,-8),
-        'Arm_L':q(-24,17,14),'Arm_R':q(27,0,-36),'Jaw':q(29),'Leg_L':q(23),'Leg_R':q(-19)}
+    if TITLE=='Whisper':
+        idle={'Head':q(6,0,-5),'Chest':q(11),'Arm_R':q(10,0,-6)}
+        breathing={**idle,'Head':q(3,0,-8),'Chest':q(14),'Jaw':q(5)}
+        wind={'Root':q(h=-.075),'Chest':q(28,-6,-7),'Head':q(-24,6,9),'Jaw':q(34),
+            'Arm_L':q(25,4,-12),'Arm_R':q(38,-6,14),'Leg_L':q(-8),'Leg_R':q(-15)}
+        strike={'Root':q(h=.020),'Chest':q(32),'Head':q(-12,-5,-5),'Jaw':q(42),
+            'Arm_L':q(-52,0,-8),'Arm_R':q(-38,-6,7),'Leg_L':q(29),'Leg_R':q(-23)}
+        settle={'Root':q(h=-.04),'Chest':q(34,0,6),'Head':q(-11),'Jaw':q(10),
+            'Arm_L':q(-23),'Arm_R':q(-9),'Leg_L':q(12),'Leg_R':q(-8)}
+        amplitude, lean, sway, bob = 21, 12, 4, .025
+    elif TITLE=='Watcher':
+        idle={'Head':q(-3,0,-3),'Chest':q(3),'Iris':q(s=.93)}
+        breathing={'Head':q(-5,0,3),'Chest':q(1),'Iris':q(s=1.03)}
+        wind={'Root':q(h=-.024),'Chest':q(-7),'Head':q(4),'Iris':q(s=.60),
+            'Arm_L':q(-12,10,-16),'Arm_R':q(-12,-10,16),'Leg_L':q(-7),'Leg_R':q(-7)}
+        strike={'Chest':q(-24),'Head':q(-12),'Iris':q(s=1.11),'Arm_L':q(17,0,-17),'Arm_R':q(17,0,17)}
+        settle={'Chest':q(-11),'Head':q(-6),'Iris':q(s=.82),'Arm_L':q(10),'Arm_R':q(10)}
+        amplitude, lean, sway, bob = 19, 3, 5, .012
+    else:
+        idle={'Head':q(5,2,-13),'Chest':q(2,4,4),'Arm_R':q(7,0,-14)}
+        breathing={**idle,'Head':q(1,2,-7),'Jaw':q(5)}
+        wind={'Root':q(h=-.12),'Chest':q(26,3,-5),'Head':q(-19,-7,13),'Jaw':q(17),
+            'Arm_L':q(35,0,-18),'Arm_R':q(37,-9,-18),'Leg_L':q(-19),'Leg_R':q(-15)}
+        strike={'Chest':q(-8,3,7),'Head':q(12,-5,-11),'Jaw':q(26),
+            'Arm_L':q(-58,13,-21),'Arm_R':q(-67,-10,21),'Leg_L':q(-29),'Leg_R':q(24)}
+        settle={'Root':q(h=-.11),'Chest':q(30,-6,8),'Head':q(17,3,-8),'Jaw':q(12),
+            'Arm_L':q(-33,0,-18),'Arm_R':q(-15,10,19),'Leg_L':q(19),'Leg_R':q(-19)}
+        amplitude, lean, sway, bob = 22, 7, 9, .022
+
+    def walk(t):
+        return {**idle,'Root':q(h=bob*abs(t)), 'Chest':q(lean,0,t*sway),
+            'Head':q(4,0,-t*sway),'Leg_L':q(t*amplitude),'Leg_R':q(-t*amplitude),
+            'Arm_L':q(-t*amplitude*.75),'Arm_R':q(t*amplitude*.56)}
+
+    stumble={'Root':q(y=-10,h=-.038),'Chest':q(-12,4,12),'Head':q(12,-16,-7),
+        'Arm_L':q(17,-6,16),'Arm_R':q(34,8,-14),'Jaw':q(15),'Iris':q(s=.79)}
+    death={'Root':q(-71,-20,-14,h=.14),'Chest':q(-9),'Head':q(23,-14,-8),
+        'Arm_L':q(-24,17,14),'Arm_R':q(27,0,-36),'Jaw':q(29),'Leg_L':q(23),'Leg_R':q(-19),'Iris':q(s=.65)}
     take_data={
-        'Idle':[(1,idle),(13,{'Root':q(h=.018),'Head':q(-2,0,2),'Chest':q(2)}),(25,idle)],
+        'Idle':[(1,idle),(13,breathing),(25,idle)],
         'Chase':[(1,walk(0)),(5,walk(1)),(10,walk(0)),(14,walk(-1)),(19,walk(0))],
-        'Telegraph':[(1,idle),(9,wind),(19,{**wind,'Head':q(-15,0,-4)})],
-        'Attack':[(1,wind),(4,strike),(8,strike),(13,stumble)],
-        'Recovery':[(1,stumble),(9,{'Chest':q(9,0,-5),'Head':q(8,0,5)}),(19,idle)],
+        'Telegraph':[(1,idle),(5,breathing),(13,wind),(19,wind)],
+        'Attack':[(1,wind),(4,strike),(8,strike),(13,settle)],
+        'Recovery':[(1,settle),(9,{**idle,'Chest':q(9,0,-5),'Head':q(8,0,5)}),(19,idle)],
         'Hurt':[(1,idle),(3,stumble),(10,idle)],
         'Death':[(1,idle),(6,stumble),(19,death),(25,death)],
     }
@@ -317,7 +368,7 @@ def clips(root):
         act=bpy.data.actions.new(name)
         act.use_fake_user=True
         root.animation_data.action=act
-        for frame,settings in keyframes: pose_keys(root,name,frame,settings)
+        for frame,settings in keyframes: pose_keys(root,frame,settings)
     root.animation_data.action=bpy.data.actions['Idle']
     bpy.context.scene.frame_set(1)
 
@@ -447,13 +498,14 @@ def build(fn):
         bake_anim=bool(root),bake_anim_use_all_bones=bool(root),bake_anim_use_nla_strips=False,
         bake_anim_use_all_actions=bool(root),bake_anim_step=1.0,bake_anim_simplify_factor=.10)
     model_meta(p,bool(root))
+    bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCES/(TITLE+'.blend')))
 
-def render_preview():
+def render_preview(output=None, enemies_only=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc=bpy.context.scene
-    sc.render.engine='BLENDER_EEVEE_NEXT'
-    sc.eevee.taa_render_samples=16
+    sc.render.engine='CYCLES'
+    sc.cycles.samples=16
     sc.render.resolution_x=1180;sc.render.resolution_y=630;sc.render.resolution_percentage=100
     sc.world=bpy.data.worlds.new('Studio');sc.world.use_nodes=True
     sc.world.node_tree.nodes.get('Background').inputs[0].default_value=(.105,.122,.147,1)
@@ -465,7 +517,9 @@ def render_preview():
         l=bpy.context.object;l.data.energy=power;l.data.size=size;l.data.color=rgb;aim(l,(0,0,.92))
     bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.013))
     m=bpy.data.materials.new('Slate');m.diffuse_color=(.074,.089,.111,1);bpy.context.object.data.materials.append(m)
-    for name,x in [('Whisper',-1.42),('Watcher',-.40),('Toy',.66),('BrokenMicrophone',1.64)]:
+    cast=[('Whisper',-1.12),('Watcher',0),('Toy',1.12)] if enemies_only else [
+        ('Whisper',-1.42),('Watcher',-.40),('Toy',.66),('BrokenMicrophone',1.64)]
+    for name,x in cast:
         old=set(bpy.data.objects)
         bpy.ops.import_scene.fbx(filepath=str(ASSETS/(name+'.fbx')),use_image_search=False)
         new=set(bpy.data.objects)-old
@@ -479,8 +533,8 @@ def render_preview():
                 o.rotation_euler.z=math.radians({'Whisper':12,'Watcher':-10,'Toy':13,'BrokenMicrophone':-22}[name])
                 if name=='BrokenMicrophone':o.location.z+=.14
     bpy.ops.object.camera_add(location=(.33,-7.2,3.1));cam=bpy.context.object
-    aim(cam,(0,0,.70));cam.data.type='ORTHO';cam.data.ortho_scale=4.38;sc.camera=cam
-    sc.render.filepath='/tmp/Stage02Cast.png'
+    aim(cam,(0,0,.70));cam.data.type='ORTHO';cam.data.ortho_scale=3.64 if enemies_only else 4.38;sc.camera=cam
+    sc.render.filepath=str(output or Path(tempfile.gettempdir())/'Stage02Cast.png')
     bpy.ops.render.render(write_still=True)
 
 if __name__=='__main__':
@@ -488,5 +542,6 @@ if __name__=='__main__':
     (ASSETS/'Materials').mkdir(exist_ok=True)
     for folder in (ASSETS,ASSETS/'Materials'):
         write_meta(folder,'folderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n')
-    for create in (whisper,watcher,toy,microphone):build(create)
-    if PREVIEW:render_preview()
+    for create in ((whisper,watcher,toy) if '--enemies' in sys.argv else (whisper,watcher,toy,microphone)):
+        build(create)
+    if PREVIEW:render_preview(enemies_only='--enemies' in sys.argv)

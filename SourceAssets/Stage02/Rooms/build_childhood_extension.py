@@ -383,8 +383,8 @@ for i,x in enumerate((4.78,1.19)):
 s.prefab('Props/Radiator.prefab','Cold hallway radiator',hall,(2.0,0,1.48),(0,0,0),(.65,)*3)
 s.prefab('Props/ToyTruck.prefab','Abandoned truck near wall',hall,(4.79,.018,.93),(121,0,0),(.68,)*3)
 s.prefab('Props/WallClock.prefab','Hall clock without hands',hall,(.02,2.15,1.575),(0,0,-3),(.64,)*3)
-s.light('Hall dull tungsten',hall,(3.80,2.16,-.44),(1,.75,.49),2.02,4.35)
-s.light('Hall broken green spill',hall,(.14,2.33,.75),(.60,.85,.77),2.28,3.65)
+s.light('Hall dull tungsten',hall,(3.80,2.16,-.44),(1,.78,.56),2.55,5.0)
+s.light('Hall broken green spill',hall,(.14,2.33,.75),(.60,.85,.77),2.80,4.25)
 
 box('Playroom floorboards',arena,(-5.111,-.10,0),(9.022,.20,6.86),floor_p,True)
 wall('Playroom north wallpaper',arena,-5.1,3.48,9.0,'x',paper_p)
@@ -415,9 +415,9 @@ for prop,name,p,rotations,scale in [
 ]:
     s.prefab('Props/'+prop+'.prefab',name,arena,p,rotations,scale)
 
-s.light('Playroom slate overhead',arena,(-4.9,3.0,.62),(.83,.88,1),3.25,5.75)
+s.light('Playroom slate overhead',arena,(-4.9,3.0,.62),(.83,.91,1),4.45,6.65)
 s.light('Playroom indigo CRT spill',arena,(-8.16,1.55,1.89),(.60,.77,1),2.36,4.15)
-s.light('Playroom low amber fill',arena,(-5.85,2.52,-2.37),(1,.66,.45),2.61,4.95)
+s.light('Playroom low amber fill',arena,(-5.85,2.52,-2.37),(1,.72,.54),3.15,5.55)
 s.light('Threshold borrowed hall light',arena,(-1.28,2.1,0),(1,.82,.59),1.72,3.05)
 
 for i,(x,z,theta) in enumerate([(10.84,-.43,7),(10.05,-.35,-4),(9.24,-.26,5)]):

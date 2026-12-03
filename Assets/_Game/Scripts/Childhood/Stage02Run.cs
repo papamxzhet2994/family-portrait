@@ -20,6 +20,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private GameObject extension;
         [SerializeField] private GameObject passageEnd;
         [SerializeField] private Stage02Audio stageAudio;
+        [SerializeField] private ProjectilePool projectiles;
         [SerializeField] private float musicDelay = .9f;
         [SerializeField] private float deathDelay = 1.05f;
 
@@ -27,8 +28,8 @@ namespace FamilyPortrait.Childhood
         private GameplayHeroMotor motor;
         private Health health;
         private Stage02Room current;
-        private bool started, escapeReady, deathStarted, bedroomFramed;
-        private float timeOfDeath, beginAudioAt;
+        private bool started, escapeReady, deathStarted, leaving;
+        private float timeOfDeath;
         private const string Menu = "Assets/_Game/Scenes/MainMenu.unity";
         private const string StartScene = "Assets/_Game/Scenes/Childhood.unity";
 
@@ -39,6 +40,7 @@ namespace FamilyPortrait.Childhood
         public float DeathFade => !deathStarted ? 0f :
             Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - timeOfDeath) / Mathf.Max(.1f, deathDelay));
         public PlayerCombat Player => combat;
+        public Stage02Room CurrentRoom => current;
         public int EnemyCount => current != null ? current.Remaining : 0;
         public bool CanTakeItem => started && !Paused && !Dead && microphone != null && microphone.InRange(player.transform);
 
@@ -74,29 +76,21 @@ namespace FamilyPortrait.Childhood
             motor = player.GetComponent<GameplayHeroMotor>();
             if (motor != null)
                 motor.Stepped += Step;
-            beginAudioAt = Time.unscaledTime + musicDelay;
+            if (stageAudio != null)
+            {
+                stageAudio.gameObject.SetActive(true);
+                stageAudio.Begin(musicDelay);
+            }
             current = rooms[0];
             current.Enter(player.transform);
+            frame.FrameRoom(current.CameraBounds, current.CameraPadding);
             hud.gameObject.SetActive(true);
         }
 
         private void Update()
         {
-            if (!started)
+            if (!started || leaving)
                 return;
-
-            if (stageAudio != null && !stageAudio.gameObject.activeSelf && Time.unscaledTime >= beginAudioAt)
-            {
-                stageAudio.gameObject.SetActive(true);
-                stageAudio.SetCombat(current != null && current.State == Stage02Room.Progress.Active);
-            }
-
-            if (!bedroomFramed && Time.unscaledTime >= beginAudioAt)
-            {
-                bedroomFramed = true;
-                if (current == rooms[0])
-                    frame.FrameRoom(current.CameraBounds, current.CameraPadding);
-            }
 
             var keyboard = Keyboard.current;
             if (keyboard != null && !keyboard.escapeKey.isPressed)
@@ -126,8 +120,7 @@ namespace FamilyPortrait.Childhood
                 if (room != current && current.State != Stage02Room.Progress.Active)
                 {
                     current = room;
-                    if (room.Enter(player.transform))
-                        hud.Announce(room.Title, string.Empty, 2.25f);
+                    room.Enter(player.transform);
                     frame.FrameRoom(room.CameraBounds, room.CameraPadding);
                     Stage02Audio.Active?.SetCombat(room.State == Stage02Room.Progress.Active);
                 }
@@ -135,12 +128,16 @@ namespace FamilyPortrait.Childhood
             }
 
             if (CanTakeItem && keyboard?.eKey.wasPressedThisFrame == true && microphone.Take(combat))
-                hud.Announce("СЛОМАННЫЙ МИКРОФОН", "+20% к урону · импульс шире · голос перегружен", 4f);
+            {
+                projectiles?.PlayPickupSurge(player.transform.position);
+                frame.Shake(AudioPreferences.ReducedFlashes ? .024f : .087f);
+                hud.Announce("СЛОМАННЫЙ МИКРОФОН", "+20% к урону · импульс шире · голос перегружен\nФрагмент CHILDHOOD I пройден", 5f);
+            }
         }
 
         public void SetPaused(bool value)
         {
-            if (Dead || Paused == value)
+            if (Dead || leaving || Paused == value)
                 return;
             Paused = value;
             combat.SetControlEnabled(!value);
@@ -154,21 +151,22 @@ namespace FamilyPortrait.Childhood
 
         private void Leave(string path)
         {
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
-            if (transition != null && transition.Load(path))
-            {
-                combat.SetControlEnabled(false);
-                // Keep the existing transition canvas above the pause or death overlay.
-                hud.gameObject.SetActive(false);
-            }
+            if (leaving || transition == null || !transition.Load(path))
+                return;
+
+            leaving = true;
+            combat.SetControlEnabled(false);
+            Time.timeScale = 0f;
+            AudioListener.pause = true;
+            // Keep the existing transition canvas above the pause or death overlay.
+            hud.gameObject.SetActive(false);
         }
 
         private void Fired(bool overloaded)
         {
             Stage02Audio.Active?.PlayScream(player.transform.position + Vector3.up * 1.4f, overloaded);
             if (overloaded)
-                frame.Shake(.032f);
+                frame.Shake(AudioPreferences.ReducedFlashes ? .014f : .038f);
         }
 
         private void Hit(DamageHit hit)
@@ -178,13 +176,18 @@ namespace FamilyPortrait.Childhood
         }
 
         private void Step() => Stage02Audio.Active?.PlayStep(player.transform.position);
-        private void RoomCleared(Stage02Room room) => Stage02Audio.Active?.SetCombat(false);
+        private void RoomCleared(Stage02Room room)
+        {
+            projectiles?.Clear(hostileOnly: true);
+            Stage02Audio.Active?.SetCombat(false);
+        }
 
         private void Die(Health sender)
         {
             deathStarted = true;
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
+            projectiles?.Clear();
             Stage02Audio.Active?.PlayDeath(player.transform.position);
             Stage02Audio.Active?.SetCombat(false);
         }
@@ -205,7 +208,7 @@ namespace FamilyPortrait.Childhood
                 combat.Fired -= Fired;
             if (motor != null)
                 motor.Stepped -= Step;
-            if (Paused)
+            if (Paused || leaving)
             {
                 Time.timeScale = 1f;
                 AudioListener.pause = false;

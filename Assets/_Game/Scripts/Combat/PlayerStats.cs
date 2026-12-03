@@ -20,7 +20,7 @@ namespace FamilyPortrait.Combat
 
         public static PlayerStatValues Defaults => new PlayerStatValues
         {
-            MaxHealth = 6f, MoveSpeed = 5f, Damage = 3.5f, FireRate = 3f, ProjectileSpeed = 12f,
+            MaxHealth = 6f, MoveSpeed = 3.25f, Damage = 3.5f, FireRate = 2.2f, ProjectileSpeed = 10f,
             Range = 8f, Impulses = 1, Radius = .33f, Spread = 1.2f, Knockback = 3.1f, Invulnerability = .8f
         };
     }

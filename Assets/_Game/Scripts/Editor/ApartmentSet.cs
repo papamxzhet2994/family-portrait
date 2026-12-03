@@ -124,29 +124,30 @@ namespace FamilyPortrait.Editor
 
         private void Table(Transform room)
         {
-            Transform table = Group(room, "Birthday table", new Vector3(0.55f, 0f, 0.60f));
-            Box(table, "Solid walnut tabletop", 0, 0.85f, 0, 2.98f, 0.13f, 1.69f, art.Wood);
-            Box(table, "Table cloth", 0, 0.926f, 0, 2.86f, 0.025f, 1.57f, art.Cloth);
-            Box(table, "Cloth over front edge", 0, 0.84f, -0.836f, 2.80f, 0.18f, 0.02f, art.Cloth);
-            Box(table, "Printed table runner", 0, 0.943f, -0.015f, 2.83f, 0.012f, 0.52f, art.Burgundy);
+            Transform table = Group(room, "Birthday table", new Vector3(0.55f, 0f, 0.71f));
+            Box(table, "Solid walnut tabletop", 0, 0.748f, 0, 2.65f, 0.085f, 1.30f, art.Wood);
+            Box(table, "Table cloth", 0, 0.801f, 0, 2.55f, 0.025f, 1.20f, art.Cloth);
+            Box(table, "Cloth over front edge", 0, 0.743f, -0.643f, 2.50f, 0.13f, 0.018f, art.Cloth);
+            Box(table, "Printed table runner", 0, 0.818f, -0.015f, 2.52f, 0.012f, 0.42f, art.Burgundy);
             for (int x = -1; x <= 1; x += 2)
             for (int z = -1; z <= 1; z += 2)
-                Box(table, "Square tapered leg", x * 1.32f, 0.42f, z * 0.70f, 0.13f, 0.84f, 0.13f, art.Wood);
+                Box(table, "Square tapered leg", x * 1.17f, 0.365f, z * 0.53f, 0.105f, 0.73f, 0.105f, art.Wood);
 
             for (int i = 0; i < 3; i++)
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = -0.98f + i * 0.94f;
-                float z = side * 0.52f;
-                Model(table, "Chipped plate", art.Plate, art.Cream, new Vector3(x, 0.942f, z), new Vector3(0.185f, 0.048f, 0.185f));
-                Model(table, "Faceted glass", art.Tumbler, art.DullGlass, new Vector3(x + 0.25f, 0.942f, z - side * 0.12f), new Vector3(0.060f, 0.13f, 0.060f));
-                Box(table, "Cutlery handle", x - 0.23f, 0.955f, z, 0.022f, 0.014f, 0.16f, art.Aluminum);
-                Box(table, "Cutlery head", x - 0.23f, 0.956f, z + 0.065f, 0.043f, 0.009f, 0.068f, art.Aluminum);
-                Box(table, "Folded paper napkin", x + 0.29f, 0.950f, z + 0.13f, 0.14f, 0.012f, 0.12f, art.Paper)
+                float z = side * 0.38f;
+                Model(table, "Chipped plate", art.Plate, art.Cream, new Vector3(x, 0.817f, z), new Vector3(0.163f, 0.048f, 0.163f));
+                Model(table, "Faceted glass", art.Tumbler, art.DullGlass, new Vector3(x + 0.22f, 0.817f, z - side * 0.16f), new Vector3(0.055f, 0.115f, 0.055f));
+                Box(table, "Cutlery handle", x - 0.20f, 0.830f, z, 0.022f, 0.014f, 0.16f, art.Aluminum);
+                Box(table, "Cutlery head", x - 0.20f, 0.831f, z + 0.065f, 0.043f, 0.009f, 0.068f, art.Aluminum);
+                Box(table, "Folded paper napkin", x + 0.29f, 0.825f, z + 0.12f, 0.14f, 0.012f, 0.12f, art.Paper)
                     .localRotation = Quaternion.Euler(0, 33f * side, 0);
             }
 
-            Transform cake = Group(table, "Birthday cake and candles", new Vector3(0.30f, 0.96f, 0.04f));
+            Transform cake = Group(table, "Birthday cake and candles", new Vector3(0.34f, 0.835f, 0.04f));
+            cake.localScale = Vector3.one * .86f;
             Model(cake, "Cake stand", art.Plate, art.Cream, Vector3.zero, new Vector3(0.30f, 0.08f, 0.30f));
             Model(cake, "Layer cake", art.Cake, art.Frosting, new Vector3(0f, 0.043f, 0), new Vector3(0.245f, 0.16f, 0.245f));
             Model(cake, "Icing top", art.Cake, art.Cream, new Vector3(0f, 0.188f, 0), new Vector3(0.252f, 0.042f, 0.252f));
@@ -167,12 +168,13 @@ namespace FamilyPortrait.Editor
             }
             Point(cake, "Candle light", new Vector3(0.01f, 0.39f, -0.025f), "#FFAC5B", 0.25f, 1.38f);
 
-            Transform lamp = Group(table, "Old table lamp", new Vector3(-1.17f, 0.957f, 0.22f));
+            Transform lamp = Group(table, "Old table lamp", new Vector3(-1.04f, 0.832f, .12f));
+            lamp.localScale = Vector3.one * .74f;
             Model(lamp, "Bakelite lamp foot", art.Cake, art.Bakelite, Vector3.zero, new Vector3(0.139f, 0.043f, 0.139f));
             Segment(lamp, "Brass stem", new Vector3(0, 0.025f, 0), new Vector3(0, 0.56f, 0), 0.042f, art.Aluminum);
             Model(lamp, "Amber fabric shade", art.Shade, art.Lampshade, new Vector3(0, 0.38f, 0), new Vector3(0.28f, 0.27f, 0.28f));
-            Point(lamp, "Lamp key", new Vector3(0.0f, 0.35f, 0.0f), "#FFD09A", 3.1f, 5.1f, true);
-            Point(room, "Soft bounce above the table", new Vector3(0.55f, 2.52f, 0.39f), "#E5BC96", 1.02f, 4.6f);
+            Point(lamp, "Lamp key", new Vector3(0.0f, 0.35f, 0.0f), "#FFD09A", 1.38f, 2.25f);
+            Point(room, "Soft bounce above the table", new Vector3(0.55f, 2.52f, 0.39f), "#E5BC96", .49f, 4.6f);
         }
 
         private void Chair(Transform room, float x, float z, float rotation)

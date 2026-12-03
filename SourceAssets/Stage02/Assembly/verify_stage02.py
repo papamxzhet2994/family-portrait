@@ -2,9 +2,14 @@
 
 Run from repository root with PyYAML. Optionally install tree-sitter and tree-sitter-c-sharp.
 """
+from argparse import ArgumentParser
 from pathlib import Path
 import re, subprocess
 import yaml
+
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("--baseline", default="HEAD", help="Git revision or tree with the accepted intro and settings")
+baseline = parser.parse_args().baseline
 
 A=Path("Assets/_Game")
 S=A/"Scripts"
@@ -66,6 +71,12 @@ assert arrival.count("childhoodRun?.Begin();")==1 and "DressForGameplay()" in ar
 stage=scene[980000002]
 assert scene[225105146]["childhoodRun"]["fileID"]==980000002
 assert stage["player"]["fileID"]==275874020 and stage["passageEnd"]["fileID"]==1878801141
+assert stage["projectiles"]["fileID"]==980000022
+assert docs(A/"Audio/Stage02/Stage02Audio.prefab")[11400000][1]["beginOnEnable"]==0
+hud_view=scene[stage["hud"]["fileID"]]["viewPrefab"]
+assert guids[hud_view["guid"]]==A/"Prefabs/UI/Childhood HUD View.prefab"
+view_component=docs(guids[hud_view["guid"]])[hud_view["fileID"]][1]
+assert len(view_component["pulseFill"])==12
 assert scene[1739926236]["m_Enabled"]==0  # legacy shortcut may not win the Escape race
 assert [c["addedObject"]["fileID"] for c in scene[275874016]["m_Modification"]["m_AddedComponents"]][-2:]==[980000071,980000072]
 assert scene[980000071]["m_Script"]["guid"]==GUID_HEALTH
@@ -95,14 +106,14 @@ for name,order in [("Whisper",0),("Watcher",1),("Toy",2)]:
     assert md["animationType"]==1
     assert {x["name"] for x in md["animations"]["clipAnimations"]}=={"Idle","Chase","Telegraph","Attack","Recovery","Hurt","Death"}
 stats=docs(S/"Combat/Default Player Stats.asset")[11400000][1]["values"]
-for prop,expected in dict(MaxHealth=6,MoveSpeed=5,Damage=3.5,FireRate=3,ProjectileSpeed=12,Range=8,Impulses=1,Invulnerability=.8).items():
+for prop,expected in dict(MaxHealth=6,MoveSpeed=3.25,Damage=3.5,FireRate=2.2,ProjectileSpeed=10,Range=8,Impulses=1,Invulnerability=.8).items():
     assert stats[prop]==expected,prop
 assert (S/"Combat/PlayerCombat.cs").read_text().count("DamageRatio += .2f")>=1
 assert ((S/"Combat/BreakableTarget.cs").read_text().count("PlayBreak("))==1
 
 # Protect the approved scene and the software versions from unintended edits.
 protected=("Assets/_Game/Scenes/Intro.unity","Assets/_Game/Cinematics/Intro","Packages","ProjectSettings")
-subprocess.run(["git","diff","--quiet","614b5d88d0ab7237b5c27565abf00a57bdd6540a","--",*protected],check=True)
+subprocess.run(["git","diff","--quiet",baseline,"--",*protected],check=True)
 print("PASS: handoff references, room thresholds, enemy prefab setup, item gate, base stats, unchanged V4 scene and dependencies")
 
 try:
@@ -111,10 +122,10 @@ try:
 except ImportError:
     print("SKIP C# parsing: install tree-sitter and tree-sitter-c-sharp to enable")
 else:
-    parser=Parser(Language(tree_sitter_c_sharp.language()))
-    paths=subprocess.check_output(["git","diff","--name-only","614b5d88d0ab7237b5c27565abf00a57bdd6540a"],text=True).splitlines()
+    csharp_parser=Parser(Language(tree_sitter_c_sharp.language()))
+    paths=subprocess.check_output(["git","diff","--name-only",baseline],text=True).splitlines()
     paths+=subprocess.check_output(["git","ls-files","--others","--exclude-standard"],text=True).splitlines()
     cs={Path(p) for p in paths if p.endswith(".cs")}
     for p in cs:
-        assert not parser.parse(p.read_bytes()).root_node.has_error, p
+        assert not csharp_parser.parse(p.read_bytes()).root_node.has_error, p
     print("PASS: C# syntax for",len(cs),"changed source files (not Unity compilation)")

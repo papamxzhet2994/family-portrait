@@ -45,6 +45,7 @@ namespace FamilyPortrait.Audio
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
         private bool started, fighting, paused;
         private float fightMix, startMix;
+        private double firstBeat;
 
         private void Awake()
         {
@@ -85,12 +86,12 @@ namespace FamilyPortrait.Audio
             fightMix = startMix = 0f;
         }
 
-        public void Begin()
+        public void Begin(float musicDelay = 0f)
         {
             if (started || !isActiveAndEnabled)
                 return;
             started = true;
-            double firstBeat = AudioSettings.dspTime + .12;
+            firstBeat = AudioSettings.dspTime + Mathf.Max(.12f, musicDelay);
             Schedule(bed, safeMusic, firstBeat);
             Schedule(strings, combatStrings, firstBeat);
             Schedule(machinery, combatMachinery, firstBeat);
@@ -168,7 +169,7 @@ namespace FamilyPortrait.Audio
 
         private void Update()
         {
-            if (!started || paused)
+            if (!started || paused || AudioListener.pause || AudioSettings.dspTime < firstBeat)
                 return;
             float dt = Time.unscaledDeltaTime;
             startMix = Mathf.MoveTowards(startMix, 1f, 1.2f * dt);

@@ -66,13 +66,14 @@ namespace FamilyPortrait.Characters
                 !target.TryGetValue("RightFoot", out var rightFoot) || !target.TryGetValue("RightToeBase", out var rightToe))
                 return false;
 
-            // Both the reference shoes and face point along actor-local -Z.
+            // The authored actor faces along local -Z.
             var toe = transform.InverseTransformVector(leftToe.position - leftFoot.position + rightToe.position - rightFoot.position);
             toe.y = 0f;
             if (toe.sqrMagnitude < .00001f)
                 return false;
-            visual.transform.localRotation = Quaternion.FromToRotation(toe.normalized, Vector3.back) *
-                visual.transform.localRotation;
+            // Turning around must keep the rig upright even when its forward axis is exactly opposite.
+            float yaw = Vector3.SignedAngle(toe, Vector3.back, Vector3.up);
+            visual.transform.localRotation = Quaternion.AngleAxis(yaw, Vector3.up) * visual.transform.localRotation;
             var hip = transform.InverseTransformPoint((leftHip.position + rightHip.position) * .5f);
             if (hip.y < .5f || hip.y > 1.3f)
                 return false;

@@ -207,5 +207,4 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 3329
-  warningLine: {fileID: 0}
   overrideTuning: 0

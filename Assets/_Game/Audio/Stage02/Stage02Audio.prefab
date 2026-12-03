@@ -47,7 +47,7 @@ MonoBehaviour:
   musicOutput: {fileID: 6148370071848893034, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
   ambienceOutput: {fileID: -7832935572325200201, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
   effectsOutput: {fileID: 5598525776328698761, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
-  beginOnEnable: 1
+  beginOnEnable: 0
   voiceCount: 10
   crossfadeTime: 1.15
   safeMusic: {fileID: 8300000, guid: bdb120a2f1705660b1ff6fb887f90072, type: 3}

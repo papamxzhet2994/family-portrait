@@ -16,8 +16,8 @@ namespace FamilyPortrait.Environment
         [SerializeField, Min(.01f)] private float followTime = .21f;
         [SerializeField, Min(8f)] private float distance = 24f;
 
-        [SerializeField, Min(.01f)] private float roomTransitionTime = .37f;
-        [SerializeField, Min(.01f)] private float zoomTransitionTime = .32f;
+        [SerializeField, Min(.01f)] private float roomTransitionTime = .63f;
+        [SerializeField, Min(.01f)] private float zoomTransitionTime = .55f;
         [SerializeField, Range(.02f, .5f)] private float shakeSeconds = .19f;
         [SerializeField, Range(0f, .3f)] private float maxShake = .13f;
 

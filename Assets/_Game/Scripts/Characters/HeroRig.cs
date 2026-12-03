@@ -176,7 +176,7 @@ namespace FamilyPortrait.Characters
             else if (impulseAge >= 0f && !fallen)
             {
                 impulseAge += delta;
-                float progress = Mathf.Clamp01(impulseAge / .29f);
+                float progress = Mathf.Clamp01(impulseAge / .35f);
                 float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .20f, progress));
                 float recover = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, 1f, progress));
                 weight = rise * recover;

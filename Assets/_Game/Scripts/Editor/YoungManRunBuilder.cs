@@ -9,13 +9,13 @@ namespace FamilyPortrait.Editor
     internal static class YoungManRunBuilder
     {
         private const string AnimationFolder = InitialPrototypeBuilder.Root + "/Art/Animations/YoungMan/";
-        private const float Speed = 2.6f;
+        private const float Speed = 3.6f;
         private const float PlayerScale = 1.75f / 1.80f;
         private const int Frames = 86;
         private const float FrameRate = 120f;
         private const float CycleLength = Frames / FrameRate;
-        private const float Support = .39f;
-        private const float Landing = .332f;
+        private const float Support = .34f;
+        private const float Landing = .397f;
         private const float SoleClearance = .003f;
         private const float TravelPerCycle = Speed * CycleLength / PlayerScale;
 

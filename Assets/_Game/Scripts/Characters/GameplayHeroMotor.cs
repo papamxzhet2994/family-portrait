@@ -17,8 +17,13 @@ namespace FamilyPortrait.Characters
         [SerializeField] private bool allowVoice = true;
         [SerializeField, Min(0.1f)] private float walkSpeed = 1.25f;
         [SerializeField, Min(0.1f)] private float runSpeed = 2.60f;
+        [SerializeField, Min(0.1f)] private float runClipSpeed = 3.60f;
         [SerializeField, Min(0.1f)] private float acceleration = 18f;
         [SerializeField, Min(1f)] private float turnSpeed = 1060f;
+        [SerializeField, Min(1f)] private float travelTurnSpeed = 540f;
+
+        private const float CombatRunCycle = .7166667f;
+        private const float CombatRunRateLimit = 1.22f;
 
         private CharacterController controller;
         private PlayerCombat combat;
@@ -97,15 +102,16 @@ namespace FamilyPortrait.Characters
             Vector3 direction = right * input.x + forward * input.y;
             float maximumSpeed = combat != null ? combat.Stats.MoveSpeed : runSpeed;
             float targetSpeed = combat != null ? maximumSpeed : (sprint?.IsPressed() == true ? runSpeed : walkSpeed);
-            float response = combat != null ? Mathf.Max(acceleration, 32f) : acceleration;
-            velocity = control ? Vector3.MoveTowards(velocity, direction * targetSpeed, response * delta) : Vector3.zero;
-            Vector3 facingDirection = direction;
-            if (combat != null && combat.TryGetAim(out var aim))
+            velocity = control ? Vector3.MoveTowards(velocity, direction * targetSpeed, acceleration * delta) : Vector3.zero;
+            Vector3 facingDirection = combat != null ? velocity : direction;
+            bool aimingWeapon = combat != null && combat.IsAimingWeapon;
+            if (combat != null && (aimingWeapon || direction.sqrMagnitude < .015f) && combat.TryGetAim(out var aim))
                 facingDirection = aim;
             if (control && facingDirection.sqrMagnitude > 0.015f)
             {
                 Quaternion facing = Quaternion.LookRotation(facingDirection, Vector3.up);
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, turnSpeed * delta);
+                float rate = combat != null && !aimingWeapon ? travelTurnSpeed : turnSpeed;
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, rate * delta);
             }
 
             fallSpeed = controller.isGrounded ? -1.5f : Mathf.Max(-18f, fallSpeed - 23f * delta);
@@ -119,15 +125,12 @@ namespace FamilyPortrait.Characters
                 : 0.5f + 0.5f * Mathf.InverseLerp(walkSpeed, maximumSpeed, groundSpeed);
 
             gait = Mathf.MoveTowards(gait, targetGait, 6f * delta);
-            if (combat != null)
-            {
-                float authoredSpeed = gait > .5f
-                    ? Mathf.Lerp(walkSpeed, runSpeed, (gait - .5f) * 2f)
-                    : walkSpeed;
-                float tempo = groundSpeed < walkSpeed || !control
-                    ? 1f : Mathf.Clamp(groundSpeed / authoredSpeed, .75f, 2f);
-                playbackRate = Mathf.MoveTowards(playbackRate, tempo, 5f * delta);
-            }
+            float authoredSpeed = gait > .5f
+                ? Mathf.Lerp(walkSpeed, runClipSpeed, (gait - .5f) * 2f)
+                : walkSpeed;
+            float tempo = groundSpeed < walkSpeed || !control
+                ? 1f : Mathf.Clamp(groundSpeed / authoredSpeed, .68f, CombatRunRateLimit);
+            playbackRate = Mathf.MoveTowards(playbackRate, tempo, 5f * delta);
             hero?.SetGait(gait, playbackRate);
             if (control)
                 UpdateFootsteps(travel, groundSpeed, (contacts & CollisionFlags.Below) != 0, maximumSpeed);
@@ -147,7 +150,9 @@ namespace FamilyPortrait.Characters
                 return;
             }
 
-            float stride = Mathf.Lerp(0.61f, 0.93f, Mathf.InverseLerp(walkSpeed, maximumSpeed, speed));
+            // The authored run has two footfalls per cycle. Keep their cadence when the motor reaches top speed.
+            float runningStride = Mathf.Max(.61f, runClipSpeed * CombatRunCycle * .5f);
+            float stride = Mathf.Lerp(.61f, runningStride, Mathf.InverseLerp(walkSpeed, maximumSpeed, speed));
             stepPhase += distance / stride;
             if (stepPhase < 1f)
                 return;

@@ -1399,7 +1399,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
   m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
-  m_RequiresOpaqueTextureOption: 2
+  m_RequiresOpaqueTextureOption: 1
   m_CameraType: 0
   m_Cameras: []
   m_RendererIndex: -1
@@ -23346,6 +23346,7 @@ MonoBehaviour:
   extension: {fileID: 980001001}
   passageEnd: {fileID: 1878801141}
   stageAudio: {fileID: 980001014}
+  projectiles: {fileID: 980000022}
   musicDelay: 0.9
   deathDelay: 1.05
 --- !u!1 &980000010
@@ -23395,7 +23396,7 @@ MonoBehaviour:
   run: {fileID: 980000002}
   photograph: {fileID: 2800000, guid: 4b2468ea837e92e4b8b850521cd6aced, type: 3}
   debugView: 0
-  lettering: {fileID: 0}
+  viewPrefab: {fileID: 7155069293288768073, guid: ebfd313e78f8bc24c934c4bbe81b1b63, type: 3}
 --- !u!1 &980000020
 GameObject:
   m_ObjectHideFlags: 0
@@ -23440,7 +23441,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3801110c8b7b490fab02b5a24ed82003, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Combat.ProjectilePool
-  ribbonMaterial: {fileID: 2100000, guid: 95b32eb6bd8592247ae6920c5fdc1c82, type: 2}
+  ribbonMaterial: {fileID: 2100000, guid: 641f68256a3e4fd3ba7af0418b6a2350, type: 2}
   blockingMask:
     serializedVersion: 2
     m_Bits: 1281

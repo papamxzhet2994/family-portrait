@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Combat.PlayerStats
   values:
     MaxHealth: 6
-    MoveSpeed: 5
+    MoveSpeed: 3.25
     Damage: 3.5
-    FireRate: 3
-    ProjectileSpeed: 12
+    FireRate: 2.2
+    ProjectileSpeed: 10
     Range: 8
     Impulses: 1
     Radius: 0.33

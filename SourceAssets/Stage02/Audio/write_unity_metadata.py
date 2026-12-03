@@ -116,7 +116,7 @@ text += f"""  m_Script: {{fileID: 11500000, guid: {SCRIPT}, type: 3}}
   musicOutput: {group(6148370071848893034)}
   ambienceOutput: {group(-7832935572325200201)}
   effectsOutput: {group(5598525776328698761)}
-  beginOnEnable: 1
+  beginOnEnable: 0
   voiceCount: 10
   crossfadeTime: 1.15
   safeMusic: {clip("Safe Guitar")}

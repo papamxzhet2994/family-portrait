@@ -98,25 +98,35 @@ namespace FamilyPortrait.Editor
 
         public static void Dialogue(IntroTimelineAuthoring edit, IntroDialogueView view)
         {
-            const string path = IntroSequenceBuilder.AssetFolder + "/Dialogue.ru-RU.json";
-            var source = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
-            if (source == null)
-                throw new System.InvalidOperationException($"Missing intro dialogue: {path}");
-
-            var sheet = JsonUtility.FromJson<DialogueSheet>(source.text);
             edit.Section("Речь и субтитры");
             var track = edit.Track<IntroDialogueTrack>("Русские реплики", view);
-            foreach (DialogueCue cue in sheet.lines)
+            foreach (DialogueCue cue in LoadDialogue())
             {
                 var clip = track.CreateClip<IntroDialogueClip>();
                 Place(clip, cue.id + " · " + cue.speaker, cue.from, cue.from + cue.duration);
                 var line = (IntroDialogueClip)clip.asset;
-                line.id = cue.id;
-                line.speaker = cue.speaker;
-                line.russian = cue.words;
-                line.voice = IntroAudioStage.Voice(cue.id) ??
-                    throw new System.InvalidOperationException($"Missing V4 narration: {cue.id}");
+                BindVoice(line, cue);
             }
+        }
+
+        internal static DialogueCue[] LoadDialogue()
+        {
+            const string path = IntroSequenceBuilder.AssetFolder + "/Dialogue.ru-RU.json";
+            var source = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
+            if (source == null)
+                throw new System.InvalidOperationException($"Missing intro dialogue: {path}");
+            return JsonUtility.FromJson<DialogueSheet>(source.text).lines;
+        }
+
+        internal static void BindVoice(IntroDialogueClip line, DialogueCue cue)
+        {
+            line.id = cue.id;
+            line.speaker = cue.speaker;
+            line.russian = cue.words;
+            line.voice = IntroAudioStage.Voice(cue.id) ??
+                throw new System.InvalidOperationException($"Missing V4 narration: {cue.id}");
+            line.voiceGain = cue.gain;
+            line.lowPassHz = cue.lowPassHz;
         }
 
         [System.Serializable]
@@ -126,13 +136,15 @@ namespace FamilyPortrait.Editor
         }
 
         [System.Serializable]
-        private sealed class DialogueCue
+        internal sealed class DialogueCue
         {
             public double from = 0;
             public double duration = 0;
             public string id = "";
             public string speaker = "";
             public string words = "";
+            public float gain = 1f;
+            public float lowPassHz;
         }
     }
 }

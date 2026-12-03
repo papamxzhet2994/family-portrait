@@ -20,6 +20,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private GameObject reward;
 
         public string Title => title;
+        public bool HasCombat => enemies.Length > 0;
         public float CameraPadding => cameraPadding;
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
         public Progress State { get; private set; }

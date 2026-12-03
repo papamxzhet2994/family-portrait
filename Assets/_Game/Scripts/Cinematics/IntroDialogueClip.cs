@@ -10,6 +10,8 @@ namespace FamilyPortrait.Cinematics
         public string speaker;
         [TextArea] public string russian;
         public AudioClip voice;
+        [Range(0f, 1f)] public float voiceGain = 1f;
+        [Min(0f)] public float lowPassHz;
 
         public ClipCaps clipCaps => ClipCaps.None;
 

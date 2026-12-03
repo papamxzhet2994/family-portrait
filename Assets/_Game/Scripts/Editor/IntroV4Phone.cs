@@ -26,7 +26,7 @@ namespace FamilyPortrait.Editor
                     TextAnchor.MiddleCenter);
                 edit.Show(digit.gameObject, "Таймер · " + digits[i], (32.65 + i, 33.65 + i));
             }
-            Box(familyPhone, "Small stand", 0, -.093f, .025f, .083f, .032f, .075f, art.Charcoal);
+            Box(familyPhone, "Small stand", 0, -.154f, .025f, .083f, .154f, .075f, art.Charcoal);
             edit.Show(familyPhone.gameObject, "Телефон Елены", (25, IntroV4.Photo), (37.25, 38.5));
 
             Transform chatPhone = Phone(bedroomActor, "Adam's messages", ChatPosition,

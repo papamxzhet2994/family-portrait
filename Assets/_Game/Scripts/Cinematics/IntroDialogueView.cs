@@ -10,8 +10,15 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private CanvasGroup panel;
         [SerializeField] private Text caption;
         [SerializeField] private AudioSource voice;
+        [SerializeField] private AudioLowPassFilter voiceFilter;
         private IntroDialogueClip current;
         private bool speaking;
+        private float originalVolume;
+
+        private void Awake()
+        {
+            originalVolume = voice.volume;
+        }
 
         public void GatherPreview(IPropertyCollector properties)
         {
@@ -30,6 +37,13 @@ namespace FamilyPortrait.Cinematics
                     voice.Stop();
                     if (playVoice)
                     {
+                        if (voiceFilter != null)
+                        {
+                            voiceFilter.enabled = line.lowPassHz > 0f;
+                            if (voiceFilter.enabled)
+                                voiceFilter.cutoffFrequency = line.lowPassHz;
+                        }
+                        voice.volume = originalVolume * line.voiceGain;
                         voice.clip = line.voice;
                         voice.time = elapsed;
                         voice.Play();

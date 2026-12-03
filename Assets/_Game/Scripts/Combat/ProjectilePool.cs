@@ -9,21 +9,35 @@ namespace FamilyPortrait.Combat
         [SerializeField] private Material ribbonMaterial;
         [SerializeField] private LayerMask blockingMask = ~0;
         [SerializeField, Range(12, 96)] private int capacity = 40;
+        [SerializeField] private Color pickupGlowColor = new(1f, .43f, .19f);
+        [SerializeField, Min(0f)] private float pickupGlowIntensity = 4.6f;
 
         private CombatProjectile[] projectiles;
         private Material temporaryMaterial;
+        private Light pickupGlow;
         private int cursor;
 
         private void Awake()
         {
             if (ribbonMaterial == null)
             {
-                Shader shader = Shader.Find("FamilyPortrait/ScreamRibbon");
+                Shader shader = Shader.Find("FamilyPortrait/CombatPressure");
                 if (shader != null)
                 {
                     temporaryMaterial = new Material(shader) { name = "Pooled pressure ribbon" };
                     ribbonMaterial = temporaryMaterial;
                 }
+            }
+
+            if (pickupGlowIntensity > 0f)
+            {
+                pickupGlow = new GameObject("Pickup glow").AddComponent<Light>();
+                pickupGlow.enabled = false;
+                pickupGlow.transform.SetParent(transform, false);
+                pickupGlow.type = LightType.Point;
+                pickupGlow.color = pickupGlowColor;
+                pickupGlow.range = 4.1f;
+                pickupGlow.shadows = LightShadows.None;
             }
 
             projectiles = new CombatProjectile[Mathf.Clamp(capacity, 12, 96)];
@@ -59,12 +73,20 @@ namespace FamilyPortrait.Combat
                     .18f, knockback, true, false, blockingMask);
         }
 
-        public void Clear()
+        public void PlayPickupSurge(Vector3 position)
+        {
+            var slot = Rent();
+            if (slot != null)
+                slot.Surge(position, pickupGlow, pickupGlowIntensity);
+        }
+
+        public void Clear(bool hostileOnly = false)
         {
             if (projectiles == null)
                 return;
             foreach (var projectile in projectiles)
-                projectile.gameObject.SetActive(false);
+                if (!hostileOnly || projectile.IsHostile)
+                    projectile.gameObject.SetActive(false);
         }
 
         private CombatProjectile Rent()

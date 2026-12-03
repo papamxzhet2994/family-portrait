@@ -64,12 +64,13 @@ namespace FamilyPortrait.Editor
             entries.Insert(intro + 1, new EditorBuildSettingsScene(ArrivalScene, true));
             EditorBuildSettings.globalScenes = entries.ToArray();
             AssetDatabase.SaveAssets();
-            if (AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath).fixedDuration > IntroV4.Duration)
+            if (AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath).fixedDuration >= Runtime - .01)
             {
                 IntroApartmentContinuity.Apply();
                 IntroDeskShift.Apply();
                 IntroV4.Apply();
             }
+            IntroV4VoiceTiming.Apply();
         }
 
         internal static void ApplyMotion()
@@ -78,7 +79,7 @@ namespace FamilyPortrait.Editor
             var roots = scene.GetRootGameObjects();
             var director = roots.Select(root => root.GetComponent<PlayableDirector>()).Single(item => item != null);
             var asset = (TimelineAsset)director.playableAsset;
-            if (asset.fixedDuration <= IntroV4.Duration)
+            if (asset.fixedDuration < Runtime - .01)
                 return;
             var apartment = roots.Single(root => root.name == "Apartment · connected sets").transform;
             Transform dining = apartment.Cast<Transform>().Single(item => item.Find("Birthday table") != null);
@@ -138,8 +139,9 @@ namespace FamilyPortrait.Editor
             var look = Group(apartment, "Apartment look").gameObject.AddComponent<Volume>();
             look.isGlobal = true;
             look.sharedProfile = art.Profile("Opening Apartment Look", .17f, .21f);
-            var light = Point(set.Dining, "Faces · warm bounce", new Vector3(.51f, 1.94f, -.72f), "#FFDBBD", 2.4f, 5.4f);
-            Point(set.Dining, "Portrait · side bounce", new Vector3(-1.75f, 2.20f, 1.28f), "#FDD4AC", 1.5f, 4.7f);
+            var light = Point(set.Dining, "Faces · warm bounce", Vector3.zero, "#FFE5CB", 5.04f, 7f);
+            IntroPublicRooms.AimDiningKey(light);
+            Point(set.Dining, "Portrait · side bounce", new Vector3(-1.75f, 2.20f, 1.28f), "#C2C9DF", .76f, 4.7f);
             var bedLight = Point(set.Bedroom, "Bedroom · reflected lamp", new Vector3(11.45f, 1.91f, .76f), "#D7A77B", 2.45f, 4.9f);
 
             RectTransform canvas = ui.CanvasFor("Opening · subtitles and controls");
@@ -186,7 +188,7 @@ namespace FamilyPortrait.Editor
             edit.DriveChild(set.DoorHandle, "Высота дверной ручки", (plan, path) =>
                 plan.Positions(path, (0, normalHandle), (129.94, normalHandle), (130, raisedHandle), (Runtime, raisedHandle)));
             edit.Drive(light.transform, "Тёплый свет застолья", plan =>
-                plan.Float("", typeof(Light), "m_Intensity", (0, 2.4f), (26, 2.4f), (64, 1.7f), (78, 2.4f), (89, 1.6f), (Runtime, 1.6f)));
+                plan.Float("", typeof(Light), "m_Intensity", (0, 5.04f), (26, 5.04f), (64, 3.57f), (78, 5.04f), (89, 3.36f), (Runtime, 3.36f)));
             edit.Drive(bedLight.transform, "Свет спальни", plan =>
                 plan.Float("", typeof(Light), "m_Intensity", (0, 2.45f), (113, 2.45f), (128, 1.72f), (Runtime, .83f)));
 

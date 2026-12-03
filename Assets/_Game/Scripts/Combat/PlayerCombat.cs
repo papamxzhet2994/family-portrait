@@ -23,12 +23,13 @@ namespace FamilyPortrait.Combat
         private StatModifiers permanent, temporary;
         private Vector3 aim;
         private bool hasAim, shotPending;
-        private float canFireAt;
+        private float canFireAt, releaseAt, aimPoseUntil;
 
         public Health Health => health != null ? health : GetComponent<Health>();
         public PlayerStatValues Stats => temporary.Apply(permanent.Apply(stats != null ? stats.Values : PlayerStatValues.Defaults));
         public bool Overloaded { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
+        public bool IsAimingWeapon => CanControl && (shotPending || fire?.IsPressed() == true || Time.time < aimPoseUntil);
         public string DebugText
         {
             get
@@ -81,7 +82,10 @@ namespace FamilyPortrait.Combat
         {
             allowControl = value;
             if (!value)
+            {
                 shotPending = false;
+                aimPoseUntil = 0f;
+            }
         }
 
         public void ConfigureStage(ProjectilePool pool, Camera view)
@@ -122,21 +126,29 @@ namespace FamilyPortrait.Combat
             UpdateAim();
             if (projectilePool == null)
                 projectilePool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
-            if (projectilePool == null || !fire.IsPressed() || Time.time < canFireAt)
+            if (projectilePool == null || shotPending || !fire.IsPressed())
                 return;
 
-            canFireAt = Time.time + 1f / Stats.FireRate;
+            float interval = 1f / Stats.FireRate;
+            float turn = hasAim ? Vector3.Angle(transform.forward, aim) : 0f;
+            float breath = Mathf.Lerp(.048f, .13f, Mathf.InverseLerp(30f, 150f, turn));
+            breath = Mathf.Min(breath, interval * .5f);
+            if (Time.time + breath < canFireAt)
+                return;
+
+            releaseAt = Mathf.Max(canFireAt, Time.time + breath);
             shotPending = true;
             hero?.PlayImpulse();
         }
 
         private void LateUpdate()
         {
-            if (!shotPending)
+            if (!shotPending || Time.time < releaseAt)
                 return;
             shotPending = false;
             if (!CanControl || projectilePool == null)
                 return;
+            aimPoseUntil = Time.time + .12f;
 
             Vector3 direct = hasAim ? aim : transform.forward;
             Vector3 origin = transform.position + Vector3.up * 1.43f;
@@ -144,6 +156,7 @@ namespace FamilyPortrait.Combat
                 origin = mouth.position;
 
             PlayerStatValues values = Stats;
+            canFireAt = Time.time + 1f / values.FireRate;
             for (int i = 0; i < values.Impulses; i++)
             {
                 float offset = values.Impulses > 1

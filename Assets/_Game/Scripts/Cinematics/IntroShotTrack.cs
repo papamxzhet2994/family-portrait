@@ -37,9 +37,10 @@ namespace FamilyPortrait.Cinematics
                         return;
 
                     float elapsed = (float)input.GetTime();
-                    float progress = Mathf.SmoothStep(0f, 1f, (float)(elapsed / input.GetDuration()));
+                    float travel = Mathf.Max(.05f, (float)input.GetDuration() - (shot.Gameplay ? .32f : 0f));
+                    float progress = Mathf.SmoothStep(0f, 1f, elapsed / travel);
                     float flash = shot.Photo ? 1f - Mathf.SmoothStep(0f, 1f, elapsed / .42f) : 0f;
-                    picture.Apply(shot.Start, shot.End, progress, shot.Lens, shot.Childhood, shot.Gameplay, shot.Photo, flash);
+                    picture.Apply(shot, progress, flash);
                     return;
                 }
             }
