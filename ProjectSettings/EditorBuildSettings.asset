@@ -12,6 +12,9 @@ EditorBuildSettings:
     path: Assets/_Game/Scenes/Intro.unity
     guid: c04f3da246016934a89b8e646e6a812b
   - enabled: 1
+    path: Assets/_Game/Scenes/Childhood.unity
+    guid: b4dbd5b8fbe5bd646b6c3418805f1a00
+  - enabled: 1
     path: Assets/_Game/Scenes/GameplayPrototype.unity
     guid: a3e047152cfc9954681b1580fa89c92a
   - enabled: 0

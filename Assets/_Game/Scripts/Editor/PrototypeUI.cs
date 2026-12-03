@@ -150,13 +150,16 @@ namespace FamilyPortrait.Editor
             return slider;
         }
 
-        public Toggle FullScreen(RectTransform parent, float y, out Text state)
+        public Toggle FullScreen(RectTransform parent, float y, out Text state) =>
+            SettingsToggle(parent, "Полноэкранный режим", y, out state);
+
+        public Toggle SettingsToggle(RectTransform parent, string text, float y, out Text state)
         {
-            RectTransform row = Region(parent, "Полноэкранный режим", new Vector2(0, 0.5f),
+            RectTransform row = Region(parent, text, new Vector2(0, 0.5f),
                 new Vector2(0, y), new Vector2(330, 48));
             Image background = Image(row, Ink);
             var title = Region(row, "Label", new Vector2(0, 0.5f), new Vector2(17, 0), new Vector2(254, 44));
-            Label(title, "Полноэкранный режим", 20, WarmPaper, TextAnchor.MiddleLeft);
+            Label(title, text, 20, WarmPaper, TextAnchor.MiddleLeft);
             var indicator = Region(row, "State", new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(64, 42));
             state = Label(indicator, "ВЫКЛ", 16, Rust, TextAnchor.MiddleRight, FontStyle.Bold);
             Toggle toggle = row.gameObject.AddComponent<Toggle>();

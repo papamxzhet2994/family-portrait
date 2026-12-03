@@ -22,7 +22,7 @@ namespace FamilyPortrait.Editor
         public const string MenuScene = Root + "/Scenes/MainMenu.unity";
         public const string IntroScene = Root + "/Scenes/Intro.unity";
         public const string PrototypeScene = Root + "/Scenes/GameplayPrototype.unity";
-        private static readonly string[] ScenePaths = { MenuScene, IntroScene, PrototypeScene };
+        private static readonly string[] ScenePaths = { MenuScene, IntroScene, IntroSequenceBuilder.ArrivalScene, PrototypeScene };
 
         [MenuItem("Family Portrait/Setup/Build Initial Prototype")]
         private static void BuildFromMenu()
@@ -76,10 +76,10 @@ namespace FamilyPortrait.Editor
                     scene.enabled = false;
             }
 
-            var buildScenes = ScenePaths.Select(path => new EditorBuildSettingsScene(path, true));
+            var buildScenes = ScenePaths.Where(File.Exists).Select(path => new EditorBuildSettingsScene(path, true));
             EditorBuildSettings.globalScenes = buildScenes.Concat(current).ToArray();
             AssetDatabase.SaveAssets();
-            Debug.Log("Family Portrait: three prototype scenes registered in the global Build Profiles scene list.");
+            Debug.Log("Family Portrait: gameplay scenes registered in the global Build Profiles scene list.");
         }
 
         private static void CreateScene(string path, Action populate)
@@ -203,6 +203,10 @@ namespace FamilyPortrait.Editor
             var route = canvas.gameObject.AddComponent<PrototypeReturn>();
             Configure(route, ("transition", transition), ("menuScene", MenuScene));
             UnityEventTools.AddPersistentListener(back.onClick, route.ReturnToMenu);
+
+            var playableHero = AssetDatabase.LoadAssetAtPath<GameObject>(GameplayHeroBuilder.PrefabPath);
+            if (playableHero != null)
+                GameplayHeroBuilder.Install(playableHero, room.gameObject.scene);
         }
 
         public static Camera CameraFor(string name, Vector3 position, Vector3 target, float fov)

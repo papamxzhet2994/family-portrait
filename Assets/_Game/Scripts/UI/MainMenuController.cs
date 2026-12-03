@@ -24,6 +24,8 @@ namespace FamilyPortrait.UI
         [SerializeField] private Slider effects;
         [SerializeField] private Toggle fullScreen;
         [SerializeField] private Text fullScreenText;
+        [SerializeField] private Toggle reducedFlashes;
+        [SerializeField] private Text reducedFlashesText;
 
         private GameObject currentPanel;
 
@@ -34,6 +36,12 @@ namespace FamilyPortrait.UI
             effects.SetValueWithoutNotify(settings.Effects);
             fullScreen.SetIsOnWithoutNotify(settings.FullScreen);
             SetFullScreenText(settings.FullScreen);
+            if (reducedFlashes != null)
+            {
+                bool enabled = Audio.AudioPreferences.ReducedFlashes;
+                reducedFlashes.SetIsOnWithoutNotify(enabled);
+                reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
+            }
             Show(home, firstHomeControl);
         }
 
@@ -65,6 +73,12 @@ namespace FamilyPortrait.UI
         {
             settings.SetFullScreen(enabled);
             SetFullScreenText(enabled);
+        }
+
+        public void ReducedFlashesChanged(bool enabled)
+        {
+            settings.SetReducedFlashes(enabled);
+            reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
         }
 
         public void Quit()

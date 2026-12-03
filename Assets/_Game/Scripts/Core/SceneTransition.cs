@@ -10,19 +10,21 @@ namespace FamilyPortrait.Core
         [SerializeField] private CanvasGroup curtain;
         [SerializeField, Min(0.01f)] private float entrySeconds = 0.65f;
         [SerializeField, Min(0.01f)] private float exitSeconds = 0.85f;
+        [SerializeField] private bool startRevealed;
 
         private Coroutine entry;
         private bool leaving;
 
         private void Awake()
         {
-            curtain.alpha = 1f;
-            curtain.blocksRaycasts = true;
+            curtain.alpha = startRevealed ? 0f : 1f;
+            curtain.blocksRaycasts = !startRevealed;
         }
 
         private void Start()
         {
-            entry = StartCoroutine(Reveal());
+            if (!startRevealed)
+                entry = StartCoroutine(Reveal());
         }
 
         public bool Load(string scenePath)

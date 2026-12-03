@@ -8,6 +8,7 @@ namespace FamilyPortrait.Interaction
     {
         [SerializeField] private SceneTransition transition;
         [SerializeField] private string menuScene;
+        [SerializeField] private Behaviour playerControl;
 
         private void Update()
         {
@@ -16,6 +17,10 @@ namespace FamilyPortrait.Interaction
                 ReturnToMenu();
         }
 
-        public void ReturnToMenu() => transition.Load(menuScene);
+        public void ReturnToMenu()
+        {
+            if (transition.Load(menuScene) && playerControl != null)
+                playerControl.enabled = false;
+        }
     }
 }

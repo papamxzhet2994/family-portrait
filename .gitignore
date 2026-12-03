@@ -23,3 +23,8 @@
 *.VC.db
 *.DotSettings.user
 sysinfo.txt
+
+# Blender and Python local files
+*.blend1
+__pycache__/
+*.py[cod]

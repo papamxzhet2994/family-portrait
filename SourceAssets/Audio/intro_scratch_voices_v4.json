@@ -1,0 +1,32 @@
+{
+  "speakers": {
+    "elena": "ru_albina",
+    "viktor": "ru_alexandr",
+    "adam": "ru_roman",
+    "sonya": "ru_saida",
+    "child": "ru_karina"
+  },
+  "lines": [
+    {"id": "table.headphones", "speaker": "elena", "text": "Ад+ам, сним+и на+ушники. С+оня специ+ально при+ехала.", "seconds": 2.95},
+    {"id": "table.plans", "speaker": "viktor", "text": "Н+у чт+о, дв+адцать л+ет уж+е. Реш+ил, ч+ем д+альше заним+аться?", "seconds": 3.40},
+    {"id": "table.try", "speaker": "adam", "text": "Я хот+ел попр+обовать...", "seconds": 1.50, "mix": "hesitation"},
+    {"id": "table.comparison", "speaker": "elena", "text": "В+от С+оня в твоём в+озрасте уж+е раб+отала.", "seconds": 2.90},
+    {"id": "table.sister", "speaker": "sonya", "text": "М+ам, н+у зач+ем оп+ять?", "seconds": 1.65},
+    {"id": "table.reply", "speaker": "elena", "text": "А чт+о я не т+ак сказ+ала?", "seconds": 2.25},
+    {"id": "table.walk", "speaker": "sonya", "text": "Х+очешь, пот+ом прогуля+емся?", "seconds": 2.55},
+    {"id": "table.why", "speaker": "adam", "text": "Зач+ем при+ехала вообщ+е?", "seconds": 2.25},
+    {"id": "photo.invite", "speaker": "elena", "text": "Дав+айте сфотограф+ируемся. Когд+а ещё вс+е вм+есте соберёмся?", "seconds": 3.35},
+    {"id": "photo.refuse", "speaker": "adam", "text": "Я не хоч+у.", "seconds": 1.15, "mix": "hesitation"},
+    {"id": "photo.stop", "speaker": "viktor", "text": "Не начин+ай.", "seconds": 1.25},
+    {"id": "photo.smile", "speaker": "elena", "text": "Н+у улыбн+ись. Х+оть одн+а норм+альная фотогр+афия б+удет.", "seconds": 2.35},
+    {"id": "photo.child", "speaker": "elena", "text": "Р+аньше норм+альным ребёнком б+ыл.", "seconds": 1.75},
+    {"id": "room.echo_comparison", "speaker": "elena", "text": "В+от С+оня в твоём в+озрасте...", "seconds": 2.55, "mix": "echoes"},
+    {"id": "room.echo_stop", "take": "photo.stop", "seconds": 1.10, "mix": "muffled"},
+    {"id": "room.child", "speaker": "child", "text": "Не уход+и.", "seconds": 1.10, "mix": "child"},
+    {"id": "door.open", "speaker": "elena", "text": "Ад+ам, откр+ой.", "seconds": 1.50, "mix": "door"},
+    {"id": "door.talking", "speaker": "elena", "text": "Я с тоб+ой разгов+ариваю.", "seconds": 1.95, "mix": "hall"},
+    {"id": "door.leave", "speaker": "adam", "text": "Ост+авь мен+я.", "seconds": 1.45},
+    {"id": "door.order", "speaker": "elena", "text": "Откр+ой дв+ерь!", "seconds": 1.45, "mix": "order"},
+    {"id": "door.scream", "speaker": "adam", "text": "Заткн+ись!", "seconds": 1.10, "mix": "shout"}
+  ]
+}

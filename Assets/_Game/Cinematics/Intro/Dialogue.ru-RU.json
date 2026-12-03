@@ -1,0 +1,25 @@
+{
+  "lines": [
+    {"from": 2.1, "duration": 2.95, "id": "table.headphones", "speaker": "Елена", "words": "Адам, сними наушники. Соня специально приехала."},
+    {"from": 5.15, "duration": 3.4, "id": "table.plans", "speaker": "Виктор", "words": "Ну что, двадцать лет уже. Решил, чем дальше заниматься?"},
+    {"from": 8.65, "duration": 1.5, "id": "table.try", "speaker": "Адам", "words": "Я хотел попробовать..."},
+    {"from": 10.25, "duration": 2.9, "id": "table.comparison", "speaker": "Елена", "words": "Вот Соня в твоём возрасте уже работала."},
+    {"from": 13.25, "duration": 1.65, "id": "table.sister", "speaker": "Соня", "words": "Мам, ну зачем опять?"},
+    {"from": 15, "duration": 2.25, "id": "table.reply", "speaker": "Елена", "words": "А что я не так сказала?"},
+    {"from": 17.45, "duration": 2.55, "id": "table.walk", "speaker": "Соня", "words": "Хочешь, потом прогуляемся?"},
+    {"from": 20.25, "duration": 2.25, "id": "table.why", "speaker": "Адам", "words": "Зачем приехала вообще?"},
+    {"from": 25, "duration": 3.35, "id": "photo.invite", "speaker": "Елена", "words": "Давайте сфотографируемся. Когда ещё все вместе соберёмся?"},
+    {"from": 28.45, "duration": 1.15, "id": "photo.refuse", "speaker": "Адам", "words": "Я не хочу."},
+    {"from": 29.7, "duration": 1.25, "id": "photo.stop", "speaker": "Виктор", "words": "Не начинай."},
+    {"from": 33.25, "duration": 2.35, "id": "photo.smile", "speaker": "Елена", "words": "Ну улыбнись. Хоть одна нормальная фотография будет."},
+    {"from": 37.9, "duration": 1.75, "id": "photo.child", "speaker": "Елена", "words": "Раньше нормальным ребёнком был."},
+    {"from": 53.15, "duration": 2.55, "id": "room.echo_comparison", "speaker": "Елена", "words": "Вот Соня в твоём возрасте..."},
+    {"from": 55.8, "duration": 1.1, "id": "room.echo_stop", "speaker": "Виктор", "words": "Не начинай."},
+    {"from": 57, "duration": 1.1, "id": "room.child", "speaker": "Детский голос", "words": "Не уходи."},
+    {"from": 62.65, "duration": 1.5, "id": "door.open", "speaker": "Елена", "words": "Адам, открой."},
+    {"from": 65.05, "duration": 1.95, "id": "door.talking", "speaker": "Елена", "words": "Я с тобой разговариваю."},
+    {"from": 67.45, "duration": 1.45, "id": "door.leave", "speaker": "Адам", "words": "Оставь меня."},
+    {"from": 69.1, "duration": 1.45, "id": "door.order", "speaker": "Елена", "words": "Открой дверь!"},
+    {"from": 70.65, "duration": 1.1, "id": "door.scream", "speaker": "Адам", "words": "ЗАТКНИСЬ!"}
+  ]
+}

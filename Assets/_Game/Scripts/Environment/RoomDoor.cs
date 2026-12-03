@@ -1,0 +1,81 @@
+using UnityEngine;
+
+namespace FamilyPortrait.Environment
+{
+    public enum DoorState { Closed, Open, Blocked }
+
+    [DisallowMultipleComponent]
+    public sealed class RoomDoor : MonoBehaviour
+    {
+        [SerializeField] private BoxCollider leaf;
+        [SerializeField] private GameObject lockIndicator;
+        [SerializeField] private DoorState state;
+        [SerializeField, Range(90f, 115f)] private float swingAngle = 102f;
+        [SerializeField, Min(1f)] private float degreesPerSecond = 170f;
+        [SerializeField] private AudioSource hingeSound;
+
+        private readonly Collider[] sweep = new Collider[16];
+        private float angle;
+
+        public DoorState State => state;
+
+        private void Awake() => SetPose(state == DoorState.Open ? swingAngle : 0f);
+
+        public void SetState(DoorState next)
+        {
+            if (next == state)
+                return;
+
+            if (hingeSound != null && (state == DoorState.Open || next == DoorState.Open))
+                hingeSound.Play();
+
+            state = next;
+            UpdateLock();
+        }
+
+        private void Update()
+        {
+            float target = state == DoorState.Open ? swingAngle : 0f;
+            if (angle == target)
+                return;
+
+            float next = Mathf.MoveTowards(angle, target, degreesPerSecond * Time.deltaTime);
+            int steps = Mathf.CeilToInt(Mathf.Abs(next - angle) / 5f);
+            for (int step = steps; step > 0; step--)
+            {
+                float test = Mathf.Lerp(angle, next, 1f / step);
+                if (OverlapsPlayer(test))
+                    return;
+                SetPose(test);
+            }
+        }
+
+        private bool OverlapsPlayer(float testAngle)
+        {
+            Transform hinge = leaf.transform;
+            Quaternion orientation = hinge.parent.rotation * Quaternion.Euler(0f, testAngle, 0f);
+            Vector3 center = hinge.position + orientation * Vector3.Scale(leaf.center, hinge.lossyScale);
+            Vector3 extents = Vector3.Scale(leaf.size, hinge.lossyScale) * .5f;
+            int count = Physics.OverlapBoxNonAlloc(center, extents, sweep, orientation, ~0,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (sweep[i] is CharacterController)
+                    return true;
+            return false;
+        }
+
+        private void SetPose(float value)
+        {
+            angle = value;
+            leaf.transform.localRotation = Quaternion.Euler(0, angle, 0);
+            UpdateLock();
+        }
+
+        private void UpdateLock()
+        {
+            bool show = state == DoorState.Blocked && angle <= 0.1f;
+            if (lockIndicator.activeSelf != show)
+                lockIndicator.SetActive(show);
+        }
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "speakers": {
+    "mother": "ru_albina",
+    "father": "ru_alexandr",
+    "aunt": "ru_ekaterina",
+    "uncle": "ru_marat",
+    "hero": "ru_roman"
+  },
+  "lines": [
+    {"id": "table.plates", "speaker": "aunt", "text": "Т+ам ещё тар+елки +есть?", "seconds": 2.50},
+    {"id": "table.plans", "speaker": "uncle", "text": "Н+у чт+о, определ+ился уж+е, ч+ем д+альше заним+аться?", "seconds": 3.20},
+    {"id": "table.try", "speaker": "hero", "text": "Я д+умал...", "seconds": 1.30, "mix": "hesitation"},
+    {"id": "table.answer", "speaker": "mother", "text": "+Он пок+а см+отрит. Полож+ить теб+е ещё?", "seconds": 2.80},
+    {"id": "table.work", "speaker": "uncle", "text": "Я в твоём в+озрасте уж+е раб+отал.", "seconds": 2.50},
+    {"id": "table.tea", "speaker": "father", "text": "Ком+у ч+ай нал+ить?", "seconds": 2.20},
+    {"id": "table.sleep", "speaker": "aunt", "text": "Ты оп+ять всю н+очь не сп+ал?", "seconds": 2.60},
+    {"id": "table.try_again", "speaker": "hero", "text": "Я не...", "seconds": 1.40, "mix": "hesitation"},
+    {"id": "table.headphones", "speaker": "mother", "text": "М+ожет, сн+имешь на+ушники? Мы же с тоб+ой разгов+ариваем.", "seconds": 3.10},
+    {"id": "table.care", "speaker": "mother", "text": "Мы же для теб+я стар+аемся.", "seconds": 2.60},
+    {"id": "photo.call", "speaker": "aunt", "text": "Дав+айте сн+имемся, пок+а вс+е зд+есь.", "seconds": 2.60},
+    {"id": "photo.please", "speaker": "mother", "text": "Н+у пож+алуйста. Хот+я бы сег+одня не устр+аивай сц+ен.", "seconds": 4.10},
+    {"id": "photo.smile", "speaker": "aunt", "text": "Улыбн+итесь.", "seconds": 1.60},
+    {"id": "hall.offscreen", "speaker": "father", "text": "У нег+о т+орт-то ост+ался.", "seconds": 2.50, "mix": "hall"},
+    {"id": "room.echo_care", "take": "table.care", "seconds": 2.60, "mix": "muffled"},
+    {"id": "room.echo_sleep", "take": "table.sleep", "seconds": 2.60, "mix": "echoes"},
+    {"id": "room.echo_care_2", "take": "table.care", "seconds": 2.60, "mix": "crowded"},
+    {"id": "door.mother", "speaker": "mother", "text": "Откр+ой дв+ерь. Нам н+ужно поговор+ить.", "seconds": 3.40, "mix": "door"}
+  ]
+}

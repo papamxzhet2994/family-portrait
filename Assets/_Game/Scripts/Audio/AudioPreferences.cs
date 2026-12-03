@@ -12,6 +12,7 @@ namespace FamilyPortrait.Audio
         private const string MusicKey = "FamilyPortrait.MusicVolume";
         private const string EffectsKey = "FamilyPortrait.SfxVolume";
         private const string FullScreenKey = "FamilyPortrait.FullScreen";
+        private const string ReducedFlashesKey = "FamilyPortrait.ReducedFlashes";
         private const string MasterParameter = "MasterVolume";
         private const string MusicParameter = "MusicVolume";
         private const string EffectsParameter = "SfxVolume";
@@ -20,6 +21,7 @@ namespace FamilyPortrait.Audio
         public float Music => ReadVolume(MusicKey, 0.75f);
         public float Effects => ReadVolume(EffectsKey, 0.85f);
         public bool FullScreen => PlayerPrefs.GetInt(FullScreenKey, Screen.fullScreen ? 1 : 0) != 0;
+        public static bool ReducedFlashes => PlayerPrefs.GetInt(ReducedFlashesKey, 0) != 0;
 
         private void Start()
         {
@@ -39,6 +41,8 @@ namespace FamilyPortrait.Audio
             PlayerPrefs.SetInt(FullScreenKey, enabled ? 1 : 0);
             ApplyFullScreen(enabled);
         }
+
+        public void SetReducedFlashes(bool enabled) => PlayerPrefs.SetInt(ReducedFlashesKey, enabled ? 1 : 0);
 
         public void Save()
         {
