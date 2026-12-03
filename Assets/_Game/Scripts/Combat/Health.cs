@@ -1,0 +1,99 @@
+using System;
+using UnityEngine;
+
+namespace FamilyPortrait.Combat
+{
+    public readonly struct DamageHit
+    {
+        public readonly float Amount;
+        public readonly Vector3 Knockback;
+        public readonly GameObject Source;
+
+        public DamageHit(float amount, Vector3 knockback, GameObject source)
+        {
+            Amount = amount;
+            Knockback = knockback;
+            Source = source;
+        }
+    }
+
+    [DisallowMultipleComponent]
+    public sealed class Health : MonoBehaviour
+    {
+        [SerializeField, Min(.1f)] private float maximum = 6f;
+        [SerializeField, Min(0f)] private float invulnerability = .8f;
+
+        private float current;
+        private float vulnerableAt;
+        private bool initialized;
+
+        public float Max => maximum;
+        public float Current => initialized ? current : maximum;
+        public bool IsDead => Current <= 0f;
+        public bool Invulnerable => !IsDead && Time.time < vulnerableAt;
+
+        public event Action<Health> Changed;
+        public event Action<Health> Died;
+        public event Action<DamageHit> Hit;
+
+        private void Awake()
+        {
+            if (!initialized)
+                Configure(maximum, invulnerability);
+        }
+
+        public void Configure(float max, float invulnerability)
+        {
+            maximum = Mathf.Max(.1f, max);
+            this.invulnerability = Mathf.Max(0f, invulnerability);
+            current = maximum;
+            initialized = true;
+            vulnerableAt = 0f;
+            Changed?.Invoke(this);
+        }
+
+        // Recompute the run's HP cap without accidentally resetting current health/invulnerability.
+        public void SetMaximum(float max)
+        {
+            if (!initialized)
+            {
+                Configure(max, invulnerability);
+                return;
+            }
+
+            maximum = Mathf.Max(.1f, max);
+            current = Mathf.Min(current, maximum);
+            Changed?.Invoke(this);
+        }
+
+        public bool ApplyDamage(float damage, Vector3 knockback, GameObject source = null)
+        {
+            if (!initialized)
+                Configure(maximum, invulnerability);
+            if (IsDead || Invulnerable || !(damage > 0f))
+                return false;
+
+            float actual = Mathf.Min(damage, current);
+            current -= actual;
+            vulnerableAt = Time.time + invulnerability;
+            Hit?.Invoke(new DamageHit(actual, knockback, source));
+            Changed?.Invoke(this);
+            if (IsDead)
+                Died?.Invoke(this);
+            return true;
+        }
+
+        public void Heal(float amount)
+        {
+            if (IsDead || !(amount > 0f))
+                return;
+            if (!initialized)
+                Configure(maximum, invulnerability);
+            float next = Mathf.Min(current + amount, maximum);
+            if (Mathf.Approximately(next, current))
+                return;
+            current = next;
+            Changed?.Invoke(this);
+        }
+    }
+}

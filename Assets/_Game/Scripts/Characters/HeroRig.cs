@@ -16,6 +16,7 @@ namespace FamilyPortrait.Characters
         }
 
         private static readonly int Speed = Animator.StringToHash("Speed");
+        private static readonly int LocomotionRate = Animator.StringToHash("LocomotionRate");
         private static readonly int Locomotion = Animator.StringToHash("Locomotion");
         private static readonly int Hurt = Animator.StringToHash("Hurt");
         private static readonly int Death = Animator.StringToHash("Death");
@@ -30,9 +31,11 @@ namespace FamilyPortrait.Characters
         [SerializeField, Range(0.08f, 0.6f)] private float releaseAt = 0.24f;
 
         private int[] shapeIndices;
+        private bool hasLocomotionRate;
         private HeroExpression manualExpression;
         private float screamAge = -1f;
         private float hurtAge = -1f;
+        private float impulseAge = -1f;
         private float blinkClock;
         private float blinkDelay = 2.8f;
         private bool releaseSent;
@@ -44,6 +47,8 @@ namespace FamilyPortrait.Characters
 
         private void Awake()
         {
+            foreach (AnimatorControllerParameter parameter in animator.parameters)
+                hasLocomotionRate |= parameter.nameHash == LocomotionRate;
             shapeIndices = new int[Enum.GetValues(typeof(HeroExpression)).Length];
             shapeIndices[0] = -1;
             Mesh mesh = face.sharedMesh;
@@ -81,7 +86,12 @@ namespace FamilyPortrait.Characters
             return false;
         }
 
-        public void SetGait(float speed) => animator.SetFloat(Speed, Mathf.Clamp01(speed));
+        public void SetGait(float speed, float playbackRate = 1f)
+        {
+            animator.SetFloat(Speed, Mathf.Clamp01(speed));
+            if (hasLocomotionRate)
+                animator.SetFloat(LocomotionRate, playbackRate);
+        }
 
         public void SetLocomotion(float speed)
         {
@@ -110,6 +120,16 @@ namespace FamilyPortrait.Characters
             releaseSent = false;
             animator.Play(Scream, UpperBody, 0f);
             return true;
+        }
+
+        // Repeatable, recovery-light use of the authored upper-body Scream clip.
+        // This is separate from the long cinematic/showcase release event.
+        public void PlayImpulse()
+        {
+            if (fallen)
+                return;
+            impulseAge = 0f;
+            animator.Play(Scream, UpperBody, .17f);
         }
 
         public void PlayHurt()
@@ -153,6 +173,21 @@ namespace FamilyPortrait.Characters
                 if (progress >= 1f)
                     CancelScream();
             }
+            else if (impulseAge >= 0f && !fallen)
+            {
+                impulseAge += delta;
+                float progress = Mathf.Clamp01(impulseAge / .29f);
+                float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .20f, progress));
+                float recover = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, 1f, progress));
+                weight = rise * recover;
+                expression = HeroExpression.Scream;
+                animator.SetLayerWeight(UpperBody, .61f * weight);
+                if (progress >= 1f)
+                    impulseAge = -1f;
+                // Hurt can overlap the brief upper-body response without blocking movement or shots.
+                if (hurtAge >= 0f && (hurtAge += delta) >= .74f)
+                    hurtAge = -1f;
+            }
             else if (hurtAge >= 0f)
             {
                 hurtAge += delta;
@@ -194,6 +229,7 @@ namespace FamilyPortrait.Characters
         private void CancelScream()
         {
             screamAge = -1f;
+            impulseAge = -1f;
             animator.SetLayerWeight(UpperBody, 0f);
         }
     }

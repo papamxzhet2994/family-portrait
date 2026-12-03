@@ -21,12 +21,14 @@ namespace FamilyPortrait.Environment
 
         private void Awake() => SetPose(state == DoorState.Open ? swingAngle : 0f);
 
-        public void SetState(DoorState next)
+        public void SetState(DoorState next) => SetState(next, true);
+
+        public void SetState(DoorState next, bool playHingeSound)
         {
             if (next == state)
                 return;
 
-            if (hingeSound != null && (state == DoorState.Open || next == DoorState.Open))
+            if (playHingeSound && hingeSound != null && (state == DoorState.Open || next == DoorState.Open))
                 hingeSound.Play();
 
             state = next;
@@ -39,7 +41,9 @@ namespace FamilyPortrait.Environment
             if (angle == target)
                 return;
 
-            float next = Mathf.MoveTowards(angle, target, degreesPerSecond * Time.deltaTime);
+            // Combat locks close after the player is already clear of the doorway.
+            float speed = state == DoorState.Blocked ? degreesPerSecond * 3.5f : degreesPerSecond;
+            float next = Mathf.MoveTowards(angle, target, speed * Time.deltaTime);
             int steps = Mathf.CeilToInt(Mathf.Abs(next - angle) / 5f);
             for (int step = steps; step > 0; step--)
             {
