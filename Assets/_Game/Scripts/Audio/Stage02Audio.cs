@@ -58,7 +58,8 @@ namespace FamilyPortrait.Audio
         private bool started, fighting, paused, fadingOut, personalScore;
         private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
         private int bossPhase;
-        private bool victorySilence;
+        private bool victorySilence, bossIntro;
+        private double bossStartAt = -1d;
         private double firstBeat;
         private bool personalCombat, personalHandoff;
         private double personalHandoffStart, personalHandoffAt, personalFadeInAt;
@@ -118,7 +119,8 @@ namespace FamilyPortrait.Audio
             fighting = false;
             fadingOut = false;
             bossPhase = 0;
-            victorySilence = false;
+            victorySilence = bossIntro = false;
+            bossStartAt = -1d;
             fightMix = startMix = bossMix = bossIntensity = silenceMix = 0f;
             exitMix = 1f;
             personalCombat = personalHandoff = false;
@@ -156,10 +158,11 @@ namespace FamilyPortrait.Audio
         }
 
         public void SetCombat(bool active) => fighting = active;
-        public void SetBossMusic(int phase, bool silence)
+        public void SetBossMusic(int phase, bool silence, bool intro)
         {
             bossPhase = Mathf.Clamp(phase, 0, 3);
             victorySilence = silence;
+            bossIntro = intro;
         }
         public void FadeOut()
         {
@@ -318,13 +321,20 @@ namespace FamilyPortrait.Audio
                 return;
             float dt = Time.unscaledDeltaTime;
             UpdateScream(dt);
-            if (AudioSettings.dspTime < firstBeat)
+            double now = AudioSettings.dspTime;
+            if (now < firstBeat)
                 return;
             bool dedicatedTheme = bossPhase > 0 && boss.clip != null;
-            bool combatRequested = !victorySilence && (fighting || (bossPhase > 0 && !dedicatedTheme));
-            if (dedicatedTheme && !boss.isPlaying && !fadingOut)
-                boss.Play();
-            bossMix = Mathf.MoveTowards(bossMix, dedicatedTheme ? 1f : 0f, dt / Mathf.Max(.05f, crossfadeTime));
+            bool combatRequested = !victorySilence && !dedicatedTheme && (fighting || bossPhase > 0);
+            // Give the boss intro and its laugh the sound stage. Do not mix
+            // two unrelated full scores together through the arena transition.
+            bossMix = Mathf.MoveTowards(bossMix, dedicatedTheme ? 1f : 0f, dt / (dedicatedTheme ? .24f : .45f));
+            if (dedicatedTheme && !bossIntro && !fadingOut && bossStartAt < 0d)
+            {
+                boss.volume = 0f;
+                bossStartAt = now + .10d;
+                boss.PlayScheduled(bossStartAt);
+            }
             bossIntensity = Mathf.MoveTowards(bossIntensity, Mathf.Max(0, bossPhase - 1), dt * 1.65f);
             silenceMix = Mathf.MoveTowards(silenceMix, victorySilence ? 1f : 0f, dt * (victorySilence ? 3f : 1.1f));
             if (fadingOut)
@@ -336,15 +346,20 @@ namespace FamilyPortrait.Audio
                 fightMix = Mathf.MoveTowards(fightMix, combatRequested ? 1f : 0f, dt / fade);
             }
             float gain = startMix * exitMix * musicGain * (1f - silenceMix);
-            boss.volume = gain * bossMix * (.90f + .05f * bossIntensity);
-            if (!dedicatedTheme && bossMix <= 0f && boss.isPlaying)
+            float bossAttack = bossStartAt < 0d ? 0f :
+                Mathf.SmoothStep(0f, 1f, (float)((now - bossStartAt) / .025d));
+            boss.volume = gain * bossMix * bossAttack * (.90f + .05f * bossIntensity);
+            if (!dedicatedTheme && (bossMix <= 0f || silenceMix >= 1f) && bossStartAt >= 0d)
+            {
                 boss.Stop();
+                bossStartAt = -1d;
+            }
             gain *= 1f - bossMix;
             if (personalScore)
             {
                 if (!dedicatedTheme)
                     gain *= 1f + .045f * bossIntensity;
-                UpdatePersonalScore(AudioSettings.dspTime, gain, combatRequested);
+                UpdatePersonalScore(now, gain, combatRequested);
             }
             else
             {

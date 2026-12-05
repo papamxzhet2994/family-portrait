@@ -26,12 +26,32 @@ namespace FamilyPortrait.Editor
                 return;
             }
 
-            Directory.CreateDirectory(Target);
+            var importNames = new System.Collections.Generic.List<string>(names);
+            if (File.Exists(Path.Combine(folder, PersonalScore.Boss + ".ogg")))
+                importNames.Add(PersonalScore.Boss);
+            ImportFiles(folder, importNames);
+        }
+
+        [MenuItem("Family Portrait/Audio/Import Boss Theme")]
+        private static void ImportBossTheme()
+        {
+            string file = EditorUtility.OpenFilePanel("Выбрать ChildhoodBoss.ogg", "", "ogg");
+            if (string.IsNullOrEmpty(file))
+                return;
+            if (!string.Equals(Path.GetFileName(file), PersonalScore.Boss + ".ogg", StringComparison.Ordinal))
+            {
+                EditorUtility.DisplayDialog("Музыка не импортирована", "Выбери файл ChildhoodBoss.ogg с исходным именем.", "OK");
+                return;
+            }
+
+            ImportFiles(Path.GetDirectoryName(file), new[] { PersonalScore.Boss });
+        }
+
+        private static void ImportFiles(string folder, System.Collections.Generic.IEnumerable<string> importNames)
+        {
             try
             {
-                var importNames = new System.Collections.Generic.List<string>(names);
-                if (File.Exists(Path.Combine(folder, PersonalScore.Boss + ".ogg")))
-                    importNames.Add(PersonalScore.Boss);
+                Directory.CreateDirectory(Target);
                 foreach (string name in importNames)
                 {
                     string path = Target + "/" + name + ".ogg";

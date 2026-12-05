@@ -125,7 +125,8 @@ namespace FamilyPortrait.Childhood
                 current.TrackPlayerWithCamera && current.Boss == null, current.Boss != null);
 
         private void UpdateBossMusic(BigMouthEncounter encounter) =>
-            Stage02Audio.Active?.SetBossMusic(encounter?.MusicPhase ?? 0, encounter?.VictorySilence == true);
+            Stage02Audio.Active?.SetBossMusic(encounter?.MusicPhase ?? 0, encounter?.VictorySilence == true,
+                encounter?.IntroActive == true);
 
         private void Update()
         {
@@ -175,12 +176,12 @@ namespace FamilyPortrait.Childhood
 
             if (current.Boss != null)
             {
-                UpdateBossMusic(current.Boss);
                 if (current.Boss.FinishIntro())
                 {
                     combat.SetControlEnabled(true);
                     FrameCurrentRoom();
                 }
+                UpdateBossMusic(current.Boss);
             }
 
             bool interact = keyboard?.eKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true;

@@ -87,13 +87,18 @@ def render(source, dest, first, last, target):
           f"{final_lufs:.1f} LUFS, {final_peak:.1f} dBTP, seam Δ {jump:.5f}/p99 {p99:.5f}")
 
 
+BOSS_CUT = ("Detained Childhood.mp3", "ChildhoodBoss.ogg", 18.125, 103.375, -17.5)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("source_dir", type=Path)
     p.add_argument("destination_dir", type=Path)
+    p.add_argument("--boss-only", action="store_true", help="Render only the optional boss loop.")
     args = p.parse_args()
     args.destination_dir.mkdir(parents=True, exist_ok=True)
-    for name, out, first, last, lufs in CUTS:
+    loops = (BOSS_CUT,) if args.boss_only else CUTS + ((BOSS_CUT,) if (args.source_dir/BOSS_CUT[0]).exists() else ())
+    for name, out, first, last, lufs in loops:
         render(args.source_dir/name, args.destination_dir/out, first, last, lufs)
 
 
