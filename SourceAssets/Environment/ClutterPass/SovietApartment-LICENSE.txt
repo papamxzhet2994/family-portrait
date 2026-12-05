@@ -1,0 +1,14 @@
+SPDX-License-Identifier: CC0-1.0
+
+CC0 1.0 Universal
+
+The models and textures in this pack are dedicated to the public domain under CC0 1.0 Universal by PSXgraphics / Flipperside, to the extent permitted by law.
+You may copy, modify, distribute and use them, including for commercial purposes, without asking permission or giving attribution.
+The assets are offered as-is, without warranty. No trademark or patent rights are granted.
+
+The full, unmodified CC0 legal code applies:
+https://creativecommons.org/publicdomain/zero/1.0/legalcode.en
+https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt
+
+License summary:
+https://creativecommons.org/publicdomain/zero/1.0/

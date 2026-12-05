@@ -1,0 +1,12 @@
+DUSK HOUSE PSX — Kitchen (free)
+CC0 1.0 Universal — Public Domain Dedication
+
+To the extent possible under law, the author dedicates the models, textures, Unity materials,
+prefabs, scenes, shaders and C# code in this free pack to the public domain under CC0 1.0 Universal.
+
+You may use, modify, copy and redistribute them in any project, including commercial games
+and asset packs. Attribution is not required. Provided without warranty.
+
+Legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Made by GameDev Deck — t.me/free_assets_unity_all

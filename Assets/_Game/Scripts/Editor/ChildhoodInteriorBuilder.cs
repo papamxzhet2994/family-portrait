@@ -88,6 +88,7 @@ namespace FamilyPortrait.Editor
                     float.Parse(fields[5], CultureInfo.InvariantCulture));
                 models.Add(fields[1], new Model(fields[0], fields[1], Enum.Parse<Use>(fields[2]), source, size));
             }
+            LoadClutterLibrary(models);
             return models;
         }
 
@@ -109,6 +110,7 @@ namespace FamilyPortrait.Editor
                 Finish finish = Dress(template.Identifier, decorator);
                 LayerInterior(template.Identifier, decorator);
                 DressRoomStories(template.Identifier, decorator);
+                DressClutter(template.Identifier, decorator);
                 decorator.SaveSlots(finish.Fill);
                 ApplyFinish(prefab.transform, finish);
                 PrefabUtility.SaveAsPrefabAsset(prefab, path);
@@ -216,7 +218,8 @@ namespace FamilyPortrait.Editor
                 string[] titles = { "Мебель", "Электроника", "Игрушки", "Личные вещи",
                     "Быт", "Архитектура", "Декорации", "Искажения", "Модели Kenney" };
                 int group = 0;
-                foreach (var category in models.Values.GroupBy(model => model.Category))
+                foreach (var category in models.Values.Where(model => !model.Category.StartsWith("RoomClutter/", StringComparison.Ordinal))
+                             .GroupBy(model => model.Category))
                 {
                     Vector3 zone = group < 8 ? new Vector3((group % 4 - 1.5f) * 13f, 0f,
                         (group < 4 ? 1f : -1f) * 7f + 6f) : new Vector3(32.5f, 0f, 13f);

@@ -1,0 +1,255 @@
+name,pack,width,height,depth,triangles,planned,source,material_count
+DuskDecalCracks,Dusk,1.0,1.6292067073209182e-07,1.0,2,True,dusk-models/DuskHousePSX/Decals/psx_prop_decal_cracks_01.fbx,1
+DuskDecalDirtEdge,Dusk,1.0,1.6292067073209182e-07,1.0,2,False,dusk-models/DuskHousePSX/Decals/psx_prop_decal_dirt_edge_01.fbx,1
+DuskDecalDirtPatch,Dusk,1.0,1.6292067073209182e-07,1.0,2,True,dusk-models/DuskHousePSX/Decals/psx_prop_decal_dirt_patch_01.fbx,1
+DuskDecalFootprints,Dusk,1.0,1.6292067073209182e-07,1.0,2,True,dusk-models/DuskHousePSX/Decals/psx_prop_decal_footprints_01.fbx,1
+DuskDecalLeak,Dusk,1.0,1.6292067073209182e-07,1.0,2,True,dusk-models/DuskHousePSX/Decals/psx_prop_decal_leak_01.fbx,1
+DuskDecalMold,Dusk,1.0,1.6292067073209182e-07,1.0,2,True,dusk-models/DuskHousePSX/Decals/psx_prop_decal_mold_01.fbx,1
+DuskDoor,Dusk,1.0439999718219042,2.2400000135185243,0.12500019930303097,240,False,dusk-models/DuskHousePSX/Modules/Doors/psx_house_door_01.fbx,3
+DuskCeiling,Dusk,2.0,0.08000032504530452,2.0,222,False,dusk-models/DuskHousePSX/Modules/Surfaces/psx_house_ceiling_01.fbx,1
+DuskFloorTiles,Dusk,2.0,0.08000032504530452,2.0,222,False,dusk-models/DuskHousePSX/Modules/Surfaces/psx_house_floor_tiles_01.fbx,1
+DuskCornerSeal,Dusk,0.11999999731779099,3.00000000977524,0.12000048533082008,20,False,dusk-models/DuskHousePSX/Modules/Walls/psx_house_corner_seal_01.fbx,1
+DuskWallDoorway,Dusk,2.0,3.0000000195504803,0.24000048637390137,292,False,dusk-models/DuskHousePSX/Modules/Walls/psx_house_wall_doorway_01.fbx,3
+DuskWallSolid,Dusk,2.0,3.000000014662861,0.24000047892332077,184,False,dusk-models/DuskHousePSX/Modules/Walls/psx_house_wall_solid_01.fbx,3
+DuskWallWindow,Dusk,2.0,3.000000014662861,0.24000047892332077,256,False,dusk-models/DuskHousePSX/Modules/Walls/psx_house_wall_window_01.fbx,3
+DuskWindowBroken,Dusk,1.4199999570846558,1.3500000393193208,0.28999999910593033,128,False,dusk-models/DuskHousePSX/Modules/Windows/psx_house_window_broken_01.fbx,2
+DuskBaseCabinet,Dusk,0.9399999976158142,0.8610001108888774,0.6540000140666962,396,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_base_cabinet_01.fbx,3
+DuskBottles,Dusk,0.20100000500679016,0.2760000075213611,0.18781793117523193,204,True,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_bottles_01.fbx,1
+DuskCalendar,Dusk,0.3199999928474426,0.5000000023623499,0.029000001959502697,52,True,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_calendar_01.fbx,2
+DuskCeilingLamp,Dusk,0.49000000953674316,0.6649999879300594,0.4660177230834961,140,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_ceiling_lamp_01.fbx,4
+DuskCookingPot,Dusk,0.5138399004936218,0.1650000591762364,0.3423803448677063,188,True,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_cooking_pot_01.fbx,2
+DuskGlassShards,Dusk,0.4191898703575134,0.007000045385211706,0.2802978754043579,56,True,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_glass_shards_01.fbx,1
+DuskKitchenChair,Dusk,0.46000000834465027,0.9788093268871307,0.4665133208036423,364,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_kitchen_chair_01.fbx,1
+DuskKitchenTable,Dusk,1.4600000381469727,0.7821330949664116,0.8799999952316284,188,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_kitchen_table_01.fbx,1
+DuskLitter,Dusk,0.47038745880126953,0.10800368571653962,0.4158867597579956,188,True,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_litter_01.fbx,3
+DuskMug,Dusk,0.20698723196983337,0.12500002374872565,0.12999999523162842,128,True,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_mug_01.fbx,1
+DuskNewspapers,Dusk,0.6742400527000427,0.0355000298586674,0.5327744483947754,48,True,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_newspapers_01.fbx,1
+DuskRadiator,Dusk,1.2380423545837402,0.6561214993707836,0.13629165291786194,296,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_radiator_01.fbx,3
+DuskRefrigerator,Dusk,0.6800000071525574,1.7800000361172152,0.7945885956287384,268,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_refrigerator_01.fbx,3
+DuskSink,Dusk,1.100000023841858,1.147283485293947,0.6440263390541077,372,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_sink_01.fbx,2
+DuskStove,Dusk,0.6299999952316284,0.9080001087042291,0.7330000698566437,356,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_stove_01.fbx,3
+DuskTins,Dusk,0.28999999165534973,0.17000002166446215,0.2500000298023224,180,True,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_tins_01.fbx,1
+DuskWallClock,Dusk,0.3199999928474426,0.3199999965727329,0.0440000481903553,88,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_wall_clock_01.fbx,2
+DuskWallShelf,Dusk,1.0199999809265137,0.3050000621005893,0.3099999874830246,124,False,dusk-models/DuskHousePSX/Props/Kitchen/psx_prop_wall_shelf_01.fbx,2
+SovietApartmentBuilding,Soviet,0.99951171875,0.40966796875,0.24755850434303284,21836,False,soviet/ApartmentBuilding/ApartmentBuilding.glb,1
+SovietBlueFaceMug,Soviet,0.14781837910413742,0.12399999797344208,0.1133824996650219,402,True,soviet/BlueFaceMug/BlueFaceMug.glb,1
+SovietCoffeeTin,Soviet,0.08100000023841858,0.125,0.08100000023841858,500,True,soviet/CoffeeTin/CoffeeTin.glb,1
+SovietRainbowSpring,Soviet,0.22310000658035278,0.1514500081539154,0.10010000318288803,1796,True,soviet/RainbowSpring/RainbowSpring.glb,1
+SovietRedCoffeeMug,Soviet,0.1248343214392662,0.10000000149011612,0.07999999821186066,408,True,soviet/RedCoffeeMug/RedCoffeeMug.glb,1
+SovietRolyPolyDoll,Soviet,0.1420000046491623,0.24390000104904175,0.12499997764825821,908,True,soviet/RolyPolyDoll/RolyPolyDoll.glb,1
+SovietShockGum,Soviet,0.026000000536441803,0.010999999940395355,0.09000000357627869,24,True,soviet/ShockGum/ShockGum.glb,1
+SovietShoppingTrolley,Soviet,0.42236328125,0.99951171875,0.3432617783546448,22508,False,soviet/ShoppingTrolley/ShoppingTrolley.glb,5
+SovietStrawberryBag,Soviet,0.44256359338760376,0.5334479808807373,0.10603533312678337,258,True,soviet/StrawberryBag/StrawberryBag.glb,1
+SovietWoodenSingleBed,Soviet,1.2492915391921997,1.0360233783721924,2.140000104904175,48066,False,soviet/WoodenSingleBed/WoodenSingleBed.glb,3
+EverydayCamcorder,Everyday,0.12212347239255905,0.14000000059604645,0.2500000074505806,84,True,clutter/psx-everyday-clutter-free/glb/camcorder.glb,1
+EverydayCassettePlayer,Everyday,0.08799999952316284,0.125,0.04745798371732235,202,True,clutter/psx-everyday-clutter-free/glb/cassette_player.glb,1
+EverydayCrushedCans,Everyday,0.2336737960577011,0.044840000569820404,0.26968686282634735,912,True,clutter/psx-everyday-clutter-free/glb/crushed_cans.glb,1
+EverydayFoldedClothes,Everyday,0.3573084622621536,0.22460000216960907,0.3072448968887329,398,True,clutter/psx-everyday-clutter-free/glb/folded_clothes.glb,1
+EverydayLavaLamp,Everyday,0.12999999523162842,0.4399999976158142,0.12363734841346741,342,True,clutter/psx-everyday-clutter-free/glb/lava_lamp.glb,1
+EverydayPlushBunny,Everyday,0.2612435519695282,0.2988956868648529,0.1622449830174446,240,True,clutter/psx-everyday-clutter-free/glb/plush_bunny.glb,1
+EverydayPowerDrill,Everyday,0.07999999821186066,0.2532869875431061,0.3500000014901161,100,True,clutter/psx-everyday-clutter-free/glb/power_drill.glb,1
+EverydayRubberDuck,Everyday,0.10212177783250809,0.10738486796617508,0.1235375702381134,240,True,clutter/psx-everyday-clutter-free/glb/rubber_duck.glb,1
+EverydayShoebox,Everyday,0.34599998593330383,0.12199652194976807,0.207991324365139,32,True,clutter/psx-everyday-clutter-free/glb/shoebox.glb,1
+EverydaySodaBottle,Everyday,0.10639999806880951,0.30000001192092896,0.1011924147605896,380,True,clutter/psx-everyday-clutter-free/glb/soda_bottle.glb,1
+EverydaySprayPaint,Everyday,0.06840000301599503,0.20499999821186066,0.06505226343870163,120,True,clutter/psx-everyday-clutter-free/glb/spray_paint.glb,1
+EverydayTissueBox,Everyday,0.23999999463558197,0.1448032259941101,0.11999999731779099,48,True,clutter/psx-everyday-clutter-free/glb/tissue_box.glb,1
+FoodAdvocadoHalf,Food,0.10363710299134254,0.21373970806598663,0.17343451082706451,98,False,food/Models/GLB format/advocado-half.glb,1
+FoodAppleHalf,Food,0.09814728051424026,0.19075341522693634,0.19629456102848053,124,True,food/Models/GLB format/apple-half.glb,1
+FoodApple,Food,0.19629456102848053,0.19075341522693634,0.19629456102848053,136,True,food/Models/GLB format/apple.glb,1
+FoodAvocado,Food,0.15019869804382324,0.21373972296714783,0.1734345257282257,44,False,food/Models/GLB format/avocado.glb,1
+FoodBaconRaw,Food,0.12999999523162842,0.030000001192092896,0.5199999809265137,40,False,food/Models/GLB format/bacon-raw.glb,1
+FoodBacon,Food,0.12999999523162842,0.030000001192092896,0.5199999809265137,40,False,food/Models/GLB format/bacon.glb,1
+FoodBagFlat,Food,0.6499999761581421,0.1905255913734436,0.4675000011920929,98,False,food/Models/GLB format/bag-flat.glb,1
+FoodBag,Food,0.22010000050067902,0.5997589826583862,0.41179996728897095,44,False,food/Models/GLB format/bag.glb,1
+FoodBanana,Food,0.13759998977184296,0.19580039381980896,0.6298712491989136,104,True,food/Models/GLB format/banana.glb,1
+FoodBarrel,Food,0.7599999904632568,0.6789062023162842,0.6789062023162842,306,False,food/Models/GLB format/barrel.glb,1
+FoodBeet,Food,0.09798220545053482,0.2653450071811676,0.09798220545053482,100,False,food/Models/GLB format/beet.glb,1
+FoodBottleKetchup,Food,0.14410662651062012,0.3931199908256531,0.1664000004529953,96,False,food/Models/GLB format/bottle-ketchup.glb,1
+FoodBottleMusterd,Food,0.14410662651062012,0.3931199908256531,0.1664000004529953,96,False,food/Models/GLB format/bottle-musterd.glb,1
+FoodBottleOil,Food,0.14000000059604645,0.6218000054359428,0.14000000059604645,96,True,food/Models/GLB format/bottle-oil.glb,1
+FoodBowlBroth,Food,0.5262081921100616,0.29030901193618774,0.5798364281654358,210,False,food/Models/GLB format/bowl-broth.glb,1
+FoodBowlCereal,Food,0.5021530389785767,0.4192776381969452,0.6345642507076263,120,False,food/Models/GLB format/bowl-cereal.glb,1
+FoodBowlSoup,Food,0.5021530389785767,0.2138247787952423,0.5798364281654358,132,False,food/Models/GLB format/bowl-soup.glb,1
+FoodBowl,Food,0.5021530389785767,0.2138247787952423,0.5798364281654358,84,True,food/Models/GLB format/bowl.glb,1
+FoodBread,Food,0.4423206150531769,0.03974400833249092,0.3659040033817291,114,True,food/Models/GLB format/bread.glb,1
+FoodBroccoli,Food,0.3751797676086426,0.42166799306869507,0.3751797676086426,220,False,food/Models/GLB format/broccoli.glb,1
+FoodBurgerCheeseDouble,Food,0.3779999911785126,0.3199999928474426,0.3779999911785126,392,False,food/Models/GLB format/burger-cheese-double.glb,1
+FoodBurgerCheese,Food,0.3779999911785126,0.2199999988079071,0.3779999911785126,226,False,food/Models/GLB format/burger-cheese.glb,1
+FoodBurgerDouble,Food,0.40409597754478455,0.36000001430511475,0.40409597754478455,468,False,food/Models/GLB format/burger-double.glb,1
+FoodBurger,Food,0.40409597754478455,0.2900000214576721,0.40409597754478455,294,False,food/Models/GLB format/burger.glb,1
+FoodCabbage,Food,0.37945008277893066,0.307391494512558,0.403613418340683,140,False,food/Models/GLB format/cabbage.glb,1
+FoodCakeBirthday,Food,0.63919997215271,0.3637736141681671,0.639200359582901,1140,True,food/Models/GLB format/cake-birthday.glb,1
+FoodCakeSlicer,Food,0.7246293425559998,0.06923846155405045,0.1899999976158142,36,False,food/Models/GLB format/cake-slicer.glb,1
+FoodCake,Food,0.63919997215271,0.27307718992233276,0.639200359582901,750,False,food/Models/GLB format/cake.glb,1
+FoodCanOpen,Food,0.30000001192092896,0.4070611000061035,0.30000001192092896,216,True,food/Models/GLB format/can-open.glb,1
+FoodCanSmall,Food,0.30000001192092896,0.16112226247787476,0.30000001192092896,154,False,food/Models/GLB format/can-small.glb,1
+FoodCan,Food,0.30000001192092896,0.3199999928474426,0.30000001192092896,156,False,food/Models/GLB format/can.glb,1
+FoodCandyBarWrapper,Food,0.2924479842185974,0.08120394498109818,0.1169443130493164,44,False,food/Models/GLB format/candy-bar-wrapper.glb,1
+FoodCandyBar,Food,0.2924479842185974,0.06529200077056885,0.07453642785549164,72,False,food/Models/GLB format/candy-bar.glb,1
+FoodCarrot,Food,0.34314197301864624,0.7163037061691284,0.34314197301864624,148,False,food/Models/GLB format/carrot.glb,1
+FoodCartonSmall,Food,0.23000000417232513,0.3905462920665741,0.23000000417232513,72,True,food/Models/GLB format/carton-small.glb,1
+FoodCarton,Food,0.23000000417232513,0.5905462503433228,0.23000000417232513,91,False,food/Models/GLB format/carton.glb,1
+FoodCauliflower,Food,0.37945008277893066,0.307391494512558,0.403613418340683,152,False,food/Models/GLB format/cauliflower.glb,1
+FoodCeleryStick,Food,0.045960601419210434,0.5399999618530273,0.08820000290870667,52,False,food/Models/GLB format/celery-stick.glb,1
+FoodCheeseCut,Food,0.3840000033378601,0.020479999482631683,0.2639999985694885,160,True,food/Models/GLB format/cheese-cut.glb,1
+FoodCheeseSlicer,Food,0.618423342704773,0.029238464310765266,0.19179999828338623,40,False,food/Models/GLB format/cheese-slicer.glb,1
+FoodCheese,Food,0.6800000667572021,0.21999998390674594,0.6800000667572021,540,False,food/Models/GLB format/cheese.glb,1
+FoodCherries,Food,0.08799999952316284,0.17070899903774261,0.1619047373533249,133,False,food/Models/GLB format/cherries.glb,1
+FoodChinese,Food,0.45384982228279114,0.5670754909515381,0.5575263500213623,158,False,food/Models/GLB format/chinese.glb,1
+FoodChocolateWrapper,Food,0.2924479842185974,0.0649479404091835,0.20198291540145874,115,False,food/Models/GLB format/chocolate-wrapper.glb,1
+FoodChocolate,Food,0.2924479842185974,0.033743999898433685,0.1462239921092987,135,False,food/Models/GLB format/chocolate.glb,1
+FoodChopsticDecorative,Food,0.019999999552965164,0.019999999552965164,0.44999998807907104,36,False,food/Models/GLB format/chopstic-decorative.glb,1
+FoodChopstick,Food,0.019999999552965164,0.019999999552965164,0.44999998807907104,12,False,food/Models/GLB format/chopstick.glb,1
+FoodCocktail,Food,0.2606815695762634,0.5058979988098145,0.3614834100008011,144,False,food/Models/GLB format/cocktail.glb,1
+FoodCoconutHalf,Food,0.2483999878168106,0.1242000088095665,0.2483999878168106,92,False,food/Models/GLB format/coconut-half.glb,1
+FoodCoconut,Food,0.2483999878168106,0.248400017619133,0.2483999878168106,76,False,food/Models/GLB format/coconut.glb,1
+FoodCookieChocolate,Food,0.12124355137348175,0.06520000100135803,0.14000000059604645,136,False,food/Models/GLB format/cookie-chocolate.glb,1
+FoodCookie,Food,0.2197439968585968,0.04976999759674072,0.19030389189720154,68,True,food/Models/GLB format/cookie.glb,1
+FoodCookingFork,Food,0.6826724410057068,0.07211656868457794,0.07492843270301819,32,False,food/Models/GLB format/cooking-fork.glb,1
+FoodCookingKnifeChopping,Food,0.6000000238418579,0.039999999105930314,0.22267034649848938,79,False,food/Models/GLB format/cooking-knife-chopping.glb,1
+FoodCookingKnife,Food,0.716249942779541,0.03999999910593033,0.1326703429222107,39,False,food/Models/GLB format/cooking-knife.glb,1
+FoodCookingSpatula,Food,0.6826724410057068,0.07211656868457794,0.1899999976158142,64,False,food/Models/GLB format/cooking-spatula.glb,1
+FoodCookingSpoon,Food,0.6655968427658081,0.024399999529123306,0.1728000044822693,52,False,food/Models/GLB format/cooking-spoon.glb,1
+FoodCornDog,Food,0.604392021894455,0.09400255233049391,0.10854484885931015,64,False,food/Models/GLB format/corn-dog.glb,1
+FoodCorn,Food,0.34321901202201843,0.3161981999874115,0.3002210706472397,128,False,food/Models/GLB format/corn.glb,1
+FoodCroissant,Food,0.34609004855155945,0.19360864162445068,0.477656751871109,162,False,food/Models/GLB format/croissant.glb,1
+FoodCupCoffee,Food,0.21628984808921814,0.14000000059604645,0.2866494655609131,108,False,food/Models/GLB format/cup-coffee.glb,1
+FoodCupSaucer,Food,0.3567095994949341,0.03799999877810478,0.3567095994949341,116,True,food/Models/GLB format/cup-saucer.glb,1
+FoodCupTea,Food,0.23692792654037476,0.20000000298023224,0.2921166494488716,144,True,food/Models/GLB format/cup-tea.glb,1
+FoodCup,Food,0.23000000417232513,0.20000000298023224,0.2921166494488716,112,False,food/Models/GLB format/cup.glb,1
+FoodCupcake,Food,0.35516276955604553,0.4238000214099884,0.30757999420166016,204,False,food/Models/GLB format/cupcake.glb,1
+FoodCuttingBoardJapanese,Food,0.4899999797344208,0.07999999821186066,0.8399999737739563,102,False,food/Models/GLB format/cutting-board-japanese.glb,1
+FoodCuttingBoardRound,Food,0.800000011920929,0.06000000238418579,0.800000011920929,156,False,food/Models/GLB format/cutting-board-round.glb,1
+FoodCuttingBoard,Food,0.5799999833106995,0.06000000238418579,0.8200000524520874,120,False,food/Models/GLB format/cutting-board.glb,1
+FoodDimSum,Food,0.16073431074619293,0.12000000476837158,0.18559999763965607,56,False,food/Models/GLB format/dim-sum.glb,1
+FoodDonutChocolate,Food,0.24505853652954102,0.08889225125312805,0.28296923637390137,120,False,food/Models/GLB format/donut-chocolate.glb,1
+FoodDonutSprinkles,Food,0.24505853652954102,0.0949922427535057,0.28296923637390137,180,False,food/Models/GLB format/donut-sprinkles.glb,1
+FoodDonut,Food,0.24505853652954102,0.08889224380254745,0.28296923637390137,108,False,food/Models/GLB format/donut.glb,1
+FoodEggCooked,Food,0.41407427191734314,0.028199998661875725,0.3817020654678345,92,False,food/Models/GLB format/egg-cooked.glb,1
+FoodEggCup,Food,0.1581209897994995,0.15000000596046448,0.18258239328861237,84,False,food/Models/GLB format/egg-cup.glb,1
+FoodEggHalf,Food,0.11608897894620895,0.10619999468326569,0.1340479999780655,75,False,food/Models/GLB format/egg-half.glb,1
+FoodEgg,Food,0.11608897894620895,0.16520000994205475,0.1340479999780655,44,True,food/Models/GLB format/egg.glb,1
+FoodEggplant,Food,0.20403574407100677,0.405198335647583,0.21555663645267487,124,False,food/Models/GLB format/eggplant.glb,1
+FoodFishBones,Food,0.3112638592720032,0.07257822155952454,0.6357994079589844,384,True,food/Models/GLB format/fish-bones.glb,1
+FoodFish,Food,0.19783182442188263,0.322201132774353,0.6207826733589172,232,False,food/Models/GLB format/fish.glb,1
+FoodFrappe,Food,0.2540688216686249,0.499299019575119,0.2540688216686249,320,False,food/Models/GLB format/frappe.glb,1
+FoodFriesEmpty,Food,0.16354799270629883,0.23600000143051147,0.2652604579925537,114,False,food/Models/GLB format/fries-empty.glb,1
+FoodFries,Food,0.18296732008457184,0.39772194623947144,0.2652604579925537,562,False,food/Models/GLB format/fries.glb,1
+FoodFrikandelSpeciaal,Food,0.6359784007072449,0.10870155692100525,0.16609634459018707,307,False,food/Models/GLB format/frikandel-speciaal.glb,1
+FoodFryingPanLid,Food,0.5766920447349548,0.10839998722076416,0.6063699722290039,156,False,food/Models/GLB format/frying-pan-lid.glb,1
+FoodFryingPan,Food,0.6574494242668152,0.12064870446920395,1.022001951932907,200,False,food/Models/GLB format/frying-pan.glb,1
+FoodGingerBreadCutter,Food,0.2919408679008484,0.041999999433755875,0.2693220376968384,136,False,food/Models/GLB format/ginger-bread-cutter.glb,1
+FoodGingerBread,Food,0.26036348938941956,0.030000001192092896,0.2355588972568512,80,False,food/Models/GLB format/ginger-bread.glb,1
+FoodGlassWine,Food,0.22676536440849304,0.49986231327056885,0.19692961871623993,232,False,food/Models/GLB format/glass-wine.glb,1
+FoodGlass,Food,0.1596257984638214,0.28514301776885986,0.18432000279426575,44,False,food/Models/GLB format/glass.glb,1
+FoodGrapes,Food,0.2789945602416992,0.42261794209480286,0.23859915137290955,584,False,food/Models/GLB format/grapes.glb,1
+FoodHoney,Food,0.32603999972343445,0.3160179853439331,0.32603999972343445,140,False,food/Models/GLB format/honey.glb,1
+FoodHotDogRaw,Food,0.5859000086784363,0.0966484323143959,0.11159999668598175,92,False,food/Models/GLB format/hot-dog-raw.glb,1
+FoodHotDog,Food,0.5859000086784363,0.1525493711233139,0.20255400240421295,271,False,food/Models/GLB format/hot-dog.glb,1
+FoodIceCreamCne,Food,0.18446341156959534,0.29819998145103455,0.21299999952316284,44,False,food/Models/GLB format/ice-cream-cne.glb,1
+FoodIceCreamCup,Food,0.20106510818004608,0.18039999902248383,0.2321700006723404,68,False,food/Models/GLB format/ice-cream-cup.glb,1
+FoodIceCreamScoopChocolate,Food,0.2352461814880371,0.1650196760892868,0.2716389000415802,80,False,food/Models/GLB format/ice-cream-scoop-chocolate.glb,1
+FoodIceCreamScoopMint,Food,0.2352461814880371,0.1650196760892868,0.2716389000415802,56,False,food/Models/GLB format/ice-cream-scoop-mint.glb,1
+FoodIceCream,Food,0.2352461814880371,0.46321964263916016,0.2716389000415802,80,False,food/Models/GLB format/ice-cream.glb,1
+FoodKnifeBlock,Food,0.6359111368656158,0.6624443382024765,0.22176000475883484,157,False,food/Models/GLB format/knife-block.glb,1
+FoodLeek,Food,0.27294066548347473,0.8474298715591431,0.27294066548347473,172,False,food/Models/GLB format/leek.glb,1
+FoodLemonHalf,Food,0.17320507764816284,0.1119999960064888,0.20000000298023224,115,False,food/Models/GLB format/lemon-half.glb,1
+FoodLemon,Food,0.17320507764816284,0.2239999920129776,0.20000000298023224,104,False,food/Models/GLB format/lemon.glb,1
+FoodLoafBaguette,Food,0.8299999833106995,0.25,0.25,122,False,food/Models/GLB format/loaf-baguette.glb,1
+FoodLoafRound,Food,0.771709680557251,0.29317960143089294,0.5144730806350708,101,False,food/Models/GLB format/loaf-round.glb,1
+FoodLoaf,Food,0.5797440409660339,0.4423206150531769,0.3659040033817291,114,False,food/Models/GLB format/loaf.glb,1
+FoodLollypop,Food,0.03851199895143509,0.3797999918460846,0.18752336502075195,108,False,food/Models/GLB format/lollypop.glb,1
+FoodMakiRoe,Food,0.12000000476837158,0.08999999612569809,0.10392305254936218,56,False,food/Models/GLB format/maki-roe.glb,1
+FoodMakiSalmon,Food,0.12000000476837158,0.07000000029802322,0.10392305254936218,56,False,food/Models/GLB format/maki-salmon.glb,1
+FoodMakiVegetable,Food,0.12000000476837158,0.07000000029802322,0.10392305254936218,56,False,food/Models/GLB format/maki-vegetable.glb,1
+FoodMeatCooked,Food,0.47849422693252563,0.06449999660253525,0.5753732919692993,116,False,food/Models/GLB format/meat-cooked.glb,1
+FoodMeatPatty,Food,0.2987787425518036,0.06243119761347771,0.3449999988079071,101,False,food/Models/GLB format/meat-patty.glb,1
+FoodMeatRaw,Food,0.47849422693252563,0.06449999660253525,0.5753732919692993,110,False,food/Models/GLB format/meat-raw.glb,1
+FoodMeatRibs,Food,0.535387396812439,0.06000000238418579,0.3833777606487274,148,False,food/Models/GLB format/meat-ribs.glb,1
+FoodMeatSausage,Food,0.15154968202114105,0.07274613529443741,0.39160898327827454,320,False,food/Models/GLB format/meat-sausage.glb,1
+FoodMeatTenderizer,Food,0.5407828986644745,0.11815372109413147,0.27569204568862915,312,False,food/Models/GLB format/meat-tenderizer.glb,1
+FoodMincemeatPie,Food,0.5309264063835144,0.16731728613376617,0.6130610108375549,162,False,food/Models/GLB format/mincemeat-pie.glb,1
+FoodMortarPestle,Food,0.11415619403123856,0.34015360474586487,0.13181620836257935,56,False,food/Models/GLB format/mortar-pestle.glb,1
+FoodMortar,Food,0.39552944898605347,0.21042029559612274,0.4567180871963501,92,False,food/Models/GLB format/mortar.glb,1
+FoodMuffin,Food,0.3047167956829071,0.24859999120235443,0.2638924717903137,84,False,food/Models/GLB format/muffin.glb,1
+FoodMug,Food,0.3436693474650383,0.273360013961792,0.28512001037597656,230,False,food/Models/GLB format/mug.glb,1
+FoodMushroomHalf,Food,0.06243523210287094,0.13919998705387115,0.14418800175189972,67,False,food/Models/GLB format/mushroom-half.glb,1
+FoodMushroom,Food,0.12487046420574188,0.13919998705387115,0.14418800175189972,80,False,food/Models/GLB format/mushroom.glb,1
+FoodMusselOpen,Food,0.09609762579202652,0.08036411553621292,0.1553579866886139,90,False,food/Models/GLB format/mussel-open.glb,1
+FoodMussel,Food,0.09227766841650009,0.04152384027838707,0.1553579866886139,38,False,food/Models/GLB format/mussel.glb,1
+FoodOnionHalf,Food,0.10652112215757586,0.25,0.2460000067949295,108,False,food/Models/GLB format/onion-half.glb,1
+FoodOnion,Food,0.2130422443151474,0.25,0.2460000067949295,68,True,food/Models/GLB format/onion.glb,1
+FoodOrange,Food,0.1696919947862625,0.1671999990940094,0.1696919947862625,120,False,food/Models/GLB format/orange.glb,1
+FoodPanStew,Food,0.6574494242668152,0.1753470003604889,0.7620716094970703,340,False,food/Models/GLB format/pan-stew.glb,1
+FoodPan,Food,0.6574494242668152,0.17534699104726315,0.7620716094970703,236,False,food/Models/GLB format/pan.glb,1
+FoodPancakes,Food,0.43550457060337067,0.12159854918718348,0.5039133131504059,507,False,food/Models/GLB format/pancakes.glb,1
+FoodPaprikaSlice,Food,0.1602184921503067,0.030000001192092896,0.1602184921503067,96,False,food/Models/GLB format/paprika-slice.glb,1
+FoodPaprika,Food,0.1680649369955063,0.19934897124767303,0.1680649369955063,132,False,food/Models/GLB format/paprika.glb,1
+FoodPeanutButter,Food,0.235944002866745,0.29580000042915344,0.235944002866745,172,False,food/Models/GLB format/peanut-butter.glb,1
+FoodPearHalf,Food,0.09814728051424026,0.2707533836364746,0.19629456102848053,126,False,food/Models/GLB format/pear-half.glb,1
+FoodPear,Food,0.19629456102848053,0.2707533836364746,0.19629456102848053,136,False,food/Models/GLB format/pear.glb,1
+FoodPepperMill,Food,0.15809638798236847,0.5481398105621338,0.15809638798236847,252,False,food/Models/GLB format/pepper-mill.glb,1
+FoodPepper,Food,0.10390087217092514,0.07747463136911392,0.3190740942955017,100,False,food/Models/GLB format/pepper.glb,1
+FoodPie,Food,0.9503999948501587,0.1496880054473877,0.9503999948501587,272,False,food/Models/GLB format/pie.glb,1
+FoodPineapple,Food,0.24116460978984833,0.4715912640094757,0.2447635382413864,180,False,food/Models/GLB format/pineapple.glb,1
+FoodPizzaBox,Food,0.9417999386787415,0.8816254138946533,0.9518000483512878,84,False,food/Models/GLB format/pizza-box.glb,1
+FoodPizzaCutter,Food,0.5360139012336731,0.05559999868273735,0.25490400195121765,96,False,food/Models/GLB format/pizza-cutter.glb,1
+FoodPizza,Food,0.8418000340461731,0.043470002710819286,0.8418000638484955,1193,False,food/Models/GLB format/pizza.glb,1
+FoodPlateBroken,Food,0.8917739391326904,0.08999999612569809,0.8917739391326904,336,False,food/Models/GLB format/plate-broken.glb,1
+FoodPlateDeep,Food,0.8917739391326904,0.14489999413490295,0.8917739391326904,140,False,food/Models/GLB format/plate-deep.glb,1
+FoodPlateDinner,Food,0.8917739391326904,0.221358984708786,0.8917739391326904,354,False,food/Models/GLB format/plate-dinner.glb,1
+FoodPlateRectangle,Food,0.8586412072181702,0.12999999523162842,0.7186411619186401,67,False,food/Models/GLB format/plate-rectangle.glb,1
+FoodPlateSauerkraut,Food,0.8917739391326904,0.17522770166397095,0.8917739391326904,580,False,food/Models/GLB format/plate-sauerkraut.glb,1
+FoodPlate,Food,0.8917739391326904,0.08999999612569809,0.8917739391326904,140,True,food/Models/GLB format/plate.glb,1
+FoodPopsicleChocolate,Food,0.0949999988079071,0.49000000953674316,0.20000000298023224,128,False,food/Models/GLB format/popsicle-chocolate.glb,1
+FoodPopsicleStick,Food,0.019999999552965164,0.3400000035762787,0.03999999910593033,36,False,food/Models/GLB format/popsicle-stick.glb,1
+FoodPopsicle,Food,0.07500000298023224,0.49000000953674316,0.17999999225139618,78,False,food/Models/GLB format/popsicle.glb,1
+FoodPotLid,Food,0.6574494242668152,0.11840000748634338,0.6252716183662415,132,False,food/Models/GLB format/pot-lid.glb,1
+FoodPotStewLid,Food,0.6574494242668152,0.11840000748634338,0.6252716183662415,176,False,food/Models/GLB format/pot-stew-lid.glb,1
+FoodPotStew,Food,0.6574494242668152,0.36079999804496765,0.8220716118812561,370,False,food/Models/GLB format/pot-stew.glb,1
+FoodPot,Food,0.6574494242668152,0.36079999804496765,0.8220716118812561,228,False,food/Models/GLB format/pot.glb,1
+FoodPudding,Food,0.24993494153022766,0.19979998469352722,0.28859999775886536,56,False,food/Models/GLB format/pudding.glb,1
+FoodPumpkinBasic,Food,0.41999998688697815,0.29899999499320984,0.36373066902160645,80,False,food/Models/GLB format/pumpkin-basic.glb,1
+FoodPumpkin,Food,0.4188770055770874,0.22914287447929382,0.4188770055770874,187,False,food/Models/GLB format/pumpkin.glb,1
+FoodRadish,Food,0.34314197301864624,0.5763037204742432,0.34314197301864624,166,False,food/Models/GLB format/radish.glb,1
+FoodRiceBall,Food,0.0811999961733818,0.13093498349189758,0.11520402133464813,104,False,food/Models/GLB format/rice-ball.glb,1
+FoodRollingPin,Food,0.8136556148529053,0.1402961164712906,0.16200000047683716,140,False,food/Models/GLB format/rollingPin.glb,1
+FoodSalad,Food,0.5021530389785767,0.2733657956123352,0.5798364281654358,170,False,food/Models/GLB format/salad.glb,1
+FoodSandwich,Food,0.43230921030044556,0.1680000126361847,0.4338582158088684,176,False,food/Models/GLB format/sandwich.glb,1
+FoodSausageHalf,Food,0.1853284984754446,0.11887757480140708,0.13726800680160522,100,False,food/Models/GLB format/sausage-half.glb,1
+FoodSausage,Food,0.3706569969654083,0.11887757480144501,0.13726800680160522,92,False,food/Models/GLB format/sausage.glb,1
+FoodShakerPepper,Food,0.09492000192403793,0.19599999487400055,0.09492000192403793,114,False,food/Models/GLB format/shaker-pepper.glb,1
+FoodShakerSalt,Food,0.09492000192403793,0.19599999487400055,0.09492000192403793,114,False,food/Models/GLB format/shaker-salt.glb,1
+FoodSkewerVegetables,Food,0.5967000126838684,0.10767046362161636,0.10854481160640717,156,False,food/Models/GLB format/skewer-vegetables.glb,1
+FoodSkewer,Food,0.5967000126838684,0.09400255233049395,0.10854481160640717,116,False,food/Models/GLB format/skewer.glb,1
+FoodSodaBottle,Food,0.18049199879169464,0.5804120302200317,0.15631066262722015,100,False,food/Models/GLB format/soda-bottle.glb,1
+FoodSodaCanCrushed,Food,0.2471040040254593,0.18059700727462769,0.2471040040254593,212,False,food/Models/GLB format/soda-can-crushed.glb,1
+FoodSodaCan,Food,0.22463999688625336,0.35059699416160583,0.22463999688625336,164,False,food/Models/GLB format/soda-can.glb,1
+FoodSodaGlass,Food,0.26179999113082886,0.41343823075294495,0.29672544449567795,124,False,food/Models/GLB format/soda-glass.glb,1
+FoodSoda,Food,0.2540688216686249,0.43244725465774536,0.2540688216686249,188,False,food/Models/GLB format/soda.glb,1
+FoodSoy,Food,0.16532224416732788,0.03999999910593033,0.19089768826961517,68,False,food/Models/GLB format/soy.glb,1
+FoodSteamer,Food,0.6399999856948853,0.5999999642372131,0.6399999856948853,488,False,food/Models/GLB format/steamer.glb,1
+FoodStrawberry,Food,0.1196800023317337,0.18199999630451202,0.1196800023317337,155,False,food/Models/GLB format/strawberry.glb,1
+FoodStyrofoamDinner,Food,1.2592270970344543,0.8219851851463318,0.7589260935783386,238,False,food/Models/GLB format/styrofoam-dinner.glb,1
+FoodStyrofoam,Food,1.2592270970344543,0.8219851851463318,0.7589260935783386,150,False,food/Models/GLB format/styrofoam.glb,1
+FoodSub,Food,0.2827116996049881,0.22253049910068512,0.6756393909454346,565,False,food/Models/GLB format/sub.glb,1
+FoodSundae,Food,0.2231886088848114,0.6678829789161682,0.25771600008010864,316,False,food/Models/GLB format/sundae.glb,1
+FoodSushiEgg,Food,0.11789999902248383,0.07917600125074387,0.17429178953170776,78,False,food/Models/GLB format/sushi-egg.glb,1
+FoodSushiSalmon,Food,0.10790000110864639,0.0891759991645813,0.20077374577522278,92,False,food/Models/GLB format/sushi-salmon.glb,1
+FoodTaco,Food,0.42559999227523804,0.2621634602546692,0.11399999260902405,174,False,food/Models/GLB format/taco.glb,1
+FoodTajineLid,Food,0.755466639995575,0.44201046228408813,0.7943446040153503,136,False,food/Models/GLB format/tajine-lid.glb,1
+FoodTajine,Food,0.8191058039665222,0.13800457119941711,0.8612587451934814,160,False,food/Models/GLB format/tajine.glb,1
+FoodTomatoSlice,Food,0.17999999225139618,0.030000001192092896,0.17999999225139618,132,False,food/Models/GLB format/tomato-slice.glb,1
+FoodTomato,Food,0.1696919947862625,0.14266428351402283,0.1696919947862625,132,False,food/Models/GLB format/tomato.glb,1
+FoodTurkey,Food,0.9348096549510956,0.3768994212150574,0.6789981722831726,368,False,food/Models/GLB format/turkey.glb,1
+FoodUtensilFork,Food,0.5034753680229187,0.017799999564886093,0.08399999886751175,44,False,food/Models/GLB format/utensil-fork.glb,1
+FoodUtensilKnife,Food,0.6007682681083679,0.017799999564886093,0.07779999822378159,18,False,food/Models/GLB format/utensil-knife.glb,1
+FoodUtensilSpoon,Food,0.47958657145500183,0.027799999341368675,0.12000000476837158,46,False,food/Models/GLB format/utensil-spoon.glb,1
+FoodWaffle,Food,0.3203999996185303,0.040049999952316284,0.3203999996185303,540,False,food/Models/GLB format/waffle.glb,1
+FoodWatermelon,Food,0.4553999900817871,0.47609999775886525,0.4554000198841095,1344,False,food/Models/GLB format/watermelon.glb,1
+FoodWhippedCream,Food,0.13624311983585358,0.09668045490980148,0.15731999278068542,80,False,food/Models/GLB format/whipped-cream.glb,1
+FoodWhisk,Food,0.7244098782539368,0.15761663019657135,0.15761663019657135,142,False,food/Models/GLB format/whisk.glb,1
+FoodWholeHam,Food,0.38094696402549744,0.4398796856403351,0.6397409439086914,128,False,food/Models/GLB format/whole-ham.glb,1
+FoodWholerHam,Food,0.3410804569721222,0.3938457667827606,0.8293538689613342,116,False,food/Models/GLB format/wholer-ham.glb,1
+FoodWineRed,Food,0.19079424440860748,0.6988799571990967,0.16523265838623047,132,False,food/Models/GLB format/wine-red.glb,1
+FoodWineWhite,Food,0.202799990773201,0.6556000635027885,0.17562995851039886,124,False,food/Models/GLB format/wine-white.glb,1
