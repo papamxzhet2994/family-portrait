@@ -69,6 +69,36 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void BigMouthArenaHasRigCuesAndDormantReward()
+        {
+            var arena = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Floors/ChildhoodI/Rooms/dinner-arena.prefab");
+            Assert.That(arena, Is.Not.Null);
+            var encounter = arena.GetComponentsInChildren<MonoBehaviour>(true)
+                .Single(component => component.GetType().Name == "BigMouthEncounter");
+            var setup = new SerializedObject(encounter);
+            var boss = setup.FindProperty("boss").objectReferenceValue as Component;
+            var prize = setup.FindProperty("reward").objectReferenceValue as Component;
+            var hatch = setup.FindProperty("exit").objectReferenceValue as GameObject;
+            Assert.That(boss, Is.Not.Null);
+            Assert.That(prize.gameObject.activeSelf, Is.False);
+            Assert.That(hatch.activeSelf, Is.False);
+
+            var animator = boss.GetComponentInChildren<Animator>(true);
+            Assert.That(animator.avatar, Is.Not.Null);
+            string[] clips = animator.runtimeAnimatorController.animationClips.Select(clip => clip.name).ToArray();
+            Assert.That(clips, Has.Length.EqualTo(17));
+            Assert.That(clips, Does.Contain("Intro").And.Contain("PhaseTransition").And.Contain("Death"));
+            var skin = boss.GetComponentsInChildren<SkinnedMeshRenderer>(true).SelectMany(mesh => mesh.sharedMaterials);
+            Assert.That(skin.All(material => material.GetTexture("_BaseMap")?.name == "BigMouth_Atlas"), Is.True);
+            var fields = new SerializedObject(boss);
+            foreach (string reference in new[] { "mouth", "jaw", "phaseWounds" })
+                Assert.That(fields.FindProperty(reference).objectReferenceValue, Is.Not.Null, reference);
+            foreach (string cue in new[] { "breath", "grind", "laugh", "inhale", "shoutSound", "biteSound",
+                         "spitSound", "slam", "hurt", "phaseSound", "death" })
+                Assert.That(fields.FindProperty(cue).objectReferenceValue, Is.TypeOf<AudioClip>(), cue);
+        }
+
+        [Test]
         public void ChildhoodActionCuesAreImportedAndRouted()
         {
             var audio = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Audio/Stage02/Stage02Audio.prefab");

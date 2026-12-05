@@ -1,0 +1,23 @@
+fileFormatVersion: 2
+guid: ec6b88a57a2ac7c3e2daf5498ee18573
+AudioImporter:
+  externalObjects: {}
+  serializedVersion: 8
+  defaultSettings:
+    serializedVersion: 2
+    loadType: 0
+    sampleRateSetting: 0
+    sampleRateOverride: 32000
+    compressionFormat: 0
+    quality: 0.88
+    conversionMode: 0
+    preloadAudioData: 1
+  platformSettingOverrides: {}
+  forceToMono: 0
+  normalize: 0
+  loadInBackground: 0
+  ambisonic: 0
+  3D: 1
+  userData: Temporary edits of original Stage02 Foley
+  assetBundleName: ''
+  assetBundleVariant: ''

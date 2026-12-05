@@ -182,7 +182,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3801110c8b7b490fab02b5a24ed82001, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Combat.Health
-  maximum: 7
+  maximum: 14
   invulnerability: 0.05
 --- !u!114 &114001
 MonoBehaviour:
@@ -207,4 +207,29 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 3329
-  overrideTuning: 0
+  overrideTuning: 1
+  tuning:
+    health: 14
+    move: 1.5
+    reach: 3.23
+    warning: 1.12
+    dash: 4.9
+    attack: 0.68
+    recovery: 1.47
+    knockback: 3
+    impactRadius: 0.84
+    staggerThreshold: 4.5
+    staggerInterval: 1.65
+    releaseDelay: 0.49
+    shotSpeed: 0
+    damage: 1
+  sound:
+    spawn: {fileID: 8300000, guid: b55e02df496548d8bffbc9902b93187d, type: 3}
+    movement: {fileID: 8300000, guid: 13fb2c0aa30e95ca07a1fdb5acef2e44, type: 3}
+    tell: {fileID: 8300000, guid: 5d2defd114e551a0a3ce661aba262cbe, type: 3}
+    strike: {fileID: 8300000, guid: 20c9a8e485e052819e5eb87fd65a83ca, type: 3}
+    hurt: {fileID: 8300000, guid: 5f969a0d4b872bc6da2e77e18913fac0, type: 3}
+    death: {fileID: 8300000, guid: e5ac9161808940c50e50c5944ec42605, type: 3}
+    frenzy: {fileID: 0}
+    movementAlternate: {fileID: 8300000, guid: 5786959e58a6e234ab0c7245c9c5fdd1, type: 3}
+    hurtAlternate: {fileID: 0}

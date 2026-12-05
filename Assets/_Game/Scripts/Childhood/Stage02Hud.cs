@@ -27,6 +27,9 @@ namespace FamilyPortrait.Childhood
         private Image[] stitches;
         private FloorMapGraphic map;
         private Text seedLabel;
+        private Text pickupAction, bossIntro;
+        private BossHealthGraphic bossHealth;
+        private string pickupCaption;
 
         private void Awake()
         {
@@ -36,8 +39,13 @@ namespace FamilyPortrait.Childhood
             for (int i = 0; i < stitches.Length; i++)
                 stitches[i] = view.pulseFill[i].GetComponent<Image>();
             view.photograph.texture = photograph;
+            pickupAction = view.pickupPrompt.transform.Find("Action")?.GetComponent<Text>();
+            pickupCaption = pickupAction != null ? pickupAction.text : string.Empty;
             if (run.Floor != null)
+            {
                 AddFloorDisplay();
+                AddBossDisplay();
+            }
             view.resume.onClick.AddListener(() => Act(() => run.SetPaused(false)));
             view.retry.onClick.AddListener(() => Act(run.Restart));
             view.menu.onClick.AddListener(() => Act(run.ReturnToMenu));
@@ -75,8 +83,10 @@ namespace FamilyPortrait.Childhood
 
         private void Update()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (Keyboard.current?.f3Key.wasPressedThisFrame == true)
                 debugView = !debugView;
+#endif
 
             bool covered = run.Paused || run.Dead;
             view.gameplay.SetActive(!covered);
@@ -100,10 +110,14 @@ namespace FamilyPortrait.Childhood
             view.itemSlot.SetActive(run.Player.Overloaded);
             view.pulseAccent.color = health.Invulnerable ? Color.Lerp(pulseColor, Color.white, .45f) : pulseColor;
             bool canTake = run.CanTakeItem;
-            view.pickupPrompt.SetActive(canTake);
-            if (canTake && view.pickupKey != null)
+            bool canFinish = run.CanFinishFloor;
+            view.pickupPrompt.SetActive(canTake || canFinish);
+            if ((canTake || canFinish) && view.pickupKey != null)
                 view.pickupKey.text = run.UsingGamepad ? "A / ×" : "E";
+            if ((canTake || canFinish) && pickupAction != null)
+                pickupAction.text = canTake ? pickupCaption : "ВЫЙТИ";
             DrawRoom();
+            DrawBoss();
             DrawNotice();
             DrawDebug();
         }
@@ -136,7 +150,8 @@ namespace FamilyPortrait.Childhood
             previousRoom = room;
             previousEnemyCount = run.EnemyCount;
             view.roomName.text = room.Title;
-            view.roomState.text = previousEnemyCount > 0 ? $"ВРАГИ: {previousEnemyCount}" :
+            view.roomState.text = room.Boss != null && previousEnemyCount > 0 ? string.Empty :
+                previousEnemyCount > 0 ? $"ВРАГИ: {previousEnemyCount}" :
                 room.HasCombat ? "ЗАЧИЩЕНО" : string.Empty;
             view.roomState.color = previousEnemyCount > 0
                 ? new Color32(136, 44, 43, 255)
@@ -153,6 +168,9 @@ namespace FamilyPortrait.Childhood
 
         private void DrawDebug()
         {
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            debugView = false;
+#endif
             view.debugReadout.transform.parent.gameObject.SetActive(debugView);
             if (!debugView)
                 return;
@@ -161,6 +179,67 @@ namespace FamilyPortrait.Childhood
                 return;
             nextSample = Time.unscaledTime + .28f;
             view.debugReadout.text = run.Player.DebugText + $"  ·  {1f / averageFrame:0} FPS  ·  Врагов {run.EnemyCount}";
+        }
+
+        private void DrawBoss()
+        {
+            if (bossHealth == null)
+                return;
+            var encounter = run.CurrentRoom?.Boss;
+            bool intro = encounter?.IntroActive == true;
+            bool showHealth = encounter != null && !intro && !encounter.Cleared;
+            bossIntro.gameObject.SetActive(intro);
+            bossHealth.gameObject.SetActive(showHealth);
+            if (intro)
+            {
+                float progress = encounter.IntroProgress;
+                Color tint = bossIntro.color;
+                tint.a = Mathf.Min(Mathf.Clamp01((progress - .11f) * 5f), Mathf.Clamp01((1f - progress) * 8f));
+                bossIntro.color = tint;
+            }
+            if (showHealth)
+                bossHealth.Draw(Mathf.Clamp01(encounter.Health.Current / encounter.Health.Max));
+        }
+
+        private void AddBossDisplay()
+        {
+            bossHealth = new GameObject("Полоса здоровья босса", typeof(RectTransform), typeof(CanvasRenderer))
+                .AddComponent<BossHealthGraphic>();
+            bossHealth.transform.SetParent(view.gameplay.transform, false);
+            bossHealth.raycastTarget = false;
+            var bar = bossHealth.rectTransform;
+            bar.anchorMin = new Vector2(.29f, 0f);
+            bar.anchorMax = new Vector2(.71f, 0f);
+            bar.anchoredPosition = new Vector2(0f, 32f);
+            bar.sizeDelta = new Vector2(0f, 17f);
+
+            var caption = BossLabel(bar, 16, new Vector2(.5f, 1f), new Vector2(0f, 15f));
+            caption.text = BigMouthEncounter.DisplayName;
+            bossIntro = BossLabel(view.gameplay.transform, 43, new Vector2(.5f, .78f), Vector2.zero);
+            bossIntro.text = BigMouthEncounter.DisplayName;
+            bossHealth.gameObject.SetActive(false);
+            bossIntro.gameObject.SetActive(false);
+        }
+
+        private Text BossLabel(Transform parent, int size, Vector2 anchor, Vector2 offset)
+        {
+            var label = new GameObject("Имя босса", typeof(RectTransform)).AddComponent<Text>();
+            label.transform.SetParent(parent, false);
+            label.font = view.noticeTitle.font;
+            label.fontSize = size;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.color = new Color32(239, 213, 166, 255);
+            label.raycastTarget = false;
+            var box = label.rectTransform;
+            box.anchorMin = box.anchorMax = anchor;
+            box.anchoredPosition = offset;
+            box.sizeDelta = new Vector2(410f, size * 1.4f);
+            var shadow = label.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(.13f, .06f, .06f, .9f);
+            shadow.effectDistance = new Vector2(1.35f, -1.35f);
+            return label;
         }
 
         private void DrawOverlay()

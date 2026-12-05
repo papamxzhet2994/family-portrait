@@ -30,6 +30,7 @@ namespace FamilyPortrait.Combat
         public Health Health => health != null ? health : GetComponent<Health>();
         public PlayerStatValues Stats => temporary.Apply(permanent.Apply(stats != null ? stats.Values : PlayerStatValues.Defaults));
         public bool Overloaded { get; private set; }
+        public bool Silenced { get; private set; }
         public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
         internal bool IsScreamHeld => CanControl && !waitingForFireRelease && fire?.IsPressed() == true;
@@ -119,6 +120,15 @@ namespace FamilyPortrait.Combat
             permanent.DamageRatio += .2f;
             permanent.RadiusRatio += .19f;
             Overloaded = true;
+            return true;
+        }
+
+        public bool EquipSilenced()
+        {
+            if (Silenced || Health.IsDead)
+                return false;
+            permanent.DamageRatio += .3f;
+            Silenced = true;
             return true;
         }
 

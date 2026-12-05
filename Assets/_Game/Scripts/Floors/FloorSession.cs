@@ -44,6 +44,7 @@ namespace FamilyPortrait.Floors
 
         public FloorLayout Layout { get; private set; }
         public FloorRoom Current { get; private set; }
+        public bool IsComplete { get; private set; }
         public BrokenMicrophone CurrentReward => Current == null ? null : instances[Current.Id]?.Reward;
         public event Action Changed;
 
@@ -158,18 +159,28 @@ namespace FamilyPortrait.Floors
             Changed?.Invoke();
         }
 
+        internal bool CompleteCurrentFloor()
+        {
+            if (IsComplete || Current?.Kind != RoomKind.Boss ||
+                instances[Current.Id]?.Combat.Boss?.NearExit != true)
+                return false;
+            IsComplete = true;
+            Changed?.Invoke();
+            return true;
+        }
+
         private void Enter(FloorRoom destination, RoomExits heading)
         {
-            RoomInstance next = instances[destination.Id] ?? CreateRoom(destination);
             RoomInstance previous = instances[Current.Id];
+            int sideIndex = IndexOf(FloorGrid.Opposite(heading));
+            RoomInstance next = instances[destination.Id] ?? CreateRoom(destination, sideIndex);
             if (retiring != null && retiring != next)
                 retiring.Root.SetActive(false);
-            retiring = previous;
+            retiring = previous != next ? previous : null;
             leaveAt = Time.time + PreviousRoomHold;
             enterAfter = Time.time + EntryCooldown;
 
             Current = destination;
-            int sideIndex = IndexOf(FloorGrid.Opposite(heading));
             Vector3 anchor = destination.Kind == RoomKind.Start ? next.Combat.transform.position : next.Root.transform.position;
             anchor.y = 0f;
             Vector2Int side = FloorGrid.Offset(heading);
@@ -184,7 +195,7 @@ namespace FamilyPortrait.Floors
             Changed?.Invoke();
         }
 
-        private RoomInstance CreateRoom(FloorRoom room)
+        private RoomInstance CreateRoom(FloorRoom room, int entryIndex)
         {
             var result = new RoomInstance();
             var root = new GameObject($"{room.Id:00} · {room.Template.Title}");
@@ -220,7 +231,7 @@ namespace FamilyPortrait.Floors
             fill.color = room.Template.FillColor;
             fill.shadows = LightShadows.None;
 
-            Stage02Enemy[] enemies = SpawnEnemies(room, root.transform);
+            Stage02Enemy[] enemies = SpawnEnemies(room, root.transform, entryIndex);
             if (room.Kind == RoomKind.Treasure && rewardSource != null)
             {
                 result.Reward = Instantiate(rewardSource, root.transform);
@@ -235,27 +246,76 @@ namespace FamilyPortrait.Floors
             }
 
             result.Combat = root.AddComponent<Stage02Room>();
-            result.Combat.ConfigureFloorRoom(room.Template.Title, room.Template.RoomSize, activeDoors.ToArray(), enemies);
+            var boss = room.Kind == RoomKind.Boss ? environment.GetComponentInChildren<BigMouthEncounter>(true) : null;
+            if (room.Kind == RoomKind.Boss && boss == null)
+                Debug.LogError($"CHILDHOOD I: boss encounter is missing from {room.Template.Identifier}.", environment);
+            result.Combat.ConfigureFloorRoom(room.Template.Title, room.Template.RoomSize, activeDoors.ToArray(), enemies,
+                boss, shots, room.ContentSeed);
             result.Combat.Cleared += run.OnFloorRoomCleared;
             instances[room.Id] = result;
             return result;
         }
 
-        private Stage02Enemy[] SpawnEnemies(FloorRoom room, Transform parent)
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public bool PreviewEnterBoss(bool repeat = false) => PreviewEnter(RoomKind.Boss, repeat);
+
+        public bool PreviewEnterCombat() => PreviewEnter(RoomKind.Combat, false);
+
+        private bool PreviewEnter(RoomKind kind, bool repeat)
+        {
+            if (Layout == null || run.Dead || run.Paused || IsComplete)
+                return false;
+            FloorRoom candidate = null;
+            RoomExits heading = RoomExits.None;
+            foreach (FloorRoom destination in Layout.Rooms)
+            {
+                if (destination.Kind != kind || destination == Current && !repeat ||
+                    kind == RoomKind.Combat && Status(destination) != Visit.Unvisited ||
+                    candidate != null && destination.Depth >= candidate.Depth)
+                    continue;
+                for (int i = 0; i < 4; i++)
+                {
+                    RoomExits side = FloorGrid.Direction(i);
+                    if (!Layout.TryGetNeighbor(destination, side, out var adjacent) || adjacent.Kind == RoomKind.Secret)
+                        continue;
+                    candidate = destination;
+                    heading = FloorGrid.Opposite(side);
+                    break;
+                }
+            }
+
+            if (candidate == null)
+                return false;
+            if (repeat && instances[candidate.Id] is RoomInstance old)
+            {
+                if (retiring == old)
+                    retiring = null;
+                old.Root.SetActive(false);
+                Destroy(old.Root);
+                instances[candidate.Id] = null;
+            }
+            Enter(candidate, heading);
+            return true;
+        }
+#endif
+
+        private Stage02Enemy[] SpawnEnemies(FloorRoom room, Transform parent, int entryIndex)
         {
             if (room.Kind != RoomKind.Combat)
                 return Array.Empty<Stage02Enemy>();
             var spawns = room.Template.EnemySpawns;
-            uint seed = unchecked((uint)room.ContentSeed);
-            int count = Mathf.Min(room.Depth <= 2 ? 1 : 2, spawns.Length);
-            var result = new Stage02Enemy[count];
-            int spawnStart = (int)(seed % (uint)spawns.Length);
-            int enemyStart = room.Depth == 1 ? 0 : (int)(seed % (uint)enemyPrefabs.Length);
+            Stage02Enemy[] selected = EnemyEncounter.Select(room, enemyPrefabs);
+            if (selected.Length == 0)
+                return selected;
+            Vector2Int anchors = EnemyEncounter.SelectAnchors(room, entryIndex, selected.Length);
+            var result = new Stage02Enemy[selected.Length];
             for (int i = 0; i < result.Length; i++)
             {
-                var enemy = Instantiate(enemyPrefabs[(enemyStart + i) % enemyPrefabs.Length], parent);
-                enemy.transform.localPosition = spawns[(spawnStart + 2 * i) % spawns.Length];
+                var enemy = Instantiate(selected[i], parent);
+                enemy.transform.localPosition = spawns[i == 0 ? anchors.x : anchors.y];
                 enemy.SetProjectilePool(shots);
+                if (i > 0)
+                    enemy.SetOpeningAttackDelay(EnemyEncounter.OpeningDelay(enemy.EnemyType));
                 result[i] = enemy;
             }
             return result;

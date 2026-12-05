@@ -207,4 +207,29 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 3329
-  overrideTuning: 0
+  overrideTuning: 1
+  tuning:
+    health: 7
+    move: 1.8
+    reach: 2.45
+    warning: 0.92
+    dash: 4.65
+    attack: 0.51
+    recovery: 0.89
+    knockback: 2.5
+    impactRadius: 0.63
+    staggerThreshold: 3
+    staggerInterval: 1.4
+    releaseDelay: 0.46
+    shotSpeed: 0
+    damage: 1
+  sound:
+    spawn: {fileID: 8300000, guid: 096784ba6bfbb857243dd4687f68e5f3, type: 3}
+    movement: {fileID: 8300000, guid: ec6b88a57a2ac7c3e2daf5498ee18573, type: 3}
+    tell: {fileID: 8300000, guid: 3d350f08510955fd9dc020c9233023b5, type: 3}
+    strike: {fileID: 8300000, guid: 9a6ed38bc313590a908aaa05b95dbada, type: 3}
+    hurt: {fileID: 8300000, guid: 5b943a81ed17cccd7dd7979a0c2386b1, type: 3}
+    death: {fileID: 8300000, guid: f0de72b3d91b50286568b5721a9393a4, type: 3}
+    frenzy: {fileID: 0}
+    movementAlternate: {fileID: 8300000, guid: 59bc0397911f755ca303c49a27e66ad0, type: 3}
+    hurtAlternate: {fileID: 8300000, guid: cba0ec7643c49cc0104b692de92ead56, type: 3}

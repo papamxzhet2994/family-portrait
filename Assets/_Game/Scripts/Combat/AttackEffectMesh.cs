@@ -1,0 +1,115 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace FamilyPortrait.Combat
+{
+    internal sealed class AttackEffectMesh
+    {
+        internal enum Brush { Flat, Ink, Dust, Refraction }
+
+        private readonly List<Vector3> vertices;
+        private readonly List<Color> colors;
+        private readonly List<Vector4> coordinates;
+        private readonly List<int> indices;
+        private readonly Mesh mesh;
+        private readonly MeshRenderer surface;
+
+        internal AttackEffectMesh(Component owner, string name, int capacity = 512)
+        {
+            vertices = new List<Vector3>(capacity);
+            colors = new List<Color>(capacity);
+            coordinates = new List<Vector4>(capacity);
+            indices = new List<int>(capacity * 2);
+            mesh = new Mesh { name = name };
+            mesh.MarkDynamic();
+            owner.GetComponent<MeshFilter>().sharedMesh = mesh;
+            surface = owner.GetComponent<MeshRenderer>();
+            surface.sharedMaterial = Resources.Load<Material>("Stage02EnemyWarning");
+            surface.shadowCastingMode = ShadowCastingMode.Off;
+            surface.receiveShadows = false;
+            Hide();
+        }
+
+        internal void Begin()
+        {
+            vertices.Clear();
+            colors.Clear();
+            coordinates.Clear();
+            indices.Clear();
+        }
+
+        internal void Upload()
+        {
+            if (indices.Count == 0 || surface.sharedMaterial == null)
+            {
+                Hide();
+                return;
+            }
+            mesh.Clear();
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetUVs(0, coordinates);
+            mesh.SetTriangles(indices, 0);
+            surface.enabled = true;
+        }
+
+        internal void Hide() => surface.enabled = false;
+        internal void Release() => Object.Destroy(mesh);
+
+        internal void Line(Vector3 start, Vector3 end, float width, Color color,
+            Brush brush = Brush.Flat) => Ribbon(start, end, width, width, color, color, Vector3.up, brush);
+
+        internal void Ribbon(Vector3 start, Vector3 end, float startWidth, float endWidth,
+            Color near, Color far, Vector3 normal, Brush brush = Brush.Ink, float bend = 0f)
+        {
+            Vector3 across = Vector3.Cross(end - start, normal);
+            if (across.sqrMagnitude < .000001f)
+                return;
+            across.Normalize();
+            Vector3 a = across * (startWidth * .5f);
+            Vector3 b = across * (endWidth * .5f);
+            Quad(start - a, start + a, end + b, end - b, near, far, brush, bend);
+        }
+
+        internal void Stamp(Vector3 center, Vector3 axis, Vector3 lift, Color ink, Brush brush)
+            => Quad(center - axis - lift, center + axis - lift, center + axis + lift,
+                center - axis + lift, ink, ink, brush);
+
+        internal void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color near, Color far,
+            Brush brush = Brush.Flat, float bend = 0f)
+        {
+            int index = vertices.Count;
+            Vertex(a, near, 0f, 0f, brush, bend);
+            Vertex(b, near, 1f, 0f, brush, bend);
+            Vertex(c, far, 1f, 1f, brush, bend);
+            Vertex(d, far, 0f, 1f, brush, bend);
+            indices.Add(index);
+            indices.Add(index + 1);
+            indices.Add(index + 2);
+            indices.Add(index);
+            indices.Add(index + 2);
+            indices.Add(index + 3);
+        }
+
+        internal void Triangle(Vector3 a, Vector3 b, Vector3 c, Color baseInk, Color tipInk)
+        {
+            int index = vertices.Count;
+            Vertex(a, baseInk, 0f, 0f, Brush.Flat, 0f);
+            Vertex(b, baseInk, 1f, 0f, Brush.Flat, 0f);
+            Vertex(c, tipInk, .5f, 1f, Brush.Flat, 0f);
+            indices.Add(index);
+            indices.Add(index + 1);
+            indices.Add(index + 2);
+        }
+
+        private void Vertex(Vector3 position, Color color, float u, float v, Brush brush, float bend)
+        {
+            vertices.Add(position);
+            colors.Add(color);
+            coordinates.Add(new Vector4(u, v, (float)brush, bend));
+        }
+
+        internal static Color Ink(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
+    }
+}

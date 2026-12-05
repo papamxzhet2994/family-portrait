@@ -10,6 +10,7 @@ namespace FamilyPortrait.Audio
         public const string Menu = "MenuLoop";
         public const string Calm = "ChildhoodCalm";
         public const string Combat = "ChildhoodCombat";
+        public const string Boss = "ChildhoodBoss";
 
         public static AudioClip Load(string name) =>
             Resources.Load<AudioClip>(ResourceFolder + "/" + name);

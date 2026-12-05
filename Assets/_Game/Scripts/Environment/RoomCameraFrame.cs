@@ -33,7 +33,8 @@ namespace FamilyPortrait.Environment
         private Vector3 roomPosition;
         private Vector3 projectedRoomCenter;
         private Vector2 projectedRoomExtents;
-        private bool trackInRoom;
+        private bool trackInRoom, arenaAngle;
+        private float? framePitch;
         private Quaternion orientation;
         private Quaternion inverse;
         private Vector2 lower;
@@ -84,7 +85,8 @@ namespace FamilyPortrait.Environment
 
         public Bounds EntryBounds => new((boundsMinimum + boundsMaximum) * .5f, boundsMaximum - boundsMinimum);
 
-        public void FrameRoom(Bounds room, float cameraPadding, bool trackPlayer)
+        public void FrameRoom(Bounds room, float cameraPadding, bool trackPlayer, bool useArenaAngle = false,
+            float? pitchOverride = null)
         {
             if (view == null)
                 view = GetComponent<Camera>();
@@ -93,6 +95,8 @@ namespace FamilyPortrait.Environment
             fixedRoom = room;
             padding = cameraPadding;
             trackInRoom = trackPlayer && follow != null;
+            arenaAngle = useArenaAngle;
+            framePitch = pitchOverride;
             CalculateRoomTarget();
         }
 
@@ -116,8 +120,9 @@ namespace FamilyPortrait.Environment
 
         private void CalculateRoomTarget()
         {
-            orientation = trackInRoom ? Quaternion.Euler(explorationPitch, explorationYaw, 0f) :
-                Quaternion.Euler(pitch, 0f, 0f);
+            bool angledFrame = trackInRoom || arenaAngle;
+            float tilt = framePitch ?? (angledFrame ? explorationPitch : pitch);
+            orientation = Quaternion.Euler(tilt, angledFrame ? explorationYaw : 0f, 0f);
             inverse = Quaternion.Inverse(orientation);
             fittedAspect = Mathf.Max(.1f, view.aspect);
             Bounds b = fixedRoom.Value;

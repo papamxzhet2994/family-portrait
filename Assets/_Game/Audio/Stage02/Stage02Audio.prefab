@@ -54,6 +54,7 @@ MonoBehaviour:
   safeMusic: {fileID: 8300000, guid: bdb120a2f1705660b1ff6fb887f90072, type: 3}
   combatStrings: {fileID: 8300000, guid: 0111c5b54b7b5ced9555d6fca77872b4, type: 3}
   combatMachinery: {fileID: 8300000, guid: ab4fb577c5495899b5ad7dcbcfc4f7d7, type: 3}
+  bossMusic: {fileID: 0}
   bedroomAir: {fileID: 8300000, guid: b6bec08b713e50cfae4e4937f4d306fa, type: 3}
   musicGain: 0.31
   ambienceGain: 0.21

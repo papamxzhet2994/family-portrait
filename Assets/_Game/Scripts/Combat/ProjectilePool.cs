@@ -3,6 +3,8 @@ using UnityEngine.Rendering;
 
 namespace FamilyPortrait.Combat
 {
+    public enum HostileShot { Shard, Spit, Laughter, Shockwave }
+
     [DisallowMultipleComponent]
     public sealed class ProjectilePool : MonoBehaviour
     {
@@ -65,12 +67,22 @@ namespace FamilyPortrait.Combat
         }
 
         public void SpawnEnemy(Vector3 origin, Vector3 direction, GameObject owner,
-            float damage = 1f, float speed = 6f, float range = 9f, float knockback = 2f)
+            float damage = 1f, float speed = 6f, float range = 9f, float knockback = 2f,
+            HostileShot style = HostileShot.Shard, float radius = .18f, float arcHeight = 0f)
         {
             var slot = Rent();
             if (slot != null)
                 slot.Launch(origin, direction, owner, damage, speed, range,
-                    .18f, knockback, true, false, blockingMask);
+                    radius, knockback, true, false, blockingMask, style, arcHeight);
+        }
+
+        public void ClearHostile(GameObject owner)
+        {
+            if (projectiles == null || owner == null)
+                return;
+            foreach (var projectile in projectiles)
+                if (projectile.gameObject.activeSelf && projectile.BelongsToHostile(owner))
+                    projectile.gameObject.SetActive(false);
         }
 
         public void PlayPickupSurge(Vector3 position)

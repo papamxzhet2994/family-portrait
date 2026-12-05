@@ -25,8 +25,11 @@ namespace FamilyPortrait.Combat
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces;
         private bool hostile, overloaded, hitBody, reducedFlashes;
+        private HostileShot hostileStyle;
+        private float arcHeight, shotHeight, muzzleLift;
 
         public bool IsHostile => hostile;
+        public bool BelongsToHostile(GameObject owner) => hostile && source == owner;
 
         public void Initialize()
         {
@@ -36,7 +39,8 @@ namespace FamilyPortrait.Combat
         }
 
         public void Launch(Vector3 at, Vector3 direction, GameObject owner, float damage, float velocity,
-            float distance, float radius, float knockback, bool enemy, bool overdrive, int mask)
+            float distance, float radius, float knockback, bool enemy, bool overdrive, int mask,
+            HostileShot style = HostileShot.Shard, float arc = 0f)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f || owner == null)
@@ -49,27 +53,38 @@ namespace FamilyPortrait.Combat
             impulse = knockback;
             surfaces = mask;
             hostile = enemy;
+            hostileStyle = style;
+            arcHeight = Mathf.Max(0f, arc);
             overloaded = overdrive;
             origin = at;
             // Keep the collision channel near center-mass even when the visible band starts at Adam's mouth.
-            Vector3 body = owner.transform.position + Vector3.up * (hostile ? .78f : .63f);
+            float height = !hostile ? .63f : style == HostileShot.Shockwave ? size + .035f : .78f;
+            Vector3 body = owner.transform.position + Vector3.up * height;
             castPosition = new Vector3(at.x, body.y, at.z);
+            shotHeight = body.y;
+            muzzleLift = hostile && style != HostileShot.Shockwave ? Mathf.Clamp(at.y - shotHeight, 0f, 1.12f) : 0f;
             travel = phase = 0f;
             motion = Motion.Flight;
             hitBody = false;
             reducedFlashes = AudioPreferences.ReducedFlashes;
-            transform.SetPositionAndRotation(origin, Quaternion.LookRotation(forward, Vector3.up));
+            transform.SetPositionAndRotation(hostile ? castPosition : origin, Quaternion.LookRotation(forward, Vector3.up));
             gameObject.SetActive(true);
 
             // A socket can extend past a thin wall even when the owner's capsule stops at it.
             Vector3 toMuzzle = castPosition - body;
             float muzzleDistance = toMuzzle.magnitude;
+            float launchRadius = hostile ? size : size * .55f;
             if (muzzleDistance > .0001f && FindContact(body, toMuzzle / muzzleDistance, muzzleDistance,
-                size * .55f, true, out Health target, out float contactDistance, out Vector3 normal))
+                launchRadius, true, out Health target, out float contactDistance, out Vector3 normal))
             {
                 Vector3 contact = body + toMuzzle * (contactDistance / muzzleDistance);
-                transform.position = contact + Vector3.up * (origin.y - body.y);
-                Impact(target, normal, size * .55f);
+                transform.position = hostile ? contact : contact + Vector3.up * (origin.y - body.y);
+                Impact(target, normal, launchRadius);
+            }
+            if (hostile && motion == Motion.Flight)
+            {
+                castPosition += Vector3.up * muzzleLift;
+                transform.position = castPosition;
             }
             if (gameObject.activeSelf)
                 Draw();
@@ -112,15 +127,22 @@ namespace FamilyPortrait.Combat
             }
 
             float step = Mathf.Min(range - travel, speed * dt);
-            float radius = Mathf.Lerp(size * .55f, size, Mathf.Clamp01(travel / 1.8f));
-            bool contact = FindContact(castPosition, forward, step, radius, travel < .0001f,
+            float radius = hostile ? size : Mathf.Lerp(size * .55f, size, Mathf.Clamp01(travel / 1.8f));
+            Vector3 delta = forward * step;
+            if (hostile)
+                delta.y = HostileHeight(travel + step) - castPosition.y;
+            float distance = delta.magnitude;
+            Vector3 direction = distance > .0001f ? delta / distance : forward;
+            bool contact = FindContact(castPosition, direction, distance, radius, travel < .0001f,
                 out Health target, out float closest, out Vector3 normal);
 
-            travel += closest;
-            castPosition += forward * closest;
-            Vector3 visible = origin + forward * travel;
-            visible.y = Mathf.Lerp(origin.y, castPosition.y + .15f, Mathf.Clamp01(travel / 2.1f));
-            transform.position = visible;
+            travel += step * (distance > .0001f ? closest / distance : 1f);
+            castPosition += direction * closest;
+            if (hostile)
+                transform.position = castPosition;
+            else
+                transform.position = new Vector3(castPosition.x,
+                    Mathf.Lerp(origin.y, castPosition.y + .15f, Mathf.Clamp01(travel / 2.1f)), castPosition.z);
             if (contact)
             {
                 Impact(target, normal, radius);
@@ -132,6 +154,14 @@ namespace FamilyPortrait.Combat
             }
             if (gameObject.activeSelf)
                 Draw();
+        }
+
+        private float HostileHeight(float distance)
+        {
+            float t = Mathf.Clamp01(distance / range);
+            if (hostileStyle == HostileShot.Shockwave)
+                return shotHeight;
+            return shotHeight + muzzleLift * Mathf.Clamp01(1f - distance / 1.18f) + 4f * arcHeight * t * (1f - t);
         }
 
         private bool FindContact(Vector3 from, Vector3 direction, float distance, float radius, bool inspectOverlap,
@@ -233,6 +263,28 @@ namespace FamilyPortrait.Combat
 
         private void DrawHostileShot()
         {
+            switch (hostileStyle)
+            {
+                case HostileShot.Spit:
+                    Shard(Vector3.forward * size, Vector3.forward, size * 2f, size,
+                        new Color(.86f, .34f, .18f, .95f));
+                    Shard(Vector3.up * .05f + Vector3.forward * size, Vector3.forward, size * 1.6f,
+                        size * .52f, new Color(1f, .78f, .44f, .95f));
+                    return;
+                case HostileShot.Laughter:
+                    Band(size * 1.15f, .88f, .02f, .18f, 3.02f, 10,
+                        new Color(.92f, .43f, .73f, .94f), size * .43f);
+                    Shard(Vector3.forward * size, Vector3.forward, size * 2.1f, size,
+                        new Color(.71f, .33f, .64f, .94f));
+                    return;
+                case HostileShot.Shockwave:
+                    Band(size * 1.45f, 1f, -size * .72f, .19f, 6.09f, 14,
+                        new Color(1f, .64f, .24f, .97f), size * .72f, floor: true);
+                    Shard(Vector3.forward * size, Vector3.forward, size * 2.1f, size,
+                        new Color(1f, .81f, .40f, .95f));
+                    return;
+            }
+
             const float length = .64f;
             Shard(new Vector3(0f, .026f, .24f), Vector3.forward, length, size * .91f,
                 new Color(.26f, .66f, .48f, .93f));
@@ -290,8 +342,13 @@ namespace FamilyPortrait.Combat
             float t = phase / ImpactTime;
             float fade = 1f - t;
             float expand = 1f - fade * fade;
-            Color color = hostile ? new(.43f, .84f, .62f) :
-                overloaded ? new(1f, .71f, .42f) : new(.81f, .92f, .86f);
+            Color color = hostile ? hostileStyle switch
+            {
+                HostileShot.Spit => new(.95f, .45f, .20f),
+                HostileShot.Laughter => new(.90f, .46f, .76f),
+                HostileShot.Shockwave => new(1f, .70f, .27f),
+                _ => new(.43f, .84f, .62f)
+            } : overloaded ? new(1f, .71f, .42f) : new(.81f, .92f, .86f);
             float radius = size * Mathf.Lerp(.85f, hitBody ? 3.15f : 2.81f, expand);
             float brightness = reducedFlashes ? .55f : 1f;
             color.a = .73f * fade * brightness;

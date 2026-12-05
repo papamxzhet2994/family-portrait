@@ -23,5 +23,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs: []
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _PaperGrain: 0.28
+    - _Refraction: 1
     m_Colors: []

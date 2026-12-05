@@ -31,7 +31,7 @@ namespace FamilyPortrait.Childhood
         private Health health;
         private Stage02Room current;
         private bool started, pauseReady, deathStarted, leaving, usingGamepad;
-        private float timeOfDeath;
+        private float timeOfDeath, floorExitAt;
         private const string Menu = "Assets/_Game/Scenes/MainMenu.unity";
         private const string StartScene = "Assets/_Game/Scenes/Childhood.unity";
 
@@ -46,9 +46,11 @@ namespace FamilyPortrait.Childhood
         public int EnemyCount => current != null ? current.Remaining : 0;
         public bool UsingGamepad => usingGamepad;
         public FloorSession Floor => floor != null && floor.Layout != null ? floor : null;
-        private BrokenMicrophone CurrentMicrophone => Floor != null ? floor.CurrentReward : microphone;
-        public bool CanTakeItem => started && !Paused && !Dead && CurrentMicrophone != null &&
-            CurrentMicrophone.InRange(player.transform);
+        private RunPickup CurrentPickup => Floor == null ? microphone :
+            current?.Boss != null ? current.Boss.Reward : floor.CurrentReward;
+        public bool CanTakeItem => started && !Paused && !Dead && floorExitAt <= 0f &&
+            CurrentPickup != null && CurrentPickup.InRange(player.transform);
+        internal bool CanFinishFloor => floorExitAt <= 0f && current?.Boss?.NearExit == true;
 
         public void Begin()
         {
@@ -104,15 +106,38 @@ namespace FamilyPortrait.Childhood
         internal void EnterRoom(Stage02Room room)
         {
             current = room;
+            room.Boss?.Boss.SetCameraFeedback(frame);
             room.Enter(player.transform);
-            frame.FrameRoom(room.CameraBounds, room.CameraPadding, room.TrackPlayerWithCamera);
-            Stage02Audio.Active?.SetCombat(room.State == Stage02Room.Progress.Active);
+            Stage02Audio.Active?.SetCombat(room.Boss == null && room.State == Stage02Room.Progress.Active);
+            UpdateBossMusic(room.Boss);
+            if (room.Boss?.IntroActive == true)
+            {
+                combat.SetControlEnabled(false);
+                stageAudio?.CutScream();
+                frame.FrameRoom(room.Boss.IntroFrame, .2f, false, true, room.Boss.IntroPitch);
+                return;
+            }
+            FrameCurrentRoom();
         }
+
+        private void FrameCurrentRoom() =>
+            frame.FrameRoom(current.CameraBounds, current.CameraPadding,
+                current.TrackPlayerWithCamera && current.Boss == null, current.Boss != null);
+
+        private void UpdateBossMusic(BigMouthEncounter encounter) =>
+            Stage02Audio.Active?.SetBossMusic(encounter?.MusicPhase ?? 0, encounter?.VictorySilence == true);
 
         private void Update()
         {
             if (!started || leaving)
                 return;
+
+            if (floorExitAt > 0f)
+            {
+                if (Time.time >= floorExitAt)
+                    ReturnToMenu();
+                return;
+            }
 
             var keyboard = Keyboard.current;
             var pad = Gamepad.current;
@@ -148,16 +173,40 @@ namespace FamilyPortrait.Childhood
             else
                 UpdateFixedRoom();
 
+            if (current.Boss != null)
+            {
+                UpdateBossMusic(current.Boss);
+                if (current.Boss.FinishIntro())
+                {
+                    combat.SetControlEnabled(true);
+                    FrameCurrentRoom();
+                }
+            }
+
             bool interact = keyboard?.eKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true;
-            if (interact && CanTakeItem && CurrentMicrophone.Take(combat))
+            if (!interact)
+                return;
+            RunPickup item = CurrentPickup;
+            if (CanTakeItem && item.Take(combat))
             {
                 projectiles?.PlayPickupSurge(player.transform.position);
                 frame.Shake(.087f);
-                string body = "+20% к урону · +19% к радиусу";
+                string body = item.Effect;
                 if (Floor == null)
                     body += "\nФрагмент CHILDHOOD I пройден";
-                hud.Announce("СЛОМАННЫЙ МИКРОФОН", body, 5f);
+                hud.Announce(item.ItemName, body, 5f);
+                return;
             }
+            if (CanFinishFloor && floor.CompleteCurrentFloor())
+                FinishFloor();
+        }
+
+        private void FinishFloor()
+        {
+            floorExitAt = Time.time + 1.65f;
+            combat.SetControlEnabled(false);
+            stageAudio?.FadeOut();
+            hud.Announce("CHILDHOOD I ПРОЙДЕН", string.Empty, 2.45f);
         }
 
         private void UpdateFixedRoom()
@@ -175,14 +224,14 @@ namespace FamilyPortrait.Childhood
 
         public void SetPaused(bool value)
         {
-            if (!started || Dead || leaving || Paused == value)
+            if (!started || Dead || leaving || floorExitAt > 0f || Paused == value)
                 return;
             if (!value)
                 hud.CloseSettings();
             Paused = value;
             if (value)
                 stageAudio?.CutScream();
-            combat.SetControlEnabled(!value);
+            combat.SetControlEnabled(!value && current?.Boss?.IntroActive != true);
             Time.timeScale = value ? 0f : 1f;
             AudioListener.pause = value;
         }
@@ -231,7 +280,8 @@ namespace FamilyPortrait.Childhood
             if (Stage02Audio.Active != null)
             {
                 Stage02Audio.Active.SetCombat(false);
-                Stage02Audio.Active.PlayRoomClear(player.transform.position);
+                if (room.Boss == null)
+                    Stage02Audio.Active.PlayRoomClear(player.transform.position);
             }
             if (Floor == null)
                 hud.Announce("ДВЕРИ ОТКРЫТЫ", string.Empty, 1.8f);
@@ -242,6 +292,7 @@ namespace FamilyPortrait.Childhood
             deathStarted = true;
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
+            current?.Boss?.Abort();
             projectiles?.Clear();
             stageAudio?.CutScream();
             Stage02Audio.Active?.PlayDeath(player.transform.position);

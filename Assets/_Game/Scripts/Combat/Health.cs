@@ -31,6 +31,7 @@ namespace FamilyPortrait.Combat
         public float Current => initialized ? current : maximum;
         public bool IsDead => Current <= 0f;
         public bool Invulnerable => !IsDead && Time.time < vulnerableAt;
+        public bool DamageEnabled { get; set; } = true;
 
         public event Action<Health> Changed;
         public event Action<Health> Died;
@@ -70,7 +71,7 @@ namespace FamilyPortrait.Combat
         {
             if (!initialized)
                 Configure(maximum, invulnerability);
-            if (IsDead || Invulnerable || !(damage > 0f))
+            if (!DamageEnabled || IsDead || Invulnerable || !(damage > 0f))
                 return false;
 
             float actual = Mathf.Min(damage, current);

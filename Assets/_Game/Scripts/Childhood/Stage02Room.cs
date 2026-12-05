@@ -1,4 +1,5 @@
 using FamilyPortrait.Audio;
+using FamilyPortrait.Combat;
 using FamilyPortrait.Enemies;
 using FamilyPortrait.Environment;
 using UnityEngine;
@@ -20,18 +21,23 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private GameObject reward;
 
         public string Title => title;
-        public bool HasCombat => enemies.Length > 0;
+        public bool HasCombat => Boss != null || enemies.Length > 0;
+        public BigMouthEncounter Boss { get; private set; }
         internal bool TrackPlayerWithCamera { get; private set; }
         public float CameraPadding => cameraPadding;
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
         public Progress State { get; private set; }
         public int Remaining { get; private set; }
         public event System.Action<Stage02Room> Cleared;
+        private ProjectilePool projectiles;
+        private int contentSeed;
 
         private void Awake()
         {
             foreach (Stage02Enemy enemy in enemies)
                 enemy.Defeated += EnemyDefeated;
+            if (Boss != null)
+                Boss.Completed += CompleteCombat;
             if (reward != null)
                 reward.SetActive(false);
         }
@@ -41,16 +47,22 @@ namespace FamilyPortrait.Childhood
             foreach (Stage02Enemy enemy in enemies)
                 if (enemy != null)
                     enemy.Defeated -= EnemyDefeated;
+            if (Boss != null)
+                Boss.Completed -= CompleteCombat;
         }
 
-        internal void ConfigureFloorRoom(string roomTitle, Vector2 dimensions, RoomDoor[] gates, Stage02Enemy[] roster)
+        internal void ConfigureFloorRoom(string roomTitle, Vector2 dimensions, RoomDoor[] gates, Stage02Enemy[] roster,
+            BigMouthEncounter encounter = null, ProjectilePool shots = null, int seed = 0)
         {
             title = roomTitle;
-            size = new Vector3(dimensions.x, 3f, dimensions.y);
+            size = new Vector3(dimensions.x, encounter != null ? 3.75f : 3f, dimensions.y);
             focusOffset = Vector3.up;
             TrackPlayerWithCamera = true;
             doors = gates;
             enemies = roster;
+            Boss = encounter;
+            projectiles = shots;
+            contentSeed = seed;
         }
 
         public void SetDoors(params RoomDoor[] roomDoors) => doors = roomDoors;
@@ -65,7 +77,7 @@ namespace FamilyPortrait.Childhood
         {
             if (State != Progress.Unvisited)
                 return false;
-            Remaining = enemies.Length;
+            Remaining = Boss != null ? 1 : enemies.Length;
             if (Remaining == 0)
             {
                 State = Progress.Cleared;
@@ -74,6 +86,8 @@ namespace FamilyPortrait.Childhood
 
             State = Progress.Active;
             Doors(DoorState.Blocked);
+            if (Boss != null)
+                Boss.Begin(actor, projectiles, CameraBounds, contentSeed);
             foreach (Stage02Enemy enemy in enemies)
                 enemy.Activate(actor);
             return true;
@@ -84,9 +98,13 @@ namespace FamilyPortrait.Childhood
             if (State != Progress.Active)
                 return;
             Remaining = Mathf.Max(0, Remaining - 1);
-            if (Remaining > 0)
-                return;
+            if (Remaining == 0)
+                CompleteCombat();
+        }
 
+        private void CompleteCombat()
+        {
+            Remaining = 0;
             State = Progress.Cleared;
             Doors(DoorState.Open);
             if (reward != null)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using FamilyPortrait.Childhood;
 using FamilyPortrait.Environment;
 using FamilyPortrait.Floors;
 using UnityEditor;
@@ -52,7 +53,8 @@ namespace FamilyPortrait.Editor
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ChildhoodFloorCatalog.ConfigPath);
             foreach (RoomTemplate template in config.Templates)
             {
-                if (template.RoomKinds == RoomKind.Start)
+                if (template.RoomKinds == RoomKind.Start || (template.RoomKinds == RoomKind.Boss &&
+                    template.Environment.GetComponentInChildren<BigMouthEncounter>(true) != null))
                     continue;
                 BuildRoom(template, models);
             }

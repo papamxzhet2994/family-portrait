@@ -13,7 +13,7 @@ namespace FamilyPortrait.Editor
         [MenuItem("Family Portrait/Audio/Import Personal Score")]
         private static void Import()
         {
-            string folder = EditorUtility.OpenFolderPanel("Папка с тремя петлями OGG", "", "");
+            string folder = EditorUtility.OpenFolderPanel("Папка с петлями OGG", "", "");
             if (string.IsNullOrEmpty(folder))
                 return;
 
@@ -29,7 +29,10 @@ namespace FamilyPortrait.Editor
             Directory.CreateDirectory(Target);
             try
             {
-                foreach (string name in names)
+                var importNames = new System.Collections.Generic.List<string>(names);
+                if (File.Exists(Path.Combine(folder, PersonalScore.Boss + ".ogg")))
+                    importNames.Add(PersonalScore.Boss);
+                foreach (string name in importNames)
                 {
                     string path = Target + "/" + name + ".ogg";
                     string source = Path.Combine(folder, name + ".ogg");

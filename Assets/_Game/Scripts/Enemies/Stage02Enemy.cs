@@ -1,24 +1,25 @@
 using System;
-using FamilyPortrait.Combat;
 using FamilyPortrait.Audio;
+using FamilyPortrait.Combat;
 using UnityEngine;
 
 namespace FamilyPortrait.Enemies
 {
-    /// <summary>Three small combat roles on the same explicit state machine. A room owns activation and clearance.</summary>
     [DisallowMultipleComponent, RequireComponent(typeof(CharacterController), typeof(Health))]
     public sealed class Stage02Enemy : MonoBehaviour
     {
-        public enum Archetype { Whisper, Watcher, Toy }
-        public enum State { Idle, Chase, Telegraph, Attack, Recovery, Hurt, Death }
+        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum }
+        public enum State { Idle, Chase, Telegraph, Attack, Recovery, Hurt, Death, Spawn, Reposition, Frenzy }
 
         [Serializable]
         private struct Profile
         {
             public float health, move, reach, warning, dash, attack, recovery, damage, knockback, shotSpeed;
+            public float impactRadius, staggerThreshold, staggerInterval, releaseDelay;
 
             public Profile(float health, float move, float reach, float warning, float dash, float attack,
-                float recovery, float damage, float knockback, float shotSpeed = 0f)
+                float recovery, float knockback, float impactRadius, float staggerThreshold, float staggerInterval,
+                float releaseDelay, float shotSpeed = 0f)
             {
                 this.health = health;
                 this.move = move;
@@ -27,10 +28,21 @@ namespace FamilyPortrait.Enemies
                 this.dash = dash;
                 this.attack = attack;
                 this.recovery = recovery;
-                this.damage = damage;
+                damage = 1f;
                 this.knockback = knockback;
                 this.shotSpeed = shotSpeed;
+                this.impactRadius = impactRadius;
+                this.staggerThreshold = staggerThreshold;
+                this.staggerInterval = staggerInterval;
+                this.releaseDelay = releaseDelay;
             }
+        }
+
+        [Serializable]
+        private struct AudioCues
+        {
+            public AudioClip spawn, movement, tell, strike, hurt, death, frenzy;
+            public AudioClip movementAlternate, hurtAlternate;
         }
 
         [SerializeField] private Archetype archetype;
@@ -43,28 +55,33 @@ namespace FamilyPortrait.Enemies
         [SerializeField] private Transform offenseOrigin;
         [SerializeField] private LayerMask obstacleMask = ~0;
         [SerializeField] private bool overrideTuning;
-        [SerializeField] private Profile tuning = new(7f, 1.8f, 2.8f, .52f, 6.5f, .32f, .63f, 1, 2.5f);
+        [SerializeField] private Profile tuning = Whisper;
+        [SerializeField] private AudioCues sound;
 
-        private static readonly Profile Whisper = new(7f, 1.78f, 2.4f, .92f, 4.8f, .51f, .85f, 1f, 2.5f);
-        private static readonly Profile Watcher = new(10.5f, 1.39f, 8.8f, 1.25f, 0f, .48f, .90f, 1f, 1.7f, 4.9f);
-        private static readonly Profile Toy = new(14f, 1.02f, 3.25f, 1.13f, 4.9f, .66f, 1.52f, 1f, 3.1f);
-        private const float WatcherTrackingPhase = .36f;
-        private static readonly string[] AnimationNames = Enum.GetNames(typeof(State));
-        private static readonly int[] ShortAnimationState = Array.ConvertAll(AnimationNames, name => Animator.StringToHash(name));
-        private static readonly int[] FullAnimationState = Array.ConvertAll(AnimationNames, name => Animator.StringToHash("Base Layer." + name));
-        private static readonly float[] Turns = { 32f, 57f, 84f, 117f };
-        private readonly RaycastHit[] hits = new RaycastHit[20];
+        private static readonly Profile Whisper = new(7f, 1.80f, 2.45f, .92f, 4.65f, .51f, .89f, 2.5f, .63f, 3f, 1.4f, .46f);
+        private static readonly Profile Watcher = new(10.5f, 1.48f, 8.6f, 1.23f, 0f, .49f, 1.05f, 1.7f, .18f, 3.4f, 1.5f, .66f, 4.9f);
+        private static readonly Profile Toy = new(14f, 1.50f, 3.23f, 1.12f, 4.9f, .68f, 1.47f, 3f, .84f, 4.5f, 1.65f, .49f);
+        private static readonly Profile Crawler = new(6.5f, 2.72f, 1.86f, .68f, 6.25f, .28f, .72f, 2f, .66f, 2.8f, 1.28f, .37f);
+        private static readonly Profile Mockery = new(13f, .88f, 7.55f, 1.35f, 0f, .55f, 1.20f, 1.5f, .17f, 4.3f, 1.65f, .85f, 4.35f);
+        private static readonly Profile Tantrum = new(15f, 1.12f, 1.88f, .99f, 4.1f, .44f, .88f, 2.3f, .66f, 3.6f, 1.4f, .49f);
 
-        private CharacterController controller;
-        private Stage02AttackCue cue;
+        internal const int MockeryPellets = 5;
+        internal const float MockerySpread = 23f;
+        private const float DeathTime = .57f;
+        private static readonly float[] EmptyFan = Array.Empty<float>();
+        private readonly float[] fanClearance = new float[MockeryPellets];
+
+        private EnemyBody body;
+        private EnemyPresentation presentation;
+        private Stage02AttackCue cue, hurtCue;
         private Health playerHealth;
-        private Transform player, iris;
-        private Collider playerCollider;
+        private Transform player;
         private Profile profile;
-        private Vector3 lockedAim, push, visualBindPosition, deathImpulse;
-        private Quaternion visualBindRotation;
-        private float timeLeft, stateAge, attackDelay, gravity, orbitDirection, preferredSide, plannedTravel;
-        private bool attackSpent, activated, deathSignalled, playsClip, ignoredPlayerCollision, aimLocked;
+        private Vector3 lockedAim, deathImpulse, trackedDirection, lastPlayerPosition, targetVelocity;
+        private float timeLeft, stateAge, attackDelay, orbitDirection, plannedTravel, staggerAt, footfallAt, hitSoundAt;
+        private float spawnOffset, warningTime, idleAfterReposition, repositionCommitAt, openingAttackDelay;
+        private int attackCount;
+        private bool attackSpent, activated, deathSignalled, aimLocked, frenzy, frenzyPending, alternate, splitFan, followupPending;
 
         public event Action<Stage02Enemy> Defeated;
         public event Action<Stage02Enemy, State> StateChanged;
@@ -72,7 +89,12 @@ namespace FamilyPortrait.Enemies
         public bool IsDefeated => deathSignalled || health != null && health.IsDead;
         public Health EnemyHealth => health;
         public Archetype EnemyType => archetype;
-        private float ImpactRadius => archetype == Archetype.Toy ? .8f : .66f;
+        private bool Ranged => archetype is Archetype.Watcher or Archetype.Mockery;
+        private bool Committed => CurrentState is State.Attack or State.Spawn or State.Frenzy ||
+            CurrentState == State.Telegraph && (archetype != Archetype.Watcher || aimLocked);
+        private float Speed => frenzy ? profile.move * 2.12f : profile.move;
+        private float AttackTime => frenzy ? profile.attack * .78f : profile.attack;
+        private float Reach => frenzy ? profile.reach + .44f : profile.reach;
 
         public void Configure(Archetype type, Transform model, Animator animation, ProjectilePool shotPool, Transform attackPoint = null)
         {
@@ -85,48 +107,50 @@ namespace FamilyPortrait.Enemies
         }
 
         internal void SetProjectilePool(ProjectilePool pool) => projectiles = pool;
+        internal void SetOpeningAttackDelay(float extraSeconds) => openingAttackDelay = Mathf.Max(0f, extraSeconds);
+
+#if UNITY_EDITOR
+        public void ConfigurePreview(Transform target, ProjectilePool projectiles)
+        {
+            SetProjectilePool(projectiles);
+            Activate(target);
+        }
+#endif
 
         private void Awake()
         {
-            controller = GetComponent<CharacterController>();
+            var controller = GetComponent<CharacterController>();
             if (health == null)
                 health = GetComponent<Health>();
-            if (animator == null && visual != null)
-                animator = visual.GetComponentInChildren<Animator>(true);
-            if (animator != null)
-                animator.applyRootMotion = false;
-            if (legacyAnimation == null && visual != null)
-                legacyAnimation = visual.GetComponentInChildren<Animation>(true);
-            if (archetype == Archetype.Watcher && visual != null)
-                foreach (Transform bone in visual.GetComponentsInChildren<Transform>(true))
-                    if (bone.name == "Iris")
-                    {
-                        iris = bone;
-                        break;
-                    }
-            if (visual != null && visual != transform)
-            {
-                visualBindPosition = visual.localPosition;
-                visualBindRotation = visual.localRotation * Quaternion.Euler(0f, visualYaw, 0f);
-                visual.localRotation = visualBindRotation;
-            }
             profile = overrideTuning ? tuning : archetype switch
             {
                 Archetype.Watcher => Watcher,
                 Archetype.Toy => Toy,
+                Archetype.Crawler => Crawler,
+                Archetype.Mockery => Mockery,
+                Archetype.Tantrum => Tantrum,
                 _ => Whisper
             };
             profile.reach = Mathf.Max(.2f, profile.reach);
-            profile.warning = Mathf.Max(.15f, profile.warning);
+            profile.warning = Mathf.Max(.35f, profile.warning);
             profile.attack = Mathf.Max(.09f, profile.attack);
             profile.recovery = Mathf.Max(.1f, profile.recovery);
             profile.shotSpeed = Mathf.Max(.2f, profile.shotSpeed);
+            profile.impactRadius = Mathf.Max(.1f, profile.impactRadius);
+            profile.staggerInterval = Mathf.Max(.8f, profile.staggerInterval);
             health.Configure(Mathf.Max(1f, profile.health), .05f);
-            var marker = new GameObject("Attack cue");
+            body = new EnemyBody(controller, obstacleMask);
+            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype);
+            cue = AddCue("Attack cue");
+            hurtCue = AddCue("Impact flecks");
+            presentation.Enter(State.Idle, 0f, Speed);
+        }
+
+        private Stage02AttackCue AddCue(string label)
+        {
+            var marker = new GameObject(label);
             marker.transform.SetParent(transform, false);
-            cue = marker.AddComponent<Stage02AttackCue>();
-            orbitDirection = preferredSide = 1f;
-            playsClip = PlayAnimation(State.Idle);
+            return marker.AddComponent<Stage02AttackCue>();
         }
 
         private void OnEnable()
@@ -137,13 +161,14 @@ namespace FamilyPortrait.Enemies
 
         private void OnDisable()
         {
-            RestorePlayerCollision();
+            body?.SetPlayerPassThrough(false);
             if (health != null)
             {
                 health.Hit -= HandleHit;
                 health.Died -= HandleDeath;
             }
             cue?.Hide();
+            hurtCue?.Hide();
         }
 
         public void Activate(Transform target)
@@ -154,294 +179,400 @@ namespace FamilyPortrait.Enemies
                 gameObject.SetActive(true);
             if (activated)
                 return;
-            playerHealth = target.GetComponentInParent<Health>();
-            if (playerHealth == null)
-                playerHealth = target.GetComponentInChildren<Health>();
+            playerHealth = target.GetComponentInParent<Health>() ?? target.GetComponentInChildren<Health>();
             player = playerHealth != null ? playerHealth.transform : target;
-            playerCollider = player.GetComponent<CharacterController>();
-            if (playerCollider == null)
-                playerCollider = player.GetComponent<Collider>();
+            body.Track(player);
+            lastPlayerPosition = player.position;
             activated = true;
-            attackDelay = archetype == Archetype.Watcher ? .95f : .45f;
-            ChangeState(State.Chase);
+            spawnOffset = Mathf.Abs(Mathf.Sin(transform.position.x * .713f + transform.position.z * 1.571f));
+            orbitDirection = spawnOffset < .5f ? -1f : 1f;
+            attackDelay = (Ranged ? .68f : .31f) + .42f * spawnOffset + openingAttackDelay;
+            ChangeState(State.Spawn, .42f + .18f * spawnOffset);
         }
 
         private void Update()
         {
             float dt = Time.deltaTime;
-            if (!activated || dt <= 0f || CurrentState == State.Death)
+            if (!activated || dt <= 0f)
                 return;
+            stateAge += dt;
+            timeLeft -= dt;
+            if (CurrentState == State.Death)
+            {
+                presentation.Pose(CurrentState, stateAge, AttackTime, dt);
+                if (timeLeft <= 0f)
+                    FinishDeath();
+                return;
+            }
             if (player == null || playerHealth != null && playerHealth.IsDead)
             {
                 if (CurrentState != State.Idle)
                     ChangeState(State.Idle);
                 return;
             }
+            if (frenzyPending && !Committed)
+            {
+                frenzyPending = false;
+                frenzy = true;
+                ChangeState(State.Frenzy, .94f);
+            }
 
-            Vector3 offset = Flatten(player.position - transform.position);
+            Vector3 playerPosition = player.position;
+            Vector3 playerStep = Flatten(playerPosition - lastPlayerPosition);
+            targetVelocity = Vector3.Lerp(targetVelocity,
+                playerStep.sqrMagnitude < .64f ? Vector3.ClampMagnitude(playerStep / dt, 4.25f) : Vector3.zero,
+                1f - Mathf.Exp(-dt * 13f));
+            lastPlayerPosition = playerPosition;
+            Vector3 offset = Flatten(playerPosition - transform.position);
             float distance = offset.magnitude;
-            Vector3 toward = distance > .005f ? offset / distance : Flatten(transform.forward);
+            Vector3 toward = distance > .005f ? offset / distance : transform.forward;
+            trackedDirection = toward;
             Vector3 velocity = Vector3.zero;
             bool lunging = false;
-            stateAge += dt;
-            timeLeft -= dt;
             switch (CurrentState)
             {
-                case State.Idle:
-                    ChangeState(State.Chase);
-                    break;
-                case State.Chase:
-                    attackDelay = Mathf.Max(0f, attackDelay - dt);
-                    if (attackDelay <= 0f && distance <= profile.reach &&
-                        !Blocked(transform.position, toward, Mathf.Max(0f, distance - .24f), .13f, false))
-                    {
-                        lockedAim = toward;
-                        aimLocked = archetype != Archetype.Watcher;
-                        plannedTravel = DashClearance();
-                        Face(lockedAim, 1080f * dt);
-                        ChangeState(State.Telegraph, profile.warning);
-                    }
-                    else
-                    {
-                        Face(toward, 705f * dt);
-                        Vector3 intent = toward;
-                        if (archetype == Archetype.Watcher)
-                        {
-                            const float retreatDistance = 3.15f;
-                            const float strafeDistance = 5.85f;
-                            if (distance < retreatDistance)
-                                intent = -toward;
-                            else if (distance < strafeDistance)
-                                intent = Vector3.Cross(Vector3.up, toward) * orbitDirection;
-                        }
-                        velocity = Steer(intent) * profile.move;
-                    }
-                    break;
-                case State.Telegraph:
-                    if (!aimLocked)
-                    {
-                        lockedAim = toward;
-                        aimLocked = stateAge >= profile.warning * WatcherTrackingPhase;
-                    }
-                    Face(lockedAim, 1100f * dt);
-                    DrawWarning();
-                    if (timeLeft <= 0f)
-                        BeginAttack();
-                    break;
-                case State.Attack:
-                    if (archetype != Archetype.Watcher)
-                    {
-                        lunging = true;
-                        float from = LungeProgress((stateAge - dt) / profile.attack);
-                        float to = LungeProgress(stateAge / profile.attack);
-                        velocity = lockedAim * ((to - from) * plannedTravel / dt);
-                    }
-                    else if (timeLeft <= 0f)
-                        Recover();
-                    break;
-                case State.Hurt:
-                    if (timeLeft <= 0f)
-                        Recover(.36f);
-                    break;
-                case State.Recovery:
+                case State.Spawn:
+                    Face(toward, dt);
                     if (timeLeft <= 0f)
                         ChangeState(State.Chase);
                     break;
+                case State.Idle:
+                    Face(toward, dt);
+                    if (timeLeft <= 0f)
+                        ChangeState(State.Chase);
+                    break;
+                case State.Chase:
+                case State.Reposition:
+                    velocity = Pursue(toward, distance, dt);
+                    break;
+                case State.Telegraph:
+                    velocity = WindupStep(toward, distance);
+                    break;
+                case State.Attack:
+                    if (Ranged)
+                    {
+                        UpdateVolley();
+                        if (timeLeft <= 0f)
+                            Recover();
+                    }
+                    else
+                    {
+                        lunging = true;
+                        float from = LungeProgress((stateAge - dt) / AttackTime);
+                        float to = LungeProgress(stateAge / AttackTime);
+                        velocity = lockedAim * ((to - from) * plannedTravel / dt);
+                    }
+                    break;
+                case State.Recovery:
+                    if (timeLeft <= 0f)
+                        ResumePursuit();
+                    else
+                        velocity = RecoveringStep(toward, distance, dt);
+                    break;
+                case State.Hurt:
+                case State.Frenzy:
+                    if (timeLeft <= 0f)
+                        ResumePursuit();
+                    break;
             }
 
-            gravity = controller.isGrounded ? -1.7f : Mathf.Max(-13f, gravity - 25f * dt);
             Vector3 before = transform.position;
-            CollisionFlags collision = controller.Move((velocity + push + Vector3.up * gravity) * dt);
-            push = Vector3.MoveTowards(push, Vector3.zero, 18f * dt);
+            bool sides = body.Move(velocity, dt);
+            if (CurrentState == State.Telegraph)
+            {
+                UpdateAim(dt);
+                if (timeLeft <= 0f)
+                    BeginAttack();
+            }
             if (lunging)
             {
-                if (archetype == Archetype.Whisper)
+                if (archetype != Archetype.Toy)
                     TryImpact(before, transform.position);
-                if (timeLeft <= 0f || (collision & CollisionFlags.Sides) != 0)
+                if (timeLeft <= 0f || sides)
                     Recover();
                 else
-                    cue.ShowRush(archetype, transform.position, lockedAim, stateAge / profile.attack,
-                        Mathf.Max(0f, plannedTravel * (1f - LungeProgress(stateAge / profile.attack))), ImpactRadius);
+                    cue.ShowRush(archetype, transform.position, lockedAim, stateAge / AttackTime,
+                        Mathf.Max(0f, plannedTravel * (1f - LungeProgress(stateAge / AttackTime))), profile.impactRadius);
             }
-            PoseVisual();
+            else if (velocity.sqrMagnitude > .32f && (transform.position - before).sqrMagnitude > .00001f)
+                Footfall();
+            Vector3 motion = Flatten(transform.position - before) / dt;
+            presentation.Pose(CurrentState, stateAge, AttackTime, dt, motion,
+                CurrentState == State.Telegraph ? warningTime : 0f, orbitDirection);
+        }
+
+        private Vector3 Pursue(Vector3 toward, float distance, float dt)
+        {
+            attackDelay = Mathf.Max(0f, attackDelay - dt);
+            bool relocating = CurrentState == State.Reposition;
+            bool canCommit = !relocating || stateAge >= repositionCommitAt;
+            if (canCommit && attackDelay <= 0f && distance <= Reach &&
+                body.Sight(transform.position, toward, Mathf.Max(0f, distance - .24f)))
+            {
+                lockedAim = EnemyTactics.Aim(archetype, toward * distance, targetVelocity, toward);
+                warningTime = frenzy ? Mathf.Max(.64f, profile.warning * .78f) : profile.warning;
+                aimLocked = EnemyTactics.Tracking(archetype, frenzy) <= 0f;
+                plannedTravel = Ranged ? 0f : PlanTravel(distance);
+                if (Ranged || plannedTravel > .12f || distance <= profile.impactRadius)
+                {
+                    splitFan = archetype == Archetype.Mockery && (attackCount & 1) == 1;
+                    Face(lockedAim, dt, true);
+                    ChangeState(State.Telegraph, warningTime);
+                    return Vector3.zero;
+                }
+            }
+
+            if (relocating && timeLeft <= 0f)
+            {
+                ChangeState(idleAfterReposition > 0f ? State.Idle : State.Chase, idleAfterReposition);
+                if (idleAfterReposition > 0f)
+                    return Vector3.zero;
+                relocating = false;
+            }
+            else if (!relocating && archetype == Archetype.Toy && stateAge >= .49f)
+            {
+                BeginReposition(.46f, .14f, .13f);
+                relocating = true;
+            }
+            else if (!relocating && (archetype == Archetype.Crawler || frenzy) && stateAge >= .66f)
+            {
+                BeginReposition(.53f, 0f, .19f);
+                relocating = true;
+            }
+            else if (!relocating && (archetype is Archetype.Whisper or Archetype.Watcher) && stateAge >= 1.26f)
+            {
+                BeginReposition(.54f, 0f, .19f);
+                relocating = true;
+            }
+
+            Vector3 intent = EnemyTactics.Pursuit(archetype, toward, targetVelocity, distance, orbitDirection,
+                stateAge, relocating, frenzy);
+            Vector3 direction = body.Steer(intent);
+            Vector3 look = Ranged || direction.sqrMagnitude < .01f ? toward : direction;
+            if (relocating && archetype == Archetype.Toy)
+                look = Vector3.Slerp(direction, toward, .59f);
+            Face(look, dt);
+            return direction * Speed * EnemyTactics.Pace(archetype, stateAge, relocating, frenzy);
+        }
+
+        private Vector3 WindupStep(Vector3 toward, float distance)
+        {
+            if (aimLocked)
+                return Vector3.zero;
+            Vector3 side = Vector3.Cross(Vector3.up, toward) * orbitDirection;
+            float progress = stateAge / warningTime;
+            Vector3 movement = archetype switch
+            {
+                Archetype.Whisper when progress < .20f => (side * .92f + toward * .65f) * Speed,
+                Archetype.Watcher when progress < .29f => (side * .88f - toward * (distance < 4f ? .63f : 0f)) * Speed,
+                Archetype.Toy when progress < EnemyTactics.ToyTrackFraction => (side - toward * .20f) * Speed *
+                    (1.1f + .7f * Mathf.Sin(Mathf.PI * progress / EnemyTactics.ToyTrackFraction)),
+                _ => Vector3.zero
+            };
+            if (movement.sqrMagnitude < .01f || !body.HasStepClearance(movement.normalized))
+                return Vector3.zero;
+            return movement;
+        }
+
+        private void UpdateAim(float dt)
+        {
+            if (!aimLocked)
+            {
+                Vector3 offset = Flatten(player.position - transform.position);
+                lockedAim = EnemyTactics.Aim(archetype, offset, targetVelocity, lockedAim);
+                aimLocked = stateAge >= warningTime * EnemyTactics.Tracking(archetype, frenzy);
+                plannedTravel = Ranged ? 0f : PlanTravel(offset.magnitude);
+            }
+            Face(lockedAim, dt, true);
+            DrawWarning();
+        }
+
+        private Vector3 RecoveringStep(Vector3 toward, float distance, float dt)
+        {
+            if (!Ranged || stateAge < profile.recovery * .47f)
+                return Vector3.zero;
+            Vector3 direction = EnemyTactics.Pursuit(archetype, toward, targetVelocity, distance, -orbitDirection,
+                stateAge, true, false);
+            Face(toward, dt);
+            return body.Steer(direction) * Speed * (archetype == Archetype.Watcher ? .78f : .49f);
+        }
+
+        private float PlanTravel(float distance)
+        {
+            float desired = profile.dash * AttackTime * (frenzy ? 1.42f : 1f);
+            if (archetype == Archetype.Toy)
+                desired = Mathf.Min(desired, distance);
+            return body.DashClearance(lockedAim, desired);
         }
 
         private float LungeProgress(float progress)
         {
             float t = Mathf.Clamp01(progress);
-            return archetype == Archetype.Whisper ? t * (1f + .38f * (1f - t)) : Mathf.SmoothStep(0f, 1f, t);
+            return archetype switch
+            {
+                Archetype.Crawler => t * (1f + .65f * (1f - t)),
+                Archetype.Whisper => t * (1f + .38f * (1f - t)),
+                _ => Mathf.SmoothStep(0f, 1f, t)
+            };
         }
 
         private void BeginAttack()
         {
-            if (archetype != Archetype.Watcher)
-                plannedTravel = Mathf.Min(plannedTravel, DashClearance());
-            if (archetype == Archetype.Toy && playerCollider != null &&
-                !Physics.GetIgnoreCollision(controller, playerCollider))
-            {
-                Physics.IgnoreCollision(controller, playerCollider, true);
-                ignoredPlayerCollision = true;
-            }
-            ChangeState(State.Attack, profile.attack);
-            if (archetype == Archetype.Watcher)
+            if (!Ranged)
+                plannedTravel = Mathf.Min(plannedTravel, body.DashClearance(lockedAim, plannedTravel));
+            if (archetype == Archetype.Toy)
+                body.SetPlayerPassThrough(true);
+            attackCount++;
+            followupPending = splitFan;
+            float duration = splitFan ? Mathf.Max(AttackTime, EnemyTactics.MockeryFollowupTime + .13f) : AttackTime;
+            ChangeState(State.Attack, duration);
+            if (Ranged)
                 Shoot();
         }
 
-        private void RestorePlayerCollision()
+        private void ResumePursuit()
         {
-            if (!ignoredPlayerCollision)
-                return;
-            if (controller != null && playerCollider != null)
-                Physics.IgnoreCollision(controller, playerCollider, false);
-            ignoredPlayerCollision = false;
+            if (CurrentState is State.Hurt or State.Frenzy)
+                attackDelay = Mathf.Max(attackDelay, .39f);
+            switch (archetype)
+            {
+                case Archetype.Watcher:
+                    BeginReposition(.78f, 0f, .43f);
+                    break;
+                case Archetype.Mockery:
+                    BeginReposition(.58f, 0f, .32f);
+                    break;
+                case Archetype.Whisper:
+                    BeginReposition(.42f, 0f, .26f);
+                    break;
+                case Archetype.Tantrum when frenzy:
+                    BeginReposition(.44f, 0f, .21f);
+                    break;
+                default:
+                    ChangeState(State.Chase);
+                    break;
+            }
         }
 
-        private void Recover(float seconds = -1f)
+        private void BeginReposition(float duration, float pause, float commitAt)
+        {
+            orbitDirection *= -1f;
+            idleAfterReposition = pause;
+            repositionCommitAt = commitAt;
+            ChangeState(State.Reposition, duration);
+        }
+
+        private void Recover()
         {
             bool landed = archetype == Archetype.Toy && CurrentState == State.Attack;
             if (landed)
-                TryLanding();
-            orbitDirection *= -1f;
-            attackDelay = archetype == Archetype.Watcher ? .68f : .46f;
-            ChangeState(State.Recovery, seconds > 0f ? seconds : profile.recovery);
+                TryImpact(transform.position, transform.position, true);
+            attackDelay = profile.releaseDelay * (frenzy ? .74f : 1f);
+            ChangeState(State.Recovery, frenzy ? profile.recovery * .80f : profile.recovery);
             if (landed)
             {
-                cue.PlayLanding(transform.position + Vector3.up * .065f, lockedAim, ImpactRadius);
-                Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
+                cue.PlayLanding(transform.position + Vector3.up * .065f, lockedAim, profile.impactRadius);
+                PlayStrike();
             }
         }
 
-        private Vector3 Steer(Vector3 direction)
-        {
-            float probe = Mathf.Max(.72f, controller.radius + .42f);
-            float radius = Mathf.Max(.12f, controller.radius * .83f);
-            if (!Blocked(transform.position, direction, probe, radius, true))
-                return direction;
-
-            foreach (float rotation in Turns)
-            {
-                float angle = rotation * preferredSide;
-                Vector3 first = Quaternion.AngleAxis(angle, Vector3.up) * direction;
-                Vector3 second = Quaternion.AngleAxis(-angle, Vector3.up) * direction;
-                if (!Blocked(transform.position, first, probe, radius, true))
-                    return first;
-                if (!Blocked(transform.position, second, probe, radius, true))
-                {
-                    preferredSide *= -1;
-                    return second;
-                }
-            }
-            return Vector3.zero;
-        }
-
-        private bool Blocked(Vector3 origin, Vector3 direction, float distance, float radius, bool includeEnemies)
-            => Clearance(origin, direction, distance, radius, includeEnemies) < distance;
-
-        private float Clearance(Vector3 origin, Vector3 direction, float maximum, float radius, bool includeEnemies)
-        {
-            if (maximum <= 0f || direction.sqrMagnitude < .01f)
-                return 0f;
-            Vector3 castSource = origin + Vector3.up * Mathf.Max(.25f, controller.height * .61f);
-            int count = Physics.SphereCastNonAlloc(castSource, radius, direction, hits, maximum, obstacleMask,
-                QueryTriggerInteraction.Ignore);
-            return NearestObstacle(count, maximum, includeEnemies);
-        }
-
-        private float DashClearance()
-        {
-            if (archetype == Archetype.Watcher)
-                return 0f;
-            float travel = Mathf.Max(0f, profile.dash * profile.attack);
-            float radius = Mathf.Max(.12f, controller.radius - controller.skinWidth);
-            Vector3 center = transform.TransformPoint(controller.center);
-            Vector3 axis = Vector3.up * Mathf.Max(0f, controller.height * .5f - controller.radius);
-            int count = Physics.CapsuleCastNonAlloc(center - axis, center + axis, radius, lockedAim, hits,
-                travel, obstacleMask, QueryTriggerInteraction.Ignore);
-            return NearestObstacle(count, travel, false);
-        }
-
-        private float NearestObstacle(int count, float maximum, bool includeEnemies)
-        {
-            float result = maximum;
-            for (int i = 0; i < count; ++i)
-            {
-                Collider hit = hits[i].collider;
-                if (hit == null || hit.transform.IsChildOf(transform) || player != null && hit.transform.IsChildOf(player))
-                    continue;
-                if (!includeEnemies && hit.GetComponentInParent<Stage02Enemy>() != null)
-                    continue;
-                result = Mathf.Min(result, hits[i].distance);
-            }
-            return result;
-        }
-
-        private void TryImpact(Vector3 from, Vector3 to)
+        private void TryImpact(Vector3 from, Vector3 to, bool landing = false)
         {
             if (attackSpent || playerHealth == null)
                 return;
             Vector3 displacement = Flatten(to - from);
             Vector3 originToPlayer = Flatten(player.position - from);
-            float alpha = displacement.sqrMagnitude > .00001f
-                ? Mathf.Clamp01(Vector3.Dot(originToPlayer, displacement) / displacement.sqrMagnitude)
-                : 0f;
-            Vector3 point = from + displacement * alpha;
+            float nearest = displacement.sqrMagnitude > .00001f
+                ? Mathf.Clamp01(Vector3.Dot(originToPlayer, displacement) / displacement.sqrMagnitude) : 0f;
+            Vector3 point = from + displacement * nearest;
             Vector3 toPlayer = Flatten(player.position - point);
             float distance = toPlayer.magnitude;
-            if (distance > ImpactRadius || Vector3.Dot(originToPlayer, lockedAim) < -.2f ||
-                Blocked(point, toPlayer.normalized, distance, .11f, false))
+            Vector3 direction = distance > .005f ? toPlayer / distance : lockedAim;
+            if (distance > profile.impactRadius || !landing && Vector3.Dot(originToPlayer, lockedAim) < -.2f ||
+                !body.Sight(point, direction, distance))
                 return;
             attackSpent = true;
-            playerHealth.ApplyDamage(profile.damage, lockedAim * profile.knockback, gameObject);
-        }
-
-        private void TryLanding()
-        {
-            if (attackSpent || playerHealth == null)
-                return;
-            Vector3 delta = Flatten(player.position - transform.position);
-            float distance = delta.magnitude;
-            Vector3 direction = distance > .005f ? delta / distance : lockedAim;
-            if (distance > ImpactRadius || Blocked(transform.position, direction, distance, .11f, false))
-                return;
-            attackSpent = true;
-            playerHealth.ApplyDamage(profile.damage, direction * profile.knockback, gameObject);
-        }
-
-        private Vector3 ShotOrigin()
-        {
-            if (iris != null)
-                return iris.position + lockedAim * .106f;
-            if (offenseOrigin != null)
-                return offenseOrigin.position;
-            return transform.position + Vector3.up * 1.07f + lockedAim * .48f;
+            playerHealth.ApplyDamage(profile.damage, (landing ? direction : lockedAim) * profile.knockback, gameObject);
         }
 
         private void Shoot()
         {
             if (attackSpent || projectiles == null)
                 return;
-
             attackSpent = true;
-            Vector3 origin = ShotOrigin();
-            projectiles.SpawnEnemy(origin, lockedAim, gameObject, profile.damage, profile.shotSpeed,
-                profile.reach + .55f, profile.knockback);
-            cue.PlayRelease(origin, lockedAim);
+            if (archetype == Archetype.Mockery)
+                FireFan(splitFan ? EnemyTactics.MockeryOpeningLanes : EnemyTactics.MockeryAllLanes);
+            else
+            {
+                Vector3 origin = presentation.AimOrigin(lockedAim, offenseOrigin);
+                projectiles.SpawnEnemy(origin, lockedAim, gameObject, profile.damage, profile.shotSpeed,
+                    profile.reach + .55f, profile.knockback, HostileShot.Shard, profile.impactRadius);
+                cue.PlayRelease(origin, lockedAim);
+            }
+        }
+
+        private void UpdateVolley()
+        {
+            if (!followupPending || projectiles == null)
+                return;
+            if (stateAge < EnemyTactics.MockeryFollowupTime)
+            {
+                DrawWarning(EnemyTactics.MockeryFollowupLanes, attackFollowup: true);
+                return;
+            }
+
+            followupPending = false;
+            FireFan(EnemyTactics.MockeryFollowupLanes);
+            if (sound.strike != null)
+                Stage02Audio.Active?.PlayEnemyCue(sound.strike, transform.position, .47f, 1.04f, 1.1f);
+        }
+
+        private void FireFan(int lanes)
+        {
+            Vector3 origin = presentation.AimOrigin(lockedAim, offenseOrigin);
+            for (int i = 0; i < MockeryPellets; i++)
+            {
+                if ((lanes & (1 << i)) == 0)
+                    continue;
+                float speed = profile.shotSpeed * (1f - .046f * Mathf.Abs(i - MockeryPellets / 2));
+                projectiles.SpawnEnemy(origin, FanDirection(lockedAim, i), gameObject, profile.damage,
+                    speed, profile.reach + .55f, profile.knockback, HostileShot.Laughter, profile.impactRadius);
+            }
+            cue.PlayRelease(origin, lockedAim, true);
         }
 
         private void HandleHit(DamageHit hit)
         {
             if (health.IsDead)
-                deathImpulse = hit.Knockback;
-            if (!activated || IsDefeated)
-                return;
-            // Melee creatures commit to the telegraphed direction. The Watcher can still be interrupted.
-            if (archetype != Archetype.Watcher && CurrentState is (State.Telegraph or State.Attack))
             {
-                Stage02Audio.Active?.PlayHit(transform.position);
+                deathImpulse = hit.Knockback;
                 return;
             }
-            push = Vector3.ClampMagnitude(Flatten(hit.Knockback), 9f);
-            ChangeState(State.Hurt, .23f);
+            if (!activated)
+                return;
+            presentation.Impact();
+            hurtCue.PlayHurt(body.Center, transform.forward);
+            if (Time.time >= hitSoundAt)
+            {
+                hitSoundAt = Time.time + .14f;
+                alternate = !alternate;
+                var clip = alternate && sound.hurtAlternate != null ? sound.hurtAlternate : sound.hurt;
+                if (clip != null)
+                    PlayCue(clip, .54f);
+                else
+                    Stage02Audio.Active?.PlayHit(transform.position);
+            }
+            if (archetype == Archetype.Tantrum && !frenzy && health.Current <= health.Max * .57f)
+                frenzyPending = true;
+            if (Committed)
+                return;
+            bool stagger = hit.Amount >= profile.staggerThreshold && Time.time >= staggerAt &&
+                CurrentState is (State.Chase or State.Idle or State.Reposition or State.Telegraph);
+            body.Shove(hit.Knockback, stagger ? 3f : .85f);
+            if (!stagger)
+                return;
+            staggerAt = Time.time + profile.staggerInterval;
+            ChangeState(State.Hurt, .22f);
         }
 
         private void HandleDeath(Health _)
@@ -449,117 +580,112 @@ namespace FamilyPortrait.Enemies
             if (deathSignalled)
                 return;
             deathSignalled = true;
-            ChangeState(State.Death);
-            Vector3 center = transform.TransformPoint(controller.center);
-            controller.enabled = false;
-            EnemyDeathBurst.Spawn(transform, center, deathImpulse);
-            Defeated?.Invoke(this);
+            activated = true;
+            ChangeState(State.Death, DeathTime);
+            body.Disable();
+            EnemyDeathBurst.Spawn(transform, body.Center, deathImpulse);
+        }
+
+        private void FinishDeath()
+        {
             gameObject.SetActive(false);
+            Defeated?.Invoke(this);
         }
 
         private void ChangeState(State next, float duration = 0f)
         {
             if (next != State.Attack)
-                RestorePlayerCollision();
+                body.SetPlayerPassThrough(false);
             CurrentState = next;
             stateAge = 0f;
             timeLeft = duration;
             if (next == State.Telegraph)
             {
                 attackSpent = false;
-                Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
+                if (sound.tell != null)
+                    PlayCue(sound.tell, .69f);
+                else
+                    Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
                 DrawWarning();
             }
-            else if (archetype != Archetype.Watcher || next != State.Recovery)
+            else if (!Ranged || next != State.Recovery)
                 cue.Hide();
-
-            if (next == State.Attack && archetype != Archetype.Toy)
-                Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
-            else if (next == State.Hurt)
-                Stage02Audio.Active?.PlayHit(transform.position);
+            if (next == State.Spawn)
+                PlayCue(sound.spawn, .44f);
+            else if (next == State.Attack && archetype != Archetype.Toy)
+                PlayStrike();
+            else if (next == State.Frenzy)
+                PlayCue(sound.frenzy, .75f);
             else if (next == State.Death)
-                Stage02Audio.Active?.PlayEnemyDeath(transform.position);
-
-            playsClip = PlayAnimation(next);
-            PoseVisual();
+            {
+                if (sound.death != null)
+                    PlayCue(sound.death, .66f);
+                else
+                    Stage02Audio.Active?.PlayEnemyDeath(transform.position);
+            }
+            presentation.Enter(next, duration, Speed);
+            presentation.Pose(next, 0f, AttackTime, 0f);
             StateChanged?.Invoke(this, next);
         }
 
-        private bool PlayAnimation(State next)
+        private void DrawWarning(int lanes = EnemyTactics.MockeryAllLanes, bool attackFollowup = false)
         {
-            int index = (int)next;
-            if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
-            {
-                if (animator.HasState(0, FullAnimationState[index]))
-                    animator.CrossFadeInFixedTime(FullAnimationState[index], .065f);
-                else if (animator.HasState(0, ShortAnimationState[index]))
-                    animator.CrossFadeInFixedTime(ShortAnimationState[index], .065f);
-                else
-                    return false;
-                return true;
-            }
-
-            string name = AnimationNames[index];
-            AnimationState legacyState = legacyAnimation != null ? legacyAnimation[name] : null;
-            if (legacyState == null)
-                return false;
-            bool loop = next is State.Idle or State.Chase;
-            legacyState.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
-            legacyState.speed = next switch
-            {
-                State.Chase => Mathf.Lerp(.70f, 1f, profile.move / Whisper.move),
-                _ => timeLeft > .01f ? Mathf.Clamp(legacyState.length / timeLeft, .45f, 1.6f) : 1f
-            };
-            legacyState.time = 0f;
-            legacyAnimation.CrossFade(name, .07f);
-            return true;
-        }
-
-        private void PoseVisual()
-        {
-            if (visual == null || visual == transform)
-                return;
-            float lift = 0f;
-            float pitch = 0f;
-            if (archetype == Archetype.Toy && CurrentState == State.Attack)
-            {
-                float phase = Mathf.Clamp01(stateAge / Mathf.Max(.03f, profile.attack));
-                lift = Mathf.Sin(phase * Mathf.PI) * .82f;
-                pitch = Mathf.Lerp(-13f, 12f, phase);
-            }
-            else if (!playsClip)
-            {
-                pitch = CurrentState switch
-                {
-                    State.Telegraph => -18f,
-                    State.Attack => 19f,
-                    State.Hurt => -12f,
-                    State.Death => 76f,
-                    _ => 0f
-                };
-                if (CurrentState == State.Chase)
-                    lift = .029f * Mathf.Abs(Mathf.Sin(stateAge * 9f));
-            }
-
-            visual.localPosition = visualBindPosition + Vector3.up * lift;
-            visual.localRotation = visualBindRotation * Quaternion.Euler(pitch, 0f, 0f);
-        }
-
-        private void DrawWarning()
-        {
-            float length = archetype == Archetype.Watcher
-                ? Clearance(transform.position, lockedAim, profile.reach + 1f, .18f, false)
-                : plannedTravel;
-            float phase = Mathf.Clamp01(stateAge / Mathf.Max(.01f, profile.warning));
             Vector3 start = transform.position + Vector3.up * .065f;
-            cue.Show(archetype, start, lockedAim, length, phase, ImpactRadius, aimLocked, ShotOrigin());
+            float length = Ranged
+                ? body.Clearance(transform.position, lockedAim, profile.reach + .55f, .17f) : plannedTravel;
+            float[] fan = EmptyFan;
+            if (archetype == Archetype.Mockery)
+            {
+                fan = fanClearance;
+                for (int i = 0; i < fan.Length; i++)
+                    fan[i] = body.Clearance(transform.position, FanDirection(lockedAim, i), profile.reach + .55f, .17f);
+            }
+            float progress = attackFollowup ? Mathf.Clamp01(stateAge / EnemyTactics.MockeryFollowupTime)
+                : Mathf.Clamp01(stateAge / warningTime);
+            int delayed = splitFan && !attackFollowup ? EnemyTactics.MockeryFollowupLanes : 0;
+            cue.Show(archetype, start, lockedAim, length, progress, profile.impactRadius, aimLocked,
+                presentation.AimOrigin(lockedAim, offenseOrigin), fan, lanes, delayed);
         }
 
-        private void Face(Vector3 direction, float maxDegrees)
+        private void Face(Vector3 direction, float dt, bool urgent = false)
         {
             if (direction.sqrMagnitude > .001f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), maxDegrees);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction),
+                    (urgent ? 1100f : archetype == Archetype.Toy ? 790f : 650f) * dt);
         }
+
+        private void LateUpdate()
+        {
+            if (activated && !IsDefeated && Time.deltaTime > 0f)
+                presentation.TrackEye(CurrentState is State.Telegraph or State.Attack ? lockedAim : trackedDirection);
+        }
+
+        private void PlayStrike()
+        {
+            if (sound.strike != null)
+                PlayCue(sound.strike, .65f);
+            else
+                Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
+        }
+
+        private void PlayCue(AudioClip clip, float gain)
+        {
+            if (clip != null)
+                Stage02Audio.Active?.PlayEnemyCue(clip, transform.position, gain);
+        }
+
+        private void Footfall()
+        {
+            if (Time.time < footfallAt)
+                return;
+            footfallAt = Time.time + Mathf.Lerp(.64f, .33f, Mathf.InverseLerp(.85f, 2.8f, Speed));
+            alternate = !alternate;
+            PlayCue(alternate && sound.movementAlternate != null ? sound.movementAlternate : sound.movement,
+                archetype == Archetype.Toy ? .35f : .23f);
+        }
+
+        internal static Vector3 FanDirection(Vector3 aim, int index) =>
+            Quaternion.AngleAxis((index - MockeryPellets / 2) * MockerySpread, Vector3.up) * aim;
 
         private static Vector3 Flatten(Vector3 value) => new(value.x, 0f, value.z);
     }

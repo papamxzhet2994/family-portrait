@@ -22,6 +22,7 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip safeMusic;
         [SerializeField] private AudioClip combatStrings;
         [SerializeField] private AudioClip combatMachinery;
+        [SerializeField] private AudioClip bossMusic;
         [SerializeField] private AudioClip bedroomAir;
         [SerializeField, Range(0, 1)] private float musicGain = .31f;
         [SerializeField, Range(0, 1)] private float ambienceGain = .21f;
@@ -47,7 +48,7 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip breakable;
         [SerializeField] private AudioClip uiContact;
 
-        private AudioSource bed, strings, machinery, air, ui;
+        private AudioSource bed, strings, machinery, air, boss, ui;
         private AudioSource throatAttack, throatResonance;
         private bool screamPhrase, screamOverloaded;
         private double lastScreamPulse, screamUntil;
@@ -55,7 +56,9 @@ namespace FamilyPortrait.Audio
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
         private bool started, fighting, paused, fadingOut, personalScore;
-        private float fightMix, startMix, exitMix = 1f;
+        private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
+        private int bossPhase;
+        private bool victorySilence;
         private double firstBeat;
         private bool personalCombat, personalHandoff;
         private double personalHandoffStart, personalHandoffAt, personalFadeInAt;
@@ -68,6 +71,7 @@ namespace FamilyPortrait.Audio
             bed = MakeSource("Safe guitar", musicOutput, false);
             strings = MakeSource("Combat strings", musicOutput, false);
             machinery = MakeSource("Combat machinery", musicOutput, false);
+            boss = MakeSource("Boss music", musicOutput, false);
             air = MakeSource("Bedroom air", ambienceOutput, false);
             throatAttack = MakeSource("Adam scream - attack", effectsOutput, true);
             throatResonance = MakeSource("Adam scream - resonance", effectsOutput, true);
@@ -103,6 +107,7 @@ namespace FamilyPortrait.Audio
             bed.Stop();
             strings.Stop();
             machinery.Stop();
+            boss.Stop();
             air.Stop();
             CutScream();
             if (ui != null)
@@ -112,7 +117,9 @@ namespace FamilyPortrait.Audio
             paused = false;
             fighting = false;
             fadingOut = false;
-            fightMix = startMix = 0f;
+            bossPhase = 0;
+            victorySilence = false;
+            fightMix = startMix = bossMix = bossIntensity = silenceMix = 0f;
             exitMix = 1f;
             personalCombat = personalHandoff = false;
             personalCalmResume = 0;
@@ -126,6 +133,11 @@ namespace FamilyPortrait.Audio
             firstBeat = AudioSettings.dspTime + Mathf.Max(.12f, musicDelay);
             AudioClip calmMix = PersonalScore.Load(PersonalScore.Calm);
             AudioClip combatMix = PersonalScore.Load(PersonalScore.Combat);
+            boss.clip = PersonalScore.Load(PersonalScore.Boss);
+            if (boss.clip == null)
+                boss.clip = bossMusic;
+            boss.loop = true;
+            boss.volume = 0f;
             personalScore = calmMix != null && combatMix != null;
             Schedule(bed, personalScore ? calmMix : safeMusic, firstBeat);
             if (personalScore)
@@ -144,6 +156,11 @@ namespace FamilyPortrait.Audio
         }
 
         public void SetCombat(bool active) => fighting = active;
+        public void SetBossMusic(int phase, bool silence)
+        {
+            bossPhase = Mathf.Clamp(phase, 0, 3);
+            victorySilence = silence;
+        }
         public void FadeOut()
         {
             fadingOut = true;
@@ -159,6 +176,7 @@ namespace FamilyPortrait.Audio
             SetSourcePaused(bed, value);
             SetSourcePaused(strings, value);
             SetSourcePaused(machinery, value);
+            SetSourcePaused(boss, value);
             SetSourcePaused(air, value);
             // Do not resume a stale impact or footstep after a long pause.
             if (value)
@@ -254,6 +272,8 @@ namespace FamilyPortrait.Audio
         public void PlayEnemyTell(Vector3 position, int enemyKind = 0) => Play(Index(enemyTells, enemyKind), position, .74f, .96f, 1.05f);
         public void PlayEnemyAttack(Vector3 position, int enemyKind = 0) => Play(Index(enemyAttacks, enemyKind), position, .66f, .95f, 1.06f);
         public void PlayEnemyDeath(Vector3 position) => Play(enemyDeath, position, .71f, .88f, 1.11f);
+        public void PlayEnemyCue(AudioClip clip, Vector3 position, float gain, float minPitch = .96f, float maxPitch = 1.05f) =>
+            Play(clip, position, gain, minPitch, maxPitch);
         public void PlayPickup(Vector3 position) => Play(pickup, position, .85f, .99f, 1.01f);
         public void PlayDeath(Vector3 position) => Play(death, position, .82f, .99f, 1.01f);
         public void PlayBreak(Vector3 position) => Play(breakable, position, .63f, .94f, 1.08f);
@@ -300,27 +320,43 @@ namespace FamilyPortrait.Audio
             UpdateScream(dt);
             if (AudioSettings.dspTime < firstBeat)
                 return;
+            bool dedicatedTheme = bossPhase > 0 && boss.clip != null;
+            bool combatRequested = !victorySilence && (fighting || (bossPhase > 0 && !dedicatedTheme));
+            if (dedicatedTheme && !boss.isPlaying && !fadingOut)
+                boss.Play();
+            bossMix = Mathf.MoveTowards(bossMix, dedicatedTheme ? 1f : 0f, dt / Mathf.Max(.05f, crossfadeTime));
+            bossIntensity = Mathf.MoveTowards(bossIntensity, Mathf.Max(0, bossPhase - 1), dt * 1.65f);
+            silenceMix = Mathf.MoveTowards(silenceMix, victorySilence ? 1f : 0f, dt * (victorySilence ? 3f : 1.1f));
             if (fadingOut)
                 exitMix = Mathf.MoveTowards(exitMix, 0f, 1.45f * dt);
             else
             {
                 startMix = Mathf.MoveTowards(startMix, 1f, 1.2f * dt);
-                float fade = Mathf.Max(.05f, crossfadeTime) * (fighting ? 1f : 1.45f);
-                fightMix = Mathf.MoveTowards(fightMix, fighting ? 1f : 0f, dt / fade);
+                float fade = Mathf.Max(.05f, crossfadeTime) * (combatRequested ? 1f : 1.45f);
+                fightMix = Mathf.MoveTowards(fightMix, combatRequested ? 1f : 0f, dt / fade);
             }
-            float gain = startMix * exitMix * musicGain;
+            float gain = startMix * exitMix * musicGain * (1f - silenceMix);
+            boss.volume = gain * bossMix * (.90f + .05f * bossIntensity);
+            if (!dedicatedTheme && bossMix <= 0f && boss.isPlaying)
+                boss.Stop();
+            gain *= 1f - bossMix;
             if (personalScore)
-                UpdatePersonalScore(AudioSettings.dspTime, gain);
+            {
+                if (!dedicatedTheme)
+                    gain *= 1f + .045f * bossIntensity;
+                UpdatePersonalScore(AudioSettings.dspTime, gain, combatRequested);
+            }
             else
             {
                 bed.volume = gain * Mathf.Lerp(.83f, .45f, fightMix);
                 strings.volume = gain * .90f * fightMix;
-                machinery.volume = gain * .67f * fightMix;
+                machinery.volume = gain * (.67f + .07f * bossIntensity) * fightMix;
             }
-            air.volume = ambienceGain * startMix * exitMix * Mathf.Lerp(1f, .60f, fightMix);
+            air.volume = ambienceGain * startMix * exitMix *
+                Mathf.Lerp(1f, .60f, Mathf.Max(fightMix, bossMix)) * Mathf.Lerp(1f, .32f, silenceMix);
         }
 
-        private void UpdatePersonalScore(double now, float gain)
+        private void UpdatePersonalScore(double now, float gain, bool combatRequested)
         {
             AudioSource outgoing = personalCombat ? strings : bed;
             AudioSource incoming = personalCombat ? bed : strings;
@@ -339,25 +375,25 @@ namespace FamilyPortrait.Audio
 
             // In case a room is cleared before a pending combat hit, cancel the
             // queued source instead of starting one frame of the wrong track.
-            if (personalHandoff && (fadingOut || fighting == personalCombat))
+            if (personalHandoff && (fadingOut || combatRequested == personalCombat))
             {
                 incoming.Stop();
                 personalHandoff = false;
                 personalFadeInAt = now - .06;
             }
 
-            if (!personalHandoff && !fadingOut && personalCombat != fighting)
+            if (!personalHandoff && !fadingOut && personalCombat != combatRequested)
             {
-                float duration = fighting ? .19f : .31f;
+                float duration = combatRequested ? .19f : .31f;
                 personalHandoffStart = now;
                 personalHandoffAt = now + duration;
                 personalHandoff = true;
                 // The combat cue is just before a strong accent in the shipped
                 // local-loop recipe. Calm resumes at its last heard position.
                 var clip = incoming.clip;
-                int cueSamples = fighting && CombatCueSeconds < clip.length
+                int cueSamples = combatRequested && CombatCueSeconds < clip.length
                     ? Mathf.RoundToInt(CombatCueSeconds * clip.frequency)
-                    : fighting ? 0 : personalCalmResume;
+                    : combatRequested ? 0 : personalCalmResume;
                 incoming.volume = 0f;
                 incoming.timeSamples = Mathf.Clamp(cueSamples, 0, clip.samples - 1);
                 incoming.PlayScheduled(personalHandoffAt);

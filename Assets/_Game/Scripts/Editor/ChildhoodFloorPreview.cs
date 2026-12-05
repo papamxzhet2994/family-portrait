@@ -36,7 +36,7 @@ namespace FamilyPortrait.Editor
             runFields.FindProperty("floor").objectReferenceValue = session;
             runFields.ApplyModifiedPropertiesWithoutUndo();
             var fields = new SerializedObject(session).FindProperty("enemyPrefabs");
-            string[] names = { "Whisper", "Watcher", "Toy" };
+            string[] names = { "Whisper", "Watcher", "Toy", "Crawler", "Mockery", "Tantrum" };
             fields.arraySize = names.Length;
             for (int i = 0; i < names.Length; i++)
             {

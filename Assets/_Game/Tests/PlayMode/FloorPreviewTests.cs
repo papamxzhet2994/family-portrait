@@ -145,6 +145,154 @@ namespace FamilyPortrait.Tests
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(ScenePath));
         }
 
+        [UnityTest]
+        public IEnumerator BossGraphIntroPatternsRewardAndReentry()
+        {
+            yield return OpenPreview(41);
+            FloorRoom bossRoom = layout.Rooms.Single(room => room.Kind == RoomKind.Boss);
+            var route = Path(Current, bossRoom).ToArray();
+            foreach (var hop in route)
+            {
+                yield return ClearCombat();
+                yield return Cross(hop.side, hop.room);
+            }
+
+            var encounter = Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");
+            var boss = Prop<Component>(encounter, "Boss");
+            var health = Prop<Component>(boss, "Health");
+            Assert.That(Progress(bossRoom), Is.EqualTo("Active"));
+            Assert.That(DoorStates(), Has.All.EqualTo("Blocked"));
+            Assert.That(Prop<bool>(encounter, "IntroActive"), Is.True);
+            Assert.That(Prop<bool>(player, "CanControl"), Is.False);
+            Assert.That(Call(health, "ApplyDamage", 1f, Vector3.zero, player.gameObject), Is.False);
+            yield return WaitFor(() => Camera.main.transform.eulerAngles.x < 34.8f);
+            Call(run, "SetPaused", true);
+            yield return new WaitForSecondsRealtime(.32f);
+            Assert.That(Prop<bool>(encounter, "IntroActive"), Is.True);
+            Call(run, "SetPaused", false);
+            yield return WaitFor(() => Prop<bool>(player, "CanControl"));
+            yield return WaitFor(() => Camera.main.transform.eulerAngles.x > 40f);
+
+            Component playerHealth = Prop<Component>(run, "Health");
+            Call(playerHealth, "Configure", 50f, .8f);
+            yield return ForceAttack(boss, "Shout");
+            yield return ForceAttack(boss, "Spit");
+            yield return ForceAttack(boss, "Bite");
+            Assert.That(Call(boss, "PreviewPhase", 2), Is.True);
+            yield return WaitFor(() => Prop<int>(boss, "Phase") == 2);
+            yield return ForceAttack(boss, "Laughter");
+            Assert.That(Call(boss, "PreviewPhase", 3), Is.True);
+            yield return WaitFor(() => Prop<int>(boss, "Phase") == 3);
+            yield return ForceAttack(boss, "Outburst");
+
+            var reward = Prop<Component>(encounter, "Reward");
+            var pool = Find("FamilyPortrait.Combat.ProjectilePool");
+            bool HostileStillActive() => pool.GetComponentsInChildren<MonoBehaviour>()
+                .Any(shot => shot.GetType().Name == "CombatProjectile" && Prop<bool>(shot, "IsHostile"));
+            Assert.That(reward.gameObject.activeSelf, Is.False);
+            Assert.That(HostileStillActive(), Is.True, "Outburst should have launched pooled projectiles.");
+            Call(health, "ApplyDamage", 1000f, Vector3.zero, player.gameObject);
+            Assert.That(State(boss), Is.EqualTo("Death"));
+            Assert.That(HostileStillActive(), Is.False, "Boss death must remove live threats immediately.");
+            Assert.That(Progress(bossRoom), Is.EqualTo("Active"), "Death animation must finish before the room opens.");
+            yield return WaitFor(() => Progress(bossRoom) == "Cleared");
+            Assert.That(DoorStates(), Has.All.EqualTo("Open"));
+            Assert.That(reward.gameObject.activeInHierarchy, Is.True);
+            Place(reward.transform.position);
+            yield return Tap(GamepadButton.South);
+            Assert.That(Prop<bool>(player, "Silenced"), Is.True);
+            Assert.That(reward.gameObject.activeSelf, Is.False);
+            Assert.That(Call(player, "EquipBrokenMicrophone"), Is.True);
+            object stats = Prop<object>(player, "Stats");
+            Assert.That((float)stats.GetType().GetField("Damage").GetValue(stats), Is.EqualTo(5.25f).Within(.001f));
+            Assert.That((float)stats.GetType().GetField("Radius").GetValue(stats), Is.EqualTo(.3927f).Within(.001f));
+
+            var previous = route.Length > 1 ? route[^2].room : layout.Rooms[0];
+            yield return Cross(FloorGrid.Opposite(route[^1].side), previous);
+            yield return Cross(route[^1].side, bossRoom);
+            Assert.That(Prop<bool>(encounter, "IntroActive"), Is.False);
+            Assert.That(State(boss), Is.EqualTo("Defeated"));
+            Assert.That(reward.gameObject.activeSelf, Is.False);
+
+            var exit = (GameObject)encounter.GetType()
+                .GetField("exit", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .GetValue(encounter);
+            Place(exit.transform.position);
+            yield return Tap(GamepadButton.South);
+            yield return WaitFor(() => SceneManager.GetActiveScene().name == "MainMenu");
+        }
+
+        [UnityTest]
+        public IEnumerator SimultaneousDeathsLeaveRewardHidden()
+        {
+            yield return OpenPreview(42);
+            Assert.That(Call(session, "PreviewEnterBoss", false), Is.True);
+            var encounter = Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");
+            var boss = Prop<Component>(encounter, "Boss");
+            yield return WaitFor(() => Prop<bool>(player, "CanControl"));
+            Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f, Vector3.zero, player.gameObject);
+            Call(Prop<Component>(run, "Health"), "ApplyDamage", 1000f, Vector3.zero, boss.gameObject);
+            Assert.That(Prop<bool>(run, "Dead"), Is.True);
+            yield return new WaitForSeconds(2.4f);
+            Assert.That(State(boss), Is.EqualTo("Defeated"));
+            Assert.That(Prop<bool>(encounter, "Cleared"), Is.False);
+            Assert.That(Prop<Component>(encounter, "Reward").gameObject.activeSelf, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator AutonomousThirdPhaseLinksTwoTelegraphedAttacks()
+        {
+            yield return OpenPreview(128);
+            Assert.That(Call(session, "PreviewEnterBoss", false), Is.True);
+            var room = Prop<Component>(run, "CurrentRoom");
+            var boss = Prop<Component>(Prop<Component>(room, "Boss"), "Boss");
+            yield return WaitFor(() => Prop<bool>(player, "CanControl"));
+            Call(Prop<Component>(run, "Health"), "Configure", 100f, .8f);
+            Place(room.transform.position + 4.25f * Vector3.right);
+            Assert.That(Call(boss, "PreviewPhase", 3), Is.True);
+            yield return WaitFor(() => Prop<int>(boss, "Phase") == 3);
+
+            string primary = null;
+            bool sawRecovery = false;
+            float deadline = Time.realtimeSinceStartup + 48f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                string state = State(boss);
+                if (state == "Telegraph" && Prop<bool>(boss, "IsFollowUp"))
+                    break;
+                if (state == "Attack")
+                {
+                    primary = Prop<object>(boss, "CurrentAttack").ToString();
+                    sawRecovery = false;
+                }
+                if (state == "Recovery" && primary != null)
+                    sawRecovery = true;
+                yield return null;
+            }
+
+            Assert.That(Prop<bool>(boss, "IsFollowUp"), Is.True, "The boss must sometimes link attacks at this distance.");
+            Assert.That(sawRecovery, Is.True, "A linked attack still follows a recovery window.");
+            string linked = Prop<object>(boss, "CurrentAttack").ToString();
+            Assert.That(linked, Is.Not.EqualTo(primary));
+            yield return WaitFor(() => State(boss) == "Attack");
+            Assert.That(Prop<object>(boss, "CurrentAttack").ToString(), Is.EqualTo(linked));
+            yield return WaitFor(() => State(boss) == "Move");
+            Assert.That(Prop<bool>(boss, "IsFollowUp"), Is.False, "A chain ends after its second attack.");
+        }
+
+        private static string State(Component enemy) => Prop<object>(enemy, "CurrentState").ToString();
+
+        private static IEnumerator ForceAttack(Component boss, string name)
+        {
+            yield return WaitFor(() => State(boss) is "Move" or "Recovery");
+            var kind = Type.GetType("FamilyPortrait.Enemies.BigMouthAttack, Assembly-CSharp", true);
+            Assert.That(Call(boss, "PreviewAttack", Enum.Parse(kind, name)), Is.True);
+            Assert.That(State(boss), Is.EqualTo("Telegraph"));
+            yield return WaitFor(() => State(boss) == "Attack");
+            Assert.That(Prop<object>(boss, "CurrentAttack").ToString(), Is.EqualTo(name));
+            yield return WaitFor(() => State(boss) is "Recovery" or "PhaseTransition");
+        }
+
         private IEnumerator OpenPreview(int seed)
         {
             SessionState.SetInt(SeedKey, seed);
