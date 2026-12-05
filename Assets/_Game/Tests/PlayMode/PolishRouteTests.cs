@@ -94,6 +94,15 @@ namespace FamilyPortrait.Tests
             var title = GameObject.Find("Title line 1").GetComponent<Text>();
             Assert.That(title.font, Is.Not.Null);
             Assert.That(title.font.HasCharacter('Ж'), Is.True, "Album headings support Cyrillic.");
+            yield return new WaitForSecondsRealtime(.55f); // Allow the menu's title entrance to finish.
+            Canvas.ForceUpdateCanvases();
+            var secondLine = GameObject.Find("Title line 2").GetComponent<Text>();
+            foreach (var line in new[] { title, secondLine })
+            {
+                Assert.That(line.canvasRenderer.GetInheritedAlpha(), Is.GreaterThan(.9f));
+                Assert.That(line.cachedTextGenerator.vertexCount, Is.GreaterThanOrEqualTo(line.text.Length * 4),
+                    $"The canvas must produce glyph geometry for {line.text}.");
+            }
             Assert.That(EventSystem.current.currentSelectedGameObject.name, Is.EqualTo("Новая игра"));
 
             yield return SceneManager.LoadSceneAsync("Childhood");

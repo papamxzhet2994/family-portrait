@@ -1114,7 +1114,7 @@ MonoBehaviour:
     m_AlignByGeometry: 0
     m_RichText: 1
     m_HorizontalOverflow: 0
-    m_VerticalOverflow: 0
+    m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: "\u0410\u0432\u0442\u043E\u0440\u044B"
 --- !u!222 &526324573
@@ -1369,7 +1369,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 192}
-  m_SizeDelta: {x: 427, y: 109}
+  m_SizeDelta: {x: 427, y: 140}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &567160688
 MonoBehaviour:
@@ -1417,7 +1417,7 @@ MonoBehaviour:
     m_AlignByGeometry: 0
     m_RichText: 1
     m_HorizontalOverflow: 0
-    m_VerticalOverflow: 0
+    m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: FAMILY
 --- !u!222 &567160690
@@ -2200,7 +2200,7 @@ MonoBehaviour:
     m_AlignByGeometry: 0
     m_RichText: 1
     m_HorizontalOverflow: 0
-    m_VerticalOverflow: 0
+    m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438"
 --- !u!222 &953731568
@@ -3167,7 +3167,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
   m_AnchoredPosition: {x: -2, y: 107}
-  m_SizeDelta: {x: 426, y: 118}
+  m_SizeDelta: {x: 426, y: 140}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &1181491516
 MonoBehaviour:
@@ -3215,7 +3215,7 @@ MonoBehaviour:
     m_AlignByGeometry: 0
     m_RichText: 1
     m_HorizontalOverflow: 0
-    m_VerticalOverflow: 0
+    m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: PORTRAIT
 --- !u!222 &1181491518

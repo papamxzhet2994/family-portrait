@@ -124,7 +124,7 @@ class Layout:
  def transform(self,g,**options):
   i=self.transforms[g]
   for k,v in options.items():self.change(i,k,value(v))
- def text(self,g,tone=INK,hand=False,size=None,text=None,best=None,alignment=None):
+ def text(self,g,tone=INK,hand=False,size=None,text=None,best=None,alignment=None,vertical_overflow=False):
   idx=self.get(g,'UnityEngine.UI::UnityEngine.UI.Text')
   if idx is None:return
   self.change(idx,'m_Color',color(tone))
@@ -137,6 +137,7 @@ class Layout:
   if best:
    self.change(idx,'m_BestFit','1');self.change(idx,'m_MinSize',str(best[0]));self.change(idx,'m_MaxSize',str(best[1]))
   if alignment is not None:self.change(idx,'m_Alignment',str(alignment))
+  if vertical_overflow:self.change(idx,'m_VerticalOverflow','1')
   for i in self.bygo.get(g,[]):
    if '::UnityEngine.UI.Shadow' in self.blocks[i] or '::UnityEngine.UI.Outline' in self.blocks[i]:
     self.change(i,'m_Enabled','0')
@@ -269,7 +270,7 @@ def settings_style(scene,ancestor):
  for g,name in scene.natives.items():
   if g not in scene.transforms or ancestor not in scene.pathof(g):continue
   if name=='Heading':
-   scene.text(g,RED,True,58,alignment=3)
+   scene.text(g,RED,True,58,alignment=3,vertical_overflow=True)
   elif name=='Rust rule':
    scene.image(g,'ScratchUnderline',RED)
    scene.transform(g,m_AnchoredPosition=(1,185),m_SizeDelta=(112,8))
@@ -298,11 +299,11 @@ def menu():
   if g not in s.transforms:continue
   where=s.pathof(g)
   if name=='Title line 1':
-   s.text(g,INK,True,96)
-   s.transform(g,m_AnchoredPosition=(0,192),m_SizeDelta=(427,109))
+   s.text(g,INK,True,96,vertical_overflow=True)
+   s.transform(g,m_AnchoredPosition=(0,192),m_SizeDelta=(427,140))
   elif name=='Title line 2':
-   s.text(g,RED,True,98)
-   s.transform(g,m_AnchoredPosition=(-2,107),m_SizeDelta=(426,118))
+   s.text(g,RED,True,98,vertical_overflow=True)
+   s.transform(g,m_AnchoredPosition=(-2,107),m_SizeDelta=(426,140))
   elif name=='Tagline':
    s.text(g,DIM,True,27)
    s.transform(g,m_AnchoredPosition=(5,47),m_SizeDelta=(422,39))
@@ -310,7 +311,7 @@ def menu():
    s.image(g,'ScratchUnderline',RED)
    s.transform(g,m_AnchoredPosition=(4,27),m_SizeDelta=(176,10))
   elif name=='Heading' and 'Credits' in where:
-   s.text(g,RED,True,58)
+   s.text(g,RED,True,58,vertical_overflow=True)
   elif name=='Project':
    s.text(g,INK,True,35)
   elif name=='Prototype credits':
