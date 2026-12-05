@@ -6,8 +6,14 @@ namespace FamilyPortrait.Childhood
 {
     internal sealed class FloorMapGraphic : Graphic
     {
+        private static readonly Color32 Paper = new(228, 202, 155, 250);
+        private static readonly Color32 Graphite = new(76, 62, 50, 255);
+        private static readonly Color32 Grid = new(120, 111, 93, 52);
+        private static readonly Color32 Seal = new(135, 49, 42, 255);
+        private static readonly Color32 Green = new(62, 83, 59, 255);
         private FloorSession floor;
         private bool expanded;
+        private Text title;
         private Text legend;
 
         internal void Bind(FloorSession session, Font font)
@@ -19,20 +25,31 @@ namespace FamilyPortrait.Childhood
             panel.pivot = Vector2.one;
             panel.anchoredPosition = new Vector2(-24f, -93f);
             panel.sizeDelta = new Vector2(188f, 138f);
-            legend = new GameObject("Подпись карты", typeof(RectTransform)).AddComponent<Text>();
-            legend.transform.SetParent(panel, false);
-            legend.font = font;
-            legend.fontSize = 12;
-            legend.color = new Color32(221, 193, 159, 255);
-            legend.alignment = TextAnchor.MiddleCenter;
-            legend.raycastTarget = false;
-            var label = (RectTransform)legend.transform;
-            label.anchorMin = Vector2.zero;
-            label.anchorMax = Vector2.right;
-            label.offsetMin = new Vector2(2, 2);
-            label.offsetMax = new Vector2(-2, 24);
-            legend.text = "Tab / Select  ·  развернуть";
-            floor.Changed += SetVerticesDirty;
+            title = Label("Заголовок схемы", font, 16, true);
+            title.text = "План квартиры";
+            legend = Label("Подпись карты", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 11, false);
+            legend.text = "Tab / Select   ·   Схема";
+            floor.Changed += OnFloorChanged;
+        }
+
+        private Text Label(string label, Font font, int size, bool top)
+        {
+            var text = new GameObject(label, typeof(RectTransform)).AddComponent<Text>();
+            text.transform.SetParent(rectTransform, false);
+            text.font = font;
+            text.fontSize = size;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = Graphite;
+            text.raycastTarget = false;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 9;
+            text.resizeTextMaxSize = size;
+            var box = text.rectTransform;
+            box.anchorMin = new Vector2(0, top ? 1f : 0f);
+            box.anchorMax = new Vector2(1f, top ? 1f : 0f);
+            box.offsetMin = new Vector2(8f, top ? -23f : 4f);
+            box.offsetMax = new Vector2(-8f, top ? -3f : 22f);
+            return text;
         }
 
         internal void ToggleSize()
@@ -40,15 +57,24 @@ namespace FamilyPortrait.Childhood
             expanded = !expanded;
             rectTransform.sizeDelta = expanded ? new Vector2(332f, 244f) : new Vector2(188f, 138f);
             legend.text = expanded
-                ? "<color=#ECC790>◆ здесь</color>    <color=#B38A61>■ посещено</color>    <color=#BCCB9D>▪ зачищено</color>"
-                : "Tab / Select  ·  развернуть";
+                ? "<color=#87312A>● здесь</color>    <color=#5C4735>■ посещено</color>    <color=#3E533B>✓ зачищено</color>"
+                : "Tab / Select   ·   Схема";
+            OnFloorChanged();
+        }
+
+        private void OnFloorChanged()
+        {
+            if (title != null)
+                title.text = expanded && floor.Current != null
+                    ? "План квартиры   /   " + floor.Current.Template.Title
+                    : "План квартиры";
             SetVerticesDirty();
         }
 
         protected override void OnDestroy()
         {
             if (floor != null)
-                floor.Changed -= SetVerticesDirty;
+                floor.Changed -= OnFloorChanged;
             base.OnDestroy();
         }
 
@@ -59,8 +85,14 @@ namespace FamilyPortrait.Childhood
                 return;
 
             Rect panel = rectTransform.rect;
-            Quad(mesh, panel, new Color32(27, 21, 17, 222));
-            Quad(mesh, new Rect(panel.xMin, panel.yMax - 2f, panel.width, 2f), new Color32(136, 88, 59, 240));
+            Outline(mesh, panel, .9f, Graphite);
+            Quad(mesh, Rect.MinMaxRect(panel.xMin + 1, panel.yMin + 1, panel.xMax - 1, panel.yMax - 1), Paper);
+            for (float x = panel.xMin + 13; x < panel.xMax - 8; x += 12)
+                Stroke(mesh, new Vector2(x, panel.yMin + 7), new Vector2(x + .24f, panel.yMax - 6), .6f, Grid);
+            for (float y = panel.yMin + 12; y < panel.yMax - 8; y += 12)
+                Stroke(mesh, new Vector2(panel.xMin + 6, y), new Vector2(panel.xMax - 6, y + .24f), .6f, Grid);
+            Stroke(mesh, new Vector2(panel.xMin + 6, panel.yMax - 22f),
+                new Vector2(panel.xMax - 6, panel.yMax - 23f), .9f, new Color32(137, 65, 50, 140));
 
             Vector2Int low = floor.Current.Cell;
             Vector2Int high = low;
@@ -72,9 +104,9 @@ namespace FamilyPortrait.Childhood
                 high = Vector2Int.Max(high, room.Cell);
             }
 
-            float step = Mathf.Min(expanded ? 49f : 30f, (panel.width - 18f) / (high.x - low.x + 1),
-                (panel.height - 39f) / (high.y - low.y + 1));
-            Vector2 origin = panel.center + Vector2.up * 10f - (Vector2)(high + low) * (step * .5f);
+            float step = Mathf.Min(expanded ? 47f : 27f, (panel.width - 22f) / (high.x - low.x + 1),
+                (panel.height - 51f) / (high.y - low.y + 1));
+            Vector2 origin = panel.center - (Vector2)(high + low) * (step * .5f);
             Vector2 Center(FloorRoom room) => origin + (Vector2)room.Cell * step;
 
             foreach (FloorRoom room in floor.Layout.Rooms)
@@ -88,10 +120,7 @@ namespace FamilyPortrait.Childhood
                         continue;
                     if (adjacent.Id < room.Id && floor.Status(adjacent) != FloorSession.Visit.Unvisited)
                         continue;
-                    Vector2 a = Center(room);
-                    Vector2 b = Center(adjacent);
-                    Quad(mesh, Rect.MinMaxRect(Mathf.Min(a.x, b.x) - 1f, Mathf.Min(a.y, b.y) - 1f,
-                        Mathf.Max(a.x, b.x) + 1f, Mathf.Max(a.y, b.y) + 1f), new Color32(155, 124, 92, 255));
+                    Stroke(mesh, Center(room), Center(adjacent), 1.5f, Graphite);
                 }
             }
 
@@ -101,53 +130,103 @@ namespace FamilyPortrait.Childhood
                     continue;
                 bool current = room == floor.Current;
                 FloorSession.Visit visit = floor.Status(room);
-                bool visited = visit != FloorSession.Visit.Unvisited;
                 Vector2 center = Center(room);
-                var tile = new Rect(center - new Vector2(.38f, .29f) * step, new Vector2(.76f, .58f) * step);
-                Quad(mesh, tile, current ? new Color32(236, 199, 144, 255) : visited ?
-                    new Color32(172, 142, 106, 255) : new Color32(116, 95, 73, 255));
+                var tile = new Rect(center - new Vector2(.34f, .28f) * step, new Vector2(.68f, .56f) * step);
                 Color32 inside = visit switch
                 {
-                    FloorSession.Visit.Cleared => new Color32(73, 91, 67, 255),
-                    FloorSession.Visit.Active => new Color32(116, 49, 42, 255),
-                    FloorSession.Visit.Visited => new Color32(82, 61, 43, 255),
-                    _ => new Color32(51, 40, 31, 255)
+                    FloorSession.Visit.Cleared => new Color32(191, 194, 139, 255),
+                    FloorSession.Visit.Active => new Color32(212, 150, 114, 255),
+                    FloorSession.Visit.Visited => new Color32(214, 176, 128, 255),
+                    _ => new Color32(232, 209, 161, 255)
                 };
-                Quad(mesh, Rect.MinMaxRect(tile.xMin + 1.5f, tile.yMin + 1.5f,
-                    tile.xMax - 1.5f, tile.yMax - 1.5f), inside);
+                Quad(mesh, tile, inside);
+                Outline(mesh, tile, current ? 2f : 1f, current ? Seal : Graphite);
                 DrawMark(mesh, room.Kind, center, step * .14f, current);
-                if (visit == FloorSession.Visit.Cleared)
-                    Quad(mesh, new Rect(tile.xMax - 6, tile.yMin + 3, 3, 3), new Color32(210, 218, 172, 255));
+                if (visit == FloorSession.Visit.Cleared && step > 12)
+                {
+                    Vector2 v = new(tile.xMax - 4.5f, tile.yMin + 3.4f);
+                    Stroke(mesh, v + new Vector2(-2, 0), v + new Vector2(0, -1.6f), 1.1f, Green);
+                    Stroke(mesh, v + new Vector2(0, -1.6f), v + new Vector2(3.2f, 3f), 1.1f, Green);
+                }
             }
         }
 
-        private static void DrawMark(VertexHelper mesh, RoomKind kind, Vector2 center, float size, bool current)
+        private static void DrawMark(VertexHelper mesh, RoomKind kind, Vector2 center, float s, bool current)
         {
-            Color32 tint = kind switch
-            {
-                RoomKind.Boss => new Color32(194, 80, 68, 255),
-                RoomKind.Treasure => new Color32(216, 160, 83, 255),
-                RoomKind.Shop => new Color32(125, 165, 140, 255),
-                RoomKind.Event => new Color32(174, 151, 185, 255),
-                _ => new Color32(225, 207, 165, 255)
-            };
-            if (kind == RoomKind.Combat && !current)
+            if (s < 1.3f)
                 return;
-
-            Quad(mesh, new Rect(center.x - size, center.y - 1, size * 2f, 2f), tint);
-            if (kind is RoomKind.Start or RoomKind.Treasure or RoomKind.Boss || current)
-                Quad(mesh, new Rect(center.x - 1, center.y - size, 2f, size * 2f), tint);
-            if (kind == RoomKind.Boss)
-                Quad(mesh, new Rect(center.x - size, center.y + size * .5f, size * 2f, 2f), tint);
+            Color32 tint = current || kind == RoomKind.Boss ? Seal : Graphite;
+            float w = Mathf.Max(1f, s * .3f);
+            void Mark(float x0, float y0, float x1, float y1) =>
+                Stroke(mesh, center + new Vector2(x0, y0) * s, center + new Vector2(x1, y1) * s, w, tint);
+            switch (kind)
+            {
+                case RoomKind.Start: // Roof and threshold.
+                    Mark(-1, 0, 0, .85f); Mark(0, .85f, 1, 0);
+                    Mark(-.68f, 0, -.68f, -.75f); Mark(-.68f, -.75f, .68f, -.75f); Mark(.68f, -.75f, .68f, 0);
+                    break;
+                case RoomKind.Treasure: // Parcels, not a copied crown.
+                    Outline(mesh, new Rect(center - Vector2.one * s * .72f, Vector2.one * s * 1.44f), w, tint);
+                    Mark(0, -.7f, 0, .83f); Mark(-.75f, .16f, .75f, .16f);
+                    break;
+                case RoomKind.Shop:
+                    Mark(-.82f, .72f, .82f, .72f); Mark(-.72f, .63f, -.54f, -.72f);
+                    Mark(-.54f, -.72f, .54f, -.72f); Mark(.54f, -.72f, .72f, .63f);
+                    Mark(-.6f, .14f, .6f, .14f);
+                    break;
+                case RoomKind.Event:
+                    Outline(mesh, new Rect(center - new Vector2(s, s *.66f), new Vector2(2 * s, 1.32f * s)), w, tint);
+                    Mark(-.65f, -.3f, -.15f, .32f); Mark(-.15f, .32f, .46f, -.28f);
+                    break;
+                case RoomKind.Boss:
+                    Mark(-.98f, .8f, -.61f, -.75f); Mark(-.61f, -.75f, 0, .2f);
+                    Mark(0, .2f, .55f, -.75f); Mark(.55f, -.75f, .98f, .8f);
+                    break;
+                case RoomKind.Secret:
+                    Mark(-.6f, .55f, 0, 1); Mark(0, 1, .6f, .56f);
+                    Mark(.6f, .56f, -.06f, -.13f); Mark(-.06f, -.13f, -.06f, -.4f);
+                    Mark(-.06f, -.85f, .02f, -.85f);
+                    break;
+                default:
+                    if (current)
+                    {
+                        Mark(-.8f, 0, 0, .7f); Mark(0, .7f, .8f, 0);
+                        Mark(.8f, 0, 0, -.7f); Mark(0, -.7f, -.8f, 0);
+                    }
+                    break;
+            }
         }
 
-        private static void Quad(VertexHelper mesh, Rect rectangle, Color32 color)
+        private static void Outline(VertexHelper mesh, Rect r, float width, Color32 color)
+        {
+            var p = new Vector2(r.xMin, r.yMin);
+            var q = new Vector2(r.xMin, r.yMax);
+            var s = new Vector2(r.xMax, r.yMax);
+            var t = new Vector2(r.xMax, r.yMin);
+            Stroke(mesh, p, q, width, color);
+            Stroke(mesh, q, s, width, color);
+            Stroke(mesh, s, t, width, color);
+            Stroke(mesh, t, p, width, color);
+        }
+
+        private static void Stroke(VertexHelper mesh, Vector2 a, Vector2 b, float width, Color32 color)
+        {
+            Vector2 delta = b - a;
+            Vector2 n = new Vector2(-delta.y, delta.x).normalized * (width * .5f);
+            Quad(mesh, a + n, a - n, b - n, b + n, color);
+        }
+
+        private static void Quad(VertexHelper mesh, Rect rect, Color32 color) =>
+            Quad(mesh, new Vector2(rect.xMin, rect.yMin), new Vector2(rect.xMin, rect.yMax),
+                new Vector2(rect.xMax, rect.yMax), new Vector2(rect.xMax, rect.yMin), color);
+
+        private static void Quad(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color32 color)
         {
             int start = mesh.currentVertCount;
-            mesh.AddVert(new Vector3(rectangle.xMin, rectangle.yMin), color, Vector2.zero);
-            mesh.AddVert(new Vector3(rectangle.xMin, rectangle.yMax), color, Vector2.zero);
-            mesh.AddVert(new Vector3(rectangle.xMax, rectangle.yMax), color, Vector2.zero);
-            mesh.AddVert(new Vector3(rectangle.xMax, rectangle.yMin), color, Vector2.zero);
+            mesh.AddVert(a, color, Vector2.zero);
+            mesh.AddVert(b, color, Vector2.zero);
+            mesh.AddVert(c, color, Vector2.zero);
+            mesh.AddVert(d, color, Vector2.zero);
             mesh.AddTriangle(start, start + 1, start + 2);
             mesh.AddTriangle(start + 2, start + 3, start);
         }

@@ -24,6 +24,7 @@ namespace FamilyPortrait.Childhood
         private int previousEnemyCount = -1;
         private Color pulseColor;
         private bool cardVisible;
+        private Image[] stitches;
         private FloorMapGraphic map;
         private Text seedLabel;
 
@@ -31,6 +32,9 @@ namespace FamilyPortrait.Childhood
         {
             view = Instantiate(viewPrefab, transform, false);
             pulseColor = view.pulseAccent.color;
+            stitches = new Image[view.pulseFill.Length];
+            for (int i = 0; i < stitches.Length; i++)
+                stitches[i] = view.pulseFill[i].GetComponent<Image>();
             view.photograph.texture = photograph;
             if (run.Floor != null)
                 AddFloorDisplay();
@@ -107,7 +111,7 @@ namespace FamilyPortrait.Childhood
         private void DrawVitals(Health value)
         {
             int count = Mathf.Clamp(Mathf.CeilToInt(value.Max), 1, view.pulseFill.Length);
-            float filled = value.Current / value.Max * count;
+            float filled = value.Max > 0 ? value.Current / value.Max * count : 0;
             var plate = (RectTransform)view.healthCount.transform.parent;
             plate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(170f, 26f + count * 20f));
             view.healthCount.text = $"{value.Current:0.#} / {value.Max:0.#}";
@@ -115,7 +119,12 @@ namespace FamilyPortrait.Childhood
             {
                 RectTransform fill = view.pulseFill[i];
                 fill.parent.gameObject.SetActive(i < count);
-                fill.anchorMax = new Vector2(Mathf.Clamp01(filled - i), 1f);
+                float fraction = Mathf.Clamp01(filled - i);
+                Image stitch = stitches[i];
+                if (stitch != null && stitch.type == Image.Type.Filled && stitch.sprite != null)
+                    stitch.fillAmount = fraction;
+                else
+                    fill.anchorMax = new Vector2(fraction, 1f);
             }
         }
 
@@ -128,7 +137,10 @@ namespace FamilyPortrait.Childhood
             previousEnemyCount = run.EnemyCount;
             view.roomName.text = room.Title;
             view.roomState.text = previousEnemyCount > 0 ? $"УГРОЗЫ  {previousEnemyCount:00}" :
-                room.HasCombat ? "ЗАЧИЩЕНО" : "БЕЗОПАСНАЯ ЗОНА";
+                room.HasCombat ? "ЗАЧИЩЕНО" : "МОЖНО ВЫДОХНУТЬ";
+            view.roomState.color = previousEnemyCount > 0
+                ? new Color32(136, 44, 43, 255)
+                : new Color32(65, 75, 55, 255);
         }
 
         private void DrawNotice()
@@ -163,7 +175,7 @@ namespace FamilyPortrait.Childhood
             if (!showCard)
                 return;
 
-            view.overlayTitle.text = run.Dead ? "ГОЛОС СТИХ" : "ПАУЗА";
+            view.overlayTitle.text = run.Dead ? "Запись оборвалась" : "Запись на паузе";
             view.photograph.transform.parent.gameObject.SetActive(run.Dead && photograph != null);
             view.resume.gameObject.SetActive(!run.Dead);
             if (view.openSettings != null)
@@ -190,13 +202,13 @@ namespace FamilyPortrait.Childhood
             seedLabel = new GameObject("Run seed", typeof(RectTransform), typeof(LayoutElement)).AddComponent<Text>();
             seedLabel.transform.SetParent(view.overlayCard.transform, false);
             seedLabel.transform.SetSiblingIndex(3);
-            seedLabel.font = view.overlayTitle.font;
+            seedLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             seedLabel.fontSize = 14;
-            seedLabel.color = new Color(.8f, .71f, .58f);
+            seedLabel.color = new Color32(102, 80, 67, 255);
             seedLabel.alignment = TextAnchor.MiddleCenter;
             seedLabel.raycastTarget = false;
             seedLabel.GetComponent<LayoutElement>().preferredHeight = 24f;
-            seedLabel.text = $"Seed {run.Floor.Layout.Seed}";
+            seedLabel.text = $"Номер записи  /  {run.Floor.Layout.Seed}";
         }
 
         private void OpenSettings()

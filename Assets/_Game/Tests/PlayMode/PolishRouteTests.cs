@@ -83,6 +83,29 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator FamilyAlbumAssetsLoadOnMenuAndGameplay()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            var cover = GameObject.Find("Album / Cover paper").GetComponent<Image>();
+            Assert.That(cover.sprite, Is.Not.Null, "The original paper artwork imports as a sprite.");
+            var title = GameObject.Find("Title line 1").GetComponent<Text>();
+            Assert.That(title.font, Is.Not.Null);
+            Assert.That(title.font.HasCharacter('Ж'), Is.True, "Album headings support Cyrillic.");
+            Assert.That(EventSystem.current.currentSelectedGameObject.name, Is.EqualTo("Новая игра"));
+
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            yield return null;
+            var stitch = GameObject.Find("Pulse cell 1").transform.Find("Fill").GetComponent<Image>();
+            Assert.That(stitch.sprite, Is.Not.Null);
+            Assert.That(stitch.type, Is.EqualTo(Image.Type.Filled));
+            var map = GameObject.Find("Floor map").GetComponent<Graphic>();
+            Assert.That(map.raycastTarget, Is.False);
+            Assert.That(map.transform.Find("Заголовок схемы").GetComponent<Text>().text,
+                Is.EqualTo("План квартиры"));
+        }
+
+        [UnityTest]
         public IEnumerator RestartResetsMicrophoneAndPlayerHealth()
         {
             yield return SceneManager.LoadSceneAsync("Childhood");

@@ -119,7 +119,8 @@ namespace FamilyPortrait.UI
 
             if (background != null)
                 background.color = Color.Lerp(Color.Lerp(backgroundIdle, backgroundActive, e),
-                    new Color(.26f, .115f, .071f, .86f), pressAmount);
+                    new Color(backgroundActive.r * .72f, backgroundActive.g * .68f,
+                        backgroundActive.b * .64f, Mathf.Min(1f, backgroundActive.a + .18f)), pressAmount);
             if (caption != null)
                 caption.color = Color.Lerp(captionIdle, captionActive, e);
             if (accent != null)
