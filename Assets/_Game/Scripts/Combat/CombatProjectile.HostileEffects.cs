@@ -1,0 +1,226 @@
+using UnityEngine;
+using static FamilyPortrait.Combat.AttackEffectMesh;
+
+namespace FamilyPortrait.Combat
+{
+    public sealed partial class CombatProjectile
+    {
+        private readonly struct ShotInk
+        {
+            internal readonly Color Shadow, Core, Edge;
+
+            internal ShotInk(Color shadow, Color core, Color edge)
+            {
+                Shadow = shadow;
+                Core = core;
+                Edge = edge;
+            }
+        }
+
+        private static readonly ShotInk EyeGlass = new(new Color(.12f, .37f, .33f),
+            new Color(.38f, .82f, .66f), new Color(.79f, 1f, .78f));
+        private static readonly ShotInk Bile = new(new Color(.44f, .105f, .072f),
+            new Color(.91f, .32f, .14f), new Color(1f, .77f, .44f));
+        private static readonly ShotInk Laugh = new(new Color(.42f, .10f, .25f),
+            new Color(.89f, .36f, .64f), new Color(1f, .74f, .78f));
+        private static readonly ShotInk Mockery = new(new Color(.31f, .14f, .43f),
+            new Color(.72f, .42f, .90f), new Color(.92f, .71f, .98f));
+        private static readonly ShotInk Dust = new(new Color(.50f, .25f, .115f),
+            new Color(1f, .53f, .20f), new Color(1f, .88f, .56f));
+
+        private ShotInk FlightInk => hostileStyle switch
+        {
+            HostileShot.Spit => Bile,
+            HostileShot.Laughter => Laugh,
+            HostileShot.Shockwave => Dust,
+            HostileShot.Mockery => Mockery,
+            _ => EyeGlass
+        };
+
+        private void DrawHostileShot()
+        {
+            ShotInk ink = FlightInk;
+            float light = reducedFlashes ? .62f : 1f;
+            switch (hostileStyle)
+            {
+                case HostileShot.Spit:
+                    Wake(1.09f, 1.05f, .10f, ink, light);
+                    Facets(size * 1.02f, size * 1.48f, .93f, phase * 2.8f, ink, light);
+                    Droplets(ink, light);
+                    break;
+                case HostileShot.Laughter:
+                case HostileShot.Mockery:
+                    LaughCrest(ink, light);
+                    break;
+                case HostileShot.Shockwave:
+                    GroundCrest(ink, light);
+                    break;
+                default:
+                    Wake(.77f, .83f, .14f, ink, light);
+                    Facets(size * 1.52f, size * 1.93f, .72f, -.34f + phase * .92f, ink, light);
+                    Shard(new Vector3(0f, size * .62f, size * 1.48f), Vector3.forward,
+                        size * 1.95f, size * .24f, Ink(ink.Edge, .78f * light));
+                    break;
+            }
+        }
+
+        private void LaughCrest(ShotInk ink, float light)
+        {
+            Wake(.87f, .92f, .22f, ink, light);
+            float tilt = .13f * Mathf.Sin(phase * 11f);
+            Band(size * 1.38f, .63f, .045f, .17f + tilt, 3.07f + tilt, 12,
+                Ink(ink.Shadow, .91f * light), size * .70f);
+            Band(size * 1.31f, .63f, .085f, .23f + tilt, 2.97f + tilt, 12,
+                Ink(ink.Core, .93f * light), size * .43f);
+            Band(size * 1.12f, .52f, .12f, .51f + tilt, 2.57f + tilt, 10,
+                Ink(ink.Edge, .86f * light), size * .19f);
+            Shard(Vector3.forward * size, Vector3.forward, size * 2.1f, size * .81f, Ink(ink.Shadow, .88f));
+            if (hostileStyle == HostileShot.Laughter)
+                Band(size * .87f, .59f, -.22f, -.65f, 2.31f, 9,
+                    Ink(ink.Core, .61f * light), size * .24f);
+        }
+
+        private void GroundCrest(ShotInk ink, float light)
+        {
+            float floor = -size + .036f;
+            Wake(1.08f, 1.16f, .05f, ink, light, floor);
+            // The broad stroke hugs the floor while the inner edge rises in the direction of travel.
+            Vector3 left = new(-size * 1.22f, floor, -size * .68f);
+            Vector3 right = new(size * 1.22f, floor, -size * .68f);
+            Vector3 first = new(-size * .39f, floor + .105f, size * .74f);
+            Vector3 second = new(size * .39f, floor + .15f, size * .74f);
+            Vector3 tip = new(size * .03f, floor + .21f, size * 1.18f);
+            HostileTriangle(left, right, tip, Ink(ink.Shadow, .88f), Ink(ink.Core, .95f * light));
+            HostileTriangle(left, first, tip, Ink(ink.Core, .82f * light), Ink(ink.Edge, .96f * light));
+            HostileTriangle(tip, second, right, Ink(ink.Core, .85f * light), Ink(ink.Edge, .93f * light));
+            Band(size * 1.40f, 1f, floor - .015f, -.24f, 3.23f, 12,
+                Ink(ink.Core, .82f * light), size * .39f, floor: true);
+            for (int i = -1; i <= 1; i++)
+            {
+                Vector3 chip = new(i * size * .72f, floor + .083f + .055f * Mathf.Sin(phase * 16f + i),
+                    -size * (.50f + .28f * Mathf.Abs(i)));
+                Shard(chip, Vector3.forward, size * .51f, size * .17f, Ink(ink.Edge, .71f * light));
+            }
+        }
+
+        private void Facets(float front, float back, float height, float spin, ShotInk ink, float light)
+        {
+            Vector3 tip = Vector3.forward * front;
+            Vector3 heel = Vector3.back * back;
+            const int faces = 6;
+            for (int i = 0; i < faces; i++)
+            {
+                float a = spin + i * (2f * Mathf.PI / faces);
+                float b = a + 2f * Mathf.PI / faces;
+                Vector3 left = new(Mathf.Cos(a) * size, Mathf.Sin(a) * size * height, -.11f * size);
+                Vector3 right = new(Mathf.Cos(b) * size, Mathf.Sin(b) * size * height, -.11f * size);
+                float facet = .42f + .55f * Mathf.Clamp01((Mathf.Sin(a) + Mathf.Sin(b)) * .34f + .44f);
+                Color near = Color.Lerp(ink.Shadow, ink.Core, facet);
+                HostileTriangle(left, right, tip, Ink(near, .94f), Ink(ink.Edge, light * .93f));
+                HostileTriangle(right, left, heel, Ink(near, .87f), Ink(ink.Shadow, .70f));
+            }
+        }
+
+        private void Droplets(ShotInk ink, float light)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                float behind = .17f + i * .12f;
+                if (behind > travel)
+                    break;
+                Vector3 drop = Behind(behind) + new Vector3(size * ((i & 1) == 0 ? -.66f : .65f),
+                    -size * (.06f + .19f * i), 0);
+                Shard(drop, Vector3.forward, size * (.64f - i * .045f), size * .31f,
+                    Ink(i % 2 == 0 ? ink.Core : ink.Edge, light * (.59f - i * .09f)));
+            }
+        }
+
+        private void Wake(float reach, float width, float weaving, ShotInk ink, float light, float height = 0f)
+        {
+            float length = Mathf.Min(reach, travel);
+            if (length <= .04f)
+                return;
+            const int sections = 6;
+            for (int strand = -1; strand <= 1; strand += 2)
+            {
+                for (int i = 0; i < sections; i++)
+                {
+                    float near = i / (float)sections;
+                    float far = (i + 1f) / sections;
+                    Vector3 a = WakePoint(near, strand, length, weaving, height);
+                    Vector3 b = WakePoint(far, strand, length, weaving, height);
+                    Vector3 left = Vector3.right * (size * width * .51f * (1f - near));
+                    Vector3 right = Vector3.right * (size * width * .51f * (1f - far));
+                    Color from = Ink(i % 2 == 0 ? ink.Core : ink.Shadow, .57f * light * (1f - near));
+                    Color to = Ink(ink.Core, .29f * light * (1f - far));
+                    HostileTriangle(a - left, a + left, b + right, from, to);
+                    HostileTriangle(b + right, b - right, a - left, to, from);
+                }
+            }
+        }
+
+        private Vector3 WakePoint(float fraction, int strand, float length, float weaving, float height)
+        {
+            float width = size * strand * (.27f + fraction * .38f);
+            float sway = Mathf.Sin(phase * 12f + fraction * 6f + strand) * weaving * size;
+            return Behind(fraction * length) + new Vector3(width + sway, height, 0f);
+        }
+
+        private Vector3 Behind(float distance) => new(0f,
+            HostileHeight(Mathf.Max(0f, travel - distance)) - castPosition.y, -distance);
+
+        private void DrawHostileImpact()
+        {
+            ShotInk ink = FlightInk;
+            float t = phase / ImpactTime;
+            float fade = (1f - t) * (reducedFlashes ? .56f : 1f);
+            float radius = size * Mathf.Lerp(.75f, 2.22f, 1f - (1f - t) * (1f - t));
+            float curl = hostileStyle == HostileShot.Shard ? .76f : .64f;
+            bool low = hitBody && hostileStyle == HostileShot.Shockwave;
+            if (hostileStyle == HostileShot.Spit)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i * Mathf.PI * .25f;
+                    Vector3 left = new(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius * .70f, .018f);
+                    Vector3 right = new(Mathf.Cos(a + .79f) * radius, Mathf.Sin(a + .79f) * radius * .70f, .018f);
+                    HostileTriangle(left * (.82f + .17f * (i % 3)), right, Vector3.forward * .045f,
+                        Ink(ink.Shadow, fade * .33f), Ink(ink.Core, fade * .74f));
+                }
+            }
+            Band(radius * 1.16f, curl, .08f, -2.34f, 3.65f, 14, Ink(ink.Core, .80f * fade),
+                .36f * size, floor: low);
+            Band(radius * .76f, curl, .096f, -.79f, 4.14f, 11, Ink(ink.Edge, .79f * fade),
+                .21f * size, floor: low);
+            int flecks = reducedFlashes ? 5 : 10;
+            for (int i = 0; i < flecks; i++)
+            {
+                float a = i * 2.39996f + .52f;
+                Vector3 direction = low
+                    ? new Vector3(Mathf.Cos(a), .38f + .23f * (i % 3), Mathf.Sin(a))
+                    : new Vector3(Mathf.Cos(a), Mathf.Sin(a), .32f + .17f * (i % 3));
+                Vector3 at = direction * (radius * (.65f + .19f * (i % 4))) +
+                    Vector3.up * (-.17f * t * t);
+                Shard(at, direction, size * (.40f + .25f * (i % 3)) * (1f - .71f * t), size * .15f,
+                    Ink(i % 3 == 0 ? ink.Core : ink.Edge, fade * (.56f + .12f * (i % 3))));
+            }
+        }
+
+        private void HostileTriangle(Vector3 a, Vector3 b, Vector3 c, Color baseInk, Color tipInk)
+        {
+            int start = vertices.Count;
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(c);
+            colors.Add(baseInk);
+            colors.Add(baseInk);
+            colors.Add(tipInk);
+            refraction.Add(Vector4.zero);
+            refraction.Add(Vector4.zero);
+            refraction.Add(Vector4.zero);
+            triangles.Add(start);
+            triangles.Add(start + 1);
+            triangles.Add(start + 2);
+        }
+    }
+}

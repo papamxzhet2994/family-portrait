@@ -1,105 +1,122 @@
-using System.Collections.Generic;
 using FamilyPortrait.Audio;
+using FamilyPortrait.Combat;
 using UnityEngine;
-using UnityEngine.Rendering;
+using static FamilyPortrait.Combat.AttackEffectMesh;
 
 namespace FamilyPortrait.Enemies
 {
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     internal sealed class Stage02AttackCue : MonoBehaviour
     {
-        private static readonly Color Amber = new(.96f, .66f, .30f);
-        private static readonly Color Iris = new(.42f, .81f, .64f);
-        private static readonly Color Rose = new(.96f, .29f, .36f);
-        private static readonly Color Dust = new(.88f, .66f, .43f);
-        private static readonly Color Violet = new(.82f, .42f, .91f);
-        private static readonly Color Copper = new(.90f, .48f, .23f);
-        private enum Effect { Landing, Release, Hurt }
+        private static readonly Color Amber = new(.97f, .67f, .35f);
+        private static readonly Color Iris = new(.49f, .88f, .70f);
+        private static readonly Color Rose = new(.96f, .34f, .39f);
+        private static readonly Color Dust = new(.74f, .51f, .33f);
+        private static readonly Color Chalk = new(1f, .86f, .66f);
+        private static readonly Color Violet = new(.84f, .48f, .91f);
+        private static readonly Color Copper = new(.95f, .48f, .23f);
+        private static readonly Vector3 ArchUp = new(0f, .76f, -.65f);
+        private static readonly Vector3 ArchNormal = Vector3.Cross(Vector3.right, ArchUp);
 
-        private readonly List<Vector3> vertices = new(256);
-        private readonly List<Color> colors = new(256);
-        private readonly List<int> indices = new(512);
-        private Mesh mesh;
-        private MeshRenderer surface;
+        private AttackEffectMesh inkMesh;
         private float effectAge, effectDuration, landingRadius, accent;
-        private Effect effect;
-        private Color releaseColor;
 
-        private void Awake()
-        {
-            mesh = new Mesh { name = "Attack cue geometry" };
-            mesh.MarkDynamic();
-            GetComponent<MeshFilter>().sharedMesh = mesh;
-            surface = GetComponent<MeshRenderer>();
-            surface.sharedMaterial = Resources.Load<Material>("Stage02EnemyWarning");
-            surface.shadowCastingMode = ShadowCastingMode.Off;
-            surface.receiveShadows = false;
-            Hide();
-        }
+        private void Awake() => inkMesh = new AttackEffectMesh(this, "Enemy warning and sweep marks");
 
-        public void Show(Stage02Enemy.Archetype kind, Vector3 start, Vector3 forward, float distance, float progress,
+        internal void Show(Stage02Enemy.Archetype kind, Vector3 start, Vector3 forward, float distance, float progress,
             float impactRadius, bool locked, Vector3 focus, float[] fan, int lanes, int delayed)
         {
             effectDuration = 0f;
             transform.SetPositionAndRotation(start, Quaternion.LookRotation(forward, Vector3.up));
-            ResetGeometry();
-            float opacity = Mathf.Lerp(.57f, .95f, progress);
+            inkMesh.Begin();
+            float opacity = Mathf.Lerp(.55f, .94f, progress);
+            float light = AudioPreferences.ReducedFlashes ? .57f : 1f;
             switch (kind)
             {
                 case Stage02Enemy.Archetype.Watcher:
-                    DrawAim(distance, progress, opacity, locked, transform.InverseTransformPoint(focus));
+                    DrawAim(distance, progress, opacity, light, locked, transform.InverseTransformPoint(focus));
                     break;
                 case Stage02Enemy.Archetype.Mockery:
-                    DrawFan(fan, opacity, locked, transform.InverseTransformPoint(focus), lanes, delayed);
+                    DrawFan(fan, opacity, light, progress, locked, transform.InverseTransformPoint(focus), lanes, delayed);
                     break;
                 case Stage02Enemy.Archetype.Toy:
-                    if (!locked)
+                    if (locked)
                     {
-                        for (int i = -1; i <= 1; i++)
-                            Line(Point(i * .15f - .042f, .34f), Point(i * .15f + .042f, .43f),
-                                .034f, Ink(Dust, opacity * .67f));
-                        break;
+                        LandingMark(distance, impactRadius, opacity);
+                        for (int i = 1; i <= 3; i++)
+                        {
+                            float z = distance * i * .20f;
+                            if (distance - z > impactRadius + .12f)
+                                inkMesh.Line(Point(-.18f, z), Point(.18f, z), .062f, Ink(Rose, opacity * .55f), Brush.Ink);
+                        }
                     }
-                    LandingMark(distance, impactRadius, opacity);
-                    for (int i = 1; i <= 3; i++)
+                    else
                     {
-                        float z = distance * i * .20f;
-                        if (distance - z > impactRadius + .12f)
-                            Line(Point(-.18f, z), Point(.18f, z), .041f, Ink(Rose, opacity * .46f));
+                        float wind = .13f * progress;
+                        for (int i = -1; i <= 1; i++)
+                            inkMesh.Line(Point(i * .15f - .042f, .31f + wind), Point(i * .15f + .07f, .45f + wind),
+                                .061f, Ink(Chalk, opacity * .60f * light), Brush.Ink);
                     }
                     break;
                 case Stage02Enemy.Archetype.Crawler:
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        float x = side * impactRadius * .85f;
-                        Line(Point(x, 0), Point(x, distance), .037f, Ink(Copper, .77f * opacity));
-                        for (int i = 0; i < 3; i++)
-                        {
-                            float z = distance * (.24f + i * .29f);
-                            Line(Point(x + .13f * side, z - .12f), Point(x * .75f, z), .033f, Ink(Copper, opacity));
-                        }
-                    }
+                    DrawClaws(distance, impactRadius, opacity, progress);
                     break;
                 default:
-                    Color rush = kind == Stage02Enemy.Archetype.Tantrum ? Rose : Amber;
-                    Strip(0f, distance, impactRadius, impactRadius, Ink(rush, opacity * .14f));
-                    for (int side = -1; side <= 1; side += 2)
-                        Line(Point(side * impactRadius, 0), Point(side * impactRadius, distance), .029f,
-                            Ink(rush, opacity * .42f));
-                    for (int i = 0; i < 3; i++)
-                    {
-                        float at = distance * (.24f + .29f * i + .10f * progress);
-                        float behind = at - Mathf.Min(.24f, distance * .24f);
-                        float width = impactRadius * (.30f + i * .09f);
-                        Line(Point(-width, behind), Point(0, at), .057f, Ink(rush, opacity));
-                        Line(Point(width, behind), Point(0, at), .057f, Ink(rush, opacity));
-                    }
+                    DrawChargeLane(distance, impactRadius, opacity, progress, kind == Stage02Enemy.Archetype.Tantrum);
                     break;
             }
-            Upload();
+            inkMesh.Upload();
         }
 
-        private void DrawFan(float[] distances, float opacity, bool locked, Vector3 focus, int lanes, int delayed)
+        private void DrawChargeLane(float length, float radius, float opacity, float progress, bool tantrum)
+        {
+            Color rim = tantrum ? Rose : Amber;
+            inkMesh.Quad(Point(-radius, 0), Point(radius, 0), Point(radius, length), Point(-radius, length),
+                Ink(rim, .15f * opacity), Ink(rim, .035f * opacity));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * radius;
+                inkMesh.Line(Point(x, 0f), Point(x, length), .035f, Ink(rim, opacity * .64f));
+                if (!tantrum)
+                    continue;
+                for (int i = 1; i <= 4; i++)
+                {
+                    float z = length * (.13f + i * .16f);
+                    inkMesh.Line(Point(x * .72f, z), Point(x * .94f, z + .14f),
+                        .057f, Ink(rim, opacity * .62f), Brush.Ink);
+                }
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                float at = length * (.24f + .28f * i + .10f * progress);
+                float behind = at - Mathf.Min(.24f, length * .24f);
+                float width = radius * (.26f + i * .10f);
+                inkMesh.Ribbon(Point(-width, behind), Point(0, at), .055f, .092f,
+                    Ink(rim, opacity * .62f), Ink(Chalk, opacity * .88f), Vector3.up);
+                inkMesh.Ribbon(Point(width, behind), Point(0, at), .055f, .092f,
+                    Ink(rim, opacity * .62f), Ink(Chalk, opacity * .88f), Vector3.up);
+            }
+        }
+
+        private void DrawClaws(float length, float radius, float opacity, float progress)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * radius;
+                inkMesh.Line(Point(x, 0), Point(x, length), .039f, Ink(Copper, .79f * opacity));
+                for (int i = 0; i < 4; i++)
+                {
+                    float z = length * (.13f + i * .21f + .05f * progress);
+                    Vector3 start = Point(x * .96f, z - .12f);
+                    Vector3 end = Point(x * .68f, z + .04f);
+                    inkMesh.Ribbon(start, end, .095f, .014f, Ink(Copper, opacity), Ink(Chalk, opacity * .69f), Vector3.up);
+                }
+            }
+        }
+
+        private void DrawFan(float[] distances, float opacity, float light, float progress, bool locked,
+            Vector3 focus, int lanes, int delayed)
         {
             for (int i = 0; i < distances.Length; i++)
             {
@@ -110,105 +127,118 @@ namespace FamilyPortrait.Enemies
                 float step = distances[i] / 7f;
                 float length = follows ? .24f : .52f;
                 for (int dash = 1; dash < 7; dash++)
-                    Line(ray * (dash * step), ray * ((dash + length) * step), locked ? .054f : .033f,
-                        Ink(Violet, opacity * (follows ? .59f : locked ? .91f : .56f)));
+                {
+                    Vector3 from = ray * (dash * step);
+                    Vector3 to = ray * ((dash + length) * step);
+                    float strength = opacity * (follows ? .59f : locked ? .91f : .56f);
+                    inkMesh.Line(from, to, .15f, Ink(Violet, strength * .43f), Brush.Ink);
+                    inkMesh.Line(from, to, locked ? .038f : .026f, Ink(Violet, strength));
+                }
             }
-            FrontArc(focus, locked ? .26f : .35f, -.75f, 4.9f, .04f, Ink(Violet, opacity));
+
+            float ring = Mathf.Lerp(.40f, .22f, progress);
+            FrontArc(focus, ring, -.6f, 4.65f, .083f, Ink(Violet, opacity * light));
+            FrontArc(focus + Vector3.forward * .09f, ring * .65f, 2.45f, 3.25f,
+                .061f, Ink(Rose, opacity * .72f * light));
         }
 
-        private void DrawAim(float distance, float progress, float opacity, bool locked, Vector3 focus)
+        private void DrawAim(float distance, float progress, float opacity, float light, bool locked, Vector3 focus)
         {
             float dash = distance / 10f;
             if (distance > .10f)
             {
                 for (int i = 0; i < 10; i++)
-                    Line(Point(0, i * dash), Point(0, (i + (locked ? .73f : .45f)) * dash),
-                        locked ? .056f : .037f, Ink(Iris, opacity * (locked ? .94f : .62f)));
-                Ring(Mathf.Min(.31f, dash * .45f), .046f, distance - dash * .45f, 4, Ink(Iris, opacity));
+                {
+                    Vector3 from = Point(0, i * dash);
+                    Vector3 to = Point(0, (i + (locked ? .73f : .45f)) * dash);
+                    inkMesh.Line(from, to, locked ? .15f : .10f, Ink(Iris, opacity * .32f), Brush.Ink);
+                    inkMesh.Line(from, to, locked ? .046f : .032f, Ink(Iris, opacity * (locked ? .91f : .62f)));
+                }
+                Ring(Mathf.Min(.31f, dash * .45f), .047f, distance - dash * .45f, 4, Ink(Iris, opacity));
             }
 
-            float focusRadius = Mathf.Lerp(.35f, .21f, progress);
+            float ring = Mathf.Lerp(.43f, .23f, progress);
             float rotation = Mathf.Lerp(.4f, 2.7f, progress);
-            FrontArc(focus, focusRadius, rotation, 1.57f, .038f, Ink(Iris, opacity));
-            FrontArc(focus, focusRadius, rotation + Mathf.PI, 1.57f, .038f, Ink(Iris, opacity));
+            inkMesh.Stamp(focus, Vector3.right * (ring * 1.25f), ArchUp * (ring * .94f), Ink(Iris, .26f * light), Brush.Dust);
+            FrontArc(focus, ring, rotation, 1.73f, .091f, Ink(Iris, opacity * light));
+            FrontArc(focus, ring, rotation + Mathf.PI, 1.73f, .091f, Ink(Iris, opacity * light));
             if (locked)
-                FrontArc(focus + Vector3.forward * .026f, focusRadius * .72f, .1f, 6.28f, .023f, Ink(Iris, opacity * .72f));
+                FrontArc(focus + Vector3.forward * .036f, ring * .76f, .18f, 6.12f, .041f, Ink(Chalk, opacity * .7f * light));
         }
 
         private void LandingMark(float distance, float radius, float opacity)
         {
-            Ring(radius, .063f, distance, 16, Ink(Rose, opacity));
-            for (int i = 0; i < 4; i++)
+            inkMesh.Stamp(Point(0, distance), Vector3.right * radius, Vector3.forward * radius,
+                Ink(Rose, .31f * opacity), Brush.Dust);
+            Ring(radius, .16f, distance, 20, Ink(Rose, opacity * .48f));
+            Ring(radius, .047f, distance, 20, Ink(Rose, opacity));
+            for (int i = 0; i < 6; i++)
             {
-                float a = i * Mathf.PI * .5f + .785f;
+                float angle = (i + .5f) * Mathf.PI / 3f;
                 Vector3 center = Point(0f, distance);
-                Vector3 axis = Point(Mathf.Cos(a), Mathf.Sin(a));
-                Line(center + axis * (radius * .62f), center + axis * (radius * .94f), .042f,
-                    Ink(Rose, opacity * .82f));
+                Vector3 ray = Point(Mathf.Cos(angle), Mathf.Sin(angle));
+                inkMesh.Line(center + ray * (radius * .63f), center + ray * (radius * .92f), .062f,
+                    Ink(Chalk, opacity * .72f), Brush.Ink);
             }
         }
 
-        public void ShowRush(Stage02Enemy.Archetype kind, Vector3 position, Vector3 forward, float progress,
+        internal void ShowRush(Stage02Enemy.Archetype kind, Vector3 position, Vector3 forward, float progress,
             float remaining, float radius)
         {
             effectDuration = 0f;
             transform.SetPositionAndRotation(position + Vector3.up * .065f, Quaternion.LookRotation(forward, Vector3.up));
-            ResetGeometry();
+            inkMesh.Begin();
+            float fade = (1f - .66f * progress) * (AudioPreferences.ReducedFlashes ? .56f : 1f);
             if (kind == Stage02Enemy.Archetype.Toy)
             {
                 LandingMark(remaining, radius, .96f);
-                Ring(.29f + .13f * progress, .048f, -.10f, 10, Ink(Dust, .53f));
+                float height = Mathf.Sin(progress * Mathf.PI) * .64f;
+                Vector3 at = new(0f, height + .43f, -.15f);
+                FrontArc(at, .32f, 3f + progress * 2f, 2.64f, .088f, Ink(Chalk, .71f * fade));
+                Ring(.31f + .15f * progress, .085f, -.13f, 10, Ink(Dust, .65f * fade));
             }
             else
             {
-                float fade = 1f - .71f * progress;
+                Color edge = kind == Stage02Enemy.Archetype.Crawler ? Copper
+                    : kind == Stage02Enemy.Archetype.Tantrum ? Rose : Amber;
+                float lift = kind == Stage02Enemy.Archetype.Crawler ? .10f : .30f;
                 for (int i = -2; i <= 2; i++)
                 {
-                    float x = i * .22f;
-                    float tail = -.38f - .58f * fade - .11f * Mathf.Abs(i);
-                    Line(new Vector3(x, .12f + .06f * Mathf.Abs(i), -.06f),
-                        Point(x * 1.24f, tail), .048f * fade, Ink(Dust, .57f * fade));
+                    float x = i * radius * .44f;
+                    Vector3 nose = new(x * .63f, lift + .038f * Mathf.Abs(i), .28f);
+                    Vector3 kink = new(x, lift * .67f, -.18f);
+                    Vector3 tail = new(x * 1.12f, .022f, -.61f - .66f * fade - .11f * Mathf.Abs(i));
+                    inkMesh.Ribbon(tail, kink, .036f, .17f, Ink(Dust, 0f),
+                        Ink(edge, .57f * fade), Vector3.up);
+                    inkMesh.Ribbon(kink, nose, .17f, .034f, Ink(edge, .57f * fade),
+                        Ink(Chalk, .88f * fade), Vector3.up);
+                    if (i % 2 == 0)
+                        inkMesh.Stamp(Vector3.Lerp(tail, kink, .54f), Vector3.right * .24f,
+                            (Vector3.up - Vector3.forward * .57f) * .17f, Ink(Dust, .37f * fade), Brush.Dust);
                 }
             }
-            Upload();
+            inkMesh.Upload();
         }
 
-        public void PlayLanding(Vector3 position, Vector3 forward, float radius)
-        {
-            BeginEffect(position, forward, .45f);
-            effect = Effect.Landing;
-            landingRadius = radius;
-            DrawEffect();
-        }
+        internal void PlayLanding(Vector3 position, Vector3 forward, float radius) =>
+            BeginFlecks(position, forward, .45f, radius);
 
-        public void PlayRelease(Vector3 position, Vector3 forward, bool mockery = false)
-        {
-            BeginEffect(position, forward, .26f);
-            effect = Effect.Release;
-            releaseColor = mockery ? Violet : Iris;
-            DrawEffect();
-        }
+        internal void PlayHurt(Vector3 position, Vector3 forward) => BeginFlecks(position, forward, .18f, 0f);
 
-        public void PlayHurt(Vector3 position, Vector3 forward)
-        {
-            BeginEffect(position, forward, .18f);
-            effect = Effect.Hurt;
-            DrawEffect();
-        }
-
-        private void BeginEffect(Vector3 position, Vector3 forward, float duration)
+        private void BeginFlecks(Vector3 position, Vector3 forward, float duration, float radius)
         {
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up));
             effectAge = 0f;
             effectDuration = duration;
-            accent = AudioPreferences.ReducedFlashes ? .58f : 1f;
+            landingRadius = radius;
+            accent = AudioPreferences.ReducedFlashes ? .56f : 1f;
+            DrawFlecks();
         }
 
-        public void Hide()
+        internal void Hide()
         {
             effectDuration = 0f;
-            if (surface != null)
-                surface.enabled = false;
+            inkMesh?.Hide();
         }
 
         private void LateUpdate()
@@ -219,61 +249,38 @@ namespace FamilyPortrait.Enemies
             if (effectAge >= effectDuration)
                 Hide();
             else
-                DrawEffect();
+                DrawFlecks();
         }
 
-        private void DrawEffect()
+        private void DrawFlecks()
         {
             float t = effectAge / effectDuration;
             float fade = (1f - t) * accent;
-            ResetGeometry();
-            if (effect == Effect.Landing)
+            inkMesh.Begin();
+            if (landingRadius > 0f)
+                Ring(landingRadius * Mathf.Lerp(.8f, 1.45f, t), .14f * fade, 0f, 14, Ink(Dust, .88f * fade));
+
+            for (int i = 0; i < 9; i++)
             {
-                float radius = landingRadius * Mathf.Lerp(.78f, 1.46f, 1f - (1f - t) * (1f - t));
-                Ring(radius, .105f * fade, 0f, 14, Ink(Dust, .89f * fade));
-                Ring(radius * .63f, .047f, 0f, 9, Ink(Rose, .58f * fade));
-                for (int i = 0; i < 13; i++)
-                {
-                    float a = i * 2.39996f;
-                    Vector3 direction = Point(Mathf.Cos(a), Mathf.Sin(a));
-                    Vector3 tip = direction * (radius * (.56f + .20f * (i % 4))) +
-                        Vector3.up * (Mathf.Sin(t * Mathf.PI) * (.18f + .065f * (i % 3)));
-                    Vector3 tail = tip - direction * (.20f * (1f - t));
-                    Line(tail, tip, .043f * fade, Ink(Dust, .88f * fade));
-                }
+                float angle = i * 2.39996f;
+                Vector3 drift = new(Mathf.Cos(angle), .34f + .22f * (i % 3), Mathf.Sin(angle));
+                Vector3 tip = drift * (.10f + t * (.46f + landingRadius));
+                inkMesh.Ribbon(tip - drift * (.15f * fade), tip, .018f, .052f,
+                    Ink(Copper, .36f * fade), Ink(Chalk, .89f * fade), Vector3.up);
             }
-            else if (effect == Effect.Release)
-            {
-                float radius = Mathf.Lerp(.14f, .45f, t);
-                FrontArc(Vector3.forward * .09f, radius, .15f + t, 5.3f, .065f * fade, Ink(releaseColor, .91f * fade));
-                FrontArc(Vector3.forward * .20f, radius * .65f, -1.31f + t, 4.2f,
-                    .034f * fade, Ink(releaseColor, .61f * fade));
-            }
-            else
-            {
-                for (int i = 0; i < 6; i++)
-                {
-                    float angle = i * 2.39996f;
-                    Vector3 drift = new(Mathf.Cos(angle), .34f + .27f * (i % 3), Mathf.Sin(angle));
-                    Vector3 tip = drift * (.10f + t * .46f);
-                    Line(tip - drift * (.13f * fade), tip, .031f * fade, Ink(Copper, .88f * fade));
-                }
-            }
-            Upload();
+            inkMesh.Upload();
         }
 
         private void FrontArc(Vector3 center, float radius, float start, float sweep, float width, Color ink)
         {
-            Vector3 axis = new(0f, .76f, -.65f);
-            Vector3 normal = Vector3.Cross(Vector3.right, axis);
-            const int segments = 10;
-            Vector3 previous = center + radius * (Mathf.Cos(start) * Vector3.right + Mathf.Sin(start) * axis);
-            for (int i = 1; i <= segments; i++)
+            const int segments = 13;
+            for (int i = 0; i < segments; i++)
             {
-                float angle = start + sweep * i / segments;
-                Vector3 next = center + radius * (Mathf.Cos(angle) * Vector3.right + Mathf.Sin(angle) * axis);
-                Line(previous, next, width, ink, normal);
-                previous = next;
+                float a = start + sweep * i / segments;
+                float b = start + sweep * (i + .95f) / segments;
+                Vector3 from = center + radius * (Mathf.Cos(a) * Vector3.right + Mathf.Sin(a) * ArchUp);
+                Vector3 to = center + radius * (Mathf.Cos(b) * Vector3.right + Mathf.Sin(b) * ArchUp);
+                inkMesh.Ribbon(from, to, width, width * .82f, ink, Ink(ink, ink.a * .72f), ArchNormal);
             }
         }
 
@@ -283,49 +290,12 @@ namespace FamilyPortrait.Enemies
             {
                 float a = i * (2f * Mathf.PI / segments);
                 float b = (i + 1) * (2f * Mathf.PI / segments);
-                Line(Point(radius * Mathf.Sin(a), center + radius * Mathf.Cos(a)),
-                    Point(radius * Mathf.Sin(b), center + radius * Mathf.Cos(b)), width, ink);
+                inkMesh.Line(Point(radius * Mathf.Sin(a), center + radius * Mathf.Cos(a)),
+                    Point(radius * Mathf.Sin(b), center + radius * Mathf.Cos(b)), width, ink, Brush.Ink);
             }
         }
 
-        private void Strip(float start, float end, float first, float last, Color ink) =>
-            Quad(Point(-first, start), Point(first, start), Point(last, end), Point(-last, end), ink);
-
-        private void Line(Vector3 a, Vector3 b, float width, Color ink) => Line(a, b, width, ink, Vector3.up);
-
-        private void Line(Vector3 a, Vector3 b, float width, Color ink, Vector3 normal)
-        {
-            Vector3 side = Vector3.Cross(b - a, normal).normalized * (width * .5f);
-            Quad(a - side, a + side, b + side, b - side, ink);
-        }
-
-        private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color ink)
-        {
-            int i = vertices.Count;
-            vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
-            colors.Add(ink); colors.Add(ink); colors.Add(ink); colors.Add(ink);
-            indices.Add(i); indices.Add(i + 1); indices.Add(i + 2);
-            indices.Add(i); indices.Add(i + 2); indices.Add(i + 3);
-        }
-
-        private void ResetGeometry()
-        {
-            vertices.Clear();
-            colors.Clear();
-            indices.Clear();
-        }
-
-        private void Upload()
-        {
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(indices, 0);
-            surface.enabled = true;
-        }
-
         private static Vector3 Point(float x, float z) => new(x, 0f, z);
-        private static Color Ink(Color color, float a) => new(color.r, color.g, color.b, a);
-        private void OnDestroy() => Destroy(mesh);
+        private void OnDestroy() => inkMesh?.Release();
     }
 }

@@ -1,0 +1,327 @@
+using FamilyPortrait.Audio;
+using UnityEngine;
+using static FamilyPortrait.Combat.AttackEffectMesh;
+
+namespace FamilyPortrait.Combat
+{
+    internal enum EnemyAttackFx
+    {
+        WhisperRush, WatcherShot, ToyLanding, CrawlerClaw, MockeryVolley, TantrumRush, TantrumFrenzy,
+        BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase
+    }
+
+    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
+    internal sealed class EnemyAttackEffects : MonoBehaviour
+    {
+        private struct Burst
+        {
+            public GameObject Owner;
+            public EnemyAttackFx Kind;
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public float Size, Age, Duration, Variation;
+            public bool Reduced;
+        }
+
+        private static readonly Color Soot = new(.25f, .12f, .08f);
+        private static readonly Color Ash = new(.73f, .52f, .34f);
+        private static readonly Color Ivory = new(1f, .83f, .58f);
+        private static readonly Color Copper = new(.94f, .48f, .20f);
+        private static readonly Color Ceramic = new(.82f, .69f, .53f);
+        private static readonly Color Rose = new(.96f, .32f, .38f);
+        private static readonly Color BloodOrange = new(.92f, .27f, .13f);
+        private static readonly Color Violet = new(.78f, .42f, .86f);
+        private static readonly Color Plum = new(.40f, .17f, .36f);
+        private static readonly Color Jade = new(.50f, .90f, .73f);
+        private static readonly Vector3 ArchUp = new(0f, .82f, -.57f);
+        private static readonly Vector3 ArchNormal = Vector3.Cross(Vector3.right, ArchUp);
+        private readonly Burst[] bursts = new Burst[24];
+        private AttackEffectMesh inkMesh;
+        private int cursor, serial;
+        private bool occupied;
+
+        private void Awake() => inkMesh = new AttackEffectMesh(this, "Pooled enemy attack effects", 9800);
+
+        internal void Play(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size)
+        {
+            Vector3 direction = Vector3.ProjectOnPlane(forward, Vector3.up);
+            if (direction.sqrMagnitude < .0001f)
+                direction = Vector3.forward;
+
+            int slot = cursor;
+            for (int i = 0; i < bursts.Length; i++)
+            {
+                int candidate = (cursor + i) % bursts.Length;
+                if (bursts[candidate].Duration <= 0f)
+                {
+                    slot = candidate;
+                    break;
+                }
+            }
+
+            bursts[slot] = new Burst
+            {
+                Owner = owner,
+                Kind = kind,
+                Position = position,
+                Rotation = Quaternion.LookRotation(direction),
+                Size = Mathf.Max(.12f, size),
+                Duration = kind switch
+                {
+                    EnemyAttackFx.BossSlam => .65f,
+                    EnemyAttackFx.BossPhase => .72f,
+                    EnemyAttackFx.ToyLanding => .62f,
+                    EnemyAttackFx.TantrumFrenzy => .57f,
+                    EnemyAttackFx.BossBite => .34f,
+                    EnemyAttackFx.BossLaugh or EnemyAttackFx.MockeryVolley => .37f,
+                    _ => .31f
+                },
+                Variation = (++serial % 47) * .513f,
+                Reduced = AudioPreferences.ReducedFlashes
+            };
+            occupied = true;
+            cursor = (slot + 1) % bursts.Length;
+        }
+
+        internal void Clear(GameObject owner = null)
+        {
+            occupied = false;
+            for (int i = 0; i < bursts.Length; i++)
+            {
+                if (owner == null || bursts[i].Owner == owner)
+                    bursts[i] = default;
+                occupied |= bursts[i].Duration > 0f;
+            }
+            inkMesh?.Hide();
+        }
+
+        private void LateUpdate()
+        {
+            float delta = Time.deltaTime;
+            if (!occupied || delta <= 0f)
+                return;
+
+            Matrix4x4 worldToMesh = transform.worldToLocalMatrix;
+            inkMesh.Begin();
+            occupied = false;
+            for (int i = 0; i < bursts.Length; i++)
+            {
+                ref Burst burst = ref bursts[i];
+                if (burst.Duration <= 0f)
+                    continue;
+                burst.Age += delta;
+                if (burst.Age >= burst.Duration)
+                {
+                    burst = default;
+                    continue;
+                }
+
+                occupied = true;
+                Matrix4x4 frame = worldToMesh * Matrix4x4.TRS(burst.Position, burst.Rotation, Vector3.one);
+                Render(frame, burst);
+            }
+            inkMesh.Upload();
+        }
+
+        private void Render(Matrix4x4 frame, in Burst burst)
+        {
+            float t = burst.Age / burst.Duration;
+            float alpha = (1f - t) * (burst.Reduced ? .53f : 1f);
+            float size = burst.Size;
+            float variation = burst.Variation;
+            switch (burst.Kind)
+            {
+                case EnemyAttackFx.ToyLanding:
+                    FloorImpact(frame, t, size, alpha, variation, Ceramic, Rose, 11, burst.Reduced);
+                    break;
+                case EnemyAttackFx.BossSlam:
+                    FloorImpact(frame, t, size, alpha, variation, Ivory, Copper, 18, burst.Reduced);
+                    break;
+                case EnemyAttackFx.BossPhase:
+                    FloorImpact(frame, t, size, alpha, variation, Ash, BloodOrange, 14, burst.Reduced);
+                    break;
+                case EnemyAttackFx.TantrumFrenzy:
+                    FloorImpact(frame, t, size, alpha, variation, Ceramic, BloodOrange, 9, burst.Reduced);
+                    break;
+                case EnemyAttackFx.WatcherShot:
+                    Muzzle(frame, t, size, alpha, variation, Jade, new Color(.26f, .55f, .50f), 1);
+                    break;
+                case EnemyAttackFx.MockeryVolley:
+                    Muzzle(frame, t, size, alpha, variation, Violet, Plum, 2);
+                    break;
+                case EnemyAttackFx.BossLaugh:
+                    Muzzle(frame, t, size, alpha, variation, Rose, Plum, 3);
+                    break;
+                case EnemyAttackFx.BossSpit:
+                    Muzzle(frame, t, size, alpha, variation, Copper, BloodOrange, 0);
+                    break;
+                case EnemyAttackFx.BossShout:
+                    Muzzle(frame, t, size, alpha, variation, Ivory, BloodOrange, 2);
+                    break;
+                case EnemyAttackFx.BossBite:
+                    Bite(frame, t, size, alpha);
+                    break;
+                case EnemyAttackFx.CrawlerClaw:
+                    Swipe(frame, t, size, alpha, Copper, 3);
+                    break;
+                case EnemyAttackFx.TantrumRush:
+                    Swipe(frame, t, size, alpha, BloodOrange, 2);
+                    break;
+                default:
+                    Swipe(frame, t, size, alpha, Ivory, 1);
+                    break;
+            }
+        }
+
+        private void FloorImpact(Matrix4x4 frame, float t, float size, float fade, float seed, Color chips,
+            Color edge, int count, bool reduced)
+        {
+            float spread = 1f - (1f - t) * (1f - t);
+            float radius = size * Mathf.Lerp(.56f, 1.53f, spread);
+            ScuffedRing(frame, radius, (.14f - .09f * t) * size, seed, Ink(Ash, .61f * fade));
+            ScuffedRing(frame, radius * .75f, .062f * size, seed + 1.6f, Ink(edge, .77f * fade));
+
+            // These fixed marks dissolve beneath the loose debris.
+            for (int i = 0; i < 7; i++)
+            {
+                Vector3 ray = Ray(i * .898f + seed);
+                Vector3 side = Vector3.Cross(Vector3.up, ray);
+                Vector3 start = ray * (size * .14f);
+                Vector3 elbow = ray * (size * .41f) + side * (.10f * size * ((i & 1) == 0 ? 1f : -1f));
+                Vector3 end = ray * (size * (.66f + .10f * (i % 3)));
+                Ribbon(frame, start, elbow, .065f * size, .049f * size, Ink(Soot, .8f * fade),
+                    Ink(edge, .50f * fade), Vector3.up);
+                Ribbon(frame, elbow, end, .057f * size, .025f * size, Ink(Soot, .8f * fade),
+                    Ink(edge, .20f * fade), Vector3.up);
+            }
+
+            int scraps = reduced ? Mathf.Max(5, count / 2) : count;
+            for (int i = 0; i < scraps; i++)
+            {
+                Vector3 ray = Ray(i * 2.39996f + seed);
+                Vector3 side = Vector3.Cross(Vector3.up, ray);
+                float lift = 4f * t * (1f - t) * size * (.19f + .10f * (i % 5));
+                Vector3 point = ray * (radius * (.55f + .15f * (i % 4))) + Vector3.up * lift;
+                float width = size * (.034f + .014f * (i % 4));
+                Vector3 tilt = Vector3.Lerp(ray, Vector3.up, .24f + .34f * Mathf.Sin(i * 1.77f + t * 9f));
+                Chip(frame, point, side * width, tilt * (width * 2.15f), Ink(chips, .92f * fade),
+                    Ink(edge, .64f * fade));
+                if (i % 2 == 0)
+                {
+                    float puff = size * (.25f + .23f * t);
+                    Stamp(frame, point * .83f + Vector3.up * .05f, side * puff,
+                        (Vector3.up * .8f - ray * .25f) * puff, Ink(Ash, .36f * fade), Brush.Dust);
+                }
+            }
+        }
+
+        private void ScuffedRing(Matrix4x4 frame, float radius, float width, float seed, Color color)
+        {
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = seed + i * (Mathf.PI / 8f);
+                Vector3 a = Ray(angle) * radius * (1f + .08f * Mathf.Sin(i * 2.45f + seed));
+                Vector3 b = Ray(angle + .30f) * radius * (1f + .07f * Mathf.Cos(i * 1.8f - seed));
+                Ribbon(frame, a, b, width, width * .61f, color, Ink(color, color.a * .34f), Vector3.up);
+            }
+        }
+
+        private void Muzzle(Matrix4x4 frame, float t, float size, float fade, float seed, Color edge,
+            Color body, int arches)
+        {
+            float expansion = 1f - (1f - t) * (1f - t);
+            float distance = size * Mathf.Lerp(.08f, .73f, expansion);
+            float radius = size * Mathf.Lerp(.35f, 1.02f, expansion);
+            Vector3 center = Vector3.forward * distance;
+            Stamp(frame, center, Vector3.right * radius, ArchUp * (radius * .65f),
+                Ink(body, .48f * fade), Brush.Dust);
+            for (int i = 0; i < arches; i++)
+            {
+                float prominence = 1f - i * .19f;
+                Vector3 offset = center + Vector3.forward * (size * .19f * i);
+                FrontArc(frame, offset, radius * prominence, .70f, -.70f + seed * .23f + i * 1.6f,
+                    4.7f, size * (.12f - i * .023f), Ink(edge, .81f * fade * prominence));
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * 2.39996f + seed;
+                Vector3 ray = new(Mathf.Cos(angle), .72f * Mathf.Sin(angle), .61f + .16f * (i % 3));
+                Vector3 point = ray * (distance + radius * (.61f + .15f * (i % 3)));
+                Ribbon(frame, point - ray * (size * (.21f + .13f * t)), point,
+                    .016f * size, .069f * size, Ink(body, .06f * fade), Ink(edge, .92f * fade), ArchNormal);
+            }
+        }
+
+        private void Swipe(Matrix4x4 frame, float t, float size, float fade, Color color, int cuts)
+        {
+            float reach = size * Mathf.Lerp(.43f, 1.16f, t);
+            float turn = Mathf.Lerp(-.14f, .32f, t);
+            for (int i = 0; i < cuts; i++)
+            {
+                float x = size * (i - (cuts - 1f) * .5f) * .42f;
+                Vector3 center = new(x, .054f * i, -reach * .32f);
+                Vector3 point = center + new Vector3(.35f + .12f * i, .16f + .06f * i, .89f) * reach;
+                Vector3 elbow = Vector3.Lerp(center, point, .69f) + Vector3.left * (reach * (.49f + turn));
+                Color rim = Ink(color, .88f * fade);
+                Ribbon(frame, center, elbow, .01f, size * .185f, Ink(Soot, .06f * fade), rim, Vector3.up);
+                Ribbon(frame, elbow, point, size * .185f, .015f, rim, Ink(color, .38f * fade), Vector3.up);
+            }
+        }
+
+        private void Bite(Matrix4x4 frame, float t, float size, float fade)
+        {
+            float snap = Mathf.Sin(t * Mathf.PI) * .31f;
+            Vector3 center = Vector3.forward * (size * (.19f + .44f * t));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 offset = center + Vector3.up * (side * size * (.26f - snap));
+                float start = side < 0 ? .08f : Mathf.PI + .08f;
+                FrontArc(frame, offset, size * (1.03f + .15f * t), .47f, start, 2.97f,
+                    size * .16f, Ink(BloodOrange, .67f * fade));
+                FrontArc(frame, offset + Vector3.forward * .075f, size * 1.02f, .43f, start, 2.97f,
+                    size * .078f, Ink(Ivory, .96f * fade));
+            }
+            for (int i = -3; i <= 3; i++)
+            {
+                Vector3 chip = center + new Vector3(i * .22f, .22f * Mathf.Sin(i * 2.11f), .46f) * (size * t);
+                Chip(frame, chip, Vector3.right * (.038f * size), Vector3.up * (.097f * size),
+                    Ink(Ceramic, .94f * fade), Ink(BloodOrange, .77f * fade));
+            }
+        }
+
+        private void FrontArc(Matrix4x4 frame, Vector3 center, float radius, float squash, float start,
+            float sweep, float width, Color color)
+        {
+            const int segments = 13;
+            for (int i = 0; i < segments; i++)
+            {
+                float a = start + sweep * i / segments;
+                float b = start + sweep * (i + .94f) / segments;
+                Vector3 from = center + radius * (Vector3.right * Mathf.Cos(a) + ArchUp * (Mathf.Sin(a) * squash));
+                Vector3 to = center + radius * (Vector3.right * Mathf.Cos(b) + ArchUp * (Mathf.Sin(b) * squash));
+                Ribbon(frame, from, to, width, width * .83f, color, Ink(color, color.a * .72f), ArchNormal);
+            }
+        }
+
+        private void Ribbon(Matrix4x4 frame, Vector3 start, Vector3 end, float first, float last,
+            Color near, Color far, Vector3 normal) =>
+            inkMesh.Ribbon(frame.MultiplyPoint3x4(start), frame.MultiplyPoint3x4(end), first, last,
+                near, far, frame.MultiplyVector(normal));
+
+        private void Stamp(Matrix4x4 frame, Vector3 at, Vector3 across, Vector3 lift, Color ink, Brush brush) =>
+            inkMesh.Stamp(frame.MultiplyPoint3x4(at), frame.MultiplyVector(across), frame.MultiplyVector(lift), ink, brush);
+
+        private void Chip(Matrix4x4 frame, Vector3 at, Vector3 across, Vector3 lift, Color light, Color dark)
+        {
+            Vector3 tip = frame.MultiplyPoint3x4(at + lift);
+            Vector3 left = frame.MultiplyPoint3x4(at - across);
+            Vector3 right = frame.MultiplyPoint3x4(at + across);
+            Vector3 heel = frame.MultiplyPoint3x4(at - lift * .62f + Vector3.forward * .015f);
+            inkMesh.Triangle(left, right, tip, dark, light);
+            inkMesh.Triangle(right, left, heel, light, dark);
+        }
+
+        private static Vector3 Ray(float angle) => new(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
+        private void OnDestroy() => inkMesh?.Release();
+    }
+}

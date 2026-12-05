@@ -187,13 +187,16 @@ namespace FamilyPortrait.Tests
 
             var reward = Prop<Component>(encounter, "Reward");
             var pool = Find("FamilyPortrait.Combat.ProjectilePool");
+            var attackEffects = pool.transform.Find("Enemy attack effects").GetComponent<MeshRenderer>();
             bool HostileStillActive() => pool.GetComponentsInChildren<MonoBehaviour>()
                 .Any(shot => shot.GetType().Name == "CombatProjectile" && Prop<bool>(shot, "IsHostile"));
             Assert.That(reward.gameObject.activeSelf, Is.False);
             Assert.That(HostileStillActive(), Is.True, "Outburst should have launched pooled projectiles.");
+            Assert.That(attackEffects.enabled, Is.True, "The last slam leaves a short visual burst after its release.");
             Call(health, "ApplyDamage", 1000f, Vector3.zero, player.gameObject);
             Assert.That(State(boss), Is.EqualTo("Death"));
             Assert.That(HostileStillActive(), Is.False, "Boss death must remove live threats immediately.");
+            Assert.That(attackEffects.enabled, Is.False, "Boss death clears the last visible attack effects.");
             Assert.That(Progress(bossRoom), Is.EqualTo("Active"), "Death animation must finish before the room opens.");
             yield return WaitFor(() => Progress(bossRoom) == "Cleared");
             Assert.That(DoorStates(), Has.All.EqualTo("Open"));

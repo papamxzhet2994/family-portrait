@@ -428,6 +428,17 @@ namespace FamilyPortrait.Enemies
             ChangeState(State.Attack, duration);
             if (Ranged)
                 Shoot();
+            else if (archetype != Archetype.Toy)
+            {
+                var effect = archetype switch
+                {
+                    Archetype.Crawler => EnemyAttackFx.CrawlerClaw,
+                    Archetype.Tantrum => EnemyAttackFx.TantrumRush,
+                    _ => EnemyAttackFx.WhisperRush
+                };
+                float lift = archetype == Archetype.Crawler ? .13f : .38f;
+                EmitAttackEffect(effect, transform.position + Vector3.up * lift, profile.impactRadius * 1.15f);
+            }
         }
 
         private void ResumePursuit()
@@ -471,7 +482,11 @@ namespace FamilyPortrait.Enemies
             ChangeState(State.Recovery, frenzy ? profile.recovery * .80f : profile.recovery);
             if (landed)
             {
-                cue.PlayLanding(transform.position + Vector3.up * .065f, lockedAim, profile.impactRadius);
+                Vector3 floor = transform.position + Vector3.up * .065f;
+                if (projectiles?.Effects != null)
+                    EmitAttackEffect(EnemyAttackFx.ToyLanding, floor, profile.impactRadius);
+                else
+                    cue.PlayLanding(floor, lockedAim, profile.impactRadius);
                 PlayStrike();
             }
         }
@@ -507,7 +522,7 @@ namespace FamilyPortrait.Enemies
                 Vector3 origin = presentation.AimOrigin(lockedAim, offenseOrigin);
                 projectiles.SpawnEnemy(origin, lockedAim, gameObject, profile.damage, profile.shotSpeed,
                     profile.reach + .55f, profile.knockback, HostileShot.Shard, profile.impactRadius);
-                cue.PlayRelease(origin, lockedAim);
+                EmitAttackEffect(EnemyAttackFx.WatcherShot, origin, .42f);
             }
         }
 
@@ -536,9 +551,9 @@ namespace FamilyPortrait.Enemies
                     continue;
                 float speed = profile.shotSpeed * (1f - .046f * Mathf.Abs(i - MockeryPellets / 2));
                 projectiles.SpawnEnemy(origin, FanDirection(lockedAim, i), gameObject, profile.damage,
-                    speed, profile.reach + .55f, profile.knockback, HostileShot.Laughter, profile.impactRadius);
+                    speed, profile.reach + .55f, profile.knockback, HostileShot.Mockery, profile.impactRadius);
             }
-            cue.PlayRelease(origin, lockedAim, true);
+            EmitAttackEffect(EnemyAttackFx.MockeryVolley, origin, .53f);
         }
 
         private void HandleHit(DamageHit hit)
@@ -615,7 +630,10 @@ namespace FamilyPortrait.Enemies
             else if (next == State.Attack && archetype != Archetype.Toy)
                 PlayStrike();
             else if (next == State.Frenzy)
+            {
                 PlayCue(sound.frenzy, .75f);
+                EmitAttackEffect(EnemyAttackFx.TantrumFrenzy, transform.position + Vector3.up * .065f, .62f);
+            }
             else if (next == State.Death)
             {
                 if (sound.death != null)
@@ -666,6 +684,12 @@ namespace FamilyPortrait.Enemies
                 PlayCue(sound.strike, .65f);
             else
                 Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
+        }
+
+        private void EmitAttackEffect(EnemyAttackFx kind, Vector3 position, float size)
+        {
+            Vector3 direction = lockedAim.sqrMagnitude > .001f ? lockedAim : transform.forward;
+            projectiles?.Effects?.Play(kind, gameObject, position, direction, size);
         }
 
         private void PlayCue(AudioClip clip, float gain)

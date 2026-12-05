@@ -110,6 +110,7 @@ namespace FamilyPortrait.Tests
             var poolObject = new GameObject("Creature test shots");
             poolObject.transform.SetParent(area.transform, false);
             Component pool = poolObject.AddComponent(poolType);
+            var attackEffects = poolObject.transform.Find("Enemy attack effects").GetComponent<MeshRenderer>();
             var target = new GameObject("Test target", typeof(CharacterController));
             target.transform.SetParent(area.transform, false);
             var capsule = target.GetComponent<CharacterController>();
@@ -141,6 +142,7 @@ namespace FamilyPortrait.Tests
                 Call(enemy, "ConfigurePreview", target.transform, pool);
                 Assert.That(Phase(enemy), Is.EqualTo("Spawn"), name);
                 yield return WaitFor(() => Phase(enemy) == "Telegraph", name + " warning");
+                Assert.That(actor.transform.Find("Attack cue").GetComponent<MeshRenderer>().enabled, Is.True, name);
                 float warningBegan = Time.time;
                 Vector3 warningStart = actor.transform.position;
                 Assert.That(poolObject.GetComponentsInChildren(shotType).Length, Is.Zero, name);
@@ -167,6 +169,8 @@ namespace FamilyPortrait.Tests
                 yield return WaitFor(() => Phase(enemy) == "Recovery", name + " recovery");
                 if (!shooter)
                     Assert.That((float)Property(targetHealth, "Current"), Is.EqualTo(targetBefore - 1f), name + " melee damage");
+                if (name == "Toy")
+                    yield return WaitFor(() => attackEffects.enabled, name + " landing burst");
 
                 if (name == "Watcher")
                 {
@@ -209,6 +213,52 @@ namespace FamilyPortrait.Tests
                 Call(pool, "Clear", true);
                 Object.Destroy(actor);
                 yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AttackEffectPoolKeepsOtherOwnersAndRespectsReducedEffects()
+        {
+            const string reducedKey = "FamilyPortrait.ReducedFlashes";
+            bool hadSetting = PlayerPrefs.HasKey(reducedKey);
+            int priorSetting = PlayerPrefs.GetInt(reducedKey);
+            var area = new GameObject("Attack effects test");
+            fixtures.Add(area);
+            var pool = area.AddComponent(GameType("Combat.ProjectilePool"));
+            var renderer = area.transform.Find("Enemy attack effects").GetComponent<MeshRenderer>();
+            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            var effects = renderer.GetComponent(GameType("Combat.EnemyAttackEffects"));
+            var play = effects.GetType().GetMethod("Play", BindingFlags.Instance | BindingFlags.NonPublic);
+            object slam = Enum.Parse(GameType("Combat.EnemyAttackFx"), "BossSlam");
+            var first = new GameObject("First attack owner");
+            first.transform.SetParent(area.transform, false);
+            var second = new GameObject("Second attack owner");
+            second.transform.SetParent(area.transform, false);
+            try
+            {
+                PlayerPrefs.SetInt(reducedKey, 0);
+                play.Invoke(effects, new object[] { slam, first, Vector3.zero, Vector3.forward, 1f });
+                yield return WaitFor(() => renderer.enabled, "First impact mesh");
+                int fullVertices = mesh.vertexCount;
+                float fullInk = mesh.colors.Max(color => color.a);
+
+                PlayerPrefs.SetInt(reducedKey, 1);
+                play.Invoke(effects, new object[] { slam, second, Vector3.right * 5f, Vector3.forward, 1f });
+                Call(pool, "ClearHostile", first);
+                yield return WaitFor(() => renderer.enabled, "Other source survives the clear");
+                Assert.That(mesh.bounds.min.x, Is.GreaterThan(3f));
+                Assert.That(mesh.vertexCount, Is.LessThan(fullVertices));
+                Assert.That(mesh.colors.Max(color => color.a), Is.LessThan(fullInk * .83f));
+
+                Call(pool, "Clear", true);
+                Assert.That(renderer.enabled, Is.False, "Leaving the room clears the visual tails immediately.");
+            }
+            finally
+            {
+                if (hadSetting)
+                    PlayerPrefs.SetInt(reducedKey, priorSetting);
+                else
+                    PlayerPrefs.DeleteKey(reducedKey);
             }
         }
 

@@ -167,6 +167,7 @@ namespace FamilyPortrait.Enemies
                 case State.Telegraph:
                     if (aimTracking)
                         TrackShout(delta);
+                    cue.ShowWarning(Mathf.Clamp01(time / limit), !aimTracking, EffectMouth);
                     if (time >= limit)
                         BeginAttack();
                     break;
@@ -291,6 +292,7 @@ namespace FamilyPortrait.Enemies
             if (phaseWounds != null && Phase == 3)
                 phaseWounds.SetActive(true);
             Enter(State.PhaseTransition, "PhaseTransition", 1.28f, 1.15f);
+            EmitAttackEffect(EnemyAttackFx.BossPhase, transform.position + Vector3.up * .075f, 1.18f);
             Sound(phaseSound, .92f);
             return true;
         }
@@ -336,7 +338,15 @@ namespace FamilyPortrait.Enemies
             Enter(State.Telegraph, animation, pattern.Warning * Tempo, clipTime);
             Vector3 origin = CurrentAttack is BigMouthAttack.Spit or BigMouthAttack.Laughter
                 ? attackOrigin + lockedAim * .88f : attackOrigin;
-            cue.Draw(CurrentAttack, origin, lockedAim, range, width, angles, arena, !aimTracking);
+            int additional = CurrentAttack switch
+            {
+                BigMouthAttack.Spit when Phase > 1 => 1,
+                BigMouthAttack.Laughter when Phase == 3 => 1,
+                BigMouthAttack.Outburst => Mathf.Max(0, slamWaves - 1),
+                _ => 0
+            };
+            cue.Prepare(CurrentAttack, origin, lockedAim, range, width, angles, arena, additional);
+            cue.ShowWarning(0f, !aimTracking, EffectMouth);
             Sound(sound, .62f);
         }
 
@@ -344,8 +354,14 @@ namespace FamilyPortrait.Enemies
         {
             lockedAim = Vector3.RotateTowards(lockedAim, Aim(), delta * 2.8f, 0f);
             Face(lockedAim, 180f * delta);
+            cue.SetAim(lockedAim);
             aimTracking = time < limit * .32f;
-            cue.Draw(CurrentAttack, attackOrigin, lockedAim, ShoutReach, ShoutAngle, null, arena, !aimTracking);
+            if (!aimTracking)
+                for (int i = 0; i <= BigMouthCue.ShoutSegments; i++)
+                {
+                    Vector3 ray = Quaternion.AngleAxis(cue.ShoutAngle(i), Vector3.up) * lockedAim;
+                    cue.LimitShout(i, StepSpace(attackOrigin, ray, ShoutReach, .11f, .76f));
+                }
         }
 
         private void BeginAttack()
@@ -378,10 +394,11 @@ namespace FamilyPortrait.Enemies
                     {
                         Sound(shoutSound, 1f);
                         cameraFrame?.Shake(.063f);
+                        EmitAttackEffect(EnemyAttackFx.BossShout, EffectMouth, 1.08f);
                     }
                     float front = ShoutReach * Mathf.InverseLerp(.15f, .92f, t);
                     if (front > 0f)
-                        cue.ShowShoutFront(front, ShoutAngle);
+                        cue.ShowShoutFront(front, t);
                     Vector3 offset = Flatten(target.transform.position - attackOrigin);
                     if (front > 0f && offset.magnitude <= front && Vector3.Angle(lockedAim, offset) <= ShoutAngle)
                         TryDamage(attackOrigin, lockedAim, 3.8f);
@@ -390,15 +407,21 @@ namespace FamilyPortrait.Enemies
                     if (Crossed(before, .15f))
                     {
                         Sound(spitSound, .92f);
+                        cue.Hide();
+                        EmitAttackEffect(EnemyAttackFx.BossSpit, EffectMouth, .83f);
                         Shot(0f, HostileShot.Spit, 4.75f, .23f, .29f);
                         if (Phase == 1)
                             SpitSides();
                     }
                     if (Phase > 1 && Crossed(before, .46f))
+                    {
+                        EmitAttackEffect(EnemyAttackFx.BossSpit, EffectMouth, .58f);
                         SpitSides();
+                    }
                     break;
                 case BigMouthAttack.Bite:
-                    if (Crossed(before, .38f))
+                    bool snap = Crossed(before, .38f);
+                    if (snap)
                     {
                         Sound(biteSound, .95f);
                         cameraFrame?.Shake(.081f);
@@ -407,6 +430,12 @@ namespace FamilyPortrait.Enemies
                     float progress = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.18f, .82f, t));
                     Vector3 start = transform.position;
                     MoveBody(lockedAim * (biteDistance * (progress - oldProgress)));
+                    if (snap)
+                        EmitAttackEffect(EnemyAttackFx.BossBite, EffectMouth, BiteWidth);
+                    if (t is > .18f and < .89f)
+                        cue.ShowBiteSweep(transform.position, lockedAim, Flatten(transform.position - attackOrigin).magnitude, t);
+                    else if (t >= .89f)
+                        cue.Hide();
                     if (t >= .36f && before <= limit * .9f)
                         BiteContact(start, transform.position);
                     break;
@@ -414,18 +443,30 @@ namespace FamilyPortrait.Enemies
                     if (Crossed(before, .10f))
                         Sound(laugh, .97f);
                     if (Crossed(before, .13f))
+                    {
+                        cue.Hide();
+                        EmitAttackEffect(EnemyAttackFx.BossLaugh, EffectMouth, .90f);
                         foreach (float angle in LaughAngles)
                             Shot(angle, HostileShot.Laughter, 4.55f, .21f);
+                    }
                     if (Phase == 3 && Crossed(before, .53f))
+                    {
+                        EmitAttackEffect(EnemyAttackFx.BossLaugh, EffectMouth, .69f);
                         for (int i = 0; i < LaughAngles.Length - 1; ++i)
                             Shot((LaughAngles[i] + LaughAngles[i + 1]) * .5f, HostileShot.Laughter, 4.2f, .19f);
+                    }
                     break;
                 case BigMouthAttack.Outburst:
                     while (emitted < slamWaves && time >= .22f + emitted * slamInterval)
                     {
                         if (emitted == 0)
+                        {
+                            cue.Hide();
                             Sound(slam, 1f);
+                        }
                         cameraFrame?.Shake(emitted == 0 ? .127f : .07f);
+                        EmitAttackEffect(EnemyAttackFx.BossSlam, attackOrigin + Vector3.up * .075f,
+                            emitted == 0 ? 1.42f : 1.03f);
                         foreach (float angle in SlamAngles)
                             Shot(angle + emitted * 10f, HostileShot.Shockwave, 4.2f + .19f * emitted, .24f);
                         emitted++;
@@ -439,6 +480,12 @@ namespace FamilyPortrait.Enemies
             Shot(SpitAngles[0], HostileShot.Spit, 4.1f, .23f, .14f);
             Shot(SpitAngles[2], HostileShot.Spit, 5.4f, .23f, .44f);
         }
+
+        private Vector3 EffectMouth => mouth != null ? mouth.position :
+            transform.position + lockedAim * 1.05f + Vector3.up * 1.24f;
+
+        private void EmitAttackEffect(EnemyAttackFx kind, Vector3 position, float size)
+            => shots?.Effects?.Play(kind, gameObject, position, lockedAim, size);
 
         private bool Crossed(float previous, float at)
         {

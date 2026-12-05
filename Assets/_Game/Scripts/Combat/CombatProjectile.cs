@@ -5,7 +5,7 @@ using UnityEngine;
 namespace FamilyPortrait.Combat
 {
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
-    public sealed class CombatProjectile : MonoBehaviour
+    public sealed partial class CombatProjectile : MonoBehaviour
     {
         private enum Motion { Flight, Impact, Surge }
 
@@ -261,46 +261,6 @@ namespace FamilyPortrait.Combat
             mesh.SetTriangles(triangles, 0, true);
         }
 
-        private void DrawHostileShot()
-        {
-            switch (hostileStyle)
-            {
-                case HostileShot.Spit:
-                    Shard(Vector3.forward * size, Vector3.forward, size * 2f, size,
-                        new Color(.86f, .34f, .18f, .95f));
-                    Shard(Vector3.up * .05f + Vector3.forward * size, Vector3.forward, size * 1.6f,
-                        size * .52f, new Color(1f, .78f, .44f, .95f));
-                    return;
-                case HostileShot.Laughter:
-                    Band(size * 1.15f, .88f, .02f, .18f, 3.02f, 10,
-                        new Color(.92f, .43f, .73f, .94f), size * .43f);
-                    Shard(Vector3.forward * size, Vector3.forward, size * 2.1f, size,
-                        new Color(.71f, .33f, .64f, .94f));
-                    return;
-                case HostileShot.Shockwave:
-                    Band(size * 1.45f, 1f, -size * .72f, .19f, 6.09f, 14,
-                        new Color(1f, .64f, .24f, .97f), size * .72f, floor: true);
-                    Shard(Vector3.forward * size, Vector3.forward, size * 2.1f, size,
-                        new Color(1f, .81f, .40f, .95f));
-                    return;
-            }
-
-            const float length = .64f;
-            Shard(new Vector3(0f, .026f, .24f), Vector3.forward, length, size * .91f,
-                new Color(.26f, .66f, .48f, .93f));
-            Shard(new Vector3(0f, .065f, .22f), Vector3.forward, .41f, size * .34f,
-                new Color(.74f, .94f, .63f, .91f));
-
-            for (int wing = -1; wing <= 1; wing += 2)
-            {
-                var direction = new Vector3(wing * .56f, .07f, .83f);
-                var tip = new Vector3(wing * .095f, .04f, .057f);
-                Shard(tip, direction, .36f, size * .21f, new Color(.36f, .76f, .54f, .85f));
-                Shard(tip - Vector3.forward * .29f, direction, .23f, size * .11f,
-                    new Color(.44f, .75f, .62f, .65f));
-            }
-        }
-
         private void DrawWave()
         {
             float spread = Mathf.Clamp01(travel / 2.8f);
@@ -339,30 +299,25 @@ namespace FamilyPortrait.Combat
 
         private void DrawImpact()
         {
+            if (hostile)
+            {
+                DrawHostileImpact();
+                return;
+            }
             float t = phase / ImpactTime;
             float fade = 1f - t;
             float expand = 1f - fade * fade;
-            Color color = hostile ? hostileStyle switch
-            {
-                HostileShot.Spit => new(.95f, .45f, .20f),
-                HostileShot.Laughter => new(.90f, .46f, .76f),
-                HostileShot.Shockwave => new(1f, .70f, .27f),
-                _ => new(.43f, .84f, .62f)
-            } : overloaded ? new(1f, .71f, .42f) : new(.81f, .92f, .86f);
+            Color color = overloaded ? new(1f, .71f, .42f) : new(.81f, .92f, .86f);
             float radius = size * Mathf.Lerp(.85f, hitBody ? 3.15f : 2.81f, expand);
             float brightness = reducedFlashes ? .55f : 1f;
             color.a = .73f * fade * brightness;
-            if (!hostile)
-            {
-                Band(radius * 1.19f, .82f, .19f, -2.66f, 3.34f, 20, color,
-                    radius * .53f, (.7f + radius * .19f) * brightness, floor: hitBody);
-            }
+            Band(radius * 1.19f, .82f, .19f, -2.66f, 3.34f, 20, color,
+                radius * .53f, (.7f + radius * .19f) * brightness, floor: hitBody);
             Band(radius, .82f, .16f, -2.31f, 3.55f, 19, color, .073f * fade, floor: hitBody);
             color.a *= .56f;
             Band(radius * .62f, .72f, .18f, -.97f, 4.54f, 14, color, .04f, floor: hitBody);
 
-            int splinters = hostile ? 6 : 12;
-            for (int i = 0; i < splinters; i++)
+            for (int i = 0; i < 12; i++)
             {
                 float angle = i * 2.39996f + .20f;
                 float reach = .65f + .16f * (i % 4);

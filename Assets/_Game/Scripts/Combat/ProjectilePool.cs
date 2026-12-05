@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace FamilyPortrait.Combat
 {
-    public enum HostileShot { Shard, Spit, Laughter, Shockwave }
+    public enum HostileShot { Shard, Spit, Laughter, Shockwave, Mockery }
 
     [DisallowMultipleComponent]
     public sealed class ProjectilePool : MonoBehaviour
@@ -18,6 +18,8 @@ namespace FamilyPortrait.Combat
         private Material temporaryMaterial;
         private Light pickupGlow;
         private int cursor;
+
+        internal EnemyAttackEffects Effects { get; private set; }
 
         private void Awake()
         {
@@ -41,6 +43,10 @@ namespace FamilyPortrait.Combat
                 pickupGlow.range = 4.1f;
                 pickupGlow.shadows = LightShadows.None;
             }
+
+            var effects = new GameObject("Enemy attack effects");
+            effects.transform.SetParent(transform, false);
+            Effects = effects.AddComponent<EnemyAttackEffects>();
 
             projectiles = new CombatProjectile[Mathf.Clamp(capacity, 12, 96)];
             for (int i = 0; i < projectiles.Length; i++)
@@ -83,6 +89,7 @@ namespace FamilyPortrait.Combat
             foreach (var projectile in projectiles)
                 if (projectile.gameObject.activeSelf && projectile.BelongsToHostile(owner))
                     projectile.gameObject.SetActive(false);
+            Effects?.Clear(owner);
         }
 
         public void PlayPickupSurge(Vector3 position)
@@ -99,6 +106,7 @@ namespace FamilyPortrait.Combat
             foreach (var projectile in projectiles)
                 if (!hostileOnly || projectile.IsHostile)
                     projectile.gameObject.SetActive(false);
+            Effects?.Clear();
         }
 
         private CombatProjectile Rent()
