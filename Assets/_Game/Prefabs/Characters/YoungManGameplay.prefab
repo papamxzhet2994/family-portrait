@@ -52,14 +52,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: YoungManGameplay
       objectReference: {fileID: 0}
-    - target: {fileID: 785040610840320005, guid: 9153a5865f5ba124c907e54bc4f21f86, type: 3}
-      propertyPath: playableController
+    - target: {fileID: 1221583240297966754, guid: 9153a5865f5ba124c907e54bc4f21f86, type: 3}
+      propertyPath: m_Controller
       value:
       objectReference: {fileID: 9100000, guid: 239da03df4165c3a86f57eccc46be2a7, type: 2}
-    - target: {fileID: 785040610840320005, guid: 9153a5865f5ba124c907e54bc4f21f86, type: 3}
-      propertyPath: mutationMounts
-      value:
-      objectReference: {fileID: 785040610840320006}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

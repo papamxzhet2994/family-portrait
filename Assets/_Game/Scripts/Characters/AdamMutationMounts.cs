@@ -16,9 +16,6 @@ namespace FamilyPortrait.Characters
         [SerializeField] private HeroRig hero;
 
         private readonly Dictionary<AdamMutationSlot, GameObject> equipped = new();
-        private SkinnedMeshRenderer body;
-
-        internal void Bind(SkinnedMeshRenderer skin) => body = skin;
 
         public bool TryGetMount(AdamMutationSlot slot, out Transform mount)
         {
@@ -59,6 +56,9 @@ namespace FamilyPortrait.Characters
         // Expression shapes remain owned by HeroRig and cannot be changed through this API.
         public bool SetMutationShape(string shape, float weight)
         {
+            if (hero == null)
+                hero = GetComponentInChildren<HeroRig>(true);
+            var body = hero != null ? hero.Face : null;
             if (body == null || body.sharedMesh == null || string.IsNullOrEmpty(shape) ||
                 !shape.StartsWith("Mutation_", StringComparison.Ordinal) || float.IsNaN(weight))
                 return false;

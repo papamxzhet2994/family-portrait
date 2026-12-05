@@ -7,7 +7,7 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Adam_Playable_Trim"
+      name: "Adam_Rebuild_Surface"
     second: {fileID: 2100000, guid: 51270105e59c5a45a65dcbacfbdf436c, type: 2}
   materials:
     materialImportMode: 2

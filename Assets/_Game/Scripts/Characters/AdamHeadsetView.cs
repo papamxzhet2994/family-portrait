@@ -20,7 +20,7 @@ namespace FamilyPortrait.Characters
             var fitted = UnityEngine.Object.Instantiate(headsetModel, anchor, false);
             fitted.name = "Adam · fitted headphones";
             // The old pivot was derived from the face socket. Fit against the ear axis of the
-            // common scan. Held copies retain this same offset at each Timeline handoff.
+            // new sculpt. Held copies retain this same offset at each Timeline handoff.
             fitted.transform.localPosition += new Vector3(0f, .010f, -.038f);
         }
     }

@@ -1,0 +1,25 @@
+# Адам: low-poly модель с нуля
+
+`AdamRebuild.blend` — редактируемая новая сетка с оригинальным атласом, ручной развесовкой, раздельными наушниками и мимикой. Модель, материалы и атлас сделаны для FAMILY PORTRAIT без фотоскана и сторонних деталей. Существующий скелет (30 узлов), позы, крепления и клипы сохранены для общего префаба и вступления V4.
+
+- `Body` — куртка, джинсы, кеды, лицо с полостью рта, зубами и языком. Кисти и колени плавно переходят между двумя соседними костями, лицо целиком привязано к Head. `Scream` раскрывает рот и двигает брови и веки; `Phone Smile` остаётся доступен Timeline. Мутации по-прежнему отдельны от выражений.
+- `Neck_Headphones` — отдельная сетка с ободом, амбушюрами, шарнирами и кабелем. Чашки на шее держатся на груди, кабель переходит между грудью и позвоночником. `Adam_Headphones_Worn` — жёсткая версия для головы и рук; использует те же крепления, что и прежде. В Blender она отключена в обычном превью, чтобы не было двух пар одновременно.
+- Unity импортирует обе скинированные сетки вместе с их скелетом из `Assets/_Game/Art/Models/YoungMan/YoungMan.fbx`. Второй скинированный FBX и пересадка весов во время запуска удалены. `YoungManGameplay` выбирает свой контроллер напрямую, V4 продолжает управлять своими актёрами через Timeline.
+
+## Сборка
+
+Генератор формы — `build_adam.py`; для ручной правки откройте .blend и экспортируйте `Hero_Rig`, `Body`, `Neck_Headphones` как FBX в режиме Selection Only, отключив Bake Animation, Add Leaf Bones и Apply Modifiers. Оси -Z Forward / Y Up, Apply Scalings: FBX Units Scale. `Adam_Headphones_Worn` экспортируется отдельно. Не меняйте имена сеток, костей или форм, на которые ссылаются префабы и Timeline.
+
+Из корня проекта, Blender 4.3+:
+
+```sh
+blender -b --python-exit-code 1 -P SourceAssets/Character/AdamRebuild/build_adam.py -- \
+  --rig-fbx Assets/_Game/Art/Models/YoungMan/YoungMan.fbx --output /tmp/adam
+blender -b --python-exit-code 1 -P SourceAssets/Character/AdamRebuild/merge_geometry.py -- \
+  Assets/_Game/Art/Models/YoungMan/YoungMan.fbx /tmp/adam/AdamMeshDonor.fbx /tmp/adam/YoungMan.fbx
+blender -b --python-exit-code 1 -P SourceAssets/Character/AdamRebuild/verify_adam.py -- /tmp/adam/YoungMan.fbx
+```
+
+Перенесите проверенный `YoungMan.fbx` поверх игрового FBX, не меняя .meta. При изменении атласа и положения наушников обновите `Adam_Rebuild_Atlas.png` и `AdamHeadphonesWorn.fbx` в папке `Art/Models/AdamPlayable`. FBX-сборщик переносит геометрию, веса и формы, оставляя исходные матрицы привязки, внутренние идентификаторы, анимационные данные и иерархию нетронутыми. Это не переэкспорт кат-сцены.
+
+В Unity: **Family Portrait → Validation → Check Playable Adam**. Для визуальной проверки: `CharacterShowcase` (бег, крик, поворот камеры), `Childhood` (бег с атакой, урон и падение) и V4 (снять и надеть наушники, речи и крик).

@@ -17,8 +17,6 @@ namespace FamilyPortrait.Editor
         public const string ModelPath = Root + "/Art/Models/YoungMan/YoungMan.fbx";
         public const string PrefabPath = Root + "/Prefabs/Characters/YoungMan.prefab";
         public const string GameplayPath = Root + "/Prefabs/Characters/YoungManGameplay.prefab";
-        private const string Textures = Root + "/Art/Textures/YoungMan";
-        private const string Materials = Root + "/Art/Materials/YoungMan";
         private const string Animations = Root + "/Art/Animations/YoungMan";
         private const string Showcase = Root + "/Scenes/CharacterShowcase.unity";
 
@@ -67,48 +65,12 @@ namespace FamilyPortrait.Editor
 
         private static void RemapMaterial(ModelImporter importer)
         {
-            Directory.CreateDirectory(Materials);
-            AssetDatabase.Refresh();
-            string path = Materials + "/Young Man Surface.mat";
+            const string path = Root + "/Art/Models/AdamPlayable/Adam_Rebuild_Surface.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
-            {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                AssetDatabase.CreateAsset(material, path);
-            }
+                throw new FileNotFoundException("Adam material is missing.", path);
 
-            material.SetColor("_BaseColor", Color.white);
-            material.SetTexture("_BaseMap", LoadTexture("BaseColor", true, 2048));
-            material.SetTexture("_MetallicGlossMap", LoadTexture("MetallicSmoothness", false, 1024));
-            material.SetFloat("_Smoothness", 1f);
-            material.SetFloat("_SmoothnessTextureChannel", 0f);
-            material.EnableKeyword("_METALLICSPECGLOSSMAP");
-            material.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
-            EditorUtility.SetDirty(material);
-            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "YoungMan_Surface"), material);
-        }
-
-        private static Texture2D LoadTexture(string name, bool sRgb, int size)
-        {
-            string path = $"{Textures}/{name}.png";
-            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
-            if (importer == null)
-                throw new FileNotFoundException($"Character texture is missing: {path}");
-
-            importer.sRGBTexture = sRgb;
-            importer.alphaSource = sRgb ? TextureImporterAlphaSource.None : TextureImporterAlphaSource.FromInput;
-            importer.alphaIsTransparency = false;
-            importer.mipmapEnabled = true;
-            importer.wrapMode = TextureWrapMode.Clamp;
-            importer.filterMode = FilterMode.Trilinear;
-            importer.maxTextureSize = size;
-            TextureImporterPlatformSettings windows = importer.GetPlatformTextureSettings("Standalone");
-            windows.overridden = true;
-            windows.format = TextureImporterFormat.BC7;
-            windows.maxTextureSize = size;
-            importer.SetPlatformTextureSettings(windows);
-            importer.SaveAndReimport();
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Adam_Rebuild_Surface"), material);
         }
 
         private static void Use(GameObject editable, GameObject playable)
