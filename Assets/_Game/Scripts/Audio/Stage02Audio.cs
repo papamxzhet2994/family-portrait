@@ -33,6 +33,8 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip doorOpen;
         [SerializeField] private AudioClip doorClose;
         [SerializeField] private AudioClip hit;
+        [SerializeField] private AudioClip playerHurt;
+        [SerializeField] private AudioClip roomClear;
         [SerializeField] private AudioClip[] enemyTells;
         [SerializeField] private AudioClip[] enemyAttacks;
         [SerializeField] private AudioClip enemyDeath;
@@ -111,7 +113,7 @@ namespace FamilyPortrait.Audio
 
         public void SetCombat(bool active) => fighting = active;
         public void FadeOut() => fadingOut = true;
-        public void PlayUi() => ui?.PlayOneShot(uiContact, .44f);
+        public void PlayUi() => ui?.PlayOneShot(uiContact, .56f);
 
         public void SetPaused(bool value)
         {
@@ -133,12 +135,14 @@ namespace FamilyPortrait.Audio
             AudioClip cue = overloaded
                 ? Pick(overloadedScreams, ref lastOverloaded)
                 : Pick(screams, ref lastScream);
-            Play(cue, position, overloaded ? .72f : .63f, .945f, 1.055f);
+            Play(cue, position, overloaded ? .76f : .72f, .955f, 1.045f);
         }
 
-        public void PlayStep(Vector3 position) => Play(Pick(steps, ref lastStep), position, .47f, .92f, 1.12f);
+        public void PlayStep(Vector3 position) => Play(Pick(steps, ref lastStep), position, .59f, .96f, 1.05f);
         public void PlayDoor(Vector3 position, bool closed) => Play(closed ? doorClose : doorOpen, position, .72f, .96f, 1.05f);
-        public void PlayHit(Vector3 position) => Play(hit, position, .56f, .88f, 1.11f);
+        public void PlayHit(Vector3 position) => Play(hit, position, .62f, .95f, 1.07f);
+        public void PlayHurt(Vector3 position) => Play(playerHurt != null ? playerHurt : hit, position, .83f, .97f, 1.03f);
+        public void PlayRoomClear(Vector3 position) => Play(roomClear, position, .69f, 1f, 1f);
         public void PlayEnemyTell(Vector3 position, int enemyKind = 0) => Play(Index(enemyTells, enemyKind), position, .74f, .96f, 1.05f);
         public void PlayEnemyAttack(Vector3 position, int enemyKind = 0) => Play(Index(enemyAttacks, enemyKind), position, .66f, .95f, 1.06f);
         public void PlayEnemyDeath(Vector3 position) => Play(enemyDeath, position, .71f, .88f, 1.11f);

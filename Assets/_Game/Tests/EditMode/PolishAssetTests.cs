@@ -63,7 +63,41 @@ namespace FamilyPortrait.Tests
             Assert.That(output, Is.Not.Null);
             Assert.That(output.name, Is.EqualTo("UI"));
             Assert.That(output.audioMixer.GetFloat("UiVolume", out _), Is.True);
-            Assert.That(fields.FindProperty("uiContact").objectReferenceValue, Is.InstanceOf<AudioClip>());
+            var contact = fields.FindProperty("uiContact").objectReferenceValue as AudioClip;
+            Assert.That(contact, Is.Not.Null);
+            Assert.That(contact.name, Is.EqualTo("UI Confirm"));
+        }
+
+        [Test]
+        public void ChildhoodActionCuesAreImportedAndRouted()
+        {
+            var audio = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Audio/Stage02/Stage02Audio.prefab");
+            var provider = audio.GetComponents<Component>().Single(component => component.GetType().Name == "Stage02Audio");
+            var fields = new SerializedObject(provider);
+            var effects = fields.FindProperty("effectsOutput").objectReferenceValue as AudioMixerGroup;
+            Assert.That(effects, Is.Not.Null);
+            Assert.That(effects.name, Is.EqualTo("SFX"));
+
+            var hit = fields.FindProperty("hit").objectReferenceValue as AudioClip;
+            var hurt = fields.FindProperty("playerHurt").objectReferenceValue as AudioClip;
+            var clear = fields.FindProperty("roomClear").objectReferenceValue as AudioClip;
+            Assert.That(hit, Is.Not.Null);
+            Assert.That(hurt, Is.Not.Null);
+            Assert.That(clear, Is.Not.Null);
+            Assert.That(hurt.name, Is.EqualTo("Adam Hurt"));
+            Assert.That(clear.name, Is.EqualTo("Room Clear"));
+            Assert.That(hurt, Is.Not.SameAs(hit));
+
+            foreach (var (slot, count) in new[] { ("steps", 4), ("screams", 4), ("overloadedScreams", 3) })
+            {
+                var variants = fields.FindProperty(slot);
+                Assert.That(variants.arraySize, Is.EqualTo(count), slot);
+                var clips = Enumerable.Range(0, count)
+                    .Select(index => variants.GetArrayElementAtIndex(index).objectReferenceValue as AudioClip).ToArray();
+                Assert.That(clips.All(clip => clip != null), Is.True, slot);
+                Assert.That(clips.Distinct().Count(), Is.EqualTo(count), slot);
+                Assert.That(clips.All(clip => clip.length > .05f && clip.length < .35f), Is.True, slot);
+            }
         }
     }
 }

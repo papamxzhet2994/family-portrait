@@ -208,7 +208,8 @@ namespace FamilyPortrait.Childhood
 
         private void Hit(DamageHit hit)
         {
-            Stage02Audio.Active?.PlayHit(player.transform.position);
+            if (!health.IsDead)
+                Stage02Audio.Active?.PlayHurt(player.transform.position);
             frame.Shake(.106f);
         }
 
@@ -222,7 +223,11 @@ namespace FamilyPortrait.Childhood
         private void RoomCleared(Stage02Room room)
         {
             projectiles?.Clear(hostileOnly: true);
-            Stage02Audio.Active?.SetCombat(false);
+            if (Stage02Audio.Active != null)
+            {
+                Stage02Audio.Active.SetCombat(false);
+                Stage02Audio.Active.PlayRoomClear(player.transform.position);
+            }
             if (Floor == null)
                 hud.Announce("ДВЕРИ ОТКРЫТЫ", string.Empty, 1.8f);
         }

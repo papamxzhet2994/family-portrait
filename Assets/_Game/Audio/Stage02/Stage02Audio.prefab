@@ -74,6 +74,8 @@ MonoBehaviour:
   doorOpen: {fileID: 8300000, guid: 85656ae5b2c1558b950534091df7a34b, type: 3}
   doorClose: {fileID: 8300000, guid: 2811bc2f7de551aeba8146aecb656466, type: 3}
   hit: {fileID: 8300000, guid: e17daa67c6515453872597196159f31f, type: 3}
+  playerHurt: {fileID: 8300000, guid: 05ba9bd00a7054438ac35f0ad43054ca, type: 3}
+  roomClear: {fileID: 8300000, guid: b147474de5d759fa91b9552a7a889bff, type: 3}
   enemyTells:
   - {fileID: 8300000, guid: 3d350f08510955fd9dc020c9233023b5, type: 3}
   - {fileID: 8300000, guid: dfc06154caff53dc9b77bf3ed5645160, type: 3}
@@ -86,4 +88,4 @@ MonoBehaviour:
   pickup: {fileID: 8300000, guid: 4b7b0a89951b555a8fea2d9be6f4262f, type: 3}
   death: {fileID: 8300000, guid: 4bab19896fa45e1aabd1e7db205681d7, type: 3}
   breakable: {fileID: 8300000, guid: 5d6f5dba7fb45984b63d892a0209c620, type: 3}
-  uiContact: {fileID: 8300000, guid: b9b51cdc89dc5604d948e3558ce8e654, type: 3}
+  uiContact: {fileID: 8300000, guid: 11d271579bc45f5f8c35eb342ca36c65, type: 3}
