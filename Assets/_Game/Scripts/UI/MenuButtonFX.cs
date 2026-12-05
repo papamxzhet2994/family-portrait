@@ -11,7 +11,8 @@ namespace FamilyPortrait.UI
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Selectable))]
-    public sealed class MenuButtonFX : MonoBehaviour, IPointerEnterHandler, ISelectHandler, IDeselectHandler
+    public sealed class MenuButtonFX : MonoBehaviour, IPointerEnterHandler, ISelectHandler, IDeselectHandler,
+        IPointerDownHandler, IPointerUpHandler, ISubmitHandler
     {
         [Header("Parts")]
         [SerializeField] private Graphic background;
@@ -35,12 +36,15 @@ namespace FamilyPortrait.UI
         [Header("Sound (optional)")]
         [SerializeField] private AudioSource hoverSource;
         [SerializeField] private AudioClip hoverClip;
+        [SerializeField, Range(0f, 1f)] private float hoverGain = .3f;
 
         private Selectable selectable;
         private RectTransform accentRect;
         private RectTransform captionRect;
         private Vector2 captionBase;
         private float amount;
+        private float pressAmount, submitUntil;
+        private bool pointerDown;
         private bool highlighted;
 
         private void Awake()
@@ -57,16 +61,21 @@ namespace FamilyPortrait.UI
             highlighted = EventSystem.current != null &&
                           EventSystem.current.currentSelectedGameObject == gameObject;
             amount = highlighted ? 1f : 0f;
+            pointerDown = false;
+            pressAmount = submitUntil = 0f;
             Apply();
         }
 
         private void Update()
         {
             float target = highlighted ? 1f : 0f;
-            if (Mathf.Approximately(amount, target))
+            bool pressed = pointerDown || Time.unscaledTime < submitUntil;
+            float pressTarget = pressed ? 1f : 0f;
+            if (Mathf.Approximately(amount, target) && Mathf.Approximately(pressAmount, pressTarget))
                 return;
 
             amount = Mathf.MoveTowards(amount, target, Time.unscaledDeltaTime / duration);
+            pressAmount = Mathf.MoveTowards(pressAmount, pressTarget, Time.unscaledDeltaTime * 18f);
             Apply();
         }
 
@@ -84,17 +93,33 @@ namespace FamilyPortrait.UI
             highlighted = true;
             // Skip the sound for the automatic selection right after the scene loads.
             if (hoverSource != null && hoverClip != null && Time.timeSinceLevelLoad > 0.5f)
-                hoverSource.PlayOneShot(hoverClip);
+                hoverSource.PlayOneShot(hoverClip, hoverGain);
         }
 
         public void OnDeselect(BaseEventData eventData) => highlighted = false;
+
+        public void OnPointerDown(PointerEventData eventData) =>
+            pointerDown = selectable.IsInteractable() && eventData.button == PointerEventData.InputButton.Left;
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left)
+                pointerDown = false;
+        }
+
+        public void OnSubmit(BaseEventData eventData)
+        {
+            if (selectable.IsInteractable())
+                submitUntil = Time.unscaledTime + .12f;
+        }
 
         private void Apply()
         {
             float e = amount * amount * (3f - 2f * amount);
 
             if (background != null)
-                background.color = Color.Lerp(backgroundIdle, backgroundActive, e);
+                background.color = Color.Lerp(Color.Lerp(backgroundIdle, backgroundActive, e),
+                    new Color(.26f, .115f, .071f, .86f), pressAmount);
             if (caption != null)
                 caption.color = Color.Lerp(captionIdle, captionActive, e);
             if (accent != null)
@@ -105,7 +130,7 @@ namespace FamilyPortrait.UI
                     Mathf.Lerp(idleAccentHeight, 1f, e),
                     1f);
             if (captionRect != null)
-                captionRect.anchoredPosition = captionBase + new Vector2(captionShift * e, 0f);
+                captionRect.anchoredPosition = captionBase + new Vector2(captionShift * e - 5f * pressAmount, 0f);
         }
 
         // Called by the editor when the component is added: wires the parts by name.

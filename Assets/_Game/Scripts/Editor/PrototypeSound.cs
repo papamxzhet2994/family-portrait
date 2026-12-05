@@ -72,12 +72,13 @@ namespace FamilyPortrait.Editor
             var effects = MakeGroup("SFX");
             var ambience = MakeGroup("Ambience");
             var voice = MakeGroup("Voice");
+            var ui = MakeGroup("UI");
 
             PropertyInfo views = controller.GetProperty("views", members);
             Type viewType = views.PropertyType.GetElementType();
             object view = Activator.CreateInstance(viewType);
             FieldInfo viewGroups = viewType.GetFields(members).Single(field => field.FieldType.IsArray);
-            AudioMixerGroup[] groups = { master, music, effects, ambience, voice };
+            AudioMixerGroup[] groups = { master, music, effects, ambience, voice, ui };
             Array groupIds = Array.CreateInstance(viewGroups.FieldType.GetElementType(), groups.Length);
             for (int i = 0; i < groups.Length; i++)
                 groupIds.SetValue(groups[i].GetType().GetProperty("groupID", members).GetValue(groups[i]), i);
@@ -89,7 +90,7 @@ namespace FamilyPortrait.Editor
 
             PropertyInfo exposed = controller.GetProperty("exposedParameters", members);
             Type parameterType = exposed.PropertyType.GetElementType();
-            var parameters = Array.CreateInstance(parameterType, 3);
+            var parameters = Array.CreateInstance(parameterType, 4);
 
             void Expose(AudioMixerGroup group, string name, int slot)
             {
@@ -103,6 +104,7 @@ namespace FamilyPortrait.Editor
             Expose(master, "MasterVolume", 0);
             Expose(music, "MusicVolume", 1);
             Expose(effects, "SfxVolume", 2);
+            Expose(ui, "UiVolume", 3);
             exposed.SetValue(mixer, parameters);
             EditorUtility.SetDirty(mixer);
             AssetDatabase.SaveAssets();

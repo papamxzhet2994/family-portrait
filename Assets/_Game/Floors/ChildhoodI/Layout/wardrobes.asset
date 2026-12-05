@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78f3629204f941f4915ef3a0e5569001, type: 3}
+  m_Name: wardrobes
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.RoomTemplate
+  identifier: wardrobes
+  title: "\u041D\u0435\u043F\u0440\u043E\u043F\u043E\u0440\u0446\u0438\u043E\u043D\u0430\u043B\u044C\u043D\u0430\u044F
+    \u043C\u0435\u0431\u0435\u043B\u044C"
+  environment: {fileID: 7727385083584807729, guid: 67a5079da9567f64aa490c6496a569b8, type: 3}
+  roomKinds: 2
+  supportedExits: 15
+  roomSize: {x: 16, y: 12}
+  footprint: {x: 1, y: 1}
+  difficulty: 3
+  weight: 10
+  entryPoints:
+  - {x: 0, y: 0.03, z: 4.65}
+  - {x: 6.65, y: 0.03, z: 0}
+  - {x: 0, y: 0.03, z: -4.65}
+  - {x: -6.65, y: 0.03, z: 0}
+  enemySpawns:
+  - {x: -2.8, y: 0.03, z: 2.3}
+  - {x: 2.8, y: 0.03, z: 2.3}
+  - {x: -2.8, y: 0.03, z: -2.3}
+  - {x: 2.8, y: 0.03, z: -2.3}
+  rewardPoint: {x: 0, y: 0, z: 0}
+  fillColor: {r: 0.77254903, g: 0.6509804, b: 0.57254905, a: 1}

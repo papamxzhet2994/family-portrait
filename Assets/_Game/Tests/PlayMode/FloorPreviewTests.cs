@@ -1,0 +1,284 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using FamilyPortrait.Floors;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class FloorPreviewTests
+    {
+        private const string ScenePath = "Assets/_Game/Scenes/Development/ChildhoodFloorPreview.unity";
+        private const string ConfigPath = "Assets/_Game/Settings/Childhood I Floor.asset";
+        private const string HasSeed = "FamilyPortrait.FloorPreview.HasSeed";
+        private const string SeedKey = "FamilyPortrait.FloorPreview.Seed";
+        private Component run;
+        private Component session;
+        private Component player;
+        private Gamepad pad;
+        private FloorLayout layout;
+        private InputSettings.BackgroundBehavior previousBackgroundBehavior;
+
+        [SetUp]
+        public void RouteInputToTheGame()
+        {
+            previousBackgroundBehavior = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        }
+
+        [UnityTearDown]
+        public IEnumerator LeavePreview()
+        {
+            SessionState.EraseBool(HasSeed);
+            InputSystem.settings.backgroundBehavior = previousBackgroundBehavior;
+            if (pad != null)
+                InputSystem.RemoveDevice(pad);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+        }
+
+        [UnityTest]
+        public IEnumerator BedroomDoorBattleRevisitRewardAndRestart()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
+            int seed = Enumerable.Range(1, 96).First(i =>
+            {
+                var plan = FloorGenerator.Generate(config, i);
+                return plan.Rooms.Any(r => r.Kind == RoomKind.Secret) &&
+                    plan.Rooms.Single(r => r.Kind == RoomKind.Treasure).Depth >= 3;
+            });
+            yield return OpenPreview(seed);
+
+            FloorRoom start = Current;
+            Assert.That(layout.Seed, Is.EqualTo(seed));
+            Assert.That(start.Kind, Is.EqualTo(RoomKind.Start));
+            Assert.That(layout.Rooms.Count(Visible), Is.EqualTo(2), "Only the bedroom and its neighbor begin revealed.");
+            Assert.That(layout.Rooms.Where(r => r.Kind == RoomKind.Secret).Any(Visible), Is.False);
+            Assert.That(GameObject.Find("Floor map"), Is.Not.Null);
+            yield return Tap(GamepadButton.Select);
+            Assert.That(((RectTransform)GameObject.Find("Floor map").transform).sizeDelta.x, Is.EqualTo(332f));
+            yield return Tap(GamepadButton.Start);
+            Assert.That(GameObject.Find("Run seed").GetComponent<UnityEngine.UI.Text>().text, Does.EndWith(seed.ToString()));
+            yield return Tap(GamepadButton.Start);
+
+            Assert.That(layout.TryGetNeighbor(start, RoomExits.West, out var first), Is.True);
+            yield return WalkTo(new Vector3(7.23f, 0f, -.38f));
+            yield return WalkTo(new Vector3(5.8f, 0f, -.13f), () => Current != start);
+            Assert.That(Current, Is.SameAs(first), "Walking physically through the bedroom exit enters the graph.");
+            Assert.That(Progress(first), Is.EqualTo("Active"));
+            Assert.That(Prop<int>(run, "EnemyCount"), Is.EqualTo(1));
+            Assert.That(DoorStates(), Has.All.EqualTo("Blocked"));
+
+            var firstRoom = Prop<Component>(run, "CurrentRoom");
+            MonoBehaviour firstEnemy = firstRoom.GetComponentsInChildren<MonoBehaviour>()
+                .Single(component => component.GetType().Name == "Stage02Enemy");
+            yield return new WaitForSeconds(.3f);
+            yield return WaitFor(() => Camera.main.transform.eulerAngles.x < 43.5f);
+            Assert.That(Mathf.DeltaAngle(0f, Camera.main.transform.eulerAngles.y), Is.LessThan(-9f));
+            Vector3 viewport = Camera.main.WorldToViewportPoint(player.transform.position + Vector3.up);
+            Assert.That(viewport.x, Is.InRange(.03f, .97f));
+            Assert.That(viewport.y, Is.InRange(.03f, .97f));
+            Physics.SyncTransforms();
+            int solid = 1 << LayerMask.NameToLayer("EnvironmentSolid");
+            Vector3 firingHeight = firstRoom.transform.position + Vector3.up;
+            Assert.That(Physics.Raycast(firingHeight, Vector3.right, 8.5f, solid), Is.True, "East wall blocks chest-height shots.");
+            Assert.That(Physics.Raycast(firingHeight, Vector3.back, 6.5f, solid), Is.True, "South wall blocks chest-height shots.");
+            MoveToThreshold(RoomExits.East);
+            yield return new WaitForSeconds(.3f);
+            Assert.That(Current, Is.SameAs(first), "A live encounter blocks travel.");
+            Place(firstRoom.transform.position + Vector3.right * 3f);
+            yield return ClearCombat();
+            Assert.That(Progress(first), Is.EqualTo("Cleared"));
+            Assert.That(firstEnemy.gameObject.activeSelf, Is.False);
+            Assert.That(firstRoom.transform.Find("Bloodstain"), Is.Not.Null);
+            Assert.That(DoorStates(), Has.All.EqualTo("Open"));
+
+            yield return Cross(RoomExits.East, start);
+            yield return new WaitForSeconds(.95f);
+            Assert.That(firstRoom.gameObject.activeSelf, Is.False);
+            yield return Cross(RoomExits.West, first);
+            Assert.That(Prop<Component>(run, "CurrentRoom"), Is.SameAs(firstRoom));
+            Assert.That(Prop<int>(run, "EnemyCount"), Is.Zero, "A cleared room keeps its state when reactivated.");
+            Assert.That(firstEnemy.gameObject.activeInHierarchy, Is.False, "A defeated enemy must stay hidden on revisit.");
+            Assert.That(firstRoom.transform.Find("Bloodstain").gameObject.activeInHierarchy, Is.True);
+
+            var treasure = layout.Rooms.Single(r => r.Kind == RoomKind.Treasure);
+            foreach (var hop in Path(first, treasure))
+            {
+                yield return ClearCombat();
+                yield return Cross(hop.side, hop.room);
+            }
+            Assert.That(Current, Is.SameAs(treasure));
+            Component reward = Prop<Component>(session, "CurrentReward");
+            Assert.That(reward.gameObject.activeInHierarchy, Is.True);
+            Place(reward.transform.position);
+            yield return Tap(GamepadButton.South);
+            Assert.That(Prop<bool>(player, "Overloaded"), Is.True);
+            Assert.That(reward.gameObject.activeSelf, Is.False);
+            foreach (var hop in Path(treasure, first))
+                yield return Cross(hop.side, hop.room);
+            foreach (var hop in Path(first, treasure))
+                yield return Cross(hop.side, hop.room);
+            Assert.That(Prop<Component>(session, "CurrentReward"), Is.SameAs(reward));
+            Assert.That(reward.gameObject.activeSelf, Is.False);
+
+            var previous = session;
+            Call(Prop<Component>(run, "Health"), "ApplyDamage", 100f, Vector3.zero, null);
+            Assert.That(Prop<bool>(run, "Dead"), Is.True);
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Tap(GamepadButton.South);
+            yield return WaitFor(() => previous == null);
+            Bind();
+            Assert.That(layout.Seed, Is.Not.EqualTo(seed));
+            Assert.That(Current.Kind, Is.EqualTo(RoomKind.Start));
+            Assert.That(Prop<bool>(player, "Overloaded"), Is.False);
+            Assert.That(Prop<float>(Prop<Component>(run, "Health"), "Current"), Is.EqualTo(6f));
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(ScenePath));
+        }
+
+        private IEnumerator OpenPreview(int seed)
+        {
+            SessionState.SetInt(SeedKey, seed);
+            SessionState.SetBool(HasSeed, true);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            Bind();
+        }
+
+        private void Bind()
+        {
+            run = Find("FamilyPortrait.Childhood.Stage02Run");
+            session = Prop<Component>(run, "Floor");
+            Assert.That(session, Is.Not.Null, "The preview initialized a generated floor.");
+            player = Prop<Component>(run, "Player");
+            layout = Prop<FloorLayout>(session, "Layout");
+        }
+
+        private FloorRoom Current => Prop<FloorRoom>(session, "Current");
+        private bool Visible(FloorRoom room) => (bool)Call(session, "IsVisible", room);
+        private string Progress(FloorRoom room) => Call(session, "Status", room).ToString();
+
+        private IEnumerable<string> DoorStates() => Prop<Component>(run, "CurrentRoom")
+            .GetComponentsInChildren<MonoBehaviour>().Where(source => source.GetType().Name == "RoomDoor")
+            .Select(source => source.GetType().GetProperty("State").GetValue(source).ToString());
+
+        private IEnumerator ClearCombat()
+        {
+            if (Progress(Current) != "Active")
+                yield break;
+            var combat = Prop<Component>(run, "CurrentRoom");
+            foreach (MonoBehaviour enemy in combat.GetComponentsInChildren<MonoBehaviour>()
+                .Where(source => source.GetType().Name == "Stage02Enemy"))
+                Call(Prop<Component>(enemy, "EnemyHealth"), "ApplyDamage", 1000f, Vector3.zero, player.gameObject);
+            yield return WaitFor(() => Progress(Current) == "Cleared");
+        }
+
+        private IEnumerator Cross(RoomExits side, FloorRoom expected)
+        {
+            yield return new WaitForSeconds(.64f);
+            MoveToThreshold(side);
+            yield return WaitFor(() => Current == expected);
+        }
+
+        private void MoveToThreshold(RoomExits side)
+        {
+            if (Current.Kind == RoomKind.Start)
+            {
+                Place(new Vector3(6.08f, .02f, -.1f));
+                return;
+            }
+
+            Vector2Int direction = FloorGrid.Offset(side);
+            Vector2 size = Current.Template.RoomSize;
+            Vector3 center = Prop<Component>(run, "CurrentRoom").transform.position;
+            Place(center + new Vector3(direction.x * (size.x * .5f - .17f), .02f,
+                direction.y * (size.y * .5f - .17f)));
+        }
+
+        private void Place(Vector3 point)
+        {
+            var capsule = player.GetComponent<CharacterController>();
+            capsule.enabled = false;
+            player.transform.position = point;
+            capsule.enabled = true;
+        }
+
+        private IEnumerator WalkTo(Vector3 point, Func<bool> crossed = null)
+        {
+            yield return WaitFor(() =>
+            {
+                Vector3 delta = point - player.transform.position;
+                if (crossed?.Invoke() == true || new Vector2(delta.x, delta.z).sqrMagnitude <= .035f)
+                    return true;
+                var direction = new Vector2(Mathf.Abs(delta.x) > .09f ? Mathf.Sign(delta.x) : 0f,
+                    Mathf.Abs(delta.z) > .09f ? Mathf.Sign(delta.z) : 0f);
+                Send(new GamepadState { leftStick = direction.normalized });
+                return false;
+            });
+            Send(default);
+            yield return null;
+        }
+
+        private IEnumerable<(RoomExits side, FloorRoom room)> Path(FloorRoom from, FloorRoom to)
+        {
+            var queue = new Queue<FloorRoom>();
+            var came = new Dictionary<FloorRoom, (FloorRoom parent, RoomExits side)> { [from] = default };
+            queue.Enqueue(from);
+            while (!came.ContainsKey(to) && queue.TryDequeue(out var room))
+                for (int i = 0; i < 4; i++)
+                {
+                    RoomExits side = FloorGrid.Direction(i);
+                    if (layout.TryGetNeighbor(room, side, out var next) && next.Kind != RoomKind.Secret &&
+                        came.TryAdd(next, (room, side)))
+                        queue.Enqueue(next);
+                }
+            Assert.That(came.ContainsKey(to), Is.True);
+            var reversed = new Stack<(RoomExits, FloorRoom)>();
+            for (var room = to; room != from; room = came[room].parent)
+                reversed.Push((came[room].side, room));
+            return reversed;
+        }
+
+        private IEnumerator Tap(GamepadButton button)
+        {
+            Send(new GamepadState(button));
+            yield return new WaitForSecondsRealtime(.06f);
+            Send(default);
+            yield return new WaitForSecondsRealtime(.08f);
+        }
+
+        private void Send(GamepadState state)
+        {
+            pad.MakeCurrent();
+            InputSystem.QueueStateEvent(pad, state);
+        }
+
+        private static IEnumerator WaitFor(Func<bool> done)
+        {
+            float until = Time.realtimeSinceStartup + 6f;
+            while (!done() && Time.realtimeSinceStartup < until)
+                yield return null;
+            Assert.That(done(), Is.True, "Timed out waiting for the preview.");
+        }
+
+        private static Component Find(string name) =>
+            (Component)Object.FindFirstObjectByType(Type.GetType(name + ", Assembly-CSharp", true));
+
+        private static T Prop<T>(Component target, string name) =>
+            (T)target.GetType().GetProperty(name).GetValue(target);
+
+        private static object Call(Component target, string name, params object[] args) =>
+            target.GetType().GetMethod(name).Invoke(target, args);
+    }
+}
+#endif

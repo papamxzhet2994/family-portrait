@@ -170,6 +170,15 @@ namespace FamilyPortrait.Characters
             footsteps.PlayOneShot(footsteps.clip);
         }
 
+        internal void PlaceInRoom(Vector3 position, Quaternion facing)
+        {
+            controller.enabled = false;
+            transform.SetPositionAndRotation(position, facing);
+            controller.enabled = true;
+            velocity = knockback = Vector3.zero;
+            fallSpeed = stepPhase = 0f;
+        }
+
         private void ResetPosition()
         {
             controller.enabled = false;

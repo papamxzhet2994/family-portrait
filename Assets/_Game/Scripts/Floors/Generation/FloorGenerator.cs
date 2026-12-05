@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FamilyPortrait.Floors
+{
+    public sealed class FloorGenerationException : InvalidOperationException
+    {
+        public int Seed { get; }
+
+        internal FloorGenerationException(int seed, string reason)
+            : base($"Floor generator v{FloorGenerator.Version}, seed {seed}: {reason}")
+        {
+            Seed = seed;
+        }
+    }
+
+    public static class FloorGenerator
+    {
+        public const int Version = 1;
+
+        private sealed class Node
+        {
+            public Vector2Int Cell;
+            public int Depth;
+            public RoomExits Exits;
+            public RoomKind Kind = RoomKind.Combat;
+        }
+
+        private readonly struct Opening
+        {
+            public readonly Node Parent;
+            public readonly RoomExits Side;
+            public readonly Vector2Int Cell;
+
+            public Opening(Node parent, RoomExits side)
+            {
+                Parent = parent;
+                Side = side;
+                Cell = parent.Cell + FloorGrid.Offset(side);
+            }
+        }
+
+        private struct Sequence
+        {
+            private uint state;
+
+            public Sequence(int seed) => state = unchecked((uint)seed);
+
+            public uint NextBits()
+            {
+                unchecked
+                {
+                    uint value = state += 0x9E3779B9u;
+                    value = (value ^ (value >> 16)) * 0x21F0AAADu;
+                    value = (value ^ (value >> 15)) * 0x735A2D97u;
+                    return value ^ (value >> 15);
+                }
+            }
+
+            public int Index(int count) => (int)(((ulong)NextBits() * (uint)count) >> 32);
+        }
+
+        public static int NewSeed() => Guid.NewGuid().GetHashCode();
+
+        public static FloorLayout Generate(FloorConfiguration config, int seed)
+        {
+            if (config == null)
+                throw new ArgumentNullException(nameof(config));
+
+            ValidateCatalog(config, seed);
+            var sequence = new Sequence(seed);
+
+            for (int attempt = 0; attempt < config.GenerationAttempts; attempt++)
+            {
+                int count = config.MinRooms + sequence.Index(config.MaxRooms - config.MinRooms + 1);
+                int depth = Math.Min(count - 3, config.MinimumBossDistance + sequence.Index(3));
+                var nodes = Shape(count, depth, false, ref sequence);
+                if (nodes != null && SelectRooms(config, nodes, seed, false, ref sequence, out var layout))
+                    return layout;
+            }
+
+            var fallback = Shape(config.MinRooms, config.MinimumBossDistance, true, ref sequence);
+            if (fallback != null && SelectRooms(config, fallback, seed, true, ref sequence, out var safeLayout))
+                return safeLayout;
+
+            throw new FloorGenerationException(seed, "No compatible templates for the rooms in the reserve layout.");
+        }
+
+        private static void ValidateCatalog(FloorConfiguration config, int seed)
+        {
+            var identifiers = new HashSet<string>(StringComparer.Ordinal);
+            foreach (RoomTemplate template in config.Templates)
+                if (template == null || string.IsNullOrWhiteSpace(template.Identifier) ||
+                    !identifiers.Add(template.Identifier))
+                    throw new FloorGenerationException(seed, "The catalog contains a missing template or a duplicate identifier.");
+
+            if (!HasTemplate(config, RoomKind.Start, RoomExits.West))
+                throw new FloorGenerationException(seed, "A start template with a west exit is required.");
+        }
+
+        private static List<Node> Shape(int count, int depth, bool reserve, ref Sequence sequence)
+        {
+            var root = new Node { Cell = Vector2Int.zero, Kind = RoomKind.Start };
+            var nodes = new List<Node>(count) { root };
+            var occupied = new HashSet<Vector2Int> { root.Cell };
+            var openings = new List<Opening>(count * 4);
+            Node tip = Attach(new Opening(root, RoomExits.West), nodes, occupied);
+
+            while (tip.Depth < depth)
+            {
+                openings.Clear();
+                GatherSides(tip, occupied, openings);
+                if (openings.Count == 0)
+                    return null;
+                var opening = reserve ? new Opening(tip, RoomExits.West) : openings[sequence.Index(openings.Count)];
+                tip = Attach(opening, nodes, occupied);
+            }
+
+            // The first extra room branches off an interior node of the spine.
+            openings.Clear();
+            for (int i = 1; i < nodes.Count - 1; i++)
+                GatherSides(nodes[i], occupied, openings);
+            if (openings.Count == 0)
+                return null;
+            Attach(openings[reserve ? 0 : sequence.Index(openings.Count)], nodes, occupied);
+
+            while (nodes.Count < count)
+            {
+                openings.Clear();
+                for (int i = 1; i < nodes.Count; i++)
+                    GatherSides(nodes[i], occupied, openings);
+                if (openings.Count == 0)
+                    return null;
+                Attach(openings[reserve ? 0 : sequence.Index(openings.Count)], nodes, occupied);
+            }
+            return nodes;
+        }
+
+        private static void GatherSides(Node node, HashSet<Vector2Int> occupied, List<Opening> openings)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var opening = new Opening(node, FloorGrid.Direction(i));
+                if (!occupied.Contains(opening.Cell))
+                    openings.Add(opening);
+            }
+        }
+
+        private static Node Attach(Opening opening, List<Node> nodes, HashSet<Vector2Int> occupied)
+        {
+            Node room = new Node
+            {
+                Cell = opening.Cell,
+                Depth = opening.Parent.Depth + 1,
+                Exits = FloorGrid.Opposite(opening.Side)
+            };
+            opening.Parent.Exits |= opening.Side;
+            nodes.Add(room);
+            occupied.Add(room.Cell);
+            return room;
+        }
+
+        private static bool SelectRooms(FloorConfiguration config, List<Node> nodes, int seed, bool reserve,
+            ref Sequence sequence, out FloorLayout layout)
+        {
+            layout = null;
+            Node boss = null;
+            foreach (Node node in nodes)
+                if (node.Depth >= config.MinimumBossDistance && IsLeaf(node) &&
+                    (boss == null || node.Depth > boss.Depth) && HasTemplate(config, RoomKind.Boss, node.Exits))
+                    boss = node;
+            if (boss == null)
+                return false;
+            boss.Kind = RoomKind.Boss;
+
+            var choices = new List<Node>();
+            if (!Place(config, nodes, RoomKind.Treasure, false, choices, ref sequence))
+                return false;
+
+            // Reserve enough encounters even if all optional room rolls succeed.
+            int optionalSlots = nodes.Count - 6;
+            if (sequence.Index(100) < config.ShopChance && Place(config, nodes, RoomKind.Shop, false, choices, ref sequence))
+                optionalSlots--;
+            if (optionalSlots > 0 && sequence.Index(100) < config.SecretChance &&
+                Place(config, nodes, RoomKind.Secret, true, choices, ref sequence))
+                optionalSlots--;
+            if (optionalSlots > 0 && sequence.Index(100) < config.EventChance)
+                Place(config, nodes, RoomKind.Event, false, choices, ref sequence);
+
+            var rooms = new FloorRoom[nodes.Count];
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                Node node = nodes[i];
+                int rank = Mathf.Min(3, node.Depth * 4 / (boss.Depth + 1));
+                RoomTemplate template = PickTemplate(config, node, rank, ref sequence);
+                if (template == null)
+                    return false;
+                rooms[i] = new FloorRoom(i, node.Cell, node.Kind, node.Exits, node.Depth, template,
+                    unchecked((int)sequence.NextBits()));
+            }
+            layout = new FloorLayout(seed, reserve, rooms);
+            return true;
+        }
+
+        private static bool Place(FloorConfiguration config, List<Node> nodes, RoomKind kind, bool leafOnly,
+            List<Node> choices, ref Sequence sequence)
+        {
+            choices.Clear();
+            foreach (Node node in nodes)
+                if (node.Kind == RoomKind.Combat && node.Depth >= 2 && IsLeaf(node) && HasTemplate(config, kind, node.Exits))
+                    choices.Add(node);
+
+            if (choices.Count == 0 && !leafOnly)
+                foreach (Node node in nodes)
+                    if (node.Kind == RoomKind.Combat && node.Depth >= 2 && HasTemplate(config, kind, node.Exits))
+                        choices.Add(node);
+
+            if (choices.Count == 0)
+                return false;
+            choices[sequence.Index(choices.Count)].Kind = kind;
+            return true;
+        }
+
+        private static bool IsLeaf(Node node)
+        {
+            int mask = (int)node.Exits;
+            return mask != 0 && (mask & (mask - 1)) == 0;
+        }
+
+        private static bool HasTemplate(FloorConfiguration config, RoomKind kind, RoomExits exits)
+        {
+            foreach (RoomTemplate template in config.Templates)
+                if (template.Supports(kind, exits))
+                    return true;
+            return false;
+        }
+
+        private static RoomTemplate PickTemplate(FloorConfiguration config, Node node, int rank, ref Sequence sequence)
+        {
+            int total = 0;
+            foreach (RoomTemplate template in config.Templates)
+                if (template.Supports(node.Kind, node.Exits))
+                    total += WeightedDifficulty(template, rank);
+            if (total == 0)
+                return null;
+
+            int roll = sequence.Index(total);
+            foreach (RoomTemplate template in config.Templates)
+            {
+                if (!template.Supports(node.Kind, node.Exits))
+                    continue;
+                roll -= WeightedDifficulty(template, rank);
+                if (roll < 0)
+                    return template;
+            }
+            return null;
+        }
+
+        private static int WeightedDifficulty(RoomTemplate template, int rank) =>
+            Math.Clamp(template.Weight, 1, 100) * (4 - Math.Abs(rank - Math.Clamp(template.Difficulty, 0, 3)));
+    }
+}

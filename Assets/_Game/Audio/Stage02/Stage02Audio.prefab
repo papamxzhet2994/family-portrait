@@ -47,6 +47,7 @@ MonoBehaviour:
   musicOutput: {fileID: 6148370071848893034, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
   ambienceOutput: {fileID: -7832935572325200201, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
   effectsOutput: {fileID: 5598525776328698761, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
+  uiOutput: {fileID: 5937176501357904321, guid: a8ea84508ee3bbe49abae169396d2856, type: 2}
   beginOnEnable: 0
   voiceCount: 10
   crossfadeTime: 1.15
@@ -85,3 +86,4 @@ MonoBehaviour:
   pickup: {fileID: 8300000, guid: 4b7b0a89951b555a8fea2d9be6f4262f, type: 3}
   death: {fileID: 8300000, guid: 4bab19896fa45e1aabd1e7db205681d7, type: 3}
   breakable: {fileID: 8300000, guid: 5d6f5dba7fb45984b63d892a0209c620, type: 3}
+  uiContact: {fileID: 8300000, guid: b9b51cdc89dc5604d948e3558ce8e654, type: 3}

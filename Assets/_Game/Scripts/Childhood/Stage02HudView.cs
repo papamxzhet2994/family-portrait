@@ -14,6 +14,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] internal Text roomName;
         [SerializeField] internal Text roomState;
         [SerializeField] internal GameObject pickupPrompt;
+        [SerializeField] internal Text pickupKey;
         [SerializeField] internal CanvasGroup notice;
         [SerializeField] internal Text noticeTitle;
         [SerializeField] internal Text noticeDetail;
@@ -27,5 +28,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] internal Button retry;
         [SerializeField] internal Button menu;
         [SerializeField] internal Text retryLabel;
+        [SerializeField] internal Button openSettings;
+        [SerializeField] internal Stage02SettingsPanel settings;
     }
 }

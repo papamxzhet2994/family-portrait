@@ -306,7 +306,7 @@ namespace FamilyPortrait.Editor
             }
         }
 
-        private static void PatchRotations(AnimationClip pose, Transform target, Transform[] bones, AnimationClip motion,
+        internal static void PatchRotations(AnimationClip pose, Transform target, Transform[] bones, AnimationClip motion,
             Transform motionTarget, (double from, double until)[] windows, Action<double> adjust)
         {
             var samples = new Dictionary<Transform, List<(double time, Quaternion rotation)>>();
@@ -624,7 +624,7 @@ namespace FamilyPortrait.Editor
             EditorUtility.SetDirty(track);
         }
 
-        private static float Pulse(double time, double start, double high, double hold, double end)
+        internal static float Pulse(double time, double start, double high, double hold, double end)
         {
             float Fade(double from, double to) => Mathf.SmoothStep(0, 1, (float)((time - from) / (to - from)));
             return Fade(start, high) * (1f - Fade(hold, end));

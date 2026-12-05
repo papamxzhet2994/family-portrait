@@ -15,6 +15,8 @@ namespace FamilyPortrait.Core
         private Coroutine entry;
         private bool leaving;
 
+        public float ExitProgress => leaving ? curtain.alpha : 0f;
+
         private void Awake()
         {
             curtain.alpha = startRevealed ? 0f : 1f;
@@ -33,7 +35,12 @@ namespace FamilyPortrait.Core
                 return false;
 
             int sceneIndex = SceneUtility.GetBuildIndexByScenePath(scenePath);
-            if (sceneIndex < 0)
+            bool canLoad = sceneIndex >= 0;
+#if UNITY_EDITOR
+            if (!canLoad)
+                canLoad = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.SceneAsset>(scenePath) != null;
+#endif
+            if (!canLoad)
             {
                 Debug.LogError($"Scene is missing from the enabled build list: {scenePath}", this);
                 return false;
@@ -44,7 +51,7 @@ namespace FamilyPortrait.Core
                 StopCoroutine(entry);
 
             curtain.blocksRaycasts = true;
-            StartCoroutine(FadeAndLoad(sceneIndex));
+            StartCoroutine(FadeAndLoad(sceneIndex, scenePath));
             return true;
         }
 
@@ -55,9 +62,17 @@ namespace FamilyPortrait.Core
             entry = null;
         }
 
-        private IEnumerator FadeAndLoad(int sceneIndex)
+        private IEnumerator FadeAndLoad(int sceneIndex, string scenePath)
         {
             yield return FadeTo(1f, exitSeconds);
+#if UNITY_EDITOR
+            if (sceneIndex < 0)
+            {
+                yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(scenePath,
+                    new LoadSceneParameters(LoadSceneMode.Single));
+                yield break;
+            }
+#endif
             yield return SceneManager.LoadSceneAsync(sceneIndex, LoadSceneMode.Single);
         }
 

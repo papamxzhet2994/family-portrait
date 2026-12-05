@@ -16,6 +16,7 @@ namespace FamilyPortrait.Audio
         private const string MasterParameter = "MasterVolume";
         private const string MusicParameter = "MusicVolume";
         private const string EffectsParameter = "SfxVolume";
+        private const string UiParameter = "UiVolume";
 
         public float Master => ReadVolume(MasterKey, 0.85f);
         public float Music => ReadVolume(MusicKey, 0.75f);
@@ -28,13 +29,18 @@ namespace FamilyPortrait.Audio
             ApplyVolume(MasterParameter, Master);
             ApplyVolume(MusicParameter, Music);
             ApplyVolume(EffectsParameter, Effects);
+            ApplyVolume(UiParameter, Effects);
             if (PlayerPrefs.HasKey(FullScreenKey))
                 ApplyFullScreen(FullScreen);
         }
 
         public void SetMaster(float volume) => SetVolume(MasterKey, MasterParameter, volume);
         public void SetMusic(float volume) => SetVolume(MusicKey, MusicParameter, volume);
-        public void SetEffects(float volume) => SetVolume(EffectsKey, EffectsParameter, volume);
+        public void SetEffects(float volume)
+        {
+            SetVolume(EffectsKey, EffectsParameter, volume);
+            ApplyVolume(UiParameter, Mathf.Clamp01(volume));
+        }
 
         public void SetFullScreen(bool enabled)
         {

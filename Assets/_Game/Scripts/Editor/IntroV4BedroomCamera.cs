@@ -15,18 +15,21 @@ namespace FamilyPortrait.Editor
             var track = asset.GetOutputTracks().OfType<IntroShotTrack>().Single();
             var clips = track.GetClips().ToDictionary(clip => clip.displayName, StringComparer.Ordinal);
 
+            Cut("III · Коридор", "III · Закрывает дверь", IntroV4BedroomMotion.Entrance);
+            Cut("III · Закрывает дверь", "III · Пауза у кровати", IntroV4BedroomMotion.DoorTurn);
+            Cut("III · Пауза у кровати", "III · Сообщение Сони", IntroV4BedroomMotion.Phone);
             Stage("III · Коридор",
-                new(4.29f, 1.42f, -.57f), new(6.51f, 1.11f, .08f),
-                new(6.43f, 1.47f, -.48f), new(8.43f, 1.25f, .06f),
-                53f, 47f, new(.08f, -.08f, .11f));
+                new(2.53f, 1.23f, -.47f), new(4.62f, .93f, .06f),
+                new(6.55f, 1.37f, -.49f), new(8.92f, .98f, .03f),
+                58f, 53f, new(.10f, -.07f, .08f));
             Stage("III · Закрывает дверь",
-                new(10.39f, 1.43f, -1.70f), new(8.99f, 1.02f, .02f),
-                new(10.61f, 1.45f, -1.53f), new(9.20f, 1.03f, -.27f),
-                52f, 46f, new(.12f, -.035f, -.06f));
+                new(10.35f, 1.40f, -1.87f), new(9.37f, .95f, .00f),
+                new(10.78f, 1.34f, -1.91f), new(9.54f, .91f, -.03f),
+                58f, 56f, new(.07f, -.03f, -.025f));
             Stage("III · Пауза у кровати",
-                new(9.62f, 1.50f, 1.25f), new(10.67f, .92f, -.47f),
-                new(9.97f, 1.39f, .73f), new(11.12f, 1.03f, -.85f),
-                52f, 43f, new(-.07f, .02f, .14f));
+                new(9.39f, 1.53f, 1.48f), new(10.58f, .91f, -.39f),
+                new(9.91f, 1.41f, .83f), new(11.15f, 1.04f, -.82f),
+                53f, 43f, new(-.07f, .02f, .14f));
             Stage("III · Голоса в наушниках",
                 new(10.00f, 1.40f, .47f), new(11.24f, 1.12f, -.82f),
                 new(10.35f, 1.35f, .22f), new(11.23f, 1.18f, -.83f),
@@ -38,10 +41,20 @@ namespace FamilyPortrait.Editor
             Stage("IV · Подъём к игровой камере",
                 new(10.13f, 1.61f, 1.28f), new(10.58f, 1.15f, -.47f),
                 new(10.48f, 1.95f, .88f), new(10.63f, 1.03f, -.57f),
-                46f, 46f, new(1.02f, -4.70f, 3.8f));
+                46f, 46f, new(.78f, -1.45f, 1.08f));
 
             EditorUtility.SetDirty(track);
             EditorUtility.SetDirty(asset);
+
+            void Cut(string before, string after, double time)
+            {
+                var previous = clips[before];
+                var next = clips[after];
+                double end = next.end;
+                previous.duration = time - previous.start;
+                next.start = time;
+                next.duration = end - time;
+            }
 
             void Stage(string name, Vector3 start, Vector3 startTarget, Vector3 end, Vector3 endTarget,
                 float lens, float endLens, Vector3 bend)

@@ -1,3 +1,4 @@
+using FamilyPortrait.Audio;
 using UnityEngine;
 
 namespace FamilyPortrait.Environment
@@ -18,6 +19,9 @@ namespace FamilyPortrait.Environment
 
         [SerializeField, Min(.01f)] private float roomTransitionTime = .63f;
         [SerializeField, Min(.01f)] private float zoomTransitionTime = .55f;
+        [SerializeField, Range(30f, 60f)] private float explorationPitch = 42f;
+        [SerializeField, Range(-25f, 0f)] private float explorationYaw = -12f;
+        [SerializeField, Range(.55f, .95f)] private float explorationScale = .67f;
         [SerializeField, Range(.02f, .5f)] private float shakeSeconds = .19f;
         [SerializeField, Range(0f, .3f)] private float maxShake = .13f;
 
@@ -27,6 +31,9 @@ namespace FamilyPortrait.Environment
         private float destinationZoom;
         private Vector3 destinationPosition, roomVelocity;
         private Vector3 roomPosition;
+        private Vector3 projectedRoomCenter;
+        private Vector2 projectedRoomExtents;
+        private bool trackInRoom;
         private Quaternion orientation;
         private Quaternion inverse;
         private Vector2 lower;
@@ -41,13 +48,19 @@ namespace FamilyPortrait.Environment
 
         private void LateUpdate()
         {
+            if (Time.deltaTime <= 0f)
+                return;
+
             if (fixedRoom.HasValue)
             {
                 if (!Mathf.Approximately(view.aspect, fittedAspect))
                     CalculateRoomTarget();
-                roomPosition = Vector3.SmoothDamp(roomPosition, destinationPosition, ref roomVelocity, roomTransitionTime);
+                bool transitioning = Mathf.Abs(view.orthographicSize - destinationZoom) > .12f;
+                roomPosition = Vector3.SmoothDamp(roomPosition, RoomTarget(), ref roomVelocity,
+                    trackInRoom && !transitioning ? followTime : roomTransitionTime);
                 view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, destinationZoom, ref zoomVelocity, zoomTransitionTime);
-                transform.SetPositionAndRotation(roomPosition + ShakeOffset(), orientation);
+                Quaternion rotation = Quaternion.Slerp(transform.rotation, orientation, 1f - Mathf.Exp(-8f * Time.deltaTime));
+                transform.SetPositionAndRotation(roomPosition + ShakeOffset(), rotation);
                 return;
             }
 
@@ -71,7 +84,7 @@ namespace FamilyPortrait.Environment
 
         public Bounds EntryBounds => new((boundsMinimum + boundsMaximum) * .5f, boundsMaximum - boundsMinimum);
 
-        public void FrameRoom(Bounds room, float cameraPadding)
+        public void FrameRoom(Bounds room, float cameraPadding, bool trackPlayer)
         {
             if (view == null)
                 view = GetComponent<Camera>();
@@ -79,11 +92,14 @@ namespace FamilyPortrait.Environment
                 roomPosition = transform.position;
             fixedRoom = room;
             padding = cameraPadding;
+            trackInRoom = trackPlayer && follow != null;
             CalculateRoomTarget();
         }
 
         public void Shake(float strength)
         {
+            if (AudioPreferences.ReducedFlashes)
+                strength *= .22f;
             shake = Mathf.Clamp(Mathf.Max(shake, strength), 0f, maxShake);
             shakeLeft = shakeSeconds;
         }
@@ -100,15 +116,36 @@ namespace FamilyPortrait.Environment
 
         private void CalculateRoomTarget()
         {
-            orientation = Quaternion.Euler(pitch, 0f, 0f);
-            var viewSpace = Quaternion.Inverse(orientation);
+            orientation = trackInRoom ? Quaternion.Euler(explorationPitch, explorationYaw, 0f) :
+                Quaternion.Euler(pitch, 0f, 0f);
+            inverse = Quaternion.Inverse(orientation);
             fittedAspect = Mathf.Max(.1f, view.aspect);
             Bounds b = fixedRoom.Value;
-            Vector3 p = viewSpace * b.center;
             Vector3 e = b.extents;
-            float y = Mathf.Abs((viewSpace * Vector3.up).y) * e.y + Mathf.Abs((viewSpace * Vector3.forward).y) * e.z;
-            destinationZoom = Mathf.Max(y + padding, (e.x + padding) / fittedAspect);
-            destinationPosition = orientation * new Vector3(p.x, p.y, p.z - distance);
+            projectedRoomCenter = inverse * b.center;
+            projectedRoomExtents = new Vector2(
+                Mathf.Abs((inverse * Vector3.right).x) * e.x + Mathf.Abs((inverse * Vector3.forward).x) * e.z,
+                Mathf.Abs((inverse * Vector3.right).y) * e.x + Mathf.Abs((inverse * Vector3.up).y) * e.y +
+                Mathf.Abs((inverse * Vector3.forward).y) * e.z);
+            float fullRoomZoom = Mathf.Max(projectedRoomExtents.y + padding,
+                (projectedRoomExtents.x + padding) / fittedAspect);
+            destinationZoom = trackInRoom ? fullRoomZoom * explorationScale : fullRoomZoom;
+            destinationPosition = orientation * (projectedRoomCenter - Vector3.forward * distance);
+        }
+
+        private Vector3 RoomTarget()
+        {
+            if (!trackInRoom)
+                return destinationPosition;
+
+            var viewport = new Vector2(destinationZoom * fittedAspect, destinationZoom);
+            Vector2 travel = Vector2.Max(Vector2.zero, projectedRoomExtents + Vector2.one * padding - viewport);
+            Vector3 target = inverse * (follow.position + Vector3.up * .86f);
+            Vector3 offset = target - projectedRoomCenter;
+            target.x = projectedRoomCenter.x + Mathf.Clamp(offset.x, -travel.x, travel.x);
+            target.y = projectedRoomCenter.y + Mathf.Clamp(offset.y, -travel.y, travel.y);
+            target.z = projectedRoomCenter.z - distance;
+            return orientation * target;
         }
 
         [ContextMenu("Fit Camera to Room")]

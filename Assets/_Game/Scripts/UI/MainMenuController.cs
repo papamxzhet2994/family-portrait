@@ -13,6 +13,7 @@ namespace FamilyPortrait.UI
         [SerializeField] private string introScene;
         [SerializeField] private Audio.AudioPreferences settings;
         [SerializeField] private AudioSource navigationSound;
+        [SerializeField] private AudioSource[] backgroundLoops;
         [SerializeField] private GameObject home;
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private GameObject creditsPanel;
@@ -28,9 +29,19 @@ namespace FamilyPortrait.UI
         [SerializeField] private Text reducedFlashesText;
 
         private GameObject currentPanel;
+        private GameObject previousHomeControl;
+        private float[] loopVolumes;
+        private bool starting;
 
         private void Start()
         {
+            if (backgroundLoops != null)
+            {
+                loopVolumes = new float[backgroundLoops.Length];
+                for (int i = 0; i < backgroundLoops.Length; i++)
+                    if (backgroundLoops[i] != null)
+                        loopVolumes[i] = backgroundLoops[i].volume;
+            }
             master.SetValueWithoutNotify(settings.Master);
             music.SetValueWithoutNotify(settings.Music);
             effects.SetValueWithoutNotify(settings.Effects);
@@ -47,6 +58,14 @@ namespace FamilyPortrait.UI
 
         private void Update()
         {
+            if (starting)
+            {
+                float gain = 1f - Mathf.SmoothStep(0f, 1f, transition.ExitProgress);
+                for (int i = 0; loopVolumes != null && i < loopVolumes.Length; i++)
+                    if (backgroundLoops[i] != null)
+                        backgroundLoops[i].volume = loopVolumes[i] * gain;
+                return;
+            }
             if (currentPanel != home && (Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
                 Gamepad.current?.buttonEast.wasPressedThisFrame == true))
                 Back();
@@ -54,8 +73,11 @@ namespace FamilyPortrait.UI
 
         public void NewGame()
         {
-            if (transition.Load(introScene))
-                navigationSound.Play();
+            if (!transition.Load(introScene))
+                return;
+            starting = true;
+            EventSystem.current.SetSelectedGameObject(null);
+            navigationSound.Play();
         }
 
         public void ShowSettings() => Show(settingsPanel, firstSettingsControl, true);
@@ -66,7 +88,8 @@ namespace FamilyPortrait.UI
             if (currentPanel == settingsPanel)
                 settings.Save();
 
-            Show(home, firstHomeControl, true);
+            Selectable previous = previousHomeControl != null ? previousHomeControl.GetComponent<Selectable>() : null;
+            Show(home, previous != null ? previous : firstHomeControl, true);
         }
 
         public void FullScreenChanged(bool enabled)
@@ -83,6 +106,8 @@ namespace FamilyPortrait.UI
 
         public void Quit()
         {
+            if (starting)
+                return;
             settings.Save();
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
@@ -93,6 +118,10 @@ namespace FamilyPortrait.UI
 
         private void Show(GameObject next, Selectable firstControl, bool playSound = false)
         {
+            if (starting)
+                return;
+            if (currentPanel == home && next != home)
+                previousHomeControl = EventSystem.current.currentSelectedGameObject;
             currentPanel = next;
             home.SetActive(next == home);
             settingsPanel.SetActive(next == settingsPanel);

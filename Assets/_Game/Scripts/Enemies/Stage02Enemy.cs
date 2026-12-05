@@ -61,7 +61,7 @@ namespace FamilyPortrait.Enemies
         private Transform player, iris;
         private Collider playerCollider;
         private Profile profile;
-        private Vector3 lockedAim, push, visualBindPosition;
+        private Vector3 lockedAim, push, visualBindPosition, deathImpulse;
         private Quaternion visualBindRotation;
         private float timeLeft, stateAge, attackDelay, gravity, orbitDirection, preferredSide, plannedTravel;
         private bool attackSpent, activated, deathSignalled, playsClip, ignoredPlayerCollision, aimLocked;
@@ -83,6 +83,8 @@ namespace FamilyPortrait.Enemies
             projectiles = shotPool;
             offenseOrigin = attackPoint;
         }
+
+        internal void SetProjectilePool(ProjectilePool pool) => projectiles = pool;
 
         private void Awake()
         {
@@ -146,11 +148,11 @@ namespace FamilyPortrait.Enemies
 
         public void Activate(Transform target)
         {
-            if (target == null)
+            if (target == null || IsDefeated)
                 return;
             if (!gameObject.activeSelf)
                 gameObject.SetActive(true);
-            if (activated || IsDefeated)
+            if (activated)
                 return;
             playerHealth = target.GetComponentInParent<Health>();
             if (playerHealth == null)
@@ -428,6 +430,8 @@ namespace FamilyPortrait.Enemies
 
         private void HandleHit(DamageHit hit)
         {
+            if (health.IsDead)
+                deathImpulse = hit.Knockback;
             if (!activated || IsDefeated)
                 return;
             // Melee creatures commit to the telegraphed direction. The Watcher can still be interrupted.
@@ -446,8 +450,11 @@ namespace FamilyPortrait.Enemies
                 return;
             deathSignalled = true;
             ChangeState(State.Death);
+            Vector3 center = transform.TransformPoint(controller.center);
             controller.enabled = false;
+            EnemyDeathBurst.Spawn(transform, center, deathImpulse);
             Defeated?.Invoke(this);
+            gameObject.SetActive(false);
         }
 
         private void ChangeState(State next, float duration = 0f)

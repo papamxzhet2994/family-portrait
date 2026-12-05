@@ -21,6 +21,7 @@ namespace FamilyPortrait.Childhood
 
         public string Title => title;
         public bool HasCombat => enemies.Length > 0;
+        internal bool TrackPlayerWithCamera { get; private set; }
         public float CameraPadding => cameraPadding;
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
         public Progress State { get; private set; }
@@ -40,6 +41,16 @@ namespace FamilyPortrait.Childhood
             foreach (Stage02Enemy enemy in enemies)
                 if (enemy != null)
                     enemy.Defeated -= EnemyDefeated;
+        }
+
+        internal void ConfigureFloorRoom(string roomTitle, Vector2 dimensions, RoomDoor[] gates, Stage02Enemy[] roster)
+        {
+            title = roomTitle;
+            size = new Vector3(dimensions.x, 3f, dimensions.y);
+            focusOffset = Vector3.up;
+            TrackPlayerWithCamera = true;
+            doors = gates;
+            enemies = roster;
         }
 
         public void SetDoors(params RoomDoor[] roomDoors) => doors = roomDoors;

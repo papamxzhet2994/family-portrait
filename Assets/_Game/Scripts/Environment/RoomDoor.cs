@@ -18,6 +18,7 @@ namespace FamilyPortrait.Environment
         private float angle;
 
         public DoorState State => state;
+        internal bool Passable => state == DoorState.Open && angle >= 82f;
 
         private void Awake() => SetPose(state == DoorState.Open ? swingAngle : 0f);
 

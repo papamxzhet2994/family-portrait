@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78f3629204f941f4915ef3a0e5569001, type: 3}
+  m_Name: photographs-wall
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.RoomTemplate
+  identifier: photographs-wall
+  title: "\u0421\u0435\u043C\u0435\u0439\u043D\u0430\u044F \u0441\u0442\u0435\u043D\u043A\u0430"
+  environment: {fileID: 507161658432700366, guid: e5e9e40ba6a333d4eab13a0add9a1d98, type: 3}
+  roomKinds: 2
+  supportedExits: 15
+  roomSize: {x: 16, y: 12}
+  footprint: {x: 1, y: 1}
+  difficulty: 1
+  weight: 10
+  entryPoints:
+  - {x: 0, y: 0.03, z: 4.65}
+  - {x: 6.65, y: 0.03, z: 0}
+  - {x: 0, y: 0.03, z: -4.65}
+  - {x: -6.65, y: 0.03, z: 0}
+  enemySpawns:
+  - {x: -2.8, y: 0.03, z: 2.3}
+  - {x: 2.8, y: 0.03, z: 2.3}
+  - {x: -2.8, y: 0.03, z: -2.3}
+  - {x: 2.8, y: 0.03, z: -2.3}
+  rewardPoint: {x: 0, y: 0, z: 0}
+  fillColor: {r: 0.8862745, g: 0.78431374, b: 0.6431373, a: 1}

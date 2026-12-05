@@ -81,7 +81,7 @@ namespace FamilyPortrait.Editor
             finally { Object.DestroyImmediate(root.gameObject); }
         }
 
-        private static void LayoutEnvelope(Transform root)
+        internal static void LayoutEnvelope(Transform root)
         {
             Transform floor = Node(root, "Floor · 16 × 12 m", layer: Solid);
             Box(floor, new Vector3(0, -.09f, 0), new Vector3(16f, .18f, 12f));

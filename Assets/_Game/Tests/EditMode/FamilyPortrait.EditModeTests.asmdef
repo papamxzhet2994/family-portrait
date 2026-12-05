@@ -1,0 +1,6 @@
+{
+    "name": "FamilyPortrait.EditModeTests",
+    "references": ["Unity.Timeline", "FamilyPortrait.FloorGeneration"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

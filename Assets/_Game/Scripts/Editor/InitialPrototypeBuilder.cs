@@ -108,10 +108,10 @@ namespace FamilyPortrait.Editor
 
             Transform audio = Group(null, "Apartment sound");
             var audioSettings = AddSettings(audio, sound);
-            sound.Source(audio, "Mains and pipes", "Ambience", sound.Hum, 0.55f);
-            sound.Source(audio, "Television static", "Ambience", sound.Tv, 0.24f);
-            sound.Source(audio, "Detuned strings", "Music", sound.Score, 0.67f);
-            var navigationSound = sound.Source(audio, "Navigation", "SFX", sound.Click, 0.75f, false, false);
+            var hum = sound.Source(audio, "Mains and pipes", "Ambience", sound.Hum, 0.55f);
+            var tv = sound.Source(audio, "Television static", "Ambience", sound.Tv, 0.24f);
+            var score = sound.Source(audio, "Detuned strings", "Music", sound.Score, 0.67f);
+            var navigationSound = sound.Source(audio, "Navigation", "UI", sound.Click, 0.75f, false, false);
 
             RectTransform canvas = ui.CanvasFor("Main menu UI");
             ui.MenuBackdrop(canvas, art.MenuShade);
@@ -144,6 +144,12 @@ namespace FamilyPortrait.Editor
                 ("home", home.gameObject), ("settingsPanel", settings.gameObject), ("creditsPanel", credits.gameObject),
                 ("firstHomeControl", newGame), ("firstSettingsControl", master), ("firstCreditsControl", closeCredits),
                 ("master", master), ("music", music), ("effects", effects), ("fullScreen", fullScreen), ("fullScreenText", fullScreenText));
+            var loops = new SerializedObject(controller).FindProperty("backgroundLoops");
+            loops.arraySize = 3;
+            loops.GetArrayElementAtIndex(0).objectReferenceValue = hum;
+            loops.GetArrayElementAtIndex(1).objectReferenceValue = tv;
+            loops.GetArrayElementAtIndex(2).objectReferenceValue = score;
+            loops.serializedObject.ApplyModifiedPropertiesWithoutUndo();
 
             UnityEventTools.AddPersistentListener(newGame.onClick, controller.NewGame);
             UnityEventTools.AddPersistentListener(showSettings.onClick, controller.ShowSettings);

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Assign stable asset IDs and prepare the editable audio-router prefab."""
 from pathlib import Path
+import re
 import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "Assets/_Game/Audio/Stage02"
+MENU_CONTACT = re.search(r"^guid: (\w+)$",
+    (OUT.parent / "SFX/Menu contact.wav.meta").read_text(), re.M)[1]
 
 def guid(label):
     return uuid.uuid5(uuid.NAMESPACE_URL, f"family-portrait/Stage02/audio/{label}").hex
@@ -116,6 +119,7 @@ text += f"""  m_Script: {{fileID: 11500000, guid: {SCRIPT}, type: 3}}
   musicOutput: {group(6148370071848893034)}
   ambienceOutput: {group(-7832935572325200201)}
   effectsOutput: {group(5598525776328698761)}
+  uiOutput: {group(5937176501357904321)}
   beginOnEnable: 0
   voiceCount: 10
   crossfadeTime: 1.15
@@ -139,5 +143,6 @@ text += f"""  enemyDeath: {clip("EnemyDeath")}
   pickup: {clip("Pickup")}
   death: {clip("Death")}
   breakable: {clip("Break")}
+  uiContact: {{fileID: 8300000, guid: {MENU_CONTACT}, type: 3}}
 """
 (OUT/'Stage02Audio.prefab').write_text(text)

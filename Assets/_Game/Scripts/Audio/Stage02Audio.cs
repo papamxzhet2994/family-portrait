@@ -13,6 +13,7 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioMixerGroup musicOutput;
         [SerializeField] private AudioMixerGroup ambienceOutput;
         [SerializeField] private AudioMixerGroup effectsOutput;
+        [SerializeField] private AudioMixerGroup uiOutput;
         [SerializeField] private bool beginOnEnable = true;
         [SerializeField, Range(4, 20)] private int voiceCount = 10;
         [SerializeField, Min(.05f)] private float crossfadeTime = 1.15f;
@@ -38,13 +39,14 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip pickup;
         [SerializeField] private AudioClip death;
         [SerializeField] private AudioClip breakable;
+        [SerializeField] private AudioClip uiContact;
 
-        private AudioSource bed, strings, machinery, air;
+        private AudioSource bed, strings, machinery, air, ui;
         private AudioSource[] voices;
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
-        private bool started, fighting, paused;
-        private float fightMix, startMix;
+        private bool started, fighting, paused, fadingOut;
+        private float fightMix, startMix, exitMix = 1f;
         private double firstBeat;
 
         private void Awake()
@@ -53,6 +55,11 @@ namespace FamilyPortrait.Audio
             strings = MakeSource("Combat strings", musicOutput, false);
             machinery = MakeSource("Combat machinery", musicOutput, false);
             air = MakeSource("Bedroom air", ambienceOutput, false);
+            if (uiContact != null)
+            {
+                ui = MakeSource("Interface", uiOutput, false);
+                ui.ignoreListenerPause = true;
+            }
             int size = Mathf.Clamp(voiceCount, 4, 20);
             voices = new AudioSource[size];
             ends = new double[size];
@@ -79,11 +86,15 @@ namespace FamilyPortrait.Audio
             strings.Stop();
             machinery.Stop();
             air.Stop();
+            if (ui != null)
+                ui.Stop();
             System.Array.Clear(ends, 0, ends.Length);
             started = false;
             paused = false;
             fighting = false;
+            fadingOut = false;
             fightMix = startMix = 0f;
+            exitMix = 1f;
         }
 
         public void Begin(float musicDelay = 0f)
@@ -99,6 +110,8 @@ namespace FamilyPortrait.Audio
         }
 
         public void SetCombat(bool active) => fighting = active;
+        public void FadeOut() => fadingOut = true;
+        public void PlayUi() => ui?.PlayOneShot(uiContact, .44f);
 
         public void SetPaused(bool value)
         {
@@ -172,19 +185,24 @@ namespace FamilyPortrait.Audio
             if (!started || paused || AudioListener.pause || AudioSettings.dspTime < firstBeat)
                 return;
             float dt = Time.unscaledDeltaTime;
-            startMix = Mathf.MoveTowards(startMix, 1f, 1.2f * dt);
-            float fade = Mathf.Max(.05f, crossfadeTime) * (fighting ? 1f : 1.45f);
-            fightMix = Mathf.MoveTowards(fightMix, fighting ? 1f : 0f, dt / fade);
-            float gain = startMix * musicGain;
+            if (fadingOut)
+                exitMix = Mathf.MoveTowards(exitMix, 0f, 1.45f * dt);
+            else
+            {
+                startMix = Mathf.MoveTowards(startMix, 1f, 1.2f * dt);
+                float fade = Mathf.Max(.05f, crossfadeTime) * (fighting ? 1f : 1.45f);
+                fightMix = Mathf.MoveTowards(fightMix, fighting ? 1f : 0f, dt / fade);
+            }
+            float gain = startMix * exitMix * musicGain;
             bed.volume = gain * Mathf.Lerp(.83f, .45f, fightMix);
             strings.volume = gain * .90f * fightMix;
             machinery.volume = gain * .67f * fightMix;
-            air.volume = ambienceGain * startMix * Mathf.Lerp(1f, .60f, fightMix);
+            air.volume = ambienceGain * startMix * exitMix * Mathf.Lerp(1f, .60f, fightMix);
         }
 
         private void Play(AudioClip clip, Vector3 position, float gain, float minPitch, float maxPitch)
         {
-            if (!started || paused || clip == null)
+            if (!started || paused || fadingOut || clip == null)
                 return;
             int index = 0;
             for (int i = 0; i < voices.Length; i++)

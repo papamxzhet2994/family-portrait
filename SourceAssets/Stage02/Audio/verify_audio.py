@@ -28,7 +28,11 @@ for wav in sorted(assets.glob('*.wav')):
     ids.add(guid)
     outcomes.append((wav.stem,round(frames/rate,3),round(20*np.log10(peak),1),round(20*np.log10(rms),1)))
 prefab=(assets/'Stage02Audio.prefab').read_text()
-audio=collections.Counter(re.findall(r'fileID: 8300000, guid: ([a-f0-9]{32})',prefab))
+menu_contact=(assets.parent/'SFX/Menu contact.wav.meta').read_text()
+ui_guid=re.search(r'^guid: ([a-f0-9]{32})$',menu_contact,re.M)[1]
+assert re.search(r'^  uiContact: .*guid: '+ui_guid,prefab,re.M)
+gameplay_cues=re.sub(r'^  uiContact: .*$', '', prefab, flags=re.M)
+audio=collections.Counter(re.findall(r'fileID: 8300000, guid: ([a-f0-9]{32})',gameplay_cues))
 assert set(audio)==ids and all(n==1 for n in audio.values())
 mixer=(assets.parent/'Mixers/Apartment.mixer').read_text()
 for i in re.findall(r'fileID: (-?[0-9]+), guid: a8ea84508ee3bbe49abae169396d2856',prefab):

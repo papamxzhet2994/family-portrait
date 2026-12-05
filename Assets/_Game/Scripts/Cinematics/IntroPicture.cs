@@ -48,7 +48,7 @@ namespace FamilyPortrait.Cinematics
                 Mathf.Max(.1f, portraitAspect)) * Mathf.Rad2Deg : lens;
             view.orthographic = false;
             Vector3 bend = shot.PathBend * (4f * t * (1f - t));
-            Vector3 position = Vector3.Lerp(start.position, end.position, t) + bend;
+            Vector3 position = Vector3.Lerp(start.position, end.position, t) + (shot.Gameplay ? Vector3.zero : bend);
             Quaternion rotation = Quaternion.Slerp(start.rotation, end.rotation, t);
             if (shot.Gameplay && Application.isPlaying && sequence.Destination != null)
             {

@@ -1,0 +1,5 @@
+{
+    "name": "FamilyPortrait.PlayModeTests",
+    "references": ["Unity.InputSystem", "UnityEngine.UI", "FamilyPortrait.FloorGeneration"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

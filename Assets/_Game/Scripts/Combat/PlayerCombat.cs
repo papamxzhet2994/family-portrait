@@ -21,15 +21,19 @@ namespace FamilyPortrait.Combat
         private GameplayHeroMotor motor;
         private InputAction fire;
         private StatModifiers permanent, temporary;
-        private Vector3 aim;
-        private bool hasAim, shotPending;
+        private Vector3 aim, stickAim;
+        private Vector2 lastPointer;
+        private bool hasAim, useStick, shotPending, waitingForFireRelease;
+        private float bufferedUntil = -1f;
         private float canFireAt, releaseAt, aimPoseUntil;
 
         public Health Health => health != null ? health : GetComponent<Health>();
         public PlayerStatValues Stats => temporary.Apply(permanent.Apply(stats != null ? stats.Values : PlayerStatValues.Defaults));
         public bool Overloaded { get; private set; }
+        public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
-        public bool IsAimingWeapon => CanControl && (shotPending || fire?.IsPressed() == true || Time.time < aimPoseUntil);
+        public bool IsAimingWeapon => CanControl &&
+            (shotPending || !waitingForFireRelease && fire?.IsPressed() == true || Time.time < aimPoseUntil);
         public string DebugText
         {
             get
@@ -81,11 +85,16 @@ namespace FamilyPortrait.Combat
         public void SetControlEnabled(bool value)
         {
             allowControl = value;
+            waitingForFireRelease = value && fire?.IsPressed() == true;
             if (!value)
-            {
-                shotPending = false;
-                aimPoseUntil = 0f;
-            }
+                CancelPendingShot();
+        }
+
+        internal void CancelPendingShot()
+        {
+            shotPending = false;
+            aimPoseUntil = 0f;
+            bufferedUntil = -1f;
         }
 
         public void ConfigureStage(ProjectilePool pool, Camera view)
@@ -126,7 +135,15 @@ namespace FamilyPortrait.Combat
             UpdateAim();
             if (projectilePool == null)
                 projectilePool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
-            if (projectilePool == null || shotPending || !fire.IsPressed())
+            bool held = fire.IsPressed();
+            if (waitingForFireRelease)
+            {
+                waitingForFireRelease = held;
+                return;
+            }
+            if (fire.WasPressedThisFrame())
+                bufferedUntil = Time.time + .12f;
+            if (projectilePool == null || shotPending || !held && Time.time > bufferedUntil)
                 return;
 
             float interval = 1f / Stats.FireRate;
@@ -138,6 +155,7 @@ namespace FamilyPortrait.Combat
 
             releaseAt = Mathf.Max(canFireAt, Time.time + breath);
             shotPending = true;
+            bufferedUntil = -1f;
             hero?.PlayImpulse();
         }
 
@@ -154,6 +172,7 @@ namespace FamilyPortrait.Combat
             Vector3 origin = transform.position + Vector3.up * 1.43f;
             if (hero != null && hero.TryGetSocket(HeroSocket.Mouth, out var mouth))
                 origin = mouth.position;
+            LastShotOrigin = origin;
 
             PlayerStatValues values = Stats;
             canFireAt = Time.time + 1f / values.FireRate;
@@ -177,19 +196,33 @@ namespace FamilyPortrait.Combat
             if (aimCamera == null)
                 return;
 
-            Vector2 stick = Gamepad.current != null ? Gamepad.current.rightStick.ReadValue() : Vector2.zero;
-            if (stick.sqrMagnitude > .095f)
+            Mouse mouse = Mouse.current;
+            Vector2 pointer = mouse != null ? mouse.position.ReadValue() : lastPointer;
+            Gamepad pad = fire.activeControl?.device as Gamepad ?? Gamepad.current;
+            Vector2 stick = pad != null ? pad.rightStick.ReadValue() : Vector2.zero;
+            if (pad == null || mouse != null &&
+                ((pointer - lastPointer).sqrMagnitude >= 1f || mouse.leftButton.wasPressedThisFrame))
+                useStick = false;
+            else if (stick.sqrMagnitude > .095f || fire.activeControl?.device is Gamepad)
+                useStick = true;
+            lastPointer = pointer;
+
+            if (useStick)
             {
-                Vector3 right = Vector3.ProjectOnPlane(aimCamera.transform.right, Vector3.up).normalized;
-                aim = (right * stick.x + Vector3.Cross(right, Vector3.up) * stick.y).normalized;
+                if (stick.sqrMagnitude > .095f)
+                {
+                    Vector3 right = Vector3.ProjectOnPlane(aimCamera.transform.right, Vector3.up).normalized;
+                    stickAim = (right * stick.x + Vector3.Cross(right, Vector3.up) * stick.y).normalized;
+                }
+                aim = stickAim;
                 hasAim = aim.sqrMagnitude > .5f;
                 return;
             }
 
-            if (Mouse.current == null)
+            if (mouse == null)
                 return;
             var plane = new Plane(Vector3.up, transform.position + Vector3.up * .32f);
-            Ray ray = aimCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+            Ray ray = aimCamera.ScreenPointToRay(pointer);
             if (!plane.Raycast(ray, out float distance))
                 return;
             Vector3 projected = ray.GetPoint(distance) - transform.position;

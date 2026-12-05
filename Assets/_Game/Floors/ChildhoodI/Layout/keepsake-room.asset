@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78f3629204f941f4915ef3a0e5569001, type: 3}
+  m_Name: keepsake-room
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.RoomTemplate
+  identifier: keepsake-room
+  title: "\u0428\u043A\u0430\u0444\u0447\u0438\u043A \u0441 \u043B\u0438\u0447\u043D\u044B\u043C\u0438
+    \u0432\u0435\u0449\u0430\u043C\u0438"
+  environment: {fileID: 6300133822351425038, guid: 6831027d891f19c47933956dc996e2b1, type: 3}
+  roomKinds: 4
+  supportedExits: 15
+  roomSize: {x: 16, y: 12}
+  footprint: {x: 1, y: 1}
+  difficulty: 1
+  weight: 10
+  entryPoints:
+  - {x: 0, y: 0.03, z: 4.65}
+  - {x: 6.65, y: 0.03, z: 0}
+  - {x: 0, y: 0.03, z: -4.65}
+  - {x: -6.65, y: 0.03, z: 0}
+  enemySpawns: []
+  rewardPoint: {x: 0, y: 0, z: 0}
+  fillColor: {r: 0.8392157, g: 0.8117647, b: 0.6745098, a: 1}

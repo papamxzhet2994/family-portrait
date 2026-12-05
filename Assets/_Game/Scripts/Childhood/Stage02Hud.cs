@@ -1,6 +1,9 @@
+using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace FamilyPortrait.Childhood
 {
@@ -11,6 +14,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private Texture2D photograph;
         [SerializeField] private bool debugView;
         [SerializeField] private Stage02HudView viewPrefab;
+        [SerializeField] private AudioPreferences preferences;
 
         private Stage02HudView view;
         private Health health;
@@ -19,15 +23,25 @@ namespace FamilyPortrait.Childhood
         private Stage02Room previousRoom;
         private int previousEnemyCount = -1;
         private Color pulseColor;
+        private bool cardVisible;
+        private FloorMapGraphic map;
+        private Text seedLabel;
 
         private void Awake()
         {
             view = Instantiate(viewPrefab, transform, false);
             pulseColor = view.pulseAccent.color;
             view.photograph.texture = photograph;
-            view.resume.onClick.AddListener(() => run.SetPaused(false));
-            view.retry.onClick.AddListener(run.Restart);
-            view.menu.onClick.AddListener(run.ReturnToMenu);
+            if (run.Floor != null)
+                AddFloorDisplay();
+            view.resume.onClick.AddListener(() => Act(() => run.SetPaused(false)));
+            view.retry.onClick.AddListener(() => Act(run.Restart));
+            view.menu.onClick.AddListener(() => Act(run.ReturnToMenu));
+            if (view.settings != null && view.openSettings != null && preferences != null)
+            {
+                view.openSettings.onClick.AddListener(() => Act(OpenSettings));
+                view.settings.Back.onClick.AddListener(() => Act(() => CloseSettings()));
+            }
         }
 
         private void OnEnable()
@@ -43,6 +57,7 @@ namespace FamilyPortrait.Childhood
         {
             if (health != null)
                 health.Changed -= DrawVitals;
+            CloseSettings();
         }
 
         public void Announce(string title, string body, float seconds)
@@ -61,16 +76,29 @@ namespace FamilyPortrait.Childhood
 
             bool covered = run.Paused || run.Dead;
             view.gameplay.SetActive(!covered);
-            view.overlay.gameObject.SetActive(covered);
             if (covered)
             {
+                view.overlay.gameObject.SetActive(true);
                 DrawOverlay();
                 return;
             }
 
+            if (view.overlay.gameObject.activeSelf)
+            {
+                view.overlay.gameObject.SetActive(false);
+                EventSystem.current?.SetSelectedGameObject(null);
+                cardVisible = false;
+            }
+            if (map != null && (Keyboard.current?.tabKey.wasPressedThisFrame == true ||
+                Gamepad.current?.selectButton.wasPressedThisFrame == true))
+                map.ToggleSize();
+
             view.itemSlot.SetActive(run.Player.Overloaded);
             view.pulseAccent.color = health.Invulnerable ? Color.Lerp(pulseColor, Color.white, .45f) : pulseColor;
-            view.pickupPrompt.SetActive(run.CanTakeItem);
+            bool canTake = run.CanTakeItem;
+            view.pickupPrompt.SetActive(canTake);
+            if (canTake && view.pickupKey != null)
+                view.pickupKey.text = run.UsingGamepad ? "A / ×" : "E";
             DrawRoom();
             DrawNotice();
             DrawDebug();
@@ -126,11 +154,76 @@ namespace FamilyPortrait.Childhood
         private void DrawOverlay()
         {
             view.overlay.alpha = run.Dead ? run.DeathFade : 1f;
-            view.overlayCard.SetActive(run.Paused || run.ShowDeath);
+            bool showCard = (run.Paused || run.ShowDeath) &&
+                (view.settings == null || !view.settings.gameObject.activeSelf);
+            view.overlayCard.SetActive(showCard);
+            if (cardVisible == showCard)
+                return;
+            cardVisible = showCard;
+            if (!showCard)
+                return;
+
             view.overlayTitle.text = run.Dead ? "ГОЛОС СТИХ" : "ПАУЗА";
             view.photograph.transform.parent.gameObject.SetActive(run.Dead && photograph != null);
             view.resume.gameObject.SetActive(!run.Dead);
-            view.retryLabel.text = run.Dead ? "Начать заново  [Enter]" : "Начать заново";
+            if (view.openSettings != null)
+                view.openSettings.gameObject.SetActive(!run.Dead && preferences != null);
+            if (seedLabel != null)
+                seedLabel.gameObject.SetActive(!run.Dead);
+            view.retryLabel.text = "Начать заново";
+            EventSystem.current?.SetSelectedGameObject(run.Dead ? view.retry.gameObject : view.resume.gameObject);
+        }
+
+        private void AddFloorDisplay()
+        {
+            var roomTab = (RectTransform)view.roomName.transform.parent;
+            roomTab.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 236f);
+            view.roomName.resizeTextForBestFit = true;
+            view.roomName.resizeTextMinSize = 12;
+            view.roomName.resizeTextMaxSize = view.roomName.fontSize;
+
+            map = new GameObject("Floor map", typeof(RectTransform), typeof(CanvasRenderer))
+                .AddComponent<FloorMapGraphic>();
+            map.transform.SetParent(view.gameplay.transform, false);
+            map.Bind(run.Floor, view.roomName.font);
+
+            seedLabel = new GameObject("Run seed", typeof(RectTransform), typeof(LayoutElement)).AddComponent<Text>();
+            seedLabel.transform.SetParent(view.overlayCard.transform, false);
+            seedLabel.transform.SetSiblingIndex(3);
+            seedLabel.font = view.overlayTitle.font;
+            seedLabel.fontSize = 14;
+            seedLabel.color = new Color(.8f, .71f, .58f);
+            seedLabel.alignment = TextAnchor.MiddleCenter;
+            seedLabel.raycastTarget = false;
+            seedLabel.GetComponent<LayoutElement>().preferredHeight = 24f;
+            seedLabel.text = $"Seed {run.Floor.Layout.Seed}";
+        }
+
+        private void OpenSettings()
+        {
+            if (!run.Paused)
+                return;
+            view.overlayCard.SetActive(false);
+            cardVisible = false;
+            view.settings.Open(preferences);
+        }
+
+        public bool CloseSettings()
+        {
+            if (view == null || view.settings == null || !view.settings.Close())
+                return false;
+            if (isActiveAndEnabled && run.Paused)
+            {
+                DrawOverlay();
+                EventSystem.current?.SetSelectedGameObject(view.openSettings.gameObject);
+            }
+            return true;
+        }
+
+        private static void Act(System.Action action)
+        {
+            Stage02Audio.Active?.PlayUi();
+            action();
         }
     }
 }

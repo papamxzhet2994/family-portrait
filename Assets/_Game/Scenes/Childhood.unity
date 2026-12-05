@@ -5183,7 +5183,7 @@ GameObject:
   - component: {fileID: 390172649}
   - component: {fileID: 390172648}
   m_Layer: 0
-  m_Name: Folded wool blanket
+  m_Name: Wool blanket over mattress edge
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -5197,8 +5197,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 390172646}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0.05233596, z: 0, w: 0.9986295}
-  m_LocalPosition: {x: 11.28, y: 0.423, z: -1.7}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 11, y: 0.427, z: -0.8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -14715,8 +14715,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1213799770}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 12.61, y: 1.6, z: -0.3}
+  m_LocalRotation: {x: 0.18877557, y: -0.72592264, z: 0.21967551, w: 0.6238131}
+  m_LocalPosition: {x: 12.62, y: 1.91, z: -0.62}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -14731,12 +14731,12 @@ Light:
   m_GameObject: {fileID: 1213799770}
   m_Enabled: 1
   serializedVersion: 12
-  m_Type: 2
-  m_Color: {r: 0.56078434, g: 0.6862745, b: 0.80784315, a: 1}
-  m_Intensity: 0.93
-  m_Range: 4.25
-  m_SpotAngle: 30
-  m_InnerSpotAngle: 21.80208
+  m_Type: 0
+  m_Color: {r: 0.68235296, g: 0.78039217, b: 0.8784314, a: 1}
+  m_Intensity: 1.48
+  m_Range: 4
+  m_SpotAngle: 92
+  m_InnerSpotAngle: 57
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -21675,8 +21675,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 2
-  m_Color: {r: 0.7490196, g: 0.76862746, b: 0.70980394, a: 1}
-  m_Intensity: 0.8
+  m_Color: {r: 0.7882353, g: 0.7137255, b: 0.6392157, a: 1}
+  m_Intensity: 0.61
   m_Range: 3.1
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -22771,7 +22771,7 @@ MonoBehaviour:
   m_ScrollWheelAction: {fileID: 1257491457}
   m_TrackedDevicePositionAction: {fileID: 210908459}
   m_TrackedDeviceOrientationAction: {fileID: 903219904}
-  m_DeselectOnBackgroundClick: 1
+  m_DeselectOnBackgroundClick: 0
   m_PointerBehavior: 0
   m_CursorLockBehavior: 0
   m_ScrollDeltaPerTick: 6
@@ -23288,6 +23288,7 @@ GameObject:
   m_Component:
   - component: {fileID: 980000004}
   - component: {fileID: 980000002}
+  - component: {fileID: 980000005}
   m_Layer: 0
   m_Name: First playable rooms
   m_TagString: Untagged
@@ -23349,6 +23350,26 @@ MonoBehaviour:
   projectiles: {fileID: 980000022}
   musicDelay: 0.9
   deathDelay: 1.05
+  floor: {fileID: 980000005}
+--- !u!114 &980000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 980000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1dec10dc97384bf287eb41119888180e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Floors.FloorSession
+  configuration: {fileID: 11400000, guid: d19f3b66cf958c5468d9e78621183825, type: 2}
+  bedroom: {fileID: 744674591}
+  bedroomExit: {fileID: 1878801142}
+  enemyPrefabs:
+  - {fileID: 114001, guid: 19465c54d6a2deee48d763b613b5aa70, type: 3}
+  - {fileID: 114001, guid: ec93915ca0f80d26a8407e519cbbce6a, type: 3}
+  - {fileID: 114001, guid: c1c84263ebbf037b969ea835fa02493d, type: 3}
 --- !u!1 &980000010
 GameObject:
   m_ObjectHideFlags: 0
@@ -23394,7 +23415,8 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Childhood.Stage02Hud
   run: {fileID: 980000002}
-  photograph: {fileID: 2800000, guid: 4b2468ea837e92e4b8b850521cd6aced, type: 3}
+  photograph: {fileID: 2800000, guid: c08178ccbc814dadb8c17aaaf153b440, type: 3}
+  preferences: {fileID: 225105145}
   debugView: 0
   viewPrefab: {fileID: 7155069293288768073, guid: ebfd313e78f8bc24c934c4bbe81b1b63, type: 3}
 --- !u!1 &980000020

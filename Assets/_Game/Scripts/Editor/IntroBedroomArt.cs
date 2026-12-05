@@ -9,6 +9,7 @@ namespace FamilyPortrait.Editor
     internal static class IntroBedroomArt
     {
         private const string Finish = "Bedroom · interior finish";
+        private const string ThrowName = "Wool blanket over mattress edge";
         private const float InsideWest = 8.385f;
         private const float InsideEast = 12.865f;
         private const float InsideSouth = -2.255f;
@@ -18,7 +19,10 @@ namespace FamilyPortrait.Editor
         public static void Apply(Transform bedroom)
         {
             if (bedroom.Find(Finish) != null)
+            {
+                RefineSharedRoom(bedroom);
                 return;
+            }
 
             var surfaces = new Surfaces();
             PaintShell(bedroom, surfaces);
@@ -40,7 +44,26 @@ namespace FamilyPortrait.Editor
             Pinboard(south, surfaces);
             DeskDetails(finish, surfaces);
             BedsideRadio(finish, surfaces);
-            FoldedBlanket(finish, surfaces);
+            Transform fabric = Model(finish, ThrowName, IntroArtAssets.Mesh("Bedroom blanket folds", BlanketMesh),
+                surfaces.Blanket, Vector3.zero, Vector3.one);
+            PositionBlanket(fabric);
+        }
+
+        private static void RefineSharedRoom(Transform bedroom)
+        {
+            Transform fabric = bedroom.Find(Finish + "/Folded wool blanket");
+            if (fabric == null)
+                return;
+
+            // Replace the folds in place and preserve the existing mesh reference.
+            Mesh asset = fabric.GetComponent<MeshFilter>().sharedMesh;
+            Mesh folds = BlanketMesh();
+            folds.name = asset.name;
+            EditorUtility.CopySerialized(folds, asset);
+            Object.DestroyImmediate(folds);
+            EditorUtility.SetDirty(asset);
+            PositionBlanket(fabric);
+            TuneLights(bedroom);
         }
 
         private static void PaintShell(Transform room, Surfaces surfaces)
@@ -145,46 +168,50 @@ namespace FamilyPortrait.Editor
                 new Vector3(.038f, .009f, .044f));
         }
 
-        private static void FoldedBlanket(Transform finish, Surfaces surfaces)
+        private static Mesh BlanketMesh()
         {
-            Mesh blanket = IntroArtAssets.Mesh("Bedroom blanket folds", () =>
+            const int width = 8;
+            const int depth = 11;
+            var vertices = new Vector3[(width + 1) * (depth + 1)];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[width * depth * 6];
+            int triangle = 0;
+            for (int z = 0; z <= depth; z++)
+            for (int x = 0; x <= width; x++)
             {
-                const int width = 8;
-                const int depth = 4;
-                var vertices = new Vector3[(width + 1) * (depth + 1)];
-                var uv = new Vector2[vertices.Length];
-                var triangles = new int[width * depth * 6];
-                int triangle = 0;
-                for (int z = 0; z <= depth; z++)
-                for (int x = 0; x <= width; x++)
-                {
-                    int i = z * (width + 1) + x;
-                    float u = x / (float)width;
-                    float v = z / (float)depth;
-                    float fold = .011f * Mathf.Sin(u * 15f + v * 3f) + .008f * Mathf.Sin(v * 12f);
-                    vertices[i] = new Vector3((u - .5f) * .63f, fold + .029f,
-                        (v - .5f) * .46f + .014f * Mathf.Sin(u * 11f));
-                    uv[i] = new Vector2(u, v);
-                    if (z == depth || x == width)
-                        continue;
+                int i = z * (width + 1) + x;
+                float u = x / (float)width;
+                float v = z / (float)depth;
+                float flat = Mathf.Min(v / .80f, 1f);
+                float overhang = Mathf.InverseLerp(.80f, 1f, v);
+                float ripple = Mathf.Sin(u * 17f + v * 1.8f);
+                float height = .030f + .010f * ripple + .005f * Mathf.Sin(v * 22f + u * 4f);
+                vertices[i] = new Vector3((u - .5f) * Mathf.Lerp(.47f, .33f, flat) - flat * .11f,
+                    height - overhang * (.140f + .019f * Mathf.Sin(u * 8f)),
+                    -.54f + .601f * flat + .045f * Mathf.Sin(overhang * Mathf.PI * .5f) + .009f * ripple);
+                uv[i] = new Vector2(u, v * 1.6f);
+                if (z == depth || x == width)
+                    continue;
 
-                    int next = i + width + 1;
-                    triangles[triangle++] = i;
-                    triangles[triangle++] = next;
-                    triangles[triangle++] = i + 1;
-                    triangles[triangle++] = i + 1;
-                    triangles[triangle++] = next;
-                    triangles[triangle++] = next + 1;
-                }
+                int next = i + width + 1;
+                triangles[triangle++] = i;
+                triangles[triangle++] = next;
+                triangles[triangle++] = i + 1;
+                triangles[triangle++] = i + 1;
+                triangles[triangle++] = next;
+                triangles[triangle++] = next + 1;
+            }
 
-                var mesh = new Mesh { vertices = vertices, uv = uv, triangles = triangles };
-                mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
-                return mesh;
-            });
-            Transform fabric = Model(finish, "Folded wool blanket", blanket, surfaces.Blanket,
-                new Vector3(11.28f, .423f, -1.70f), Vector3.one);
-            fabric.localRotation = Quaternion.Euler(0, -6f, 0);
+            var mesh = new Mesh { vertices = vertices, uv = uv, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void PositionBlanket(Transform fabric)
+        {
+            fabric.name = ThrowName;
+            fabric.SetLocalPositionAndRotation(new Vector3(11.00f, .427f, -.80f), Quaternion.identity);
         }
 
         private static void OrientMonitor(Transform bedroom)
@@ -197,8 +224,16 @@ namespace FamilyPortrait.Editor
         private static void TuneLights(Transform bedroom)
         {
             Spot("Desk lamp · tungsten", 1.42f, "#F5C793");
-            Spot("Window · washed evening blue", .93f, "#8FAFCE");
-            Spot("Bed bounce", .80f, "#BFC4B5");
+            Light window = bedroom.Find("Window · washed evening blue").GetComponent<Light>();
+            window.type = LightType.Spot;
+            window.transform.localPosition = new Vector3(12.62f, 1.91f, -.62f);
+            window.transform.localRotation = Quaternion.LookRotation(new Vector3(-1.38f, -.93f, -.21f));
+            window.spotAngle = 92f;
+            window.innerSpotAngle = 57f;
+            window.color = PrototypeArt.Hex("#AEC7E0");
+            window.intensity = 1.48f;
+            window.range = 4.0f;
+            Spot("Bed bounce", .61f, "#C9B6A3");
 
             void Spot(string name, float intensity, string color)
             {

@@ -1,0 +1,69 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Audio;
+using UnityEngine.Timeline;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class PolishAssetTests
+    {
+        private const string Root = "Assets/_Game/";
+
+        [Test]
+        public void IntroV4HasContinuousShotsAndVoicedSubtitles()
+        {
+            var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(Root + "Cinematics/Intro/Opening.playable");
+            Assert.That(timeline, Is.Not.Null);
+            Assert.That(timeline.duration, Is.EqualTo(100.20d).Within(.01d));
+            TrackAsset[] tracks = timeline.GetOutputTracks().ToArray();
+            var shots = tracks.Single(track => track.GetType().Name == "IntroShotTrack")
+                .GetClips().OrderBy(clip => clip.start).ToArray();
+            var lines = tracks.Single(track => track.GetType().Name == "IntroDialogueTrack")
+                .GetClips().OrderBy(clip => clip.start).ToArray();
+
+            double cut = 0d;
+            foreach (var shot in shots)
+            {
+                Assert.That(shot.start, Is.EqualTo(cut).Within(.002d), shot.displayName);
+                cut = shot.end;
+            }
+            Assert.That(cut, Is.EqualTo(timeline.duration).Within(.002d));
+            Assert.That(lines, Has.Length.EqualTo(21));
+            foreach (var line in lines)
+            {
+                var data = new SerializedObject(line.asset);
+                var clip = data.FindProperty("voice").objectReferenceValue as AudioClip;
+                Assert.That(clip, Is.Not.Null, line.displayName);
+                Assert.That(clip.length, Is.LessThanOrEqualTo(line.duration + .01d));
+                Assert.That(data.FindProperty("russian").stringValue, Is.Not.Empty);
+            }
+        }
+
+        [Test]
+        public void WindowsRouteAndPauseSoundAreWired()
+        {
+            string[] scenes = EditorBuildSettings.globalScenes.Where(scene => scene.enabled)
+                .Select(scene => scene.path).ToArray();
+            Assert.That(scenes.Take(3), Is.EqualTo(new[]
+            {
+                Root + "Scenes/MainMenu.unity", Root + "Scenes/Intro.unity", Root + "Scenes/Childhood.unity"
+            }));
+            const string gallery = Root + "Scenes/Development/EnvironmentAssetShowcase.unity";
+            Assert.That(AssetDatabase.LoadAssetAtPath<SceneAsset>(gallery), Is.Not.Null);
+            Assert.That(scenes, Does.Not.Contain(gallery));
+            Assert.That(scenes, Does.Not.Contain(Root + "Scenes/Development/ChildhoodFloorPreview.unity"));
+
+            var audio = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Audio/Stage02/Stage02Audio.prefab");
+            var provider = audio.GetComponents<Component>().Single(component => component.GetType().Name == "Stage02Audio");
+            var fields = new SerializedObject(provider);
+            var output = fields.FindProperty("uiOutput").objectReferenceValue as AudioMixerGroup;
+            Assert.That(output, Is.Not.Null);
+            Assert.That(output.name, Is.EqualTo("UI"));
+            Assert.That(output.audioMixer.GetFloat("UiVolume", out _), Is.True);
+            Assert.That(fields.FindProperty("uiContact").objectReferenceValue, Is.InstanceOf<AudioClip>());
+        }
+    }
+}

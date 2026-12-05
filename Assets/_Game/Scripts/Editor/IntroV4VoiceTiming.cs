@@ -123,6 +123,9 @@ namespace FamilyPortrait.Editor
             pulseData.ApplyModifiedPropertiesWithoutUndo();
 
             timeline.fixedDuration = Duration;
+            IntroV4BedroomMotion.Apply(timeline, director);
+            IntroV4BedroomCamera.Apply(timeline, director);
+            IntroV4ActingPass.Apply(timeline, director);
             EditorUtility.SetDirty(timeline);
             if (!EditorSceneManager.SaveScene(scene))
                 throw new InvalidOperationException("Could not save the scene with the revised dialogue.");

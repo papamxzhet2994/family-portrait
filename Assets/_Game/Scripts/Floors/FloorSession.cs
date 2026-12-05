@@ -1,0 +1,273 @@
+using System;
+using System.Collections.Generic;
+using FamilyPortrait.Characters;
+using FamilyPortrait.Childhood;
+using FamilyPortrait.Combat;
+using FamilyPortrait.Enemies;
+using FamilyPortrait.Environment;
+using UnityEngine;
+
+namespace FamilyPortrait.Floors
+{
+    [DisallowMultipleComponent]
+    public sealed class FloorSession : MonoBehaviour
+    {
+        public enum Visit { Unvisited, Visited, Active, Cleared }
+
+        private sealed class RoomInstance
+        {
+            public GameObject Root;
+            public Stage02Room Combat;
+            public BrokenMicrophone Reward;
+            public readonly RoomOpening[] Openings = new RoomOpening[4];
+            public Visit State;
+        }
+
+        [SerializeField] private FloorConfiguration configuration;
+        [SerializeField] private GameObject bedroom;
+        [SerializeField] private Transform bedroomExit;
+        [SerializeField] private Stage02Enemy[] enemyPrefabs;
+
+        private static readonly Vector2 CellSpacing = new(18f, 14f);
+        private const float EntryCooldown = .24f;
+        private const float PreviousRoomHold = .86f;
+
+        private RoomInstance[] instances;
+        private RoomInstance retiring;
+        private Stage02Run run;
+        private GameplayHeroMotor motor;
+        private ProjectilePool shots;
+        private BrokenMicrophone rewardSource;
+        private BreakableTarget crateSource;
+        private Vector3 origin;
+        private float leaveAt, enterAfter;
+
+        public FloorLayout Layout { get; private set; }
+        public FloorRoom Current { get; private set; }
+        public BrokenMicrophone CurrentReward => Current == null ? null : instances[Current.Id]?.Reward;
+        public event Action Changed;
+
+        public Visit Status(FloorRoom room) => instances[room.Id]?.State ?? Visit.Unvisited;
+
+        public bool IsVisible(FloorRoom room)
+        {
+            if (room.Kind == RoomKind.Secret)
+                return false;
+            if (Status(room) != Visit.Unvisited)
+                return true;
+            for (int i = 0; i < 4; i++)
+                if (Layout.TryGetNeighbor(room, FloorGrid.Direction(i), out var adjacent) &&
+                    Status(adjacent) != Visit.Unvisited)
+                    return true;
+            return false;
+        }
+
+        internal bool Begin(Stage02Run owner, Stage02Room start, GameplayHeroMotor hero,
+            ProjectilePool pool, BrokenMicrophone reward, GameObject extension)
+        {
+            if (configuration == null || bedroom == null || bedroomExit == null ||
+                enemyPrefabs == null || enemyPrefabs.Length == 0 || hero == null)
+                return false;
+
+            int seed = FloorGenerator.NewSeed();
+#if UNITY_EDITOR
+            if (UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
+            {
+                seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);
+                UnityEditor.SessionState.EraseBool("FamilyPortrait.FloorPreview.HasSeed");
+            }
+#endif
+            try
+            {
+                Layout = FloorGenerator.Generate(configuration, seed);
+            }
+            catch (FloorGenerationException exception)
+            {
+                Debug.LogError(exception.Message, this);
+                return false;
+            }
+
+            run = owner;
+            motor = hero;
+            shots = pool;
+            rewardSource = reward;
+            if (extension.transform.Find("Tutorial") is Transform tutorial)
+            {
+                tutorial.SetParent(bedroom.transform, true);
+                tutorial.gameObject.SetActive(true);
+                crateSource = tutorial.GetComponentInChildren<BreakableTarget>(true);
+            }
+
+            origin = start.transform.position + Vector3.right * 5.5f;
+            origin.y = 0f;
+            instances = new RoomInstance[Layout.Rooms.Count];
+            Current = Layout.Rooms[0];
+            instances[Current.Id] = new RoomInstance { Root = bedroom, Combat = start, State = Visit.Visited };
+            if (Layout.UsedFallback)
+                Debug.LogWarning($"CHILDHOOD I: reserve layout for seed {Layout.Seed}.", this);
+            return true;
+        }
+
+        internal void Tick()
+        {
+            if (retiring != null && Time.time >= leaveAt)
+            {
+                retiring.Root.SetActive(false);
+                retiring = null;
+            }
+
+            RoomInstance current = instances[Current.Id];
+            if (current.State == Visit.Active || Time.time < enterAfter)
+                return;
+
+            Vector3 position = motor.transform.position;
+            for (int i = 0; i < 4; i++)
+            {
+                RoomExits side = FloorGrid.Direction(i);
+                if (!Layout.TryGetNeighbor(Current, side, out var neighbor) || neighbor.Kind == RoomKind.Secret)
+                    continue;
+
+                bool reached;
+                if (Current.Kind == RoomKind.Start)
+                {
+                    Vector3 local = position - bedroomExit.position;
+                    reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
+                }
+                else
+                {
+                    RoomOpening opening = current.Openings[i];
+                    Transform gate = opening.transform;
+                    Vector3 local = gate.InverseTransformPoint(position);
+                    reached = opening.Door.Passable && local.z >= -.59f && Mathf.Abs(local.x) < .57f;
+                }
+                if (!reached)
+                    continue;
+                Enter(neighbor, side);
+                return;
+            }
+        }
+
+        internal void Cleared(Stage02Room room)
+        {
+            if (Current == null)
+                return;
+            RoomInstance active = instances[Current.Id];
+            if (room != active.Combat || active.State != Visit.Active)
+                return;
+            active.State = Visit.Cleared;
+            Changed?.Invoke();
+        }
+
+        private void Enter(FloorRoom destination, RoomExits heading)
+        {
+            RoomInstance next = instances[destination.Id] ?? CreateRoom(destination);
+            RoomInstance previous = instances[Current.Id];
+            if (retiring != null && retiring != next)
+                retiring.Root.SetActive(false);
+            retiring = previous;
+            leaveAt = Time.time + PreviousRoomHold;
+            enterAfter = Time.time + EntryCooldown;
+
+            Current = destination;
+            int sideIndex = IndexOf(FloorGrid.Opposite(heading));
+            Vector3 anchor = destination.Kind == RoomKind.Start ? next.Combat.transform.position : next.Root.transform.position;
+            anchor.y = 0f;
+            Vector2Int side = FloorGrid.Offset(heading);
+            Vector3 position = anchor + destination.Template.EntryPoints[sideIndex];
+            run.Player.CancelPendingShot();
+            shots?.Clear();
+            next.Root.SetActive(true);
+            motor.PlaceInRoom(position, Quaternion.LookRotation(new Vector3(side.x, 0f, side.y)));
+            run.EnterRoom(next.Combat);
+            if (next.State == Visit.Unvisited)
+                next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active : Visit.Visited;
+            Changed?.Invoke();
+        }
+
+        private RoomInstance CreateRoom(FloorRoom room)
+        {
+            var result = new RoomInstance();
+            var root = new GameObject($"{room.Id:00} · {room.Template.Title}");
+            root.SetActive(false);
+            root.transform.SetParent(transform, false);
+            root.transform.position = origin + new Vector3(room.Cell.x * CellSpacing.x, 0f, room.Cell.y * CellSpacing.y);
+            result.Root = root;
+            var environment = Instantiate(room.Template.Environment, root.transform);
+            var dressing = environment.GetComponentInChildren<RoomDressing>(true);
+            if (dressing != null)
+                dressing.Apply(room.ContentSeed);
+            var activeDoors = new List<RoomDoor>(4);
+            foreach (RoomOpening opening in environment.GetComponentsInChildren<RoomOpening>(true))
+            {
+                if (!Enum.TryParse(opening.name, out RoomExits direction))
+                    continue;
+                result.Openings[IndexOf(direction)] = opening;
+                bool visibleDoor = Layout.TryGetNeighbor(room, direction, out var neighbor) &&
+                    neighbor.Kind != RoomKind.Secret;
+                opening.SetDoorEnabled(visibleDoor);
+                if (!visibleDoor)
+                    continue;
+                opening.Door.SetState(DoorState.Open, false);
+                activeDoors.Add(opening.Door);
+            }
+
+            var fill = new GameObject("Room fill").AddComponent<Light>();
+            fill.transform.SetParent(root.transform, false);
+            fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);
+            fill.type = LightType.Point;
+            fill.range = 15f;
+            fill.intensity = dressing != null ? 8.25f * dressing.Fill : 6.4f;
+            fill.color = room.Template.FillColor;
+            fill.shadows = LightShadows.None;
+
+            Stage02Enemy[] enemies = SpawnEnemies(room, root.transform);
+            if (room.Kind == RoomKind.Treasure && rewardSource != null)
+            {
+                result.Reward = Instantiate(rewardSource, root.transform);
+                result.Reward.transform.localPosition = room.Template.RewardPoint;
+                result.Reward.gameObject.SetActive(true);
+            }
+            if (crateSource != null && room.Template.Identifier.StartsWith("storage-", StringComparison.Ordinal))
+            {
+                var crate = Instantiate(crateSource, root.transform);
+                crate.transform.localPosition = new Vector3(-.2f, 0f, -2.5f);
+                crate.gameObject.SetActive(true);
+            }
+
+            result.Combat = root.AddComponent<Stage02Room>();
+            result.Combat.ConfigureFloorRoom(room.Template.Title, room.Template.RoomSize, activeDoors.ToArray(), enemies);
+            result.Combat.Cleared += run.OnFloorRoomCleared;
+            instances[room.Id] = result;
+            return result;
+        }
+
+        private Stage02Enemy[] SpawnEnemies(FloorRoom room, Transform parent)
+        {
+            if (room.Kind != RoomKind.Combat)
+                return Array.Empty<Stage02Enemy>();
+            var spawns = room.Template.EnemySpawns;
+            uint seed = unchecked((uint)room.ContentSeed);
+            int count = Mathf.Min(room.Depth <= 2 ? 1 : 2, spawns.Length);
+            var result = new Stage02Enemy[count];
+            int spawnStart = (int)(seed % (uint)spawns.Length);
+            int enemyStart = room.Depth == 1 ? 0 : (int)(seed % (uint)enemyPrefabs.Length);
+            for (int i = 0; i < result.Length; i++)
+            {
+                var enemy = Instantiate(enemyPrefabs[(enemyStart + i) % enemyPrefabs.Length], parent);
+                enemy.transform.localPosition = spawns[(spawnStart + 2 * i) % spawns.Length];
+                enemy.SetProjectilePool(shots);
+                result[i] = enemy;
+            }
+            return result;
+        }
+
+        private static int IndexOf(RoomExits side) => side switch
+        {
+            RoomExits.North => 0,
+            RoomExits.East => 1,
+            RoomExits.South => 2,
+            RoomExits.West => 3,
+            _ => throw new ArgumentOutOfRangeException(nameof(side), side, "Expected a cardinal side.")
+        };
+    }
+}
