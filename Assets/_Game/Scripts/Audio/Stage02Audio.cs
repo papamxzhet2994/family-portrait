@@ -47,7 +47,7 @@ namespace FamilyPortrait.Audio
         private AudioSource[] voices;
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
-        private bool started, fighting, paused, fadingOut;
+        private bool started, fighting, paused, fadingOut, personalScore;
         private float fightMix, startMix, exitMix = 1f;
         private double firstBeat;
 
@@ -105,9 +105,12 @@ namespace FamilyPortrait.Audio
                 return;
             started = true;
             firstBeat = AudioSettings.dspTime + Mathf.Max(.12f, musicDelay);
-            Schedule(bed, safeMusic, firstBeat);
-            Schedule(strings, combatStrings, firstBeat);
-            Schedule(machinery, combatMachinery, firstBeat);
+            AudioClip calmMix = PersonalScore.Load(PersonalScore.Calm);
+            AudioClip combatMix = PersonalScore.Load(PersonalScore.Combat);
+            personalScore = calmMix != null && combatMix != null;
+            Schedule(bed, personalScore ? calmMix : safeMusic, firstBeat);
+            Schedule(strings, personalScore ? combatMix : combatStrings, firstBeat);
+            Schedule(machinery, personalScore ? null : combatMachinery, firstBeat);
             Schedule(air, bedroomAir, firstBeat);
         }
 
@@ -198,9 +201,19 @@ namespace FamilyPortrait.Audio
                 fightMix = Mathf.MoveTowards(fightMix, fighting ? 1f : 0f, dt / fade);
             }
             float gain = startMix * exitMix * musicGain;
-            bed.volume = gain * Mathf.Lerp(.83f, .45f, fightMix);
-            strings.volume = gain * .90f * fightMix;
-            machinery.volume = gain * .67f * fightMix;
+            if (personalScore)
+            {
+                // These are complete mixes, not stems. Keep their playheads running,
+                // but attenuate both in the short overlap to avoid a harmonic clash.
+                bed.volume = gain * .83f * (1f - Mathf.SmoothStep(0f, 1f, fightMix / .72f));
+                strings.volume = gain * .90f * Mathf.SmoothStep(0f, 1f, (fightMix - .28f) / .72f);
+            }
+            else
+            {
+                bed.volume = gain * Mathf.Lerp(.83f, .45f, fightMix);
+                strings.volume = gain * .90f * fightMix;
+                machinery.volume = gain * .67f * fightMix;
+            }
             air.volume = ambienceGain * startMix * exitMix * Mathf.Lerp(1f, .60f, fightMix);
         }
 

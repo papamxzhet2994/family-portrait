@@ -38,9 +38,23 @@ namespace FamilyPortrait.UI
             if (backgroundLoops != null)
             {
                 loopVolumes = new float[backgroundLoops.Length];
+                AudioClip personalMenu = Audio.PersonalScore.Load(Audio.PersonalScore.Menu);
                 for (int i = 0; i < backgroundLoops.Length; i++)
-                    if (backgroundLoops[i] != null)
-                        loopVolumes[i] = backgroundLoops[i].volume;
+                {
+                    AudioSource source = backgroundLoops[i];
+                    if (source == null)
+                        continue;
+                    if (personalMenu != null && source.outputAudioMixerGroup != null &&
+                        source.outputAudioMixerGroup.name == "Music")
+                    {
+                        source.Stop();
+                        source.clip = personalMenu;
+                        source.loop = true;
+                        source.Play();
+                        personalMenu = null;
+                    }
+                    loopVolumes[i] = source.volume;
+                }
             }
             master.SetValueWithoutNotify(settings.Master);
             music.SetValueWithoutNotify(settings.Music);

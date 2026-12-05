@@ -28,3 +28,7 @@ sysinfo.txt
 *.blend1
 __pycache__/
 *.py[cod]
+
+# Personal-use music must stay outside the public repository.
+/Assets/_Game/LocalScore/
+/Assets/_Game/LocalScore.meta
