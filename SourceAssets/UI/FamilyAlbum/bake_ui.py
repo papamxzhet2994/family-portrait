@@ -108,6 +108,17 @@ class Layout:
   pattern='^([ ]+'+re.escape(key)+r':).*?$'
   self.blocks[i],n=re.subn(pattern,lambda m:m[1]+' '+val,self.blocks[i],count=1,flags=re.M)
   if n!=1: raise ValueError(f'{self.path.name} / {i} has no {key}')
+ def remove_leaf(self,g):
+  transform=self.transforms[g]
+  assert '  m_Children: []\n' in self.blocks[transform]
+  parent=int(re.search(r'^  m_Father: \{fileID: (\d+)\}',self.blocks[transform],re.M)[1])
+  self.blocks[parent]=self.blocks[parent].replace(f'  - {ref(transform)}\n','')
+  components=re.findall(r'^  - component: \{fileID: (\d+)\}',self.blocks[g],re.M)
+  ids=[g,*map(int,components)]
+  for i in ids:del self.blocks[i]
+  for i in ids:assert not any(f"fileID: {i}}}" in block for block in self.blocks.values())
+  self.natives.pop(g)
+  self.transforms.pop(g)
  def enabled(self,g,active):
   self.change(g,'m_IsActive',str(int(active)))
  def transform(self,g,**options):
@@ -282,9 +293,7 @@ def menu():
  for parent,label in ((home,'Cover'),(opts,'Settings'),(credits,'Credits')):
   s.add(parent,'Album / '+label+' paper',(-35,3),(488,602),'AlbumCover',
         pivot=(0,.5),yaw=-1.05,behind=True)
-  s.add(parent,'Album / '+label+' page no.',(3,266),(400,28),text={'Cover':'СЕМЕЙНЫЙ АЛЬБОМ    /    01','Settings':'ПОМЕТКИ НА ПОЛЯХ    /    02','Credits':'ВЫХОДНЫЕ ДАННЫЕ    /    03'}[label],font=17,ink=DIM,pivot=(0,.5))
  s.add(home,'Album / Red headphones',(343,-113),(142,151),'RedHeadphones',yaw=9)
- s.add(home,'Album / Cover annotation',(290,-232),(142,27),text='наушники Адама',font=20,ink=RED,pivot=(0,.5),hand=True,yaw=2)
  for g,name in list(s.natives.items()):
   if g not in s.transforms:continue
   where=s.pathof(g)
@@ -305,16 +314,15 @@ def menu():
   elif name=='Project':
    s.text(g,INK,True,35)
   elif name=='Prototype credits':
-   s.text(g,DIM,size=20,text='Авторский игровой проект.\nПостановка, окружение и звук созданы\nдля FAMILY PORTRAIT.')
-   s.transform(g,m_AnchoredPosition=(0,43),m_SizeDelta=(404,96))
+   s.remove_leaf(g)
   elif name=='Aged photographic paper':
    s.image(g,'LabelPaper',WHITE)
   elif name=='Tape':
    s.image(g,'PencilSelection','#C09B62',.78)
   if name=='Family print':
    s.transform(g,m_AnchoredPosition=(-250,216))
- s.add(credits,'Album / Attribution',(0,-73),(398,73),
-       text='Окружение: GameDevDeck, Flipperside, Kenney\nPSX Everyday Clutter Free: heyheythere · CC BY 4.0\nРукописный шрифт: Caveat · SIL OFL',font=14,ink=DIM,pivot=(0,.5))
+ s.add(credits,'Album / Attribution',(0,29),(398,108),
+       text='Окружение: GameDevDeck, Flipperside, Kenney\nPSX Everyday Clutter Free: heyheythere · CC BY 4.0\nШрифт: Caveat · SIL OFL',font=14,ink=DIM,pivot=(0,.5))
  settings_style(s,'Settings')
  for i,b in list(s.blocks.items()):
   if '::FamilyPortrait.UI.MenuButtonFX\n' in b:
@@ -343,7 +351,6 @@ def hud():
  s=Layout(HUD)
  opts=s.byname['Pause settings'][0]
  s.add(opts,'Album / Pause settings paper',(-31,5),(414,592),'AlbumCover',pivot=(0,.5),yaw=1.1,behind=True)
- s.add(opts,'Album / Pause settings note',(0,270),(345,25),text='ПОЛЯ ДНЕВНИКА    /    НАСТРОЙКИ',font=15,ink=DIM,pivot=(0,.5))
  settings_style(s,'Pause settings')
  for g,name in list(s.natives.items()):
   if g not in s.transforms:continue
@@ -379,12 +386,14 @@ def hud():
    s.transform(g,m_AnchoredPosition=(0,2),m_SizeDelta=(-17,-19))
   elif name=='Microphone emblem':s.image(g,'PencilSelection','#9C7654',.52)
   elif name in ('Grip','Mesh grille','Crack','Cable'):s.image(g,tint=RED,alpha=.94)
-  elif name=='State title':s.text(g,RED,True,47,text='Запись на паузе',best=(28,47))
-  elif name=='Chapter':s.text(g,DIM,size=15,text='СЕМЕЙНЫЙ АЛЬБОМ  /  CHILDHOOD I')
+  elif name=='State title':s.text(g,RED,True,47,text='Пауза',best=(28,47))
+  elif name=='Chapter':s.text(g,DIM,size=15,text='CHILDHOOD I')
   elif name=='Room name':s.text(g,INK,True,28)
-  elif name=='Room state':s.text(g,RED,size=12)
-  elif name=='Pulse label':s.text(g,RED,True,25,text='Голос')
-  elif name=='Hit points':s.text(g,INK,size=16)
+  elif name=='Room state':s.text(g,RED,size=12,text='')
+  elif name=='Pulse label':s.remove_leaf(g)
+  elif name=='Hit points':
+   s.text(g,INK,size=16,alignment=4)
+   s.transform(g,m_AnchorMin=(.5,1),m_AnchorMax=(.5,1),m_Pivot=(.5,1),m_AnchoredPosition=(0,-7))
   elif name=='Button label':s.text(g,INK,True,30,best=(21,30))
   elif name=='Item name':s.text(g,RED,True,30)
   elif name=='Key':
@@ -403,7 +412,6 @@ def intro():
  s.image(name['Hold progress'][0],tint='#F1CF8C')
  for label in ('Top edge','Bottom edge','Left edge','Right edge'):
   if name.get(label):s.image(name[label][0],'LabelPaper','#C2A578')
- if name.get('Gallery'):s.text(name['Gallery'][0],LIGHT,True,28,text='Семейный отпечаток')
  s.save()
 
 def prototype():

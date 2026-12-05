@@ -89,6 +89,8 @@ namespace FamilyPortrait.Tests
             yield return null;
             var cover = GameObject.Find("Album / Cover paper").GetComponent<Image>();
             Assert.That(cover.sprite, Is.Not.Null, "The original paper artwork imports as a sprite.");
+            Assert.That(GameObject.Find("Album / Cover annotation"), Is.Null);
+            Assert.That(GameObject.Find("Album / Cover page no."), Is.Null);
             var title = GameObject.Find("Title line 1").GetComponent<Text>();
             Assert.That(title.font, Is.Not.Null);
             Assert.That(title.font.HasCharacter('Ж'), Is.True, "Album headings support Cyrillic.");
@@ -96,6 +98,8 @@ namespace FamilyPortrait.Tests
 
             yield return SceneManager.LoadSceneAsync("Childhood");
             yield return null;
+            Assert.That(GameObject.Find("Pulse label"), Is.Null);
+            Assert.That(GameObject.Find("Hit points").GetComponent<Text>().text, Is.EqualTo("6 / 6"));
             var stitch = GameObject.Find("Pulse cell 1").transform.Find("Fill").GetComponent<Image>();
             Assert.That(stitch.sprite, Is.Not.Null);
             Assert.That(stitch.type, Is.EqualTo(Image.Type.Filled));

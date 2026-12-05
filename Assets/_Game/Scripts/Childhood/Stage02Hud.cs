@@ -136,8 +136,8 @@ namespace FamilyPortrait.Childhood
             previousRoom = room;
             previousEnemyCount = run.EnemyCount;
             view.roomName.text = room.Title;
-            view.roomState.text = previousEnemyCount > 0 ? $"УГРОЗЫ  {previousEnemyCount:00}" :
-                room.HasCombat ? "ЗАЧИЩЕНО" : "МОЖНО ВЫДОХНУТЬ";
+            view.roomState.text = previousEnemyCount > 0 ? $"ВРАГИ: {previousEnemyCount}" :
+                room.HasCombat ? "ЗАЧИЩЕНО" : string.Empty;
             view.roomState.color = previousEnemyCount > 0
                 ? new Color32(136, 44, 43, 255)
                 : new Color32(65, 75, 55, 255);
@@ -175,7 +175,7 @@ namespace FamilyPortrait.Childhood
             if (!showCard)
                 return;
 
-            view.overlayTitle.text = run.Dead ? "Запись оборвалась" : "Запись на паузе";
+            view.overlayTitle.text = run.Dead ? "Адам погиб" : "Пауза";
             view.photograph.transform.parent.gameObject.SetActive(run.Dead && photograph != null);
             view.resume.gameObject.SetActive(!run.Dead);
             if (view.openSettings != null)
@@ -208,7 +208,7 @@ namespace FamilyPortrait.Childhood
             seedLabel.alignment = TextAnchor.MiddleCenter;
             seedLabel.raycastTarget = false;
             seedLabel.GetComponent<LayoutElement>().preferredHeight = 24f;
-            seedLabel.text = $"Номер записи  /  {run.Floor.Layout.Seed}";
+            seedLabel.text = $"Сид: {run.Floor.Layout.Seed}";
         }
 
         private void OpenSettings()
