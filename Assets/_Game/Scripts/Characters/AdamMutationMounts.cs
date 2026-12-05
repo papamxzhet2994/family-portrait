@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FamilyPortrait.Characters
+{
+    public enum AdamMutationSlot
+    {
+        Head, Face, Mouth, Eyes, Neck, Chest, Back, LeftHand, RightHand, Waist
+    }
+
+    /// <summary>Visual-only slots on Adam's existing gameplay skeleton.</summary>
+    [DisallowMultipleComponent]
+    public sealed class AdamMutationMounts : MonoBehaviour
+    {
+        [SerializeField] private HeroRig hero;
+
+        private readonly Dictionary<AdamMutationSlot, GameObject> equipped = new();
+        private SkinnedMeshRenderer body;
+
+        internal void Bind(SkinnedMeshRenderer skin) => body = skin;
+
+        public bool TryGetMount(AdamMutationSlot slot, out Transform mount)
+        {
+            mount = null;
+            if (hero == null)
+                hero = GetComponentInChildren<HeroRig>(true);
+            if (hero == null || !TryMap(slot, out var socket))
+                return false;
+
+            return hero.TryGetSocket(socket, out mount);
+        }
+
+        /// <summary>One reversible visual per slot. Passing null clears the slot.</summary>
+        public bool SetVisual(AdamMutationSlot slot, GameObject prefab)
+        {
+            if (!TryGetMount(slot, out var mount))
+                return false;
+
+            if (equipped.TryGetValue(slot, out var previous))
+            {
+                if (previous != null)
+                {
+                    previous.SetActive(false);
+                    if (Application.isPlaying)
+                        Destroy(previous);
+                    else
+                        DestroyImmediate(previous);
+                }
+                equipped.Remove(slot);
+            }
+            if (prefab != null)
+                equipped.Add(slot, Instantiate(prefab, mount, false));
+
+            return true;
+        }
+
+        // Item visuals may optionally author additive morph targets named Mutation_*.
+        // Expression shapes remain owned by HeroRig and cannot be changed through this API.
+        public bool SetMutationShape(string shape, float weight)
+        {
+            if (body == null || body.sharedMesh == null || string.IsNullOrEmpty(shape) ||
+                !shape.StartsWith("Mutation_", StringComparison.Ordinal) || float.IsNaN(weight))
+                return false;
+
+            Mesh mesh = body.sharedMesh;
+            for (int i = 0; i < mesh.blendShapeCount; ++i)
+            {
+                string imported = mesh.GetBlendShapeName(i);
+                if (imported == shape || imported.EndsWith("." + shape, StringComparison.Ordinal))
+                {
+                    body.SetBlendShapeWeight(i, Mathf.Clamp(weight, 0f, 100f));
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryMap(AdamMutationSlot slot, out HeroSocket socket)
+        {
+            socket = slot switch
+            {
+                AdamMutationSlot.Head => HeroSocket.Head,
+                AdamMutationSlot.Face => HeroSocket.Face,
+                AdamMutationSlot.Mouth => HeroSocket.Mouth,
+                AdamMutationSlot.Eyes => HeroSocket.Eyes,
+                AdamMutationSlot.Neck => HeroSocket.Neck,
+                AdamMutationSlot.Chest => HeroSocket.Chest,
+                AdamMutationSlot.Back => HeroSocket.Back,
+                AdamMutationSlot.LeftHand => HeroSocket.LeftHand,
+                AdamMutationSlot.RightHand => HeroSocket.RightHand,
+                AdamMutationSlot.Waist => HeroSocket.Waist,
+                _ => default
+            };
+            return (uint)slot <= (uint)AdamMutationSlot.Waist;
+        }
+    }
+}
