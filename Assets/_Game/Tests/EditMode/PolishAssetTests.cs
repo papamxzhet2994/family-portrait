@@ -42,6 +42,30 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [TestCase("Elena")]
+        [TestCase("Sonya")]
+        [TestCase("Viktor")]
+        public void RelativesHaveDistinctMouthGeometryAndAJaw(string relative)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(Root + $"Resources/FamilyV42/{relative}.fbx");
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model.GetComponentsInChildren<Transform>(true).Any(bone => bone.name == "Jaw"),
+                Is.True, relative);
+
+            var mouths = model.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .Where(renderer => renderer.sharedMesh != null)
+                .SelectMany(renderer => Enumerable.Range(0, renderer.sharedMesh.blendShapeCount)
+                    .Where(i =>
+                    {
+                        string shape = renderer.sharedMesh.GetBlendShapeName(i);
+                        return shape == "MouthOpen" || shape.EndsWith(".MouthOpen", StringComparison.Ordinal);
+                    })
+                    .Select(i => (mesh: renderer.sharedMesh, index: i))).ToArray();
+            Assert.That(mouths.Length, Is.GreaterThanOrEqualTo(3), relative + " lips, teeth and tongue");
+            Assert.That(mouths.All(item => item.mesh.GetBlendShapeFrameCount(item.index) > 0),
+                Is.True, relative);
+        }
+
         [Test]
         public void WindowsRouteAndPauseSoundAreWired()
         {

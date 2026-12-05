@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -15,6 +16,10 @@ namespace FamilyPortrait.Characters
         private GameObject visual;
         private Transform sourceHead, sourceJaw, targetHead, targetJaw;
         private Quaternion headBind, jawBind;
+        private (SkinnedMeshRenderer renderer, int shape)[] mouthShapes =
+            Array.Empty<(SkinnedMeshRenderer, int)>();
+        private const float AuthoredSpeechPitch = 5.3f;
+        private const float FullSpeechJawPitch = 9f;
         private (Transform bone, Quaternion rotation)[] bind;
         private (Transform from, Transform to, Transform bone, Transform end)[] links;
         private Renderer[] originals;
@@ -105,7 +110,23 @@ namespace FamilyPortrait.Characters
             bind = target.Values.Select(item => (item, item.localRotation)).ToArray();
             headBind = Quaternion.Inverse(transform.rotation) * targetHead.rotation;
             jawBind = targetJaw.localRotation;
-            return visual.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length > 0;
+
+            var renderers = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var shapes = new List<(SkinnedMeshRenderer renderer, int shape)>();
+            foreach (var renderer in renderers)
+            {
+                Mesh mesh = renderer.sharedMesh;
+                if (mesh == null)
+                    continue;
+                for (int i = 0; i < mesh.blendShapeCount; ++i)
+                {
+                    string name = mesh.GetBlendShapeName(i);
+                    if (name == "MouthOpen" || name.EndsWith(".MouthOpen", StringComparison.Ordinal))
+                        shapes.Add((renderer, i));
+                }
+            }
+            mouthShapes = shapes.ToArray();
+            return renderers.Length > 0;
 
             bool Link(string from, string to, string bone, string end)
             {
@@ -140,6 +161,16 @@ namespace FamilyPortrait.Characters
             if (sourceJaw != null)
             {
                 float pitch = Mathf.DeltaAngle(0f, sourceJaw.localEulerAngles.x);
+                if (mouthShapes.Length > 0)
+                {
+                    // The proxy jaw still carries the authored 25 Hz speech envelope.
+                    // Use the sculpt for visible lip separation; the separate jaw
+                    // rotation follows at the same strength for the lower teeth.
+                    float opening = Mathf.InverseLerp(.25f, AuthoredSpeechPitch, -pitch);
+                    foreach (var (renderer, shape) in mouthShapes)
+                        renderer.SetBlendShapeWeight(shape, 100f * opening);
+                    pitch = -FullSpeechJawPitch * opening;
+                }
                 targetJaw.rotation = Quaternion.AngleAxis(pitch, sourceHead.right) *
                     (targetJaw.parent.rotation * jawBind);
             }

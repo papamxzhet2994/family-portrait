@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace FamilyPortrait.Characters
 {
-    // One skin installer on both paths. Only the gameplay prefab opts into the
-    // playable asset; the cinematic component keeps its original fallback.
+    // One skin is shared by the Young Man prefab, the showcase and every Intro pose.
+    // The gameplay prefab may override the controller without touching Timeline.
     [DefaultExecutionOrder(-200)]
     [DisallowMultipleComponent]
     public sealed class AdamAppearance : MonoBehaviour
@@ -13,19 +13,20 @@ namespace FamilyPortrait.Characters
         [SerializeField] private GameObject playableModel;
         [SerializeField] private RuntimeAnimatorController playableController;
         [SerializeField] private AdamMutationMounts mutationMounts;
+        [SerializeField] private GameObject wornHeadphones;
 
         public bool IsPlayableVariant => playableModel != null;
 
         private void Awake()
         {
             if (!TryInstall(out var error) && IsPlayableVariant)
-                Debug.LogWarning("Adam gameplay appearance was not replaced: " + error, this);
+                Debug.LogWarning("Adam appearance was not replaced: " + error, this);
         }
 
         // Also called on an isolated prefab copy by the editor validator.
         public bool TryInstall(out string error)
         {
-            var model = playableModel != null ? playableModel : Resources.Load<GameObject>("FamilyV42/Adam");
+            var model = playableModel;
             if (model == null)
                 return Fail("body model is missing", out error);
 
@@ -69,10 +70,19 @@ namespace FamilyPortrait.Characters
                 return false;
             }
 
+            SkinnedMeshRenderer neck = Array.Find(originals, item => item.name == "Neck_Headphones");
+            if (neck == null)
+                return Fail("the original Timeline-bound Neck_Headphones renderer is missing", out error);
+
             foreach (var skin in ready)
             {
                 SkinnedMeshRenderer target = body;
-                if (skin.source != source)
+                if (skin.source.name == "Neck_Headphones")
+                {
+                    // Same object and path, so ToggleHeadphones and the Intro tracks keep working.
+                    target = neck;
+                }
+                else if (skin.source != source)
                 {
                     if (details == null)
                     {
@@ -95,11 +105,19 @@ namespace FamilyPortrait.Characters
                 target.localBounds = skin.source.localBounds;
             }
 
-            // The original red headphones are built into each Adam body;
-            // the older Young Man proxy separately includes another pair.
-            foreach (var item in originals)
-                if (item != body && item.name.IndexOf("Headphone", StringComparison.OrdinalIgnoreCase) >= 0)
-                    item.forceRenderingOff = true;
+            // The scene's authored worn / handheld copies are rigid children of head/hand mounts.
+            // Replace visual geometry only; never change their visibility, position or timing.
+            if (wornHeadphones != null)
+            {
+                foreach (Transform item in GetComponentsInChildren<Transform>(true))
+                {
+                    if (item.name != "Red wired headphones · worn" &&
+                        !item.name.StartsWith("Адам · снимает наушники", StringComparison.Ordinal) &&
+                        !item.name.StartsWith("Адам · поднимает наушники", StringComparison.Ordinal))
+                        continue;
+                    AdamHeadsetView.Replace(item, wornHeadphones);
+                }
+            }
 
             if (playableController != null)
                 controllerTarget.runtimeAnimatorController = playableController;

@@ -4,7 +4,7 @@ From the project directory:
 blender -b -t 6 --python-exit-code 1 --python SourceAssets/Stage02/AdamPlayable/build_playable.py
 """
 from itertools import pairwise
-from math import cos, sin, tau
+from math import cos, sin, tau, exp
 from pathlib import Path
 import math
 import random
@@ -16,7 +16,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
 
 PROJECT = Path.cwd()
-SOURCE = PROJECT / 'Assets/_Game/Resources/FamilyV42/Adam.fbx'
+SOURCE = PROJECT / 'Assets/_Game/Cinematics/Intro/Young Man Opening Body.fbx'
 DEST = PROJECT / 'Assets/_Game/Art/Models/AdamPlayable'
 TRIM = [
     ('dark twill', (.20, .195, .178)),
@@ -111,46 +111,89 @@ class Fit:
         self.attachments.append(weights)
         return len(self.verts)-1
 
-    def earpiece(self, side):
-        # New bevelled hard shell over the original position, keeping the scuffed red set
-        # at the collar. The left has a dent and a single strip of tape; the right has
-        # an exposed metal pivot. The extra relief makes the set read from overhead.
-        base = Vector((-.064 if side<0 else .094,-.022,1.482))
-        normal=Vector((.79*side,-.61,0)).normalized()
-        across=Vector((.61*side,.79,0)).normalized()
+    def earpiece(self, center, outward, side, scale=1., weights=None):
+        # Separate full-size headphones, not ornamental red discs on the skin.
+        center=Vector(center)
+        normal=Vector(outward).normalized()
         up=Vector((0,0,1))
-        weights={'Chest':.28,'Neck':.72}
+        across=up.cross(normal).normalized()
+        weights=weights or {'Neck':1.}
         rings=[]
-        count=14
-        for depth,scale,shade in [(-.011,.80,FOAM),(.000,1.,FOAM),(.007,1.,BLACK),
-                                  (.013,.96,LIP),(.021,.91,RED),(.026,.72,RED),(.0268,.62,BLACK)]:
-            indices=[]
+        count=16
+        profile=[(-.018,.63,FOAM),(-.013,.88,FOAM),(-.003,1.,FOAM),(.005,.99,BLACK),
+                 (.011,1.,BLACK),(.018,.96,RED),(.023,.87,LIP),(.025,.73,RED),(.0256,.65,BLACK)]
+        for depth,size,shade in profile:
+            ring=[]
             for j in range(count):
-                a=tau*j/count
-                dent = (.91 if side<0 and j in (3,4) else 1.)
-                point=base+normal*depth+scale*dent*(across*(cos(a)*.026)+up*(sin(a)*.046))
-                indices.append(self.rigid_point(point,weights))
-            rings.append((indices,shade))
+                ang=tau*j/count
+                loc=center+scale*(normal*depth+size*(across*(cos(ang)*.0365)+up*(sin(ang)*.045)))
+                ring.append(self.rigid_point(loc,weights))
+            rings.append((ring,shade))
         for (lower,_),(upper,shade) in pairwise(rings):
             for j in range(count):
                 n=(j+1)%count
-                face=(lower[j],lower[n],upper[n],upper[j])
-                self.face(face if side>0 else face[::-1],shade)
+                self.face((lower[j],lower[n],upper[n],upper[j]),shade)
+        self.face(tuple(reversed(rings[0][0])),FOAM)
         edge,_=rings[-1]
-        mid=self.rigid_point(base+normal*.0269,weights)
+        mid=self.rigid_point(center+normal*.026*scale,weights)
         for j in range(count):
-            face=(mid,edge[j],edge[(j+1)%count])
-            self.face(face if side>0 else face[::-1],DARK)
-        for a,b,w,h,color in [(-.000,-.004,.016,.005,PRINT),
-                              (-.001,.005,.009,.0023,RED),
+            self.face((mid,edge[j],edge[(j+1)%count]),DARK)
+        for a,b,w,h,color in [(-.002,-.004,.015,.0024,PRINT),(-.002,.003,.008,.0018,RED),
                               (.006,-.013,.0035,.0035,METAL)]:
             corners=[(a-w/2,b-h/2),(a+w/2,b-h/2),(a+w/2,b+h/2),(a-w/2,b+h/2)]
-            pointids=[self.rigid_point(base+normal*.0275+across*x+up*y,weights) for x,y in corners]
-            self.face(tuple(pointids) if side>0 else tuple(reversed(pointids)),color)
-        if side<0:
-            corners=[(-.03,.026),(.024,.023),(.024,.032),(-.029,.035)]
-            ids=[self.rigid_point(base+normal*.022+across*x+up*y,weights) for x,y in corners]
-            self.face(tuple(reversed(ids)),TAPE)
+            pointids=[self.rigid_point(center+scale*(normal*.0268+across*x+up*y),weights) for x,y in corners]
+            self.face(tuple(pointids),color)
+
+    def swept_band(self, path, wide, thick, shade, weights):
+        rings=[]
+        for i,p in enumerate(path):
+            pos=Vector(p)
+            t=(Vector(path[min(i+1,len(path)-1)])-Vector(path[max(0,i-1)])).normalized()
+            across=t.cross(Vector((0,1,0) if abs(t.y)<.8 else (0,0,1))).normalized()
+            length=across.cross(t).normalized()
+            rings.append([self.rigid_point(pos+side*thick*across+lip*wide*length,weights)
+                          for side,lip in ((-1,-1),(1,-1),(1,1),(-1,1))])
+        for a,b in pairwise(rings):
+            for i in range(4):
+                j=(i+1)%4
+                self.face((a[i],a[j],b[j],b[i]),shade)
+        self.face(tuple(reversed(rings[0])),shade)
+        self.face(tuple(rings[-1]),shade)
+
+    def rigid_cord(self,path,weights):
+        rings=[]
+        for i,p in enumerate(path):
+            pos=Vector(p)
+            t=(Vector(path[min(i+1,len(path)-1)])-Vector(path[max(0,i-1)])).normalized()
+            a=t.cross(Vector((0,1,0))).normalized()
+            b=t.cross(a).normalized()
+            rings.append([self.rigid_point(pos+.0017*(cos(j*tau/6)*a+sin(j*tau/6)*b),weights) for j in range(6)])
+        for a,b in pairwise(rings):
+            for j in range(6):
+                k=(j+1)%6;self.face((a[j],a[k],b[k],b[j]),BLACK)
+
+    def headset(self, wearing=False):
+        if wearing:
+            for side in (-1,1):
+                self.earpiece((side*.101,0,0),(side,0,0),side)
+            bridge=[(.107*cos(i*math.pi/28),.002,.021+.139*sin(i*math.pi/28)) for i in range(29)]
+            pad=[(.106*cos(i*math.pi/28),.001,.010+.148*sin(i*math.pi/28)) for i in range(7,22)]
+            self.swept_band(bridge,.017,.004,BLACK,{'Neck':1.})
+            self.swept_band(pad,.016,.004,FOAM,{'Neck':1.})
+            self.rigid_cord([(-.114,0,-.031),(-.110,-.021,-.085),(-.102,-.043,-.139),
+                             (-.078,-.048,-.224),(-.075,-.020,-.292)],{'Neck':1.})
+        else:
+            body_skin={'Chest':.47,'Neck':.53}
+            for side in (-1,1):
+                self.earpiece((side*.089,-.039,1.467),(side*.46,-.89,0),side,.94,body_skin)
+            bridge=[(.091*cos(i*math.pi/28),-.033+.125*sin(i*math.pi/28),
+                     1.489+.057*sin(i*math.pi/28)) for i in range(29)]
+            pad=[(.087*cos(i*math.pi/28),-.037+.120*sin(i*math.pi/28),
+                  1.484+.057*sin(i*math.pi/28)) for i in range(7,22)]
+            self.swept_band(bridge,.014,.0038,BLACK,body_skin)
+            self.swept_band(pad,.0135,.004,FOAM,body_skin)
+            self.line([(-.096,1.421),(-.107,1.376),(-.102,1.290),(-.111,1.188),
+                       (-.088,1.095),(-.089,1.015),(-.137,.948)],.0018,BLACK,offset=.0038)
 
     def face(self, points, shade):
         self.faces.append(points)
@@ -210,7 +253,7 @@ class Fit:
                     face=tuple(ids[k] for k in quad)
                     self.face(face[::-1] if back else face, shade)
 
-    def finish(self, rig, mat):
+    def finish(self, rig, mat, name='Adam_Playable_Details'):
         mesh = bpy.data.meshes.new('Adam playable details')
         mesh.from_pydata(self.verts, [], self.faces)
         mesh.validate(verbose=False)
@@ -223,10 +266,11 @@ class Fit:
             ox,oy=rng.uniform(.035,.13),rng.uniform(.03,.13)
             for loop,(u,v) in zip(t.loop_indices,((0,0),(.07,0),(.07,.08),(0,.08),(.03,.06),(.02,.02))):
                 uv.data[loop].uv=(off_x+ox+u, off_y+oy+v)
-        ob=bpy.data.objects.new('Adam_Playable_Details',mesh)
+        ob=bpy.data.objects.new(name,mesh)
         bpy.context.collection.objects.link(ob)
         ob.parent=rig
-        d=ob.modifiers.new('Original Young Man skin', 'ARMATURE');d.object=rig
+        if rig:
+            d=ob.modifiers.new('Original Young Man skin', 'ARMATURE');d.object=rig
         mesh.materials.append(mat)
         vgroups={group.name:ob.vertex_groups.new(name=group.name) for group in self.body.vertex_groups}
         for i, s in enumerate(self.attachments):
@@ -257,7 +301,6 @@ def detail(fit):
         for k in range(4):
             h=.076 + .0098*k
             fit.line([(sign*(.095 + .004*k),h),(sign*(.156 + .003*k),h+.0035)], .00175,LACE,offset=.004)
-        fit.earpiece(sign)
 
     # Original back design, visible even at the game camera: a mended field-label
     # bearing the same four-note broken waveform that appears on the old headset.
@@ -310,6 +353,50 @@ def mutation_example(body):
         envelope=pow(max(0.,1.-abs(x)/.036),2)*pow(max(0.,1.-abs(z-1.503)/.041),2)
         key.data[vertex.index].co += Vector((x*.17*envelope,-.016*envelope,.003*envelope))
 
+def refine_scream(body):
+    """Preserve the cavity and teeth. Filter the scan's jagged top lip at peak."""
+    shape=body.data.shape_keys.key_blocks['Scream']
+    base=body.data.shape_keys.key_blocks[0]
+    points=[v.co.copy() for v in base.data]
+    offsets=[a.co-b for a,b in zip(shape.data,points)]
+    uv=body.data.uv_layers.active.data
+    tooth=set()
+    for poly in body.data.polygons:
+        if all(uv[k].uv.x>.77 and uv[k].uv.y<.067 for k in poly.loop_indices):
+            tooth.update(poly.vertices)
+    chosen={i for i,p in enumerate(points) if i not in tooth and abs(p.x-.012)<.046
+            and p.y<-.062 and 1.53<p.z<1.606}
+    neighbors={i:[] for i in chosen}
+    for e in body.data.edges:
+        i,j=e.vertices
+        if i in chosen and j not in tooth:neighbors[i].append(j)
+        if j in chosen and i not in tooth:neighbors[j].append(i)
+    for _ in range(5):
+        delta={}
+        for i,adj in neighbors.items():
+            if len(adj)<2:
+                continue
+            p=points[i]
+            w=min(1.,max(0.,(.046-abs(p.x-.012))/.018),max(0.,(p.z-1.530)/.022),max(0.,(1.606-p.z)/.013))
+            avg=sum((offsets[j] for j in adj),Vector())/len(adj)
+            delta[i]=offsets[i].lerp(avg,.52*w)
+        for i,v in delta.items():offsets[i]=v
+    for i in chosen:
+        shape.data[i].co=points[i]+offsets[i]
+
+def camera_smile(body):
+    key=body.shape_key_add(name="Phone Smile",from_mix=False)
+    for vertex in body.data.vertices:
+        x,y,z=vertex.co
+        x-=.012; z-=1.574
+        if abs(x)>.066 or abs(z)>.038 or y>-.052:
+            continue
+        t=max(0.,min(1.,(-y-.052)/.045))
+        corner=exp(-((abs(x)-.027)/.019)**2)*exp(-(z/.021)**2)*t*t*(3.-2.*t)
+        if corner>.014:
+            key.data[vertex.index].co += Vector((.007*corner*(1 if x>0 else -1),.002*corner,.014*corner))
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=str(SOURCE),use_image_search=False)
@@ -317,20 +404,29 @@ def main():
     body = next(o for o in bpy.data.objects if o.type == 'MESH')
     body.material_slots[0].material = material('Adam_Playable_Surface')
     tailored_shape(body)
+    refine_scream(body)
+    camera_smile(body)
     mutation_example(body)
     atlas = make_atlas()
     trim = material('Adam_Playable_Trim',atlas)
     fit = Fit(body)
     detail(fit)
     accent = fit.finish(rig,trim)
+    neck=Fit(body);neck.headset();neck=neck.finish(rig,trim,'Neck_Headphones')
     print(f'Playable Adam: {len(body.data.vertices)} original body control points; {len(accent.data.vertices)} fitted details.')
     bpy.ops.object.select_all(action='DESELECT')
-    for item in (rig,body,accent):item.select_set(True)
+    for item in (rig,body,accent,neck):item.select_set(True)
     bpy.context.view_layer.objects.active=rig
     bpy.ops.export_scene.fbx(filepath=str(DEST / 'AdamPlayable.fbx'),use_selection=True,
         object_types={'ARMATURE','MESH'},axis_forward='-Z',axis_up='Y',apply_unit_scale=True,
         apply_scale_options='FBX_SCALE_UNITS',add_leaf_bones=False,use_armature_deform_only=False,
         use_mesh_modifiers=False,mesh_smooth_type='OFF',bake_anim=False,path_mode='STRIP')
+    worn=Fit(body);worn.headset(wearing=True);worn=worn.finish(None,trim,'Adam_Headphones_Worn')
+    bpy.ops.object.select_all(action='DESELECT')
+    worn.select_set(True);bpy.context.view_layer.objects.active=worn
+    bpy.ops.export_scene.fbx(filepath=str(DEST / 'AdamHeadphonesWorn.fbx'),use_selection=True,
+        object_types={'MESH'},axis_forward='-Z',axis_up='Y',apply_unit_scale=True,
+        apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='OFF',path_mode='STRIP')
 
 
 if __name__ == '__main__':

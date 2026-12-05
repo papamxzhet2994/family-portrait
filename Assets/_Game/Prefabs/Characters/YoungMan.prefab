@@ -407,6 +407,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2416b7172d8d3064fbe4c0bcd14d2ce2, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6519561047282832478}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2416b7172d8d3064fbe4c0bcd14d2ce2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 785040610840320005}
   m_SourcePrefab: {fileID: 100100000, guid: 2416b7172d8d3064fbe4c0bcd14d2ce2, type: 3}
 --- !u!95 &1221583240297966754 stripped
 Animator:
@@ -516,3 +519,19 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4336810123875076762, guid: 2416b7172d8d3064fbe4c0bcd14d2ce2, type: 3}
   m_PrefabInstance: {fileID: 4726944343012102451}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &785040610840320005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5573225446810217570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30376d428c8b6133248eccf0afae99a0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Characters.AdamAppearance
+  playableModel: {fileID: 919132149155446097, guid: 9a92e20c66665f86877b44bd0af356b8, type: 3}
+  playableController: {fileID: 0}
+  mutationMounts: {fileID: 0}
+  wornHeadphones: {fileID: 919132149155446097, guid: 33932d3e217c53c29d917146d6b802ba, type: 3}

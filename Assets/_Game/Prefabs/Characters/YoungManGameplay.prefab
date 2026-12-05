@@ -52,6 +52,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: YoungManGameplay
       objectReference: {fileID: 0}
+    - target: {fileID: 785040610840320005, guid: 9153a5865f5ba124c907e54bc4f21f86, type: 3}
+      propertyPath: playableController
+      value:
+      objectReference: {fileID: 9100000, guid: 239da03df4165c3a86f57eccc46be2a7, type: 2}
+    - target: {fileID: 785040610840320005, guid: 9153a5865f5ba124c907e54bc4f21f86, type: 3}
+      propertyPath: mutationMounts
+      value:
+      objectReference: {fileID: 785040610840320006}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -68,9 +76,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5573225446810217570, guid: 9153a5865f5ba124c907e54bc4f21f86, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8697120428463162855}
-    - targetCorrespondingSourceObject: {fileID: 5573225446810217570, guid: 9153a5865f5ba124c907e54bc4f21f86, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 785040610840320005}
     - targetCorrespondingSourceObject: {fileID: 5573225446810217570, guid: 9153a5865f5ba124c907e54bc4f21f86, type: 3}
       insertIndex: -1
       addedObject: {fileID: 785040610840320006}
@@ -250,21 +255,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ecec08ee52baf4f468a69b3d85bdb8b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Characters.HeroRig
---- !u!114 &785040610840320005
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 324628909153009112}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 30376d428c8b6133248eccf0afae99a0, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Characters.AdamAppearance
-  playableModel: {fileID: 919132149155446097, guid: 9a92e20c66665f86877b44bd0af356b8, type: 3}
-  playableController: {fileID: 9100000, guid: 239da03df4165c3a86f57eccc46be2a7, type: 2}
-  mutationMounts: {fileID: 785040610840320006}
 --- !u!114 &785040610840320006
 MonoBehaviour:
   m_ObjectHideFlags: 0

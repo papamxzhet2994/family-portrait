@@ -12418,7 +12418,6 @@ GameObject:
   m_Component:
   - component: {fileID: 559836358}
   - component: {fileID: 559836359}
-  - component: {fileID: 785040610840320004}
   m_Layer: 0
   m_Name: "\u0413\u0435\u0440\u043E\u0439 \xB7 \u043A\u043E\u0440\u0438\u0434\u043E\u0440"
   m_TagString: Untagged
@@ -48386,18 +48385,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   relative: 2
---- !u!114 &785040610840320004
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 559836357}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 30376d428c8b6133248eccf0afae99a0, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
