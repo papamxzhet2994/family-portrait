@@ -1,0 +1,7 @@
+category,model,purpose,width_m,height_m,depth_m,faces
+Toys,PuppetBooth,Furniture,1.72,1.595,0.674,887
+Toys,HandmadeMarionettes,Narrative,0.68,0.374,0.29,400
+Electronics,TapeEditingConsole,Furniture,1.22,0.921,0.58,812
+Electronics,RecordedFamilyTapes,Narrative,0.373,0.258,0.422,572
+Electronics,SlideProjectorCart,Furniture,0.69,1.005,0.533,530
+Decoration,FamilySlideScreen,Furniture,1.46,1.878,0.468,216

@@ -74,7 +74,8 @@ namespace FamilyPortrait.Editor
         {
             var models = new Dictionary<string, Model>(StringComparer.Ordinal);
             IEnumerable<string> inventory = File.ReadLines(Art + "/Catalog.csv").Skip(1)
-                .Concat(File.ReadLines(Art + "/CatalogKenney.csv").Skip(1));
+                .Concat(File.ReadLines(Art + "/CatalogKenney.csv").Skip(1))
+                .Concat(File.ReadLines(Art + "/CatalogRoomStories.csv").Skip(1));
             foreach (string row in inventory)
             {
                 string[] fields = row.Split(',');
@@ -107,6 +108,7 @@ namespace FamilyPortrait.Editor
                 var decorator = new Composition(place, models, template);
                 Finish finish = Dress(template.Identifier, decorator);
                 LayerInterior(template.Identifier, decorator);
+                DressRoomStories(template.Identifier, decorator);
                 decorator.SaveSlots(finish.Fill);
                 ApplyFinish(prefab.transform, finish);
                 PrefabUtility.SaveAsPrefabAsset(prefab, path);
@@ -230,15 +232,17 @@ namespace FamilyPortrait.Editor
                     int index = 0;
                     bool rugs = category.Key == "Decoration";
                     bool kenney = category.Key == "Kenney";
+                    int columns = rugs ? 3 : 5;
+                    int rows = (category.Count() + columns - 1) / columns;
+                    float rowSpacing = Mathf.Min(kenney ? 2.48f : 2.03f, 8.2f / Mathf.Max(1, rows - 1));
                     foreach (Model model in category.OrderBy(model => rugs && model.Name.EndsWith("Mat", StringComparison.Ordinal)))
                     {
                         var instance = (GameObject)PrefabUtility.InstantiatePrefab(model.Source, holder);
                         if (model.Name == "EntryRunner")
                             instance.transform.Rotate(Vector3.up, 90f, Space.World);
                         FitToBase(instance);
-                        int columns = rugs ? 3 : 5;
                         Vector3 current = new((index % columns - (columns - 1) * .5f) * (rugs ? 3.86f : 2.37f),
-                            0f, (rugs ? 4.13f : 4.3f) - index / columns * (kenney ? 2.48f : 2.03f));
+                            0f, (rugs ? 4.13f : 4.3f) - index / columns * rowSpacing);
                         instance.transform.localPosition += current;
                         string label = kenney ? model.Name["Kenney".Length..] : model.Name;
                         AddLabel(holder, label, current + new Vector3(0, .05f, -.87f),
