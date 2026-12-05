@@ -14,6 +14,8 @@ FIELDS = {
     "playerHurt": "Adam Hurt", "roomClear": "Room Clear", "uiContact": "UI Confirm",
     "hit": "Hit", "death": "Death", "pickup": "Pickup", "doorOpen": "DoorOpen",
     "doorClose": "DoorClose", "breakable": "Break", "enemyDeath": "EnemyDeath",
+    "screamAttack": "Scream Attack", "screamResonance": "Scream Resonance",
+    "overdriveAttack": "Overdrive Attack", "overdriveResonance": "Overdrive Resonance",
 }
 LOOPS = {"Bedroom Air", "Combat Machinery", "Combat Strings", "Safe Guitar"}
 
@@ -34,21 +36,29 @@ for field,name in FIELDS.items():
 
 fps = [p for p in STAGE.glob("*.wav") if p.stem not in LOOPS]
 fps.append(AUDIO / "SFX/Menu contact.wav")
-assert len(fps) == 28
+assert len(fps) == 32
 seen = set()
 for p in sorted(fps):
     with wave.open(str(p),"rb") as w:
         assert (w.getframerate(), w.getsampwidth(), w.getnchannels()) == (32000,2,1),p
         samples = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float) / 32768.
-    assert samples[-1] == 0, p
+    resonance = p.stem.endswith(" Resonance")
     elapsed = len(samples)/32000
     peak = np.max(np.abs(samples))
-    assert .08 <= elapsed < 1.3 and .19 <= peak <= .51,(p,elapsed,peak)
-    onset = np.flatnonzero(np.abs(samples) > .015)[0]/32000
-    assert onset < .05,(p,onset)
+    assert .08 <= elapsed < 1.3 and (.15 if resonance else .19) <= peak <= .51, (p,elapsed,peak)
+    if resonance:
+        onset = None
+        neighborhood = np.concatenate((samples[-1024:], samples[:1024]))
+        delta = np.abs(np.diff(neighborhood))
+        assert delta[1023] < max(.009, np.quantile(delta, .99)*1.3), p
+    else:
+        assert samples[-1] == 0, p
+        onset = np.flatnonzero(np.abs(samples) > .015)[0]/32000
+        assert onset < .05,(p,onset)
     guid = re.search(r"^guid: ([a-f0-9]{32})$", p.with_suffix(".wav.meta").read_text(), re.M)[1]
     assert guid not in seen,p
     seen.add(guid)
     assert guid in prefab or p.name == "Menu contact.wav",p
-    print(f"{p.stem:16} {elapsed*1000:4.0f} ms  {20*np.log10(peak):5.1f} dBFS  onset {onset*1000:4.1f} ms")
-print("PASS: 28 playable cues, mixer/Inspector references, formats, headroom and transient timing")
+    start = "loop seam verified" if onset is None else f"onset {onset*1000:4.1f} ms"
+    print(f"{p.stem:20} {elapsed*1000:4.0f} ms  {20*np.log10(peak):5.1f} dBFS  {start}")
+print("PASS: 32 audio cues, mixer and Inspector references, formats, headroom and boundaries")

@@ -133,6 +133,9 @@ namespace FamilyPortrait.Childhood
             if (Paused)
                 return;
 
+            if (!combat.IsScreamHeld)
+                stageAudio?.EndScream();
+
             if (pad == null || keyboard?.anyKey.wasPressedThisFrame == true ||
                 Mouse.current?.leftButton.wasPressedThisFrame == true)
                 usingGamepad = false;
@@ -177,6 +180,8 @@ namespace FamilyPortrait.Childhood
             if (!value)
                 hud.CloseSettings();
             Paused = value;
+            if (value)
+                stageAudio?.CutScream();
             combat.SetControlEnabled(!value);
             Time.timeScale = value ? 0f : 1f;
             AudioListener.pause = value;
@@ -201,7 +206,7 @@ namespace FamilyPortrait.Childhood
 
         private void Fired(bool overloaded)
         {
-            Stage02Audio.Active?.PlayScream(combat.LastShotOrigin, overloaded);
+            Stage02Audio.Active?.PlayScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate);
             if (overloaded)
                 frame.Shake(.038f);
         }
@@ -238,6 +243,7 @@ namespace FamilyPortrait.Childhood
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
             projectiles?.Clear();
+            stageAudio?.CutScream();
             Stage02Audio.Active?.PlayDeath(player.transform.position);
             stageAudio?.FadeOut();
         }

@@ -32,6 +32,7 @@ namespace FamilyPortrait.Combat
         public bool Overloaded { get; private set; }
         public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
+        internal bool IsScreamHeld => CanControl && !waitingForFireRelease && fire?.IsPressed() == true;
         public bool IsAimingWeapon => CanControl &&
             (shotPending || !waitingForFireRelease && fire?.IsPressed() == true || Time.time < aimPoseUntil);
         public string DebugText
