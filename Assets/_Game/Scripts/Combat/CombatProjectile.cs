@@ -23,7 +23,7 @@ namespace FamilyPortrait.Combat
         private GameObject source;
         private Motion motion;
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
-        private int surfaces;
+        private int surfaces, bouncesLeft;
         private bool hostile, overloaded, hitBody, reducedFlashes;
         private HostileShot hostileStyle;
         private float arcHeight, shotHeight, muzzleLift;
@@ -40,7 +40,7 @@ namespace FamilyPortrait.Combat
 
         public void Launch(Vector3 at, Vector3 direction, GameObject owner, float damage, float velocity,
             float distance, float radius, float knockback, bool enemy, bool overdrive, int mask,
-            HostileShot style = HostileShot.Shard, float arc = 0f)
+            HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f || owner == null)
@@ -53,6 +53,7 @@ namespace FamilyPortrait.Combat
             impulse = knockback;
             surfaces = mask;
             hostile = enemy;
+            bouncesLeft = enemy ? 0 : Mathf.Clamp(wallBounces, 0, 3);
             hostileStyle = style;
             arcHeight = Mathf.Max(0f, arc);
             overloaded = overdrive;
@@ -145,7 +146,8 @@ namespace FamilyPortrait.Combat
                     Mathf.Lerp(origin.y, castPosition.y + .15f, Mathf.Clamp01(travel / 2.1f)), castPosition.z);
             if (contact)
             {
-                Impact(target, normal, radius);
+                if (target != null || !TryReflect(normal))
+                    Impact(target, normal, radius);
             }
             else if (travel + .0001f >= range)
             {
@@ -154,6 +156,25 @@ namespace FamilyPortrait.Combat
             }
             if (gameObject.activeSelf)
                 Draw();
+        }
+
+        private bool TryReflect(Vector3 normal)
+        {
+            const float skin = .025f;
+            if (bouncesLeft <= 0 || travel + skin >= range || Mathf.Abs(normal.y) > .6f)
+                return false;
+            Vector3 horizontal = Vector3.ProjectOnPlane(normal, Vector3.up).normalized;
+            if (horizontal.sqrMagnitude < .5f || Vector3.Dot(forward, horizontal) > -.08f)
+                return false;
+
+            // Sweep hit position is the sphere center. Move a small distance out of the surface.
+            forward = Vector3.Reflect(forward, horizontal).normalized;
+            castPosition += horizontal * skin;
+            travel += skin;
+            bouncesLeft--;
+            power *= .82f;
+            transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            return true;
         }
 
         private float HostileHeight(float distance)

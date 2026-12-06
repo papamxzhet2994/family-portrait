@@ -1,0 +1,34 @@
+using System;
+using System.Collections.Generic;
+
+namespace FamilyPortrait.Combat
+{
+    internal sealed class RunItemLoadout
+    {
+        internal const string Microphone = "broken_microphone";
+        internal const string Silenced = "silenced";
+        internal const string Feedback = "feedback";
+        internal const string Delay = "delay";
+
+        // Stable IDs and ordinal ordering are independent of pickup order and display language.
+        private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
+
+        internal bool Has(string id) => equipped.Contains(id);
+        internal bool TryEquip(string id) =>
+            (id == Microphone || id == Silenced || id == Feedback || id == Delay) && equipped.Add(id);
+
+        internal PlayerStatValues Resolve(PlayerStatValues basis, StatModifiers temporary)
+        {
+            // Sum the item's rates within the permanent layer; multiply independent temporary rates.
+            // Clamp exactly once after both layers, so a temporary effect cannot depend on equip order.
+            float itemDamage = (Has(Microphone) ? .20f : 0f) + (Has(Silenced) ? .30f : 0f);
+            var composed = temporary;
+            composed.DamageRatio = (1f + itemDamage) * (1f + temporary.DamageRatio) - 1f;
+            composed.RadiusRatio = (Has(Microphone) ? 1.19f : 1f) * (1f + temporary.RadiusRatio) - 1f;
+            return composed.Apply(basis);
+        }
+
+        internal int WallBounces => Has(Feedback) ? 2 : 0;
+        internal bool Echo => Has(Delay);
+    }
+}
