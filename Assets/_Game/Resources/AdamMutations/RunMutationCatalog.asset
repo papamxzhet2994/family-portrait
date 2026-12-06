@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e07157093b5845eba137c20316ce85ed, type: 3}
+  m_Name: RunMutationCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Characters.AdamMutationCatalog
+  entries:
+  - itemId: broken_microphone
+    slot: 5
+    visual: {fileID: 599453187462024148, guid: 06a8d76b1e154b34aa4475fb528af9a0, type: 3}
+    priority: 10
+    shape: Mutation_ThroatTension
+    weight: 26
+    hideAfterGiftSpent: 0
+  - itemId: distortion
+    slot: 1
+    visual: {fileID: 5196642417387735920, guid: bd3e72c6ccb579f4481fa9ffaa3f0e3e, type: 3}
+    priority: 10
+    shape: Mutation_JawDistention
+    weight: 34
+    hideAfterGiftSpent: 0
+  - itemId: sister_gift
+    slot: 9
+    visual: {fileID: 1747793510267466638, guid: 450b2c7c551789c449d205dbf773247f, type: 3}
+    priority: 10
+    shape: 
+    weight: 0
+    hideAfterGiftSpent: 1

@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using FamilyPortrait.Combat;
+using UnityEngine;
+
+namespace FamilyPortrait.Characters
+{
+    // One instance per player. It reads item state, but owns no combat stats or effects.
+    internal sealed class AdamRunMutationLook
+    {
+        private readonly AdamMutationMounts mounts;
+        private readonly AdamMutationCatalog catalog;
+        private readonly Dictionary<AdamMutationSlot, AdamMutationCatalog.Entry> selected = new();
+        private readonly Dictionary<AdamMutationSlot, GameObject> applied = new();
+        private readonly Dictionary<string,float> desiredWeights = new(StringComparer.Ordinal);
+        private readonly HashSet<string> appliedShapes = new(StringComparer.Ordinal);
+        private readonly List<AdamMutationSlot> remove = new();
+
+        internal AdamRunMutationLook(AdamMutationMounts mounts)
+        {
+            this.mounts = mounts;
+            catalog = Resources.Load<AdamMutationCatalog>(AdamMutationCatalog.ResourcePath);
+        }
+
+        internal void Refresh(PlayerCombat player)
+        {
+            if (mounts == null || catalog == null)
+                return;
+            selected.Clear();
+            desiredWeights.Clear();
+            foreach (var candidate in catalog.Entries)
+            {
+                if (string.IsNullOrEmpty(candidate.itemId) || !player.OwnsItem(candidate.itemId) ||
+                    candidate.hideAfterGiftSpent && player.SisterGiftSpent)
+                    continue;
+
+                if (candidate.visual != null && (!selected.TryGetValue(candidate.slot,out var other) ||
+                    candidate.priority > other.priority || candidate.priority == other.priority &&
+                    string.CompareOrdinal(candidate.itemId,other.itemId) < 0))
+                    selected[candidate.slot] = candidate;
+
+                if (!string.IsNullOrEmpty(candidate.shape) && candidate.weight > 0f)
+                {
+                    desiredWeights.TryGetValue(candidate.shape,out float old);
+                    desiredWeights[candidate.shape] = Mathf.Max(old,candidate.weight);
+                }
+            }
+
+            remove.Clear();
+            foreach (AdamMutationSlot slot in applied.Keys)
+                if (!selected.ContainsKey(slot))
+                    remove.Add(slot);
+            foreach (AdamMutationSlot slot in remove)
+            {
+                mounts.SetVisual(slot,null);
+                applied.Remove(slot);
+            }
+            foreach (var pair in selected)
+            {
+                GameObject prefab = pair.Value.visual;
+                if ((!applied.TryGetValue(pair.Key,out var old) || old != prefab) && mounts.SetVisual(pair.Key,prefab))
+                    applied[pair.Key] = prefab;
+            }
+
+            foreach (string shape in appliedShapes)
+                if (!desiredWeights.ContainsKey(shape))
+                    mounts.SetMutationShape(shape,0f);
+            appliedShapes.Clear();
+            foreach (var pair in desiredWeights)
+                if (mounts.SetMutationShape(pair.Key,pair.Value))
+                    appliedShapes.Add(pair.Key);
+        }
+    }
+}

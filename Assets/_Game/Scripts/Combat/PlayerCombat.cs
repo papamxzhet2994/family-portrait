@@ -21,6 +21,7 @@ namespace FamilyPortrait.Combat
         private GameplayHeroMotor motor;
         private InputAction fire;
         private readonly RunItemLoadout loadout = new();
+        private AdamRunMutationLook mutationLook;
         private StatModifiers temporary;
         private const float EchoDelay = .21f;
         private float echoAt = -1f, echoOffset;
@@ -87,6 +88,7 @@ namespace FamilyPortrait.Combat
             health.Hit += React;
             health.Died += Die;
             health.LethalReserve = UseLethalReserve;
+            health.SavedFromDeath += RefreshAfterSave;
         }
 
         private void OnDisable()
@@ -94,6 +96,7 @@ namespace FamilyPortrait.Combat
             fire.Disable();
             health.Hit -= React;
             health.Died -= Die;
+            health.SavedFromDeath -= RefreshAfterSave;
             health.LethalReserve = null;
             CancelPendingShot();
         }
@@ -140,10 +143,20 @@ namespace FamilyPortrait.Combat
             Health.SetMaximum(Stats.MaxHealth);
             if (id == RunItemLoadout.LastCookie)
                 Health.Heal(2f);
+            RefreshRunLook();
             return true;
         }
 
         private float UseLethalReserve() => loadout.TrySpendGift() ? 2f : 0f;
+
+        private void RefreshAfterSave(Health _) => RefreshRunLook();
+
+        private void RefreshRunLook()
+        {
+            if (mutationLook == null)
+                mutationLook = new AdamRunMutationLook(GetComponentInChildren<AdamMutationMounts>(true));
+            mutationLook.Refresh(this);
+        }
 
         public void SetTemporaryModifiers(StatModifiers value)
         {
