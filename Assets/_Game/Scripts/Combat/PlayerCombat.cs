@@ -27,7 +27,9 @@ namespace FamilyPortrait.Combat
         private Vector3 echoDirection;
         private PlayerStatValues echoValues;
         private int echoBounces;
-        private bool echoOverloaded, echoRearVoice;
+        private const float ChargeSeconds = 1.15f;
+        private float chargeTime;
+        private bool echoOverloaded, echoRearVoice, echoDistorted;
         private Vector3 aim, stickAim;
         private Vector2 lastPointer;
         private bool hasAim, useStick, shotPending, waitingForFireRelease;
@@ -38,6 +40,9 @@ namespace FamilyPortrait.Combat
         public PlayerStatValues Stats => loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults, temporary);
         public bool Overloaded => loadout.Has(RunItemLoadout.Microphone);
         public bool Silenced => loadout.Has(RunItemLoadout.Silenced);
+        public bool HasOverdrive => loadout.Has(RunItemLoadout.Overdrive);
+        public float OverdriveCharge => Mathf.Clamp01(chargeTime / ChargeSeconds);
+        public bool LastShotCharged { get; private set; }
         public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
         internal bool IsScreamHeld => CanControl && !waitingForFireRelease && fire?.IsPressed() == true;
@@ -105,6 +110,7 @@ namespace FamilyPortrait.Combat
             aimPoseUntil = 0f;
             bufferedUntil = -1f;
             echoAt = -1f;
+            chargeTime = 0f;
         }
 
         public void ConfigureStage(ProjectilePool pool, Camera view)
@@ -151,6 +157,8 @@ namespace FamilyPortrait.Combat
                 waitingForFireRelease = held;
                 return;
             }
+            chargeTime = HasOverdrive && held
+                ? Mathf.Min(ChargeSeconds, chargeTime + Time.deltaTime) : 0f;
             if (fire.WasPressedThisFrame())
                 bufferedUntil = Time.time + .12f;
             if (projectilePool == null || shotPending || !held && Time.time > bufferedUntil)
@@ -176,7 +184,7 @@ namespace FamilyPortrait.Combat
                 echoAt = -1f;
                 if (CanControl && projectilePool != null)
                     SpawnAttack(MouthOrigin(), echoDirection, echoOffset, echoValues, echoOverloaded,
-                        echoBounces, echoRearVoice);
+                        echoBounces, echoRearVoice, echoDistorted);
             }
 
             if (!shotPending || Time.time < releaseAt)
@@ -197,7 +205,17 @@ namespace FamilyPortrait.Combat
             if (loadout.Fans)
                 values.Damage *= .50f;
             bool rearVoice = loadout.RearVoice;
-            SpawnAttack(origin, direct, offset, values, Overloaded, bounces, rearVoice);
+            LastShotCharged = HasOverdrive && chargeTime >= ChargeSeconds && IsScreamHeld;
+            if (LastShotCharged)
+            {
+                chargeTime = 0f;
+                values.Damage *= 1.55f;
+                values.Radius *= 1.28f;
+                values.Knockback *= 1.22f;
+            }
+            bool vivid = Overloaded || LastShotCharged;
+            bool distorted = loadout.Has(RunItemLoadout.Distortion);
+            SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, distorted);
 
             // One bounded echo. It uses the original attack snapshot and never queues another attack.
             if (loadout.Echo && echoAt < 0f)
@@ -206,8 +224,9 @@ namespace FamilyPortrait.Combat
                 echoDirection = direct;
                 echoOffset = offset;
                 echoBounces = bounces;
-                echoOverloaded = Overloaded;
+                echoOverloaded = vivid;
                 echoRearVoice = rearVoice;
+                echoDistorted = distorted;
                 echoValues = values;
                 echoValues.Damage *= .48f;
                 echoValues.Knockback *= .50f;
@@ -221,19 +240,19 @@ namespace FamilyPortrait.Combat
             ? mouth.position : transform.position + Vector3.up * 1.43f;
 
         private void SpawnAttack(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool rearVoice)
+            bool overloaded, int bounces, bool rearVoice, bool distorted)
         {
-            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces);
+            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted);
             if (!rearVoice)
                 return;
             values.Damage *= .70f;
             values.Knockback *= .58f;
             values.Radius *= .86f;
-            SpawnBurst(origin, -direction, -singleOffset, values, overloaded, bounces);
+            SpawnBurst(origin, -direction, -singleOffset, values, overloaded, bounces, distorted);
         }
 
         private void SpawnBurst(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces)
+            bool overloaded, int bounces, bool distorted)
         {
             for (int i = 0; i < values.Impulses; i++)
             {
@@ -242,7 +261,7 @@ namespace FamilyPortrait.Combat
                     : singleOffset;
                 projectilePool.SpawnPlayer(origin + direction * .045f,
                     Quaternion.AngleAxis(offset, Vector3.up) * direction, gameObject, values, overloaded, blockingMask,
-                    bounces);
+                    bounces, distorted);
             }
         }
 

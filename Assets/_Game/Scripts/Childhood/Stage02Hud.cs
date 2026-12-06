@@ -30,7 +30,8 @@ namespace FamilyPortrait.Childhood
         private Text pickupAction, bossIntro;
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
-        private Image noticeIcon;
+        private Image noticeIcon, chargeFill;
+        private RectTransform chargeTrack;
 
         private void Awake()
         {
@@ -127,6 +128,7 @@ namespace FamilyPortrait.Childhood
                 map.ToggleSize();
 
             view.itemSlot.SetActive(run.Player.Overloaded);
+            DrawCharge();
             view.pulseAccent.color = health.Invulnerable ? Color.Lerp(pulseColor, Color.white, .45f) : pulseColor;
             bool canTake = run.CanTakeItem;
             bool canFinish = run.CanFinishFloor;
@@ -175,6 +177,36 @@ namespace FamilyPortrait.Childhood
             view.roomState.color = previousEnemyCount > 0
                 ? new Color32(136, 44, 43, 255)
                 : new Color32(65, 75, 55, 255);
+        }
+
+        private void DrawCharge()
+        {
+            float value = run.Player.OverdriveCharge;
+            if (chargeTrack == null)
+            {
+                if (value <= 0f)
+                    return;
+                var frame = new GameObject("Overdrive meter", typeof(RectTransform), typeof(CanvasRenderer))
+                    .AddComponent<Image>();
+                frame.transform.SetParent(view.healthCount.transform.parent, false);
+                frame.color = new Color32(38, 29, 24, 215);
+                frame.raycastTarget = false;
+                chargeTrack = frame.rectTransform;
+                chargeTrack.anchorMin = chargeTrack.anchorMax = new Vector2(.5f, 0f);
+                chargeTrack.pivot = new Vector2(.5f, 1f);
+                chargeTrack.anchoredPosition = new Vector2(0f, -4f);
+                chargeTrack.sizeDelta = new Vector2(76f, 5f);
+                chargeFill = new GameObject("Charge", typeof(RectTransform), typeof(CanvasRenderer))
+                    .AddComponent<Image>();
+                chargeFill.transform.SetParent(chargeTrack, false);
+                chargeFill.raycastTarget = false;
+                chargeFill.rectTransform.offsetMin = chargeFill.rectTransform.offsetMax = Vector2.zero;
+            }
+            chargeTrack.gameObject.SetActive(value > 0f);
+            chargeFill.rectTransform.anchorMin = Vector2.zero;
+            chargeFill.rectTransform.anchorMax = new Vector2(value, 1f);
+            chargeFill.rectTransform.offsetMin = chargeFill.rectTransform.offsetMax = Vector2.zero;
+            chargeFill.color = value >= 1f ? new Color32(238, 195, 115, 255) : new Color32(171, 101, 57, 245);
         }
 
         private void DrawNotice()

@@ -24,7 +24,7 @@ namespace FamilyPortrait.Combat
         private Motion motion;
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
-        private bool hostile, overloaded, hitBody, reducedFlashes;
+        private bool hostile, overloaded, distorted, hitBody, reducedFlashes;
         private HostileShot hostileStyle;
         private float arcHeight, shotHeight, muzzleLift;
 
@@ -40,7 +40,7 @@ namespace FamilyPortrait.Combat
 
         public void Launch(Vector3 at, Vector3 direction, GameObject owner, float damage, float velocity,
             float distance, float radius, float knockback, bool enemy, bool overdrive, int mask,
-            HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0)
+            HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0, bool distort = false)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f || owner == null)
@@ -49,7 +49,8 @@ namespace FamilyPortrait.Combat
             power = damage;
             speed = Mathf.Max(.1f, velocity);
             range = Mathf.Max(.1f, distance);
-            size = Mathf.Clamp(radius, .05f, .52f);
+            distorted = !enemy && distort;
+            size = Mathf.Clamp(radius, .05f, !enemy && (distorted || overdrive) ? .62f : .52f);
             impulse = knockback;
             surfaces = mask;
             hostile = enemy;
@@ -95,6 +96,7 @@ namespace FamilyPortrait.Combat
         {
             source = null;
             hostile = false;
+            distorted = false;
             overloaded = true;
             motion = Motion.Surge;
             phase = 0f;
@@ -288,7 +290,8 @@ namespace FamilyPortrait.Combat
             float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.72f, 1f, travel / range));
             float radius = size * Mathf.Lerp(.92f, 2.42f, spread);
             float intensity = fade * (reducedFlashes ? .58f : 1f);
-            float pressure = (overloaded ? .72f : .52f) * (reducedFlashes ? .4f : 1f);
+            float pressure = (overloaded ? .72f : .52f) * (distorted ? 1.19f : 1f) *
+                (reducedFlashes ? .4f : 1f);
             Band(radius * 1.28f, .75f, .17f, -2.83f, 3.28f, 24,
                 new Color(.64f, .77f, .76f, .92f * intensity), radius * .65f, pressure);
             Band(radius * .92f, .75f, -.30f, -1.32f, 4.48f, 15,
@@ -411,7 +414,8 @@ namespace FamilyPortrait.Combat
                 float t = (float)i / segments;
                 float angle = Mathf.Lerp(opening, closing, t);
                 float ripple = Mathf.Cos(angle * (hostile ? 3f : 7f) - phase * 25f);
-                float crest = radius * (1f + .075f * ripple + (overloaded && (i & 1) == 1 ? .07f : 0f));
+                float roughness = distorted && motion == Motion.Flight ? (reducedFlashes ? .12f : .21f) : .075f;
+                float crest = radius * (1f + roughness * ripple + (overloaded && (i & 1) == 1 ? .07f : 0f));
                 float taper = .29f + .71f * Mathf.Sin(Mathf.PI * t);
                 float thickness = width * taper;
                 float cx = Mathf.Cos(angle), cy = Mathf.Sin(angle);

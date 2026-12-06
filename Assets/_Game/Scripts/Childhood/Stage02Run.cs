@@ -257,7 +257,9 @@ namespace FamilyPortrait.Childhood
         private void Fired(bool overloaded)
         {
             Stage02Audio.Active?.PlayScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate);
-            if (overloaded)
+            if (combat.LastShotCharged)
+                frame.Shake(.065f);
+            else if (overloaded)
                 frame.Shake(.038f);
         }
 

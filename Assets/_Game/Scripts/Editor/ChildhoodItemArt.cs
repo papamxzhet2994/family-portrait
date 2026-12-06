@@ -34,6 +34,8 @@ namespace FamilyPortrait.Editor
             data.FindProperty("delay").objectReferenceValue = delay;
             data.FindProperty("chorus").objectReferenceValue = BuildAlternate(true);
             data.FindProperty("secondVoice").objectReferenceValue = BuildAlternate(false);
+            data.FindProperty("distortion").objectReferenceValue = BuildChargeItem(false);
+            data.FindProperty("overdrive").objectReferenceValue = BuildChargeItem(true);
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
         }

@@ -160,6 +160,78 @@ namespace FamilyPortrait.Tests
             Assert.That((front,rear,angledFront,angledRear),Is.EqualTo((3,3,2,2)));
         }
 
+        [UnityTest]
+        public IEnumerator DistortionAndOverdriveChargeWithoutInterruptingNormalFire()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            var player = Find("FamilyPortrait.Combat.PlayerCombat");
+            float basis = Damage(player);
+            Assert.That(Call(player,"EquipItem","distortion"), Is.EqualTo(true));
+            Assert.That(Call(player,"EquipItem","overdrive"), Is.EqualTo(true));
+            Assert.That(Damage(player), Is.EqualTo(basis * 1.12f).Within(.0001f));
+            var stats = Read(player,"Stats");
+            float radius = (float)stats.GetType().GetField("Radius").GetValue(stats);
+
+            Vector3 centre = new(300f,0f,300f);
+            Vector3 direction = Vector3.ProjectOnPlane(Camera.main.transform.right,Vector3.up).normalized;
+            var controller = player.GetComponent<CharacterController>();
+            Cube("Probe floor",centre-Vector3.up*.15f,Quaternion.identity,new Vector3(24f,.3f,24f));
+            controller.enabled = false;
+            player.transform.SetPositionAndRotation(centre,Quaternion.LookRotation(direction,Vector3.up));
+            controller.enabled = true;
+            Physics.SyncTransforms();
+
+            var shots = new System.Collections.Generic.List<(bool charged,float time,float power,float size,bool distorted)>();
+            Type projectileType = GameType("FamilyPortrait.Combat.CombatProjectile");
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            Action<bool> onFire = _ =>
+            {
+                foreach (Component projectile in UnityEngine.Object.FindObjectsByType(projectileType,FindObjectsSortMode.None))
+                {
+                    if ((bool)Read(projectile,"IsHostile") ||
+                        (float)projectileType.GetField("phase",flags).GetValue(projectile) != 0f)
+                        continue;
+                    shots.Add(((bool)Read(player,"LastShotCharged"), Time.time,
+                        (float)projectileType.GetField("power",flags).GetValue(projectile),
+                        (float)projectileType.GetField("size",flags).GetValue(projectile),
+                        (bool)projectileType.GetField("distorted",flags).GetValue(projectile)));
+                }
+            };
+            var fired = player.GetType().GetEvent("Fired");
+            fired.AddEventHandler(player,onFire);
+            try
+            {
+                pad = InputSystem.AddDevice<Gamepad>();
+                yield return null;
+                InputSystem.QueueStateEvent(pad,new GamepadState{rightStick=Vector2.right,rightTrigger=1f});
+                float deadline = Time.realtimeSinceStartup+5f;
+                while (!shots.Exists(shot => shot.charged) && Time.realtimeSinceStartup<deadline)
+                    yield return null;
+
+                int index = shots.FindIndex(shot => shot.charged);
+                Assert.That(index, Is.GreaterThanOrEqualTo(2), "The hold must include normal attacks before the first charged shot.");
+                for(int i=0;i<index;i++)
+                {
+                    Assert.That(shots[i].power, Is.EqualTo(basis*1.12f).Within(.0001f));
+                    if(i>0) Assert.That(shots[i].time-shots[i-1].time,Is.LessThan(.85f));
+                }
+                Assert.That(shots[index].time-shots[index-1].time,Is.LessThan(.85f));
+                Assert.That(shots[index].power,Is.EqualTo(basis*1.12f*1.55f).Within(.0001f));
+                Assert.That(shots[index].size,Is.EqualTo(radius*1.28f).Within(.0001f));
+                Assert.That(shots[index].distorted,Is.True);
+                yield return new WaitForSecondsRealtime(.18f);
+                Assert.That((float)Read(player,"OverdriveCharge"),Is.GreaterThan(0f));
+                InputSystem.QueueStateEvent(pad,new GamepadState{rightStick=Vector2.right});
+                yield return null;
+                yield return null;
+                Assert.That((float)Read(player,"OverdriveCharge"),Is.Zero);
+            }
+            finally
+            {
+                fired.RemoveEventHandler(player,onFire);
+            }
+        }
+
         private static GameObject Cube(string name, Vector3 position, Quaternion rotation, Vector3 size)
         {
             var obj = new GameObject(name);
