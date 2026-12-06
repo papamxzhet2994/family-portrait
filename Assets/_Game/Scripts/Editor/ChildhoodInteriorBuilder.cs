@@ -114,6 +114,7 @@ namespace FamilyPortrait.Editor
                 DressRoomStories(template.Identifier, decorator);
                 DressClutter(template.Identifier, decorator);
                 decorator.SaveSlots(finish.Fill);
+                AuthorChildhoodProps(template.Identifier, place);
                 ApplyFinish(prefab.transform, finish);
                 PrefabUtility.SaveAsPrefabAsset(prefab, path);
             }

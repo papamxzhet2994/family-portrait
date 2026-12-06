@@ -135,13 +135,15 @@ namespace FamilyPortrait.Childhood
             view.pulseAccent.color = health.Invulnerable ? Color.Lerp(pulseColor, Color.white, .45f) : pulseColor;
             bool canTake = run.CanTakeItem;
             bool canFinish = run.CanFinishFloor;
-            view.pickupPrompt.SetActive(canTake || canFinish);
-            if ((canTake || canFinish) && view.pickupKey != null)
+            string propAction = canTake || canFinish ? string.Empty : run.NearbyPropAction;
+            bool showAction = canTake || canFinish || !string.IsNullOrEmpty(propAction);
+            view.pickupPrompt.SetActive(showAction);
+            if (showAction && view.pickupKey != null)
                 view.pickupKey.text = run.UsingGamepad ? "A / ×" : "E";
-            if ((canTake || canFinish) && pickupAction != null)
+            if (showAction && pickupAction != null)
             {
                 string nearby = canTake ? run.NearbyItemName : string.Empty;
-                pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? pickupCaption : nearby) : "ВЫЙТИ";
+                pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? pickupCaption : nearby) : canFinish ? "ВЫЙТИ" : propAction;
                 pickupAction.resizeTextForBestFit = true;
                 pickupAction.resizeTextMinSize = 10;
                 pickupAction.resizeTextMaxSize = pickupAction.fontSize;

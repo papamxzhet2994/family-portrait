@@ -19,6 +19,7 @@ namespace FamilyPortrait.Floors
             public GameObject Root;
             public Stage02Room Combat;
             public RunPickup Reward, Bonus;
+            public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
         }
@@ -66,6 +67,23 @@ namespace FamilyPortrait.Floors
                 return firstDistance <= secondDistance ? first : second;
             }
         }
+        internal ChildhoodTelevision NearbyTelevision(Vector3 position)
+        {
+            if (Current == null || instances[Current.Id] is not RoomInstance room || room.State == Visit.Active)
+                return null;
+
+            float nearest = float.PositiveInfinity;
+            ChildhoodTelevision best = null;
+            foreach (var television in room.Televisions)
+            {
+                if (television == null || !television.InRange(position, out float distance) || distance >= nearest)
+                    continue;
+                best = television;
+                nearest = distance;
+            }
+            return best;
+        }
+
         public event Action Changed;
 
         public Visit Status(FloorRoom room) => instances[room.Id]?.State ?? Visit.Unvisited;
@@ -256,6 +274,7 @@ namespace FamilyPortrait.Floors
             var dressing = environment.GetComponentInChildren<RoomDressing>(true);
             if (dressing != null)
                 dressing.Apply(room.ContentSeed);
+            result.Televisions = environment.GetComponentsInChildren<ChildhoodTelevision>(true);
             var activeDoors = new List<RoomDoor>(4);
             foreach (RoomOpening opening in environment.GetComponentsInChildren<RoomOpening>(true))
             {

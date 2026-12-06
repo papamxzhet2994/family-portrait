@@ -280,6 +280,7 @@ namespace FamilyPortrait.Audio
         public void PlayPickup(Vector3 position) => Play(pickup, position, .85f, .99f, 1.01f);
         public void PlayDeath(Vector3 position) => Play(death, position, .82f, .99f, 1.01f);
         public void PlayBreak(Vector3 position) => Play(breakable, position, .63f, .94f, 1.08f);
+        internal void PlayPropCue(AudioClip clip, Vector3 position) => Play(clip, position, .52f, 1f, 1f);
 
         private AudioSource MakeSource(string label, AudioMixerGroup output, bool spatial)
         {

@@ -52,6 +52,9 @@ namespace FamilyPortrait.Childhood
             CurrentPickup != null && CurrentPickup.InRange(player.transform);
         internal bool CanFinishFloor => floorExitAt <= 0f && current?.Boss?.NearExit == true;
         internal string NearbyItemName => CanTakeItem ? CurrentPickup.ItemName : string.Empty;
+        private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && floorExitAt <= 0f
+            ? Floor?.NearbyTelevision(player.transform.position) : null;
+        internal string NearbyPropAction => NearbyTelevision?.ActionLabel ?? string.Empty;
 
         public void Begin()
         {
@@ -202,7 +205,11 @@ namespace FamilyPortrait.Childhood
                 return;
             }
             if (CanFinishFloor && floor.CompleteCurrentFloor())
+            {
                 FinishFloor();
+                return;
+            }
+            NearbyTelevision?.Toggle();
         }
 
         private void FinishFloor()

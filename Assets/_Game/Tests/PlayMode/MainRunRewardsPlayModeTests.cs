@@ -27,8 +27,9 @@ namespace FamilyPortrait.Tests
         [UnityTearDown]
         public IEnumerator CleanUp()
         {
-            if (pad != null)
+            if (pad != null && pad.added)
                 InputSystem.RemoveDevice(pad);
+            pad = null;
             Time.timeScale = 1f;
             AudioListener.pause = false;
             yield return SceneManager.LoadSceneAsync("MainMenu");
@@ -37,25 +38,8 @@ namespace FamilyPortrait.Tests
         [UnityTest]
         public IEnumerator NewGameThroughRealDoorTriggersAwardsItemsAndShowsThemInPause()
         {
-#if UNITY_EDITOR
-            UnityEditor.SessionState.SetBool("FamilyPortrait.FloorPreview.HasSeed",true);
-            UnityEditor.SessionState.SetInt("FamilyPortrait.FloorPreview.Seed",16);
-#endif
-            yield return SceneManager.LoadSceneAsync("MainMenu");
-            yield return null;
-            Call(Find("FamilyPortrait.UI.MainMenuController"),"NewGame");
-            yield return Until(() => SceneManager.GetActiveScene().name=="Intro","New Game opens the introduction.");
-            pad=InputSystem.AddDevice<Gamepad>();
-            yield return null;
-            Queue();
-            yield return null;
-            Queue(GamepadButton.Start);
-            yield return Until(() => SceneManager.GetActiveScene().name=="Childhood","The normal intro hands off to Childhood.");
-            var run = Find("FamilyPortrait.Childhood.Stage02Run");
-            yield return Until(() => Read(run,"Floor") != null,"The procedural floor starts.");
-            Queue();
-            yield return null;
-            yield return null;
+            Component run = null;
+            yield return StartRun(16,value=>run=value);
             var floor = (Component)Read(run,"Floor");
             var player = (Component)Read(run,"Player");
             var layout = (FloorLayout)Read(floor,"Layout");
@@ -89,6 +73,157 @@ namespace FamilyPortrait.Tests
             Assert.That(page,Is.Not.Null);
             Assert.That(page.transform.Find("Run item viewport/Run item rows/"+combatItem),Is.Not.Null);
             Assert.That(page.transform.Find("Run item viewport/Run item rows/"+treasureItem),Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator RegularRunBreaksCardboardAndRetainsSwitchedTelevisionOnReturn()
+        {
+#if UNITY_EDITOR
+            var config=UnityEditor.AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            int seed=Enumerable.Range(1,256).First(value=>
+            {
+                var layout=FloorGenerator.Generate(config,value);
+                return layout.Rooms.Any(room=>room.Template.Identifier.StartsWith("storage-",StringComparison.Ordinal)) &&
+                    layout.Rooms.Any(room=>room.Template.Identifier.StartsWith("televisions-",StringComparison.Ordinal));
+            });
+            Debug.Log("Childhood props navigation seed: "+seed);
+            Component run=null;
+            yield return StartRun(seed,value=>run=value);
+            var floor=(Component)Read(run,"Floor");
+            var player=(Component)Read(run,"Player");
+            var layout=(FloorLayout)Read(floor,"Layout");
+            var storage=layout.Rooms.First(room=>room.Template.Identifier.StartsWith("storage-",StringComparison.Ordinal));
+            var tvRoom=layout.Rooms.First(room=>room.Template.Identifier.StartsWith("televisions-",StringComparison.Ordinal));
+
+            yield return Go(run,floor,player,layout,storage);
+            yield return Clear(run);
+            var roomInstance=(Component)Read(run,"CurrentRoom");
+            var cardboard=roomInstance.GetComponentsInChildren(GameType("FamilyPortrait.Combat.BreakableTarget"),true)
+                .Single(box=>box.name.Contains("KenneyClosedBox"));
+            var intact=(GameObject)Field(cardboard,"intact");
+            var debris=(GameObject)Field(cardboard,"broken");
+            var obstruction=(Collider)Field(cardboard,"obstruction");
+            var hp=cardboard.GetComponent(GameType("FamilyPortrait.Combat.Health"));
+            Assert.That(intact.activeSelf && obstruction.enabled && !debris.activeSelf,Is.True);
+            Vector3 center=obstruction.bounds.center;
+            Put(player,new Vector3(center.x+2.10f,.03f,center.z));
+            var view=(Camera)Field(player,"aimCamera");
+            Vector3 right=Vector3.ProjectOnPlane(view.transform.right,Vector3.up).normalized;
+            var aim=new Vector2(Vector3.Dot(Vector3.left,right),Vector3.Dot(Vector3.left,Vector3.Cross(right,Vector3.up)));
+            InputSystem.QueueStateEvent(pad,new GamepadState{rightStick=aim,rightTrigger=1f});
+            yield return Until(() => (float)Read(hp,"Current") < (float)Read(hp,"Max"),
+                "Adam's primary attack hits a real room prop through the projectile collider.");
+            Assert.That(intact.activeSelf && obstruction.enabled,Is.True,"The first wave doesn't break a full box.");
+            yield return Until(() => debris.activeSelf,"A second scream breaks the box.");
+            Queue();
+            Assert.That(!intact.activeSelf && !obstruction.enabled,Is.True);
+            Assert.That(debris.GetComponentsInChildren<Collider>(),Is.Empty);
+            Assert.That(debris.GetComponentsInChildren<Rigidbody>(),Is.Empty);
+
+            yield return Go(run,floor,player,layout,tvRoom);
+            var television=((Component)Read(run,"CurrentRoom"))
+                .GetComponentsInChildren(GameType("FamilyPortrait.Environment.ChildhoodTelevision"),true).First();
+            var screen=(GameObject)Field(television,"picture");
+            var spill=(Light)Field(television,"spill");
+            Assert.That(Field(television,"switchClick"),Is.Not.Null);
+            void NearTelevision()
+            {
+                Vector3 front=television.transform.position-television.transform.forward*1.25f;
+                Put(player,new Vector3(front.x,.03f,front.z));
+            }
+
+            NearTelevision();
+            yield return null;
+            Assert.That(Read(run,"NearbyPropAction"),Is.EqualTo(string.Empty),"No prompt during combat.");
+            Queue(GamepadButton.South);
+            yield return null;
+            Assert.That(screen.activeSelf,Is.False);
+            Queue();
+            yield return Clear(run);
+            NearTelevision();
+            yield return Until(() => !string.IsNullOrEmpty((string)Read(run,"NearbyPropAction")),"TV action appears after clearing.");
+            yield return null;
+            Assert.That(((Text)Field(Find("FamilyPortrait.Childhood.Stage02Hud"),"pickupAction")).text,
+                Is.EqualTo(Read(television,"ActionLabel")));
+            Queue(GamepadButton.South);
+            yield return Until(() => screen.activeSelf && spill.enabled,"Ordinary interaction powers the CRT and light.");
+            CaptureProp(screen.transform,television.transform);
+            Queue();
+            yield return null;
+
+            yield return Go(run,floor,player,layout,storage);
+            Assert.That(debris.activeInHierarchy && !intact.activeSelf && !obstruction.enabled,Is.True,
+                "Broken state persists after a real door traversal.");
+            yield return Go(run,floor,player,layout,tvRoom);
+            Assert.That(screen.activeInHierarchy && spill.enabled,Is.True,"The selected channel persists on revisit.");
+            NearTelevision();
+            Queue(GamepadButton.South);
+            yield return Until(() => !screen.activeSelf && !spill.enabled,"The player can switch the set off again.");
+#else
+            Assert.Ignore("The desktop test selects a reproducible floor seed in the Unity Editor.");
+            yield break;
+#endif
+        }
+
+        private static void CaptureProp(Transform screen,Transform facing)
+        {
+            string folder=System.Environment.GetEnvironmentVariable("FP_PROP_CAPTURE_DIR");
+            Camera camera=Camera.main;
+            if(string.IsNullOrEmpty(folder) || camera==null)
+                return;
+            Vector3 eye=camera.transform.position;
+            Quaternion look=camera.transform.rotation;
+            float size=camera.orthographicSize;
+            RenderTexture prior=camera.targetTexture, active=RenderTexture.active;
+            var target=RenderTexture.GetTemporary(900,600,24);
+            var image=new Texture2D(900,600,TextureFormat.RGB24,false);
+            try
+            {
+                camera.transform.position=screen.position-facing.forward*3f+facing.right*.56f+Vector3.up*.92f;
+                camera.transform.LookAt(screen.position-Vector3.up*.17f);
+                camera.orthographicSize=.78f;
+                camera.targetTexture=target;
+                camera.Render();
+                RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,900,600),0,0);
+                image.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,"childhood-turned-on-tv.png"),image.EncodeToPNG());
+            }
+            catch(Exception ex) { Debug.LogWarning("Optional CRT capture: "+ex.Message); }
+            finally
+            {
+                camera.transform.SetPositionAndRotation(eye,look);
+                camera.orthographicSize=size;
+                camera.targetTexture=prior;
+                RenderTexture.active=active;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(image);
+            }
+        }
+
+        private IEnumerator StartRun(int seed,Action<Component> receive)
+        {
+#if UNITY_EDITOR
+            UnityEditor.SessionState.SetBool("FamilyPortrait.FloorPreview.HasSeed",true);
+            UnityEditor.SessionState.SetInt("FamilyPortrait.FloorPreview.Seed",seed);
+#endif
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            Call(Find("FamilyPortrait.UI.MainMenuController"),"NewGame");
+            yield return Until(() => SceneManager.GetActiveScene().name=="Intro","New Game opens the introduction.");
+            if (pad == null || !pad.added)
+                pad = InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            Queue();
+            yield return null;
+            Queue(GamepadButton.Start);
+            yield return Until(() => SceneManager.GetActiveScene().name=="Childhood","The normal intro hands off to Childhood.");
+            var run = Find("FamilyPortrait.Childhood.Stage02Run");
+            yield return Until(() => Read(run,"Floor") != null,"The procedural floor starts.");
+            Queue();
+            yield return null;
+            yield return null;
+            receive(run);
         }
 
         private IEnumerator Go(Component run,Component floor,Component player,FloorLayout layout,FloorRoom target)
