@@ -28,8 +28,8 @@ def smooth(a,b,x):
 def gaussian(v,d): return np.exp(-np.square(v/d))
 
 class Portrait:
-    def __init__(self,data,system,messy):
-        self.data=data;self.system=system;self.messy=messy
+    def __init__(self,data,system):
+        self.data=data;self.system=system
         self.v,self.uv,self.faces,self.grp=obj(data/'3dobjs/base.obj')
         self.targets={p.stem:p for p in (data/'targets').rglob('*.target')}
         v=self.v
@@ -174,30 +174,8 @@ class Portrait:
         for f,u in fs:
             m.atlas_face([ix[i] for i in f],'skinmap',self.uv[u],True)
 
-        # Continuous undercut fills the roots beneath the moving-looking hair cards.
-        roots={}
-        def above(i):
-            x,y,z=pos[i]
-            angle=np.arctan2(x-.012,.019-y)
-            front=max(0.,float(np.cos(angle)))
-            ear_zone=(abs(x-.012)>.079 and y<.064)
-            return z>max(1.678 if ear_zone else 1.600,1.614+.094*front**.76+.006*np.sin(3*angle))
-        for f,u in fs:
-            if not all(above(i) for i in f): continue
-            for i in f:
-                if i not in roots:
-                    x,y,z=pos[i]
-                    roots[i]=m.v((.012+(x-.012)*1.018,.021+(y-.021)*1.029,z+.0024),'Head')
-            m.face([roots[i] for i in f],'hairshade',True)
-
-        hair,uv,faces,_,_=self.fitting(self.messy/'cortu_short_messy_hair.mhclo')
-        hd=self.coords(hair)
-        alt=np.clip((hd[:,2]-1.71)/.082,0,1)
-        hd[:,0]=.012+(hd[:,0]-.012)*.93+.015*alt + .002*np.sin(hd[:,2]*42)
-        hd[:,1]+=.005*alt
-        hd[:,2]+=.0015*alt+.014*gaussian(hd[:,2]-1.666,.034)*smooth(.005,-.065,hd[:,1])
-        iv=[m.v(p,'Head') for p in hd]
-        for _,f,u in faces: m.atlas_face([iv[i] for i in f],'hairmap',uv[u],True)
+        from sculpt_hair import append_hair
+        append_hair(m)
 
         brow=self.system/'eyebrows/eyebrow003/eyebrow003.mhclo'
         values,tex,faces,ids,mix=self.fitting(brow)

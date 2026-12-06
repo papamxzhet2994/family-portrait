@@ -6,13 +6,13 @@ def clothes(Mesh,blend,sm):
     m=Mesh()
     pelvis='Pelvis'; spine='Spine'; chest='Chest'
     tiers=[
-        (.872,.146,.094,.053,pelvis),(.882,.155,.106,.051,pelvis),
-        (.919,.160,.108,.052,blend(pelvis,spine,.37)),
+        (.872,.173,.108,.053,pelvis),(.882,.176,.111,.051,pelvis),
+        (.919,.171,.110,.052,blend(pelvis,spine,.37)),
         (.976,.151,.105,.055,blend(pelvis,spine,.73)),
         (1.041,.149,.106,.054,spine),(1.105,.161,.111,.050,blend(spine,chest,.30)),
         (1.183,.173,.110,.050,blend(spine,chest,.83)),(1.251,.182,.114,.048,chest),
-        (1.334,.188,.113,.048,chest),(1.389,.184,.102,.049,chest),
-        (1.431,.142,.085,.044,chest),(1.455,.066,.059,.038,chest)]
+        (1.334,.182,.113,.048,chest),(1.389,.164,.101,.049,chest),
+        (1.431,.118,.074,.044,chest),(1.455,.066,.059,.038,chest)]
     n=48
     def jacket_point(i,t):
         z,a,b,y,w=tiers[i]
@@ -28,19 +28,44 @@ def clothes(Mesh,blend,sm):
     shirt=[]
     for i,(z,a,b,y,w) in enumerate(tiers):
         zz=z-(.019 if i==0 else .015 if i<2 else 0)
-        shirt.append(m.ring((.004,y+.006,zz),a*.84,b*.91,n,w,zfn=lambda t:.003*sin(t*5+i*.44)))
+        inner=[]
+        for j in range(n):
+            t=2*pi*j/n
+            front=max(0.,cos(t))
+            rear=max(0.,-cos(t))
+            sy=y-b*.90*cos(t)-.026*rear
+            x=.004+a*(.85+.017*front)*sin(t)
+            iz=zz+.003*sin(t*5+i*.44)
+            inner.append(m.v((x,sy,iz),w))
+        shirt.append(inner)
     m.loft(shirt,lambda i,j:'thickGrey' if i<2 or i==10 else ('hoodShade' if (j in range(13,36)) else 'hoodie'),True,caps=False)
     coat=[]
     for i,(z,a,b,y,w) in enumerate(tiers):
         oo=openings[i]
         coast=[m.v(*jacket_point(i,oo+(2*pi-2*oo)*j/n)) for j in range(n+1)]
         coat.append(coast)
+    # Sewn shoulder openings, shared with the upper sleeve mesh. No intersecting caps.
+    sleeve_holes={1:(7,10,7,16),-1:(7,10,32,41)}
+    sleeves={}
+    for side,(lo,hi,left,right) in sleeve_holes.items():
+        border=[coat[lo][j] for j in range(left,right+1)]
+        border += [coat[i][right] for i in range(lo+1,hi+1)]
+        border += [coat[hi][j] for j in range(right-1,left-1,-1)]
+        border += [coat[i][left] for i in range(hi-1,lo,-1)]
+        suffix='_L' if side>0 else '_R'
+        for i in border:
+            z=m.p[i].z
+            wx=sm(.094,.170,abs(m.p[i].x))*(.22+.33*sm(1.280,1.39,z))
+            m.w[i]=blend(chest,'UpperArm'+suffix,wx)
+        sleeves[side]=border
     liner=[]
     for row in coat:
         liner.append([m.v((m.p[i].x*.973,m.p[i].y*.974+.0013,m.p[i].z),m.w[i]) for i in row])
     for i,(a,b) in enumerate(zip(coat,coat[1:])):
         ia,ib=liner[i:i+2]
         for j in range(n):
+            if any(lo<=i<hi and left<=j<right for lo,hi,left,right in sleeve_holes.values()):
+                continue
             col='canvasHem' if i==0 else 'canvasShadow' if i>=9 and (j<3 or j>44) else 'canvas'
             m.face((a[j],a[j+1],b[j+1],b[j]),col,True)
             m.face((ib[j],ib[j+1],ia[j+1],ia[j]),'canvasLining',True)
@@ -94,9 +119,9 @@ def clothes(Mesh,blend,sm):
         stitched([lower[0],lower[-1]],'canvasHem',.0028,.006)
         stitched([(side*.89,1.104),(side*1.08,.985)],'thread',.0008,.006)
         # Pointed workwear collar over the base opening.
-        ref=[(side*.43,1.362),(side*.74,1.404),(side*1.29,1.454),(side*1.19,1.416),(side*.93,1.338)]
-        tab(ref,'canvasCollar',.0115)
-        stitched(ref+ref[:1],'canvasHem',.0012,.012)
+        ref=[(side*.56,1.374),(side*.83,1.418),(side*1.01,1.442),(side*1.04,1.420),(side*.91,1.362),(side*.82,1.341)]
+        tab(ref,'canvasCollar',.0064)
+        stitched(ref+ref[:1],'canvasHem',.0010,.0079)
         stitched([(side*1.72,1.394),(side*2.15,1.358),(side*2.58,1.349),(side*pi,1.345)],
                  'canvasHem',.00115,.0028)
     pocket=[(-.47,1.304),(-.49,1.201),(-.70,1.179),(-.91,1.205),(-.95,1.305)]
@@ -105,26 +130,28 @@ def clothes(Mesh,blend,sm):
     stitched(pocket+pocket[:1],'thread',.0010,.0087)
     stitched([(-.97,1.306),(-.46,1.306)],'canvasHem',.002,.0102)
 
-    # Dropped hood: open folded fabric with an outer lip and soft sag between shoulder blades.
+    # The collapsed hood sits behind the nape, wrapping naturally onto the shoulders.
+    # Alternating cross sections create a soft shell, while a tight rolled lip keeps a clean edge.
     hood=[]
-    for i in range(7):
+    section=[
+      (.060,.074,1.464,.013),(.076,.088,1.468,.018),(.094,.105,1.455,.029),
+      (.112,.132,1.446,.041),(.121,.160,1.425,.053),(.114,.162,1.400,.062),
+      (.101,.151,1.383,.048),(.088,.133,1.386,.030),(.068,.102,1.400,.021)]
+    for k,(w,depth,z0,tip) in enumerate(section):
         row=[]
-        f=i/6
-        for j in range(33):
-            t= -.33+(pi+.66)*j/32
-            s=max(0.,sin(t))
-            x=.004+.111*(1-.37*f)*cos(t)
-            y=-.037+.202*s+.057*f*(s-.28)
-            z=1.446+.046*sin(pi*f)-.104*f*s**1.6-.001*s+.004*cos(6*t+f*3)
+        for j in range(35):
+            t= -.15+(pi+.30)*j/34
+            arch=max(0.,sin(t))
+            x=.011+w*cos(t)+.003*sin(4*t+k*.3)
+            y=.031+depth*sin(t)+.018*arch-.012*cos(t)**2
+            z=z0-tip*(1-arch)**.92-.038*arch*sm(2,7,k)+.0045*cos(6*t+k*.57)
             row.append(m.v((x,y,z),chest))
         hood.append(row)
-    for i,(ra,rb) in enumerate(zip(hood,hood[1:])):
-        for j in range(32):
-            seq=(ra[j],ra[j+1],rb[j+1],rb[j])
-            m.face(seq,'hoodShade' if i==0 else 'hoodie',True)
-
-    path([m.p[q] for q in hood[0]],(.004,.004),chest,'thickGrey',axis=(0,0,1))
-    path([m.p[q] for q in hood[-1]],(.003,.003),chest,'thickGrey',axis=(0,0,1))
+    for ra,rb in zip(hood,hood[1:]):
+        for j in range(34):
+            m.face((ra[j],ra[j+1],rb[j+1],rb[j]),'hoodie',True)
+    path([m.p[q] for q in hood[1]],(.0022,.0027),chest,'thickGrey',axis=(0,0,1))
+    path([m.p[q] for q in hood[6]],(.0018,.0018),chest,'hoodShade',axis=(0,0,1))
     # Rib neckline, joining the hood at the sides without exposing the neck cut.
     ring=[]
     for j in range(26):
@@ -144,14 +171,14 @@ def clothes(Mesh,blend,sm):
     for ss in (-1,1):
         suf='_L' if ss==1 else '_R'
         a,f,h=['UpperArm'+suf,'Forearm'+suf,'Hand'+suf]
-        centers=[(.140*ss,.050,1.394),(.178*ss,.049,1.382),(.204*ss,.047,1.329),
+        centers=[(.176*ss,.049,1.369),(.190*ss,.049,1.347),(.203*ss,.046,1.312),
                  (.225*ss,.041,1.272),(.246*ss,.041,1.179),(.258*ss,.043,1.111),
                  (.265*ss,.043,1.085),(.272*ss,.037,1.054),(.280*ss,.031,1.012),
                  (.290*ss,.019,.959),(.305*ss,.008,.913),(.312*ss,.000,.886),
                  (.314*ss,-.004,.866)]
-        radii=[(.042,.045),(.061,.067),(.072,.070),(.070,.067),(.067,.064),(.060,.060),(.063,.058),
+        radii=[(.057,.071),(.061,.070),(.063,.069),(.064,.065),(.067,.064),(.060,.060),(.063,.058),
                (.057,.058),(.060,.053),(.051,.053),(.053,.046),(.047,.046),(.041,.040)]
-        weights=[blend(chest,a,.51),blend(chest,a,.83),a,a,a,blend(a,f,.15),
+        weights=[blend(chest,a,.68),blend(chest,a,.91),a,a,a,blend(a,f,.15),
                  blend(a,f,.43),blend(a,f,.81),f,f,f,blend(f,h,.18),blend(f,h,.40)]
         tors=[]
         for i,p in enumerate(centers):
@@ -166,10 +193,28 @@ def clothes(Mesh,blend,sm):
                 rr=q+b*(radii[i][0]+amp)*cos(u)+k*(radii[i][1]+amp)*sin(u)
                 row.append(m.v(rr,weights[i]))
             tors.append(row)
-        m.loft(tors,lambda i,j:'canvasHem' if i>=11 else 'canvasPocket' if j==11 and 2<i<11 else 'canvas',True)
+        border=sleeves[ss]
+        ring=tors[0]
+        assert len(border)==len(ring)
+        best=min(range(24),key=lambda off:sum((m.p[border[j]]-m.p[ring[(j+off)%24]]).length_squared for j in range(24)))
+        aligned=ring[best:]+ring[:best]
+        roundover=[]
+        for i,j in zip(border,aligned):
+            p=m.p[i].lerp(m.p[j],.52)
+            relief=sm(1.295,1.416,p.z)
+            p+=Vector((ss*.0038*relief,-.0012*(1-relief),-.004*relief))
+            a0=m.w[i].get(a,0)
+            a1=m.w[j].get(a,0)
+            roundover.append(m.v(p,blend(chest,a,.46*a0+.54*a1)))
+        for loop,to in ((border,roundover),(roundover,aligned)):
+            for j in range(24):
+                k1=(j+1)%24
+                m.face((loop[j],loop[k1],to[k1],to[j]),'canvas',True)
+        m.loft(tors,lambda i,j:'canvasHem' if i>=11 else 'canvasPocket' if j==11 and 2<i<11 else 'canvas',True,caps=False)
+        m.face(tors[-1],'canvasHem',True)
         d,k,f=['Thigh'+suf,'Shin'+suf,'Foot'+suf]
-        leg=[(.080,.050,.917,.097,.097,blend(pelvis,d,.24)),
-             (.093,.051,.859,.103,.101,blend(pelvis,d,.48)),(.108,.047,.769,.092,.093,blend(pelvis,d,.86)),
+        leg=[(.073,.050,.917,.074,.079,blend(pelvis,d,.24)),
+             (.079,.051,.859,.088,.091,blend(pelvis,d,.48)),(.108,.047,.769,.092,.093,blend(pelvis,d,.86)),
              (.114,.031,.700,.089,.083,d),(.123,.003,.590,.081,.075,d),
              (.127,-.006,.545,.076,.073,blend(d,k,.14)),(.128,-.012,.516,.074,.070,blend(d,k,.51)),
              (.134,-.005,.483,.075,.073,blend(d,k,.84)),(.143,.015,.384,.070,.073,k),
@@ -188,7 +233,7 @@ def clothes(Mesh,blend,sm):
               (.165,.040,.060,.074),(.179,.042,.058,.070)]
         rr=[m.ring((ss*.159,y,z),a,b,18,blend(f,k,sm(.10,.18,z)*.39)) for z,y,a,b in shoe]
         m.loft(rr,lambda i,j:'rubberDark' if i==0 else 'rubber' if i<3 or (i==3 and j in (0,1,16,17)) else
-               'canvasHem' if i==6 else 'highTop',True)
+               'highTop',True)
         for t in range(6):
             y=-.118+t*.022
             z=.096+t*.0118

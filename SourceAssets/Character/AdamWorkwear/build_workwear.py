@@ -13,6 +13,7 @@ sys.path.insert(0,str(HERE.parent/'AdamRebuild'))
 import build_adam as old
 from portrait import Portrait
 from workwear import clothes
+from blender_stage import setup
 
 old.P.update({
     'skin':'b68e79','warm':'b48972','eye':'c3bdad','eyeShadow':'a7988a','iris':'51443b','teeth':'bdb19a',
@@ -20,6 +21,7 @@ old.P.update({
     'canvasCollar':'735d49','canvasPocket':'5a493f','button':'302b28','buttonRim':'63574e',
     'thread':'877462','thickGrey':'787470','hoodie':'888887','hoodShade':'6e6c6b','hoodLace':'aaa096',
     'denimSeam':'635d55','denimShadow':'363638','charcoalDenim':'494747','highTop':'3c3734',
+    'scalp':'302720','scalpDeep':'221d1b','strandA':'34271f','strandB':'30241e','strandC':'3a2a22','strandFine':'3b2a22',
     'red':'9e3332','redLight':'b6493f','redDark':'71292a','metal':'77706c'
 })
 old.P_IDX={k:i for i,k in enumerate(old.P)}
@@ -30,16 +32,25 @@ class Mesh(old.Mesh):
         super().__init__()
         self.deltas={}
         self.extra={}
+        self.hair_flow={}
     def atlas_face(self,ids,kind,uv,smooth):
         self.extra[len(self.f)]=(kind,uv)
         self.face(ids,'skin',smooth)
+    def lock_strip(self,ids,kind,uv):
+        self.hair_flow[len(self.f)]=(kind,uv)
+        self.face(ids,kind,True)
     def make(self,name,mat,rig=None):
         ob=super().make(name,mat,rig)
         layer=ob.data.uv_layers.active.data
         for pol in ob.data.polygons:
-            if pol.index in self.extra:
+            if pol.index in self.hair_flow:
+                kind,uv=self.hair_flow[pol.index]
+                k=old.P_IDX[kind]
+                for li,(u,v) in zip(pol.loop_indices,uv):
+                    layer[li].uv=((k%8+.047+.902*u)/16,(k//8+.045+.913*v)/16)
+            elif pol.index in self.extra:
                 kind,uv=self.extra[pol.index]
-                offx,offy={'skinmap':(.5,0),'hairmap':(0,.5),'browmap':(.5,.5)}[kind]
+                offx,offy={'skinmap':(.5,0),'browmap':(.5,.5)}[kind]
                 for li,(u,v) in zip(pol.loop_indices,uv):
                     layer[li].uv=(offx+.012+.475*float(u),offy+.012+.475*float(v))
             elif self.c[pol.index] in FABRIC:
@@ -58,9 +69,9 @@ class Mesh(old.Mesh):
 FABRIC={'canvas','canvasHem','canvasShadow','canvasLining','canvasCollar','canvasPocket','hoodie',
         'hoodShade','thickGrey','charcoalDenim','denimShadow','denimSeam','highTop'}
 
-def atlas(out,system,messy,portrait):
+def atlas(out,system,portrait):
     # Packed 2k atlas: author-painted colour swatches in lower left, skin in lower right,
-    # original CC0 hair cards in upper left. Padding prevents bleed between blocks.
+    # brow masks in upper right. Padding prevents bleed between blocks.
     n=2048
     art=np.ones((n,n,4),np.float32)
     art[:,:,:3]=(.26,.208,.18)
@@ -77,12 +88,17 @@ def atlas(out,system,messy,portrait):
         grain=rng.normal(0,.023 if cloth else .010,(128,128))
         pale=(.032*(.5-abs(yp-.62))*np.cos((xp-.5)*7.1)) if label in ('canvas','charcoalDenim') else 0
         data=np.clip(hue[None,None,:]+(stain+weave+grain+pale)[:,:,None],.035,.96)
+        if label.startswith(('strand','scalp')):
+            # Broad painted streaks and narrow grooves run along the lock.
+            wavex=xp+.034*np.sin(yp*6.2)+.012*np.sin(yp*12.7)
+            fibers=.040*np.cos(wavex*98)+.021*np.sin(wavex*209)+.010*np.sin(wavex*337+yp*.85)
+            width=.027*np.cos((xp-.32)*9.1)-.023*yp**4
+            material=grain*.30+fibers+width
+            data=np.clip(hue[None,None,:]+material[:,:,None],.030,.46)
         art[b*128:(b+1)*128,a*128:(a+1)*128,:3]=data
     skin=system/'skins/young_caucasian_male2/young_lightskinned_male_diffuse2.png'
-    hair=messy/'short_messy_diff.png'
     t=972
-    for name,p,x,y in [('skin',skin,1049,25),('hair',hair,25,1049),
-                      ('brow',system/'eyebrows/eyebrow003/eyebrow003.png',1049,1049)]:
+    for name,p,x,y in [('skin',skin,1049,25),('brow',system/'eyebrows/eyebrow003/eyebrow003.png',1049,1049)]:
         im=bpy.data.images.load(str(p),check_existing=False)
         im.scale(t,t)
         raw=np.empty(t*t*4,np.float32)
@@ -95,7 +111,8 @@ def atlas(out,system,messy,portrait):
             raw[:,:,3]=1
         else:
             lum=raw[:,:,:3].mean(axis=2)
-            raw[:,:,:3]=np.clip(lum[:,:,None]*np.array((.40,.32,.27))+np.array((.017,.010,.008)),.039,.42)
+            raw[:,:,:3]=np.clip(lum[:,:,None]*np.array((.42,.34,.29))+np.array((.060,.043,.039)),.045,.48)
+            raw[:,:,3]*=.87
         art[y:y+t,x:x+t]=raw
         # Bleed edge colors below the alpha cutoff for cleaner mips.
         for i in range(1,10):
@@ -159,7 +176,7 @@ def collar_headphones():
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ('rig','data','system','hair','output'):p.add_argument('--'+name,required=True,type=Path)
+    for name in ('rig','data','system','output'):p.add_argument('--'+name,required=True,type=Path)
     a=p.parse_args(sys.argv[sys.argv.index('--')+1:])
     a.output=a.output.resolve();a.output.mkdir(exist_ok=True,parents=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -179,8 +196,8 @@ def main():
     rig.animation_data_clear()
     for b in rig.pose.bones:b.matrix_basis.identity()
     bpy.context.view_layer.update()
-    portrait=Portrait(a.data,a.system,a.hair)
-    mat=atlas(a.output/'Adam_Rebuild_Atlas.png',a.system,a.hair,portrait)
+    portrait=Portrait(a.data,a.system)
+    mat=atlas(a.output/'Adam_Rebuild_Atlas.png',a.system,portrait)
     model=clothes(Mesh,old.blend,old.sm)
     portrait.append(model)
     body=model.make('Body',mat,rig)
@@ -199,9 +216,19 @@ def main():
         v.co.x-=math.copysign(inset,x)
     old.export(a.output/'AdamMeshDonor.fbx',[rig,body,neck])
     old.export(a.output/'AdamHeadphonesWorn.fbx',[worn])
-    worn.hide_render=True;worn.hide_set(True)
-    bpy.ops.object.select_all(action='DESELECT')
-    body.select_set(True);bpy.context.view_layer.objects.active=body
+    author={}
+    for i,face in enumerate(model.f):
+        col=model.c[i]
+        if i in model.hair_flow or col.startswith(('strand','scalp')):
+            label='EDIT · Hair'
+        elif i in model.extra:
+            label='EDIT · Skin / hands'
+        elif col in {'eye','eyeShadow','iris','black','teeth','tongue'}:
+            label='EDIT · Teeth and eyes'
+        else:
+            label='EDIT · Clothing'
+        author.setdefault(label,set()).update(face)
+    setup(body,rig,neck,worn,author)
     bpy.ops.wm.save_as_mainfile(filepath=str(a.output/'AdamWorkwear.blend'),compress=True)
 
 if __name__=='__main__':main()
