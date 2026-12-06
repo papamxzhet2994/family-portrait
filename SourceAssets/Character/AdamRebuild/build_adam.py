@@ -9,13 +9,13 @@ from mathutils import Vector
 from math import sin, cos, pi
 
 P = {
-    'skin': 'bc8e70', 'warm': 'a7745c', 'light': 'd7ad8a', 'shadow': '8f5d4c',
-    'lip': '80524d', 'lip2': 'a87364', 'inside': '2c1b22', 'teeth': 'ded2ad', 'tongue':'935755',
-    'hair': '332621', 'hairlight': '4f392e', 'hairshade': '241d1c', 'iris': '5e6753',
-    'black': '201c20', 'eye': 'd7cdb1', 'eyeShadow': 'a6947d',
-    'coat': '444d4b', 'coatLight': '5b635b', 'coatShade': '373f40', 'rib': '303635',
-    'shirt': '4c3938', 'lining': '634b43', 'tape': '877556', 'zip': 'aaa18c',
-    'jeans': '3e4955', 'jeansLight': '4f5c69', 'jeansDark': '303944', 'stitch': '777262',
+    'skin': 'ab846e', 'warm': '997565', 'light': 'ba9479', 'shadow': '75544e',
+    'lip': '79534e', 'lip2': '9b7164', 'inside': '2c1b22', 'teeth': 'ded2ad', 'tongue':'935755',
+    'hair': '322925', 'hairlight': '41312a', 'hairshade': '221d1e', 'iris': '514f43',
+    'black': '201c20', 'eye': 'bfb1a0', 'eyeShadow': '9e8c82',
+    'coat': '4d5148', 'coatLight': '626458', 'coatShade': '3e433f', 'rib': '343734',
+    'shirt': '413236', 'lining': '574747', 'tape': '575448', 'zip': 'a29983',
+    'jeans': '424b57', 'jeansLight': '4c5560', 'jeansDark': '353d48', 'stitch': '777262',
     'shoe': '393433', 'rubber': '777266', 'rubberDark': '5a5550', 'laces': 'aaa08c',
     'red': 'a33835', 'redDark': '832a2b', 'redLight': 'bf5044', 'foam': '28282c',
     'plastic': '3d3a3b', 'metal': '88807c', 'wire': '392831'
@@ -32,17 +32,43 @@ def sm(a,b,x):
 def srgb(x): return x/12.92 if x<.04045 else ((x+.055)/1.055)**2.4
 
 def palette(dest):
-    im = bpy.data.images.new('Adam hand-dyed atlas', N*TILE, N*TILE, alpha=False)
+    # Left half: cloth/leather/plastic swatches. Lower-right: continuous face paint.
+    res=1024
+    im = bpy.data.images.new('Adam hand-dyed atlas', res, res, alpha=False)
     pixels=[]
-    for y in range(N*TILE):
-        for x in range(N*TILE):
-            ix=x//TILE + N*(y//TILE)
-            k=list(P)[ix] if ix<len(P) else 'black'
-            q=P[k]
-            grain=(random.random()-.5)*.064
-            stripe=(sin(x*.45+y*.47)+cos(y*.31+x*.051))*.008
-            weave=(.009 if (x+y)%3==0 else -.006)
-            rgb=tuple(sat(int(q[j:j+2],16)/255 + grain + stripe + weave) for j in (0,2,4))
+    names=list(P)
+    for y in range(res):
+        for x in range(res):
+            if x<512 and y<512:
+                ix=x//TILE + N*(y//TILE)
+                k=names[ix] if ix<len(names) else 'black'
+                q=P[k]
+                px,py=x%TILE,y%TILE
+                cloth=k.startswith(('coat','jeans')) or k in ('rib','shirt','lining','tape')
+                grain=(random.random()-.5)*(.105 if cloth else .048)
+                stain=.054*(sin(px*.186+1.6*sin(py*.097))*cos(py*.111+px*.106)) if cloth else .012*cos(py*.15+px*.07)
+                thread=(.015 if (x+y)%3==0 else -.010) if cloth else 0
+                wear=.029*(cos(px*.31+1.12*py)-1.) if cloth and k!='shirt' else 0.
+                rgb=tuple(sat(int(q[j:j+2],16)/255+grain+stain+thread+wear) for j in (0,2,4))
+            elif x>=512 and y<512:
+                t=((x-512)/511-.5)*2*pi
+                z=1.500+(y/511)*.285
+                v=abs(t)
+                def ga(x,s): return math.exp(-(x/s)**2)
+                front=ga(v,.91)
+                pale=.044*front-.041*(1-front)-.043*ga(z-1.520,.020)
+                blush=.085*ga(v-.63,.25)*ga(z-1.615,.023)
+                eye=.124*ga(v-.44,.24)*ga(z-1.638,.012)
+                brow=.069*ga(v-.43,.25)*ga(z-1.664,.012)
+                jaw=.065*ga(v-.95,.44)*ga(z-1.546,.024)
+                flush=.058*ga(v,.17)*ga(z-1.614,.014)
+                freckles=max(0.,sin(x*1.72+y*1.03)*cos(x*1.22-y*.81)-.79)*.53*ga(v-.51,.33)*ga(z-1.622,.017)
+                snow=(random.random()-.5)*.045+.015*sin(x*.13+y*.28)*sin(y*.19)
+                diff=pale-eye-brow-jaw-freckles+snow
+                shade=(blush*.72+flush, -blush*.38-flush*.26, -blush*.29-flush*.34)
+                rgb=tuple(sat(base+diff+ch) for base,ch in zip((.654,.498,.421),shade))
+            else:
+                rgb=(.21,.17,.16)
             pixels.extend((*rgb,1))
     im.pixels.foreach_set(pixels)
     im.filepath_raw=str(dest)
@@ -60,7 +86,7 @@ def palette(dest):
 
 class Mesh:
     def __init__(self):
-        self.p=[]; self.w=[]; self.tag={}; self.f=[]; self.c=[]; self.s=[]
+        self.p=[]; self.w=[]; self.tag={}; self.f=[]; self.c=[]; self.s=[]; self.face_uv={}
     def v(self,p,w,tag=None):
         i=len(self.p)
         self.p.append(Vector(p)); self.w.append(w if isinstance(w,dict) else {w:1.} if w else {})
@@ -81,7 +107,7 @@ class Mesh:
         if caps:
             self.face(rings[0][::-1],colors(0,0) if callable(colors) else colors)
             self.face(rings[-1],colors(len(rings)-2,0) if callable(colors) else colors)
-    def tube(self, centers, radii, n, weights, colors, tilt_axis=(0,1,0)):
+    def tube(self, centers, radii, n, weights, colors, tilt_axis=(0,1,0), smooth=False):
         rings=[]
         for i,(p,(rx,ry)) in enumerate(zip(centers,radii)):
             p=Vector(p)
@@ -90,8 +116,8 @@ class Mesh:
             y=t.cross(x).normalized()
             w=weights[i] if isinstance(weights,list) else weights
             rings.append([self.v(p+x*(rx*cos(2*pi*j/n))+y*(ry*sin(2*pi*j/n)),w) for j in range(n)])
-        self.loft(rings,colors)
-    def ell(self,center,dims,n,bands,w,colors,rot=None,tag=None):
+        self.loft(rings,colors,smooth)
+    def ell(self,center,dims,n,bands,w,colors,rot=None,tag=None,smooth=False):
         out=[]
         for i in range(1,bands):
             a=pi*i/bands-pi/2
@@ -101,7 +127,7 @@ class Mesh:
                 local=Vector((dims[0]*cos(a)*sin(t),-dims[1]*cos(a)*cos(t),dims[2]*sin(a)))
                 row.append(self.v(Vector(center)+(rot@local if rot else local),w,tag))
             out.append(row)
-        self.loft(out,colors, caps=False)
+        self.loft(out,colors,smooth,caps=False)
         for k,r,zz,rr in [(0,out[0],-dims[2],0),(1,out[-1],dims[2],len(out)-1)]:
             p=Vector((0,0,zz)); at=self.v(Vector(center)+(rot@p if rot else p),w,tag)
             for j in range(n):
@@ -116,12 +142,17 @@ class Mesh:
         uv=d.uv_layers.new(name='UVMap')
         for po,c,s in zip(d.polygons,self.c,self.s):
             po.use_smooth=s
-            i=P_IDX[c]; x,y=i%N,i//N
+            i=P_IDX.get(c,0); x,y=i%N,i//N
             coords=[self.p[d.loops[li].vertex_index] for li in po.loop_indices]
             axis=sorted(range(3),key=lambda j:max(v[j] for v in coords)-min(v[j] for v in coords),reverse=True)[0:2]
             for li,p in zip(po.loop_indices,coords):
-                u=.5+p[axis[0]]*.41; v=.5+(p[axis[1]]-.8)*.41
-                uv.data[li].uv=((x+.08+sat(u)*.84)/N,(y+.08+sat(v)*.84)/N)
+                if c=='portrait':
+                    a, b=self.face_uv[d.loops[li].vertex_index]
+                    # The branch cut lies on the scalp under dark hair.
+                    uv.data[li].uv=(.5+(.005+.49*a),.004+.487*b)
+                else:
+                    u=.5+p[axis[0]]*1.31; v=.5+(p[axis[1]]-.8)*.66
+                    uv.data[li].uv=((x+.085+sat(u)*.83)/(N*2),(y+.085+sat(v)*.83)/(N*2))
         ob=bpy.data.objects.new(name,d); bpy.context.scene.collection.objects.link(ob)
         d.materials.append(mat)
         if rig:
@@ -141,56 +172,104 @@ def blend(a,b,t):
 
 def body_geometry():
     m=Mesh()
-    jacket = [(.840,.154,.102,.049,'Pelvis'),(.872,.163,.109,.047,'Pelvis'),
+    jacket = [(.855,.150,.096,.049,'Pelvis'),(.878,.158,.104,.047,'Pelvis'),
               (.930,.150,.100,.046,blend('Pelvis','Spine',.42)),(1.025,.146,.094,.044,'Spine'),
               (1.120,.158,.096,.043,blend('Spine','Chest',.43)),(1.230,.177,.105,.044,'Chest'),
               (1.345,.194,.114,.046,'Chest'),(1.407,.176,.093,.045,'Chest'),
               (1.455,.088,.072,.036,'Chest'),(1.459,.056,.056,.035,'Chest')]
-    rs=[m.ring((.004,y,z),rx,ry,16,w) for z,rx,ry,y,w in jacket]
+    rs=[m.ring((.004,y,z),rx,ry,24,w) for z,rx,ry,y,w in jacket]
     def coat_color(i,j):
         if i==0: return 'rib'
-        if j in (0,15): return 'shirt' if i!=1 else 'lining'
-        if i>=7 and j in (1,14,2,13): return 'lining'
-        if j in (4,5,11,12): return 'coatShade'
+        if j in (0,23): return 'shirt'
+        if i>=7 and j in (1,22,2,21,3,20): return 'lining'
+        if j in (6,7,8,15,16,17): return 'coatShade'
         return 'coatLight' if (i,j) in ((4,2),(5,13),(6,3),(6,12),(7,6),(7,10)) else 'coat'
-    m.loft(rs,coat_color)
+    m.loft(rs,coat_color,True)
+    def panels(x,z,back=False):
+        for i in range(len(jacket)-1):
+            if jacket[i][0]<=z<=jacket[i+1][0]:
+                a, b=jacket[i],jacket[i+1]
+                u=(z-a[0])/(b[0]-a[0])
+                radius,depth,y=(a[k]*(1-u)+b[k]*u for k in (1,2,3))
+                w={}
+                for row,s in ((a,1-u),(b,u)):
+                    for k,v in (row[4] if isinstance(row[4],dict) else {row[4]:1.}).items():
+                        w[k]=w.get(k,0)+v*s
+                weight=dict(sorted(w.items(),key=lambda kv:kv[1],reverse=True)[:2])
+                tot=sum(weight.values())
+                weight={k:v/tot for k,v in weight.items()}
+                angle=math.asin(max(-.98,min(.98,(x-.004)/radius)))
+                return y+depth*cos(angle)*(1 if back else -1),weight
+        raise ValueError(z)
+
+    def cloth_patch(xz, col, depth=.002, back=False):
+        points=[]
+        for x,z in xz:
+            y,w=panels(x,z,back)
+            points.append(m.v((x,y+depth*(1 if back else -1),z),w))
+        signed=sum(x*z1-x1*z for (x,z),(x1,z1) in zip(xz,xz[1:]+xz[:1]))
+        m.face(points if (signed>0)!=back else points[::-1],col,True)
+
+    def strip(xz,col,width,depth=.002,back=False):
+        for (x,z),(q,k) in zip(xz,xz[1:]):
+            norm=max(.001,math.hypot(q-x,k-z))
+            ox,oz=width*(k-z)/norm,-width*(q-x)/norm
+            cloth_patch([(x-ox,z-oz),(q-ox,k-oz),(q+ox,k+oz),(x+ox,z+oz)],col,depth,back)
+
     for side in (-1,1):
-        col = 1 if side==1 else 15
-        for a,b in zip(rs[1:],rs[2:]):
-            p,q=m.p[a[col]].copy(),m.p[b[col]].copy()
-            wa,wb=m.w[a[col]],m.w[b[col]]
-            p.y-=.0015;q.y-=.0015
-            m.face((m.v(p+Vector((-.006,0,0)),wa),m.v(p+Vector((.006,0,0)),wa),m.v(q+Vector((.007,0,0)),wb),m.v(q+Vector((-.007,0,0)),wb)),'tape')
-        ctr=.110*side
-        m.strip([(ctr-.032,-.049,1.176),(ctr+.029,-.047,1.168),
-                 (ctr+.027,-.054,1.155),(ctr-.033,-.056,1.162)],'Chest','rib')
-        m.strip([(ctr-.035,-.054,1.176),(ctr+.031,-.052,1.169),
-                 (ctr+.030,-.056,1.165),(ctr-.035,-.057,1.172)],'Chest','coatLight')
-    for px,py,pz,size,weight,color in [(-.094,-.046,1.325,.020,'Chest','tape'),(-.094,-.049,1.322,.011,'Chest','lining')]:
-        m.strip([(px-size,py,pz),(px,py-.006,pz+size*.7),(px+size,py,pz),(px,py-.006,pz-size*.68)],weight,color)
-    # High waist/belt under the jacket bridges the two trouser legs.
-    m.loft([m.ring((0,.048,z),a,b,16,'Pelvis') for z,a,b in
-            ((.783,.127,.080),(.829,.155,.095),(.891,.163,.095),(.915,.142,.085))],
-           lambda i,j:'jeansDark' if i<2 else 'rib')
+        # Curved opening, unzipped high collar and narrow rows of hardware.
+        x=.043*side+.004
+        strip([(x,.859),(x,.910),(x,1.015),(x,1.107),(x+side*.004,1.220),
+               (x+side*.008,1.327),(x+side*.018,1.402),(x+side*.011,1.441)],
+              'tape',.0053,.0025)
+        for i in range(28):
+            z=.875+i*.0188
+            x2=x+side*(.004*sm(1.11,1.22,z)+.006*sm(1.24,1.34,z)+.009*sm(1.34,1.40,z))
+            cloth_patch([(x2-.0028,z),(x2+.0028,z),(x2+.0027,z+.0028),(x2-.0026,z+.0028)],
+                        'zip' if i%7 not in (0,1) else 'stitch',.0043)
+        # Intersecting zip flaps and stitched patch pockets sit on the cloth, not in midair.
+        xp=.122*side
+        verts=[(xp-side*.027,1.127),(xp+side*.031,1.146),(xp+side*.023,1.028),
+               (xp+side*.003,1.018),(xp-side*.039,1.035)]
+        cloth_patch(verts,'coatShade',.006)
+        strip(verts+[verts[0]],'stitch',.00095,.0073)
+        strip([(xp-side*.029,1.127),(xp,1.135),(xp+side*.032,1.146)],'tape',.0050,.009)
+        strip([(xp-side*.030,1.127),(xp,1.135),(xp+side*.030,1.145)],'zip',.0012,.010)
+        # Shoulder yoke and raglan seam bend with the same weights as the panel.
+        strip([(side*.047,1.391),(side*.097,1.369),(side*.158,1.339)],'stitch',.0019,.0022,True)
+        strip([(side*.158,1.339),(side*.126,1.238),(side*.112,1.140),(side*.108,1.044),(side*.106,.927)],
+              'tape',.0017,.0024,True)
+    cloth_patch([(-.047,1.296),(-.036,1.289),(-.037,1.273),(-.048,1.272)],'zip',.006)
+    cloth_patch([(-.043,1.284),(-.038,1.282),(-.040,1.274),(-.045,1.276)],'rib',.007)
+    # Faded stitched repair rather than a logo.
+    repair=[(-.132,1.293),(-.101,1.299),(-.097,1.267),(-.129,1.259)]
+    cloth_patch(repair,'tape',.004)
+    strip(repair+[repair[0]],'stitch',.0011,.005)
+    strip([(-.128,1.263),(-.102,1.293)],'stitch',.0014,.0055)
+    strip([(-.128,1.290),(-.101,1.267)],'lining',.0013,.0055)
+    # Covered by the hem except between the upper thighs.
+    m.loft([m.ring((0,.050,z),a,b,20,'Pelvis') for z,a,b in
+            ((.809,.098,.064),(.846,.137,.084),(.891,.155,.091),(.915,.138,.085))],
+           'jeansDark',True)
     for ss in (-1,1):
         suff='_L' if ss==1 else '_R'
         a,f,h=['UpperArm'+suff,'Forearm'+suff,'Hand'+suff]
-        centers=[(.140*ss,.050,1.391),(.196*ss,.049,1.365),(.225*ss,.045,1.272),
+        centers=[(.147*ss,.050,1.380),(.185*ss,.049,1.378),(.215*ss,.045,1.295),
                  (.251*ss,.046,1.156),(.258*ss,.046,1.113),(.264*ss,.047,1.076),
                  (.272*ss,.040,1.045),(.286*ss,.023,.980),(.304*ss,.008,.910),
                  (.312*ss,.000,.882),(.314*ss,-.004,.867)]
-        rad=[(.061,.060),(.075,.070),(.073,.067),(.064,.061),(.060,.054),
+        rad=[(.049,.053),(.062,.065),(.066,.065),(.064,.061),(.060,.054),
              (.059,.051),(.057,.053),(.054,.049),(.048,.045),(.045,.044),(.044,.043)]
         weights=[blend('Chest',a,.48),blend('Chest',a,.87),a,a,blend(a,f,.15),
                  blend(a,f,.5),blend(a,f,.85),f,f,blend(f,h,.18),blend(f,h,.35)]
-        m.tube(centers,rad,12,weights,
-               lambda i,j:'rib' if i>=9 else ('coatShade' if (j in (2,3,4) and ss==1) or (j in (8,9,10) and ss==-1) else 'coatLight' if i in (0,1) and j in (0,5,6,11) else 'coat'))
+        m.tube(centers,rad,16,weights,
+               lambda i,j:'rib' if i>=9 else ('coatShade' if (j in (2,3,4) and ss==1) or (j in (8,9,10) and ss==-1) else 'coatLight' if i in (0,1) and j in (0,5,6,11) else 'coat'), smooth=True)
         m.tube([(.313*ss,-.006,.880),(.316*ss,-.011,.854),(.321*ss,-.017,.819),
                 (.320*ss,-.023,.792),(.314*ss,-.029,.777),(.306*ss,-.032,.775)],
                [(.035,.035),(.036,.031),(.039,.029),(.035,.026),(.025,.023),(.014,.019)],
-               10,[blend(f,h,.38),blend(f,h,.78),h,h,h,h],
-               lambda i,j:'warm' if j in (2,3,4,5,6) else 'skin')
-        m.ell((.286*ss,-.036,.819),(.018,.021,.036),8,5,h, 'warm')
+               12,[blend(f,h,.38),blend(f,h,.78),h,h,h,h],
+               lambda i,j:'warm' if j in (2,3,4,5,6) else 'skin',smooth=True)
+        m.ell((.286*ss,-.036,.819),(.017,.020,.034),10,7,h,'warm',smooth=True)
         a,k,f=['Thigh'+suff,'Shin'+suff,'Foot'+suff]
         pants=[(.080,.050,.917,.097,.097,blend('Pelvis',a,.24)),
                (.093,.051,.859,.104,.102,blend('Pelvis',a,.48)),(.108,.047,.769,.100,.097,blend('Pelvis',a,.86)),
@@ -200,7 +279,7 @@ def body_geometry():
                (.151,.037,.270,.067,.067,k),(.158,.055,.180,.066,.059,blend(k,f,.14)),
                (.160,.054,.124,.068,.063,blend(k,f,.40))]
         rr=[m.ring((x*ss,y,z),dx,dy,12,w) for x,y,z,dx,dy,w in reversed(pants)]
-        m.loft(rr,lambda i,j:'jeansDark' if j in (4,5,6,7,8) else 'jeansLight' if (i,j) in ((4,1),(4,11),(5,0),(6,0),(8,1),(8,11)) else 'jeans')
+        m.loft(rr,lambda i,j:'jeansDark' if j in (5,6,7) else 'jeans',True)
         seam = 3 if ss==1 else 9
         for r,q in zip(rr[1:-1],rr[2:]):
             p,b=m.p[r[seam]],m.p[q[seam]]
@@ -212,12 +291,18 @@ def body_geometry():
                  (.064,-.037,.081,.154),(.083,-.028,.076,.140),(.133,.037,.070,.082),(.159,.047,.063,.071)]
         rr=[m.ring((ss*(.159+(.004 if z<.06 else 0)),y,z),rx,ry,12,
                     blend(f,k,sm(.10,.18,z)*.39)) for z,y,rx,ry in outsole]
-        m.loft(rr,lambda i,j:'rubberDark' if i==0 else 'rubber' if i<3 else 'rubber' if i==3 and j in (0,1,10,11) else 'shoe')
-        for x in range(4):
-            y=-.110+.028*x
-            z=.090+x*.012
-            m.strip([(ss*.160-.030,y,z),(ss*.160+.031,y+.003,z+.001),
-                     (ss*.160+.029,y+.009,z+.004),(ss*.160-.032,y+.006,z+.003)],f,'laces')
+        m.loft(rr,lambda i,j:'rubberDark' if i==0 else 'rubber' if i<3 else 'rubber' if i==3 and j in (0,1,10,11) else 'shoe',True)
+        for row_id, y in enumerate((-.117,-.092,-.069,-.046,-.024)):
+            z=.092+row_id*.0105
+            px=ss*.161
+            ends=((px-.034,y+.006,z-.001),(px-.017,y+.003,z+.003),(px+.016,y-.006,z+.005),
+                  (px+.034,y-.010,z+.002))
+            m.tube(ends,[(.0027,.0020)]*4,5,f,'laces')
+            for px2,py,pz in (ends[0],ends[-1]):
+                m.ell((px2,py,pz-.0018),(.005,.0046,.002),7,4,f,'rubberDark')
+        # Slightly raised heel tab.
+        m.strip([(ss*.162-.016,.160,.072),(ss*.162+.016,.160,.072),
+                 (ss*.162+.014,.132,.125),(ss*.162-.014,.132,.125)],f,'rubberDark')
     neck=[(1.407,.061,.055,.035,'Chest'),(1.457,.054,.051,.029,blend('Chest','Neck',.64)),
           (1.503,.049,.048,.023,'Neck'),(1.545,.057,.055,.017,blend('Neck','Head',.88))]
     m.loft([m.ring((.011,y,z),a,b,14,w) for z,a,b,y,w in neck], 'warm', True)
@@ -227,33 +312,46 @@ def body_geometry():
     return m
 
 def head_geometry(m):
-    n=32
+    n=48
     # Mouth is an opening in this mesh, not a second face over a closed head.
     cx=.012
     rows=[
-        (1.511,.043,.063,.014),(1.528,.063,.085,.015),(1.545,.084,.094,.016),
-        (1.558,.094,.100,.015),(1.568,.099,.103,.015),(1.580,.103,.104,.014),
-        (1.594,.106,.106,.014),(1.613,.109,.107,.016),(1.634,.112,.105,.017),
-        (1.652,.114,.102,.017),(1.676,.114,.099,.019),(1.706,.109,.096,.022),
-        (1.739,.089,.084,.023),(1.763,.067,.061,.024),(1.777,.037,.038,.025)]
+        (1.508,.040,.060,.018),(1.525,.064,.082,.018),(1.543,.080,.097,.019),
+        (1.558,.087,.104,.017),(1.568,.091,.105,.016),(1.580,.095,.105,.015),
+        (1.594,.099,.105,.015),(1.603,.102,.105,.016),(1.611,.104,.105,.016),
+        (1.619,.105,.104,.017),(1.629,.105,.102,.018),(1.639,.106,.100,.018),
+        (1.649,.108,.100,.018),(1.662,.109,.102,.018),(1.679,.110,.102,.019),
+        (1.703,.107,.099,.021),(1.730,.094,.090,.023),(1.753,.073,.073,.024),
+        (1.771,.040,.042,.026)]
+    def facex(x,y,z,t):
+        if cos(t)<=0: return y
+        dx=x-cx
+        G=lambda u,r: math.exp(-(u/r)**2)
+        bridge=G(dx,.014)*G(z-1.638,.024)*.015
+        tip=G(dx-.0015,.012)*G(z-1.614,.009)*.025
+        ala=G(abs(dx)-.012,.0065)*G(z-1.608,.0065)*.012
+        cheek=G(abs(dx)-.067,.023)*G(z-1.621,.022)*.010
+        sockets=G(abs(dx)-.046,.026)*G(z-1.647,.016)*.009
+        orbital=G(abs(dx)-.048,.030)*G(z-1.670,.012)*.004
+        chin=G(dx,.043)*G(z-1.535,.016)*.010
+        philtrum=G(dx,.006)*G(z-1.591,.008)*.003
+        return y-bridge-tip-ala-cheek+sockets-orbital-chin+philtrum
+
     rings=[]
     for ir,(z,rx,ry,y) in enumerate(rows):
         rr=[]
         for j in range(n):
-            if ir in (4,5) and j in (3,4,5):
+            if ir in (4,5) and 3<j<9:
                 rr.append(-1)
                 continue
-            t=2*pi*(j-4)/n
+            t=2*pi*(j-6)/n
             x=cx+rx*sin(t)
-            cheek=math.exp(-((abs(x-cx)-.068)/.024)**2-((z-1.621)/.031)**2) if cos(t)>0 else 0
-            eye=math.exp(-((abs(x-cx)-.045)/.030)**2-((z-1.650)/.022)**2) if cos(t)>0 else 0
-            yy=y-ry*cos(t)-.007*cheek+.006*eye
-            rr.append(m.v((x,yy,z),'Head'))
+            v=m.v((x,facex(x,y-ry*cos(t),z,t),z),'Head')
+            m.face_uv[v]=(((t+pi)%(2*pi))/(2*pi), (z-1.500)/.285)
+            rr.append(v)
         rings.append(rr)
-    m.loft(rings,lambda r,j:'warm' if j in range(11,28) else 'shadow' if r==0 else
-        'skin', True,
-        skip=lambda r,j:r in (3,4,5) and 2<=j<6)
-    outline=[rings[3][j] for j in range(2,7)]+[rings[r][6] for r in (4,5,6)]+[rings[6][j] for j in (5,4,3,2)]+[rings[r][2] for r in (5,4)]
+    m.loft(rings,'portrait',True,skip=lambda r,j:r in (3,4,5) and 3<=j<9)
+    outline=[rings[3][j] for j in range(3,10)]+[rings[r][9] for r in (4,5,6)]+[rings[6][j] for j in range(8,2,-1)]+[rings[r][3] for r in (5,4)]
     for i in outline:
         m.tag[i]=('cheek',)
     count=len(outline)
@@ -262,20 +360,22 @@ def head_geometry(m):
         rr=[]
         for i,b in enumerate(outline):
             x,y,z=m.p[b]
-            s=(x-cx)/.0395
+            s=(x-cx)/.0377
             v=1 if z>1.579 else -1
-            if i in (6,12): v=0
+            if i in (8,16): v=0
             wave=max(0.,1-min(1,abs(s))**2)**.64
-            width=[.034,.030,.028,.022][band]
+            width=[.035,.030,.028,.022][band]
             delta=[.008,.003,.001,.004][band]
-            ly=[-.093,-.098,-.095,-.070][band]+.011*abs(s)
+            ly=[-.091,-.097,-.094,-.070][band]+.010*abs(s)
             lz=1.575+v*delta*wave+(.001 if v>0 and abs(s)<.6 else 0.)
-            rr.append(m.v((cx+s*width,ly,lz),'Head',('lip',band,s,v,wave)))
+            q=m.v((cx+s*width,ly,lz),'Head',('lip',band,s,v,wave))
+            m.face_uv[q]=(.5+math.asin(s*width/.094)/(2*pi),(lz-1.500)/.285)
+            rr.append(q)
         lip.append(rr)
     for b,(a,bb) in enumerate(zip([outline]+lip,lip)):
         for j in range(count):
             k=(j+1)%count
-            m.face((a[j],a[k],bb[k],bb[j]),['skin','lip2','lip','inside'][b], True)
+            m.face((a[j],a[k],bb[k],bb[j]),['portrait','lip2','lip','inside'][b], True)
     back=m.v((cx,-.051,1.573),'Head',('oral',.7))
     for j in range(count): m.face((lip[-1][j],lip[-1][(j+1)%count],back),'inside')
     for side in (-1,1):
@@ -285,58 +385,79 @@ def head_geometry(m):
             m.ell((x,y,1.575),(.0028,.0038,.0035),6,4,'Head','teeth',tag=('tooth',False))
             m.ell((x,y+.004,1.569),(.0025,.0031,.0026),6,4,'Head','teeth',tag=('tooth',True))
     m.ell((cx,-.068,1.566),(.016,.017,.0048),10,5,'Head','tongue',tag=('oral',1.))
-    # Nose bridge, cheeks, ears and almond eyes, all rigid to head.
-    nose=[
-        m.v((cx-.009,-.092,1.649),'Head'),m.v((cx+.009,-.092,1.649),'Head'),
-        m.v((cx-.013,-.092,1.619),'Head'),m.v((cx+.013,-.092,1.619),'Head'),
-        m.v((cx,-.120,1.615),'Head'),m.v((cx-.014,-.094,1.605),'Head'),
-        m.v((cx+.014,-.094,1.605),'Head'),m.v((cx,-.106,1.605),'Head')]
-    for seq,col in [((0,2,4),'skin'),((0,4,1),'light'),((1,4,3),'skin'),((2,5,7,4),'warm'),((3,4,7,6),'warm'),((5,6,7),'shadow')]:
-        m.face(tuple(nose[i] for i in seq),col)
+    # The profile is part of the continuous head mesh. Pin nostril shadows to the alae.
+    def surface(x,z):
+        for i in range(len(rows)-1):
+            if rows[i][0]<=z<=rows[i+1][0]:
+                u=(z-rows[i][0])/(rows[i+1][0]-rows[i][0])
+                rx,ry,y=(rows[i][k]*(1-u)+rows[i+1][k]*u for k in (1,2,3))
+                t=math.asin(max(-.999,min(.999,(x-cx)/rx)))
+                return facex(x,y-ry*cos(t),z,t)
+        raise ValueError(z)
+    def patch(xz,color,depth=.0016,tag=None):
+        ids=[m.v((x,surface(x,z)-depth,z),'Head',tag(x,z) if tag else None) for x,z in xz]
+        m.face(ids,color,True)
     for side in (-1,1):
-        ex=cx+side*.048
-        m.ell((cx+side*.105,.017,1.632),(.018,.025,.037),10,6,'Head','skin')
-        m.ell((cx+side*.117,.007,1.632),(.006,.014,.024),8,5,'Head','shadow')
-        xz=[(-.024,.001),(-.016,.008),(-.002,.013),(.014,.010),(.023,.002),
-            (.013,-.005),(.002,-.008),(-.013,-.006)]
-        eye=[]; outer=[]
+        xa=cx+side*.013
+        patch([(xa-.004,1.605),(xa+.004,1.607),(xa+.003,1.610),(xa-.002,1.609)],
+              'shadow',.0018)
+        m.ell((cx+side*.101,.023,1.633),(.016,.023,.032),12,8,'Head',
+              lambda k,j:'skin' if j in (1,2,3,4) else 'warm',smooth=True)
+        m.ell((cx+side*.110,.011,1.633),(.007,.013,.021),10,7,'Head','shadow',smooth=True)
+        m.ell((cx+side*.114,.002,1.624),(.004,.006,.010),9,5,'Head','warm',smooth=True)
+        ex=cx+side*.045; ez=1.647+(.0012 if side<0 else -.0005)
+        xz=[(-.020,.000),(-.015,.005),(-.007,.0070),(.002,.0076),(.011,.0059),(.019,.000),
+            (.013,-.0031),(.005,-.0046),(-.005,-.0052),(-.014,-.0032)]
+        eyes=[]; rims=[]
         for dx,dz in xz:
-            dz *= .83
-            y=-.086+side*dx*.24
-            eye.append(m.v((ex+dx,y,1.645+dz),'Head',('eye',dz)))
-            outer.append(m.v((ex+1.15*dx,y+.006,1.645+1.40*dz),'Head',('rim',dz)))
-        g=m.v((ex-side*.002,-.090,1.647),'Head',('eye',.002))
-        for j in range(8):
-            k=(j+1)%8
-            m.face((eye[k],eye[j],g),'eye' if j<4 else 'eyeShadow')
-            m.face((outer[k],outer[j],eye[j],eye[k]),'hairshade' if j<4 else 'warm')
-        m.ell((ex-side*.002,-.0893,1.648),(.008,.0037,.0084),12,5,'Head','iris',tag=('pupil',))
-        m.ell((ex-side*.002,-.0928,1.648),(.0038,.0011,.0055),10,4,'Head','black',tag=('pupil',))
-        m.ell((ex-.003,-.0940,1.652),(.0012,.0006,.0012),8,4,'Head','eye',tag=('pupil',))
-        brow=[(-.026,.000),(-.014,.011),(.005,.010),(.024,.005),(.026,.000),
-              (.007,.003),(-.011,.004),(-.024,-.004)]
-        bits=[m.v((ex+dx,-.083+side*dx*.26,1.664+dz),'Head',('brow',side,dx)) for dx,dz in brow]
-        m.face(bits[::-1],'hair')
-        for dx,dz in ((.060,1.610),(.067,1.615),(.071,1.606)):
-            x=cx+side*dx
-            y=-.071+(dx-.061)*.63
-            m.strip([(x-.0013,y,dz),(x+.0020,y,dz+.0003),(x+.001,y,dz+.0016)],'Head','warm')
-    # Three swept bands, using one closed hair cap with uneven fringe silhouette.
+            dz+=dx*side*.088
+            x,z=ex+dx,ez+dz
+            eyes.append(m.v((x,surface(x,z)-.0037,z),'Head',('eye',z-ez)))
+            ex2,ez2=ex+1.09*dx,ez+1.42*dz
+            rims.append(m.v((ex2,surface(ex2,ez2)-.0007,ez2),'Head',('rim',z-ez)))
+        g=m.v((ex-.001,surface(ex,ez)-.0077,ez+.001),'Head',('eye',.001))
+        for j in range(10):
+            k=(j+1)%10
+            m.face((eyes[k],eyes[j],g),'eye' if j in (1,2,3) else 'eyeShadow',True)
+            m.face((rims[k],rims[j],eyes[j],eyes[k]),'lip' if j in (1,2,3) else 'warm',True)
+        y=surface(ex,ez)-.0072
+        m.ell((ex-.0005,y,ez+.0005),(.0065,.0029,.0069),12,6,'Head','iris',tag=('pupil',),smooth=True)
+        m.ell((ex-.0005,y-.0028,ez+.0005),(.0032,.0007,.0038),10,5,'Head','black',tag=('pupil',),smooth=True)
+        m.ell((ex-.0027,y-.00355,ez+.0029),(.00105,.00035,.00102),8,4,'Head','eye',tag=('pupil',),smooth=True)
+        brow=[(-.021,.001),(-.016,.005),(-.004,.008),(.008,.007),(.018,.004),(.024,.002),
+              (.019,.001),(.008,.003),(-.005,.004),(-.016,.002)]
+        patch([(ex+side*x,1.664+z+(1 if side<0 else 0)*.001) for x,z in (brow[::-1] if side==1 else brow)],
+              'hair', .0017,lambda x,z:('brow',side,x-ex))
+
+    # Off-center part: a closer undercut with sculpted locks combed across the forehead.
     hair=[]
-    for k in range(5):
+    for k in range(8):
         row=[]
-        for j in range(24):
-            t=2*pi*j/24
+        for j in range(40):
+            t=2*pi*j/40
             front=max(0.,cos(t))
-            edge=1.595+.101*front**.76 + .008*sin(3*t+.4) + .008*sin(7*t)
-            if j in (22,23,0,1): edge-= [.008,.015,.018,.009][j-22 if j>=22 else j+2]
-            zz=[edge, max(edge+.020,1.710),1.751,1.779,1.791][k]+.004*sin(3*t-k*.55)
-            rxs=[.115,.121,.108,.073,.035]; rys=[.105,.111,.098,.070,.033]
-            row.append(m.v((cx+.004*k/4+rxs[k]*sin(t+k*.09),.024-rys[k]*cos(t+k*.09),zz),'Head'))
+            edge=1.595+.109*front**.63+.007*sin(5*t+.65)+.0045*cos(13*t)
+            edge-=.031*math.exp(-((math.atan2(sin(t),cos(t))+.31)/.36)**2)
+            zz=[edge,max(edge+.011,1.682),max(edge+.022,1.718),1.743,1.764,1.782,1.795,1.798][k]
+            zz+=(.005*sin(4*t-k*.5)+.003*cos(9*t+k*.58))*(1-k/9)
+            rx=[.117,.117,.113,.104,.091,.069,.043,.020][k]
+            ry=[.111,.111,.108,.098,.089,.071,.044,.023][k]
+            tilt=[.006,.042,.082,.17,.30,.48,.63,.79][k]
+            ripple=1+.033*sin(t*11-k*.72)+.016*cos(t*17+k*.44)
+            row.append(m.v((cx+.018*k/7+rx*ripple*sin(t+tilt),.024-ry*ripple*cos(t+tilt)-.015*front*(1-sm(0,4,k)),zz),'Head'))
         hair.append(row)
-    m.loft(hair,lambda k,j:'hairshade' if 4<j<19 and k<2 else 'hairlight' if (j-2*k)%9 in (0,1) and 1<=k<=3 else 'hair')
+    m.loft(hair,lambda k,j:'hairshade' if 8<j<29 and k<2 else
+           'hairlight' if (j-(1 if k<5 else 0))%11 in (2,3) and k in (3,4,5) else 'hair',True)
+    # Tapered ridges follow the side part rather than adding a second round shell.
+    for j in (1,5,35,38):
+        path=[m.p[hair[k][(j-k//3)%40]] for k in (0,1,2,3,4,5,6)]
+        path=[(p.x+(p.x-cx)*.009,p.y+(p.y-.024)*.010,p.z+.0005+.0001*i)
+              for i,p in enumerate(path)]
+        widths=[(.0016,.0007),(.0041,.0010),(.0056,.0012),(.0050,.0009),
+                (.0044,.0008),(.0033,.0008),(.0013,.0007)]
+        m.tube(path,widths,6,'Head','hair',smooth=True)
     for side in (-1,1):
-        m.ell((cx+side*.099,.018,1.663),(.014,.044,.037),10,6,'Head','hairshade')
+        m.ell((cx+side*.099,.018,1.666),(.014,.036,.023),10,6,'Head','hairshade',smooth=True)
     return m
 
 def expressions(m,ob):
@@ -349,7 +470,7 @@ def expressions(m,ob):
                 b,s,v,w=t
                 if name=='Scream':
                     p.z+=w*(.012 if v>0 else -.027 if v<0 else -.006)
-                    p.x=(p.x-.012)*1.12+.012
+                    p.x=(p.x-.012)*(1+.055*sm(0,3,b)*w)+.012
                     if v<0: p.y+=.004*w
                 elif name in ('Fear','Hurt'):
                     p.z+=w*(.004 if v>0 else -.008 if v<0 else -.002)
@@ -361,13 +482,13 @@ def expressions(m,ob):
                     if kind=='tooth': p.y-=.010
                 elif name in ('Hurt','Fear') and (kind!='tooth' or t[0]): p.z-=.006
             elif kind=='cheek' and name=='Scream':
-                factor=1-abs(p.x-.012)/.053
-                p.z+=max(0,factor)*(.009 if p.z>1.58 else -.019 if p.z<1.567 else -.004)
+                factor=1-sm(.010,.041,abs(p.x-.012))
+                p.z+=factor*(.009*sm(1.578,1.595,p.z)-.019*(1-sm(1.558,1.580,p.z)))
             elif kind in ('eye','rim','pupil'):
                 if name=='Blink' or name=='Hurt':
-                    q=1.643 if kind!='rim' else 1.645
+                    q=1.647
                     p.z=q+(p.z-q)*(.12 if name=='Blink' else .43)
-                    if kind=='pupil': p.y+=.003 if name=='Blink' else .0012
+                    if kind=='pupil': p.y+=.009 if name=='Blink' else .003
                 elif name=='Fear': p.z=1.645+(p.z-1.645)*1.21
                 elif name=='Scream' and kind!='pupil': p.z-=max(0.,p.z-1.645)*.32
                 elif name=='Anger' and kind!='pupil': p.z-=max(0.,p.z-1.647)*.64
@@ -411,6 +532,10 @@ def headphones(worn):
             m.ell((x,y,z),(.031,.040,.035),14,8,bone,lambda i,j:'redDark' if i<2 else 'red' if i<5 else 'redLight')
             m.ell((x-side*.012,y-.020,z+.010),(.024,.028,.028),12,6,bone,'foam')
             m.ell((x+side*.026,y,z),(.007,.018,.019),12,6,bone,'plastic')
+        if not worn:
+            m.tube([(x+side*.004,cy-.005,cz+.005),(x+side*.012,y+.004,z+.023),(x+side*.014,y+.001,z+.016)],
+                   [(.008,.010),(.009,.010),(.010,.008)],8,bone,'plastic',smooth=True)
+            m.ell((x+side*.030,y,z+.004),(.0024,.010,.011),10,5,bone,'metal',smooth=True)
     if worn:
         cable=[(-.131,-.011,-.058),(-.126,-.002,-.082),(-.115,.003,-.106),
                (-.105,.004,-.129),(-.102,.003,-.168),(-.089,-.001,-.203)]
@@ -453,6 +578,12 @@ def main():
     rig.animation_data_clear()
     for b in rig.pose.bones: b.matrix_basis.identity()
     bpy.context.view_layer.update()
+    # The current game FBX already uses this material name. Remove the imported
+    # visual-only datablocks so Blender never exports a material named .001.
+    for block in list(bpy.data.materials):
+        if block.users==0: bpy.data.materials.remove(block)
+    for block in list(bpy.data.images):
+        if block.users==0: bpy.data.images.remove(block)
     mat=palette(args.output.resolve()/'Adam_Rebuild_Atlas.png')
     mesh=head_geometry(body_geometry())
     body=mesh.make('Body',mat,rig)
