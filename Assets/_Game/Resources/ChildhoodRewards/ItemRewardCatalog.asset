@@ -18,3 +18,5 @@ MonoBehaviour:
   secondVoice: {fileID: 4217632760055020829, guid: c805867c75f5512478eb90cf056b9736, type: 3}
   distortion: {fileID: 1112784955456021493, guid: 819c30f2e06fbd748a11f4371580616f, type: 3}
   overdrive: {fileID: 6422875518643713476, guid: 0b3f3ca8fff70154bbcea5aea7b4029a, type: 3}
+  sisterGift: {fileID: 4334093014085422913, guid: e4a5fda18fdea444ea5456c1bf0597df, type: 3}
+  lastCookie: {fileID: 7910133399249538688, guid: 59fdb120a231ed94683847feb96288c8, type: 3}

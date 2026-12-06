@@ -232,6 +232,56 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator FamilyItemsHealAndPreventExactlyOneDeath()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            var run = Find("FamilyPortrait.Childhood.Stage02Run");
+            var player = Find("FamilyPortrait.Combat.PlayerCombat");
+            var health = (Component)Read(player,"Health");
+
+            Assert.That(Call(player,"EquipItem","sister_gift"),Is.EqualTo(true));
+            Assert.That(Call(health,"ApplyDamage",3f,Vector3.zero,null),Is.EqualTo(true));
+            Assert.That(Read(health,"Current"),Is.EqualTo(3f), "Non-lethal damage must not spend the gift.");
+            Assert.That(Call(player,"EquipItem","last_cookie"),Is.EqualTo(true));
+            Assert.That(Read(health,"Max"),Is.EqualTo(7f));
+            Assert.That(Read(health,"Current"),Is.EqualTo(5f));
+            Assert.That(Call(player,"EquipItem","last_cookie"),Is.EqualTo(false));
+            Assert.That(Read(health,"Current"),Is.EqualTo(5f));
+
+            yield return WaitVulnerable(health);
+            Assert.That(Call(health,"ApplyDamage",999f,Vector3.zero,null),Is.EqualTo(true));
+            Assert.That(Read(health,"Current"),Is.EqualTo(2f));
+            Assert.That(Read(run,"Dead"),Is.EqualTo(false));
+            Assert.That(Read(player,"CanControl"),Is.EqualTo(true));
+            Assert.That(Call(health,"ApplyDamage",999f,Vector3.zero,null),Is.EqualTo(false),
+                "A save grants a brief opportunity to get clear.");
+            Assert.That(Call(player,"EquipItem","sister_gift"),Is.EqualTo(false));
+            yield return null;
+            Assert.That(GameObject.Find("Reward ink stamp"),Is.Not.Null);
+
+            yield return WaitVulnerable(health);
+            Assert.That(Call(health,"ApplyDamage",999f,Vector3.zero,null),Is.EqualTo(true));
+            Assert.That(Read(health,"Current"),Is.EqualTo(0f));
+            Assert.That(Read(run,"Dead"),Is.EqualTo(true));
+            Assert.That(Read(player,"CanControl"),Is.EqualTo(false));
+
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            player = Find("FamilyPortrait.Combat.PlayerCombat");
+            health = (Component)Read(player,"Health");
+            Assert.That(Read(health,"Max"),Is.EqualTo(6f));
+            Assert.That(Read(health,"Current"),Is.EqualTo(6f));
+            Assert.That(Call(player,"EquipItem","sister_gift"),Is.EqualTo(true));
+        }
+
+        private static IEnumerator WaitVulnerable(Component health)
+        {
+            float deadline = Time.realtimeSinceStartup+4f;
+            while((bool)Read(health,"Invulnerable") && Time.realtimeSinceStartup<deadline)
+                yield return null;
+            Assert.That(Read(health,"Invulnerable"),Is.EqualTo(false));
+        }
+
         private static GameObject Cube(string name, Vector3 position, Quaternion rotation, Vector3 size)
         {
             var obj = new GameObject(name);

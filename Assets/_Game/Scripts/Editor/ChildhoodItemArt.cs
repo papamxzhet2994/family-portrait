@@ -36,6 +36,8 @@ namespace FamilyPortrait.Editor
             data.FindProperty("secondVoice").objectReferenceValue = BuildAlternate(false);
             data.FindProperty("distortion").objectReferenceValue = BuildChargeItem(false);
             data.FindProperty("overdrive").objectReferenceValue = BuildChargeItem(true);
+            data.FindProperty("sisterGift").objectReferenceValue = BuildFamilyItem(true);
+            data.FindProperty("lastCookie").objectReferenceValue = BuildFamilyItem(false);
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
         }

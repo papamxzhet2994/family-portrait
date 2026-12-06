@@ -13,6 +13,9 @@ namespace FamilyPortrait.Combat
         internal const string SecondVoice = "second_voice";
         internal const string Distortion = "distortion";
         internal const string Overdrive = "overdrive";
+        internal const string SisterGift = "sister_gift";
+        internal const string LastCookie = "last_cookie";
+        private bool giftSpent;
 
         // Stable IDs and ordinal ordering are independent of pickup order and display language.
         private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
@@ -20,7 +23,16 @@ namespace FamilyPortrait.Combat
         internal bool Has(string id) => equipped.Contains(id);
         internal bool TryEquip(string id) =>
             (id == Microphone || id == Silenced || id == Feedback || id == Delay ||
-                id == Chorus || id == SecondVoice || id == Distortion || id == Overdrive) && equipped.Add(id);
+                id == Chorus || id == SecondVoice || id == Distortion || id == Overdrive ||
+                id == SisterGift || id == LastCookie) && equipped.Add(id);
+
+        internal bool TrySpendGift()
+        {
+            if (giftSpent || !Has(SisterGift))
+                return false;
+            giftSpent = true;
+            return true;
+        }
 
         internal PlayerStatValues Resolve(PlayerStatValues basis, StatModifiers temporary)
         {
@@ -30,6 +42,8 @@ namespace FamilyPortrait.Combat
                 (Has(Distortion) ? .12f : 0f);
             float itemRadius = (Has(Microphone) ? .19f : 0f) + (Has(Distortion) ? .24f : 0f);
             var composed = temporary;
+            if (Has(LastCookie))
+                composed.BonusMaximumHealth += 1f;
             composed.DamageRatio = (1f + itemDamage) * (1f + temporary.DamageRatio) - 1f;
             composed.RadiusRatio = (1f + itemRadius) * (1f + temporary.RadiusRatio) - 1f;
             if (Has(Chorus))

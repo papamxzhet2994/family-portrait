@@ -46,6 +46,10 @@ namespace FamilyPortrait.Tests
         public IEnumerator ThirdSeedAwardsDistortionAndOverdrive() =>
             PlayRewardRoute(9, "distortion", "overdrive");
 
+        [UnityTest]
+        public IEnumerator FamilySeedAwardsSisterGiftAndLastCookie() =>
+            PlayRewardRoute(13, "sister_gift", "last_cookie");
+
         private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
         {
 #if UNITY_EDITOR
@@ -100,7 +104,8 @@ namespace FamilyPortrait.Tests
 #else
             Assert.That(new[] { firstId, secondId }, Is.EquivalentTo(new[] { "feedback", "delay" })
                 .Or.EquivalentTo(new[] { "chorus", "second_voice" })
-                .Or.EquivalentTo(new[] { "distortion", "overdrive" }));
+                .Or.EquivalentTo(new[] { "distortion", "overdrive" })
+                .Or.EquivalentTo(new[] { "sister_gift", "last_cookie" }));
 #endif
             if (CaptureEnabled)
             {

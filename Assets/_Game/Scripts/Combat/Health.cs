@@ -36,6 +36,9 @@ namespace FamilyPortrait.Combat
         public event Action<Health> Changed;
         public event Action<Health> Died;
         public event Action<DamageHit> Hit;
+        public event Action<Health> SavedFromDeath;
+        // A reserve is evaluated only for otherwise lethal damage, before any observer sees zero HP.
+        internal Func<float> LethalReserve { private get; set; }
 
         private void Awake()
         {
@@ -75,11 +78,15 @@ namespace FamilyPortrait.Combat
                 return false;
 
             float actual = Mathf.Min(damage, current);
-            current -= actual;
-            vulnerableAt = Time.time + invulnerability;
+            float reserve = actual >= current ? LethalReserve?.Invoke() ?? 0f : 0f;
+            bool saved = reserve > 0f;
+            current = saved ? Mathf.Min(reserve, maximum) : current - actual;
+            vulnerableAt = Time.time + (saved ? Mathf.Max(invulnerability, 1.2f) : invulnerability);
             Hit?.Invoke(new DamageHit(actual, knockback, source));
             Changed?.Invoke(this);
-            if (IsDead)
+            if (saved)
+                SavedFromDeath?.Invoke(this);
+            else if (IsDead)
                 Died?.Invoke(this);
             return true;
         }

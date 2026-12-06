@@ -72,6 +72,7 @@ namespace FamilyPortrait.Childhood
             passageEnd.SetActive(false);
             health.Died += Die;
             health.Hit += Hit;
+            health.SavedFromDeath += SavedFromDeath;
             combat.Fired += Fired;
             if (motor != null)
                 motor.Stepped += Step;
@@ -290,6 +291,14 @@ namespace FamilyPortrait.Childhood
                 hud.Announce("ДВЕРИ ОТКРЫТЫ", string.Empty, 1.8f);
         }
 
+        private void SavedFromDeath(Health sender)
+        {
+            projectiles?.PlayPickupSurge(player.transform.position);
+            Stage02Audio.Active?.PlayPickup(player.transform.position);
+            var catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
+            hud.Announce("Подарок Сони", "Спас от смертельного удара. Подарок потрачен.", 4f, catalog?.SisterGiftIcon);
+        }
+
         private void Die(Health sender)
         {
             deathStarted = true;
@@ -319,6 +328,7 @@ namespace FamilyPortrait.Childhood
             {
                 health.Died -= Die;
                 health.Hit -= Hit;
+                health.SavedFromDeath -= SavedFromDeath;
             }
             if (combat != null)
                 combat.Fired -= Fired;

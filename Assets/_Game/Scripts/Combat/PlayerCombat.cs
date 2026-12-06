@@ -84,6 +84,7 @@ namespace FamilyPortrait.Combat
             fire.Enable();
             health.Hit += React;
             health.Died += Die;
+            health.LethalReserve = UseLethalReserve;
         }
 
         private void OnDisable()
@@ -91,6 +92,7 @@ namespace FamilyPortrait.Combat
             fire.Disable();
             health.Hit -= React;
             health.Died -= Die;
+            health.LethalReserve = null;
             CancelPendingShot();
         }
 
@@ -134,8 +136,12 @@ namespace FamilyPortrait.Combat
             if (Health == null || Health.IsDead || !loadout.TryEquip(id))
                 return false;
             Health.SetMaximum(Stats.MaxHealth);
+            if (id == RunItemLoadout.LastCookie)
+                Health.Heal(2f);
             return true;
         }
+
+        private float UseLethalReserve() => loadout.TrySpendGift() ? 2f : 0f;
 
         public void SetTemporaryModifiers(StatModifiers value)
         {
