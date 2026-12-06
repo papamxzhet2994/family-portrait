@@ -60,7 +60,7 @@ namespace FamilyPortrait.Characters
                 hero = GetComponentInChildren<HeroRig>(true);
             var body = hero != null ? hero.Face : null;
             if (body == null || body.sharedMesh == null || string.IsNullOrEmpty(shape) ||
-                !shape.StartsWith("Mutation_", StringComparison.Ordinal) || float.IsNaN(weight))
+                !shape.StartsWith("Mutation_", StringComparison.Ordinal) || !float.IsFinite(weight))
                 return false;
 
             Mesh mesh = body.sharedMesh;
@@ -75,6 +75,23 @@ namespace FamilyPortrait.Characters
             }
 
             return false;
+        }
+
+        /// <summary>Restores the base geometry without interrupting the current expression.</summary>
+        public void ClearMutationShapes()
+        {
+            if (hero == null)
+                hero = GetComponentInChildren<HeroRig>(true);
+            var body = hero != null ? hero.Face : null;
+            if (body == null || body.sharedMesh == null)
+                return;
+            for (int i = 0; i < body.sharedMesh.blendShapeCount; ++i)
+            {
+                string name = body.sharedMesh.GetBlendShapeName(i);
+                if (name.StartsWith("Mutation_", StringComparison.Ordinal) ||
+                    name.Contains(".Mutation_", StringComparison.Ordinal))
+                    body.SetBlendShapeWeight(i, 0f);
+            }
         }
 
         private static bool TryMap(AdamMutationSlot slot, out HeroSocket socket)

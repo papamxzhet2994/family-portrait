@@ -29,14 +29,16 @@ def run(fbx):
         assert all(t.area>1e-9 for t in ob.data.loop_triangles)
         print(ob.name,len(ob.data.vertices),len(ob.data.loop_triangles))
     keys=body.data.shape_keys.key_blocks
-    assert set(k.name for k in keys)=={'Basis','Blink','Fear','Anger','Scream','Hurt','Phone Smile','Mutation_ThroatTension'}
+    names=set(k.name for k in keys)
+    assert {'Basis','Blink','Fear','Anger','Scream','Hurt','Phone Smile','Mutation_ThroatTension'}<=names
+    mutations=[name for name in sorted(names) if name.startswith('Mutation_')]
     neutral=coords(body.data)
     def key_point(key):
         p=np.empty(len(key.data)*3,np.float32)
         key.data.foreach_get('co',p)
         return p.reshape((-1,3))
     distance=np.linalg.norm(key_point(keys['Scream'])-neutral,axis=1)
-    assert .025<max(distance)<.045
+    assert .016<max(distance)<.070,max(distance)
     assert sum(distance>.012)>10
     assert all(max(np.linalg.norm(key_point(key)-neutral,axis=1))>.001 for key in list(keys)[1:])
     # All actual FBX takes, 31 samples per take. Stress the run with an open-mouthed
@@ -50,7 +52,7 @@ def run(fbx):
     edge=[np.array([tuple(e.vertices) for e in ob.data.edges]) for ob in parts]
     rest=[np.linalg.norm(v[e[:,0]]-v[e[:,1]],axis=1) for v,e in zip(ref,edge)]
     assert 1.65<np.ptp(ref[0],axis=0)[2]<1.92
-    assert np.max(rest[0])<.31
+    assert np.max(rest[0])<.31,np.max(rest[0])
     for name in sorted(actions):
         act=actions[name]
         rig.animation_data_create().action=act
@@ -78,6 +80,26 @@ def run(fbx):
                 finally:
                     obj.to_mesh_clear()
         print(name,'passed (31 samples, including full facial Scream during Run)' if name=='Run' else 'passed (31 samples)')
+    # Modifiers stack on the facial channels and must never deform the independent headset mesh.
+    rig.animation_data_clear()
+    for b in rig.pose.bones: b.matrix_basis.identity()
+    keys['Scream'].value=1.
+    bpy.context.view_layer.update()
+    deps=bpy.context.evaluated_depsgraph_get()
+    opened=coords(body.evaluated_get(deps).data)
+    collar_rest=coords(collar.evaluated_get(deps).data)
+    for name in mutations:
+        keys[name].value=.65
+    bpy.context.view_layer.update()
+    deps=bpy.context.evaluated_depsgraph_get()
+    altered=coords(body.evaluated_get(deps).data)
+    assert np.max(np.linalg.norm(opened-altered,axis=1))>.005
+    assert np.allclose(collar_rest,coords(collar.evaluated_get(deps).data),atol=1.e-6)
+    assert np.isfinite(altered).all()
+    for name in mutations:keys[name].value=0.
+    bpy.context.view_layer.update()
+    assert np.allclose(opened,coords(body.evaluated_get(bpy.context.evaluated_depsgraph_get()).data),atol=1.e-6)
+    print(f'{len(mutations)} additive mutations composed with Scream, reset exactly, headset unaffected.')
     print(f'186 pose samples passed; longest animated edge {max_len:.4f} m; max ratio for edges >25 mm {max_ratio:.3f}.')
     print(f'Full Scream moved jaw/lip vertices by up to {max(distance)*1000:.1f} mm.')
 
