@@ -172,6 +172,7 @@ namespace FamilyPortrait.Characters
 
         internal void PlaceInRoom(Vector3 position, Quaternion facing)
         {
+            combat?.CancelPendingShot();
             controller.enabled = false;
             transform.SetPositionAndRotation(position, facing);
             controller.enabled = true;

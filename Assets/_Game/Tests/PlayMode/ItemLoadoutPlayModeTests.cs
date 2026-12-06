@@ -1,0 +1,115 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class ItemLoadoutPlayModeTests
+    {
+        private Gamepad pad;
+
+        private static Type GameType(string name) => Type.GetType(name + ", Assembly-CSharp", true);
+        private static Component Find(string name) =>
+            (Component)UnityEngine.Object.FindFirstObjectByType(GameType(name));
+        private static object Call(Component obj, string method, params object[] args) =>
+            obj.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public).Invoke(obj, args);
+        private static object Read(Component obj, string property) =>
+            obj.GetType().GetProperty(property).GetValue(obj);
+        private static float Damage(Component obj)
+        {
+            object stats = Read(obj, "Stats");
+            return (float)stats.GetType().GetField("Damage").GetValue(stats);
+        }
+
+        [UnityTearDown]
+        public IEnumerator CleanUp()
+        {
+            if (pad != null)
+                InputSystem.RemoveDevice(pad);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+        }
+
+        [UnityTest]
+        public IEnumerator ExistingPickupsComposeAndResetWithTheRun()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            var player = Find("FamilyPortrait.Combat.PlayerCombat");
+            float basis = Damage(player);
+            Assert.That(Call(player, "EquipBrokenMicrophone"), Is.EqualTo(true));
+            Assert.That(Call(player, "EquipItem", "broken_microphone"), Is.EqualTo(false));
+            Assert.That(Call(player, "EquipItem", "not-an-item"), Is.EqualTo(false));
+            Assert.That(Call(player, "EquipSilenced"), Is.EqualTo(true));
+            Assert.That(Damage(player), Is.EqualTo(basis * 1.5f).Within(.0001f));
+            var statsType = GameType("FamilyPortrait.Combat.StatModifiers");
+            var temporary = Activator.CreateInstance(statsType);
+            statsType.GetField("DamageRatio").SetValue(temporary, .20f);
+            Call(player, "SetTemporaryModifiers", temporary);
+            Assert.That(Damage(player), Is.EqualTo(basis * 1.8f).Within(.0001f));
+
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            player = Find("FamilyPortrait.Combat.PlayerCombat");
+            Assert.That(Damage(player), Is.EqualTo(basis).Within(.0001f));
+            Assert.That(Call(player, "EquipSilenced"), Is.EqualTo(true));
+            Assert.That(Call(player, "EquipBrokenMicrophone"), Is.EqualTo(true));
+            Assert.That(Damage(player), Is.EqualTo(basis * 1.5f).Within(.0001f));
+        }
+
+        [UnityTest]
+        public IEnumerator FeedbackAndDelayBothHitAfterReflectingFromAWall()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            var player = Find("FamilyPortrait.Combat.PlayerCombat");
+            Assert.That(Call(player, "EquipItem", "feedback"), Is.EqualTo(true));
+            Assert.That(Call(player, "EquipItem", "delay"), Is.EqualTo(true));
+            float basis = Damage(player);
+            var controller = player.GetComponent<CharacterController>();
+            var centre = new Vector3(300f, 0f, 300f);
+            Vector3 direction = Vector3.ProjectOnPlane(Camera.main.transform.right, Vector3.up).normalized;
+            Quaternion facing = Quaternion.LookRotation(direction, Vector3.up);
+            var ground = Cube("Probe floor", centre - .15f * Vector3.up, Quaternion.identity, new Vector3(14f,.3f,14f));
+            var wall = Cube("Probe reflection wall", centre + 2.4f * direction + Vector3.up, facing, new Vector3(5,2,.15f));
+            var enemy = Cube("Probe damage target", centre - 1.4f * direction + .7f * Vector3.up, facing, new Vector3(1.7f,1.4f,.30f));
+            var health = enemy.AddComponent(GameType("FamilyPortrait.Combat.Health"));
+            Call(health, "Configure", 50f, 0f);
+            controller.enabled = false;
+            player.transform.SetPositionAndRotation(centre, facing);
+            controller.enabled = true;
+            Physics.SyncTransforms();
+
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.right, rightTrigger = 1f });
+            float end = Time.realtimeSinceStartup + 4f;
+            while (((Vector3)Read(player, "LastShotOrigin")).sqrMagnitude < 10f && Time.realtimeSinceStartup < end)
+                yield return null;
+            Assert.That(((Vector3)Read(player, "LastShotOrigin")).x, Is.GreaterThan(290f), "Live input must fire one primary attack.");
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.right });
+
+            float primary = 50f - basis * .82f;
+            float combined = primary - basis * .82f * .48f;
+            end = Time.realtimeSinceStartup + 4f;
+            while ((float)Read(health, "Current") > combined + .01f && Time.realtimeSinceStartup < end)
+                yield return null;
+            Assert.That((float)Read(health, "Current"), Is.EqualTo(combined).Within(.03f));
+            yield return new WaitForSecondsRealtime(.55f);
+            Assert.That((float)Read(health, "Current"), Is.EqualTo(combined).Within(.03f), "An echo cannot recursively repeat itself.");
+            UnityEngine.Object.Destroy(ground);
+            UnityEngine.Object.Destroy(wall);
+            UnityEngine.Object.Destroy(enemy);
+        }
+
+        private static GameObject Cube(string name, Vector3 position, Quaternion rotation, Vector3 size)
+        {
+            var obj = new GameObject(name);
+            obj.transform.SetPositionAndRotation(position, rotation);
+            obj.AddComponent<BoxCollider>().size = size;
+            return obj;
+        }
+    }
+}

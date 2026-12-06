@@ -20,7 +20,14 @@ namespace FamilyPortrait.Combat
         private Health health;
         private GameplayHeroMotor motor;
         private InputAction fire;
-        private StatModifiers permanent, temporary;
+        private readonly RunItemLoadout loadout = new();
+        private StatModifiers temporary;
+        private const float EchoDelay = .21f;
+        private float echoAt = -1f, echoOffset;
+        private Vector3 echoDirection;
+        private PlayerStatValues echoValues;
+        private int echoBounces;
+        private bool echoOverloaded;
         private Vector3 aim, stickAim;
         private Vector2 lastPointer;
         private bool hasAim, useStick, shotPending, waitingForFireRelease;
@@ -28,9 +35,9 @@ namespace FamilyPortrait.Combat
         private float canFireAt, releaseAt, aimPoseUntil;
 
         public Health Health => health != null ? health : GetComponent<Health>();
-        public PlayerStatValues Stats => temporary.Apply(permanent.Apply(stats != null ? stats.Values : PlayerStatValues.Defaults));
-        public bool Overloaded { get; private set; }
-        public bool Silenced { get; private set; }
+        public PlayerStatValues Stats => loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults, temporary);
+        public bool Overloaded => loadout.Has(RunItemLoadout.Microphone);
+        public bool Silenced => loadout.Has(RunItemLoadout.Silenced);
         public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
         internal bool IsScreamHeld => CanControl && !waitingForFireRelease && fire?.IsPressed() == true;
@@ -79,7 +86,7 @@ namespace FamilyPortrait.Combat
             fire.Disable();
             health.Hit -= React;
             health.Died -= Die;
-            shotPending = false;
+            CancelPendingShot();
         }
 
         private void OnDestroy() => fire?.Dispose();
@@ -97,6 +104,7 @@ namespace FamilyPortrait.Combat
             shotPending = false;
             aimPoseUntil = 0f;
             bufferedUntil = -1f;
+            echoAt = -1f;
         }
 
         public void ConfigureStage(ProjectilePool pool, Camera view)
@@ -112,23 +120,14 @@ namespace FamilyPortrait.Combat
         }
 
         // Permanent for the current run. The same pickup cannot stack with itself.
-        public bool EquipBrokenMicrophone()
-        {
-            if (Overloaded || Health.IsDead)
-                return false;
+        public bool EquipBrokenMicrophone() => EquipItem(RunItemLoadout.Microphone);
+        public bool EquipSilenced() => EquipItem(RunItemLoadout.Silenced);
 
-            permanent.DamageRatio += .2f;
-            permanent.RadiusRatio += .19f;
-            Overloaded = true;
-            return true;
-        }
-
-        public bool EquipSilenced()
+        public bool EquipItem(string id)
         {
-            if (Silenced || Health.IsDead)
+            if (Health == null || Health.IsDead || !loadout.TryEquip(id))
                 return false;
-            permanent.DamageRatio += .3f;
-            Silenced = true;
+            Health.SetMaximum(Stats.MaxHealth);
             return true;
         }
 
@@ -172,6 +171,13 @@ namespace FamilyPortrait.Combat
 
         private void LateUpdate()
         {
+            if (echoAt >= 0f && Time.time >= echoAt && Time.deltaTime > 0f)
+            {
+                echoAt = -1f;
+                if (CanControl && projectilePool != null)
+                    SpawnBurst(MouthOrigin(), echoDirection, echoOffset, echoValues, echoOverloaded, echoBounces);
+            }
+
             if (!shotPending || Time.time < releaseAt)
                 return;
             shotPending = false;
@@ -180,23 +186,47 @@ namespace FamilyPortrait.Combat
             aimPoseUntil = Time.time + .12f;
 
             Vector3 direct = hasAim ? aim : transform.forward;
-            Vector3 origin = transform.position + Vector3.up * 1.43f;
-            if (hero != null && hero.TryGetSocket(HeroSocket.Mouth, out var mouth))
-                origin = mouth.position;
+            Vector3 origin = MouthOrigin();
             LastShotOrigin = origin;
 
             PlayerStatValues values = Stats;
             canFireAt = Time.time + 1f / values.FireRate;
+            float offset = values.Impulses == 1 ? UnityEngine.Random.Range(-values.Spread, values.Spread) : 0f;
+            int bounces = loadout.WallBounces;
+            SpawnBurst(origin, direct, offset, values, Overloaded, bounces);
+
+            // One bounded echo. It uses the original attack snapshot and never queues another attack.
+            if (loadout.Echo && echoAt < 0f)
+            {
+                echoAt = Time.time + EchoDelay;
+                echoDirection = direct;
+                echoOffset = offset;
+                echoBounces = bounces;
+                echoOverloaded = Overloaded;
+                echoValues = values;
+                echoValues.Damage *= .48f;
+                echoValues.Knockback *= .50f;
+                echoValues.Radius *= .86f;
+            }
+
+            Fired?.Invoke(Overloaded);
+        }
+
+        private Vector3 MouthOrigin() => hero != null && hero.TryGetSocket(HeroSocket.Mouth, out var mouth)
+            ? mouth.position : transform.position + Vector3.up * 1.43f;
+
+        private void SpawnBurst(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
+            bool overloaded, int bounces)
+        {
             for (int i = 0; i < values.Impulses; i++)
             {
                 float offset = values.Impulses > 1
                     ? Mathf.Lerp(-values.Spread, values.Spread, i / (float)(values.Impulses - 1))
-                    : UnityEngine.Random.Range(-values.Spread, values.Spread);
-                projectilePool.SpawnPlayer(origin + direct * .045f,
-                    Quaternion.AngleAxis(offset, Vector3.up) * direct, gameObject, values, Overloaded, blockingMask);
+                    : singleOffset;
+                projectilePool.SpawnPlayer(origin + direction * .045f,
+                    Quaternion.AngleAxis(offset, Vector3.up) * direction, gameObject, values, overloaded, blockingMask,
+                    bounces);
             }
-
-            Fired?.Invoke(Overloaded);
         }
 
         private void UpdateAim()
