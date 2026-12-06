@@ -30,6 +30,7 @@ namespace FamilyPortrait.Childhood
         private Text pickupAction, bossIntro;
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
+        private PauseItemPanel items;
         private Image noticeIcon, chargeFill;
         private RectTransform chargeTrack;
 
@@ -117,6 +118,7 @@ namespace FamilyPortrait.Childhood
                 return;
             }
 
+            items?.Show(false, null);
             if (view.overlay.gameObject.activeSelf)
             {
                 view.overlay.gameObject.SetActive(false);
@@ -299,6 +301,10 @@ namespace FamilyPortrait.Childhood
             bool showCard = (run.Paused || run.ShowDeath) &&
                 (view.settings == null || !view.settings.gameObject.activeSelf);
             view.overlayCard.SetActive(showCard);
+            bool showItems = showCard && run.Paused && !run.Dead;
+            if (showItems && items == null)
+                items = new PauseItemPanel(view);
+            items?.Show(showItems, run.Player);
             if (cardVisible == showCard)
                 return;
             cardVisible = showCard;
@@ -346,6 +352,7 @@ namespace FamilyPortrait.Childhood
             if (!run.Paused)
                 return;
             view.overlayCard.SetActive(false);
+            items?.Show(false, null);
             cardVisible = false;
             view.settings.Open(preferences);
         }

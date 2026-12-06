@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -16,6 +18,28 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private CatalogPickup sisterGift;
         [SerializeField] private CatalogPickup lastCookie;
 
+        [Serializable]
+        private struct MixedEntry
+        {
+            public CatalogPickup pickup;
+            [Range(0, 3)] public int group;
+            [Range(0, 100)] public int weight;
+        }
+
+        [SerializeField] private MixedEntry[] mixedPool = Array.Empty<MixedEntry>();
+
+        internal IEnumerable<CatalogPickup> Entries()
+        {
+            yield return feedback;
+            yield return delay;
+            yield return chorus;
+            yield return secondVoice;
+            yield return distortion;
+            yield return overdrive;
+            yield return sisterGift;
+            yield return lastCookie;
+        }
+
         public Sprite SisterGiftIcon => sisterGift != null ? sisterGift.Icon : null;
 
         public bool Ready => feedback != null && feedback.ItemId == "feedback" &&
@@ -26,6 +50,8 @@ namespace FamilyPortrait.Childhood
         {
             uint mixed = unchecked((uint)seed * 2654435761u);
             bool primaryInTreasure = (mixed & 0x80000000u) != 0;
+            if (((uint)seed & 16u) != 0 && TryMixed(seed, out var first, out var second))
+                return treasure ? first : second;
             uint kit = (uint)seed % 16u / 4u;
             if (kit == 3u && sisterGift != null && lastCookie != null &&
                 sisterGift.ItemId == "sister_gift" && lastCookie.ItemId == "last_cookie")
@@ -37,6 +63,52 @@ namespace FamilyPortrait.Childhood
                 chorus.ItemId == "chorus" && secondVoice.ItemId == "second_voice")
                 return treasure == primaryInTreasure ? chorus : secondVoice;
             return treasure == primaryInTreasure ? feedback : delay;
+        }
+
+        private bool TryMixed(int seed, out CatalogPickup first, out CatalogPickup second)
+        {
+            MixedEntry a = Roll(Hash((uint)seed ^ 0x9E3779B9u), default);
+            MixedEntry b = a.pickup != null ? Roll(Hash((uint)seed ^ 0x243F6A88u), a) : default;
+            first = a.pickup;
+            second = b.pickup;
+            return first != null && second != null;
+        }
+
+        private MixedEntry Roll(uint hash, MixedEntry excluded)
+        {
+            int total = 0;
+            foreach (MixedEntry entry in mixedPool)
+                if (Eligible(entry, excluded))
+                    total += Mathf.Clamp(entry.weight, 0, 100);
+            if (total <= 0)
+                return default;
+            int roll = (int)(hash % (uint)total);
+            foreach (MixedEntry entry in mixedPool)
+            {
+                if (!Eligible(entry, excluded))
+                    continue;
+                roll -= Mathf.Clamp(entry.weight, 0, 100);
+                if (roll < 0)
+                    return entry;
+            }
+            return default;
+        }
+
+        private static bool Eligible(MixedEntry entry, MixedEntry excluded) =>
+            entry.pickup != null && entry.weight > 0 && (excluded.pickup == null ||
+                entry.group != excluded.group && !string.Equals(entry.pickup.ItemId, excluded.pickup.ItemId,
+                    StringComparison.Ordinal));
+
+        private static uint Hash(uint value)
+        {
+            unchecked
+            {
+                value ^= value >> 16;
+                value *= 0x7FEB352Du;
+                value ^= value >> 15;
+                value *= 0x846CA68Bu;
+                return value ^ (value >> 16);
+            }
         }
     }
 }

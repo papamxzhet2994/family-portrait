@@ -1,0 +1,192 @@
+using FamilyPortrait.Combat;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FamilyPortrait.Childhood
+{
+    // A read-only second page of the existing pause card; leaves EventSystem navigation untouched.
+    internal sealed class PauseItemPanel
+    {
+        private const float Width = 326f, Gap = 24f, RowHeight = 53f;
+        private const int VisibleRows = 4;
+        private readonly RectTransform pauseCard, overlay, page, content;
+        private readonly Vector2 cardCentre;
+        private readonly Font labelFont, detailFont;
+        private readonly ItemRewardCatalog catalog;
+        private readonly Sprite microphone;
+        private readonly ScrollRect scroll;
+        private int count;
+        private bool showing;
+
+        internal PauseItemPanel(Stage02HudView view)
+        {
+            pauseCard = (RectTransform)view.overlayCard.transform;
+            overlay = (RectTransform)view.overlay.transform;
+            cardCentre = pauseCard.anchoredPosition;
+            labelFont = view.noticeTitle.font;
+            detailFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
+            microphone = view.itemSlot.GetComponentInChildren<Image>(true)?.sprite;
+
+            var paper = Node("Run items", overlay);
+            page = paper;
+            var image = paper.gameObject.AddComponent<Image>();
+            image.sprite = view.overlayCard.GetComponent<Image>()?.sprite;
+            image.color = image.sprite != null ? Color.white : new Color32(208,187,154,255);
+            image.raycastTarget = false;
+            page.anchorMin = page.anchorMax = new Vector2(.5f,.5f);
+            page.pivot = new Vector2(.5f,.5f);
+
+            var caption = Label("Run item heading",page,labelFont,23,new Color32(80,48,38,255));
+            caption.text = "Предметы забега";
+            Place(caption.rectTransform,14,7,Width-28,28);
+            var border = Node("Ink line",page).gameObject.AddComponent<Image>();
+            border.raycastTarget = false;
+            border.color = new Color32(133,72,49,185);
+            Place(border.rectTransform,17,36,Width-34,2);
+
+            var viewport = Node("Run item viewport",page);
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = new Vector2(9f,8f);
+            viewport.offsetMax = new Vector2(-9f,-42f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var hit = viewport.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            content = Node("Run item rows",viewport);
+            content.anchorMin = new Vector2(0,1);
+            content.anchorMax = new Vector2(1,1);
+            content.pivot = new Vector2(.5f,1);
+            content.sizeDelta=Vector2.zero;
+
+            scroll = page.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content;
+            scroll.viewport = viewport;
+            scroll.horizontal = false;
+            scroll.vertical = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 22f;
+            page.gameObject.SetActive(false);
+        }
+
+        internal void Show(bool shouldShow, PlayerCombat loadout)
+        {
+            if (!shouldShow || loadout == null)
+            {
+                if (showing)
+                    pauseCard.anchoredPosition = cardCentre;
+                showing = false;
+                page.gameObject.SetActive(false);
+                return;
+            }
+
+            if (!showing)
+            {
+                showing = true;
+                Populate(loadout);
+            }
+
+            page.gameObject.SetActive(count > 0);
+            if (count == 0)
+                return;
+            float height = 50f + RowHeight * Mathf.Min(VisibleRows,count);
+            page.sizeDelta = new Vector2(Width,height);
+            bool wide = overlay.rect.width >= pauseCard.rect.width + Width + 2f*Gap;
+            pauseCard.anchoredPosition = cardCentre + (wide
+                ? new Vector2(-(Width+Gap)*.5f,0f)
+                : new Vector2(0f,(height+Gap)*.5f));
+            page.anchoredPosition = cardCentre + (wide
+                ? new Vector2((pauseCard.rect.width+Gap)*.5f,0f)
+                : new Vector2(0f,-(pauseCard.rect.height+Gap)*.5f));
+        }
+
+        private void Populate(PlayerCombat loadout)
+        {
+            for(int i=content.childCount-1;i>=0;i--)
+            {
+                Transform row=content.GetChild(i);
+                row.gameObject.SetActive(false);
+                Object.Destroy(row.gameObject);
+            }
+            count = 0;
+            if (loadout.Overloaded)
+                Row("broken_microphone","Сломанный микрофон","+20% к урону, +19% к радиусу",microphone,false);
+            if (loadout.Silenced)
+                Row("silenced","Тишина","+30% к базовому урону крика",null,false);
+            if (catalog != null)
+                foreach (CatalogPickup item in catalog.Entries())
+                {
+                    if (item == null || !loadout.OwnsItem(item.ItemId))
+                        continue;
+                    bool spent = item.ItemId == "sister_gift" && loadout.SisterGiftSpent;
+                    Row(item.ItemId,item.ItemName,spent ? "Потрачен: спас от смертельного удара" : item.Effect,item.Icon,spent);
+                }
+            content.sizeDelta = new Vector2(0f,count*RowHeight);
+            content.anchoredPosition = Vector2.zero;
+            scroll.vertical = count > VisibleRows;
+        }
+
+        private void Row(string id,string title,string description,Sprite sprite,bool spent)
+        {
+            var row = Node(id,content);
+            float width = Width-18f;
+            Place(row,0,count*RowHeight,width,RowHeight-1);
+            var paper = row.gameObject.AddComponent<Image>();
+            paper.raycastTarget = false;
+            paper.color = new Color32(95,65,41,count%2==0?(byte)30:(byte)16);
+
+            var icon = Node("Item icon",row).gameObject.AddComponent<Image>();
+            icon.sprite = sprite;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            icon.color = sprite == null ? new Color32(102,61,44,82) :
+                spent ? new Color32(167,142,121,170) : Color.white;
+            Place(icon.rectTransform,8,7,36,36);
+            if (sprite == null)
+            {
+                var mark = Label("Item mark",row,detailFont,20,new Color32(112,67,48,230));
+                mark.text = "×";
+                mark.alignment = TextAnchor.MiddleCenter;
+                Place(mark.rectTransform,8,7,36,36);
+            }
+
+            var heading = Label("Item title",row,detailFont,17,new Color32(75,41,33,255));
+            heading.fontStyle = FontStyle.Bold;
+            heading.text = title;
+            Place(heading.rectTransform,52,5,width-59,20);
+            var detail = Label("Item detail",row,detailFont,13,new Color32(102,69,55,255));
+            detail.text = description;
+            detail.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Place(detail.rectTransform,52,25,width-60,26);
+            count++;
+        }
+
+        private static RectTransform Node(string name, Transform parent)
+        {
+            var child = new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();
+            child.SetParent(parent,false);
+            return child;
+        }
+
+        private static Text Label(string name,Transform parent,Font font,int size,Color color)
+        {
+            var t = Node(name,parent).gameObject.AddComponent<Text>();
+            t.font = font;
+            t.fontSize = size;
+            t.color = color;
+            t.alignment = TextAnchor.UpperLeft;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        private static void Place(RectTransform t,float left,float top,float width,float height)
+        {
+            t.anchorMin=t.anchorMax=new Vector2(0f,1f);
+            t.pivot=new Vector2(0f,1f);
+            t.anchoredPosition=new Vector2(left,-top);
+            t.sizeDelta=new Vector2(width,height);
+        }
+    }
+}

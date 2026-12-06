@@ -50,6 +50,10 @@ namespace FamilyPortrait.Tests
         public IEnumerator FamilySeedAwardsSisterGiftAndLastCookie() =>
             PlayRewardRoute(13, "sister_gift", "last_cookie");
 
+        [UnityTest]
+        public IEnumerator MixedSeedAwardsItemsFromTwoDifferentSets() =>
+            PlayRewardRoute(16, "distortion", "chorus");
+
         private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
         {
 #if UNITY_EDITOR
@@ -102,10 +106,8 @@ namespace FamilyPortrait.Tests
 #if UNITY_EDITOR
             Assert.That(new[] { firstId, secondId }, Is.EquivalentTo(new[] { expectedA, expectedB }));
 #else
-            Assert.That(new[] { firstId, secondId }, Is.EquivalentTo(new[] { "feedback", "delay" })
-                .Or.EquivalentTo(new[] { "chorus", "second_voice" })
-                .Or.EquivalentTo(new[] { "distortion", "overdrive" })
-                .Or.EquivalentTo(new[] { "sister_gift", "last_cookie" }));
+            Assert.That(firstId, Is.Not.Empty);
+            Assert.That(secondId, Is.Not.Empty.And.Not.EqualTo(firstId));
 #endif
             if (CaptureEnabled)
             {
@@ -130,6 +132,97 @@ namespace FamilyPortrait.Tests
             Assert.That(Call(catalog, "Pick", 1, true), Is.SameAs(first));
             Assert.That(Call(catalog, "Pick", 1, false), Is.SameAs(Call(catalog, "Pick", 2, true)));
             Assert.That(Call(catalog, "Pick", 2, true), Is.Not.SameAs(first));
+        }
+
+        [Test]
+        public void MixedPoolIsDeterministicAndOmitsDuplicatesAcrossManySeeds()
+        {
+            var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
+            Assert.That(catalog,Is.Not.Null);
+            var variants = new System.Collections.Generic.HashSet<string>();
+            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie" };
+            for(int seed=0;seed<512;seed++)
+            {
+                if((seed&16)==0)
+                    continue;
+                object first=Call(catalog,"Pick",seed,true), second=Call(catalog,"Pick",seed,false);
+                Assert.That(first,Is.Not.Null);
+                Assert.That(second,Is.Not.Null);
+                Assert.That(Call(catalog,"Pick",seed,true),Is.SameAs(first));
+                Assert.That(Call(catalog,"Pick",seed,false),Is.SameAs(second));
+                string firstId=(string)Read(first,"ItemId"), secondId=(string)Read(second,"ItemId");
+                int a=Array.IndexOf(ids,firstId), b=Array.IndexOf(ids,secondId);
+                Assert.That(a,Is.GreaterThanOrEqualTo(0));
+                Assert.That(b,Is.GreaterThanOrEqualTo(0));
+                Assert.That(a/2,Is.Not.EqualTo(b/2));
+                variants.Add(firstId+"/"+secondId);
+            }
+            Assert.That(variants.Count,Is.GreaterThanOrEqualTo(38));
+        }
+
+        [UnityTest]
+        public IEnumerator PauseListsOwnedItemsAndSpentGiftAndKeepsSettingsUsable()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            var run = Find("FamilyPortrait.Childhood.Stage02Run");
+            var hud = Find("FamilyPortrait.Childhood.Stage02Hud");
+            var player = (Component)Read(run,"Player");
+            var health = Read(player,"Health");
+            Assert.That(Call(player,"EquipItem","sister_gift"),Is.EqualTo(true));
+            Assert.That(Call(player,"EquipItem","chorus"),Is.EqualTo(true));
+            Assert.That(Call(player,"EquipBrokenMicrophone"),Is.EqualTo(true));
+            Assert.That(Call(health,"ApplyDamage",999f,Vector3.zero,null),Is.EqualTo(true));
+            Assert.That(Read(run,"Dead"),Is.EqualTo(false));
+            pad=InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            InputSystem.QueueStateEvent(pad,new GamepadState(GamepadButton.Start));
+            yield return null;
+            yield return null;
+            Assert.That(Time.timeScale,Is.Zero);
+            GameObject page=GameObject.Find("Run items");
+            Assert.That(page,Is.Not.Null);
+            Transform rows=page.transform.Find("Run item viewport/Run item rows");
+            Assert.That(rows.childCount,Is.EqualTo(3));
+            Assert.That(rows.Find("sister_gift/Item detail").GetComponent<Text>().text,Does.StartWith("Потрачен"));
+            Assert.That(rows.Find("chorus/Item icon").GetComponent<Image>().sprite,Is.Not.Null);
+            Assert.That(rows.Find("broken_microphone"),Is.Not.Null);
+            Assert.That(rows.Find("overdrive"),Is.Null);
+            Assert.That(GameObject.Find("Overlay card").activeInHierarchy,Is.True);
+            Canvas.ForceUpdateCanvases();
+            var card = (RectTransform)GameObject.Find("Overlay card").transform;
+            var panel = (RectTransform)page.transform;
+            float clearX = Mathf.Abs(panel.anchoredPosition.x-card.anchoredPosition.x)-(panel.rect.width+card.rect.width)*.5f;
+            float clearY = Mathf.Abs(panel.anchoredPosition.y-card.anchoredPosition.y)-(panel.rect.height+card.rect.height)*.5f;
+            Assert.That(Mathf.Max(clearX,clearY),Is.GreaterThan(4f),"The readout cannot cover pause controls.");
+
+            if(CaptureEnabled)
+            {
+                var canvas=page.GetComponentInParent<Canvas>();
+                var previous=canvas.renderMode;
+                Camera oldCamera=canvas.worldCamera;
+                try
+                {
+                    canvas.worldCamera=Camera.main;
+                    canvas.renderMode=RenderMode.ScreenSpaceCamera;
+                    Canvas.ForceUpdateCanvases();
+                    Capture("pause-run-items.png");
+                }
+                catch (Exception ex) { Debug.LogWarning("Optional pause capture: "+ex.Message); }
+                finally
+                {
+                    canvas.renderMode=previous;
+                    canvas.worldCamera=oldCamera;
+                }
+            }
+
+            hud.GetType().GetMethod("OpenSettings",Hidden).Invoke(hud,null);
+            Assert.That(page.activeSelf,Is.False);
+            Assert.That((bool)Call(hud,"CloseSettings"),Is.True);
+            Assert.That(page.activeSelf,Is.True);
+            Call(run,"SetPaused",false);
+            yield return null;
+            Assert.That(page.activeInHierarchy,Is.False);
+            Assert.That(Time.timeScale,Is.EqualTo(1f));
         }
 
         private static void ValidateArt(Component item)

@@ -40,6 +40,8 @@ namespace FamilyPortrait.Combat
         public PlayerStatValues Stats => loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults, temporary);
         public bool Overloaded => loadout.Has(RunItemLoadout.Microphone);
         public bool Silenced => loadout.Has(RunItemLoadout.Silenced);
+        public bool SisterGiftSpent => loadout.GiftSpent;
+        public bool OwnsItem(string id) => loadout.Has(id);
         public bool HasOverdrive => loadout.Has(RunItemLoadout.Overdrive);
         public float OverdriveCharge => Mathf.Clamp01(chargeTime / ChargeSeconds);
         public bool LastShotCharged { get; private set; }

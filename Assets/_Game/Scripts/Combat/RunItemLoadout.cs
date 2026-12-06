@@ -15,7 +15,7 @@ namespace FamilyPortrait.Combat
         internal const string Overdrive = "overdrive";
         internal const string SisterGift = "sister_gift";
         internal const string LastCookie = "last_cookie";
-        private bool giftSpent;
+        internal bool GiftSpent { get; private set; }
 
         // Stable IDs and ordinal ordering are independent of pickup order and display language.
         private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
@@ -28,9 +28,9 @@ namespace FamilyPortrait.Combat
 
         internal bool TrySpendGift()
         {
-            if (giftSpent || !Has(SisterGift))
+            if (GiftSpent || !Has(SisterGift))
                 return false;
-            giftSpent = true;
+            GiftSpent = true;
             return true;
         }
 
