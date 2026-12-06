@@ -37,6 +37,6 @@ namespace FamilyPortrait.Floors
         public bool Supports(RoomKind kind, RoomExits exits) =>
             footprint == Vector2Int.one && weight > 0 && (roomKinds & kind) == kind &&
             (supportedExits & exits) == exits && RoomSize.x > 0f && RoomSize.y > 0f && EntryPoints.Length == 4 &&
-            (kind != RoomKind.Combat || EnemySpawns.Length > 0) && (kind == RoomKind.Start || environment != null);
+            (kind != RoomKind.Combat || EnemySpawns.Length > 0) && (kind != RoomKind.Challenge || EnemySpawns.Length >= 3) && (kind == RoomKind.Start || environment != null);
     }
 }

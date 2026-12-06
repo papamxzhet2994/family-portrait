@@ -149,6 +149,7 @@ namespace FamilyPortrait.Editor
             RoomKind.Shop => "Обмен",
             RoomKind.Secret => "Тайник",
             RoomKind.Event => "Событие",
+            RoomKind.Challenge => "Испытание",
             RoomKind.Boss => "Босс",
             _ => "?"
         };

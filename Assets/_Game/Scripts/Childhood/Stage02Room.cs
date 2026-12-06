@@ -28,6 +28,14 @@ namespace FamilyPortrait.Childhood
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
         public Progress State { get; private set; }
         public int Remaining { get; private set; }
+        public bool ChallengePending => bell != null && State == Progress.Unvisited;
+        public int ChallengeWave { get; private set; }
+        public bool BetweenWaves => nextWaveAt >= 0f;
+        internal event System.Action<int> ChallengeWaveStarted;
+        private ChallengeBell bell;
+        private Stage02Enemy[][] waves;
+        private Health challenger;
+        private float nextWaveAt = -1f;
         public event System.Action<Stage02Room> Cleared;
         private ProjectilePool projectiles;
         private ChildhoodElectricalFault[] electricalFaults = System.Array.Empty<ChildhoodElectricalFault>();
@@ -78,7 +86,7 @@ namespace FamilyPortrait.Childhood
 
         public bool Enter(Transform actor)
         {
-            if (State != Progress.Unvisited)
+            if (State != Progress.Unvisited || ChallengePending)
                 return false;
             Remaining = Boss != null ? 1 : enemies.Length;
             if (Remaining == 0)
@@ -98,19 +106,72 @@ namespace FamilyPortrait.Childhood
             return true;
         }
 
+        internal void ConfigureChallenge(ChallengeBell switchBell, Stage02Enemy[][] challengeWaves)
+        {
+            bell = switchBell;
+            waves = challengeWaves;
+        }
+
+        internal bool CanStartChallenge(Transform actor) => ChallengePending && waves.Length == 2 &&
+            waves[0].Length > 0 && waves[1].Length > 0 && bell.CanReach(actor);
+
+        internal bool StartChallenge(PlayerCombat player)
+        {
+            if (!CanStartChallenge(player.transform) || !player.CanControl)
+                return false;
+            challenger = player.Health;
+            State = Progress.Active;
+            Doors(DoorState.Blocked);
+            bell.Ring();
+            StartWave(0);
+            return true;
+        }
+
+        private void StartWave(int index)
+        {
+            nextWaveAt = -1f;
+            foreach (var old in enemies)
+                if (old != null)
+                    old.Defeated -= EnemyDefeated;
+            enemies = waves[index];
+            Remaining = enemies.Length;
+            ChallengeWave = index + 1;
+            foreach (var enemy in enemies)
+            {
+                enemy.Defeated += EnemyDefeated;
+                enemy.Activate(challenger.transform);
+            }
+            ChallengeWaveStarted?.Invoke(ChallengeWave);
+        }
+
+        private void Update()
+        {
+            if (nextWaveAt >= 0f && Time.time >= nextWaveAt && Time.deltaTime > 0f &&
+                challenger != null && !challenger.IsDead)
+                StartWave(ChallengeWave);
+        }
+
         private void EnemyDefeated(Stage02Enemy enemy)
         {
             if (State != Progress.Active)
                 return;
             Remaining = Mathf.Max(0, Remaining - 1);
-            if (Remaining == 0)
-                CompleteCombat();
+            if (Remaining != 0)
+                return;
+            if (waves != null && ChallengeWave < waves.Length)
+            {
+                projectiles?.Clear(hostileOnly: true);
+                nextWaveAt = Time.time + 1.6f;
+                return;
+            }
+            CompleteCombat();
         }
 
         private void CompleteCombat()
         {
             Remaining = 0;
             State = Progress.Cleared;
+            nextWaveAt = -1f;
             foreach (var fault in electricalFaults)
                 fault.Stop();
             Doors(DoorState.Open);

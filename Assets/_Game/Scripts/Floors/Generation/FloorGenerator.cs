@@ -199,6 +199,27 @@ namespace FamilyPortrait.Floors
                 rooms[i] = new FloorRoom(i, node.Cell, node.Kind, node.Exits, node.Depth, template,
                     unchecked((int)sequence.NextBits()));
             }
+            // An optional event leaf may become a challenge. Keep all normal draws unchanged.
+            if (!reserve && config.ChallengeChance > 0)
+            {
+                var challenge = new Sequence(unchecked(seed ^ (int)0x48A5C3DF));
+                if (challenge.Index(100) < config.ChallengeChance)
+                    for (int i = 0; i < nodes.Count; i++)
+                    {
+                        if (nodes[i].Kind != RoomKind.Event || !IsLeaf(nodes[i]))
+                            continue;
+                        Node candidate = nodes[i];
+                        candidate.Kind = RoomKind.Challenge;
+                        var template = PickTemplate(config, candidate, 2, ref challenge);
+                        if (template != null)
+                        {
+                            FloorRoom old = rooms[i];
+                            rooms[i] = new FloorRoom(old.Id, old.Cell, RoomKind.Challenge, old.Exits,
+                                old.Depth, template, old.ContentSeed);
+                        }
+                        break;
+                    }
+            }
             layout = new FloorLayout(seed, reserve, rooms);
             return true;
         }

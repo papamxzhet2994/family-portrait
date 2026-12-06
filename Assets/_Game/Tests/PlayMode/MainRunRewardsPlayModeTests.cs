@@ -205,7 +205,7 @@ namespace FamilyPortrait.Tests
             Assert.That(Read(foeHealth,"Current"),Is.EqualTo(foeBefore));
             Assert.That(Read(playerHealth,"Current"),Is.EqualTo(playerBefore));
             Assert.That(fault.GetComponent<MeshFilter>().sharedMesh.vertexCount,Is.GreaterThan(48));
-            CaptureHazardFrame();
+            CaptureRoomFrame("FP_HAZARD_CAPTURE_DIR","childhood-electrical-warning.png");
 
             yield return Until(() => Phase()=="Discharge","The mark becomes electrical arcs.");
             Assert.That(Read(foeHealth,"Current"),Is.EqualTo(foeBefore-2.5f).Within(.001f));
@@ -239,9 +239,84 @@ namespace FamilyPortrait.Tests
 #endif
         }
 
-        private static void CaptureHazardFrame()
+        [UnityTest]
+        public IEnumerator RehearsalIsOptionalAndOnlyPaysAfterBothWaves()
         {
-            string folder=System.Environment.GetEnvironmentVariable("FP_HAZARD_CAPTURE_DIR");
+#if UNITY_EDITOR
+            var config=UnityEditor.AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            int seed=Enumerable.Range(1,256).First(value=>FloorGenerator.Generate(config,value)
+                .Rooms.Any(room=>room.Kind==RoomKind.Challenge));
+            Debug.Log("Rehearsal navigation seed: "+seed);
+            Component run=null;
+            yield return StartRun(seed,value=>run=value);
+            var floor=(Component)Read(run,"Floor");
+            var player=(Component)Read(run,"Player");
+            var layout=(FloorLayout)Read(floor,"Layout");
+            var trial=layout.Rooms.Single(room=>room.Kind==RoomKind.Challenge);
+            var neighbor=Enumerable.Range(0,4)
+                .Select(i=>layout.TryGetNeighbor(trial,FloorGrid.Direction(i),out var n)?n:null)
+                .Single(n=>n!=null);
+            yield return Go(run,floor,player,layout,trial);
+            var room=(Component)Read(run,"CurrentRoom");
+            var bell=room.GetComponentInChildren(GameType("FamilyPortrait.Childhood.ChallengeBell"));
+            var door=((Array)Field(room,"doors")).Cast<Component>().Single();
+            Assert.That(Read(room,"ChallengePending"),Is.True);
+            Assert.That(Read(run,"EnemyCount"),Is.EqualTo(0));
+            Assert.That(Read(door,"Passable"),Is.True);
+            Assert.That(Call(floor,"HasUnclaimedReward",trial),Is.False);
+            Queue(GamepadButton.South);
+            yield return null;
+            Assert.That(Read(room,"ChallengePending"),Is.True,"Pressing interact far from the drum does not start it.");
+            Queue();
+            yield return Go(run,floor,player,layout,neighbor);
+            yield return Go(run,floor,player,layout,trial);
+            Assert.That(Read(room,"ChallengePending"),Is.True,"The player can leave safely and return.");
+
+            Put(player,bell.transform.position+new Vector3(.38f,.03f,-.41f));
+            yield return Until(() => !string.IsNullOrEmpty((string)Read(run,"NearbyPropAction")),"The drum tells players the risk.");
+            yield return null;
+            Assert.That(((Text)Field(Find("FamilyPortrait.Childhood.Stage02Hud"),"pickupAction")).text,
+                Is.EqualTo(Read(run,"NearbyPropAction")));
+
+            CaptureRoomFrame("FP_CHALLENGE_CAPTURE_DIR","childhood-rehearsal.png");
+            Queue(GamepadButton.South);
+            yield return Until(() => (int)Read(room,"ChallengeWave")==1,"The normal interact input rings the drum.");
+            Queue();
+            Assert.That(Read(run,"EnemyCount"),Is.EqualTo(1));
+            Assert.That(Read(door,"State").ToString(),Is.EqualTo("Blocked"));
+            Assert.That(Call(floor,"Status",trial).ToString(),Is.EqualTo("Active"));
+            Assert.That(((Light)Field(bell,"lamp")).enabled,Is.False);
+            Assert.That(Call(floor,"HasUnclaimedReward",trial),Is.False);
+            yield return Clear(run);
+            Assert.That(Read(room,"BetweenWaves"),Is.True);
+            Assert.That(Read(door,"State").ToString(),Is.EqualTo("Blocked"));
+            Assert.That(Call(floor,"HasUnclaimedReward",trial),Is.False);
+            yield return Until(() => (int)Read(room,"ChallengeWave")==2,"Two enemies arrive after the second cue.");
+            Assert.That(Read(run,"EnemyCount"),Is.EqualTo(2));
+            Assert.That(Read(door,"State").ToString(),Is.EqualTo("Blocked"));
+            yield return Clear(run);
+            Assert.That(Call(floor,"Status",trial).ToString(),Is.EqualTo("Cleared"));
+            Assert.That(Call(floor,"HasUnclaimedReward",trial),Is.True);
+            yield return Until(() => (bool)Read(door,"Passable"),"The exit opens after both waves.");
+            string reward=null;
+            yield return Take(run,floor,player,false,id=>reward=id);
+            Assert.That(reward,Is.Not.Null);
+            Assert.That(Call(floor,"HasUnclaimedReward",trial),Is.False);
+
+            yield return Go(run,floor,player,layout,neighbor);
+            yield return Go(run,floor,player,layout,trial);
+            Assert.That(Read(room,"ChallengePending"),Is.False);
+            Assert.That(Read(run,"EnemyCount"),Is.EqualTo(0));
+            Assert.That(Call(floor,"HasUnclaimedReward",trial),Is.False);
+#else
+            Assert.Ignore("The desktop test selects a reproducible floor seed in the Unity Editor.");
+            yield break;
+#endif
+        }
+
+        private static void CaptureRoomFrame(string directoryVariable,string fileName)
+        {
+            string folder=System.Environment.GetEnvironmentVariable(directoryVariable);
             var camera=Camera.main;
             if(string.IsNullOrEmpty(folder) || camera==null)
                 return;
@@ -256,9 +331,9 @@ namespace FamilyPortrait.Tests
                 RenderTexture.active=target;
                 image.ReadPixels(new Rect(0,0,1120,700),0,0);
                 image.Apply();
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,"childhood-electrical-warning.png"),image.EncodeToPNG());
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,fileName),image.EncodeToPNG());
             }
-            catch(Exception ex) { Debug.LogWarning("Optional hazard capture: "+ex.Message); }
+            catch(Exception ex) { Debug.LogWarning("Optional room capture: "+ex.Message); }
             finally
             {
                 camera.targetTexture=prior;

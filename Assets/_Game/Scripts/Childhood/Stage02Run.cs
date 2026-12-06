@@ -54,7 +54,9 @@ namespace FamilyPortrait.Childhood
         internal string NearbyItemName => CanTakeItem ? CurrentPickup.ItemName : string.Empty;
         private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && floorExitAt <= 0f
             ? Floor?.NearbyTelevision(player.transform.position) : null;
-        internal string NearbyPropAction => NearbyTelevision?.ActionLabel ?? string.Empty;
+        internal string NearbyPropAction => started && !leaving && !Paused && !Dead &&
+            floorExitAt <= 0f && Floor?.CanStartChallenge == true
+            ? "Начать: две волны" : NearbyTelevision?.ActionLabel ?? string.Empty;
 
         public void Begin()
         {
@@ -209,7 +211,16 @@ namespace FamilyPortrait.Childhood
                 FinishFloor();
                 return;
             }
+            if (Floor?.TryStartChallenge() == true)
+                return;
             NearbyTelevision?.Toggle();
+        }
+
+        internal void OnChallengeWaveStarted(int wave)
+        {
+            Stage02Audio.Active?.SetCombat(true);
+            Stage02Audio.Active?.PlayUi();
+            hud.Announce($"Волна {wave} из 2", string.Empty, 1.65f);
         }
 
         private void FinishFloor()

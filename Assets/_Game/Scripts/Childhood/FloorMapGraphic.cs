@@ -58,7 +58,7 @@ namespace FamilyPortrait.Childhood
             expanded = !expanded;
             rectTransform.sizeDelta = expanded ? new Vector2(332f, 244f) : new Vector2(188f, 138f);
             legend.text = expanded
-                ? "<color=#87312A>● здесь</color>    <color=#774417>◆ награда</color>    <color=#3E533B>✓ зачищено</color>"
+                ? "<color=#87312A>● здесь</color>   <color=#774417>◆ награда</color>   <color=#3E533B>✓ зачищено</color>   × испытание"
                 : "Tab / Select   ·   Схема";
             OnFloorChanged();
         }
@@ -185,6 +185,10 @@ namespace FamilyPortrait.Childhood
                 case RoomKind.Event:
                     Outline(mesh, new Rect(center - new Vector2(s, s *.66f), new Vector2(2 * s, 1.32f * s)), w, tint);
                     Mark(-.65f, -.3f, -.15f, .32f); Mark(-.15f, .32f, .46f, -.28f);
+                    break;
+                case RoomKind.Challenge: // Two crossed rehearsal sticks.
+                    Mark(-.78f, -.75f, .76f, .78f); Mark(-.76f, .78f, .78f, -.75f);
+                    Mark(-.88f, .61f, -.61f, .88f); Mark(.61f, .88f, .88f, .61f);
                     break;
                 case RoomKind.Boss:
                     Mark(-.98f, .8f, -.61f, -.75f); Mark(-.61f, -.75f, 0, .2f);

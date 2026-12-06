@@ -115,6 +115,8 @@ namespace FamilyPortrait.Editor
                 DressClutter(template.Identifier, decorator);
                 decorator.SaveSlots(finish.Fill);
                 AuthorChildhoodProps(template.Identifier, place);
+                if (template.Identifier == ChallengeId)
+                    AuthorChallengeBell(place);
                 ApplyFinish(prefab.transform, finish);
                 PrefabUtility.SaveAsPrefabAsset(prefab, path);
             }

@@ -67,6 +67,21 @@ namespace FamilyPortrait.Floors
                 return firstDistance <= secondDistance ? first : second;
             }
         }
+        internal bool CanStartChallenge =>
+            Current?.Kind == RoomKind.Challenge && instances[Current.Id]?.Combat.CanStartChallenge(motor.transform) == true;
+
+        internal bool TryStartChallenge()
+        {
+            if (!CanStartChallenge)
+                return false;
+            RoomInstance entry = instances[Current.Id];
+            if (!entry.Combat.StartChallenge(run.Player))
+                return false;
+            entry.State = Visit.Active;
+            Changed?.Invoke();
+            return true;
+        }
+
         internal ChildhoodTelevision NearbyTelevision(Vector3 position)
         {
             if (Current == null || instances[Current.Id] is not RoomInstance room || room.State == Visit.Active)
@@ -329,6 +344,8 @@ namespace FamilyPortrait.Floors
                 Debug.LogError($"CHILDHOOD I: boss encounter is missing from {room.Template.Identifier}.", environment);
             result.Combat.ConfigureFloorRoom(room.Template.Title, room.Template.RoomSize, activeDoors.ToArray(), enemies,
                 boss, shots, room.ContentSeed);
+            if (room.Kind == RoomKind.Challenge)
+                ConfigureChallenge(room, result, root.transform, environment);
             result.Combat.Cleared += run.OnFloorRoomCleared;
             instances[room.Id] = result;
             return result;
@@ -376,6 +393,47 @@ namespace FamilyPortrait.Floors
             return true;
         }
 #endif
+
+        private void ConfigureChallenge(FloorRoom room, RoomInstance result, Transform root, GameObject environment)
+        {
+            var bell = environment.GetComponentInChildren<ChallengeBell>(true);
+            var prize = catalog != null && catalog.Ready ? catalog.PickChallenge(Layout.Seed, run.Player) : null;
+            var first = FindEnemy(Stage02Enemy.Archetype.Whisper);
+            var toy = FindEnemy(Stage02Enemy.Archetype.Toy);
+            var watcher = FindEnemy(Stage02Enemy.Archetype.Watcher);
+            if (bell == null || prize == null || first == null || toy == null || watcher == null ||
+                room.Template.EnemySpawns.Length < 3)
+                return; // Stay a safe room if a custom catalog is incomplete.
+
+            var points = room.Template.EnemySpawns;
+            result.Combat.ConfigureChallenge(bell, new[]
+            {
+                new[] { MakeDormant(first, root, points[0], .25f) },
+                new[] { MakeDormant(toy, root, points[1], .1f), MakeDormant(watcher, root, points[2], .84f) }
+            });
+            result.Combat.ChallengeWaveStarted += run.OnChallengeWaveStarted;
+            result.Bonus = Instantiate(prize, root);
+            result.Bonus.transform.localPosition = room.Template.RewardPoint;
+            result.Bonus.gameObject.SetActive(false);
+        }
+
+        private Stage02Enemy FindEnemy(Stage02Enemy.Archetype kind)
+        {
+            foreach (var prefab in enemyPrefabs)
+                if (prefab != null && prefab.EnemyType == kind)
+                    return prefab;
+            return null;
+        }
+
+        private Stage02Enemy MakeDormant(Stage02Enemy prefab, Transform root, Vector3 position, float attackDelay)
+        {
+            var actor = Instantiate(prefab, root);
+            actor.transform.localPosition = position;
+            actor.SetProjectilePool(shots);
+            actor.SetOpeningAttackDelay(attackDelay);
+            actor.gameObject.SetActive(false);
+            return actor;
+        }
 
         private static Vector3 CombatRewardPoint(RoomTemplate template)
         {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using FamilyPortrait.Combat;
 
 namespace FamilyPortrait.Childhood
 {
@@ -63,6 +64,25 @@ namespace FamilyPortrait.Childhood
                 chorus.ItemId == "chorus" && secondVoice.ItemId == "second_voice")
                 return treasure == primaryInTreasure ? chorus : secondVoice;
             return treasure == primaryInTreasure ? feedback : delay;
+        }
+
+        internal CatalogPickup PickChallenge(int seed, PlayerCombat hero)
+        {
+            var treasure = Pick(seed, true);
+            var combat = Pick(seed, false);
+            CatalogPickup chosen = null;
+            uint best = 0;
+            uint index = 0;
+            foreach (var item in Entries())
+            {
+                uint roll = Hash(unchecked((uint)seed + ++index * 0x9E3779B9u));
+                if (item == null || item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
+                    hero.OwnsItem(item.ItemId) || chosen != null && roll <= best)
+                    continue;
+                best = roll;
+                chosen = item;
+            }
+            return chosen;
         }
 
         private bool TryMixed(int seed, out CatalogPickup first, out CatalogPickup second)

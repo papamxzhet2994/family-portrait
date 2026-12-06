@@ -174,20 +174,30 @@ namespace FamilyPortrait.Childhood
             }
         }
 
+        private int previousChallengeWave;
+        private bool previousBetweenWaves;
+
         private void DrawRoom()
         {
             Stage02Room room = run.CurrentRoom;
             bool unclaimed = run.Floor?.HasUnclaimedReward(run.Floor.Current) == true;
-            if (room == previousRoom && run.EnemyCount == previousEnemyCount && previousUnclaimed == unclaimed)
+            if (room == previousRoom && run.EnemyCount == previousEnemyCount && previousUnclaimed == unclaimed &&
+                previousChallengeWave == room.ChallengeWave && previousBetweenWaves == room.BetweenWaves)
                 return;
             previousRoom = room;
             previousEnemyCount = run.EnemyCount;
             previousUnclaimed = unclaimed;
+            previousChallengeWave = room.ChallengeWave;
+            previousBetweenWaves = room.BetweenWaves;
             view.roomName.text = room.Title;
-            view.roomState.text = room.Boss != null && previousEnemyCount > 0 ? string.Empty :
+            view.roomState.text = room.ChallengePending ? "Две волны за предмет. Дверь закроется." :
+                room.BetweenWaves ? "Пауза перед второй волной" :
+                room.ChallengeWave > 0 && previousEnemyCount > 0 ?
+                    $"Волна {room.ChallengeWave}/2 · Врагов: {previousEnemyCount}" :
+                room.Boss != null && previousEnemyCount > 0 ? string.Empty :
                 previousEnemyCount > 0 ? $"ВРАГИ: {previousEnemyCount}" :
                 unclaimed ? "Награда в комнате" : room.HasCombat ? "ЗАЧИЩЕНО" : string.Empty;
-            view.roomState.color = previousEnemyCount > 0
+            view.roomState.color = previousEnemyCount > 0 || room.BetweenWaves
                 ? new Color32(136, 44, 43, 255)
                 : new Color32(65, 75, 55, 255);
         }

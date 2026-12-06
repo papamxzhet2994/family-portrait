@@ -234,6 +234,19 @@ namespace FamilyPortrait.Editor
                     c.Lamp("BentSconce", -4.50f, 5.82f, 2.07f, 2.24f, "AEBEDC", 1.65f, 4.8f);
                     return new("ColdConcrete", "969CB2", .68f);
 
+                case ChallengeId:
+                    Furniture("PuppetBooth", -4.55f, 4.81f, -12);
+                    Furniture("FoldingCampChair", -5.15f, -3.48f, 174);
+                    Furniture("FoldingCampChair", -4.12f, -3.72f, 163);
+                    Furniture("FoldingCampChair", 5.38f, -3.27f, 145);
+                    Wall("MusicPoster", -2.12f, 1.52f);
+                    Wall("SchoolPinboard", 4.26f, 1.45f);
+                    c.Put(Slot.Floor, "LivingRoomRug", -4.35f, 3.26f, yaw: -9, scale: 1.02f);
+                    c.Put(Slot.Floor, "NewspaperSheets", 4.32f, 3.88f, yaw: 16);
+                    c.Put(Slot.Floor, "BoardGame", 4.64f, -3.91f, yaw: -15);
+                    c.Lamp("HallSconce", -4.96f, 5.87f, 2.25f, 2.42f, "F8AF78", 3.4f, 4.9f);
+                    return new("HallLinoleum", "C5A692", .85f);
+
                 case "photo-event":
                     PhotoWall(c, -3.95f, 1.22f);
                     Memory(c, 5.33f, 4.91f);

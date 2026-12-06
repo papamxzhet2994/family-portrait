@@ -19,6 +19,7 @@ MonoBehaviour:
   shopChance: 70
   secretChance: 60
   eventChance: 75
+  challengeChance: 55
   templates:
   - {fileID: 11400000, guid: e3b3dfda5f94cb946af514e95b192414, type: 2}
   - {fileID: 11400000, guid: 6fbf2dc14d8077449b2e7c8c47936720, type: 2}
@@ -42,3 +43,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 7797747c709a6194e8d0189a5443e376, type: 2}
   - {fileID: 11400000, guid: 47cf03a5d23ce29428b8d46c66942bc3, type: 2}
   - {fileID: 11400000, guid: 6bf1ae46c5456c14582e779e3ab224cc, type: 2}
+  - {fileID: 11400000, guid: c052028aae6c15d44bdf86484ca3cf78, type: 2}
