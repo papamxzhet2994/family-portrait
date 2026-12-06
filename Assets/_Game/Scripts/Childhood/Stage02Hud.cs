@@ -30,6 +30,7 @@ namespace FamilyPortrait.Childhood
         private Text pickupAction, bossIntro;
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
+        private Image noticeIcon;
 
         private void Awake()
         {
@@ -72,8 +73,26 @@ namespace FamilyPortrait.Childhood
             CloseSettings();
         }
 
-        public void Announce(string title, string body, float seconds)
+        public void Announce(string title, string body, float seconds, Sprite icon = null)
         {
+            if (icon != null && noticeIcon == null)
+            {
+                noticeIcon = new GameObject("Reward ink stamp", typeof(RectTransform), typeof(CanvasRenderer))
+                    .AddComponent<Image>();
+                noticeIcon.transform.SetParent(view.notice.transform, false);
+                noticeIcon.raycastTarget = false;
+                noticeIcon.preserveAspect = true;
+                RectTransform box = noticeIcon.rectTransform;
+                box.anchorMin = box.anchorMax = new Vector2(.5f, 1f);
+                box.pivot = new Vector2(.5f, 0f);
+                box.anchoredPosition = new Vector2(0f, 4f);
+                box.sizeDelta = new Vector2(64f, 64f);
+            }
+            if (noticeIcon != null)
+            {
+                noticeIcon.sprite = icon;
+                noticeIcon.gameObject.SetActive(icon != null);
+            }
             view.noticeTitle.text = title;
             view.noticeDetail.text = body;
             view.noticeDetail.gameObject.SetActive(!string.IsNullOrEmpty(body));

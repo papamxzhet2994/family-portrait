@@ -18,7 +18,7 @@ namespace FamilyPortrait.Floors
         {
             public GameObject Root;
             public Stage02Room Combat;
-            public BrokenMicrophone Reward;
+            public RunPickup Reward, Bonus;
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
         }
@@ -38,6 +38,8 @@ namespace FamilyPortrait.Floors
         private GameplayHeroMotor motor;
         private ProjectilePool shots;
         private BrokenMicrophone rewardSource;
+        private ItemRewardCatalog catalog;
+        private int bonusCombatId = -1;
         private BreakableTarget crateSource;
         private Vector3 origin;
         private float leaveAt, enterAfter;
@@ -45,7 +47,25 @@ namespace FamilyPortrait.Floors
         public FloorLayout Layout { get; private set; }
         public FloorRoom Current { get; private set; }
         public bool IsComplete { get; private set; }
-        public BrokenMicrophone CurrentReward => Current == null ? null : instances[Current.Id]?.Reward;
+        public RunPickup CurrentReward
+        {
+            get
+            {
+                if (Current == null)
+                    return null;
+                RoomInstance room = instances[Current.Id];
+                var first = room?.Reward;
+                var second = room?.Bonus;
+                if (first == null || !first.gameObject.activeInHierarchy)
+                    return second != null && second.gameObject.activeInHierarchy ? second : null;
+                if (second == null || !second.gameObject.activeInHierarchy)
+                    return first;
+                Vector3 thePlayer = motor.transform.position;
+                float firstDistance = Vector3.ProjectOnPlane(first.transform.position - thePlayer, Vector3.up).sqrMagnitude;
+                float secondDistance = Vector3.ProjectOnPlane(second.transform.position - thePlayer, Vector3.up).sqrMagnitude;
+                return firstDistance <= secondDistance ? first : second;
+            }
+        }
         public event Action Changed;
 
         public Visit Status(FloorRoom room) => instances[room.Id]?.State ?? Visit.Unvisited;
@@ -92,6 +112,17 @@ namespace FamilyPortrait.Floors
             motor = hero;
             shots = pool;
             rewardSource = reward;
+            catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
+            if (catalog != null && catalog.Ready)
+            {
+                // Pick the first combat node by depth, then by stable room ID.
+                FloorRoom earliest = null;
+                foreach (FloorRoom candidate in Layout.Rooms)
+                    if (candidate.Kind == RoomKind.Combat && (earliest == null || candidate.Depth < earliest.Depth ||
+                        candidate.Depth == earliest.Depth && candidate.Id < earliest.Id))
+                        earliest = candidate;
+                bonusCombatId = earliest?.Id ?? -1;
+            }
             if (extension.transform.Find("Tutorial") is Transform tutorial)
             {
                 tutorial.SetParent(bedroom.transform, true);
@@ -156,6 +187,8 @@ namespace FamilyPortrait.Floors
             if (room != active.Combat || active.State != Visit.Active)
                 return;
             active.State = Visit.Cleared;
+            if (active.Bonus != null)
+                active.Bonus.gameObject.SetActive(true);
             Changed?.Invoke();
         }
 
@@ -238,6 +271,16 @@ namespace FamilyPortrait.Floors
                 result.Reward.transform.localPosition = room.Template.RewardPoint;
                 result.Reward.gameObject.SetActive(true);
             }
+            if (catalog != null && catalog.Ready && (room.Kind == RoomKind.Treasure || room.Id == bonusCombatId))
+            {
+                bool treasure = room.Kind == RoomKind.Treasure;
+                Vector3 anchor = treasure
+                    ? room.Template.RewardPoint + new Vector3(1.7f, 0f, .32f)
+                    : CombatRewardPoint(room.Template);
+                result.Bonus = Instantiate(catalog.Pick(Layout.Seed, treasure), root.transform);
+                result.Bonus.transform.localPosition = anchor;
+                result.Bonus.gameObject.SetActive(treasure || enemies.Length == 0);
+            }
             if (crateSource != null && room.Template.Identifier.StartsWith("storage-", StringComparison.Ordinal))
             {
                 var crate = Instantiate(crateSource, root.transform);
@@ -298,6 +341,22 @@ namespace FamilyPortrait.Floors
             return true;
         }
 #endif
+
+        private static Vector3 CombatRewardPoint(RoomTemplate template)
+        {
+            // Enemy anchors are authored in the room's navigable area. Prefer the one furthest from doors.
+            Vector3 point = Vector3.zero;
+            float best = float.PositiveInfinity;
+            foreach (Vector3 candidate in template.EnemySpawns)
+            {
+                Vector3 horizontal = new(candidate.x, 0f, candidate.z);
+                if (horizontal.sqrMagnitude >= best)
+                    continue;
+                best = horizontal.sqrMagnitude;
+                point = horizontal;
+            }
+            return point;
+        }
 
         private Stage02Enemy[] SpawnEnemies(FloorRoom room, Transform parent, int entryIndex)
         {

@@ -195,7 +195,7 @@ namespace FamilyPortrait.Childhood
                 string body = item.Effect;
                 if (Floor == null)
                     body += "\nФрагмент CHILDHOOD I пройден";
-                hud.Announce(item.ItemName, body, 5f);
+                hud.Announce(item.ItemName, body, 5f, item.Icon);
                 return;
             }
             if (CanFinishFloor && floor.CompleteCurrentFloor())

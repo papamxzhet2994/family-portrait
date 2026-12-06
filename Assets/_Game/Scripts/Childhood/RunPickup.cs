@@ -13,6 +13,7 @@ namespace FamilyPortrait.Childhood
 
         public abstract string ItemName { get; }
         public abstract string Effect { get; }
+        public virtual Sprite Icon => null;
 
         protected virtual void Awake()
         {
