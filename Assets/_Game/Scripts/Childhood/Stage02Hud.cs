@@ -22,6 +22,7 @@ namespace FamilyPortrait.Childhood
         private float averageFrame = 1f / 60f;
         private Stage02Room previousRoom;
         private int previousEnemyCount = -1;
+        private bool previousUnclaimed;
         private Color pulseColor;
         private bool cardVisible;
         private Image[] stitches;
@@ -138,7 +139,13 @@ namespace FamilyPortrait.Childhood
             if ((canTake || canFinish) && view.pickupKey != null)
                 view.pickupKey.text = run.UsingGamepad ? "A / ×" : "E";
             if ((canTake || canFinish) && pickupAction != null)
-                pickupAction.text = canTake ? pickupCaption : "ВЫЙТИ";
+            {
+                string nearby = canTake ? run.NearbyItemName : string.Empty;
+                pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? pickupCaption : nearby) : "ВЫЙТИ";
+                pickupAction.resizeTextForBestFit = true;
+                pickupAction.resizeTextMinSize = 10;
+                pickupAction.resizeTextMaxSize = pickupAction.fontSize;
+            }
             DrawRoom();
             DrawBoss();
             DrawNotice();
@@ -168,14 +175,16 @@ namespace FamilyPortrait.Childhood
         private void DrawRoom()
         {
             Stage02Room room = run.CurrentRoom;
-            if (room == previousRoom && run.EnemyCount == previousEnemyCount)
+            bool unclaimed = run.Floor?.HasUnclaimedReward(run.Floor.Current) == true;
+            if (room == previousRoom && run.EnemyCount == previousEnemyCount && previousUnclaimed == unclaimed)
                 return;
             previousRoom = room;
             previousEnemyCount = run.EnemyCount;
+            previousUnclaimed = unclaimed;
             view.roomName.text = room.Title;
             view.roomState.text = room.Boss != null && previousEnemyCount > 0 ? string.Empty :
                 previousEnemyCount > 0 ? $"ВРАГИ: {previousEnemyCount}" :
-                room.HasCombat ? "ЗАЧИЩЕНО" : string.Empty;
+                unclaimed ? "Награда в комнате" : room.HasCombat ? "ЗАЧИЩЕНО" : string.Empty;
             view.roomState.color = previousEnemyCount > 0
                 ? new Color32(136, 44, 43, 255)
                 : new Color32(65, 75, 55, 255);

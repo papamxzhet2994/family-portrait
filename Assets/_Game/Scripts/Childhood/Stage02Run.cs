@@ -51,6 +51,7 @@ namespace FamilyPortrait.Childhood
         public bool CanTakeItem => started && !Paused && !Dead && floorExitAt <= 0f &&
             CurrentPickup != null && CurrentPickup.InRange(player.transform);
         internal bool CanFinishFloor => floorExitAt <= 0f && current?.Boss?.NearExit == true;
+        internal string NearbyItemName => CanTakeItem ? CurrentPickup.ItemName : string.Empty;
 
         public void Begin()
         {
@@ -197,6 +198,7 @@ namespace FamilyPortrait.Childhood
                 if (Floor == null)
                     body += "\nФрагмент CHILDHOOD I пройден";
                 hud.Announce(item.ItemName, body, 5f, item.Icon);
+                Floor?.RefreshRewardMarkers();
                 return;
             }
             if (CanFinishFloor && floor.CompleteCurrentFloor())

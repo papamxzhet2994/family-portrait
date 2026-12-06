@@ -1,0 +1,215 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using FamilyPortrait.Floors;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class MainRunRewardsPlayModeTests
+    {
+        private Gamepad pad;
+        private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        private static Type GameType(string name) => Type.GetType(name + ", Assembly-CSharp", true);
+        private static Component Find(string name) => (Component)UnityEngine.Object.FindFirstObjectByType(GameType(name));
+        private static object Read(object obj, string name) => obj.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(obj);
+        private static object Field(object obj, string name) => obj.GetType().GetField(name,Hidden).GetValue(obj);
+        private static object Call(object obj, string name, params object[] args) => obj.GetType().GetMethod(name).Invoke(obj,args);
+
+        [UnityTearDown]
+        public IEnumerator CleanUp()
+        {
+            if (pad != null)
+                InputSystem.RemoveDevice(pad);
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+        }
+
+        [UnityTest]
+        public IEnumerator NewGameThroughRealDoorTriggersAwardsItemsAndShowsThemInPause()
+        {
+#if UNITY_EDITOR
+            UnityEditor.SessionState.SetBool("FamilyPortrait.FloorPreview.HasSeed",true);
+            UnityEditor.SessionState.SetInt("FamilyPortrait.FloorPreview.Seed",16);
+#endif
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            Call(Find("FamilyPortrait.UI.MainMenuController"),"NewGame");
+            yield return Until(() => SceneManager.GetActiveScene().name=="Intro","New Game opens the introduction.");
+            pad=InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            Queue();
+            yield return null;
+            Queue(GamepadButton.Start);
+            yield return Until(() => SceneManager.GetActiveScene().name=="Childhood","The normal intro hands off to Childhood.");
+            var run = Find("FamilyPortrait.Childhood.Stage02Run");
+            yield return Until(() => Read(run,"Floor") != null,"The procedural floor starts.");
+            Queue();
+            yield return null;
+            yield return null;
+            var floor = (Component)Read(run,"Floor");
+            var player = (Component)Read(run,"Player");
+            var layout = (FloorLayout)Read(floor,"Layout");
+            var combat = layout.Rooms.Where(room=>room.Kind==RoomKind.Combat)
+                .OrderBy(room=>room.Depth).ThenBy(room=>room.Id).First();
+            var treasure = layout.Rooms.Single(room=>room.Kind==RoomKind.Treasure);
+            Assert.That(((FloorRoom)Read(floor,"Current")).Kind,Is.EqualTo(RoomKind.Start));
+            yield return Go(run,floor,player,layout,combat);
+
+            Assert.That(Call(floor,"HasUnclaimedReward",combat),Is.EqualTo(false));
+            yield return Clear(run);
+            Assert.That(Call(floor,"HasUnclaimedReward",combat),Is.EqualTo(true));
+            string combatItem=null;
+            yield return Take(run,floor,player,false,id=>combatItem=id);
+            Assert.That(Call(floor,"HasUnclaimedReward",combat),Is.EqualTo(false),"The amber marker clears after pickup.");
+
+            yield return Go(run,floor,player,layout,treasure);
+            Assert.That(Call(floor,"HasUnclaimedReward",treasure),Is.EqualTo(true));
+            string treasureItem=null;
+            yield return Take(run,floor,player,true,id=>treasureItem=id);
+            Assert.That(Call(floor,"HasUnclaimedReward",treasure),Is.EqualTo(true),"The original microphone is still in the room.");
+#if UNITY_EDITOR
+            Assert.That(combatItem,Is.EqualTo("chorus"));
+            Assert.That(treasureItem,Is.EqualTo("distortion"));
+#endif
+            Assert.That(combatItem,Is.Not.Null.And.Not.EqualTo(treasureItem));
+            Queue(GamepadButton.Start);
+            yield return Until(() => (bool)Read(run,"Paused"),"Start opens the normal pause menu.");
+            yield return null;
+            var page=GameObject.Find("Run items");
+            Assert.That(page,Is.Not.Null);
+            Assert.That(page.transform.Find("Run item viewport/Run item rows/"+combatItem),Is.Not.Null);
+            Assert.That(page.transform.Find("Run item viewport/Run item rows/"+treasureItem),Is.Not.Null);
+        }
+
+        private IEnumerator Go(Component run,Component floor,Component player,FloorLayout layout,FloorRoom target)
+        {
+            var current=(FloorRoom)Read(floor,"Current");
+            var steps=Path(layout,current,target);
+            foreach (RoomExits direction in steps)
+            {
+                yield return Clear(run);
+                current=(FloorRoom)Read(floor,"Current");
+                Assert.That(layout.TryGetNeighbor(current,direction,out var next),Is.True);
+                Transform exit;
+                Vector3 heading, before;
+                if(current.Kind==RoomKind.Start)
+                {
+                    exit=(Transform)Field(floor,"bedroomExit");
+                    heading=Vector3.left;
+                    before=exit.position+Vector3.right*.68f;
+                }
+                else
+                {
+                    Component room=(Component)Read(run,"CurrentRoom");
+                    var opening=room.GetComponentsInChildren(GameType("FamilyPortrait.Environment.RoomOpening"),true)
+                        .Single(component=>component.name==direction.ToString());
+                    var door=Read(opening,"Door");
+                    yield return Until(() => (bool)Read(door,"Passable"),"A cleared room unlocks its next door.");
+                    exit=opening.transform;
+                    heading=exit.forward;
+                    before=exit.TransformPoint(new Vector3(0,0,-.96f));
+                }
+                // Place the harness near a door, then cross the last segment via real input and FloorSession.Tick.
+                Put(player,new Vector3(before.x,.03f,before.z));
+                var motor=player.GetComponent(GameType("FamilyPortrait.Characters.GameplayHeroMotor"));
+                var view=(Transform)Field(motor,"view");
+                Vector3 right=view==null?Vector3.right:Vector3.ProjectOnPlane(view.right,Vector3.up).normalized;
+                Vector3 forward=Vector3.Cross(right,Vector3.up);
+                var stick=new Vector2(Vector3.Dot(heading,right),Vector3.Dot(heading,forward));
+                InputSystem.QueueStateEvent(pad,new GamepadState{leftStick=stick});
+                yield return Until(() => ReferenceEquals(Read(floor,"Current"),next),"Failed to cross "+direction+" from room "+current.Id+".");
+                Queue();
+                yield return null;
+            }
+        }
+
+        private static List<RoomExits> Path(FloorLayout layout,FloorRoom start,FloorRoom target)
+        {
+            var next=new Queue<(FloorRoom room,List<RoomExits> steps)>();
+            var seen=new HashSet<int>{start.Id};
+            next.Enqueue((start,new List<RoomExits>()));
+            while(next.Count>0)
+            {
+                var node=next.Dequeue();
+                if(node.room==target)
+                    return node.steps;
+                for(int i=0;i<4;i++)
+                {
+                    var side=FloorGrid.Direction(i);
+                    if(!layout.TryGetNeighbor(node.room,side,out var room) || room.Kind==RoomKind.Secret ||
+                        room.Kind==RoomKind.Boss || !seen.Add(room.Id))
+                        continue;
+                    var path=new List<RoomExits>(node.steps){side};
+                    next.Enqueue((room,path));
+                }
+            }
+            Assert.Fail("No available route through the room graph.");
+            return null;
+        }
+
+        private static IEnumerator Clear(Component run)
+        {
+            if((int)Read(run,"EnemyCount")==0)
+                yield break;
+            var room=(Component)Read(run,"CurrentRoom");
+            foreach(Component enemy in (Array)Field(room,"enemies"))
+            {
+                object health=Read(enemy,"EnemyHealth");
+                if(!(bool)Read(health,"IsDead"))
+                    Call(health,"ApplyDamage",999f,Vector3.zero,null);
+            }
+            yield return Until(() => (int)Read(run,"EnemyCount")==0,"Defeat notifications clear the room.");
+        }
+
+        private IEnumerator Take(Component run,Component floor,Component player,bool treasure,Action<string> result)
+        {
+            var item=treasure
+                ? ((Component)Read(run,"CurrentRoom")).GetComponentInChildren(GameType("FamilyPortrait.Childhood.CatalogPickup"),true)
+                : (Component)Read(floor,"CurrentReward");
+            Assert.That(item,Is.Not.Null);
+            string id=(string)Read(item,"ItemId");
+            Put(player,item.transform.position+new Vector3(.20f,.03f,0f));
+            Queue();
+            yield return null;
+            yield return null;
+            Assert.That(Read(run,"CanTakeItem"),Is.EqualTo(true));
+            var hud=Find("FamilyPortrait.Childhood.Stage02Hud");
+            Assert.That(((Text)Field(hud,"pickupAction")).text,Is.EqualTo(Read(item,"ItemName")));
+            Queue(GamepadButton.South);
+            yield return Until(() => !item.gameObject.activeSelf,"The ordinary interaction picks up the reward.");
+            Assert.That(Call(player,"OwnsItem",id),Is.EqualTo(true));
+            Queue();
+            yield return null;
+            result(id);
+        }
+
+        private static void Put(Component player,Vector3 position)
+        {
+            var controller=player.GetComponent<CharacterController>();
+            controller.enabled=false;
+            player.transform.position=position;
+            controller.enabled=true;
+            Physics.SyncTransforms();
+        }
+
+        private void Queue(params GamepadButton[] keys) => InputSystem.QueueStateEvent(pad,new GamepadState(keys));
+
+        private static IEnumerator Until(Func<bool> test,string message)
+        {
+            float deadline=Time.realtimeSinceStartup+9f;
+            while(!test() && Time.realtimeSinceStartup<deadline)
+                yield return null;
+            Assert.That(test(),Is.True,message);
+        }
+    }
+}

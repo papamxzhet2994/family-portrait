@@ -11,6 +11,7 @@ namespace FamilyPortrait.Childhood
         private static readonly Color32 Grid = new(120, 111, 93, 52);
         private static readonly Color32 Seal = new(135, 49, 42, 255);
         private static readonly Color32 Green = new(62, 83, 59, 255);
+        private static readonly Color32 RewardInk = new(119, 68, 23, 255);
         private FloorSession floor;
         private bool expanded;
         private Text title;
@@ -57,7 +58,7 @@ namespace FamilyPortrait.Childhood
             expanded = !expanded;
             rectTransform.sizeDelta = expanded ? new Vector2(332f, 244f) : new Vector2(188f, 138f);
             legend.text = expanded
-                ? "<color=#87312A>● здесь</color>    <color=#5C4735>■ посещено</color>    <color=#3E533B>✓ зачищено</color>"
+                ? "<color=#87312A>● здесь</color>    <color=#774417>◆ награда</color>    <color=#3E533B>✓ зачищено</color>"
                 : "Tab / Select   ·   Схема";
             OnFloorChanged();
         }
@@ -142,6 +143,13 @@ namespace FamilyPortrait.Childhood
                 Quad(mesh, tile, inside);
                 Outline(mesh, tile, current ? 2f : 1f, current ? Seal : Graphite);
                 DrawMark(mesh, room.Kind, center, step * .14f, current);
+                if (floor.HasUnclaimedReward(room))
+                {
+                    Vector2 stamp = new(tile.xMax - 2f, tile.yMax - 1f);
+                    float radius = Mathf.Clamp(step * .12f, 2.2f, 4.2f);
+                    Quad(mesh, stamp + Vector2.up * radius, stamp + Vector2.right * radius,
+                        stamp + Vector2.down * radius, stamp + Vector2.left * radius, RewardInk);
+                }
                 if (visit == FloorSession.Visit.Cleared && step > 12)
                 {
                     Vector2 v = new(tile.xMax - 4.5f, tile.yMin + 3.4f);

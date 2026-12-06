@@ -70,6 +70,22 @@ namespace FamilyPortrait.Floors
 
         public Visit Status(FloorRoom room) => instances[room.Id]?.State ?? Visit.Unvisited;
 
+        public bool HasUnclaimedReward(FloorRoom room)
+        {
+            if (room == null || instances == null)
+                return false;
+            RoomInstance entry = instances[room.Id];
+            if (entry == null)
+                return room.Kind == RoomKind.Treasure && IsVisible(room) &&
+                    (rewardSource != null || catalog != null && catalog.Ready);
+            return IsUntaken(entry.Reward) || IsUntaken(entry.Bonus) ||
+                entry.Combat.Boss?.Cleared == true && IsUntaken(entry.Combat.Boss.Reward);
+        }
+
+        // activeSelf remains true for an untaken pickup while its room root is unloaded from view.
+        private static bool IsUntaken(RunPickup pickup) => pickup != null && pickup.gameObject.activeSelf;
+        internal void RefreshRewardMarkers() => Changed?.Invoke();
+
         public bool IsVisible(FloorRoom room)
         {
             if (room.Kind == RoomKind.Secret)
