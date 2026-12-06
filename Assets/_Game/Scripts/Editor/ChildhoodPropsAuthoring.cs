@@ -52,7 +52,7 @@ namespace FamilyPortrait.Editor
             var televisions = candidates.Where(x => x.name is "WoodTelevision" or "SaggingTelevision").ToArray();
             if (televisions.Length != (id == "televisions-single" ? 1 : 2))
                 throw new InvalidOperationException($"Unexpected CRT count: {id} ({televisions.Length}).");
-            bool changed = false;
+            bool changed = AuthorElectricalFault(id, interior);
             foreach (Transform model in televisions)
             {
                 if (model.parent.GetComponent<ChildhoodTelevision>() != null)
@@ -61,6 +61,34 @@ namespace FamilyPortrait.Editor
                 changed = true;
             }
             return changed;
+        }
+
+        private static bool AuthorElectricalFault(string id, Transform interior)
+        {
+            if (interior.GetComponentInChildren<ChildhoodElectricalFault>(true) != null)
+                return false;
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(PropArt + "Electronics/PowerStrip.fbx");
+            var charging = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Game/Audio/Stage02/Fault Charge.wav");
+            var pulse = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Game/Audio/Stage02/Fault Pulse.wav");
+            if (model == null || charging == null || pulse == null)
+                throw new InvalidOperationException("Electrical fault assets are missing.");
+
+            // Stay out of the central corridors, doorway landings and authored enemy anchors.
+            var zone = new GameObject("Damaged extension cord");
+            zone.transform.SetParent(interior, false);
+            zone.transform.localPosition = id == "televisions-single"
+                ? new Vector3(-2.10f, 0f, 1.08f) : new Vector3(2.10f, 0f, 1.08f);
+            var cord = (GameObject)PrefabUtility.InstantiatePrefab(model, zone.transform);
+            cord.transform.localScale *= 1.35f;
+            FitToBase(cord);
+            foreach (var part in cord.GetComponentsInChildren<Transform>(true))
+                part.gameObject.layer = LayerMask.NameToLayer("EnvironmentDecoration");
+
+            var settings = new SerializedObject(zone.AddComponent<ChildhoodElectricalFault>());
+            settings.FindProperty("chargingCue").objectReferenceValue = charging;
+            settings.FindProperty("dischargeCue").objectReferenceValue = pulse;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            return true;
         }
 
         private static void AuthorBox(Transform model)

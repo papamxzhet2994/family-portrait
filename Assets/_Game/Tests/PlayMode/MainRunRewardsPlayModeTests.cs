@@ -165,6 +165,109 @@ namespace FamilyPortrait.Tests
 #endif
         }
 
+        [UnityTest]
+        public IEnumerator LiveCordWarnsBeforeDamagingAdamAndEnemiesAndShutsOffOnClear()
+        {
+#if UNITY_EDITOR
+            Component run=null;
+            yield return StartRun(1,value=>run=value);
+            var floor=(Component)Read(run,"Floor");
+            var player=(Component)Read(run,"Player");
+            var layout=(FloorLayout)Read(floor,"Layout");
+            var tvRoom=layout.Rooms.First(room=>room.Template.Identifier.StartsWith("televisions-",StringComparison.Ordinal));
+            yield return Go(run,floor,player,layout,tvRoom);
+
+            var room=(Component)Read(run,"CurrentRoom");
+            var fault=room.GetComponentsInChildren(GameType("FamilyPortrait.Environment.ChildhoodElectricalFault"),true).Single();
+            var actors=((Array)Field(room,"enemies")).Cast<Component>().ToArray();
+            Assert.That(actors,Is.Not.Empty);
+            // Keep the real enemy Health and subscriptions, but isolate this test from unrelated hitboxes.
+            foreach (var actor in actors)
+                actor.GetType().GetField("activated",Hidden).SetValue(actor,false);
+            var foe=actors[0];
+            var foeHealth=Read(foe,"EnemyHealth");
+            var playerHealth=Read(player,"Health");
+            float playerBefore=(float)Read(playerHealth,"Current");
+            float foeBefore=(float)Read(foeHealth,"Current");
+            var field=fault.GetComponent<MeshRenderer>();
+            Vector3 center=fault.transform.position;
+            Vector3 across=Vector3.right*Mathf.Sign(center.x-room.transform.position.x);
+            Put(player,center+across*1.65f+Vector3.up*.03f);
+            Put(foe,center-across*.52f+Vector3.up*.03f);
+            Assert.That(fault.GetComponentInChildren<Collider>(),Is.Null,"The warning zone blocks no doorway or movement.");
+            Assert.That(Field(fault,"chargingCue"),Is.Not.Null);
+            Assert.That(Field(fault,"dischargeCue"),Is.Not.Null);
+
+            string Phase()=>Read(fault,"CurrentPhase").ToString();
+            Assert.That(Phase(),Is.EqualTo("Rest"));
+            Assert.That(field.enabled,Is.False);
+            yield return Until(() => Phase()=="Warning" && field.enabled,"An amber boundary appears before discharge.");
+            Assert.That(Read(foeHealth,"Current"),Is.EqualTo(foeBefore));
+            Assert.That(Read(playerHealth,"Current"),Is.EqualTo(playerBefore));
+            Assert.That(fault.GetComponent<MeshFilter>().sharedMesh.vertexCount,Is.GreaterThan(48));
+            CaptureHazardFrame();
+
+            yield return Until(() => Phase()=="Discharge","The mark becomes electrical arcs.");
+            Assert.That(Read(foeHealth,"Current"),Is.EqualTo(foeBefore-2.5f).Within(.001f));
+            Assert.That(Read(playerHealth,"Current"),Is.EqualTo(playerBefore),"Standing outside the readable radius is safe.");
+            yield return Until(() => Phase()=="Warning","The wire charges again after the recovery pause.");
+            Put(player,center+across*.40f+Vector3.up*.03f);
+            Call(run,"SetPaused",true);
+            float beforePause=(float)Field(fault,"timeLeft");
+            yield return new WaitForSecondsRealtime(.32f);
+            Assert.That((float)Field(fault,"timeLeft"),Is.EqualTo(beforePause),"The warning timer freezes in pause.");
+            Assert.That(Read(playerHealth,"Current"),Is.EqualTo(playerBefore));
+            Call(run,"SetPaused",false);
+
+            yield return Until(() => Phase()=="Discharge","The player is inside the second discharge.");
+            Assert.That(Read(playerHealth,"Current"),Is.EqualTo(playerBefore-1f).Within(.001f));
+            yield return Until(() => Phase()=="Rest","The arcs do not deliver repeated ticks.");
+            Assert.That(Read(playerHealth,"Current"),Is.EqualTo(playerBefore-1f).Within(.001f));
+            yield return Clear(run);
+            Assert.That(Phase(),Is.EqualTo("Off"));
+            Assert.That(field.enabled,Is.False);
+            var neighbor=Enumerable.Range(0,4)
+                .Select(i=>layout.TryGetNeighbor(tvRoom,FloorGrid.Direction(i),out var n)?n:null)
+                .First(n=>n!=null && n.Kind!=RoomKind.Boss && n.Kind!=RoomKind.Secret);
+            yield return Go(run,floor,player,layout,neighbor);
+            yield return Go(run,floor,player,layout,tvRoom);
+            Assert.That(Phase(),Is.EqualTo("Off"),"A cleared room stays safe after returning.");
+            Assert.That(field.enabled,Is.False);
+#else
+            Assert.Ignore("The desktop test selects a reproducible floor seed in the Unity Editor.");
+            yield break;
+#endif
+        }
+
+        private static void CaptureHazardFrame()
+        {
+            string folder=System.Environment.GetEnvironmentVariable("FP_HAZARD_CAPTURE_DIR");
+            var camera=Camera.main;
+            if(string.IsNullOrEmpty(folder) || camera==null)
+                return;
+            var target=RenderTexture.GetTemporary(1120,700,24);
+            var prior=camera.targetTexture;
+            var active=RenderTexture.active;
+            var image=new Texture2D(1120,700,TextureFormat.RGB24,false);
+            try
+            {
+                camera.targetTexture=target;
+                camera.Render();
+                RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,1120,700),0,0);
+                image.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,"childhood-electrical-warning.png"),image.EncodeToPNG());
+            }
+            catch(Exception ex) { Debug.LogWarning("Optional hazard capture: "+ex.Message); }
+            finally
+            {
+                camera.targetTexture=prior;
+                RenderTexture.active=active;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(image);
+            }
+        }
+
         private static void CaptureProp(Transform screen,Transform facing)
         {
             string folder=System.Environment.GetEnvironmentVariable("FP_PROP_CAPTURE_DIR");

@@ -30,6 +30,7 @@ namespace FamilyPortrait.Childhood
         public int Remaining { get; private set; }
         public event System.Action<Stage02Room> Cleared;
         private ProjectilePool projectiles;
+        private ChildhoodElectricalFault[] electricalFaults = System.Array.Empty<ChildhoodElectricalFault>();
         private int contentSeed;
 
         private void Awake()
@@ -61,6 +62,8 @@ namespace FamilyPortrait.Childhood
             doors = gates;
             enemies = roster;
             Boss = encounter;
+            electricalFaults = encounter == null ? GetComponentsInChildren<ChildhoodElectricalFault>(true) :
+                System.Array.Empty<ChildhoodElectricalFault>();
             projectiles = shots;
             contentSeed = seed;
         }
@@ -90,6 +93,8 @@ namespace FamilyPortrait.Childhood
                 Boss.Begin(actor, projectiles, CameraBounds, contentSeed);
             foreach (Stage02Enemy enemy in enemies)
                 enemy.Activate(actor);
+            foreach (var fault in electricalFaults)
+                fault.Begin(actor, enemies);
             return true;
         }
 
@@ -106,6 +111,8 @@ namespace FamilyPortrait.Childhood
         {
             Remaining = 0;
             State = Progress.Cleared;
+            foreach (var fault in electricalFaults)
+                fault.Stop();
             Doors(DoorState.Open);
             if (reward != null)
                 reward.SetActive(true);
