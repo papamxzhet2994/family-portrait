@@ -12,7 +12,7 @@ sys.path.insert(0,str(HERE))
 sys.path.insert(0,str(HERE.parent/'AdamRebuild'))
 import build_adam as old
 from portrait import Portrait
-from workwear import clothes
+from tailored_body import append_fitted, islands
 from blender_stage import setup
 
 old.P.update({
@@ -50,9 +50,14 @@ class Mesh(old.Mesh):
                     layer[li].uv=((k%8+.047+.902*u)/16,(k//8+.045+.913*v)/16)
             elif pol.index in self.extra:
                 kind,uv=self.extra[pol.index]
-                offx,offy={'skinmap':(.5,0),'browmap':(.5,.5)}[kind]
+                area={'coatmap':(20,1055,746,958),'pantsmap':(20,1055,746,958),
+                      'shoemap':(784,1060,214,940)}
                 for li,(u,v) in zip(pol.loop_indices,uv):
-                    layer[li].uv=(offx+.012+.475*float(u),offy+.012+.475*float(v))
+                    if kind in {'skinmap','browmap'}:
+                        layer[li].uv=(.5+.012+.475*float(u),(.5 if kind=='browmap' else 0)+.012+.475*float(v))
+                    else:
+                        x,y,w,h=area[kind]
+                        layer[li].uv=((x+float(u)*(w-1)+.5)/2048,(y+float(v)*(h-1)+.5)/2048)
             elif self.c[pol.index] in FABRIC:
                 color=self.c[pol.index]
                 i=old.P_IDX[color]
@@ -121,6 +126,57 @@ def atlas(out,system,portrait):
             art[y:y+t,x-i]=raw[:,0]
             art[y:y+t,x+t+i-1]=raw[:,-1]
         bpy.data.images.remove(im)
+    garment=system/'clothes/male_casualsuit05/male_casualsuit05_diffuse.png'
+    shoes=system/'clothes/shoes05/shoes05_diffuse.png'
+    for name,p,x,y,w,h in [('garment',garment,20,1055,746,958),('shoes',shoes,784,1060,214,940)]:
+        src=bpy.data.images.load(str(p),check_existing=False)
+        src.scale(w,h)
+        buf=np.empty(w*h*4,np.float32);src.pixels.foreach_get(buf)
+        rgba=buf.reshape(h,w,4);rgb=rgba[:,:,:3]
+        lum=rgb@np.array((.23,.67,.10),np.float32)
+        if name=='garment':
+            # Differentiate brown canvas from low-saturation denim by their original hue.
+            blue=np.clip((rgb[:,:,2]-rgb[:,:,0])/.18,0,1)
+            sep=np.clip((rgb[:,:,1]-rgb[:,:,0])/.14,0,1)*(1-blue)
+            cloth=rgb*.48+lum[:,:,None]*.43
+            cloth+=np.array((.115,.048,.009))[None,None,:]*sep[:,:,None]
+            cloth+=np.array((.062,.026,-.008))[None,None,:]*(1-blue[:,:,None])
+            cloth+=np.array((-.044,-.035,-.013))[None,None,:]*blue[:,:,None]
+            # Jeans occupy their own UV islands. Recolour the pockets and knee wear along
+            # with the denim, rather than only darkening its blue pixels.
+            mesh,uv,faces,_,_=portrait.fitting(system/'clothes/male_casualsuit05/male_casualsuit05.mhclo')
+            group=islands(faces,len(mesh))[1]
+            mask=np.zeros((h,w),np.bool_)
+            for _,f,u in faces:
+                if f[0] not in group:continue
+                for j in range(1,len(f)-1):
+                    co=uv[[u[0],u[j],u[j+1]]]*np.array((w-1,h-1))
+                    (x0,y0),(x1,y1),(x2,y2)=co
+                    r=(y1-y2)*(x0-x2)+(x2-x1)*(y0-y2)
+                    if abs(r)<1.e-6:continue
+                    xlo=max(0,int(min(x0,x1,x2))-1);xhi=min(w,int(max(x0,x1,x2))+2)
+                    ylo=max(0,int(min(y0,y1,y2))-1);yhi=min(h,int(max(y0,y1,y2))+2)
+                    py,px=np.mgrid[ylo:yhi,xlo:xhi]
+                    a=((y1-y2)*(px-x2)+(x2-x1)*(py-y2))/r
+                    b=((y2-y0)*(px-x2)+(x0-x2)*(py-y2))/r
+                    mask[ylo:yhi,xlo:xhi]|=(a>=-.022)&(b>=-.022)&(a+b<=1.022)
+            base=mask.copy()
+            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1),(2,0),(-2,0),(0,2),(0,-2)):
+                mask|=np.roll(base,(dy,dx),(0,1))
+            denim=np.array((.06,.070,.087))+lum[:,:,None]*np.array((.46,.47,.50))
+            cloth[mask]=denim[mask]
+            rgba[:,:,:3]=np.clip(cloth,.037,.86)
+        else:
+            fg=np.clip((lum-.34)/.5,0,1)
+            rgba[:,:,:3]=np.clip(lum[:,:,None]*np.array((.46,.45,.43))+.020+fg[:,:,None]*.100,.045,.89)
+        rgba[:,:,3]=1
+        art[y:y+h,x:x+w]=rgba
+        for pad in range(1,7):
+            art[y-pad,x:x+w]=rgba[0]
+            art[y+h+pad-1,x:x+w]=rgba[-1]
+            art[y:y+h,x-pad]=rgba[:,0]
+            art[y:y+h,x+w+pad-1]=rgba[:,-1]
+        bpy.data.images.remove(src)
     im=bpy.data.images.new('Adam Workwear Atlas',n,n,alpha=True)
     im.pixels.foreach_set(art.ravel())
     im.filepath_raw=str(out);im.file_format='PNG';im.save();im.pack()
@@ -198,7 +254,8 @@ def main():
     bpy.context.view_layer.update()
     portrait=Portrait(a.data,a.system)
     mat=atlas(a.output/'Adam_Rebuild_Atlas.png',a.system,portrait)
-    model=clothes(Mesh,old.blend,old.sm)
+    model=Mesh()
+    append_fitted(model,portrait)
     portrait.append(model)
     body=model.make('Body',mat,rig)
     body.shape_key_add(name='Basis')
@@ -221,7 +278,7 @@ def main():
         col=model.c[i]
         if i in model.hair_flow or col.startswith(('strand','scalp')):
             label='EDIT · Hair'
-        elif i in model.extra:
+        elif i in model.extra and model.extra[i][0] in {'skinmap','browmap'}:
             label='EDIT · Skin / hands'
         elif col in {'eye','eyeShadow','iris','black','teeth','tongue'}:
             label='EDIT · Teeth and eyes'

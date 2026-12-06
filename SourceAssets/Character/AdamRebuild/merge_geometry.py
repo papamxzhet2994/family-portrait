@@ -84,8 +84,8 @@ def install(source, donor, output):
                 assert math.isfinite(ww) and ww>0
                 weights[ii].append(ww)
             update_children(dst,src,{b'Indexes',b'Weights'})
-        assert all(1<=len(w)<=2 and abs(sum(w)-1)<1e-5 for w in weights),part
-        print(part.decode(),len(weights),'vertices, normalized rigid/two-bone skin')
+        assert all(1<=len(w)<=4 and abs(sum(w)-1)<1e-5 for w in weights),part
+        print(part.decode(),len(weights),'vertices, normalized, at most four bones per vertex')
         if part==b'Body':
             aps,bps=(x.incoming(g,b'Deformer',b'BlendShape')[0] for x,g in ((a,ag),(b,bg)))
             aps_by_name={name(c):c for c in a.incoming(aps,b'Deformer',b'BlendShapeChannel')}

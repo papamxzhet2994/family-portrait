@@ -23,7 +23,7 @@ def run(fbx):
     actions={a.name.split('|')[-1]:a for a in bpy.data.actions if a.name.startswith('Hero_Rig|') and a.name.split('|')[-1] in clipnames}
     assert set(actions)==clipnames,actions
     for ob in parts:
-        assert all(1<=sum(g.weight>.0001 for g in v.groups)<=2 and
+        assert all(1<=sum(g.weight>.0001 for g in v.groups)<=4 and
                    abs(sum(g.weight for g in v.groups)-1)<1e-5 for v in ob.data.vertices),ob
         ob.data.calc_loop_triangles()
         assert all(t.area>1e-9 for t in ob.data.loop_triangles)
