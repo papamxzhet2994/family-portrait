@@ -9,13 +9,16 @@ namespace FamilyPortrait.Combat
         internal const string Silenced = "silenced";
         internal const string Feedback = "feedback";
         internal const string Delay = "delay";
+        internal const string Chorus = "chorus";
+        internal const string SecondVoice = "second_voice";
 
         // Stable IDs and ordinal ordering are independent of pickup order and display language.
         private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
 
         internal bool Has(string id) => equipped.Contains(id);
         internal bool TryEquip(string id) =>
-            (id == Microphone || id == Silenced || id == Feedback || id == Delay) && equipped.Add(id);
+            (id == Microphone || id == Silenced || id == Feedback || id == Delay ||
+                id == Chorus || id == SecondVoice) && equipped.Add(id);
 
         internal PlayerStatValues Resolve(PlayerStatValues basis, StatModifiers temporary)
         {
@@ -25,10 +28,17 @@ namespace FamilyPortrait.Combat
             var composed = temporary;
             composed.DamageRatio = (1f + itemDamage) * (1f + temporary.DamageRatio) - 1f;
             composed.RadiusRatio = (Has(Microphone) ? 1.19f : 1f) * (1f + temporary.RadiusRatio) - 1f;
-            return composed.Apply(basis);
+            if (Has(Chorus))
+                composed.ExtraImpulses += 2;
+            var result = composed.Apply(basis);
+            if (Has(Chorus))
+                result.Spread = Math.Max(13f, result.Spread);
+            return result;
         }
 
         internal int WallBounces => Has(Feedback) ? 2 : 0;
         internal bool Echo => Has(Delay);
+        internal bool Fans => Has(Chorus);
+        internal bool RearVoice => Has(SecondVoice);
     }
 }

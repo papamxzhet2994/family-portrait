@@ -35,11 +35,18 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator BothRewardsCanBeEquippedWithTheNormalInteractionAndDoNotRespawn()
+        public IEnumerator BothRewardsCanBeEquippedWithTheNormalInteractionAndDoNotRespawn() =>
+            PlayRewardRoute(1, "feedback", "delay");
+
+        [UnityTest]
+        public IEnumerator AlternateSeedAwardsChorusAndSecondVoice() =>
+            PlayRewardRoute(5, "chorus", "second_voice");
+
+        private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
         {
 #if UNITY_EDITOR
             UnityEditor.SessionState.SetBool("FamilyPortrait.FloorPreview.HasSeed", true);
-            UnityEditor.SessionState.SetInt("FamilyPortrait.FloorPreview.Seed", 1);
+            UnityEditor.SessionState.SetInt("FamilyPortrait.FloorPreview.Seed", seed);
 #endif
             yield return SceneManager.LoadSceneAsync("Childhood");
             yield return null;
@@ -84,7 +91,12 @@ namespace FamilyPortrait.Tests
             var second = roomRoot.GetComponentInChildren(GameType("FamilyPortrait.Childhood.CatalogPickup"), true);
             ValidateArt(second);
             string secondId = (string)Read(second, "ItemId");
-            Assert.That(new[] { firstId, secondId }, Is.EquivalentTo(new[] { "feedback", "delay" }));
+#if UNITY_EDITOR
+            Assert.That(new[] { firstId, secondId }, Is.EquivalentTo(new[] { expectedA, expectedB }));
+#else
+            Assert.That(new[] { firstId, secondId }, Is.EquivalentTo(new[] { "feedback", "delay" })
+                .Or.EquivalentTo(new[] { "chorus", "second_voice" }));
+#endif
             if (CaptureEnabled)
             {
                 yield return new WaitForSecondsRealtime(1.05f);

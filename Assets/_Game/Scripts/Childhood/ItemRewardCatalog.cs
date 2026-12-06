@@ -9,6 +9,8 @@ namespace FamilyPortrait.Childhood
 
         [SerializeField] private CatalogPickup feedback;
         [SerializeField] private CatalogPickup delay;
+        [SerializeField] private CatalogPickup chorus;
+        [SerializeField] private CatalogPickup secondVoice;
 
         public bool Ready => feedback != null && feedback.ItemId == "feedback" &&
             delay != null && delay.ItemId == "delay";
@@ -17,8 +19,12 @@ namespace FamilyPortrait.Childhood
         public CatalogPickup Pick(int seed, bool treasure)
         {
             uint mixed = unchecked((uint)seed * 2654435761u);
-            bool feedbackFirst = (mixed & 0x80000000u) != 0;
-            return treasure == feedbackFirst ? feedback : delay;
+            bool primaryInTreasure = (mixed & 0x80000000u) != 0;
+            bool alternateKit = ((uint)seed & 4u) != 0 && chorus != null && secondVoice != null &&
+                chorus.ItemId == "chorus" && secondVoice.ItemId == "second_voice";
+            if (alternateKit)
+                return treasure == primaryInTreasure ? chorus : secondVoice;
+            return treasure == primaryInTreasure ? feedback : delay;
         }
     }
 }

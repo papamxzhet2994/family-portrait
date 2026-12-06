@@ -27,7 +27,7 @@ namespace FamilyPortrait.Combat
         private Vector3 echoDirection;
         private PlayerStatValues echoValues;
         private int echoBounces;
-        private bool echoOverloaded;
+        private bool echoOverloaded, echoRearVoice;
         private Vector3 aim, stickAim;
         private Vector2 lastPointer;
         private bool hasAim, useStick, shotPending, waitingForFireRelease;
@@ -175,7 +175,8 @@ namespace FamilyPortrait.Combat
             {
                 echoAt = -1f;
                 if (CanControl && projectilePool != null)
-                    SpawnBurst(MouthOrigin(), echoDirection, echoOffset, echoValues, echoOverloaded, echoBounces);
+                    SpawnAttack(MouthOrigin(), echoDirection, echoOffset, echoValues, echoOverloaded,
+                        echoBounces, echoRearVoice);
             }
 
             if (!shotPending || Time.time < releaseAt)
@@ -193,7 +194,10 @@ namespace FamilyPortrait.Combat
             canFireAt = Time.time + 1f / values.FireRate;
             float offset = values.Impulses == 1 ? UnityEngine.Random.Range(-values.Spread, values.Spread) : 0f;
             int bounces = loadout.WallBounces;
-            SpawnBurst(origin, direct, offset, values, Overloaded, bounces);
+            if (loadout.Fans)
+                values.Damage *= .50f;
+            bool rearVoice = loadout.RearVoice;
+            SpawnAttack(origin, direct, offset, values, Overloaded, bounces, rearVoice);
 
             // One bounded echo. It uses the original attack snapshot and never queues another attack.
             if (loadout.Echo && echoAt < 0f)
@@ -203,6 +207,7 @@ namespace FamilyPortrait.Combat
                 echoOffset = offset;
                 echoBounces = bounces;
                 echoOverloaded = Overloaded;
+                echoRearVoice = rearVoice;
                 echoValues = values;
                 echoValues.Damage *= .48f;
                 echoValues.Knockback *= .50f;
@@ -214,6 +219,18 @@ namespace FamilyPortrait.Combat
 
         private Vector3 MouthOrigin() => hero != null && hero.TryGetSocket(HeroSocket.Mouth, out var mouth)
             ? mouth.position : transform.position + Vector3.up * 1.43f;
+
+        private void SpawnAttack(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
+            bool overloaded, int bounces, bool rearVoice)
+        {
+            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces);
+            if (!rearVoice)
+                return;
+            values.Damage *= .70f;
+            values.Knockback *= .58f;
+            values.Radius *= .86f;
+            SpawnBurst(origin, -direction, -singleOffset, values, overloaded, bounces);
+        }
 
         private void SpawnBurst(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
             bool overloaded, int bounces)

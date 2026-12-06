@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace FamilyPortrait.Editor
 {
-    internal static class ChildhoodItemArt
+    internal static partial class ChildhoodItemArt
     {
         private const string Root = "Assets/_Game/Resources/ChildhoodRewards";
         private const string Models = "Assets/_Game/Art/Models/ChildhoodRewards";
@@ -32,6 +32,8 @@ namespace FamilyPortrait.Editor
             var data = new SerializedObject(catalog);
             data.FindProperty("feedback").objectReferenceValue = feedback;
             data.FindProperty("delay").objectReferenceValue = delay;
+            data.FindProperty("chorus").objectReferenceValue = BuildAlternate(true);
+            data.FindProperty("secondVoice").objectReferenceValue = BuildAlternate(false);
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
         }

@@ -14,3 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Childhood.ItemRewardCatalog
   feedback: {fileID: 5425096951819813345, guid: 557836286f039f9468f61de1f61f37af, type: 3}
   delay: {fileID: 9152952222482809192, guid: 7d1f4f7f366a59a4bbec82297761fd87, type: 3}
+  chorus: {fileID: 4151696106293189099, guid: 399b8c708c6cc0d469040a018f618e6e, type: 3}
+  secondVoice: {fileID: 4217632760055020829, guid: c805867c75f5512478eb90cf056b9736, type: 3}

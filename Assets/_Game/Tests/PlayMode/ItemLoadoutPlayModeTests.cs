@@ -104,6 +104,62 @@ namespace FamilyPortrait.Tests
             UnityEngine.Object.Destroy(enemy);
         }
 
+        [UnityTest]
+        public IEnumerator ChorusAndSecondVoiceFireThreeWavesInEachDirection()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            var player = Find("FamilyPortrait.Combat.PlayerCombat");
+            float basis = Damage(player);
+            Assert.That(Call(player, "EquipItem", "chorus"), Is.EqualTo(true));
+            Assert.That(Call(player, "EquipItem", "second_voice"), Is.EqualTo(true));
+            object stats = Read(player, "Stats");
+            Assert.That(stats.GetType().GetField("Impulses").GetValue(stats), Is.EqualTo(3));
+
+            Vector3 centre = new(300f,0f,300f);
+            Vector3 direction = Vector3.ProjectOnPlane(Camera.main.transform.right,Vector3.up).normalized;
+            Quaternion facing = Quaternion.LookRotation(direction,Vector3.up);
+            var controller = player.GetComponent<CharacterController>();
+            Cube("Probe floor",centre-Vector3.up*.15f,Quaternion.identity,new Vector3(24f,.3f,24f));
+            controller.enabled = false;
+            player.transform.SetPositionAndRotation(centre,facing);
+            controller.enabled = true;
+            Physics.SyncTransforms();
+
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            InputSystem.QueueStateEvent(pad,new GamepadState{rightStick=Vector2.right,rightTrigger=1f});
+            float deadline=Time.realtimeSinceStartup+4f;
+            while (((Vector3)Read(player,"LastShotOrigin")).sqrMagnitude<10f && Time.realtimeSinceStartup<deadline)
+                yield return null;
+            Assert.That(((Vector3)Read(player,"LastShotOrigin")).x,Is.GreaterThan(290f));
+            InputSystem.QueueStateEvent(pad,new GamepadState{rightStick=Vector2.right});
+
+            Type type=GameType("FamilyPortrait.Combat.CombatProjectile");
+            var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            int front=0, rear=0, angledFront=0, angledRear=0;
+            foreach (Component projectile in UnityEngine.Object.FindObjectsByType(type,FindObjectsSortMode.None))
+            {
+                if ((bool)Read(projectile,"IsHostile"))
+                    continue;
+                float dot=Vector3.Dot((Vector3)type.GetField("forward",flags).GetValue(projectile),direction);
+                float strength=(float)type.GetField("power",flags).GetValue(projectile);
+                Assert.That(Mathf.Abs(dot),Is.GreaterThan(.9f));
+                if(dot>0f)
+                {
+                    Assert.That(strength,Is.EqualTo(basis*.50f).Within(.0001f));
+                    front++;
+                    if(dot<.99f) angledFront++;
+                }
+                else
+                {
+                    Assert.That(strength,Is.EqualTo(basis*.35f).Within(.0001f));
+                    rear++;
+                    if(dot>-.99f) angledRear++;
+                }
+            }
+            Assert.That((front,rear,angledFront,angledRear),Is.EqualTo((3,3,2,2)));
+        }
+
         private static GameObject Cube(string name, Vector3 position, Quaternion rotation, Vector3 size)
         {
             var obj = new GameObject(name);
