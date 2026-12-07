@@ -22,7 +22,7 @@ namespace FamilyPortrait.Characters
             catalog = Resources.Load<AdamMutationCatalog>(AdamMutationCatalog.ResourcePath);
         }
 
-        internal void Refresh(PlayerCombat player)
+        internal void Refresh(PlayerCombat player, ISet<string> previewIds = null)
         {
             if (mounts == null || catalog == null)
                 return;
@@ -30,8 +30,12 @@ namespace FamilyPortrait.Characters
             desiredWeights.Clear();
             foreach (var candidate in catalog.Entries)
             {
-                if (string.IsNullOrEmpty(candidate.itemId) || !player.OwnsItem(candidate.itemId) ||
-                    candidate.hideAfterGiftSpent && player.SisterGiftSpent)
+                if (string.IsNullOrEmpty(candidate.itemId))
+                    continue;
+
+                bool visible = previewIds != null ? previewIds.Contains(candidate.itemId) :
+                    player.OwnsItem(candidate.itemId) && !(candidate.hideAfterGiftSpent && player.SisterGiftSpent);
+                if (!visible)
                     continue;
 
                 if (candidate.visual != null && (!selected.TryGetValue(candidate.slot,out var other) ||

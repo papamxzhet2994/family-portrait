@@ -57,7 +57,7 @@ namespace FamilyPortrait.Audio
         private AudioLowPassFilter throatLowPass;
         private bool screamPhrase, screamOverloaded;
         private double lastScreamPulse, screamUntil, nextSpeakerCue;
-        private AudioClip telephoneLine, cassetteLatch, whiteNoiseBurst;
+        private AudioClip telephoneLine, cassetteLatch, whiteNoiseBurst, toyChestWindup, toyChestSnap;
         private AudioSource[] voices;
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
@@ -361,6 +361,15 @@ namespace FamilyPortrait.Audio
             if (whiteNoiseBurst == null)
                 whiteNoiseBurst = Resources.Load<AudioClip>("ChildhoodWhiteNoiseBurst");
             Play(whiteNoiseBurst, position, .45f, .98f, 1.02f);
+        }
+
+        internal void PlayToyChestCue(Vector3 position, bool snap)
+        {
+            if (snap && toyChestSnap == null)
+                toyChestSnap = Resources.Load<AudioClip>("ToyChestSnap");
+            if (!snap && toyChestWindup == null)
+                toyChestWindup = Resources.Load<AudioClip>("ToyChestWindup");
+            Play(snap ? toyChestSnap : toyChestWindup, position, snap ? .62f : .52f, 1f, 1f);
         }
 
         internal void PlayPropCue(AudioClip clip, Vector3 position) => Play(clip, position, .52f, 1f, 1f);

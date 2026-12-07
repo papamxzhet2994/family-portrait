@@ -48,3 +48,10 @@ MonoBehaviour:
     shape: Mutation_JawDistention
     weight: 52
     hideAfterGiftSpent: 0
+  - itemId: delay
+    slot: 0
+    visual: {fileID: 771179724415000000, guid: 64ce4905c9b451cca2161f10073a4ddc, type: 3}
+    priority: 10
+    shape:
+    weight: 0
+    hideAfterGiftSpent: 0

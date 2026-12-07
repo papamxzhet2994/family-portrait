@@ -1,3 +1,4 @@
+using FamilyPortrait.Saving;
 using UnityEngine;
 
 namespace FamilyPortrait.Combat
@@ -7,6 +8,27 @@ namespace FamilyPortrait.Combat
         private const float TinnitusPeriod = 3.8f;
         private int birthday, independentClears, companionCount;
         private float tinnitusClock, perfectClearUntil;
+        internal int Coins { get; private set; }
+        internal bool CanBuyBandage => CanControl && Coins >= 2 && Health.Current < Health.Max;
+
+        internal int AddCoins(int amount)
+        {
+            int before = Coins;
+            Coins = Mathf.Clamp(Coins + amount, 0, PlayerSnapshot.CoinLimit);
+            return Coins - before;
+        }
+
+        internal float BuyBandage()
+        {
+            if (!CanBuyBandage)
+                return 0f;
+            float before = Health.Current;
+            Health.Heal(2f);
+            float gain = Health.Current - before;
+            if (gain > 0f)
+                Coins -= 2;
+            return gain;
+        }
 
         private RunItemContext ItemContext => new(HasLowHealthBoost, companionCount == 0,
             perfectClearUntil > Time.time && loadout.Has(RunItemLoadout.PerfectChild), birthday, independentClears);

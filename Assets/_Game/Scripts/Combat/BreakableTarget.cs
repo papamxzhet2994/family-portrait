@@ -13,6 +13,15 @@ namespace FamilyPortrait.Combat
         internal event System.Action BrokenForCheckpoint;
         internal bool CheckpointBroken { get; private set; }
 
+        internal void ConfigureVisuals(GameObject whole, GameObject shards, Collider surface)
+        {
+            intact = whole;
+            broken = shards;
+            obstruction = surface;
+            if (broken != null)
+                broken.SetActive(CheckpointBroken);
+        }
+
         internal void RestoreCheckpointBroken()
         {
             CheckpointBroken = true;

@@ -201,7 +201,11 @@ namespace FamilyPortrait.Combat
         {
             if (mutationLook == null)
                 mutationLook = new AdamRunMutationLook(GetComponentInChildren<AdamMutationMounts>(true));
+#if UNITY_EDITOR
+            mutationLook.Refresh(this, editorMutationIds);
+#else
             mutationLook.Refresh(this);
+#endif
         }
 
         public void SetTemporaryModifiers(StatModifiers value)

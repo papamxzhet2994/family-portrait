@@ -24,6 +24,8 @@ namespace FamilyPortrait.Floors
             public QuietRoomProp QuietProp;
             public ChildhoodTelephone Telephone;
             public WardrobeStash Stash;
+            public ToyChest ToyChest;
+            public OldPhotoAlbum Album;
             public CassetteAmplifier Amplifier;
             public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
             public readonly RoomOpening[] Openings = new RoomOpening[4];
@@ -134,6 +136,25 @@ namespace FamilyPortrait.Floors
 
         internal float TakeWardrobeStash() =>
             CanTakeWardrobeStash ? instances[Current.Id].Stash.Take(run.Player) : 0f;
+
+        internal string NearbyToyChest => Current?.Kind == RoomKind.Combat &&
+            instances[Current.Id] is RoomInstance room && room.State == Visit.Cleared
+                ? room.ToyChest?.NearbyAction(run.Player) : null;
+
+        internal ToyChest.Outcome TryOpenToyChest(out float restored)
+        {
+            restored = 0f;
+            return NearbyToyChest != null ?
+                instances[Current.Id].ToyChest.Use(run.Player, out restored) : ToyChest.Outcome.None;
+        }
+
+        internal bool CanReadPhotoAlbum => Current != null &&
+            instances[Current.Id] is RoomInstance room &&
+            (room.State == Visit.Cleared || Current.Kind == RoomKind.Treasure && room.State != Visit.Active) &&
+            room.Album?.IsNearby(run.Player) == true;
+
+        internal bool TryReadPhotoAlbum() =>
+            CanReadPhotoAlbum && instances[Current.Id].Album.Open(run.Player);
 
         internal bool CanPowerCassette =>
             Current?.Kind == RoomKind.Combat && instances[Current.Id] is RoomInstance room &&
@@ -309,6 +330,8 @@ namespace FamilyPortrait.Floors
             }
 
             RoomInstance current = instances[Current.Id];
+            if (current.ToyChest?.TickActive() == true)
+                run.MarkCheckpointDirty();
             if (current.State == Visit.Active || Time.time < enterAfter)
                 return;
 
@@ -384,6 +407,7 @@ namespace FamilyPortrait.Floors
             leaveAt = Time.time + PreviousRoomHold;
             enterAfter = Time.time + EntryCooldown;
 
+            previous.ToyChest?.CancelTrap();
             SilenceCassette();
             Current = destination;
             next.CheckpointEntry = sideIndex;
@@ -435,7 +459,8 @@ namespace FamilyPortrait.Floors
             var environment = Instantiate(room.Template.Environment, root.transform);
             var dressing = environment.GetComponentInChildren<RoomDressing>(true);
             if (dressing != null)
-                dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName : null);
+                dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName :
+                    IsAlbumRoom(room) ? OldPhotoAlbum.PropName : null);
             result.Televisions = environment.GetComponentsInChildren<ChildhoodTelevision>(true);
             if (room.Id == stashRoomId)
                 foreach (var prop in environment.GetComponentsInChildren<Transform>(true))
@@ -452,6 +477,9 @@ namespace FamilyPortrait.Floors
                         result.Amplifier = new CassetteAmplifier(prop);
                         break;
                     }
+            ConfigureFurnitureActions(room, result, root.transform, environment.transform);
+            if (room.Kind == RoomKind.Combat && room.Template.Identifier is "storage-stacks" or "storage-paper")
+                ConfigurePiggyBank(room, root.transform);
             var activeDoors = new List<RoomDoor>(4);
             foreach (RoomOpening opening in environment.GetComponentsInChildren<RoomOpening>(true))
             {
@@ -569,6 +597,68 @@ namespace FamilyPortrait.Floors
             return true;
         }
 #endif
+
+        private void ConfigurePiggyBank(FloorRoom room, Transform root)
+        {
+            var wholePrefab = Resources.Load<GameObject>("ChildhoodPiggyBank");
+            var shardsPrefab = Resources.Load<GameObject>("ChildhoodPiggyBankBroken");
+            int layer = LayerMask.NameToLayer("EnvironmentSolid");
+            if (wholePrefab == null || shardsPrefab == null || layer < 0)
+                return;
+
+            var target = new GameObject("Ceramic piggy bank");
+            target.layer = layer;
+            target.transform.SetParent(root, false);
+            target.transform.localPosition = room.Template.Identifier == "storage-paper" ?
+                new Vector3(2.90f, 0f, -2.35f) : new Vector3(-2.85f, 0f, 2.45f);
+            var whole = Instantiate(wholePrefab, target.transform, false);
+            var shards = Instantiate(shardsPrefab, target.transform, false);
+            var collider = target.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0f, .62f, 0f);
+            collider.size = new Vector3(.54f, .44f, .49f);
+            collider.isTrigger = true; // It can take a scream without blocking walking.
+            var breakable = target.AddComponent<BreakableTarget>();
+            target.GetComponent<Health>().Configure(2f, 0f);
+            breakable.ConfigureVisuals(whole, shards, collider);
+            uint key = unchecked((uint)room.ContentSeed * 0x846CA68Bu);
+            uint roll = (key ^ (key >> 16)) % 6u;
+            int reward = roll < 1u ? 0 : roll == 1u ? 1 : 2;
+            breakable.BrokenForCheckpoint += () =>
+                run.OnPiggyBankBroken(reward, target.transform.position);
+        }
+
+        private static bool IsAlbumRoom(FloorRoom room) =>
+            room.Kind == RoomKind.Treasure && room.Template.Identifier == "keepsake-room" ||
+            room.Kind == RoomKind.Combat && room.Template.Identifier == "photographs-wall";
+
+        private static void ConfigureFurnitureActions(FloorRoom room, RoomInstance result, Transform root, Transform environment)
+        {
+            bool toyRoom = room.Kind == RoomKind.Combat && room.Template.Identifier is
+                "playroom-truck" or "playroom-rabbit" or "toys-corner";
+            bool albumRoom = IsAlbumRoom(room);
+            if (!toyRoom && !albumRoom)
+                return;
+            foreach (Transform prop in environment.GetComponentsInChildren<Transform>(true))
+            {
+                if (!EnabledUntil(prop, environment))
+                    continue;
+                if (toyRoom && prop.name == "ToyTrunk")
+                {
+                    uint key = unchecked((uint)room.ContentSeed * 0x7FEB352Du);
+                    bool trap = ((key ^ (key >> 16)) % 3u) == 0u;
+                    var marker = new GameObject("Toy chest interaction");
+                    marker.transform.SetParent(root, false);
+                    result.ToyChest = marker.AddComponent<ToyChest>();
+                    result.ToyChest.Configure(prop, trap);
+                    break;
+                }
+                if (albumRoom && prop.name == OldPhotoAlbum.PropName)
+                {
+                    result.Album = new OldPhotoAlbum(prop);
+                    break;
+                }
+            }
+        }
 
         private void ConfigureQuietRoom(FloorRoom room, RoomInstance result, Transform root, GameObject environment)
         {

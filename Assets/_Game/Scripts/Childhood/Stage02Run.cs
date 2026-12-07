@@ -60,7 +60,9 @@ namespace FamilyPortrait.Childhood
                 Floor?.CanAnswerTelephone == true ? "Снять трубку" :
                 Floor?.CanTakeWardrobeStash == true ? WardrobeStash.Prompt :
                 Floor?.CanPowerCassette == true ? "Включить магнитофон" :
-                Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? NearbyTelevision?.ActionLabel ?? string.Empty;
+                Floor?.CanReadPhotoAlbum == true ? "Листать альбом" :
+                Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
+                    NearbyTelevision?.ActionLabel ?? string.Empty;
 
         public void Begin()
         {
@@ -95,6 +97,9 @@ namespace FamilyPortrait.Childhood
             }
             hud.gameObject.SetActive(true);
             EnterRoom(RestoreRunCheckpoint());
+            if (!resumedCheckpoint)
+                ProfileProgress.RunStarted();
+            FlushProfileLedger();
             MarkCheckpointDirty();
             if (!Application.isFocused && !Application.isBatchMode)
                 SetPaused(true);
@@ -125,8 +130,13 @@ namespace FamilyPortrait.Childhood
             roomTookDamage = false;
             combat.SetIndependentClears(Floor?.CountRegularClears() ?? 0);
             current = room;
+            bossProfileSeconds = 0f;
             if (Floor?.Current != null)
+            {
                 ProfileProgress.Visited(Floor.Current.Kind.ToString().ToLowerInvariant());
+                if (Floor.Current.Kind is RoomKind.Secret or RoomKind.Abandoned)
+                    ProfileProgress.SecretFound(Floor.Current.Template.Identifier);
+            }
             room.Boss?.SetCameraFeedback(frame);
             room.Enter(player.transform);
             combat.SetRoomBattle(room.State == Stage02Room.Progress.Active);
@@ -196,6 +206,7 @@ namespace FamilyPortrait.Childhood
                 floor.Tick();
             else
                 UpdateFixedRoom();
+            TickProfileLedger();
             TickRunCheckpoint();
 
             if (current.Boss != null)
@@ -288,12 +299,54 @@ namespace FamilyPortrait.Childhood
                 hud.Announce("Магнитофон", "+1 отражение крика от стен до конца боя", 3.2f);
                 return;
             }
+            if (Floor?.TryReadPhotoAlbum() == true)
+            {
+                ProfileProgress.FoundMemory(OldPhotoAlbum.MemoryId);
+                Stage02Audio.Active?.PlayUi();
+                hud.Announce(OldPhotoAlbum.Title, OldPhotoAlbum.Body, 4.2f,
+                    Resources.Load<Sprite>("OldBirthdayPrint"));
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
+                return;
+            }
+            if (Floor != null)
+            {
+                ToyChest.Outcome opened = Floor.TryOpenToyChest(out float healed);
+                if (opened != ToyChest.Outcome.None)
+                {
+                    switch (opened)
+                    {
+                        case ToyChest.Outcome.Warning:
+                            hud.Announce("Пружина взвелась", "Отойди за круг", 1.25f);
+                            break;
+                        case ToyChest.Outcome.Medicine:
+                            hud.Announce("Пластырь", "Останется в сундуке", 2.45f);
+                            break;
+                        case ToyChest.Outcome.Healed:
+                            hud.Announce("Пластырь из сундука", $"+{healed:0.##} ОЗ", 2.45f);
+                            break;
+                    }
+                    MarkCheckpointDirty();
+                    SaveStableCheckpoint();
+                    return;
+                }
+            }
             if (NearbyTelevision is ChildhoodTelevision television)
             {
                 television.Toggle();
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
             }
+        }
+
+        internal void OnPiggyBankBroken(int reward, Vector3 position)
+        {
+            int added = combat.AddCoins(reward);
+            if (added > 0)
+                Stage02Audio.Active?.PlayPickup(position);
+            hud.Announce("Копилка", added > 0 ? $"+{added} мон. · всего {combat.Coins}" :
+                reward > 0 ? "Карман уже полон" : "Пусто", 2f);
+            MarkCheckpointDirty();
         }
 
         internal void OnChallengeWaveStarted(int wave)
@@ -307,7 +360,9 @@ namespace FamilyPortrait.Childhood
         private void FinishFloor()
         {
             DeleteRunCheckpoint();
+            ProfileProgress.CompletedRun(checkpointSeconds);
             ProfileProgress.FloorCompleted(!tookDamage);
+            FlushProfileLedger();
             floorExitAt = Time.time + 1.65f;
             combat.SetControlEnabled(false);
             stageAudio?.FadeOut();
@@ -337,6 +392,7 @@ namespace FamilyPortrait.Childhood
             if (value)
             {
                 SaveStableCheckpoint();
+                FlushProfileLedger();
                 stageAudio?.CutScream();
             }
             combat.SetControlEnabled(!value && current?.Boss?.IntroActive != true);
@@ -357,6 +413,7 @@ namespace FamilyPortrait.Childhood
                 DeleteRunCheckpoint();
             else
                 SaveStableCheckpoint();
+            FlushProfileLedger();
             leaving = true;
             combat.SetControlEnabled(false);
             Time.timeScale = 0f;
@@ -407,7 +464,7 @@ namespace FamilyPortrait.Childhood
             }
             MarkCheckpointDirty();
             if (room.Boss != null)
-                ProfileProgress.Defeated(room.Boss.EncounterId);
+                ProfileProgress.DefeatedBoss(room.Boss.EncounterId, bossProfileSeconds);
             if (room.ChallengeWave == 2)
                 ProfileProgress.ChallengeCleared();
             RoomCleared(room);
@@ -452,7 +509,11 @@ namespace FamilyPortrait.Childhood
 
         private void Die(Health sender)
         {
+            if (deathStarted)
+                return;
             deathStarted = true;
+            ProfileProgress.RunDied(current?.State == Stage02Room.Progress.Active ? current.Boss?.EncounterId : null);
+            FlushProfileLedger();
             DeleteRunCheckpoint();
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
@@ -475,6 +536,7 @@ namespace FamilyPortrait.Childhood
         {
             if (!started)
                 return;
+            FlushProfileLedger();
             foreach (var room in rooms)
                 if (room != null)
                     room.Cleared -= RoomCleared;

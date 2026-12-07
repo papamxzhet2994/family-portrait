@@ -31,6 +31,33 @@ namespace FamilyPortrait.Progression
             return entries;
         }
 
+        internal static IReadOnlyList<Entry> Statistics()
+        {
+            var totals = ProfileProgress.Statistics;
+            return new[]
+            {
+                new Entry("runs_started", "Начато забегов", totals.started.ToString()),
+                new Entry("runs_finished", "Этаж завершён", totals.finished.ToString()),
+                new Entry("run_deaths", "Смерти Адама", totals.deaths.ToString()),
+                new Entry("time", "Время в CHILDHOOD I", FormatDuration(totals.activeSeconds)),
+                new Entry("personal_best", "Лучшее прохождение", FormatDuration(totals.bestFloorSeconds, "Пока нет")),
+                new Entry("enemies", "Побеждено противников", totals.enemies.ToString()),
+                new Entry("bosses", "Побеждено боссов", totals.bosses.ToString()),
+                new Entry("pickups", "Подобрано предметов", totals.items.ToString()),
+                new Entry("secrets", "Обнаружено секретов", ProfileProgress.KnownSecrets.ToString()),
+                new Entry("memories", "Найдено воспоминаний", ProfileProgress.KnownMemories.ToString())
+            };
+        }
+
+        internal static string FormatDuration(double seconds, string empty = "0:00")
+        {
+            if (!(seconds > 0) || double.IsInfinity(seconds))
+                return empty;
+            long time = (long)seconds;
+            return time >= 3600 ? $"{time / 3600}:{time / 60 % 60:00}:{time % 60:00}" :
+                $"{time / 60}:{time % 60:00}";
+        }
+
         internal static readonly Entry[] Enemies =
         {
             new("whisper", "Шептун", "Подкрадывается по дуге. Янтарные насечки отмечают линию выпада."),
@@ -71,6 +98,7 @@ namespace FamilyPortrait.Progression
             new("sonya-note", "У подушки", "У подушки Сони лежит пластырь. Рядом обрывок бумаги: «Этот большой. Не экономь»."),
             new("height-marks", "За коробками", "За шкафом остались две карандашные отметки роста. Третий штрих перечёркнут."),
             new(ChildhoodTelephone.MemoryId, ChildhoodTelephone.Title, ChildhoodTelephone.Line),
+            new(OldPhotoAlbum.MemoryId, OldPhotoAlbum.Title, OldPhotoAlbum.Body),
             new("childhood-photograph", "За краем кадра",
                 "На обороте детского снимка Соня карандашом дорисовала Адама, который не поместился в кадр."),
         };

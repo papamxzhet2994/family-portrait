@@ -11,6 +11,7 @@ namespace FamilyPortrait.Combat
         internal PlayerSnapshot CaptureCheckpoint() => new PlayerSnapshot
         {
             health = Health.Current,
+            coins = Coins,
             maxHealth = Health.Max,
             itemIds = loadout.ItemIds(),
             spentGiftIds = SisterGiftSpent ? new[] { RunItemLoadout.SisterGift } : Array.Empty<string>(),
@@ -44,6 +45,7 @@ namespace FamilyPortrait.Combat
                 loadout.TryEquip(id);
             if (saved.spentGiftIds.Length != 0)
                 loadout.TrySpendGift();
+            Coins = saved.coins;
             exchangeHealthSpent = saved.statExchanges.Length == 0 ? 0f : -saved.statExchanges[0].deltas[0].flatDelta;
             temporary = default;
             RoomAmplifierOn = false;

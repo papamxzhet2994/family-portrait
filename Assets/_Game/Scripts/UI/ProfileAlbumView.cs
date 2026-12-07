@@ -11,21 +11,22 @@ namespace FamilyPortrait.UI
     // Reuses the existing menu's input, paper, type, and button styling; never touches scenes or run state.
     internal sealed class ProfileAlbumView
     {
-        private const int RowsPerPage = 5;
+        private const int RowsPerPage = 5, StatsSection = 5;
         private const float Width = 820;
         private static readonly Color Ink = new Color32(62, 33, 25, 255);
         private static readonly Color Faded = new Color32(104, 77, 65, 255);
         private static readonly Color Red = new Color32(130, 58, 46, 255);
         private static readonly Color Paper = new Color32(217, 193, 157, 255);
-        private static readonly string[] TabTitles = { "Предметы", "Бестиарий", "Комнаты", "Воспоминания", "Достижения" };
-        private static readonly string[] Categories = { "item", "enemy", "room", "memory", null };
+        private static readonly string[] TabTitles = { "Предметы", "Бестиарий", "Комнаты", "Воспоминания", "Достижения", "Статистика" };
+        private static readonly string[] Categories = { "item", "enemy", "room", "memory", null, null };
         private readonly Func<IReadOnlyList<ProfileAlbumEntries.Entry>>[] sections =
         {
             ProfileAlbumEntries.Items,
             () => ProfileAlbumEntries.Enemies,
             () => ProfileAlbumEntries.Rooms,
             () => ProfileAlbumEntries.Memories,
-            () => ProfileAlbumEntries.Achievements
+            () => ProfileAlbumEntries.Achievements,
+            ProfileAlbumEntries.Statistics
         };
 
         private readonly Button[] tabs = new Button[TabTitles.Length];
@@ -42,7 +43,7 @@ namespace FamilyPortrait.UI
         {
             internal RectTransform Root;
             internal Image Icon;
-            internal Text Title, Body, Index;
+            internal Text Title, Body, Index, Facts;
         }
 
         internal static ProfileAlbumView Create(Transform canvas, GameObject home, GameObject creditsPanel,
@@ -108,11 +109,15 @@ namespace FamilyPortrait.UI
             status = Label("Discoveries", panel, regular, 17, Faded, TextAnchor.MiddleRight);
             Place(status.rectTransform, 370, 23, 426, 40);
 
-            const float tabWidth = (Width - 48 - 4 * 6) / 5;
+            float tabWidth = (Width - 48 - (tabs.Length - 1) * 6) / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
                 tabs[i] = Control(panel, regular, TabTitles[i], () => Open(index));
+                Text label = tabs[i].GetComponentInChildren<Text>();
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = label.fontSize;
                 Place((RectTransform)tabs[i].transform, 24 + i * (tabWidth + 6), 82, tabWidth, 40);
             }
 
@@ -135,7 +140,9 @@ namespace FamilyPortrait.UI
                 var body = Label("Description", row, regular, 15, Faded, TextAnchor.UpperLeft);
                 body.horizontalOverflow = HorizontalWrapMode.Wrap;
                 Place(body.rectTransform, 61, 28, Width - 120, 31);
-                rows[i] = new Row { Root = row, Index = index, Title = title, Body = body, Icon = icon };
+                var facts = Label("Encounter counts", row, regular, 14, Red, TextAnchor.MiddleRight);
+                Place(facts.rectTransform, Width - 390, 4, 328, 23);
+                rows[i] = new Row { Root = row, Index = index, Title = title, Body = body, Icon = icon, Facts = facts };
             }
 
             back = Control(panel, regular, "Назад", close);
@@ -173,13 +180,14 @@ namespace FamilyPortrait.UI
 
         private int PageCount => Mathf.Max(1, (entries.Count + RowsPerPage - 1) / RowsPerPage);
 
-        private bool Revealed(ProfileAlbumEntries.Entry entry) => Categories[section] == null
-            ? ProfileProgress.Awarded(entry.Id) : ProfileProgress.Has(entry.Discovery ?? Categories[section], entry.Id);
+        private bool Revealed(ProfileAlbumEntries.Entry entry) => section == StatsSection ||
+            (Categories[section] == null ? ProfileProgress.Awarded(entry.Id) :
+                ProfileProgress.Has(entry.Discovery ?? Categories[section], entry.Id));
 
         private void Draw()
         {
             int known = entries.Count(Revealed);
-            status.text = $"{known} / {entries.Count} открыто";
+            status.text = section == StatsSection ? "CHILDHOOD I" : $"{known} / {entries.Count} открыто";
             for (int i = 0; i < tabs.Length; i++)
             {
                 var text = tabs[i].GetComponentInChildren<Text>();
@@ -198,12 +206,22 @@ namespace FamilyPortrait.UI
                 var portrait = revealed ? entry.Icon : null;
                 row.Icon.sprite = portrait;
                 row.Icon.enabled = portrait != null;
-                row.Index.text = revealed ? (index + 1).ToString("00") : "?";
+                row.Index.text = section == StatsSection ? "•" : revealed ? (index + 1).ToString("00") : "?";
                 row.Index.enabled = portrait == null;
                 row.Title.text = revealed || Categories[section] == null ? entry.Title : "Не открыто";
                 row.Title.color = revealed ? Ink : Faded;
-                string outcome = section == 1 && revealed
-                    ? ProfileProgress.Has(entry.Discovery == "variant" ? "variant_defeated" : "defeated", entry.Id) ? " · Побеждён" : " · Встречен" : string.Empty;
+                var count = section == 1 && revealed ? ProfileProgress.Statistics.Find(entry.Id) : null;
+                string outcome = section == 1 && revealed && count == null
+                    ? ProfileProgress.Has(entry.Discovery == "variant" ? "variant_defeated" : "defeated", entry.Id)
+                        ? " · Побеждён" : " · Встречен" : string.Empty;
+                row.Facts.gameObject.SetActive(count != null);
+                if (count != null)
+                {
+                    row.Facts.text = count.boss
+                        ? $"Бои {count.sightings} · Поб. {count.wins} · Пор. {count.losses} · Лучшее {ProfileAlbumEntries.FormatDuration(count.bestSeconds, "—")}"
+                        : $"Встречи {count.sightings} · Победы {count.wins}";
+                }
+                Place(row.Title.rectTransform, 61, 4, count != null ? Width - 462 : Width - 120, 23);
                 row.Body.text = revealed || Categories[section] == null ? entry.Body + outcome : "Эта страница пока пуста.";
                 row.Body.color = revealed ? Ink : Faded;
             }

@@ -100,7 +100,7 @@ namespace FamilyPortrait.Childhood
             Doors(DoorState.Blocked);
             if (Boss != null)
             {
-                ProfileProgress.Encountered(Boss.EncounterId);
+                ProfileProgress.EncounteredBoss(Boss.EncounterId);
                 Boss.Begin(actor, projectiles, CameraBounds, contentSeed);
             }
             foreach (Stage02Enemy enemy in enemies)

@@ -15,9 +15,12 @@ namespace FamilyPortrait.Progression
         {
             public int version;
             public string[] facts;
+            public ProfileRunLedger statistics;
         }
 
         private static ProgressBook book;
+        private static ProfileRunLedger ledger;
+        private static bool ledgerDirty;
         private static bool newerFormat;
         private static string lastGood;
         private static readonly HashSet<string> reported = new(StringComparer.Ordinal);
@@ -31,7 +34,10 @@ namespace FamilyPortrait.Progression
                 if (book != null)
                     return book;
                 if (Ephemeral)
+                {
+                    ledger = new ProfileRunLedger();
                     return book = new ProgressBook();
+                }
                 string current = PlayerPrefs.GetString(Key);
                 Document primary = Read(current);
                 newerFormat = primary?.version > ProgressBook.FormatVersion;
@@ -44,6 +50,8 @@ namespace FamilyPortrait.Progression
                 }
                 else
                     book = new ProgressBook();
+                ledger = candidate?.statistics ?? new ProfileRunLedger();
+                ledger.Normalize();
                 foreach (var achievement in ProfileAlbumEntries.Achievements)
                     if (book.Awarded(achievement.Id))
                         reported.Add(achievement.Id);
@@ -51,13 +59,54 @@ namespace FamilyPortrait.Progression
             }
         }
 
-        public static void PickedUp(string itemId) => Record("item", itemId);
-        public static void Encountered(string enemyId) => Record("enemy", enemyId);
-        public static void Defeated(string enemyId) => Record("defeated", enemyId);
-        public static void EncounterVariant(string variantId) => Record("variant", variantId);
+        internal static ProfileRunLedger Statistics
+        {
+            get
+            {
+                _ = Book;
+                return ledger;
+            }
+        }
+
+        internal static int KnownSecrets => Book.Count("secret");
+        internal static int KnownMemories => Book.Count("memory");
+
+        public static void PickedUp(string itemId)
+        {
+            Statistics.CollectItem();
+            ledgerDirty = true;
+            Record("item", itemId);
+        }
+
+        public static void Encountered(string enemyId) => RecordCreature(enemyId, "enemy");
+        internal static void EncounteredBoss(string id) => RecordCreature(id, "enemy", boss: true);
+        public static void EncounterVariant(string variantId) => RecordCreature(variantId, "variant");
+
+        private static void RecordCreature(string id, string category, bool boss = false)
+        {
+            Statistics.See(id, boss);
+            ledgerDirty = true;
+            Record(category, id);
+        }
+
+        public static void Defeated(string enemyId)
+        {
+            Statistics.Win(enemyId);
+            ledgerDirty = true;
+            Record("defeated", enemyId);
+        }
+
+        internal static void DefeatedBoss(string id, float duration)
+        {
+            Statistics.Win(id, boss: true, seconds: duration);
+            ledgerDirty = true;
+            Record("defeated", id);
+        }
 
         public static void DefeatVariant(string variantId)
         {
+            Statistics.Win(variantId, variant: true);
+            ledgerDirty = true;
             bool changed = Book.Record("variant", variantId);
             changed |= Book.Record("variant_defeated", variantId);
             Store(changed);
@@ -65,7 +114,44 @@ namespace FamilyPortrait.Progression
         public static void Visited(string roomKindId) => Record("room", roomKindId);
         public static void ChallengeCleared() => Record("milestone", "challenge_cleared");
         public static void MirrorAccepted() => Record("milestone", "mirror_accepted");
-        public static void FoundMemory(string memoryId) => Record("memory", memoryId);
+        public static void FoundMemory(string memoryId)
+        {
+            bool changed = Book.Record("memory", memoryId);
+            if (memoryId == "childhood-photograph")
+                changed |= Book.Record("secret", memoryId);
+            Store(changed);
+        }
+
+        internal static void SecretFound(string id) => Record("secret", id);
+        internal static void RunStarted()
+        {
+            Statistics.Start();
+            ledgerDirty = true;
+        }
+
+        internal static void RunDied(string bossId)
+        {
+            Statistics.Die(bossId);
+            ledgerDirty = true;
+        }
+
+        internal static void CompletedRun(float duration)
+        {
+            Statistics.Finish(duration);
+            ledgerDirty = true;
+        }
+
+        internal static void AddActiveTime(float seconds)
+        {
+            Statistics.AddTime(seconds);
+            ledgerDirty = true;
+        }
+
+        internal static void FlushStatistics()
+        {
+            if (ledgerDirty)
+                SaveDocument();
+        }
         public static void ExchangeCompleted() => Record("milestone", "exchange_completed");
 
         public static void FloorCompleted(bool damageFree = false)
@@ -83,6 +169,8 @@ namespace FamilyPortrait.Progression
         private static void ResetCache()
         {
             book = null;
+            ledger = null;
+            ledgerDirty = false;
             newerFormat = false;
             lastGood = null;
             reported.Clear();
@@ -95,22 +183,29 @@ namespace FamilyPortrait.Progression
         {
             if (!changed)
                 return;
-            if (!newerFormat && !Ephemeral)
-            {
-                string current = JsonUtility.ToJson(new Document
-                {
-                    version = ProgressBook.FormatVersion,
-                    facts = Book.Export()
-                });
-                if (!string.IsNullOrEmpty(lastGood))
-                    PlayerPrefs.SetString(PreviousKey, lastGood);
-                PlayerPrefs.SetString(Key, current);
-                PlayerPrefs.Save();
-                lastGood = current;
-            }
+            SaveDocument();
             foreach (var achievement in ProfileAlbumEntries.Achievements)
                 if (Book.Awarded(achievement.Id) && reported.Add(achievement.Id))
                     AchievementUnlocked?.Invoke(achievement.Id);
+        }
+
+        private static void SaveDocument()
+        {
+            ledgerDirty = false;
+            if (newerFormat || Ephemeral)
+                return;
+
+            string current = JsonUtility.ToJson(new Document
+            {
+                version = ProgressBook.FormatVersion,
+                facts = Book.Export(),
+                statistics = Statistics
+            });
+            if (!string.IsNullOrEmpty(lastGood))
+                PlayerPrefs.SetString(PreviousKey, lastGood);
+            PlayerPrefs.SetString(Key, current);
+            PlayerPrefs.Save();
+            lastGood = current;
         }
 
         private static bool Ephemeral

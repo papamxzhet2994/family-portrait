@@ -406,7 +406,12 @@ namespace FamilyPortrait.Childhood
             if (view.openSettings != null)
                 view.openSettings.gameObject.SetActive(!run.Dead && preferences != null);
             if (seedLabel != null)
+            {
                 seedLabel.gameObject.SetActive(!run.Dead);
+                seedLabel.text = $"Сид: {run.Floor.Layout.Seed}";
+                if (run.Player.Coins > 0)
+                    seedLabel.text += $" · Монеты: {run.Player.Coins}";
+            }
             view.retryLabel.text = "Начать заново";
             EventSystem.current?.SetSelectedGameObject(run.Dead ? view.retry.gameObject : view.resume.gameObject);
         }

@@ -73,6 +73,8 @@ namespace FamilyPortrait.Saving
     [Serializable]
     public sealed class PlayerSnapshot
     {
+        public const int CoinLimit = 12;
+        public int coins;
         public float health;
         public float maxHealth;
         public string[] itemIds = Array.Empty<string>();
@@ -204,7 +206,7 @@ namespace FamilyPortrait.Saving
         {
             // Item IDs deliberately allow duplicates: separate copies may stack.
             if (player == null || !IsFinite(player.health) || !IsFinite(player.maxHealth) ||
-                player.health <= 0 || player.maxHealth < player.health ||
+                player.health <= 0 || player.maxHealth < player.health || player.coins < 0 || player.coins > PlayerSnapshot.CoinLimit ||
                 player.itemIds == null || player.itemIds.Length > MaxEntries || !player.itemIds.All(IsId) ||
                 !Unique(player.spentGiftIds, id => id) || !Unique(player.statExchanges, exchange => exchange?.exchangeId))
                 return false;

@@ -30,6 +30,7 @@ namespace FamilyPortrait.Childhood
             {
                 RoomKind.Event => "Посмотреть диапозитив",
                 RoomKind.Sonya => player.Health.Current < player.Health.Max ? "Взять пластырь: +2 ОЗ" : "Пластырь можно оставить на потом",
+                RoomKind.Shop when player.CanBuyBandage => "Потратить 2 монеты: +2 ОЗ",
                 RoomKind.Shop => player.CanExchangeHealth ? "−1 макс. ОЗ → лечение на 3" : "Лечение сейчас невыгодно",
                 RoomKind.Abandoned => "Заглянуть за коробки",
                 _ => null
@@ -56,6 +57,15 @@ namespace FamilyPortrait.Childhood
                     body = "У подушки оставлена записка: «Этот большой. Не экономь».";
                     break;
                 case RoomKind.Shop:
+                    if (player.CanBuyBandage)
+                    {
+                        float recovered = player.BuyBandage();
+                        if (recovered <= 0f)
+                            return false;
+                        title = "Аптечный свёрток";
+                        body = $"+{recovered:0.##} ОЗ за 2 монеты";
+                        break;
+                    }
                     if (!player.TryExchangeHealth())
                         return false;
                     title = "Обмен";

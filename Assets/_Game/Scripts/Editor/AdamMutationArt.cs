@@ -46,6 +46,7 @@ namespace FamilyPortrait.Editor
                     visual.objectReferenceValue = distortion;
                     item.FindPropertyRelative("slot").enumValueIndex = (int)AdamMutationSlot.Face;
                 }
+                AddCheckedInVisuals(oldEntries);
                 oldData.ApplyModifiedPropertiesWithoutUndo();
                 AssetDatabase.SaveAssets();
                 return;
@@ -58,8 +59,36 @@ namespace FamilyPortrait.Editor
             Entry(entries.GetArrayElementAtIndex(0),"broken_microphone",AdamMutationSlot.Chest,mic,10,"Mutation_ThroatTension",26f,false);
             Entry(entries.GetArrayElementAtIndex(1),"distortion",AdamMutationSlot.Face,distortion,10,"Mutation_JawDistention",34f,false);
             Entry(entries.GetArrayElementAtIndex(2),"sister_gift",AdamMutationSlot.Waist,gift,10,string.Empty,0f,true);
+            AddCheckedInVisuals(entries);
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
+        }
+
+        private static void AddCheckedInVisuals(SerializedProperty entries)
+        {
+            AddCheckedInVisual(entries,"delay","DelayHeadphoneWire",AdamMutationSlot.Head,10,string.Empty,0f);
+            AddCheckedInVisual(entries,"fuzz","FuzzCharcoalMark",AdamMutationSlot.Face,8,"Mutation_JawDistention",16f);
+            AddCheckedInVisual(entries,"broken_jaw","BrokenJawBrace",AdamMutationSlot.Face,12,"Mutation_JawDistention",52f);
+        }
+
+        private static void AddCheckedInVisual(SerializedProperty entries,string id,string prefab,AdamMutationSlot slot,
+            int priority,string shape,float weight)
+        {
+            var visual = AssetDatabase.LoadAssetAtPath<GameObject>(Art+"/"+prefab+".prefab");
+            if (visual == null)
+                return;
+            for (int i=0;i<entries.arraySize;i++)
+            {
+                var old = entries.GetArrayElementAtIndex(i);
+                if (old.FindPropertyRelative("itemId").stringValue != id)
+                    continue;
+                if (old.FindPropertyRelative("visual").objectReferenceValue == null)
+                    old.FindPropertyRelative("visual").objectReferenceValue = visual;
+                return;
+            }
+            int next=entries.arraySize;
+            entries.arraySize++;
+            Entry(entries.GetArrayElementAtIndex(next),id,slot,visual,priority,shape,weight,false);
         }
 
         private static void Entry(SerializedProperty entry,string id,AdamMutationSlot slot,GameObject visual,

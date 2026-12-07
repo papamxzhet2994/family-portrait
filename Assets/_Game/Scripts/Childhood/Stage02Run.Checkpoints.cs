@@ -40,6 +40,7 @@ namespace FamilyPortrait.Childhood
             if (Floor != null && floor.TryRestoreCheckpoint(requested, out Stage02Room restored))
             {
                 checkpointSeconds = requested.elapsedSeconds;
+                resumedCheckpoint = true;
                 tookDamage = requested.tookDamage;
                 return restored;
             }

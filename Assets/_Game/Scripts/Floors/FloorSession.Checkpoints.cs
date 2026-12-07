@@ -18,6 +18,7 @@ namespace FamilyPortrait.Floors
         private const string RewardPrimary = "primary", RewardBonus = "bonus", RewardBoss = "boss";
         private const string MirrorAction = "mirror", QuietAction = "quiet-prop", TelevisionActionPrefix = "tv.";
         private const string TelephoneAction = "telephone", WardrobeAction = "wardrobe-stash";
+        private const string ToyChestAction = "toy-chest", AlbumAction = "old-photo-album";
         private RunSnapshot pendingCheckpoint;
         private string checkpointSignature;
         private string bossTemplateForCheckpoint;
@@ -57,7 +58,8 @@ namespace FamilyPortrait.Floors
 
         internal bool CanCaptureCheckpoint => Current != null && !IsComplete &&
             retiring == null && Time.time >= enterAfter && instances != null &&
-            instances[Current.Id]?.State != Visit.Active && instances[Current.Id]?.Combat.State != Stage02Room.Progress.Active;
+            instances[Current.Id]?.State != Visit.Active && instances[Current.Id]?.Combat.State != Stage02Room.Progress.Active &&
+            instances[Current.Id]?.ToyChest?.TrapPending != true;
 
         internal RunSnapshot CaptureCheckpoint(float elapsedSeconds, bool tookDamage)
         {
@@ -102,6 +104,11 @@ namespace FamilyPortrait.Floors
                 AddAction(actions, QuietAction, RoomActionFlags.Consumed, instance.QuietProp?.CheckpointUsed == true);
                 AddAction(actions, TelephoneAction, RoomActionFlags.Consumed, instance.Telephone?.CheckpointUsed == true);
                 AddAction(actions, WardrobeAction, RoomActionFlags.Consumed, instance.Stash?.CheckpointUsed == true);
+                if (instance.ToyChest?.Spent == true)
+                    AddAction(actions, ToyChestAction, RoomActionFlags.Consumed, true);
+                else if (instance.ToyChest?.MedicineAvailable == true)
+                    AddAction(actions, ToyChestAction, RoomActionFlags.RewardSpawned, true);
+                AddAction(actions, AlbumAction, RoomActionFlags.MemoryCollected, instance.Album?.Read == true);
                 foreach (ChildhoodTelevision television in instance.Televisions)
                     if (television != null && television.IsOn)
                         AddAction(actions, TelevisionActionPrefix + StableNodeId(instance, television),
@@ -227,6 +234,11 @@ namespace FamilyPortrait.Floors
                     action.actionId == TelephoneAction && entry.Telephone != null && action.flags == RoomActionFlags.Consumed ||
                     action.actionId == WardrobeAction && entry.Stash != null && state.status == SavedRoomStatus.Cleared &&
                         action.flags == RoomActionFlags.Consumed ||
+                    action.actionId == ToyChestAction && entry.ToyChest != null && state.status == SavedRoomStatus.Cleared &&
+                        (action.flags == RoomActionFlags.Consumed ||
+                            action.flags == RoomActionFlags.RewardSpawned && entry.ToyChest.CanRestoreMedicine) ||
+                    action.actionId == AlbumAction && entry.Album != null && action.flags == RoomActionFlags.MemoryCollected &&
+                        (room.Kind == RoomKind.Treasure || state.status == SavedRoomStatus.Cleared) ||
                     action.flags == RoomActionFlags.SwitchOn && entry.Televisions.Any(tv =>
                         tv != null && TelevisionActionPrefix + StableNodeId(entry, tv) == action.actionId))
                     continue;
@@ -284,6 +296,10 @@ namespace FamilyPortrait.Floors
                     entry.Telephone.RestoreCheckpointUsed();
                 else if (action.actionId == WardrobeAction)
                     entry.Stash.RestoreCheckpointUsed();
+                else if (action.actionId == ToyChestAction)
+                    entry.ToyChest.RestoreOpened(action.flags == RoomActionFlags.Consumed);
+                else if (action.actionId == AlbumAction)
+                    entry.Album.RestoreRead();
                 else
                     foreach (var tv in entry.Televisions)
                         if (tv != null && TelevisionActionPrefix + StableNodeId(entry, tv) == action.actionId)
