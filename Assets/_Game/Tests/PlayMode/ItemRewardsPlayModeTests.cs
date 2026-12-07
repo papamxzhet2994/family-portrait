@@ -74,6 +74,10 @@ namespace FamilyPortrait.Tests
         public IEnumerator BackpackIsOfferedInTheOrdinaryTreasureRoom() =>
             PlayRewardRoute(1042, "old_backpack", "feedback");
 
+        [UnityTest]
+        public IEnumerator ToothCanBeObtainedWithOverdriveInAnOrdinaryRun() =>
+            PlayRewardRoute(2096, "overdrive", "loose_tooth");
+
         private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
         {
 #if UNITY_EDITOR
@@ -160,8 +164,8 @@ namespace FamilyPortrait.Tests
             var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
             Assert.That(catalog,Is.Not.Null);
             var variants = new System.Collections.Generic.HashSet<string>();
-            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver", "resonance", "broken_speaker", "mothers_sweater", "old_backpack" };
-            for(int seed=0;seed<2048;seed++)
+            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver", "resonance", "broken_speaker", "mothers_sweater", "old_backpack", "loose_tooth" };
+            for(int seed=0;seed<4096;seed++)
             {
                 if((seed&16)==0)
                     continue;
@@ -174,7 +178,7 @@ namespace FamilyPortrait.Tests
                 int a=Array.IndexOf(ids,firstId), b=Array.IndexOf(ids,secondId);
                 Assert.That(a,Is.GreaterThanOrEqualTo(0));
                 Assert.That(b,Is.GreaterThanOrEqualTo(0));
-                int Group(int index) => ids[index] switch { "octaver" or "broken_speaker" => 2, "resonance" or "mothers_sweater" or "old_backpack" => 3, _ => index / 2 };
+                int Group(int index) => ids[index] switch { "octaver" or "broken_speaker" => 2, "resonance" or "mothers_sweater" or "old_backpack" => 3, "loose_tooth" => 1, _ => index / 2 };
                 Assert.That(Group(a),Is.Not.EqualTo(Group(b)));
                 if ((seed & 32) == 0)
                     Assert.That(firstId == "octaver" || secondId == "octaver", Is.False);
@@ -186,6 +190,8 @@ namespace FamilyPortrait.Tests
                     Assert.That(firstId == "mothers_sweater" || secondId == "mothers_sweater", Is.False);
                 if ((seed & 1024) == 0)
                     Assert.That(firstId == "old_backpack" || secondId == "old_backpack", Is.False);
+                if ((seed & 2048) == 0)
+                    Assert.That(firstId == "loose_tooth" || secondId == "loose_tooth", Is.False);
                 variants.Add(firstId+"/"+secondId);
             }
             Assert.That(variants.Count,Is.GreaterThanOrEqualTo(38));
@@ -194,6 +200,7 @@ namespace FamilyPortrait.Tests
             Assert.That(variants.Any(pair => pair.Contains("broken_speaker")), Is.True);
             Assert.That(variants.Any(pair => pair.Contains("mothers_sweater")), Is.True);
             Assert.That(variants.Any(pair => pair.Contains("old_backpack")), Is.True);
+            Assert.That(variants.Any(pair => pair.Contains("loose_tooth")), Is.True);
         }
 
         [UnityTest]

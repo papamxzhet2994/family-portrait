@@ -53,19 +53,22 @@ namespace FamilyPortrait.Editor
             var backpackPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/OldBackpack.prefab");
             if (backpackPrefab != null)
                 data.FindProperty("oldBackpack").objectReferenceValue = backpackPrefab.GetComponent<CatalogPickup>();
+            var toothPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/LooseTooth.prefab");
+            if (toothPrefab != null)
+                data.FindProperty("looseTooth").objectReferenceValue = toothPrefab.GetComponent<CatalogPickup>();
             var pool = data.FindProperty("mixedPool");
             // Do not reset hand-tuned rarity when rebuilding art.
             if (pool.arraySize == 0)
             {
                 string[] keys = { "feedback", "delay", "chorus", "secondVoice", "distortion", "overdrive",
-                    "sisterGift", "lastCookie", "octaver", "resonance", "brokenSpeaker", "mothersSweater", "oldBackpack" };
-                int[] weights = { 12, 12, 10, 8, 12, 9, 6, 11, 12, 12, 12, 12, 12 };
+                    "sisterGift", "lastCookie", "octaver", "resonance", "brokenSpeaker", "mothersSweater", "oldBackpack", "looseTooth" };
+                int[] weights = { 12, 12, 10, 8, 12, 9, 6, 11, 12, 12, 12, 12, 12, 12 };
                 pool.arraySize = keys.Length;
                 for (int i = 0; i < keys.Length; i++)
                 {
                     var item = pool.GetArrayElementAtIndex(i);
                     item.FindPropertyRelative("pickup").objectReferenceValue = data.FindProperty(keys[i]).objectReferenceValue;
-                    item.FindPropertyRelative("group").intValue = keys[i] switch { "octaver" or "brokenSpeaker" => 2, "resonance" or "mothersSweater" or "oldBackpack" => 3, _ => i / 2 };
+                    item.FindPropertyRelative("group").intValue = keys[i] switch { "octaver" or "brokenSpeaker" => 2, "resonance" or "mothersSweater" or "oldBackpack" => 3, "looseTooth" => 1, _ => i / 2 };
                     item.FindPropertyRelative("weight").intValue = weights[i];
                 }
             }

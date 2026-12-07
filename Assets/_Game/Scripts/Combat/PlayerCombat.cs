@@ -27,6 +27,10 @@ namespace FamilyPortrait.Combat
         private const float EchoDelay = .21f;
         private float echoAt = -1f, echoOffset;
         private Vector3 echoDirection;
+        private const float ToothChance = .33f, ToothDelay = .15f;
+        private float toothAt = -1f, toothDamage;
+        private Health toothTarget;
+        private Vector3 toothPoint;
         private PlayerStatValues echoValues;
         private int echoBounces;
         private const float ChargeSeconds = 1.15f;
@@ -142,6 +146,8 @@ namespace FamilyPortrait.Combat
             aimPoseUntil = 0f;
             bufferedUntil = -1f;
             echoAt = -1f;
+            toothAt = -1f;
+            toothTarget = null;
             chargeTime = 0f;
         }
 
@@ -227,6 +233,7 @@ namespace FamilyPortrait.Combat
 
         private void LateUpdate()
         {
+            ReleaseToothPulse();
             if (echoAt >= 0f && Time.time >= echoAt && Time.deltaTime > 0f)
             {
                 echoAt = -1f;
@@ -270,7 +277,8 @@ namespace FamilyPortrait.Combat
             bool vivid = Overloaded || LastShotCharged;
             bool distorted = loadout.Has(RunItemLoadout.Distortion);
             SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, distorted,
-                loadout.Has(RunItemLoadout.Resonance), loadout.Has(RunItemLoadout.BrokenSpeaker));
+                loadout.Has(RunItemLoadout.Resonance), loadout.Has(RunItemLoadout.BrokenSpeaker),
+                loadout.Has(RunItemLoadout.LooseTooth));
             if (loadout.Has(RunItemLoadout.Octaver))
                 SpawnSubPulse(origin, direct, values, primaryDamage);
 
@@ -293,6 +301,43 @@ namespace FamilyPortrait.Combat
             Fired?.Invoke(Overloaded);
         }
 
+        internal void TryQueueToothPulse(Health target, Vector3 hitPoint, float damage)
+        {
+            if (!CanControl || toothAt >= 0f || !(damage > 0f) || UnityEngine.Random.value >= ToothChance)
+                return;
+            toothTarget = target;
+            toothPoint = hitPoint;
+            toothDamage = damage * .40f;
+            toothAt = Time.time + ToothDelay;
+        }
+
+        private void ReleaseToothPulse()
+        {
+            if (toothAt < 0f || Time.time < toothAt || Time.deltaTime <= 0f)
+                return;
+            var target = toothTarget;
+            toothTarget = null;
+            toothAt = -1f;
+            if (!CanControl || projectilePool == null)
+                return;
+
+            Vector3 at = MouthOrigin();
+            Vector3 point = target != null && !target.IsDead && target.gameObject.activeInHierarchy
+                ? target.transform.position : toothPoint;
+            Vector3 direction = Vector3.ProjectOnPlane(point - at, Vector3.up);
+            if (direction.sqrMagnitude < .01f)
+                return;
+            direction.Normalize();
+            PlayerStatValues values = Stats;
+            values.Damage = toothDamage;
+            values.Radius *= .70f;
+            values.Knockback *= .42f;
+            values.ProjectileSpeed *= 1.12f;
+            // Directly rent one normal pressure pulse: no attack event, extra procs or voice retrigger.
+            projectilePool.SpawnPlayer(at + direction * .045f, direction, gameObject, values, false,
+                blockingMask, distorted: true);
+        }
+
         private void SpawnSubPulse(Vector3 origin, Vector3 direct, PlayerStatValues values, float mainDamage)
         {
             // A single close-range bass band per primary attack. Extra emitters,
@@ -310,9 +355,9 @@ namespace FamilyPortrait.Combat
             ? mouth.position : transform.position + Vector3.up * 1.43f;
 
         private void SpawnAttack(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool rearVoice, bool distorted, bool resonance = false, bool speaker = false)
+            bool overloaded, int bounces, bool rearVoice, bool distorted, bool resonance = false, bool speaker = false, bool tooth = false)
         {
-            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, resonance, speaker);
+            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, resonance, speaker, tooth);
             if (!rearVoice)
                 return;
             values.Damage *= .70f;
@@ -322,7 +367,7 @@ namespace FamilyPortrait.Combat
         }
 
         private void SpawnBurst(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool distorted, bool resonance = false, bool speaker = false)
+            bool overloaded, int bounces, bool distorted, bool resonance = false, bool speaker = false, bool tooth = false)
         {
             for (int i = 0; i < values.Impulses; i++)
             {
@@ -332,7 +377,7 @@ namespace FamilyPortrait.Combat
                 bool lead = i == values.Impulses / 2;
                 projectilePool.SpawnPlayer(origin + direction * .045f,
                     Quaternion.AngleAxis(offset, Vector3.up) * direction, gameObject, values, overloaded, blockingMask,
-                    bounces, distorted, resonates: resonance && lead, speaker: speaker && lead);
+                    bounces, distorted, resonates: resonance && lead, speaker: speaker && lead, tooth: tooth && lead);
             }
         }
 

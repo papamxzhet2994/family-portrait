@@ -23,6 +23,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private CatalogPickup brokenSpeaker;
         [SerializeField] private CatalogPickup mothersSweater;
         [SerializeField] private CatalogPickup oldBackpack;
+        [SerializeField] private CatalogPickup looseTooth;
 
         [Serializable]
         private struct MixedEntry
@@ -49,6 +50,7 @@ namespace FamilyPortrait.Childhood
             yield return brokenSpeaker;
             yield return mothersSweater;
             yield return oldBackpack;
+            yield return looseTooth;
         }
 
         internal Sprite OldBackpackIcon => oldBackpack != null ? oldBackpack.Icon : null;
@@ -89,6 +91,7 @@ namespace FamilyPortrait.Childhood
             {
                 uint roll = Hash(unchecked((uint)seed + ++index * 0x9E3779B9u));
                 if (item == null || item == octaver || item == resonance || item == brokenSpeaker || item == mothersSweater || item == oldBackpack ||
+                    item == looseTooth ||
                     item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
                     hero?.OwnsItem(item.ItemId) == true || chosen != null && roll <= best)
                     continue;
@@ -130,7 +133,7 @@ namespace FamilyPortrait.Childhood
             {
                 uint roll = Hash(unchecked((uint)seed ^ (++index * 0xF53C6D13u)));
                 if (candidate == null || candidate == octaver || candidate == resonance || candidate == brokenSpeaker ||
-                    candidate == mothersSweater || candidate == oldBackpack ||
+                    candidate == mothersSweater || candidate == oldBackpack || candidate == looseTooth ||
                     candidate.ItemId == treasure?.ItemId ||
                     candidate.ItemId == battle?.ItemId || candidate.ItemId == trial?.ItemId ||
                     candidate.ItemId == bargain?.ItemId || hero.OwnsItem(candidate.ItemId))
@@ -187,7 +190,8 @@ namespace FamilyPortrait.Childhood
             ((rules & 64u) != 0 || entry.pickup != resonance) &&
             ((rules & 128u) != 0 || entry.pickup != brokenSpeaker) &&
             ((rules & 512u) != 0 || entry.pickup != mothersSweater) &&
-            ((rules & 1024u) != 0 || entry.pickup != oldBackpack) && (excluded.pickup == null ||
+            ((rules & 1024u) != 0 || entry.pickup != oldBackpack) &&
+            ((rules & 2048u) != 0 || entry.pickup != looseTooth) && (excluded.pickup == null ||
                 entry.group != excluded.group && !string.Equals(entry.pickup.ItemId, excluded.pickup.ItemId,
                     StringComparison.Ordinal));
 

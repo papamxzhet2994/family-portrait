@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using FamilyPortrait.Audio;
+using FamilyPortrait.Childhood;
+using FamilyPortrait.Enemies;
 using UnityEngine;
 
 namespace FamilyPortrait.Combat
@@ -25,7 +27,7 @@ namespace FamilyPortrait.Combat
         private Motion motion;
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
-        private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, hitBody, reducedFlashes;
+        private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, toothProc, hitBody, reducedFlashes;
         private HostileShot hostileStyle;
         private float arcHeight, shotHeight, muzzleLift;
 
@@ -43,7 +45,7 @@ namespace FamilyPortrait.Combat
         public void Launch(Vector3 at, Vector3 direction, GameObject owner, float damage, float velocity,
             float distance, float radius, float knockback, bool enemy, bool overdrive, int mask,
             HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0, bool distort = false, bool bass = false,
-            bool resonance = false, bool speaker = false)
+            bool resonance = false, bool speaker = false, bool tooth = false)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f || owner == null)
@@ -56,6 +58,7 @@ namespace FamilyPortrait.Combat
             subPulse = !enemy && bass;
             resonates = !enemy && resonance;
             speakerBurst = !enemy && speaker;
+            toothProc = !enemy && tooth;
             size = Mathf.Clamp(radius, .05f, !enemy && (distorted || overdrive || subPulse) ? .62f : .52f);
             impulse = knockback;
             surfaces = mask;
@@ -106,6 +109,7 @@ namespace FamilyPortrait.Combat
             subPulse = false;
             resonates = false;
             speakerBurst = false;
+            toothProc = false;
             overloaded = true;
             motion = Motion.Surge;
             phase = 0f;
@@ -250,14 +254,20 @@ namespace FamilyPortrait.Combat
             }
             if (target == null)
                 return;
-            if ((!resonates && !speakerBurst) || pool == null)
+            if (!resonates && !speakerBurst && !toothProc)
             {
                 target.ApplyDirectedDamage(power, forward * impulse, source, forward);
                 return;
             }
             Vector3 start = ProjectilePool.ResonancePoint(target);
             float before = target.Current;
-            if (target.ApplyDirectedDamage(power, forward * impulse, source, forward))
+            bool toothTarget = toothProc && (target.GetComponentInParent<Stage02Enemy>() != null ||
+                target.GetComponentInParent<BossEncounter>() != null);
+            if (!target.ApplyDirectedDamage(power, forward * impulse, source, forward))
+                return;
+            if (toothTarget && source != null && source.TryGetComponent<PlayerCombat>(out var player))
+                player.TryQueueToothPulse(target, start, power);
+            if ((resonates || speakerBurst) && pool != null)
                 pool.ResolveScreamImpact(target, start, source, before - target.Current, surfaces, resonates, speakerBurst);
         }
 

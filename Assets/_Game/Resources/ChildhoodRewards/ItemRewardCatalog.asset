@@ -25,6 +25,7 @@ MonoBehaviour:
   brokenSpeaker: {fileID: 1112784955456021493, guid: 9ae67bea605255979dba619cb7ca726b, type: 3}
   mothersSweater: {fileID: 1112784955456021493, guid: bcff0c804d2054c59499d2e0c71ac0c5, type: 3}
   oldBackpack: {fileID: 1112784955456021493, guid: 3bd4b5618d2b56eb9d3ac7c5fefcb8a6, type: 3}
+  looseTooth: {fileID: 1112784955456021493, guid: dc734411fb4d5e2c86fa7870f6f450eb, type: 3}
   mixedPool:
   - pickup: {fileID: 5425096951819813345, guid: 557836286f039f9468f61de1f61f37af, type: 3}
     group: 0
@@ -64,4 +65,7 @@ MonoBehaviour:
     weight: 12
   - pickup: {fileID: 1112784955456021493, guid: 3bd4b5618d2b56eb9d3ac7c5fefcb8a6, type: 3}
     group: 3
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: dc734411fb4d5e2c86fa7870f6f450eb, type: 3}
+    group: 1
     weight: 12
