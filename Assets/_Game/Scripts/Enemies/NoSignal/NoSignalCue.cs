@@ -269,31 +269,71 @@ namespace FamilyPortrait.Enemies
                 Line(new Vector2(left, z), new Vector2(right, z), i == 0 ? .12f : .042f, line);
             }
 
-            // Offset coloured pixels rise along the live scan, not inside the safe corridor.
-            int pixels = reduced ? 4 : 9;
-            float width = right - left;
-            Color muted = new(head.r, head.g, head.b, head.a * .28f);
-            for (int i = 0; i < pixels; i++)
+            // Break the living wall into bent glass cells. Each cell has thickness and a ridge,
+            // not a card aimed at the camera. The open corridor receives no volume geometry.
+            float stride = right - left;
+            int cells = Mathf.Max(1, Mathf.CeilToInt(stride / (reduced ? 1.65f : 1.12f)));
+            float rise = Mathf.SmoothStep(0f, 1f, band.height / .85f);
+            Color shadow = new(.055f, .09f, .17f, head.a * (reduced ? .18f : .45f));
+            Color seam = new(head.r, head.g, head.b, head.a * (reduced ? .37f : .68f));
+            Color glass = new(head.r * .66f, head.g * .76f, head.b, head.a * (reduced ? .19f : .42f));
+            for (int i = 0; i < cells; i++)
             {
-                float u = (i + .5f) / pixels;
-                float half = Mathf.Min(width * .29f / pixels, .29f + (i % 3) * .07f);
-                float px = Mathf.Lerp(left, right, u);
-                float z = Mathf.Lerp(edge, trail, .16f + .17f * (i % 3));
-                float lift = (.23f + .21f * (i % 4)) * (reduced ? .48f : 1f);
-                RaisedBar(px, z, half, lift, muted);
+                float from = left + stride * (i + .045f) / cells;
+                float to = left + stride * (i + .955f) / cells;
+                float mid = (from + to) * .5f;
+                float h = (1.25f + .46f * Mathf.Sin(i * 2.4f + t * 9f)) * rise * (reduced ? .63f : 1f);
+                float z0 = Mathf.Lerp(edge, trail, .08f);
+                float z1 = Mathf.Lerp(edge, trail, .53f + .17f * Mathf.Sin(i * 1.7f + t * 5f));
+                float z2 = Mathf.Lerp(edge, trail, .94f);
+                Vector3 a = new(from, .06f, z0), b = new(to, .06f, z0);
+                Vector3 crown = new(mid, h, z1), back = new(mid, .13f, z2);
+                RasterFace(a, b, crown, shadow, glass);
+                RasterFace(b, back, crown, glass, seam);
+                RasterFace(back, a, crown, shadow, seam);
+
+                for (int ring = 1; ring <= (reduced ? 2 : 4); ring++)
+                {
+                    float y = .20f + ring * .145f;
+                    Vector3 l = Vector3.Lerp(a, crown, y);
+                    Vector3 r = Vector3.Lerp(b, crown, y);
+                    Vector3 behind = Vector3.Lerp(back, crown, y);
+                    RasterEdge(l, r, .038f + .01f * (ring % 2), seam);
+                    RasterEdge(r, behind, .035f, seam);
+                }
+
+                if (!reduced && cells > 1)
+                {
+                    float lift = (.93f + .42f * Mathf.Sin(i * 2.13f - t * 7f)) * rise;
+                    float x = Mathf.Lerp(from, to, .49f + .23f * Mathf.Sin(i * 1.32f + t * 8f));
+                    float side = Mathf.Min(.095f, (to - from) * .20f);
+                    Vector3 tip = new(x, lift + .21f, z2);
+                    Vector3 low = new(x, lift - .12f, z1);
+                    Vector3 wide = new(x - side, lift, (z1 + z2) * .5f);
+                    Vector3 other = new(x + side, lift, (z1 + z2) * .5f);
+                    RasterFace(wide, low, tip, glass, seam);
+                    RasterFace(low, other, tip, shade: shadow, apex: seam);
+                    RasterFace(other, wide, tip, shade: glass, apex: seam);
+                }
             }
         }
 
-        private void RaisedBar(float x, float z, float halfWidth, float lift, Color ink)
+        // Arbitrary local heights go through the same vertex-color mesh as the ground cue.
+        private void RasterFace(Vector3 a, Vector3 b, Vector3 c, Color shade, Color apex)
         {
             int i = vertices.Count;
-            Point(new Vector2(x - halfWidth, z), ink, lift);
-            Point(new Vector2(x + halfWidth, z), ink, lift);
-            Point(new Vector2(x + halfWidth, z), ink, lift + .083f);
-            Point(new Vector2(x - halfWidth, z), ink, lift + .083f);
+            RasterPoint(a, shade); RasterPoint(b, shade); RasterPoint(c, apex);
             indices.Add(i); indices.Add(i + 1); indices.Add(i + 2);
-            indices.Add(i); indices.Add(i + 2); indices.Add(i + 3);
         }
+
+        private void RasterEdge(Vector3 a, Vector3 b, float thickness, Color ink)
+        {
+            Vector3 lift = Vector3.up * thickness;
+            RasterFace(a, b, b + lift, ink, ink);
+            RasterFace(a, b + lift, a + lift, ink, ink);
+        }
+
+        private void RasterPoint(Vector3 p, Color tint) => Point(new Vector2(p.x, p.z), tint, p.y);
 
         internal void DrawRecovery(Vector2 center, float floor, float elapsed)
         {

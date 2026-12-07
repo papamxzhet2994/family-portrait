@@ -1,0 +1,50 @@
+{
+  "author": "3DAssets.dev",
+  "license": "CC0-1.0",
+  "pack": "https://3dassets.dev/packs/vfx-mesh-library",
+  "ai_generated": true,
+  "assets": [
+    {
+      "name": "ImpactShards",
+      "source": "https://3dassets.dev/assets/vfx-mesh-library-radial-impact-burst-29db0fae",
+      "download": "https://cdn.3dassets.dev/assets/21855/v1/model.glb",
+      "triangles": 1248,
+      "sha256": "5a971c60573d3f67d62d08dad1c83bc3d4a22779d3a46d4318311439c95cd350"
+    },
+    {
+      "name": "SparkFan",
+      "source": "https://3dassets.dev/assets/vfx-mesh-library-spark-fan-a5e37eaa",
+      "download": "https://cdn.3dassets.dev/assets/21854/v1/model.glb",
+      "triangles": 610,
+      "sha256": "0bd53237c6c3f3944d3759c7091f7256c03d4ae7b9150ccdae0d667a21994edb"
+    },
+    {
+      "name": "ClawArc",
+      "source": "https://3dassets.dev/assets/vfx-mesh-library-triple-slash-fan-f549d350",
+      "download": "https://cdn.3dassets.dev/assets/21882/v1/model.glb",
+      "triangles": 792,
+      "sha256": "a1c1ab6fd1a89ff272eb40d3b55906ccc861916d49cbc0ad6cd4b0e366037074"
+    },
+    {
+      "name": "PressureCrescent",
+      "source": "https://3dassets.dev/assets/vfx-mesh-library-shockwave-crescent-f03758cf",
+      "download": "https://cdn.3dassets.dev/assets/21889/v1/model.glb",
+      "triangles": 844,
+      "sha256": "4e215abf6a0c0097d731b64c885de8c1edfb25a276a4dc5765abfc4434902047"
+    },
+    {
+      "name": "ShockRing",
+      "source": "https://3dassets.dev/assets/vfx-mesh-library-shockwave-ring-5b4f1489",
+      "download": "https://cdn.3dassets.dev/assets/21890/v1/model.glb",
+      "triangles": 1536,
+      "sha256": "b9b3663d141788917230b577931825ca4ec1f3ca2e97209e9da061ec2a43a685"
+    },
+    {
+      "name": "LightningFork",
+      "source": "https://3dassets.dev/assets/vfx-mesh-library-lightning-strike-f525cfcd",
+      "download": "https://cdn.3dassets.dev/assets/21927/v1/model.glb",
+      "triangles": 948,
+      "sha256": "83e2d4c1d4ec3ea3a484a209d2f9b776ff797b0b849d74f954979ecd8fccddb2"
+    }
+  ]
+}

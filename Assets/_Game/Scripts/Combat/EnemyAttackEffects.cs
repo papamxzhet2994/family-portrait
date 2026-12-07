@@ -1,4 +1,5 @@
 using FamilyPortrait.Audio;
+using FamilyPortrait.ThirdParty.Lightning;
 using UnityEngine;
 using static FamilyPortrait.Combat.AttackEffectMesh;
 
@@ -12,7 +13,7 @@ namespace FamilyPortrait.Combat
     }
 
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
-    internal sealed class EnemyAttackEffects : MonoBehaviour
+    internal sealed partial class EnemyAttackEffects : MonoBehaviour
     {
         private struct Burst
         {
@@ -22,6 +23,7 @@ namespace FamilyPortrait.Combat
             public Quaternion Rotation;
             public float Size, Age, Duration, Variation;
             public bool Reduced;
+            public LightningStrike Bolt;
         }
 
         private static readonly Color Soot = new(.25f, .12f, .08f);
@@ -38,10 +40,15 @@ namespace FamilyPortrait.Combat
         private static readonly Vector3 ArchNormal = Vector3.Cross(Vector3.right, ArchUp);
         private readonly Burst[] bursts = new Burst[24];
         private AttackEffectMesh inkMesh;
+        private CombatMeshPack meshPack;
         private int cursor, serial;
         private bool occupied;
 
-        private void Awake() => inkMesh = new AttackEffectMesh(this, "Pooled enemy attack effects", 9800);
+        private void Awake()
+        {
+            inkMesh = new AttackEffectMesh(this, "Pooled enemy attack effects", 18432);
+            meshPack = new CombatMeshPack(transform, bursts.Length);
+        }
 
         internal void Play(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size)
         {
@@ -80,11 +87,18 @@ namespace FamilyPortrait.Combat
                     EnemyAttackFx.ResonanceLink => .21f,
                     EnemyAttackFx.SpeakerBurst => .25f,
                     EnemyAttackFx.BossLaugh or EnemyAttackFx.MockeryVolley => .37f,
-                    _ => .31f
+                    _ => .37f
                 },
                 Variation = (++serial % 47) * .513f,
                 Reduced = AudioPreferences.ReducedFlashes
             };
+            if (kind == EnemyAttackFx.SignalCable)
+            {
+                bool reduced = bursts[slot].Reduced;
+                var generator = new LightningGenerator(reduced ? 12 : 23, 3.8f,
+                    reduced ? .09f : .22f, 1, serial);
+                bursts[slot].Bolt = generator.Generate(Vector3.zero, Vector3.forward);
+            }
             occupied = true;
             cursor = (slot + 1) % bursts.Length;
         }
@@ -95,7 +109,10 @@ namespace FamilyPortrait.Combat
             for (int i = 0; i < bursts.Length; i++)
             {
                 if (owner == null || bursts[i].Owner == owner)
+                {
                     bursts[i] = default;
+                    meshPack?.Hide(i);
+                }
                 occupied |= bursts[i].Duration > 0f;
             }
             inkMesh?.Hide();
@@ -119,23 +136,30 @@ namespace FamilyPortrait.Combat
                 if (burst.Age >= burst.Duration)
                 {
                     burst = default;
+                    meshPack?.Hide(i);
                     continue;
                 }
 
                 occupied = true;
                 Matrix4x4 frame = worldToMesh * Matrix4x4.TRS(burst.Position, burst.Rotation, Vector3.one);
-                Render(frame, burst);
+                Render(frame, burst, i);
             }
             inkMesh.Upload();
         }
 
-        private void Render(Matrix4x4 frame, in Burst burst)
+        private void Render(Matrix4x4 frame, in Burst burst, int index)
         {
             float t = burst.Age / burst.Duration;
             float alpha = (1f - t) * (burst.Reduced ? .53f : 1f);
             float size = burst.Size;
             float variation = burst.Variation;
-            PackLayer(frame, burst.Kind, t, size, alpha, variation, burst.Reduced);
+            bool usesImportedMesh = meshPack != null && meshPack.Render(index, burst.Kind, burst.Position,
+                burst.Rotation, size, t, alpha, variation, burst.Reduced);
+            PackLayer(frame, burst.Kind, t, size, alpha * (usesImportedMesh ? .66f : 1f), variation, burst.Reduced);
+            if (burst.Bolt != null)
+                DrawImportedBolt(frame, burst.Bolt, t, size, alpha);
+            else if (!usesImportedMesh)
+                RenderVolume(frame, burst.Kind, t, size, alpha, variation, burst.Reduced);
             switch (burst.Kind)
             {
                 case EnemyAttackFx.SignalStatic:
@@ -205,6 +229,33 @@ namespace FamilyPortrait.Combat
                     Swipe(frame, t, size, alpha, Ivory, 1);
                     break;
             }
+        }
+
+        private void DrawImportedBolt(Matrix4x4 frame, LightningStrike bolt, float t, float length, float fade)
+        {
+            foreach (LightningBranch branch in bolt.Branches)
+            {
+                Color hue = branch.Depth == 0 ? new Color(.57f, .86f, 1f) : Copper;
+                float width = (.072f - .05f * t) * branch.Width;
+                for (int i = 1; i < branch.Points.Count; i++)
+                {
+                    Vector3 a = BoltPoint(branch.Points[i - 1], length, t);
+                    Vector3 b = BoltPoint(branch.Points[i], length, t);
+                    Ribbon(frame, a, b, width * 2.45f, width * 2f, Ink(hue, .45f * fade),
+                        Ink(hue, .43f * fade), Vector3.up);
+                    Ribbon(frame, a + Vector3.up * .016f, b + Vector3.up * .016f, width * .71f, width * .62f,
+                        Ink(new Color(.83f, .97f, 1f), .99f * fade), Ink(hue, .88f * fade), Vector3.right);
+                }
+            }
+        }
+
+        private static Vector3 BoltPoint(Vector3 point, float length, float t)
+        {
+            float u = Mathf.Clamp01(point.z);
+            float arch = Mathf.Sin(u * Mathf.PI);
+            return new Vector3(Mathf.Clamp(point.x * 2.25f, -.34f, .34f) * arch,
+                (.16f + .27f * (1f - t)) * arch + Mathf.Clamp(point.y * 1.65f, -.08f, .16f) * arch,
+                length * u);
         }
 
         private void PackLayer(Matrix4x4 frame, EnemyAttackFx kind, float t, float size, float fade,
