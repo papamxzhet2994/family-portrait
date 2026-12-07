@@ -7,7 +7,7 @@ namespace FamilyPortrait.Combat
     internal enum EnemyAttackFx
     {
         WhisperRush, WatcherShot, ToyLanding, CrawlerClaw, MockeryVolley, TantrumRush, TantrumFrenzy,
-        BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase
+        BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase, ResonanceLink
     }
 
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
@@ -44,7 +44,8 @@ namespace FamilyPortrait.Combat
 
         internal void Play(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size)
         {
-            Vector3 direction = Vector3.ProjectOnPlane(forward, Vector3.up);
+            Vector3 direction = kind == EnemyAttackFx.ResonanceLink ? forward :
+                Vector3.ProjectOnPlane(forward, Vector3.up);
             if (direction.sqrMagnitude < .0001f)
                 direction = Vector3.forward;
 
@@ -73,6 +74,7 @@ namespace FamilyPortrait.Combat
                     EnemyAttackFx.ToyLanding => .62f,
                     EnemyAttackFx.TantrumFrenzy => .57f,
                     EnemyAttackFx.BossBite => .34f,
+                    EnemyAttackFx.ResonanceLink => .21f,
                     EnemyAttackFx.BossLaugh or EnemyAttackFx.MockeryVolley => .37f,
                     _ => .31f
                 },
@@ -131,6 +133,9 @@ namespace FamilyPortrait.Combat
             float variation = burst.Variation;
             switch (burst.Kind)
             {
+                case EnemyAttackFx.ResonanceLink:
+                    ResonanceTrace(frame, t, size, alpha);
+                    break;
                 case EnemyAttackFx.ToyLanding:
                     FloorImpact(frame, t, size, alpha, variation, Ceramic, Rose, 11, burst.Reduced);
                     break;
@@ -170,6 +175,23 @@ namespace FamilyPortrait.Combat
                 default:
                     Swipe(frame, t, size, alpha, Ivory, 1);
                     break;
+            }
+        }
+
+        private void ResonanceTrace(Matrix4x4 frame, float t, float length, float alpha)
+        {
+            // A short amber vibration line, not a lingering lightning projectile.
+            Color shade = Ink(Soot, .62f * alpha);
+            Color mark = Ink(new Color(.96f, .77f, .39f), .83f * alpha);
+            Vector3 previous = frame.MultiplyPoint3x4(Vector3.zero);
+            for (int i = 1; i <= 8; i++)
+            {
+                float u = i / 8f;
+                float side = Mathf.Sin(u * Mathf.PI * 4f) * .09f * (1f - t);
+                Vector3 end = frame.MultiplyPoint3x4(new Vector3(side, 0f, length * u));
+                inkMesh.Line(previous, end, .105f, shade, Brush.Ink);
+                inkMesh.Line(previous, end, .038f, mark);
+                previous = end;
             }
         }
 

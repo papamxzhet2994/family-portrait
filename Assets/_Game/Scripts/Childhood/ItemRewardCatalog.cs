@@ -19,6 +19,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private CatalogPickup sisterGift;
         [SerializeField] private CatalogPickup lastCookie;
         [SerializeField] private CatalogPickup octaver;
+        [SerializeField] private CatalogPickup resonance;
 
         [Serializable]
         private struct MixedEntry
@@ -41,6 +42,7 @@ namespace FamilyPortrait.Childhood
             yield return sisterGift;
             yield return lastCookie;
             yield return octaver;
+            yield return resonance;
         }
 
         public Sprite SisterGiftIcon => sisterGift != null ? sisterGift.Icon : null;
@@ -78,7 +80,7 @@ namespace FamilyPortrait.Childhood
             foreach (var item in Entries())
             {
                 uint roll = Hash(unchecked((uint)seed + ++index * 0x9E3779B9u));
-                if (item == null || item == octaver || item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
+                if (item == null || item == octaver || item == resonance || item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
                     hero?.OwnsItem(item.ItemId) == true || chosen != null && roll <= best)
                     continue;
                 best = roll;
@@ -118,7 +120,8 @@ namespace FamilyPortrait.Childhood
             foreach (var candidate in Entries())
             {
                 uint roll = Hash(unchecked((uint)seed ^ (++index * 0xF53C6D13u)));
-                if (candidate == null || candidate == octaver || candidate.ItemId == treasure?.ItemId ||
+                if (candidate == null || candidate == octaver || candidate == resonance ||
+                    candidate.ItemId == treasure?.ItemId ||
                     candidate.ItemId == battle?.ItemId || candidate.ItemId == trial?.ItemId ||
                     candidate.ItemId == bargain?.ItemId || hero.OwnsItem(candidate.ItemId))
                     continue;
@@ -140,26 +143,26 @@ namespace FamilyPortrait.Childhood
 
         private bool TryMixed(int seed, out CatalogPickup first, out CatalogPickup second)
         {
-            bool extendedPool = ((uint)seed & 32u) != 0;
-            MixedEntry a = Roll(Hash((uint)seed ^ 0x9E3779B9u), default, extendedPool);
-            MixedEntry b = a.pickup != null ? Roll(Hash((uint)seed ^ 0x243F6A88u), a, extendedPool) : default;
+            uint rules = (uint)seed;
+            MixedEntry a = Roll(Hash(rules ^ 0x9E3779B9u), default, rules);
+            MixedEntry b = a.pickup != null ? Roll(Hash(rules ^ 0x243F6A88u), a, rules) : default;
             first = a.pickup;
             second = b.pickup;
             return first != null && second != null;
         }
 
-        private MixedEntry Roll(uint hash, MixedEntry excluded, bool extendedPool)
+        private MixedEntry Roll(uint hash, MixedEntry excluded, uint rules)
         {
             int total = 0;
             foreach (MixedEntry entry in mixedPool)
-                if (Eligible(entry, excluded, extendedPool))
+                if (Eligible(entry, excluded, rules))
                     total += Mathf.Clamp(entry.weight, 0, 100);
             if (total <= 0)
                 return default;
             int roll = (int)(hash % (uint)total);
             foreach (MixedEntry entry in mixedPool)
             {
-                if (!Eligible(entry, excluded, extendedPool))
+                if (!Eligible(entry, excluded, rules))
                     continue;
                 roll -= Mathf.Clamp(entry.weight, 0, 100);
                 if (roll < 0)
@@ -168,8 +171,10 @@ namespace FamilyPortrait.Childhood
             return default;
         }
 
-        private bool Eligible(MixedEntry entry, MixedEntry excluded, bool extendedPool) =>
-            entry.pickup != null && (extendedPool || entry.pickup != octaver) && entry.weight > 0 && (excluded.pickup == null ||
+        private bool Eligible(MixedEntry entry, MixedEntry excluded, uint rules) =>
+            entry.pickup != null && entry.weight > 0 &&
+            ((rules & 32u) != 0 || entry.pickup != octaver) &&
+            ((rules & 64u) != 0 || entry.pickup != resonance) && (excluded.pickup == null ||
                 entry.group != excluded.group && !string.Equals(entry.pickup.ItemId, excluded.pickup.ItemId,
                     StringComparison.Ordinal));
 

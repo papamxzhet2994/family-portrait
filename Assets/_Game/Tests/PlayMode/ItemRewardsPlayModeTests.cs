@@ -58,6 +58,10 @@ namespace FamilyPortrait.Tests
         public IEnumerator ExtendedMixedSeedAwardsOctaverInOrdinaryCombat() =>
             PlayRewardRoute(56, "chorus", "octaver");
 
+        [UnityTest]
+        public IEnumerator ResonanceAndFeedbackAreOfferedThroughTheOrdinaryRoute() =>
+            PlayRewardRoute(94, "feedback", "resonance");
+
         private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
         {
 #if UNITY_EDITOR
@@ -144,7 +148,7 @@ namespace FamilyPortrait.Tests
             var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
             Assert.That(catalog,Is.Not.Null);
             var variants = new System.Collections.Generic.HashSet<string>();
-            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver" };
+            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver", "resonance" };
             for(int seed=0;seed<512;seed++)
             {
                 if((seed&16)==0)
@@ -158,14 +162,17 @@ namespace FamilyPortrait.Tests
                 int a=Array.IndexOf(ids,firstId), b=Array.IndexOf(ids,secondId);
                 Assert.That(a,Is.GreaterThanOrEqualTo(0));
                 Assert.That(b,Is.GreaterThanOrEqualTo(0));
-                int Group(int index) => ids[index] == "octaver" ? 2 : index / 2;
+                int Group(int index) => ids[index] switch { "octaver" => 2, "resonance" => 3, _ => index / 2 };
                 Assert.That(Group(a),Is.Not.EqualTo(Group(b)));
                 if ((seed & 32) == 0)
                     Assert.That(firstId == "octaver" || secondId == "octaver", Is.False);
+                if ((seed & 64) == 0)
+                    Assert.That(firstId == "resonance" || secondId == "resonance", Is.False);
                 variants.Add(firstId+"/"+secondId);
             }
             Assert.That(variants.Count,Is.GreaterThanOrEqualTo(38));
             Assert.That(variants.Any(pair => pair.Contains("octaver")), Is.True);
+            Assert.That(variants.Any(pair => pair.Contains("resonance")), Is.True);
         }
 
         [UnityTest]
