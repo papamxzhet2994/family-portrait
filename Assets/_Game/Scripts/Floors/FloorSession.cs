@@ -22,6 +22,7 @@ namespace FamilyPortrait.Floors
             public RunPickup Reward, Bonus;
             public CurseMirror Mirror;
             public QuietRoomProp QuietProp;
+            public ChildhoodTelephone Telephone;
             public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
@@ -107,6 +108,23 @@ namespace FamilyPortrait.Floors
 
         internal string NearbyQuietAction => Current != null ?
             instances[Current.Id]?.QuietProp?.NearbyAction(run.Player) : null;
+
+        internal bool CanAnswerTelephone
+        {
+            get
+            {
+                if (Current?.Kind != RoomKind.Sonya || instances[Current.Id] is not RoomInstance room ||
+                    room.State == Visit.Active || room.Telephone?.IsNearby(run.Player) != true)
+                    return false;
+
+                return NearbyQuietAction == null ||
+                    room.Telephone.DistanceSquared(motor.transform.position) <
+                    room.QuietProp.DistanceSquared(motor.transform.position);
+            }
+        }
+
+        internal bool TryAnswerTelephone() =>
+            CanAnswerTelephone && instances[Current.Id].Telephone.Answer(run.Player);
 
         internal bool TryUseQuietProp(out string title, out string body)
         {
@@ -350,7 +368,7 @@ namespace FamilyPortrait.Floors
             var environment = Instantiate(room.Template.Environment, root.transform);
             var dressing = environment.GetComponentInChildren<RoomDressing>(true);
             if (dressing != null)
-                dressing.Apply(room.ContentSeed);
+                dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName : null);
             result.Televisions = environment.GetComponentsInChildren<ChildhoodTelevision>(true);
             var activeDoors = new List<RoomDoor>(4);
             foreach (RoomOpening opening in environment.GetComponentsInChildren<RoomOpening>(true))
@@ -491,13 +509,17 @@ namespace FamilyPortrait.Floors
                 RoomKind.Abandoned => "HardshellSuitcase",
                 _ => null
             };
-            if (propName != null)
-                foreach (var candidate in environment.GetComponentsInChildren<Transform>(true))
-                    if (candidate.name == propName && EnabledUntil(candidate, environment.transform))
-                    {
-                        result.QuietProp = new QuietRoomProp(room.Kind, candidate);
-                        break;
-                    }
+            if (propName == null)
+                return;
+
+            foreach (var candidate in environment.GetComponentsInChildren<Transform>(true))
+            {
+                if (candidate.name == propName && result.QuietProp == null && EnabledUntil(candidate, environment.transform))
+                    result.QuietProp = new QuietRoomProp(room.Kind, candidate);
+                if (room.Kind == RoomKind.Sonya && candidate.name == ChildhoodTelephone.PropName &&
+                    result.Telephone == null && EnabledUntil(candidate, environment.transform))
+                    result.Telephone = new ChildhoodTelephone(candidate);
+            }
         }
 
         private static bool EnabledUntil(Transform node, Transform root)

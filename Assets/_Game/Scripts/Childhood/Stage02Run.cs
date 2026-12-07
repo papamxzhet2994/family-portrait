@@ -57,6 +57,7 @@ namespace FamilyPortrait.Childhood
             ? Floor?.NearbyTelevision(player.transform.position) : null;
         internal string NearbyPropAction => !started || leaving || Paused || Dead || floorExitAt > 0f
             ? string.Empty : Floor?.CanStartChallenge == true ? "Начать: две волны" :
+                Floor?.CanAnswerTelephone == true ? "Снять трубку" :
                 Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? NearbyTelevision?.ActionLabel ?? string.Empty;
 
         public void Begin()
@@ -237,6 +238,14 @@ namespace FamilyPortrait.Childhood
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 Stage02Audio.Active?.PlayUi();
+                return;
+            }
+            if (Floor?.TryAnswerTelephone() == true)
+            {
+                ProfileProgress.FoundMemory(ChildhoodTelephone.MemoryId);
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
+                hud.Announce(ChildhoodTelephone.Title, ChildhoodTelephone.Line, 3.8f);
                 return;
             }
             if (Floor != null && Floor.TryUseQuietProp(out string foundTitle, out string foundBody))

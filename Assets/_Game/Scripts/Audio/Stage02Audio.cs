@@ -57,6 +57,7 @@ namespace FamilyPortrait.Audio
         private AudioLowPassFilter throatLowPass;
         private bool screamPhrase, screamOverloaded;
         private double lastScreamPulse, screamUntil, nextSpeakerCue;
+        private AudioClip telephoneLine;
         private AudioSource[] voices;
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
@@ -338,6 +339,13 @@ namespace FamilyPortrait.Audio
                 return;
             nextSpeakerCue = now + .16d;
             Play(speakerBurst, position, .54f, .97f, 1.035f);
+        }
+
+        internal void PlayTelephone(Vector3 position)
+        {
+            if (telephoneLine == null)
+                telephoneLine = Resources.Load<AudioClip>("ChildhoodTelephone");
+            Play(telephoneLine, position, .72f, 1f, 1f);
         }
 
         internal void PlayPropCue(AudioClip clip, Vector3 position) => Play(clip, position, .52f, 1f, 1f);

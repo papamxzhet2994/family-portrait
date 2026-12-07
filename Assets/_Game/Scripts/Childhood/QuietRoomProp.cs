@@ -17,6 +17,8 @@ namespace FamilyPortrait.Childhood
         }
 
         internal bool CheckpointUsed => used;
+        internal float DistanceSquared(Vector3 position) => anchor == null ? float.PositiveInfinity :
+            Vector3.ProjectOnPlane(anchor.position - position, Vector3.up).sqrMagnitude;
         internal void RestoreCheckpointUsed() => used = true;
 
         internal string NearbyAction(PlayerCombat player)

@@ -22,7 +22,7 @@ namespace FamilyPortrait.Environment
 
         public float Fill => fill;
 
-        public void Apply(int contentSeed)
+        public void Apply(int contentSeed, string fixedPropName = null)
         {
             // Each slot has a separate stream. An extra slot cannot change its neighbors.
             foreach (Slot slot in slots)
@@ -43,6 +43,13 @@ namespace FamilyPortrait.Environment
                 state = unchecked(state * 0x7FEB352Du);
                 state ^= state >> 15;
                 int choice = (int)(state % (uint)slot.choices.Length);
+                if (fixedPropName != null)
+                {
+                    int fixedChoice = Array.FindIndex(slot.choices,
+                        candidate => candidate != null && candidate.name == fixedPropName);
+                    if (fixedChoice >= 0)
+                        choice = fixedChoice;
+                }
                 for (int i = 0; i < slot.choices.Length; i++)
                     slot.choices[i].SetActive(i == choice);
             }

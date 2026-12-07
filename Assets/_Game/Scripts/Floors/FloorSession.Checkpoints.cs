@@ -17,6 +17,7 @@ namespace FamilyPortrait.Floors
         private const string CheckpointFloorId = "childhood-i";
         private const string RewardPrimary = "primary", RewardBonus = "bonus", RewardBoss = "boss";
         private const string MirrorAction = "mirror", QuietAction = "quiet-prop", TelevisionActionPrefix = "tv.";
+        private const string TelephoneAction = "telephone";
         private RunSnapshot pendingCheckpoint;
         private string checkpointSignature;
         private string bossTemplateForCheckpoint;
@@ -99,6 +100,7 @@ namespace FamilyPortrait.Floors
                 var actions = new List<RoomActionSnapshot>();
                 AddAction(actions, MirrorAction, RoomActionFlags.CostPaid, instance.Mirror?.Paid == true);
                 AddAction(actions, QuietAction, RoomActionFlags.Consumed, instance.QuietProp?.CheckpointUsed == true);
+                AddAction(actions, TelephoneAction, RoomActionFlags.Consumed, instance.Telephone?.CheckpointUsed == true);
                 foreach (ChildhoodTelevision television in instance.Televisions)
                     if (television != null && television.IsOn)
                         AddAction(actions, TelevisionActionPrefix + StableNodeId(instance, television),
@@ -221,6 +223,7 @@ namespace FamilyPortrait.Floors
             {
                 if (action.actionId == MirrorAction && entry.Mirror != null && action.flags == RoomActionFlags.CostPaid ||
                     action.actionId == QuietAction && entry.QuietProp != null && action.flags == RoomActionFlags.Consumed ||
+                    action.actionId == TelephoneAction && entry.Telephone != null && action.flags == RoomActionFlags.Consumed ||
                     action.flags == RoomActionFlags.SwitchOn && entry.Televisions.Any(tv =>
                         tv != null && TelevisionActionPrefix + StableNodeId(entry, tv) == action.actionId))
                     continue;
@@ -274,6 +277,8 @@ namespace FamilyPortrait.Floors
                     entry.Mirror.RestoreCheckpointPaid();
                 else if (action.actionId == QuietAction)
                     entry.QuietProp.RestoreCheckpointUsed();
+                else if (action.actionId == TelephoneAction)
+                    entry.Telephone.RestoreCheckpointUsed();
                 else
                     foreach (var tv in entry.Televisions)
                         if (tv != null && TelevisionActionPrefix + StableNodeId(entry, tv) == action.actionId)
