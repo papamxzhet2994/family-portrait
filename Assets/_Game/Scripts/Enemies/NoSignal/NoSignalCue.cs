@@ -5,6 +5,7 @@ using UnityEngine.Rendering;
 
 namespace FamilyPortrait.Enemies
 {
+    internal enum CableCueStage { Single, BothWarn, EchoWarn, EchoStrike, FirstStrike }
     [DisallowMultipleComponent, RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class NoSignalCue : MonoBehaviour
     {
@@ -43,7 +44,8 @@ namespace FamilyPortrait.Enemies
         }
 
         internal void Draw(NoSignalAttack mode, Rect area, Vector2 origin, Vector2 cableEnd,
-            float floor, float progress, bool conducting, bool flipped, float cableWidth, int channel)
+            float floor, float progress, bool conducting, bool flipped, float cableWidth, int channel,
+            Vector2 echoEnd = default, CableCueStage echoStage = CableCueStage.Single)
         {
             if (mesh == null)
                 return;
@@ -74,38 +76,70 @@ namespace FamilyPortrait.Enemies
             }
             else
             {
-                Vector2 heading = (cableEnd - origin).normalized;
-                Vector2 side = new Vector2(-heading.y, heading.x) * cableWidth;
-                Quad(origin - side, origin + side, cableEnd + side, cableEnd - side, fill);
-                // The damage test uses distance to a segment, so its ends are round.
-                CableCap(origin, -heading, cableWidth, ink, fill);
-                CableCap(cableEnd, heading, cableWidth, ink, fill);
-                Line(origin - side, cableEnd - side, .044f, ink);
-                Line(origin + side, cableEnd + side, .044f, ink);
-                if (conducting)
+                if (echoStage is CableCueStage.Single or CableCueStage.BothWarn or CableCueStage.FirstStrike)
+                    Cable(origin, cableEnd, cableWidth, ink, fill, conducting);
+                if (echoStage is CableCueStage.BothWarn or CableCueStage.EchoWarn or CableCueStage.FirstStrike)
                 {
-                    float length = Vector2.Distance(origin, cableEnd);
-                    Vector2 previous = origin;
-                    for (int i = 1; i <= 14; i++)
-                    {
-                        float u = i / 14f;
-                        Vector2 next = origin + heading * length * u + side * (.48f * Mathf.Sin(u * 30f)) *
-                            Mathf.Sin(Mathf.PI * u);
-                        Line(previous, next, .14f * (1f - .6f * u), ink);
-                        previous = next;
-                    }
+                    Color echo = new(.76f, .82f, 1f, ink.a * (echoStage == CableCueStage.BothWarn ? .75f : 1f));
+                    CableDashed(origin, echoEnd, cableWidth, echo);
                 }
-                else
+                else if (echoStage == CableCueStage.EchoStrike)
                 {
-                    for (int i = 1; i < 9; i++)
-                    {
-                        float u = i / 9f;
-                        Vector2 start = Vector2.Lerp(origin, cableEnd, u);
-                        Line(start, start + side * ((i & 1) == 0 ? 1f : -1f) + heading * .29f, .044f, ink);
-                    }
+                    Color echo = new(.77f, .87f, 1f, ink.a);
+                    Cable(origin, echoEnd, cableWidth, echo, new Color(echo.r, echo.g, echo.b, echo.a * .29f), true);
                 }
             }
             CommitGeometry();
+        }
+
+        private void CableDashed(Vector2 origin, Vector2 end, float width, Color ink)
+        {
+            Vector2 heading = (end - origin).normalized;
+            Vector2 side = new Vector2(-heading.y, heading.x) * width;
+            float length = Vector2.Distance(origin, end);
+            for (float distance = 0f; distance < length; distance += .54f)
+            {
+                Vector2 from = origin + heading * distance, to = origin + heading * Mathf.Min(length, distance + .27f);
+                Line(from - side, to - side, .044f, ink);
+                Line(from + side, to + side, .044f, ink);
+            }
+            Color none = new(0f, 0f, 0f, 0f);
+            CableCap(end, heading, width, ink, none);
+        }
+
+        private void Cable(Vector2 origin, Vector2 end, float width, Color ink, Color fill, bool conducting)
+        {
+            Vector2 span = end - origin;
+            float length = span.magnitude;
+            if (length <= .01f)
+                return;
+            Vector2 heading = span / length;
+            Vector2 side = new Vector2(-heading.y, heading.x) * width;
+            Quad(origin - side, origin + side, end + side, end - side, fill);
+            CableCap(origin, -heading, width, ink, fill);
+            CableCap(end, heading, width, ink, fill);
+            Line(origin - side, end - side, .044f, ink);
+            Line(origin + side, end + side, .044f, ink);
+            if (conducting)
+            {
+                Vector2 previous = origin;
+                for (int i = 1; i <= 14; i++)
+                {
+                    float u = i / 14f;
+                    Vector2 next = origin + span * u + side * (.48f * Mathf.Sin(u * 30f)) * Mathf.Sin(Mathf.PI * u);
+                    Line(previous, next, .14f * (1f - .6f * u), ink);
+                    previous = next;
+                }
+            }
+            else
+            {
+                for (int i = 1; i < 9; i++)
+                {
+                    float u = i / 9f;
+                    Vector2 start = Vector2.Lerp(origin, end, u);
+                    Line(start, start + side * ((i & 1) == 0 ? 1f : -1f) + heading * .29f, .044f, ink);
+                }
+            }
         }
 
         internal void DrawBroadcast(Rect area, Vector2 origin, Vector2 facing, float floor, float progress,
@@ -157,6 +191,108 @@ namespace FamilyPortrait.Enemies
                 Line(arrow - ray * .16f - cross * .11f, arrow, .045f, ink);
                 Line(arrow, arrow - ray * .16f + cross * .11f, .045f, ink);
             }
+        }
+
+        internal void DrawRaster(Rect area, Rect safe, float floor, float progress, bool active, bool reverse, int pass)
+        {
+            if (mesh == null)
+                return;
+            ResetGeometry(floor);
+            bool reduced = AudioPreferences.ReducedFlashes;
+            float gain = reduced ? .71f : .91f;
+            float t = Mathf.Clamp01(progress);
+            Color gap = new(.71f, 1f, .86f, gain);
+            Color gapWash = new(.28f, .82f, .62f, reduced ? .047f : .08f);
+            Quad(safe.min, new Vector2(safe.xMax, safe.yMin), safe.max,
+                new Vector2(safe.xMin, safe.yMax), gapWash);
+
+            // The open corridor is bracketed and marked with inward chevrons, not colour alone.
+            foreach (int side in RasterSides)
+            {
+                float x = side < 0 ? safe.xMin : safe.xMax;
+                float inward = -side * .34f;
+                Line(new Vector2(x, area.yMin), new Vector2(x, area.yMax), .047f, gap);
+                for (int i = 1; i < 7; i++)
+                {
+                    float z = Mathf.Lerp(area.yMin, area.yMax, i / 7f);
+                    Vector2 tip = new(x + inward, z);
+                    Line(new Vector2(x + inward * .37f, z - .19f), tip, .07f, gap);
+                    Line(tip, new Vector2(x + inward * .37f, z + .19f), .07f, gap);
+                }
+            }
+
+            Color head = Color.Lerp(new Color(.37f, .83f, 1f, gain),
+                new Color(.93f, .64f, 1f, gain), pass / 2f);
+            float start = reverse ? area.yMax - .11f : area.yMin + .11f;
+            if (safe.xMin > area.xMin + .01f)
+                RasterSide(area, area.xMin, safe.xMin, start, t, active, reverse, head, reduced);
+            if (safe.xMax < area.xMax - .01f)
+                RasterSide(area, safe.xMax, area.xMax, start, t, active, reverse, head, reduced);
+            CommitGeometry();
+        }
+
+        private static readonly int[] RasterSides = { -1, 1 };
+
+        private void RasterSide(Rect area, float left, float right, float start, float t, bool active,
+            bool reverse, Color head, bool reduced)
+        {
+            float direction = reverse ? -1f : 1f;
+            if (!active)
+            {
+                // Dim scan lines give direction long before the first damaging strip enters the room.
+                Color guide = new(head.r, head.g, head.b, head.a * .27f);
+                for (int i = 0; i < 5; i++)
+                {
+                    float z = Mathf.Clamp(start + direction * (i * .49f + .44f * t), area.yMin, area.yMax);
+                    Line(new Vector2(left, z), new Vector2(right, z), .035f, guide);
+                }
+                Line(new Vector2(left, start), new Vector2(right, start), .109f, head);
+                float mid = (left + right) * .5f;
+                Vector2 tip = new(mid, start + direction * 1.48f);
+                Line(new Vector2(mid - .41f, start + direction * 1.05f), tip, .087f, head);
+                Line(tip, new Vector2(mid + .41f, start + direction * 1.05f), .087f, head);
+                return;
+            }
+
+            Rect band = NoSignalPattern.RasterBand(area, reverse, t, t);
+            if (band.height <= .001f)
+                return;
+            float edge = reverse ? band.yMin : band.yMax;
+            float trail = reverse ? band.yMax : band.yMin;
+            Color fill = new(head.r, head.g, head.b, head.a * (reduced ? .18f : .26f));
+            Quad(new Vector2(left, trail), new Vector2(right, trail),
+                new Vector2(right, edge), new Vector2(left, edge), fill);
+            for (int i = 0; i < 5; i++)
+            {
+                float z = Mathf.Lerp(edge, trail, i / 5f);
+                Color line = new(head.r, head.g, head.b, head.a * (1f - i * .15f));
+                Line(new Vector2(left, z), new Vector2(right, z), i == 0 ? .12f : .042f, line);
+            }
+
+            // Offset coloured pixels rise along the live scan, not inside the safe corridor.
+            int pixels = reduced ? 4 : 9;
+            float width = right - left;
+            Color muted = new(head.r, head.g, head.b, head.a * .28f);
+            for (int i = 0; i < pixels; i++)
+            {
+                float u = (i + .5f) / pixels;
+                float half = Mathf.Min(width * .29f / pixels, .29f + (i % 3) * .07f);
+                float px = Mathf.Lerp(left, right, u);
+                float z = Mathf.Lerp(edge, trail, .16f + .17f * (i % 3));
+                float lift = (.23f + .21f * (i % 4)) * (reduced ? .48f : 1f);
+                RaisedBar(px, z, half, lift, muted);
+            }
+        }
+
+        private void RaisedBar(float x, float z, float halfWidth, float lift, Color ink)
+        {
+            int i = vertices.Count;
+            Point(new Vector2(x - halfWidth, z), ink, lift);
+            Point(new Vector2(x + halfWidth, z), ink, lift);
+            Point(new Vector2(x + halfWidth, z), ink, lift + .083f);
+            Point(new Vector2(x - halfWidth, z), ink, lift + .083f);
+            indices.Add(i); indices.Add(i + 1); indices.Add(i + 2);
+            indices.Add(i); indices.Add(i + 2); indices.Add(i + 3);
         }
 
         internal void DrawRecovery(Vector2 center, float floor, float elapsed)
@@ -238,9 +374,9 @@ namespace FamilyPortrait.Enemies
             indices.Add(i); indices.Add(i + 1); indices.Add(i + 2);
         }
 
-        private void Point(Vector2 point, Color tint)
+        private void Point(Vector2 point, Color tint, float elevation = 0f)
         {
-            vertices.Add(transform.InverseTransformPoint(new Vector3(point.x, height, point.y)));
+            vertices.Add(transform.InverseTransformPoint(new Vector3(point.x, height + elevation, point.y)));
             colors.Add(tint);
         }
 

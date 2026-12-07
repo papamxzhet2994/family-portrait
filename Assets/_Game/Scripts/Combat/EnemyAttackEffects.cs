@@ -7,7 +7,8 @@ namespace FamilyPortrait.Combat
     internal enum EnemyAttackFx
     {
         WhisperRush, WatcherShot, ToyLanding, CrawlerClaw, MockeryVolley, TantrumRush, TantrumFrenzy,
-        BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase, ResonanceLink, SpeakerBurst
+        BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase, ResonanceLink, SpeakerBurst,
+        CuddlesHug, CuddlesLanding, CuddlesStomp, CuddlesOuterStomp, SignalStatic, SignalBroadcast, SignalCable, SignalSwitch
     }
 
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
@@ -69,7 +70,9 @@ namespace FamilyPortrait.Combat
                 Size = Mathf.Max(.12f, size),
                 Duration = kind switch
                 {
-                    EnemyAttackFx.BossSlam => .65f,
+                    EnemyAttackFx.BossSlam or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.CuddlesOuterStomp or EnemyAttackFx.SignalStatic => .65f,
+                    EnemyAttackFx.CuddlesLanding or EnemyAttackFx.SignalSwitch => .68f,
+                    EnemyAttackFx.SignalCable => .38f,
                     EnemyAttackFx.BossPhase => .72f,
                     EnemyAttackFx.ToyLanding => .62f,
                     EnemyAttackFx.TantrumFrenzy => .57f,
@@ -132,8 +135,30 @@ namespace FamilyPortrait.Combat
             float alpha = (1f - t) * (burst.Reduced ? .53f : 1f);
             float size = burst.Size;
             float variation = burst.Variation;
+            PackLayer(frame, burst.Kind, t, size, alpha, variation, burst.Reduced);
             switch (burst.Kind)
             {
+                case EnemyAttackFx.SignalStatic:
+                case EnemyAttackFx.SignalSwitch:
+                    ScuffedRing(frame, size * Mathf.Lerp(.25f, .85f, t), .068f, variation, Ink(Jade, .65f * alpha));
+                    break;
+                case EnemyAttackFx.SignalBroadcast:
+                    Muzzle(frame, t, size, alpha, variation, new Color(.56f, .83f, 1f), Jade, 2);
+                    break;
+                case EnemyAttackFx.SignalCable:
+                    break; // Atlas strips follow the exact world-space cable segment.
+                case EnemyAttackFx.CuddlesOuterStomp:
+                    ScuffedRing(frame, size * Mathf.Lerp(.90f, 1f, t), .112f, variation, Ink(Copper, .71f * alpha));
+                    break;
+                case EnemyAttackFx.CuddlesHug:
+                    Swipe(frame, t, size, alpha, Ceramic, 2);
+                    break;
+                case EnemyAttackFx.CuddlesLanding:
+                    FloorImpact(frame, t, size, alpha, variation, Ceramic, Ash, 13, burst.Reduced);
+                    break;
+                case EnemyAttackFx.CuddlesStomp:
+                    FloorImpact(frame, t, size, alpha, variation, Ceramic, Copper, 16, burst.Reduced);
+                    break;
                 case EnemyAttackFx.SpeakerBurst:
                     SpeakerRing(frame, t, size, alpha, variation);
                     break;
@@ -179,6 +204,89 @@ namespace FamilyPortrait.Combat
                 default:
                     Swipe(frame, t, size, alpha, Ivory, 1);
                     break;
+            }
+        }
+
+        private void PackLayer(Matrix4x4 frame, EnemyAttackFx kind, float t, float size, float fade,
+            float seed, bool reduced)
+        {
+            switch (kind)
+            {
+                case EnemyAttackFx.ResonanceLink:
+                case EnemyAttackFx.SpeakerBurst:
+                    return; // These are player item effects, not hostile attacks.
+                case EnemyAttackFx.CuddlesOuterStomp:
+                {
+                    int count = reduced ? 5 : 10;
+                    float radius = size * Mathf.Lerp(.78f, .98f, t);
+                    for (int i = 0; i < count; i++)
+                    {
+                        Vector3 ray = Ray(seed + i * (2f * Mathf.PI / count));
+                        Vector3 across = Vector3.Cross(Vector3.up, ray);
+                        Stamp(frame, ray * radius + Vector3.up * (.09f + .27f * Mathf.Sin(Mathf.PI * t)),
+                            across * .28f, ArchUp * .34f, Ink(Ceramic, .78f * fade), Brush.PackSpark);
+                    }
+                    return;
+                }
+                case EnemyAttackFx.SignalCable:
+                {
+                    int count = Mathf.Clamp(Mathf.CeilToInt(size / 1.15f), 1, 8);
+                    for (int i = 0; i < count; i++)
+                    {
+                        float center = size * (i + .5f) / count;
+                        Stamp(frame, Vector3.forward * center + Vector3.up * .03f,
+                            Vector3.forward * (size * .5f / count), Vector3.right * ((i & 1) == 0 ? .43f : -.43f),
+                            Ink(Copper, .91f * fade), Brush.PackTrace);
+                    }
+                    return;
+                }
+                case EnemyAttackFx.WhisperRush:
+                case EnemyAttackFx.CrawlerClaw:
+                case EnemyAttackFx.TantrumRush:
+                case EnemyAttackFx.BossBite:
+                case EnemyAttackFx.CuddlesHug:
+                {
+                    Color edge = kind is EnemyAttackFx.BossBite or EnemyAttackFx.TantrumRush ? Copper : Ceramic;
+                    Stamp(frame, new Vector3(0f, .05f, size * (.30f + .46f * t)),
+                        Vector3.right * (size * (.48f + .25f * t)), Vector3.forward * (size * .65f),
+                        Ink(edge, .68f * fade), Brush.PackSlash);
+                    break;
+                }
+                case EnemyAttackFx.ToyLanding:
+                case EnemyAttackFx.TantrumFrenzy:
+                case EnemyAttackFx.BossSlam:
+                case EnemyAttackFx.BossPhase:
+                case EnemyAttackFx.CuddlesLanding:
+                case EnemyAttackFx.CuddlesStomp:
+                case EnemyAttackFx.SignalStatic:
+                case EnemyAttackFx.SignalSwitch:
+                {
+                    bool electrical = kind is EnemyAttackFx.SignalStatic or EnemyAttackFx.SignalSwitch;
+                    Color smoke = electrical ? new Color(.26f, .63f, .58f) : Ash;
+                    Color spark = electrical ? Jade : Ivory;
+                    int count = reduced ? 3 : 6;
+                    float travel = Mathf.Lerp(.22f, .92f, t) * size;
+                    for (int i = 0; i < count; i++)
+                    {
+                        Vector3 ray = Ray(seed + i * (2f * Mathf.PI / count));
+                        Vector3 across = Vector3.Cross(Vector3.up, ray);
+                        float spread = Mathf.Lerp(.26f, .59f, t) * size;
+                        Stamp(frame, ray * (travel * .7f) + Vector3.up * (.06f + .20f * t),
+                            across * spread, ArchUp * spread, Ink(smoke, .38f * fade), Brush.PackSmoke);
+                        Stamp(frame, ray * travel + Vector3.up * (.11f + Mathf.Sin(t * Mathf.PI) * .40f),
+                            across * (spread * .47f), ArchUp * (spread * .76f), Ink(spark, .85f * fade), Brush.PackSpark);
+                    }
+                    break;
+                }
+                default:
+                {
+                    Color light = kind is EnemyAttackFx.SignalBroadcast or EnemyAttackFx.WatcherShot ? Jade :
+                        kind is EnemyAttackFx.MockeryVolley or EnemyAttackFx.BossLaugh ? Violet : Copper;
+                    float reach = size * Mathf.Lerp(.50f, 1.08f, t);
+                    Stamp(frame, Vector3.forward * (size * (.23f + .33f * t)),
+                        Vector3.right * reach, ArchUp * (reach * .72f), Ink(light, .84f * fade), Brush.PackSpark);
+                    break;
+                }
             }
         }
 

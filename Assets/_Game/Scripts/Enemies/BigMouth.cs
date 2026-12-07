@@ -179,6 +179,8 @@ namespace FamilyPortrait.Enemies
                 case State.Recovery:
                     if (time >= limit)
                         FinishRecovery();
+                    else
+                        cue.ShowRecovery(transform.position, transform.forward, Mathf.Clamp01(time / limit), nextAttack.HasValue);
                     break;
                 case State.PhaseTransition:
                     if (time >= limit)
@@ -265,6 +267,7 @@ namespace FamilyPortrait.Enemies
 
         private void FinishRecovery()
         {
+            cue.Hide();
             if (TryPhaseTransition())
                 return;
             if (nextAttack is BigMouthAttack followUp &&
@@ -412,12 +415,17 @@ namespace FamilyPortrait.Enemies
                         Shot(0f, HostileShot.Spit, 4.75f, .23f, .29f);
                         if (Phase == 1)
                             SpitSides();
+                        emitted = Phase > 1 ? 1 : 2;
                     }
                     if (Phase > 1 && Crossed(before, .46f))
                     {
+                        cue.Hide();
+                        emitted = 2;
                         EmitAttackEffect(EnemyAttackFx.BossSpit, EffectMouth, .58f);
                         SpitSides();
                     }
+                    if (emitted == 1)
+                        cue.ShowPendingVolley(1, Mathf.InverseLerp(.15f, .46f, t));
                     break;
                 case BigMouthAttack.Bite:
                     bool snap = Crossed(before, .38f);
@@ -448,13 +456,18 @@ namespace FamilyPortrait.Enemies
                         EmitAttackEffect(EnemyAttackFx.BossLaugh, EffectMouth, .90f);
                         foreach (float angle in LaughAngles)
                             Shot(angle, HostileShot.Laughter, 4.55f, .21f);
+                        emitted = Phase == 3 ? 1 : 2;
                     }
                     if (Phase == 3 && Crossed(before, .53f))
                     {
+                        cue.Hide();
+                        emitted = 2;
                         EmitAttackEffect(EnemyAttackFx.BossLaugh, EffectMouth, .69f);
                         for (int i = 0; i < LaughAngles.Length - 1; ++i)
                             Shot((LaughAngles[i] + LaughAngles[i + 1]) * .5f, HostileShot.Laughter, 4.2f, .19f);
                     }
+                    if (emitted == 1)
+                        cue.ShowPendingVolley(1, Mathf.InverseLerp(.13f, .53f, t));
                     break;
                 case BigMouthAttack.Outburst:
                     while (emitted < slamWaves && time >= .22f + emitted * slamInterval)
@@ -470,7 +483,12 @@ namespace FamilyPortrait.Enemies
                         foreach (float angle in SlamAngles)
                             Shot(angle + emitted * 10f, HostileShot.Shockwave, 4.2f + .19f * emitted, .24f);
                         emitted++;
+                        if (emitted == slamWaves)
+                            cue.Hide();
                     }
+                    if (emitted > 0 && emitted < slamWaves)
+                        cue.ShowPendingVolley(emitted, Mathf.InverseLerp(
+                            .22f + (emitted - 1) * slamInterval, .22f + emitted * slamInterval, time));
                     break;
             }
         }

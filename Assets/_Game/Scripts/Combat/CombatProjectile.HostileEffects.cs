@@ -28,12 +28,16 @@ namespace FamilyPortrait.Combat
         private static readonly ShotInk Dust = new(new Color(.50f, .25f, .115f),
             new Color(1f, .53f, .20f), new Color(1f, .88f, .56f));
 
+        private static readonly ShotInk Crt = new(new Color(.115f, .23f, .47f),
+            new Color(.37f, .75f, .97f), new Color(.79f, 1f, .96f));
+
         private ShotInk FlightInk => hostileStyle switch
         {
             HostileShot.Spit => Bile,
             HostileShot.Laughter => Laugh,
             HostileShot.Shockwave => Dust,
             HostileShot.Mockery => Mockery,
+            HostileShot.Broadcast => Crt,
             _ => EyeGlass
         };
 
@@ -52,6 +56,9 @@ namespace FamilyPortrait.Combat
                 case HostileShot.Mockery:
                     LaughCrest(ink, light);
                     break;
+                case HostileShot.Broadcast:
+                    BroadcastRaster(ink, light);
+                    break;
                 case HostileShot.Shockwave:
                     GroundCrest(ink, light);
                     break;
@@ -61,6 +68,22 @@ namespace FamilyPortrait.Combat
                     Shard(new Vector3(0f, size * .62f, size * 1.48f), Vector3.forward,
                         size * 1.95f, size * .24f, Ink(ink.Edge, .78f * light));
                     break;
+            }
+        }
+
+        private void BroadcastRaster(ShotInk ink, float light)
+        {
+            Wake(1.48f, .94f, .30f, ink, light);
+            Vector3 face = Vector3.forward * (size * .72f);
+            float tilt = .14f * Mathf.Sin(phase * 11f);
+            for (int i = -2; i <= 2; i++)
+            {
+                float height = size * i * .31f;
+                Vector3 center = face + new Vector3(tilt * i * size, height, -Mathf.Abs(i) * size * .20f);
+                float width = size * (2.35f - Mathf.Abs(i) * .44f);
+                Shard(center, Vector3.right, width, size * .29f, Ink(ink.Shadow, .91f));
+                Shard(center + Vector3.forward * .026f, Vector3.right, width * .88f, size * .18f,
+                    Ink(i % 2 == 0 ? ink.Edge : ink.Core, .93f * light));
             }
         }
 

@@ -6,7 +6,7 @@ namespace FamilyPortrait.Combat
 {
     internal sealed class AttackEffectMesh
     {
-        internal enum Brush { Flat, Ink, Dust, Refraction }
+        internal enum Brush { Flat, Ink, Dust, Refraction, PackSmoke, PackSpark, PackSlash, PackTrace }
 
         private readonly List<Vector3> vertices;
         private readonly List<Color> colors;

@@ -220,7 +220,7 @@ namespace FamilyPortrait.Enemies
                     health.DamageEnabled = true;
                     PlayMotion("Slam", 1f, offset: .19f);
                     HurtInRing(0f, radius, locked, 3.8f);
-                    Impact(locked, .099f);
+                    Impact(locked, .099f, EnemyAttackFx.CuddlesLanding, radius * .59f);
                 }
             }
             else if (move == CuddlesAttack.Hug)
@@ -246,7 +246,7 @@ namespace FamilyPortrait.Enemies
                 if (!second && age >= .28f)
                 {
                     second = true;
-                    Impact(transform.position, .057f);
+                    Impact(transform.position, .057f, EnemyAttackFx.CuddlesHug, .83f);
                 }
             }
             else
@@ -255,14 +255,14 @@ namespace FamilyPortrait.Enemies
                 {
                     first = true;
                     HurtInRing(0f, radius, origin, 3.1f);
-                    Impact(origin, .075f);
+                    Impact(origin, .075f, EnemyAttackFx.CuddlesStomp, radius * .59f);
                 }
                 if (!second && age >= CuddlesTiming.StompOuterImpact)
                 {
                     second = true;
                     PlayMotion("Slam", 1f, offset: .19f);
                     HurtInRing(CuddlesTiming.StompInnerRadius, CuddlesTiming.StompOuterRadius, origin, 3.4f);
-                    Impact(origin, .061f);
+                    Impact(origin, .061f, EnemyAttackFx.CuddlesOuterStomp, CuddlesTiming.StompOuterRadius);
                 }
             }
 
@@ -275,8 +275,9 @@ namespace FamilyPortrait.Enemies
             Go(State.Rest, move == CuddlesAttack.Leap ? 1.37f : move == CuddlesAttack.Stomp ? 1.30f : 1.18f);
         }
 
-        private void Impact(Vector3 position, float magnitude)
+        private void Impact(Vector3 position, float magnitude, EnemyAttackFx effect, float size)
         {
+            shots?.Effects?.Play(effect, gameObject, position + Vector3.up * .075f, aim, size);
             CameraFeedback?.Shake(magnitude);
             Stage02Audio.Active?.PlayEnemyAttack(position, 2);
         }

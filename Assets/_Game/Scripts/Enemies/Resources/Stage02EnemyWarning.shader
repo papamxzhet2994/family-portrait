@@ -4,6 +4,7 @@ Shader "FamilyPortrait/Enemy Warning"
     {
         _PaperGrain ("Paper grain", Range(0, 0.7)) = 0.28
         _Refraction ("Pressure refraction", Range(0, 1.5)) = 1
+        _CombatMasks ("Combat masks (Kenney CC0)", 2D) = "black" {}
     }
 
     SubShader
@@ -21,6 +22,9 @@ Shader "FamilyPortrait/Enemy Warning"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
+
+            TEXTURE2D(_CombatMasks);
+            SAMPLER(sampler_CombatMasks);
 
             CBUFFER_START(UnityPerMaterial)
                 half _PaperGrain;
@@ -82,6 +86,15 @@ Shader "FamilyPortrait/Enemy Warning"
                     half body = saturate(1.05 - dot(offset, offset) * (1.08 + mottling * .48));
                     ink.a *= body * body * lerp(1.0 - _PaperGrain, 1.0, grain);
                     ink.rgb *= lerp(.69, 1.0, mottling);
+                    return ink;
+                }
+
+                if (mode > 3.5)
+                {
+                    float tile = clamp(round(mode) - 4.0, 0.0, 3.0);
+                    float2 atlasUV = float2((tile + uv.x) * .25, uv.y);
+                    half mask = SAMPLE_TEXTURE2D(_CombatMasks, sampler_CombatMasks, atlasUV).r;
+                    ink.a *= mask * lerp(.71, 1.0, grain);
                     return ink;
                 }
 

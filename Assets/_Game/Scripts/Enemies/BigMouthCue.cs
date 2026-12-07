@@ -139,15 +139,55 @@ namespace FamilyPortrait.Enemies
             }
         }
 
-        private void Lane(float angle, float length, Color color, float progress, int marks)
+        internal void ShowPendingVolley(int volley, float progress)
+        {
+            float gain = AudioPreferences.ReducedFlashes ? .61f : .89f;
+            inkMesh.Begin();
+            switch (attack)
+            {
+                case BigMouthAttack.Spit:
+                    Lane(angles[0], range, Ink(Ember, gain), progress, 4);
+                    Lane(angles[angles.Length - 1], range, Ink(Ember, gain), progress, 4);
+                    break;
+                case BigMouthAttack.Laughter:
+                    for (int i = 1; i < angles.Length; i++)
+                        Lane((angles[i] + angles[i - 1]) * .5f, range, Ink(Violet, gain), progress, 4);
+                    break;
+                case BigMouthAttack.Outburst:
+                    foreach (float angle in angles)
+                        Lane(angle + 10f * volley, range, Ink(Chalk, gain), progress, 3, 0.9f);
+                    break;
+            }
+            inkMesh.Upload();
+        }
+
+        internal void ShowRecovery(Vector3 position, Vector3 forward, float elapsed, bool followUp)
+        {
+            transform.SetPositionAndRotation(position + .065f * Vector3.up, Quaternion.LookRotation(forward));
+            inkMesh.Begin();
+            float alpha = AudioPreferences.ReducedFlashes ? .54f : .77f;
+            Color chalk = Ink(followUp ? Ember : Chalk, alpha);
+            float length = Mathf.Lerp(.85f, .06f, Mathf.Clamp01(elapsed));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 from = ClampGround(new Vector3(side * 1.12f, 0f, .35f));
+                Vector3 to = ClampGround(new Vector3(side * 1.12f, 0f, .35f - length));
+                inkMesh.Line(from, to, .082f, chalk, Brush.Ink);
+            }
+            inkMesh.Upload();
+        }
+
+        private void Lane(float angle, float length, Color color, float progress, int marks, float start = 0f)
         {
             Vector3 ray = Ray(angle);
             length = Mathf.Min(length, BoundDistance(ray));
-            float step = length / (marks + 1f);
+            if (length <= start)
+                return;
+            float step = (length - start) / (marks + 1f);
             for (int i = 1; i <= marks; i++)
             {
-                Vector3 from = ray * (step * (i - .60f + .20f * progress));
-                Vector3 to = ray * (step * (i + .20f * progress));
+                Vector3 from = ray * (start + step * (i - .60f + .20f * progress));
+                Vector3 to = ray * (start + step * (i + .20f * progress));
                 inkMesh.Line(from, to, .15f, Ink(color, color.a * .37f), Brush.Ink);
                 inkMesh.Line(from, to, .039f, color);
             }

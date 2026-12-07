@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace FamilyPortrait.Combat
 {
-    public enum HostileShot { Shard, Spit, Laughter, Shockwave, Mockery }
+    public enum HostileShot { Shard, Spit, Laughter, Shockwave, Mockery, Broadcast }
 
     [DisallowMultipleComponent]
     public sealed class ProjectilePool : MonoBehaviour
