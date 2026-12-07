@@ -27,24 +27,46 @@ namespace FamilyPortrait.UI
 
             newRunLabel = original.GetComponentInChildren<Text>(true);
             originalNewRunLabel = newRunLabel?.text;
-            var originalRect = (RectTransform)original.transform;
-            // Keep the title and top button in place: move the existing stack down by one normal gap.
-            var group = originalRect.parent;
-            var menuActions = group.GetComponentsInChildren<Button>(true)
-                .Where(button => button.transform.parent == group).ToArray();
-            float top = originalRect.anchoredPosition.y;
-            float next = menuActions.Select(item => ((RectTransform)item.transform).anchoredPosition.y)
-                .Where(y => y < top - .5f).DefaultIfEmpty(top - 49f).Max();
-            float gap = Mathf.Clamp(top - next, 30f, 85f);
-            foreach (Button item in menuActions)
+            if (newRunLabel != null)
             {
-                var rect = (RectTransform)item.transform;
-                rect.anchoredPosition -= Vector2.up * gap;
+                newRunLabel.resizeTextForBestFit = true;
+                newRunLabel.resizeTextMinSize = Mathf.Min(23, newRunLabel.fontSize);
+                newRunLabel.resizeTextMaxSize = newRunLabel.fontSize;
             }
+            var originalRect = (RectTransform)original.transform;
+            // Six rows must fit on the album cover, including Continue and Archive.
+            const float rowGap = 46f;
+            const float rowHeight = 42f;
+            var group = originalRect.parent;
+            var animation = home.GetComponent<MenuPanel>();
+            Vector2 Rest(RectTransform rect) =>
+                animation != null ? animation.RestPosition(rect) : rect.anchoredPosition;
+            Vector2 originalPosition = Rest(originalRect);
+            var menuActions = group.GetComponentsInChildren<Button>(true)
+                .Where(button => button.transform.parent == group)
+                .Select(button => (RectTransform)button.transform)
+                .OrderByDescending(rect => Rest(rect).y).ToArray();
+
             continueRun = Instantiate(original, group, false);
             continueRun.name = "Continue run button";
             continueRun.transform.SetSiblingIndex(original.transform.GetSiblingIndex());
-            ((RectTransform)continueRun.transform).anchoredPosition += Vector2.up * gap;
+            var continueRect = (RectTransform)continueRun.transform;
+
+            void Place(RectTransform rect, Vector2 position, RectTransform before = null)
+            {
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowHeight);
+                if (animation != null)
+                    animation.PlaceRow(rect, position, before);
+                else
+                    rect.anchoredPosition = position;
+            }
+
+            Place(continueRect, originalPosition, before: originalRect);
+            for (int i = 0; i < menuActions.Length; i++)
+            {
+                RectTransform rect = menuActions[i];
+                Place(rect, new Vector2(Rest(rect).x, originalPosition.y - (i + 1) * rowGap));
+            }
             var caption = continueRun.GetComponentInChildren<Text>(true);
             if (caption != null)
                 caption.text = "Продолжить";
@@ -92,7 +114,7 @@ namespace FamilyPortrait.UI
                 return true;
             confirmNewRunUntil = Time.unscaledTime + 3f;
             if (newRunLabel != null)
-                newRunLabel.text = "Удалить забег и начать?";
+                newRunLabel.text = "Стереть забег?";
             navigationSound.Play();
             return false;
         }

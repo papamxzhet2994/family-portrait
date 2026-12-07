@@ -64,14 +64,27 @@ namespace FamilyPortrait.UI
             if (credits == null || quit == null)
                 return null;
 
-            // Insert a fifth button without changing the existing panel or its prefab wiring.
             var creditRect = (RectTransform)credits.transform;
             var quitRect = (RectTransform)quit.transform;
-            Vector2 previousQuit = quitRect.anchoredPosition;
+            var animation = home.GetComponent<MenuPanel>();
+            Vector2 previousQuit = animation != null ? animation.RestPosition(quitRect) : quitRect.anchoredPosition;
+            Vector2 creditsPosition = animation != null ? animation.RestPosition(creditRect) : creditRect.anchoredPosition;
+            Vector2 exitPosition = previousQuit + (previousQuit - creditsPosition);
+
             Button entry = UnityEngine.Object.Instantiate(credits, credits.transform.parent, false);
             entry.name = "Profile archive button";
-            ((RectTransform)entry.transform).anchoredPosition = previousQuit;
-            quitRect.anchoredPosition = previousQuit + (previousQuit - creditRect.anchoredPosition);
+            entry.transform.SetSiblingIndex(quitRect.GetSiblingIndex());
+            var entryRect = (RectTransform)entry.transform;
+            if (animation != null)
+            {
+                animation.PlaceRow(quitRect, exitPosition);
+                animation.PlaceRow(entryRect, previousQuit, before: quitRect);
+            }
+            else
+            {
+                quitRect.anchoredPosition = exitPosition;
+                entryRect.anchoredPosition = previousQuit;
+            }
             Text label = entry.GetComponentInChildren<Text>(true);
             if (label != null)
                 label.text = "Архив";

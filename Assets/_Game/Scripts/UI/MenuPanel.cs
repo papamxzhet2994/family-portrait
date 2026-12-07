@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FamilyPortrait.UI
@@ -23,33 +24,62 @@ namespace FamilyPortrait.UI
         [SerializeField, Min(0.01f)] private float panelFadeSeconds = 0.2f;
 
         private CanvasGroup group;
-        private CanvasGroup[] itemGroups;
-        private Vector2[] basePositions;
-        private Vector3[] baseScales;
-        private bool[] isRule;
+        private readonly List<Part> parts = new();
         private Coroutine routine;
+        private float clock;
+
+        private sealed class Part
+        {
+            public RectTransform Rect;
+            public CanvasGroup Group;
+            public Vector2 Position;
+            public Vector3 Scale;
+            public bool IsRule;
+        }
 
         private void Awake()
         {
             group = GetComponent<CanvasGroup>();
-            items = Array.FindAll(items, item => item != null);
+            foreach (RectTransform item in items)
+                if (item != null)
+                    parts.Add(CreatePart(item, item.anchoredPosition, Array.IndexOf(rules, item) >= 0));
+        }
 
-            int count = items.Length;
-            itemGroups = new CanvasGroup[count];
-            basePositions = new Vector2[count];
-            baseScales = new Vector3[count];
-            isRule = new bool[count];
-
-            for (int i = 0; i < count; i++)
+        private static Part CreatePart(RectTransform rect, Vector2 position, bool isRule)
+        {
+            return new Part
             {
-                RectTransform item = items[i];
-                itemGroups[i] = item.TryGetComponent(out CanvasGroup existing)
-                    ? existing
-                    : item.gameObject.AddComponent<CanvasGroup>();
-                basePositions[i] = item.anchoredPosition;
-                baseScales[i] = item.localScale;
-                isRule[i] = Array.IndexOf(rules, item) >= 0;
+                Rect = rect,
+                Position = position,
+                Scale = rect.localScale,
+                IsRule = isRule,
+                Group = rect.TryGetComponent(out CanvasGroup existing)
+                    ? existing : rect.gameObject.AddComponent<CanvasGroup>()
+            };
+        }
+
+        private int IndexOf(RectTransform item) => parts.FindIndex(part => part.Rect == item);
+
+        internal Vector2 RestPosition(RectTransform item)
+        {
+            int index = IndexOf(item);
+            return index < 0 ? item.anchoredPosition : parts[index].Position;
+        }
+
+        // Runtime rows must update the entrance animation's targets, not just the current transform.
+        internal void PlaceRow(RectTransform item, Vector2 position, RectTransform before = null)
+        {
+            int index = IndexOf(item);
+            if (index >= 0)
+                parts[index].Position = position;
+            else
+            {
+                index = before != null ? IndexOf(before) : -1;
+                if (index < 0)
+                    index = parts.Count;
+                parts.Insert(index, CreatePart(item, position, false));
             }
+            Apply(parts[index], routine != null ? Progress(index) : 1f);
         }
 
         private void OnEnable()
@@ -69,51 +99,52 @@ namespace FamilyPortrait.UI
 
             if (group != null)
                 group.alpha = 1f;
-            for (int i = 0; i < items.Length; i++)
-                Apply(i, 1f);
+            foreach (Part part in parts)
+                Apply(part, 1f);
         }
+
+        private float Progress(int index) =>
+            Mathf.Clamp01((clock - startDelay - index * stagger) / itemSeconds);
+
+        private float TotalDuration() => parts.Count == 0 ? panelFadeSeconds :
+            Mathf.Max(panelFadeSeconds, startDelay + stagger * (parts.Count - 1) + itemSeconds);
 
         private IEnumerator Play()
         {
-            int count = items.Length;
-            float total = panelFadeSeconds;
-            if (count > 0)
-                total = Mathf.Max(total, startDelay + stagger * (count - 1) + itemSeconds);
-
-            float t = 0f;
-            while (t < total)
+            clock = 0f;
+            while (clock < TotalDuration())
             {
-                t += Time.unscaledDeltaTime;
-                group.alpha = Mathf.Clamp01(t / panelFadeSeconds);
-                for (int i = 0; i < count; i++)
-                    Apply(i, Mathf.Clamp01((t - startDelay - i * stagger) / itemSeconds));
+                clock += Time.unscaledDeltaTime;
+                group.alpha = Mathf.Clamp01(clock / panelFadeSeconds);
+                for (int i = 0; i < parts.Count; i++)
+                    Apply(parts[i], Progress(i));
                 yield return null;
             }
 
             group.alpha = 1f;
-            for (int i = 0; i < count; i++)
-                Apply(i, 1f);
+            foreach (Part part in parts)
+                Apply(part, 1f);
             routine = null;
         }
 
-        private void Apply(int index, float progress)
+        private void Apply(Part part, float progress)
         {
-            if (itemGroups == null || itemGroups[index] == null || items[index] == null)
+            if (part.Group == null || part.Rect == null)
                 return;
 
             float eased = 1f - Mathf.Pow(1f - progress, 3f);
-            itemGroups[index].alpha = eased;
+            part.Group.alpha = eased;
 
-            RectTransform item = items[index];
-            if (isRule[index])
+            RectTransform item = part.Rect;
+            if (part.IsRule)
             {
-                Vector3 scale = baseScales[index];
+                Vector3 scale = part.Scale;
                 scale.x *= eased;
                 item.localScale = scale;
             }
             else
             {
-                item.anchoredPosition = basePositions[index] + Vector2.left * (slide * (1f - eased));
+                item.anchoredPosition = part.Position + Vector2.left * (slide * (1f - eased));
             }
         }
     }
