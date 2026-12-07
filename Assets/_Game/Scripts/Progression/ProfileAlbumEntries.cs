@@ -71,6 +71,8 @@ namespace FamilyPortrait.Progression
             new("sonya-note", "У подушки", "У подушки Сони лежит пластырь. Рядом обрывок бумаги: «Этот большой. Не экономь»."),
             new("height-marks", "За коробками", "За шкафом остались две карандашные отметки роста. Третий штрих перечёркнут."),
             new(ChildhoodTelephone.MemoryId, ChildhoodTelephone.Title, ChildhoodTelephone.Line),
+            new("childhood-photograph", "За краем кадра",
+                "На обороте детского снимка Соня карандашом дорисовала Адама, который не поместился в кадр."),
         };
 
         internal static readonly Entry[] Achievements =

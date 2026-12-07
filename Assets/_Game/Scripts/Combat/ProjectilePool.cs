@@ -77,13 +77,33 @@ namespace FamilyPortrait.Combat
 
         public void SpawnPlayer(Vector3 origin, Vector3 direction, GameObject owner, PlayerStatValues values,
             bool overloaded, LayerMask mask, int wallBounces = 0, bool distorted = false, bool subPulse = false,
-            bool resonates = false, bool speaker = false, bool tooth = false)
+            bool resonates = false, bool speaker = false, bool tooth = false, bool wavering = false)
         {
             var slot = Rent();
             if (slot != null)
                 slot.Launch(origin, direction, owner, values.Damage, values.ProjectileSpeed, values.Range,
                     values.Radius, values.Knockback, false, overloaded, blockingMask.value & mask.value,
-                    wallBounces: wallBounces, distort: distorted, bass: subPulse, resonance: resonates, speaker: speaker, tooth: tooth);
+                    wallBounces: wallBounces, distort: distorted, bass: subPulse, resonance: resonates,
+                    speaker: speaker, tooth: tooth, wavering: wavering);
+        }
+
+        internal void SpawnTinnitus(GameObject owner, float damage, LayerMask mask, bool fuzzy)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var slot = Rent();
+                if (slot != null)
+                    slot.LaunchOrbit(owner, damage, blockingMask.value & mask.value, i * Mathf.PI, fuzzy);
+            }
+        }
+
+        internal void ClearOrbits(GameObject owner)
+        {
+            if (projectiles == null)
+                return;
+            foreach (var projectile in projectiles)
+                if (projectile.gameObject.activeSelf && projectile.BelongsToOrbit(owner))
+                    projectile.gameObject.SetActive(false);
         }
 
         internal void ResolveScreamImpact(Health original, Vector3 start, GameObject owner, float damage,

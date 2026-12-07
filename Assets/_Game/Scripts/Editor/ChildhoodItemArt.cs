@@ -56,19 +56,67 @@ namespace FamilyPortrait.Editor
             var toothPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/LooseTooth.prefab");
             if (toothPrefab != null)
                 data.FindProperty("looseTooth").objectReferenceValue = toothPrefab.GetComponent<CatalogPickup>();
+            var fuzzPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Fuzz.prefab");
+            if (fuzzPrefab != null)
+                data.FindProperty("fuzz").objectReferenceValue = fuzzPrefab.GetComponent<CatalogPickup>();
+            var mutePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Mute.prefab");
+            if (mutePrefab != null)
+                data.FindProperty("mute").objectReferenceValue = mutePrefab.GetComponent<CatalogPickup>();
+            var jawPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/BrokenJaw.prefab");
+            if (jawPrefab != null)
+                data.FindProperty("brokenJaw").objectReferenceValue = jawPrefab.GetComponent<CatalogPickup>();
+            var unstablePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/UnstableFrequency.prefab");
+            if (unstablePrefab != null)
+                data.FindProperty("unstableFrequency").objectReferenceValue = unstablePrefab.GetComponent<CatalogPickup>();
+            var messagePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/UnsentMessage.prefab");
+            if (messagePrefab != null)
+                data.FindProperty("unsentMessage").objectReferenceValue = messagePrefab.GetComponent<CatalogPickup>();
+            var enoughPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/NotGoodEnough.prefab");
+            if (enoughPrefab != null)
+                data.FindProperty("notGoodEnough").objectReferenceValue = enoughPrefab.GetComponent<CatalogPickup>();
+            var noisePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/WhiteNoise.prefab");
+            if (noisePrefab != null)
+                data.FindProperty("whiteNoise").objectReferenceValue = noisePrefab.GetComponent<CatalogPickup>();
+            var screamPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/ScreamingInside.prefab");
+            if (screamPrefab != null)
+                data.FindProperty("screamingInside").objectReferenceValue = screamPrefab.GetComponent<CatalogPickup>();
+            var tinnitusPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Tinnitus.prefab");
+            if (tinnitusPrefab != null)
+                data.FindProperty("tinnitus").objectReferenceValue = tinnitusPrefab.GetComponent<CatalogPickup>();
+            var familyPortraitPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/FamilyPortrait.prefab");
+            if (familyPortraitPrefab != null)
+                data.FindProperty("familyPortrait").objectReferenceValue = familyPortraitPrefab.GetComponent<CatalogPickup>();
+            var perfectChildPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/PerfectChild.prefab");
+            if (perfectChildPrefab != null)
+                data.FindProperty("perfectChild").objectReferenceValue = perfectChildPrefab.GetComponent<CatalogPickup>();
+            var emptyChairPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/EmptyChair.prefab");
+            if (emptyChairPrefab != null)
+                data.FindProperty("emptyChair").objectReferenceValue = emptyChairPrefab.GetComponent<CatalogPickup>();
+            var brokenGlassesPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/BrokenGlasses.prefab");
+            if (brokenGlassesPrefab != null)
+                data.FindProperty("brokenGlasses").objectReferenceValue = brokenGlassesPrefab.GetComponent<CatalogPickup>();
+            var independencePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Independence.prefab");
+            if (independencePrefab != null)
+                data.FindProperty("independence").objectReferenceValue = independencePrefab.GetComponent<CatalogPickup>();
+            var happyBirthdayPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/HappyBirthday.prefab");
+            if (happyBirthdayPrefab != null)
+                data.FindProperty("happyBirthday").objectReferenceValue = happyBirthdayPrefab.GetComponent<CatalogPickup>();
+            var childhoodPhotographPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/ChildhoodPhotograph.prefab");
+            if (childhoodPhotographPrefab != null)
+                data.FindProperty("childhoodPhotograph").objectReferenceValue = childhoodPhotographPrefab.GetComponent<CatalogPickup>();
             var pool = data.FindProperty("mixedPool");
             // Do not reset hand-tuned rarity when rebuilding art.
             if (pool.arraySize == 0)
             {
                 string[] keys = { "feedback", "delay", "chorus", "secondVoice", "distortion", "overdrive",
-                    "sisterGift", "lastCookie", "octaver", "resonance", "brokenSpeaker", "mothersSweater", "oldBackpack", "looseTooth" };
-                int[] weights = { 12, 12, 10, 8, 12, 9, 6, 11, 12, 12, 12, 12, 12, 12 };
+                    "sisterGift", "lastCookie", "octaver", "resonance", "brokenSpeaker", "mothersSweater", "oldBackpack", "looseTooth", "fuzz", "mute", "brokenJaw", "unstableFrequency", "unsentMessage", "notGoodEnough", "whiteNoise", "screamingInside", "tinnitus", "familyPortrait", "perfectChild", "emptyChair", "brokenGlasses", "independence", "happyBirthday", "childhoodPhotograph" };
+                int[] weights = { 12, 12, 10, 8, 12, 9, 6, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 9, 11, 9, 10, 12, 10, 8, 7 };
                 pool.arraySize = keys.Length;
                 for (int i = 0; i < keys.Length; i++)
                 {
                     var item = pool.GetArrayElementAtIndex(i);
                     item.FindPropertyRelative("pickup").objectReferenceValue = data.FindProperty(keys[i]).objectReferenceValue;
-                    item.FindPropertyRelative("group").intValue = keys[i] switch { "octaver" or "brokenSpeaker" => 2, "resonance" or "mothersSweater" or "oldBackpack" => 3, "looseTooth" => 1, _ => i / 2 };
+                    item.FindPropertyRelative("group").intValue = keys[i] switch { "octaver" or "brokenSpeaker" or "fuzz" or "brokenJaw" or "unsentMessage" or "whiteNoise" => 2, "resonance" or "mothersSweater" or "oldBackpack" or "notGoodEnough" or "screamingInside" or "familyPortrait" or "perfectChild" or "emptyChair" or "independence" => 3, "looseTooth" or "mute" or "unstableFrequency" or "tinnitus" => 1, "brokenGlasses" or "happyBirthday" or "childhoodPhotograph" => 0, _ => i / 2 };
                     item.FindPropertyRelative("weight").intValue = weights[i];
                 }
             }

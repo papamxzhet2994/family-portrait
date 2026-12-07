@@ -34,3 +34,17 @@ MonoBehaviour:
     shape: 
     weight: 0
     hideAfterGiftSpent: 1
+  - itemId: fuzz
+    slot: 1
+    visual: {fileID: 5196642417387735920, guid: 59d0ce6e5ed65c398634263885279564, type: 3}
+    priority: 8
+    shape: Mutation_JawDistention
+    weight: 16
+    hideAfterGiftSpent: 0
+  - itemId: broken_jaw
+    slot: 1
+    visual: {fileID: 5196642417387735920, guid: c87c4539829d59798d18157cdd448b85, type: 3}
+    priority: 12
+    shape: Mutation_JawDistention
+    weight: 52
+    hideAfterGiftSpent: 0

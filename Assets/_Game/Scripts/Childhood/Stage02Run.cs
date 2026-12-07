@@ -117,15 +117,19 @@ namespace FamilyPortrait.Childhood
                 room.Cleared += RoomCleared;
         }
 
-        private bool tookDamage;
+        private bool tookDamage, roomTookDamage;
 
         internal void EnterRoom(Stage02Room room)
         {
+            combat.SetRoomBattle(false);
+            roomTookDamage = false;
+            combat.SetIndependentClears(Floor?.CountRegularClears() ?? 0);
             current = room;
             if (Floor?.Current != null)
                 ProfileProgress.Visited(Floor.Current.Kind.ToString().ToLowerInvariant());
             room.Boss?.SetCameraFeedback(frame);
             room.Enter(player.transform);
+            combat.SetRoomBattle(room.State == Stage02Room.Progress.Active);
             Stage02Audio.Active?.SetCombat(room.Boss == null && room.State == Stage02Room.Progress.Active);
             UpdateBossMusic(room.Boss);
             if (room.Boss?.IntroActive == true)
@@ -212,7 +216,8 @@ namespace FamilyPortrait.Childhood
             {
                 projectiles?.PlayPickupSurge(player.transform.position);
                 frame.Shake(.087f);
-                string body = item.Effect;
+                string body = item is CatalogPickup catalogItem
+                    ? combat.PickupEffect(catalogItem.ItemId, item.Effect) : item.Effect;
                 if (Floor == null)
                     body += "\nФрагмент CHILDHOOD I пройден";
                 hud.Announce(item.ItemName, body, 5f, item.Icon);
@@ -221,7 +226,11 @@ namespace FamilyPortrait.Childhood
                 SaveStableCheckpoint();
                 switch (item)
                 {
-                    case CatalogPickup known: ProfileProgress.PickedUp(known.ItemId); break;
+                    case CatalogPickup known:
+                        ProfileProgress.PickedUp(known.ItemId);
+                        if (known.ItemId == RunItemLoadout.ChildhoodPhotograph)
+                            ProfileProgress.FoundMemory("childhood-photograph");
+                        break;
                     case BrokenMicrophone _: ProfileProgress.PickedUp("broken_microphone"); break;
                     case SilencedPickup _: ProfileProgress.PickedUp("silenced"); break;
                 }
@@ -289,6 +298,7 @@ namespace FamilyPortrait.Childhood
 
         internal void OnChallengeWaveStarted(int wave)
         {
+            combat.SetRoomBattle(true);
             Stage02Audio.Active?.SetCombat(true);
             Stage02Audio.Active?.PlayUi();
             hud.Announce($"Волна {wave} из 2", string.Empty, 1.65f);
@@ -359,10 +369,15 @@ namespace FamilyPortrait.Childhood
         {
             Stage02Audio.Active?.PlayItemScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate,
                 combat.RoomAmplifierOn || combat.OwnsItem(RunItemLoadout.Chorus),
-                combat.OwnsItem(RunItemLoadout.Distortion),
-                combat.LastShotCharged, combat.OwnsItem(RunItemLoadout.Octaver));
+                combat.OwnsItem(RunItemLoadout.Distortion) || combat.OwnsItem(RunItemLoadout.Fuzz),
+                combat.LastShotCharged || combat.LastShotAfterSilence || combat.LastShotStoredScream >= .2f,
+                combat.OwnsItem(RunItemLoadout.Octaver));
+            if (combat.LastShotWhiteNoise)
+                Stage02Audio.Active?.PlayWhiteNoiseBurst(combat.LastShotOrigin);
             if (combat.LastShotCharged)
                 frame.Shake(.065f);
+            else if (combat.LastShotAfterSilence || combat.LastShotStoredScream >= .2f)
+                frame.Shake(.048f);
             else if (overloaded)
                 frame.Shake(.038f);
         }
@@ -372,6 +387,7 @@ namespace FamilyPortrait.Childhood
         private void Hit(DamageHit hit)
         {
             tookDamage = true;
+            roomTookDamage = true;
             MarkCheckpointDirty();
             if (!health.IsDead)
                 Stage02Audio.Active?.PlayHurt(player.transform.position);
@@ -383,7 +399,12 @@ namespace FamilyPortrait.Childhood
         {
             bool firstClear = floor.Cleared(room);
             if (firstClear && floor.Current?.Kind == RoomKind.Combat)
+            {
+                combat.SetIndependentClears(floor.CountRegularClears());
                 ResupplyFromBackpack();
+                if (!roomTookDamage && combat.GrantPerfectClear())
+                    hud.Announce("Без царапин", "+20% к темпу атаки на 12 с", 2.4f);
+            }
             MarkCheckpointDirty();
             if (room.Boss != null)
                 ProfileProgress.Defeated(room.Boss.EncounterId);
@@ -408,6 +429,8 @@ namespace FamilyPortrait.Childhood
 
         private void RoomCleared(Stage02Room room)
         {
+            if (room == current)
+                combat.SetRoomBattle(false);
             projectiles?.Clear(hostileOnly: true);
             if (Stage02Audio.Active != null)
             {
@@ -434,6 +457,7 @@ namespace FamilyPortrait.Childhood
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
             current?.Boss?.Abort();
+            combat.SetRoomBattle(false);
             Floor?.SilenceCassette();
             projectiles?.Clear();
             stageAudio?.CutScream();

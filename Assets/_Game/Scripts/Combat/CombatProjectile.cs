@@ -22,7 +22,11 @@ namespace FamilyPortrait.Combat
         private Mesh mesh;
         private ProjectilePool pool;
         private Light surgeGlow;
-        private Vector3 origin, castPosition, forward;
+        private Vector3 origin, castPosition, forward, curveAxis;
+        private float curveLegStart;
+        private bool wavering, orbit;
+        private const float OrbitRadius = 1.18f, OrbitDuration = 1.15f, OrbitSpeed = 5.3f;
+        private float orbitStartAngle;
         private GameObject source;
         private Motion motion;
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
@@ -33,6 +37,7 @@ namespace FamilyPortrait.Combat
 
         public bool IsHostile => hostile;
         public bool BelongsToHostile(GameObject owner) => hostile && source == owner;
+        internal bool BelongsToOrbit(GameObject owner) => orbit && source == owner;
 
         public void Initialize(ProjectilePool ownerPool = null)
         {
@@ -45,7 +50,7 @@ namespace FamilyPortrait.Combat
         public void Launch(Vector3 at, Vector3 direction, GameObject owner, float damage, float velocity,
             float distance, float radius, float knockback, bool enemy, bool overdrive, int mask,
             HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0, bool distort = false, bool bass = false,
-            bool resonance = false, bool speaker = false, bool tooth = false)
+            bool resonance = false, bool speaker = false, bool tooth = false, bool wavering = false)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f || owner == null)
@@ -75,6 +80,10 @@ namespace FamilyPortrait.Combat
             shotHeight = body.y;
             muzzleLift = hostile && style != HostileShot.Shockwave ? Mathf.Clamp(at.y - shotHeight, 0f, 1.12f) : 0f;
             travel = phase = 0f;
+            this.wavering = !enemy && wavering;
+            orbit = false;
+            curveAxis = forward;
+            curveLegStart = 0f;
             motion = Motion.Flight;
             hitBody = false;
             reducedFlashes = AudioPreferences.ReducedFlashes;
@@ -101,9 +110,21 @@ namespace FamilyPortrait.Combat
                 Draw();
         }
 
+        internal void LaunchOrbit(GameObject owner, float damage, int mask, float angle, bool fuzzy)
+        {
+            Vector3 outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            Vector3 tangent = new Vector3(-outward.z, 0f, outward.x);
+            var position = owner.transform.position + Vector3.up * .74f + outward * OrbitRadius;
+            Launch(position, tangent, owner, damage, 6f, 4f, .22f, .8f, false, false, mask,
+                distort: fuzzy, bass: true);
+            orbit = motion == Motion.Flight && gameObject.activeSelf;
+            orbitStartAngle = angle;
+        }
+
         public void Surge(Vector3 at, Light glow, float peak)
         {
             source = null;
+            orbit = false;
             hostile = false;
             distorted = false;
             subPulse = false;
@@ -142,7 +163,36 @@ namespace FamilyPortrait.Combat
                 return;
             }
 
+            if (orbit)
+            {
+                AdvanceOrbit();
+                return;
+            }
             float step = Mathf.Min(range - travel, speed * dt);
+            if (wavering)
+            {
+                // Approximate the wave by short swept chords, not by jumping the collider
+                // sideways. Bound casts during a hitch and stop this frame on a collision.
+                int count = Mathf.Clamp(Mathf.CeilToInt(step / .20f), 1, 8);
+                float part = step / count;
+                for (int i = 0; i < count; i++)
+                {
+                    float t = (travel - curveLegStart + part * .5f) * (2f * Mathf.PI / 2.8f);
+                    forward = Quaternion.AngleAxis(16f * Mathf.Sin(t), Vector3.up) * curveAxis;
+                    transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+                    if (AdvanceFlight(part))
+                        break;
+                }
+            }
+            else
+                AdvanceFlight(step);
+            if (gameObject.activeSelf)
+                Draw();
+        }
+
+        // Returns true when the current frame should not advance a second flight segment.
+        private bool AdvanceFlight(float step)
+        {
             float radius = hostile ? size : Mathf.Lerp(size * .55f, size, Mathf.Clamp01(travel / 1.8f));
             Vector3 delta = forward * step;
             if (hostile)
@@ -167,7 +217,39 @@ namespace FamilyPortrait.Combat
             else if (travel + .0001f >= range)
             {
                 gameObject.SetActive(false);
+                return true;
+            }
+            return contact;
+        }
+
+        private void AdvanceOrbit()
+        {
+            if (source == null || !source.activeInHierarchy || phase >= OrbitDuration)
+            {
+                gameObject.SetActive(false);
                 return;
+            }
+            float angle = orbitStartAngle + phase * OrbitSpeed;
+            float radius = OrbitRadius + (distorted ? .12f * Mathf.Sin(phase * 19f) : 0f);
+            Vector3 center = source.transform.position + Vector3.up * .63f;
+            Vector3 targetPoint = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+            Vector3 delta = targetPoint - castPosition;
+            float length = delta.magnitude;
+            forward = length > .0001f ? delta / length : forward;
+            transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            var sweepRadius = size * (distorted ? 1f + .18f * Mathf.Sin(phase * 24f) : 1f);
+            if (FindContact(castPosition, forward, length, sweepRadius, true, out Health target,
+                out float closest, out Vector3 normal))
+            {
+                castPosition += forward * closest;
+                transform.position = castPosition + Vector3.up * .11f;
+                Impact(target, normal, sweepRadius);
+            }
+            else
+            {
+                castPosition = targetPoint;
+                transform.position = castPosition + Vector3.up * .11f;
+                travel = Mathf.Min(phase * 3f, range);
             }
             if (gameObject.activeSelf)
                 Draw();
@@ -186,6 +268,8 @@ namespace FamilyPortrait.Combat
             forward = Vector3.Reflect(forward, horizontal).normalized;
             castPosition += horizontal * skin;
             travel += skin;
+            curveAxis = forward;
+            curveLegStart = travel;
             bouncesLeft--;
             power *= .82f;
             transform.rotation = Quaternion.LookRotation(forward, Vector3.up);

@@ -61,6 +61,23 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator LowHealthItemTurnsOnAndOffWithoutChangingTheHealthCap()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            var player = Find("FamilyPortrait.Combat.PlayerCombat");
+            var health = (Component)Read(player, "Health");
+            float max = (float)Read(health, "Max");
+            float basis = Damage(player);
+            Assert.That(Call(player, "EquipItem", "not_good_enough"), Is.EqualTo(true));
+            Assert.That(Damage(player), Is.EqualTo(basis).Within(.0001f));
+            Assert.That(Call(health, "ApplyDamage", max * .70f, Vector3.zero, player.gameObject), Is.EqualTo(true));
+            Assert.That(Damage(player), Is.EqualTo(basis * 1.25f).Within(.0001f));
+            Call(health, "Heal", max * .10f);
+            Assert.That(Damage(player), Is.EqualTo(basis).Within(.0001f));
+            Assert.That((float)Read(health, "Max"), Is.EqualTo(max));
+        }
+
+        [UnityTest]
         public IEnumerator FeedbackAndDelayBothHitAfterReflectingFromAWall()
         {
             yield return SceneManager.LoadSceneAsync("Childhood");

@@ -78,6 +78,41 @@ namespace FamilyPortrait.Tests
         public IEnumerator ToothCanBeObtainedWithOverdriveInAnOrdinaryRun() =>
             PlayRewardRoute(2096, "overdrive", "loose_tooth");
 
+        [UnityTest]
+        public IEnumerator BothAnalogPedalsCanBePickedUpInTheNormalRun() =>
+            PlayRewardRoute(12314, "fuzz", "mute");
+
+        [UnityTest]
+        public IEnumerator CurvedWidePulseItemsAppearTogetherInTheNormalRun() =>
+            PlayRewardRoute(49179, "broken_jaw", "unstable_frequency");
+
+        [UnityTest]
+        public IEnumerator MuteAndUnsentMessageCanBePickedUpTogether() =>
+            PlayRewardRoute(73782, "mute", "unsent_message");
+
+        [UnityTest]
+        public IEnumerator BothPersonalItemsCanBePickedUpTogether() =>
+            PlayRewardRoute(196670, "unsent_message", "not_good_enough");
+
+        [UnityTest]
+        public IEnumerator ReactiveItemsCanBePickedUpTogether() =>
+            PlayRewardRoute(786655, "white_noise", "screaming_inside");
+
+        [UnityTest]
+        public IEnumerator TinnitusAndFuzzAreReachableInTheSameOrdinaryRun() =>
+            PlayRewardRoute(1052733, "tinnitus", "fuzz");
+
+        [TestCase(3145917, "tinnitus", "family_portrait")]
+        [TestCase(71303254, "happy_birthday", "perfect_child")]
+        [TestCase(25165904, "empty_chair", "broken_glasses")]
+        [TestCase(167772280, "independence", "childhood_photograph")]
+        public void KeepsakeSeedsAssignBothOrdinaryRewards(int seed, string treasure, string battle)
+        {
+            var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
+            Assert.That(Read(Call(catalog, "Pick", seed, true), "ItemId"), Is.EqualTo(treasure));
+            Assert.That(Read(Call(catalog, "Pick", seed, false), "ItemId"), Is.EqualTo(battle));
+        }
+
         private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
         {
 #if UNITY_EDITOR
@@ -164,8 +199,8 @@ namespace FamilyPortrait.Tests
             var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
             Assert.That(catalog,Is.Not.Null);
             var variants = new System.Collections.Generic.HashSet<string>();
-            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver", "resonance", "broken_speaker", "mothers_sweater", "old_backpack", "loose_tooth" };
-            for(int seed=0;seed<4096;seed++)
+            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver", "resonance", "broken_speaker", "mothers_sweater", "old_backpack", "loose_tooth", "fuzz", "mute", "broken_jaw", "unstable_frequency" };
+            for(int seed=0;seed<65536;seed++)
             {
                 if((seed&16)==0)
                     continue;
@@ -178,7 +213,7 @@ namespace FamilyPortrait.Tests
                 int a=Array.IndexOf(ids,firstId), b=Array.IndexOf(ids,secondId);
                 Assert.That(a,Is.GreaterThanOrEqualTo(0));
                 Assert.That(b,Is.GreaterThanOrEqualTo(0));
-                int Group(int index) => ids[index] switch { "octaver" or "broken_speaker" => 2, "resonance" or "mothers_sweater" or "old_backpack" => 3, "loose_tooth" => 1, _ => index / 2 };
+                int Group(int index) => ids[index] switch { "octaver" or "broken_speaker" or "fuzz" or "broken_jaw" => 2, "resonance" or "mothers_sweater" or "old_backpack" => 3, "loose_tooth" or "mute" or "unstable_frequency" => 1, _ => index / 2 };
                 Assert.That(Group(a),Is.Not.EqualTo(Group(b)));
                 if ((seed & 32) == 0)
                     Assert.That(firstId == "octaver" || secondId == "octaver", Is.False);
@@ -192,6 +227,14 @@ namespace FamilyPortrait.Tests
                     Assert.That(firstId == "old_backpack" || secondId == "old_backpack", Is.False);
                 if ((seed & 2048) == 0)
                     Assert.That(firstId == "loose_tooth" || secondId == "loose_tooth", Is.False);
+                if ((seed & 4096) == 0)
+                    Assert.That(firstId == "fuzz" || secondId == "fuzz", Is.False);
+                if ((seed & 8192) == 0)
+                    Assert.That(firstId == "mute" || secondId == "mute", Is.False);
+                if ((seed & 16384) == 0)
+                    Assert.That(firstId == "broken_jaw" || secondId == "broken_jaw", Is.False);
+                if ((seed & 32768) == 0)
+                    Assert.That(firstId == "unstable_frequency" || secondId == "unstable_frequency", Is.False);
                 variants.Add(firstId+"/"+secondId);
             }
             Assert.That(variants.Count,Is.GreaterThanOrEqualTo(38));
@@ -201,6 +244,8 @@ namespace FamilyPortrait.Tests
             Assert.That(variants.Any(pair => pair.Contains("mothers_sweater")), Is.True);
             Assert.That(variants.Any(pair => pair.Contains("old_backpack")), Is.True);
             Assert.That(variants.Any(pair => pair.Contains("loose_tooth")), Is.True);
+            Assert.That(variants.Contains("fuzz/mute"), Is.True);
+            Assert.That(variants.Contains("broken_jaw/unstable_frequency"), Is.True);
         }
 
         [UnityTest]

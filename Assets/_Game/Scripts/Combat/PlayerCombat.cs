@@ -33,9 +33,10 @@ namespace FamilyPortrait.Combat
         private Vector3 toothPoint;
         private PlayerStatValues echoValues;
         private int echoBounces;
-        private const float ChargeSeconds = 1.15f;
-        private float chargeTime;
-        private bool echoOverloaded, echoRearVoice, echoDistorted;
+        private uint echoFuzzSeed;
+        private const float ChargeSeconds = 1.15f, SilenceSeconds = 1.8f;
+        private float chargeTime, silenceTime;
+        private bool echoOverloaded, echoRearVoice, echoDistorted, echoWavering;
         private Vector3 aim, stickAim;
         private Vector2 lastPointer;
         private bool hasAim, useStick, shotPending, waitingForFireRelease;
@@ -47,7 +48,8 @@ namespace FamilyPortrait.Combat
         {
             get
             {
-                var value = loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults, temporary);
+                var value = loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults,
+                    temporary, ItemContext);
                 if (exchangeHealthSpent > 0f)
                     value.MaxHealth = Mathf.Max(1f, value.MaxHealth - exchangeHealthSpent);
                 return value;
@@ -72,6 +74,11 @@ namespace FamilyPortrait.Combat
         public bool HasOverdrive => loadout.Has(RunItemLoadout.Overdrive);
         public float OverdriveCharge => Mathf.Clamp01(chargeTime / ChargeSeconds);
         public bool LastShotCharged { get; private set; }
+        internal bool LastShotAfterSilence { get; private set; }
+        internal bool HasUnsentMessage => loadout.Has(RunItemLoadout.UnsentMessage);
+        internal float UnsentCharge => Mathf.Clamp01(silenceTime / SilenceSeconds);
+        internal bool HasLowHealthBoost => loadout.Has(RunItemLoadout.NotGoodEnough) &&
+            health != null && health.Current > 0f && health.Current <= health.Max / 3f;
         internal bool RoomAmplifierOn { get; set; }
         internal int WallBounceBudget => loadout.WallBounces + (RoomAmplifierOn ? 1 : 0);
         public Vector3 LastShotOrigin { get; private set; }
@@ -87,7 +94,8 @@ namespace FamilyPortrait.Combat
                 return $"Скорость {value.MoveSpeed:0.##} м/с  ·  Урон {value.Damage:0.##}  ·  Темп {value.FireRate:0.##}/с\n" +
                     $"{value.Impulses} имп.  ·  {value.ProjectileSpeed:0.##} м/с  ·  Дальность {value.Range:0.##} м  ·  Радиус {value.Radius:0.##} м\n" +
                     $"Разброс ±{value.Spread:0.#}°  ·  Отброс {value.Knockback:0.##}  ·  Защита {value.Invulnerability:0.##} с" +
-                    (RoomAmplifierOn ? $"\nКассетник включён · отражений: {WallBounceBudget}" : string.Empty);
+                    (RoomAmplifierOn ? $"\nКассетник включён · отражений: {WallBounceBudget}" : string.Empty) +
+                    (HasLowHealthBoost ? "\nНедостаточно хорош: бонус активен" : string.Empty);
             }
         }
         public event Action<bool> Fired;
@@ -177,6 +185,8 @@ namespace FamilyPortrait.Combat
             Health.SetMaximum(Stats.MaxHealth);
             if (id == RunItemLoadout.LastCookie)
                 Health.Heal(2f);
+            if (id == RunItemLoadout.HappyBirthday && birthday == 0)
+                Health.Heal(1f);
             RefreshRunLook();
             return true;
         }
@@ -205,6 +215,8 @@ namespace FamilyPortrait.Combat
             if (!CanControl || Time.deltaTime <= 0f)
                 return;
 
+            TickWhiteNoise(Time.deltaTime);
+            TickTinnitus(Time.deltaTime);
             UpdateAim();
             if (projectilePool == null)
                 projectilePool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
@@ -218,6 +230,8 @@ namespace FamilyPortrait.Combat
                 ? Mathf.Min(ChargeSeconds, chargeTime + Time.deltaTime) : 0f;
             if (fire.WasPressedThisFrame())
                 bufferedUntil = Time.time + .12f;
+            if (HasUnsentMessage && !held && !shotPending && Time.time > bufferedUntil)
+                silenceTime = Mathf.Min(SilenceSeconds, silenceTime + Time.deltaTime);
             if (projectilePool == null || shotPending || !held && Time.time > bufferedUntil)
                 return;
 
@@ -244,7 +258,7 @@ namespace FamilyPortrait.Combat
                 {
                     Vector3 echoOrigin = MouthOrigin();
                     SpawnAttack(echoOrigin, echoDirection, echoOffset, echoValues, echoOverloaded,
-                        echoBounces, echoRearVoice, echoDistorted);
+                        echoBounces, echoRearVoice, echoDistorted, echoFuzzSeed, echoWavering);
                     Echoed?.Invoke(echoOrigin);
                 }
             }
@@ -261,6 +275,7 @@ namespace FamilyPortrait.Combat
             LastShotOrigin = origin;
 
             PlayerStatValues values = Stats;
+            var noiseValues = values;
             canFireAt = Time.time + 1f / values.FireRate;
             float offset = values.Impulses == 1 ? UnityEngine.Random.Range(-values.Spread, values.Spread) : 0f;
             int bounces = WallBounceBudget;
@@ -277,9 +292,20 @@ namespace FamilyPortrait.Combat
                 values.Radius *= 1.28f;
                 values.Knockback *= 1.22f;
             }
-            bool vivid = Overloaded || LastShotCharged;
-            bool distorted = loadout.Has(RunItemLoadout.Distortion);
-            SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, distorted,
+            LastShotAfterSilence = HasUnsentMessage && silenceTime >= SilenceSeconds;
+            silenceTime = 0f;
+            if (LastShotAfterSilence)
+            {
+                values.Damage *= 1.55f;
+                primaryDamage *= 1.55f;
+                values.Radius *= 1.12f;
+            }
+            TakeStoredScream(ref values, ref primaryDamage);
+            bool vivid = Overloaded || LastShotCharged || LastShotAfterSilence || LastShotStoredScream >= .2f;
+            uint fuzzSeed = loadout.Has(RunItemLoadout.Fuzz) ? (uint)UnityEngine.Random.Range(1, int.MaxValue) : 0u;
+            bool distorted = loadout.Has(RunItemLoadout.Distortion) || fuzzSeed != 0u;
+            bool wavering = loadout.Has(RunItemLoadout.UnstableFrequency);
+            SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, distorted, fuzzSeed, wavering,
                 loadout.Has(RunItemLoadout.Resonance), loadout.Has(RunItemLoadout.BrokenSpeaker),
                 loadout.Has(RunItemLoadout.LooseTooth));
             if (loadout.Has(RunItemLoadout.Octaver))
@@ -292,6 +318,8 @@ namespace FamilyPortrait.Combat
                 echoDirection = direct;
                 echoOffset = offset;
                 echoBounces = bounces;
+                echoFuzzSeed = fuzzSeed;
+                echoWavering = wavering;
                 echoOverloaded = vivid;
                 echoRearVoice = rearVoice;
                 echoDistorted = distorted;
@@ -301,6 +329,7 @@ namespace FamilyPortrait.Combat
                 echoValues.Radius *= .86f;
             }
 
+            ReleaseWhiteNoise(direct, noiseValues);
             Fired?.Invoke(Overloaded);
         }
 
@@ -358,29 +387,53 @@ namespace FamilyPortrait.Combat
             ? mouth.position : transform.position + Vector3.up * 1.43f;
 
         private void SpawnAttack(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool rearVoice, bool distorted, bool resonance = false, bool speaker = false, bool tooth = false)
+            bool overloaded, int bounces, bool rearVoice, bool distorted, uint fuzzSeed, bool wavering,
+            bool resonance = false, bool speaker = false, bool tooth = false)
         {
-            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, resonance, speaker, tooth);
+            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, fuzzSeed, wavering, resonance, speaker, tooth);
             if (!rearVoice)
                 return;
             values.Damage *= .70f;
             values.Knockback *= .58f;
             values.Radius *= .86f;
-            SpawnBurst(origin, -direction, -singleOffset, values, overloaded, bounces, distorted);
+            SpawnBurst(origin, -direction, -singleOffset, values, overloaded, bounces, distorted,
+                fuzzSeed == 0u ? 0u : fuzzSeed ^ 0x9E3779B9u, wavering);
         }
 
         private void SpawnBurst(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool distorted, bool resonance = false, bool speaker = false, bool tooth = false)
+            bool overloaded, int bounces, bool distorted, uint fuzzSeed, bool wavering,
+            bool resonance = false, bool speaker = false, bool tooth = false)
         {
             for (int i = 0; i < values.Impulses; i++)
             {
                 float offset = values.Impulses > 1
                     ? Mathf.Lerp(-values.Spread, values.Spread, i / (float)(values.Impulses - 1))
                     : singleOffset;
+                var wave = values;
+                if (fuzzSeed != 0u)
+                {
+                    uint sample = FuzzSample(fuzzSeed, i);
+                    offset += Mathf.Lerp(-4f, 4f, (sample & 0xFFFFu) / 65535f);
+                    wave.Radius *= Mathf.Lerp(.84f, 1.28f, (sample >> 16) / 65535f);
+                }
                 bool lead = i == values.Impulses / 2;
                 projectilePool.SpawnPlayer(origin + direction * .045f,
-                    Quaternion.AngleAxis(offset, Vector3.up) * direction, gameObject, values, overloaded, blockingMask,
-                    bounces, distorted, resonates: resonance && lead, speaker: speaker && lead, tooth: tooth && lead);
+                    Quaternion.AngleAxis(offset, Vector3.up) * direction, gameObject, wave, overloaded, blockingMask,
+                    bounces, distorted, resonates: resonance && lead, speaker: speaker && lead, tooth: tooth && lead,
+                    wavering: wavering);
+            }
+        }
+
+        private static uint FuzzSample(uint seed, int index)
+        {
+            // Derive two bounded samples without advancing the global RNG again per wave.
+            // Delay reuses the same seed and preserves the shape of the attack it repeats.
+            unchecked
+            {
+                uint sample = seed + ((uint)index + 1u) * 0x9E3779B9u;
+                sample = (sample ^ (sample >> 16)) * 0x7FEB352Du;
+                sample = (sample ^ (sample >> 15)) * 0x846CA68Bu;
+                return sample ^ (sample >> 16);
             }
         }
 
@@ -431,6 +484,7 @@ namespace FamilyPortrait.Combat
 
         private void React(DamageHit hit)
         {
+            StoreScream(hit);
             motor.AddKnockback(hit.Knockback);
             if (!health.IsDead)
                 hero?.PlayHurt();

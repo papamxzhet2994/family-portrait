@@ -262,6 +262,7 @@ namespace FamilyPortrait.Floors
             }
 
             run = owner;
+            run.Player.SetRunSeed(Layout.Seed);
             motor = hero;
             shots = pool;
             rewardSource = reward;
@@ -351,6 +352,15 @@ namespace FamilyPortrait.Floors
                 active.Bonus.gameObject.SetActive(true);
             Changed?.Invoke();
             return true;
+        }
+
+        internal int CountRegularClears()
+        {
+            int count = 0;
+            foreach (var room in Layout.Rooms)
+                if (room.Kind == RoomKind.Combat && instances[room.Id]?.State == Visit.Cleared)
+                    count++;
+            return count;
         }
 
         internal bool CompleteCurrentFloor()

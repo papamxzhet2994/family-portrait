@@ -119,7 +119,8 @@ namespace FamilyPortrait.Childhood
                     if (item == null || !loadout.OwnsItem(item.ItemId))
                         continue;
                     bool spent = item.ItemId == "sister_gift" && loadout.SisterGiftSpent;
-                    Row(item.ItemId,item.ItemName,spent ? "Потрачен: спас от смертельного удара" : item.Effect,item.Icon,spent);
+                    Row(item.ItemId,item.ItemName,spent ? "Потрачен: спас от смертельного удара" :
+                        loadout.PickupEffect(item.ItemId, item.Effect),item.Icon,spent);
                 }
             content.sizeDelta = new Vector2(0f,count*RowHeight);
             content.anchoredPosition = Vector2.zero;

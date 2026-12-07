@@ -258,12 +258,18 @@ namespace FamilyPortrait.Childhood
 
         private void DrawCharge()
         {
-            float value = run.Player.OverdriveCharge;
+            var player = run.Player;
+            bool silence = player.HasUnsentMessage && (player.UnsentCharge >= 1f || !player.IsScreamHeld);
+            float value = silence ? player.UnsentCharge : player.OverdriveCharge;
+            bool stored = value <= 0f && player.StoredScreamCharge > 0f;
+            bool noise = value <= 0f && !stored && player.WhiteNoiseCharge > 0f;
+            if (stored || noise)
+                value = stored ? player.StoredScreamCharge : player.WhiteNoiseCharge;
             if (chargeTrack == null)
             {
                 if (value <= 0f)
                     return;
-                var frame = new GameObject("Overdrive meter", typeof(RectTransform), typeof(CanvasRenderer))
+                var frame = new GameObject("Scream charge meter", typeof(RectTransform), typeof(CanvasRenderer))
                     .AddComponent<Image>();
                 frame.transform.SetParent(view.healthCount.transform.parent, false);
                 frame.color = new Color32(38, 29, 24, 215);
@@ -283,7 +289,13 @@ namespace FamilyPortrait.Childhood
             chargeFill.rectTransform.anchorMin = Vector2.zero;
             chargeFill.rectTransform.anchorMax = new Vector2(value, 1f);
             chargeFill.rectTransform.offsetMin = chargeFill.rectTransform.offsetMax = Vector2.zero;
-            chargeFill.color = value >= 1f ? new Color32(238, 195, 115, 255) : new Color32(171, 101, 57, 245);
+            chargeFill.color = stored
+                ? new Color32(206, 132, 140, 250)
+                : noise
+                ? (value >= 1f ? new Color32(218, 223, 229, 255) : new Color32(133, 149, 164, 245))
+                : silence
+                ? (value >= 1f ? new Color32(185, 218, 204, 255) : new Color32(104, 151, 141, 245))
+                : (value >= 1f ? new Color32(238, 195, 115, 255) : new Color32(171, 101, 57, 245));
         }
 
         private void DrawNotice()

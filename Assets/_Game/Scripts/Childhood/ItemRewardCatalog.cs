@@ -24,6 +24,22 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private CatalogPickup mothersSweater;
         [SerializeField] private CatalogPickup oldBackpack;
         [SerializeField] private CatalogPickup looseTooth;
+        [SerializeField] private CatalogPickup fuzz;
+        [SerializeField] private CatalogPickup mute;
+        [SerializeField] private CatalogPickup brokenJaw;
+        [SerializeField] private CatalogPickup unstableFrequency;
+        [SerializeField] private CatalogPickup unsentMessage;
+        [SerializeField] private CatalogPickup notGoodEnough;
+        [SerializeField] private CatalogPickup whiteNoise;
+        [SerializeField] private CatalogPickup screamingInside;
+        [SerializeField] private CatalogPickup tinnitus;
+        [SerializeField] private CatalogPickup familyPortrait;
+        [SerializeField] private CatalogPickup perfectChild;
+        [SerializeField] private CatalogPickup emptyChair;
+        [SerializeField] private CatalogPickup brokenGlasses;
+        [SerializeField] private CatalogPickup independence;
+        [SerializeField] private CatalogPickup happyBirthday;
+        [SerializeField] private CatalogPickup childhoodPhotograph;
 
         [Serializable]
         private struct MixedEntry
@@ -51,6 +67,22 @@ namespace FamilyPortrait.Childhood
             yield return mothersSweater;
             yield return oldBackpack;
             yield return looseTooth;
+            yield return fuzz;
+            yield return mute;
+            yield return brokenJaw;
+            yield return unstableFrequency;
+            yield return unsentMessage;
+            yield return notGoodEnough;
+            yield return whiteNoise;
+            yield return screamingInside;
+            yield return tinnitus;
+            yield return familyPortrait;
+            yield return perfectChild;
+            yield return emptyChair;
+            yield return brokenGlasses;
+            yield return independence;
+            yield return happyBirthday;
+            yield return childhoodPhotograph;
         }
 
         internal Sprite OldBackpackIcon => oldBackpack != null ? oldBackpack.Icon : null;
@@ -91,7 +123,8 @@ namespace FamilyPortrait.Childhood
             {
                 uint roll = Hash(unchecked((uint)seed + ++index * 0x9E3779B9u));
                 if (item == null || item == octaver || item == resonance || item == brokenSpeaker || item == mothersSweater || item == oldBackpack ||
-                    item == looseTooth ||
+                    item == looseTooth || item == fuzz || item == mute || item == brokenJaw || item == unstableFrequency || item == unsentMessage || item == notGoodEnough || item == whiteNoise || item == screamingInside ||
+                    item == tinnitus || item == familyPortrait || item == perfectChild || item == emptyChair || item == brokenGlasses || item == independence || item == happyBirthday || item == childhoodPhotograph ||
                     item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
                     hero?.OwnsItem(item.ItemId) == true || chosen != null && roll <= best)
                     continue;
@@ -133,7 +166,9 @@ namespace FamilyPortrait.Childhood
             {
                 uint roll = Hash(unchecked((uint)seed ^ (++index * 0xF53C6D13u)));
                 if (candidate == null || candidate == octaver || candidate == resonance || candidate == brokenSpeaker ||
-                    candidate == mothersSweater || candidate == oldBackpack || candidate == looseTooth ||
+                    candidate == mothersSweater || candidate == oldBackpack || candidate == looseTooth || candidate == fuzz || candidate == mute ||
+                    candidate == brokenJaw || candidate == unstableFrequency || candidate == unsentMessage || candidate == notGoodEnough || candidate == whiteNoise || candidate == screamingInside ||
+                    candidate == tinnitus || candidate == familyPortrait || candidate == perfectChild || candidate == emptyChair || candidate == brokenGlasses || candidate == independence || candidate == happyBirthday || candidate == childhoodPhotograph ||
                     candidate.ItemId == treasure?.ItemId ||
                     candidate.ItemId == battle?.ItemId || candidate.ItemId == trial?.ItemId ||
                     candidate.ItemId == bargain?.ItemId || hero.OwnsItem(candidate.ItemId))
@@ -191,7 +226,24 @@ namespace FamilyPortrait.Childhood
             ((rules & 128u) != 0 || entry.pickup != brokenSpeaker) &&
             ((rules & 512u) != 0 || entry.pickup != mothersSweater) &&
             ((rules & 1024u) != 0 || entry.pickup != oldBackpack) &&
-            ((rules & 2048u) != 0 || entry.pickup != looseTooth) && (excluded.pickup == null ||
+            ((rules & 2048u) != 0 || entry.pickup != looseTooth) &&
+            ((rules & 4096u) != 0 || entry.pickup != fuzz) &&
+            ((rules & 8192u) != 0 || entry.pickup != mute) &&
+            ((rules & 16384u) != 0 || entry.pickup != brokenJaw) &&
+            ((rules & 32768u) != 0 || entry.pickup != unstableFrequency) &&
+            ((rules & 65536u) != 0 || entry.pickup != unsentMessage) &&
+            ((rules & 131072u) != 0 || entry.pickup != notGoodEnough) &&
+            ((rules & 262144u) != 0 || entry.pickup != whiteNoise) &&
+            ((rules & 524288u) != 0 || entry.pickup != screamingInside) &&
+            ((rules & 1048576u) != 0 || entry.pickup != tinnitus) &&
+            ((rules & 2097152u) != 0 || entry.pickup != familyPortrait) &&
+            ((rules & 4194304u) != 0 || entry.pickup != perfectChild) &&
+            ((rules & 8388608u) != 0 || entry.pickup != emptyChair) &&
+            ((rules & 16777216u) != 0 || entry.pickup != brokenGlasses) &&
+            ((rules & 33554432u) != 0 || entry.pickup != independence) &&
+            ((rules & 67108864u) != 0 || entry.pickup != happyBirthday) &&
+            ((rules & 134217728u) != 0 || entry.pickup != childhoodPhotograph) &&
+            (excluded.pickup == null ||
                 entry.group != excluded.group && !string.Equals(entry.pickup.ItemId, excluded.pickup.ItemId,
                     StringComparison.Ordinal));
 

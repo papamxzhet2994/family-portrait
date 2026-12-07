@@ -31,7 +31,7 @@ namespace FamilyPortrait.Combat
             if (saved == null || !TryReadSavedLoadout(saved, out RunItemLoadout trial, out float paid))
                 return false;
             var basis = stats != null ? stats.Values : PlayerStatValues.Defaults;
-            var resolved = trial.Resolve(basis, default);
+            var resolved = trial.Resolve(basis, default, ItemContext);
             float cap = Mathf.Max(1f, resolved.MaxHealth - paid);
             return Mathf.Abs(saved.maxHealth - cap) < .001f && saved.health > 0 && saved.health <= cap;
         }
@@ -47,6 +47,9 @@ namespace FamilyPortrait.Combat
             exchangeHealthSpent = saved.statExchanges.Length == 0 ? 0f : -saved.statExchanges[0].deltas[0].flatDelta;
             temporary = default;
             RoomAmplifierOn = false;
+            silenceTime = 0f;
+            SetRoomBattle(false);
+            perfectClearUntil = 0f;
             Health.RestoreCheckpoint(saved.maxHealth, Stats.Invulnerability, saved.health);
             RefreshRunLook();
         }

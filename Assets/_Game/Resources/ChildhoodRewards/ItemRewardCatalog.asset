@@ -26,6 +26,22 @@ MonoBehaviour:
   mothersSweater: {fileID: 1112784955456021493, guid: bcff0c804d2054c59499d2e0c71ac0c5, type: 3}
   oldBackpack: {fileID: 1112784955456021493, guid: 3bd4b5618d2b56eb9d3ac7c5fefcb8a6, type: 3}
   looseTooth: {fileID: 1112784955456021493, guid: dc734411fb4d5e2c86fa7870f6f450eb, type: 3}
+  fuzz: {fileID: 1112784955456021493, guid: a41ebcfdaf355e70a071f5a304cd7bae, type: 3}
+  mute: {fileID: 1112784955456021493, guid: 190606fad43a572fbf07ec079bbed9b2, type: 3}
+  brokenJaw: {fileID: 1112784955456021493, guid: 80d2e19833f65d2196af36d5870db851, type: 3}
+  unstableFrequency: {fileID: 1112784955456021493, guid: 1efd2ae6cb5a514594a312e5d2210beb, type: 3}
+  unsentMessage: {fileID: 1112784955456021493, guid: 59598f14a85d5bcb98dc4922feb6579f, type: 3}
+  notGoodEnough: {fileID: 1112784955456021493, guid: 3f9fd0f9ee5f5c788627067f33a0e338, type: 3}
+  whiteNoise: {fileID: 1112784955456021493, guid: 7a400668870550f2a7b91b96433b2e46, type: 3}
+  screamingInside: {fileID: 1112784955456021493, guid: 6748035fd51c5964ac2c838cd0b80d44, type: 3}
+  tinnitus: {fileID: 1112784955456021493, guid: 98276089506c5a4897f0c62bcdcc03ae, type: 3}
+  familyPortrait: {fileID: 1112784955456021493, guid: 894db55261225c699e2eb28bb3e85d4b, type: 3}
+  perfectChild: {fileID: 1112784955456021493, guid: e9bade65e4305b20921b89311085c953, type: 3}
+  emptyChair: {fileID: 1112784955456021493, guid: 1815c889471853e1be23d83af2bc0e54, type: 3}
+  brokenGlasses: {fileID: 1112784955456021493, guid: 5474530485b655129b9b41fb39b4961a, type: 3}
+  independence: {fileID: 1112784955456021493, guid: 59f11b26f9785e45bd4ef70090bdf408, type: 3}
+  happyBirthday: {fileID: 1112784955456021493, guid: 337d3a516acd5b82917f3667e04127c1, type: 3}
+  childhoodPhotograph: {fileID: 1112784955456021493, guid: e0cb5bb3ec065fbe8e912f385f919849, type: 3}
   mixedPool:
   - pickup: {fileID: 5425096951819813345, guid: 557836286f039f9468f61de1f61f37af, type: 3}
     group: 0
@@ -69,3 +85,51 @@ MonoBehaviour:
   - pickup: {fileID: 1112784955456021493, guid: dc734411fb4d5e2c86fa7870f6f450eb, type: 3}
     group: 1
     weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: a41ebcfdaf355e70a071f5a304cd7bae, type: 3}
+    group: 2
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 190606fad43a572fbf07ec079bbed9b2, type: 3}
+    group: 1
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 80d2e19833f65d2196af36d5870db851, type: 3}
+    group: 2
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 1efd2ae6cb5a514594a312e5d2210beb, type: 3}
+    group: 1
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 59598f14a85d5bcb98dc4922feb6579f, type: 3}
+    group: 2
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 3f9fd0f9ee5f5c788627067f33a0e338, type: 3}
+    group: 3
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 7a400668870550f2a7b91b96433b2e46, type: 3}
+    group: 2
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 6748035fd51c5964ac2c838cd0b80d44, type: 3}
+    group: 3
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 98276089506c5a4897f0c62bcdcc03ae, type: 3}
+    group: 1
+    weight: 9
+  - pickup: {fileID: 1112784955456021493, guid: 894db55261225c699e2eb28bb3e85d4b, type: 3}
+    group: 3
+    weight: 11
+  - pickup: {fileID: 1112784955456021493, guid: e9bade65e4305b20921b89311085c953, type: 3}
+    group: 3
+    weight: 9
+  - pickup: {fileID: 1112784955456021493, guid: 1815c889471853e1be23d83af2bc0e54, type: 3}
+    group: 3
+    weight: 10
+  - pickup: {fileID: 1112784955456021493, guid: 5474530485b655129b9b41fb39b4961a, type: 3}
+    group: 0
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: 59f11b26f9785e45bd4ef70090bdf408, type: 3}
+    group: 3
+    weight: 10
+  - pickup: {fileID: 1112784955456021493, guid: 337d3a516acd5b82917f3667e04127c1, type: 3}
+    group: 0
+    weight: 8
+  - pickup: {fileID: 1112784955456021493, guid: e0cb5bb3ec065fbe8e912f385f919849, type: 3}
+    group: 0
+    weight: 7
