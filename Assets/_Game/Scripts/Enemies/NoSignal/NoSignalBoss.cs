@@ -28,8 +28,8 @@ namespace FamilyPortrait.Enemies
         private MaterialPropertyBlock screenState;
         private Light[] practical;
         private float[] practicalBase;
-        private Rect usable;
-        private Vector3 home, attackOrigin, facing, recoveryTarget;
+        private Rect usable, broadcastBounds;
+        private Vector3 home, attackOrigin, facing, broadcastOrigin, recoveryTarget;
         private Vector2 cableEnd;
         private State state;
         private NoSignalAttack mode;
@@ -94,6 +94,7 @@ namespace FamilyPortrait.Enemies
             Bounds bounds = room;
             usable = Rect.MinMaxRect(bounds.min.x + .65f, bounds.min.z + .65f,
                 bounds.max.x - .65f, bounds.max.z - .65f);
+            broadcastBounds = Rect.MinMaxRect(bounds.min.x, bounds.min.z, bounds.max.x, bounds.max.z);
             offset = (int)(unchecked((uint)seed) % 4u);
             flip = (seed & 2) != 0;
 
@@ -197,10 +198,24 @@ namespace FamilyPortrait.Enemies
                     break;
             }
 
-            if (state is State.Warn or State.Attack)
-                cue?.Draw(mode, usable, NoSignalPattern.Ground(attackOrigin), NoSignalPattern.Ground(facing), cableEnd,
-                    stageFloor, (Time.time - started) / Mathf.Max(.01f, due - started), state == State.Attack,
-                    flip, cableWidth, Channel);
+            if (cue != null)
+            {
+                float fraction = (Time.time - started) / Mathf.Max(.01f, due - started);
+                if (state == State.Recover)
+                    cue.DrawRecovery(NoSignalPattern.Ground(transform.position), stageFloor, fraction);
+                else if (state is State.Warn or State.Attack)
+                {
+                    if (mode == NoSignalAttack.Broadcast)
+                        cue.DrawBroadcast(broadcastBounds, NoSignalPattern.Ground(broadcastOrigin),
+                            NoSignalPattern.Ground(facing), stageFloor, fraction, Channel, state == State.Warn,
+                            Channel == 3 && (state == State.Warn || emitted == 1));
+                    else
+                        cue.Draw(mode, usable, NoSignalPattern.Ground(attackOrigin), cableEnd,
+                            stageFloor, fraction, state == State.Attack, flip, cableWidth, Channel);
+                }
+                else
+                    cue.Clear();
+            }
             UpdatePresentation(dt);
         }
 
@@ -214,6 +229,8 @@ namespace FamilyPortrait.Enemies
             if (facing.sqrMagnitude < .01f)
                 facing = Vector3.forward;
             Face(facing);
+            broadcastOrigin = (port != null ? port.position : attackOrigin + Vector3.up * 1.28f + facing * .58f)
+                + facing * .22f;
             Vector2 start = NoSignalPattern.Ground(attackOrigin);
             cableEnd = NoSignalPattern.ClampInside(usable, start + NoSignalPattern.Ground(facing) * 7.25f);
             // Lock all geometry here; do not track the player during the warning.
@@ -266,14 +283,13 @@ namespace FamilyPortrait.Enemies
 
         private void Broadcast(bool answer)
         {
-            int amount = Channel == 1 ? 3 : answer ? 2 : 4;
-            Vector3 at = port != null ? port.position : attackOrigin + Vector3.up * 1.28f + facing * .58f;
+            int amount = NoSignalPattern.BroadcastCount(Channel, answer);
+            Vector2 heading = NoSignalPattern.Ground(facing);
             for (int i = 0; i < amount; ++i)
             {
-                float angle = Mathf.Lerp(answer ? -10f : -24f, answer ? 10f : 24f, i / (float)(amount - 1));
-                Vector3 ray = Quaternion.AngleAxis(angle, Vector3.up) * facing;
-                shots?.SpawnEnemy(at + facing * .22f, ray, gameObject, 1f, 5.2f + Channel * .25f,
-                    11f, 2.4f, HostileShot.Mockery, .16f);
+                Vector2 ray = NoSignalPattern.BroadcastDirection(heading, amount, i, answer);
+                shots?.SpawnEnemy(broadcastOrigin, new Vector3(ray.x, 0f, ray.y), gameObject, 1f, 5.2f + Channel * .25f,
+                    NoSignalPattern.BroadcastRange, 2.4f, HostileShot.Mockery, NoSignalPattern.BroadcastRadius);
             }
             emitted++;
         }

@@ -47,6 +47,7 @@ namespace FamilyPortrait.Editor
                     item.FindPropertyRelative("slot").enumValueIndex = (int)AdamMutationSlot.Face;
                 }
                 AddCheckedInVisuals(oldEntries);
+                RestoreLegacySkinData(oldData, oldEntries);
                 oldData.ApplyModifiedPropertiesWithoutUndo();
                 AssetDatabase.SaveAssets();
                 return;
@@ -60,6 +61,7 @@ namespace FamilyPortrait.Editor
             Entry(entries.GetArrayElementAtIndex(1),"distortion",AdamMutationSlot.Face,distortion,10,"Mutation_JawDistention",34f,false);
             Entry(entries.GetArrayElementAtIndex(2),"sister_gift",AdamMutationSlot.Waist,gift,10,string.Empty,0f,true);
             AddCheckedInVisuals(entries);
+            RestoreLegacySkinData(data, entries);
             data.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
         }
@@ -69,6 +71,35 @@ namespace FamilyPortrait.Editor
             AddCheckedInVisual(entries,"delay","DelayHeadphoneWire",AdamMutationSlot.Head,10,string.Empty,0f);
             AddCheckedInVisual(entries,"fuzz","FuzzCharcoalMark",AdamMutationSlot.Face,8,"Mutation_JawDistention",16f);
             AddCheckedInVisual(entries,"broken_jaw","BrokenJawBrace",AdamMutationSlot.Face,12,"Mutation_JawDistention",52f);
+        }
+
+        private static void RestoreLegacySkinData(SerializedObject data, SerializedProperty entries)
+        {
+            AssignSkinTexture(data,"legacyBase","Assets/_Game/Cinematics/Intro/Young Man Opening Color.png");
+            AssignSkinTexture(data,"muteSkin",Data+"/AdamMuteSkin.png");
+            AssignSkinTexture(data,"screamSkin",Data+"/AdamScreamSkin.png");
+            AssignSkinTexture(data,"combinedSkin",Data+"/AdamCombinedSkin.png");
+            AddSkinEntry(entries,"mute",AdamSkinMarks.Mute);
+            AddSkinEntry(entries,"screaming_inside",AdamSkinMarks.ScreamInside);
+        }
+
+        private static void AssignSkinTexture(SerializedObject data,string property,string path)
+        {
+            var target = data.FindProperty(property);
+            if (target.objectReferenceValue == null)
+                target.objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static void AddSkinEntry(SerializedProperty entries,string id,AdamSkinMarks skin)
+        {
+            for (int i=0;i<entries.arraySize;i++)
+                if (entries.GetArrayElementAtIndex(i).FindPropertyRelative("itemId").stringValue == id)
+                    return;
+            int index=entries.arraySize;
+            entries.arraySize++;
+            var item=entries.GetArrayElementAtIndex(index);
+            Entry(item,id,AdamMutationSlot.Face,null,0,string.Empty,0f,false);
+            item.FindPropertyRelative("skinMarks").intValue=(int)skin;
         }
 
         private static void AddCheckedInVisual(SerializedProperty entries,string id,string prefab,AdamMutationSlot slot,
@@ -98,6 +129,7 @@ namespace FamilyPortrait.Editor
             entry.FindPropertyRelative("slot").enumValueIndex = (int)slot;
             entry.FindPropertyRelative("visual").objectReferenceValue = visual;
             entry.FindPropertyRelative("priority").intValue = priority;
+            entry.FindPropertyRelative("skinMarks").intValue = 0;
             entry.FindPropertyRelative("shape").stringValue = shape;
             entry.FindPropertyRelative("weight").floatValue = weight;
             entry.FindPropertyRelative("hideAfterGiftSpent").boolValue = expires;

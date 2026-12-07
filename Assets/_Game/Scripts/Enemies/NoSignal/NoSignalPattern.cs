@@ -18,6 +18,33 @@ namespace FamilyPortrait.Enemies
                 2 => NoSignalAttack.Static, _ => NoSignalAttack.Broadcast };
         }
 
+        internal const float BroadcastRange = 11f, BroadcastRadius = .16f;
+
+        internal static int BroadcastCount(int channel, bool answer) => channel == 1 ? 3 : answer ? 2 : 4;
+
+        internal static Vector2 BroadcastDirection(Vector2 facing, int count, int ray, bool answer)
+        {
+            float spread = answer ? 10f : 24f;
+            float angle = Mathf.Lerp(-spread, spread, ray / (float)(count - 1)) * Mathf.Deg2Rad;
+            float c = Mathf.Cos(angle), s = Mathf.Sin(angle);
+            return new Vector2(c * facing.x + s * facing.y, -s * facing.x + c * facing.y);
+        }
+
+        // Stop an actual ray at the first wall, rather than bending it by clamping its far endpoint.
+        internal static float BroadcastTravel(Rect area, Vector2 start, Vector2 heading)
+        {
+            float distance = BroadcastRange;
+            if (heading.x > .0001f)
+                distance = Mathf.Min(distance, (area.xMax - start.x) / heading.x);
+            else if (heading.x < -.0001f)
+                distance = Mathf.Min(distance, (area.xMin - start.x) / heading.x);
+            if (heading.y > .0001f)
+                distance = Mathf.Min(distance, (area.yMax - start.y) / heading.y);
+            else if (heading.y < -.0001f)
+                distance = Mathf.Min(distance, (area.yMin - start.y) / heading.y);
+            return Mathf.Max(0f, distance);
+        }
+
         // Rectangular patches, centred on one of two interleaved rows. A 3+ metre safe lane remains open.
         internal static Rect Tile(Rect playable, int index, bool flip)
         {

@@ -24,6 +24,7 @@ namespace FamilyPortrait.Floors
             public QuietRoomProp QuietProp;
             public ChildhoodTelephone Telephone;
             public WardrobeStash Stash;
+            public List<SecretPassage> SecretPassages;
             public ToyChest ToyChest;
             public OldPhotoAlbum Album;
             public CassetteAmplifier Amplifier;
@@ -172,6 +173,21 @@ namespace FamilyPortrait.Floors
             return true;
         }
 
+        internal bool CanHearCassette =>
+            Current?.Kind == RoomKind.Combat && instances[Current.Id] is RoomInstance room &&
+            room.State == Visit.Cleared && room.Amplifier?.CanHearMemory(run.Player) == true;
+
+        internal bool TryHearCassette(out Vector3 position)
+        {
+            position = default;
+            if (!CanHearCassette)
+                return false;
+            CassetteAmplifier amplifier = instances[Current.Id].Amplifier;
+            amplifier.MarkMemoryHeard();
+            position = amplifier.Position;
+            return true;
+        }
+
         internal void SilenceCassette()
         {
             if (Current != null)
@@ -247,7 +263,7 @@ namespace FamilyPortrait.Floors
         public bool IsVisible(FloorRoom room)
         {
             if (room.Kind == RoomKind.Secret)
-                return false;
+                return revealedSecrets.Contains(room.Id);
             if (Status(room) != Visit.Unvisited)
                 return true;
             for (int i = 0; i < 4; i++)
@@ -339,7 +355,7 @@ namespace FamilyPortrait.Floors
             for (int i = 0; i < 4; i++)
             {
                 RoomExits side = FloorGrid.Direction(i);
-                if (!Layout.TryGetNeighbor(Current, side, out var neighbor) || neighbor.Kind == RoomKind.Secret)
+                if (!Layout.TryGetNeighbor(Current, side, out var neighbor) || !CanTraverse(neighbor))
                     continue;
 
                 bool reached;
@@ -351,6 +367,8 @@ namespace FamilyPortrait.Floors
                 else
                 {
                     RoomOpening opening = current.Openings[i];
+                    if (opening == null || !opening.HasDoor)
+                        continue;
                     Transform gate = opening.transform;
                     Vector3 local = gate.InverseTransformPoint(position);
                     reached = opening.Door.Passable && local.z >= -.59f && Mathf.Abs(local.x) < .57f;
@@ -370,6 +388,7 @@ namespace FamilyPortrait.Floors
             if (room != active.Combat || active.State != Visit.Active)
                 return false;
             active.State = Visit.Cleared;
+            ArmSecretPassages(room);
             SilenceCassette();
             if (active.Bonus != null)
                 active.Bonus.gameObject.SetActive(true);
@@ -486,10 +505,12 @@ namespace FamilyPortrait.Floors
                 if (!Enum.TryParse(opening.name, out RoomExits direction))
                     continue;
                 result.Openings[IndexOf(direction)] = opening;
-                bool visibleDoor = Layout.TryGetNeighbor(room, direction, out var neighbor) &&
-                    neighbor.Kind != RoomKind.Secret;
-                opening.SetDoorEnabled(visibleDoor);
-                if (!visibleDoor)
+                bool connected = Layout.TryGetNeighbor(room, direction, out var neighbor);
+                bool hiddenSecret = connected && !CanTraverse(neighbor);
+                opening.SetDoorEnabled(connected && !hiddenSecret);
+                if (hiddenSecret)
+                    ConfigureSecretPassage(result, opening, neighbor);
+                if (!connected || hiddenSecret)
                     continue;
                 opening.Door.SetState(DoorState.Open, false);
                 activeDoors.Add(opening.Door);
@@ -501,7 +522,7 @@ namespace FamilyPortrait.Floors
             fill.type = LightType.Point;
             fill.range = 15f;
             fill.intensity = dressing != null ? 8.25f * dressing.Fill : 6.4f;
-            fill.color = room.Template.FillColor;
+            fill.color = room.Kind == RoomKind.Secret ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
 
             Stage02Enemy[] enemies = SpawnEnemies(room, root.transform, entryIndex);
@@ -678,7 +699,7 @@ namespace FamilyPortrait.Floors
                 RoomKind.Event => "SlideProjectorCart",
                 RoomKind.Sonya => "IronChildBed",
                 RoomKind.Shop => "KitchenRoundTable",
-                RoomKind.Abandoned => "HardshellSuitcase",
+                RoomKind.Abandoned or RoomKind.Secret => "HardshellSuitcase",
                 _ => null
             };
             if (propName == null)

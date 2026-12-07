@@ -7,15 +7,21 @@ namespace FamilyPortrait.Enemies
 {
     internal enum CuddlesAttack { Hug, Leap, Stomp }
 
+    internal static class CuddlesTiming
+    {
+        internal const float LeapImpact = .56f, StompImpact = .21f, StompOuterImpact = .56f;
+        internal const float StompInnerRadius = 2.25f, StompOuterRadius = 4.18f, HugSegmentEpsilon = .001f;
+    }
+
     [DisallowMultipleComponent, RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class MrCuddlesCue : MonoBehaviour
     {
         [SerializeField] private Material ribbon;
         private Mesh mesh;
         private MeshRenderer surface;
-        private readonly List<Vector3> vertices = new(450);
-        private readonly List<int> indices = new(650);
-        private readonly List<Color> colors = new(450);
+        private readonly List<Vector3> vertices = new(800);
+        private readonly List<int> indices = new(1200);
+        private readonly List<Color> colors = new(800);
         private float height;
 
         private void Awake()
@@ -37,20 +43,28 @@ namespace FamilyPortrait.Enemies
                 surface.enabled = false;
         }
 
-        internal void Draw(CuddlesAttack attack, Vector3 start, Vector3 end, float radius, bool active, bool second, float phase)
+        internal void Draw(CuddlesAttack attack, Vector3 start, Vector3 end, float radius, bool active,
+            bool first, bool second, float phase, float age)
         {
-            vertices.Clear(); indices.Clear(); colors.Clear();
+            if (mesh == null)
+                return;
+            ResetGeometry(start.y);
             float level = AudioPreferences.ReducedFlashes ? .61f : .89f;
             float fraction = Mathf.Clamp01(phase);
             Color ink = new(.93f, .52f, .39f, level);
             Color fill = new(.76f, .35f, .27f, level * (active ? .32f : .12f));
             var a = new Vector2(start.x, start.z);
             var b = new Vector2(end.x, end.z);
-            height = start.y + .044f;
             switch (attack)
             {
                 case CuddlesAttack.Hug:
                 {
+                    if ((b - a).sqrMagnitude < CuddlesTiming.HugSegmentEpsilon)
+                    {
+                        Ring(a, 0f, radius, fill);
+                        Ring(a, radius - .092f, radius, ink);
+                        break;
+                    }
                     Vector2 aim = (b - a).normalized;
                     Vector2 normal = new Vector2(-aim.y, aim.x) * radius;
                     Quad(a - normal, a + normal, b + normal, b - normal, fill);
@@ -65,24 +79,108 @@ namespace FamilyPortrait.Enemies
                     break;
                 }
                 case CuddlesAttack.Leap:
-                    Ring(b, 0f, radius, fill);
-                    Ring(b, radius - .092f, radius, ink);
-                    Ring(b, Mathf.Lerp(radius, .2f, fraction) - .07f, Mathf.Lerp(radius, .2f, fraction), ink * .68f);
-                    Bar(b - Vector2.right * .24f, b + Vector2.right * .24f, .09f, ink);
-                    Bar(b - Vector2.up * .24f, b + Vector2.up * .24f, .09f, ink);
+                    DrawLanding(b, radius, active, first, fraction, age, ink, fill);
                     break;
                 default:
-                    Ring(a, 0f, radius, second && active ? fill * .40f : fill);
-                    Ring(a, radius - .09f, radius, second && active ? ink * .40f : ink);
-                    if (radius < 2.2f)
-                    {
-                        const float outer = 4.18f;
-                        Ring(a, 2.25f, outer, second && active ? fill : fill * .63f);
-                        Ring(a, 2.25f, 2.31f, ink * .72f);
-                        Ring(a, outer - .08f, outer, ink * .72f);
-                    }
+                    DrawStomp(a, radius, active, first, second, age, ink, fill);
                     break;
             }
+            CommitGeometry();
+        }
+
+        private void DrawLanding(Vector2 center, float radius, bool airborne, bool landed,
+            float warningProgress, float age, Color ink, Color fill)
+        {
+            // Fixed perimeter = hit zone. The moving indicator never reopens at takeoff.
+            float progress = airborne ? Mathf.Lerp(.63f, 1f, age / CuddlesTiming.LeapImpact) :
+                .63f * warningProgress;
+            float impactFade = landed ? 1f - Mathf.InverseLerp(CuddlesTiming.LeapImpact, CuddlesTiming.LeapImpact + .08f, age) : 1f;
+            Ring(center, 0f, radius, Fade(fill, landed ? .48f * impactFade : 1f));
+            Ring(center, radius - .094f, radius, Fade(ink, impactFade));
+            if (!landed)
+            {
+                float countdownRadius = Mathf.Lerp(radius - .17f, .22f, progress);
+                Ring(center, countdownRadius - .059f, countdownRadius, Fade(ink, .77f));
+                Bar(center - Vector2.right * .24f, center + Vector2.right * .24f, .09f, ink);
+                Bar(center - Vector2.up * .24f, center + Vector2.up * .24f, .09f, ink);
+            }
+        }
+
+        private void DrawStomp(Vector2 center, float radius, bool active, bool first, bool second,
+            float age, Color ink, Color fill)
+        {
+            const float inner = CuddlesTiming.StompInnerRadius, outer = CuddlesTiming.StompOuterRadius;
+            if (!first)
+            {
+                Ring(center, 0f, radius, fill);
+                Ring(center, radius - .09f, radius, ink);
+            }
+            // Second impact is stitched while waiting for the first. Once the center hits,
+            // keep only the actual next danger band, with its safe gap unpainted.
+            if (!second)
+            {
+                Ring(center, inner, outer, Fade(fill, first ? 1f : .45f));
+                if (first)
+                {
+                    Ring(center, inner, inner + .065f, ink);
+                    Ring(center, outer - .083f, outer, ink);
+                }
+                else
+                {
+                    StitchedEdge(center, inner + .028f, Fade(ink, .78f));
+                    StitchedEdge(center, outer - .04f, Fade(ink, .78f));
+                }
+            }
+            else if (active)
+            {
+                float fade = 1f - Mathf.InverseLerp(CuddlesTiming.StompOuterImpact, CuddlesTiming.StompOuterImpact + .19f, age);
+                Ring(center, inner, outer, Fade(fill, fade * .44f));
+                Ring(center, inner, inner + .065f, Fade(ink, fade));
+                Ring(center, outer - .083f, outer, Fade(ink, fade));
+            }
+        }
+
+        private void StitchedEdge(Vector2 center, float radius, Color ink)
+        {
+            const int count = 24;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 a = Radial(i * 2f * Mathf.PI / count);
+                Vector2 b = Radial((i + .58f) * 2f * Mathf.PI / count);
+                Bar(center + a * radius, center + b * radius, .052f, ink);
+            }
+        }
+
+        internal void DrawRecovery(Vector3 at, float floor, float progress)
+        {
+            if (mesh == null)
+                return;
+            ResetGeometry(floor);
+            var center = new Vector2(at.x, at.z);
+            Color thread = new(.83f, .91f, .78f, AudioPreferences.ReducedFlashes ? .59f : .74f);
+            int stitches = Mathf.CeilToInt(12f * (1f - Mathf.Clamp01(progress)));
+            const float spacing = Mathf.PI / 6f;
+            for (int i = 0; i < stitches; i++)
+            {
+                Vector2 radial = Radial(i * spacing);
+                Vector2 tangent = new(-radial.y, radial.x);
+                Vector2 mark = center + radial * 1.15f;
+                Bar(mark - (tangent + radial) * .095f, mark + (tangent + radial) * .095f, .063f, thread);
+            }
+            CommitGeometry();
+        }
+
+        private static Vector2 Radial(float radians) => new(Mathf.Cos(radians), Mathf.Sin(radians));
+        private static Color Fade(Color color, float alpha) => new(color.r, color.g, color.b, color.a * alpha);
+
+        private void ResetGeometry(float floor)
+        {
+            vertices.Clear(); indices.Clear(); colors.Clear();
+            height = floor + .044f;
+        }
+
+        private void CommitGeometry()
+        {
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);

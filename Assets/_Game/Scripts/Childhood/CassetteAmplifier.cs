@@ -6,15 +6,27 @@ namespace FamilyPortrait.Childhood
     internal sealed class CassetteAmplifier
     {
         internal const string PropName = "CassetteRecorder";
+        internal const string MemoryId = "shared-music";
+        internal const string MemoryTitle = "Общая музыка";
+        internal const string MemoryBody = "На кассете от руки: «Сторона А. Не перематывать».";
+        internal const string MemoryAudio = "ChildhoodSharedMusic";
         private readonly Transform recorder;
         private Light pilot;
+        internal bool MemoryHeard { get; private set; }
         internal bool IsOn { get; private set; }
         internal Vector3 Position => recorder.position;
 
         internal CassetteAmplifier(Transform recorder) => this.recorder = recorder;
 
         internal bool IsNearby(PlayerCombat player) =>
-            !IsOn && recorder != null && recorder.gameObject.activeInHierarchy && player.CanControl &&
+            !IsOn && InReach(player);
+
+        internal bool CanHearMemory(PlayerCombat player) => !MemoryHeard && InReach(player);
+
+        internal void MarkMemoryHeard() => MemoryHeard = true;
+
+        private bool InReach(PlayerCombat player) =>
+            recorder != null && recorder.gameObject.activeInHierarchy && player.CanControl &&
             RunPickup.Within(player.transform, recorder.position, 1.75f);
 
         internal void SetPowered(bool powered)

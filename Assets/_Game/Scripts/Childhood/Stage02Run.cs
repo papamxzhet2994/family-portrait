@@ -60,6 +60,7 @@ namespace FamilyPortrait.Childhood
                 Floor?.CanAnswerTelephone == true ? "Снять трубку" :
                 Floor?.CanTakeWardrobeStash == true ? WardrobeStash.Prompt :
                 Floor?.CanPowerCassette == true ? "Включить магнитофон" :
+                Floor?.CanHearCassette == true ? "Послушать кассету" :
                 Floor?.CanReadPhotoAlbum == true ? "Листать альбом" :
                 Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
                     NearbyTelevision?.ActionLabel ?? string.Empty;
@@ -139,6 +140,7 @@ namespace FamilyPortrait.Childhood
             }
             room.Boss?.SetCameraFeedback(frame);
             room.Enter(player.transform);
+            Floor?.ArmSecretPassages(room);
             combat.SetRoomBattle(room.State == Stage02Room.Progress.Active);
             Stage02Audio.Active?.SetCombat(room.Boss == null && room.State == Stage02Room.Progress.Active);
             UpdateBossMusic(room.Boss);
@@ -278,6 +280,7 @@ namespace FamilyPortrait.Childhood
                     case FamilyPortrait.Floors.RoomKind.Event: ProfileProgress.FoundMemory("photo-event"); break;
                     case FamilyPortrait.Floors.RoomKind.Sonya: ProfileProgress.FoundMemory("sonya-note"); break;
                     case FamilyPortrait.Floors.RoomKind.Abandoned: ProfileProgress.FoundMemory("height-marks"); break;
+                    case FamilyPortrait.Floors.RoomKind.Secret: ProfileProgress.FoundMemory("plaster-note"); break;
                     case FamilyPortrait.Floors.RoomKind.Shop: ProfileProgress.ExchangeCompleted(); break;
                 }
                 MarkCheckpointDirty();
@@ -299,12 +302,21 @@ namespace FamilyPortrait.Childhood
                 hud.Announce("Магнитофон", "+1 отражение крика от стен до конца боя", 3.2f);
                 return;
             }
+            if (Floor != null && Floor.TryHearCassette(out Vector3 tapePosition))
+            {
+                ProfileProgress.FoundMemory(CassetteAmplifier.MemoryId);
+                Stage02Audio.Active?.PlayPropCue(Resources.Load<AudioClip>(CassetteAmplifier.MemoryAudio), tapePosition);
+                hud.Announce(CassetteAmplifier.MemoryTitle, CassetteAmplifier.MemoryBody, 4.8f);
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
+                return;
+            }
             if (Floor?.TryReadPhotoAlbum() == true)
             {
                 ProfileProgress.FoundMemory(OldPhotoAlbum.MemoryId);
                 Stage02Audio.Active?.PlayUi();
                 hud.Announce(OldPhotoAlbum.Title, OldPhotoAlbum.Body, 4.2f,
-                    Resources.Load<Sprite>("OldBirthdayPrint"));
+                    Resources.Load<Sprite>(OldPhotoAlbum.ImageResource));
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 return;
@@ -337,6 +349,13 @@ namespace FamilyPortrait.Childhood
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
             }
+        }
+
+        internal void OnSecretPassageOpened()
+        {
+            hud.Announce("За простенком", "На карте появился проход", 2.45f);
+            MarkCheckpointDirty();
+            SaveStableCheckpoint();
         }
 
         internal void OnPiggyBankBroken(int reward, Vector3 position)

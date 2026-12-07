@@ -8,11 +8,13 @@ namespace FamilyPortrait.Progression
     {
         internal readonly struct Entry
         {
-            internal readonly string Id, Title, Body, Discovery;
+            internal readonly string Id, Title, Body, Discovery, ImageResource, AudioResource;
             internal readonly Sprite Icon;
-            internal Entry(string id, string title, string body, Sprite icon = null, string discovery = null)
+            internal Entry(string id, string title, string body, Sprite icon = null, string discovery = null,
+                string imageResource = null, string audioResource = null)
             {
                 Id = id; Title = title; Body = body; Icon = icon; Discovery = discovery;
+                ImageResource = imageResource; AudioResource = audioResource;
             }
         }
 
@@ -90,6 +92,7 @@ namespace FamilyPortrait.Progression
             new("choice", "Комната выбора", "Один выбор на забег."),
             new("sonya", "Комната Сони", "Личные вещи и семейные следы."),
             new("abandoned", "Заброшенная комната", "Тихое место в стороне от основного маршрута."),
+            new("secret", "За простенком", "Проход скрывался под потрескавшейся панелью."),
         };
 
         internal static readonly Entry[] Memories =
@@ -97,10 +100,15 @@ namespace FamilyPortrait.Progression
             new("photo-event", "Не трогай рамку", "На снимке двое детей. На обороте: «Адам опять влез в кадр. Оставим так»."),
             new("sonya-note", "У подушки", "У подушки Сони лежит пластырь. Рядом обрывок бумаги: «Этот большой. Не экономь»."),
             new("height-marks", "За коробками", "За шкафом остались две карандашные отметки роста. Третий штрих перечёркнут."),
-            new(ChildhoodTelephone.MemoryId, ChildhoodTelephone.Title, ChildhoodTelephone.Line),
-            new(OldPhotoAlbum.MemoryId, OldPhotoAlbum.Title, OldPhotoAlbum.Body),
+            new(ChildhoodTelephone.MemoryId, ChildhoodTelephone.Title, ChildhoodTelephone.Line,
+                audioResource: ChildhoodTelephone.AudioResource),
+            new(OldPhotoAlbum.MemoryId, OldPhotoAlbum.Title, OldPhotoAlbum.Body,
+                imageResource: OldPhotoAlbum.ImageResource),
+            new("plaster-note", "Наше место", "На помятом плане квартиры за стеной подписано: «наше место»."),
             new("childhood-photograph", "За краем кадра",
                 "На обороте детского снимка Соня карандашом дорисовала Адама, который не поместился в кадр."),
+            new(CassetteAmplifier.MemoryId, CassetteAmplifier.MemoryTitle, CassetteAmplifier.MemoryBody,
+                audioResource: CassetteAmplifier.MemoryAudio),
         };
 
         internal static readonly Entry[] Achievements =

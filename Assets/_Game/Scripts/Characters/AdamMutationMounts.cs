@@ -16,6 +16,39 @@ namespace FamilyPortrait.Characters
         [SerializeField] private HeroRig hero;
 
         private readonly Dictionary<AdamMutationSlot, GameObject> equipped = new();
+        private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
+        private MaterialPropertyBlock skinBaseline, skinOverride;
+        private SkinnedMeshRenderer tintedFace;
+
+        // Change just this actor's old atlas. Material, skinned mesh and animation stay shared.
+        internal void SetSkinAtlas(Texture2D expectedBase, Texture2D atlas)
+        {
+            if (hero == null)
+                hero = GetComponentInChildren<HeroRig>(true);
+            var face = hero != null ? hero.Face : null;
+            var material = face != null ? face.sharedMaterial : null;
+            if (atlas == null || expectedBase == null || material == null ||
+                !material.HasProperty(BaseMap) || material.GetTexture(BaseMap) != expectedBase)
+            {
+                if (tintedFace != null)
+                    tintedFace.SetPropertyBlock(skinBaseline.isEmpty ? null : skinBaseline, 0);
+                tintedFace = null;
+                return;
+            }
+
+            skinBaseline ??= new MaterialPropertyBlock();
+            skinOverride ??= new MaterialPropertyBlock();
+            if (tintedFace != face)
+            {
+                if (tintedFace != null)
+                    tintedFace.SetPropertyBlock(skinBaseline.isEmpty ? null : skinBaseline, 0);
+                face.GetPropertyBlock(skinBaseline, 0);
+            }
+            face.GetPropertyBlock(skinOverride, 0);
+            skinOverride.SetTexture(BaseMap, atlas);
+            face.SetPropertyBlock(skinOverride, 0);
+            tintedFace = face;
+        }
 
         public bool TryGetMount(AdamMutationSlot slot, out Transform mount)
         {

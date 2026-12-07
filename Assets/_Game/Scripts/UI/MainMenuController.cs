@@ -68,7 +68,8 @@ namespace FamilyPortrait.UI
                 reducedFlashes.SetIsOnWithoutNotify(enabled);
                 reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
             }
-            archive = ProfileAlbumView.Create(transform, home, creditsPanel, ShowArchive, Back);
+            archive = ProfileAlbumView.Create(transform, home, creditsPanel, ShowArchive, Back,
+                navigationSound != null ? navigationSound.outputAudioMixerGroup : null);
             Show(home, PrepareContinueButton());
         }
 
@@ -111,6 +112,8 @@ namespace FamilyPortrait.UI
 
         public void Back()
         {
+            if (archive != null && currentPanel == archive.Panel && archive.CloseDetail())
+                return;
             if (currentPanel == settingsPanel)
                 settings.Save();
 

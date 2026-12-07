@@ -15,6 +15,7 @@ namespace FamilyPortrait.Characters
         private readonly Dictionary<string,float> desiredWeights = new(StringComparer.Ordinal);
         private readonly HashSet<string> appliedShapes = new(StringComparer.Ordinal);
         private readonly List<AdamMutationSlot> remove = new();
+        private AdamSkinMarks appliedSkin;
 
         internal AdamRunMutationLook(AdamMutationMounts mounts)
         {
@@ -28,6 +29,7 @@ namespace FamilyPortrait.Characters
                 return;
             selected.Clear();
             desiredWeights.Clear();
+            AdamSkinMarks desiredSkin = AdamSkinMarks.None;
             foreach (var candidate in catalog.Entries)
             {
                 if (string.IsNullOrEmpty(candidate.itemId))
@@ -37,6 +39,8 @@ namespace FamilyPortrait.Characters
                     player.OwnsItem(candidate.itemId) && !(candidate.hideAfterGiftSpent && player.SisterGiftSpent);
                 if (!visible)
                     continue;
+
+                desiredSkin |= candidate.skinMarks;
 
                 if (candidate.visual != null && (!selected.TryGetValue(candidate.slot,out var other) ||
                     candidate.priority > other.priority || candidate.priority == other.priority &&
@@ -48,6 +52,12 @@ namespace FamilyPortrait.Characters
                     desiredWeights.TryGetValue(candidate.shape,out float old);
                     desiredWeights[candidate.shape] = Mathf.Max(old,candidate.weight);
                 }
+            }
+
+            if (desiredSkin != appliedSkin)
+            {
+                mounts.SetSkinAtlas(catalog.LegacyBase, catalog.SkinAtlas(desiredSkin));
+                appliedSkin = desiredSkin;
             }
 
             remove.Clear();

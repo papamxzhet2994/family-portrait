@@ -1,3 +1,4 @@
+using FamilyPortrait.Childhood;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -52,7 +53,11 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip uiContact;
 
         private AudioSource bed, strings, machinery, air, boss, ui;
-        private AudioSource throatAttack, throatResonance, throatEcho, throatAccent;
+        private const double JoinScreamGap = .13d;
+        private AudioSource throatAttack, throatResonance, throatEcho, throatAccent, throatPressure;
+        private AudioClip softPressure, roughPressure;
+        private float screamPitch = 1f, targetScreamPitch = 1f;
+        private double screamReleasedAt = -1d;
         private AudioChorusFilter throatChorus;
         private AudioLowPassFilter throatLowPass;
         private bool screamPhrase, screamOverloaded;
@@ -81,6 +86,9 @@ namespace FamilyPortrait.Audio
             throatResonance.volume = 0f;
             throatEcho = MakeSource("Adam scream - Delay tap", effectsOutput, true);
             throatAccent = MakeSource("Adam scream - charge accent", effectsOutput, true);
+            throatPressure = MakeSource("Adam scream - air pressure", effectsOutput, true);
+            softPressure = Resources.Load<AudioClip>("ChildhoodScreamPressure");
+            roughPressure = Resources.Load<AudioClip>("ChildhoodScreamPressureRough");
             throatChorus = throatResonance.gameObject.AddComponent<AudioChorusFilter>();
             throatChorus.dryMix = .87f;
             throatChorus.wetMix1 = .23f;
@@ -234,15 +242,17 @@ namespace FamilyPortrait.Audio
             }
 
             double now = AudioSettings.dspTime;
-            if (!screamPhrase || now >= screamUntil || screamOverloaded != overloaded)
+            bool stitch = !screamPhrase && screamReleasedAt >= 0d &&
+                now - screamReleasedAt <= JoinScreamGap && throatResonance.isPlaying;
+            bool opener = !stitch && (!screamPhrase || now >= screamUntil || !throatResonance.isPlaying);
+            if (opener)
             {
-                // Open the throat once at the beginning of a held phrase. Do not
-                // retrigger either clip on later projectiles in the same phrase.
-                float pitch = Random.Range(.975f, 1.025f) * (distorted ? .87f : octave ? .94f : 1f);
+                screamPitch = Random.Range(.985f, 1.015f);
+                float pitch = PhrasePitch(distorted, octave);
                 throatAttack.transform.position = position;
                 throatAttack.clip = attack;
                 throatAttack.pitch = pitch;
-                throatAttack.volume = overloaded ? .78f : .75f;
+                throatAttack.volume = overloaded ? .70f : .69f;
                 throatAttack.Play();
 
                 throatResonance.Stop();
@@ -252,11 +262,16 @@ namespace FamilyPortrait.Audio
                 throatResonance.volume = 0f;
                 throatResonance.Play();
             }
+            // Mode changes during a phrase bend the existing sound, never insert a second vowel.
+            targetScreamPitch = PhrasePitch(distorted, octave) *
+                (overloaded && throatResonance.clip != overdriveResonance ? .94f : 1f);
+            PlayPressure(position, overloaded || distorted || charged, opener);
 
             throatChorus.enabled = chorus;
             throatLowPass.cutoffFrequency = distorted ? 1780f : 2390f;
             throatLowPass.enabled = distorted || octave;
             screamPhrase = true;
+            screamReleasedAt = -1d;
             screamOverloaded = overloaded;
             throatAttack.transform.position = position;
             throatResonance.transform.position = position;
@@ -264,6 +279,19 @@ namespace FamilyPortrait.Audio
             // Keep the resonant bed through the actual rate of fire, with a
             // watchdog if attacks stop for reasons other than input release.
             screamUntil = now + Mathf.Clamp(pulseInterval * 1.45f, .26f, 3f);
+        }
+
+        private float PhrasePitch(bool distorted, bool octave) =>
+            screamPitch * (distorted ? .87f : octave ? .94f : 1f);
+
+        private void PlayPressure(Vector3 position, bool rough, bool opener)
+        {
+            AudioClip clip = rough ? roughPressure : softPressure;
+            if (clip == null)
+                return;
+            throatPressure.transform.position = position;
+            throatPressure.pitch = Random.Range(.96f, 1.04f);
+            throatPressure.PlayOneShot(clip, opener ? .25f : rough ? .53f : .43f);
         }
 
         private bool CanPlayScream => started && !paused && !fadingOut && !AudioListener.pause;
@@ -285,11 +313,20 @@ namespace FamilyPortrait.Audio
             source.Play();
         }
 
-        public void EndScream() => screamPhrase = false;
+        public void EndScream()
+        {
+            if (!screamPhrase)
+                return;
+            screamPhrase = false;
+            screamReleasedAt = AudioSettings.dspTime;
+        }
 
         public void CutScream()
         {
             EndScream();
+            screamReleasedAt = -1d;
+            if (throatPressure != null)
+                throatPressure.Stop();
             if (throatAttack != null)
                 throatAttack.Stop();
             if (throatEcho != null)
@@ -311,11 +348,12 @@ namespace FamilyPortrait.Audio
             double now = AudioSettings.dspTime;
             if (now >= screamUntil)
                 EndScream();
+            throatResonance.pitch = Mathf.MoveTowards(throatResonance.pitch, targetScreamPitch, 1.3f * dt);
             float pressure = Mathf.Clamp01(1f - (float)(now - lastScreamPulse) / .12f);
-            float target = screamPhrase ? (screamOverloaded ? .58f : .49f) + .07f * pressure : 0f;
+            float target = screamPhrase ? (screamOverloaded ? .57f : .44f) + .035f * pressure : 0f;
             float speed = target > throatResonance.volume ? 4.4f : 2.85f;
             throatResonance.volume = Mathf.MoveTowards(throatResonance.volume, target, dt * speed);
-            if (!screamPhrase && throatResonance.volume <= 0f)
+            if (!screamPhrase && throatResonance.volume <= 0f && now - screamReleasedAt > JoinScreamGap)
                 throatResonance.Stop();
         }
 
@@ -345,7 +383,7 @@ namespace FamilyPortrait.Audio
         internal void PlayTelephone(Vector3 position)
         {
             if (telephoneLine == null)
-                telephoneLine = Resources.Load<AudioClip>("ChildhoodTelephone");
+                telephoneLine = Resources.Load<AudioClip>(ChildhoodTelephone.AudioResource);
             Play(telephoneLine, position, .72f, 1f, 1f);
         }
 

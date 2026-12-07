@@ -7,6 +7,7 @@ namespace FamilyPortrait.Childhood
     internal sealed class ChildhoodTelephone
     {
         internal const string PropName = "RotaryTelephone";
+        internal const string AudioResource = "ChildhoodTelephone";
         internal const string MemoryId = "telephone-line";
         internal const string Title = "На проводе";
         internal const string Line = "Соня: Хочешь, потом прогуляемся?";

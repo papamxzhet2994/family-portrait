@@ -9,9 +9,9 @@ namespace FamilyPortrait.Enemies
     public sealed class NoSignalCue : MonoBehaviour
     {
         [SerializeField] private Material ribbon;
-        private readonly List<Vector3> vertices = new(400);
-        private readonly List<int> indices = new(608);
-        private readonly List<Color> colors = new(400);
+        private readonly List<Vector3> vertices = new(480);
+        private readonly List<int> indices = new(720);
+        private readonly List<Color> colors = new(480);
         private Mesh mesh;
         private MeshRenderer surface;
         private Material temporary;
@@ -42,23 +42,21 @@ namespace FamilyPortrait.Enemies
                 surface.enabled = false;
         }
 
-        internal void Draw(NoSignalAttack mode, Rect area, Vector2 origin, Vector2 facing, Vector2 cableEnd,
+        internal void Draw(NoSignalAttack mode, Rect area, Vector2 origin, Vector2 cableEnd,
             float floor, float progress, bool conducting, bool flipped, float cableWidth, int channel)
         {
             if (mesh == null)
                 return;
-            vertices.Clear(); colors.Clear(); indices.Clear();
+            ResetGeometry(floor);
             float t = Mathf.Clamp01(progress);
             float gain = AudioPreferences.ReducedFlashes ? .69f : .89f;
             var ink = mode switch
             {
                 NoSignalAttack.Static => new Color(.57f, .84f, .72f),
-                NoSignalAttack.Broadcast => new Color(.96f, .66f, .29f),
                 _ => new Color(.90f, .49f, .43f)
             };
             ink.a = gain * (conducting ? .88f : Mathf.Lerp(.56f, .79f, t));
             Color fill = new(ink.r, ink.g, ink.b, ink.a * (conducting ? .29f : .13f));
-            height = floor + .041f;
             if (mode == NoSignalAttack.Static)
             {
                 for (int i = 0; i < 4; i++)
@@ -74,31 +72,14 @@ namespace FamilyPortrait.Enemies
                     }
                 }
             }
-            else if (mode == NoSignalAttack.Broadcast)
-            {
-                Vector2 left = Rotate(facing, -29f);
-                Vector2 right = Rotate(facing, 29f);
-                Vector2 begin = NoSignalPattern.ClampInside(area, origin);
-                Vector2 a = NoSignalPattern.ClampInside(area, begin + left * 10f);
-                Vector2 b = NoSignalPattern.ClampInside(area, begin + right * 10f);
-                Triangle(begin, a, b, fill);
-                Line(begin, a, .058f, ink);
-                Line(begin, b, .058f, ink);
-                for (int i = 1; i < 5; i++)
-                {
-                    float f = i * .2f;
-                    Vector2 head = NoSignalPattern.ClampInside(area, begin + facing * (1f + 9f * f));
-                    Vector2 arm = new(-facing.y, facing.x);
-                    float wing = .21f + f * 1.12f;
-                    Line(head - arm * wing - facing * wing * .46f, head, .071f, ink);
-                    Line(head, head + arm * wing - facing * wing * .46f, .071f, ink);
-                }
-            }
             else
             {
                 Vector2 heading = (cableEnd - origin).normalized;
                 Vector2 side = new Vector2(-heading.y, heading.x) * cableWidth;
                 Quad(origin - side, origin + side, cableEnd + side, cableEnd - side, fill);
+                // The damage test uses distance to a segment, so its ends are round.
+                CableCap(origin, -heading, cableWidth, ink, fill);
+                CableCap(cableEnd, heading, cableWidth, ink, fill);
                 Line(origin - side, cableEnd - side, .044f, ink);
                 Line(origin + side, cableEnd + side, .044f, ink);
                 if (conducting)
@@ -124,6 +105,102 @@ namespace FamilyPortrait.Enemies
                     }
                 }
             }
+            CommitGeometry();
+        }
+
+        internal void DrawBroadcast(Rect area, Vector2 origin, Vector2 facing, float floor, float progress,
+            int channel, bool primaryPending, bool answerPending)
+        {
+            if (mesh == null)
+                return;
+            if (!primaryPending && !answerPending)
+            {
+                Clear();
+                return;
+            }
+            ResetGeometry(floor);
+            float gain = AudioPreferences.ReducedFlashes ? .58f : .79f;
+            float t = Mathf.Clamp01(progress);
+            if (primaryPending)
+                DrawVolley(area, origin, facing, channel, false, new Color(.96f, .70f, .38f, gain), t);
+            if (answerPending)
+                DrawVolley(area, origin, facing, channel, true, new Color(.99f, .58f, .43f,
+                    primaryPending ? gain * .78f : gain), primaryPending ? t : 1f);
+            CommitGeometry();
+        }
+
+        private void DrawVolley(Rect area, Vector2 origin, Vector2 facing, int channel, bool answer,
+            Color ink, float progress)
+        {
+            int amount = NoSignalPattern.BroadcastCount(channel, answer);
+            for (int i = 0; i < amount; i++)
+            {
+                Vector2 ray = NoSignalPattern.BroadcastDirection(facing, amount, i, answer);
+                float limit = NoSignalPattern.BroadcastTravel(area, origin, ray);
+                if (limit < .1f)
+                    continue;
+                if (answer)
+                {
+                    for (float at = .14f; at < limit; at += .60f)
+                        Line(origin + ray * at, origin + ray * Mathf.Min(at + .33f, limit), .042f, ink);
+                }
+                else
+                {
+                    Vector2 end = origin + ray * limit;
+                    var wash = new Color(ink.r, ink.g, ink.b, ink.a * .27f);
+                    Line(origin, end, NoSignalPattern.BroadcastRadius * 2f, wash);
+                    Line(origin, end, .044f, ink);
+                }
+                float here = limit * Mathf.Lerp(.28f, .93f, progress);
+                Vector2 arrow = origin + ray * here;
+                Vector2 cross = new(-ray.y, ray.x);
+                Line(arrow - ray * .16f - cross * .11f, arrow, .045f, ink);
+                Line(arrow, arrow - ray * .16f + cross * .11f, .045f, ink);
+            }
+        }
+
+        internal void DrawRecovery(Vector2 center, float floor, float elapsed)
+        {
+            if (mesh == null)
+                return;
+            ResetGeometry(floor);
+            Color ash = new(.83f, .90f, .82f, AudioPreferences.ReducedFlashes ? .54f : .70f);
+            float span = Mathf.Lerp(66f, 8f, Mathf.Clamp01(elapsed));
+            for (int corner = 0; corner < 4; corner++)
+            {
+                Vector2 start = Rotate(Vector2.right, corner * 90f + 12f);
+                Vector2 last = center + start * 1.12f;
+                Line(center + start * 1.01f, last, .035f, ash);
+                for (int step = 1; step <= 8; step++)
+                {
+                    Vector2 point = center + Rotate(start, span * step / 8f) * 1.12f;
+                    Line(last, point, .045f, ash);
+                    last = point;
+                }
+            }
+            CommitGeometry();
+        }
+
+        private void CableCap(Vector2 center, Vector2 outward, float width, Color ink, Color fill)
+        {
+            Vector2 last = center + Rotate(outward, -90f) * width;
+            for (int i = 1; i <= 8; i++)
+            {
+                Vector2 point = center + Rotate(outward, -90f + i * 22.5f) * width;
+                Triangle(center, last, point, fill);
+                Line(last, point, .044f, ink);
+                last = point;
+            }
+        }
+
+        private void ResetGeometry(float floor)
+        {
+            vertices.Clear(); colors.Clear(); indices.Clear();
+            height = floor + .041f;
+        }
+
+        private void CommitGeometry()
+        {
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);

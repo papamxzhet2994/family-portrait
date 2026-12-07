@@ -152,9 +152,14 @@ namespace FamilyPortrait.Enemies
                     break;
             }
 
+            float currentAge = Mathf.Max(0f, Time.time - since);
+            float progress = currentAge / Mathf.Max(.01f, until - since);
             if (state is State.Warn or State.Attack)
-                cue?.Draw(move, origin, locked, radius, state == State.Attack, second,
-                    (Time.time - since) / Mathf.Max(.01f, until - since));
+                cue?.Draw(move, origin, locked, radius, state == State.Attack, first, second, progress, currentAge);
+            else if (state == State.Rest)
+                cue?.DrawRecovery(transform.position, baseY, progress);
+            else
+                cue?.Clear();
         }
 
         private void Telegraph()
@@ -201,14 +206,14 @@ namespace FamilyPortrait.Enemies
         {
             if (move == CuddlesAttack.Leap)
             {
-                float t = Mathf.Clamp01(age / .56f);
+                float t = Mathf.Clamp01(age / CuddlesTiming.LeapImpact);
                 leapPosition = Vector3.Lerp(origin, locked, Mathf.SmoothStep(0f, 1f, t));
                 // Keep the hurtbox in place where the landing marker was shown; the art alone lifts.
                 if (!first)
                     transform.position = leapPosition;
                 if (visual != null)
                     visual.localPosition = Vector3.up * (1.38f * Mathf.Sin(Mathf.PI * t));
-                if (!first && age >= .56f)
+                if (!first && age >= CuddlesTiming.LeapImpact)
                 {
                     first = true;
                     body.enabled = true;
@@ -230,7 +235,7 @@ namespace FamilyPortrait.Enemies
                 {
                     Vector2 start = Flat(origin), finish = Flat(locked), player = Flat(target.transform.position);
                     Vector2 span = finish - start;
-                    float t = span.sqrMagnitude < .001f ? 0f :
+                    float t = span.sqrMagnitude < CuddlesTiming.HugSegmentEpsilon ? 0f :
                         Vector2.Dot(player - start, span) / span.sqrMagnitude;
                     if (t >= 0f && t <= 1f && (player - Vector2.Lerp(start, finish, t)).sqrMagnitude <= radius * radius)
                     {
@@ -246,17 +251,17 @@ namespace FamilyPortrait.Enemies
             }
             else
             {
-                if (!first && age >= .21f)
+                if (!first && age >= CuddlesTiming.StompImpact)
                 {
                     first = true;
                     HurtInRing(0f, radius, origin, 3.1f);
                     Impact(origin, .075f);
                 }
-                if (!second && age >= .56f)
+                if (!second && age >= CuddlesTiming.StompOuterImpact)
                 {
                     second = true;
                     PlayMotion("Slam", 1f, offset: .19f);
-                    HurtInRing(2.25f, 4.18f, origin, 3.4f);
+                    HurtInRing(CuddlesTiming.StompInnerRadius, CuddlesTiming.StompOuterRadius, origin, 3.4f);
                     Impact(origin, .061f);
                 }
             }

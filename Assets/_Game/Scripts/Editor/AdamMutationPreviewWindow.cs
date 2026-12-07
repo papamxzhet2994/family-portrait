@@ -112,8 +112,10 @@ namespace FamilyPortrait.Editor
                         continue;
                     var slot = (AdamMutationSlot)item.FindPropertyRelative("slot").enumValueIndex;
                     int priority = item.FindPropertyRelative("priority").intValue;
+                    string detail = item.FindPropertyRelative("skinMarks").intValue != 0
+                        ? "кожа" : $"{SlotTitle(slot)}  ·  {priority}";
                     bool active = chosen.Contains(id);
-                    bool next = EditorGUILayout.ToggleLeft($"{Name(id)}  ·  {SlotTitle(slot)}  ·  {priority}", active);
+                    bool next = EditorGUILayout.ToggleLeft($"{Name(id)}  ·  {detail}", active);
                     if (next == active)
                         continue;
                     if (next) chosen.Add(id); else chosen.Remove(id);
@@ -201,6 +203,8 @@ namespace FamilyPortrait.Editor
             "fuzz" => "Фузз",
             "broken_jaw" => "Сломанная челюсть",
             "delay" => "Эхо",
+            "mute" => "Мьют",
+            "screaming_inside" => "Крик внутри",
             _ => id
         };
 

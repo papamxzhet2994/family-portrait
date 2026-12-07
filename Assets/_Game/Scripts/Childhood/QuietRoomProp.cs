@@ -33,6 +33,7 @@ namespace FamilyPortrait.Childhood
                 RoomKind.Shop when player.CanBuyBandage => "Потратить 2 монеты: +2 ОЗ",
                 RoomKind.Shop => player.CanExchangeHealth ? "−1 макс. ОЗ → лечение на 3" : "Лечение сейчас невыгодно",
                 RoomKind.Abandoned => "Заглянуть за коробки",
+                RoomKind.Secret => "Открыть чемодан",
                 _ => null
             };
         }
@@ -70,6 +71,13 @@ namespace FamilyPortrait.Childhood
                         return false;
                     title = "Обмен";
                     body = "3 ОЗ лечения, максимум уменьшен на 1 до конца забега.";
+                    break;
+                case RoomKind.Secret:
+                    title = "Наше место";
+                    body = "На помятом плане квартиры за стеной подписано: «наше место».";
+                    int coins = player.AddCoins(2);
+                    if (coins > 0)
+                        body += $"  ·  +{coins} мон.";
                     break;
                 case RoomKind.Abandoned:
                     title = "За коробками";

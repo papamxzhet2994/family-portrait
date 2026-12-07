@@ -19,6 +19,7 @@ namespace FamilyPortrait.Floors
         private const string MirrorAction = "mirror", QuietAction = "quiet-prop", TelevisionActionPrefix = "tv.";
         private const string TelephoneAction = "telephone", WardrobeAction = "wardrobe-stash";
         private const string ToyChestAction = "toy-chest", AlbumAction = "old-photo-album";
+        private const string CassetteAction = "cassette-memory";
         private RunSnapshot pendingCheckpoint;
         private string checkpointSignature;
         private string bossTemplateForCheckpoint;
@@ -109,6 +110,7 @@ namespace FamilyPortrait.Floors
                 else if (instance.ToyChest?.MedicineAvailable == true)
                     AddAction(actions, ToyChestAction, RoomActionFlags.RewardSpawned, true);
                 AddAction(actions, AlbumAction, RoomActionFlags.MemoryCollected, instance.Album?.Read == true);
+                AddAction(actions, CassetteAction, RoomActionFlags.MemoryCollected, instance.Amplifier?.MemoryHeard == true);
                 foreach (ChildhoodTelevision television in instance.Televisions)
                     if (television != null && television.IsOn)
                         AddAction(actions, TelevisionActionPrefix + StableNodeId(instance, television),
@@ -177,6 +179,12 @@ namespace FamilyPortrait.Floors
                     return DiscardPreparedCheckpointRooms();
             }
 
+            // A visited secret must have a matching broken entrance in its host room.
+            foreach (FloorRoom room in Layout.Rooms)
+                if (room.Kind == RoomKind.Secret && savedById[CheckpointId(room)].status != SavedRoomStatus.Unvisited &&
+                    !CheckpointHasSecretEntrance(room, savedById))
+                    return DiscardPreparedCheckpointRooms();
+
             run.Player.RestoreCheckpoint(saved.player);
             foreach (FloorRoom room in Layout.Rooms)
             {
@@ -239,6 +247,8 @@ namespace FamilyPortrait.Floors
                             action.flags == RoomActionFlags.RewardSpawned && entry.ToyChest.CanRestoreMedicine) ||
                     action.actionId == AlbumAction && entry.Album != null && action.flags == RoomActionFlags.MemoryCollected &&
                         (room.Kind == RoomKind.Treasure || state.status == SavedRoomStatus.Cleared) ||
+                    action.actionId == CassetteAction && entry.Amplifier != null && state.status == SavedRoomStatus.Cleared &&
+                        action.flags == RoomActionFlags.MemoryCollected ||
                     action.flags == RoomActionFlags.SwitchOn && entry.Televisions.Any(tv =>
                         tv != null && TelevisionActionPrefix + StableNodeId(entry, tv) == action.actionId))
                     continue;
@@ -282,7 +292,7 @@ namespace FamilyPortrait.Floors
             return false;
         }
 
-        private static void ApplyCheckpointActions(RoomInstance entry, RoomSnapshot state)
+        private void ApplyCheckpointActions(RoomInstance entry, RoomSnapshot state)
         {
             foreach (var tv in entry.Televisions)
                 tv?.RestoreCheckpointState(false);
@@ -300,6 +310,8 @@ namespace FamilyPortrait.Floors
                     entry.ToyChest.RestoreOpened(action.flags == RoomActionFlags.Consumed);
                 else if (action.actionId == AlbumAction)
                     entry.Album.RestoreRead();
+                else if (action.actionId == CassetteAction)
+                    entry.Amplifier.MarkMemoryHeard();
                 else
                     foreach (var tv in entry.Televisions)
                         if (tv != null && TelevisionActionPrefix + StableNodeId(entry, tv) == action.actionId)
@@ -308,6 +320,7 @@ namespace FamilyPortrait.Floors
             foreach (var breakable in entry.Root.GetComponentsInChildren<BreakableTarget>(true))
                 if (state.destroyedBreakableIds.Contains(StableNodeId(entry, breakable), StringComparer.Ordinal))
                     breakable.RestoreCheckpointBroken();
+            RestoreOpenedSecretPassages(entry);
         }
 
         private void RestoreCheckpointRewards(FloorRoom room, RoomInstance instance, RoomSnapshot saved)

@@ -6,6 +6,7 @@ namespace FamilyPortrait.Childhood
     internal sealed class OldPhotoAlbum
     {
         internal const string PropName = "FamilyAlbum";
+        internal const string ImageResource = "OldBirthdayPrint";
         internal const string MemoryId = "old-birthday-page";
         internal const string Title = "Не задувай пока";
         internal const string Body = "На обороте снимка карандашом: «Не задувай пока, я не успела».";
