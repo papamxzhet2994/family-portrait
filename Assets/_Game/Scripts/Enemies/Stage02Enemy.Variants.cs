@@ -253,7 +253,7 @@ namespace FamilyPortrait.Enemies
             if (distance > radius || distance > .005f && !body.Sight(center, delta / distance, distance))
                 return false;
             Vector3 away = distance > .005f ? delta / distance : transform.forward;
-            return playerHealth.ApplyDamage(damage, away * 1.55f, gameObject, away);
+            return playerHealth.ApplyDirectedDamage(damage, away * 1.55f, gameObject, away);
         }
     }
 }
