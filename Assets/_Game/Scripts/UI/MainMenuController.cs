@@ -32,6 +32,7 @@ namespace FamilyPortrait.UI
         private GameObject previousHomeControl;
         private float[] loopVolumes;
         private bool starting;
+        private ProfileAlbumView archive;
 
         private void Start()
         {
@@ -67,6 +68,7 @@ namespace FamilyPortrait.UI
                 reducedFlashes.SetIsOnWithoutNotify(enabled);
                 reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
             }
+            archive = ProfileAlbumView.Create(transform, home, creditsPanel, ShowArchive, Back);
             Show(home, firstHomeControl);
         }
 
@@ -96,6 +98,14 @@ namespace FamilyPortrait.UI
 
         public void ShowSettings() => Show(settingsPanel, firstSettingsControl, true);
         public void ShowCredits() => Show(creditsPanel, firstCreditsControl, true);
+
+        public void ShowArchive()
+        {
+            if (archive == null || starting)
+                return;
+            archive.Refresh();
+            Show(archive.Panel, archive.First, true);
+        }
 
         public void Back()
         {
@@ -140,6 +150,8 @@ namespace FamilyPortrait.UI
             home.SetActive(next == home);
             settingsPanel.SetActive(next == settingsPanel);
             creditsPanel.SetActive(next == creditsPanel);
+            if (archive != null)
+                archive.Panel.SetActive(next == archive.Panel);
             EventSystem.current.SetSelectedGameObject(firstControl.gameObject);
             if (playSound)
                 navigationSound.Play();

@@ -8,12 +8,14 @@ namespace FamilyPortrait.Combat
         public readonly float Amount;
         public readonly Vector3 Knockback;
         public readonly GameObject Source;
+        public readonly Vector3 IncomingDirection;
 
-        public DamageHit(float amount, Vector3 knockback, GameObject source)
+        public DamageHit(float amount, Vector3 knockback, GameObject source, Vector3 incomingDirection = default)
         {
             Amount = amount;
             Knockback = knockback;
             Source = source;
+            IncomingDirection = incomingDirection;
         }
     }
 
@@ -39,6 +41,7 @@ namespace FamilyPortrait.Combat
         public event Action<Health> SavedFromDeath;
         // A reserve is evaluated only for otherwise lethal damage, before any observer sees zero HP.
         internal Func<float> LethalReserve { private get; set; }
+        internal Func<DamageHit, float> IncomingScale { private get; set; }
 
         private void Awake()
         {
@@ -70,19 +73,25 @@ namespace FamilyPortrait.Combat
             Changed?.Invoke(this);
         }
 
-        public bool ApplyDamage(float damage, Vector3 knockback, GameObject source = null)
+        public bool ApplyDamage(float damage, Vector3 knockback, GameObject source = null) =>
+            ApplyDirectedDamage(damage, knockback, source, default);
+
+        internal bool ApplyDirectedDamage(float damage, Vector3 knockback, GameObject source, Vector3 incomingDirection)
         {
             if (!initialized)
                 Configure(maximum, invulnerability);
             if (!DamageEnabled || IsDead || Invulnerable || !(damage > 0f))
                 return false;
 
-            float actual = Mathf.Min(damage, current);
+            incomingDirection = incomingDirection.sqrMagnitude > .0001f ? incomingDirection : knockback;
+            float scale = IncomingScale != null
+                ? Mathf.Clamp(IncomingScale(new DamageHit(damage, knockback, source, incomingDirection)), .05f, 1f) : 1f;
+            float actual = Mathf.Min(damage * scale, current);
             float reserve = actual >= current ? LethalReserve?.Invoke() ?? 0f : 0f;
             bool saved = reserve > 0f;
             current = saved ? Mathf.Min(reserve, maximum) : current - actual;
             vulnerableAt = Time.time + (saved ? Mathf.Max(invulnerability, 1.2f) : invulnerability);
-            Hit?.Invoke(new DamageHit(actual, knockback, source));
+            Hit?.Invoke(new DamageHit(actual, knockback * scale, source, incomingDirection));
             Changed?.Invoke(this);
             if (saved)
                 SavedFromDeath?.Invoke(this);

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace FamilyPortrait.Enemies
 {
     [DisallowMultipleComponent, RequireComponent(typeof(CharacterController), typeof(Health))]
-    public sealed class Stage02Enemy : MonoBehaviour
+    public sealed partial class Stage02Enemy : MonoBehaviour
     {
         public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum }
         public enum State { Idle, Chase, Telegraph, Attack, Recovery, Hurt, Death, Spawn, Reposition, Frenzy }
@@ -92,8 +92,8 @@ namespace FamilyPortrait.Enemies
         private bool Ranged => archetype is Archetype.Watcher or Archetype.Mockery;
         private bool Committed => CurrentState is State.Attack or State.Spawn or State.Frenzy ||
             CurrentState == State.Telegraph && (archetype != Archetype.Watcher || aimLocked);
-        private float Speed => frenzy ? profile.move * 2.12f : profile.move;
-        private float AttackTime => frenzy ? profile.attack * .78f : profile.attack;
+        private float Speed => profile.move * VariantPace * (frenzy ? 2.12f : 1f);
+        private float AttackTime => profile.attack * (frenzy ? .78f : 1f) * (Faster && !Ranged ? .90f : 1f);
         private float Reach => frenzy ? profile.reach + .44f : profile.reach;
 
         public void Configure(Archetype type, Transform model, Animator animation, ProjectilePool shotPool, Transform attackPoint = null)
@@ -143,6 +143,7 @@ namespace FamilyPortrait.Enemies
             presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype);
             cue = AddCue("Attack cue");
             hurtCue = AddCue("Impact flecks");
+            BuildVariant();
             presentation.Enter(State.Idle, 0f, Speed);
         }
 
@@ -169,6 +170,7 @@ namespace FamilyPortrait.Enemies
             }
             cue?.Hide();
             hurtCue?.Hide();
+            CleanupVariant();
         }
 
         public void Activate(Transform target)
@@ -200,6 +202,7 @@ namespace FamilyPortrait.Enemies
             if (CurrentState == State.Death)
             {
                 presentation.Pose(CurrentState, stateAge, AttackTime, dt);
+                DeathVariantTick();
                 if (timeLeft <= 0f)
                     FinishDeath();
                 return;
@@ -210,6 +213,9 @@ namespace FamilyPortrait.Enemies
                     ChangeState(State.Idle);
                 return;
             }
+            TraceTick();
+            if (CounterTick(dt))
+                return;
             if (frenzyPending && !Committed)
             {
                 frenzyPending = false;
@@ -311,6 +317,8 @@ namespace FamilyPortrait.Enemies
             {
                 lockedAim = EnemyTactics.Aim(archetype, toward * distance, targetVelocity, toward);
                 warningTime = frenzy ? Mathf.Max(.64f, profile.warning * .78f) : profile.warning;
+                if (Faster)
+                    warningTime = Mathf.Max(.58f, warningTime * .89f);
                 aimLocked = EnemyTactics.Tracking(archetype, frenzy) <= 0f;
                 plannedTravel = Ranged ? 0f : PlanTravel(distance);
                 if (Ranged || plannedTravel > .12f || distance <= profile.impactRadius)
@@ -478,8 +486,10 @@ namespace FamilyPortrait.Enemies
             bool landed = archetype == Archetype.Toy && CurrentState == State.Attack;
             if (landed)
                 TryImpact(transform.position, transform.position, true);
-            attackDelay = profile.releaseDelay * (frenzy ? .74f : 1f);
-            ChangeState(State.Recovery, frenzy ? profile.recovery * .80f : profile.recovery);
+            if (CurrentState == State.Attack && !Ranged && plannedTravel > .45f)
+                PlantTrace();
+            attackDelay = profile.releaseDelay * (frenzy ? .74f : 1f) * VariantRest;
+            ChangeState(State.Recovery, profile.recovery * (frenzy ? .80f : 1f) * VariantRest);
             if (landed)
             {
                 Vector3 floor = transform.position + Vector3.up * .065f;
@@ -565,6 +575,7 @@ namespace FamilyPortrait.Enemies
             }
             if (!activated)
                 return;
+            ObserveVariantHit(hit);
             presentation.Impact();
             hurtCue.PlayHurt(body.Center, transform.forward);
             if (Time.time >= hitSoundAt)
@@ -586,6 +597,7 @@ namespace FamilyPortrait.Enemies
             body.Shove(hit.Knockback, stagger ? 3f : .85f);
             if (!stagger)
                 return;
+            InterruptCounter();
             staggerAt = Time.time + profile.staggerInterval;
             ChangeState(State.Hurt, .22f);
         }
@@ -596,7 +608,9 @@ namespace FamilyPortrait.Enemies
                 return;
             deathSignalled = true;
             activated = true;
-            ChangeState(State.Death, DeathTime);
+            InterruptCounter();
+            CleanupVariant();
+            ChangeState(State.Death, VariantDeathTime);
             body.Disable();
             EnemyDeathBurst.Spawn(transform, body.Center, deathImpulse);
         }
@@ -611,6 +625,8 @@ namespace FamilyPortrait.Enemies
         {
             if (next != State.Attack)
                 body.SetPlayerPassThrough(false);
+            if (next != State.Telegraph && Faster)
+                variantCue?.Hide();
             CurrentState = next;
             stateAge = 0f;
             timeLeft = duration;
@@ -663,6 +679,7 @@ namespace FamilyPortrait.Enemies
             int delayed = splitFan && !attackFollowup ? EnemyTactics.MockeryFollowupLanes : 0;
             cue.Show(archetype, start, lockedAim, length, progress, profile.impactRadius, aimLocked,
                 presentation.AimOrigin(lockedAim, offenseOrigin), fan, lanes, delayed);
+            TellVariant(lockedAim, length, progress);
         }
 
         private void Face(Vector3 direction, float dt, bool urgent = false)

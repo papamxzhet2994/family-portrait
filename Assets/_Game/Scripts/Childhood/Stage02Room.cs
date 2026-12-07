@@ -1,5 +1,6 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Progression;
 using FamilyPortrait.Enemies;
 using FamilyPortrait.Environment;
 using UnityEngine;
@@ -98,9 +99,15 @@ namespace FamilyPortrait.Childhood
             State = Progress.Active;
             Doors(DoorState.Blocked);
             if (Boss != null)
+            {
+                ProfileProgress.Encountered("big_mouth");
                 Boss.Begin(actor, projectiles, CameraBounds, contentSeed);
+            }
             foreach (Stage02Enemy enemy in enemies)
+            {
+                RecordEnemy(enemy, false);
                 enemy.Activate(actor);
+            }
             foreach (var fault in electricalFaults)
                 fault.Begin(actor, enemies);
             return true;
@@ -139,6 +146,7 @@ namespace FamilyPortrait.Childhood
             foreach (var enemy in enemies)
             {
                 enemy.Defeated += EnemyDefeated;
+                RecordEnemy(enemy, false);
                 enemy.Activate(challenger.transform);
             }
             ChallengeWaveStarted?.Invoke(ChallengeWave);
@@ -155,6 +163,7 @@ namespace FamilyPortrait.Childhood
         {
             if (State != Progress.Active)
                 return;
+            RecordEnemy(enemy, true);
             Remaining = Mathf.Max(0, Remaining - 1);
             if (Remaining != 0)
                 return;
@@ -165,6 +174,20 @@ namespace FamilyPortrait.Childhood
                 return;
             }
             CompleteCombat();
+        }
+
+        private static void RecordEnemy(Stage02Enemy enemy, bool defeated)
+        {
+            if (defeated)
+                ProfileProgress.Defeated(enemy.BaseBestiaryId);
+            else
+                ProfileProgress.Encountered(enemy.BaseBestiaryId);
+            if (string.IsNullOrEmpty(enemy.VariantId))
+                return;
+            if (defeated)
+                ProfileProgress.DefeatVariant(enemy.VariantId);
+            else
+                ProfileProgress.EncounterVariant(enemy.VariantId);
         }
 
         private void CompleteCombat()

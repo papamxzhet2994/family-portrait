@@ -239,7 +239,7 @@ namespace FamilyPortrait.Combat
                 transform.SetPositionAndRotation(transform.position - normal * (radius * .65f),
                     Quaternion.LookRotation(normal, up));
             }
-            target?.ApplyDamage(power, forward * impulse, source);
+            target?.ApplyDirectedDamage(power, forward * impulse, source, forward);
         }
 
         private bool Relevant(Collider collider, out Health target)

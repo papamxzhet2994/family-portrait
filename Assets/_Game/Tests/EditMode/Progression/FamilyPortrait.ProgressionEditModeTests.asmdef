@@ -1,0 +1,6 @@
+{
+    "name": "FamilyPortrait.ProgressionEditModeTests",
+    "references": ["FamilyPortrait.ProgressionData"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

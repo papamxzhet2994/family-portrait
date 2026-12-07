@@ -48,7 +48,7 @@ namespace FamilyPortrait.Childhood
                         return false;
                     player.Health.Heal(2f);
                     title = "Сонин пластырь";
-                    body = "Аккуратно сложен у подушки.";
+                    body = "У подушки оставлена записка: «Этот большой. Не экономь».";
                     break;
                 case RoomKind.Shop:
                     if (!player.TryExchangeHealth())

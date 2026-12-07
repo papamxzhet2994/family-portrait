@@ -1,5 +1,6 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Progression;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -34,6 +35,9 @@ namespace FamilyPortrait.Childhood
         private PauseItemPanel items;
         private Image noticeIcon, chargeFill;
         private RectTransform chargeTrack;
+        private Text achievementToast;
+        private readonly System.Collections.Generic.Queue<string> achievements = new();
+        private float achievementUntil;
 
         private void Awake()
         {
@@ -62,6 +66,7 @@ namespace FamilyPortrait.Childhood
 
         private void OnEnable()
         {
+            ProfileProgress.AchievementUnlocked += OnAchievement;
             health = run.Health;
             if (health == null)
                 return;
@@ -71,6 +76,10 @@ namespace FamilyPortrait.Childhood
 
         private void OnDisable()
         {
+            ProfileProgress.AchievementUnlocked -= OnAchievement;
+            achievements.Clear();
+            if (achievementToast != null)
+                achievementToast.gameObject.SetActive(false);
             if (health != null)
                 health.Changed -= DrawVitals;
             CloseSettings();
@@ -151,7 +160,51 @@ namespace FamilyPortrait.Childhood
             DrawRoom();
             DrawBoss();
             DrawNotice();
+            DrawAchievement();
             DrawDebug();
+        }
+
+        private void OnAchievement(string id)
+        {
+            foreach (var achievement in ProfileAlbumEntries.Achievements)
+                if (achievement.Id == id && achievements.Count < 6)
+                {
+                    achievements.Enqueue(achievement.Title);
+                    break;
+                }
+        }
+
+        private void DrawAchievement()
+        {
+            if (Time.unscaledTime < achievementUntil)
+                return;
+            if (achievements.Count == 0)
+            {
+                if (achievementToast != null)
+                    achievementToast.gameObject.SetActive(false);
+                return;
+            }
+            if (achievementToast == null)
+            {
+                achievementToast = new GameObject("Новая запись", typeof(RectTransform)).AddComponent<Text>();
+                achievementToast.transform.SetParent(view.transform, false);
+                achievementToast.font = view.roomName.font;
+                achievementToast.fontSize = 17;
+                achievementToast.alignment = TextAnchor.MiddleRight;
+                achievementToast.color = new Color(.93f, .8f, .64f);
+                achievementToast.raycastTarget = false;
+                var shadow = achievementToast.gameObject.AddComponent<Shadow>();
+                shadow.effectColor = new Color(0f, 0f, 0f, .85f);
+                shadow.effectDistance = new Vector2(1f, -1f);
+                RectTransform box = achievementToast.rectTransform;
+                box.anchorMin = box.anchorMax = Vector2.right;
+                box.pivot = Vector2.right;
+                box.anchoredPosition = new Vector2(-32f, 32f);
+                box.sizeDelta = new Vector2(330f, 30f);
+            }
+            achievementToast.text = "Запись в альбоме: " + achievements.Dequeue();
+            achievementToast.gameObject.SetActive(true);
+            achievementUntil = Time.unscaledTime + 2.8f;
         }
 
         private void DrawVitals(Health value)

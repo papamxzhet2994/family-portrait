@@ -561,6 +561,7 @@ namespace FamilyPortrait.Floors
             for (int i = 0; i < result.Length; i++)
             {
                 var enemy = Instantiate(selected[i], parent);
+                enemy.SetVariant(EnemyVariantRules.ForSpawn(Layout, room, selected, i));
                 enemy.transform.localPosition = spawns[i == 0 ? anchors.x : anchors.y];
                 enemy.SetProjectilePool(shots);
                 if (i > 0)

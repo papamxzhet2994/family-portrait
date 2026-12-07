@@ -1,0 +1,82 @@
+using FamilyPortrait.Progression;
+using NUnit.Framework;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class ProfileProgressTests
+    {
+        [Test]
+        public void RepeatedEventsAreIdempotentAndExportsAreStable()
+        {
+            var profile = new ProgressBook();
+            Assert.That(profile.Record("item", "feedback"), Is.True);
+            Assert.That(profile.Record("item", "feedback"), Is.False);
+            Assert.That(profile.Record("room", "treasure"), Is.True);
+            Assert.That(profile.Record("defeated", "watcher"), Is.True);
+            Assert.That(profile.Record("enemy", "watcher"), Is.False);
+            Assert.That(profile.Export(), Is.EqualTo(new[]
+                { "defeated:watcher", "enemy:watcher", "item:feedback", "room:treasure" }));
+            Assert.That(new ProgressBook(profile.Export()).Export(), Is.EqualTo(profile.Export()));
+        }
+
+        [Test]
+        public void UnknownValidFactsSurviveAndMalformedFactsAreIgnored()
+        {
+            var profile = new ProgressBook(new[]
+            {
+                null, "", "missing-divider", "bad:bad:extra", "enemy:Враг", "enemy:two words",
+                "defeated:whisper", "future-category:future_id", "defeated:whisper", "room:treasure"
+            });
+            Assert.That(profile.Export(), Is.EqualTo(new[]
+                { "defeated:whisper", "enemy:whisper", "future-category:future_id", "room:treasure" }));
+            Assert.That(profile.Record("item", " uppercase "), Is.False);
+            Assert.That(profile.Record("item", new string('a', 81)), Is.False);
+            Assert.That(profile.Has("defeated", "whisper"), Is.True);
+            Assert.That(profile.Awarded("made_up"), Is.False);
+        }
+
+        [Test]
+        public void AchievementsDistinguishVisitsEncountersDefeatsAndCompletion()
+        {
+            var profile = new ProgressBook(new[] { "room:boss", "room:challenge", "enemy:big_mouth" });
+            Assert.That(profile.Awarded("first_defeat"), Is.False);
+            Assert.That(profile.Awarded("big_mouth"), Is.False);
+            Assert.That(profile.Awarded("trial"), Is.False);
+            Assert.That(profile.Awarded("childhood_done"), Is.False);
+            profile.Record("defeated", "big_mouth");
+            Assert.That(profile.Awarded("first_defeat"), Is.True);
+            Assert.That(profile.Awarded("big_mouth"), Is.True);
+            Assert.That(profile.Awarded("childhood_done"), Is.False, "Boss defeat isn't the exit.");
+            profile.Record("milestone", "challenge_cleared");
+            profile.Record("milestone", "floor_completed");
+            Assert.That(profile.Awarded("trial"), Is.True);
+            Assert.That(profile.Awarded("childhood_done"), Is.True);
+            Assert.That(profile.Awarded("without_a_scratch"), Is.False);
+            profile.Record("milestone", "damage_free_floor");
+            Assert.That(profile.Awarded("without_a_scratch"), Is.True);
+        }
+
+        [Test]
+        public void CollectionsCountDistinctFactsAcrossRestarts()
+        {
+            var profile = new ProgressBook(new[] { "item:feedback", "item:delay", "item:feedback" });
+            Assert.That(profile.Awarded("two_echoes"), Is.True);
+            Assert.That(profile.Count("item"), Is.EqualTo(2));
+            Assert.That(profile.Awarded("trinkets"), Is.False);
+            profile = new ProgressBook(profile.Export());
+            profile.Record("item", "chorus");
+            Assert.That(profile.Awarded("trinkets"), Is.True);
+            Assert.That(profile.Awarded("collection"), Is.False);
+            foreach (string enemy in new[] { "whisper", "watcher", "toy", "crawler", "mockery", "tantrum" })
+                profile.Record("defeated", enemy);
+            Assert.That(profile.Awarded("three_faces"), Is.True);
+            Assert.That(profile.Awarded("three_defeats"), Is.True);
+            Assert.That(profile.Awarded("six_originals"), Is.True);
+            profile.Record("memory", "photo-event");
+            Assert.That(profile.Awarded("remembered"), Is.True);
+            Assert.That(profile.Awarded("exchange"), Is.False);
+            profile.Record("milestone", "exchange_completed");
+            Assert.That(profile.Awarded("exchange"), Is.True);
+        }
+    }
+}

@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace FamilyPortrait.Progression
+{
+    // One fact per discovery; no order, duplicate counts, transient run state, or stat effects.
+    public sealed class ProgressBook
+    {
+        public const int FormatVersion = 1;
+
+        private readonly HashSet<string> facts = new(StringComparer.Ordinal);
+
+        public ProgressBook(IEnumerable<string> stored = null)
+        {
+            if (stored == null)
+                return;
+            foreach (string value in stored)
+            {
+                if (value == null)
+                    continue;
+                int divider = value.IndexOf(':');
+                if (divider > 0)
+                    Record(value.Substring(0, divider), value.Substring(divider + 1));
+            }
+        }
+
+        public bool Record(string category, string id)
+        {
+            if (!Valid(category) || !Valid(id))
+                return false;
+            bool changed = facts.Add(category + ":" + id);
+            if (category == "defeated")
+                changed |= facts.Add("enemy:" + id);
+            return changed;
+        }
+
+        public bool Has(string category, string id) => Valid(category) && Valid(id) && facts.Contains(category + ":" + id);
+
+        public bool HasAny(string category) => Count(category) > 0;
+
+        public int Count(string category)
+        {
+            if (!Valid(category))
+                return 0;
+            string prefix = category + ":";
+            return facts.Count(value => value.StartsWith(prefix, StringComparison.Ordinal));
+        }
+
+        public string[] Export()
+        {
+            string[] result = facts.ToArray();
+            Array.Sort(result, StringComparer.Ordinal);
+            return result;
+        }
+
+        public bool Awarded(string achievement) =>
+            achievement switch
+            {
+                "first_pickup" => HasAny("item"),
+                "first_defeat" => HasAny("defeated"),
+                "trial" => Has("milestone", "challenge_cleared"),
+                "a_price" => Has("milestone", "mirror_accepted"),
+                "remembered" => HasAny("memory"),
+                "big_mouth" => Has("defeated", "big_mouth"),
+                "childhood_done" => Has("milestone", "floor_completed"),
+                "trinkets" => Count("item") >= 3,
+                "collection" => Count("item") >= 6,
+                "two_echoes" => Has("item", "feedback") && Has("item", "delay"),
+                "three_faces" => Count("enemy") >= 3,
+                "three_defeats" => Count("defeated") >= 3,
+                "six_originals" => Has("defeated", "whisper") && Has("defeated", "watcher") &&
+                    Has("defeated", "toy") && Has("defeated", "crawler") &&
+                    Has("defeated", "mockery") && Has("defeated", "tantrum"),
+                "the_choice" => Has("room", "choice"),
+                "sonyas_room" => Has("room", "sonya"),
+                "still_here" => Has("room", "abandoned"),
+                "exchange" => Has("milestone", "exchange_completed"),
+                "without_a_scratch" => Has("milestone", "damage_free_floor"),
+                _ => false
+            };
+
+        private static bool Valid(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length > 80)
+                return false;
+            foreach (char c in value)
+                if (!(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '_' && c != '-')
+                    return false;
+            return true;
+        }
+    }
+}

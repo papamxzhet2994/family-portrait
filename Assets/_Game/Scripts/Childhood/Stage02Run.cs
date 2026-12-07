@@ -1,5 +1,6 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Progression;
 using FamilyPortrait.Characters;
 using FamilyPortrait.Core;
 using FamilyPortrait.Environment;
@@ -110,9 +111,13 @@ namespace FamilyPortrait.Childhood
                 room.Cleared += RoomCleared;
         }
 
+        private bool tookDamage;
+
         internal void EnterRoom(Stage02Room room)
         {
             current = room;
+            if (Floor?.Current != null)
+                ProfileProgress.Visited(Floor.Current.Kind.ToString().ToLowerInvariant());
             room.Boss?.Boss.SetCameraFeedback(frame);
             room.Enter(player.transform);
             Stage02Audio.Active?.SetCombat(room.Boss == null && room.State == Stage02Room.Progress.Active);
@@ -204,6 +209,12 @@ namespace FamilyPortrait.Childhood
                     body += "\nФрагмент CHILDHOOD I пройден";
                 hud.Announce(item.ItemName, body, 5f, item.Icon);
                 Floor?.TookRoomReward(item);
+                switch (item)
+                {
+                    case CatalogPickup known: ProfileProgress.PickedUp(known.ItemId); break;
+                    case BrokenMicrophone _: ProfileProgress.PickedUp("broken_microphone"); break;
+                    case SilencedPickup _: ProfileProgress.PickedUp("silenced"); break;
+                }
                 return;
             }
             if (CanFinishFloor && floor.CompleteCurrentFloor())
@@ -215,12 +226,20 @@ namespace FamilyPortrait.Childhood
                 return;
             if (Floor?.TryAcceptBargain() == true)
             {
+                ProfileProgress.MirrorAccepted();
                 Stage02Audio.Active?.PlayUi();
                 return;
             }
             if (Floor != null && Floor.TryUseQuietProp(out string foundTitle, out string foundBody))
             {
                 Stage02Audio.Active?.PlayUi();
+                switch (Floor.Current.Kind)
+                {
+                    case FamilyPortrait.Floors.RoomKind.Event: ProfileProgress.FoundMemory("photo-event"); break;
+                    case FamilyPortrait.Floors.RoomKind.Sonya: ProfileProgress.FoundMemory("sonya-note"); break;
+                    case FamilyPortrait.Floors.RoomKind.Abandoned: ProfileProgress.FoundMemory("height-marks"); break;
+                    case FamilyPortrait.Floors.RoomKind.Shop: ProfileProgress.ExchangeCompleted(); break;
+                }
                 hud.Announce(foundTitle, foundBody, 4.8f);
                 return;
             }
@@ -236,6 +255,7 @@ namespace FamilyPortrait.Childhood
 
         private void FinishFloor()
         {
+            ProfileProgress.FloorCompleted(!tookDamage);
             floorExitAt = Time.time + 1.65f;
             combat.SetControlEnabled(false);
             stageAudio?.FadeOut();
@@ -297,6 +317,7 @@ namespace FamilyPortrait.Childhood
 
         private void Hit(DamageHit hit)
         {
+            tookDamage = true;
             if (!health.IsDead)
                 Stage02Audio.Active?.PlayHurt(player.transform.position);
             frame.Shake(.106f);
@@ -306,6 +327,10 @@ namespace FamilyPortrait.Childhood
         internal void OnFloorRoomCleared(Stage02Room room)
         {
             floor.Cleared(room);
+            if (room.Boss != null)
+                ProfileProgress.Defeated("big_mouth");
+            if (room.ChallengeWave == 2)
+                ProfileProgress.ChallengeCleared();
             RoomCleared(room);
         }
 

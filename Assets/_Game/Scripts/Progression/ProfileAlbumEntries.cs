@@ -1,0 +1,95 @@
+using System.Collections.Generic;
+using FamilyPortrait.Childhood;
+using UnityEngine;
+
+namespace FamilyPortrait.Progression
+{
+    internal static class ProfileAlbumEntries
+    {
+        internal readonly struct Entry
+        {
+            internal readonly string Id, Title, Body, Discovery;
+            internal readonly Sprite Icon;
+            internal Entry(string id, string title, string body, Sprite icon = null, string discovery = null)
+            {
+                Id = id; Title = title; Body = body; Icon = icon; Discovery = discovery;
+            }
+        }
+
+        internal static List<Entry> Items()
+        {
+            var entries = new List<Entry>
+            {
+                new("broken_microphone", "Сломанный микрофон", "+20% к урону · +19% к радиусу"),
+            };
+            var catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
+            if (catalog != null)
+                foreach (CatalogPickup item in catalog.Entries())
+                    if (item != null)
+                        entries.Add(new Entry(item.ItemId, item.ItemName, item.Effect, item.Icon));
+            entries.Add(new Entry("silenced", "Тишина", "+30% к базовому урону крика"));
+            return entries;
+        }
+
+        internal static readonly Entry[] Enemies =
+        {
+            new("whisper", "Шептун", "Подкрадывается по дуге. Янтарные насечки отмечают линию выпада."),
+            new("watcher", "Наблюдатель", "Держит дистанцию, затем фиксирует направление выстрела."),
+            new("toy", "Игрушка", "Заводится и прыгает. Розовая метка выдаёт точку приземления."),
+            new("crawler", "Ползун", "Подрезает сбоку; медные царапины предупреждают о рывке."),
+            new("mockery", "Насмешник", "Под смех раскрывает веер осколков. Между лучами можно пройти."),
+            new("tantrum", "Истерик", "После ранения меняет ритм и чаще бросается в атаку."),
+            new("big_mouth", "Большой Рот", "Сторожит выход из Опустевшей гостиной. После связки выжидает."),
+            new("aggressive", "Агрессивный", "Рыжие шевроны выдают вариант с быстрыми выпадами.", discovery: "variant"),
+            new("unstable", "Нестабильный", "После гибели выпускает волну. Круг предупреждает, куда она дойдёт.", discovery: "variant"),
+            new("resonant", "Резонантный", "Может ответить звуковой волной на крик Адама.", discovery: "variant"),
+            new("armored", "Бронированный", "Щит ослабляет прямые попадания, а сбоку защита слабее.", discovery: "variant"),
+            new("infected", "Заражённый", "Оставляет временные опасные пятна после выпада.", discovery: "variant"),
+            new("elite", "Элитный", "Больше здоровья, более быстрые атаки и ответный импульс.", discovery: "variant"),
+        };
+
+        internal static readonly Entry[] Rooms =
+        {
+            new("start", "Спальня Адама", "Место, где начинается забег."),
+            new("combat", "Боевая комната", "Двери открываются, когда все противники побеждены."),
+            new("treasure", "Сокровищница", "Комната с находками, которые можно взять с собой."),
+            new("shop", "Обменная", "Тихая комната особого назначения."),
+            new("event", "Комната события", "Здесь можно остановиться и осмотреться."),
+            new("boss", "Опустевшая гостиная", "Арена Большого Рта."),
+            new("challenge", "Испытание", "Ударь по барабану, чтобы начать две волны боя."),
+            new("curse", "Потускневшее зеркало", "Предлагает предмет за часть текущего здоровья. Сделка добровольная."),
+            new("choice", "Комната выбора", "Один выбор на забег."),
+            new("sonya", "Комната Сони", "Личные вещи и семейные следы."),
+            new("abandoned", "Заброшенная комната", "Тихое место в стороне от основного маршрута."),
+        };
+
+        internal static readonly Entry[] Memories =
+        {
+            new("photo-event", "Не трогай рамку", "На снимке двое детей. На обороте: «Адам опять влез в кадр. Оставим так»."),
+            new("sonya-note", "У подушки", "У подушки Сони лежит пластырь. Рядом обрывок бумаги: «Этот большой. Не экономь»."),
+            new("height-marks", "За коробками", "За шкафом остались две карандашные отметки роста. Третий штрих перечёркнут."),
+        };
+
+        internal static readonly Entry[] Achievements =
+        {
+            new("first_pickup", "Взял с собой", "Подбери первый предмет."),
+            new("first_defeat", "Дал отпор", "Победи первого противника."),
+            new("trial", "На звонок", "Выдержи обе волны испытания."),
+            new("a_price", "У всего есть цена", "Заключи сделку с потускневшим зеркалом."),
+            new("remembered", "Не забыто", "Найди первое воспоминание."),
+            new("big_mouth", "Утих", "Победи Большого Рта."),
+            new("childhood_done", "За порогом", "Пройди CHILDHOOD I и выйди через люк."),
+            new("trinkets", "Полные карманы", "Найди три разных предмета."),
+            new("collection", "Коллекционер", "Найди шесть разных предметов."),
+            new("two_echoes", "Два эха", "Найди «Обратную связь» и «Эхо»."),
+            new("three_faces", "Знакомые лица", "Встреть три разных вида противников."),
+            new("three_defeats", "Уже не страшно", "Победи противников трёх разных видов."),
+            new("six_originals", "Вся шестёрка", "Победи Шептуна, Наблюдателя, Игрушку, Ползуна, Насмешника и Истерика."),
+            new("the_choice", "У распутья", "Посети Комнату выбора."),
+            new("sonyas_room", "На её стороне", "Посети Комнату Сони."),
+            new("still_here", "Всё ещё здесь", "Посети Заброшенную комнату."),
+            new("exchange", "Из рук в руки", "Соверши первый обмен."),
+            new("without_a_scratch", "Без царапины", "Выйди из CHILDHOOD I, не получив урона за забег."),
+        };
+    }
+}

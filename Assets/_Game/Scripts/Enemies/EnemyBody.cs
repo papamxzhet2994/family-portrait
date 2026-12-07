@@ -57,6 +57,13 @@ namespace FamilyPortrait.Enemies
             return Clearance(root.position, direction, distance, controller.radius * .77f, true) >= distance;
         }
 
+        internal bool HasGround(Vector3 position)
+        {
+            Vector3 from = position + Vector3.up * .19f;
+            int count = Physics.RaycastNonAlloc(from, Vector3.down, hits, .43f, mask, QueryTriggerInteraction.Ignore);
+            return Nearest(count, .43f, false) < .43f;
+        }
+
         internal float Clearance(Vector3 origin, Vector3 direction, float maximum, float radius, bool allies = false)
         {
             if (maximum <= 0f || direction.sqrMagnitude < .01f)
