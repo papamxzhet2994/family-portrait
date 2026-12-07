@@ -58,6 +58,7 @@ namespace FamilyPortrait.Childhood
         internal string NearbyPropAction => !started || leaving || Paused || Dead || floorExitAt > 0f
             ? string.Empty : Floor?.CanStartChallenge == true ? "Начать: две волны" :
                 Floor?.CanAnswerTelephone == true ? "Снять трубку" :
+                Floor?.CanTakeWardrobeStash == true ? WardrobeStash.Prompt :
                 Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? NearbyTelevision?.ActionLabel ?? string.Empty;
 
         public void Begin()
@@ -261,6 +262,14 @@ namespace FamilyPortrait.Childhood
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 hud.Announce(foundTitle, foundBody, 4.8f);
+                return;
+            }
+            float recovered = Floor?.TakeWardrobeStash() ?? 0f;
+            if (recovered > 0f)
+            {
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
+                hud.Announce("Бинт из шкафа", $"+{recovered:0.##} ОЗ", 2.8f);
                 return;
             }
             if (NearbyTelevision is ChildhoodTelevision television)

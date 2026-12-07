@@ -23,6 +23,7 @@ namespace FamilyPortrait.Floors
             public CurseMirror Mirror;
             public QuietRoomProp QuietProp;
             public ChildhoodTelephone Telephone;
+            public WardrobeStash Stash;
             public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
@@ -46,7 +47,7 @@ namespace FamilyPortrait.Floors
         private ProjectilePool shots;
         private BrokenMicrophone rewardSource;
         private ItemRewardCatalog catalog;
-        private int bonusCombatId = -1;
+        private int bonusCombatId = -1, stashRoomId = -1;
         private BreakableTarget crateSource;
         private Vector3 origin;
         private float leaveAt, enterAfter;
@@ -125,6 +126,13 @@ namespace FamilyPortrait.Floors
 
         internal bool TryAnswerTelephone() =>
             CanAnswerTelephone && instances[Current.Id].Telephone.Answer(run.Player);
+
+        internal bool CanTakeWardrobeStash =>
+            Current?.Id == stashRoomId && instances[Current.Id] is RoomInstance room &&
+            room.State == Visit.Cleared && room.Stash?.IsNearby(run.Player) == true;
+
+        internal float TakeWardrobeStash() =>
+            CanTakeWardrobeStash ? instances[Current.Id].Stash.Take(run.Player) : 0f;
 
         internal bool TryUseQuietProp(out string title, out string body)
         {
@@ -233,6 +241,7 @@ namespace FamilyPortrait.Floors
             motor = hero;
             shots = pool;
             rewardSource = reward;
+            stashRoomId = SelectStashRoom();
             catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
             if (catalog != null && catalog.Ready)
             {
@@ -357,6 +366,28 @@ namespace FamilyPortrait.Floors
             Changed?.Invoke();
         }
 
+        private int SelectStashRoom()
+        {
+            int bestRank = 0, selected = -1;
+            foreach (var room in Layout.Rooms)
+            {
+                if (room.Kind != RoomKind.Combat)
+                    continue;
+                int rank = room.Template.Identifier switch
+                {
+                    "wardrobes" => 3,
+                    "storage-stacks" => 2,
+                    "hall-clock" => 1,
+                    _ => 0
+                };
+                if (rank <= bestRank)
+                    continue;
+                selected = room.Id;
+                bestRank = rank;
+            }
+            return selected;
+        }
+
         private RoomInstance CreateRoom(FloorRoom room, int entryIndex)
         {
             var result = new RoomInstance();
@@ -370,6 +401,13 @@ namespace FamilyPortrait.Floors
             if (dressing != null)
                 dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName : null);
             result.Televisions = environment.GetComponentsInChildren<ChildhoodTelevision>(true);
+            if (room.Id == stashRoomId)
+                foreach (var prop in environment.GetComponentsInChildren<Transform>(true))
+                    if (prop.name == WardrobeStash.PropName && EnabledUntil(prop, environment.transform))
+                    {
+                        result.Stash = new WardrobeStash(prop);
+                        break;
+                    }
             var activeDoors = new List<RoomDoor>(4);
             foreach (RoomOpening opening in environment.GetComponentsInChildren<RoomOpening>(true))
             {

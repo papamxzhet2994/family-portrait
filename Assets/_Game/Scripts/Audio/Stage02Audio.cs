@@ -321,6 +321,7 @@ namespace FamilyPortrait.Audio
 
         public void PlayStep(Vector3 position) => Play(Pick(steps, ref lastStep), position, .59f, .96f, 1.05f);
         public void PlayDoor(Vector3 position, bool closed) => Play(closed ? doorClose : doorOpen, position, .72f, .96f, 1.05f);
+        internal void PlayWardrobeLatch(Vector3 position) => Play(doorOpen, position, .45f, 1.06f, 1.12f);
         public void PlayHit(Vector3 position) => Play(hit, position, .62f, .95f, 1.07f);
         public void PlayHurt(Vector3 position) => Play(playerHurt != null ? playerHurt : hit, position, .83f, .97f, 1.03f);
         public void PlayRoomClear(Vector3 position) => Play(roomClear, position, .69f, 1f, 1f);
