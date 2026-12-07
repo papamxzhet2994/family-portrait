@@ -19,6 +19,7 @@ namespace FamilyPortrait.Combat
         internal const string Resonance = "resonance";
         internal const string BrokenSpeaker = "broken_speaker";
         internal const string MothersSweater = "mothers_sweater";
+        internal const string OldBackpack = "old_backpack";
         internal bool GiftSpent { get; private set; }
 
         // Stable IDs and ordinal ordering are independent of pickup order and display language.
@@ -42,7 +43,7 @@ namespace FamilyPortrait.Combat
             (id == Microphone || id == Silenced || id == Feedback || id == Delay ||
                 id == Chorus || id == SecondVoice || id == Distortion || id == Overdrive ||
                 id == SisterGift || id == LastCookie || id == Octaver || id == Resonance || id == BrokenSpeaker ||
-                id == MothersSweater) && equipped.Add(id);
+                id == MothersSweater || id == OldBackpack) && equipped.Add(id);
 
         internal bool TrySpendGift()
         {

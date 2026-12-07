@@ -287,17 +287,18 @@ namespace FamilyPortrait.Floors
             }
         }
 
-        internal void Cleared(Stage02Room room)
+        internal bool Cleared(Stage02Room room)
         {
             if (Current == null)
-                return;
+                return false;
             RoomInstance active = instances[Current.Id];
             if (room != active.Combat || active.State != Visit.Active)
-                return;
+                return false;
             active.State = Visit.Cleared;
             if (active.Bonus != null)
                 active.Bonus.gameObject.SetActive(true);
             Changed?.Invoke();
+            return true;
         }
 
         internal bool CompleteCurrentFloor()

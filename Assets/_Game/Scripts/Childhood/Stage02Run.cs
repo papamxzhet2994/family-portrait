@@ -355,13 +355,29 @@ namespace FamilyPortrait.Childhood
         private void Step() => Stage02Audio.Active?.PlayStep(player.transform.position);
         internal void OnFloorRoomCleared(Stage02Room room)
         {
-            floor.Cleared(room);
+            bool firstClear = floor.Cleared(room);
+            if (firstClear && floor.Current?.Kind == RoomKind.Combat)
+                ResupplyFromBackpack();
             MarkCheckpointDirty();
             if (room.Boss != null)
                 ProfileProgress.Defeated(room.Boss.EncounterId);
             if (room.ChallengeWave == 2)
                 ProfileProgress.ChallengeCleared();
             RoomCleared(room);
+        }
+
+        private void ResupplyFromBackpack()
+        {
+            if (Dead || health.IsDead || !combat.OwnsItem(RunItemLoadout.OldBackpack))
+                return;
+            float before = health.Current;
+            health.Heal(.5f);
+            float recovered = health.Current - before;
+            if (recovered <= 0f)
+                return;
+            var catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
+            string amount = recovered.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"));
+            hud.Announce("Старый рюкзак", $"+{amount} ОЗ", 1.8f, catalog?.OldBackpackIcon);
         }
 
         private void RoomCleared(Stage02Room room)
