@@ -23,6 +23,7 @@ MonoBehaviour:
   octaver: {fileID: 1112784955456021493, guid: 3dd4eb5d572c5ac89ca9da74d8e5337e, type: 3}
   resonance: {fileID: 1112784955456021493, guid: 4a2331e7a31957dc976df7baf31ab1a4, type: 3}
   brokenSpeaker: {fileID: 1112784955456021493, guid: 9ae67bea605255979dba619cb7ca726b, type: 3}
+  mothersSweater: {fileID: 1112784955456021493, guid: bcff0c804d2054c59499d2e0c71ac0c5, type: 3}
   mixedPool:
   - pickup: {fileID: 5425096951819813345, guid: 557836286f039f9468f61de1f61f37af, type: 3}
     group: 0
@@ -56,4 +57,7 @@ MonoBehaviour:
     weight: 12
   - pickup: {fileID: 1112784955456021493, guid: 9ae67bea605255979dba619cb7ca726b, type: 3}
     group: 2
+    weight: 12
+  - pickup: {fileID: 1112784955456021493, guid: bcff0c804d2054c59499d2e0c71ac0c5, type: 3}
+    group: 3
     weight: 12

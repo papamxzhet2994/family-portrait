@@ -47,19 +47,22 @@ namespace FamilyPortrait.Editor
             var speakerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/BrokenSpeaker.prefab");
             if (speakerPrefab != null)
                 data.FindProperty("brokenSpeaker").objectReferenceValue = speakerPrefab.GetComponent<CatalogPickup>();
+            var sweaterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/MothersSweater.prefab");
+            if (sweaterPrefab != null)
+                data.FindProperty("mothersSweater").objectReferenceValue = sweaterPrefab.GetComponent<CatalogPickup>();
             var pool = data.FindProperty("mixedPool");
             // Do not reset hand-tuned rarity when rebuilding art.
             if (pool.arraySize == 0)
             {
                 string[] keys = { "feedback", "delay", "chorus", "secondVoice", "distortion", "overdrive",
-                    "sisterGift", "lastCookie", "octaver", "resonance", "brokenSpeaker" };
-                int[] weights = { 12, 12, 10, 8, 12, 9, 6, 11, 12, 12, 12 };
+                    "sisterGift", "lastCookie", "octaver", "resonance", "brokenSpeaker", "mothersSweater" };
+                int[] weights = { 12, 12, 10, 8, 12, 9, 6, 11, 12, 12, 12, 12 };
                 pool.arraySize = keys.Length;
                 for (int i = 0; i < keys.Length; i++)
                 {
                     var item = pool.GetArrayElementAtIndex(i);
                     item.FindPropertyRelative("pickup").objectReferenceValue = data.FindProperty(keys[i]).objectReferenceValue;
-                    item.FindPropertyRelative("group").intValue = keys[i] switch { "octaver" or "brokenSpeaker" => 2, "resonance" => 3, _ => i / 2 };
+                    item.FindPropertyRelative("group").intValue = keys[i] switch { "octaver" or "brokenSpeaker" => 2, "resonance" or "mothersSweater" => 3, _ => i / 2 };
                     item.FindPropertyRelative("weight").intValue = weights[i];
                 }
             }

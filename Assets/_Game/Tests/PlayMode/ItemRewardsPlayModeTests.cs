@@ -66,6 +66,10 @@ namespace FamilyPortrait.Tests
         public IEnumerator SpeakerAndResonanceCanBeEquippedInTheSameOrdinaryRun() =>
             PlayRewardRoute(475, "resonance", "broken_speaker");
 
+        [UnityTest]
+        public IEnumerator MothersSweaterCanBePickedUpThroughOrdinaryCombatReward() =>
+            PlayRewardRoute(529, "second_voice", "mothers_sweater");
+
         private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
         {
 #if UNITY_EDITOR
@@ -152,8 +156,8 @@ namespace FamilyPortrait.Tests
             var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
             Assert.That(catalog,Is.Not.Null);
             var variants = new System.Collections.Generic.HashSet<string>();
-            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver", "resonance", "broken_speaker" };
-            for(int seed=0;seed<512;seed++)
+            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver", "resonance", "broken_speaker", "mothers_sweater" };
+            for(int seed=0;seed<1024;seed++)
             {
                 if((seed&16)==0)
                     continue;
@@ -166,7 +170,7 @@ namespace FamilyPortrait.Tests
                 int a=Array.IndexOf(ids,firstId), b=Array.IndexOf(ids,secondId);
                 Assert.That(a,Is.GreaterThanOrEqualTo(0));
                 Assert.That(b,Is.GreaterThanOrEqualTo(0));
-                int Group(int index) => ids[index] switch { "octaver" or "broken_speaker" => 2, "resonance" => 3, _ => index / 2 };
+                int Group(int index) => ids[index] switch { "octaver" or "broken_speaker" => 2, "resonance" or "mothers_sweater" => 3, _ => index / 2 };
                 Assert.That(Group(a),Is.Not.EqualTo(Group(b)));
                 if ((seed & 32) == 0)
                     Assert.That(firstId == "octaver" || secondId == "octaver", Is.False);
@@ -174,12 +178,15 @@ namespace FamilyPortrait.Tests
                     Assert.That(firstId == "resonance" || secondId == "resonance", Is.False);
                 if ((seed & 128) == 0)
                     Assert.That(firstId == "broken_speaker" || secondId == "broken_speaker", Is.False);
+                if ((seed & 512) == 0)
+                    Assert.That(firstId == "mothers_sweater" || secondId == "mothers_sweater", Is.False);
                 variants.Add(firstId+"/"+secondId);
             }
             Assert.That(variants.Count,Is.GreaterThanOrEqualTo(38));
             Assert.That(variants.Any(pair => pair.Contains("octaver")), Is.True);
             Assert.That(variants.Any(pair => pair.Contains("resonance")), Is.True);
             Assert.That(variants.Any(pair => pair.Contains("broken_speaker")), Is.True);
+            Assert.That(variants.Any(pair => pair.Contains("mothers_sweater")), Is.True);
         }
 
         [UnityTest]

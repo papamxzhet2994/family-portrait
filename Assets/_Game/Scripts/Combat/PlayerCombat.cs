@@ -111,6 +111,7 @@ namespace FamilyPortrait.Combat
             health.Hit += React;
             health.Died += Die;
             health.LethalReserve = UseLethalReserve;
+            health.IncomingScale = ScaleIncomingHit;
             health.SavedFromDeath += RefreshAfterSave;
         }
 
@@ -121,6 +122,7 @@ namespace FamilyPortrait.Combat
             health.Died -= Die;
             health.SavedFromDeath -= RefreshAfterSave;
             health.LethalReserve = null;
+            health.IncomingScale = null;
             CancelPendingShot();
         }
 
@@ -169,6 +171,8 @@ namespace FamilyPortrait.Combat
             RefreshRunLook();
             return true;
         }
+
+        private float ScaleIncomingHit(DamageHit _) => loadout.Has(RunItemLoadout.MothersSweater) ? .78f : 1f;
 
         private float UseLethalReserve() => loadout.TrySpendGift() ? 2f : 0f;
 
