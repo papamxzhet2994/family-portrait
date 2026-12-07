@@ -72,6 +72,8 @@ namespace FamilyPortrait.Combat
         public bool HasOverdrive => loadout.Has(RunItemLoadout.Overdrive);
         public float OverdriveCharge => Mathf.Clamp01(chargeTime / ChargeSeconds);
         public bool LastShotCharged { get; private set; }
+        internal bool RoomAmplifierOn { get; set; }
+        internal int WallBounceBudget => loadout.WallBounces + (RoomAmplifierOn ? 1 : 0);
         public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
         internal bool IsScreamHeld => CanControl && !waitingForFireRelease && fire?.IsPressed() == true;
@@ -84,7 +86,8 @@ namespace FamilyPortrait.Combat
                 PlayerStatValues value = Stats;
                 return $"Скорость {value.MoveSpeed:0.##} м/с  ·  Урон {value.Damage:0.##}  ·  Темп {value.FireRate:0.##}/с\n" +
                     $"{value.Impulses} имп.  ·  {value.ProjectileSpeed:0.##} м/с  ·  Дальность {value.Range:0.##} м  ·  Радиус {value.Radius:0.##} м\n" +
-                    $"Разброс ±{value.Spread:0.#}°  ·  Отброс {value.Knockback:0.##}  ·  Защита {value.Invulnerability:0.##} с";
+                    $"Разброс ±{value.Spread:0.#}°  ·  Отброс {value.Knockback:0.##}  ·  Защита {value.Invulnerability:0.##} с" +
+                    (RoomAmplifierOn ? $"\nКассетник включён · отражений: {WallBounceBudget}" : string.Empty);
             }
         }
         public event Action<bool> Fired;
@@ -260,7 +263,7 @@ namespace FamilyPortrait.Combat
             PlayerStatValues values = Stats;
             canFireAt = Time.time + 1f / values.FireRate;
             float offset = values.Impulses == 1 ? UnityEngine.Random.Range(-values.Spread, values.Spread) : 0f;
-            int bounces = loadout.WallBounces;
+            int bounces = WallBounceBudget;
             float primaryDamage = values.Damage;
             if (loadout.Fans)
                 values.Damage *= .50f;

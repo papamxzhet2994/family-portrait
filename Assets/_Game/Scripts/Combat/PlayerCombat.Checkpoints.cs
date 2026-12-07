@@ -46,6 +46,7 @@ namespace FamilyPortrait.Combat
                 loadout.TrySpendGift();
             exchangeHealthSpent = saved.statExchanges.Length == 0 ? 0f : -saved.statExchanges[0].deltas[0].flatDelta;
             temporary = default;
+            RoomAmplifierOn = false;
             Health.RestoreCheckpoint(saved.maxHealth, Stats.Invulnerability, saved.health);
             RefreshRunLook();
         }

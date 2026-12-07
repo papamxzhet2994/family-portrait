@@ -59,6 +59,7 @@ namespace FamilyPortrait.Childhood
             ? string.Empty : Floor?.CanStartChallenge == true ? "Начать: две волны" :
                 Floor?.CanAnswerTelephone == true ? "Снять трубку" :
                 Floor?.CanTakeWardrobeStash == true ? WardrobeStash.Prompt :
+                Floor?.CanPowerCassette == true ? "Включить магнитофон" :
                 Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? NearbyTelevision?.ActionLabel ?? string.Empty;
 
         public void Begin()
@@ -272,6 +273,12 @@ namespace FamilyPortrait.Childhood
                 hud.Announce("Бинт из шкафа", $"+{recovered:0.##} ОЗ", 2.8f);
                 return;
             }
+            if (Floor != null && Floor.TryPowerCassette(out Vector3 cassettePosition))
+            {
+                Stage02Audio.Active?.PlayCassetteLatch(cassettePosition);
+                hud.Announce("Магнитофон", "+1 отражение крика от стен до конца боя", 3.2f);
+                return;
+            }
             if (NearbyTelevision is ChildhoodTelevision television)
             {
                 television.Toggle();
@@ -351,7 +358,8 @@ namespace FamilyPortrait.Childhood
         private void Fired(bool overloaded)
         {
             Stage02Audio.Active?.PlayItemScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate,
-                combat.OwnsItem(RunItemLoadout.Chorus), combat.OwnsItem(RunItemLoadout.Distortion),
+                combat.RoomAmplifierOn || combat.OwnsItem(RunItemLoadout.Chorus),
+                combat.OwnsItem(RunItemLoadout.Distortion),
                 combat.LastShotCharged, combat.OwnsItem(RunItemLoadout.Octaver));
             if (combat.LastShotCharged)
                 frame.Shake(.065f);
@@ -426,6 +434,7 @@ namespace FamilyPortrait.Childhood
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
             current?.Boss?.Abort();
+            Floor?.SilenceCassette();
             projectiles?.Clear();
             stageAudio?.CutScream();
             Stage02Audio.Active?.PlayDeath(player.transform.position);

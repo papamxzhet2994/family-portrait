@@ -24,6 +24,7 @@ namespace FamilyPortrait.Floors
             public QuietRoomProp QuietProp;
             public ChildhoodTelephone Telephone;
             public WardrobeStash Stash;
+            public CassetteAmplifier Amplifier;
             public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
@@ -133,6 +134,29 @@ namespace FamilyPortrait.Floors
 
         internal float TakeWardrobeStash() =>
             CanTakeWardrobeStash ? instances[Current.Id].Stash.Take(run.Player) : 0f;
+
+        internal bool CanPowerCassette =>
+            Current?.Kind == RoomKind.Combat && instances[Current.Id] is RoomInstance room &&
+            room.State == Visit.Active && room.Amplifier?.IsNearby(run.Player) == true;
+
+        internal bool TryPowerCassette(out Vector3 position)
+        {
+            position = default;
+            if (!CanPowerCassette)
+                return false;
+            CassetteAmplifier amplifier = instances[Current.Id].Amplifier;
+            amplifier.SetPowered(true);
+            run.Player.RoomAmplifierOn = true;
+            position = amplifier.Position;
+            return true;
+        }
+
+        internal void SilenceCassette()
+        {
+            if (Current != null)
+                instances[Current.Id]?.Amplifier?.SetPowered(false);
+            run.Player.RoomAmplifierOn = false;
+        }
 
         internal bool TryUseQuietProp(out string title, out string body)
         {
@@ -322,6 +346,7 @@ namespace FamilyPortrait.Floors
             if (room != active.Combat || active.State != Visit.Active)
                 return false;
             active.State = Visit.Cleared;
+            SilenceCassette();
             if (active.Bonus != null)
                 active.Bonus.gameObject.SetActive(true);
             Changed?.Invoke();
@@ -349,6 +374,7 @@ namespace FamilyPortrait.Floors
             leaveAt = Time.time + PreviousRoomHold;
             enterAfter = Time.time + EntryCooldown;
 
+            SilenceCassette();
             Current = destination;
             next.CheckpointEntry = sideIndex;
             run.MarkCheckpointDirty();
@@ -406,6 +432,14 @@ namespace FamilyPortrait.Floors
                     if (prop.name == WardrobeStash.PropName && EnabledUntil(prop, environment.transform))
                     {
                         result.Stash = new WardrobeStash(prop);
+                        break;
+                    }
+            if (room.Kind == RoomKind.Combat && (room.Template.Identifier == "living-set" ||
+                room.Template.Identifier == "living-after"))
+                foreach (var prop in environment.GetComponentsInChildren<Transform>(true))
+                    if (prop.name == CassetteAmplifier.PropName && EnabledUntil(prop, environment.transform))
+                    {
+                        result.Amplifier = new CassetteAmplifier(prop);
                         break;
                     }
             var activeDoors = new List<RoomDoor>(4);
