@@ -72,7 +72,7 @@ MonoBehaviour:
   overdriveAttack: {fileID: 8300000, guid: 667757b436ef56529aa0dfab8bbd0143, type: 3}
   overdriveResonance: {fileID: 8300000, guid: a707cb8eb4985202ab61c0481583112c, type: 3}
   delayTap: {fileID: 8300000, guid: f688afe6e7ea48cfadc85de64c4824e5, type: 3}
-  chargeAccent: {fileID: 8300000, guid: 3ecfd2682ea34b8384db5c1447827096a, type: 3}
+  chargeAccent: {fileID: 8300000, guid: 3ecfd2682ea34b8384db5c1447827096, type: 3}
   speakerBurst: {fileID: 8300000, guid: 43f3644abcda4368878e8bd79939fa69, type: 3}
   steps:
   - {fileID: 8300000, guid: 1a68c9977d1859f3bc644165cf112848, type: 3}

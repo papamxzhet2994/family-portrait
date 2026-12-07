@@ -12,7 +12,9 @@ from mathutils import Vector
 root=Path.cwd()
 assets=root/"Assets/_Game/Art/Bosses/MrCuddles"
 source=root/"SourceAssets/Bosses/MrCuddles"
-review=Path(sys.argv[sys.argv.index("--")+1]) if "--" in sys.argv else source
+args=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+fbx_only="--fbx-only" in args
+review=next((Path(arg) for arg in args if arg!="--fbx-only"),source)
 review.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
@@ -365,8 +367,12 @@ bpy.context.view_layer.objects.active=rig
 bpy.ops.export_scene.fbx(filepath=str(assets/"MrCuddles.fbx"),use_selection=True,
     object_types={"ARMATURE","MESH"},axis_forward="-Z",axis_up="Y",apply_unit_scale=True,
     apply_scale_options="FBX_SCALE_UNITS",add_leaf_bones=False,mesh_smooth_type="FACE",
-    bake_anim=True,bake_anim_use_all_bones=True,bake_anim_use_nla_strips=False,
+    # Twisted stitch ribbons should import as explicit triangles, not nonplanar n-gons.
+    use_triangles=True,bake_anim=True,bake_anim_use_all_bones=True,bake_anim_use_nla_strips=False,
     bake_anim_use_all_actions=True,bake_anim_simplify_factor=.03)
+
+if fbx_only:
+    sys.exit(0)
 
 stage=bpy.data.collections.new("Review only (exclude from export)")
 sc.collection.children.link(stage)
