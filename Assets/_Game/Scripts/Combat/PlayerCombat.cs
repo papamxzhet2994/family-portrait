@@ -250,6 +250,7 @@ namespace FamilyPortrait.Combat
             canFireAt = Time.time + 1f / values.FireRate;
             float offset = values.Impulses == 1 ? UnityEngine.Random.Range(-values.Spread, values.Spread) : 0f;
             int bounces = loadout.WallBounces;
+            float primaryDamage = values.Damage;
             if (loadout.Fans)
                 values.Damage *= .50f;
             bool rearVoice = loadout.RearVoice;
@@ -258,12 +259,15 @@ namespace FamilyPortrait.Combat
             {
                 chargeTime = 0f;
                 values.Damage *= 1.55f;
+                primaryDamage *= 1.55f;
                 values.Radius *= 1.28f;
                 values.Knockback *= 1.22f;
             }
             bool vivid = Overloaded || LastShotCharged;
             bool distorted = loadout.Has(RunItemLoadout.Distortion);
             SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, distorted);
+            if (loadout.Has(RunItemLoadout.Octaver))
+                SpawnSubPulse(origin, direct, values, primaryDamage);
 
             // One bounded echo. It uses the original attack snapshot and never queues another attack.
             if (loadout.Echo && echoAt < 0f)
@@ -282,6 +286,19 @@ namespace FamilyPortrait.Combat
             }
 
             Fired?.Invoke(Overloaded);
+        }
+
+        private void SpawnSubPulse(Vector3 origin, Vector3 direct, PlayerStatValues values, float mainDamage)
+        {
+            // A single close-range bass band per primary attack. Extra emitters,
+            // delayed copies and reflected waves cannot trigger another sub pulse.
+            values.Damage = mainDamage * .38f;
+            values.ProjectileSpeed *= .68f;
+            values.Range *= .62f;
+            values.Radius *= 1.32f;
+            values.Knockback *= 1.55f;
+            projectilePool.SpawnPlayer(origin + direct * .045f, direct, gameObject, values, false,
+                blockingMask, subPulse: true);
         }
 
         private Vector3 MouthOrigin() => hero != null && hero.TryGetSocket(HeroSocket.Mouth, out var mouth)

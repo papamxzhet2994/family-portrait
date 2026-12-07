@@ -54,6 +54,10 @@ namespace FamilyPortrait.Tests
         public IEnumerator MixedSeedAwardsItemsFromTwoDifferentSets() =>
             PlayRewardRoute(16, "distortion", "chorus");
 
+        [UnityTest]
+        public IEnumerator ExtendedMixedSeedAwardsOctaverInOrdinaryCombat() =>
+            PlayRewardRoute(56, "chorus", "octaver");
+
         private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
         {
 #if UNITY_EDITOR
@@ -140,7 +144,7 @@ namespace FamilyPortrait.Tests
             var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
             Assert.That(catalog,Is.Not.Null);
             var variants = new System.Collections.Generic.HashSet<string>();
-            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie" };
+            var ids = new[] { "feedback", "delay", "chorus", "second_voice", "distortion", "overdrive", "sister_gift", "last_cookie", "octaver" };
             for(int seed=0;seed<512;seed++)
             {
                 if((seed&16)==0)
@@ -154,10 +158,14 @@ namespace FamilyPortrait.Tests
                 int a=Array.IndexOf(ids,firstId), b=Array.IndexOf(ids,secondId);
                 Assert.That(a,Is.GreaterThanOrEqualTo(0));
                 Assert.That(b,Is.GreaterThanOrEqualTo(0));
-                Assert.That(a/2,Is.Not.EqualTo(b/2));
+                int Group(int index) => ids[index] == "octaver" ? 2 : index / 2;
+                Assert.That(Group(a),Is.Not.EqualTo(Group(b)));
+                if ((seed & 32) == 0)
+                    Assert.That(firstId == "octaver" || secondId == "octaver", Is.False);
                 variants.Add(firstId+"/"+secondId);
             }
             Assert.That(variants.Count,Is.GreaterThanOrEqualTo(38));
+            Assert.That(variants.Any(pair => pair.Contains("octaver")), Is.True);
         }
 
         [UnityTest]

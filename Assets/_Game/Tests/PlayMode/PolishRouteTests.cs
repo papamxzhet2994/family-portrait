@@ -164,12 +164,12 @@ namespace FamilyPortrait.Tests
             var tap = audio.GetType().GetMethod("PlayScreamEcho", BindingFlags.Instance | BindingFlags.NonPublic);
             Vector3 position = new Vector3(1f, 1.4f, 0f);
 
-            method.Invoke(audio, new object[] { position, false, .45f, true, true, false });
+            method.Invoke(audio, new object[] { position, false, .45f, true, true, false, false });
             Assert.That(throat.GetComponent<AudioChorusFilter>().enabled, Is.True);
             Assert.That(throat.GetComponent<AudioLowPassFilter>().enabled, Is.True);
             Assert.That(attack.pitch, Is.LessThan(.91f));
             attack.pitch = .79f;
-            method.Invoke(audio, new object[] { position, false, .45f, true, true, true });
+            method.Invoke(audio, new object[] { position, false, .45f, true, true, true, false });
             Assert.That(attack.pitch, Is.EqualTo(.79f), "Overdrive must not reopen an existing phrase");
             Assert.That(accent.clip.name, Is.EqualTo("Scream Charge Accent"));
 

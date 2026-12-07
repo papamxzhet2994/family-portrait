@@ -334,7 +334,7 @@ namespace FamilyPortrait.Childhood
         {
             Stage02Audio.Active?.PlayItemScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate,
                 combat.OwnsItem(RunItemLoadout.Chorus), combat.OwnsItem(RunItemLoadout.Distortion),
-                combat.LastShotCharged);
+                combat.LastShotCharged, combat.OwnsItem(RunItemLoadout.Octaver));
             if (combat.LastShotCharged)
                 frame.Shake(.065f);
             else if (overloaded)

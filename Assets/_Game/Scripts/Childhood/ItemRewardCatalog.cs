@@ -18,6 +18,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private CatalogPickup overdrive;
         [SerializeField] private CatalogPickup sisterGift;
         [SerializeField] private CatalogPickup lastCookie;
+        [SerializeField] private CatalogPickup octaver;
 
         [Serializable]
         private struct MixedEntry
@@ -39,6 +40,7 @@ namespace FamilyPortrait.Childhood
             yield return overdrive;
             yield return sisterGift;
             yield return lastCookie;
+            yield return octaver;
         }
 
         public Sprite SisterGiftIcon => sisterGift != null ? sisterGift.Icon : null;
@@ -76,7 +78,7 @@ namespace FamilyPortrait.Childhood
             foreach (var item in Entries())
             {
                 uint roll = Hash(unchecked((uint)seed + ++index * 0x9E3779B9u));
-                if (item == null || item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
+                if (item == null || item == octaver || item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
                     hero?.OwnsItem(item.ItemId) == true || chosen != null && roll <= best)
                     continue;
                 best = roll;
@@ -116,7 +118,7 @@ namespace FamilyPortrait.Childhood
             foreach (var candidate in Entries())
             {
                 uint roll = Hash(unchecked((uint)seed ^ (++index * 0xF53C6D13u)));
-                if (candidate == null || candidate.ItemId == treasure?.ItemId ||
+                if (candidate == null || candidate == octaver || candidate.ItemId == treasure?.ItemId ||
                     candidate.ItemId == battle?.ItemId || candidate.ItemId == trial?.ItemId ||
                     candidate.ItemId == bargain?.ItemId || hero.OwnsItem(candidate.ItemId))
                     continue;
@@ -138,25 +140,26 @@ namespace FamilyPortrait.Childhood
 
         private bool TryMixed(int seed, out CatalogPickup first, out CatalogPickup second)
         {
-            MixedEntry a = Roll(Hash((uint)seed ^ 0x9E3779B9u), default);
-            MixedEntry b = a.pickup != null ? Roll(Hash((uint)seed ^ 0x243F6A88u), a) : default;
+            bool extendedPool = ((uint)seed & 32u) != 0;
+            MixedEntry a = Roll(Hash((uint)seed ^ 0x9E3779B9u), default, extendedPool);
+            MixedEntry b = a.pickup != null ? Roll(Hash((uint)seed ^ 0x243F6A88u), a, extendedPool) : default;
             first = a.pickup;
             second = b.pickup;
             return first != null && second != null;
         }
 
-        private MixedEntry Roll(uint hash, MixedEntry excluded)
+        private MixedEntry Roll(uint hash, MixedEntry excluded, bool extendedPool)
         {
             int total = 0;
             foreach (MixedEntry entry in mixedPool)
-                if (Eligible(entry, excluded))
+                if (Eligible(entry, excluded, extendedPool))
                     total += Mathf.Clamp(entry.weight, 0, 100);
             if (total <= 0)
                 return default;
             int roll = (int)(hash % (uint)total);
             foreach (MixedEntry entry in mixedPool)
             {
-                if (!Eligible(entry, excluded))
+                if (!Eligible(entry, excluded, extendedPool))
                     continue;
                 roll -= Mathf.Clamp(entry.weight, 0, 100);
                 if (roll < 0)
@@ -165,8 +168,8 @@ namespace FamilyPortrait.Childhood
             return default;
         }
 
-        private static bool Eligible(MixedEntry entry, MixedEntry excluded) =>
-            entry.pickup != null && entry.weight > 0 && (excluded.pickup == null ||
+        private bool Eligible(MixedEntry entry, MixedEntry excluded, bool extendedPool) =>
+            entry.pickup != null && (extendedPool || entry.pickup != octaver) && entry.weight > 0 && (excluded.pickup == null ||
                 entry.group != excluded.group && !string.Equals(entry.pickup.ItemId, excluded.pickup.ItemId,
                     StringComparison.Ordinal));
 

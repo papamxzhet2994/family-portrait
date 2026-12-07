@@ -210,7 +210,7 @@ namespace FamilyPortrait.Audio
             PlayItemScream(position, overloaded, pulseInterval, false, false, false);
 
         internal void PlayItemScream(Vector3 position, bool overloaded, float pulseInterval,
-            bool chorus, bool distorted, bool charged)
+            bool chorus, bool distorted, bool charged, bool octave = false)
         {
             if (!CanPlayScream)
                 return;
@@ -235,7 +235,7 @@ namespace FamilyPortrait.Audio
             {
                 // Open the throat once at the beginning of a held phrase. Do not
                 // retrigger either clip on later projectiles in the same phrase.
-                float pitch = Random.Range(.975f, 1.025f) * (distorted ? .87f : 1f);
+                float pitch = Random.Range(.975f, 1.025f) * (distorted ? .87f : octave ? .94f : 1f);
                 throatAttack.transform.position = position;
                 throatAttack.clip = attack;
                 throatAttack.pitch = pitch;
@@ -251,7 +251,8 @@ namespace FamilyPortrait.Audio
             }
 
             throatChorus.enabled = chorus;
-            throatLowPass.enabled = distorted;
+            throatLowPass.cutoffFrequency = distorted ? 1780f : 2390f;
+            throatLowPass.enabled = distorted || octave;
             screamPhrase = true;
             screamOverloaded = overloaded;
             throatAttack.transform.position = position;

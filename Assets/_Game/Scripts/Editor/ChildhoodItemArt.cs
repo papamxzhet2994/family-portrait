@@ -38,19 +38,22 @@ namespace FamilyPortrait.Editor
             data.FindProperty("overdrive").objectReferenceValue = BuildChargeItem(true);
             data.FindProperty("sisterGift").objectReferenceValue = BuildFamilyItem(true);
             data.FindProperty("lastCookie").objectReferenceValue = BuildFamilyItem(false);
+            var octaverPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Octaver.prefab");
+            if (octaverPrefab != null)
+                data.FindProperty("octaver").objectReferenceValue = octaverPrefab.GetComponent<CatalogPickup>();
             var pool = data.FindProperty("mixedPool");
             // Do not reset hand-tuned rarity when rebuilding art.
             if (pool.arraySize == 0)
             {
                 string[] keys = { "feedback", "delay", "chorus", "secondVoice", "distortion", "overdrive",
-                    "sisterGift", "lastCookie" };
-                int[] weights = { 12, 12, 10, 8, 12, 9, 6, 11 };
+                    "sisterGift", "lastCookie", "octaver" };
+                int[] weights = { 12, 12, 10, 8, 12, 9, 6, 11, 12 };
                 pool.arraySize = keys.Length;
                 for (int i = 0; i < keys.Length; i++)
                 {
                     var item = pool.GetArrayElementAtIndex(i);
                     item.FindPropertyRelative("pickup").objectReferenceValue = data.FindProperty(keys[i]).objectReferenceValue;
-                    item.FindPropertyRelative("group").intValue = i / 2;
+                    item.FindPropertyRelative("group").intValue = keys[i] == "octaver" ? 2 : i / 2;
                     item.FindPropertyRelative("weight").intValue = weights[i];
                 }
             }

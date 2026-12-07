@@ -24,7 +24,7 @@ namespace FamilyPortrait.Combat
         private Motion motion;
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
-        private bool hostile, overloaded, distorted, hitBody, reducedFlashes;
+        private bool hostile, overloaded, distorted, subPulse, hitBody, reducedFlashes;
         private HostileShot hostileStyle;
         private float arcHeight, shotHeight, muzzleLift;
 
@@ -40,7 +40,7 @@ namespace FamilyPortrait.Combat
 
         public void Launch(Vector3 at, Vector3 direction, GameObject owner, float damage, float velocity,
             float distance, float radius, float knockback, bool enemy, bool overdrive, int mask,
-            HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0, bool distort = false)
+            HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0, bool distort = false, bool bass = false)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f || owner == null)
@@ -50,7 +50,8 @@ namespace FamilyPortrait.Combat
             speed = Mathf.Max(.1f, velocity);
             range = Mathf.Max(.1f, distance);
             distorted = !enemy && distort;
-            size = Mathf.Clamp(radius, .05f, !enemy && (distorted || overdrive) ? .62f : .52f);
+            subPulse = !enemy && bass;
+            size = Mathf.Clamp(radius, .05f, !enemy && (distorted || overdrive || subPulse) ? .62f : .52f);
             impulse = knockback;
             surfaces = mask;
             hostile = enemy;
@@ -97,6 +98,7 @@ namespace FamilyPortrait.Combat
             source = null;
             hostile = false;
             distorted = false;
+            subPulse = false;
             overloaded = true;
             motion = Motion.Surge;
             phase = 0f;
@@ -272,6 +274,10 @@ namespace FamilyPortrait.Combat
             {
                 DrawHostileShot();
             }
+            else if (subPulse)
+            {
+                DrawSubPulse();
+            }
             else
             {
                 DrawWave();
@@ -282,6 +288,19 @@ namespace FamilyPortrait.Combat
             mesh.SetColors(colors);
             mesh.SetUVs(0, refraction);
             mesh.SetTriangles(triangles, 0, true);
+        }
+
+        private void DrawSubPulse()
+        {
+            float spread = Mathf.Clamp01(travel / 2.4f);
+            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.67f, 1f, travel / range));
+            float width = size * Mathf.Lerp(.92f, 2.34f, spread);
+            float visible = fade * (reducedFlashes ? .58f : .9f);
+            // A broad, soft double crescent rather than another standard flash.
+            Band(width, .43f, .05f, -2.63f, 3.19f, 20,
+                new Color(.56f, .65f, .81f, visible), width * .19f);
+            Band(width * .86f, .43f, -.28f, -2.68f, 3.21f, 18,
+                new Color(.43f, .50f, .68f, visible * .62f), width * .13f);
         }
 
         private void DrawWave()
@@ -331,7 +350,7 @@ namespace FamilyPortrait.Combat
             float t = phase / ImpactTime;
             float fade = 1f - t;
             float expand = 1f - fade * fade;
-            Color color = overloaded ? new(1f, .71f, .42f) : new(.81f, .92f, .86f);
+            Color color = subPulse ? new(.56f, .65f, .81f) : overloaded ? new(1f, .71f, .42f) : new(.81f, .92f, .86f);
             float radius = size * Mathf.Lerp(.85f, hitBody ? 3.15f : 2.81f, expand);
             float brightness = reducedFlashes ? .55f : 1f;
             color.a = .73f * fade * brightness;

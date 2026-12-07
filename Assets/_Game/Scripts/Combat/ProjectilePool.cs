@@ -64,13 +64,13 @@ namespace FamilyPortrait.Combat
         }
 
         public void SpawnPlayer(Vector3 origin, Vector3 direction, GameObject owner, PlayerStatValues values,
-            bool overloaded, LayerMask mask, int wallBounces = 0, bool distorted = false)
+            bool overloaded, LayerMask mask, int wallBounces = 0, bool distorted = false, bool subPulse = false)
         {
             var slot = Rent();
             if (slot != null)
                 slot.Launch(origin, direction, owner, values.Damage, values.ProjectileSpeed, values.Range,
                     values.Radius, values.Knockback, false, overloaded, blockingMask.value & mask.value,
-                    wallBounces: wallBounces, distort: distorted);
+                    wallBounces: wallBounces, distort: distorted, bass: subPulse);
         }
 
         public void SpawnEnemy(Vector3 origin, Vector3 direction, GameObject owner,

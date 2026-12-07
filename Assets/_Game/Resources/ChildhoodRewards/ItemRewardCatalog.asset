@@ -20,6 +20,7 @@ MonoBehaviour:
   overdrive: {fileID: 6422875518643713476, guid: 0b3f3ca8fff70154bbcea5aea7b4029a, type: 3}
   sisterGift: {fileID: 4334093014085422913, guid: e4a5fda18fdea444ea5456c1bf0597df, type: 3}
   lastCookie: {fileID: 7910133399249538688, guid: 59fdb120a231ed94683847feb96288c8, type: 3}
+  octaver: {fileID: 1112784955456021493, guid: 3dd4eb5d572c5ac89ca9da74d8e5337e, type: 3}
   mixedPool:
   - pickup: {fileID: 5425096951819813345, guid: 557836286f039f9468f61de1f61f37af, type: 3}
     group: 0
@@ -45,3 +46,6 @@ MonoBehaviour:
   - pickup: {fileID: 7910133399249538688, guid: 59fdb120a231ed94683847feb96288c8, type: 3}
     group: 3
     weight: 11
+  - pickup: {fileID: 1112784955456021493, guid: 3dd4eb5d572c5ac89ca9da74d8e5337e, type: 3}
+    group: 2
+    weight: 12
