@@ -84,6 +84,7 @@ namespace FamilyPortrait.Combat
             }
         }
         public event Action<bool> Fired;
+        internal event Action<Vector3> Echoed;
 
         private void Awake()
         {
@@ -226,8 +227,12 @@ namespace FamilyPortrait.Combat
             {
                 echoAt = -1f;
                 if (CanControl && projectilePool != null)
-                    SpawnAttack(MouthOrigin(), echoDirection, echoOffset, echoValues, echoOverloaded,
+                {
+                    Vector3 echoOrigin = MouthOrigin();
+                    SpawnAttack(echoOrigin, echoDirection, echoOffset, echoValues, echoOverloaded,
                         echoBounces, echoRearVoice, echoDistorted);
+                    Echoed?.Invoke(echoOrigin);
+                }
             }
 
             if (!shotPending || Time.time < releaseAt)

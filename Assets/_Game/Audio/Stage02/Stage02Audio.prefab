@@ -71,6 +71,8 @@ MonoBehaviour:
   screamResonance: {fileID: 8300000, guid: cb9d531ddaf456509d7c644f32f0a816, type: 3}
   overdriveAttack: {fileID: 8300000, guid: 667757b436ef56529aa0dfab8bbd0143, type: 3}
   overdriveResonance: {fileID: 8300000, guid: a707cb8eb4985202ab61c0481583112c, type: 3}
+  delayTap: {fileID: 8300000, guid: f688afe6e7ea48cfadc85de64c4824e5, type: 3}
+  chargeAccent: {fileID: 8300000, guid: 3ecfd2682ea34b8384db5c1447827096a, type: 3}
   steps:
   - {fileID: 8300000, guid: 1a68c9977d1859f3bc644165cf112848, type: 3}
   - {fileID: 8300000, guid: 303adf7f17df5258b4605be2295ce540, type: 3}

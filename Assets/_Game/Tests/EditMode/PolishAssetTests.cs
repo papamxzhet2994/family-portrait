@@ -123,6 +123,38 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void ItemVoiceAccentsAreShortAndPersonalScoreHasNoDeadZone()
+        {
+            var audio = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Audio/Stage02/Stage02Audio.prefab");
+            var provider = audio.GetComponents<Component>().Single(component => component.GetType().Name == "Stage02Audio");
+            var fields = new SerializedObject(provider);
+            var echo = fields.FindProperty("delayTap").objectReferenceValue as AudioClip;
+            var charge = fields.FindProperty("chargeAccent").objectReferenceValue as AudioClip;
+            Assert.That(echo, Is.Not.Null);
+            Assert.That(charge, Is.Not.Null);
+            Assert.That(echo.name, Is.EqualTo("Scream Delay Tap"));
+            Assert.That(charge.name, Is.EqualTo("Scream Charge Accent"));
+            Assert.That(echo.length, Is.InRange(.12f, .20f));
+            Assert.That(charge.length, Is.InRange(.12f, .20f));
+            Assert.That(echo.channels, Is.EqualTo(1));
+            Assert.That(charge.channels, Is.EqualTo(1));
+
+            var crossfade = provider.GetType().GetMethod("ScoreCrossfade",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.That(crossfade, Is.Not.Null);
+            Vector2 previous = Vector2.right;
+            for (int step = 0; step <= 40; step++)
+            {
+                var mix = (Vector2)crossfade.Invoke(null, new object[] { step / 40f });
+                Assert.That(mix.sqrMagnitude, Is.EqualTo(1f).Within(.00001f));
+                Assert.That(mix.x, Is.LessThanOrEqualTo(previous.x));
+                Assert.That(mix.y, Is.GreaterThanOrEqualTo(previous.y));
+                previous = mix;
+            }
+            Assert.That(previous, Is.EqualTo(Vector2.up));
+        }
+
+        [Test]
         public void ChildhoodActionCuesAreImportedAndRouted()
         {
             var audio = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Audio/Stage02/Stage02Audio.prefab");

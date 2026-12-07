@@ -151,6 +151,37 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ItemVoiceUsesBoundedSourcesWithoutReopeningTheThroat()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            yield return WaitUntil(() => GameObject.Find("Adam scream - attack") != null);
+            var audio = Find("FamilyPortrait.Audio.Stage02Audio");
+            var attack = GameObject.Find("Adam scream - attack").GetComponent<AudioSource>();
+            var throat = GameObject.Find("Adam scream - resonance");
+            var echo = GameObject.Find("Adam scream - Delay tap").GetComponent<AudioSource>();
+            var accent = GameObject.Find("Adam scream - charge accent").GetComponent<AudioSource>();
+            var method = audio.GetType().GetMethod("PlayItemScream", BindingFlags.Instance | BindingFlags.NonPublic);
+            var tap = audio.GetType().GetMethod("PlayScreamEcho", BindingFlags.Instance | BindingFlags.NonPublic);
+            Vector3 position = new Vector3(1f, 1.4f, 0f);
+
+            method.Invoke(audio, new object[] { position, false, .45f, true, true, false });
+            Assert.That(throat.GetComponent<AudioChorusFilter>().enabled, Is.True);
+            Assert.That(throat.GetComponent<AudioLowPassFilter>().enabled, Is.True);
+            Assert.That(attack.pitch, Is.LessThan(.91f));
+            attack.pitch = .79f;
+            method.Invoke(audio, new object[] { position, false, .45f, true, true, true });
+            Assert.That(attack.pitch, Is.EqualTo(.79f), "Overdrive must not reopen an existing phrase");
+            Assert.That(accent.clip.name, Is.EqualTo("Scream Charge Accent"));
+
+            tap.Invoke(audio, new object[] { position });
+            Assert.That(echo.clip.name, Is.EqualTo("Scream Delay Tap"));
+            Invoke(audio, "CutScream");
+            Assert.That(accent.isPlaying, Is.False);
+            Assert.That(echo.isPlaying, Is.False);
+            Assert.That(throat.GetComponent<AudioSource>().volume, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator RestartResetsMicrophoneAndPlayerHealth()
         {
             yield return SceneManager.LoadSceneAsync("Childhood");

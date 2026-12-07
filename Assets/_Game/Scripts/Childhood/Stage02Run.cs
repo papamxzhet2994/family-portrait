@@ -82,6 +82,7 @@ namespace FamilyPortrait.Childhood
             health.Hit += Hit;
             health.SavedFromDeath += SavedFromDeath;
             combat.Fired += Fired;
+            combat.Echoed += Echoed;
             if (motor != null)
                 motor.Stepped += Step;
             if (stageAudio != null)
@@ -331,12 +332,16 @@ namespace FamilyPortrait.Childhood
 
         private void Fired(bool overloaded)
         {
-            Stage02Audio.Active?.PlayScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate);
+            Stage02Audio.Active?.PlayItemScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate,
+                combat.OwnsItem(RunItemLoadout.Chorus), combat.OwnsItem(RunItemLoadout.Distortion),
+                combat.LastShotCharged);
             if (combat.LastShotCharged)
                 frame.Shake(.065f);
             else if (overloaded)
                 frame.Shake(.038f);
         }
+
+        private void Echoed(Vector3 origin) => Stage02Audio.Active?.PlayScreamEcho(origin);
 
         private void Hit(DamageHit hit)
         {
@@ -413,7 +418,10 @@ namespace FamilyPortrait.Childhood
                 health.SavedFromDeath -= SavedFromDeath;
             }
             if (combat != null)
+            {
                 combat.Fired -= Fired;
+                combat.Echoed -= Echoed;
+            }
             if (motor != null)
                 motor.Stepped -= Step;
             if (Paused || leaving)
