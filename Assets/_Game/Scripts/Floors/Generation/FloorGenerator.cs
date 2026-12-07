@@ -220,6 +220,27 @@ namespace FamilyPortrait.Floors
                         break;
                     }
             }
+            // The mirror replaces only an optional shop leaf, without rerolling normal rooms.
+            if (!reserve && config.CurseChance > 0)
+            {
+                var bargain = new Sequence(unchecked(seed ^ (int)0x1B6DC24A));
+                if (bargain.Index(100) < config.CurseChance)
+                    for (int i = 0; i < nodes.Count; i++)
+                    {
+                        if (nodes[i].Kind != RoomKind.Shop || !IsLeaf(nodes[i]))
+                            continue;
+                        Node candidate = nodes[i];
+                        candidate.Kind = RoomKind.Curse;
+                        var template = PickTemplate(config, candidate, 1, ref bargain);
+                        if (template != null)
+                        {
+                            FloorRoom old = rooms[i];
+                            rooms[i] = new FloorRoom(old.Id, old.Cell, RoomKind.Curse, old.Exits,
+                                old.Depth, template, old.ContentSeed);
+                        }
+                        break;
+                    }
+            }
             layout = new FloorLayout(seed, reserve, rooms);
             return true;
         }

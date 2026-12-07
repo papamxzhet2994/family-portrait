@@ -91,6 +91,20 @@ namespace FamilyPortrait.Combat
             return true;
         }
 
+        // An agreed price isn't a hit: no invulnerability, knockback or lethal-reserve consumption.
+        internal bool CanSpendHealth(float amount, float remaining) =>
+            amount > 0f && Current - amount >= Mathf.Max(.1f, remaining);
+
+        internal bool TrySpendHealth(float amount, float remaining)
+        {
+            if (!CanSpendHealth(amount, remaining))
+                return false;
+            current = Current - amount;
+            initialized = true;
+            Changed?.Invoke(this);
+            return true;
+        }
+
         public void Heal(float amount)
         {
             if (IsDead || !(amount > 0f))

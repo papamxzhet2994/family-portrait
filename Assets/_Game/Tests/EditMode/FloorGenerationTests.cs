@@ -39,7 +39,7 @@ namespace FamilyPortrait.Tests
             }
 
             Assert.That(plans.Count, Is.GreaterThan(1940), "Check geometry diversity independently of rewards.");
-            Assert.That(encounteredKinds.Count, Is.EqualTo(8));
+            Assert.That(encounteredKinds.Count, Is.EqualTo(9));
             Assert.That(templateIds.Count, Is.EqualTo(config.Templates.Count));
             TestContext.WriteLine($"2048 seeds in {timer.Elapsed.TotalMilliseconds:F0} ms, " +
                 $"{plans.Count} distinct layouts, {templateIds.Count} templates, {fallbacks} reserve layouts.");
@@ -86,6 +86,47 @@ namespace FamilyPortrait.Tests
             finally
             {
                 Object.DestroyImmediate(withoutChallenge);
+            }
+        }
+
+        [Test]
+        public void BargainReplacesOnlyAnOptionalShopLeafWithoutShiftingOtherRooms()
+        {
+            var withoutBargain = Object.Instantiate(Config);
+            try
+            {
+                var settings = new SerializedObject(withoutBargain);
+                settings.FindProperty("curseChance").intValue = 0;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                int seen = 0;
+                for (int seed = -128; seed < 128; seed++)
+                {
+                    var enabled = FloorGenerator.Generate(Config, seed);
+                    var disabled = FloorGenerator.Generate(withoutBargain, seed);
+                    Assert.That(enabled.Rooms.Count, Is.EqualTo(disabled.Rooms.Count));
+                    var bargains = enabled.Rooms.Where(room => room.Kind == RoomKind.Curse).ToArray();
+                    Assert.That(bargains.Length, Is.LessThanOrEqualTo(1));
+                    seen += bargains.Length;
+                    foreach (var room in enabled.Rooms)
+                    {
+                        var former = disabled.Rooms[room.Id];
+                        Assert.That(room.Cell, Is.EqualTo(former.Cell));
+                        Assert.That(room.Exits, Is.EqualTo(former.Exits));
+                        Assert.That(room.ContentSeed, Is.EqualTo(former.ContentSeed));
+                        if (room.Kind == RoomKind.Curse)
+                        {
+                            Assert.That(former.Kind, Is.EqualTo(RoomKind.Shop));
+                            Assert.That(room.Depth, Is.GreaterThanOrEqualTo(2));
+                        }
+                        else
+                            Assert.That(room.Template, Is.SameAs(former.Template));
+                    }
+                }
+                Assert.That(seen, Is.InRange(10, 160));
+            }
+            finally
+            {
+                Object.DestroyImmediate(withoutBargain);
             }
         }
 
@@ -197,7 +238,7 @@ namespace FamilyPortrait.Tests
                     if (depths.TryAdd(neighbor.Id, room.Depth + 1))
                         frontier.Enqueue(neighbor);
                 }
-                if (room.Kind is RoomKind.Boss or RoomKind.Secret or RoomKind.Challenge)
+                if (room.Kind is RoomKind.Boss or RoomKind.Secret or RoomKind.Challenge or RoomKind.Curse)
                     Assert.That(exits, Is.EqualTo(1), label);
                 branching |= exits >= 3;
             }

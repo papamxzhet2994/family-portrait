@@ -109,14 +109,17 @@ namespace FamilyPortrait.Editor
 
                 Transform place = Node(prefab.transform, "Stage 04 Interior");
                 var decorator = new Composition(place, models, template);
-                Finish finish = Dress(template.Identifier, decorator);
-                LayerInterior(template.Identifier, decorator);
-                DressRoomStories(template.Identifier, decorator);
-                DressClutter(template.Identifier, decorator);
+                string decorId = template.Identifier == CurseRoomId ? "lost-corner" : template.Identifier;
+                Finish finish = Dress(decorId, decorator);
+                LayerInterior(decorId, decorator);
+                DressRoomStories(decorId, decorator);
+                DressClutter(decorId, decorator);
                 decorator.SaveSlots(finish.Fill);
                 AuthorChildhoodProps(template.Identifier, place);
                 if (template.Identifier == ChallengeId)
                     AuthorChallengeBell(place);
+                else if (template.Identifier == CurseRoomId)
+                    AuthorCurseMirror(place);
                 ApplyFinish(prefab.transform, finish);
                 PrefabUtility.SaveAsPrefabAsset(prefab, path);
             }

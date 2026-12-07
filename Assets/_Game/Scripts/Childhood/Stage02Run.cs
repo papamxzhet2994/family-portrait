@@ -54,9 +54,9 @@ namespace FamilyPortrait.Childhood
         internal string NearbyItemName => CanTakeItem ? CurrentPickup.ItemName : string.Empty;
         private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && floorExitAt <= 0f
             ? Floor?.NearbyTelevision(player.transform.position) : null;
-        internal string NearbyPropAction => started && !leaving && !Paused && !Dead &&
-            floorExitAt <= 0f && Floor?.CanStartChallenge == true
-            ? "Начать: две волны" : NearbyTelevision?.ActionLabel ?? string.Empty;
+        internal string NearbyPropAction => !started || leaving || Paused || Dead || floorExitAt > 0f
+            ? string.Empty : Floor?.CanStartChallenge == true ? "Начать: две волны" :
+                Floor?.NearbyBargain ?? NearbyTelevision?.ActionLabel ?? string.Empty;
 
         public void Begin()
         {
@@ -213,6 +213,11 @@ namespace FamilyPortrait.Childhood
             }
             if (Floor?.TryStartChallenge() == true)
                 return;
+            if (Floor?.TryAcceptBargain() == true)
+            {
+                Stage02Audio.Active?.PlayUi();
+                return;
+            }
             NearbyTelevision?.Toggle();
         }
 

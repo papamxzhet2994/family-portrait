@@ -19,6 +19,7 @@ namespace FamilyPortrait.Floors
             public GameObject Root;
             public Stage02Room Combat;
             public RunPickup Reward, Bonus;
+            public CurseMirror Mirror;
             public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
@@ -78,6 +79,24 @@ namespace FamilyPortrait.Floors
             if (!entry.Combat.StartChallenge(run.Player))
                 return false;
             entry.State = Visit.Active;
+            Changed?.Invoke();
+            return true;
+        }
+
+        internal string NearbyBargain =>
+            Current?.Kind == RoomKind.Curse && instances[Current.Id] is RoomInstance entry
+                ? entry.Mirror?.Offer(run.Player, entry.Bonus) : null;
+
+        internal bool TryAcceptBargain()
+        {
+            if (Current?.Kind != RoomKind.Curse)
+                return false;
+            RoomInstance entry = instances[Current.Id];
+            if (entry?.Mirror == null || entry.Bonus is not CatalogPickup prize ||
+                run.Player.OwnsItem(prize.ItemId) || !entry.Mirror.TryPay(run.Player))
+                return false;
+
+            prize.gameObject.SetActive(true);
             Changed?.Invoke();
             return true;
         }
@@ -346,6 +365,18 @@ namespace FamilyPortrait.Floors
                 boss, shots, room.ContentSeed);
             if (room.Kind == RoomKind.Challenge)
                 ConfigureChallenge(room, result, root.transform, environment);
+            if (room.Kind == RoomKind.Curse)
+            {
+                result.Mirror = environment.GetComponentInChildren<CurseMirror>(true);
+                var prize = result.Mirror != null && catalog != null && catalog.Ready ?
+                    catalog.PickBargain(Layout.Seed, run.Player) : null;
+                if (prize != null)
+                {
+                    result.Bonus = Instantiate(prize, root.transform);
+                    result.Bonus.transform.localPosition = room.Template.RewardPoint;
+                    result.Bonus.gameObject.SetActive(false);
+                }
+            }
             result.Combat.Cleared += run.OnFloorRoomCleared;
             instances[room.Id] = result;
             return result;

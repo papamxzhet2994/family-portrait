@@ -85,6 +85,25 @@ namespace FamilyPortrait.Childhood
             return chosen;
         }
 
+        internal CatalogPickup PickBargain(int seed, PlayerCombat hero)
+        {
+            var treasure = Pick(seed, true);
+            var combat = Pick(seed, false);
+            var trial = PickChallenge(seed, hero);
+            bool Available(CatalogPickup item) => item != null &&
+                item.ItemId != treasure?.ItemId && item.ItemId != combat?.ItemId && item.ItemId != trial?.ItemId &&
+                !hero.OwnsItem(item.ItemId);
+
+            // Prefer a tangible scream upgrade over consumables or leftover support items.
+            if (Available(overdrive)) return overdrive;
+            if (Available(distortion)) return distortion;
+            if (Available(chorus)) return chorus;
+            if (Available(feedback)) return feedback;
+            if (Available(secondVoice)) return secondVoice;
+            if (Available(delay)) return delay;
+            return null;
+        }
+
         private bool TryMixed(int seed, out CatalogPickup first, out CatalogPickup second)
         {
             MixedEntry a = Roll(Hash((uint)seed ^ 0x9E3779B9u), default);

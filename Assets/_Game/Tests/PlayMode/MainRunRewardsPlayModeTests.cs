@@ -314,6 +314,79 @@ namespace FamilyPortrait.Tests
 #endif
         }
 
+        [UnityTest]
+        public IEnumerator MirrorBargainIsOptionalNonlethalAndOnlyPaidOnce()
+        {
+#if UNITY_EDITOR
+            var config=UnityEditor.AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            int seed=Enumerable.Range(1,256).First(value=>FloorGenerator.Generate(config,value)
+                .Rooms.Any(room=>room.Kind==RoomKind.Curse));
+            Debug.Log("Mirror bargain navigation seed: "+seed);
+            Component run=null;
+            yield return StartRun(seed,value=>run=value);
+            var floor=(Component)Read(run,"Floor");
+            var player=(Component)Read(run,"Player");
+            var health=Read(player,"Health");
+            var layout=(FloorLayout)Read(floor,"Layout");
+            var room=layout.Rooms.Single(r=>r.Kind==RoomKind.Curse);
+            var parent=Enumerable.Range(0,4)
+                .Select(i=>layout.TryGetNeighbor(room,FloorGrid.Direction(i),out var n)?n:null)
+                .Single(n=>n!=null);
+            yield return Go(run,floor,player,layout,room);
+            var live=(Component)Read(run,"CurrentRoom");
+            var mirror=live.GetComponentInChildren(GameType("FamilyPortrait.Childhood.CurseMirror"));
+            Assert.That(mirror,Is.Not.Null);
+            var door=((Array)Field(live,"doors")).Cast<Component>().Single();
+            Assert.That(Read(door,"Passable"),Is.True);
+            Assert.That(Read(run,"EnemyCount"),Is.EqualTo(0));
+            Assert.That(Call(floor,"HasUnclaimedReward",room),Is.False);
+            float original=(float)Read(health,"Current");
+            yield return Go(run,floor,player,layout,parent);
+            yield return Go(run,floor,player,layout,room);
+            Assert.That(Read(health,"Current"),Is.EqualTo(original),"Entering and leaving is free.");
+
+            Vector3 near=mirror.transform.position+new Vector3(.16f,.03f,-.35f);
+            Put(player,near);
+            Assert.That(Call(health,"ApplyDamage",original-2f,Vector3.zero,null),Is.True);
+            yield return null;
+            Assert.That((string)Read(run,"NearbyPropAction"),Does.Contain("3 ОЗ"));
+            Queue(GamepadButton.South);
+            yield return null;
+            Assert.That(Read(mirror,"Paid"),Is.False);
+            Assert.That(Read(health,"Current"),Is.EqualTo(2f));
+            Assert.That(Call(floor,"HasUnclaimedReward",room),Is.False);
+            Queue();
+            Call(health,"Heal",1f);
+            yield return null;
+            Assert.That((string)Read(run,"NearbyPropAction"),Does.Contain("2 ОЗ →"));
+            bool invulnerable=(bool)Read(health,"Invulnerable");
+            Queue(GamepadButton.South);
+            yield return Until(() => (bool)Read(mirror,"Paid"),"Interaction accepts the advertised trade at 3 HP.");
+            Assert.That(Read(health,"Current"),Is.EqualTo(1f));
+            Assert.That(Read(health,"Invulnerable"),Is.EqualTo(invulnerable));
+            Assert.That(Read(run,"Dead"),Is.False);
+            Assert.That(Read(door,"Passable"),Is.True);
+            Assert.That(Call(floor,"HasUnclaimedReward",room),Is.True);
+            Queue();
+            yield return Go(run,floor,player,layout,parent);
+            yield return Go(run,floor,player,layout,room);
+            Assert.That(Read(mirror,"Paid"),Is.True);
+            Assert.That(Call(floor,"HasUnclaimedReward",room),Is.True,"The prepaid item waits on revisit.");
+            string reward=null;
+            yield return Take(run,floor,player,false,id=>reward=id);
+            Assert.That(reward,Is.Not.Null);
+            Assert.That(Read(health,"Current"),Is.EqualTo(1f));
+            Put(player,near);
+            Queue(GamepadButton.South);
+            yield return null;
+            Assert.That(Call(floor,"HasUnclaimedReward",room),Is.False);
+            Assert.That(Read(health,"Current"),Is.EqualTo(1f),"Taking the item and using the empty mirror costs nothing.");
+#else
+            Assert.Ignore("The desktop test selects a reproducible floor seed in the Unity Editor.");
+            yield break;
+#endif
+        }
+
         private static void CaptureRoomFrame(string directoryVariable,string fileName)
         {
             string folder=System.Environment.GetEnvironmentVariable(directoryVariable);
