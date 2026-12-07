@@ -1,0 +1,23 @@
+fileFormatVersion: 2
+guid: 43f3644abcda4368878e8bd79939fa69
+AudioImporter:
+  externalObjects: {}
+  serializedVersion: 8
+  defaultSettings:
+    serializedVersion: 2
+    loadType: 0
+    sampleRateSetting: 0
+    sampleRateOverride: 32000
+    compressionFormat: 0
+    quality: 0.88
+    conversionMode: 0
+    preloadAudioData: 1
+  platformSettingOverrides: {}
+  forceToMono: 0
+  normalize: 0
+  loadInBackground: 0
+  ambisonic: 0
+  3D: 1
+  userData: Original broken speaker impact; source in SourceAssets/Stage02/BrokenSpeaker; source in SourceAssets/Stage02/AdamVoice
+  assetBundleName: ''
+  assetBundleVariant: ''

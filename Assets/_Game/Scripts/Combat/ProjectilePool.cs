@@ -1,3 +1,4 @@
+using FamilyPortrait.Audio;
 using FamilyPortrait.Enemies;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -16,8 +17,15 @@ namespace FamilyPortrait.Combat
         [SerializeField, Min(0f)] private float pickupGlowIntensity = 4.6f;
 
         private const float ResonanceReach = 3.15f;
-        private readonly Collider[] resonanceCandidates = new Collider[48];
-        private readonly RaycastHit[] resonancePathHits = new RaycastHit[32];
+        private const float SpeakerReach = 1.65f;
+        private struct ImpactRecipient
+        {
+            public Health Health;
+            public Vector3 Offset;
+        }
+        private readonly ImpactRecipient[] impactRecipients = new ImpactRecipient[48];
+        private readonly Collider[] impactColliders = new Collider[48];
+        private readonly RaycastHit[] impactPathHits = new RaycastHit[32];
         private CombatProjectile[] projectiles;
         private Material temporaryMaterial;
         private Light pickupGlow;
@@ -68,68 +76,113 @@ namespace FamilyPortrait.Combat
         }
 
         public void SpawnPlayer(Vector3 origin, Vector3 direction, GameObject owner, PlayerStatValues values,
-            bool overloaded, LayerMask mask, int wallBounces = 0, bool distorted = false, bool subPulse = false, bool resonates = false)
+            bool overloaded, LayerMask mask, int wallBounces = 0, bool distorted = false, bool subPulse = false,
+            bool resonates = false, bool speaker = false)
         {
             var slot = Rent();
             if (slot != null)
                 slot.Launch(origin, direction, owner, values.Damage, values.ProjectileSpeed, values.Range,
                     values.Radius, values.Knockback, false, overloaded, blockingMask.value & mask.value,
-                    wallBounces: wallBounces, distort: distorted, bass: subPulse, resonance: resonates);
+                    wallBounces: wallBounces, distort: distorted, bass: subPulse, resonance: resonates, speaker: speaker);
         }
 
-        internal void TryResonance(Health original, Vector3 start, GameObject owner, float damage, int mask)
+        internal void ResolveScreamImpact(Health original, Vector3 start, GameObject owner, float damage,
+            int mask, bool resonance, bool speaker)
         {
             if (owner == null || !(damage > 0) || original.GetComponent<Stage02Enemy>() == null)
                 return;
 
-            Health nearest = null;
-            Vector3 offset = default;
-            float best = ResonanceReach * ResonanceReach;
-            int count = Physics.OverlapSphereNonAlloc(start, ResonanceReach, resonanceCandidates, mask,
+            if (speaker)
+            {
+                Effects?.Play(EnemyAttackFx.SpeakerBurst, owner, start, Vector3.forward, SpeakerReach);
+                Stage02Audio.Active?.PlaySpeakerBurst(start);
+            }
+
+            float reach = resonance ? ResonanceReach : SpeakerReach;
+            int count = CollectImpactRecipients(original, start, reach, mask);
+            int linked = -1;
+            float best = reach * reach;
+            if (resonance)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    var candidate = impactRecipients[i];
+                    float distance = candidate.Offset.sqrMagnitude;
+                    if (linked < 0 || distance < best ||
+                        distance == best && candidate.Health.GetInstanceID() < impactRecipients[linked].Health.GetInstanceID())
+                    {
+                        best = distance;
+                        linked = i;
+                    }
+                }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                var recipient = impactRecipients[i];
+                impactRecipients[i] = default;
+                bool inBurst = speaker && recipient.Offset.sqrMagnitude <= SpeakerReach * SpeakerReach;
+                bool link = i == linked;
+                float fraction = (inBurst ? .30f : 0f) + (link ? .45f : 0f);
+                if (fraction <= 0f || recipient.Health == null)
+                    continue;
+
+                // Both modifiers share one hit when they reach the same enemy, so the first
+                // cannot cancel the second by enabling the target's temporary immunity.
+                Vector3 direction = recipient.Offset.normalized;
+                bool damaged = recipient.Health.ApplyDirectedDamage(damage * fraction,
+                    direction * (inBurst ? 1f : .65f), owner, direction);
+                if (damaged && link)
+                    Effects?.Play(EnemyAttackFx.ResonanceLink, owner, start, direction, recipient.Offset.magnitude);
+            }
+        }
+
+        private int CollectImpactRecipients(Health original, Vector3 start, float reach, int mask)
+        {
+            int found = 0;
+            int count = Physics.OverlapSphereNonAlloc(start, reach, impactColliders, mask,
                 QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
-                var other = resonanceCandidates[i].GetComponentInParent<Stage02Enemy>();
+                var other = impactColliders[i].GetComponentInParent<Stage02Enemy>();
                 if (other == null || !other.isActiveAndEnabled)
                     continue;
                 Health health = other.EnemyHealth;
-                if (health == null || health == original || health == nearest || health.IsDead ||
-                    health.Invulnerable || !health.DamageEnabled)
+                if (health == null || health == original || health.IsDead || health.Invulnerable || !health.DamageEnabled)
                     continue;
                 Vector3 delta = ResonancePoint(health) - start;
                 float distance = delta.sqrMagnitude;
-                if (distance < .001f || distance > best ||
-                    distance == best && nearest != null && health.GetInstanceID() > nearest.GetInstanceID() ||
-                    !ResonanceHasPath(start, delta, mask))
+                if (distance > reach * reach)
                     continue;
-                nearest = health;
-                best = distance;
-                offset = delta;
-            }
-            if (nearest == null)
-                return;
+                bool duplicate = false;
+                for (int j = 0; j < found; j++)
+                    if (impactRecipients[j].Health == health)
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                if (duplicate || distance >= .001f && !ImpactHasPath(start, delta, mask))
+                    continue;
 
-            Vector3 direction = offset.normalized;
-            // Direct secondary damage, not another projectile: it cannot jump again
-            // or trigger an echo. Enemy invulnerability and armor still apply.
-            if (nearest.ApplyDirectedDamage(damage, direction * .65f, owner, direction))
-                Effects?.Play(EnemyAttackFx.ResonanceLink, owner, start, direction, offset.magnitude);
+                impactRecipients[found++] = new ImpactRecipient { Health = health, Offset = delta };
+            }
+            return found;
         }
 
         internal static Vector3 ResonancePoint(Health target) =>
             target.transform.position + Vector3.up * .74f;
 
-        private bool ResonanceHasPath(Vector3 start, Vector3 offset, int mask)
+        private bool ImpactHasPath(Vector3 start, Vector3 offset, int mask)
         {
             float length = offset.magnitude;
-            int count = Physics.RaycastNonAlloc(start, offset / length, resonancePathHits, length, mask,
+            int count = Physics.RaycastNonAlloc(start, offset / length, impactPathHits, length, mask,
                 QueryTriggerInteraction.Ignore);
             // Reject a saturated query rather than jumping through a wall omitted from the buffer.
-            if (count == resonancePathHits.Length)
+            if (count == impactPathHits.Length)
                 return false;
             for (int i = 0; i < count; i++)
             {
-                var hit = resonancePathHits[i].collider.GetComponentInParent<Health>();
+                var hit = impactPathHits[i].collider.GetComponentInParent<Health>();
                 // Ignore combatants, not walls, furniture or breakable props with health.
                 if (hit == null || hit.GetComponent<Stage02Enemy>() == null && hit.GetComponent<PlayerCombat>() == null)
                     return false;

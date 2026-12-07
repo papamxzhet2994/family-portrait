@@ -266,7 +266,7 @@ namespace FamilyPortrait.Combat
             bool vivid = Overloaded || LastShotCharged;
             bool distorted = loadout.Has(RunItemLoadout.Distortion);
             SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, distorted,
-                loadout.Has(RunItemLoadout.Resonance));
+                loadout.Has(RunItemLoadout.Resonance), loadout.Has(RunItemLoadout.BrokenSpeaker));
             if (loadout.Has(RunItemLoadout.Octaver))
                 SpawnSubPulse(origin, direct, values, primaryDamage);
 
@@ -306,9 +306,9 @@ namespace FamilyPortrait.Combat
             ? mouth.position : transform.position + Vector3.up * 1.43f;
 
         private void SpawnAttack(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool rearVoice, bool distorted, bool resonance = false)
+            bool overloaded, int bounces, bool rearVoice, bool distorted, bool resonance = false, bool speaker = false)
         {
-            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, resonance);
+            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, resonance, speaker);
             if (!rearVoice)
                 return;
             values.Damage *= .70f;
@@ -318,16 +318,17 @@ namespace FamilyPortrait.Combat
         }
 
         private void SpawnBurst(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool distorted, bool resonance = false)
+            bool overloaded, int bounces, bool distorted, bool resonance = false, bool speaker = false)
         {
             for (int i = 0; i < values.Impulses; i++)
             {
                 float offset = values.Impulses > 1
                     ? Mathf.Lerp(-values.Spread, values.Spread, i / (float)(values.Impulses - 1))
                     : singleOffset;
+                bool lead = i == values.Impulses / 2;
                 projectilePool.SpawnPlayer(origin + direction * .045f,
                     Quaternion.AngleAxis(offset, Vector3.up) * direction, gameObject, values, overloaded, blockingMask,
-                    bounces, distorted, resonates: resonance && i == values.Impulses / 2);
+                    bounces, distorted, resonates: resonance && lead, speaker: speaker && lead);
             }
         }
 

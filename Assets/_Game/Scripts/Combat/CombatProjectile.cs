@@ -25,7 +25,7 @@ namespace FamilyPortrait.Combat
         private Motion motion;
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
-        private bool hostile, overloaded, distorted, subPulse, resonates, hitBody, reducedFlashes;
+        private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, hitBody, reducedFlashes;
         private HostileShot hostileStyle;
         private float arcHeight, shotHeight, muzzleLift;
 
@@ -43,7 +43,7 @@ namespace FamilyPortrait.Combat
         public void Launch(Vector3 at, Vector3 direction, GameObject owner, float damage, float velocity,
             float distance, float radius, float knockback, bool enemy, bool overdrive, int mask,
             HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0, bool distort = false, bool bass = false,
-            bool resonance = false)
+            bool resonance = false, bool speaker = false)
         {
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f || owner == null)
@@ -55,6 +55,7 @@ namespace FamilyPortrait.Combat
             distorted = !enemy && distort;
             subPulse = !enemy && bass;
             resonates = !enemy && resonance;
+            speakerBurst = !enemy && speaker;
             size = Mathf.Clamp(radius, .05f, !enemy && (distorted || overdrive || subPulse) ? .62f : .52f);
             impulse = knockback;
             surfaces = mask;
@@ -104,6 +105,7 @@ namespace FamilyPortrait.Combat
             distorted = false;
             subPulse = false;
             resonates = false;
+            speakerBurst = false;
             overloaded = true;
             motion = Motion.Surge;
             phase = 0f;
@@ -248,7 +250,7 @@ namespace FamilyPortrait.Combat
             }
             if (target == null)
                 return;
-            if (!resonates || pool == null)
+            if ((!resonates && !speakerBurst) || pool == null)
             {
                 target.ApplyDirectedDamage(power, forward * impulse, source, forward);
                 return;
@@ -256,7 +258,7 @@ namespace FamilyPortrait.Combat
             Vector3 start = ProjectilePool.ResonancePoint(target);
             float before = target.Current;
             if (target.ApplyDirectedDamage(power, forward * impulse, source, forward))
-                pool.TryResonance(target, start, source, (before - target.Current) * .45f, surfaces);
+                pool.ResolveScreamImpact(target, start, source, before - target.Current, surfaces, resonates, speakerBurst);
         }
 
         private bool Relevant(Collider collider, out Health target)

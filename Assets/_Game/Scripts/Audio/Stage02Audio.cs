@@ -36,6 +36,7 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip overdriveResonance;
         [SerializeField] private AudioClip delayTap;
         [SerializeField] private AudioClip chargeAccent;
+        [SerializeField] private AudioClip speakerBurst;
         [SerializeField] private AudioClip[] steps;
         [SerializeField] private AudioClip doorOpen;
         [SerializeField] private AudioClip doorClose;
@@ -55,7 +56,7 @@ namespace FamilyPortrait.Audio
         private AudioChorusFilter throatChorus;
         private AudioLowPassFilter throatLowPass;
         private bool screamPhrase, screamOverloaded;
-        private double lastScreamPulse, screamUntil;
+        private double lastScreamPulse, screamUntil, nextSpeakerCue;
         private AudioSource[] voices;
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
@@ -136,6 +137,7 @@ namespace FamilyPortrait.Audio
             bossStartAt = -1d;
             fightMix = startMix = bossMix = bossIntensity = silenceMix = 0f;
             exitMix = 1f;
+            nextSpeakerCue = 0d;
         }
 
         public void Begin(float musicDelay = 0f)
@@ -329,6 +331,15 @@ namespace FamilyPortrait.Audio
         public void PlayPickup(Vector3 position) => Play(pickup, position, .85f, .99f, 1.01f);
         public void PlayDeath(Vector3 position) => Play(death, position, .82f, .99f, 1.01f);
         public void PlayBreak(Vector3 position) => Play(breakable, position, .63f, .94f, 1.08f);
+        internal void PlaySpeakerBurst(Vector3 position)
+        {
+            double now = AudioSettings.dspTime;
+            if (!CanPlayScream || now < nextSpeakerCue)
+                return;
+            nextSpeakerCue = now + .16d;
+            Play(speakerBurst, position, .54f, .97f, 1.035f);
+        }
+
         internal void PlayPropCue(AudioClip clip, Vector3 position) => Play(clip, position, .52f, 1f, 1f);
 
         private AudioSource MakeSource(string label, AudioMixerGroup output, bool spatial)

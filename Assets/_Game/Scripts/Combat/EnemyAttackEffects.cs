@@ -7,7 +7,7 @@ namespace FamilyPortrait.Combat
     internal enum EnemyAttackFx
     {
         WhisperRush, WatcherShot, ToyLanding, CrawlerClaw, MockeryVolley, TantrumRush, TantrumFrenzy,
-        BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase, ResonanceLink
+        BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase, ResonanceLink, SpeakerBurst
     }
 
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
@@ -75,6 +75,7 @@ namespace FamilyPortrait.Combat
                     EnemyAttackFx.TantrumFrenzy => .57f,
                     EnemyAttackFx.BossBite => .34f,
                     EnemyAttackFx.ResonanceLink => .21f,
+                    EnemyAttackFx.SpeakerBurst => .25f,
                     EnemyAttackFx.BossLaugh or EnemyAttackFx.MockeryVolley => .37f,
                     _ => .31f
                 },
@@ -133,6 +134,9 @@ namespace FamilyPortrait.Combat
             float variation = burst.Variation;
             switch (burst.Kind)
             {
+                case EnemyAttackFx.SpeakerBurst:
+                    SpeakerRing(frame, t, size, alpha, variation);
+                    break;
                 case EnemyAttackFx.ResonanceLink:
                     ResonanceTrace(frame, t, size, alpha);
                     break;
@@ -176,6 +180,14 @@ namespace FamilyPortrait.Combat
                     Swipe(frame, t, size, alpha, Ivory, 1);
                     break;
             }
+        }
+
+        private void SpeakerRing(Matrix4x4 frame, float t, float radius, float alpha, float variation)
+        {
+            frame *= Matrix4x4.Translate(Vector3.down * .53f);
+            float reach = radius * Mathf.Lerp(.28f, 1f, 1f - (1f - t) * (1f - t));
+            ScuffedRing(frame, reach, .085f * (1f - t), variation, Ink(new Color(.53f, .73f, .69f), .69f * alpha));
+            ScuffedRing(frame, reach * .79f, .046f, variation + 1.4f, Ink(Ash, .43f * alpha));
         }
 
         private void ResonanceTrace(Matrix4x4 frame, float t, float length, float alpha)

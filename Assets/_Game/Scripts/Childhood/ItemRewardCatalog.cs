@@ -20,6 +20,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private CatalogPickup lastCookie;
         [SerializeField] private CatalogPickup octaver;
         [SerializeField] private CatalogPickup resonance;
+        [SerializeField] private CatalogPickup brokenSpeaker;
 
         [Serializable]
         private struct MixedEntry
@@ -43,6 +44,7 @@ namespace FamilyPortrait.Childhood
             yield return lastCookie;
             yield return octaver;
             yield return resonance;
+            yield return brokenSpeaker;
         }
 
         public Sprite SisterGiftIcon => sisterGift != null ? sisterGift.Icon : null;
@@ -80,7 +82,8 @@ namespace FamilyPortrait.Childhood
             foreach (var item in Entries())
             {
                 uint roll = Hash(unchecked((uint)seed + ++index * 0x9E3779B9u));
-                if (item == null || item == octaver || item == resonance || item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
+                if (item == null || item == octaver || item == resonance || item == brokenSpeaker ||
+                    item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
                     hero?.OwnsItem(item.ItemId) == true || chosen != null && roll <= best)
                     continue;
                 best = roll;
@@ -120,7 +123,7 @@ namespace FamilyPortrait.Childhood
             foreach (var candidate in Entries())
             {
                 uint roll = Hash(unchecked((uint)seed ^ (++index * 0xF53C6D13u)));
-                if (candidate == null || candidate == octaver || candidate == resonance ||
+                if (candidate == null || candidate == octaver || candidate == resonance || candidate == brokenSpeaker ||
                     candidate.ItemId == treasure?.ItemId ||
                     candidate.ItemId == battle?.ItemId || candidate.ItemId == trial?.ItemId ||
                     candidate.ItemId == bargain?.ItemId || hero.OwnsItem(candidate.ItemId))
@@ -174,7 +177,8 @@ namespace FamilyPortrait.Childhood
         private bool Eligible(MixedEntry entry, MixedEntry excluded, uint rules) =>
             entry.pickup != null && entry.weight > 0 &&
             ((rules & 32u) != 0 || entry.pickup != octaver) &&
-            ((rules & 64u) != 0 || entry.pickup != resonance) && (excluded.pickup == null ||
+            ((rules & 64u) != 0 || entry.pickup != resonance) &&
+            ((rules & 128u) != 0 || entry.pickup != brokenSpeaker) && (excluded.pickup == null ||
                 entry.group != excluded.group && !string.Equals(entry.pickup.ItemId, excluded.pickup.ItemId,
                     StringComparison.Ordinal));
 
