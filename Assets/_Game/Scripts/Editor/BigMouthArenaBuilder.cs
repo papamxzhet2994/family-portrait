@@ -25,7 +25,7 @@ namespace FamilyPortrait.Editor
             if (model == null || model.GetComponent<BigMouth>() == null)
                 throw new InvalidOperationException($"Build the BIG MOUTH character prefab first ({BigMouthCharacter}).");
             var floor = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ChildhoodFloorCatalog.ConfigPath);
-            RoomTemplate template = floor.Templates.Single(room => room.RoomKinds == RoomKind.Boss);
+            RoomTemplate template = floor.Templates.Single(room => room.Identifier == "dinner-arena");
             string path = AssetDatabase.GetAssetPath(template.Environment);
             var roomPrefab = PrefabUtility.LoadPrefabContents(path);
             try

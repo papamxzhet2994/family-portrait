@@ -1,0 +1,344 @@
+using System;
+using FamilyPortrait.Audio;
+using FamilyPortrait.Combat;
+using FamilyPortrait.Environment;
+using UnityEngine;
+
+namespace FamilyPortrait.Enemies
+{
+    [DisallowMultipleComponent, RequireComponent(typeof(Health), typeof(CharacterController))]
+    public sealed class MrCuddlesBoss : MonoBehaviour
+    {
+        private enum State { Idle, Intro, Ready, Warn, Attack, Rest, Transition, Dying, Off }
+        [SerializeField] private GameObject model;
+        [SerializeField] private MrCuddlesCue cue;
+        [SerializeField, Min(80f)] private float hitPoints = 192f;
+        [SerializeField] private float visualYaw = 180f;
+
+        private Health health;
+        private Health target;
+        private ProjectilePool shots;
+        private CharacterController body;
+        private Transform visual;
+        private Animation motions;
+        private Rect usable;
+        private State state;
+        private CuddlesAttack move;
+        private Vector3 origin, locked, aim, leapPosition;
+        private Quaternion visualBind;
+        private float since, until, baseY, radius;
+        private int index, seedOffset;
+        private bool first, second;
+
+        public Health Health => health != null ? health : GetComponent<Health>();
+        public int Phase { get; private set; } = 1;
+        public RoomCameraFrame CameraFeedback { get; set; }
+        public event Action Defeated;
+
+        private void Awake()
+        {
+            health = GetComponent<Health>();
+            body = GetComponent<CharacterController>();
+            health.Configure(hitPoints, .04f);
+            health.DamageEnabled = false;
+            health.Died += Die;
+            baseY = transform.position.y;
+            if (model != null)
+            {
+                visual = Instantiate(model, transform, false).transform;
+                visual.name = "Mr. Cuddles · sewn body";
+                visualBind = Quaternion.Euler(0f, visualYaw, 0f) * visual.localRotation;
+                visual.localRotation = visualBind;
+                motions = visual.GetComponentInChildren<Animation>();
+            }
+            PlayMotion("Idle", 1f, true);
+        }
+
+        public void Begin(Transform player, ProjectilePool projectiles, Bounds room, int seed)
+        {
+            if (state != State.Idle || player == null)
+                return;
+            target = player.GetComponent<Health>();
+            shots = projectiles;
+            usable = Rect.MinMaxRect(room.min.x + 1.65f, room.min.z + 1.65f, room.max.x - 1.65f, room.max.z - 1.65f);
+            seedOffset = (int)(unchecked((uint)seed) % 4u);
+            Face(player.position - transform.position, 360f);
+            PlayMotion("Windup", .55f);
+            Go(State.Intro, 3f);
+        }
+
+        public void Activate()
+        {
+            if (state != State.Intro)
+                return;
+            health.DamageEnabled = true;
+            PlayMotion("Idle", 1f, true);
+            Go(State.Ready, .93f);
+        }
+
+        public void Abort()
+        {
+            if (state == State.Off)
+                return;
+            health.DamageEnabled = false;
+            cue?.Clear();
+            shots?.ClearHostile(gameObject);
+            if (visual != null)
+                visual.localPosition = Vector3.zero;
+            if (!health.IsDead)
+                body.enabled = true;
+            Go(State.Off, 0f);
+        }
+
+        private void Update()
+        {
+            float delta = Time.deltaTime;
+            if (delta <= 0f)
+                return;
+            if (state != State.Idle && state != State.Off && (target == null || target.IsDead))
+            {
+                Abort();
+                return;
+            }
+
+            float age = Time.time - since;
+            bool next = Time.time >= until;
+            switch (state)
+            {
+                case State.Ready:
+                case State.Rest:
+                    if (state == State.Ready || age > .48f)
+                        Shuffle(delta);
+                    if (next)
+                    {
+                        float ratio = health.Current / health.Max;
+                        int desired = ratio <= .26f ? 3 : ratio <= .57f ? 2 : 1;
+                        if (desired > Phase)
+                        {
+                            Phase++;
+                            PlayMotion("Stagger", .95f);
+                            Go(State.Transition, 1.08f);
+                        }
+                        else
+                            Telegraph();
+                    }
+                    break;
+                case State.Warn:
+                    if (next)
+                        Engage();
+                    break;
+                case State.Attack:
+                    Strike(age, delta, next);
+                    break;
+                case State.Transition:
+                    if (next)
+                    {
+                        PlayMotion("Idle", 1f, true);
+                        Go(State.Ready, .65f);
+                    }
+                    break;
+                case State.Dying:
+                    if (visual != null)
+                    {
+                        float fall = Mathf.SmoothStep(0f, 1f, age / 1.6f);
+                        visual.localPosition = Vector3.down * (.42f * fall);
+                        visual.localRotation = visualBind * Quaternion.Euler(0f, 0f, -23f * fall);
+                    }
+                    if (next)
+                    {
+                        Go(State.Off, 0f);
+                        Defeated?.Invoke();
+                    }
+                    break;
+            }
+
+            if (state is State.Warn or State.Attack)
+                cue?.Draw(move, origin, locked, radius, state == State.Attack, second,
+                    (Time.time - since) / Mathf.Max(.01f, until - since));
+        }
+
+        private void Telegraph()
+        {
+            int next = (index++ + seedOffset) % 4;
+            move = Phase == 1 ? (next == 1 || next == 3 ? CuddlesAttack.Leap : CuddlesAttack.Hug) :
+                next == 0 ? CuddlesAttack.Stomp : next == 2 ? CuddlesAttack.Hug : CuddlesAttack.Leap;
+            origin = transform.position;
+            Vector3 position = target.transform.position;
+            aim = Direction(position - origin);
+            if (aim.sqrMagnitude < .5f)
+                aim = transform.forward;
+            Face(aim, 360f);
+            float duration = move == CuddlesAttack.Hug ? .99f : move == CuddlesAttack.Leap ? 1.20f : 1.11f;
+            radius = move == CuddlesAttack.Hug ? 1.03f : move == CuddlesAttack.Leap ? 1.80f : 1.91f;
+            if (move == CuddlesAttack.Leap)
+            {
+                Vector3 travel = Vector3.ClampMagnitude(position - origin, Phase == 3 ? 6.7f : 5.85f);
+                locked = Clamp(origin + travel);
+            }
+            else
+                locked = Clamp(origin + aim * 5.32f);
+            first = second = false;
+            Stage02Audio.Active?.PlayEnemyTell(origin, 2);
+            PlayMotion("Windup", .73f / duration);
+            Go(State.Warn, duration);
+        }
+
+        private void Engage()
+        {
+            float duration = move == CuddlesAttack.Hug ? .66f : move == CuddlesAttack.Leap ? .62f : .82f;
+            if (move == CuddlesAttack.Leap)
+            {
+                leapPosition = origin;
+                health.DamageEnabled = false;
+                body.enabled = false;
+            }
+            if (move != CuddlesAttack.Leap)
+                PlayMotion("Slam", move == CuddlesAttack.Stomp ? 1f : .86f);
+            Go(State.Attack, duration);
+        }
+
+        private void Strike(float age, float dt, bool end)
+        {
+            if (move == CuddlesAttack.Leap)
+            {
+                float t = Mathf.Clamp01(age / .56f);
+                leapPosition = Vector3.Lerp(origin, locked, Mathf.SmoothStep(0f, 1f, t));
+                // Keep the hurtbox in place where the landing marker was shown; the art alone lifts.
+                if (!first)
+                    transform.position = leapPosition;
+                if (visual != null)
+                    visual.localPosition = Vector3.up * (1.38f * Mathf.Sin(Mathf.PI * t));
+                if (!first && age >= .56f)
+                {
+                    first = true;
+                    body.enabled = true;
+                    health.DamageEnabled = true;
+                    PlayMotion("Slam", 1f, offset: .19f);
+                    HurtInRing(0f, radius, locked, 3.8f);
+                    Impact(locked, .099f);
+                }
+            }
+            else if (move == CuddlesAttack.Hug)
+            {
+                if (age >= .16f && age < .56f)
+                {
+                    var aimStep = locked - transform.position;
+                    Vector3 stride = Vector3.ClampMagnitude(new Vector3(aimStep.x, 0f, aimStep.z), 11.6f * dt);
+                    body.Move(stride);
+                }
+                if (!first && age >= .27f)
+                {
+                    Vector2 start = Flat(origin), finish = Flat(locked), player = Flat(target.transform.position);
+                    Vector2 span = finish - start;
+                    float t = span.sqrMagnitude < .001f ? 0f :
+                        Vector2.Dot(player - start, span) / span.sqrMagnitude;
+                    if (t >= 0f && t <= 1f && (player - Vector2.Lerp(start, finish, t)).sqrMagnitude <= radius * radius)
+                    {
+                        first = true;
+                        target.ApplyDamage(1f, aim * 3.35f, gameObject);
+                    }
+                }
+                if (!second && age >= .28f)
+                {
+                    second = true;
+                    Impact(transform.position, .057f);
+                }
+            }
+            else
+            {
+                if (!first && age >= .21f)
+                {
+                    first = true;
+                    HurtInRing(0f, radius, origin, 3.1f);
+                    Impact(origin, .075f);
+                }
+                if (!second && age >= .56f)
+                {
+                    second = true;
+                    PlayMotion("Slam", 1f, offset: .19f);
+                    HurtInRing(2.25f, 4.18f, origin, 3.4f);
+                    Impact(origin, .061f);
+                }
+            }
+
+            if (!end)
+                return;
+            if (visual != null)
+                visual.localPosition = Vector3.zero;
+            cue?.Clear();
+            PlayMotion("Stagger", .83f);
+            Go(State.Rest, move == CuddlesAttack.Leap ? 1.37f : move == CuddlesAttack.Stomp ? 1.30f : 1.18f);
+        }
+
+        private void Impact(Vector3 position, float magnitude)
+        {
+            CameraFeedback?.Shake(magnitude);
+            Stage02Audio.Active?.PlayEnemyAttack(position, 2);
+        }
+
+        private void HurtInRing(float inner, float outer, Vector3 center, float strength)
+        {
+            float distance = (Flat(target.transform.position) - Flat(center)).sqrMagnitude;
+            if (distance >= inner * inner && distance <= outer * outer)
+                target.ApplyDamage(1f, Direction(target.transform.position - center) * strength, gameObject);
+        }
+
+        private void Shuffle(float dt)
+        {
+            Vector3 toward = target.transform.position - transform.position;
+            Face(toward, 150f * dt);
+            if (Flat(toward).sqrMagnitude <= 15f)
+                return;
+            Vector3 destination = Clamp(transform.position + Direction(toward) * ((Phase == 3 ? 1.64f : 1.38f) * dt));
+            body.Move(destination - transform.position);
+        }
+
+        private Vector3 Clamp(Vector3 point) => new(Mathf.Clamp(point.x, usable.xMin, usable.xMax), baseY,
+            Mathf.Clamp(point.z, usable.yMin, usable.yMax));
+
+        private void Face(Vector3 vector, float speed)
+        {
+            Vector3 planar = Direction(vector);
+            if (planar.sqrMagnitude > .5f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(planar), speed);
+        }
+
+        private void PlayMotion(string id, float speed, bool loop = false, float offset = 0f)
+        {
+            if (motions == null || motions[id] == null)
+                return;
+            AnimationState clip = motions[id];
+            clip.speed = speed;
+            clip.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
+            motions.CrossFade(id, offset > 0f ? .045f : .12f);
+            clip.time = offset;
+        }
+
+        private void Go(State step, float time)
+        {
+            state = step;
+            since = Time.time;
+            until = since + time;
+        }
+
+        private void Die(Health sender)
+        {
+            health.DamageEnabled = false;
+            body.enabled = false;
+            cue?.Clear();
+            shots?.ClearHostile(gameObject);
+            PlayMotion("Stagger", .74f);
+            Stage02Audio.Active?.PlayEnemyDeath(transform.position);
+            Go(State.Dying, 1.9f);
+        }
+
+        private void OnDestroy()
+        {
+            if (health != null)
+                health.Died -= Die;
+        }
+
+        private static Vector2 Flat(Vector3 value) => new(value.x, value.z);
+        private static Vector3 Direction(Vector3 value) => new Vector3(value.x, 0f, value.z).normalized;
+    }
+}

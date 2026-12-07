@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace FamilyPortrait.Saving
+{
+    // Do not reorder or reuse persisted enum values. Make schema changes explicit.
+    public enum SavedRoomStatus { Unvisited = 0, Visited = 1, Cleared = 2 }
+    public enum SavedBossStatus { NotEncountered = 0, Defeated = 1 }
+
+    [Flags]
+    public enum RoomActionFlags
+    {
+        None = 0,
+        RewardSpawned = 1,
+        RewardTaken = 2,
+        CostPaid = 4,
+        ChallengeWon = 8,
+        MemoryCollected = 16,
+        EntranceOpened = 32,
+        SwitchOn = 64,
+        Consumed = 128
+    }
+
+    [Serializable]
+    public sealed class RunSnapshot
+    {
+        public const int CurrentSchema = 1;
+        public int schemaVersion = CurrentSchema;
+        public string floorId;
+        public int seed;
+        public string layoutSignature;
+        public string currentRoomId;
+        public string checkpointAnchorId; // Optional stable spawn marker within the current room.
+        public RoomSnapshot[] rooms = Array.Empty<RoomSnapshot>();
+        public PlayerSnapshot player;
+        public BossSnapshot boss;
+        public float elapsedSeconds;
+        public bool tookDamage;
+    }
+
+    [Serializable]
+    public sealed class RoomSnapshot
+    {
+        public string roomId;
+        public SavedRoomStatus status;
+        public RoomActionFlags flags;
+        public RoomActionSnapshot[] actions = Array.Empty<RoomActionSnapshot>();
+        public RoomRewardSnapshot[] rewards = Array.Empty<RoomRewardSnapshot>();
+        public string[] grantedRewardIds = Array.Empty<string>();
+        public string[] destroyedBreakableIds = Array.Empty<string>();
+    }
+
+    [Serializable]
+    public sealed class RoomRewardSnapshot
+    {
+        public string slotId;
+        public string itemId;
+        public bool visible;
+        public bool taken;
+    }
+
+    [Serializable]
+    public sealed class RoomActionSnapshot
+    {
+        public string actionId;
+        public RoomActionFlags flags;
+    }
+
+    [Serializable]
+    public sealed class PlayerSnapshot
+    {
+        public float health;
+        public float maxHealth;
+        public string[] itemIds = Array.Empty<string>();
+        public string[] spentGiftIds = Array.Empty<string>();
+        public SavedStatExchange[] statExchanges = Array.Empty<SavedStatExchange>();
+    }
+
+    [Serializable]
+    public sealed class SavedStatExchange
+    {
+        public string exchangeId;
+        public SavedStatDelta[] deltas = Array.Empty<SavedStatDelta>();
+    }
+
+    [Serializable]
+    public sealed class SavedStatDelta
+    {
+        public string statId;
+        public float flatDelta;
+        public float ratioDelta;
+    }
+
+    [Serializable]
+    public sealed class BossSnapshot
+    {
+        // Null only before choosing a variant; a defeated boss must have a stable ID.
+        public string bossId;
+        public string templateId;
+        public string[] eligibleTemplateIds = Array.Empty<string>();
+        public SavedBossStatus status;
+        public bool rewardClaimed;
+    }
+
+    [Serializable]
+    public sealed class LayoutRoomIdentity
+    {
+        public string roomId;
+        public string templateId;
+        public int cellX;
+        public int cellY;
+        public int roomKind;
+        public int exits;
+        public int contentSeed;
+    }
+
+    public static class LayoutSignature
+    {
+        public static string Compute(string floorId, IEnumerable<LayoutRoomIdentity> rooms)
+        {
+            if (!SnapshotValidation.IsId(floorId))
+                throw new ArgumentException("Expected a stable floor identifier.", nameof(floorId));
+            if (rooms == null) throw new ArgumentNullException(nameof(rooms));
+            LayoutRoomIdentity[] sorted = rooms.ToArray();
+            if (sorted.Length == 0 || sorted.Length > SnapshotValidation.MaxRooms ||
+                sorted.Any(room => room == null || !SnapshotValidation.IsId(room.roomId) ||
+                    !SnapshotValidation.IsId(room.templateId)))
+                throw new ArgumentException("Expected a valid room layout.", nameof(rooms));
+            Array.Sort(sorted, (a, b) => StringComparer.Ordinal.Compare(a.roomId, b.roomId));
+
+            using (var buffer = new MemoryStream())
+            using (var data = new BinaryWriter(buffer, new UTF8Encoding(false, true), true))
+            using (var sha = SHA256.Create())
+            {
+                data.Write("FamilyPortrait/layout/1");
+                data.Write(floorId);
+                data.Write(sorted.Length);
+                var cells = new HashSet<(int x, int y)>();
+                for (int i = 0; i < sorted.Length; i++)
+                {
+                    LayoutRoomIdentity room = sorted[i];
+                    if ((i > 0 && StringComparer.Ordinal.Equals(sorted[i - 1].roomId, room.roomId)) ||
+                        !cells.Add((room.cellX, room.cellY)))
+                        throw new ArgumentException("Duplicate room identity or cell.", nameof(rooms));
+                    data.Write(room.roomId);
+                    data.Write(room.templateId);
+                    data.Write(room.cellX);
+                    data.Write(room.cellY);
+                    data.Write(room.roomKind);
+                    data.Write(room.exits);
+                    data.Write(room.contentSeed);
+                }
+                data.Flush();
+                return BitConverter.ToString(sha.ComputeHash(buffer.ToArray())).Replace("-", "").ToLowerInvariant();
+            }
+        }
+    }
+
+    internal static class SnapshotValidation
+    {
+        internal const int MaxRooms = 128;
+        private const int MaxEntries = 512;
+        private const RoomActionFlags AllActions = RoomActionFlags.RewardSpawned | RoomActionFlags.RewardTaken |
+            RoomActionFlags.CostPaid | RoomActionFlags.ChallengeWon | RoomActionFlags.MemoryCollected |
+            RoomActionFlags.EntranceOpened | RoomActionFlags.SwitchOn | RoomActionFlags.Consumed;
+
+        internal static bool IsId(string id) =>
+            !string.IsNullOrWhiteSpace(id) && id.Length <= 128 && !id.Any(char.IsControl) &&
+            !id.Any(char.IsSurrogate);
+
+        internal static bool IsSignature(string signature) => signature != null && signature.Length == 64 &&
+            signature.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
+
+        internal static bool IsValid(RunSnapshot run)
+        {
+            if (run == null || run.schemaVersion != RunSnapshot.CurrentSchema || !IsId(run.floorId) ||
+                !IsId(run.currentRoomId) || (!string.IsNullOrEmpty(run.checkpointAnchorId) && !IsId(run.checkpointAnchorId)) ||
+                !IsSignature(run.layoutSignature) || !IsFinite(run.elapsedSeconds) ||
+                run.elapsedSeconds < 0 || !ValidatePlayer(run.player) || !ValidateBoss(run.boss) ||
+                !Unique(run.rooms, room => room?.roomId, MaxRooms) || run.rooms.Length == 0)
+                return false;
+
+            bool hasCurrent = false;
+            foreach (RoomSnapshot room in run.rooms)
+            {
+                if (room.status < SavedRoomStatus.Unvisited || room.status > SavedRoomStatus.Cleared ||
+                    !ValidFlags(room.flags) || !Unique(room.actions, action => action?.actionId) ||
+                    room.actions.Any(action => !ValidFlags(action.flags)) ||
+                    !Unique(room.rewards, reward => reward?.slotId, 16) ||
+                    room.rewards.Any(reward => !IsId(reward.itemId) || reward.taken && reward.visible) ||
+                    !Unique(room.grantedRewardIds, id => id) || !Unique(room.destroyedBreakableIds, id => id))
+                    return false;
+                if (StringComparer.Ordinal.Equals(run.currentRoomId, room.roomId))
+                    hasCurrent = room.status != SavedRoomStatus.Unvisited;
+            }
+            return hasCurrent;
+        }
+
+        private static bool ValidatePlayer(PlayerSnapshot player)
+        {
+            // Item IDs deliberately allow duplicates: separate copies may stack.
+            if (player == null || !IsFinite(player.health) || !IsFinite(player.maxHealth) ||
+                player.health <= 0 || player.maxHealth < player.health ||
+                player.itemIds == null || player.itemIds.Length > MaxEntries || !player.itemIds.All(IsId) ||
+                !Unique(player.spentGiftIds, id => id) || !Unique(player.statExchanges, exchange => exchange?.exchangeId))
+                return false;
+
+            foreach (SavedStatExchange exchange in player.statExchanges)
+            {
+                if (!Unique(exchange.deltas, delta => delta?.statId, 32) || exchange.deltas.Length == 0 ||
+                    exchange.deltas.Any(delta => !IsFinite(delta.flatDelta) || !IsFinite(delta.ratioDelta)))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool ValidateBoss(BossSnapshot boss) => boss != null &&
+            (string.IsNullOrEmpty(boss.templateId) || IsId(boss.templateId)) &&
+            Unique(boss.eligibleTemplateIds, id => id, 32) &&
+            (boss.eligibleTemplateIds.Length == 0 || boss.eligibleTemplateIds.Contains(boss.templateId, StringComparer.Ordinal)) &&
+            (boss.status == SavedBossStatus.NotEncountered && !boss.rewardClaimed &&
+                (string.IsNullOrEmpty(boss.bossId) || IsId(boss.bossId)) ||
+             boss.status == SavedBossStatus.Defeated && IsId(boss.bossId));
+
+        private static bool ValidFlags(RoomActionFlags flags) => (flags & ~AllActions) == 0;
+
+        private static bool IsFinite(float number) => !float.IsNaN(number) && !float.IsInfinity(number);
+
+        private static bool Unique<T>(T[] values, Func<T, string> key, int limit = MaxEntries)
+        {
+            if (values == null || values.Length > limit)
+                return false;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (T value in values)
+            {
+                string id = key(value);
+                if (!IsId(id) || !ids.Add(id))
+                    return false;
+            }
+            return true;
+        }
+    }
+}

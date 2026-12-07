@@ -20,6 +20,19 @@ namespace FamilyPortrait.Combat
         // Stable IDs and ordinal ordering are independent of pickup order and display language.
         private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
 
+        internal string[] ItemIds()
+        {
+            var result = new string[equipped.Count];
+            equipped.CopyTo(result);
+            return result;
+        }
+
+        internal void ClearForCheckpoint()
+        {
+            equipped.Clear();
+            GiftSpent = false;
+        }
+
         internal bool Has(string id) => equipped.Contains(id);
         internal bool TryEquip(string id) =>
             (id == Microphone || id == Silenced || id == Feedback || id == Delay ||

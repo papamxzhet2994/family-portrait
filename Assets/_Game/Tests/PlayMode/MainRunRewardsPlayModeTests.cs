@@ -477,6 +477,69 @@ namespace FamilyPortrait.Tests
 #endif
         }
 
+        [UnityTest]
+        public IEnumerator ContinueRestoresThePaidMirrorWithoutChargingOrRestartingIntro()
+        {
+#if UNITY_EDITOR
+            const string env="FP_TEST_RUN_CHECKPOINT_ROOT";
+            string previous=System.Environment.GetEnvironmentVariable(env);
+            string directory=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"FP-Continue-"+Guid.NewGuid().ToString("N"));
+            System.Environment.SetEnvironmentVariable(env,directory);
+            try
+            {
+                Component run=null;
+                yield return StartRun(5,value=>run=value);
+                var floor=(Component)Read(run,"Floor");
+                var player=(Component)Read(run,"Player");
+                var layout=(FloorLayout)Read(floor,"Layout");
+                var target=layout.Rooms.Single(room=>room.Kind==RoomKind.Curse);
+                yield return Go(run,floor,player,layout,target);
+                var live=(Component)Read(run,"CurrentRoom");
+                var mirror=live.GetComponentInChildren(GameType("FamilyPortrait.Childhood.CurseMirror"));
+                Put(player,mirror.transform.position+new Vector3(.16f,.03f,-.35f));
+                Queue();
+                yield return null;
+                Queue(GamepadButton.South);
+                yield return Until(() => (bool)Read(mirror,"Paid"),"The test pays the mirror using normal input.");
+                Queue();
+                float remaining=(float)Read(Read(player,"Health"),"Current");
+                Assert.That(Call(floor,"HasUnclaimedReward",target),Is.True);
+                yield return null;
+                Call(run,"ReturnToMenu");
+                yield return Until(() => SceneManager.GetActiveScene().name=="MainMenu","Returning to menu saves safely.");
+                yield return null;
+                var button=GameObject.Find("Continue run button")?.GetComponent<Button>();
+                Assert.That(button,Is.Not.Null);
+                button.onClick.Invoke();
+                yield return Until(() => SceneManager.GetActiveScene().name=="Childhood","Continue skips the introduction.");
+                run=Find("FamilyPortrait.Childhood.Stage02Run");
+                yield return Until(() => Read(run,"Floor")!=null,"The saved floor is available.");
+                yield return null;
+                floor=(Component)Read(run,"Floor");
+                player=(Component)Read(run,"Player");
+                var restored=(FloorRoom)Read(floor,"Current");
+                Assert.That(restored.Kind,Is.EqualTo(RoomKind.Curse));
+                Assert.That(restored.Id,Is.EqualTo(target.Id));
+                Assert.That(Read(Read(player,"Health"),"Current"),Is.EqualTo(remaining));
+                live=(Component)Read(run,"CurrentRoom");
+                Assert.That(Read(live.GetComponentInChildren(GameType("FamilyPortrait.Childhood.CurseMirror")),"Paid"),Is.True);
+                Assert.That(Call(floor,"HasUnclaimedReward",restored),Is.True);
+                string received=null;
+                yield return Take(run,floor,player,false,id=>received=id);
+                Assert.That(received,Is.Not.Null);
+                Assert.That(Call(floor,"HasUnclaimedReward",restored),Is.False);
+                Assert.That(Read(Read(player,"Health"),"Current"),Is.EqualTo(remaining));
+            }
+            finally
+            {
+                System.Environment.SetEnvironmentVariable(env,previous);
+            }
+#else
+            Assert.Ignore("The desktop test selects a reproducible floor seed in the Unity Editor.");
+            yield break;
+#endif
+        }
+
         private static void CaptureRoomFrame(string directoryVariable,string fileName)
         {
             string folder=System.Environment.GetEnvironmentVariable(directoryVariable);

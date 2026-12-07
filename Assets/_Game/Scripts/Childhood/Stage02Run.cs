@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 namespace FamilyPortrait.Childhood
 {
     [DisallowMultipleComponent]
-    public sealed class Stage02Run : MonoBehaviour
+    public sealed partial class Stage02Run : MonoBehaviour
     {
         [SerializeField] private GameObject player;
         [SerializeField] private RoomCameraFrame frame;
@@ -72,6 +72,7 @@ namespace FamilyPortrait.Childhood
             }
             started = true;
             motor = player.GetComponent<GameplayHeroMotor>();
+            PrepareRunCheckpoint();
             if (floor != null && floor.Begin(this, rooms[0], motor, projectiles, microphone, extension))
                 extension.SetActive(false);
             else
@@ -88,8 +89,9 @@ namespace FamilyPortrait.Childhood
                 stageAudio.gameObject.SetActive(true);
                 stageAudio.Begin(musicDelay);
             }
-            EnterRoom(rooms[0]);
             hud.gameObject.SetActive(true);
+            EnterRoom(RestoreRunCheckpoint());
+            MarkCheckpointDirty();
             if (!Application.isFocused && !Application.isBatchMode)
                 SetPaused(true);
         }
@@ -118,7 +120,7 @@ namespace FamilyPortrait.Childhood
             current = room;
             if (Floor?.Current != null)
                 ProfileProgress.Visited(Floor.Current.Kind.ToString().ToLowerInvariant());
-            room.Boss?.Boss.SetCameraFeedback(frame);
+            room.Boss?.SetCameraFeedback(frame);
             room.Enter(player.transform);
             Stage02Audio.Active?.SetCombat(room.Boss == null && room.State == Stage02Room.Progress.Active);
             UpdateBossMusic(room.Boss);
@@ -136,9 +138,10 @@ namespace FamilyPortrait.Childhood
             frame.FrameRoom(current.CameraBounds, current.CameraPadding,
                 current.TrackPlayerWithCamera && current.Boss == null, current.Boss != null);
 
-        private void UpdateBossMusic(BigMouthEncounter encounter) =>
-            Stage02Audio.Active?.SetBossMusic(encounter?.MusicPhase ?? 0, encounter?.VictorySilence == true,
-                encounter?.IntroActive == true);
+        private void UpdateBossMusic(BossEncounter encounter) =>
+            Stage02Audio.Active?.SetBossEncounterMix(encounter?.MusicPhase ?? 0, encounter?.VictorySilence == true,
+                encounter?.IntroActive == true, encounter == null || encounter is BigMouthEncounter,
+                encounter?.AlternateTheme);
 
         private void Update()
         {
@@ -185,6 +188,7 @@ namespace FamilyPortrait.Childhood
                 floor.Tick();
             else
                 UpdateFixedRoom();
+            TickRunCheckpoint();
 
             if (current.Boss != null)
             {
@@ -209,6 +213,8 @@ namespace FamilyPortrait.Childhood
                     body += "\nФрагмент CHILDHOOD I пройден";
                 hud.Announce(item.ItemName, body, 5f, item.Icon);
                 Floor?.TookRoomReward(item);
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
                 switch (item)
                 {
                     case CatalogPickup known: ProfileProgress.PickedUp(known.ItemId); break;
@@ -227,6 +233,8 @@ namespace FamilyPortrait.Childhood
             if (Floor?.TryAcceptBargain() == true)
             {
                 ProfileProgress.MirrorAccepted();
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
                 Stage02Audio.Active?.PlayUi();
                 return;
             }
@@ -240,10 +248,17 @@ namespace FamilyPortrait.Childhood
                     case FamilyPortrait.Floors.RoomKind.Abandoned: ProfileProgress.FoundMemory("height-marks"); break;
                     case FamilyPortrait.Floors.RoomKind.Shop: ProfileProgress.ExchangeCompleted(); break;
                 }
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
                 hud.Announce(foundTitle, foundBody, 4.8f);
                 return;
             }
-            NearbyTelevision?.Toggle();
+            if (NearbyTelevision is ChildhoodTelevision television)
+            {
+                television.Toggle();
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
+            }
         }
 
         internal void OnChallengeWaveStarted(int wave)
@@ -255,6 +270,7 @@ namespace FamilyPortrait.Childhood
 
         private void FinishFloor()
         {
+            DeleteRunCheckpoint();
             ProfileProgress.FloorCompleted(!tookDamage);
             floorExitAt = Time.time + 1.65f;
             combat.SetControlEnabled(false);
@@ -283,21 +299,28 @@ namespace FamilyPortrait.Childhood
                 hud.CloseSettings();
             Paused = value;
             if (value)
+            {
+                SaveStableCheckpoint();
                 stageAudio?.CutScream();
+            }
             combat.SetControlEnabled(!value && current?.Boss?.IntroActive != true);
             Time.timeScale = value ? 0f : 1f;
             AudioListener.pause = value;
         }
 
-        public void Restart() => Leave(Floor != null ? gameObject.scene.path : StartScene);
+        public void Restart() => Leave(Floor != null ? gameObject.scene.path : StartScene, true);
 
         public void ReturnToMenu() => Leave(Menu);
 
-        private void Leave(string path)
+        private void Leave(string path, bool restart = false)
         {
             if (leaving || transition == null || !transition.Load(path))
                 return;
 
+            if (restart)
+                DeleteRunCheckpoint();
+            else
+                SaveStableCheckpoint();
             leaving = true;
             combat.SetControlEnabled(false);
             Time.timeScale = 0f;
@@ -318,6 +341,7 @@ namespace FamilyPortrait.Childhood
         private void Hit(DamageHit hit)
         {
             tookDamage = true;
+            MarkCheckpointDirty();
             if (!health.IsDead)
                 Stage02Audio.Active?.PlayHurt(player.transform.position);
             frame.Shake(.106f);
@@ -327,8 +351,9 @@ namespace FamilyPortrait.Childhood
         internal void OnFloorRoomCleared(Stage02Room room)
         {
             floor.Cleared(room);
+            MarkCheckpointDirty();
             if (room.Boss != null)
-                ProfileProgress.Defeated("big_mouth");
+                ProfileProgress.Defeated(room.Boss.EncounterId);
             if (room.ChallengeWave == 2)
                 ProfileProgress.ChallengeCleared();
             RoomCleared(room);
@@ -358,6 +383,7 @@ namespace FamilyPortrait.Childhood
         private void Die(Health sender)
         {
             deathStarted = true;
+            DeleteRunCheckpoint();
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
             current?.Boss?.Abort();

@@ -16,6 +16,9 @@ namespace FamilyPortrait.Childhood
             this.anchor = anchor;
         }
 
+        internal bool CheckpointUsed => used;
+        internal void RestoreCheckpointUsed() => used = true;
+
         internal string NearbyAction(PlayerCombat player)
         {
             if (used || anchor == null || !RunPickup.Within(player.transform, anchor.position, kind == RoomKind.Event ? 2.4f : 1.8f))

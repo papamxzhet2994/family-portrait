@@ -63,7 +63,7 @@ namespace FamilyPortrait.Floors
 
         public static int NewSeed() => Guid.NewGuid().GetHashCode();
 
-        public static FloorLayout Generate(FloorConfiguration config, int seed)
+        public static FloorLayout Generate(FloorConfiguration config, int seed, Predicate<RoomTemplate> allowedBoss = null)
         {
             if (config == null)
                 throw new ArgumentNullException(nameof(config));
@@ -76,12 +76,12 @@ namespace FamilyPortrait.Floors
                 int count = config.MinRooms + sequence.Index(config.MaxRooms - config.MinRooms + 1);
                 int depth = Math.Min(count - 3, config.MinimumBossDistance + sequence.Index(3));
                 var nodes = Shape(count, depth, false, ref sequence);
-                if (nodes != null && SelectRooms(config, nodes, seed, false, ref sequence, out var layout))
+                if (nodes != null && SelectRooms(config, nodes, seed, false, ref sequence, out var layout, allowedBoss))
                     return layout;
             }
 
             var fallback = Shape(config.MinRooms, config.MinimumBossDistance, true, ref sequence);
-            if (fallback != null && SelectRooms(config, fallback, seed, true, ref sequence, out var safeLayout))
+            if (fallback != null && SelectRooms(config, fallback, seed, true, ref sequence, out var safeLayout, allowedBoss))
                 return safeLayout;
 
             throw new FloorGenerationException(seed, "No compatible templates for the rooms in the reserve layout.");
@@ -162,13 +162,13 @@ namespace FamilyPortrait.Floors
         }
 
         private static bool SelectRooms(FloorConfiguration config, List<Node> nodes, int seed, bool reserve,
-            ref Sequence sequence, out FloorLayout layout)
+            ref Sequence sequence, out FloorLayout layout, Predicate<RoomTemplate> allowedBoss)
         {
             layout = null;
             Node boss = null;
             foreach (Node node in nodes)
                 if (node.Depth >= config.MinimumBossDistance && IsLeaf(node) &&
-                    (boss == null || node.Depth > boss.Depth) && HasTemplate(config, RoomKind.Boss, node.Exits))
+                    (boss == null || node.Depth > boss.Depth) && HasTemplate(config, RoomKind.Boss, node.Exits, allowedBoss))
                     boss = node;
             if (boss == null)
                 return false;
@@ -193,7 +193,7 @@ namespace FamilyPortrait.Floors
             {
                 Node node = nodes[i];
                 int rank = Mathf.Min(3, node.Depth * 4 / (boss.Depth + 1));
-                RoomTemplate template = PickTemplate(config, node, rank, ref sequence);
+                var template = PickTemplate(config, node, rank, ref sequence, node.Kind == RoomKind.Boss ? allowedBoss : null);
                 if (template == null)
                     return false;
                 rooms[i] = new FloorRoom(i, node.Cell, node.Kind, node.Exits, node.Depth, template,
@@ -308,19 +308,20 @@ namespace FamilyPortrait.Floors
             return mask != 0 && (mask & (mask - 1)) == 0;
         }
 
-        private static bool HasTemplate(FloorConfiguration config, RoomKind kind, RoomExits exits)
+        private static bool HasTemplate(FloorConfiguration config, RoomKind kind, RoomExits exits, Predicate<RoomTemplate> allowed = null)
         {
             foreach (RoomTemplate template in config.Templates)
-                if (template.Supports(kind, exits))
+                if (template.Supports(kind, exits) && (allowed == null || allowed(template)))
                     return true;
             return false;
         }
 
-        private static RoomTemplate PickTemplate(FloorConfiguration config, Node node, int rank, ref Sequence sequence)
+        private static RoomTemplate PickTemplate(FloorConfiguration config, Node node, int rank, ref Sequence sequence,
+            Predicate<RoomTemplate> allowed = null)
         {
             int total = 0;
             foreach (RoomTemplate template in config.Templates)
-                if (template.Supports(node.Kind, node.Exits))
+                if (template.Supports(node.Kind, node.Exits) && (allowed == null || allowed(template)))
                     total += WeightedDifficulty(template, rank);
             if (total == 0)
                 return null;
@@ -328,7 +329,7 @@ namespace FamilyPortrait.Floors
             int roll = sequence.Index(total);
             foreach (RoomTemplate template in config.Templates)
             {
-                if (!template.Supports(node.Kind, node.Exits))
+                if (!template.Supports(node.Kind, node.Exits) || allowed != null && !allowed(template))
                     continue;
                 roll -= WeightedDifficulty(template, rank);
                 if (roll < 0)

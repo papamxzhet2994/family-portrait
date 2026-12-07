@@ -29,10 +29,16 @@ namespace FamilyPortrait.Childhood
             if (!CanReach(player.transform) || !player.CanControl ||
                 !player.Health.TrySpendHealth(price, 1f))
                 return false;
+            RestoreCheckpointPaid();
+            return true;
+        }
+
+        internal void RestoreCheckpointPaid()
+        {
+            if (Paid) return;
             Paid = true;
             if (offerLight != null)
                 offerLight.intensity *= .3f;
-            return true;
         }
     }
 }

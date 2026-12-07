@@ -1,0 +1,6 @@
+{
+    "name": "FamilyPortrait.RunSaving.Tests",
+    "references": ["FamilyPortrait.RunSaving"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

@@ -7,7 +7,7 @@ namespace FamilyPortrait.Combat
 {
     [DefaultExecutionOrder(-35)]
     [DisallowMultipleComponent, RequireComponent(typeof(Health), typeof(GameplayHeroMotor))]
-    public sealed class PlayerCombat : MonoBehaviour
+    public sealed partial class PlayerCombat : MonoBehaviour
     {
         [SerializeField] private PlayerStats stats;
         [SerializeField] private Camera aimCamera;

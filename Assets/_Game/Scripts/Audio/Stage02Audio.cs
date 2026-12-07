@@ -57,6 +57,7 @@ namespace FamilyPortrait.Audio
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
         private bool started, fighting, paused, fadingOut, personalScore;
         private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
+        private AudioClip originalBossScore;
         private int bossPhase;
         private bool victorySilence, bossIntro;
         private double bossStartAt = -1d;
@@ -135,9 +136,10 @@ namespace FamilyPortrait.Audio
             firstBeat = AudioSettings.dspTime + Mathf.Max(.12f, musicDelay);
             AudioClip calmMix = PersonalScore.Load(PersonalScore.Calm);
             AudioClip combatMix = PersonalScore.Load(PersonalScore.Combat);
-            boss.clip = PersonalScore.Load(PersonalScore.Boss);
-            if (boss.clip == null)
-                boss.clip = bossMusic;
+            originalBossScore = PersonalScore.Load(PersonalScore.Boss);
+            if (originalBossScore == null)
+                originalBossScore = bossMusic;
+            boss.clip = originalBossScore;
             boss.loop = true;
             boss.volume = 0f;
             personalScore = calmMix != null && combatMix != null;
@@ -158,8 +160,19 @@ namespace FamilyPortrait.Audio
         }
 
         public void SetCombat(bool active) => fighting = active;
-        public void SetBossMusic(int phase, bool silence, bool intro)
+        public void SetBossMusic(int phase, bool silence, bool intro) =>
+            SetBossEncounterMix(phase, silence, intro, true, null);
+
+        internal void SetBossEncounterMix(int phase, bool silence, bool intro, bool original, AudioClip alternate)
         {
+            var clip = original ? originalBossScore : alternate;
+            if (boss != null && boss.clip != clip)
+            {
+                boss.Stop();
+                boss.clip = clip;
+                bossStartAt = -1d;
+                bossMix = 0f;
+            }
             bossPhase = Mathf.Clamp(phase, 0, 3);
             victorySilence = silence;
             bossIntro = intro;

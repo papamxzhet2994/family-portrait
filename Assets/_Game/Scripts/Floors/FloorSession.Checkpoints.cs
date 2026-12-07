@@ -1,0 +1,420 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using FamilyPortrait.Childhood;
+using FamilyPortrait.Combat;
+using FamilyPortrait.Environment;
+using FamilyPortrait.Saving;
+using UnityEngine;
+
+namespace FamilyPortrait.Floors
+{
+    public sealed partial class FloorSession
+    {
+        private const string CheckpointFloorId = "childhood-i";
+        private const string RewardPrimary = "primary", RewardBonus = "bonus", RewardBoss = "boss";
+        private const string MirrorAction = "mirror", QuietAction = "quiet-prop", TelevisionActionPrefix = "tv.";
+        private RunSnapshot pendingCheckpoint;
+        private string checkpointSignature;
+        private string bossTemplateForCheckpoint;
+
+        internal void PrepareCheckpoint(RunSnapshot saved) => pendingCheckpoint = saved;
+
+        private string[] checkpointBossPool = Array.Empty<string>();
+
+        private FloorLayout GenerateCheckedLayout(FloorConfiguration source, int seed)
+        {
+            string[] oldPool = pendingCheckpoint?.boss?.eligibleTemplateIds;
+            string templateId = pendingCheckpoint?.boss?.templateId;
+            if (oldPool != null && oldPool.Length > 0 && !string.IsNullOrEmpty(templateId))
+            {
+                try
+                {
+                    var allow = new HashSet<string>(oldPool, StringComparer.Ordinal);
+                    FloorLayout result = FloorGenerator.Generate(source, seed, template => allow.Contains(template.Identifier));
+                    checkpointBossPool = oldPool;
+                    return result;
+                }
+                catch (FloorGenerationException)
+                {
+                    // Incompatible data should not strand the player before the failure notification.
+                    // TryRestoreCheckpoint rejects any different layout and disables writes.
+                }
+            }
+
+            // Remember the available pool, not just the selected boss. Its full set can affect room
+            // selection before the boss template is drawn, and profile unlocks may change since.
+            checkpointBossPool = source.Templates.Where(template => template != null &&
+                    (template.RoomKinds & RoomKind.Boss) != 0 && AvailableBoss(template))
+                .Select(template => template.Identifier).Distinct(StringComparer.Ordinal)
+                .OrderBy(id => id, StringComparer.Ordinal).ToArray();
+            return FloorGenerator.Generate(source, seed, AvailableBoss);
+        }
+
+        internal bool CanCaptureCheckpoint => Current != null && !IsComplete &&
+            retiring == null && Time.time >= enterAfter && instances != null &&
+            instances[Current.Id]?.State != Visit.Active && instances[Current.Id]?.Combat.State != Stage02Room.Progress.Active;
+
+        internal RunSnapshot CaptureCheckpoint(float elapsedSeconds, bool tookDamage)
+        {
+            if (!CanCaptureCheckpoint)
+                return null;
+
+            EnsureLayoutIdentity();
+            RoomInstance entry = instances[Current.Id];
+            var snapshot = new RunSnapshot
+            {
+                floorId = CheckpointFloorId,
+                seed = Layout.Seed,
+                layoutSignature = checkpointSignature,
+                currentRoomId = CheckpointId(Current),
+                checkpointAnchorId = EntryId(entry.CheckpointEntry),
+                elapsedSeconds = elapsedSeconds,
+                tookDamage = tookDamage,
+                player = run.Player.CaptureCheckpoint(),
+                rooms = new RoomSnapshot[Layout.Rooms.Count]
+            };
+            foreach (FloorRoom room in Layout.Rooms)
+            {
+                RoomInstance instance = instances[room.Id];
+                var saved = new RoomSnapshot { roomId = CheckpointId(room) };
+                snapshot.rooms[room.Id] = saved;
+                if (room.Kind == RoomKind.Boss)
+                    snapshot.boss = new BossSnapshot
+                    {
+                        bossId = instance?.Combat.Boss?.EncounterId,
+                        templateId = room.Template.Identifier,
+                        eligibleTemplateIds = checkpointBossPool,
+                        status = instance?.Combat.Boss?.Cleared == true ? SavedBossStatus.Defeated :
+                            SavedBossStatus.NotEncountered,
+                        rewardClaimed = instance?.TakenCheckpointSlots.Contains(RewardBoss) == true
+                    };
+                if (instance == null)
+                    continue;
+
+                saved.status = instance.State == Visit.Cleared ? SavedRoomStatus.Cleared : SavedRoomStatus.Visited;
+                var actions = new List<RoomActionSnapshot>();
+                AddAction(actions, MirrorAction, RoomActionFlags.CostPaid, instance.Mirror?.Paid == true);
+                AddAction(actions, QuietAction, RoomActionFlags.Consumed, instance.QuietProp?.CheckpointUsed == true);
+                foreach (ChildhoodTelevision television in instance.Televisions)
+                    if (television != null && television.IsOn)
+                        AddAction(actions, TelevisionActionPrefix + StableNodeId(instance, television),
+                            RoomActionFlags.SwitchOn, true);
+                saved.actions = actions.ToArray();
+                var rewards = new List<RoomRewardSnapshot>();
+                AddReward(rewards, instance, RewardPrimary, instance.Reward);
+                AddReward(rewards, instance, RewardBonus, instance.Bonus);
+                AddReward(rewards, instance, RewardBoss, instance.Combat.Boss?.Reward);
+                saved.rewards = rewards.ToArray();
+                saved.grantedRewardIds = instance.TakenCheckpointSlots.OrderBy(id => id, StringComparer.Ordinal).ToArray();
+                saved.destroyedBreakableIds = instance.Root.GetComponentsInChildren<BreakableTarget>(true)
+                    .Where(breakable => breakable.CheckpointBroken)
+                    .Select(breakable => StableNodeId(instance, breakable))
+                    .OrderBy(id => id, StringComparer.Ordinal).ToArray();
+            }
+            // Custom developer layouts without a boss cannot offer regular run checkpoints.
+            return snapshot.boss != null ? snapshot : null;
+        }
+
+        internal bool TryRestoreCheckpoint(RunSnapshot saved, out Stage02Room resumedRoom)
+        {
+            resumedRoom = null;
+            pendingCheckpoint = null;
+            if (saved == null || Layout == null || saved.floorId != CheckpointFloorId || saved.seed != Layout.Seed ||
+                saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
+                return false;
+
+            EnsureLayoutIdentity();
+            if (saved.layoutSignature != checkpointSignature || saved.boss.templateId != bossTemplateForCheckpoint ||
+                !saved.boss.eligibleTemplateIds.SequenceEqual(checkpointBossPool, StringComparer.Ordinal))
+                return false;
+
+            var savedById = saved.rooms.ToDictionary(room => room.roomId, StringComparer.Ordinal);
+            if (!TryReadEntryId(saved.checkpointAnchorId, out int entryIndex))
+                return false;
+
+            FloorRoom destination = null;
+            foreach (FloorRoom room in Layout.Rooms)
+            {
+                if (!savedById.TryGetValue(CheckpointId(room), out RoomSnapshot state))
+                    return false;
+                if (state.roomId == saved.currentRoomId)
+                    destination = room;
+                if (room.Kind == RoomKind.Boss &&
+                    (state.status == SavedRoomStatus.Cleared) != (saved.boss.status == SavedBossStatus.Defeated))
+                    return false;
+            }
+            if (destination == null || entryIndex < 0 && destination.Kind != RoomKind.Start ||
+                entryIndex >= 0 && (destination.Exits & FloorGrid.Direction(entryIndex)) == 0)
+                return false;
+
+            // Create only visited rooms. Validate their stable objects before changing health or active scenes.
+            foreach (FloorRoom room in Layout.Rooms)
+            {
+                RoomSnapshot state = savedById[CheckpointId(room)];
+                if (state.status == SavedRoomStatus.Unvisited)
+                {
+                    if (state.actions.Length != 0 || state.rewards.Length != 0 || state.destroyedBreakableIds.Length != 0)
+                        return DiscardPreparedCheckpointRooms();
+                    continue;
+                }
+
+                RoomInstance instance = instances[room.Id] ?? CreateRoom(room, FirstOpenSide(room));
+                if (!ValidateCheckpointContent(room, instance, state, saved.boss, saved.player))
+                    return DiscardPreparedCheckpointRooms();
+            }
+
+            run.Player.RestoreCheckpoint(saved.player);
+            foreach (FloorRoom room in Layout.Rooms)
+            {
+                RoomSnapshot state = savedById[CheckpointId(room)];
+                if (state.status == SavedRoomStatus.Unvisited)
+                    continue;
+
+                RoomInstance entry = instances[room.Id];
+                entry.Root.SetActive(true); // Let serialized boss/pickup Awake run before applying visual states.
+                if (state.status == SavedRoomStatus.Cleared)
+                    entry.Combat.RestoreCleared(motor.transform, room.Kind == RoomKind.Boss && saved.boss.rewardClaimed);
+                ApplyCheckpointActions(entry, state);
+                RestoreCheckpointRewards(room, entry, state);
+                entry.State = state.status == SavedRoomStatus.Cleared ? Visit.Cleared : Visit.Visited;
+                entry.Root.SetActive(room.Id == destination.Id);
+            }
+
+            Current = destination;
+            RoomInstance current = instances[destination.Id];
+            current.CheckpointEntry = entryIndex;
+            if (entryIndex >= 0)
+            {
+                Vector3 anchor = (destination.Kind == RoomKind.Start ? current.Combat.transform :
+                    current.Root.transform).position;
+                anchor.y = 0f;
+                Vector3 position = anchor + destination.Template.EntryPoints[entryIndex];
+                Vector2Int face = FloorGrid.Offset(FloorGrid.Opposite(FloorGrid.Direction(entryIndex)));
+                motor.PlaceInRoom(position, Quaternion.LookRotation(new Vector3(face.x, 0, face.y)));
+            }
+            enterAfter = Time.time + EntryCooldown;
+            resumedRoom = current.Combat;
+            Changed?.Invoke();
+            return true;
+        }
+
+        private bool ValidateCheckpointContent(FloorRoom room, RoomInstance entry, RoomSnapshot state,
+            BossSnapshot boss, PlayerSnapshot player)
+        {
+            if ((room.Kind == RoomKind.Combat || room.Kind == RoomKind.Boss) && state.status != SavedRoomStatus.Cleared)
+                return false;
+            bool bossHere = room.Kind == RoomKind.Boss;
+            if (bossHere && (entry.Combat.Boss == null || entry.Combat.Boss.EncounterId != boss.bossId))
+                return false;
+
+            var live = entry.Root.GetComponentsInChildren<BreakableTarget>(true)
+                .Select(breakable => StableNodeId(entry, breakable)).ToArray();
+            if (live.Distinct(StringComparer.Ordinal).Count() != live.Length ||
+                state.destroyedBreakableIds.Any(id => !live.Contains(id, StringComparer.Ordinal)))
+                return false;
+
+            foreach (RoomActionSnapshot action in state.actions)
+            {
+                if (action.actionId == MirrorAction && entry.Mirror != null && action.flags == RoomActionFlags.CostPaid ||
+                    action.actionId == QuietAction && entry.QuietProp != null && action.flags == RoomActionFlags.Consumed ||
+                    action.flags == RoomActionFlags.SwitchOn && entry.Televisions.Any(tv =>
+                        tv != null && TelevisionActionPrefix + StableNodeId(entry, tv) == action.actionId))
+                    continue;
+                return false;
+            }
+
+            foreach (RoomRewardSnapshot reward in state.rewards)
+            {
+                if (reward.taken && !player.itemIds.Contains(reward.itemId, StringComparer.Ordinal))
+                    return false;
+                if (reward.slotId == RewardBoss)
+                {
+                    if (!bossHere || reward.itemId != PickupId(entry.Combat.Boss.Reward) ||
+                        reward.taken != boss.rewardClaimed || reward.visible == reward.taken)
+                        return false;
+                }
+                else if (reward.slotId == RewardPrimary || reward.slotId == RewardBonus)
+                {
+                    RunPickup existing = reward.slotId == RewardPrimary ? entry.Reward : entry.Bonus;
+                    if (PickupId(existing) != reward.itemId && FindCheckpointPickup(reward.itemId) == null)
+                        return false;
+                }
+                else return false;
+            }
+            return (!bossHere || state.rewards.Any(reward => reward.slotId == RewardBoss)) &&
+                state.grantedRewardIds.OrderBy(id => id, StringComparer.Ordinal)
+                    .SequenceEqual(state.rewards.Where(r => r.taken).Select(r => r.slotId)
+                        .OrderBy(id => id, StringComparer.Ordinal), StringComparer.Ordinal);
+        }
+
+        private bool DiscardPreparedCheckpointRooms()
+        {
+            foreach (FloorRoom room in Layout.Rooms)
+            {
+                if (room.Kind == RoomKind.Start || instances[room.Id] is not RoomInstance candidate)
+                    continue;
+                candidate.Root.SetActive(false);
+                Destroy(candidate.Root);
+                instances[room.Id] = null;
+            }
+            return false;
+        }
+
+        private static void ApplyCheckpointActions(RoomInstance entry, RoomSnapshot state)
+        {
+            foreach (var tv in entry.Televisions)
+                tv?.RestoreCheckpointState(false);
+            foreach (RoomActionSnapshot action in state.actions)
+            {
+                if (action.actionId == MirrorAction)
+                    entry.Mirror.RestoreCheckpointPaid();
+                else if (action.actionId == QuietAction)
+                    entry.QuietProp.RestoreCheckpointUsed();
+                else
+                    foreach (var tv in entry.Televisions)
+                        if (tv != null && TelevisionActionPrefix + StableNodeId(entry, tv) == action.actionId)
+                            tv.RestoreCheckpointState(true);
+            }
+            foreach (var breakable in entry.Root.GetComponentsInChildren<BreakableTarget>(true))
+                if (state.destroyedBreakableIds.Contains(StableNodeId(entry, breakable), StringComparer.Ordinal))
+                    breakable.RestoreCheckpointBroken();
+        }
+
+        private void RestoreCheckpointRewards(FloorRoom room, RoomInstance instance, RoomSnapshot saved)
+        {
+            var primary = saved.rewards.FirstOrDefault(e => e.slotId == RewardPrimary);
+            var bonus = saved.rewards.FirstOrDefault(e => e.slotId == RewardBonus);
+            instance.Reward = RestoreSlot(room, instance, primary, instance.Reward, false);
+            instance.Bonus = RestoreSlot(room, instance, bonus, instance.Bonus, true);
+            foreach (RoomRewardSnapshot entry in saved.rewards)
+                if (entry.taken) instance.TakenCheckpointSlots.Add(entry.slotId);
+        }
+
+        private RunPickup RestoreSlot(FloorRoom room, RoomInstance instance, RoomRewardSnapshot saved,
+            RunPickup existing, bool bonus)
+        {
+            if (saved == null)
+            {
+                RemoveCheckpointPickup(existing);
+                return null;
+            }
+
+            if (PickupId(existing) != saved.itemId)
+            {
+                Vector3 position = existing != null ? existing.transform.localPosition : CheckpointRewardAnchor(room, bonus);
+                RemoveCheckpointPickup(existing);
+                existing = Instantiate(FindCheckpointPickup(saved.itemId), instance.Root.transform);
+                existing.transform.localPosition = position;
+            }
+            existing.gameObject.SetActive(saved.visible && !saved.taken);
+            return existing;
+        }
+
+        private void RemoveCheckpointPickup(RunPickup pickup)
+        {
+            if (pickup == null) return;
+            pickup.gameObject.SetActive(false);
+            Destroy(pickup.gameObject);
+        }
+
+        private static Vector3 CheckpointRewardAnchor(FloorRoom room, bool bonus) => room.Kind switch
+        {
+            RoomKind.Choice => new Vector3(bonus ? .96f : -.96f, 0f, .52f),
+            RoomKind.Treasure when bonus => room.Template.RewardPoint + new Vector3(1.7f, 0, .32f),
+            RoomKind.Combat when bonus => CombatRewardPoint(room.Template),
+            _ => room.Template.RewardPoint
+        };
+
+        private RunPickup FindCheckpointPickup(string id) =>
+            id == "broken_microphone" ? rewardSource : catalog?.Entries().FirstOrDefault(candidate => candidate != null && candidate.ItemId == id);
+
+        private static string PickupId(RunPickup pickup) => pickup switch
+        {
+            CatalogPickup item => item.ItemId,
+            BrokenMicrophone => "broken_microphone",
+            SilencedPickup => "silenced",
+            _ => null
+        };
+
+        private static void AddReward(List<RoomRewardSnapshot> result, RoomInstance room, string slot, RunPickup pickup)
+        {
+            string id = PickupId(pickup);
+            if (id == null) return;
+            bool taken = room.TakenCheckpointSlots.Contains(slot);
+            result.Add(new RoomRewardSnapshot
+            {
+                slotId = slot, itemId = id, taken = taken,
+                visible = pickup.gameObject.activeSelf && !taken
+            });
+        }
+
+        private static void RememberCheckpointReward(RoomInstance entry, RunPickup pickup)
+        {
+            if (entry == null || pickup == null) return;
+            if (pickup == entry.Reward) entry.TakenCheckpointSlots.Add(RewardPrimary);
+            else if (pickup == entry.Bonus) entry.TakenCheckpointSlots.Add(RewardBonus);
+            else if (pickup == entry.Combat.Boss?.Reward) entry.TakenCheckpointSlots.Add(RewardBoss);
+        }
+
+        private static void AddAction(List<RoomActionSnapshot> result, string id, RoomActionFlags flags, bool value)
+        {
+            if (value) result.Add(new RoomActionSnapshot { actionId = id, flags = flags });
+        }
+
+        private void AttachCheckpointBreakables(GameObject root)
+        {
+            foreach (BreakableTarget target in root.GetComponentsInChildren<BreakableTarget>(true))
+                target.BrokenForCheckpoint += run.MarkCheckpointDirty;
+        }
+
+        private void EnsureLayoutIdentity()
+        {
+            if (checkpointSignature != null) return;
+            bossTemplateForCheckpoint = Layout.Rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.Template.Identifier;
+            checkpointSignature = LayoutSignature.Compute(CheckpointFloorId, Layout.Rooms.Select(room => new LayoutRoomIdentity
+            {
+                roomId = CheckpointId(room), templateId = room.Template.Identifier,
+                cellX = room.Cell.x, cellY = room.Cell.y, contentSeed = room.ContentSeed,
+                roomKind = (int)room.Kind, exits = (int)room.Exits
+            }));
+        }
+
+        private static string CheckpointId(FloorRoom room) => room.Id.ToString(CultureInfo.InvariantCulture);
+        private static string EntryId(int index) => index < 0 ? "bedroom-start" : "entry-" + index;
+        private static bool TryReadEntryId(string key, out int index)
+        {
+            index = -1;
+            return key == "bedroom-start" || key != null && key.Length == 7 &&
+                key.StartsWith("entry-", StringComparison.Ordinal) && int.TryParse(key.Substring(6), out index) &&
+                index >= 0 && index < 4;
+        }
+
+        private static int FirstOpenSide(FloorRoom room)
+        {
+            for (int i = 0; i < 4; i++)
+                if ((room.Exits & FloorGrid.Direction(i)) != 0)
+                    return i;
+            return 0;
+        }
+
+        private static string StableNodeId(RoomInstance instance, Component component)
+        {
+            var buffer = new StringBuilder(component.GetType().Name);
+            Transform root = instance.Root.transform;
+            // Do not use sibling indices: replacing a reward or adding a light cannot rename a prop.
+            for (Transform node = component.transform; node != null && node != root; node = node.parent)
+                buffer.Append('/').Append(node.name.Replace("(Clone)", ""));
+            Vector3 local = root.InverseTransformPoint(component.transform.position);
+            buffer.Append(':').Append(Mathf.RoundToInt(local.x * 100).ToString(CultureInfo.InvariantCulture))
+                .Append(':').Append(Mathf.RoundToInt(local.y * 100).ToString(CultureInfo.InvariantCulture))
+                .Append(':').Append(Mathf.RoundToInt(local.z * 100).ToString(CultureInfo.InvariantCulture));
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(buffer.ToString())))
+                    .Replace("-", "").ToLowerInvariant();
+        }
+    }
+}

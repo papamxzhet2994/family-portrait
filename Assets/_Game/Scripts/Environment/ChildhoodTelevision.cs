@@ -25,11 +25,17 @@ namespace FamilyPortrait.Environment
 
         internal void Toggle()
         {
-            IsOn = !IsOn;
-            picture.SetActive(IsOn);
-            if (spill != null)
-                spill.enabled = IsOn;
+            RestoreCheckpointState(!IsOn);
             Stage02Audio.Active?.PlayPropCue(switchClick, transform.position);
+        }
+
+        internal void RestoreCheckpointState(bool value)
+        {
+            IsOn = value;
+            if (picture != null)
+                picture.SetActive(value);
+            if (spill != null)
+                spill.enabled = value;
         }
     }
 }

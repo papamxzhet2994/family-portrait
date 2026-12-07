@@ -60,6 +60,16 @@ namespace FamilyPortrait.Combat
         }
 
         // Recompute the run's HP cap without accidentally resetting current health/invulnerability.
+        internal void RestoreCheckpoint(float max, float protection, float hp)
+        {
+            maximum = Mathf.Max(.1f, max);
+            invulnerability = Mathf.Max(0, protection);
+            current = Mathf.Clamp(hp, 0, maximum);
+            initialized = true;
+            vulnerableAt = 0;
+            Changed?.Invoke(this);
+        }
+
         public void SetMaximum(float max)
         {
             if (!initialized)

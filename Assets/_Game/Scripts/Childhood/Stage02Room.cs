@@ -8,7 +8,7 @@ using UnityEngine;
 namespace FamilyPortrait.Childhood
 {
     [DisallowMultipleComponent]
-    public sealed class Stage02Room : MonoBehaviour
+    public sealed partial class Stage02Room : MonoBehaviour
     {
         public enum Progress { Unvisited, Active, Cleared }
 
@@ -23,7 +23,7 @@ namespace FamilyPortrait.Childhood
 
         public string Title => title;
         public bool HasCombat => Boss != null || enemies.Length > 0;
-        public BigMouthEncounter Boss { get; private set; }
+        public BossEncounter Boss { get; private set; }
         internal bool TrackPlayerWithCamera { get; private set; }
         public float CameraPadding => cameraPadding;
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
@@ -62,7 +62,7 @@ namespace FamilyPortrait.Childhood
         }
 
         internal void ConfigureFloorRoom(string roomTitle, Vector2 dimensions, RoomDoor[] gates, Stage02Enemy[] roster,
-            BigMouthEncounter encounter = null, ProjectilePool shots = null, int seed = 0)
+            BossEncounter encounter = null, ProjectilePool shots = null, int seed = 0)
         {
             title = roomTitle;
             size = new Vector3(dimensions.x, encounter != null ? 3.75f : 3f, dimensions.y);
@@ -100,7 +100,7 @@ namespace FamilyPortrait.Childhood
             Doors(DoorState.Blocked);
             if (Boss != null)
             {
-                ProfileProgress.Encountered("big_mouth");
+                ProfileProgress.Encountered(Boss.EncounterId);
                 Boss.Begin(actor, projectiles, CameraBounds, contentSeed);
             }
             foreach (Stage02Enemy enemy in enemies)

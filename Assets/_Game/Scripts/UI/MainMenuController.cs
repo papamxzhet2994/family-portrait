@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace FamilyPortrait.UI
 {
     [DisallowMultipleComponent]
-    public sealed class MainMenuController : MonoBehaviour
+    public sealed partial class MainMenuController : MonoBehaviour
     {
         [SerializeField] private SceneTransition transition;
         [SerializeField] private string introScene;
@@ -69,7 +69,7 @@ namespace FamilyPortrait.UI
                 reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
             }
             archive = ProfileAlbumView.Create(transform, home, creditsPanel, ShowArchive, Back);
-            Show(home, firstHomeControl);
+            Show(home, PrepareContinueButton());
         }
 
         private void Update()
@@ -82,6 +82,7 @@ namespace FamilyPortrait.UI
                         backgroundLoops[i].volume = loopVolumes[i] * gain;
                 return;
             }
+            TickCheckpointMenu();
             if (currentPanel != home && (Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
                 Gamepad.current?.buttonEast.wasPressedThisFrame == true))
                 Back();
@@ -89,8 +90,9 @@ namespace FamilyPortrait.UI
 
         public void NewGame()
         {
-            if (!transition.Load(introScene))
+            if (!ConfirmNewCheckpointRun() || !transition.Load(introScene))
                 return;
+            ClearCheckpointForNewGame();
             starting = true;
             EventSystem.current.SetSelectedGameObject(null);
             navigationSound.Play();

@@ -1,0 +1,97 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class AlternateBossPlayModeTests
+    {
+        private const BindingFlags Methods = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        private GameObject environment, actor, shots;
+
+        [TearDown]
+        public void Cleanup()
+        {
+            Time.timeScale = 1f;
+            foreach (var item in new[] { environment, actor, shots })
+                if (item != null)
+                    UnityEngine.Object.DestroyImmediate(item);
+        }
+
+        [UnityTest]
+        public IEnumerator NoSignalIsProtectedDuringIntroductionAndAwardsOnce()
+        {
+            var encounter = Create("no-signal", "NoSignalEncounter");
+            Component health = (Component)Get(encounter, "Health");
+            Assert.That((bool)Get(health, "DamageEnabled"), Is.False);
+            Call(encounter, "Begin", actor.transform, shots.GetComponent(GameType("FamilyPortrait.Combat.ProjectilePool")),
+                new Bounds(Vector3.up, new Vector3(16f, 3.75f, 12f)), 7632);
+            Assert.That((bool)Get(encounter, "IntroActive"), Is.True);
+            Assert.That((bool)Call(health, "ApplyDamage", 1f, Vector3.zero, actor), Is.False);
+            Assert.That((bool)Call(encounter, "FinishIntro"), Is.False);
+            encounter.GetType().GetField("fightAt", Methods).SetValue(encounter, Time.time - 1f);
+            Assert.That((bool)Call(encounter, "FinishIntro"), Is.True);
+
+            int finished = 0;
+            ObserveCompletion(encounter, () => finished++);
+            Assert.That((bool)Call(health, "ApplyDamage", 1000f, Vector3.zero, actor), Is.True);
+            Assert.That(((Component)Get(encounter, "Reward")).gameObject.activeSelf, Is.False);
+            Time.timeScale = 6f;
+            float deadline = Time.realtimeSinceStartup + 4f;
+            while (!(bool)Get(encounter, "Cleared") && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That((bool)Get(encounter, "Cleared"), Is.True);
+            Assert.That(finished, Is.EqualTo(1));
+            Assert.That(((Component)Get(encounter, "Reward")).gameObject.activeSelf, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator CuddlesCheckpointDoesNotAwardOrStartTheFightAgain()
+        {
+            var encounter = Create("mr-cuddles", "MrCuddlesEncounter");
+            int events = 0;
+            ObserveCompletion(encounter, () => events++);
+            Call(encounter, "RestoreCheckpoint", actor.transform, true);
+            yield return null;
+            Assert.That((bool)Get(encounter, "Cleared"), Is.True);
+            Assert.That((bool)Get(encounter, "IntroActive"), Is.False);
+            Assert.That(((Component)Get(encounter, "Health")).gameObject.activeSelf, Is.False);
+            Assert.That(((Component)Get(encounter, "Reward")).gameObject.activeSelf, Is.False);
+            var hatch = (GameObject)encounter.GetType().GetField("exit", Methods).GetValue(encounter);
+            Assert.That(hatch.activeInHierarchy, Is.True);
+            Assert.That(events, Is.Zero);
+        }
+
+        private Component Create(string id, string component)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                $"Assets/_Game/Floors/ChildhoodI/Rooms/{id}-arena.prefab");
+            Assert.That(prefab, Is.Not.Null);
+            environment = UnityEngine.Object.Instantiate(prefab);
+            Component encounter = environment.GetComponentsInChildren<MonoBehaviour>(true)
+                .Single(item => item != null && item.GetType().Name == component);
+            actor = new GameObject("Test player");
+            actor.transform.position = new Vector3(6f, .03f, 0f);
+            actor.AddComponent(GameType("FamilyPortrait.Combat.Health"));
+            shots = new GameObject("Test projectile pool");
+            shots.AddComponent(GameType("FamilyPortrait.Combat.ProjectilePool"));
+            return encounter;
+        }
+
+        private static Type GameType(string name) => Type.GetType(name + ", Assembly-CSharp", true);
+        private static void ObserveCompletion(Component instance, Action callback) =>
+            instance.GetType().GetEvent("Completed", Methods).GetAddMethod(true)
+                .Invoke(instance, new object[] { callback });
+        private static object Get(Component instance, string name) =>
+            instance.GetType().GetProperty(name, Methods).GetValue(instance);
+        private static object Call(Component instance, string name, params object[] arguments) =>
+            instance.GetType().GetMethod(name, Methods).Invoke(instance, arguments);
+    }
+}
+#endif

@@ -1,12 +1,13 @@
 using System;
 using FamilyPortrait.Combat;
 using FamilyPortrait.Enemies;
+using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
 {
     [DisallowMultipleComponent]
-    public sealed class BigMouthEncounter : MonoBehaviour
+    public sealed class BigMouthEncounter : BossEncounter
     {
         [SerializeField] private BigMouth boss;
         [SerializeField] private SilencedPickup reward;
@@ -21,22 +22,24 @@ namespace FamilyPortrait.Childhood
         private bool introducing, aborted;
 
         public const string DisplayName = "БОЛЬШОЙ РОТ";
-        public Health Health => boss.Health;
+        public override string EncounterName => DisplayName;
+        public override Health Health => boss.Health;
         public BigMouth Boss => boss;
-        public SilencedPickup Reward => reward;
-        public bool IntroActive => introducing;
-        public bool Cleared { get; private set; }
-        internal float IntroProgress => Mathf.Clamp01(1f - (fightAt - Time.time) / introDuration);
-        internal float IntroPitch => introPitch;
-        internal Bounds IntroFrame => new(boss.transform.position + Vector3.up * 1.65f,
+        public override SilencedPickup Reward => reward;
+        public override bool IntroActive => introducing;
+        private bool cleared;
+        public override bool Cleared => cleared;
+        internal override float IntroProgress => Mathf.Clamp01(1f - (fightAt - Time.time) / introDuration);
+        internal override float IntroPitch => introPitch;
+        internal override Bounds IntroFrame => new(boss.transform.position + Vector3.up * 1.65f,
             new Vector3(6.7f, 3.6f, 4.7f));
-        public bool NearExit => Cleared && actor != null && exit.activeInHierarchy &&
+        public override bool NearExit => Cleared && actor != null && exit.activeInHierarchy &&
             RunPickup.Within(actor, exit.transform.position, exitRadius);
-        internal int MusicPhase => actor == null || Cleared || boss.Health.IsDead ? 0 : boss.Phase;
-        internal bool VictorySilence => actor != null && boss.Health.IsDead && !aborted &&
+        internal override int MusicPhase => actor == null || Cleared || boss.Health.IsDead ? 0 : boss.Phase;
+        internal override bool VictorySilence => actor != null && boss.Health.IsDead && !aborted &&
             (!Cleared || Time.time < resumeMusicAt);
 
-        internal event Action Completed;
+        internal override event Action Completed;
 
         private void Awake()
         {
@@ -45,7 +48,18 @@ namespace FamilyPortrait.Childhood
             exit.SetActive(false);
         }
 
-        internal void Begin(Transform player, ProjectilePool projectiles, Bounds room, int seed)
+        internal override void RestoreCheckpoint(Transform player, bool rewardTaken)
+        {
+            actor = player;
+            actorHealth = player.GetComponent<Health>();
+            introducing = false;
+            cleared = true;
+            boss.gameObject.SetActive(false);
+            reward.gameObject.SetActive(!rewardTaken);
+            exit.SetActive(true);
+        }
+
+        internal override void Begin(Transform player, ProjectilePool projectiles, Bounds room, int seed)
         {
             if (actor != null)
                 return;
@@ -56,7 +70,7 @@ namespace FamilyPortrait.Childhood
             boss.BeginIntro(player, projectiles, room, seed);
         }
 
-        internal bool FinishIntro()
+        internal override bool FinishIntro()
         {
             if (!introducing || Time.time < fightAt || aborted)
                 return false;
@@ -65,7 +79,7 @@ namespace FamilyPortrait.Childhood
             return true;
         }
 
-        internal void Abort()
+        internal override void Abort()
         {
             aborted = true;
             introducing = false;
@@ -73,12 +87,14 @@ namespace FamilyPortrait.Childhood
                 boss.Disengage();
         }
 
+        internal override void SetCameraFeedback(RoomCameraFrame frame) => boss.SetCameraFeedback(frame);
+
         private void Defeated(BigMouth sender)
         {
             if (Cleared || aborted || actorHealth == null || actorHealth.IsDead)
                 return;
             introducing = false;
-            Cleared = true;
+            cleared = true;
             resumeMusicAt = Time.time + .6f;
             reward.gameObject.SetActive(true);
             exit.SetActive(true);

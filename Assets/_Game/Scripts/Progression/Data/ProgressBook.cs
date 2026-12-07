@@ -63,6 +63,8 @@ namespace FamilyPortrait.Progression
                 "a_price" => Has("milestone", "mirror_accepted"),
                 "remembered" => HasAny("memory"),
                 "big_mouth" => Has("defeated", "big_mouth"),
+            "no_signal" => Has("defeated", "no_signal"),
+                "mr_cuddles" => Has("defeated", "mr_cuddles"),
                 "childhood_done" => Has("milestone", "floor_completed"),
                 "trinkets" => Count("item") >= 3,
                 "collection" => Count("item") >= 6,

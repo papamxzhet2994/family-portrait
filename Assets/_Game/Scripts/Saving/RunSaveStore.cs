@@ -1,0 +1,280 @@
+using System;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+namespace FamilyPortrait.Saving
+{
+    public enum RunSaveStatus
+    {
+        Saved,
+        Loaded,
+        RecoveredBackup,
+        Cleared,
+        NotFound,
+        InvalidSnapshot,
+        UnsupportedVersion,
+        LayoutMismatch,
+        StorageError
+    }
+
+    public readonly struct RunSaveResult
+    {
+        public RunSaveStatus Status { get; }
+        public RunSnapshot Snapshot { get; }
+        public string Detail { get; }
+
+        internal RunSaveResult(RunSaveStatus status, RunSnapshot snapshot = null, string detail = null)
+        {
+            Status = status;
+            Snapshot = snapshot;
+            Detail = detail;
+        }
+    }
+
+    /// <summary>One checkpoint slot. Call only when no encounter, transition or reward choice is in flight.</summary>
+    public sealed class RunSaveStore
+    {
+        private const int MaxBytes = 2 * 1024 * 1024;
+        private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+        // All stores in this game process share the lock. Simultaneous game processes are not supported.
+        private static readonly object Gate = new object();
+
+        private readonly string directory;
+        public string PrimaryPath { get; }
+        public string BackupPath { get; }
+        public string ClearedPath { get; }
+
+        private const string TestRootKey = "FP_TEST_RUN_CHECKPOINT_ROOT";
+        public static bool RuntimeEnabled => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TestRootKey)) ||
+            !Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") < 0;
+
+        public static RunSaveStore ForCurrentProfile()
+        {
+            string testRoot = Environment.GetEnvironmentVariable(TestRootKey);
+            return new RunSaveStore(!string.IsNullOrEmpty(testRoot) ? testRoot :
+                Path.Combine(Application.persistentDataPath, "FamilyPortrait"));
+        }
+
+        // An explicit directory is convenient for profile selection, tests and tooling.
+        public RunSaveStore(string directory)
+        {
+            this.directory = Path.GetFullPath(directory);
+            PrimaryPath = Path.Combine(this.directory, "childhood-i-run.json");
+            BackupPath = PrimaryPath + ".backup";
+            ClearedPath = PrimaryPath + ".cleared";
+        }
+
+        public RunSaveResult Save(RunSnapshot snapshot)
+        {
+            if (snapshot != null && snapshot.schemaVersion != RunSnapshot.CurrentSchema)
+                return Result(RunSaveStatus.UnsupportedVersion);
+            if (!SnapshotValidation.IsValid(snapshot))
+                return Result(RunSaveStatus.InvalidSnapshot);
+
+            lock (Gate)
+            {
+                string temporary = null;
+                try
+                {
+                    byte[] data = Utf8.GetBytes(JsonUtility.ToJson(snapshot));
+                    if (data.Length > MaxBytes)
+                        return Result(RunSaveStatus.InvalidSnapshot);
+                    Directory.CreateDirectory(directory);
+                    bool cleared = Exists(ClearedPath);
+                    RunSaveResult previous = Read(PrimaryPath);
+                    if (previous.Status == RunSaveStatus.UnsupportedVersion && !cleared)
+                        return previous;
+                    if (previous.Status == RunSaveStatus.StorageError)
+                        return previous;
+
+                    temporary = NewTemporaryPath();
+                    FlushWrite(temporary, data);
+                    // Validate the actual serialized bytes before moving the durable slot.
+                    RunSaveResult staged = Read(temporary);
+                    if (staged.Status != RunSaveStatus.Loaded)
+                        return staged;
+
+                    if (previous.Status == RunSaveStatus.NotFound)
+                        File.Move(temporary, PrimaryPath);
+                    else
+                    {
+                        // Never let a corrupt/tombstoned primary overwrite the last good backup.
+                        File.Replace(temporary, PrimaryPath,
+                            !cleared && previous.Status == RunSaveStatus.Loaded ? BackupPath : null);
+                    }
+
+                    if (cleared)
+                    {
+                        // Do not unhide older checkpoints from before Clear().
+                        File.Delete(BackupPath);
+                        File.Delete(ClearedPath);
+                    }
+
+                    return Result(RunSaveStatus.Saved);
+                }
+                catch (Exception ex) when (IsStorageFailure(ex))
+                {
+                    return Result(RunSaveStatus.StorageError, ex.GetType().Name);
+                }
+                finally
+                {
+                    TryRemoveTemporary(temporary);
+                }
+            }
+        }
+
+        public RunSaveResult Load(string expectedLayoutSignature = null)
+        {
+            if (expectedLayoutSignature != null && !SnapshotValidation.IsSignature(expectedLayoutSignature))
+                return Result(RunSaveStatus.InvalidSnapshot);
+            lock (Gate)
+            {
+                try
+                {
+                    if (Exists(ClearedPath))
+                        return Result(RunSaveStatus.NotFound);
+
+                    RunSaveResult primary = Read(PrimaryPath);
+                    if (primary.Status == RunSaveStatus.Loaded)
+                        return Match(primary, expectedLayoutSignature);
+                    if (primary.Status != RunSaveStatus.InvalidSnapshot && primary.Status != RunSaveStatus.NotFound)
+                        return primary;
+
+                    RunSaveResult backup = Read(BackupPath);
+                    if (backup.Status == RunSaveStatus.Loaded)
+                        return Match(new RunSaveResult(RunSaveStatus.RecoveredBackup, backup.Snapshot),
+                            expectedLayoutSignature);
+
+                    return backup.Status == RunSaveStatus.NotFound ? primary : backup;
+                }
+                catch (Exception ex) when (IsStorageFailure(ex))
+                {
+                    return Result(RunSaveStatus.StorageError, ex.GetType().Name);
+                }
+            }
+        }
+
+        public RunSaveResult Clear()
+        {
+            lock (Gate)
+            {
+                string temporary = null;
+                try
+                {
+                    if (!Directory.Exists(directory))
+                        return Result(RunSaveStatus.Cleared);
+
+                    if (!Exists(ClearedPath))
+                    {
+                        // A durable tombstone prevents recovery even if the process dies between deletes.
+                        temporary = NewTemporaryPath();
+                        FlushWrite(temporary, new byte[] { 1 });
+                        File.Move(temporary, ClearedPath);
+                    }
+
+                    File.Delete(BackupPath);
+                    File.Delete(PrimaryPath);
+                    return Result(RunSaveStatus.Cleared);
+                }
+                catch (Exception ex) when (IsStorageFailure(ex))
+                {
+                    return Result(RunSaveStatus.StorageError, ex.GetType().Name);
+                }
+                finally
+                {
+                    TryRemoveTemporary(temporary);
+                }
+            }
+        }
+
+        private string NewTemporaryPath() => PrimaryPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+
+        private static void FlushWrite(string path, byte[] bytes)
+        {
+            using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+        }
+
+        private static bool Exists(string path)
+        {
+            try
+            {
+                return (File.GetAttributes(path) & FileAttributes.Directory) == 0;
+            }
+            catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+            {
+                return false;
+            }
+        }
+
+        private static void TryRemoveTemporary(string path)
+        {
+            if (path == null) return;
+            try { File.Delete(path); }
+            catch (Exception ex) when (IsStorageFailure(ex)) { /* Never mask the original status. */ }
+        }
+
+        // Unity JsonUtility is used for the DTO, not for serializing live scene components/Unity objects.
+        [Serializable]
+        private sealed class Header { public int schemaVersion = 0; }
+
+        private static RunSaveResult Read(string path)
+        {
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    if (stream.Length == 0 || stream.Length > MaxBytes)
+                        return Result(RunSaveStatus.InvalidSnapshot);
+                    var bytes = new byte[(int)stream.Length];
+                    int length = 0;
+                    while (length < bytes.Length)
+                    {
+                        int read = stream.Read(bytes, length, bytes.Length - length);
+                        if (read == 0) return Result(RunSaveStatus.InvalidSnapshot);
+                        length += read;
+                    }
+                    if (stream.ReadByte() != -1) return Result(RunSaveStatus.InvalidSnapshot);
+                    string json = Utf8.GetString(bytes);
+                    Header header = JsonUtility.FromJson<Header>(json);
+                    if (header == null || header.schemaVersion <= 0)
+                        return Result(RunSaveStatus.InvalidSnapshot);
+                    if (header.schemaVersion != RunSnapshot.CurrentSchema)
+                        return Result(RunSaveStatus.UnsupportedVersion);
+                    var snapshot = JsonUtility.FromJson<RunSnapshot>(json);
+                    return SnapshotValidation.IsValid(snapshot)
+                        ? new RunSaveResult(RunSaveStatus.Loaded, snapshot)
+                        : Result(RunSaveStatus.InvalidSnapshot);
+                }
+            }
+            catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+            {
+                return Result(RunSaveStatus.NotFound);
+            }
+            catch (ArgumentException)
+            {
+                // Invalid JSON and an invalid UTF-8 byte stream both reach this branch.
+                return Result(RunSaveStatus.InvalidSnapshot);
+            }
+            catch (Exception ex) when (IsStorageFailure(ex))
+            {
+                return Result(RunSaveStatus.StorageError, ex.GetType().Name);
+            }
+        }
+
+        private static RunSaveResult Match(RunSaveResult result, string desired) =>
+            desired != null && !StringComparer.Ordinal.Equals(desired, result.Snapshot.layoutSignature)
+                ? Result(RunSaveStatus.LayoutMismatch)
+                : result;
+
+        private static bool IsStorageFailure(Exception ex) =>
+            ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException;
+
+        private static RunSaveResult Result(RunSaveStatus status, string detail = null) =>
+            new RunSaveResult(status, detail: detail);
+    }
+}

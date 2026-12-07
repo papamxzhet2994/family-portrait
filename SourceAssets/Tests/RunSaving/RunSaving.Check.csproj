@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/_Game/Scripts/Saving/*.cs" />
+    <Compile Include="../../../Assets/_Game/Tests/EditMode/RunSaving/*.cs" />
+    <Compile Include="StandaloneAdapter.cs" />
+  </ItemGroup>
+</Project>

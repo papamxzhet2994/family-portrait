@@ -29,7 +29,7 @@ namespace FamilyPortrait.Childhood
         private Image[] stitches;
         private FloorMapGraphic map;
         private Text seedLabel;
-        private Text pickupAction, bossIntro;
+        private Text pickupAction, bossIntro, bossCaption;
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
         private PauseItemPanel items;
@@ -314,6 +314,8 @@ namespace FamilyPortrait.Childhood
             if (bossHealth == null)
                 return;
             var encounter = run.CurrentRoom?.Boss;
+            if (encounter != null)
+                bossCaption.text = bossIntro.text = encounter.EncounterName;
             bool intro = encounter?.IntroActive == true;
             bool showHealth = encounter != null && !intro && !encounter.Cleared;
             bossIntro.gameObject.SetActive(intro);
@@ -341,8 +343,8 @@ namespace FamilyPortrait.Childhood
             bar.anchoredPosition = new Vector2(0f, 32f);
             bar.sizeDelta = new Vector2(0f, 17f);
 
-            var caption = BossLabel(bar, 16, new Vector2(.5f, 1f), new Vector2(0f, 15f));
-            caption.text = BigMouthEncounter.DisplayName;
+            bossCaption = BossLabel(bar, 16, new Vector2(.5f, 1f), new Vector2(0f, 15f));
+            bossCaption.text = BigMouthEncounter.DisplayName;
             bossIntro = BossLabel(view.gameplay.transform, 43, new Vector2(.5f, .78f), Vector2.zero);
             bossIntro.text = BigMouthEncounter.DisplayName;
             bossHealth.gameObject.SetActive(false);

@@ -10,11 +10,24 @@ namespace FamilyPortrait.Combat
         [SerializeField] private GameObject broken;
         [SerializeField] private Collider obstruction;
         private Health health;
+        internal event System.Action BrokenForCheckpoint;
+        internal bool CheckpointBroken { get; private set; }
+
+        internal void RestoreCheckpointBroken()
+        {
+            CheckpointBroken = true;
+            if (health == null)
+                health = GetComponent<Health>();
+            health.RestoreCheckpoint(health.Max, 0f, 0f);
+            ApplyBrokenVisual();
+        }
 
         private void Awake()
         {
             health = GetComponent<Health>();
-            if (broken != null)
+            if (CheckpointBroken)
+                ApplyBrokenVisual();
+            else if (broken != null)
                 broken.SetActive(false);
         }
 
@@ -23,7 +36,14 @@ namespace FamilyPortrait.Combat
 
         private void Break(Health _)
         {
+            CheckpointBroken = true;
             Stage02Audio.Active?.PlayBreak(transform.position);
+            ApplyBrokenVisual();
+            BrokenForCheckpoint?.Invoke();
+        }
+
+        private void ApplyBrokenVisual()
+        {
             if (intact == null && broken == null)
             {
                 gameObject.SetActive(false);

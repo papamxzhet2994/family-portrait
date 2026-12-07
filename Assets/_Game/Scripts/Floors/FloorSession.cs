@@ -5,12 +5,13 @@ using FamilyPortrait.Childhood;
 using FamilyPortrait.Combat;
 using FamilyPortrait.Enemies;
 using FamilyPortrait.Environment;
+using FamilyPortrait.Progression;
 using UnityEngine;
 
 namespace FamilyPortrait.Floors
 {
     [DisallowMultipleComponent]
-    public sealed class FloorSession : MonoBehaviour
+    public sealed partial class FloorSession : MonoBehaviour
     {
         public enum Visit { Unvisited, Visited, Active, Cleared }
 
@@ -24,6 +25,8 @@ namespace FamilyPortrait.Floors
             public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
+            public int CheckpointEntry = -1;
+            public readonly HashSet<string> TakenCheckpointSlots = new(StringComparer.Ordinal);
         }
 
         [SerializeField] private FloorConfiguration configuration;
@@ -122,6 +125,8 @@ namespace FamilyPortrait.Floors
                     entry.Reward.gameObject.SetActive(false);
                 entry.State = Visit.Cleared;
             }
+            if (Current != null)
+                RememberCheckpointReward(instances[Current.Id], pickup);
             Changed?.Invoke();
         }
 
@@ -161,6 +166,13 @@ namespace FamilyPortrait.Floors
         // activeSelf remains true for an untaken pickup while its room root is unloaded from view.
         private static bool IsUntaken(RunPickup pickup) => pickup != null && pickup.gameObject.activeSelf;
 
+        private static bool AvailableBoss(RoomTemplate template) => template.Identifier switch
+        {
+            "no-signal-arena" => ProfileProgress.Awarded("big_mouth"),
+            "mr-cuddles-arena" => ProfileProgress.Awarded("trial"),
+            _ => true
+        };
+
         public bool IsVisible(FloorRoom room)
         {
             if (room.Kind == RoomKind.Secret)
@@ -181,9 +193,9 @@ namespace FamilyPortrait.Floors
                 enemyPrefabs == null || enemyPrefabs.Length == 0 || hero == null)
                 return false;
 
-            int seed = FloorGenerator.NewSeed();
+            int seed = pendingCheckpoint?.seed ?? FloorGenerator.NewSeed();
 #if UNITY_EDITOR
-            if (UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
+            if (pendingCheckpoint == null && UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
             {
                 seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);
                 UnityEditor.SessionState.EraseBool("FamilyPortrait.FloorPreview.HasSeed");
@@ -191,7 +203,7 @@ namespace FamilyPortrait.Floors
 #endif
             try
             {
-                Layout = FloorGenerator.Generate(configuration, seed);
+                Layout = GenerateCheckedLayout(configuration, seed);
             }
             catch (FloorGenerationException exception)
             {
@@ -225,7 +237,12 @@ namespace FamilyPortrait.Floors
             origin.y = 0f;
             instances = new RoomInstance[Layout.Rooms.Count];
             Current = Layout.Rooms[0];
-            instances[Current.Id] = new RoomInstance { Root = bedroom, Combat = start, State = Visit.Visited };
+            instances[Current.Id] = new RoomInstance
+            {
+                Root = bedroom, Combat = start, State = Visit.Visited,
+                Televisions = bedroom.GetComponentsInChildren<ChildhoodTelevision>(true)
+            };
+            AttachCheckpointBreakables(bedroom);
             if (Layout.UsedFallback)
                 Debug.LogWarning($"CHILDHOOD I: reserve layout for seed {Layout.Seed}.", this);
             return true;
@@ -305,6 +322,8 @@ namespace FamilyPortrait.Floors
             enterAfter = Time.time + EntryCooldown;
 
             Current = destination;
+            next.CheckpointEntry = sideIndex;
+            run.MarkCheckpointDirty();
             Vector3 anchor = destination.Kind == RoomKind.Start ? next.Combat.transform.position : next.Root.transform.position;
             anchor.y = 0f;
             Vector2Int side = FloorGrid.Offset(heading);
@@ -381,7 +400,7 @@ namespace FamilyPortrait.Floors
             }
 
             result.Combat = root.AddComponent<Stage02Room>();
-            var boss = room.Kind == RoomKind.Boss ? environment.GetComponentInChildren<BigMouthEncounter>(true) : null;
+            var boss = room.Kind == RoomKind.Boss ? environment.GetComponentInChildren<BossEncounter>(true) : null;
             if (room.Kind == RoomKind.Boss && boss == null)
                 Debug.LogError($"CHILDHOOD I: boss encounter is missing from {room.Template.Identifier}.", environment);
             result.Combat.ConfigureFloorRoom(room.Template.Title, room.Template.RoomSize, activeDoors.ToArray(), enemies,
@@ -403,6 +422,7 @@ namespace FamilyPortrait.Floors
             ConfigureQuietRoom(room, result, root.transform, environment);
             result.Combat.Cleared += run.OnFloorRoomCleared;
             instances[room.Id] = result;
+            AttachCheckpointBreakables(root);
             return result;
         }
 

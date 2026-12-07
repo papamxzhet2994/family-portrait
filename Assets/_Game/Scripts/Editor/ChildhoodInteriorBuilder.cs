@@ -54,7 +54,7 @@ namespace FamilyPortrait.Editor
             foreach (RoomTemplate template in config.Templates)
             {
                 if (template.RoomKinds == RoomKind.Start || (template.RoomKinds == RoomKind.Boss &&
-                    template.Environment.GetComponentInChildren<BigMouthEncounter>(true) != null))
+                    template.Environment.GetComponentInChildren<BossEncounter>(true) != null))
                     continue;
                 BuildRoom(template, models);
             }

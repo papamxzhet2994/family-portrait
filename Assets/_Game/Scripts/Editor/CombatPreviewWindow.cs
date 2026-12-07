@@ -55,7 +55,7 @@ namespace FamilyPortrait.Editor
                 if (spawned != null && GUILayout.Button("Убрать созданного противника"))
                     Destroy(spawned.gameObject);
 
-                var boss = run.CurrentRoom?.Boss?.Boss;
+                var boss = (run.CurrentRoom?.Boss as BigMouthEncounter)?.Boss;
                 if (boss != null)
                 {
                     EditorGUILayout.LabelField($"Фаза {boss.Phase} · {boss.Health.Current:0.#} ОЗ");
