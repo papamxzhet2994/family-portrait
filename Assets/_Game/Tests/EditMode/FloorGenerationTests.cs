@@ -39,7 +39,7 @@ namespace FamilyPortrait.Tests
             }
 
             Assert.That(plans.Count, Is.GreaterThan(1940), "Check geometry diversity independently of rewards.");
-            Assert.That(encounteredKinds.Count, Is.EqualTo(9));
+            Assert.That(encounteredKinds.Count, Is.EqualTo(12));
             Assert.That(templateIds.Count, Is.EqualTo(config.Templates.Count));
             TestContext.WriteLine($"2048 seeds in {timer.Elapsed.TotalMilliseconds:F0} ms, " +
                 $"{plans.Count} distinct layouts, {templateIds.Count} templates, {fallbacks} reserve layouts.");
@@ -71,7 +71,7 @@ namespace FamilyPortrait.Tests
                         if (room.Kind == RoomKind.Challenge)
                         {
                             variants++;
-                            Assert.That(original.Kind, Is.EqualTo(RoomKind.Event));
+                            Assert.That(original.Kind, Is.EqualTo(RoomKind.Event).Or.EqualTo(RoomKind.Choice));
                             Assert.That(room.Depth, Is.GreaterThanOrEqualTo(2));
                             Assert.That(room.Template.EnemySpawns.Length, Is.GreaterThanOrEqualTo(3));
                         }
@@ -238,7 +238,7 @@ namespace FamilyPortrait.Tests
                     if (depths.TryAdd(neighbor.Id, room.Depth + 1))
                         frontier.Enqueue(neighbor);
                 }
-                if (room.Kind is RoomKind.Boss or RoomKind.Secret or RoomKind.Challenge or RoomKind.Curse)
+                if (room.Kind is RoomKind.Boss or RoomKind.Secret or RoomKind.Challenge or RoomKind.Curse or RoomKind.Choice or RoomKind.Sonya or RoomKind.Abandoned)
                     Assert.That(exits, Is.EqualTo(1), label);
                 branching |= exits >= 3;
             }

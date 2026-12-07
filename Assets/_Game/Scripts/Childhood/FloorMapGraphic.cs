@@ -186,6 +186,17 @@ namespace FamilyPortrait.Childhood
                     Outline(mesh, new Rect(center - new Vector2(s, s *.66f), new Vector2(2 * s, 1.32f * s)), w, tint);
                     Mark(-.65f, -.3f, -.15f, .32f); Mark(-.15f, .32f, .46f, -.28f);
                     break;
+                case RoomKind.Choice:
+                    Mark(0f, -.8f, 0f, 0f); Mark(0f, 0f, -.8f, .75f); Mark(0f, 0f, .8f, .75f);
+                    break;
+                case RoomKind.Sonya:
+                    Mark(-.8f, -.8f, -.8f, .74f); Mark(-.8f, .74f, .8f, .74f);
+                    Mark(.8f, .74f, .8f, -.8f); Mark(-.45f, -.17f, .45f, -.17f);
+                    break;
+                case RoomKind.Abandoned:
+                    Mark(-.82f, -.7f, .82f, -.7f); Mark(-.7f, -.7f, -.7f, .65f);
+                    Mark(.7f, -.7f, .7f, .3f); Mark(-.7f, .65f, .13f, .41f);
+                    break;
                 case RoomKind.Curse: // Split mirror.
                     Outline(mesh, new Rect(center - new Vector2(s * .66f, s * .92f),
                         new Vector2(s * 1.32f, s * 1.84f)), w, tint);

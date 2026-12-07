@@ -6,7 +6,7 @@ namespace FamilyPortrait.Floors
     [Flags]
     public enum RoomKind
     {
-        Start = 1, Combat = 2, Treasure = 4, Shop = 8, Secret = 16, Event = 32, Boss = 64, Challenge = 128, Curse = 256
+        Start = 1, Combat = 2, Treasure = 4, Shop = 8, Secret = 16, Event = 32, Boss = 64, Challenge = 128, Curse = 256, Choice = 512, Sonya = 1024, Abandoned = 2048
     }
 
     [Flags]

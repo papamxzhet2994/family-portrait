@@ -190,7 +190,8 @@ namespace FamilyPortrait.Childhood
             previousChallengeWave = room.ChallengeWave;
             previousBetweenWaves = room.BetweenWaves;
             view.roomName.text = room.Title;
-            view.roomState.text = room.ChallengePending ? "Две волны за предмет. Дверь закроется." :
+            view.roomState.text = run.Floor?.Current?.Kind == FamilyPortrait.Floors.RoomKind.Choice && unclaimed ?
+                "Можно взять только один предмет" : room.ChallengePending ? "Две волны за предмет. Дверь закроется." :
                 room.BetweenWaves ? "Пауза перед второй волной" :
                 room.ChallengeWave > 0 && previousEnemyCount > 0 ?
                     $"Волна {room.ChallengeWave}/2 · Врагов: {previousEnemyCount}" :

@@ -15,7 +15,7 @@ MonoBehaviour:
   identifier: lost-corner
   title: "\u0417\u0430 \u043F\u0440\u043E\u0441\u0442\u0435\u043D\u043A\u043E\u043C"
   environment: {fileID: 2403193292705917558, guid: 1225d9d705a3e7a4ab05675dcaea80dc, type: 3}
-  roomKinds: 16
+  roomKinds: 2064
   supportedExits: 15
   roomSize: {x: 16, y: 12}
   footprint: {x: 1, y: 1}

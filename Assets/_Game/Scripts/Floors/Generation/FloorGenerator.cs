@@ -241,8 +241,46 @@ namespace FamilyPortrait.Floors
                         break;
                     }
             }
+            if (!reserve)
+            {
+                ReplaceLeaf(config, rooms, seed ^ 0x174C2B95, config.ChoiceChance, RoomKind.Event, RoomKind.Choice);
+                ReplaceLeaf(config, rooms, seed ^ 0x61481253, config.AbandonedChance, RoomKind.Secret, RoomKind.Abandoned);
+                int combats = 0;
+                foreach (var room in rooms)
+                    if (room.Kind == RoomKind.Combat)
+                        combats++;
+                if (combats > 3)
+                    ReplaceLeaf(config, rooms, seed ^ 0x2F18D567, config.SonyaChance, RoomKind.Combat, RoomKind.Sonya,
+                        room => room.Depth >= 3 && (room.Template.Identifier.StartsWith("sonya-", StringComparison.Ordinal) ||
+                            room.Template.Identifier.StartsWith("living-", StringComparison.Ordinal) ||
+                            room.Template.Identifier == "wardrobes"));
+            }
             layout = new FloorLayout(seed, reserve, rooms);
             return true;
+        }
+
+        private static void ReplaceLeaf(FloorConfiguration config, FloorRoom[] rooms, int seed, int chance,
+            RoomKind source, RoomKind replacement, Predicate<FloorRoom> filter = null)
+        {
+            if (chance == 0)
+                return;
+            var roll = new Sequence(seed);
+            if (roll.Index(100) >= chance)
+                return;
+            foreach (var old in rooms)
+            {
+                int exits = (int)old.Exits;
+                if (old.Kind != source || old.Depth < 2 || exits == 0 || (exits & (exits - 1)) != 0 ||
+                    filter != null && !filter(old))
+                    continue;
+                var node = new Node { Kind = replacement, Exits = old.Exits, Depth = old.Depth };
+                var template = PickTemplate(config, node, 1, ref roll);
+                if (template == null)
+                    continue;
+                rooms[old.Id] = new FloorRoom(old.Id, old.Cell, replacement, old.Exits,
+                    old.Depth, template, old.ContentSeed);
+                return;
+            }
         }
 
         private static bool Place(FloorConfiguration config, List<Node> nodes, RoomKind kind, bool leafOnly,

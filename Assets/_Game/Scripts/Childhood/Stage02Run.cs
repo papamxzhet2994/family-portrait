@@ -56,7 +56,7 @@ namespace FamilyPortrait.Childhood
             ? Floor?.NearbyTelevision(player.transform.position) : null;
         internal string NearbyPropAction => !started || leaving || Paused || Dead || floorExitAt > 0f
             ? string.Empty : Floor?.CanStartChallenge == true ? "Начать: две волны" :
-                Floor?.NearbyBargain ?? NearbyTelevision?.ActionLabel ?? string.Empty;
+                Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? NearbyTelevision?.ActionLabel ?? string.Empty;
 
         public void Begin()
         {
@@ -203,7 +203,7 @@ namespace FamilyPortrait.Childhood
                 if (Floor == null)
                     body += "\nФрагмент CHILDHOOD I пройден";
                 hud.Announce(item.ItemName, body, 5f, item.Icon);
-                Floor?.RefreshRewardMarkers();
+                Floor?.TookRoomReward(item);
                 return;
             }
             if (CanFinishFloor && floor.CompleteCurrentFloor())
@@ -216,6 +216,12 @@ namespace FamilyPortrait.Childhood
             if (Floor?.TryAcceptBargain() == true)
             {
                 Stage02Audio.Active?.PlayUi();
+                return;
+            }
+            if (Floor != null && Floor.TryUseQuietProp(out string foundTitle, out string foundBody))
+            {
+                Stage02Audio.Active?.PlayUi();
+                hud.Announce(foundTitle, foundBody, 4.8f);
                 return;
             }
             NearbyTelevision?.Toggle();

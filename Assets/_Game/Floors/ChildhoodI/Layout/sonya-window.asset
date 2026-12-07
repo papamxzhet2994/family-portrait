@@ -16,7 +16,7 @@ MonoBehaviour:
   title: "\u041A\u043E\u043C\u043D\u0430\u0442\u0430 \u0421\u043E\u043D\u0438 \xB7
     \u043E\u043A\u043D\u043E"
   environment: {fileID: 1658131940825862575, guid: 5d89acc43fe01434e860c361e5da4a55, type: 3}
-  roomKinds: 2
+  roomKinds: 1026
   supportedExits: 15
   roomSize: {x: 16, y: 12}
   footprint: {x: 1, y: 1}

@@ -1,0 +1,71 @@
+using FamilyPortrait.Combat;
+using FamilyPortrait.Floors;
+using UnityEngine;
+
+namespace FamilyPortrait.Childhood
+{
+    internal sealed class QuietRoomProp
+    {
+        private readonly RoomKind kind;
+        private readonly Transform anchor;
+        private bool used;
+
+        internal QuietRoomProp(RoomKind kind, Transform anchor)
+        {
+            this.kind = kind;
+            this.anchor = anchor;
+        }
+
+        internal string NearbyAction(PlayerCombat player)
+        {
+            if (used || anchor == null || !RunPickup.Within(player.transform, anchor.position, kind == RoomKind.Event ? 2.4f : 1.8f))
+                return null;
+
+            return kind switch
+            {
+                RoomKind.Event => "Посмотреть диапозитив",
+                RoomKind.Sonya => player.Health.Current < player.Health.Max ? "Взять пластырь: +2 ОЗ" : "Пластырь можно оставить на потом",
+                RoomKind.Shop => player.CanExchangeHealth ? "−1 макс. ОЗ → лечение на 3" : "Лечение сейчас невыгодно",
+                RoomKind.Abandoned => "Заглянуть за коробки",
+                _ => null
+            };
+        }
+
+        internal bool Use(PlayerCombat player, out string title, out string body)
+        {
+            title = body = string.Empty;
+            if (!player.CanControl || NearbyAction(player) == null)
+                return false;
+
+            switch (kind)
+            {
+                case RoomKind.Event:
+                    title = "Не трогай рамку";
+                    body = "На снимке двое детей. На обороте карандашом: «Адам опять влез в кадр. Оставим так».";
+                    break;
+                case RoomKind.Sonya:
+                    if (player.Health.Current >= player.Health.Max)
+                        return false;
+                    player.Health.Heal(2f);
+                    title = "Сонин пластырь";
+                    body = "Аккуратно сложен у подушки.";
+                    break;
+                case RoomKind.Shop:
+                    if (!player.TryExchangeHealth())
+                        return false;
+                    title = "Обмен";
+                    body = "3 ОЗ лечения, максимум уменьшен на 1 до конца забега.";
+                    break;
+                case RoomKind.Abandoned:
+                    title = "За коробками";
+                    body = "За шкафом остались две карандашные отметки роста. Третий штрих перечёркнут.";
+                    break;
+                default:
+                    return false;
+            }
+
+            used = true;
+            return true;
+        }
+    }
+}

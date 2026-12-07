@@ -15,6 +15,9 @@ namespace FamilyPortrait.Floors
         [SerializeField, Range(0, 100)] private int eventChance = 75;
         [SerializeField, Range(0, 100)] private int challengeChance = 55;
         [SerializeField, Range(0, 100)] private int curseChance = 45;
+        [SerializeField, Range(0, 100)] private int choiceChance = 42;
+        [SerializeField, Range(0, 100)] private int sonyaChance = 32;
+        [SerializeField, Range(0, 100)] private int abandonedChance = 42;
         [SerializeField] private RoomTemplate[] templates = System.Array.Empty<RoomTemplate>();
 
         public int MinRooms => Mathf.Clamp(minRooms, 8, 24);
@@ -26,6 +29,9 @@ namespace FamilyPortrait.Floors
         public int EventChance => Mathf.Clamp(eventChance, 0, 100);
         public int ChallengeChance => Mathf.Clamp(challengeChance, 0, 100);
         public int CurseChance => Mathf.Clamp(curseChance, 0, 100);
+        public int ChoiceChance => Mathf.Clamp(choiceChance, 0, 100);
+        public int SonyaChance => Mathf.Clamp(sonyaChance, 0, 100);
+        public int AbandonedChance => Mathf.Clamp(abandonedChance, 0, 100);
         public IReadOnlyList<RoomTemplate> Templates => templates;
     }
 }

@@ -23,6 +23,7 @@ namespace FamilyPortrait.Combat
         private readonly RunItemLoadout loadout = new();
         private AdamRunMutationLook mutationLook;
         private StatModifiers temporary;
+        private float exchangeHealthSpent;
         private const float EchoDelay = .21f;
         private float echoAt = -1f, echoOffset;
         private Vector3 echoDirection;
@@ -38,7 +39,28 @@ namespace FamilyPortrait.Combat
         private float canFireAt, releaseAt, aimPoseUntil;
 
         public Health Health => health != null ? health : GetComponent<Health>();
-        public PlayerStatValues Stats => loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults, temporary);
+        public PlayerStatValues Stats
+        {
+            get
+            {
+                var value = loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults, temporary);
+                if (exchangeHealthSpent > 0f)
+                    value.MaxHealth = Mathf.Max(1f, value.MaxHealth - exchangeHealthSpent);
+                return value;
+            }
+        }
+
+        internal bool CanExchangeHealth => CanControl && Health.Max >= 2f && Health.Current < Health.Max - 1f;
+
+        internal bool TryExchangeHealth()
+        {
+            if (!CanExchangeHealth)
+                return false;
+            exchangeHealthSpent += 1f;
+            Health.SetMaximum(Stats.MaxHealth);
+            Health.Heal(3f);
+            return true;
+        }
         public bool Overloaded => loadout.Has(RunItemLoadout.Microphone);
         public bool Silenced => loadout.Has(RunItemLoadout.Silenced);
         public bool SisterGiftSpent => loadout.GiftSpent;

@@ -21,6 +21,9 @@ MonoBehaviour:
   eventChance: 75
   challengeChance: 55
   curseChance: 45
+  choiceChance: 42
+  sonyaChance: 32
+  abandonedChance: 42
   templates:
   - {fileID: 11400000, guid: e3b3dfda5f94cb946af514e95b192414, type: 2}
   - {fileID: 11400000, guid: 6fbf2dc14d8077449b2e7c8c47936720, type: 2}

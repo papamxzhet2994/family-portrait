@@ -387,6 +387,96 @@ namespace FamilyPortrait.Tests
 #endif
         }
 
+        [UnityTest]
+        public IEnumerator ChoiceRoomLetsYouKeepExactlyOneItem()
+        {
+#if UNITY_EDITOR
+            var config=UnityEditor.AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            int seed=Enumerable.Range(1,512).First(value=>FloorGenerator.Generate(config,value)
+                .Rooms.Any(room=>room.Kind==RoomKind.Choice));
+            Debug.Log("Choice room seed: "+seed);
+            Component run=null;
+            yield return StartRun(seed,value=>run=value);
+            var floor=(Component)Read(run,"Floor");
+            var player=(Component)Read(run,"Player");
+            var layout=(FloorLayout)Read(floor,"Layout");
+            var room=layout.Rooms.Single(r=>r.Kind==RoomKind.Choice);
+            var parent=Enumerable.Range(0,4)
+                .Select(i=>layout.TryGetNeighbor(room,FloorGrid.Direction(i),out var n)?n:null).Single(n=>n!=null);
+            yield return Go(run,floor,player,layout,room);
+            var live=(Component)Read(run,"CurrentRoom");
+            var options=live.GetComponentsInChildren(GameType("FamilyPortrait.Childhood.CatalogPickup"),true);
+            Assert.That(options.Length,Is.EqualTo(2));
+            Assert.That(Read(options[0],"ItemId"),Is.Not.EqualTo(Read(options[1],"ItemId")));
+            Put(player,options[0].transform.position+Vector3.up*.03f);
+            string item=null;
+            yield return Take(run,floor,player,false,id=>item=id);
+            Assert.That(options.All(option=>!option.gameObject.activeSelf),Is.True);
+            Assert.That(Read(options[0],"ItemId"),Is.EqualTo(item));
+            Assert.That(Call(player,"OwnsItem",Read(options[1],"ItemId")),Is.False);
+            yield return Go(run,floor,player,layout,parent);
+            yield return Go(run,floor,player,layout,room);
+            Assert.That(Call(floor,"HasUnclaimedReward",room),Is.False);
+#else
+            Assert.Ignore("The desktop test selects a reproducible floor seed in the Unity Editor.");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
+        public IEnumerator SafeRoomInteractionsWorkOnceOnTheMainRoute()
+        {
+#if UNITY_EDITOR
+            var config=UnityEditor.AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            foreach (var kind in new[]{RoomKind.Event,RoomKind.Sonya,RoomKind.Shop,RoomKind.Abandoned})
+            {
+                int seed=Enumerable.Range(1,512).First(value=>FloorGenerator.Generate(config,value)
+                    .Rooms.Any(room=>room.Kind==kind));
+                Debug.Log(kind+" room seed: "+seed);
+                Component run=null;
+                yield return StartRun(seed,value=>run=value);
+                var floor=(Component)Read(run,"Floor");
+                var player=(Component)Read(run,"Player");
+                var health=Read(player,"Health");
+                var layout=(FloorLayout)Read(floor,"Layout");
+                var room=layout.Rooms.Single(r=>r.Kind==kind);
+                var parent=Enumerable.Range(0,4)
+                    .Select(i=>layout.TryGetNeighbor(room,FloorGrid.Direction(i),out var n)?n:null).First(n=>n!=null);
+                yield return Go(run,floor,player,layout,room);
+                var instance=((Array)Field(floor,"instances")).GetValue(room.Id);
+                var prop=instance.GetType().GetField("QuietProp").GetValue(instance);
+                Assert.That(prop,Is.Not.Null,"Fixed authored prop exists for "+kind);
+                var anchor=(Transform)Field(prop,"anchor");
+                Assert.That(Read(run,"EnemyCount"),Is.EqualTo(0));
+                if(kind is RoomKind.Sonya or RoomKind.Shop)
+                    Call(health,"ApplyDamage",2f,Vector3.zero,null);
+                float max=(float)Read(health,"Max"), hp=(float)Read(health,"Current");
+                var pos=anchor.position+new Vector3(.3f,0f,-.5f);
+                Put(player,new Vector3(pos.x,.03f,pos.z));
+                Queue();
+                yield return Until(() => !string.IsNullOrEmpty((string)Read(run,"NearbyPropAction")),"Room prop advertises interaction.");
+                Queue(GamepadButton.South);
+                yield return Until(() => (bool)Field(prop,"used"),"Ordinary input consumes the interaction.");
+                if(kind==RoomKind.Sonya)
+                    Assert.That(Read(health,"Current"),Is.EqualTo(Mathf.Min(max,hp+2f)));
+                else if(kind==RoomKind.Shop)
+                {
+                    Assert.That(Read(health,"Max"),Is.EqualTo(max-1f));
+                    Assert.That(Read(health,"Current"),Is.EqualTo(Mathf.Min(max-1f,hp+3f)));
+                }
+                else
+                    Assert.That(Read(health,"Current"),Is.EqualTo(hp));
+                Queue();
+                yield return Go(run,floor,player,layout,parent);
+                yield return Go(run,floor,player,layout,room);
+                Assert.That(Field(prop,"used"),Is.EqualTo(true),"Used props stay consumed when revisited.");
+            }
+#else
+            Assert.Ignore("The desktop test selects a reproducible floor seed in the Unity Editor.");
+            yield break;
+#endif
+        }
+
         private static void CaptureRoomFrame(string directoryVariable,string fileName)
         {
             string folder=System.Environment.GetEnvironmentVariable(directoryVariable);

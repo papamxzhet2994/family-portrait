@@ -20,6 +20,7 @@ namespace FamilyPortrait.Floors
             public Stage02Room Combat;
             public RunPickup Reward, Bonus;
             public CurseMirror Mirror;
+            public QuietRoomProp QuietProp;
             public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
@@ -101,6 +102,29 @@ namespace FamilyPortrait.Floors
             return true;
         }
 
+        internal string NearbyQuietAction => Current != null ?
+            instances[Current.Id]?.QuietProp?.NearbyAction(run.Player) : null;
+
+        internal bool TryUseQuietProp(out string title, out string body)
+        {
+            title = body = string.Empty;
+            return Current != null && instances[Current.Id]?.QuietProp is QuietRoomProp prop &&
+                prop.Use(run.Player, out title, out body);
+        }
+
+        internal void TookRoomReward(RunPickup pickup)
+        {
+            if (Current?.Kind == RoomKind.Choice && instances[Current.Id] is RoomInstance entry)
+            {
+                if (pickup == entry.Reward && entry.Bonus != null)
+                    entry.Bonus.gameObject.SetActive(false);
+                else if (pickup == entry.Bonus && entry.Reward != null)
+                    entry.Reward.gameObject.SetActive(false);
+                entry.State = Visit.Cleared;
+            }
+            Changed?.Invoke();
+        }
+
         internal ChildhoodTelevision NearbyTelevision(Vector3 position)
         {
             if (Current == null || instances[Current.Id] is not RoomInstance room || room.State == Visit.Active)
@@ -128,7 +152,7 @@ namespace FamilyPortrait.Floors
                 return false;
             RoomInstance entry = instances[room.Id];
             if (entry == null)
-                return room.Kind == RoomKind.Treasure && IsVisible(room) &&
+                return (room.Kind == RoomKind.Treasure || room.Kind == RoomKind.Choice) && IsVisible(room) &&
                     (rewardSource != null || catalog != null && catalog.Ready);
             return IsUntaken(entry.Reward) || IsUntaken(entry.Bonus) ||
                 entry.Combat.Boss?.Cleared == true && IsUntaken(entry.Combat.Boss.Reward);
@@ -136,7 +160,6 @@ namespace FamilyPortrait.Floors
 
         // activeSelf remains true for an untaken pickup while its room root is unloaded from view.
         private static bool IsUntaken(RunPickup pickup) => pickup != null && pickup.gameObject.activeSelf;
-        internal void RefreshRewardMarkers() => Changed?.Invoke();
 
         public bool IsVisible(FloorRoom room)
         {
@@ -377,6 +400,7 @@ namespace FamilyPortrait.Floors
                     result.Bonus.gameObject.SetActive(false);
                 }
             }
+            ConfigureQuietRoom(room, result, root.transform, environment);
             result.Combat.Cleared += run.OnFloorRoomCleared;
             instances[room.Id] = result;
             return result;
@@ -424,6 +448,48 @@ namespace FamilyPortrait.Floors
             return true;
         }
 #endif
+
+        private void ConfigureQuietRoom(FloorRoom room, RoomInstance result, Transform root, GameObject environment)
+        {
+            if (room.Kind == RoomKind.Choice && catalog != null && catalog.Ready &&
+                catalog.TryPickChoice(Layout.Seed, run.Player, out var first, out var second))
+            {
+                result.Reward = Instantiate(first, root);
+                result.Bonus = Instantiate(second, root);
+                result.Reward.transform.localPosition = new Vector3(-.96f, 0f, .52f);
+                result.Bonus.transform.localPosition = new Vector3(.96f, 0f, .52f);
+                result.Reward.gameObject.SetActive(true);
+                result.Bonus.gameObject.SetActive(true);
+            }
+
+            string propName = room.Kind switch
+            {
+                RoomKind.Event => "SlideProjectorCart",
+                RoomKind.Sonya => "IronChildBed",
+                RoomKind.Shop => "KitchenRoundTable",
+                RoomKind.Abandoned => "HardshellSuitcase",
+                _ => null
+            };
+            if (propName != null)
+                foreach (var candidate in environment.GetComponentsInChildren<Transform>(true))
+                    if (candidate.name == propName && EnabledUntil(candidate, environment.transform))
+                    {
+                        result.QuietProp = new QuietRoomProp(room.Kind, candidate);
+                        break;
+                    }
+        }
+
+        private static bool EnabledUntil(Transform node, Transform root)
+        {
+            for (; node != null; node = node.parent)
+            {
+                if (!node.gameObject.activeSelf)
+                    return false;
+                if (node == root)
+                    return true;
+            }
+            return false;
+        }
 
         private void ConfigureChallenge(FloorRoom room, RoomInstance result, Transform root, GameObject environment)
         {

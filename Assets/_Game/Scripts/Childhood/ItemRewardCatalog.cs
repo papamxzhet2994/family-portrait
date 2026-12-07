@@ -66,7 +66,7 @@ namespace FamilyPortrait.Childhood
             return treasure == primaryInTreasure ? feedback : delay;
         }
 
-        internal CatalogPickup PickChallenge(int seed, PlayerCombat hero)
+        internal CatalogPickup PickChallenge(int seed, PlayerCombat hero = null)
         {
             var treasure = Pick(seed, true);
             var combat = Pick(seed, false);
@@ -77,7 +77,7 @@ namespace FamilyPortrait.Childhood
             {
                 uint roll = Hash(unchecked((uint)seed + ++index * 0x9E3779B9u));
                 if (item == null || item.ItemId == treasure?.ItemId || item.ItemId == combat?.ItemId ||
-                    hero.OwnsItem(item.ItemId) || chosen != null && roll <= best)
+                    hero?.OwnsItem(item.ItemId) == true || chosen != null && roll <= best)
                     continue;
                 best = roll;
                 chosen = item;
@@ -85,14 +85,14 @@ namespace FamilyPortrait.Childhood
             return chosen;
         }
 
-        internal CatalogPickup PickBargain(int seed, PlayerCombat hero)
+        internal CatalogPickup PickBargain(int seed, PlayerCombat hero = null)
         {
             var treasure = Pick(seed, true);
             var combat = Pick(seed, false);
-            var trial = PickChallenge(seed, hero);
+            var trial = PickChallenge(seed);
             bool Available(CatalogPickup item) => item != null &&
                 item.ItemId != treasure?.ItemId && item.ItemId != combat?.ItemId && item.ItemId != trial?.ItemId &&
-                !hero.OwnsItem(item.ItemId);
+                hero?.OwnsItem(item.ItemId) != true;
 
             // Prefer a tangible scream upgrade over consumables or leftover support items.
             if (Available(overdrive)) return overdrive;
@@ -102,6 +102,38 @@ namespace FamilyPortrait.Childhood
             if (Available(secondVoice)) return secondVoice;
             if (Available(delay)) return delay;
             return null;
+        }
+
+        internal bool TryPickChoice(int seed, PlayerCombat hero, out CatalogPickup first, out CatalogPickup second)
+        {
+            var treasure = Pick(seed, true);
+            var battle = Pick(seed, false);
+            var trial = PickChallenge(seed);
+            var bargain = PickBargain(seed);
+            first = null;
+            second = null;
+            uint firstRoll = 0, secondRoll = 0, index = 0;
+            foreach (var candidate in Entries())
+            {
+                uint roll = Hash(unchecked((uint)seed ^ (++index * 0xF53C6D13u)));
+                if (candidate == null || candidate.ItemId == treasure?.ItemId ||
+                    candidate.ItemId == battle?.ItemId || candidate.ItemId == trial?.ItemId ||
+                    candidate.ItemId == bargain?.ItemId || hero.OwnsItem(candidate.ItemId))
+                    continue;
+                if (first == null || roll > firstRoll)
+                {
+                    second = first;
+                    secondRoll = firstRoll;
+                    first = candidate;
+                    firstRoll = roll;
+                }
+                else if (second == null || roll > secondRoll)
+                {
+                    second = candidate;
+                    secondRoll = roll;
+                }
+            }
+            return first != null && second != null && first.ItemId != second.ItemId;
         }
 
         private bool TryMixed(int seed, out CatalogPickup first, out CatalogPickup second)
