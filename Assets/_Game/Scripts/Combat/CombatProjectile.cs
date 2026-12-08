@@ -36,6 +36,7 @@ namespace FamilyPortrait.Combat
         private float arcHeight, shotHeight, muzzleLift;
 
         public bool IsHostile => hostile;
+        internal bool IsHostileFlight => hostile && motion == Motion.Flight;
         public bool BelongsToHostile(GameObject owner) => hostile && source == owner;
         internal bool BelongsToOrbit(GameObject owner) => orbit && source == owner;
 
@@ -153,6 +154,8 @@ namespace FamilyPortrait.Combat
             float dt = Time.deltaTime;
             if (dt <= 0f)
                 return;
+            if (IsHostileFlight)
+                dt *= pool != null ? pool.ActiveItemHostileClock : 1f;
             phase += dt;
             if (motion != Motion.Flight)
             {

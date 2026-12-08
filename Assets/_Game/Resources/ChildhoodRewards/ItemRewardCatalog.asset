@@ -133,3 +133,100 @@ MonoBehaviour:
   - pickup: {fileID: 1112784955456021493, guid: e0cb5bb3ec065fbe8e912f385f919849, type: 3}
     group: 0
     weight: 7
+  activeItems:
+  - id: panic-button
+    title: "Тревожная кнопка"
+    description: "Круговая волна уничтожает ближайшие вражеские снаряды."
+    kind: 0
+    capacity: 3
+    cost: 3
+    price: 3
+    sources: 7
+    recharge: 0
+    duration: 0
+    power: 4.2
+    radius: 4.8
+  - id: broken-megaphone
+    title: "Сломанный мегафон"
+    description: "На 6 с усиливает урон и расширяет волны крика."
+    kind: 1
+    capacity: 4
+    cost: 4
+    price: 4
+    sources: 7
+    recharge: 0
+    duration: 6
+    power: 0.65
+    radius: 1.3
+  - id: cassette-rewind
+    title: "Перемотка кассеты"
+    description: "Возвращает Адама на недавнюю позицию, но не восстанавливает ОЗ."
+    kind: 2
+    capacity: 3
+    cost: 3
+    price: 4
+    sources: 7
+    recharge: 2
+    duration: 2.4
+    power: 0
+    radius: 1.2
+  - id: dead-silence
+    title: "Мёртвая тишина"
+    description: "На 5 с замедляет врагов и их снаряды; боссы замедляются меньше."
+    kind: 3
+    capacity: 4
+    cost: 4
+    price: 5
+    sources: 7
+    recharge: 1
+    duration: 5
+    power: 0.45
+    radius: 4.6
+  - id: comfort-blanket
+    title: "Одеяло"
+    description: "До 8 с защищает от одного попадания."
+    kind: 4
+    capacity: 3
+    cost: 3
+    price: 3
+    sources: 7
+    recharge: 1
+    duration: 8
+    power: 1
+    radius: 1.2
+  - id: emergency-battery
+    title: "Запасная батарейка"
+    description: "На 5 с ускоряет крик на 80%."
+    kind: 5
+    capacity: 4
+    cost: 2
+    price: 4
+    sources: 7
+    recharge: 0
+    duration: 5
+    power: 0.8
+    radius: 1.2
+  - id: old-photograph
+    title: "Старая фотография"
+    description: "Восстанавливает 2 ОЗ. При полном здоровье заряд не тратится."
+    kind: 6
+    capacity: 5
+    cost: 5
+    price: 5
+    sources: 7
+    recharge: 2
+    duration: 0
+    power: 2
+    radius: 1.3
+  - id: faulty-speaker
+    title: "Барахлящая колонка"
+    description: "На 7 с устанавливает колонку, атакующую ближайшего видимого врага."
+    kind: 7
+    capacity: 4
+    cost: 4
+    price: 5
+    sources: 7
+    recharge: 1
+    duration: 7
+    power: 0.55
+    radius: 6.8

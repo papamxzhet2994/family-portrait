@@ -177,6 +177,33 @@ namespace FamilyPortrait.Floors
                 return positions;
             }
 
+            internal Vector3? ItemLocation(int actualEntry, Vector3 desired, Vector3 first, Vector3 second)
+            {
+                // Pick the position from a stable entry, independent of discovery/Continue order.
+                int side = 0;
+                for (; side < 4; side++)
+                    if ((room.Exits & FloorGrid.Direction(side)) != 0)
+                        break;
+                if (side >= 4)
+                    side = Mathf.Clamp(actualEntry, 0, 3);
+                var connected = ReachableFrom(PlayerEntry(side));
+                int chosen = -1;
+                float bestDistance = float.PositiveInfinity;
+                for (int i = 0; i < connected.Length; i++)
+                {
+                    if (!connected[i])
+                        continue;
+                    Vector3 p = Point(i);
+                    float distance = (p - desired).sqrMagnitude;
+                    if (distance >= bestDistance || InDoorLane(p) ||
+                        (p - first).sqrMagnitude < 2.45f || (p - second).sqrMagnitude < 2.45f)
+                        continue;
+                    bestDistance = distance;
+                    chosen = i;
+                }
+                return chosen < 0 ? (Vector3?)null : Point(chosen);
+            }
+
             private bool InDoorLane(Vector3 p)
             {
                 for (int side = 0; side < 4; side++)

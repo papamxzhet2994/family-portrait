@@ -200,6 +200,8 @@ namespace FamilyPortrait.Enemies
             float dt = Time.deltaTime;
             if (!activated || dt <= 0f)
                 return;
+            float motionScale = CurrentState == State.Death || playerHealth == null ? 1f : playerHealth.HostileClockScale;
+            dt *= motionScale;
             stateAge += dt;
             timeLeft -= dt;
             if (CurrentState == State.Death)
@@ -229,7 +231,7 @@ namespace FamilyPortrait.Enemies
             Vector3 playerPosition = player.position;
             Vector3 playerStep = Flatten(playerPosition - lastPlayerPosition);
             targetVelocity = Vector3.Lerp(targetVelocity,
-                playerStep.sqrMagnitude < .64f ? Vector3.ClampMagnitude(playerStep / dt, 4.25f) : Vector3.zero,
+                playerStep.sqrMagnitude < .64f ? Vector3.ClampMagnitude(playerStep / Time.deltaTime, 4.25f) : Vector3.zero,
                 1f - Mathf.Exp(-dt * 13f));
             lastPlayerPosition = playerPosition;
             Vector3 offset = Flatten(playerPosition - transform.position);

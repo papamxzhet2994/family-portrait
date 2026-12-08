@@ -1,0 +1,48 @@
+using UnityEngine;
+
+namespace FamilyPortrait.Childhood
+{
+    internal sealed class ActiveItemPickup : MonoBehaviour
+    {
+        private GameObject model;
+        public ActiveItemDefinition Definition { get; private set; }
+        public int Charges { get; private set; }
+        public int Price { get; private set; }
+
+        internal void Place(ActiveItemDefinition item, int charges, int price, bool visible)
+        {
+            if (model != null)
+            {
+                model.SetActive(false);
+                Destroy(model);
+            }
+            Definition = item;
+            Charges = charges;
+            Price = price;
+            if (item?.Model != null)
+            {
+                model = Instantiate(item.Model, transform, false);
+                model.transform.localPosition = Vector3.up * .32f;
+                model.transform.localScale = Vector3.one * .72f;
+            }
+            else
+                model = null;
+            gameObject.SetActive(visible && item != null);
+        }
+
+        internal bool InRange(Transform actor)
+        {
+            if (!gameObject.activeInHierarchy || actor == null)
+                return false;
+            Vector3 offset = actor.position - transform.position;
+            offset.y = 0f;
+            return offset.sqrMagnitude < 1.18f * 1.18f;
+        }
+
+        private void Update()
+        {
+            if (model != null)
+                model.transform.Rotate(Vector3.up, Time.deltaTime * 28f, Space.Self);
+        }
+    }
+}

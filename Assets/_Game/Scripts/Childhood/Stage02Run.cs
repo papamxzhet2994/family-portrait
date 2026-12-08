@@ -69,7 +69,7 @@ namespace FamilyPortrait.Childhood
                 Floor?.CanPowerCassette == true ? "Включить магнитофон" :
                 Floor?.CanHearCassette == true ? "Послушать кассету" :
                 Floor?.CanReadPhotoAlbum == true ? "Листать альбом" :
-                Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
+                Floor?.NearbyActiveAction ?? Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
                     NearbyTelevision?.ActionLabel ?? string.Empty;
 
 #if UNITY_EDITOR
@@ -139,6 +139,7 @@ namespace FamilyPortrait.Childhood
 
         internal void EnterRoom(Stage02Room room)
         {
+            combat.ResetActiveItemEffects();
             combat.SetRoomBattle(false);
             roomTookDamage = false;
             combat.SetIndependentClears(Floor?.CountRegularClears() ?? 0);
@@ -169,6 +170,18 @@ namespace FamilyPortrait.Childhood
         private void FrameCurrentRoom() =>
             frame.FrameRoom(current.CameraBounds, current.CameraPadding,
                 current.TrackPlayerWithCamera && current.Boss == null, current.Boss != null);
+
+        internal bool TryActivateEquippedItem()
+        {
+            if (!started || leaving || Paused || Dead || Completed || Floor == null ||
+                !combat.TrySpendActiveCharge(current))
+                return false;
+            var item = combat.ActiveItem;
+            (stageAudio ?? Stage02Audio.Active)?.PlayPropCue(item.Cue, player.transform.position);
+            MarkCheckpointDirty();
+            SaveStableCheckpoint();
+            return true;
+        }
 
         private void UpdateBossMusic(BossEncounter encounter) =>
             Stage02Audio.Active?.SetBossEncounterMix(encounter?.MusicPhase ?? 0, encounter?.VictorySilence == true,
@@ -206,7 +219,7 @@ namespace FamilyPortrait.Childhood
                 Mouse.current?.leftButton.wasPressedThisFrame == true)
                 usingGamepad = false;
             else if (pad.leftStick.ReadValue().sqrMagnitude > .1f || pad.rightStick.ReadValue().sqrMagnitude > .1f ||
-                pad.rightTrigger.isPressed || pad.buttonSouth.wasPressedThisFrame)
+                pad.rightTrigger.isPressed || pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame)
                 usingGamepad = true;
 
             if (Floor != null)
@@ -225,6 +238,9 @@ namespace FamilyPortrait.Childhood
                 }
                 UpdateBossMusic(current.Boss);
             }
+
+            if (keyboard?.qKey.wasPressedThisFrame == true || pad?.buttonWest.wasPressedThisFrame == true)
+                TryActivateEquippedItem();
 
             bool interact = keyboard?.eKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true;
             if (!interact)
@@ -252,6 +268,15 @@ namespace FamilyPortrait.Childhood
                     case BrokenMicrophone _: ProfileProgress.PickedUp("broken_microphone"); break;
                     case SilencedPickup _: ProfileProgress.PickedUp("silenced"); break;
                 }
+                return;
+            }
+            if (Floor != null && floor.TryTakeActive(out ActiveItemDefinition taken))
+            {
+                projectiles?.PlayPickupSurge(player.transform.position);
+                stageAudio?.PlayPickup(player.transform.position);
+                hud.Announce(taken.Title, taken.Description, 3.8f, taken.Icon);
+                MarkCheckpointDirty();
+                SaveStableCheckpoint();
                 return;
             }
             if (TryFinishFloor())
@@ -498,6 +523,8 @@ namespace FamilyPortrait.Childhood
         internal void OnFloorRoomCleared(Stage02Room room)
         {
             bool firstClear = floor.Cleared(room);
+            if (firstClear && (floor.Current?.Kind == RoomKind.Combat || room.Boss != null || room.IsChallenge))
+                combat.RechargeActive(floor.Current?.Kind == RoomKind.Combat, roomTookDamage);
             if (firstClear && floor.Current?.Kind == RoomKind.Combat)
             {
                 combat.SetIndependentClears(floor.CountRegularClears());

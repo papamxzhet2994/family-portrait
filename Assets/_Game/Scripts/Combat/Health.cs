@@ -28,6 +28,8 @@ namespace FamilyPortrait.Combat
         private float current;
         private float vulnerableAt;
         private bool initialized;
+        internal float HostileClockScale { get; set; } = 1f;
+        internal float BossClockScale => Mathf.Lerp(1f, HostileClockScale, .5f);
 
         public float Max => maximum;
         public float Current => initialized ? current : maximum;
@@ -42,6 +44,7 @@ namespace FamilyPortrait.Combat
         // A reserve is evaluated only for otherwise lethal damage, before any observer sees zero HP.
         internal Func<float> LethalReserve { private get; set; }
         internal Func<DamageHit, float> IncomingScale { private get; set; }
+        internal Func<bool> AbsorbHit { private get; set; }
 
         private void Awake()
         {
@@ -92,6 +95,12 @@ namespace FamilyPortrait.Combat
                 Configure(maximum, invulnerability);
             if (!DamageEnabled || IsDead || Invulnerable || !(damage > 0f))
                 return false;
+
+            if (AbsorbHit?.Invoke() == true)
+            {
+                vulnerableAt = Time.time + Mathf.Max(.35f, invulnerability);
+                return false; // No HP change, reaction effect or lethal reserve is consumed.
+            }
 
             incomingDirection = incomingDirection.sqrMagnitude > .0001f ? incomingDirection : knockback;
             float scale = IncomingScale != null

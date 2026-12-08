@@ -101,6 +101,13 @@ namespace FamilyPortrait.Enemies
                 return;
             }
 
+            if (target != null && state is not (State.Idle or State.Intro or State.Dying or State.Off))
+            {
+                float loss = delta * (1f - target.BossClockScale);
+                since += loss;
+                until += loss;
+                delta -= loss;
+            }
             float age = Time.time - since;
             bool next = Time.time >= until;
             switch (state)

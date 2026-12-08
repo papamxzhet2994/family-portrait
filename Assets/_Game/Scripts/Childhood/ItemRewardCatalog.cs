@@ -51,6 +51,37 @@ namespace FamilyPortrait.Childhood
 
         [SerializeField] private MixedEntry[] mixedPool = Array.Empty<MixedEntry>();
 
+        [SerializeField] private ActiveItemDefinition[] activeItems = Array.Empty<ActiveItemDefinition>();
+
+        internal IReadOnlyList<ActiveItemDefinition> ActiveItems => activeItems;
+
+        internal ActiveItemDefinition FindActive(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return null;
+            foreach (var item in activeItems)
+                if (item != null && item.Id == id)
+                    return item;
+            return null;
+        }
+
+        internal ActiveItemDefinition PickActive(int seed, int contentSeed, ActiveItemSource source, HashSet<string> excluded)
+        {
+            ActiveItemDefinition best = null;
+            uint score = 0;
+            uint index = 0;
+            foreach (var item in activeItems)
+            {
+                uint roll = Hash(unchecked((uint)seed ^ (uint)contentSeed ^ (++index * 0x9E3779B9u)));
+                if (item == null || string.IsNullOrEmpty(item.Id) || excluded.Contains(item.Id) || !item.AvailableFrom(source) ||
+                    best != null && roll <= score)
+                    continue;
+                best = item;
+                score = roll;
+            }
+            return best;
+        }
+
         internal IEnumerable<CatalogPickup> Entries()
         {
             yield return feedback;

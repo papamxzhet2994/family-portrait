@@ -50,6 +50,7 @@ namespace FamilyPortrait.Combat
             {
                 var value = loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults,
                     temporary, ItemContext);
+                value = ApplyActiveItemModifiers(value);
                 if (exchangeHealthSpent > 0f)
                     value.MaxHealth = Mathf.Max(1f, value.MaxHealth - exchangeHealthSpent);
                 return value;
@@ -127,6 +128,7 @@ namespace FamilyPortrait.Combat
             health.Died += Die;
             health.LethalReserve = UseLethalReserve;
             health.IncomingScale = ScaleIncomingHit;
+            health.AbsorbHit = TryAbsorbActiveItemHit;
             health.SavedFromDeath += RefreshAfterSave;
         }
 
@@ -138,6 +140,8 @@ namespace FamilyPortrait.Combat
             health.SavedFromDeath -= RefreshAfterSave;
             health.LethalReserve = null;
             health.IncomingScale = null;
+            health.AbsorbHit = null;
+            ResetActiveItemEffects();
             CancelPendingShot();
         }
 
@@ -219,6 +223,7 @@ namespace FamilyPortrait.Combat
             if (!CanControl || Time.deltaTime <= 0f)
                 return;
 
+            TickActiveItemEffects();
             TickWhiteNoise(Time.deltaTime);
             TickTinnitus(Time.deltaTime);
             UpdateAim();
@@ -267,7 +272,7 @@ namespace FamilyPortrait.Combat
                 }
             }
 
-            if (!shotPending || Time.time < releaseAt)
+            if (Time.deltaTime <= 0f || !shotPending || Time.time < releaseAt)
                 return;
             shotPending = false;
             if (!CanControl || projectilePool == null)
@@ -305,7 +310,7 @@ namespace FamilyPortrait.Combat
                 values.Radius *= 1.12f;
             }
             TakeStoredScream(ref values, ref primaryDamage);
-            bool vivid = Overloaded || LastShotCharged || LastShotAfterSilence || LastShotStoredScream >= .2f;
+            bool vivid = MegaphoneBoostActive || Overloaded || LastShotCharged || LastShotAfterSilence || LastShotStoredScream >= .2f;
             uint fuzzSeed = loadout.Has(RunItemLoadout.Fuzz) ? (uint)UnityEngine.Random.Range(1, int.MaxValue) : 0u;
             bool distorted = loadout.Has(RunItemLoadout.Distortion) || fuzzSeed != 0u;
             bool wavering = loadout.Has(RunItemLoadout.UnstableFrequency);
@@ -334,7 +339,7 @@ namespace FamilyPortrait.Combat
             }
 
             ReleaseWhiteNoise(direct, noiseValues);
-            Fired?.Invoke(Overloaded);
+            Fired?.Invoke(Overloaded || MegaphoneBoostActive);
         }
 
         internal void TryQueueToothPulse(Health target, Vector3 hitPoint, float damage)
@@ -496,6 +501,7 @@ namespace FamilyPortrait.Combat
 
         private void Die(Health _)
         {
+            ResetActiveItemEffects();
             SetControlEnabled(false);
             hero?.PlayDeath();
         }

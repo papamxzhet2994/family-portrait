@@ -52,6 +52,9 @@ namespace FamilyPortrait.Saving
         public RoomRewardSnapshot[] rewards = Array.Empty<RoomRewardSnapshot>();
         public string[] grantedRewardIds = Array.Empty<string>();
         public string[] destroyedBreakableIds = Array.Empty<string>();
+        public int activeOfferState; // 0: untouched, 1: taken, 2: free swapped item.
+        public string droppedActiveItemId;
+        public int droppedActiveCharges;
     }
 
     [Serializable]
@@ -75,6 +78,8 @@ namespace FamilyPortrait.Saving
     {
         public const int CoinLimit = 12;
         public int coins;
+        public string activeItemId;
+        public int activeCharges;
         public float health;
         public float maxHealth;
         public string[] itemIds = Array.Empty<string>();
@@ -187,9 +192,19 @@ namespace FamilyPortrait.Saving
                 return false;
 
             bool hasCurrent = false;
+            var activeLocations = new HashSet<string>(StringComparer.Ordinal);
+            if (!string.IsNullOrEmpty(run.player.activeItemId))
+                activeLocations.Add(run.player.activeItemId);
             foreach (RoomSnapshot room in run.rooms)
             {
                 if (room.status < SavedRoomStatus.Unvisited || room.status > SavedRoomStatus.Cleared ||
+                    room.activeOfferState < 0 || room.activeOfferState > 2 ||
+                    room.activeOfferState != 0 && room.status == SavedRoomStatus.Unvisited ||
+                    room.activeOfferState == 2 && (!IsId(room.droppedActiveItemId) ||
+                        room.droppedActiveCharges < 0 || room.droppedActiveCharges > 16 ||
+                        !activeLocations.Add(room.droppedActiveItemId)) ||
+                    room.activeOfferState != 2 &&
+                        (!string.IsNullOrEmpty(room.droppedActiveItemId) || room.droppedActiveCharges != 0) ||
                     !ValidFlags(room.flags) || !Unique(room.actions, action => action?.actionId) ||
                     room.actions.Any(action => !ValidFlags(action.flags)) ||
                     !Unique(room.rewards, reward => reward?.slotId, 16) ||
@@ -207,6 +222,8 @@ namespace FamilyPortrait.Saving
             // Item IDs deliberately allow duplicates: separate copies may stack.
             if (player == null || !IsFinite(player.health) || !IsFinite(player.maxHealth) ||
                 player.health <= 0 || player.maxHealth < player.health || player.coins < 0 || player.coins > PlayerSnapshot.CoinLimit ||
+                player.activeCharges < 0 || player.activeCharges > 16 ||
+                (string.IsNullOrEmpty(player.activeItemId) ? player.activeCharges != 0 : !IsId(player.activeItemId)) ||
                 player.itemIds == null || player.itemIds.Length > MaxEntries || !player.itemIds.All(IsId) ||
                 !Unique(player.spentGiftIds, id => id) || !Unique(player.statExchanges, exchange => exchange?.exchangeId))
                 return false;

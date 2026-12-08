@@ -133,6 +133,8 @@ namespace FamilyPortrait.Enemies
             float delta = Time.deltaTime;
             if (delta <= 0f)
                 return;
+            if (target != null && CurrentState is not (State.Death or State.Dormant or State.Defeated or State.Intro))
+                delta *= target.BossClockScale;
             float before = time;
             time += delta;
             UpdateFlash();

@@ -29,6 +29,10 @@ namespace FamilyPortrait.Progression
                 foreach (CatalogPickup item in catalog.Entries())
                     if (item != null)
                         entries.Add(new Entry(item.ItemId, item.ItemName, item.Effect, item.Icon));
+            if (catalog != null)
+                foreach (var active in catalog.ActiveItems)
+                    if (active != null)
+                        entries.Add(new Entry(active.Id, active.Title, active.Description, active.Icon));
             entries.Add(new Entry("silenced", "Тишина", "+30% к базовому урону крика"));
             return entries;
         }

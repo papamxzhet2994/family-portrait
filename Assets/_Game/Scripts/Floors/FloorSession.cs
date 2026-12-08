@@ -21,6 +21,8 @@ namespace FamilyPortrait.Floors
             public Stage02Room Combat;
             public EncounterSpace SpawnSpace;
             public RunPickup Reward, Bonus;
+            public ActiveItemPickup ActivePickup;
+            public int ActivePickupState;
             public CurseMirror Mirror;
             public QuietRoomProp QuietProp;
             public ChildhoodTelephone Telephone;
@@ -248,7 +250,8 @@ namespace FamilyPortrait.Floors
             if (entry == null)
                 return (room.Kind == RoomKind.Treasure || room.Kind == RoomKind.Choice) && IsVisible(room) &&
                     (rewardSource != null || catalog != null && catalog.Ready);
-            return IsUntaken(entry.Reward) || IsUntaken(entry.Bonus) ||
+            return entry.ActivePickup != null && entry.ActivePickup.gameObject.activeSelf ||
+                IsUntaken(entry.Reward) || IsUntaken(entry.Bonus) ||
                 entry.Combat.Boss?.Cleared == true && IsUntaken(entry.Combat.Boss.Reward);
         }
 
@@ -325,6 +328,7 @@ namespace FamilyPortrait.Floors
                         earliest = candidate;
                 bonusCombatId = earliest?.Id ?? -1;
             }
+            PlanActiveOffers();
             if (extension.transform.Find("Tutorial") is Transform tutorial)
             {
                 tutorial.SetParent(bedroom.transform, true);
@@ -402,6 +406,8 @@ namespace FamilyPortrait.Floors
             SilenceCassette();
             if (active.Bonus != null)
                 active.Bonus.gameObject.SetActive(true);
+            if (active.ActivePickup != null && active.ActivePickupState == 0)
+                active.ActivePickup.gameObject.SetActive(true);
             Changed?.Invoke();
             return true;
         }
@@ -592,6 +598,7 @@ namespace FamilyPortrait.Floors
                 }
             }
             ConfigureQuietRoom(room, result, root.transform, environment);
+            AddActiveOffer(room, result, entryIndex);
             result.Combat.Cleared += run.OnFloorRoomCleared;
             instances[room.Id] = result;
             AttachCheckpointBreakables(root);

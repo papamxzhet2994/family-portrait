@@ -31,6 +31,8 @@ namespace FamilyPortrait.Combat
         private Light pickupGlow;
         private int cursor;
 
+        internal Material ActiveItemRibbonMaterial => ribbonMaterial;
+        internal float ActiveItemHostileClock { get; set; } = 1f;
         internal EnemyAttackEffects Effects { get; private set; }
 
         private void Awake()
@@ -264,6 +266,26 @@ namespace FamilyPortrait.Combat
             Effects?.Play(kind, gameObject, origin + Vector3.up * lift, direction, size);
         }
 #endif
+
+
+        internal int ClearHostileAt(Vector3 center, float radius)
+        {
+            int removed = 0;
+            if (projectiles == null)
+                return removed;
+            foreach (var projectile in projectiles)
+            {
+                if (!projectile.gameObject.activeSelf || !projectile.IsHostileFlight)
+                    continue;
+                Vector3 offset = projectile.transform.position - center;
+                offset.y = 0f;
+                if (offset.sqrMagnitude > radius * radius)
+                    continue;
+                projectile.gameObject.SetActive(false);
+                removed++;
+            }
+            return removed;
+        }
 
         public void ClearHostile(GameObject owner)
         {

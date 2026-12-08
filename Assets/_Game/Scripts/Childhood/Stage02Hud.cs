@@ -34,6 +34,7 @@ namespace FamilyPortrait.Childhood
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
         private PauseItemPanel items;
+        private ActiveItemHud activeItemHud;
         private Image noticeIcon, chargeFill;
         private RectTransform chargeTrack;
         private Text achievementToast;
@@ -43,6 +44,7 @@ namespace FamilyPortrait.Childhood
         private void Awake()
         {
             view = Instantiate(viewPrefab, transform, false);
+            activeItemHud = new ActiveItemHud(view.gameplay.transform);
             pulseColor = view.pulseAccent.color;
             stitches = new Image[view.pulseFill.Length];
             for (int i = 0; i < stitches.Length; i++)
@@ -140,6 +142,7 @@ namespace FamilyPortrait.Childhood
                 Gamepad.current?.selectButton.wasPressedThisFrame == true))
                 map.ToggleSize();
 
+            activeItemHud.Draw(run.Player, run.UsingGamepad);
             view.itemSlot.SetActive(run.Player.Overloaded);
             DrawCharge();
             view.pulseAccent.color = health.Invulnerable ? Color.Lerp(pulseColor, Color.white, .45f) : pulseColor;

@@ -122,6 +122,12 @@ namespace FamilyPortrait.Floors
                 AddReward(rewards, instance, RewardBonus, instance.Bonus);
                 AddReward(rewards, instance, RewardBoss, instance.Combat.Boss?.Reward);
                 saved.rewards = rewards.ToArray();
+                saved.activeOfferState = instance.ActivePickupState;
+                if (instance.ActivePickupState == 2)
+                {
+                    saved.droppedActiveItemId = instance.ActivePickup.Definition.Id;
+                    saved.droppedActiveCharges = instance.ActivePickup.Charges;
+                }
                 saved.grantedRewardIds = instance.TakenCheckpointSlots.OrderBy(id => id, StringComparer.Ordinal).ToArray();
                 saved.destroyedBreakableIds = instance.Root.GetComponentsInChildren<BreakableTarget>(true)
                     .Where(breakable => breakable.CheckpointBroken)
@@ -176,7 +182,8 @@ namespace FamilyPortrait.Floors
                 }
 
                 RoomInstance instance = instances[room.Id] ?? CreateRoom(room, FirstOpenSide(room));
-                if (!ValidateCheckpointContent(room, instance, state, saved.boss, saved.player))
+                if (!ValidateCheckpointContent(room, instance, state, saved.boss, saved.player) ||
+                    !ValidateActiveOffer(room, instance, state))
                     return DiscardPreparedCheckpointRooms();
             }
 
@@ -199,6 +206,7 @@ namespace FamilyPortrait.Floors
                     entry.Combat.RestoreCleared(motor.transform, room.Kind == RoomKind.Boss && saved.boss.rewardClaimed);
                 ApplyCheckpointActions(entry, state);
                 RestoreCheckpointRewards(room, entry, state);
+                RestoreActiveOffer(room, entry, state);
                 entry.State = state.status == SavedRoomStatus.Cleared ? Visit.Cleared : Visit.Visited;
                 entry.Root.SetActive(room.Id == destination.Id);
             }
