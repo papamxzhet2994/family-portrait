@@ -33,6 +33,12 @@ namespace FamilyPortrait.Childhood
                 PadAimMode.FourDirections => $"{Key(ControlAction.AimStick)} · 4 напр.\nили {fire}",
                 _ => $"{Key(ControlAction.AimStick)}\nили {fire}"
             };
+            if (AccessibilitySettings.ToggleAttack)
+            {
+                string aim = !gamepad ? "Мышь" : GameControls.AimMode == PadAimMode.FaceButtons
+                    ? GameControls.FaceAimBindingLabel(pad) : Key(ControlAction.AimStick);
+                attack = $"{aim}\n{fire} · вкл/выкл";
+            }
             string interact = Key(ControlAction.Interact);
             return new Labels(move, silent ? "Здесь недоступно" : attack,
                 Key(ControlAction.ActiveItem), noCoins ? "Здесь недоступно" : interact, interact);

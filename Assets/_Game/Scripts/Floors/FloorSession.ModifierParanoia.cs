@@ -65,7 +65,7 @@ namespace FamilyPortrait.Floors
                 float t = Mathf.Clamp01(1f - (until - Time.time) / ParanoiaLife);
                 float fade = Mathf.SmoothStep(0f, 1f, t / .14f)
                     * (1f - Mathf.SmoothStep(0f, 1f, (t - .33f) / .67f));
-                float opacity = AudioPreferences.ReducedFlashes ? .58f : .79f;
+                float opacity = Mathf.Lerp(.58f, .79f, AccessibilitySettings.FlashIntensity);
                 block.SetColor(ParanoiaInk, new Color(.15f, .09f, .12f, opacity * fade));
                 renderer.SetPropertyBlock(block);
                 shadow.transform.localRotation = Quaternion.AngleAxis(Time.deltaTime * (right ? 13f : -13f), Vector3.up)

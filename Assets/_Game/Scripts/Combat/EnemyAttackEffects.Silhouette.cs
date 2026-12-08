@@ -31,12 +31,12 @@ namespace FamilyPortrait.Combat
         }
 
         // A short white impact, then physical debris and rolling, nearly monochrome dust.
-        private void ImpactCrown(Matrix4x4 frame, float t, float size, float fade, float seed, bool reduced)
+        private void ImpactCrown(Matrix4x4 frame, float t, float size, float fade, float seed, bool reduced, bool admitted)
         {
             Color graphite = new(.11f, .105f, .10f);
             Color ashGrey = new(.56f, .545f, .51f);
             Color chalk = new(.98f, .96f, .89f);
-            float flash = (1f - Mathf.SmoothStep(0f, 1f, t / .23f)) * (reduced ? .38f : 1f);
+            float flash = (1f - Mathf.SmoothStep(0f, 1f, t / .23f)) * CombatVisuals.Flash() * CombatVisuals.Density * (admitted ? 1f : 0f);
             // Soft contact at the impact point. Keep the floor warnings independent.
             if (flash > .015f)
             {
@@ -51,7 +51,7 @@ namespace FamilyPortrait.Combat
             float dustOpacity = bloom * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.38f, 1f, t))) * (reduced ? .52f : .76f);
             float drift = 1f - (1f - t) * (1f - t);
             // Low, uneven bank behind the rising smoke. Crossed masks alone leave X-shaped wisps.
-            for (int i = 0; i < (reduced ? 2 : 4); i++)
+            for (int i = 0; i < CombatVisuals.Details(reduced ? 2 : 4, 1); i++)
             {
                 Vector3 ray = Ray(seed + i * 2.4f);
                 Vector3 side = Vector3.Cross(Vector3.up, ray);
@@ -60,7 +60,7 @@ namespace FamilyPortrait.Combat
                 Stamp(frame, p, side * spread, (ray + Vector3.up * .32f) * spread,
                     Ink(i % 2 == 0 ? graphite : ashGrey, dustOpacity * .72f), Brush.Dust);
             }
-            for (int i = 0; i < clouds; i++)
+            for (int i = 0; i < CombatVisuals.Details(clouds); i++)
             {
                 float angle = seed + i * (2f * Mathf.PI / clouds);
                 float variation = .78f + .22f * Mathf.Sin(i * 3.71f + seed);
@@ -97,7 +97,7 @@ namespace FamilyPortrait.Combat
             }
 
             int countDebris = reduced ? 4 : 11;
-            for (int i = 0; i < countDebris; i++)
+            for (int i = 0; i < CombatVisuals.Details(countDebris); i++)
             {
                 float angle = seed + i * 2.399963f;
                 Vector3 ray = Ray(angle);

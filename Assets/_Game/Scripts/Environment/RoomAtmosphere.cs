@@ -23,6 +23,7 @@ namespace FamilyPortrait.Environment
         private float nextCreak;
         private float nextVoices;
         private int lastTelevisionTick = -1;
+        private float lastFlash = -1f;
 
         private void Awake()
         {
@@ -42,17 +43,20 @@ namespace FamilyPortrait.Environment
         private void Update()
         {
             float time = Time.time - enterTime;
-            float tremor = (time + 7f) % 29f;
+            float flash = AccessibilitySettings.FlashIntensity;
+            float cycle = Mathf.Lerp(66f, 29f, flash);
+            float tremor = (time + 7f) % cycle;
             if (lamp)
-                lamp.intensity = lampLevel * (tremor < .29f ? Mathf.Lerp(.65f, .98f, Mathf.PerlinNoise(tremor * 47f, 3f)) : 1f);
+                lamp.intensity = lampLevel * (tremor < .29f ? Mathf.Lerp(1f, Mathf.Lerp(.65f, .98f, Mathf.PerlinNoise(tremor * 47f * flash, 3f)), flash) : 1f);
             if (curtain)
                 curtain.localRotation = curtainRest * Quaternion.Euler(.9f * Mathf.Sin(time * .65f), .45f * Mathf.Sin(time * .43f), 0);
 
-            int tick = Mathf.FloorToInt(time * 10f);
-            if (television && tick != lastTelevisionTick)
+            int tick = Mathf.FloorToInt(time * 10f * flash);
+            if (television && (tick != lastTelevisionTick || flash != lastFlash))
             {
                 lastTelevisionTick = tick;
-                screen.SetColor(Emission, screenBase * (0.92f + .15f * Mathf.PerlinNoise(tick * .44f, 2f)));
+                lastFlash = flash;
+                screen.SetColor(Emission, screenBase * Mathf.Lerp(1f, 0.92f + .15f * Mathf.PerlinNoise(tick * .44f, 2f), flash));
                 screen.SetVector(TextureTransform, new Vector4(1f, 1f, 0f, tick % 16 * .002f));
                 television.SetPropertyBlock(screen);
             }

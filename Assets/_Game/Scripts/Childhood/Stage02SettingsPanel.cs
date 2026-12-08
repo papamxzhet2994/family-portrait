@@ -11,7 +11,7 @@ namespace FamilyPortrait.Childhood
     {
         [SerializeField] private Slider master, music, effects;
         [SerializeField] private Toggle fullScreen, reducedFlashes;
-        [SerializeField] private Text fullScreenText, reducedFlashesText;
+        [SerializeField] private Text fullScreenText;
         [SerializeField] private Button back;
         private AudioPreferences preferences;
 
@@ -28,12 +28,7 @@ namespace FamilyPortrait.Childhood
                 preferences.SetFullScreen(value);
                 fullScreenText.text = StateText(value);
             });
-            reducedFlashes.onValueChanged.AddListener(value =>
-            {
-                preferences.SetReducedFlashes(value);
-                reducedFlashesText.text = StateText(value);
-            });
-            Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen, reducedFlashes);
+            Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen);
             if (opener != null)
             {
                 var controlPanel = ControlSettingsPanel.Install(transform, opener);
@@ -43,6 +38,8 @@ namespace FamilyPortrait.Childhood
                     controlPanel?.Open();
                 });
             }
+            AccessibilitySettingsPanel.Install(transform, fullScreen, opener, reducedFlashes, back,
+                () => Stage02Audio.Active?.PlayUi(), paper: MenuPaper.FindSheet(gameObject)?.sprite);
         }
 
         internal void Open(AudioPreferences settings)
@@ -53,9 +50,6 @@ namespace FamilyPortrait.Childhood
             effects.SetValueWithoutNotify(settings.Effects);
             fullScreen.SetIsOnWithoutNotify(settings.FullScreen);
             fullScreenText.text = StateText(settings.FullScreen);
-            bool reduced = AudioPreferences.ReducedFlashes;
-            reducedFlashes.SetIsOnWithoutNotify(reduced);
-            reducedFlashesText.text = StateText(reduced);
             gameObject.SetActive(true);
             EventSystem.current?.SetSelectedGameObject(master.gameObject);
         }

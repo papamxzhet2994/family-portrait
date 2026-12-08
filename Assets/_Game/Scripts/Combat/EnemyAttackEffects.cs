@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using FamilyPortrait.ThirdParty.Lightning;
 using UnityEngine;
 using static FamilyPortrait.Combat.AttackEffectMesh;
@@ -22,7 +21,7 @@ namespace FamilyPortrait.Combat
             public Vector3 Position;
             public Quaternion Rotation;
             public float Size, Age, Duration, Variation;
-            public bool Reduced;
+            public bool FlashAdmitted;
             public LightningStrike Bolt;
         }
 
@@ -42,6 +41,7 @@ namespace FamilyPortrait.Combat
         private AttackEffectMesh inkMesh;
         private CombatMeshPack meshPack;
         private int cursor, serial;
+        private float nextFlash, drawnFlash, drawnDensity;
         private bool occupied;
 
         private void Awake()
@@ -87,9 +87,9 @@ namespace FamilyPortrait.Combat
                     _ => .49f
                 },
                 Variation = (++serial % 47) * .513f,
-                Reduced = AudioPreferences.ReducedFlashes
+                FlashAdmitted = CombatVisuals.TryFlash(Time.time, ref nextFlash)
             };
-            if (kind == EnemyAttackFx.SignalCable && !bursts[slot].Reduced)
+            if (kind == EnemyAttackFx.SignalCable && AccessibilitySettings.FlashIntensity > 0f)
             {
                 var generator = new LightningGenerator(23, 3.8f, .22f, 1, serial);
                 bursts[slot].Bolt = generator.Generate(Vector3.zero, Vector3.forward);
@@ -116,8 +116,10 @@ namespace FamilyPortrait.Combat
         private void LateUpdate()
         {
             float delta = Time.deltaTime;
-            if (!occupied || delta <= 0f)
+            if (!occupied || delta <= 0f && drawnFlash == AccessibilitySettings.FlashIntensity && drawnDensity == CombatVisuals.Density)
                 return;
+            drawnFlash = AccessibilitySettings.FlashIntensity;
+            drawnDensity = CombatVisuals.Density;
 
             Matrix4x4 worldToMesh = transform.worldToLocalMatrix;
             inkMesh.Begin();
@@ -145,9 +147,12 @@ namespace FamilyPortrait.Combat
         private void Render(Matrix4x4 frame, in Burst burst, int index)
         {
             float t = burst.Age / burst.Duration;
+            bool reduced = AccessibilitySettings.FlashIntensity < .65f || CombatVisuals.Density < .54f;
             bool playerEffect = burst.Kind is EnemyAttackFx.ResonanceLink or EnemyAttackFx.SpeakerBurst;
             float alpha = (playerEffect ? 1f - t : 1f - Mathf.SmoothStep(0f, 1f, (t - .12f) / .86f)) *
-                (burst.Reduced ? .58f : 1f);
+                CombatVisuals.Flash(.35f) * Mathf.Lerp(.25f, 1f, CombatVisuals.Density);
+            if (!burst.FlashAdmitted && AccessibilitySettings.FlashIntensity < .999f)
+                alpha *= .55f;
             float size = burst.Size;
             float variation = burst.Variation;
             // Layer this impact once. The older ring/FBX is a second silhouette and reads as
@@ -156,24 +161,27 @@ namespace FamilyPortrait.Combat
                 or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.TantrumFrenzy)
             {
                 meshPack?.Hide(index); // Slots can have held another attack.
-                ImpactCrown(frame, t, size, alpha, variation, burst.Reduced);
+                ImpactCrown(frame, t, size, alpha, variation, reduced, burst.FlashAdmitted || drawnFlash >= .999f);
                 return;
             }
             if (burst.Kind == EnemyAttackFx.SignalCable)
             {
                 meshPack?.Hide(index);
-                CableCrown(frame, t, size, alpha, variation, burst.Reduced);
-                if (burst.Bolt != null && !burst.Reduced)
+                CableCrown(frame, t, size, alpha, variation, reduced);
+                if (burst.Bolt != null && !reduced && CombatVisuals.Density > .5f && burst.FlashAdmitted)
                     DrawImportedBolt(frame, burst.Bolt, t, size, alpha, variation);
                 return;
             }
-            bool usesImportedMesh = meshPack != null && meshPack.Render(index, burst.Kind, burst.Position,
-                burst.Rotation, size, t, alpha, variation, burst.Reduced);
-            bool sculpted = DrawAttackSilhouette(frame, burst.Kind, t, size, alpha, variation, burst.Reduced);
-            PackLayer(frame, burst.Kind, t, size, alpha * (sculpted ? .27f : usesImportedMesh ? .43f : 1f),
-                variation, burst.Reduced);
-            if (!usesImportedMesh && !sculpted)
-                RenderVolume(frame, burst.Kind, t, size, alpha, variation, burst.Reduced);
+            bool usesImportedMesh = CombatVisuals.Density >= .42f && meshPack != null && meshPack.Render(index, burst.Kind, burst.Position,
+                burst.Rotation, size, t, alpha, variation, reduced);
+            if (!usesImportedMesh)
+                meshPack?.Hide(index);
+            bool sculpted = DrawAttackSilhouette(frame, burst.Kind, t, size, alpha, variation, reduced);
+            if (CombatVisuals.Density > .2f)
+                PackLayer(frame, burst.Kind, t, size, alpha * (sculpted ? .27f : usesImportedMesh ? .43f : 1f),
+                variation, reduced);
+            if (!usesImportedMesh && !sculpted && CombatVisuals.Density > .4f)
+                RenderVolume(frame, burst.Kind, t, size, alpha, variation, reduced);
             if (sculpted)
                 alpha *= .38f; // The old brush marks are texture, not the attack silhouette.
             switch (burst.Kind)
@@ -198,7 +206,7 @@ namespace FamilyPortrait.Combat
                     ResonanceTrace(frame, t, size, alpha);
                     break;
                 case EnemyAttackFx.BossPhase:
-                    FloorImpact(frame, t, size, alpha, variation, Ash, BloodOrange, 14, burst.Reduced);
+                    FloorImpact(frame, t, size, alpha, variation, Ash, BloodOrange, 14, reduced);
                     break;
                 case EnemyAttackFx.WatcherShot:
                     Muzzle(frame, t, size, alpha, variation, Jade, new Color(.26f, .55f, .50f), 1);

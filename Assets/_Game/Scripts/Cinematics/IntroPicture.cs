@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Timeline;
@@ -79,7 +78,7 @@ namespace FamilyPortrait.Cinematics
                 sequence.Destination.FrameBedroom(view);
             photoMatte.SetActive(print);
             Color color = flash.color;
-            color.a = flashStrength * (AudioPreferences.ReducedFlashes ? .065f : .43f);
+            color.a = flashStrength * (.43f * AccessibilitySettings.FlashIntensity);
             flash.color = color;
         }
 

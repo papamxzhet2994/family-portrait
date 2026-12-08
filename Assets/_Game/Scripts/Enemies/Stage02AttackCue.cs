@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
 using UnityEngine;
 using static FamilyPortrait.Combat.AttackEffectMesh;
@@ -19,9 +18,9 @@ namespace FamilyPortrait.Enemies
         private static readonly Vector3 ArchNormal = Vector3.Cross(Vector3.right, ArchUp);
 
         private AttackEffectMesh inkMesh;
-        private float effectAge, effectDuration, landingRadius, accent;
+        private float effectAge, effectDuration, landingRadius;
 
-        private void Awake() => inkMesh = new AttackEffectMesh(this, "Enemy warning and sweep marks");
+        private void Awake() => inkMesh = new AttackEffectMesh(this, "Enemy warning and sweep marks", hazard: true);
 
         internal void Show(Stage02Enemy.Archetype kind, Vector3 start, Vector3 forward, float distance, float progress,
             float impactRadius, bool locked, Vector3 focus, float[] fan, int lanes, int delayed)
@@ -30,7 +29,7 @@ namespace FamilyPortrait.Enemies
             transform.SetPositionAndRotation(start, Quaternion.LookRotation(forward, Vector3.up));
             inkMesh.Begin();
             float opacity = Mathf.Lerp(.55f, .94f, progress);
-            float light = AudioPreferences.ReducedFlashes ? .57f : 1f;
+            float light = Mathf.Lerp(.57f, 1f, AccessibilitySettings.FlashIntensity);
             switch (kind)
             {
                 case Stage02Enemy.Archetype.Watcher:
@@ -75,7 +74,7 @@ namespace FamilyPortrait.Enemies
             transform.SetPositionAndRotation(start, Quaternion.LookRotation(forward, Vector3.up));
             inkMesh.Begin();
             float opacity = Mathf.Lerp(.55f, .94f, progress);
-            float light = AudioPreferences.ReducedFlashes ? .57f : 1f;
+            float light = Mathf.Lerp(.57f, 1f, AccessibilitySettings.FlashIntensity);
             DrawAim(0f, progress, opacity, light, locked, transform.InverseTransformPoint(focus));
             for (int side = -1; side <= 1; side += 2)
             {
@@ -211,7 +210,7 @@ namespace FamilyPortrait.Enemies
             effectDuration = 0f;
             transform.SetPositionAndRotation(position + Vector3.up * .065f, Quaternion.LookRotation(forward, Vector3.up));
             inkMesh.Begin();
-            float fade = (1f - .66f * progress) * (AudioPreferences.ReducedFlashes ? .56f : 1f);
+            float fade = (1f - .66f * progress) * (Mathf.Lerp(.56f, 1f, AccessibilitySettings.FlashIntensity));
             if (kind == Stage02Enemy.Archetype.Toy)
             {
                 LandingMark(remaining, radius, .96f);
@@ -235,7 +234,7 @@ namespace FamilyPortrait.Enemies
                         Ink(edge, .57f * fade), Vector3.up);
                     inkMesh.Ribbon(kink, nose, .17f, .034f, Ink(edge, .57f * fade),
                         Ink(Chalk, .88f * fade), Vector3.up);
-                    if (i % 2 == 0)
+                    if (i % 2 == 0 && CombatVisuals.Density > .4f)
                         inkMesh.Stamp(Vector3.Lerp(tail, kink, .54f), Vector3.right * .24f,
                             (Vector3.up - Vector3.forward * .57f) * .17f, Ink(Dust, .37f * fade), Brush.Dust);
                 }
@@ -254,7 +253,6 @@ namespace FamilyPortrait.Enemies
             effectAge = 0f;
             effectDuration = duration;
             landingRadius = radius;
-            accent = AudioPreferences.ReducedFlashes ? .56f : 1f;
             DrawFlecks();
         }
 
@@ -278,12 +276,12 @@ namespace FamilyPortrait.Enemies
         private void DrawFlecks()
         {
             float t = effectAge / effectDuration;
-            float fade = (1f - t) * accent;
+            float fade = (1f - t) * CombatVisuals.Flash(.4f);
             inkMesh.Begin();
             if (landingRadius > 0f)
                 Ring(landingRadius * Mathf.Lerp(.8f, 1.45f, t), .14f * fade, 0f, 14, Ink(Dust, .88f * fade));
 
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < CombatVisuals.Details(9); i++)
             {
                 float angle = i * 2.39996f;
                 Vector3 drift = new(Mathf.Cos(angle), .34f + .22f * (i % 3), Mathf.Sin(angle));

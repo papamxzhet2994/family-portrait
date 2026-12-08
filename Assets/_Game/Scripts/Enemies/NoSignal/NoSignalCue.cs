@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FamilyPortrait.Audio;
+using FamilyPortrait.Combat;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -51,12 +51,13 @@ namespace FamilyPortrait.Enemies
                 return;
             ResetGeometry(floor);
             float t = Mathf.Clamp01(progress);
-            float gain = AudioPreferences.ReducedFlashes ? .69f : .89f;
+            float gain = Mathf.Lerp(.69f, .89f, AccessibilitySettings.FlashIntensity);
             var ink = mode switch
             {
                 NoSignalAttack.Static => new Color(.57f, .84f, .72f),
                 _ => new Color(.90f, .49f, .43f)
             };
+            ink = CombatVisuals.Hazard(ink);
             ink.a = gain * (conducting ? .88f : Mathf.Lerp(.56f, .79f, t));
             Color fill = new(ink.r, ink.g, ink.b, ink.a * (conducting ? .29f : .13f));
             if (mode == NoSignalAttack.Static)
@@ -81,11 +82,12 @@ namespace FamilyPortrait.Enemies
                 if (echoStage is CableCueStage.BothWarn or CableCueStage.EchoWarn or CableCueStage.FirstStrike)
                 {
                     Color echo = new(.76f, .82f, 1f, ink.a * (echoStage == CableCueStage.BothWarn ? .75f : 1f));
-                    CableDashed(origin, echoEnd, cableWidth, echo);
+                    CableDashed(origin, echoEnd, cableWidth, CombatVisuals.Hazard(echo));
                 }
                 else if (echoStage == CableCueStage.EchoStrike)
                 {
                     Color echo = new(.77f, .87f, 1f, ink.a);
+                    echo = CombatVisuals.Hazard(echo);
                     Cable(origin, echoEnd, cableWidth, echo, new Color(echo.r, echo.g, echo.b, echo.a * .29f), true);
                 }
             }
@@ -123,9 +125,10 @@ namespace FamilyPortrait.Enemies
             if (conducting)
             {
                 Vector2 previous = origin;
-                for (int i = 1; i <= 14; i++)
+                int bends = CombatVisuals.Details(14, 3);
+                for (int i = 1; i <= bends; i++)
                 {
-                    float u = i / 14f;
+                    float u = i / (float)bends;
                     Vector2 next = origin + span * u + side * (.48f * Mathf.Sin(u * 30f)) * Mathf.Sin(Mathf.PI * u);
                     Line(previous, next, .14f * (1f - .6f * u), ink);
                     previous = next;
@@ -153,7 +156,7 @@ namespace FamilyPortrait.Enemies
                 return;
             }
             ResetGeometry(floor);
-            float gain = AudioPreferences.ReducedFlashes ? .58f : .79f;
+            float gain = Mathf.Lerp(.58f, .79f, AccessibilitySettings.FlashIntensity);
             float t = Mathf.Clamp01(progress);
             if (primaryPending)
                 DrawVolley(area, origin, facing, channel, false, new Color(.96f, .70f, .38f, gain), t);
@@ -166,6 +169,7 @@ namespace FamilyPortrait.Enemies
         private void DrawVolley(Rect area, Vector2 origin, Vector2 facing, int channel, bool answer,
             Color ink, float progress)
         {
+            ink = CombatVisuals.Hazard(ink);
             int amount = NoSignalPattern.BroadcastCount(channel, answer);
             for (int i = 0; i < amount; i++)
             {
@@ -198,13 +202,14 @@ namespace FamilyPortrait.Enemies
             if (mesh == null)
                 return;
             ResetGeometry(floor);
-            bool reduced = AudioPreferences.ReducedFlashes;
+            bool reduced = AccessibilitySettings.FlashIntensity < .65f;
             float gain = reduced ? .71f : .91f;
             float t = Mathf.Clamp01(progress);
             DrawRasterCorridor(area, safe, gain, reduced);
 
             Color head = Color.Lerp(new Color(.37f, .83f, 1f, gain),
                 new Color(.93f, .64f, 1f, gain), pass / 2f);
+            head = CombatVisuals.Hazard(head);
             float start = reverse ? area.yMax - .11f : area.yMin + .11f;
             if (safe.xMin > area.xMin + .01f)
                 RasterSide(area, area.xMin, safe.xMin, start, t, active, reverse, head, reduced, true);
@@ -217,9 +222,9 @@ namespace FamilyPortrait.Enemies
 
         private void DrawRasterCorridor(Rect area, Rect safe, float gain, bool reduced)
         {
-            Color chalk = new(.83f, .98f, .88f, gain);
+            Color chalk = CombatVisuals.Safe(new Color(.83f, .98f, .88f, gain));
             Color backing = new(.053f, .091f, .084f, gain * .94f);
-            Color wash = new(.28f, .77f, .58f, reduced ? .06f : .092f);
+            Color wash = CombatVisuals.Safe(new Color(.28f, .77f, .58f, reduced ? .06f : .092f));
             Quad(safe.min, new Vector2(safe.xMax, safe.yMin), safe.max,
                 new Vector2(safe.xMin, safe.yMax), wash);
 
@@ -286,10 +291,13 @@ namespace FamilyPortrait.Enemies
                 Line(new Vector2(left, z), new Vector2(right, z), i == 0 ? .12f : .042f, line);
             }
 
+            if (CombatVisuals.Density <= .2f)
+                return;
+
             // Break the living wall into bent glass cells. Each cell has thickness and a ridge,
             // not a card aimed at the camera. The open corridor receives no volume geometry.
             float stride = right - left;
-            int cells = Mathf.Max(1, Mathf.CeilToInt(stride / (reduced ? 1.65f : 1.12f)));
+            int cells = Mathf.Max(1, Mathf.CeilToInt(stride / Mathf.Lerp(1.95f, reduced ? 1.65f : 1.12f, CombatVisuals.Density)));
             float rise = Mathf.SmoothStep(0f, 1f, band.height / .85f);
             Color shadow = new(.055f, .09f, .17f, head.a * (reduced ? .18f : .45f));
             Color seam = new(head.r, head.g, head.b, head.a * (reduced ? .37f : .68f));
@@ -324,7 +332,7 @@ namespace FamilyPortrait.Enemies
                     RasterEdge(r, behind, .035f, seam);
                 }
 
-                if (!reduced && cells > 1 && fromGap > 1.04f)
+                if (!reduced && CombatVisuals.Density > .65f && cells > 1 && fromGap > 1.04f)
                 {
                     float lift = (.93f + .42f * Mathf.Sin(i * 2.13f - t * 7f)) * rise;
                     float x = Mathf.Lerp(from, to, .49f + .23f * Mathf.Sin(i * 1.32f + t * 8f));
@@ -362,7 +370,7 @@ namespace FamilyPortrait.Enemies
             if (mesh == null)
                 return;
             ResetGeometry(floor);
-            Color ash = new(.83f, .90f, .82f, AudioPreferences.ReducedFlashes ? .54f : .70f);
+            Color ash = CombatVisuals.Safe(new Color(.83f, .90f, .82f, Mathf.Lerp(.54f, .70f, AccessibilitySettings.FlashIntensity)));
             float span = Mathf.Lerp(66f, 8f, Mathf.Clamp01(elapsed));
             for (int corner = 0; corner < 4; corner++)
             {
@@ -418,6 +426,13 @@ namespace FamilyPortrait.Enemies
         {
             Vector2 step = (b - a).normalized;
             Vector2 offset = new Vector2(-step.y, step.x) * (width * .5f);
+            float strength = CombatVisuals.DangerEdge;
+            if (strength > 0f && ink.a > .23f && width < .16f)
+            {
+                Vector2 backing = offset * (1f + .62f * strength);
+                Quad(a - backing, a + backing, b + backing, b - backing,
+                    new Color(.035f, .039f, .049f, ink.a * strength));
+            }
             Quad(a - offset, a + offset, b + offset, b - offset, ink);
         }
 

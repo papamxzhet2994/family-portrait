@@ -490,9 +490,11 @@ namespace FamilyPortrait.Enemies
         private void Fx(EnemyAttackFx effect, Vector3 position, Vector3 direction, float size)
             => shots?.Effects?.Play(effect, gameObject, position, direction, size);
 
+        private float nextHitFlash;
         private void Hit(DamageHit _)
         {
-            damageResponse = AudioPreferences.ReducedFlashes ? .10f : .26f;
+            if (CombatVisuals.TryFlash(Time.time, ref nextHitFlash))
+                damageResponse = .26f;
             hitPose = 1f;
         }
 
@@ -511,9 +513,9 @@ namespace FamilyPortrait.Enemies
             float fraction = Mathf.Clamp01(elapsed / Mathf.Max(.01f, due - started));
             float depth = state == State.Dying ? Mathf.SmoothStep(0f, 1f, fraction) : state == State.Off && health.IsDead ? 1f : 0f;
             bool raster = state is State.RasterWarn or State.RasterPass;
-            bool reduced = AudioPreferences.ReducedFlashes;
+            float comfort = AccessibilitySettings.FlashIntensity;
             float wantedDim = Channel == 3 && state != State.Dying && state != State.Off
-                ? reduced ? .91f : raster ? Mathf.Max(.64f, dimmedPracticalLight - .09f) : dimmedPracticalLight : 1f;
+                ? Mathf.Lerp(1f, raster ? Mathf.Max(.64f, dimmedPracticalLight - .09f) : dimmedPracticalLight, comfort) : 1f;
             float blend = 1f - Mathf.Exp(-dt * 3f);
             dim = Mathf.Lerp(dim, wantedDim, blend);
             if (practical != null)
@@ -576,13 +578,13 @@ namespace FamilyPortrait.Enemies
             {
                 Color channel = Channel == 1 ? new(.65f, .76f, .71f) :
                     Channel == 2 ? new(.80f, .64f, .38f) : new(.56f, .68f, .84f);
-                float lamp = Mathf.Lerp(.05f, .88f, 1f - depth) + damageResponse;
+                float lamp = Mathf.Lerp(.05f, .88f, 1f - depth) + damageResponse * comfort;
                 if (raster)
                     channel = new Color(.53f, .91f, .88f);
-                lamp = lamp * (1f - powerDip) +
-                    (anticipation * .16f + kick * .43f + antenna * .32f) * (reduced ? .22f : 1f);
+                lamp = lamp * (1f - powerDip * comfort) +
+                    (anticipation * .16f + kick * .43f + antenna * .32f) * comfort;
                 screenSurface.GetPropertyBlock(screenState);
-                screenState.SetColor(ColorId, channel * lamp * (reduced ? .65f : 1f));
+                screenState.SetColor(ColorId, channel * lamp * Mathf.Lerp(.65f, 1f, comfort));
                 screenSurface.SetPropertyBlock(screenState);
             }
         }

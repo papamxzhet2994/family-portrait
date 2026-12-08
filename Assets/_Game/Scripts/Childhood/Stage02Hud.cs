@@ -29,6 +29,10 @@ namespace FamilyPortrait.Childhood
         private int previousEnemyCount = -1;
         private bool previousUnclaimed;
         private Color pulseColor;
+        private RectTransform hudArea;
+        private Vector2 hudHostSize;
+        private float hudScale = -1f;
+        private AccessibilityColorMode appliedColorMode = (AccessibilityColorMode)(-1);
         private bool cardVisible;
         private Image[] stitches;
         private FloorMapGraphic map;
@@ -44,13 +48,14 @@ namespace FamilyPortrait.Childhood
         private FloorModifierHud modifierHud;
         private Image noticeIcon, chargeFill;
         private RectTransform chargeTrack;
-        private Text achievementToast;
+        private Text achievementToast, autoAttackLabel;
         private readonly System.Collections.Generic.Queue<string> achievements = new();
         private float achievementUntil;
 
         private void Awake()
         {
             view = Instantiate(viewPrefab, transform, false);
+            hudArea = (RectTransform)view.gameplay.transform;
             activeItemHud = new ActiveItemHud(view.gameplay.transform);
             modifierHud = new FloorModifierHud(view.gameplay.transform);
             pulseColor = view.pulseAccent.color;
@@ -139,13 +144,16 @@ namespace FamilyPortrait.Childhood
                 debugView = !debugView;
 #endif
 
+            ApplyHudComfort();
             bool covered = run.Paused || run.Dead || run.Completed;
             view.gameplay.SetActive(!covered);
             if (covered)
             {
                 view.overlay.gameObject.SetActive(true);
                 DrawOverlay();
-                if (ControlSettingsPanel.IsOpen)
+                if (AccessibilitySettingsPanel.IsOpen)
+                    AccessibilitySettingsPanel.Tick();
+                else if (ControlSettingsPanel.IsOpen)
                     UiNavigation.Tick(null);
                 else if (view.settings != null && view.settings.gameObject.activeSelf)
                     UiNavigation.Tick(view.settings.transform, view.settings.First);
@@ -178,7 +186,10 @@ namespace FamilyPortrait.Childhood
             modifierHud.Draw(run.Floor?.ActiveModifiers ?? FloorModifier.None);
             view.itemSlot.SetActive(run.Player.Overloaded);
             DrawCharge();
-            view.pulseAccent.color = health.Invulnerable ? Color.Lerp(pulseColor, Color.white, .45f) : pulseColor;
+            DrawAutoAttack();
+            Color healthInk = FloorMapGraphic.SemanticInk(pulseColor, false);
+            view.pulseAccent.color = health.Invulnerable
+                ? Color.Lerp(healthInk, Color.white, .45f * AccessibilitySettings.FlashIntensity) : healthInk;
             bool canTake = run.CanTakeItem;
             bool canFinish = run.CanFinishFloor;
             string propAction = canTake || canFinish ? string.Empty : run.NearbyPropAction;
@@ -224,7 +235,7 @@ namespace FamilyPortrait.Childhood
             if (achievementToast == null)
             {
                 achievementToast = new GameObject("Новая запись", typeof(RectTransform)).AddComponent<Text>();
-                achievementToast.transform.SetParent(view.transform, false);
+                achievementToast.transform.SetParent(view.gameplay.transform, false);
                 achievementToast.font = view.roomName.font;
                 achievementToast.fontSize = 17;
                 achievementToast.alignment = TextAnchor.MiddleRight;
@@ -289,9 +300,62 @@ namespace FamilyPortrait.Childhood
                 room.Boss != null && previousEnemyCount > 0 ? string.Empty :
                 previousEnemyCount > 0 ? $"ВРАГИ: {previousEnemyCount}" :
                 unclaimed ? "Награда в комнате" : room.HasCombat ? "ЗАЧИЩЕНО" : string.Empty;
-            view.roomState.color = previousEnemyCount > 0 || room.BetweenWaves
-                ? new Color32(136, 44, 43, 255)
-                : new Color32(65, 75, 55, 255);
+            DrawRoomInk(room);
+        }
+
+        private void DrawRoomInk(Stage02Room room)
+        {
+            bool danger = run.EnemyCount > 0 || room.BetweenWaves;
+            Color32 ink = danger ? new Color32(136, 44, 43, 255) : new Color32(65, 75, 55, 255);
+            view.roomState.color = FloorMapGraphic.SemanticInk(ink, danger);
+        }
+
+        private void ApplyHudComfort()
+        {
+            float value = AccessibilitySettings.HudScale;
+            Vector2 size = ((RectTransform)hudArea.parent).rect.size;
+            if (value != hudScale || size != hudHostSize)
+            {
+                hudScale = value;
+                hudHostSize = size;
+                // Scale the HUD coordinate system, not the canvas, paused menus or input raycasters.
+                // Match the visible viewport after scaling so edge anchors stay on screen.
+                hudArea.sizeDelta = size * (1f / value - 1f);
+                hudArea.localScale = new Vector3(value, value, 1f);
+            }
+
+            var mode = AccessibilitySettings.ColorMode;
+            if (mode == appliedColorMode) return;
+            appliedColorMode = mode;
+            map?.RefreshPalette();
+            if (run.CurrentRoom != null)
+                DrawRoomInk(run.CurrentRoom);
+        }
+
+        private void DrawAutoAttack()
+        {
+            bool armed = run.Player.IsAutoAttackArmed;
+            if (armed && autoAttackLabel == null)
+            {
+                autoAttackLabel = new GameObject("Auto attack status", typeof(RectTransform)).AddComponent<Text>();
+                autoAttackLabel.transform.SetParent(view.healthCount.transform.parent, false);
+                autoAttackLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                autoAttackLabel.fontSize = 14;
+                autoAttackLabel.fontStyle = FontStyle.Bold;
+                autoAttackLabel.alignment = TextAnchor.MiddleLeft;
+                autoAttackLabel.color = new Color32(239, 213, 166, 255);
+                autoAttackLabel.raycastTarget = false;
+                autoAttackLabel.text = "↻  Автоатака";
+                RectTransform box = autoAttackLabel.rectTransform;
+                box.anchorMin = box.anchorMax = new Vector2(1f, 1f);
+                box.pivot = new Vector2(0f, .5f);
+                box.anchoredPosition = new Vector2(12f, -23f);
+                box.sizeDelta = new Vector2(128f, 26f);
+                var shadow = autoAttackLabel.gameObject.AddComponent<Shadow>();
+                shadow.effectColor = new Color(.13f, .06f, .06f, .9f);
+            }
+            if (autoAttackLabel != null && autoAttackLabel.gameObject.activeSelf != armed)
+                autoAttackLabel.gameObject.SetActive(armed);
         }
 
         private void DrawCharge()
@@ -598,7 +662,7 @@ namespace FamilyPortrait.Childhood
 
         public bool CloseSettings()
         {
-            if (ControlSettingsPanel.IsCapturing || ControlSettingsPanel.TryClose())
+            if (AccessibilitySettingsPanel.TryClose() || ControlSettingsPanel.IsCapturing || ControlSettingsPanel.TryClose())
                 return true;
             if (view == null || view.settings == null || !view.settings.Close())
                 return false;

@@ -71,6 +71,7 @@ namespace FamilyPortrait.Cinematics
         private bool doorSoundPlayed;
         private bool doorVoicePlayed;
         private Text skipLabel;
+        private SubtitlePresentation subtitlePresentation;
 
         private void Start()
         {
@@ -192,7 +193,8 @@ namespace FamilyPortrait.Cinematics
 
             float pressure = shot.pressure * eased;
             tableLight.intensity = tableLightIntensity * (1f - 0.24f * pressure +
-                0.04f * pressure * Mathf.Sin(elapsed * 37f));
+                0.04f * pressure * AccessibilitySettings.FlashIntensity *
+                Mathf.Sin(elapsed * 37f * Mathf.Lerp(.25f, 1f, AccessibilitySettings.FlashIntensity)));
             murmurs.volume = shotIndex < 2 ? Mathf.Lerp(0.38f, 0.24f, pressure) : 0.045f;
             murmurFilter.cutoffFrequency = shotIndex < 2 ? Mathf.Lerp(1500f, 245f, pressure) : 420f;
             score.volume = Mathf.Lerp(score.volume, 0.24f + 0.36f * shot.pressure, 1.4f * Time.unscaledDeltaTime);
@@ -200,6 +202,12 @@ namespace FamilyPortrait.Cinematics
 
         private void ShowSubtitle()
         {
+            if (!AccessibilitySettings.SubtitlesEnabled)
+            {
+                subtitleBox.alpha = 0f;
+                return;
+            }
+            (subtitlePresentation ??= new SubtitlePresentation(subtitleBox, subtitleLabel)).Refresh();
             foreach (Subtitle line in subtitles)
             {
                 if (elapsed < line.from || elapsed >= line.until)

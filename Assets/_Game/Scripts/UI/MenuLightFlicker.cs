@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using UnityEngine;
 
 namespace FamilyPortrait.UI
@@ -18,6 +17,7 @@ namespace FamilyPortrait.UI
         [SerializeField, Range(0f, 1f)] private float dipDepth = 0.55f;
         [SerializeField, Min(0.05f)] private float dipSeconds = 0.18f;
 
+        private readonly System.Random visualNoise = new();
         private Light target;
         private float baseIntensity;
         private float seed;
@@ -28,7 +28,7 @@ namespace FamilyPortrait.UI
         {
             target = GetComponent<Light>();
             baseIntensity = target.intensity;
-            seed = Random.value * 100f;
+            seed = (float)visualNoise.NextDouble() * 100f;
             ScheduleDip();
         }
 
@@ -40,13 +40,13 @@ namespace FamilyPortrait.UI
 
         private void Update()
         {
-            bool calm = AudioPreferences.ReducedFlashes;
+            float comfort = AccessibilitySettings.FlashIntensity;
             float now = Time.unscaledTime;
 
-            float noise = Mathf.PerlinNoise(seed, now * speed) * 2f - 1f;
-            float k = 1f + noise * variation * (calm ? 0.2f : 1f);
+            float noise = Mathf.PerlinNoise(seed, now * speed * Mathf.Lerp(.25f, 1f, comfort)) * 2f - 1f;
+            float k = 1f + noise * variation * comfort;
 
-            if (!calm && dipStart < 0f && now >= nextDip)
+            if (comfort > .2f && dipStart < 0f && now >= nextDip)
             {
                 dipStart = now;
                 ScheduleDip();
@@ -55,10 +55,10 @@ namespace FamilyPortrait.UI
             if (dipStart >= 0f)
             {
                 float p = (now - dipStart) / dipSeconds;
-                if (p >= 1f || calm)
+                if (p >= 1f || comfort <= .2f)
                     dipStart = -1f;
                 else
-                    k *= 1f - dipDepth * Mathf.Sin(p * Mathf.PI);
+                    k *= 1f - dipDepth * comfort * Mathf.Sin(p * Mathf.PI);
             }
 
             target.intensity = baseIntensity * k;
@@ -66,7 +66,7 @@ namespace FamilyPortrait.UI
 
         private void ScheduleDip()
         {
-            nextDip = Time.unscaledTime + Random.Range(dipInterval.x, dipInterval.y);
+            nextDip = Time.unscaledTime + Mathf.Lerp(dipInterval.x, dipInterval.y, (float)visualNoise.NextDouble()) / Mathf.Max(.2f, AccessibilitySettings.FlashIntensity);
         }
     }
 }

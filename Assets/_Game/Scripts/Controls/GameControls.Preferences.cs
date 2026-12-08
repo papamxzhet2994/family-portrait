@@ -10,7 +10,8 @@ namespace FamilyPortrait.Controls
         public const string PreferencesKey = "family-portrait.controls.v1";
         private const int Slots = 2, Count = (int)ControlAction.AimStick + 1;
         private const float DefaultMoveDeadzone = .20f, DefaultAimDeadzone = .20f;
-        private const float DefaultAimSensitivity = 1f, DefaultVibration = .65f;
+        private const float DefaultAimSensitivity = 1f;
+        public const float DefaultVibration = .65f;
 
         [Serializable]
         private sealed class SavedControls
@@ -284,15 +285,22 @@ namespace FamilyPortrait.Controls
             p.moveDeadzone = ClampValue(moveDeadzone, .05f, .55f, DefaultMoveDeadzone);
             p.aimDeadzone = ClampValue(aimDeadzone, .05f, .55f, DefaultAimDeadzone);
             p.aimSensitivity = ClampValue(aimSensitivity, .35f, 2.5f, DefaultAimSensitivity);
-            p.vibration = ClampValue(vibration, 0f, 1f, DefaultVibration);
-            if (p.vibration == 0f)
-                StopRumble();
+            SetVibration(vibration);
+        }
+
+        public static void SetVibration(float value)
+        {
+            Preferences.vibration = ClampValue(value, 0f, 1f, DefaultVibration);
+            RefreshRumbleIntensity();
             Save();
         }
 
-        public static void ResetDefaults()
+        public static void ResetDefaults() => ResetControls(DefaultVibration);
+        public static void ResetBindingsDefaults() => ResetControls(Vibration);
+
+        private static void ResetControls(float vibration)
         {
-            preferences = new SavedControls();
+            preferences = new SavedControls { vibration = vibration };
             ChangedBindings();
             StopRumble();
             Save();
@@ -302,11 +310,13 @@ namespace FamilyPortrait.Controls
         {
             preferences = Load();
             ChangedBindings();
+            RefreshRumbleIntensity();
         }
 
         private static void ChangedBindings()
         {
             BindingRevision++;
+            inputContextRevision++;
             resolved.Clear();
             samples.Clear();
             ResetDirectionalAim();

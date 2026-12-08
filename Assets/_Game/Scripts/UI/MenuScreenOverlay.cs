@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -20,6 +19,7 @@ namespace FamilyPortrait.UI
         private const int GrainSize = 256;
         private const float GrainPixel = 2f;
 
+        private readonly System.Random visualNoise = new();
         private RawImage grainImage;
         private Texture2D vignetteTexture;
         private Texture2D grainTexture;
@@ -42,7 +42,9 @@ namespace FamilyPortrait.UI
 
         private void Update()
         {
-            if (AudioPreferences.ReducedFlashes && shuffled)
+            float comfort = AccessibilitySettings.FlashIntensity;
+            grainImage.color = new Color(1f, 1f, 1f, grain * Mathf.Lerp(.55f, 1f, comfort));
+            if (comfort <= .25f && shuffled)
                 return;
             if (Time.unscaledTime < nextGrain)
                 return;
@@ -51,9 +53,9 @@ namespace FamilyPortrait.UI
             if (rect.width <= 0f || rect.height <= 0f)
                 return;
 
-            nextGrain = Time.unscaledTime + 1f / grainFps;
+            nextGrain = Time.unscaledTime + 1f / (grainFps * Mathf.Max(.1f, comfort));
             float size = GrainSize * GrainPixel;
-            grainImage.uvRect = new Rect(Random.value, Random.value, rect.width / size, rect.height / size);
+            grainImage.uvRect = new Rect((float)visualNoise.NextDouble(), (float)visualNoise.NextDouble(), rect.width / size, rect.height / size);
             shuffled = true;
         }
 
@@ -113,7 +115,7 @@ namespace FamilyPortrait.UI
             return texture;
         }
 
-        private static Texture2D MakeGrain()
+        private Texture2D MakeGrain()
         {
             var texture = new Texture2D(GrainSize, GrainSize, TextureFormat.RGBA32, false)
             {
@@ -125,8 +127,8 @@ namespace FamilyPortrait.UI
             var pixels = new Color32[GrainSize * GrainSize];
             for (int i = 0; i < pixels.Length; i++)
             {
-                byte value = (byte)(Random.value > 0.5f ? 255 : 0);
-                pixels[i] = new Color32(value, value, value, (byte)Random.Range(0, 256));
+                byte value = (byte)((float)visualNoise.NextDouble() > 0.5f ? 255 : 0);
+                pixels[i] = new Color32(value, value, value, (byte)visualNoise.Next(0, 256));
             }
 
             texture.SetPixels32(pixels);

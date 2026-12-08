@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
 using UnityEngine;
 using static FamilyPortrait.Combat.AttackEffectMesh;
@@ -10,7 +9,7 @@ namespace FamilyPortrait.Enemies
     {
         private AttackEffectMesh ink;
 
-        private void Awake() => ink = new AttackEffectMesh(this, "Rare enemy floor marks", 224);
+        private void Awake() => ink = new AttackEffectMesh(this, "Rare enemy floor marks", 224, hazard: true);
         private void OnDestroy() => ink?.Release();
 
         internal void Hide() => ink?.Hide();
@@ -19,7 +18,7 @@ namespace FamilyPortrait.Enemies
         {
             transform.SetPositionAndRotation(center + Vector3.up * .071f, Quaternion.identity);
             ink.Begin();
-            float opacity = AudioPreferences.ReducedFlashes ? .59f : .91f;
+            float opacity = Mathf.Lerp(.59f, .91f, AccessibilitySettings.FlashIntensity);
             float size = burst ? Mathf.Lerp(.25f, radius, Mathf.Clamp01(progress * 2f)) : radius;
             float phase = Mathf.Clamp01(progress);
             for (int i = 0; i < 32; ++i)
@@ -45,7 +44,7 @@ namespace FamilyPortrait.Enemies
         {
             transform.SetPositionAndRotation(at + Vector3.up * .077f, Quaternion.LookRotation(aim, Vector3.up));
             ink.Begin();
-            float light = AudioPreferences.ReducedFlashes ? .52f : .83f;
+            float light = Mathf.Lerp(.52f, .83f, AccessibilitySettings.FlashIntensity);
             float alpha = Mathf.Lerp(.55f, .94f, Mathf.Clamp01(progress)) * light;
             if (aggressive)
             {

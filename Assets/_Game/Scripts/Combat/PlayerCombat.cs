@@ -42,6 +42,12 @@ namespace FamilyPortrait.Combat
         private bool hasAim, hadStickDirection, shotPending, waitingForFireRelease;
         private float bufferedUntil = -1f;
         private float canFireAt, releaseAt, aimPoseUntil;
+        private int toggleInputContext;
+        private bool attackToggleOn, lastAttackMode, waitingForToggleRelease;
+
+        private bool ScreamInputHeld => AccessibilitySettings.ToggleAttack
+            ? attackToggleOn && toggleInputContext == GameControls.InputContextRevision
+            : !waitingForFireRelease && GameControls.AttackHeld;
 
         private bool insomniaFireRate;
 
@@ -99,9 +105,10 @@ namespace FamilyPortrait.Combat
         internal int WallBounceBudget => loadout.WallBounces + (RoomAmplifierOn ? 1 : 0);
         public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
-        internal bool IsScreamHeld => CanControl && !ScreamDisabled && !waitingForFireRelease && GameControls.AttackHeld;
+        internal bool IsScreamHeld => CanControl && !ScreamDisabled && ScreamInputHeld;
+        internal bool IsAutoAttackArmed => AccessibilitySettings.ToggleAttack && IsScreamHeld;
         public bool IsAimingWeapon => CanControl && !ScreamDisabled &&
-            (shotPending || !waitingForFireRelease && GameControls.AttackHeld || Time.time < aimPoseUntil);
+            (shotPending || ScreamInputHeld || Time.time < aimPoseUntil);
         public string DebugText
         {
             get
@@ -156,17 +163,59 @@ namespace FamilyPortrait.Combat
             waitingForFireRelease = value && GameControls.AttackHeld;
             if (!value)
                 CancelPendingShot();
+            else
+                ResetAttackToggle();
         }
 
         internal void CancelPendingShot()
         {
-            shotPending = false;
-            aimPoseUntil = 0f;
-            bufferedUntil = -1f;
+            ResetAttackToggle();
+            CancelScreamWindup();
             echoAt = -1f;
             toothAt = -1f;
             toothTarget = null;
+        }
+
+        private void CancelScreamWindup()
+        {
+            shotPending = false;
+            aimPoseUntil = 0f;
+            bufferedUntil = -1f;
             chargeTime = 0f;
+        }
+
+        private void ResetAttackToggle()
+        {
+            attackToggleOn = false;
+            lastAttackMode = AccessibilitySettings.ToggleAttack;
+            toggleInputContext = GameControls.InputContextRevision;
+            waitingForToggleRelease = GameControls.AttackButtonHeld || GameControls.AttackButtonPressed;
+        }
+
+        private bool ReadAttackToggle()
+        {
+            int context = GameControls.InputContextRevision;
+            if (context != toggleInputContext)
+            {
+                toggleInputContext = context;
+                if (attackToggleOn)
+                    CancelScreamWindup();
+                attackToggleOn = false;
+                // A fresh attack edge on the newly selected device still counts.
+                waitingForToggleRelease = GameControls.AttackButtonHeld && !GameControls.AttackButtonPressed;
+            }
+            if (waitingForToggleRelease)
+            {
+                waitingForToggleRelease = GameControls.AttackButtonHeld;
+                return false;
+            }
+            if (!GameControls.AttackButtonPressed)
+                return false;
+
+            attackToggleOn = !attackToggleOn;
+            if (!attackToggleOn)
+                CancelScreamWindup();
+            return attackToggleOn;
         }
 
         public void ConfigureStage(ProjectilePool pool, Camera view)
@@ -231,20 +280,32 @@ namespace FamilyPortrait.Combat
             TickActiveItemEffects();
             TickWhiteNoise(Time.deltaTime);
             TickTinnitus(Time.deltaTime);
-            UpdateAim();
-            if (ScreamDisabled)
-                return;
-            if (projectilePool == null)
-                projectilePool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
-            bool held = GameControls.AttackHeld;
-            if (waitingForFireRelease)
+            bool toggle = AccessibilitySettings.ToggleAttack;
+            if (toggle != lastAttackMode)
             {
-                waitingForFireRelease = held;
+                ResetAttackToggle();
+                CancelScreamWindup();
+                waitingForFireRelease = GameControls.AttackHeld;
+            }
+            if (ScreamDisabled)
+            {
+                ResetAttackToggle();
+                UpdateAim();
                 return;
             }
+            bool pressed = toggle ? ReadAttackToggle() : GameControls.AttackPressed;
+            UpdateAim();
+            if (projectilePool == null)
+                projectilePool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
+            if (!toggle && waitingForFireRelease)
+            {
+                waitingForFireRelease = GameControls.AttackHeld;
+                return;
+            }
+            bool held = ScreamInputHeld;
             chargeTime = HasOverdrive && held
                 ? Mathf.Min(ChargeSeconds, chargeTime + Time.deltaTime) : 0f;
-            if (GameControls.AttackPressed)
+            if (pressed)
                 bufferedUntil = Time.time + .12f;
             if (HasUnsentMessage && !held && !shotPending && Time.time > bufferedUntil)
                 silenceTime = Mathf.Min(SilenceSeconds, silenceTime + Time.deltaTime);
@@ -266,6 +327,8 @@ namespace FamilyPortrait.Combat
 
         private void LateUpdate()
         {
+            if (ScreamDisabled)
+                return;
             ReleaseToothPulse();
             if (echoAt >= 0f && Time.time >= echoAt && Time.deltaTime > 0f)
             {
@@ -282,7 +345,7 @@ namespace FamilyPortrait.Combat
             if (Time.deltaTime <= 0f || !shotPending || Time.time < releaseAt)
                 return;
             shotPending = false;
-            if (!CanControl || projectilePool == null)
+            if (!CanControl || projectilePool == null || AccessibilitySettings.ToggleAttack && !ScreamInputHeld)
                 return;
             aimPoseUntil = Time.time + .12f;
 
@@ -493,7 +556,7 @@ namespace FamilyPortrait.Combat
                         Vector3.Dot(aim, right), Vector3.Dot(aim, forward)), Vector2.zero);
                     aim = right * facing.x + forward * facing.y;
                 }
-                hasAim = directAim || GameControls.AttackHeld ||
+                hasAim = directAim || (AccessibilitySettings.ToggleAttack ? ScreamInputHeld : GameControls.AttackHeld) ||
                     (mode != PadAimMode.Analog && (shotPending || Time.time <= bufferedUntil));
                 return;
             }

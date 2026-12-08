@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
 using UnityEngine;
 using static FamilyPortrait.Combat.AttackEffectMesh;
@@ -26,7 +25,7 @@ namespace FamilyPortrait.Enemies
         private float volleyShift;
         private int secondaryWaves;
 
-        private void Awake() => inkMesh = new AttackEffectMesh(this, "Big Mouth attack marks and pressure", 1800);
+        private void Awake() => inkMesh = new AttackEffectMesh(this, "Big Mouth attack marks and pressure", 1800, hazard: true);
 
         internal void Prepare(BigMouthAttack kind, Vector3 origin, Vector3 forward,
             float distance, float radiusOrAngle, float[] patternAngles, Bounds room, int waves, float shift = 10f)
@@ -60,7 +59,7 @@ namespace FamilyPortrait.Enemies
 
         internal void ShowWarning(float progress, bool locked, Vector3 mouth)
         {
-            float light = AudioPreferences.ReducedFlashes ? .58f : 1f;
+            float light = Mathf.Lerp(.58f, 1f, AccessibilitySettings.FlashIntensity);
             Vector3 socket = ClampLocalHeight(transform.InverseTransformPoint(mouth));
             inkMesh.Begin();
             switch (attack)
@@ -110,8 +109,7 @@ namespace FamilyPortrait.Enemies
         private void WarnBite(float progress)
         {
             float opacity = Mathf.Lerp(.57f, .90f, progress);
-            if (AudioPreferences.ReducedFlashes)
-                opacity *= .68f;
+            opacity *= CombatVisuals.Flash(.68f);
             Vector3 left = ClampGround(new Vector3(-width, 0, range));
             Vector3 right = ClampGround(new Vector3(width, 0, range));
             Vector3 startLeft = Vector3.left * width;
@@ -160,7 +158,7 @@ namespace FamilyPortrait.Enemies
 
         internal void ShowPendingVolley(int volley, float progress)
         {
-            float gain = AudioPreferences.ReducedFlashes ? .61f : .89f;
+            float gain = Mathf.Lerp(.61f, .89f, AccessibilitySettings.FlashIntensity);
             inkMesh.Begin();
             switch (attack)
             {
@@ -183,8 +181,8 @@ namespace FamilyPortrait.Enemies
         internal void ShowRecovery(Vector3 position, Vector3 forward, float elapsed, bool followUp)
         {
             transform.SetPositionAndRotation(position + .065f * Vector3.up, Quaternion.LookRotation(forward));
-            inkMesh.Begin();
-            float alpha = AudioPreferences.ReducedFlashes ? .54f : .77f;
+            inkMesh.Begin(safe: !followUp);
+            float alpha = Mathf.Lerp(.54f, .77f, AccessibilitySettings.FlashIntensity);
             Color chalk = Ink(followUp ? Ember : Chalk, alpha);
             float length = Mathf.Lerp(.85f, .06f, Mathf.Clamp01(elapsed));
             for (int side = -1; side <= 1; side += 2)
@@ -217,9 +215,10 @@ namespace FamilyPortrait.Enemies
             float radius = scale * Mathf.Lerp(1.09f, .48f, progress);
             float sway = .45f + progress * 2.45f;
             Vector3 center = socket + Vector3.forward * .09f;
-            inkMesh.Stamp(center, Vector3.right * radius, ArchUp * (radius * .72f),
-                Ink(color, color.a * .38f), Brush.Dust);
-            for (int band = 0; band < 2; band++)
+            if (CombatVisuals.Density > .25f)
+                inkMesh.Stamp(center, Vector3.right * radius, ArchUp * (radius * .72f),
+                    Ink(color, color.a * .38f), Brush.Dust);
+            for (int band = 0; band < CombatVisuals.Details(2, 1); band++)
             {
                 float r = radius * (1f - .28f * band);
                 float fromAngle = sway * spin + Mathf.PI * band;
@@ -236,7 +235,7 @@ namespace FamilyPortrait.Enemies
         internal void ShowShoutFront(float depth, float age)
         {
             inkMesh.Begin();
-            float light = AudioPreferences.ReducedFlashes ? .49f : 1f;
+            float light = Mathf.Lerp(.49f, 1f, AccessibilitySettings.FlashIntensity);
             float decay = 1f - Mathf.InverseLerp(.86f, 1f, age) * .58f;
             float intensity = light * decay;
             for (int i = 1; i <= ShoutSegments; i++)
@@ -260,7 +259,7 @@ namespace FamilyPortrait.Enemies
                     Vector3.up);
                 inkMesh.Ribbon(topA, topB, .139f, .10f, Ink(Ember, .67f * intensity), Ink(Chalk, .87f * intensity),
                     Vector3.Lerp(Vector3.up, Vector3.forward, .45f), Brush.Ink);
-                if (i % 2 == 0)
+                if (i % 2 == 0 && CombatVisuals.Density > (i % 6) * .13f)
                 {
                     Vector3 along = shoutRays[i];
                     Vector3 flank = Vector3.Cross(Vector3.up, along);
@@ -277,7 +276,7 @@ namespace FamilyPortrait.Enemies
         {
             transform.SetPositionAndRotation(position + .065f * Vector3.up, Quaternion.LookRotation(direction));
             float tail = Mathf.Min(1.08f, travelled);
-            float opacity = (1f - progress * .66f) * (AudioPreferences.ReducedFlashes ? .56f : 1f);
+            float opacity = (1f - progress * .66f) * CombatVisuals.Flash(.56f);
             inkMesh.Begin();
             for (int side = -1; side <= 1; side += 2)
             {

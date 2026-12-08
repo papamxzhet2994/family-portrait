@@ -31,7 +31,7 @@ namespace FamilyPortrait.Environment
         private float timeLeft;
         public Phase CurrentPhase { get; private set; }
 
-        private void Awake() => inkMesh = new AttackEffectMesh(this, "Electrical fault area", 380);
+        private void Awake() => inkMesh = new AttackEffectMesh(this, "Electrical fault area", 380, hazard: true);
         private void OnDisable() => Stop();
         private void OnDestroy() => inkMesh?.Release();
 
@@ -116,7 +116,6 @@ namespace FamilyPortrait.Environment
         {
             bool live = CurrentPhase == Phase.Discharge;
             float t = Mathf.Clamp01(1f - timeLeft / (live ? discharge : warning));
-            bool reduced = AudioPreferences.ReducedFlashes;
             Color edge = Ink(live ? Blue : Amber, live ? .84f - t * .45f : Mathf.Lerp(.55f, .98f, t));
             inkMesh.Begin();
             const int segments = 36;
@@ -134,7 +133,7 @@ namespace FamilyPortrait.Environment
             if (live)
             {
                 // Three stylized arcs converge from the faulty strip towards the marked area.
-                for (int k = 0; k < (reduced ? 2 : 3); k++)
+                for (int k = 0; k < CombatVisuals.Details(3); k++)
                 {
                     Vector3 direction = Bearing(.55f + k * 2.09f);
                     Vector3 side = Vector3.Cross(direction, Vector3.up);
@@ -145,7 +144,7 @@ namespace FamilyPortrait.Environment
                         arc[i] = Bias + direction * radius * along + side * serration * .091f *
                             Mathf.Sin(Mathf.PI * along) + Vector3.up * .39f * Mathf.Sin(Mathf.PI * along);
                     }
-                    Color shine = Ink(Blue, (1f - t) * (reduced ? .52f : .86f));
+                    Color shine = Ink(Blue, (1f - t) * (.86f * CombatVisuals.Flash(.18f)));
                     for (int i = 1; i < arc.Length; i++)
                         inkMesh.Line(arc[i - 1], arc[i], .052f, shine);
                 }

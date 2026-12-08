@@ -29,7 +29,8 @@ namespace FamilyPortrait.Controls
         private static int sampledFrame = -1;
         private static Gamepad activePad, connectedHintPad;
         private static bool usingPad, disconnected, hasFired, attackPressed, attackHeld;
-        private static bool aimEngaged;
+        private static bool aimEngaged, attackButtonHeld, attackButtonPressed;
+        private static int inputContextRevision;
         private static Vector2 moveVector, aimVector;
         private static Gamepad shakingPad;
         private static float vibrationUntil, vibrationLow, vibrationHigh;
@@ -51,6 +52,10 @@ namespace FamilyPortrait.Controls
         public static Vector2 AimVector { get { Sample(); return aimVector; } }
         public static bool AttackHeld { get { Sample(); return attackHeld; } }
         public static bool AttackPressed { get { Sample(); return attackPressed; } }
+        // In toggle mode the dedicated attack binding is a switch; aim inputs never toggle it.
+        internal static bool AttackButtonHeld { get { Sample(); return attackButtonHeld; } }
+        internal static bool AttackButtonPressed { get { Sample(); return attackButtonPressed; } }
+        internal static int InputContextRevision { get { Sample(); return inputContextRevision; } }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetSession()
@@ -66,6 +71,8 @@ namespace FamilyPortrait.Controls
             resolved.Clear();
             sampledFrame = -1;
             activePad = null;
+            inputContextRevision++;
+            attackButtonHeld = attackButtonPressed = false;
             connectedHintPad = Gamepad.current;
             ResetDirectionalAim();
             usingPad = disconnected = hasFired = attackPressed = attackHeld = aimEngaged = false;
@@ -124,12 +131,17 @@ namespace FamilyPortrait.Controls
         private static void OnFocusChanged(bool focused)
         {
             if (!focused)
+            {
+                inputContextRevision++;
                 StopRumble();
+            }
         }
 
         private static void DropPad()
         {
             disconnected |= usingPad;
+            inputContextRevision++;
+            attackButtonHeld = attackButtonPressed = false;
             activePad = null;
             ResetDirectionalAim();
             usingPad = false;
@@ -192,8 +204,9 @@ namespace FamilyPortrait.Controls
                 SwitchToDesktop();
             else if (candidate != null && (candidateRank == 2 || !pointerMotion))
             {
-                if (candidate != activePad)
+                if (candidate != activePad || !usingPad)
                 {
+                    inputContextRevision++;
                     StopRumble();
                     aimEngaged = false;
                     ResetDirectionalAim();
@@ -235,8 +248,10 @@ namespace FamilyPortrait.Controls
                 aimEngaged = false;
             }
             var fire = usingPad ? PadButton(ControlAction.Attack) : DesktopButton(ControlAction.Attack);
-            attackHeld = aimEngaged || fire?.isPressed == true;
-            attackPressed = !hasFired && (attackHeld || faceTap || fire?.wasPressedThisFrame == true);
+            attackButtonHeld = fire?.isPressed == true;
+            attackButtonPressed = fire?.wasPressedThisFrame == true;
+            attackHeld = aimEngaged || attackButtonHeld;
+            attackPressed = !hasFired && (attackHeld || faceTap || attackButtonPressed);
             hasFired = attackHeld;
         }
 
@@ -244,6 +259,7 @@ namespace FamilyPortrait.Controls
         {
             if (usingPad)
             {
+                inputContextRevision++;
                 StopRumble();
                 ResetDirectionalAim();
             }
@@ -345,9 +361,19 @@ namespace FamilyPortrait.Controls
                 StopRumble();
             shakingPad = activePad;
             vibrationUntil = Mathf.Max(vibrationUntil, Time.unscaledTime + seconds);
-            vibrationLow = Mathf.Max(vibrationLow, Mathf.Clamp01(low) * Vibration);
-            vibrationHigh = Mathf.Max(vibrationHigh, Mathf.Clamp01(high) * Vibration);
-            SetMotors(shakingPad, vibrationLow, vibrationHigh);
+            vibrationLow = Mathf.Max(vibrationLow, Mathf.Clamp01(low));
+            vibrationHigh = Mathf.Max(vibrationHigh, Mathf.Clamp01(high));
+            RefreshRumbleIntensity();
+        }
+
+        private static void RefreshRumbleIntensity()
+        {
+            if (shakingPad == null)
+                return;
+            if (Vibration <= 0f || Time.unscaledTime >= vibrationUntil)
+                StopRumble();
+            else
+                SetMotors(shakingPad, vibrationLow * Vibration, vibrationHigh * Vibration);
         }
 
         public static void StopRumble()

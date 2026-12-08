@@ -30,7 +30,8 @@ namespace FamilyPortrait.Tests
         private Keyboard keyboard;
         private Component run, floor, player;
         private string directory, previousRoot, previousSettings;
-        private bool hadSettings;
+        private bool hadSettings, previousAttackMode;
+        private static PropertyInfo ToggleAttack => TypeOf("AccessibilitySettings").GetProperty("ToggleAttack", Members);
         private InputSettings.BackgroundBehavior previousBackground;
         private int firedCount;
         private static Type Controls => TypeOf("Controls.GameControls");
@@ -39,6 +40,8 @@ namespace FamilyPortrait.Tests
         public void SetUp()
         {
             firedCount = 0;
+            previousAttackMode = (bool)ToggleAttack.GetValue(null);
+            ToggleAttack.SetValue(null, false);
             previousRoot = System.Environment.GetEnvironmentVariable(OverrideRoot);
             directory = Path.Combine(Path.GetTempPath(), "fp-input-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -65,6 +68,7 @@ namespace FamilyPortrait.Tests
             AudioListener.pause = false;
             System.Environment.SetEnvironmentVariable(OverrideRoot, previousRoot);
             RestoreSettings();
+            ToggleAttack.SetValue(null, previousAttackMode);
             yield return SceneManager.LoadSceneAsync("MainMenu");
             Directory.Delete(directory, recursive: true);
         }
@@ -196,6 +200,50 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<bool>(run, "Paused"), Is.False, "Keyboard must recover from a disconnected controller.");
             yield return new WaitForSecondsRealtime(.42f);
             Assert.That(firedCount, Is.EqualTo(prior), "A removed trigger must not remain held.");
+        }
+
+        [UnityTest]
+        public IEnumerator ToggleFireUsesTheRemappedButtonAndDisarmsOnPauseAndDisconnect()
+        {
+            ToggleAttack.SetValue(null, true);
+            Assert.That(Rebind("Attack", "Gamepad", pad.rightShoulder, out string error), Is.True, error);
+            yield return OpenChildhood();
+
+            Pad(new GamepadState { rightStick = Vector2.left, rightTrigger = 1f });
+            yield return new WaitForSecondsRealtime(.42f);
+            Assert.That(firedCount, Is.Zero, "Aiming or using the old binding must not toggle fire.");
+            Pad(default);
+            yield return null;
+
+            yield return PadTap(GamepadButton.RightShoulder);
+            yield return Until(() => firedCount >= 2, "Shots must continue after releasing the toggle.");
+            Pad(new GamepadState { rightStick = Vector2.right });
+            int beforeAim = firedCount;
+            yield return Until(() => firedCount > beforeAim, "Aiming must not interrupt toggled fire.");
+
+            yield return PadTap(GamepadButton.RightShoulder);
+            int afterToggleOff = firedCount;
+            yield return new WaitForSecondsRealtime(.42f);
+            Assert.That(firedCount, Is.EqualTo(afterToggleOff), "The next press must stop the attack.");
+
+            yield return PadTap(GamepadButton.RightShoulder);
+            yield return Until(() => firedCount > afterToggleOff, "The attack should start again.");
+            yield return PadTap(GamepadButton.Start);
+            Assert.That(Prop<bool>(run, "Paused"), Is.True);
+            yield return PadTap(GamepadButton.Start);
+            Assert.That(Prop<bool>(run, "Paused"), Is.False);
+            int afterPause = firedCount;
+            yield return new WaitForSecondsRealtime(.42f);
+            Assert.That(firedCount, Is.EqualTo(afterPause), "Unpausing must not restart the attack.");
+
+            yield return PadTap(GamepadButton.RightShoulder);
+            yield return Until(() => firedCount > afterPause, "A fresh button press should arm fire again.");
+            InputSystem.RemoveDevice(pad);
+            yield return Until(() => Prop<bool>(run, "Paused"), "An active pad disconnect should pause.");
+            yield return KeyTap(Key.Escape);
+            int afterDisconnect = firedCount;
+            yield return new WaitForSecondsRealtime(.42f);
+            Assert.That(firedCount, Is.EqualTo(afterDisconnect), "The removed pad must not leave the attack armed.");
         }
 
         [UnityTest]

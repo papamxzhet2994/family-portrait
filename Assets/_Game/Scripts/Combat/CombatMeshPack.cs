@@ -136,7 +136,7 @@ namespace FamilyPortrait.Combat
             if (filter.sharedMesh != mesh)
                 filter.sharedMesh = mesh;
             color.a = alpha * (shape == Shape.Fork ? .84f : shape == Shape.Ring ? .76f : .96f);
-            block.SetColor(InkId, color);
+            block.SetColor(InkId, CombatVisuals.Hazard(color));
             renderer.SetPropertyBlock(block);
             renderer.enabled = true;
             return true;

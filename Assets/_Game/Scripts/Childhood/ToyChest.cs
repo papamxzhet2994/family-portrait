@@ -24,7 +24,7 @@ namespace FamilyPortrait.Childhood
         internal bool Spent => state == State.Spent;
         internal bool MedicineAvailable => state == State.Medicine;
 
-        private void Awake() => inkMesh = new AttackEffectMesh(this, "Wind-up chest warning", 230);
+        private void Awake() => inkMesh = new AttackEffectMesh(this, "Wind-up chest warning", 230, hazard: true);
         private void OnDestroy() => inkMesh?.Release();
 
         internal void Configure(Transform model, bool springLoaded)

@@ -14,6 +14,7 @@ namespace FamilyPortrait.Cinematics
         private IntroDialogueClip current;
         private bool speaking;
         private float originalVolume;
+        private SubtitlePresentation presentation;
 
         private void Awake()
         {
@@ -54,7 +55,10 @@ namespace FamilyPortrait.Cinematics
                 speaking = playVoice;
             }
 
-            bool visible = line != null && !string.IsNullOrEmpty(line.russian);
+            if (Application.isPlaying)
+                (presentation ??= new SubtitlePresentation(panel, caption)).Refresh();
+            bool visible = line != null && !string.IsNullOrEmpty(line.russian) &&
+                (!Application.isPlaying || AccessibilitySettings.SubtitlesEnabled);
             panel.alpha = visible ? 1f : 0f;
             caption.text = visible ? $"{line.speaker}  ·  {line.russian}" : "";
         }

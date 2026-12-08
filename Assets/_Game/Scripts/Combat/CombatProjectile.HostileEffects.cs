@@ -31,7 +31,7 @@ namespace FamilyPortrait.Combat
         private static readonly ShotInk Crt = new(new Color(.115f, .23f, .47f),
             new Color(.37f, .75f, .97f), new Color(.79f, 1f, .96f));
 
-        private ShotInk FlightInk => hostileStyle switch
+        private ShotInk OriginalInk => hostileStyle switch
         {
             HostileShot.Spit => Bile,
             HostileShot.Laughter => Laugh,
@@ -41,10 +41,20 @@ namespace FamilyPortrait.Combat
             _ => EyeGlass
         };
 
+        private ShotInk FlightInk
+        {
+            get
+            {
+                ShotInk original = OriginalInk;
+                return new ShotInk(CombatVisuals.Hazard(original.Shadow), CombatVisuals.Hazard(original.Core),
+                    CombatVisuals.Hazard(original.Edge));
+            }
+        }
+
         private void DrawHostileShot()
         {
             ShotInk ink = FlightInk;
-            float light = reducedFlashes ? .62f : 1f;
+            float light = CombatVisuals.Flash(.65f);
             switch (hostileStyle)
             {
                 case HostileShot.Spit:
@@ -66,6 +76,37 @@ namespace FamilyPortrait.Combat
                     WatcherSplinter(ink, light);
                     break;
             }
+            if (CombatVisuals.DangerEdge > 0f)
+                DrawThreatBrackets(ink);
+        }
+
+        // Two pairs of square brackets, seen from above: enemies cannot be mistaken for
+        // Adam's crescent-shaped impulses solely because the palette is hard to distinguish.
+        private void DrawThreatBrackets(ShotInk ink)
+        {
+            float strength = CombatVisuals.DangerEdge;
+            float radius = Mathf.Max(.12f, size) * 1.24f;
+            float lift = hostileStyle == HostileShot.Shockwave ? .22f : size * .96f;
+            Color edge = Ink(Color.Lerp(ink.Edge, new Color(.98f, .94f, .83f), .46f), .95f * strength);
+            Color shadow = new(.055f, .047f, .043f, .98f * strength);
+            for (int x = -1; x <= 1; x += 2)
+            for (int z = -1; z <= 1; z += 2)
+            {
+                Vector3 corner = new(x * radius, lift, z * radius);
+                Vector3 along = corner - Vector3.right * (x * radius * .46f);
+                Vector3 down = corner - Vector3.forward * (z * radius * .46f);
+                ThreatStroke(along, corner, radius * .24f, shadow);
+                ThreatStroke(corner, down, radius * .24f, shadow);
+                ThreatStroke(along, corner, radius * .12f, edge);
+                ThreatStroke(corner, down, radius * .12f, edge);
+            }
+        }
+
+        private void ThreatStroke(Vector3 from, Vector3 to, float width, Color color)
+        {
+            Vector3 offset = Vector3.Cross(to - from, Vector3.up).normalized * width;
+            HostileTriangle(from - offset, from + offset, to + offset, color, color);
+            HostileTriangle(from - offset, to + offset, to - offset, color, color);
         }
 
         private void WatcherSplinter(ShotInk ink, float light)
@@ -100,7 +141,7 @@ namespace FamilyPortrait.Combat
         {
             // Three solid slivers of a broken CRT image. Unlike the Shard, the silhouette is
             // broad, stepped, and blue; it doesn't need bloom to read in the Game view.
-            int bands = reducedFlashes ? 2 : 3;
+            const int bands = 3;
             float drift = Mathf.Sin(phase * 10f) * .16f;
             for (int i = 0; i < bands; i++)
             {
@@ -111,7 +152,7 @@ namespace FamilyPortrait.Combat
             }
 
             // Loose scan fragments are actually behind the shot, and never extend behind the muzzle.
-            int scraps = reducedFlashes ? 2 : 5;
+            int scraps = CombatVisuals.Details(5);
             for (int i = scraps - 1; i >= 0; i--)
             {
                 float back = size * (1.40f + i * .97f);
@@ -205,7 +246,7 @@ namespace FamilyPortrait.Combat
 
         private void Droplets(ShotInk ink, float light)
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < CombatVisuals.Details(4); i++)
             {
                 float behind = .17f + i * .12f;
                 if (behind > travel)
@@ -219,7 +260,7 @@ namespace FamilyPortrait.Combat
 
         private void Wake(float reach, float width, float weaving, ShotInk ink, float light, float height = 0f)
         {
-            float length = Mathf.Min(reach, travel);
+            float length = Mathf.Min(reach * CombatVisuals.Density, travel);
             if (length <= .04f)
                 return;
             const int sections = 6;
@@ -255,7 +296,9 @@ namespace FamilyPortrait.Combat
         {
             ShotInk ink = FlightInk;
             float t = phase / ImpactTime;
-            float fade = (1f - t) * (reducedFlashes ? .56f : 1f);
+            float fade = (1f - t) * CombatVisuals.Flash(.32f) * Mathf.Lerp(.36f, 1f, CombatVisuals.Density);
+            if (!admitImpactFlash && drawnFlash < .999f)
+                fade *= .55f;
             float radius = size * Mathf.Lerp(.75f, 2.22f, 1f - (1f - t) * (1f - t));
             if (hostileStyle is HostileShot.Broadcast or HostileShot.Shard)
             {
@@ -266,7 +309,7 @@ namespace FamilyPortrait.Combat
             bool low = hitBody && hostileStyle == HostileShot.Shockwave;
             if (hostileStyle == HostileShot.Spit)
             {
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < CombatVisuals.Details(8); i++)
                 {
                     float a = i * Mathf.PI * .25f;
                     Vector3 left = new(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius * .70f, .018f);
@@ -279,7 +322,7 @@ namespace FamilyPortrait.Combat
                 .36f * size, floor: low);
             Band(radius * .76f, curl, .096f, -.79f, 4.14f, 11, Ink(ink.Edge, .79f * fade),
                 .21f * size, floor: low);
-            int flecks = reducedFlashes ? 5 : 10;
+            int flecks = CombatVisuals.Details(10);
             for (int i = 0; i < flecks; i++)
             {
                 float a = i * 2.39996f + .52f;
@@ -295,7 +338,7 @@ namespace FamilyPortrait.Combat
 
         private void DrawSplitImpact(ShotInk ink, float t, float fade, float radius)
         {
-            int pieces = reducedFlashes ? 4 : 9;
+            int pieces = CombatVisuals.Details(9, 1);
             bool raster = hostileStyle == HostileShot.Broadcast;
             for (int i = 0; i < pieces; i++)
             {

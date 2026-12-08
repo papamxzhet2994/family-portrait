@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using UnityEngine;
 
 namespace FamilyPortrait.Environment
@@ -50,7 +49,12 @@ namespace FamilyPortrait.Environment
         private void LateUpdate()
         {
             if (Time.deltaTime <= 0f)
+            {
+                // A comfort change in the pause menu should take effect even with the simulation frozen.
+                if (fixedRoom.HasValue && shakeLeft > 0f)
+                    transform.position = roomPosition + ShakeOffset();
                 return;
+            }
 
             if (fixedRoom.HasValue)
             {
@@ -102,8 +106,6 @@ namespace FamilyPortrait.Environment
 
         public void Shake(float strength)
         {
-            if (AudioPreferences.ReducedFlashes)
-                strength *= .22f;
             shake = Mathf.Clamp(Mathf.Max(shake, strength), 0f, maxShake);
             shakeLeft = shakeSeconds;
         }
@@ -113,7 +115,7 @@ namespace FamilyPortrait.Environment
             if (shakeLeft <= 0f)
                 return Vector3.zero;
             shakeLeft = Mathf.Max(0f, shakeLeft - Time.deltaTime);
-            float strength = shake * (shakeLeft / shakeSeconds);
+            float strength = shake * (shakeLeft / shakeSeconds) * AccessibilitySettings.CameraShake;
             float t = Time.time * 65f;
             return orientation * new Vector3(Mathf.Sin(t), Mathf.Sin(t * 1.31f + 1.2f), 0f) * strength;
         }

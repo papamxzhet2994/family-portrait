@@ -38,8 +38,8 @@ namespace FamilyPortrait.UI
         private readonly Text[] actionText = new Text[Rows];
         private readonly Text[] bindingText = new Text[Rows];
         private readonly List<(ControlAction action, string label)> available = new();
-        private readonly Slider[] tuning = new Slider[4];
-        private readonly Text[] values = new Text[4];
+        private readonly Slider[] tuning = new Slider[3];
+        private readonly Text[] values = new Text[3];
         private Button previous, next, reset, close, cancelCapture, aimModeButton;
         private RectTransform card;
         private Text status, pageLabel, resetCaption, captureTitle, captureMessage, aimModeCaption;
@@ -355,10 +355,10 @@ namespace FamilyPortrait.UI
             {
                 confirmReset = true;
                 resetCaption.text = "Подтвердить сброс";
-                status.text = "Сбросит назначения, мёртвые зоны, отклик стика и вибрацию";
+                status.text = "Сбросит назначения, мёртвые зоны и отклик стика";
                 return;
             }
-            GameControls.ResetDefaults();
+            GameControls.ResetBindingsDefaults();
             ClearReset();
             Render();
             status.text = "Заводские назначения восстановлены";
@@ -463,20 +463,19 @@ namespace FamilyPortrait.UI
         private void ReadTuning()
         {
             ClearReset();
-            GameControls.SetTuning(tuning[0].value, tuning[1].value, tuning[2].value, tuning[3].value);
+            GameControls.SetTuning(tuning[0].value, tuning[1].value, tuning[2].value, GameControls.Vibration);
             SyncTuning();
         }
 
         private void SyncTuning()
         {
             float[] saved = { GameControls.MoveDeadzone, GameControls.AimDeadzone,
-                GameControls.AimSensitivity, GameControls.Vibration };
+                GameControls.AimSensitivity };
             for (int i = 0; i < tuning.Length; i++)
                 tuning[i].SetValueWithoutNotify(saved[i]);
             values[0].text = $"{saved[0]:P0}";
             values[1].text = $"{saved[1]:P0}";
             values[2].text = $"{saved[2]:0.00}×";
-            values[3].text = saved[3] <= .001f ? "ВЫКЛ" : $"{saved[3]:P0}";
         }
 
         private void Build(RectTransform root)
@@ -495,7 +494,7 @@ namespace FamilyPortrait.UI
             Place(Label(screen, "Управление", 37, Ink, TextAnchor.MiddleLeft).rectTransform, 24, 10, 772, 50);
             var rules = Tint("Section rule", screen, Accent);
             Place(rules.rectTransform, 24, 67, 772, 2);
-            string[] headings = { "Клавиатура и мышь", "Геймпад", "Прицел и вибрация" };
+            string[] headings = { "Клавиатура и мышь", "Геймпад", "Прицел" };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
@@ -516,22 +515,23 @@ namespace FamilyPortrait.UI
                 bindingText[i] = Label(handle, "", 19, Accent, TextAnchor.MiddleRight);
                 Place(bindingText[i].rectTransform, 500, 1, 255, 39);
             }
-            RectTransform adjustment = Rect("Stick and rumble settings", screen);
+            RectTransform adjustment = Rect("Stick settings", screen);
             Fill(adjustment);
             tuningPage = adjustment.gameObject;
             Place(Label(adjustment, "Режим атаки", 21, Ink, TextAnchor.MiddleLeft).rectTransform, 24, 145, 370, 38);
             aimModeButton = ButtonAt(adjustment, "", 399, 143, 397, 40, CycleAimMode);
-            aimModeCaption = aimModeButton.GetComponentInChildren<Text>();
-            string[] names = { "Мёртвая зона движения", "Мёртвая зона прицела", "Чувствительность прицела", "Сила вибрации" };
+            aimModeCaption = Label(aimModeButton.transform, "", 19, Ink, TextAnchor.MiddleCenter);
+            Fill(aimModeCaption.rectTransform);
+            string[] names = { "Мёртвая зона движения", "Мёртвая зона прицела", "Чувствительность прицела" };
             string[] detail = { "Убирает дрейф левого стика", "Убирает дрейф и случайные выстрелы",
-                "Скорость доводки направления на правом стике", "Урон, сильные атаки и события боя" };
+                "Скорость доводки направления на правом стике" };
             for (int i = 0; i < tuning.Length; i++)
             {
                 float y = 194 + i * 54;
                 Place(Label(adjustment, names[i], 20, Ink, TextAnchor.MiddleLeft).rectTransform, 24, y, 370, 26);
                 Place(Label(adjustment, detail[i], 15, Faded, TextAnchor.MiddleLeft).rectTransform, 24, y + 26, 370, 23);
-                tuning[i] = MakeSlider(adjustment, names[i], 400, y + 2, i < 2 ? .05f : i == 2 ? .35f : 0f,
-                    i < 2 ? .55f : i == 2 ? 2.5f : 1f);
+                tuning[i] = MakeSlider(adjustment, names[i], 400, y + 2, i < 2 ? .05f : .35f,
+                    i < 2 ? .55f : 2.5f);
                 values[i] = Label(adjustment, "", 20, Accent, TextAnchor.MiddleRight);
                 Place(values[i].rectTransform, 702, y, 94, 32);
             }
@@ -543,7 +543,7 @@ namespace FamilyPortrait.UI
             pageLabel = Label(screen, "", 16, Faded, TextAnchor.MiddleLeft);
             Place(pageLabel.rectTransform, 144, 486, 220, 40);
             reset = ButtonAt(screen, "Сбросить", 404, 486, 198, 40, Reset);
-            resetCaption = reset.GetComponentInChildren<Text>();
+            resetCaption = reset.GetComponentInChildren<Text>(true);
             close = ButtonAt(screen, "Назад", 614, 486, 182, 40, Close);
 
             var capture = Rect("Input capture", card);

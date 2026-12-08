@@ -1,6 +1,6 @@
+using FamilyPortrait.Combat;
 using System;
 using System.Collections.Generic;
-using FamilyPortrait.Audio;
 using UnityEngine;
 
 namespace FamilyPortrait.Enemies
@@ -37,6 +37,7 @@ namespace FamilyPortrait.Enemies
         private bool hasClip;
         private float hitLeft, bodyRoll, bodyPitch, stride, moveReference;
         private AnimationState locomotionClip;
+        private float hitColorLeft, nextHitFlash;
 
         public EnemyPresentation(Transform root, Transform visual, Animator animator, Animation legacy,
             float yaw, Stage02Enemy.Archetype kind)
@@ -128,7 +129,11 @@ namespace FamilyPortrait.Enemies
         internal void Impact()
         {
             hitLeft = HitDuration;
-            SetHitColor(1f);
+            if (CombatVisuals.TryFlash(Time.time, ref nextHitFlash))
+            {
+                hitColorLeft = HitDuration;
+                SetHitColor(1f);
+            }
         }
 
         internal void Pose(Stage02Enemy.State state, float age, float attackTime, float dt,
@@ -185,7 +190,11 @@ namespace FamilyPortrait.Enemies
             if (hitLeft > 0f && dt > 0f)
             {
                 hitLeft = Mathf.Max(0f, hitLeft - dt);
-                SetHitColor(hitLeft / HitDuration);
+                if (hitColorLeft > 0f)
+                {
+                    hitColorLeft = Mathf.Max(0f, hitColorLeft - dt);
+                    SetHitColor(hitColorLeft / HitDuration);
+                }
             }
             if (state != Stage02Enemy.State.Death)
             {
@@ -200,7 +209,7 @@ namespace FamilyPortrait.Enemies
 
         private void SetHitColor(float strength)
         {
-            float blend = strength * (AudioPreferences.ReducedFlashes ? .10f : .52f);
+            float blend = strength * (.52f * AccessibilitySettings.FlashIntensity);
             foreach (Surface surface in surfaces)
             {
                 surface.Renderer.GetPropertyBlock(block, surface.Slot);

@@ -166,7 +166,7 @@ namespace FamilyPortrait.UI
             Show(page, selected, true);
         }
 
-        private void StyleSettingsPages(Font font, Button back, Button controls)
+        private void StyleSettingsPages(Font font, Button back, Button controls, Button accessibility)
         {
             foreach (GameObject page in new[] { settingsPanel, creditsPanel })
             {
@@ -183,7 +183,7 @@ namespace FamilyPortrait.UI
                 PlaceCover(creditsEntry, panel, 148, -238, 102, 43);
                 PlaceCover(back, panel, 259, -238, 111, 43);
 
-                Selectable lastSetting = (Selectable)reducedFlashes ?? fullScreen;
+                Selectable lastSetting = (Selectable)accessibility ?? fullScreen;
                 MenuPaper.Link(controls, lastSetting, right: creditsEntry);
                 MenuPaper.Link(creditsEntry, lastSetting, left: controls, right: back);
                 MenuPaper.Link(back, lastSetting, left: creditsEntry);

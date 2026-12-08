@@ -71,12 +71,6 @@ namespace FamilyPortrait.UI
             effects.SetValueWithoutNotify(settings.Effects);
             fullScreen.SetIsOnWithoutNotify(settings.FullScreen);
             SetFullScreenText(settings.FullScreen);
-            if (reducedFlashes != null)
-            {
-                bool enabled = Audio.AudioPreferences.ReducedFlashes;
-                reducedFlashes.SetIsOnWithoutNotify(enabled);
-                reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
-            }
             Font heading = home.transform.Find("Title line 1")?.GetComponent<Text>()?.font;
             Sprite paper = MenuPaper.FindSheet(creditsPanel)?.sprite ?? MenuPaper.FindSheet(home)?.sprite;
             archive = ProfileAlbumView.Create(transform, heading, paper, ShowHistory, Back,
@@ -91,7 +85,7 @@ namespace FamilyPortrait.UI
                 if (page != null && transition != null && transition.transform.parent == transform)
                     page.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
             Button back = FindSettingsBack();
-            Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen, reducedFlashes);
+            Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen);
             if (opener != null)
             {
                 var controlPanel = ControlSettingsPanel.Install(settingsPanel.transform, opener);
@@ -101,7 +95,9 @@ namespace FamilyPortrait.UI
                     controlPanel?.Open();
                 });
             }
-            StyleSettingsPages(heading, back, opener);
+            Button accessibility = AccessibilitySettingsPanel.Install(settingsPanel.transform, fullScreen, opener,
+                reducedFlashes, back, () => navigationSound?.Play(), heading, paper);
+            StyleSettingsPages(heading, back, opener, accessibility);
             MakeNavigationHint();
             UiNavigation.Prepare();
             Selectable startingSelection = PrepareContinueButton();
@@ -125,7 +121,7 @@ namespace FamilyPortrait.UI
             {
                 string hint = UiNavigation.Hint(currentPanel != home);
                 if (navigationHint.text != hint) navigationHint.text = hint;
-                navigationHint.enabled = !ControlSettingsPanel.IsOpen;
+                navigationHint.enabled = !ControlSettingsPanel.IsOpen && !AccessibilitySettingsPanel.IsOpen;
             }
             if (ControlSettingsPanel.IsCapturing)
                 return;
@@ -134,7 +130,9 @@ namespace FamilyPortrait.UI
                 Back();
                 return;
             }
-            if (ControlSettingsPanel.IsOpen || currentPanel == archive?.Panel && archive.DetailOpen)
+            if (AccessibilitySettingsPanel.IsOpen)
+                AccessibilitySettingsPanel.Tick();
+            else if (ControlSettingsPanel.IsOpen || currentPanel == archive?.Panel && archive.DetailOpen)
                 UiNavigation.Tick(null);
             else if (currentPanel != null && currentPanel == challenges?.Panel)
             {
@@ -255,7 +253,7 @@ namespace FamilyPortrait.UI
 
         public void Back()
         {
-            if (ControlSettingsPanel.IsCapturing || ControlSettingsPanel.TryClose())
+            if (AccessibilitySettingsPanel.TryClose() || ControlSettingsPanel.IsCapturing || ControlSettingsPanel.TryClose())
                 return;
             if (archive != null && currentPanel == archive.Panel && archive.CloseDetail())
                 return;
@@ -294,7 +292,8 @@ namespace FamilyPortrait.UI
         public void ReducedFlashesChanged(bool enabled)
         {
             settings.SetReducedFlashes(enabled);
-            reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
+            if (reducedFlashesText != null)
+                reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
         }
 
         public void Quit()

@@ -22,7 +22,7 @@ namespace FamilyPortrait.Childhood
         };
         private static readonly float[] Slants = { -4.5f, 3f, 3.8f, -4f, -2f };
         private readonly Text[] notes = new Text[5];
-        private bool populated, silent, noCoins;
+        private bool populated, silent, noCoins, attackToggle;
         private int revision;
         private Gamepad pad;
 
@@ -87,9 +87,11 @@ namespace FamilyPortrait.Childhood
         {
             Gamepad active = GameControls.FloorHintPad;
             int current = GameControls.BindingRevision;
-            if (!force && revision == current && pad == active)
+            bool toggle = AccessibilitySettings.ToggleAttack;
+            if (!force && revision == current && pad == active && attackToggle == toggle)
                 return;
             revision = current;
+            attackToggle = toggle;
             pad = active;
             var labels = BedroomChalkBindings.Read(active, silent, noCoins);
             notes[0].text = labels.Move;

@@ -45,6 +45,7 @@ namespace FamilyPortrait.Enemies
         private readonly BigMouthAttackChoice choice = new();
         private readonly RaycastHit[] hits = new RaycastHit[24];
         private MaterialPropertyBlock flash;
+        private float nextHitFlash;
         private Renderer[] surfaces;
         private CharacterController body;
         private Health target;
@@ -604,14 +605,11 @@ namespace FamilyPortrait.Enemies
 
         private void Hit(DamageHit _)
         {
-            flashUntil = Time.time + .085f;
-            if (!flashing)
+            if (CombatVisuals.TryFlash(Time.time, ref nextHitFlash))
             {
+                flashUntil = Time.time + .085f;
                 flashing = true;
-                Color ink = AudioPreferences.ReducedFlashes ? new(.88f, .67f, .66f) : new(1f, .77f, .68f);
-                flash.SetColor(BaseColor, ink);
-                foreach (Renderer surface in surfaces)
-                    surface.SetPropertyBlock(flash);
+                PaintFlash();
             }
 
             if (!Health.IsDead && Time.time >= nextHurtSound)
@@ -623,10 +621,26 @@ namespace FamilyPortrait.Enemies
             }
         }
 
+        private void PaintFlash()
+        {
+            foreach (Renderer surface in surfaces)
+            {
+                Material material = surface.sharedMaterial;
+                Color baseline = material != null && material.HasProperty(BaseColor) ? material.GetColor(BaseColor) : Color.white;
+                flash.SetColor(BaseColor, Color.Lerp(baseline, new Color(1f, .77f, .68f), AccessibilitySettings.FlashIntensity));
+                surface.SetPropertyBlock(flash);
+            }
+        }
+
         private void UpdateFlash()
         {
-            if (!flashing || Time.time < flashUntil)
+            if (!flashing)
                 return;
+            if (Time.time < flashUntil && AccessibilitySettings.FlashIntensity > 0f)
+            {
+                PaintFlash();
+                return;
+            }
             foreach (Renderer surface in surfaces)
                 surface.SetPropertyBlock(null);
             flashing = false;

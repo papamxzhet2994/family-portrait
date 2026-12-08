@@ -195,9 +195,10 @@ namespace FamilyPortrait.Tests
         [UnityTest]
         public IEnumerator AttackEffectPoolKeepsOtherOwnersAndRespectsReducedEffects()
         {
-            const string reducedKey = "FamilyPortrait.ReducedFlashes";
-            bool hadSetting = PlayerPrefs.HasKey(reducedKey);
-            int priorSetting = PlayerPrefs.GetInt(reducedKey);
+            var flash = GameType("AccessibilitySettings").GetProperty("FlashIntensity");
+            var density = GameType("AccessibilitySettings").GetProperty("EffectsIntensity");
+            float priorFlash = (float)flash.GetValue(null);
+            float priorDensity = (float)density.GetValue(null);
             var area = new GameObject("Attack effects test");
             fixtures.Add(area);
             var pool = area.AddComponent(GameType("Combat.ProjectilePool"));
@@ -212,13 +213,15 @@ namespace FamilyPortrait.Tests
             second.transform.SetParent(area.transform, false);
             try
             {
-                PlayerPrefs.SetInt(reducedKey, 0);
+                flash.SetValue(null, 1f);
+                density.SetValue(null, 1f);
                 play.Invoke(effects, new object[] { slam, first, Vector3.zero, Vector3.forward, 1f });
                 yield return WaitFor(() => renderer.enabled, "First impact mesh");
                 int fullVertices = mesh.vertexCount;
                 float fullInk = mesh.colors.Max(color => color.a);
 
-                PlayerPrefs.SetInt(reducedKey, 1);
+                flash.SetValue(null, 0f);
+                density.SetValue(null, 0f);
                 play.Invoke(effects, new object[] { slam, second, Vector3.right * 5f, Vector3.forward, 1f });
                 Call(pool, "ClearHostile", first);
                 yield return WaitFor(() => renderer.enabled, "Other source survives the clear");
@@ -231,10 +234,58 @@ namespace FamilyPortrait.Tests
             }
             finally
             {
-                if (hadSetting)
-                    PlayerPrefs.SetInt(reducedKey, priorSetting);
-                else
-                    PlayerPrefs.DeleteKey(reducedKey);
+                flash.SetValue(null, priorFlash);
+                density.SetValue(null, priorDensity);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LiveHostileCueKeepsCoreAndCanGainAContrastOutlineWhilePaused()
+        {
+            Type settings = GameType("AccessibilitySettings");
+            var contrast = settings.GetProperty("ProjectileContrast");
+            var density = settings.GetProperty("EffectsIntensity");
+            var flash = settings.GetProperty("FlashIntensity");
+            var palette = settings.GetProperty("ColorMode");
+            object priorPalette = palette.GetValue(null);
+            float priorDensity = (float)density.GetValue(null), priorFlash = (float)flash.GetValue(null),
+                priorContrast = (float)contrast.GetValue(null), priorTimeScale = Time.timeScale;
+            var area = new GameObject("Minimum effects projectile");
+            fixtures.Add(area);
+            area.transform.position = new Vector3(550f, 0f, 550f);
+            var pool = area.AddComponent(GameType("Combat.ProjectilePool"));
+            try
+            {
+                Time.timeScale = 0f;
+                density.SetValue(null, 0f);
+                flash.SetValue(null, 0f);
+                contrast.SetValue(null, 0f);
+                palette.SetValue(null, Enum.Parse(palette.PropertyType, "Standard"));
+                var style = Enum.Parse(GameType("Combat.HostileShot"), "Broadcast");
+                Call(pool, "SpawnEnemy", area.transform.position, Vector3.forward, area, 2f, 6f, 9f, 2f, style, .18f, 0f);
+                var shot = area.GetComponentsInChildren(GameType("Combat.CombatProjectile")).Single();
+                var mesh = shot.GetComponent<MeshFilter>().sharedMesh;
+                int bareVertices = mesh.vertexCount;
+                Assert.That(bareVertices, Is.Positive, "A loaded shot remains visible with decoration and flashes off.");
+                Assert.That(mesh.colors.Max(c => c.a), Is.GreaterThan(.5f));
+                var before = shot.transform.position;
+
+                contrast.SetValue(null, 1f);
+                palette.SetValue(null, Enum.Parse(palette.PropertyType, "Tritanopia"));
+                yield return null;
+                yield return null;
+                Assert.That(mesh.vertexCount, Is.GreaterThan(bareVertices));
+                Assert.That(shot.transform.position, Is.EqualTo(before), "Only presentation may change while paused.");
+                Assert.That(Field<float>(shot, "power"), Is.EqualTo(2f));
+                Assert.That(Field<float>(shot, "size"), Is.EqualTo(.18f));
+            }
+            finally
+            {
+                Time.timeScale = priorTimeScale;
+                density.SetValue(null, priorDensity);
+                flash.SetValue(null, priorFlash);
+                contrast.SetValue(null, priorContrast);
+                palette.SetValue(null, priorPalette);
             }
         }
 

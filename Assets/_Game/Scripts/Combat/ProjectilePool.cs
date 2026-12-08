@@ -297,6 +297,9 @@ namespace FamilyPortrait.Combat
             Effects?.Clear(owner);
         }
 
+        private float nextImpactFlash;
+        internal bool AdmitImpactFlash() => CombatVisuals.TryFlash(Time.time, ref nextImpactFlash);
+
         public void PlayPickupSurge(Vector3 position)
         {
             var slot = Rent();

@@ -14,9 +14,12 @@ namespace FamilyPortrait.Combat
         private readonly List<int> indices;
         private readonly Mesh mesh;
         private readonly MeshRenderer surface;
+        private readonly bool hazard;
+        private bool safe;
 
-        internal AttackEffectMesh(Component owner, string name, int capacity = 512)
+        internal AttackEffectMesh(Component owner, string name, int capacity = 512, bool hazard = false)
         {
+            this.hazard = hazard;
             vertices = new List<Vector3>(capacity);
             colors = new List<Color>(capacity);
             coordinates = new List<Vector4>(capacity);
@@ -31,8 +34,9 @@ namespace FamilyPortrait.Combat
             Hide();
         }
 
-        internal void Begin()
+        internal void Begin(bool safe = false)
         {
+            this.safe = safe;
             vertices.Clear();
             colors.Clear();
             coordinates.Clear();
@@ -69,6 +73,14 @@ namespace FamilyPortrait.Combat
             across.Normalize();
             Vector3 a = across * (startWidth * .5f);
             Vector3 b = across * (endWidth * .5f);
+            // A stable dark backing makes the contour readable on pale boards without a bloom flash.
+            float edge = hazard ? CombatVisuals.DangerEdge : 0f;
+            if (edge > 0f && (brush is Brush.Flat or Brush.Ink) && Mathf.Max(near.a, far.a) > .22f)
+            {
+                float width = 1f + .72f * edge;
+                Color shadow = new(.055f, .043f, .035f, Mathf.Max(near.a, far.a) * edge);
+                Quad(start - a * width, start + a * width, end + b * width, end - b * width, shadow, shadow);
+            }
             Quad(start - a, start + a, end + b, end - b, near, far, brush, bend);
         }
 
@@ -79,6 +91,12 @@ namespace FamilyPortrait.Combat
         internal void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color near, Color far,
             Brush brush = Brush.Flat, float bend = 0f)
         {
+            if (brush == Brush.Refraction)
+            {
+                bend *= CombatVisuals.Flash(.15f) * CombatVisuals.Density;
+                if (bend <= .001f)
+                    return;
+            }
             int index = vertices.Count;
             Vertex(a, near, 0f, 0f, brush, bend);
             Vertex(b, near, 1f, 0f, brush, bend);
@@ -106,7 +124,7 @@ namespace FamilyPortrait.Combat
         private void Vertex(Vector3 position, Color color, float u, float v, Brush brush, float bend)
         {
             vertices.Add(position);
-            colors.Add(color);
+            colors.Add(!hazard ? color : safe ? CombatVisuals.Safe(color) : CombatVisuals.Hazard(color));
             coordinates.Add(new Vector4(u, v, (float)brush, bend));
         }
 

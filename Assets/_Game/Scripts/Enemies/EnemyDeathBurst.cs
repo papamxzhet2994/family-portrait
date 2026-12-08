@@ -1,4 +1,4 @@
-using FamilyPortrait.Audio;
+using FamilyPortrait.Combat;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -16,7 +16,9 @@ namespace FamilyPortrait.Enemies
             if (material == null)
                 return;
 
-            bool reduced = AudioPreferences.ReducedFlashes;
+            int drops = CombatVisuals.Details(29);
+            if (drops == 0)
+                return;
             GameObject burst = new("Enemy death burst");
             burst.transform.SetParent(defeated.parent, true);
             burst.transform.position = center;
@@ -48,7 +50,7 @@ namespace FamilyPortrait.Enemies
             };
             var emission = particles.emission;
             emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)(reduced ? 12 : 29)) });
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)drops) });
             var shape = particles.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 62f;
@@ -62,6 +64,8 @@ namespace FamilyPortrait.Enemies
             renderer.receiveShadows = false;
             particles.Play();
 
+            if (CombatVisuals.Density < .4f)
+                return;
             GameObject stain = new("Bloodstain", typeof(MeshFilter), typeof(MeshRenderer));
             stain.transform.SetParent(defeated.parent, true);
             stain.transform.SetPositionAndRotation(defeated.position + direction * .27f + Vector3.up * .068f,

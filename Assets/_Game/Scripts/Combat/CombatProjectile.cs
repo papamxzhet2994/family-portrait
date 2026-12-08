@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using FamilyPortrait.Audio;
 using FamilyPortrait.Childhood;
 using FamilyPortrait.Enemies;
 using UnityEngine;
@@ -32,7 +31,10 @@ namespace FamilyPortrait.Combat
         private Motion motion;
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
-        private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, toothProc, hitBody, reducedFlashes;
+        private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, toothProc, hitBody, admitImpactFlash;
+        private bool ReducedFlashes => AccessibilitySettings.FlashIntensity < .65f;
+        private float drawnFlash, drawnDensity, drawnContrast;
+        private AccessibilityColorMode drawnPalette;
         private HostileShot hostileStyle;
         private float arcHeight, shotHeight, muzzleLift;
 
@@ -89,7 +91,6 @@ namespace FamilyPortrait.Combat
             curveLegStart = 0f;
             motion = Motion.Flight;
             hitBody = false;
-            reducedFlashes = AudioPreferences.ReducedFlashes;
             transform.SetPositionAndRotation(hostile ? castPosition : origin, Quaternion.LookRotation(forward, Vector3.up));
             gameObject.SetActive(true);
 
@@ -138,10 +139,9 @@ namespace FamilyPortrait.Combat
             overloaded = true;
             motion = Motion.Surge;
             phase = 0f;
-            reducedFlashes = AudioPreferences.ReducedFlashes;
             transform.SetPositionAndRotation(at, Quaternion.identity);
             surgeGlow = glow;
-            glowPeak = peak * (reducedFlashes ? .2f : 1f);
+            glowPeak = peak;
             if (surgeGlow != null)
             {
                 surgeGlow.transform.position = at + Vector3.up * 1.12f;
@@ -156,7 +156,12 @@ namespace FamilyPortrait.Combat
         {
             float dt = Time.deltaTime;
             if (dt <= 0f)
+            {
+                if (drawnFlash != AccessibilitySettings.FlashIntensity || drawnDensity != CombatVisuals.Density ||
+                    drawnContrast != CombatVisuals.Contrast || drawnPalette != AccessibilitySettings.ColorMode)
+                    Draw();
                 return;
+            }
             if (IsHostileFlight)
                 dt *= pool != null ? pool.ActiveItemHostileClock : 1f;
             phase += dt;
@@ -334,6 +339,7 @@ namespace FamilyPortrait.Combat
         private void Impact(Health target, Vector3 normal, float radius)
         {
             motion = Motion.Impact;
+            admitImpactFlash = pool == null || pool.AdmitImpactFlash();
             hitBody = target != null;
             phase = 0f;
             if (!hitBody)
@@ -375,6 +381,10 @@ namespace FamilyPortrait.Combat
 
         private void Draw()
         {
+            drawnFlash = AccessibilitySettings.FlashIntensity;
+            drawnDensity = CombatVisuals.Density;
+            drawnContrast = CombatVisuals.Contrast;
+            drawnPalette = AccessibilitySettings.ColorMode;
             vertices.Clear();
             colors.Clear();
             refraction.Clear();
@@ -412,12 +422,13 @@ namespace FamilyPortrait.Combat
             float spread = Mathf.Clamp01(travel / 2.4f);
             float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.67f, 1f, travel / range));
             float width = size * Mathf.Lerp(.92f, 2.34f, spread);
-            float visible = fade * (reducedFlashes ? .58f : .9f);
+            float visible = fade * .90f * CombatVisuals.Flash(.56f);
             // A broad, soft double crescent rather than another standard flash.
             Band(width, .43f, .05f, -2.63f, 3.19f, 20,
                 new Color(.56f, .65f, .81f, visible), width * .19f);
-            Band(width * .86f, .43f, -.28f, -2.68f, 3.21f, 18,
-                new Color(.43f, .50f, .68f, visible * .62f), width * .13f);
+            if (CombatVisuals.Density > .25f)
+                Band(width * .86f, .43f, -.28f, -2.68f, 3.21f, 18,
+                    new Color(.43f, .50f, .68f, visible * .62f), width * .13f);
         }
 
         private void DrawWave()
@@ -425,20 +436,23 @@ namespace FamilyPortrait.Combat
             float spread = Mathf.Clamp01(travel / 2.8f);
             float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.72f, 1f, travel / range));
             float radius = size * Mathf.Lerp(.92f, 2.42f, spread);
-            float intensity = fade * (reducedFlashes ? .58f : 1f);
+            float intensity = fade * CombatVisuals.Flash(.48f);
             float pressure = (overloaded ? .72f : .52f) * (distorted ? 1.19f : 1f) *
-                (reducedFlashes ? .4f : 1f);
+                CombatVisuals.Flash(.32f) * CombatVisuals.Density;
             // The broad transparent fold bends the room; thin broken edges define the volume.
-            AirFold(radius * 1.29f, .16f, -2.80f, 3.36f, 22, pressure, intensity);
-            AirFold(radius * .84f, -.34f, -1.35f, 4.12f, 14, pressure * .57f, intensity * .70f);
+            if (pressure > 0f)
+                AirFold(radius * 1.29f, .16f, -2.80f, 3.36f, 22, pressure, intensity);
+            if (pressure > .22f)
+                AirFold(radius * .84f, -.34f, -1.35f, 4.12f, 14, pressure * .57f, intensity * .70f);
             Band(radius * 1.16f, .69f, .18f, -.63f, 2.64f, 15,
                 new Color(.90f, .89f, .82f, intensity * .81f), Mathf.Max(.023f, radius * .077f));
-            Band(radius * 1.11f, .69f, .105f, 2.82f, 4.51f, 10,
-                new Color(.28f, .29f, .27f, intensity * .48f), Mathf.Max(.021f, radius * .10f));
-            if (!reducedFlashes)
+            if (CombatVisuals.Density > .25f)
+                Band(radius * 1.11f, .69f, .105f, 2.82f, 4.51f, 10,
+                    new Color(.28f, .29f, .27f, intensity * .48f), Mathf.Max(.021f, radius * .10f));
+            if (!ReducedFlashes && CombatVisuals.Density > .55f)
                 Band(radius * .75f, .58f, -.23f, -.65f, 2.58f, 8,
                     new Color(.77f, .77f, .70f, intensity * .38f), Mathf.Max(.018f, radius * .059f));
-            if (!overloaded)
+            if (!overloaded || CombatVisuals.Density <= .2f)
                 return;
 
             Band(radius * 1.16f, .60f, .135f, -.96f, 1.46f, 8,
@@ -446,7 +460,7 @@ namespace FamilyPortrait.Combat
             Band(radius * 1.15f, .56f, -.04f, 1.59f, 4.09f, 8,
                 new Color(.93f, .26f, .12f, .85f * intensity), .068f);
 
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < CombatVisuals.Details(7); i++)
             {
                 float angle = i * 2.39996f + phase * .8f;
                 float width = radius * (.86f + .15f * Mathf.Sin(i * 12.7f + phase * 7f));
@@ -461,8 +475,8 @@ namespace FamilyPortrait.Combat
             int segments, float strength, float opacity)
         {
             int start = vertices.Count;
-            float amplitude = distorted ? (reducedFlashes ? .10f : .19f) : .064f;
-            float lens = overloaded && !reducedFlashes ? -1f : 1f;
+            float amplitude = distorted ? (ReducedFlashes ? .10f : .19f) : .064f;
+            float lens = overloaded && !ReducedFlashes ? -1f : 1f;
             for (int i = 0; i <= segments; i++)
             {
                 float along = i / (float)segments;
@@ -508,17 +522,21 @@ namespace FamilyPortrait.Combat
             float expand = 1f - fade * fade;
             Color color = subPulse ? new(.56f, .65f, .81f) : overloaded ? new(1f, .71f, .42f) : new(.84f, .83f, .77f);
             float radius = size * Mathf.Lerp(.85f, hitBody ? 3.15f : 2.81f, expand);
-            float brightness = reducedFlashes ? .55f : 1f;
+            float brightness = CombatVisuals.Flash(.33f) * Mathf.Lerp(.42f, 1f, CombatVisuals.Density);
+            if (!admitImpactFlash && drawnFlash < .999f)
+                brightness *= .46f;
             color.a = .73f * fade * brightness;
-            Band(radius * 1.19f, .82f, .19f, -2.66f, 3.34f, 20, color,
-                radius * .53f, (.7f + radius * .19f) * brightness, floor: hitBody);
+            if (CombatVisuals.Density > .2f)
+                Band(radius * 1.19f, .82f, .19f, -2.66f, 3.34f, 20, color,
+                    radius * .53f, (.7f + radius * .19f) * brightness * CombatVisuals.Density, floor: hitBody);
             Band(radius, .82f, .16f, -2.31f, 3.55f, 19, color, .073f * fade, floor: hitBody);
             color.a *= .56f;
-            Band(radius * .62f, .72f, .18f, -.97f, 4.54f, 14, color, .04f, floor: hitBody);
+            if (CombatVisuals.Density > .35f)
+                Band(radius * .62f, .72f, .18f, -.97f, 4.54f, 14, color, .04f, floor: hitBody);
 
-            if (!overloaded || reducedFlashes)
+            if (!overloaded || ReducedFlashes)
                 return;
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < CombatVisuals.Details(9); i++)
             {
                 float angle = i * 2.39996f + .20f;
                 float reach = .65f + .16f * (i % 4);
@@ -536,21 +554,23 @@ namespace FamilyPortrait.Combat
         {
             float t = phase / SurgeTime;
             float envelope = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 12f)) * (1f - t);
-            float intensity = envelope * (reducedFlashes ? .55f : 1f);
+            float intensity = envelope * CombatVisuals.Flash(.34f);
             float radius = Mathf.Lerp(.24f, 2.65f, 1f - (1f - t) * (1f - t));
             if (surgeGlow != null)
-                surgeGlow.intensity = glowPeak * envelope * (1f - t);
+                surgeGlow.intensity = glowPeak * CombatVisuals.Flash() * CombatVisuals.Density * envelope * (1f - t);
 
             Band(radius * 1.07f, 1f, .055f, -3.11f, 3.17f, 30,
-                new Color(.71f, .81f, .79f, .86f * intensity), radius * .44f, .94f * intensity, floor: true);
+                new Color(.71f, .81f, .79f, .86f * intensity), radius * .44f, .94f * intensity * CombatVisuals.Density, floor: true);
             Band(radius, 1f, .060f, -3.0f, 3.14f, 26,
                 new Color(1f, .67f, .28f, intensity), .105f * envelope, floor: true);
-            Band(radius * .69f, 1f, .07f + .46f * (1f - t), -2.23f, 3.46f, 18,
-                new Color(.75f, .53f, .35f, .83f * intensity), .075f, floor: true);
-            Band(radius * .43f, 1f, .28f + t * 1.24f, -.46f + t, 3.7f + t, 15,
-                new Color(.91f, .69f, .45f, .71f * intensity), .046f, floor: true);
+            if (CombatVisuals.Density > .35f)
+                Band(radius * .69f, 1f, .07f + .46f * (1f - t), -2.23f, 3.46f, 18,
+                    new Color(.75f, .53f, .35f, .83f * intensity), .075f, floor: true);
+            if (CombatVisuals.Density > .65f)
+                Band(radius * .43f, 1f, .28f + t * 1.24f, -.46f + t, 3.7f + t, 15,
+                    new Color(.91f, .69f, .45f, .71f * intensity), .046f, floor: true);
 
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < CombatVisuals.Details(12); i++)
             {
                 float angle = i * 2.39996f;
                 float distance = radius * (.46f + .16f * (i % 4));
@@ -591,7 +611,7 @@ namespace FamilyPortrait.Combat
                 float t = (float)i / segments;
                 float angle = Mathf.Lerp(opening, closing, t);
                 float ripple = Mathf.Cos(angle * (hostile ? 3f : 7f) - phase * 25f);
-                float roughness = distorted && motion == Motion.Flight ? (reducedFlashes ? .12f : .21f) : .075f;
+                float roughness = distorted && motion == Motion.Flight ? (ReducedFlashes ? .12f : .21f) : .075f;
                 float crest = radius * (1f + roughness * ripple + (overloaded && (i & 1) == 1 ? .07f : 0f));
                 float taper = .29f + .71f * Mathf.Sin(Mathf.PI * t);
                 float thickness = width * taper;
@@ -603,7 +623,7 @@ namespace FamilyPortrait.Combat
                 vertices.Add(radial * Mathf.Max(.008f, crest - thickness) + lift);
                 colors.Add(new Color(ink.r, ink.g, ink.b, ink.a * taper));
                 colors.Add(new Color(ink.r, ink.g, ink.b, (pressure > 0f ? 1f : .15f) * ink.a * taper));
-                float spectral = overloaded && !reducedFlashes ? -1f : 1f;
+                float spectral = overloaded && !ReducedFlashes ? -1f : 1f;
                 Vector3 push = radial * pressure * (.8f + ripple * .2f);
                 refraction.Add(pressure > 0f ? new Vector4(push.x, push.y, push.z, spectral) : Vector4.zero);
                 refraction.Add(pressure > 0f ? new Vector4(push.x, push.y, push.z, spectral * 2f) : Vector4.zero);

@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using FamilyPortrait.Childhood;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -121,7 +120,9 @@ namespace FamilyPortrait.Combat
                 float fade = 1f - t;
                 var color = palette;
                 color.a = (byte)(255f * fade * (1f - layer * .17f) *
-                    (AudioPreferences.ReducedFlashes ? .39f : .74f));
+                    (.74f * CombatVisuals.Flash(.45f)));
+                if (layer >= CombatVisuals.Details(Layers, 1))
+                    color.a = 0;
                 for (int i = 0; i <= Segments; ++i)
                 {
                     float turn = i / (float)Segments;

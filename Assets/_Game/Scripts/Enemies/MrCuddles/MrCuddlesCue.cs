@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using FamilyPortrait.Audio;
+using FamilyPortrait.Combat;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -49,10 +49,10 @@ namespace FamilyPortrait.Enemies
             if (mesh == null)
                 return;
             ResetGeometry(start.y);
-            float level = AudioPreferences.ReducedFlashes ? .61f : .89f;
+            float level = Mathf.Lerp(.65f, .89f, AccessibilitySettings.FlashIntensity);
             float fraction = Mathf.Clamp01(phase);
-            Color ink = new(.93f, .52f, .39f, level);
-            Color fill = new(.76f, .35f, .27f, level * (active ? .32f : .12f));
+            Color ink = CombatVisuals.Hazard(new Color(.93f, .52f, .39f, level));
+            Color fill = CombatVisuals.Hazard(new Color(.76f, .35f, .27f, level * (active ? .32f : .12f)));
             var a = new Vector2(start.x, start.z);
             var b = new Vector2(end.x, end.z);
             switch (attack)
@@ -110,7 +110,7 @@ namespace FamilyPortrait.Enemies
             float warningProgress, float age, Color ink, Color fill)
         {
             const float inner = CuddlesTiming.StompInnerRadius, outer = CuddlesTiming.StompOuterRadius;
-            Color seam = new(1f, .86f, .68f, ink.a * .84f);
+            Color seam = CombatVisuals.Hazard(new Color(1f, .86f, .68f, ink.a * .84f));
             if (!first)
             {
                 Ring(center, 0f, radius, fill);
@@ -165,7 +165,7 @@ namespace FamilyPortrait.Enemies
                 return;
             ResetGeometry(floor);
             var center = new Vector2(at.x, at.z);
-            Color thread = new(.83f, .91f, .78f, AudioPreferences.ReducedFlashes ? .59f : .74f);
+            Color thread = CombatVisuals.Safe(new Color(.83f, .91f, .78f, Mathf.Lerp(.59f, .74f, AccessibilitySettings.FlashIntensity)));
             int stitches = Mathf.CeilToInt(12f * (1f - Mathf.Clamp01(progress)));
             const float spacing = Mathf.PI / 6f;
             for (int i = 0; i < stitches; i++)
@@ -211,6 +211,13 @@ namespace FamilyPortrait.Enemies
         {
             Vector2 aim = (b - a).normalized;
             Vector2 n = new Vector2(-aim.y, aim.x) * (width * .5f);
+            float contrast = CombatVisuals.DangerEdge;
+            if (contrast > 0f)
+            {
+                Vector2 backing = n * (1f + .72f * contrast);
+                Quad(a - backing, a + backing, b + backing, b - backing,
+                    new Color(.044f, .036f, .029f, tint.a * contrast));
+            }
             Quad(a - n, a + n, b + n, b - n, tint);
         }
 

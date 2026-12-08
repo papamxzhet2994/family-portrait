@@ -98,9 +98,27 @@ namespace FamilyPortrait.Childhood
                 else
                     legend.text = MemoryLost
                         ? "● здесь   ✓ зачищено   · короткая черта: выход"
-                        : "<color=#87312A>● здесь</color>   <color=#774417>◆ награда</color>   <color=#3E533B>✓ зачищено</color>   × испытание  ◧ сделка";
+                        : $"<color=#{ColorUtility.ToHtmlStringRGB(SemanticInk(Seal, true))}>● здесь</color>   " +
+                          $"<color=#{ColorUtility.ToHtmlStringRGB(RewardInk)}>◆ награда</color>   " +
+                          $"<color=#{ColorUtility.ToHtmlStringRGB(SemanticInk(Green, false))}>✓ зачищено</color>   × испытание  ◧ сделка";
             }
             SetVerticesDirty();
+        }
+
+        internal void RefreshPalette() => OnFloorChanged();
+
+        // Dark ink variants keep the map readable on light paper, independently of world effects.
+        internal static Color SemanticInk(Color original, bool danger)
+        {
+            Color ink = AccessibilitySettings.ColorMode switch
+            {
+                AccessibilityColorMode.Protanopia => danger ? new Color32(122, 54, 18, 255) : new Color32(25, 66, 120, 255),
+                AccessibilityColorMode.Deuteranopia => danger ? new Color32(118, 58, 17, 255) : new Color32(40, 59, 129, 255),
+                AccessibilityColorMode.Tritanopia => danger ? new Color32(128, 32, 63, 255) : new Color32(10, 78, 70, 255),
+                _ => original
+            };
+            ink.a = original.a;
+            return ink;
         }
 
         private bool HasKnownOptionalRoute()
@@ -207,8 +225,17 @@ namespace FamilyPortrait.Childhood
                     FloorSession.Visit.Visited => new Color32(214, 176, 128, 255),
                     _ => new Color32(232, 209, 161, 255)
                 };
+                Color32 outInk = SemanticInk(Seal, true);
+                Color32 clearInk = SemanticInk(Green, false);
+                if (AccessibilitySettings.ColorMode != AccessibilityColorMode.Standard)
+                {
+                    if (visit == FloorSession.Visit.Active)
+                        inside = Color.Lerp(Paper, outInk, .24f);
+                    else if (visit == FloorSession.Visit.Cleared)
+                        inside = Color.Lerp(Paper, clearInk, .17f);
+                }
                 Quad(mesh, tile, inside);
-                Outline(mesh, tile, current ? 2f : 1f, current ? Seal : Graphite);
+                Outline(mesh, tile, current ? 2f : 1f, current ? outInk : Graphite);
                 bool rememberDetails = current || !MemoryLost || (room.ContentSeed & 3) == 0;
                 float markSize = Mathf.Min(step * .14f, Mathf.Min(size.x, size.y) * .29f);
                 DrawMark(mesh, rememberDetails ? room.Kind : RoomKind.Combat, center, markSize, current);
@@ -223,8 +250,8 @@ namespace FamilyPortrait.Childhood
                 if (visit == FloorSession.Visit.Cleared && step > 12 && Mathf.Min(size.x, size.y) > 5.5f)
                 {
                     Vector2 v = new(tile.xMax - 4.5f, tile.yMin + 3.4f);
-                    Stroke(mesh, v + new Vector2(-2, 0), v + new Vector2(0, -1.6f), 1.1f, Green);
-                    Stroke(mesh, v + new Vector2(0, -1.6f), v + new Vector2(3.2f, 3f), 1.1f, Green);
+                    Stroke(mesh, v + new Vector2(-2, 0), v + new Vector2(0, -1.6f), 1.1f, clearInk);
+                    Stroke(mesh, v + new Vector2(0, -1.6f), v + new Vector2(3.2f, 3f), 1.1f, clearInk);
                 }
             }
         }
@@ -241,6 +268,8 @@ namespace FamilyPortrait.Childhood
                 return;
             }
 
+            Color32 riskInk = SemanticInk(RouteRiskInk, true);
+            Color32 gateInk = SemanticInk(Seal, true);
             Vector2 delta = visibleEnd - visibleStart;
             float length = delta.magnitude;
             if (length <= .01f)
@@ -259,24 +288,24 @@ namespace FamilyPortrait.Childhood
                     for (int i = -1; i <= 1; i++)
                     {
                         Vector2 mark = center + perpendicular * (i * 1.8f);
-                        Stroke(mesh, mark - along * width, mark + along * width, .95f, RouteRiskInk);
+                        Stroke(mesh, mark - along * width, mark + along * width, .95f, riskInk);
                     }
                 }
                 else
                     for (int i = 0; i < 3; i++)
                     {
                         float a = i / 3f;
-                        Stroke(mesh, visibleStart + delta * a, visibleStart + delta * (a + .21f), 1.6f, RouteRiskInk);
+                        Stroke(mesh, visibleStart + delta * a, visibleStart + delta * (a + .21f), 1.6f, riskInk);
                     }
                 return;
             }
 
-            Stroke(mesh, from, to, stub ? 1.15f : 1.5f, Seal);
+            Stroke(mesh, from, to, stub ? 1.15f : 1.5f, gateInk);
             Vector2 bar = perpendicular * Mathf.Clamp(step * .12f, 1.7f, 3.65f);
             float offset = Mathf.Min(length * .23f, 1.5f);
-            Stroke(mesh, center - along * offset - bar, center - along * offset + bar, 1.15f, Seal);
+            Stroke(mesh, center - along * offset - bar, center - along * offset + bar, 1.15f, gateInk);
             if (length > 2.5f)
-                Stroke(mesh, center + along * offset - bar, center + along * offset + bar, 1.15f, Seal);
+                Stroke(mesh, center + along * offset - bar, center + along * offset + bar, 1.15f, gateInk);
         }
 
         private Vector2 TileSize(FloorRoom room, float step)
@@ -298,7 +327,7 @@ namespace FamilyPortrait.Childhood
         {
             if (s < 1.3f)
                 return;
-            Color32 tint = current || kind == RoomKind.Boss ? Seal : Graphite;
+            Color32 tint = current || kind == RoomKind.Boss ? (Color32)SemanticInk(Seal, true) : Graphite;
             float w = Mathf.Max(1f, s * .3f);
             void Mark(float x0, float y0, float x1, float y1) =>
                 Stroke(mesh, center + new Vector2(x0, y0) * s, center + new Vector2(x1, y1) * s, w, tint);
