@@ -432,9 +432,10 @@ namespace FamilyPortrait.UI
                 ? new DateTime(ticks, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "Дата неизвестна";
         }
 
-        private static string TypeOf(RunReport report) => string.IsNullOrEmpty(report.challengeId)
-            ? DifficultyMenuView.Name(report.difficulty) + " · CHILDHOOD I"
-            : ChallengeCatalog.Find(report.challengeId)?.Title ?? Readable(report.challengeId);
+        private static string TypeOf(RunReport report) => report.HasDailyRecipe ? "Забег дня" :
+            string.IsNullOrEmpty(report.challengeId)
+                ? DifficultyMenuView.Name(report.difficulty) + " · CHILDHOOD I"
+                : ChallengeCatalog.Find(report.challengeId)?.Title ?? "Испытание из другой версии";
 
         private static string Result(RunOutcome outcome) => outcome switch
         {
@@ -459,8 +460,8 @@ namespace FamilyPortrait.UI
             "damage-rule" => "Нарушено условие на урон",
             "unplayable" => "Забег не удалось восстановить",
             "abandoned" => "Забег оставлен",
-            "unknown" => "Не записано",
-            _ => Readable(id)
+            "self" => "Собственная атака",
+            _ => "Не записано"
         };
 
         private static string Companion(string id) => id switch
@@ -468,15 +469,16 @@ namespace FamilyPortrait.UI
             "echo" or "echo_companion" => "Эхо",
             "toy-rabbit" => "Игрушечный заяц",
             "plush-fox" => "Плюшевый лис",
-            _ => Readable(id)
+            _ => "Неизвестный спутник"
         };
 
         private static string Duration(double t) => ProfileAlbumEntries.FormatDuration(t, "—");
         private static string Names(string[] ids, Func<string, string> label) =>
             ids == null || ids.Length == 0 ? "—" : string.Join(", ", ids.Take(12).Select(label)) + (ids.Length > 12 ? "…" : "");
-        private static string Readable(string id) => string.IsNullOrWhiteSpace(id) ? "—" : id.Replace('_', ' ');
-        private string Enemy(string id) => !string.IsNullOrEmpty(id) && enemies.TryGetValue(id, out string name) ? name : Readable(id);
-        private string Item(string id) => !string.IsNullOrEmpty(id) && items.TryGetValue(id, out var item) ? item.Title : Readable(id);
+        private string Enemy(string id) => string.IsNullOrEmpty(id) ? "—" :
+            enemies.TryGetValue(id, out string name) ? name : RunReportPresentation.Opponent(id);
+        private string Item(string id) => string.IsNullOrEmpty(id) ? "—" :
+            items.TryGetValue(id, out var item) ? item.Title : "Неизвестный предмет";
 
         private void Wire(int visible)
         {

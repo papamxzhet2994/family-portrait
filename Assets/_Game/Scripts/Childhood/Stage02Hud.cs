@@ -37,12 +37,11 @@ namespace FamilyPortrait.Childhood
         private Image[] stitches;
         private FloorMapGraphic map;
         private Text seedLabel;
-        private Text completionLabel;
+        private Text completionLabel, endingNote, chapterLabel;
         private Text overlayHint, challengeStatus;
         private AdamDossierPreview resultPortrait;
         private Text pickupAction, bossIntro, bossCaption;
         private BossHealthGraphic bossHealth;
-        private string pickupCaption;
         private PauseItemPanel items;
         private ActiveItemHud activeItemHud;
         private FloorModifierHud modifierHud;
@@ -67,7 +66,12 @@ namespace FamilyPortrait.Childhood
             if (run.RunModeStatus != null)
                 MakeChallengeStatus();
             pickupAction = view.pickupPrompt.transform.Find("Action")?.GetComponent<Text>();
-            pickupCaption = pickupAction != null ? pickupAction.text : string.Empty;
+            chapterLabel = view.overlayCard.transform.Find("Chapter")?.GetComponent<Text>();
+            if (view.resume.GetComponentInChildren<Text>(true) is Text resumeCaption)
+                resumeCaption.text = "Продолжить";
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            view.debugReadout.transform.parent.gameObject.SetActive(false);
+#endif
             if (run.Floor != null)
             {
                 AddFloorDisplay();
@@ -200,7 +204,8 @@ namespace FamilyPortrait.Childhood
             if (showAction && pickupAction != null)
             {
                 string nearby = canTake ? run.NearbyItemName : string.Empty;
-                pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? pickupCaption : nearby) : canFinish ? "ЗАВЕРШИТЬ ЗАБЕГ" : propAction;
+                pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? "Подобрать" : nearby) : canFinish
+                    ? (run.Challenge != null ? "ЗАВЕРШИТЬ ЗАБЕГ" : "ЗАВЕРШИТЬ ДЕМО") : propAction;
                 pickupAction.resizeTextForBestFit = true;
                 pickupAction.resizeTextMinSize = 10;
                 pickupAction.resizeTextMaxSize = pickupAction.fontSize;
@@ -509,7 +514,7 @@ namespace FamilyPortrait.Childhood
                 return;
 
             view.overlayTitle.text = completed ? (run.DailyRecipe != null ? "Забег дня пройден" :
-                run.Challenge != null ? "Испытание пройдено" : "CHILDHOOD I пройден") :
+                run.Challenge != null ? "Испытание пройдено" : "Демоверсия пройдена") :
                 run.Dead ? run.ChallengeFailure ?? "Адам погиб" : "Пауза";
             Texture faces = photograph;
             if ((completed || run.Dead) && run.ResultReport != null)
@@ -557,7 +562,53 @@ namespace FamilyPortrait.Childhood
 
             view.retryLabel.text = run.DailyRecipe != null
                 ? "Повтор вне зачёта" : completed ? "Новый забег" : "Начать заново";
+            DrawDemoEnding(completed);
             EventSystem.current?.SetSelectedGameObject(OverlayFirst().gameObject);
+        }
+
+        private void DrawDemoEnding(bool completed)
+        {
+            if (chapterLabel != null)
+                chapterLabel.text = completed ? "FAMILY PORTRAIT · CHILDHOOD I" : "CHILDHOOD I";
+            if (!completed)
+            {
+                if (endingNote != null)
+                    endingNote.gameObject.SetActive(false);
+                return;
+            }
+
+            if (endingNote == null)
+            {
+                endingNote = new GameObject("Demo completion note", typeof(RectTransform), typeof(LayoutElement))
+                    .AddComponent<Text>();
+                endingNote.transform.SetParent(view.overlayCard.transform, false);
+                endingNote.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                endingNote.fontSize = 14;
+                endingNote.alignment = TextAnchor.MiddleCenter;
+                endingNote.color = MenuPaper.Muted;
+                endingNote.raycastTarget = false;
+                endingNote.GetComponent<LayoutElement>().preferredHeight = 24f;
+                endingNote.text = "Спасибо, что сыграли в закрытую демоверсию.";
+            }
+            endingNote.gameObject.SetActive(true);
+
+            int row = 0;
+            view.overlayTitle.transform.SetSiblingIndex(row++);
+            if (chapterLabel != null)
+                chapterLabel.transform.SetSiblingIndex(row++);
+            view.overlayCard.transform.Find("Divider")?.SetSiblingIndex(row++);
+            view.photograph.transform.parent.SetSiblingIndex(row++);
+            if (completionLabel != null)
+                completionLabel.transform.SetSiblingIndex(row++);
+            endingNote.transform.SetSiblingIndex(row++);
+            view.menu.transform.SetSiblingIndex(row++);
+            view.retry.transform.SetSiblingIndex(row);
+            MenuPaper.Button(view.menu, view.menu.GetComponentInChildren<Text>(true), true);
+            MenuPaper.Button(view.retry, view.retryLabel);
+
+            // The authored pause controls are disabled at this point. Only these two actions remain.
+            MenuPaper.Link(view.retry, up: view.menu, down: view.menu);
+            MenuPaper.Link(view.menu, up: view.retry, down: view.retry);
         }
 
         private Selectable OverlayFirst() => run.Completed ? view.menu : run.Dead ? view.retry : view.resume;

@@ -1,0 +1,35 @@
+FAMILY PORTRAIT — CHILDHOOD Demo
+Third-party notices / Сторонние материалы
+
+PSX Everyday Clutter Free by heyheythere
+https://heyheythere.itch.io/psx-everyday-clutter#demo
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+The included work is the free sample only. Props were converted to static FBX,
+rescaled and aligned to the floor, degenerate triangles removed, materials
+assigned to URP and palette subdued. The commercial pack is not included.
+See EverydayClutter-LICENSE.txt for the license text.
+
+Caveat Bold by the Caveat Project Authors — SIL Open Font License 1.1.
+https://github.com/googlefonts/caveat/tree/59745e818ef7973e11e70cb1358d0e902b56c5fc
+See Caveat-OFL.txt for the copyright and license text.
+
+Lightning Bolt System — copyright (c) 2026 Soner Eraslan, MIT License.
+https://github.com/sonereraslan/unity-lightning-system/tree/57cf86624735701d31259f484070012
+Subset adapted for the game's cable effects. See Lightning-MIT.txt.
+
+Creative Commons CC0 1.0 material used in the project
+https://creativecommons.org/publicdomain/zero/1.0/
+- Dusk House PSX — Free Kitchen, GameDevDeck: https://gamedevdeck.itch.io/dusk-house-psx-free-kitchen
+- PSX Soviet Apartment Props 1.1, Flipperside / PSXgraphics: https://flipperside.itch.io/psx-soviet-apartment-props
+- Furniture Kit, Food Kit and Particle Pack, Kenney: https://kenney.nl/
+- VFX Mesh Library, 3DAssets.dev: https://3dassets.dev/packs/vfx-mesh-library
+- MakeHuman System Assets by Data Collection AB, Joel Palmius and Jonas Hauquier, based on the work of Manuel Bastioni: https://github.com/makehumancommunity/makehuman
+- Fisherman Sweater, Margaret Toigo; Cargo Pants, Cortu: https://static.makehumancommunity.org/assets/assetpacks.html
+- Steps in wood floor, mikeask: https://opengameart.org/content/steps-in-wood-floor
+- 100 CC0 SFX, rubberduck: https://opengameart.org/node/85570
+- FSBS Electric Guitar Clean #1, FreePats: https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
+- Meta Piano samples, Meta Platforms, Inc.: https://github.com/facebookincubator/Meta-open-sound/tree/514c926efecdb3c7812bf00eedf8e5c8d61dd681/systems/instruments/meta-piano
+- ShoutingPunches_Male, BaggoNotes: https://freesound.org/people/BaggoNotes/sounds/718967/
+
+The game build does not distribute source art packages or personal soundtrack files.

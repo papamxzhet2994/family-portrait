@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>FAMILY PORTRAIT: portrait in a cracked frame</title>
+  <rect x="10" y="10" width="236" height="236" rx="43" fill="#24191b"/>
+  <rect x="26" y="26" width="204" height="204" rx="30" fill="#482a30"/>
+  <path d="M37 52 220 43 227 201 43 216Z" fill="#a96c57"/>
+  <path d="M49 61 208 54 214 190 55 203Z" fill="#ecd7ad"/>
+  <path d="M61 75 197 68 202 177 66 189Z" fill="#565354"/>
+  <path d="M66 189 63 146Q79 130 102 131L110 130 121 179Z" fill="#39373b"/>
+  <path d="M201 179 201 146 181 126 163 129 145 185Z" fill="#39373b"/>
+  <path d="M86 132c-13 0-19-9-18-20 1-13 8-20 19-20 12 0 19 8 19 20 0 10-7 20-20 20ZM176 130c-12 0-18-8-18-19 0-13 7-20 19-20 11 0 18 7 19 19 0 12-6 19-20 20Z" fill="#39373b"/>
+  <path d="M98 183q4-28 23-32l22-1q18 5 24 31Z" fill="#27242b"/>
+  <path d="M111 126q0-24 23-24 21 0 21 24v11q0 23-21 25-23-1-23-24Z" fill="#34272b"/>
+  <path d="M110 128v-5q0-24 23-24 24 0 24 24v6" fill="none" stroke="#ad493c" stroke-width="8" stroke-linecap="round"/>
+  <path d="M106 124h10v20h-10q-5 0-5-5v-10q0-5 5-5Zm49 0h8q5 0 5 5v10q0 5-5 5h-8Z" fill="#cf6250"/>
+  <path d="M187 58 169 78 173 87 154 99M170 78 157 74 148 77" fill="none" stroke="#f4e3bf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M61 195 92 193m84-129 25-2M34 58l7 139" fill="none" stroke="#fff0d4" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>
+</svg>

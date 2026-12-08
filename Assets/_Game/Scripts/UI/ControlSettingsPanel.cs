@@ -28,7 +28,10 @@ namespace FamilyPortrait.UI
             (ControlAction.MoveStick, "Стик движения"), (ControlAction.AimStick, "Стик прицела и атаки"),
             (ControlAction.Attack, "Атака"), (ControlAction.Interact, "Взаимодействие"),
             (ControlAction.ActiveItem, "Активный предмет"), (ControlAction.Pause, "Пауза"),
-            (ControlAction.Map, "Карта этажа"), (ControlAction.Debug, "Отладочный HUD"),
+            (ControlAction.Map, "Карта этажа"),
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            (ControlAction.Debug, "Отладочный HUD"),
+#endif
             (ControlAction.Confirm, "Меню: подтвердить"), (ControlAction.Back, "Меню: назад")
         };
 

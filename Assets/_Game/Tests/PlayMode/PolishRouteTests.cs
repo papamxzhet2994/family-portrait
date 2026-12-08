@@ -57,6 +57,8 @@ namespace FamilyPortrait.Tests
             yield return WaitUntil(() => Time.timeScale == 0f);
             yield return null;
             Assert.That(EventSystem.current.currentSelectedGameObject.name, Does.StartWith("Продолжить"));
+            Assert.That(EventSystem.current.currentSelectedGameObject.GetComponentInChildren<Text>().text,
+                Is.EqualTo("Продолжить"), "The caption must not assume a fixed keyboard pause binding.");
             var settings = GameObject.Find("Настройки").GetComponent<Button>();
             settings.onClick.Invoke();
             yield return null;
@@ -92,6 +94,9 @@ namespace FamilyPortrait.Tests
             Assert.That(cover.sprite, Is.Not.Null, "The original paper artwork imports as a sprite.");
             Assert.That(GameObject.Find("Album / Cover annotation"), Is.Null);
             Assert.That(GameObject.Find("Album / Cover page no."), Is.Null);
+            var edition = GameObject.Find("Demo version").GetComponent<Text>();
+            Assert.That(edition.text, Does.Contain(Application.version));
+            Assert.That(edition.raycastTarget, Is.False);
             var title = GameObject.Find("Title line 1").GetComponent<Text>();
             Assert.That(title.font, Is.Not.Null);
             Assert.That(title.font.HasCharacter('Ж'), Is.True, "Album headings support Cyrillic.");
@@ -117,6 +122,15 @@ namespace FamilyPortrait.Tests
             Assert.That(map.raycastTarget, Is.False);
             Assert.That(map.transform.Find("Заголовок схемы").GetComponent<Text>().text,
                 Is.EqualTo("План квартиры"));
+        }
+
+        [Test]
+        public void RunResultNeverShowsInternalNamesForUnknownDamageSources()
+        {
+            var presenter = Type.GetType("FamilyPortrait.Childhood.RunReportPresentation, Assembly-CSharp", true);
+            var opponent = presenter.GetMethod("Opponent", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(opponent.Invoke(null, new object[] { "unmapped_internal_id" }), Is.EqualTo("Неизвестный источник"));
+            Assert.That(opponent.Invoke(null, new object[] { "electrical_fault" }), Is.EqualTo("Повреждённый удлинитель"));
         }
 
         [UnityTest]

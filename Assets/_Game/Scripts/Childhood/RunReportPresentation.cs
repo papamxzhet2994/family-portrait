@@ -11,7 +11,7 @@ namespace FamilyPortrait.Childhood
         {
             string headline = $"Сид {run.seed}   ·   {ProfileAlbumEntries.FormatDuration(run.seconds)}";
             if (run.HasDailyRecipe)
-                headline = $"Daily Run · {DailyRunRules.Date(run.dailyRecipe.day):dd.MM.yyyy} UTC · {run.dailyScore} очков" +
+                headline = $"Забег дня · {DailyRunRules.Date(run.dailyRecipe.day):dd.MM.yyyy} UTC · {run.dailyScore} очков" +
                     (run.practice ? " · вне зачёта" : "");
             else if (run.practice)
                 headline = "Тренировка · " + headline;
@@ -48,8 +48,7 @@ namespace FamilyPortrait.Childhood
                 "electrical_fault" => "Повреждённый удлинитель",
                 "toy_chest" => "Пружина в сундуке",
                 "adam" => "Собственная атака",
-                "unknown" => "Неизвестный источник",
-                _ => id
+                _ => "Неизвестный источник"
             };
         }
     }

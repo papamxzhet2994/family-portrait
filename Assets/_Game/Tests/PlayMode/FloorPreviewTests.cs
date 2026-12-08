@@ -344,6 +344,9 @@ namespace FamilyPortrait.Tests
             Assert.That(details.text, Does.Contain($"Сид: {layout.Seed}"));
             Assert.That((int)finished.GetValue(statistics), Is.EqualTo(before + 1));
             Assert.That(details.transform.parent.name, Is.EqualTo("Overlay card"));
+            Assert.That(GameObject.Find("State title").GetComponent<UnityEngine.UI.Text>().text,
+                Is.EqualTo("Демоверсия пройдена"));
+            Assert.That(GameObject.Find("Demo completion note"), Is.Not.Null);
 
             // The old automatic return fired after 1.65 seconds. The summary now waits for a decision.
             yield return new WaitForSecondsRealtime(1.85f);
@@ -359,6 +362,10 @@ namespace FamilyPortrait.Tests
                 .GetField("retry", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .GetValue(hud);
             Assert.That(menu.gameObject.activeInHierarchy && retry.gameObject.activeInHierarchy, Is.True);
+            Assert.That(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject,
+                Is.SameAs(menu.gameObject));
+            Assert.That(menu.navigation.selectOnDown, Is.SameAs(retry));
+            Assert.That(retry.navigation.selectOnUp, Is.SameAs(menu));
             menu.onClick.Invoke();
             yield return WaitFor(() => SceneManager.GetActiveScene().name == "MainMenu");
         }

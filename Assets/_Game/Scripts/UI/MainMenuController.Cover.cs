@@ -27,10 +27,23 @@ namespace FamilyPortrait.UI
             }
 
             var homeRoot = home.transform;
-            // Keep the original handwriting and scene print; the cover needs no extra captions.
+            // Keep the artwork; use the existing subtitle space for a single edition/version mark.
             MenuPaper.Title(homeRoot.Find("Title line 1")?.GetComponent<Text>());
             MenuPaper.Title(homeRoot.Find("Title line 2")?.GetComponent<Text>());
-            homeRoot.Find("Tagline")?.gameObject.SetActive(false);
+            if (homeRoot.Find("Tagline")?.GetComponent<Text>() is Text edition)
+            {
+                edition.gameObject.name = "Demo version";
+                edition.gameObject.SetActive(true);
+                edition.text = $"CHILDHOOD DEMO   ·   v{Application.version}";
+                edition.font = body;
+                edition.fontStyle = FontStyle.Normal;
+                edition.fontSize = 17;
+                edition.resizeTextMinSize = 12;
+                edition.resizeTextMaxSize = 17;
+                edition.alignment = TextAnchor.MiddleLeft;
+                edition.color = MenuPaper.Muted;
+                edition.raycastTarget = false;
+            }
             if (MenuPaper.FindSheet(home) is Image cover)
                 cover.color = new Color32(233, 217, 193, 255);
             if (homeRoot.Find("Album / Red headphones") is RectTransform headphones)
@@ -191,6 +204,8 @@ namespace FamilyPortrait.UI
                 nav.selectOnDown = (Selectable)controls ?? creditsEntry;
                 lastSetting.navigation = nav;
             }
+            if (creditsPanel.transform.Find("Project")?.GetComponent<Text>() is Text creditsProject)
+                creditsProject.text = "FAMILY PORTRAIT — CHILDHOOD Demo";
             if (firstCreditsControl is Button creditsBack)
                 MenuPaper.Button(creditsBack, creditsBack.GetComponentInChildren<Text>(true));
         }
