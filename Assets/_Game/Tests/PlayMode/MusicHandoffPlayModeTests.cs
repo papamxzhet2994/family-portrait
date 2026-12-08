@@ -1,0 +1,130 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class MusicHandoffPlayModeTests
+    {
+        private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private GameObject emitter;
+        private AudioClip calm, combat, bossTheme, alternative;
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+            UnityEngine.Object.Destroy(emitter);
+            foreach (var clip in new[] { calm, combat, bossTheme, alternative })
+                UnityEngine.Object.Destroy(clip);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+        }
+
+        [UnityTest]
+        public IEnumerator IntroAndBossCrossfadeKeepTheFloorPlayheadAndFadeBeforeSwapping()
+        {
+            // Use real Unity AudioSources and DSP scheduling with reproducible test recordings.
+            calm = TestClip("Calm");
+            combat = TestClip("Combat");
+            bossTheme = TestClip("Boss");
+            alternative = TestClip("Alternate");
+            emitter = new GameObject("Music handoff rig");
+            emitter.SetActive(false);
+            Component audio = emitter.AddComponent(Type.GetType("FamilyPortrait.Audio.Stage02Audio, Assembly-CSharp", true));
+            Set(audio, "beginOnEnable", false);
+            Set(audio, "safeMusic", calm);
+            Set(audio, "combatStrings", combat);
+            Set(audio, "bossMusic", bossTheme);
+            emitter.SetActive(true);
+            Call(audio, "Begin", 0f);
+            var bed = Field<AudioSource>(audio, "bed");
+            var boss = Field<AudioSource>(audio, "boss");
+            yield return WaitFor(() => bed.volume > .24f && bed.timeSamples > 0);
+            AudioClip uninterrupted = bed.clip;
+            int samplesBefore = bed.timeSamples;
+
+            Call(audio, "SetCombat", true);
+            yield return WaitFor(() => Field<float>(audio, "fightMix") > .30f);
+            Call(audio, "SetCombat", false);
+            yield return WaitFor(() => bed.volume > .23f);
+            Assert.That(bed.clip, Is.SameAs(uninterrupted));
+            Assert.That(bed.timeSamples, Is.GreaterThan(samplesBefore));
+
+            Call(audio, "SetBossEncounterMix", 1, false, true, false, bossTheme);
+            yield return WaitFor(() => Field<float>(audio, "introDuck") > .95f);
+            Assert.That(boss.isPlaying, Is.False);
+            Assert.That(bed.volume, Is.InRange(.055f, .11f));
+            int whileDucked = bed.timeSamples;
+
+            Call(audio, "SetBossEncounterMix", 1, false, false, false, bossTheme);
+            yield return WaitFor(() => boss.volume > .22f);
+            Assert.That(boss.clip, Is.SameAs(bossTheme));
+            Assert.That(bed.timeSamples, Is.GreaterThan(whileDucked));
+            double firstStart = Field<double>(audio, "bossStartAt");
+            Call(audio, "SetBossEncounterMix", 2, false, false, false, bossTheme);
+            yield return null;
+            Assert.That(Field<double>(audio, "bossStartAt"), Is.EqualTo(firstStart));
+
+            Call(audio, "SetBossEncounterMix", 1, false, false, false, alternative);
+            Assert.That(boss.clip, Is.SameAs(bossTheme), "An encounter change must not cut a live track.");
+            yield return null;
+            Assert.That(boss.clip, Is.SameAs(bossTheme));
+            Assert.That(boss.volume, Is.GreaterThan(0f));
+            yield return WaitFor(() => boss.clip == alternative && boss.volume > .20f);
+            Assert.That(Field<double>(audio, "bossStartAt"), Is.GreaterThan(firstStart));
+
+            Call(audio, "SetBossEncounterMix", 0, true, false, false, alternative);
+            yield return WaitFor(() => boss.volume < .01f && bed.volume < .01f);
+            int afterVictory = bed.timeSamples;
+            Call(audio, "SetBossEncounterMix", 0, false, false, true, null);
+            yield return WaitFor(() => bed.volume > .22f);
+            Assert.That(boss.isPlaying, Is.False);
+            Assert.That(bed.clip, Is.SameAs(uninterrupted));
+            Assert.That(bed.timeSamples, Is.GreaterThan(afterVictory));
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingPausedRunReleasesTheListenerAndFadesTheScore()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            var run = UnityEngine.Object.FindFirstObjectByType(Type.GetType(
+                "FamilyPortrait.Childhood.Stage02Run, Assembly-CSharp", true));
+            var audio = UnityEngine.Object.FindFirstObjectByType(Type.GetType(
+                "FamilyPortrait.Audio.Stage02Audio, Assembly-CSharp", true));
+            var bed = Field<AudioSource>(audio, "bed");
+            yield return WaitFor(() => bed.volume > .14f);
+
+            Call(run, "SetPaused", true);
+            Assert.That(AudioListener.pause, Is.True);
+            float before = bed.volume;
+            Call(run, "ReturnToMenu");
+            Assert.That(AudioListener.pause, Is.False);
+            Assert.That(Time.timeScale, Is.Zero, "Unpausing audio must not restart gameplay.");
+            yield return WaitFor(() => audio != null && Field<float>(audio, "exitMix") < .65f);
+            Assert.That(bed.volume, Is.LessThan(before * .7f));
+            yield return WaitFor(() => SceneManager.GetActiveScene().name == "MainMenu");
+            Assert.That(AudioListener.pause, Is.False);
+        }
+
+        private static AudioClip TestClip(string name) => AudioClip.Create(name, 1440000, 1, 48000, false);
+
+        private static IEnumerator WaitFor(Func<bool> done)
+        {
+            float until = Time.realtimeSinceStartup + 8f;
+            while (!done() && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(done(), Is.True, "Timed out waiting for the Unity score transition.");
+        }
+
+        private static T Field<T>(object target, string name) =>
+            (T)target.GetType().GetField(name, Members).GetValue(target);
+        private static void Set(object target, string name, object value) =>
+            target.GetType().GetField(name, Members).SetValue(target, value);
+        private static void Call(object target, string method, params object[] args) =>
+            target.GetType().GetMethod(method, Members).Invoke(target, args);
+    }
+}

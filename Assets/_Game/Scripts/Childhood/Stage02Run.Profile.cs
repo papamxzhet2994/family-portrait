@@ -34,8 +34,11 @@ namespace FamilyPortrait.Childhood
 
         private void OnApplicationQuit()
         {
-            if (started)
-                FlushProfileLedger();
+            if (!started)
+                return;
+            if (!leaving)
+                SaveStableCheckpoint();
+            FlushProfileLedger();
         }
     }
 }

@@ -8,7 +8,7 @@ namespace FamilyPortrait.Childhood
         private RunSaveStore checkpointStore;
         private RunSnapshot requestedCheckpoint;
         private bool checkpointDirty, checkpointDisabled, checkpointFailureLogged;
-        private float checkpointSeconds;
+        private float checkpointSeconds, checkpointRetryAfter;
 
         private void PrepareRunCheckpoint()
         {
@@ -56,7 +56,7 @@ namespace FamilyPortrait.Childhood
         private void TickRunCheckpoint()
         {
             checkpointSeconds += Time.deltaTime;
-            if (checkpointDirty)
+            if (checkpointDirty && Time.unscaledTime >= checkpointRetryAfter)
                 SaveStableCheckpoint();
         }
 
@@ -71,20 +71,31 @@ namespace FamilyPortrait.Childhood
                 return;
 
             RunSaveResult result = checkpointStore.Save(snapshot);
-            checkpointDirty = false;
-            if (result.Status != RunSaveStatus.Saved)
+            checkpointDirty = result.Status == RunSaveStatus.StorageError;
+            if (checkpointDirty)
+                checkpointRetryAfter = Time.unscaledTime + 2f;
+            if (result.Status == RunSaveStatus.Saved)
+                checkpointFailureLogged = false;
+            else
                 LogCheckpointFailure(result);
         }
 
-        private void DeleteRunCheckpoint()
+        private bool TryDeleteRunCheckpoint()
         {
             if (checkpointStore == null || checkpointDisabled)
-                return;
+                return true;
 
-            checkpointDisabled = true;
             RunSaveResult result = checkpointStore.Clear();
             if (result.Status != RunSaveStatus.Cleared)
+            {
                 LogCheckpointFailure(result);
+                // The terminal marker may already be durable even if removal of an old
+                // file failed. Proceed only when the slot can no longer be loaded.
+                if (checkpointStore.Load().Status != RunSaveStatus.NotFound)
+                    return false;
+            }
+            checkpointDisabled = true;
+            return true;
         }
 
         private void LogCheckpointFailure(RunSaveResult result)

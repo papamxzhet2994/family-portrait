@@ -68,7 +68,8 @@ namespace FamilyPortrait.Audio
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
         private bool started, fighting, paused, fadingOut, personalScore;
         private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
-        private AudioClip originalBossScore;
+        private AudioClip originalBossScore, requestedBossScore;
+        private float introDuck;
         private int bossPhase;
         private bool victorySilence, bossIntro;
         private double bossStartAt = -1d;
@@ -144,7 +145,8 @@ namespace FamilyPortrait.Audio
             bossPhase = 0;
             victorySilence = bossIntro = false;
             bossStartAt = -1d;
-            fightMix = startMix = bossMix = bossIntensity = silenceMix = 0f;
+            requestedBossScore = null;
+            fightMix = startMix = bossMix = bossIntensity = silenceMix = introDuck = 0f;
             exitMix = 1f;
             nextSpeakerCue = 0d;
         }
@@ -160,7 +162,8 @@ namespace FamilyPortrait.Audio
             originalBossScore = PersonalScore.Load(PersonalScore.Boss);
             if (originalBossScore == null)
                 originalBossScore = bossMusic;
-            boss.clip = originalBossScore;
+            requestedBossScore = originalBossScore;
+            boss.clip = null;
             boss.loop = true;
             boss.volume = 0f;
             personalScore = calmMix != null && combatMix != null;
@@ -179,18 +182,21 @@ namespace FamilyPortrait.Audio
 
         internal void SetBossEncounterMix(int phase, bool silence, bool intro, bool original, AudioClip alternate)
         {
-            var clip = original ? originalBossScore : alternate;
-            if (boss != null && boss.clip != clip)
-            {
-                boss.Stop();
-                boss.clip = clip;
-                bossStartAt = -1d;
-                bossMix = 0f;
-            }
+            // Room state can change every frame. Leave the currently playing clip
+            // untouched until the DSP transport has faded it to zero.
+            requestedBossScore = original ? originalBossScore : alternate;
             bossPhase = Mathf.Clamp(phase, 0, 3);
             victorySilence = silence;
             bossIntro = intro;
         }
+
+        internal void CutPausedCues()
+        {
+            CutScream();
+            foreach (AudioSource source in voices)
+                source.Stop();
+        }
+
         public void FadeOut()
         {
             fadingOut = true;
@@ -210,11 +216,7 @@ namespace FamilyPortrait.Audio
             SetSourcePaused(air, value);
             // Do not resume a stale impact or footstep after a long pause.
             if (value)
-            {
-                CutScream();
-                foreach (AudioSource source in voices)
-                    source.Stop();
-            }
+                CutPausedCues();
         }
 
         public void PlayScream(Vector3 position, bool overloaded, float pulseInterval) =>
@@ -455,38 +457,49 @@ namespace FamilyPortrait.Audio
             double now = AudioSettings.dspTime;
             if (now < firstBeat)
                 return;
-            bool dedicatedTheme = bossPhase > 0 && boss.clip != null;
-            bool combatRequested = !victorySilence && !dedicatedTheme && (fighting || bossPhase > 0);
-            // Give the boss intro and its laugh the sound stage. Do not mix
-            // two unrelated full scores together through the arena transition.
-            bossMix = Mathf.MoveTowards(bossMix, dedicatedTheme ? 1f : 0f, dt / (dedicatedTheme ? .24f : .45f));
-            if (dedicatedTheme && !bossIntro && !fadingOut && bossStartAt < 0d)
-            {
-                boss.volume = 0f;
-                bossStartAt = now + .10d;
-                boss.PlayScheduled(bossStartAt);
-            }
-            bossIntensity = Mathf.MoveTowards(bossIntensity, Mathf.Max(0, bossPhase - 1), dt * 1.65f);
-            silenceMix = Mathf.MoveTowards(silenceMix, victorySilence ? 1f : 0f, dt * (victorySilence ? 3f : 1.1f));
+            bool dedicatedTheme = bossPhase > 0 && requestedBossScore != null;
             if (fadingOut)
-                exitMix = Mathf.MoveTowards(exitMix, 0f, 1.45f * dt);
+            {
+                exitMix = Mathf.MoveTowards(exitMix, 0f, 1.65f * dt);
+            }
             else
             {
+                bool wantsBoss = dedicatedTheme && !bossIntro && !victorySilence;
+                if (wantsBoss && bossStartAt < 0d)
+                {
+                    bossStartAt = now + .10d;
+                    Schedule(boss, requestedBossScore, bossStartAt);
+                }
+
+                bool handingOff = wantsBoss && boss.clip == requestedBossScore;
+                // AudioSettings.dspTime is frozen by AudioListener.pause. The gameplay clock
+                // is not used to decide when the scheduled recording becomes audible.
+                bool audible = handingOff && bossStartAt >= 0d && now >= bossStartAt;
+                bossMix = Mathf.MoveTowards(bossMix, audible ? 1f : 0f, dt / (audible ? .70f : .65f));
+                if (!handingOff && bossMix <= 0f && bossStartAt >= 0d)
+                {
+                    boss.Stop();
+                    bossStartAt = -1d;
+                }
+                bool prepareBoss = bossIntro || (handingOff && bossStartAt >= 0d && now < bossStartAt);
+                introDuck = Mathf.MoveTowards(introDuck, prepareBoss ? 1f : 0f, dt / (prepareBoss ? .38f : .50f));
+                bossIntensity = Mathf.MoveTowards(bossIntensity, Mathf.Max(0, bossPhase - 1), dt * 1.65f);
+                silenceMix = Mathf.MoveTowards(silenceMix, victorySilence ? 1f : 0f,
+                    dt * (victorySilence ? 3f : 1.1f));
                 startMix = Mathf.MoveTowards(startMix, 1f, 1.2f * dt);
+
+                bool combatRequested = !bossIntro && !victorySilence && !dedicatedTheme && (fighting || bossPhase > 0);
                 float fade = personalScore ? (combatRequested ? .62f : .91f) :
                     Mathf.Max(.05f, crossfadeTime) * (combatRequested ? 1f : 1.45f);
                 fightMix = Mathf.MoveTowards(fightMix, combatRequested ? 1f : 0f, dt / fade);
             }
+
+            // Complementary envelopes for tracks with no shared beat grid. Neither
+            // exploration nor combat beds are stopped or reset at any door.
             float gain = startMix * exitMix * musicGain * (1f - silenceMix);
-            float bossAttack = bossStartAt < 0d ? 0f :
-                Mathf.SmoothStep(0f, 1f, (float)((now - bossStartAt) / .025d));
-            boss.volume = gain * bossMix * bossAttack * (.90f + .05f * bossIntensity);
-            if (!dedicatedTheme && (bossMix <= 0f || silenceMix >= 1f) && bossStartAt >= 0d)
-            {
-                boss.Stop();
-                bossStartAt = -1d;
-            }
-            gain *= 1f - bossMix;
+            float bossEnvelope = Mathf.SmoothStep(0f, 1f, bossMix);
+            boss.volume = gain * bossEnvelope * (.90f + .05f * bossIntensity);
+            gain *= (1f - bossEnvelope) * Mathf.Lerp(1f, .32f, introDuck);
             if (personalScore)
             {
                 if (!dedicatedTheme)

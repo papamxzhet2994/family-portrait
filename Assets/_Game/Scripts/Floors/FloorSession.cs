@@ -253,12 +253,9 @@ namespace FamilyPortrait.Floors
         // activeSelf remains true for an untaken pickup while its room root is unloaded from view.
         private static bool IsUntaken(RunPickup pickup) => pickup != null && pickup.gameObject.activeSelf;
 
-        private static bool AvailableBoss(RoomTemplate template) => template.Identifier switch
-        {
-            "no-signal-arena" => ProfileProgress.Awarded("big_mouth"),
-            "mr-cuddles-arena" => ProfileProgress.Awarded("trial"),
-            _ => true
-        };
+        private ChildhoodBossUnlocks bossUnlocks;
+
+        private bool AvailableBoss(RoomTemplate template) => bossUnlocks.Allows(template);
 
         public bool IsVisible(FloorRoom room)
         {
@@ -281,7 +278,17 @@ namespace FamilyPortrait.Floors
                 return false;
 
             int seed = pendingCheckpoint?.seed ?? FloorGenerator.NewSeed();
+            bossUnlocks = ChildhoodBossPool.FromProgress(ProfileProgress.Awarded("big_mouth"),
+                ProfileProgress.Awarded("trial"));
 #if UNITY_EDITOR
+            if (gameObject.scene.name == ChildhoodBossPool.PreviewSceneName)
+            {
+                int previewRoll = UnityEditor.SessionState.GetInt(ChildhoodBossPool.PreviewOverrideKey, -1);
+                UnityEditor.SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
+                if (previewRoll >= 0)
+                    bossUnlocks = (ChildhoodBossUnlocks)previewRoll;
+            }
+
             if (pendingCheckpoint == null && UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
             {
                 seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);

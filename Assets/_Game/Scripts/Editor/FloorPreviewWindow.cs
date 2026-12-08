@@ -12,6 +12,9 @@ namespace FamilyPortrait.Editor
     {
         [SerializeField] private FloorConfiguration configuration;
         [SerializeField] private int seed;
+        [SerializeField] private ChildhoodBossUnlocks bossUnlocks;
+        private ChildhoodBossUnlocks builtWithUnlocks;
+        private FloorConfiguration builtWithConfiguration;
         private FloorLayout layout;
         private FloorRoom selected;
         private string error;
@@ -31,6 +34,7 @@ namespace FamilyPortrait.Editor
             configuration = (FloorConfiguration)EditorGUILayout.ObjectField("Конфигурация", configuration,
                 typeof(FloorConfiguration), false);
             seed = EditorGUILayout.IntField("Seed", seed);
+            bossUnlocks = (ChildhoodBossUnlocks)EditorGUILayout.EnumFlagsField("Открытые боссы", bossUnlocks);
             using (new EditorGUI.DisabledScope(configuration == null))
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -48,12 +52,25 @@ namespace FamilyPortrait.Editor
             if (layout == null)
                 return;
 
+            bool stale = seed != layout.Seed || configuration != builtWithConfiguration || bossUnlocks != builtWithUnlocks;
+            if (stale)
+                EditorGUILayout.HelpBox("Нажмите «Построить», чтобы применить изменения.", MessageType.Info);
             string status = layout.UsedFallback ? "резервная схема" : "основная схема";
             EditorGUILayout.LabelField($"Seed {layout.Seed} · версия {FloorGenerator.Version} · {layout.Rooms.Count} комнат · {status}");
-            if (GUILayout.Button("Скопировать схему"))
-                EditorGUIUtility.systemCopyBuffer = LayoutText();
+            FloorRoom boss = layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Boss);
+            if (boss != null)
+                EditorGUILayout.LabelField("Босс этой схемы", boss.Template.Identifier switch
+                {
+                    "dinner-arena" => "Большой Рот",
+                    "no-signal-arena" => "Нет сигнала",
+                    "mr-cuddles-arena" => "Мистер Обнимашка",
+                    _ => boss.Template.Title
+                });
+            using (new EditorGUI.DisabledScope(stale))
+                if (GUILayout.Button("Скопировать схему"))
+                    EditorGUIUtility.systemCopyBuffer = LayoutText();
 
-            using (new EditorGUI.DisabledScope(EditorApplication.isPlaying ||
+            using (new EditorGUI.DisabledScope(stale || EditorApplication.isPlaying ||
                 AssetDatabase.LoadAssetAtPath<SceneAsset>(ChildhoodFloorPreview.ScenePath) == null))
                 if (GUILayout.Button("Играть по этому seed"))
                     PlaySeed();
@@ -72,7 +89,9 @@ namespace FamilyPortrait.Editor
             selected = null;
             try
             {
-                layout = FloorGenerator.Generate(configuration, seed);
+                builtWithUnlocks = bossUnlocks;
+                builtWithConfiguration = configuration;
+                layout = FloorGenerator.Generate(configuration, seed, template => builtWithUnlocks.Allows(template));
                 if (layout.UsedFallback)
                     Debug.LogWarning($"CHILDHOOD I: reserve layout for seed {seed}, generator v{FloorGenerator.Version}.");
             }
@@ -90,6 +109,7 @@ namespace FamilyPortrait.Editor
                 return;
             EditorSceneManager.OpenScene(ChildhoodFloorPreview.ScenePath);
             SessionState.SetInt("FamilyPortrait.FloorPreview.Seed", layout.Seed);
+            SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey, (int)builtWithUnlocks);
             SessionState.SetBool("FamilyPortrait.FloorPreview.HasSeed", true);
             EditorApplication.isPlaying = true;
         }

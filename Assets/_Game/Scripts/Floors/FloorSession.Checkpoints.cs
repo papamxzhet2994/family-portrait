@@ -57,10 +57,11 @@ namespace FamilyPortrait.Floors
             return FloorGenerator.Generate(source, seed, AvailableBoss);
         }
 
-        internal bool CanCaptureCheckpoint => Current != null && !IsComplete &&
-            retiring == null && Time.time >= enterAfter && instances != null &&
-            instances[Current.Id]?.State != Visit.Active && instances[Current.Id]?.Combat.State != Stage02Room.Progress.Active &&
-            instances[Current.Id]?.ToyChest?.TrapPending != true;
+        // A room is logically entered before the camera and outgoing scenery finish moving.
+        // Capture the new safe room immediately so quick purchases, pause and exit agree.
+        internal bool CanCaptureCheckpoint => Current != null && !IsComplete && instances != null &&
+            instances[Current.Id] is RoomInstance room && room.State != Visit.Active &&
+            room.Combat.State != Stage02Room.Progress.Active && room.ToyChest?.TrapPending != true;
 
         internal RunSnapshot CaptureCheckpoint(float elapsedSeconds, bool tookDamage)
         {

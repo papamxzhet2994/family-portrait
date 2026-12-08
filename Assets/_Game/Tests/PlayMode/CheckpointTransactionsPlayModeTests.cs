@@ -1,0 +1,292 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using FamilyPortrait.Floors;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class CheckpointTransactionsPlayModeTests
+    {
+        private const string OverrideRoot = "FP_TEST_RUN_CHECKPOINT_ROOT";
+        private const string HasSeed = "FamilyPortrait.FloorPreview.HasSeed";
+        private const string SeedKey = "FamilyPortrait.FloorPreview.Seed";
+        private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private string directory, previous;
+        private Gamepad pad;
+        private InputSettings.BackgroundBehavior background;
+        private Component run, floor, player;
+        private FloorRoom Current => Prop<FloorRoom>(floor, "Current");
+        private Component Health => Prop<Component>(run, "Health");
+
+        [Serializable] private sealed class Slot { public string currentRoomId; public Actor player; }
+        [Serializable] private sealed class Actor { public float health; public int coins; public string[] itemIds; }
+
+        [SetUp]
+        public void SetUp()
+        {
+            previous = System.Environment.GetEnvironmentVariable(OverrideRoot);
+            directory = Path.Combine(Path.GetTempPath(), "fp-run-transactions-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            System.Environment.SetEnvironmentVariable(OverrideRoot, directory);
+            background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            pad = InputSystem.AddDevice<Gamepad>();
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            SessionState.EraseBool(HasSeed);
+            InputSystem.RemoveDevice(pad);
+            InputSystem.settings.backgroundBehavior = background;
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+            System.Environment.SetEnvironmentVariable(OverrideRoot, previous);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            Directory.Delete(directory, recursive: true);
+        }
+
+        [UnityTest]
+        public IEnumerator ShopSpendsCoinsOnceAndKeepsThePurchaseOnContinue()
+        {
+            yield return StartRun(RoomKind.Shop);
+            Call(player, "AddCoins", 4);
+            Assert.That(Call(Health, "ApplyDamage", 3f, Vector3.zero, null), Is.True);
+            FloorRoom shop = Enter(RoomKind.Shop);
+            Call(run, "SetPaused", true); // Same frame as entry; the outgoing room still renders.
+            Assert.That(ReadSlot().currentRoomId, Is.EqualTo(Id(shop)));
+            Call(run, "SetPaused", false);
+            Transform table = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren<Transform>()
+                .First(t => t.name == "KitchenRoundTable");
+            Place(table.position);
+            Assert.That(Prop<string>(floor, "NearbyQuietAction"), Does.Contain("2 монеты"));
+            yield return Tap();
+            Assert.That(ReadSlot().player.coins, Is.EqualTo(2));
+            Assert.That(ReadSlot().player.health, Is.EqualTo(5f));
+
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id, Is.EqualTo(shop.Id));
+            Assert.That(Prop<int>(player, "Coins"), Is.EqualTo(2));
+            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(5f));
+            table = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren<Transform>()
+                .First(t => t.name == "KitchenRoundTable");
+            Place(table.position);
+            yield return Tap();
+            Assert.That(Prop<int>(player, "Coins"), Is.EqualTo(2), "The spent shop offer cannot be bought again.");
+            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(5f));
+        }
+
+        [UnityTest]
+        public IEnumerator PaidMirrorRestoresUnclaimedRewardThenKeepsItClaimed()
+        {
+            yield return StartRun(RoomKind.Curse);
+            FloorRoom curse = Enter(RoomKind.Curse);
+            Component mirror = FindMirror();
+            Place(mirror.transform.position);
+            yield return Tap();
+            Assert.That(Prop<bool>(mirror, "Paid"), Is.True);
+            Assert.That(ReadSlot().player.health, Is.EqualTo(4f));
+            Assert.That(ReadSlot().player.itemIds, Is.Empty);
+
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id, Is.EqualTo(curse.Id));
+            Assert.That(Prop<bool>(FindMirror(), "Paid"), Is.True);
+            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(4f));
+            var reward = Prop<Component>(floor, "CurrentReward");
+            Assert.That(reward, Is.Not.Null, "An already paid reward is still available.");
+            string item = Prop<string>(reward, "ItemId");
+            Place(reward.transform.position);
+            yield return Tap();
+            Assert.That(ReadSlot().player.itemIds, Is.EqualTo(new[] { item }));
+
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id, Is.EqualTo(curse.Id));
+            Assert.That(Prop<bool>(FindMirror(), "Paid"), Is.True);
+            Assert.That(Call(player, "OwnsItem", item), Is.True);
+            Assert.That(Prop<Component>(floor, "CurrentReward"), Is.Null, "A claimed item must not reappear.");
+            Place(FindMirror().transform.position);
+            yield return Tap();
+            Assert.That(ReadSlot().player.itemIds, Is.EqualTo(new[] { item }));
+        }
+
+        [UnityTest]
+        public IEnumerator QuitDuringActiveCombatKeepsTheLastSafeCheckpoint()
+        {
+            yield return StartRun(RoomKind.Shop);
+            string start = Id(Current);
+            byte[] baseline = File.ReadAllBytes(SlotPath);
+            Enter(RoomKind.Combat);
+            Assert.That(Prop<int>(run, "EnemyCount"), Is.GreaterThan(0));
+            Call(run, "OnApplicationQuit"); // Exercise the real quit callback without closing the Test Runner.
+            Assert.That(File.ReadAllBytes(SlotPath), Is.EqualTo(baseline));
+            yield return ContinueThroughMainMenu();
+            Assert.That(Id(Current), Is.EqualTo(start));
+            Assert.That(Prop<int>(run, "EnemyCount"), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator DefeatedBossResumesWithoutRespawningAndExitCommitsOnlyOnce()
+        {
+            yield return StartRun(RoomKind.Boss);
+            FloorRoom arena = Enter(RoomKind.Boss);
+            var boss = CurrentBoss();
+            string bossName = Prop<string>(boss, "EncounterName");
+            yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
+            Assert.That(Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f, Vector3.zero, player.gameObject),
+                Is.True);
+            yield return WaitUntil(() => Prop<bool>(boss, "Cleared"));
+            yield return null;
+            Assert.That(ReadSlot().currentRoomId, Is.EqualTo(Id(arena)));
+
+            var statsType = Type.GetType("FamilyPortrait.Progression.ProfileProgress, Assembly-CSharp", true);
+            object statistics = statsType.GetProperty("Statistics", BindingFlags.Static | BindingFlags.NonPublic)
+                .GetValue(null);
+            var finished = statistics.GetType().GetField("finished");
+            var bossWins = statistics.GetType().GetField("bosses");
+            int winsAtDefeat = (int)bossWins.GetValue(statistics);
+            int beforeExit = (int)finished.GetValue(statistics);
+
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id, Is.EqualTo(arena.Id));
+            boss = CurrentBoss();
+            Assert.That(Prop<bool>(boss, "Cleared"), Is.True);
+            Assert.That(Prop<bool>(boss, "IntroActive"), Is.False);
+            Assert.That(Prop<int>(run, "EnemyCount"), Is.Zero);
+            Assert.That((int)bossWins.GetValue(statistics), Is.EqualTo(winsAtDefeat));
+            var reward = Prop<Component>(boss, "Reward");
+            Assert.That(reward.gameObject.activeInHierarchy, Is.True);
+            Place(reward.transform.position);
+            yield return Tap();
+            Assert.That(Prop<bool>(player, "Silenced"), Is.True);
+
+            yield return ContinueThroughMainMenu();
+            boss = CurrentBoss();
+            Assert.That(Prop<bool>(boss, "Cleared"), Is.True);
+            Assert.That(Prop<Component>(boss, "Reward").gameObject.activeSelf, Is.False);
+            Assert.That(Prop<bool>(player, "Silenced"), Is.True);
+            Assert.That((int)bossWins.GetValue(statistics), Is.EqualTo(winsAtDefeat));
+            var hatch = (GameObject)boss.GetType().GetField("exit", Members).GetValue(boss);
+            Assert.That(hatch.activeInHierarchy, Is.True);
+            Place(hatch.transform.position);
+            Assert.That(Prop<bool>(run, "CanFinishFloor"), Is.True);
+
+            // A directory at the terminal marker simulates blocked writes in the test slot.
+            string block = SlotPath + ".cleared";
+            Directory.CreateDirectory(block);
+            yield return Tap();
+            Assert.That(Prop<bool>(run, "Completed"), Is.False);
+            Assert.That(Prop<bool>(player, "CanControl"), Is.True);
+            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(beforeExit));
+            Assert.That(File.Exists(SlotPath), Is.True);
+
+            Directory.Delete(block);
+            yield return Tap();
+            Assert.That(Prop<bool>(run, "Completed"), Is.True);
+            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(beforeExit + 1));
+            Assert.That(File.Exists(SlotPath), Is.False);
+            yield return WaitUntil(() => GameObject.Find("Floor completion summary") != null);
+            Assert.That(GameObject.Find("Floor completion summary").GetComponent<Text>().text, Does.Contain(bossName));
+
+            Call(run, "ReturnToMenu");
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "MainMenu");
+            Assert.That(GameObject.Find("Continue run button"), Is.Null);
+            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(beforeExit + 1));
+        }
+
+        private Component CurrentBoss() => Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");
+
+        private string SlotPath => Path.Combine(directory, "childhood-i-run.json");
+        private Slot ReadSlot() => JsonUtility.FromJson<Slot>(File.ReadAllText(SlotPath));
+        private static string Id(FloorRoom room) => room.Id.ToString(CultureInfo.InvariantCulture);
+
+        private IEnumerator StartRun(RoomKind needed)
+        {
+            var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            int seed = Enumerable.Range(1, 200).First(i => FloorGenerator.Generate(config, i,
+                t => t.Identifier is not ("no-signal-arena" or "mr-cuddles-arena")).Rooms.Any(r => r.Kind == needed));
+            SessionState.SetInt(SeedKey, seed);
+            SessionState.SetBool(HasSeed, true);
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            yield return WaitUntil(() => File.Exists(SlotPath));
+            Bind();
+            Assert.That(Prop<FloorLayout>(floor, "Layout").Seed, Is.EqualTo(seed));
+        }
+
+        private IEnumerator ContinueThroughMainMenu()
+        {
+            Call(run, "ReturnToMenu");
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "MainMenu");
+            var button = GameObject.Find("Continue run button")?.GetComponent<Button>();
+            Assert.That(button, Is.Not.Null);
+            Assert.That(button.interactable, Is.True);
+            button.onClick.Invoke();
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "Childhood");
+            yield return null;
+            Bind();
+        }
+
+        private void Bind()
+        {
+            run = (Component)UnityEngine.Object.FindFirstObjectByType(Type.GetType(
+                "FamilyPortrait.Childhood.Stage02Run, Assembly-CSharp", true));
+            floor = Prop<Component>(run, "Floor");
+            player = Prop<Component>(run, "Player");
+        }
+
+        private FloorRoom Enter(RoomKind kind)
+        {
+            var layout = Prop<FloorLayout>(floor, "Layout");
+            FloorRoom target = layout.Rooms.First(r => r.Kind == kind);
+            var side = Enumerable.Range(0, 4).Select(FloorGrid.Direction)
+                .First(s => layout.TryGetNeighbor(target, s, out FloorRoom room) && room.Kind != RoomKind.Secret);
+            // Fast-forward travel, but keep the real entry, room, interactions and disk paths.
+            Call(floor, "Enter", target, FloorGrid.Opposite(side));
+            return target;
+        }
+
+        private Component FindMirror() => Prop<Component>(run, "CurrentRoom").GetComponentsInChildren<MonoBehaviour>()
+            .First(x => x.GetType().Name == "CurseMirror");
+
+        private void Place(Vector3 position)
+        {
+            var capsule = player.GetComponent<CharacterController>();
+            capsule.enabled = false;
+            player.transform.position = new Vector3(position.x, player.transform.position.y, position.z);
+            capsule.enabled = true;
+        }
+
+        private IEnumerator Tap()
+        {
+            pad.MakeCurrent();
+            InputSystem.QueueStateEvent(pad, new GamepadState(GamepadButton.South));
+            yield return new WaitForSecondsRealtime(.06f);
+            InputSystem.QueueStateEvent(pad, default(GamepadState));
+            yield return new WaitForSecondsRealtime(.08f);
+        }
+
+        private static IEnumerator WaitUntil(Func<bool> done)
+        {
+            float until = Time.realtimeSinceStartup + 10f;
+            while (!done() && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(done(), Is.True, "Timed out waiting for the normal scene or checkpoint.");
+        }
+
+        private static T Prop<T>(object target, string name) =>
+            (T)target.GetType().GetProperty(name, Members).GetValue(target);
+        private static object Call(object target, string method, params object[] args) =>
+            target.GetType().GetMethod(method, Members).Invoke(target, args);
+    }
+}
+#endif

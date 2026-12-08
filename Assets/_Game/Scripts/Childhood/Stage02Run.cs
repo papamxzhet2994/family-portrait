@@ -375,7 +375,14 @@ namespace FamilyPortrait.Childhood
 
         private bool TryFinishFloor()
         {
-            if (!CanFinishFloor || Floor?.CompleteCurrentFloor() != true)
+            if (!CanFinishFloor)
+                return false;
+            if (!TryDeleteRunCheckpoint())
+            {
+                hud.Announce("ЗАБЕГ НЕ ЗАКРЫТ", "Не удалось обновить сохранение. Попробуй люк ещё раз.", 3f);
+                return true; // Consume the accepted interaction; the exit can be retried.
+            }
+            if (!Floor.CompleteCurrentFloor())
                 return false;
 
             Completed = true;
@@ -387,7 +394,6 @@ namespace FamilyPortrait.Childhood
             string boss = current.Boss.EncounterName;
             string condition = tookDamage ? string.Empty : "\nБез полученного урона";
             completionSummary = $"{boss} · {time}\nЗачищено комнат: {Floor.CountRegularClears()} · Сид: {Floor.Layout.Seed}{condition}";
-            DeleteRunCheckpoint();
             ProfileProgress.CompletedRun(checkpointSeconds);
             ProfileProgress.FloorCompleted(!tookDamage);
             FlushProfileLedger();
@@ -422,7 +428,7 @@ namespace FamilyPortrait.Childhood
             {
                 SaveStableCheckpoint();
                 FlushProfileLedger();
-                stageAudio?.CutScream();
+                stageAudio?.CutPausedCues();
             }
             combat.SetControlEnabled(!value && current?.Boss?.IntroActive != true);
             Time.timeScale = value ? 0f : 1f;
@@ -439,7 +445,7 @@ namespace FamilyPortrait.Childhood
                 return;
 
             if (restart)
-                DeleteRunCheckpoint();
+                TryDeleteRunCheckpoint();
             else
                 SaveStableCheckpoint();
             FlushProfileLedger();
@@ -447,6 +453,9 @@ namespace FamilyPortrait.Childhood
             combat.SetControlEnabled(false);
             Time.timeScale = 0f;
             stageAudio?.FadeOut();
+            // The outgoing score must be audible long enough to fade even if
+            // the player selected this action while AudioListener was paused.
+            AudioListener.pause = false;
             // Keep the existing transition canvas above the pause or death overlay.
             hud.gameObject.SetActive(false);
         }
@@ -543,7 +552,7 @@ namespace FamilyPortrait.Childhood
             deathStarted = true;
             ProfileProgress.RunDied(current?.State == Stage02Room.Progress.Active ? current.Boss?.EncounterId : null);
             FlushProfileLedger();
-            DeleteRunCheckpoint();
+            TryDeleteRunCheckpoint();
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
             current?.Boss?.Abort();

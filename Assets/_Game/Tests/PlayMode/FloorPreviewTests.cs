@@ -40,10 +40,30 @@ namespace FamilyPortrait.Tests
         public IEnumerator LeavePreview()
         {
             SessionState.EraseBool(HasSeed);
+            SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
             InputSystem.settings.backgroundBehavior = previousBackgroundBehavior;
             if (pad != null)
                 InputSystem.RemoveDevice(pad);
             yield return SceneManager.LoadSceneAsync("MainMenu");
+        }
+
+        [UnityTest]
+        public IEnumerator BossUnlocksFromThePlanAreUsedInThePreviewOnly()
+        {
+            var configuration = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
+            const ChildhoodBossUnlocks options = ChildhoodBossUnlocks.NoSignal;
+            int seed = Enumerable.Range(1, 200).First(i => FloorGenerator.Generate(configuration, i,
+                t => options.Allows(t)).Rooms.Single(r => r.Kind == RoomKind.Boss).Template.Identifier == "no-signal-arena");
+            SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey, (int)options);
+            yield return OpenPreview(seed);
+
+            Assert.That(layout.Seed, Is.EqualTo(seed));
+            var selected = layout.Rooms.Single(r => r.Kind == RoomKind.Boss);
+            Assert.That(selected.Template.Identifier, Is.EqualTo("no-signal-arena"));
+            Assert.That(Call(session, "PreviewEnterBoss", false), Is.True);
+            Assert.That(Prop<string>(Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss"), "EncounterId"),
+                Is.EqualTo("no_signal"));
+            Assert.That(SessionState.GetInt(ChildhoodBossPool.PreviewOverrideKey, -1), Is.EqualTo(-1));
         }
 
         [UnityTest]
