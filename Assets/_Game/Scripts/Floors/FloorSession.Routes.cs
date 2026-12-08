@@ -220,7 +220,7 @@ namespace FamilyPortrait.Floors
         }
 
         private uint RouteRoll(FloorRoom room, uint salt) =>
-            FloorModifierRules.Mix(unchecked((uint)Layout.Seed ^ ((uint)room.ContentSeed * 2654435761u) ^ salt));
+            FloorRoutePlan.RollForRoom(Layout.Seed, room.ContentSeed, salt);
 
         private void ConfigureRouteReward(FloorRoom room, RoomInstance entry)
         {

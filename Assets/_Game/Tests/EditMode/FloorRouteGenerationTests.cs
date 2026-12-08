@@ -69,7 +69,7 @@ namespace FamilyPortrait.Tests
                     shortcuts++;
                     Assert.That(Distance(modern, shortcut.FirstRoomId, shortcut.SecondRoomId, Original, shortcut),
                         Is.GreaterThanOrEqualTo(3));
-                    Assert.That(Distance(modern, shortcut.FirstRoomId, shortcut.SecondRoomId, Original), Is.EqualTo(1));
+                    Assert.That(Distance(modern, shortcut.FirstRoomId, shortcut.SecondRoomId, Original, blocked: null), Is.EqualTo(1));
                 }
                 CheckLeaf(route.GatedRoomId, RoomKind.Abandoned, ref coins);
                 CheckLeaf(route.ConditionalRoomId, RoomKind.Challenge, ref conditional);

@@ -30,6 +30,9 @@ namespace FamilyPortrait.Floors
     public sealed class FloorRoutePlan
     {
         public const int CurrentVersion = 1;
+
+        public static uint RollForRoom(int seed, int contentSeed, uint salt) =>
+            FloorModifierRules.Mix(unchecked((uint)seed ^ ((uint)contentSeed * 2654435761u) ^ salt));
         public static FloorRoutePlan Empty { get; } = new(null, null, -1, -1, -1, -1, -1);
         public FloorRouteLink? AlternateLink { get; }
         public FloorRouteLink? SecretShortcut { get; }
