@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -15,6 +16,19 @@ namespace FamilyPortrait.Tests
     public sealed class PolishRouteTests
     {
         private Gamepad pad;
+        private const string OverrideRoot = "FP_TEST_RUN_CHECKPOINT_ROOT";
+        private string directory, previous;
+        private InputSettings.BackgroundBehavior background;
+
+        [SetUp]
+        public void SetUp()
+        {
+            previous = System.Environment.GetEnvironmentVariable(OverrideRoot);
+            directory = Path.Combine(Path.GetTempPath(), "fp-polish-" + Guid.NewGuid().ToString("N"));
+            System.Environment.SetEnvironmentVariable(OverrideRoot, directory);
+            background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        }
 
         // The game lives in Assembly-CSharp. Resolve the component at the test boundary.
         private static Component Find(string type) =>
@@ -25,9 +39,14 @@ namespace FamilyPortrait.Tests
         {
             if (pad != null)
                 InputSystem.RemoveDevice(pad);
-            yield return SceneManager.LoadSceneAsync("MainMenu");
+            pad = null;
+            InputSystem.settings.backgroundBehavior = background;
             Time.timeScale = 1f;
             AudioListener.pause = false;
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            System.Environment.SetEnvironmentVariable(OverrideRoot, previous);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
         }
 
         [UnityTest]
@@ -37,13 +56,13 @@ namespace FamilyPortrait.Tests
             yield return null;
             Invoke(Find("FamilyPortrait.UI.MainMenuController"), "NewGame");
             GameObject.Find("Normal difficulty option").GetComponent<Button>().onClick.Invoke();
-            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "Intro");
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "Intro", "new game opens intro");
             pad = InputSystem.AddDevice<Gamepad>();
             yield return null;
             Queue();
             yield return null;
             Queue(GamepadButton.Start);
-            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "Childhood");
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "Childhood", "held Start skips intro");
             var run = Find("FamilyPortrait.Childhood.Stage02Run");
             Assert.That(run, Is.Not.Null);
             Assert.That(run.GetType().GetProperty("Floor").GetValue(run), Is.Not.Null);
@@ -54,7 +73,7 @@ namespace FamilyPortrait.Tests
             Queue();
             yield return null;
             Queue(GamepadButton.Start);
-            yield return WaitUntil(() => Time.timeScale == 0f);
+            yield return WaitUntil(() => Time.timeScale == 0f, "a second Start press opens pause");
             yield return null;
             Assert.That(EventSystem.current.currentSelectedGameObject.name, Does.StartWith("Продолжить"));
             Assert.That(EventSystem.current.currentSelectedGameObject.GetComponentInChildren<Text>().text,
@@ -81,7 +100,7 @@ namespace FamilyPortrait.Tests
             Queue();
             yield return null;
             Queue(GamepadButton.Start);
-            yield return WaitUntil(() => Time.timeScale == 1f);
+            yield return WaitUntil(() => Time.timeScale == 1f, "Start closes pause settings");
             Assert.That(AudioListener.pause, Is.False);
         }
 
@@ -158,6 +177,10 @@ namespace FamilyPortrait.Tests
 
             Invoke(audio, "EndScream");
             Invoke(audio, "PlayScream", origin, true, 1f / 2.2f);
+            Assert.That(attack.clip.name, Is.EqualTo("Scream Attack"),
+                "A quick re-press intentionally stitches the previous vocal phrase.");
+            Invoke(audio, "CutScream");
+            Invoke(audio, "PlayScream", origin, true, 1f / 2.2f);
             Assert.That(attack.clip.name, Is.EqualTo("Overdrive Attack"));
             Assert.That(resonance.clip.name, Is.EqualTo("Overdrive Resonance"));
             Assert.That(attack.pitch, Is.InRange(.975f, 1.025f));
@@ -228,12 +251,12 @@ namespace FamilyPortrait.Tests
         private static object Invoke(Component component, string method, params object[] arguments) =>
             component.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public).Invoke(component, arguments);
 
-        private static IEnumerator WaitUntil(Func<bool> condition)
+        private static IEnumerator WaitUntil(Func<bool> condition, string stage = "game state")
         {
             float deadline = Time.realtimeSinceStartup + 12f;
             while (!condition() && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.That(condition(), Is.True, "Timed out waiting for the game state.");
+            Assert.That(condition(), Is.True, $"Timed out: {stage}.");
         }
     }
 }

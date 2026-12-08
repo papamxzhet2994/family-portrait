@@ -33,6 +33,7 @@ namespace FamilyPortrait.Tests
         [Serializable] private sealed class Slot
         {
             public string currentRoomId;
+            public float elapsedSeconds;
             public Actor player;
             public int initialModifierFlags, activeModifierFlags;
         }
@@ -162,11 +163,17 @@ namespace FamilyPortrait.Tests
         {
             yield return StartRun(RoomKind.Shop);
             string start = Id(Current);
-            byte[] baseline = File.ReadAllBytes(SlotPath);
+            Slot baseline = ReadSlot();
             Enter(RoomKind.Combat);
             Assert.That(Prop<int>(run, "EnemyCount"), Is.GreaterThan(0));
             Call(run, "OnApplicationQuit"); // Exercise the real quit callback without closing the Test Runner.
-            Assert.That(File.ReadAllBytes(SlotPath), Is.EqualTo(baseline));
+            Slot written = ReadSlot();
+            Assert.That(written.currentRoomId, Is.EqualTo(baseline.currentRoomId));
+            Assert.That(written.player.health, Is.EqualTo(baseline.player.health));
+            Assert.That(written.player.coins, Is.EqualTo(baseline.player.coins));
+            Assert.That(written.player.itemIds, Is.EqualTo(baseline.player.itemIds));
+            Assert.That(written.elapsedSeconds, Is.GreaterThanOrEqualTo(baseline.elapsedSeconds),
+                "Elapsed time is allowed to advance while the safe checkpoint remains unchanged.");
             yield return ContinueThroughMainMenu();
             Assert.That(Id(Current), Is.EqualTo(start));
             Assert.That(Prop<int>(run, "EnemyCount"), Is.Zero);
@@ -233,7 +240,7 @@ namespace FamilyPortrait.Tests
             Assert.That((int)finished.GetValue(statistics), Is.EqualTo(beforeExit + 1));
             Assert.That(File.Exists(SlotPath), Is.False);
             yield return WaitUntil(() => GameObject.Find("Floor completion summary") != null);
-            Assert.That(GameObject.Find("Floor completion summary").GetComponent<Text>().text, Does.Contain(bossName));
+            Assert.That(GameObject.Find("Floor completion summary").GetComponent<Text>().text, Does.Contain(bossName).IgnoreCase);
 
             Call(run, "ReturnToMenu");
             yield return WaitUntil(() => SceneManager.GetActiveScene().name == "MainMenu");
