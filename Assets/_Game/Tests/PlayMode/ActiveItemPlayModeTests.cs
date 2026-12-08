@@ -30,6 +30,7 @@ namespace FamilyPortrait.Tests
         private string directory, previousRoot;
         private Keyboard keyboard;
         private InputSettings.BackgroundBehavior previousBackground;
+        private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
         private Component run, floor, player;
         private Component Room => Prop<Component>(run, "CurrentRoom");
         private Component Health => Prop<Component>(run, "Health");
@@ -48,6 +49,8 @@ namespace FamilyPortrait.Tests
             Directory.CreateDirectory(directory);
             System.Environment.SetEnvironmentVariable(OverrideRoot, directory);
             previousBackground = InputSystem.settings.backgroundBehavior;
+            previousEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             keyboard = InputSystem.AddDevice<Keyboard>();
         }
@@ -58,6 +61,7 @@ namespace FamilyPortrait.Tests
             if (keyboard != null)
                 InputSystem.RemoveDevice(keyboard);
             InputSystem.settings.backgroundBehavior = previousBackground;
+            InputSystem.settings.editorInputBehaviorInPlayMode = previousEditorInput;
             SessionState.EraseBool(HasSeed);
             SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
             Time.timeScale = 1f;

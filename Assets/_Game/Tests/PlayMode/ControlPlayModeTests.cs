@@ -33,6 +33,7 @@ namespace FamilyPortrait.Tests
         private bool hadSettings, previousAttackMode;
         private static PropertyInfo ToggleAttack => TypeOf("AccessibilitySettings").GetProperty("ToggleAttack", Members);
         private InputSettings.BackgroundBehavior previousBackground;
+        private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
         private int firedCount;
         private static Type Controls => TypeOf("Controls.GameControls");
 
@@ -47,6 +48,8 @@ namespace FamilyPortrait.Tests
             Directory.CreateDirectory(directory);
             System.Environment.SetEnvironmentVariable(OverrideRoot, directory);
             previousBackground = InputSystem.settings.backgroundBehavior;
+            previousEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             keyboard = InputSystem.AddDevice<Keyboard>();
             pad = InputSystem.AddDevice<Gamepad>();
@@ -61,6 +64,7 @@ namespace FamilyPortrait.Tests
             if (pad?.added == true) InputSystem.RemoveDevice(pad);
             if (keyboard?.added == true) InputSystem.RemoveDevice(keyboard);
             InputSystem.settings.backgroundBehavior = previousBackground;
+            InputSystem.settings.editorInputBehaviorInPlayMode = previousEditorInput;
             SessionState.EraseBool(HasSeed);
             SessionState.EraseInt(SeedKey);
             SessionState.EraseInt(FloorModifierRules.PreviewOverrideKey);

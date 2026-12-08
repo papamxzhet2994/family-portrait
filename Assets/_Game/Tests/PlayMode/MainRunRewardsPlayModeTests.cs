@@ -17,6 +17,19 @@ namespace FamilyPortrait.Tests
     public sealed class MainRunRewardsPlayModeTests
     {
         private Gamepad pad;
+        private const string TestRoot = "FP_TEST_RUN_CHECKPOINT_ROOT";
+        private string testDirectory, previousRoot;
+        private InputSettings.BackgroundBehavior background;
+
+        [SetUp]
+        public void SetUp()
+        {
+            previousRoot = System.Environment.GetEnvironmentVariable(TestRoot);
+            testDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "FP-Rewards-" + Guid.NewGuid().ToString("N"));
+            System.Environment.SetEnvironmentVariable(TestRoot, testDirectory);
+            background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        }
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         private static Type GameType(string name) => Type.GetType(name + ", Assembly-CSharp", true);
         private static Component Find(string name) => (Component)UnityEngine.Object.FindFirstObjectByType(GameType(name));
@@ -33,6 +46,16 @@ namespace FamilyPortrait.Tests
             Time.timeScale = 1f;
             AudioListener.pause = false;
             yield return SceneManager.LoadSceneAsync("MainMenu");
+            System.Environment.SetEnvironmentVariable(TestRoot, previousRoot);
+            InputSystem.settings.backgroundBehavior = background;
+#if UNITY_EDITOR
+            UnityEditor.SessionState.EraseInt(FloorModifierRules.PreviewOverrideKey);
+            UnityEditor.SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
+            UnityEditor.SessionState.EraseBool("FamilyPortrait.FloorPreview.HasSeed");
+            UnityEditor.SessionState.EraseInt("FamilyPortrait.FloorPreview.Seed");
+#endif
+            if (System.IO.Directory.Exists(testDirectory))
+                System.IO.Directory.Delete(testDirectory, recursive: true);
         }
 
         [UnityTest]
@@ -287,7 +310,9 @@ namespace FamilyPortrait.Tests
             Assert.That(Call(floor,"Status",trial).ToString(),Is.EqualTo("Active"));
             Assert.That(((Light)Field(bell,"lamp")).enabled,Is.False);
             Assert.That(Call(floor,"HasUnclaimedReward",trial),Is.False);
-            yield return Clear(run);
+            foreach (Component enemy in (Array)Field(room,"enemies"))
+                Call(Read(enemy,"EnemyHealth"),"ApplyDamage",999f,Vector3.zero,null);
+            yield return Until(() => (bool)Read(room,"BetweenWaves"),"The first wave ends without finishing the rehearsal.");
             Assert.That(Read(room,"BetweenWaves"),Is.True);
             Assert.That(Read(door,"State").ToString(),Is.EqualTo("Blocked"));
             Assert.That(Call(floor,"HasUnclaimedReward",trial),Is.False);
@@ -616,7 +641,10 @@ namespace FamilyPortrait.Tests
             yield return SceneManager.LoadSceneAsync("MainMenu");
             yield return null;
             Call(Find("FamilyPortrait.UI.MainMenuController"),"NewGame");
-            GameObject.Find("Normal difficulty option").GetComponent<Button>().onClick.Invoke();
+            var normal = GameObject.Find("Normal difficulty option").GetComponent<Button>();
+            normal.onClick.Invoke();
+            if ((float)Field(Find("FamilyPortrait.UI.MainMenuController"), "confirmNewRunUntil") > Time.unscaledTime)
+                normal.onClick.Invoke(); // The second press confirms replacement of this test's earlier run.
             yield return Until(() => SceneManager.GetActiveScene().name=="Intro","New Game opens the introduction.");
             if (pad == null || !pad.added)
                 pad = InputSystem.AddDevice<Gamepad>();
@@ -689,7 +717,10 @@ namespace FamilyPortrait.Tests
                 {
                     var side=FloorGrid.Direction(i);
                     if(!layout.TryGetNeighbor(node.room,side,out var room) || room.Kind==RoomKind.Secret ||
-                        room.Kind==RoomKind.Boss || !seen.Add(room.Id))
+                        room.Kind==RoomKind.Boss || room.Id==layout.Routes.GatedRoomId ||
+                        room.Id==layout.Routes.ConditionalRoomId || room.Id==layout.Routes.PostBossRoomId ||
+                        (layout.Routes.SecretShortcut is FloorRouteLink shortcut && shortcut.Includes(node.room.Id,room.Id)) ||
+                        !seen.Add(room.Id))
                         continue;
                     var path=new List<RoomExits>(node.steps){side};
                     next.Enqueue((room,path));
@@ -701,18 +732,26 @@ namespace FamilyPortrait.Tests
 
         private static IEnumerator Clear(Component run)
         {
-            if((int)Read(run,"EnemyCount")==0)
-                yield break;
             var room=(Component)Read(run,"CurrentRoom");
-            foreach(Component enemy in (Array)Field(room,"enemies"))
-            {
-                object health=Read(enemy,"EnemyHealth");
-                if(!(bool)Read(health,"IsDead"))
-                    Call(health,"ApplyDamage",999f,Vector3.zero,null);
-            }
-            yield return Until(() => (int)Read(run,"EnemyCount")==0,"Defeat notifications clear the room.");
-        }
+            if (!(bool)Read(room,"HasCombat") || Read(room,"State").ToString() != "Active")
+                yield break;
 
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (Read(room,"State").ToString() == "Active" && Time.realtimeSinceStartup < deadline)
+            {
+                foreach (Component enemy in (Array)Field(room,"enemies"))
+                {
+                    if (enemy == null || !enemy.gameObject.activeInHierarchy)
+                        continue;
+                    object health = Read(enemy,"EnemyHealth");
+                    if (!(bool)Read(health,"IsDead"))
+                        Call(health,"ApplyDamage",999f,Vector3.zero,null);
+                }
+                yield return null;
+            }
+            Assert.That(Read(room,"State").ToString(), Is.EqualTo("Cleared"),
+                "Defeating all scheduled combat waves must clear the room.");
+        }
         private IEnumerator Take(Component run,Component floor,Component player,bool treasure,Action<string> result)
         {
             var item=treasure

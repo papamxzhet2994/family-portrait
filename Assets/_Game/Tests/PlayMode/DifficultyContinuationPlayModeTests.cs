@@ -44,7 +44,7 @@ namespace FamilyPortrait.Tests
             yield return WaitFor(() => (run = Run()) != null && File.Exists(slot));
             Assert.That(Read(run, "Difficulty").ToString(), Is.EqualTo("Hard"));
             var store = Call(Saving("RunSaveStore"), null, "ForCurrentProfile");
-            object saved = Read(Call(store.GetType(), store, "Load"), "Snapshot");
+            object saved = Read(Call(store.GetType(), store, "Load", (object)null), "Snapshot");
             Assert.That(saved.GetType().GetField("difficulty", Members).GetValue(saved).ToString(), Is.EqualTo("Hard"));
             Call(Saving("PendingRunCheckpoint"), null, "Set", saved);
             SetNext("Normal");
