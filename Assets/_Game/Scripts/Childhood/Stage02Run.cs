@@ -72,6 +72,11 @@ namespace FamilyPortrait.Childhood
                 Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
                     NearbyTelevision?.ActionLabel ?? string.Empty;
 
+#if UNITY_EDITOR
+        // The floating combat tool intentionally runs while the Game view has no keyboard focus.
+        public static bool EditorCombatPreviewOpen { get; set; }
+#endif
+
         public void Begin()
         {
             if (started)
@@ -110,7 +115,7 @@ namespace FamilyPortrait.Childhood
             FlushProfileLedger();
             MarkCheckpointDirty();
             if (!Application.isFocused && !Application.isBatchMode)
-                SetPaused(true);
+                OnApplicationFocus(false);
         }
 
         private void BeginFixedRooms()
@@ -566,6 +571,10 @@ namespace FamilyPortrait.Childhood
 
         private void OnApplicationFocus(bool focused)
         {
+#if UNITY_EDITOR
+            if (EditorCombatPreviewOpen)
+                return;
+#endif
             if (!focused)
                 SetPaused(true);
         }

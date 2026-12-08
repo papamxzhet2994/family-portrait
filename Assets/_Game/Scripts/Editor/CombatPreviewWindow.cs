@@ -26,6 +26,10 @@ namespace FamilyPortrait.Editor
         [MenuItem("Family Portrait/CHILDHOOD I/Испытание боя")]
         private static void Open() => GetWindow<CombatPreviewWindow>("Испытание боя");
 
+        private void OnEnable() => Stage02Run.EditorCombatPreviewOpen = true;
+
+        private void OnDisable() => Stage02Run.EditorCombatPreviewOpen = false;
+
         private void OnGUI()
         {
             if (!EditorApplication.isPlaying)
@@ -45,6 +49,13 @@ namespace FamilyPortrait.Editor
             {
                 EditorGUILayout.HelpBox("Нужен запущенный этаж CHILDHOOD I.", MessageType.Info);
                 return;
+            }
+
+            if (run.Paused && !run.Dead && GUILayout.Button("Продолжить игру"))
+            {
+                run.SetPaused(false);
+                // The next repaint shows the active controls without changing layout mid-event.
+                GUIUtility.ExitGUI();
             }
 
             using (new EditorGUI.DisabledScope(run.Dead || run.Paused))

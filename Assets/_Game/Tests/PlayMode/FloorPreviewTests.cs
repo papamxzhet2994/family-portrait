@@ -48,6 +48,36 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator FloatingCombatToolsDoNotAutoPauseButManualPauseStillWorks()
+        {
+            yield return OpenPreview(41);
+            var focus = run.GetType().GetMethod("OnApplicationFocus",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var editorWindow = Type.GetType("FamilyPortrait.Editor.CombatPreviewWindow, Assembly-CSharp-Editor", true);
+            var tool = ScriptableObject.CreateInstance(editorWindow);
+            try
+            {
+                focus.Invoke(run, new object[] { false });
+                Assert.That(Prop<bool>(run, "Paused"), Is.False);
+                Assert.That(Call(session, "PreviewEnterCombat"), Is.True);
+                Call(run, "SetPaused", true);
+                Assert.That(Time.timeScale, Is.Zero);
+                Call(run, "SetPaused", false);
+                focus.Invoke(run, new object[] { false });
+                Assert.That(Time.timeScale, Is.EqualTo(1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(tool);
+                Call(run, "SetPaused", false);
+            }
+
+            focus.Invoke(run, new object[] { false });
+            Assert.That(Prop<bool>(run, "Paused"), Is.True, "Closing the combat tool restores automatic pause.");
+            Call(run, "SetPaused", false);
+        }
+
+        [UnityTest]
         public IEnumerator ExplorationIsCloserWithoutChangingTheBedroomOrBossFrame()
         {
             yield return OpenPreview(41);
