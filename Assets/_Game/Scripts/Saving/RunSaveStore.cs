@@ -40,6 +40,7 @@ namespace FamilyPortrait.Saving
         private static readonly ProfilerMarker LoadSample = new("FP.Checkpoint.Load");
         private const int MaxBytes = 2 * 1024 * 1024;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+        private static readonly Lazy<string> EmptyHistoryJson = new(() => JsonUtility.ToJson(new RunReport()));
         // All stores in this game process share the lock. Simultaneous game processes are not supported.
         private static readonly object Gate = new object();
 
@@ -317,6 +318,12 @@ namespace FamilyPortrait.Saving
                     if (header.schemaVersion != RunSnapshot.CurrentSchema)
                         return Result(RunSaveStatus.UnsupportedVersion);
                     var snapshot = JsonUtility.FromJson<RunSnapshot>(json);
+                    // Unity serializes a null inline class as a default object. Only
+                    // normalize that exact placeholder; damaged journals still fail validation.
+                    RunReport history = snapshot?.history;
+                    if (history != null && string.IsNullOrEmpty(history.id) && history.startedUtcTicks == 0 &&
+                        string.Equals(JsonUtility.ToJson(history), EmptyHistoryJson.Value, StringComparison.Ordinal))
+                        snapshot.history = null;
                     return SnapshotValidation.IsValid(snapshot)
                         ? new RunSaveResult(RunSaveStatus.Loaded, snapshot)
                         : Result(RunSaveStatus.InvalidSnapshot);

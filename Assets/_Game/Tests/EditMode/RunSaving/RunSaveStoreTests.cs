@@ -24,6 +24,42 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void OptionalHistoryRemainsAbsentAfterUnityRoundTrip()
+        {
+            RunSnapshot run = Example(9515);
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(run).Status);
+            Assert.IsNull(store.Load().Snapshot.history);
+        }
+
+        [Test]
+        public void MalformedNonemptyHistoryIsRejected()
+        {
+            RunSnapshot run = Example(9516);
+            run.history = new RunReport { damageTaken = 1f };
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(store.PrimaryPath, UnityEngine.JsonUtility.ToJson(run));
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Load().Status);
+        }
+
+        [Test]
+        public void PresentHistoryIsPreserved()
+        {
+            RunSnapshot run = Example(9517);
+            run.history = new RunReport
+            {
+                id = Guid.NewGuid().ToString("N"),
+                startedUtcTicks = DateTime.UtcNow.Ticks,
+                seed = run.seed,
+                seconds = 100f,
+                damageTaken = 1f
+            };
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(run).Status);
+            var journal = store.Load().Snapshot.history;
+            Assert.AreEqual(run.history.id, journal.id);
+            Assert.AreEqual(1f, journal.damageTaken);
+        }
+
+        [Test]
         public void RoundTripPreservesAllState()
         {
             RunSnapshot expected = Example(9515);
