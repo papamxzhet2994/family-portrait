@@ -444,7 +444,8 @@ namespace FamilyPortrait.Childhood
             if (!showCard)
                 return;
 
-            view.overlayTitle.text = completed ? (run.Challenge != null ? "Испытание пройдено" : "CHILDHOOD I пройден") :
+            view.overlayTitle.text = completed ? (run.DailyRecipe != null ? "Забег дня пройден" :
+                run.Challenge != null ? "Испытание пройдено" : "CHILDHOOD I пройден") :
                 run.Dead ? run.ChallengeFailure ?? "Адам погиб" : "Пауза";
             Texture faces = photograph;
             if ((completed || run.Dead) && run.ResultReport != null)
@@ -455,12 +456,14 @@ namespace FamilyPortrait.Childhood
             view.photograph.texture = faces;
             view.photograph.transform.parent.gameObject.SetActive((completed || run.Dead) && faces != null);
             view.resume.gameObject.SetActive(!completed && !run.Dead);
+            view.retry.gameObject.SetActive(!run.RankedDaily || completed || run.Dead);
             if (view.openSettings != null)
                 view.openSettings.gameObject.SetActive(!completed && !run.Dead && preferences != null);
             if (seedLabel != null)
             {
                 seedLabel.gameObject.SetActive(!completed && !run.Dead);
-                seedLabel.text = (run.Challenge == null ? DifficultyMenuView.Name(run.Difficulty) + " · " : "") +
+                seedLabel.text = (run.DailyHeading != null ? run.DailyHeading + " · " :
+                    run.Challenge == null ? DifficultyMenuView.Name(run.Difficulty) + " · " : "") +
                     $"Сид: {run.Floor.Layout.Seed}";
                 if (run.Player.Coins > 0)
                     seedLabel.text += $" · Монеты: {run.Player.Coins}";
@@ -488,7 +491,8 @@ namespace FamilyPortrait.Childhood
             else if (completionLabel != null)
                 completionLabel.gameObject.SetActive(false);
 
-            view.retryLabel.text = completed ? "Новый забег" : "Начать заново";
+            view.retryLabel.text = run.DailyRecipe != null
+                ? "Повтор вне зачёта" : completed ? "Новый забег" : "Начать заново";
             EventSystem.current?.SetSelectedGameObject(OverlayFirst().gameObject);
         }
 

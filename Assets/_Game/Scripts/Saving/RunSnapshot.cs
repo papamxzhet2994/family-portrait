@@ -223,6 +223,9 @@ namespace FamilyPortrait.Saving
             if (!string.IsNullOrEmpty(run.challengeId) && run.difficulty != RunDifficulty.Normal)
                 return false;
 
+            if (run.challengeId == DailyRunRules.ChallengeId &&
+                (run.history?.dailyRecipe == null || run.history.dailyRecipe.revision != run.challengeRevision))
+                return false;
             if (run.history != null && (!run.history.IsValidCheckpoint() || run.history.seed != run.seed ||
                 run.history.difficulty != run.difficulty || run.history.difficultyRevision != run.difficultyRevision ||
                 run.history.hardRewardUnlock != run.hardRewardUnlock ||

@@ -121,6 +121,10 @@ namespace FamilyPortrait.Progression
                 "hard_no_signal" => Has("hard_boss", "no_signal"),
                 "hard_mr_cuddles" => Has("hard_boss", "mr_cuddles"),
                 "hard_all_bosses" => ChildhoodBosses.All(boss => Has("hard_boss", boss)),
+                "first_daily_win" => Has("daily", "first-win"),
+                "daily_win_streak" => Has("daily", "three-wins"),
+                "daily_score" => Has("daily", "score"),
+                "daily_high_score" => Has("daily", "high-score"),
                 _ => false
             };
 

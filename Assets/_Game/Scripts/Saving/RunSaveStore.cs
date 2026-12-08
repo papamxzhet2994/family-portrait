@@ -46,7 +46,8 @@ namespace FamilyPortrait.Saving
         public string ClearedPath { get; }
 
         private const string TestRootKey = "FP_TEST_RUN_CHECKPOINT_ROOT";
-        public static bool RuntimeEnabled => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TestRootKey)) ||
+        public static bool UsesIsolatedTestRoot => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TestRootKey));
+        public static bool RuntimeEnabled => UsesIsolatedTestRoot ||
             !Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") < 0;
 
         private static string ProfileDirectory
@@ -66,6 +67,14 @@ namespace FamilyPortrait.Saving
             if (!SnapshotValidation.IsChallengeId(id))
                 throw new ArgumentException("Expected a stable challenge ID.", nameof(id));
             return new RunSaveStore(Path.Combine(ProfileDirectory, "Challenges", id));
+        }
+
+        public static RunSaveStore ForDaily(int day)
+        {
+            if (day < 0 || day > DailyRunRules.LastDay)
+                throw new ArgumentOutOfRangeException(nameof(day));
+            return new RunSaveStore(Path.Combine(ProfileDirectory, "Daily",
+                day.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
 
         // An explicit directory is convenient for profile selection, tests and tooling.

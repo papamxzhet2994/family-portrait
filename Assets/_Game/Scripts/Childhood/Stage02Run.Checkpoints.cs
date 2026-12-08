@@ -31,9 +31,20 @@ namespace FamilyPortrait.Childhood
                     checkpointDisabled = true;
                     return;
                 }
-                Challenge = ChallengeLaunch.Consume(out int seed, out var saved);
-                ChallengeSeed = seed;
-                requestedCheckpoint = Challenge != null ? saved : PendingRunCheckpoint.Consume();
+                dailyTicket = DailyRunLaunch.Consume();
+                if (dailyTicket != null)
+                {
+                    Challenge = ChallengeDefinition.CreateDaily(DailyRecipe);
+                    ChallengeSeed = DailyRecipe.seed;
+                    requestedCheckpoint = dailyTicket.Snapshot;
+                    checkpointDisabled = dailyTicket.Practice;
+                }
+                else
+                {
+                    Challenge = ChallengeLaunch.Consume(out int seed, out var saved);
+                    ChallengeSeed = seed;
+                    requestedCheckpoint = Challenge != null ? saved : PendingRunCheckpoint.Consume();
+                }
                 if (requestedCheckpoint != null && !string.Equals(requestedCheckpoint.challengeId ?? "",
                         Challenge?.Id ?? "", System.StringComparison.Ordinal))
                 {
@@ -52,7 +63,8 @@ namespace FamilyPortrait.Childhood
                 return;
             }
 
-            checkpointStore = Challenge != null ? RunSaveStore.ForChallenge(Challenge.Id) : RunSaveStore.ForCurrentProfile();
+            checkpointStore = DailyRecipe != null ? RunSaveStore.ForDaily(DailyRecipe.day) :
+                Challenge != null ? RunSaveStore.ForChallenge(Challenge.Id) : RunSaveStore.ForCurrentProfile();
             if (requestedCheckpoint != null)
                 return;
 
@@ -115,7 +127,13 @@ namespace FamilyPortrait.Childhood
             if (safe)
                 snapshot.history = CaptureRunJournal();
             else if (snapshot.history != null)
+            {
                 snapshot.history.seconds = snapshot.elapsedSeconds;
+                // No unsafe kills/rewards survive a resume. Keep the accrued
+                // Daily damage penalty, even if the room itself will restart.
+                if (RankedDaily && historyCombat != null)
+                    snapshot.history.damageTaken = Mathf.Max(snapshot.history.damageTaken, historyCombat.DamageTaken);
+            }
             snapshot.difficulty = Difficulty;
             snapshot.difficultyRevision = DifficultyRules.Revision;
             snapshot.hardRewardUnlock = HardRewardsEnabled;
@@ -126,7 +144,11 @@ namespace FamilyPortrait.Childhood
             nextTimerFlush = Time.unscaledTime + 5f;
             RunSaveResult result = checkpointStore.Save(snapshot);
             if (result.Status == RunSaveStatus.Saved)
+            {
                 lastStableCheckpoint = snapshot;
+                if (RankedDaily)
+                    ProfileProgress.MarkDailyCheckpoint(DailyRecipe.day, dailyTicket.AttemptId);
+            }
             checkpointDirty = result.Status == RunSaveStatus.StorageError;
             if (checkpointDirty)
                 checkpointRetryAfter = Time.unscaledTime + 2f;

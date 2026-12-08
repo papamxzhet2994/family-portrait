@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FamilyPortrait.Floors;
+using FamilyPortrait.Saving;
 using UnityEngine;
 
 namespace FamilyPortrait.Challenges
@@ -41,6 +42,39 @@ namespace FamilyPortrait.Challenges
         [SerializeField] private string[] enemyPool = Array.Empty<string>();
         [SerializeField] private string[] roomPool = Array.Empty<string>();
         [SerializeField] private string[] bossPool = Array.Empty<string>();
+
+        private static readonly FloorModifier[] DailyModifierTable =
+        {
+            FloorModifier.LostMemories, FloorModifier.Paranoia, FloorModifier.BrokenReality,
+            FloorModifier.EmptyPockets, FloorModifier.UnwantedAttention, FloorModifier.Insomnia,
+            FloorModifier.FalseHope, FloorModifier.FamilyPressure, FloorModifier.GoodMemories,
+            FloorModifier.LuckyChildhood, FloorModifier.QuietDay, FloorModifier.StrangeBirthday
+        };
+
+        public static FloorModifier DailyModifiers(DailyRunRecipe recipe) =>
+            recipe != null && recipe.IsValid() ? DailyModifierTable[recipe.modifierIndex] : FloorModifier.None;
+
+        internal static ChallengeDefinition CreateDaily(DailyRunRecipe recipe)
+        {
+            if (recipe == null || !recipe.IsValid())
+                return null;
+            var definition = CreateInstance<ChallengeDefinition>();
+            definition.hideFlags = HideFlags.HideAndDontSave;
+            definition.id = DailyRunRules.ChallengeId;
+            definition.title = "Забег дня";
+            definition.description = FormattableString.Invariant($"Общий забег за {DailyRunRules.Date(recipe.day):dd.MM.yyyy} UTC");
+            definition.revision = recipe.revision;
+            definition.startingItems = recipe.ItemIds;
+            definition.startingActiveItem = recipe.ActiveItemId;
+            definition.startingCoins = recipe.StartingCoins;
+            definition.maximumHealth = recipe.MaximumHealth;
+            definition.damageMultiplier = recipe.DamageMultiplier;
+            definition.fireRateMultiplier = recipe.FireRateMultiplier;
+            definition.forcedModifiers = DailyModifiers(recipe);
+            // Do not consult profile boss unlocks: the same three authored arenas are available to everyone.
+            definition.bossPool = new[] { "dinner-arena", "no-signal-arena", "mr-cuddles-arena" };
+            return definition;
+        }
 
         public string Id => id;
         public string Title => title;
@@ -152,7 +186,7 @@ namespace FamilyPortrait.Challenges
         {
             get
             {
-                if (string.IsNullOrWhiteSpace(id) || id.Length > 48 || string.IsNullOrWhiteSpace(title) ||
+                if (string.IsNullOrWhiteSpace(id) || id == DailyRunRules.ChallengeId || id.Length > 48 || string.IsNullOrWhiteSpace(title) ||
                     string.IsNullOrWhiteSpace(description) || string.IsNullOrWhiteSpace(rewardTitle) ||
                     !FloorModifierRules.IsValid(forcedModifiers) || suppressScream && CompanionCount == 0)
                     return false;

@@ -17,6 +17,8 @@ namespace FamilyPortrait.Floors
             if (catalog == null)
                 return;
             var excluded = new HashSet<string>(System.StringComparer.Ordinal);
+            if (run.DailyRecipe != null)
+                excluded.Add(run.DailyRecipe.ActiveItemId);
             if (challenge != null)
                 foreach (var entry in catalog.ActiveItems)
                     if (entry != null && !AllowsChallengeItem(entry.Id))

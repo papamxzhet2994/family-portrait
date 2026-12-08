@@ -39,6 +39,7 @@ namespace FamilyPortrait.UI
         private ChallengeMenuView challenges;
         private RunHistoryView history;
         private DifficultyMenuView difficultyMenu;
+        private DailyRunMenuView dailyMenu;
         private Selectable panelDefault;
         private Text navigationHint;
 
@@ -86,6 +87,10 @@ namespace FamilyPortrait.UI
                 ShowHistory, Back, ReplayHistoryRun);
             if (history != null && transition != null && transition.transform.parent == transform)
                 history.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
+            dailyMenu = DailyRunMenuView.Create(transform, home, creditsPanel, firstHomeControl as Button,
+                ShowDailyRun, Back, LaunchDailyRun);
+            if (dailyMenu != null && transition != null && transition.transform.parent == transform)
+                dailyMenu.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
             difficultyMenu = new DifficultyMenuView(transform, creditsPanel,
                 firstHomeControl.GetComponentInChildren<Text>(true)?.font, StartWithDifficulty, Back);
             if (transition != null && transition.transform.parent == transform)
@@ -104,9 +109,9 @@ namespace FamilyPortrait.UI
             MakeNavigationHint();
             UiNavigation.Prepare();
             Selectable startingSelection = PrepareContinueButton();
-            if (challenges != null || history != null)
+            if (challenges != null || history != null || dailyMenu != null)
                 ChallengeMenuView.WireHome(home, firstHomeControl);
-            if (history != null)
+            if (history != null || dailyMenu != null)
                 RunHistoryView.FitCover(home, firstHomeControl);
             Show(home, startingSelection);
         }
@@ -147,6 +152,11 @@ namespace FamilyPortrait.UI
             {
                 history.Tick();
                 UiNavigation.Tick(currentPanel.transform, history.First);
+            }
+            else if (currentPanel != null && currentPanel == dailyMenu?.Panel)
+            {
+                dailyMenu.Tick();
+                UiNavigation.Tick(currentPanel.transform, dailyMenu.First);
             }
             else if (currentPanel != null)
                 UiNavigation.Tick(currentPanel.transform, currentPanel == archive?.Panel ? archive.First : panelDefault);
@@ -201,6 +211,31 @@ namespace FamilyPortrait.UI
                 return;
             history.Refresh();
             Show(history.Panel, history.First, true);
+        }
+
+        public void ShowDailyRun()
+        {
+            if (dailyMenu == null || starting)
+                return;
+            dailyMenu.Refresh();
+            Show(dailyMenu.Panel, dailyMenu.First, true);
+        }
+
+        private bool LaunchDailyRun(DailyRunRecipe recipe, DailyMenuAction action)
+        {
+            if (starting || !transition.LoadPrepared(PendingRunCheckpoint.ChildhoodScene, () =>
+                action switch
+                {
+                    DailyMenuAction.Start => DailyRunLaunch.PrepareNew(recipe),
+                    DailyMenuAction.Resume => DailyRunLaunch.PrepareContinue(recipe),
+                    DailyMenuAction.Practice => DailyRunLaunch.PreparePractice(recipe),
+                    _ => false
+                }))
+                return false;
+            starting = true;
+            EventSystem.current?.SetSelectedGameObject(null);
+            navigationSound?.Play();
+            return true;
         }
 
         private bool ReplayHistoryRun(RunReport report)
@@ -283,6 +318,8 @@ namespace FamilyPortrait.UI
                 challenges.Panel.SetActive(next == challenges.Panel);
             if (difficultyMenu != null)
                 difficultyMenu.Panel.SetActive(next == difficultyMenu.Panel);
+            if (dailyMenu != null)
+                dailyMenu.Panel.SetActive(next == dailyMenu.Panel);
             if (history != null)
             {
                 if (next != history.Panel)

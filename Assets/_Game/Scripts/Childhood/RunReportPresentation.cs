@@ -10,7 +10,10 @@ namespace FamilyPortrait.Childhood
         internal static string Summary(RunReport run, string trophy)
         {
             string headline = $"Сид {run.seed}   ·   {ProfileAlbumEntries.FormatDuration(run.seconds)}";
-            if (run.practice)
+            if (run.HasDailyRecipe)
+                headline = $"Daily Run · {DailyRunRules.Date(run.dailyRecipe.day):dd.MM.yyyy} UTC · {run.dailyScore} очков" +
+                    (run.practice ? " · вне зачёта" : "");
+            else if (run.practice)
                 headline = "Тренировка · " + headline;
             string ending = run.outcome == RunOutcome.Defeat
                 ? Death(run) : string.IsNullOrEmpty(run.bossId) ? null : Opponent(run.bossId);

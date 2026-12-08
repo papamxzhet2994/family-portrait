@@ -37,7 +37,12 @@ namespace FamilyPortrait.Childhood
             if (!started)
                 return;
             if (!leaving)
-                SaveStableCheckpoint();
+            {
+                if (RankedDaily && (Dead || Completed))
+                    PersistDailyTerminal();
+                else
+                    SaveStableCheckpoint();
+            }
             FlushProfileLedger();
         }
     }

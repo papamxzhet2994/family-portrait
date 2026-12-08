@@ -15,8 +15,8 @@ namespace FamilyPortrait.Childhood
         private RunReport history;
         private RunCombatTelemetry historyCombat;
         private bool debugRun;
-        private bool HistoryPractice => ReplayRecipe != null || debugRun;
-        internal string RunModeStatus => ReplayRecipe != null
+        private bool HistoryPractice => ReplayRecipe != null || dailyTicket?.Practice == true || debugRun;
+        internal string RunModeStatus => DailyRecipe != null ? DailyHeading : ReplayRecipe != null
             ? "Повтор сида · вне рекордов" + (ChallengeStatus != null ? "   ·   " + ChallengeStatus : "")
             : ChallengeStatus;
 
@@ -26,7 +26,8 @@ namespace FamilyPortrait.Childhood
                 return;
             history = new RunReport
             {
-                id = Guid.NewGuid().ToString("N"),
+                id = dailyTicket?.AttemptId ?? Guid.NewGuid().ToString("N"),
+                dailyRecipe = DailyRecipe,
                 startedUtcTicks = DateTime.UtcNow.Ticks,
                 seed = Floor.Layout.Seed,
                 difficulty = Difficulty,
@@ -100,6 +101,8 @@ namespace FamilyPortrait.Childhood
                 if (Floor.Status(room) == FloorSession.Visit.Cleared)
                     stamp.cleared++;
             }
+            if (DailyRecipe != null)
+                Floor.FillDailyCounts(stamp);
             var actor = combat.CaptureCheckpoint();
             stamp.itemIds = actor.itemIds;
             stamp.mutationIds = combat.VisibleRunMutations();
@@ -144,6 +147,12 @@ namespace FamilyPortrait.Childhood
                     final.lastAttackerId = null;
             }
             ResultReport = final;
+            if (DailyRecipe != null)
+            {
+                final.dailyScore = DailyRunRules.Score(final);
+                PersistDailyTerminal();
+                return;
+            }
             if (!final.practice)
                 ProfileProgress.RecordRunReport(final);
         }

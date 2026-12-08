@@ -33,6 +33,9 @@ namespace FamilyPortrait.Saving
             companionIds = Array.Empty<string>(), secretIds = Array.Empty<string>(),
             collectedActiveIds = Array.Empty<string>(), eligibleBossTemplateIds = Array.Empty<string>();
         public RunBuildStats build;
+        public DailyRunRecipe dailyRecipe;
+        public int dailyScore, dailyCombatClears, routeTrials;
+        public bool HasDailyRecipe => dailyRecipe != null && !dailyRecipe.IsEmpty;
 
         public RunReport Clone()
         {
@@ -44,6 +47,9 @@ namespace FamilyPortrait.Saving
             copy.collectedActiveIds = Copy(collectedActiveIds);
             copy.eligibleBossTemplateIds = Copy(eligibleBossTemplateIds);
             copy.build = build?.Clone();
+            copy.dailyRecipe = HasDailyRecipe ? new DailyRunRecipe { day = dailyRecipe.day, seed = dailyRecipe.seed,
+                    revision = dailyRecipe.revision, modifierIndex = dailyRecipe.modifierIndex,
+                    gameVersion = dailyRecipe.gameVersion } : null;
             return copy;
         }
 
@@ -54,6 +60,10 @@ namespace FamilyPortrait.Saving
             startedUtcTicks > 0 && startedUtcTicks <= DateTime.MaxValue.Ticks &&
             Finite(seconds) && Finite(damageDealt) && Finite(damageTaken) &&
             kills >= 0 && visited >= 0 && cleared >= 0 && cleared <= visited && activeCharges >= 0 &&
+            dailyScore == 0 && dailyCombatClears >= 0 && dailyCombatClears <= cleared && routeTrials >= 0 &&
+            (!HasDailyRecipe ? challengeId != DailyRunRules.ChallengeId && dailyCombatClears == 0 :
+                challengeId == DailyRunRules.ChallengeId && dailyRecipe.IsValid() &&
+                dailyRecipe.seed == seed && challengeRevision == dailyRecipe.revision) &&
             ValidIds(itemIds) && ValidIds(mutationIds) && ValidIds(companionIds) && ValidIds(secretIds) &&
             ValidIds(collectedActiveIds) && ValidIds(eligibleBossTemplateIds);
 

@@ -193,6 +193,10 @@ namespace FamilyPortrait.Progression
             new("hard_all_bosses", "Трое за дверью", "Победи всех трёх боссов CHILDHOOD I на высокой сложности."),
             new("hard_flawless", "Ни одной царапины", "Пройди CHILDHOOD I на высокой сложности без урона."),
             new("hard_low_health", "На последнем дыхании", "Пройди CHILDHOOD I на высокой сложности с 1 ОЗ или меньше."),
+            new("first_daily_win", "Первый листок", "Впервые победи в зачётном ежедневном забеге."),
+            new("daily_win_streak", "Три дня подряд", "Выиграй зачётные забеги трёх дат UTC подряд."),
+            new("daily_score", "Поля в тетради", $"Набери {DailyRunLedger.ScoreMilestone} очков за зачётную ежедневку."),
+            new("daily_high_score", "Страница на память", $"Набери {DailyRunLedger.HighScoreMilestone} очков за зачётную ежедневку."),
         };
     }
 }

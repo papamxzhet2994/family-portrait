@@ -126,6 +126,11 @@ namespace FamilyPortrait.Childhood
             Stage02Room arrived = RestoreRunCheckpoint();
             BeginRunJournal();
             EnterRoom(arrived);
+            if (RankedDaily && (checkpointDisabled || dailyTicket.Snapshot != null && !resumedCheckpoint))
+            {
+                EndFailedChallenge("Сохранение дня не открыто", "unplayable");
+                return;
+            }
             if ((Challenge != null || ReplayRecipe != null) && !generated)
             {
                 checkpointDisabled = true;
@@ -139,6 +144,15 @@ namespace FamilyPortrait.Childhood
                 ProfileProgress.RunStarted();
             FlushProfileLedger();
             MarkCheckpointDirty();
+            if (RankedDaily)
+            {
+                SaveStableCheckpoint();
+                if (lastStableCheckpoint == null)
+                {
+                    EndFailedChallenge("Не удалось сохранить попытку", "unplayable");
+                    return;
+                }
+            }
             GameControls.ConsumeDisconnect();
             if (!Application.isFocused && !Application.isBatchMode)
                 OnApplicationFocus(false);
@@ -227,8 +241,14 @@ namespace FamilyPortrait.Childhood
 
         private void Update()
         {
-            if (!started || leaving || Completed)
+            if (!started || leaving)
                 return;
+            if (Completed || Dead)
+            {
+                if (RankedDaily && !dailyTerminalSaved && Time.unscaledTime >= nextDailyTerminalSave)
+                    PersistDailyTerminal();
+                return;
+            }
 
             pauseReady |= !GameControls.Held(ControlAction.Pause);
             bool unplugged = GameControls.ConsumeDisconnect();
@@ -491,7 +511,7 @@ namespace FamilyPortrait.Childhood
                 EndFailedChallenge("Время вышло", "time-limit");
                 return true;
             }
-            if (!TryDeleteRunCheckpoint())
+            if (DailyRecipe == null && !TryDeleteRunCheckpoint())
             {
                 hud.Announce("ЗАБЕГ НЕ ЗАКРЫТ", "Не удалось обновить сохранение. Попробуй люк ещё раз.", 3f);
                 return true; // Consume the accepted interaction; the exit can be retried.
@@ -570,7 +590,13 @@ namespace FamilyPortrait.Childhood
 
         private void Leave(string path, bool restart = false)
         {
-            System.Func<bool> prepare = !restart ? null : ReplayRecipe != null
+            if (restart && RankedDaily && !Dead && !Completed)
+                return;
+            if ((Completed || Dead) && DailyRecipe != null)
+                PersistDailyTerminal();
+            System.Func<bool> prepare = !restart ? null : DailyRecipe != null
+                ? () => DailyRunLaunch.PreparePractice(DailyRecipe)
+                : ReplayRecipe != null
                 ? () => RunHistoryReplay.Prepare(ReplayRecipe)
                 : Challenge != null ? () => ChallengeLaunch.PrepareRestart(Challenge.Id) : ContinueDifficultyOnRestart;
             if (leaving || transition == null || !transition.LoadPrepared(path, prepare))
@@ -722,7 +748,8 @@ namespace FamilyPortrait.Childhood
             else
                 ProfileProgress.RunDied(current?.State == Stage02Room.Progress.Active ? current.Boss?.EncounterId : null);
             FlushProfileLedger();
-            TryDeleteRunCheckpoint();
+            if (DailyRecipe == null)
+                TryDeleteRunCheckpoint();
             timeOfDeath = Time.unscaledTime;
             combat.SetControlEnabled(false);
             current?.Boss?.Abort();
@@ -751,7 +778,9 @@ namespace FamilyPortrait.Childhood
             GameControls.StopRumble();
             FlushProfileLedger();
             historyCombat?.Dispose();
-            if (Challenge != null)
+            if (DailyRecipe != null && Challenge != null)
+                Destroy(Challenge);
+            else if (Challenge != null)
                 ChallengeProgress.ResetAttempt();
             if (Challenge != null || HistoryPractice)
                 ProfileProgress.SuppressOrdinaryRunStats = false;

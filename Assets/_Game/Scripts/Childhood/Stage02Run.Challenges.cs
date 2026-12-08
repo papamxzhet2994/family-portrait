@@ -48,12 +48,12 @@ namespace FamilyPortrait.Childhood
                     combat.EquipActiveItem(active, active.Capacity);
                     RecordRunActiveItem(active.Id);
                 }
-                if (!HistoryPractice)
+                if (!HistoryPractice && DailyRecipe == null)
                     ChallengeProgress.Started(Challenge.Id);
             }
-            else if (!HistoryPractice)
+            else if (!HistoryPractice && DailyRecipe == null)
                 ChallengeProgress.Resumed(Challenge.Id);
-            trialRegistered = !HistoryPractice;
+            trialRegistered = !HistoryPractice && DailyRecipe == null;
             if (Challenge.CompanionCount > 0)
             {
                 challengeCompanions = gameObject.AddComponent<ChallengeCompanions>();
@@ -102,7 +102,7 @@ namespace FamilyPortrait.Childhood
         private void RecordChallengeVictory()
         {
             trialResolved = true;
-            if (HistoryPractice)
+            if (HistoryPractice || DailyRecipe != null)
                 return;
             float seconds = Challenge.TimeLimitSeconds > 0f ? challengeBossTime : checkpointSeconds;
             if (ChallengeProgress.Won(Challenge, Mathf.Max(0f, seconds)))

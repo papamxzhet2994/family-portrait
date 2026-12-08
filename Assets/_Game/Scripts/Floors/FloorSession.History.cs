@@ -11,6 +11,25 @@ namespace FamilyPortrait.Floors
         internal bool RunJournalBossDefeated => Layout != null && instances != null &&
             Layout.Rooms.Any(room => room.Kind == RoomKind.Boss && instances[room.Id]?.Combat.Boss?.Cleared == true);
 
+        internal void FillDailyCounts(RunReport report)
+        {
+            report.dailyCombatClears = 0;
+            report.routeTrials = 0;
+            foreach (var room in Layout.Rooms)
+            {
+                var entry = instances[room.Id];
+                if (entry?.State != Visit.Cleared)
+                    continue;
+                bool rehearsal = entry.Combat.IsChallenge;
+                if (room.Kind == RoomKind.Combat || rehearsal)
+                    report.dailyCombatClears++;
+                if (entry.RouteTrialWon)
+                    report.routeTrials++;
+                if (rehearsal)
+                    report.routeTrials++;
+            }
+        }
+
         internal void FillRunRecipe(RunReport report)
         {
             EnsureLayoutIdentity();

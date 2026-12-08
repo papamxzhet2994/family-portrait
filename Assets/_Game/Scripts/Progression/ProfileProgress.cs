@@ -21,12 +21,14 @@ namespace FamilyPortrait.Progression
             public ProfileRunLedger statistics;
             public ChallengeRunLedger challenges;
             public RunHistoryLedger runHistory;
+            public DailyRunLedger dailyRuns;
         }
 
         private static ProgressBook book;
         private static ProfileRunLedger ledger;
         private static ChallengeRunLedger challengeLedger;
         private static RunHistoryLedger runHistory;
+        private static DailyRunLedger dailyRuns;
         private static bool ledgerDirty;
         private static ProfileFileStore files;
         private static bool readOnly;
@@ -47,6 +49,7 @@ namespace FamilyPortrait.Progression
                     ledger = new ProfileRunLedger();
                     challengeLedger = new ChallengeRunLedger();
                     runHistory = new RunHistoryLedger();
+                    dailyRuns = new DailyRunLedger();
                     book = new ProgressBook();
                     book.ImportLegacyNormalMarks();
                     return book;
@@ -67,6 +70,8 @@ namespace FamilyPortrait.Progression
                 challengeLedger.Normalize();
                 runHistory = candidate?.runHistory ?? new RunHistoryLedger();
                 runHistory.Normalize();
+                dailyRuns = candidate?.dailyRuns ?? new DailyRunLedger();
+                dailyRuns.Normalize();
                 if (readOnly)
                     Debug.LogWarning("FAMILY PORTRAIT: архив профиля открыт без записи; исходные данные сохранены.");
                 foreach (var achievement in ProfileAlbumEntries.Achievements)
@@ -103,11 +108,69 @@ namespace FamilyPortrait.Progression
             }
         }
 
+        internal static DailyRunLedger DailyRuns
+        {
+            get
+            {
+                _ = Book;
+                return dailyRuns;
+            }
+        }
+
+        internal static void ObserveDailyDay(int day)
+        {
+            if (!DailyRuns.Observe(day))
+                return;
+            ledgerDirty = true;
+            SaveDocument();
+        }
+
+        internal static bool ReserveDailyAttempt(DailyRunRecipe recipe, string attemptId)
+        {
+            var staged = DailyRuns.Copy();
+            if (!staged.Reserve(recipe, attemptId) || !TryWriteDocument(Book, staged))
+                return false;
+            dailyRuns = staged;
+            return true;
+        }
+
+        internal static void MarkDailyCheckpoint(int day, string attemptId)
+        {
+            if (!DailyRuns.MarkCheckpoint(day, attemptId))
+                return;
+            ledgerDirty = true;
+            SaveDocument();
+        }
+
+        internal static bool CompleteDailyAttempt(RunReport report)
+        {
+            var staged = DailyRuns.Copy();
+            if (!staged.Complete(report))
+                return false;
+            var facts = new ProgressBook(Book.Export());
+            var stats = staged.Stats;
+            if (stats.Wins >= 1)
+                facts.Record("daily", "first-win");
+            if (stats.BestStreak >= DailyRunLedger.StreakMilestone)
+                facts.Record("daily", "three-wins");
+            if (stats.BestScore >= DailyRunLedger.ScoreMilestone)
+                facts.Record("daily", "score");
+            if (stats.BestScore >= DailyRunLedger.HighScoreMilestone)
+                facts.Record("daily", "high-score");
+            if (!TryWriteDocument(facts, staged))
+                return false;
+
+            book = facts;
+            dailyRuns = staged;
+            AnnounceAchievements();
+            return true;
+        }
+
         // Terminal challenge and ordinary reports use the same archive with separate counters.
         // Querying an in-progress report never writes anything; the caller owns debug/replay eligibility.
         internal static bool RecordRunReport(RunReport report)
         {
-            if (!RunHistory.Add(report))
+            if (report?.HasDailyRecipe == true || !RunHistory.Add(report))
                 return false;
             ledgerDirty = true;
             SaveDocument();
@@ -287,6 +350,7 @@ namespace FamilyPortrait.Progression
             ledger = null;
             challengeLedger = null;
             runHistory = null;
+            dailyRuns = null;
             SuppressOrdinaryRunStats = false;
             ChallengeProgress.ResetAttempt();
             ledgerDirty = false;
@@ -308,31 +372,42 @@ namespace FamilyPortrait.Progression
             if (!changed)
                 return;
             SaveDocument();
+            AnnounceAchievements();
+        }
+
+        private static void AnnounceAchievements()
+        {
             foreach (var achievement in ProfileAlbumEntries.Achievements)
                 if (Book.Awarded(achievement.Id) && reported.Add(achievement.Id))
                     AchievementUnlocked?.Invoke(achievement.Id);
         }
 
-        private static void SaveDocument()
+        private static void SaveDocument() => TryWriteDocument(Book, DailyRuns);
+
+        // A daily reservation/result is only accepted after both the record and
+        // its corresponding achievement facts are written to the same profile.
+        private static bool TryWriteDocument(ProgressBook progress, DailyRunLedger daily)
         {
             if (readOnly || Ephemeral)
             {
                 ledgerDirty = false;
-                return;
+                return !readOnly;
             }
 
             string current = JsonUtility.ToJson(new Document
             {
                 version = ProgressBook.FormatVersion,
-                facts = Book.Export(),
+                facts = progress.Export(),
                 statistics = Statistics,
                 challenges = ChallengeStatistics,
-                runHistory = RunHistory
+                runHistory = RunHistory,
+                dailyRuns = daily
             });
             ledgerDirty = !files.TryWrite(current);
             if (ledgerDirty && !writeWarning)
-                Debug.LogWarning("FAMILY PORTRAIT: не удалось записать архив профиля, повторим при следующем сохранении.");
+                Debug.LogWarning("FAMILY PORTRAIT: не удалось записать архив профиля. Проверь доступ к сохранениям.");
             writeWarning = ledgerDirty;
+            return !ledgerDirty;
         }
 
         private static bool Ephemeral
