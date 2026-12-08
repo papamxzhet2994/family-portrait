@@ -5,20 +5,33 @@ using Kind = FamilyPortrait.Enemies.Stage02Enemy.Archetype;
 
 namespace FamilyPortrait.Floors
 {
+    internal enum EncounterStyle { Group, Waves, Ambush, Elite }
+
     internal static class EnemyEncounter
     {
+        internal sealed class Plan
+        {
+            internal EncounterStyle Style;
+            internal int Budget;
+            internal Kind[] Roster;
+            internal EnemyVariant[] Variants;
+        }
+
         private readonly struct Group
         {
             public readonly Kind First;
             public readonly Kind? Second;
-            public readonly int Cost;
 
             public Group(Kind first, Kind? second = null)
             {
                 First = first;
                 Second = second;
-                Cost = Price(first) + (second.HasValue ? Price(second.Value) : 0);
             }
+
+            public int Key => Second.HasValue ?
+                16 + Math.Min((int)First, (int)Second.Value) * 8 + Math.Max((int)First, (int)Second.Value) : (int)First;
+
+            public Kind[] ToArray() => Second.HasValue ? new[] { First, Second.Value } : new[] { First };
         }
 
         private static readonly Group[] Hall =
@@ -48,129 +61,176 @@ namespace FamilyPortrait.Floors
             new(Kind.Tantrum, Kind.Crawler)
         };
 
-        internal static Stage02Enemy[] Select(FloorRoom room, Stage02Enemy[] roster)
+        internal static Plan[] PlanFloor(FloorLayout floor, Stage02Enemy[] roster, EncounterTuning tuning)
         {
-            int spawnCount = room.Template.EnemySpawns.Length;
-            if (spawnCount == 0 || roster == null)
-                return Array.Empty<Stage02Enemy>();
-            Stage02Enemy whisper = Find(roster, Kind.Whisper);
-            if (room.Depth == 1 && whisper != null)
-                return new[] { whisper };
+            var result = new Plan[floor.Rooms.Count];
+            int bossDepth = 4;
+            foreach (var room in floor.Rooms)
+                if (room.Kind == RoomKind.Boss)
+                    bossDepth = room.Depth;
+            var ordered = new System.Collections.Generic.List<FloorRoom>();
+            foreach (var room in floor.Rooms)
+                if (room.Kind == RoomKind.Combat)
+                    ordered.Add(room);
+            ordered.Sort((a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth) : a.Id.CompareTo(b.Id));
 
-            string id = room.Template.Identifier;
-            bool narrow = id.StartsWith("storage-", StringComparison.Ordinal) ||
-                id.StartsWith("hall-", StringComparison.Ordinal) || id == "wardrobes" ||
-                room.Template.RoomSize.x * room.Template.RoomSize.y < 150f;
-            Group[] groups = id switch
+            var seen = new System.Collections.Generic.Dictionary<int, int>();
+            int specials = 0;
+            bool eliteUsed = false;
+            foreach (var room in ordered)
             {
-                _ when id.StartsWith("hall-", StringComparison.Ordinal) => Hall,
-                _ when id.StartsWith("storage-", StringComparison.Ordinal) || id == "wardrobes" => Cluttered,
-                _ when id.StartsWith("playroom-", StringComparison.Ordinal) || id.StartsWith("toys-", StringComparison.Ordinal) => Toys,
-                _ when id.StartsWith("televisions-", StringComparison.Ordinal) => Screens,
-                _ => Reception
-            };
-            int budget = Mathf.Clamp(2 + room.Template.Difficulty, 2, narrow ? 3 : 4);
-            uint seed = unchecked((uint)room.ContentSeed);
-            bool usePair = spawnCount >= 2 && (room.Depth >= 4 || room.Depth == 3 && (Mix(seed) & 3u) != 0u);
-            if (usePair && Choose(groups, roster, budget, true, seed) is Group pair)
-                return new[] { Find(roster, pair.First), Find(roster, pair.Second.Value) };
-            if (Choose(groups, roster, budget, false, seed) is Group solo)
-                return new[] { Find(roster, solo.First) };
-            Stage02Enemy fallback = null;
-            int cheapest = budget + 1;
-            foreach (Stage02Enemy enemy in roster)
-            {
-                if (enemy == null || Price(enemy.EnemyType) >= cheapest)
-                    continue;
-                fallback = enemy;
-                cheapest = Price(enemy.EnemyType);
+                string id = room.Template.Identifier;
+                float area = room.Template.RoomSize.x * room.Template.RoomSize.y;
+                bool screens = id.StartsWith("televisions-", StringComparison.Ordinal);
+                bool narrow = id.StartsWith("storage-", StringComparison.Ordinal) ||
+                    id.StartsWith("hall-", StringComparison.Ordinal) || id == "wardrobes" || area < 150f;
+                Group[] groups = id switch
+                {
+                    _ when id.StartsWith("hall-", StringComparison.Ordinal) => Hall,
+                    _ when id.StartsWith("storage-", StringComparison.Ordinal) || id == "wardrobes" => Cluttered,
+                    _ when id.StartsWith("playroom-", StringComparison.Ordinal) || id.StartsWith("toys-", StringComparison.Ordinal) => Toys,
+                    _ when screens => Screens,
+                    _ => Reception
+                };
+
+                uint seed = Mix(unchecked((uint)floor.Seed) ^ unchecked((uint)room.ContentSeed));
+                float depth = Mathf.InverseLerp(2f, Mathf.Max(4, bossDepth), room.Depth);
+                int budget = room.Depth == 1 ? tuning.Cost((int)Kind.Whisper) : Mathf.Clamp(
+                    Mathf.RoundToInt(Mathf.Lerp(tuning.EarlyBudget, tuning.LateBudget, depth)) +
+                    (room.Depth >= 3 && room.Template.Difficulty >= 2 ? 1 : 0), 2,
+                    narrow ? tuning.CrampedBudget : tuning.LateBudget);
+                var style = EncounterStyle.Group;
+                bool special = !narrow && !screens && room.Depth >= 3 &&
+                    room.Template.EnemySpawns.Length >= 2 && specials < tuning.MaxSpecialRooms;
+                if (special && !eliteUsed && room.Depth >= 4 &&
+                    Mix(seed ^ 0x7aa31u) % 100 < tuning.EliteChance)
+                    style = EncounterStyle.Elite;
+                else if (special && Mix(seed ^ 0x31a62u) % 100 < tuning.SpecialChance)
+                    style = room.Template.EnemySpawns.Length >= 3 && (seed & 1u) == 0
+                        ? EncounterStyle.Waves : EncounterStyle.Ambush;
+
+                Kind[] kinds;
+                if (room.Depth == 1 && Find(roster, Kind.Whisper) != null)
+                    kinds = new[] { Kind.Whisper };
+                else if (style == EncounterStyle.Elite && ChooseElite(roster, tuning, budget, seed) is Kind elite)
+                    kinds = new[] { elite };
+                else
+                {
+                    if (style == EncounterStyle.Elite)
+                        style = EncounterStyle.Group;
+                    bool pair = room.Depth >= 3 && room.Template.EnemySpawns.Length >= 2 && budget >= 3 &&
+                        (!screens || room.Depth >= 4);
+                    Group? candidate = pair ? Choose(groups, roster, tuning, budget, true, seed, seen) : null;
+                    candidate ??= Choose(groups, roster, tuning, budget, false, seed, seen);
+                    if (candidate.HasValue)
+                        kinds = candidate.Value.ToArray();
+                    else
+                    {
+                        var backup = Cheapest(roster, tuning, budget);
+                        kinds = backup != null ? new[] { backup.EnemyType } : Array.Empty<Kind>();
+                    }
+                    if (style == EncounterStyle.Waves && kinds.Length == 2)
+                    {
+                        // Only the second wave can add a third enemy, and only if affordable.
+                        int spare = budget - Cost(kinds, tuning);
+                        var reserve = kinds[0] != Kind.Whisper && kinds[1] != Kind.Whisper &&
+                            Find(roster, Kind.Whisper) != null && spare >= tuning.Cost((int)Kind.Whisper);
+                        if (reserve)
+                            kinds = new[] { kinds[0], kinds[1], Kind.Whisper };
+                    }
+                    if (kinds.Length < 2)
+                        style = EncounterStyle.Group;
+                }
+
+                if (style != EncounterStyle.Group)
+                    specials++;
+                eliteUsed |= style == EncounterStyle.Elite;
+                if (kinds.Length > 0)
+                {
+                    var key = new Group(kinds[0], kinds.Length > 1 ? (Kind?)kinds[1] : null).Key;
+                    seen.TryGetValue(key, out int times);
+                    seen[key] = times + 1;
+                }
+                var variants = new EnemyVariant[kinds.Length];
+                if (style == EncounterStyle.Elite)
+                    variants[0] = EnemyVariant.Elite;
+                else if (style == EncounterStyle.Group && !narrow && !screens && room.Depth >= 3 &&
+                    kinds.Length > 0 && Mix(seed ^ 0x670adu) % 100 < 34)
+                {
+                    Kind? second = kinds.Length == 2 ? kinds[1] : null;
+                    int scaledBudget = budget - Cost(kinds, tuning) + EnemyVariantRules.BaseCost(kinds[0]) +
+                        (second.HasValue ? EnemyVariantRules.BaseCost(second.Value) : 0);
+                    for (int i = 0; i < kinds.Length; i++)
+                    {
+                        var variant = EnemyVariantRules.ForEncounter(seed, room.Depth, area, scaledBudget,
+                            kinds[0], second, i);
+                        if (variant != EnemyVariant.Elite)
+                            variants[i] = variant;
+                    }
+                }
+                result[room.Id] = new Plan { Style = style, Budget = budget, Roster = kinds, Variants = variants };
             }
-            return fallback != null ? new[] { fallback } : Array.Empty<Stage02Enemy>();
+            return result;
         }
 
-        private static Group? Choose(Group[] groups, Stage02Enemy[] roster, int budget, bool paired, uint seed)
+        private static Kind? ChooseElite(Stage02Enemy[] roster, EncounterTuning tuning, int budget, uint seed)
         {
-            Group? choice = null;
-            uint best = 0u;
+            var preferred = (seed & 1) == 0 ? Kind.Whisper : Kind.Watcher;
+            var other = preferred == Kind.Whisper ? Kind.Watcher : Kind.Whisper;
+            if (tuning.Cost((int)preferred) + 2 <= budget && Find(roster, preferred) != null)
+                return preferred;
+            return tuning.Cost((int)other) + 2 <= budget && Find(roster, other) != null ? other : null;
+        }
+
+        private static int Cost(Kind[] actors, EncounterTuning tuning)
+        {
+            int sum = 0;
+            foreach (var kind in actors)
+                sum += tuning.Cost((int)kind);
+            return sum;
+        }
+
+        private static Stage02Enemy Cheapest(Stage02Enemy[] roster, EncounterTuning tuning, int budget)
+        {
+            Stage02Enemy found = null;
+            int price = budget + 1;
+            foreach (var enemy in roster)
+                if (enemy != null && tuning.Cost((int)enemy.EnemyType) < price)
+                {
+                    price = tuning.Cost((int)enemy.EnemyType);
+                    found = enemy;
+                }
+            return found;
+        }
+
+        private static Group? Choose(Group[] groups, Stage02Enemy[] roster, EncounterTuning tuning,
+            int budget, bool paired, uint seed, System.Collections.Generic.Dictionary<int, int> seen)
+        {
+            Group? best = null;
+            int score = int.MinValue;
             for (int i = 0; i < groups.Length; i++)
             {
                 Group group = groups[i];
-                if (group.Second.HasValue != paired || group.Cost > budget || Find(roster, group.First) == null ||
+                int cost = tuning.Cost((int)group.First) +
+                    (group.Second.HasValue ? tuning.Cost((int)group.Second.Value) : 0);
+                if (group.Second.HasValue != paired || cost > budget || Find(roster, group.First) == null ||
                     group.Second is Kind second && Find(roster, second) == null)
                     continue;
-                uint roll = Mix(unchecked(seed + 0x9e3779b9u * (uint)(i + 1)));
-                if (!choice.HasValue || roll > best)
+                seen.TryGetValue(group.Key, out int repeats);
+                int roll = (int)(Mix(unchecked(seed + 0x9e3779b9u * (uint)(i + 1))) % 100);
+                int value = roll + cost * 16 - repeats * 130;
+                if (value > score)
                 {
-                    choice = group;
-                    best = roll;
+                    score = value;
+                    best = group;
                 }
             }
-            return choice;
+            return best;
         }
 
-        // Start the opener in view of the entrance's lane and put a partner on another approach.
-        // Authored positions still own furniture clearance and spawn height.
-        internal static Vector2Int SelectAnchors(FloorRoom room, int entryIndex, int count)
-        {
-            var spawns = room.Template.EnemySpawns;
-            uint seed = Mix(unchecked((uint)room.ContentSeed));
-            int first = (int)(seed % (uint)spawns.Length);
-            if (count == 1 && room.Depth > 1)
-                return new Vector2Int(first, -1);
+        internal static bool Ranged(Kind kind) => kind is Kind.Watcher or Kind.Mockery;
 
-            Vector3 entry = room.Template.EntryPoints[entryIndex];
-            entry.y = 0f;
-            float nearest = (spawns[first] - entry).sqrMagnitude;
-            uint bestLane = Mix(seed ^ (uint)first);
-            for (int i = 0; i < spawns.Length; i++)
-            {
-                float distance = (spawns[i] - entry).sqrMagnitude;
-                uint lane = Mix(seed ^ (uint)i);
-                if (distance < nearest || Mathf.Approximately(distance, nearest) && lane > bestLane)
-                {
-                    nearest = distance;
-                    first = i;
-                    bestLane = lane;
-                }
-            }
-            if (count == 1)
-                return new Vector2Int(first, -1);
-
-            Vector3 sideways = Vector3.Cross(Vector3.up, entry.normalized);
-            int partner = -1;
-            float widest = -1f;
-            for (int i = 0; i < spawns.Length; i++)
-            {
-                if (i == first)
-                    continue;
-                Vector3 separation = spawns[i] - spawns[first];
-                float spread = separation.sqrMagnitude + Mathf.Abs(Vector3.Dot(separation, sideways)) * 2f;
-                if (spread > widest)
-                {
-                    widest = spread;
-                    partner = i;
-                }
-            }
-            return new Vector2Int(first, partner);
-        }
-
-        internal static float OpeningDelay(Kind partner) => partner switch
-        {
-            Kind.Crawler => 1.18f,
-            Kind.Whisper => .86f,
-            Kind.Tantrum => .74f,
-            Kind.Toy => .48f,
-            _ => .62f
-        };
-
-        private static int Price(Kind kind) => kind switch
-        {
-            Kind.Whisper => 1,
-            Kind.Mockery => 3,
-            _ => 2
-        };
-
-        private static Stage02Enemy Find(Stage02Enemy[] roster, Kind kind)
+        internal static Stage02Enemy Find(Stage02Enemy[] roster, Kind kind)
         {
             foreach (Stage02Enemy enemy in roster)
                 if (enemy != null && enemy.EnemyType == kind)

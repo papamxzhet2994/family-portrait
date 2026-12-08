@@ -35,8 +35,8 @@ namespace FamilyPortrait.Tests
         {
             Type enemyType = GameType("Enemies.Stage02Enemy");
             Type encounter = GameType("Floors.EnemyEncounter");
-            MethodInfo selection = encounter.GetMethod("Select", BindingFlags.Static | BindingFlags.NonPublic);
-            MethodInfo anchors = encounter.GetMethod("SelectAnchors", BindingFlags.Static | BindingFlags.NonPublic);
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo selection = encounter.GetMethod("PlanFloor", BindingFlags.Static | BindingFlags.NonPublic);
             var roster = Array.CreateInstance(enemyType, Names.Length);
             for (int i = 0; i < Names.Length; i++)
                 roster.SetValue(AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + Names[i] + ".prefab")
@@ -47,52 +47,28 @@ namespace FamilyPortrait.Tests
             for (int seed = 1; seed <= 128; seed++)
             {
                 var layout = FloorGenerator.Generate(config, seed);
+                var plan = (Array)selection.Invoke(null, new object[] { layout, roster, config.Encounters });
                 foreach (var room in layout.Rooms.Where(room => room.Kind == RoomKind.Combat))
                 {
-                    Component[] picked = (Component[])selection.Invoke(null, new object[] { room, roster });
-                    string[] kinds = picked.Select(actor => Property(actor, "EnemyType").ToString()).ToArray();
-                    Assert.That(kinds.Length, Is.InRange(1, room.Depth <= 2 ? 1 : 2));
+                    var picked = plan.GetValue(room.Id);
+                    var roles = ((Array)picked.GetType().GetField("Roster", fields).GetValue(picked))
+                        .Cast<object>().ToArray();
+                    string[] kinds = roles.Select(role => role.ToString()).ToArray();
+                    Assert.That(kinds.Length, Is.InRange(1, room.Depth <= 2 ? 1 : 3));
                     Assert.That(kinds, Is.Unique);
                     if (room.Depth == 1)
                         CollectionAssert.AreEqual(new[] { "Whisper" }, kinds);
-                    bool crowded = room.Template.Identifier.StartsWith("hall-", StringComparison.Ordinal) ||
-                        room.Template.Identifier.StartsWith("storage-", StringComparison.Ordinal) ||
-                        room.Template.Identifier == "wardrobes";
-                    int load = kinds.Sum(kind => kind == "Whisper" ? 1 : kind == "Mockery" ? 3 : 2);
-                    Assert.That(load, Is.LessThanOrEqualTo(Mathf.Clamp(2 + room.Template.Difficulty, 2, crowded ? 3 : 4)));
-                    Assert.That(kinds.Count(kind => kind == "Watcher" || kind == "Mockery"), Is.LessThanOrEqualTo(1));
+                    int budget = (int)picked.GetType().GetField("Budget", fields).GetValue(picked);
+                    Assert.That(roles.Sum(role => config.Encounters.Cost(Convert.ToInt32(role))),
+                        Is.LessThanOrEqualTo(budget));
+                    Assert.That(kinds.Count(kind => kind is "Watcher" or "Mockery"), Is.LessThanOrEqualTo(1));
                     seen.UnionWith(kinds);
                     if (kinds.Length == 2)
-                    {
                         pairings.Add(string.Join(" + ", kinds));
-                        AssertAnchors(room, anchors);
-                    }
                 }
             }
             CollectionAssert.AreEquivalent(Names, seen);
             Assert.That(pairings.Count, Is.GreaterThanOrEqualTo(8));
-        }
-
-        private static void AssertAnchors(FloorRoom room, MethodInfo planner)
-        {
-            var spawns = room.Template.EnemySpawns;
-            for (int i = 0; i < 4; i++)
-            {
-                Vector3 origin = room.Template.EntryPoints[i];
-                origin.y = 0f;
-                var args = new object[] { room, i, 2 };
-                var pair = (Vector2Int)planner.Invoke(null, args);
-                Assert.That(pair, Is.EqualTo(planner.Invoke(null, args)));
-                Assert.That(pair.x, Is.InRange(0, spawns.Length - 1));
-                Assert.That(pair.y, Is.InRange(0, spawns.Length - 1));
-                Assert.That(pair.x, Is.Not.EqualTo(pair.y));
-                float leadDistance = (spawns[pair.x] - origin).sqrMagnitude;
-                foreach (Vector3 spawn in spawns)
-                    Assert.That(leadDistance, Is.LessThanOrEqualTo((spawn - origin).sqrMagnitude + .001f));
-                Vector3 sideways = Vector3.Cross(Vector3.up, origin.normalized);
-                Vector3 spread = spawns[pair.y] - spawns[pair.x];
-                Assert.That(Mathf.Abs(Vector3.Dot(spread, sideways)), Is.GreaterThan(2f));
-            }
         }
 
         [UnityTest]

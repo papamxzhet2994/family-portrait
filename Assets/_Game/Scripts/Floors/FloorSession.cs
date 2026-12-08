@@ -19,6 +19,7 @@ namespace FamilyPortrait.Floors
         {
             public GameObject Root;
             public Stage02Room Combat;
+            public EncounterSpace SpawnSpace;
             public RunPickup Reward, Bonus;
             public CurseMirror Mirror;
             public QuietRoomProp QuietProp;
@@ -45,6 +46,7 @@ namespace FamilyPortrait.Floors
         private const float PreviousRoomHold = .86f;
 
         private RoomInstance[] instances;
+        private EnemyEncounter.Plan[] encounterPlans;
         private RoomInstance retiring;
         private Stage02Run run;
         private GameplayHeroMotor motor;
@@ -306,6 +308,7 @@ namespace FamilyPortrait.Floors
             }
 
             run = owner;
+            encounterPlans = EnemyEncounter.PlanFloor(Layout, enemyPrefabs, configuration.Encounters);
             run.Player.SetRunSeed(Layout.Seed);
             motor = hero;
             shots = pool;
@@ -441,14 +444,17 @@ namespace FamilyPortrait.Floors
             Vector3 anchor = destination.Kind == RoomKind.Start ? next.Combat.transform.position : next.Root.transform.position;
             anchor.y = 0f;
             Vector2Int side = FloorGrid.Offset(heading);
-            Vector3 position = anchor + destination.Template.EntryPoints[sideIndex];
+            Vector3 position = anchor + (next.SpawnSpace?.PlayerEntry(sideIndex) ??
+                destination.Template.EntryPoints[sideIndex]);
             run.Player.CancelPendingShot();
             shots?.Clear();
             next.Root.SetActive(true);
             motor.PlaceInRoom(position, Quaternion.LookRotation(new Vector3(side.x, 0f, side.y)));
             run.EnterRoom(next.Combat);
             if (next.State == Visit.Unvisited)
-                next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active : Visit.Visited;
+                next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active :
+                    destination.Kind == RoomKind.Combat && next.Combat.State == Stage02Room.Progress.Cleared
+                        ? Visit.Cleared : Visit.Visited;
             Changed?.Invoke();
         }
 
@@ -532,7 +538,6 @@ namespace FamilyPortrait.Floors
             fill.color = room.Kind == RoomKind.Secret ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
 
-            Stage02Enemy[] enemies = SpawnEnemies(room, root.transform, entryIndex);
             if (room.Kind == RoomKind.Treasure && rewardSource != null)
             {
                 result.Reward = Instantiate(rewardSource, root.transform);
@@ -547,7 +552,7 @@ namespace FamilyPortrait.Floors
                     : CombatRewardPoint(room.Template);
                 result.Bonus = Instantiate(catalog.Pick(Layout.Seed, treasure), root.transform);
                 result.Bonus.transform.localPosition = anchor;
-                result.Bonus.gameObject.SetActive(treasure || enemies.Length == 0);
+                result.Bonus.gameObject.SetActive(treasure);
             }
             if (crateSource != null && room.Template.Identifier.StartsWith("storage-", StringComparison.Ordinal))
             {
@@ -556,12 +561,22 @@ namespace FamilyPortrait.Floors
                 crate.gameObject.SetActive(true);
             }
 
+            var plan = encounterPlans[room.Id];
+            if (plan != null)
+                result.SpawnSpace = new EncounterSpace(root.transform, room);
+            Stage02Enemy[] enemies = SpawnEnemies(result, plan, entryIndex);
+            if (room.Kind == RoomKind.Combat && enemies.Length == 0 && result.Bonus != null)
+                result.Bonus.gameObject.SetActive(true);
+
             result.Combat = root.AddComponent<Stage02Room>();
             var boss = room.Kind == RoomKind.Boss ? environment.GetComponentInChildren<BossEncounter>(true) : null;
             if (room.Kind == RoomKind.Boss && boss == null)
                 Debug.LogError($"CHILDHOOD I: boss encounter is missing from {room.Template.Identifier}.", environment);
             result.Combat.ConfigureFloorRoom(room.Template.Title, room.Template.RoomSize, activeDoors.ToArray(), enemies,
                 boss, shots, room.ContentSeed);
+            if (plan != null)
+                result.Combat.ConfigureEncounter(plan.Style, enemies, configuration.Encounters, (actors, target) =>
+                    result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance));
             if (room.Kind == RoomKind.Challenge)
                 ConfigureChallenge(room, result, root.transform, environment);
             if (room.Kind == RoomKind.Curse)
@@ -791,24 +806,19 @@ namespace FamilyPortrait.Floors
             return point;
         }
 
-        private Stage02Enemy[] SpawnEnemies(FloorRoom room, Transform parent, int entryIndex)
+        private Stage02Enemy[] SpawnEnemies(RoomInstance entry, EnemyEncounter.Plan plan, int entryIndex)
         {
-            if (room.Kind != RoomKind.Combat)
+            if (plan == null)
                 return Array.Empty<Stage02Enemy>();
-            var spawns = room.Template.EnemySpawns;
-            Stage02Enemy[] selected = EnemyEncounter.Select(room, enemyPrefabs);
-            if (selected.Length == 0)
-                return selected;
-            Vector2Int anchors = EnemyEncounter.SelectAnchors(room, entryIndex, selected.Length);
-            var result = new Stage02Enemy[selected.Length];
+            var positions = entry.SpawnSpace.Select(plan, entryIndex, configuration.Encounters.EntryClearance);
+            var result = new Stage02Enemy[positions.Count];
             for (int i = 0; i < result.Length; i++)
             {
-                var enemy = Instantiate(selected[i], parent);
-                enemy.SetVariant(EnemyVariantRules.ForSpawn(Layout, room, selected, i));
-                enemy.transform.localPosition = spawns[i == 0 ? anchors.x : anchors.y];
+                var enemy = Instantiate(EnemyEncounter.Find(enemyPrefabs, plan.Roster[i]), entry.Root.transform);
+                enemy.SetVariant(plan.Variants[i]);
+                enemy.transform.localPosition = positions[i];
                 enemy.SetProjectilePool(shots);
-                if (i > 0)
-                    enemy.SetOpeningAttackDelay(EnemyEncounter.OpeningDelay(enemy.EnemyType));
+                enemy.SetOpeningAttackDelay(i == 0 ? .08f : .52f + .30f * i);
                 result[i] = enemy;
             }
             return result;

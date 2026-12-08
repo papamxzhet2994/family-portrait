@@ -18,6 +18,7 @@ namespace FamilyPortrait.Floors
         [SerializeField, Range(0, 100)] private int choiceChance = 42;
         [SerializeField, Range(0, 100)] private int sonyaChance = 32;
         [SerializeField, Range(0, 100)] private int abandonedChance = 42;
+        [SerializeField] private EncounterTuning encounters = new();
         [SerializeField] private RoomTemplate[] templates = System.Array.Empty<RoomTemplate>();
 
         public int MinRooms => Mathf.Clamp(minRooms, 8, 24);
@@ -32,6 +33,38 @@ namespace FamilyPortrait.Floors
         public int ChoiceChance => Mathf.Clamp(choiceChance, 0, 100);
         public int SonyaChance => Mathf.Clamp(sonyaChance, 0, 100);
         public int AbandonedChance => Mathf.Clamp(abandonedChance, 0, 100);
+        public EncounterTuning Encounters => encounters ??= new EncounterTuning();
         public IReadOnlyList<RoomTemplate> Templates => templates;
     }
+    [System.Serializable]
+    public sealed class EncounterTuning
+    {
+        [SerializeField, Range(2, 5)] private int earlyBudget = 2;
+        [SerializeField, Range(3, 8)] private int lateBudget = 6;
+        [SerializeField, Range(2, 5)] private int crampedBudget = 3;
+        [SerializeField, Range(0, 100)] private int specialChance = 58;
+        [SerializeField, Range(0, 40)] private int eliteChance = 18;
+        [SerializeField, Range(0, 3)] private int maxSpecialRooms = 2;
+        [SerializeField, Range(2, 5)] private float entryClearance = 2.8f;
+        [SerializeField, Range(.75f, 3f)] private float waveDelay = 1.45f;
+        [SerializeField, Range(.55f, 2f)] private float ambushDelay = .9f;
+        [SerializeField, Range(.15f, .8f)] private float attackGap = .32f;
+        [Tooltip("Whisper, Watcher, Toy, Crawler, Mockery, Tantrum")]
+        [SerializeField] private int[] costs = { 1, 2, 2, 2, 3, 2 };
+
+        public int EarlyBudget => Mathf.Clamp(earlyBudget, 2, 5);
+        public int LateBudget => Mathf.Clamp(lateBudget, EarlyBudget, 8);
+        public int CrampedBudget => Mathf.Clamp(crampedBudget, 2, LateBudget);
+        public int SpecialChance => Mathf.Clamp(specialChance, 0, 100);
+        public int EliteChance => Mathf.Clamp(eliteChance, 0, 40);
+        public int MaxSpecialRooms => Mathf.Clamp(maxSpecialRooms, 0, 3);
+        public float EntryClearance => Mathf.Clamp(entryClearance, 2f, 5f);
+        public float WaveDelay => Mathf.Clamp(waveDelay, .75f, 3f);
+        public float AmbushDelay => Mathf.Clamp(ambushDelay, .55f, 2f);
+        public float AttackGap => Mathf.Clamp(attackGap, .15f, .8f);
+
+        public int Cost(int archetype) => costs != null && archetype >= 0 && archetype < costs.Length
+            ? Mathf.Clamp(costs[archetype], 1, 8) : archetype == 0 ? 1 : archetype == 4 ? 3 : 2;
+    }
+
 }

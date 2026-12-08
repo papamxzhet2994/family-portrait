@@ -24,6 +24,18 @@ MonoBehaviour:
   choiceChance: 42
   sonyaChance: 32
   abandonedChance: 42
+  encounters:
+    earlyBudget: 2
+    lateBudget: 6
+    crampedBudget: 3
+    specialChance: 58
+    eliteChance: 18
+    maxSpecialRooms: 2
+    entryClearance: 2.8
+    waveDelay: 1.45
+    ambushDelay: 0.9
+    attackGap: 0.32
+    costs: 010000000200000002000000020000000300000002000000
   templates:
   - {fileID: 11400000, guid: e3b3dfda5f94cb946af514e95b192414, type: 2}
   - {fileID: 11400000, guid: 6fbf2dc14d8077449b2e7c8c47936720, type: 2}

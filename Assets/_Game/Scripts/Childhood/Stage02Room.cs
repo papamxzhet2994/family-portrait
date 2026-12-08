@@ -2,6 +2,7 @@ using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
 using FamilyPortrait.Progression;
 using FamilyPortrait.Enemies;
+using FamilyPortrait.Floors;
 using FamilyPortrait.Environment;
 using UnityEngine;
 
@@ -22,7 +23,7 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private GameObject reward;
 
         public string Title => title;
-        public bool HasCombat => Boss != null || enemies.Length > 0;
+        public bool HasCombat => Boss != null || enemies.Length > 0 || waves != null;
         public BossEncounter Boss { get; private set; }
         internal bool TrackPlayerWithCamera { get; private set; }
         public float CameraPadding => cameraPadding;
@@ -32,6 +33,10 @@ namespace FamilyPortrait.Childhood
         public bool ChallengePending => bell != null && State == Progress.Unvisited;
         public int ChallengeWave { get; private set; }
         public bool BetweenWaves => nextWaveAt >= 0f;
+        internal bool AmbushPending => BetweenWaves && ChallengeWave == 0;
+        internal bool IsChallenge => bell != null;
+        internal EncounterStyle StyleOfEncounter { get; private set; }
+        internal int WaveCount => waves?.Length ?? 0;
         internal event System.Action<int> ChallengeWaveStarted;
         private ChallengeBell bell;
         private Stage02Enemy[][] waves;
@@ -41,6 +46,9 @@ namespace FamilyPortrait.Childhood
         private ProjectilePool projectiles;
         private ChildhoodElectricalFault[] electricalFaults = System.Array.Empty<ChildhoodElectricalFault>();
         private int contentSeed;
+        private float ambushDelay, waveDelay = 1.6f, attackGap, attackAvailableAt;
+        private System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocateWave;
+        private Stage02Enemy currentAttacker;
 
         private void Awake()
         {
@@ -89,6 +97,17 @@ namespace FamilyPortrait.Childhood
         {
             if (State != Progress.Unvisited || ChallengePending)
                 return false;
+            if (!IsChallenge && waves != null)
+            {
+                challenger = actor.GetComponentInParent<Health>() ?? actor.GetComponentInChildren<Health>();
+                State = Progress.Active;
+                Doors(DoorState.Blocked);
+                if (ambushDelay > 0f)
+                    nextWaveAt = Time.time + ambushDelay;
+                else
+                    StartWave(0);
+                return true;
+            }
             Remaining = Boss != null ? 1 : enemies.Length;
             if (Remaining == 0)
             {
@@ -110,6 +129,54 @@ namespace FamilyPortrait.Childhood
             }
             foreach (var fault in electricalFaults)
                 fault.Begin(actor, enemies);
+            return true;
+        }
+
+        internal void ConfigureEncounter(EncounterStyle style, Stage02Enemy[] roster, EncounterTuning tuning,
+            System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocate)
+        {
+            StyleOfEncounter = roster.Length < 2 && style is EncounterStyle.Waves or EncounterStyle.Ambush ?
+                EncounterStyle.Group : style;
+            if (roster.Length == 0)
+                return;
+            attackGap = tuning.AttackGap;
+            waveDelay = tuning.WaveDelay;
+            relocateWave = relocate;
+            foreach (var actor in roster)
+                actor.SetAttackPermission(TryCommitAttack);
+
+            if (style == EncounterStyle.Waves && roster.Length >= 2)
+            {
+                var second = new Stage02Enemy[roster.Length - 1];
+                System.Array.Copy(roster, 1, second, 0, second.Length);
+                waves = new[] { new[] { roster[0] }, second };
+            }
+            else if (style == EncounterStyle.Ambush && roster.Length >= 2)
+            {
+                ambushDelay = tuning.AmbushDelay;
+                waves = new[] { roster };
+            }
+            else
+                return;
+
+            foreach (var actor in roster)
+                actor.gameObject.SetActive(false);
+            enemies = System.Array.Empty<Stage02Enemy>();
+        }
+
+        private bool TryCommitAttack(Stage02Enemy attacker)
+        {
+            if (currentAttacker != null && currentAttacker.isActiveAndEnabled &&
+                currentAttacker.CurrentState is Stage02Enemy.State.Telegraph or Stage02Enemy.State.Attack)
+                return false;
+            if (currentAttacker != null)
+            {
+                currentAttacker = null;
+                attackAvailableAt = Time.time + attackGap;
+            }
+            if (Time.time < attackAvailableAt)
+                return false;
+            currentAttacker = attacker;
             return true;
         }
 
@@ -141,8 +208,17 @@ namespace FamilyPortrait.Childhood
                 if (old != null)
                     old.Defeated -= EnemyDefeated;
             enemies = waves[index];
-            Remaining = enemies.Length;
             ChallengeWave = index + 1;
+            if (!IsChallenge && relocateWave != null && (ambushDelay > 0f || index > 0))
+                enemies = relocateWave(enemies, challenger.transform);
+            Remaining = enemies.Length;
+            currentAttacker = null;
+            attackAvailableAt = Time.time;
+            if (Remaining == 0)
+            {
+                CompleteCombat();
+                return;
+            }
             foreach (var enemy in enemies)
             {
                 enemy.Defeated += EnemyDefeated;
@@ -170,7 +246,7 @@ namespace FamilyPortrait.Childhood
             if (waves != null && ChallengeWave < waves.Length)
             {
                 projectiles?.Clear(hostileOnly: true);
-                nextWaveAt = Time.time + 1.6f;
+                nextWaveAt = Time.time + waveDelay;
                 return;
             }
             CompleteCombat();

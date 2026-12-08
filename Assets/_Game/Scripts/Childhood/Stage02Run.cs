@@ -508,7 +508,7 @@ namespace FamilyPortrait.Childhood
             MarkCheckpointDirty();
             if (room.Boss != null)
                 ProfileProgress.DefeatedBoss(room.Boss.EncounterId, bossProfileSeconds);
-            if (room.ChallengeWave == 2)
+            if (room.IsChallenge && room.ChallengeWave == 2)
                 ProfileProgress.ChallengeCleared();
             RoomCleared(room);
         }

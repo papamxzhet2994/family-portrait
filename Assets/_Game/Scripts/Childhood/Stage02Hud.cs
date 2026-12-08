@@ -246,9 +246,10 @@ namespace FamilyPortrait.Childhood
             view.roomName.text = room.Title;
             view.roomState.text = run.Floor?.Current?.Kind == FamilyPortrait.Floors.RoomKind.Choice && unclaimed ?
                 "Можно взять только один предмет" : room.ChallengePending ? "Две волны за предмет. Дверь закроется." :
-                room.BetweenWaves ? "Пауза перед второй волной" :
-                room.ChallengeWave > 0 && previousEnemyCount > 0 ?
-                    $"Волна {room.ChallengeWave}/2 · Врагов: {previousEnemyCount}" :
+                room.AmbushPending ? "Засада" :
+                room.BetweenWaves ? "Следующая волна" :
+                room.WaveCount > 1 && room.ChallengeWave > 0 && previousEnemyCount > 0 ?
+                    $"Волна {room.ChallengeWave}/{room.WaveCount} · Врагов: {previousEnemyCount}" :
                 room.Boss != null && previousEnemyCount > 0 ? string.Empty :
                 previousEnemyCount > 0 ? $"ВРАГИ: {previousEnemyCount}" :
                 unclaimed ? "Награда в комнате" : room.HasCombat ? "ЗАЧИЩЕНО" : string.Empty;

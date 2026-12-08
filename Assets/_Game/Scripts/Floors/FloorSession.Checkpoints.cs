@@ -211,7 +211,8 @@ namespace FamilyPortrait.Floors
                 Vector3 anchor = (destination.Kind == RoomKind.Start ? current.Combat.transform :
                     current.Root.transform).position;
                 anchor.y = 0f;
-                Vector3 position = anchor + destination.Template.EntryPoints[entryIndex];
+                Vector3 position = anchor + (current.SpawnSpace?.PlayerEntry(entryIndex) ??
+                    destination.Template.EntryPoints[entryIndex]);
                 Vector2Int face = FloorGrid.Offset(FloorGrid.Opposite(FloorGrid.Direction(entryIndex)));
                 motor.PlaceInRoom(position, Quaternion.LookRotation(new Vector3(face.x, 0, face.y)));
             }

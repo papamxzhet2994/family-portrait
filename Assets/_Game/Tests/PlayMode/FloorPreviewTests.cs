@@ -383,6 +383,7 @@ namespace FamilyPortrait.Tests
         [UnityTest]
         public IEnumerator AutonomousThirdPhaseLinksTwoTelegraphedAttacks()
         {
+            SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey, (int)ChildhoodBossUnlocks.None);
             yield return OpenPreview(128);
             Assert.That(Call(session, "PreviewEnterBoss", false), Is.True);
             var room = Prop<Component>(run, "CurrentRoom");
@@ -465,11 +466,17 @@ namespace FamilyPortrait.Tests
         {
             if (Progress(Current) != "Active")
                 yield break;
-            var combat = Prop<Component>(run, "CurrentRoom");
-            foreach (MonoBehaviour enemy in combat.GetComponentsInChildren<MonoBehaviour>()
-                .Where(source => source.GetType().Name == "Stage02Enemy"))
-                Call(Prop<Component>(enemy, "EnemyHealth"), "ApplyDamage", 1000f, Vector3.zero, player.gameObject);
-            yield return WaitFor(() => Progress(Current) == "Cleared");
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (Progress(Current) == "Active" && Time.realtimeSinceStartup < deadline)
+            {
+                var combat = Prop<Component>(run, "CurrentRoom");
+                foreach (MonoBehaviour enemy in combat.GetComponentsInChildren<MonoBehaviour>()
+                    .Where(source => source.GetType().Name == "Stage02Enemy" &&
+                        Prop<object>(source, "CurrentState").ToString() != "Death"))
+                    Call(Prop<Component>(enemy, "EnemyHealth"), "ApplyDamage", 1000f, Vector3.zero, player.gameObject);
+                yield return null;
+            }
+            Assert.That(Progress(Current), Is.EqualTo("Cleared"));
         }
 
         private IEnumerator Cross(RoomExits side, FloorRoom expected)

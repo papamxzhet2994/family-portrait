@@ -107,6 +107,9 @@ namespace FamilyPortrait.Enemies
         }
 
         internal void SetProjectilePool(ProjectilePool pool) => projectiles = pool;
+        private System.Func<Stage02Enemy, bool> attackPermission;
+        internal void SetAttackPermission(System.Func<Stage02Enemy, bool> allows) => attackPermission = allows;
+
         internal void SetOpeningAttackDelay(float extraSeconds) => openingAttackDelay = Mathf.Max(0f, extraSeconds);
 
 #if UNITY_EDITOR
@@ -321,7 +324,8 @@ namespace FamilyPortrait.Enemies
                     warningTime = Mathf.Max(.58f, warningTime * .89f);
                 aimLocked = EnemyTactics.Tracking(archetype, frenzy) <= 0f;
                 plannedTravel = Ranged ? 0f : PlanTravel(distance);
-                if (Ranged || plannedTravel > .12f || distance <= profile.impactRadius)
+                if ((Ranged || plannedTravel > .12f || distance <= profile.impactRadius) &&
+                    (attackPermission == null || attackPermission(this)))
                 {
                     splitFan = archetype == Archetype.Mockery && (attackCount & 1) == 1;
                     Face(lockedAim, dt, true);
