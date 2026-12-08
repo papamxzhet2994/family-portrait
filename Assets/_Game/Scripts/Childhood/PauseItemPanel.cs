@@ -73,6 +73,15 @@ namespace FamilyPortrait.Childhood
             page.gameObject.SetActive(false);
         }
 
+        internal void ScrollGamepad(float axis)
+        {
+            if (!showing || !scroll.vertical || Mathf.Abs(axis) < .24f)
+                return;
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition +
+                axis * Time.unscaledDeltaTime * .95f);
+        }
+
         internal void Show(bool shouldShow, PlayerCombat loadout, FloorModifier modifiers = FloorModifier.None)
         {
             if (!shouldShow || loadout == null)

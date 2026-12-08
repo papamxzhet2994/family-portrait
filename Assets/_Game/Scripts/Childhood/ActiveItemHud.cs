@@ -1,4 +1,5 @@
 using FamilyPortrait.Combat;
+using FamilyPortrait.Controls;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,6 +24,9 @@ namespace FamilyPortrait.Childhood
             icon.preserveAspect = true;
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             key = Label("Activation key", font, 15, new Vector2(26f, 15f));
+            key.resizeTextForBestFit = true;
+            key.resizeTextMinSize = 10;
+            key.resizeTextMaxSize = 15;
             count = Label("Charge count", font, 14, new Vector2(26f, -5f));
             for (int i = 0; i < marks.Length; i++)
             {
@@ -33,7 +37,7 @@ namespace FamilyPortrait.Childhood
             panel.gameObject.SetActive(false);
         }
 
-        internal void Draw(PlayerCombat player, bool gamepad)
+        internal void Draw(PlayerCombat player)
         {
             var item = player?.ActiveItem;
             if (panel.gameObject.activeSelf != (item != null))
@@ -42,7 +46,7 @@ namespace FamilyPortrait.Childhood
                 return;
             int charges = player.ActiveCharges;
             icon.sprite = item.Icon;
-            key.text = gamepad ? "X / □" : "Q";
+            key.text = GameControls.Prompt(ControlAction.ActiveItem);
             key.color = charges >= item.UseCost ? Ink : Dim;
             count.text = $"{charges}/{item.Capacity} · {item.UseCost}";
             for (int i = 0; i < marks.Length; i++)

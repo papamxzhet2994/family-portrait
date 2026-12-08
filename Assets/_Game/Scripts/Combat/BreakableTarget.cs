@@ -1,4 +1,5 @@
 using FamilyPortrait.Audio;
+using FamilyPortrait.Controls;
 using UnityEngine;
 
 namespace FamilyPortrait.Combat
@@ -47,6 +48,8 @@ namespace FamilyPortrait.Combat
         {
             CheckpointBroken = true;
             Stage02Audio.Active?.PlayBreak(transform.position);
+            if (Stage02Audio.Active != null)
+                GameControls.Rumble(.16f, .33f, .088f);
             ApplyBrokenVisual();
             BrokenForCheckpoint?.Invoke();
         }

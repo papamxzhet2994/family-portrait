@@ -1,5 +1,6 @@
 using System;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Controls;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -62,7 +63,7 @@ namespace FamilyPortrait.Characters
 
         private void OnEnable()
         {
-            move.Enable();
+            if (combat == null) move.Enable();
             sprint?.Enable();
             voice?.Enable();
         }
@@ -96,7 +97,8 @@ namespace FamilyPortrait.Characters
                 return;
 
             bool control = combat != null ? combat.CanControl : hero != null && hero.CanMove;
-            Vector2 input = control ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f) : Vector2.zero;
+            Vector2 input = control ? (combat != null ? GameControls.MoveVector :
+                Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f)) : Vector2.zero;
             Vector3 right = view != null ? Vector3.ProjectOnPlane(view.right, Vector3.up).normalized : Vector3.right;
             Vector3 forward = Vector3.Cross(right, Vector3.up);
             Vector3 direction = right * input.x + forward * input.y;

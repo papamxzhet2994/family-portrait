@@ -1,7 +1,7 @@
 using System;
 using FamilyPortrait.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using FamilyPortrait.Controls;
 using UnityEngine.UI;
 
 namespace FamilyPortrait.Cinematics
@@ -70,6 +70,7 @@ namespace FamilyPortrait.Cinematics
         private bool finishing;
         private bool doorSoundPlayed;
         private bool doorVoicePlayed;
+        private Text skipLabel;
 
         private void Start()
         {
@@ -77,6 +78,12 @@ namespace FamilyPortrait.Cinematics
             neutralHead = reflectionHead.localRotation;
             tableLightIntensity = tableLight.intensity;
             subtitleBox.alpha = 0f;
+            foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+                foreach (Button button in root.GetComponentsInChildren<Button>(true))
+                    for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+                        if (button.onClick.GetPersistentTarget(i) == this &&
+                            button.onClick.GetPersistentMethodName(i) == nameof(Skip))
+                            skipLabel = button.GetComponentInChildren<Text>(true);
             EnterShot();
             EvaluateShot();
         }
@@ -86,8 +93,12 @@ namespace FamilyPortrait.Cinematics
             if (finishing)
                 return;
 
-            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
-                Gamepad.current?.startButton.wasPressedThisFrame == true)
+            if (skipLabel != null)
+            {
+                string hint = $"Пропустить · {GameControls.Prompt(ControlAction.Pause)}";
+                if (skipLabel.text != hint) skipLabel.text = hint;
+            }
+            if (GameControls.Pressed(ControlAction.Pause))
             {
                 Skip();
                 return;

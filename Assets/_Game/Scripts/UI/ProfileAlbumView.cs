@@ -45,7 +45,8 @@ namespace FamilyPortrait.UI
         private Button detailOrigin;
 
         internal GameObject Panel { get; }
-        internal Selectable First => tabs[0];
+        internal Selectable First => tabs[section];
+        internal bool DetailOpen => detail.gameObject.activeSelf;
 
         private sealed class Row
         {

@@ -3,10 +3,11 @@ using FamilyPortrait.Combat;
 using FamilyPortrait.Progression;
 using FamilyPortrait.Characters;
 using FamilyPortrait.Core;
+using FamilyPortrait.Controls;
+using FamilyPortrait.UI;
 using FamilyPortrait.Environment;
 using FamilyPortrait.Floors;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace FamilyPortrait.Childhood
 {
@@ -31,7 +32,7 @@ namespace FamilyPortrait.Childhood
         private GameplayHeroMotor motor;
         private Health health;
         private Stage02Room current;
-        private bool started, pauseReady, deathStarted, leaving, usingGamepad;
+        private bool started, pauseReady, deathStarted, leaving;
         private float timeOfDeath, completedAt;
         private string completionSummary;
         private const string Menu = "Assets/_Game/Scenes/MainMenu.unity";
@@ -51,7 +52,7 @@ namespace FamilyPortrait.Childhood
         public PlayerCombat Player => combat;
         public Stage02Room CurrentRoom => current;
         public int EnemyCount => current != null ? current.Remaining : 0;
-        public bool UsingGamepad => usingGamepad;
+        public bool UsingGamepad => GameControls.UsingGamepad;
         public FloorSession Floor => floor != null && floor.Layout != null ? floor : null;
         private RunPickup CurrentPickup => Floor == null ? microphone :
             current?.Boss != null ? current.Boss.Reward : floor.CurrentReward;
@@ -116,6 +117,7 @@ namespace FamilyPortrait.Childhood
                 ProfileProgress.RunStarted();
             FlushProfileLedger();
             MarkCheckpointDirty();
+            GameControls.ConsumeDisconnect();
             if (!Application.isFocused && !Application.isBatchMode)
                 OnApplicationFocus(false);
         }
@@ -181,6 +183,8 @@ namespace FamilyPortrait.Childhood
                 !combat.TrySpendActiveCharge(current))
                 return false;
             var item = combat.ActiveItem;
+            if (item.Kind == ActiveItemKind.PanicButton)
+                GameControls.Rumble(.42f, .62f, .19f);
             (stageAudio ?? Stage02Audio.Active)?.PlayPropCue(item.Cue, player.transform.position);
             if (item.Kind == ActiveItemKind.OldPhotograph && Floor.RemoveCurse(out var lifted))
                 hud.Announce(item.Title, $"+2 ОЗ. Снято: {lifted.Title}", 3.8f, item.Icon);
@@ -199,34 +203,33 @@ namespace FamilyPortrait.Childhood
             if (!started || leaving || Completed)
                 return;
 
-            var keyboard = Keyboard.current;
-            var pad = Gamepad.current;
-            bool pauseHeld = keyboard?.escapeKey.isPressed == true || pad?.startButton.isPressed == true;
-            pauseReady |= !pauseHeld;
+            pauseReady |= !GameControls.Held(ControlAction.Pause);
+            bool unplugged = GameControls.ConsumeDisconnect();
             if (Dead)
                 return;
+            if (unplugged && !Paused)
+            {
+                SetPaused(true);
+                hud.Announce("Геймпад отключён", "Подключи его снова или продолжи с клавиатуры.", 3f);
+                return;
+            }
 
-            bool pausePressed = keyboard?.escapeKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true;
-            bool cancelPressed = Paused && pad?.buttonEast.wasPressedThisFrame == true;
-            if (pauseReady && (pausePressed || cancelPressed))
+            // Menus and key capture own input while open. A remapped Back still works in pause.
+            bool pausePressed = GameControls.Pressed(ControlAction.Pause) &&
+                (!Paused || !GameControls.Pressed(ControlAction.Confirm));
+            bool cancelPressed = Paused && GameControls.Pressed(ControlAction.Back);
+            if (!ControlSettingsPanel.IsCapturing && pauseReady && (pausePressed || cancelPressed))
             {
                 if (!hud.CloseSettings())
                     SetPaused(!Paused);
                 return;
             }
 
-            if (Paused)
+            if (Paused || ControlSettingsPanel.IsOpen)
                 return;
 
             if (!combat.IsScreamHeld)
                 stageAudio?.EndScream();
-
-            if (pad == null || keyboard?.anyKey.wasPressedThisFrame == true ||
-                Mouse.current?.leftButton.wasPressedThisFrame == true)
-                usingGamepad = false;
-            else if (pad.leftStick.ReadValue().sqrMagnitude > .1f || pad.rightStick.ReadValue().sqrMagnitude > .1f ||
-                pad.rightTrigger.isPressed || pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame)
-                usingGamepad = true;
 
             if (Floor != null)
                 floor.Tick();
@@ -245,10 +248,10 @@ namespace FamilyPortrait.Childhood
                 UpdateBossMusic(current.Boss);
             }
 
-            if (keyboard?.qKey.wasPressedThisFrame == true || pad?.buttonWest.wasPressedThisFrame == true)
+            if (GameControls.Pressed(ControlAction.ActiveItem))
                 TryActivateEquippedItem();
 
-            bool interact = keyboard?.eKey.wasPressedThisFrame == true || pad?.buttonSouth.wasPressedThisFrame == true;
+            bool interact = GameControls.Pressed(ControlAction.Interact);
             if (!interact)
                 return;
             RunPickup item = CurrentPickup;
@@ -440,6 +443,7 @@ namespace FamilyPortrait.Childhood
                 return false;
 
             Completed = true;
+            GameControls.StopRumble();
             completedAt = Time.unscaledTime;
             int seconds = Mathf.Max(0, Mathf.FloorToInt(checkpointSeconds));
             string time = seconds >= 3600
@@ -478,6 +482,7 @@ namespace FamilyPortrait.Childhood
             if (!value)
                 hud.CloseSettings();
             Paused = value;
+            if (value) GameControls.StopRumble();
             if (value)
             {
                 SaveStableCheckpoint();
@@ -504,6 +509,7 @@ namespace FamilyPortrait.Childhood
                 SaveStableCheckpoint();
             FlushProfileLedger();
             leaving = true;
+            GameControls.StopRumble();
             combat.SetControlEnabled(false);
             Time.timeScale = 0f;
             stageAudio?.FadeOut();
@@ -523,6 +529,10 @@ namespace FamilyPortrait.Childhood
                 combat.OwnsItem(RunItemLoadout.Octaver));
             if (combat.LastShotWhiteNoise)
                 Stage02Audio.Active?.PlayWhiteNoiseBurst(combat.LastShotOrigin);
+            if (combat.LastShotCharged || combat.LastShotWhiteNoise)
+                GameControls.Rumble(.22f, .52f, .12f);
+            else if (combat.LastShotStoredScream >= .2f || combat.LastShotAfterSilence)
+                GameControls.Rumble(.15f, .37f, .09f);
             if (combat.LastShotCharged)
                 frame.Shake(.065f);
             else if (combat.LastShotAfterSilence || combat.LastShotStoredScream >= .2f)
@@ -541,6 +551,7 @@ namespace FamilyPortrait.Childhood
             if (!health.IsDead)
                 Stage02Audio.Active?.PlayHurt(player.transform.position);
             frame.Shake(.106f);
+            GameControls.Rumble(.65f, .42f, .20f);
         }
 
         private void Step() => Stage02Audio.Active?.PlayStep(player.transform.position);
@@ -563,7 +574,10 @@ namespace FamilyPortrait.Childhood
             }
             MarkCheckpointDirty();
             if (room.Boss != null)
+            {
                 ProfileProgress.DefeatedBoss(room.Boss.EncounterId, bossProfileSeconds);
+                GameControls.Rumble(.76f, .44f, .42f);
+            }
             if (room.IsChallenge && room.ChallengeWave == 2)
                 ProfileProgress.ChallengeCleared();
             RoomCleared(room);
@@ -611,6 +625,7 @@ namespace FamilyPortrait.Childhood
             if (deathStarted || Completed)
                 return;
             deathStarted = true;
+            GameControls.StopRumble();
             ProfileProgress.RunDied(current?.State == Stage02Room.Progress.Active ? current.Boss?.EncounterId : null);
             FlushProfileLedger();
             TryDeleteRunCheckpoint();
@@ -639,6 +654,7 @@ namespace FamilyPortrait.Childhood
         {
             if (!started)
                 return;
+            GameControls.StopRumble();
             FlushProfileLedger();
             foreach (var room in rooms)
                 if (room != null)

@@ -1,4 +1,5 @@
 using FamilyPortrait.Floors;
+using FamilyPortrait.Controls;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -35,7 +36,7 @@ namespace FamilyPortrait.Childhood
             title = Label("Заголовок схемы", font, 16, true);
             title.text = "План квартиры";
             legend = Label("Подпись карты", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 11, false);
-            legend.text = "Tab / Select   ·   Схема";
+            RefreshBindingHint();
             floor.Changed += OnFloorChanged;
             OnFloorChanged();
         }
@@ -67,6 +68,14 @@ namespace FamilyPortrait.Childhood
             OnFloorChanged();
         }
 
+        internal void RefreshBindingHint()
+        {
+            if (legend == null || expanded)
+                return;
+            string hint = $"{GameControls.Prompt(ControlAction.Map)}   ·   Схема";
+            if (legend.text != hint) legend.text = hint;
+        }
+
         private bool MemoryLost => floor.HasModifier(FloorModifier.LostMemories);
 
         private bool DrawCell(FloorRoom room) => floor.IsVisible(room) &&
@@ -81,7 +90,7 @@ namespace FamilyPortrait.Childhood
             if (legend != null)
             {
                 if (!expanded)
-                    legend.text = "Tab / Select   ·   Схема";
+                    RefreshBindingHint();
                 else if (HasKnownOptionalRoute())
                     legend.text = MemoryLost
                         ? "● здесь   ✓ зачищено   ╫ заперто   ··· риск   − выход"

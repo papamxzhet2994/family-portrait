@@ -1,4 +1,5 @@
 using FamilyPortrait.Audio;
+using FamilyPortrait.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -15,6 +16,7 @@ namespace FamilyPortrait.Childhood
         private AudioPreferences preferences;
 
         internal Button Back => back;
+        internal Selectable First => master;
 
         private void Awake()
         {
@@ -31,6 +33,16 @@ namespace FamilyPortrait.Childhood
                 preferences.SetReducedFlashes(value);
                 reducedFlashesText.text = StateText(value);
             });
+            Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen, reducedFlashes);
+            if (opener != null)
+            {
+                var controlPanel = ControlSettingsPanel.Install(transform, opener);
+                opener.onClick.AddListener(() =>
+                {
+                    Stage02Audio.Active?.PlayUi();
+                    controlPanel?.Open();
+                });
+            }
         }
 
         internal void Open(AudioPreferences settings)

@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using FamilyPortrait.Controls;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -25,12 +25,20 @@ namespace FamilyPortrait.Cinematics
         private float heldFor;
         private bool wantsToLeave;
         private bool skipArmed;
+        private Text skipLabel;
 
         public ChildhoodArrival Destination => destination;
 
         private IEnumerator Start()
         {
             timeline.stopped += TimelineStopped;
+            skipLabel = skipHint.GetComponentInChildren<Text>(true);
+            if (skipLabel != null)
+            {
+                skipLabel.resizeTextForBestFit = true;
+                skipLabel.resizeTextMinSize = 12;
+                skipLabel.resizeTextMaxSize = skipLabel.fontSize;
+            }
             Scene preload = SceneManager.GetSceneByPath(destinationPath);
             if (!preload.isLoaded)
             {
@@ -64,8 +72,12 @@ namespace FamilyPortrait.Cinematics
             if (wantsToLeave)
                 return;
 
-            bool held = Keyboard.current?.escapeKey.isPressed == true ||
-                Gamepad.current?.startButton.isPressed == true;
+            if (skipLabel != null)
+            {
+                string hint = $"Удерживайте [{GameControls.Prompt(ControlAction.Pause)}] для пропуска";
+                if (skipLabel.text != hint) skipLabel.text = hint;
+            }
+            bool held = GameControls.Held(ControlAction.Pause);
             if (!held)
                 skipArmed = true;
 

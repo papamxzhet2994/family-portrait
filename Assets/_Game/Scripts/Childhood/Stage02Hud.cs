@@ -4,7 +4,8 @@ using FamilyPortrait.Floors;
 using FamilyPortrait.Progression;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
+using FamilyPortrait.Controls;
+using FamilyPortrait.UI;
 using UnityEngine.UI;
 
 namespace FamilyPortrait.Childhood
@@ -31,6 +32,7 @@ namespace FamilyPortrait.Childhood
         private FloorMapGraphic map;
         private Text seedLabel;
         private Text completionLabel;
+        private Text overlayHint;
         private Text pickupAction, bossIntro, bossCaption;
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
@@ -53,6 +55,7 @@ namespace FamilyPortrait.Childhood
             for (int i = 0; i < stitches.Length; i++)
                 stitches[i] = view.pulseFill[i].GetComponent<Image>();
             view.photograph.texture = photograph;
+            MakeOverlayHint();
             pickupAction = view.pickupPrompt.transform.Find("Action")?.GetComponent<Text>();
             pickupCaption = pickupAction != null ? pickupAction.text : string.Empty;
             if (run.Floor != null)
@@ -121,7 +124,7 @@ namespace FamilyPortrait.Childhood
         private void Update()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (Keyboard.current?.f3Key.wasPressedThisFrame == true)
+            if (GameControls.Pressed(ControlAction.Debug))
                 debugView = !debugView;
 #endif
 
@@ -131,6 +134,16 @@ namespace FamilyPortrait.Childhood
             {
                 view.overlay.gameObject.SetActive(true);
                 DrawOverlay();
+                if (ControlSettingsPanel.IsOpen)
+                    UiNavigation.Tick(null);
+                else if (view.settings != null && view.settings.gameObject.activeSelf)
+                    UiNavigation.Tick(view.settings.transform, view.settings.First);
+                else if (cardVisible)
+                {
+                    UiNavigation.Tick(view.overlayCard.transform, OverlayFirst());
+                    if (run.Paused && GameControls.UsingGamepad)
+                        items?.ScrollGamepad(GameControls.Pad?.rightStick.ReadValue().y ?? 0f);
+                }
                 return;
             }
 
@@ -141,11 +154,14 @@ namespace FamilyPortrait.Childhood
                 EventSystem.current?.SetSelectedGameObject(null);
                 cardVisible = false;
             }
-            if (map != null && (Keyboard.current?.tabKey.wasPressedThisFrame == true ||
-                Gamepad.current?.selectButton.wasPressedThisFrame == true))
-                map.ToggleSize();
+            if (map != null)
+            {
+                if (GameControls.Pressed(ControlAction.Map))
+                    map.ToggleSize();
+                map.RefreshBindingHint();
+            }
 
-            activeItemHud.Draw(run.Player, run.UsingGamepad);
+            activeItemHud.Draw(run.Player);
             modifierHud.Draw(run.Floor?.ActiveModifiers ?? FloorModifier.None);
             view.itemSlot.SetActive(run.Player.Overloaded);
             DrawCharge();
@@ -156,7 +172,7 @@ namespace FamilyPortrait.Childhood
             bool showAction = canTake || canFinish || !string.IsNullOrEmpty(propAction);
             view.pickupPrompt.SetActive(showAction);
             if (showAction && view.pickupKey != null)
-                view.pickupKey.text = run.UsingGamepad ? "A / ×" : "E";
+                view.pickupKey.text = GameControls.Prompt(ControlAction.Interact);
             if (showAction && pickupAction != null)
             {
                 string nearby = canTake ? run.NearbyItemName : string.Empty;
@@ -404,6 +420,11 @@ namespace FamilyPortrait.Childhood
             if (showItems && items == null)
                 items = new PauseItemPanel(view);
             items?.Show(showItems, run.Player, run.Floor?.ActiveModifiers ?? FloorModifier.None);
+            if (showCard && overlayHint != null)
+            {
+                string hint = UiNavigation.Hint(run.Paused && !run.Dead);
+                if (hint != overlayHint.text) overlayHint.text = hint;
+            }
             if (cardVisible == showCard)
                 return;
             cardVisible = showCard;
@@ -439,8 +460,24 @@ namespace FamilyPortrait.Childhood
                 completionLabel.gameObject.SetActive(false);
 
             view.retryLabel.text = completed ? "Новый забег" : "Начать заново";
-            EventSystem.current?.SetSelectedGameObject(completed ? view.menu.gameObject :
-                run.Dead ? view.retry.gameObject : view.resume.gameObject);
+            EventSystem.current?.SetSelectedGameObject(OverlayFirst().gameObject);
+        }
+
+        private Selectable OverlayFirst() => run.Completed ? view.menu : run.Dead ? view.retry : view.resume;
+
+        private void MakeOverlayHint()
+        {
+            overlayHint = new GameObject("Подсказки паузы", typeof(RectTransform), typeof(LayoutElement)).AddComponent<Text>();
+            overlayHint.transform.SetParent(view.overlayCard.transform, false);
+            overlayHint.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            overlayHint.fontSize = 13;
+            overlayHint.alignment = TextAnchor.MiddleCenter;
+            overlayHint.color = new Color32(102, 80, 67, 255);
+            overlayHint.raycastTarget = false;
+            overlayHint.resizeTextForBestFit = true;
+            overlayHint.resizeTextMinSize = 10;
+            overlayHint.resizeTextMaxSize = 13;
+            overlayHint.GetComponent<LayoutElement>().preferredHeight = 22f;
         }
 
         private void AddFloorDisplay()
@@ -480,6 +517,8 @@ namespace FamilyPortrait.Childhood
 
         public bool CloseSettings()
         {
+            if (ControlSettingsPanel.IsCapturing || ControlSettingsPanel.TryClose())
+                return true;
             if (view == null || view.settings == null || !view.settings.Close())
                 return false;
             if (isActiveAndEnabled && run.Paused)

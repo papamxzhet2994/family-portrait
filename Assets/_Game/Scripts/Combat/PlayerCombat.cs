@@ -1,5 +1,6 @@
 using System;
 using FamilyPortrait.Characters;
+using FamilyPortrait.Controls;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -12,14 +13,12 @@ namespace FamilyPortrait.Combat
         [SerializeField] private PlayerStats stats;
         [SerializeField] private Camera aimCamera;
         [SerializeField] private ProjectilePool projectilePool;
-        [SerializeField] private InputActionReference fireBinding;
         [SerializeField] private LayerMask blockingMask = ~0;
         [SerializeField] private bool allowControl = true;
         [SerializeField] private HeroRig hero;
 
         private Health health;
         private GameplayHeroMotor motor;
-        private InputAction fire;
         private readonly RunItemLoadout loadout = new();
         private AdamRunMutationLook mutationLook;
         private StatModifiers temporary;
@@ -38,8 +37,8 @@ namespace FamilyPortrait.Combat
         private float chargeTime, silenceTime;
         private bool echoOverloaded, echoRearVoice, echoDistorted, echoWavering;
         private Vector3 aim, stickAim;
-        private Vector2 lastPointer;
-        private bool hasAim, useStick, shotPending, waitingForFireRelease;
+        private InputDevice lastAimPad;
+        private bool hasAim, hadStickDirection, shotPending, waitingForFireRelease;
         private float bufferedUntil = -1f;
         private float canFireAt, releaseAt, aimPoseUntil;
 
@@ -97,9 +96,9 @@ namespace FamilyPortrait.Combat
         internal int WallBounceBudget => loadout.WallBounces + (RoomAmplifierOn ? 1 : 0);
         public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
-        internal bool IsScreamHeld => CanControl && !waitingForFireRelease && fire?.IsPressed() == true;
+        internal bool IsScreamHeld => CanControl && !waitingForFireRelease && GameControls.AttackHeld;
         public bool IsAimingWeapon => CanControl &&
-            (shotPending || !waitingForFireRelease && fire?.IsPressed() == true || Time.time < aimPoseUntil);
+            (shotPending || !waitingForFireRelease && GameControls.AttackHeld || Time.time < aimPoseUntil);
         public string DebugText
         {
             get
@@ -124,19 +123,10 @@ namespace FamilyPortrait.Combat
 
             PlayerStatValues initial = Stats;
             health.Configure(initial.MaxHealth, initial.Invulnerability);
-            if (fireBinding != null && fireBinding.action != null)
-                fire = fireBinding.action.Clone();
-            else
-            {
-                fire = new InputAction("Scream Impulse", InputActionType.Button);
-                fire.AddBinding("<Mouse>/leftButton");
-                fire.AddBinding("<Gamepad>/rightTrigger");
-            }
         }
 
         private void OnEnable()
         {
-            fire.Enable();
             health.Hit += React;
             health.Died += Die;
             health.LethalReserve = UseLethalReserve;
@@ -147,7 +137,6 @@ namespace FamilyPortrait.Combat
 
         private void OnDisable()
         {
-            fire.Disable();
             health.Hit -= React;
             health.Died -= Die;
             health.SavedFromDeath -= RefreshAfterSave;
@@ -158,12 +147,10 @@ namespace FamilyPortrait.Combat
             CancelPendingShot();
         }
 
-        private void OnDestroy() => fire?.Dispose();
-
         public void SetControlEnabled(bool value)
         {
             allowControl = value;
-            waitingForFireRelease = value && fire?.IsPressed() == true;
+            waitingForFireRelease = value && GameControls.AttackHeld;
             if (!value)
                 CancelPendingShot();
         }
@@ -242,7 +229,7 @@ namespace FamilyPortrait.Combat
             UpdateAim();
             if (projectilePool == null)
                 projectilePool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
-            bool held = fire.IsPressed();
+            bool held = GameControls.AttackHeld;
             if (waitingForFireRelease)
             {
                 waitingForFireRelease = held;
@@ -250,7 +237,7 @@ namespace FamilyPortrait.Combat
             }
             chargeTime = HasOverdrive && held
                 ? Mathf.Min(ChargeSeconds, chargeTime + Time.deltaTime) : 0f;
-            if (fire.WasPressedThisFrame())
+            if (GameControls.AttackPressed)
                 bufferedUntil = Time.time + .12f;
             if (HasUnsentMessage && !held && !shotPending && Time.time > bufferedUntil)
                 silenceTime = Mathf.Min(SilenceSeconds, silenceTime + Time.deltaTime);
@@ -467,31 +454,37 @@ namespace FamilyPortrait.Combat
             if (aimCamera == null)
                 return;
 
-            Mouse mouse = Mouse.current;
-            Vector2 pointer = mouse != null ? mouse.position.ReadValue() : lastPointer;
-            Gamepad pad = fire.activeControl?.device as Gamepad ?? Gamepad.current;
-            Vector2 stick = pad != null ? pad.rightStick.ReadValue() : Vector2.zero;
-            if (pad == null || mouse != null &&
-                ((pointer - lastPointer).sqrMagnitude >= 1f || mouse.leftButton.wasPressedThisFrame))
-                useStick = false;
-            else if (stick.sqrMagnitude > .095f || fire.activeControl?.device is Gamepad)
-                useStick = true;
-            lastPointer = pointer;
-
-            if (useStick)
+            if (GameControls.UsingGamepad)
             {
-                if (stick.sqrMagnitude > .095f)
+                Gamepad pad = GameControls.Pad;
+                if (lastAimPad != pad)
+                {
+                    stickAim = Vector3.zero;
+                    hadStickDirection = false;
+                    lastAimPad = pad;
+                }
+                Vector2 stick = GameControls.AimVector;
+                bool directAim = stick.sqrMagnitude > .0001f;
+                if (directAim)
                 {
                     Vector3 right = Vector3.ProjectOnPlane(aimCamera.transform.right, Vector3.up).normalized;
-                    stickAim = (right * stick.x + Vector3.Cross(right, Vector3.up) * stick.y).normalized;
+                    Vector3 target = (right * stick.x + Vector3.Cross(right, Vector3.up) * stick.y).normalized;
+                    // First aim from neutral snaps; sensitivity sets the turn rate during a continuous sweep.
+                    float turnRate = 1440f * GameControls.AimSensitivity;
+                    stickAim = !hadStickDirection || stickAim.sqrMagnitude < .5f ? target :
+                        Vector3.RotateTowards(stickAim, target, turnRate * Mathf.Deg2Rad * Time.deltaTime, 0f);
                 }
-                aim = stickAim;
-                hasAim = aim.sqrMagnitude > .5f;
+                hadStickDirection = directAim;
+                aim = stickAim.sqrMagnitude > .5f ? stickAim : transform.forward;
+                hasAim = directAim || GameControls.AttackHeld;
                 return;
             }
 
+            hadStickDirection = false;
+            var mouse = Mouse.current;
             if (mouse == null)
                 return;
+            Vector2 pointer = mouse.position.ReadValue();
             var plane = new Plane(Vector3.up, transform.position + Vector3.up * .32f);
             Ray ray = aimCamera.ScreenPointToRay(pointer);
             if (!plane.Raycast(ray, out float distance))

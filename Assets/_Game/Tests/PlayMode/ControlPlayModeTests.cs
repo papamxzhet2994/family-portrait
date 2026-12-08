@@ -1,0 +1,330 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using FamilyPortrait.Floors;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace FamilyPortrait.Tests
+{
+    /// <summary>Exercises the normal Childhood scene with synthetic devices, not physical hardware.</summary>
+    public sealed class ControlPlayModeTests
+    {
+        private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Static |
+            BindingFlags.Public | BindingFlags.NonPublic;
+        private const string HasSeed = "FamilyPortrait.FloorPreview.HasSeed";
+        private const string SeedKey = "FamilyPortrait.FloorPreview.Seed";
+        private const string OverrideRoot = "FP_TEST_RUN_CHECKPOINT_ROOT";
+        private const string PrefsKey = "family-portrait.controls.v1";
+        private Gamepad pad;
+        private Keyboard keyboard;
+        private Component run, floor, player;
+        private string directory, previousRoot, previousSettings;
+        private bool hadSettings;
+        private InputSettings.BackgroundBehavior previousBackground;
+        private int firedCount;
+        private static Type Controls => TypeOf("Controls.GameControls");
+
+        [SetUp]
+        public void SetUp()
+        {
+            firedCount = 0;
+            previousRoot = System.Environment.GetEnvironmentVariable(OverrideRoot);
+            directory = Path.Combine(Path.GetTempPath(), "fp-input-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            System.Environment.SetEnvironmentVariable(OverrideRoot, directory);
+            previousBackground = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            pad = InputSystem.AddDevice<Gamepad>();
+            SaveAndResetSettings();
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (player != null)
+                player.GetType().GetEvent("Fired", Members).RemoveEventHandler(player, (Action<bool>)OnFired);
+            if (pad?.added == true) InputSystem.RemoveDevice(pad);
+            if (keyboard?.added == true) InputSystem.RemoveDevice(keyboard);
+            InputSystem.settings.backgroundBehavior = previousBackground;
+            SessionState.EraseBool(HasSeed);
+            SessionState.EraseInt(SeedKey);
+            SessionState.EraseInt(FloorModifierRules.PreviewOverrideKey);
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+            System.Environment.SetEnvironmentVariable(OverrideRoot, previousRoot);
+            RestoreSettings();
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            Directory.Delete(directory, recursive: true);
+        }
+
+        [UnityTest]
+        public IEnumerator OpposingSticksKeepMovementIndependentAndOverlappingAttackSourcesDoNotDoubleFire()
+        {
+            yield return OpenChildhood();
+            Vector3 start = player.transform.position;
+            Pad(new GamepadState { rightStick = Vector2.right * .075f });
+            yield return new WaitForSecondsRealtime(.18f);
+            Assert.That(firedCount, Is.Zero, "Stick drift must not fire.");
+            Pad(new GamepadState { leftStick = Vector2.left, rightStick = Vector2.right, rightTrigger = 1f });
+            yield return new WaitForSecondsRealtime(.14f);
+
+            var aimArgs = new object[] { Vector3.zero };
+            Assert.That(Call(player, "TryGetAim", aimArgs), Is.True);
+            Vector3 aim = (Vector3)aimArgs[0];
+            var motor = player.GetComponent(TypeOf("Characters.GameplayHeroMotor"));
+            Vector3 velocity = (Vector3)motor.GetType().GetField("velocity", Members).GetValue(motor);
+            Assert.That(velocity.magnitude, Is.GreaterThan(.1f));
+            Assert.That(Vector3.Dot(velocity.normalized, aim), Is.LessThan(-.65f),
+                $"Left stick must move away from the simultaneous direction of fire (started at {start}).");
+            Assert.That(Prop<bool>(run, "UsingGamepad"), Is.True);
+
+            Pad(default);
+            yield return new WaitForSecondsRealtime(.30f);
+            Assert.That(firedCount, Is.EqualTo(1), "Stick and RT must feed one attack stream.");
+
+            Pad(new GamepadState { rightStick = Vector2.right });
+            yield return new WaitForSecondsRealtime(.11f);
+            Pad(default);
+            yield return Until(() => firedCount == 2, "Right stick alone must fire once.");
+            yield return new WaitForSecondsRealtime(.40f);
+
+            // RT fires even after the right stick goes back to neutral, using the last direction.
+            Pad(new GamepadState { rightTrigger = 1f });
+            yield return new WaitForSecondsRealtime(.11f);
+            Assert.That(Call(player, "TryGetAim", aimArgs), Is.True);
+            Assert.That(Vector3.Dot(aim, (Vector3)aimArgs[0]), Is.GreaterThan(.9f));
+            Pad(default);
+            yield return Until(() => firedCount == 3, "RT alone must fire once.");
+        }
+
+        [UnityTest]
+        public IEnumerator KeyboardTakesOverAndRemovingTheActivePadPausesWithoutStuckFire()
+        {
+            yield return OpenChildhood();
+            Pad(new GamepadState { leftStick = Vector2.right });
+            yield return Until(() => Prop<bool>(run, "UsingGamepad"), "Left stick should select the pad.");
+            Pad(default);
+            yield return null;
+            yield return KeyTap(Key.W);
+            Assert.That(Prop<bool>(run, "UsingGamepad"), Is.False, "WASD must take over without scene reload.");
+
+            Pad(new GamepadState { rightTrigger = 1f });
+            yield return Until(() => firedCount > 0 && Prop<bool>(run, "UsingGamepad"), "RT should take over again.");
+            InputSystem.RemoveDevice(pad);
+            yield return Until(() => Prop<bool>(run, "Paused"), "Unplugging the active pad should pause.");
+            int prior = firedCount;
+            yield return KeyTap(Key.Escape);
+            Assert.That(Prop<bool>(run, "Paused"), Is.False, "Keyboard must recover from a disconnected controller.");
+            yield return new WaitForSecondsRealtime(.42f);
+            Assert.That(firedCount, Is.EqualTo(prior), "A removed trigger must not remain held.");
+        }
+
+        [UnityTest]
+        public IEnumerator DefaultPadActionsReachGameplayAndRebindingDoesNotChangeOtherActions()
+        {
+            yield return OpenChildhood();
+            EquipPhoto();
+            Component health = Prop<Component>(run, "Health");
+            Assert.That(Call(health, "ApplyDamage", 2f, Vector3.zero, null), Is.True);
+            int charges = Prop<int>(player, "ActiveCharges");
+            yield return TriggerTap(left: true);
+            Assert.That(Prop<int>(player, "ActiveCharges"), Is.LessThan(charges), "LT uses the equipped active item.");
+
+            var graph = Prop<FloorLayout>(floor, "Layout");
+            FloorRoom treasure = graph.Rooms.First(r => r.Kind == RoomKind.Treasure);
+            RoomExits entrance = Enumerable.Range(0, 4).Select(FloorGrid.Direction)
+                .First(s => graph.TryGetNeighbor(treasure, s, out FloorRoom neighbor) && neighbor.Kind != RoomKind.Secret);
+            Call(floor, "Enter", treasure, FloorGrid.Opposite(entrance));
+            yield return null;
+            Component reward = Prop<Component>(floor, "CurrentReward");
+            Assert.That(reward, Is.Not.Null);
+            Place(reward.transform.position);
+            yield return PadTap(GamepadButton.East);
+            Assert.That(reward.gameObject.activeSelf, Is.False, "B interacts with a real floor reward.");
+
+            Assert.That(Rebind("Pause", "Desktop", keyboard[Key.P], out string error), Is.True, error);
+            CallControls("ReloadPreferences");
+            yield return KeyTap(Key.P);
+            Assert.That(Prop<bool>(run, "Paused"), Is.True);
+            yield return KeyTap(Key.P);
+            Assert.That(Prop<bool>(run, "Paused"), Is.False);
+
+            Assert.That(Rebind("Interact", "Desktop", keyboard[Key.P], out _), Is.False,
+                "Two gameplay actions must not share the same key.");
+            Assert.That(Rebind("ActiveItem", "Gamepad", pad.rightShoulder, out error), Is.True, error);
+            yield return new WaitForSecondsRealtime(1.1f); // Respect ordinary post-hit invulnerability.
+            EquipPhoto();
+            Assert.That(Call(health, "ApplyDamage", 2f, Vector3.zero, null), Is.True);
+            charges = Prop<int>(player, "ActiveCharges");
+            yield return TriggerTap(left: true);
+            Assert.That(Prop<int>(player, "ActiveCharges"), Is.EqualTo(charges), "Old binding must stop triggering.");
+            yield return PadTap(GamepadButton.RightShoulder);
+            Assert.That(Prop<int>(player, "ActiveCharges"), Is.LessThan(charges), "Remapped input activates the same item.");
+        }
+
+        [UnityTest]
+        public IEnumerator GamepadOpensArchiveNavigatesItsTabsAndReturnsToHomeFocus()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            GameObject archiveEntry = null;
+            yield return Until(() => (archiveEntry = GameObject.Find("Profile archive button")) != null &&
+                EventSystem.current?.currentSelectedGameObject != null, "Menu default selection and archive must initialize.");
+            yield return SelectWithPad(GamepadButton.DpadDown, selected => selected == archiveEntry);
+            yield return PadTap(GamepadButton.South);
+            GameObject archive = GameObject.Find("Archive panel");
+            Assert.That(archive, Is.Not.Null);
+            Assert.That(EventSystem.current.currentSelectedGameObject.name, Is.EqualTo("Предметы"));
+
+            yield return PadTap(GamepadButton.DpadRight);
+            Assert.That(EventSystem.current.currentSelectedGameObject.name, Is.EqualTo("Бестиарий"));
+            yield return PadTap(GamepadButton.South);
+            var bossNext = archive.GetComponentsInChildren<Button>().Single(b => b.name == "Следующая");
+            Assert.That(bossNext.interactable, Is.True, "Bestiary paging must remain available.");
+
+            yield return PadTap(GamepadButton.East);
+            Assert.That(archive.activeSelf, Is.False);
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(archiveEntry));
+            yield return SelectWithPad(GamepadButton.DpadUp, selected =>
+            {
+                Button button = selected?.GetComponent<Button>();
+                return button != null && Enumerable.Range(0, button.onClick.GetPersistentEventCount())
+                    .Any(i => button.onClick.GetPersistentMethodName(i) == "ShowSettings");
+            });
+            yield return PadTap(GamepadButton.South);
+            yield return SelectWithPad(GamepadButton.DpadDown, selected => selected?.name == "Управление");
+            yield return PadTap(GamepadButton.South);
+            var panel = TypeOf("UI.ControlSettingsPanel");
+            Assert.That(panel.GetProperty("IsOpen", Members).GetValue(null), Is.True);
+            yield return PadTap(GamepadButton.East);
+            Assert.That(panel.GetProperty("IsOpen", Members).GetValue(null), Is.False);
+        }
+
+        private IEnumerator SelectWithPad(GamepadButton direction, Func<GameObject, bool> desired)
+        {
+            for (int attempt = 0; attempt < 12 && !desired(EventSystem.current?.currentSelectedGameObject); attempt++)
+                yield return PadTap(direction);
+            Assert.That(desired(EventSystem.current?.currentSelectedGameObject), Is.True,
+                $"D-pad {direction} could not reach the expected control.");
+        }
+
+        private IEnumerator OpenChildhood()
+        {
+            SessionState.SetInt(SeedKey, 41);
+            SessionState.SetBool(HasSeed, true);
+            SessionState.SetInt(FloorModifierRules.PreviewOverrideKey, 0);
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            yield return Until(() => (run = (Component)UnityEngine.Object.FindFirstObjectByType(
+                TypeOf("Childhood.Stage02Run"))) != null && Prop<Component>(run, "Player") != null,
+                "Childhood did not initialize.");
+            floor = Prop<Component>(run, "Floor");
+            player = Prop<Component>(run, "Player");
+            Assert.That(floor, Is.Not.Null);
+            player.GetType().GetEvent("Fired", Members).AddEventHandler(player, (Action<bool>)OnFired);
+            yield return null;
+        }
+
+        private void OnFired(bool _) => firedCount++;
+
+        private void EquipPhoto()
+        {
+            var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog", TypeOf("Childhood.ItemRewardCatalog"));
+            object photo = Call(catalog, "FindActive", "old-photograph");
+            Assert.That(photo, Is.Not.Null);
+            Call(player, "EquipActiveItem", photo, Prop<int>(photo, "Capacity"));
+        }
+
+        private void Place(Vector3 position)
+        {
+            var capsule = player.GetComponent<CharacterController>();
+            capsule.enabled = false;
+            player.transform.position = new Vector3(position.x, player.transform.position.y, position.z);
+            capsule.enabled = true;
+            Physics.SyncTransforms();
+        }
+
+        private void Pad(GamepadState state)
+        {
+            pad.MakeCurrent();
+            InputSystem.QueueStateEvent(pad, state);
+        }
+
+        private IEnumerator TriggerTap(bool left)
+        {
+            Pad(left ? new GamepadState { leftTrigger = 1f } : new GamepadState { rightTrigger = 1f });
+            yield return new WaitForSecondsRealtime(.06f);
+            Pad(default);
+            yield return new WaitForSecondsRealtime(.08f);
+        }
+
+        private IEnumerator PadTap(GamepadButton button)
+        {
+            Pad(new GamepadState(button));
+            yield return new WaitForSecondsRealtime(.06f);
+            Pad(default);
+            yield return new WaitForSecondsRealtime(.08f);
+        }
+
+        private IEnumerator KeyTap(Key key)
+        {
+            keyboard.MakeCurrent();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+            yield return new WaitForSecondsRealtime(.06f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return new WaitForSecondsRealtime(.08f);
+        }
+
+        private void SaveAndResetSettings()
+        {
+            hadSettings = PlayerPrefs.HasKey(PrefsKey);
+            previousSettings = PlayerPrefs.GetString(PrefsKey);
+            CallControls("ResetDefaults");
+        }
+
+        private void RestoreSettings()
+        {
+            if (hadSettings)
+                PlayerPrefs.SetString(PrefsKey, previousSettings);
+            else
+                PlayerPrefs.DeleteKey(PrefsKey);
+            PlayerPrefs.Save();
+            CallControls("ReloadPreferences");
+        }
+
+        private static void CallControls(string method) => Controls.GetMethod(method, Members).Invoke(null, null);
+
+        private static bool Rebind(string action, string slot, InputControl next, out string error)
+        {
+            var args = new object[] { Enum.Parse(TypeOf("Controls.ControlAction"), action),
+                Enum.Parse(TypeOf("Controls.ControlSlot"), slot), next, null };
+            bool applied = (bool)Controls.GetMethod("TryRebind", Members).Invoke(null, args);
+            error = (string)args[3];
+            return applied;
+        }
+
+        private static IEnumerator Until(Func<bool> done, string failure)
+        {
+            float until = Time.realtimeSinceStartup + 8f;
+            while (!done() && Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(done(), Is.True, failure);
+        }
+
+        private static Type TypeOf(string name) => Type.GetType($"FamilyPortrait.{name}, Assembly-CSharp", true);
+        private static T Prop<T>(object target, string member) =>
+            (T)target.GetType().GetProperty(member, Members).GetValue(target);
+        private static object Call(object target, string member, params object[] args) =>
+            target.GetType().GetMethod(member, Members).Invoke(target, args);
+    }
+}
+#endif

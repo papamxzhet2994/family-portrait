@@ -1,7 +1,7 @@
 using FamilyPortrait.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
+using FamilyPortrait.Controls;
 using UnityEngine.UI;
 
 namespace FamilyPortrait.UI
@@ -33,6 +33,8 @@ namespace FamilyPortrait.UI
         private float[] loopVolumes;
         private bool starting;
         private ProfileAlbumView archive;
+        private Selectable panelDefault;
+        private Text navigationHint;
 
         private void Start()
         {
@@ -70,6 +72,19 @@ namespace FamilyPortrait.UI
             }
             archive = ProfileAlbumView.Create(transform, home, creditsPanel, ShowArchive, Back,
                 navigationSound != null ? navigationSound.outputAudioMixerGroup : null);
+            Button back = FindSettingsBack();
+            Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen, reducedFlashes);
+            if (opener != null)
+            {
+                var controlPanel = ControlSettingsPanel.Install(settingsPanel.transform, opener);
+                opener.onClick.AddListener(() =>
+                {
+                    navigationSound?.Play();
+                    controlPanel?.Open();
+                });
+            }
+            MakeNavigationHint();
+            UiNavigation.Prepare();
             Show(home, PrepareContinueButton());
         }
 
@@ -77,6 +92,7 @@ namespace FamilyPortrait.UI
         {
             if (starting)
             {
+                if (navigationHint != null) navigationHint.enabled = false;
                 float gain = 1f - Mathf.SmoothStep(0f, 1f, transition.ExitProgress);
                 for (int i = 0; loopVolumes != null && i < loopVolumes.Length; i++)
                     if (backgroundLoops[i] != null)
@@ -84,9 +100,23 @@ namespace FamilyPortrait.UI
                 return;
             }
             TickCheckpointMenu();
-            if (currentPanel != home && (Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
-                Gamepad.current?.buttonEast.wasPressedThisFrame == true))
+            if (navigationHint != null)
+            {
+                string hint = UiNavigation.Hint(currentPanel != home);
+                if (navigationHint.text != hint) navigationHint.text = hint;
+                navigationHint.enabled = !ControlSettingsPanel.IsOpen;
+            }
+            if (ControlSettingsPanel.IsCapturing)
+                return;
+            if (currentPanel != home && GameControls.Pressed(ControlAction.Back))
+            {
                 Back();
+                return;
+            }
+            if (ControlSettingsPanel.IsOpen || currentPanel == archive?.Panel && archive.DetailOpen)
+                UiNavigation.Tick(null);
+            else if (currentPanel != null)
+                UiNavigation.Tick(currentPanel.transform, currentPanel == archive?.Panel ? archive.First : panelDefault);
         }
 
         public void NewGame()
@@ -94,7 +124,7 @@ namespace FamilyPortrait.UI
             if (starting || !ConfirmNewCheckpointRun() || !transition.LoadPrepared(introScene, PrepareNewCheckpointRun))
                 return;
             starting = true;
-            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current?.SetSelectedGameObject(null);
             navigationSound.Play();
         }
 
@@ -111,6 +141,8 @@ namespace FamilyPortrait.UI
 
         public void Back()
         {
+            if (ControlSettingsPanel.IsCapturing || ControlSettingsPanel.TryClose())
+                return;
             if (archive != null && currentPanel == archive.Panel && archive.CloseDetail())
                 return;
             if (currentPanel == settingsPanel)
@@ -149,16 +181,41 @@ namespace FamilyPortrait.UI
             if (starting)
                 return;
             if (currentPanel == home && next != home)
-                previousHomeControl = EventSystem.current.currentSelectedGameObject;
+                previousHomeControl = EventSystem.current?.currentSelectedGameObject;
             currentPanel = next;
+            panelDefault = firstControl;
             home.SetActive(next == home);
             settingsPanel.SetActive(next == settingsPanel);
             creditsPanel.SetActive(next == creditsPanel);
             if (archive != null)
                 archive.Panel.SetActive(next == archive.Panel);
-            EventSystem.current.SetSelectedGameObject(firstControl.gameObject);
+            EventSystem.current?.SetSelectedGameObject(firstControl != null ? firstControl.gameObject : null);
             if (playSound)
                 navigationSound.Play();
+        }
+
+        private Button FindSettingsBack()
+        {
+            foreach (Button button in settingsPanel.GetComponentsInChildren<Button>(true))
+                for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+                    if (button.onClick.GetPersistentMethodName(i) == nameof(Back))
+                        return button;
+            return null;
+        }
+
+        private void MakeNavigationHint()
+        {
+            navigationHint = new GameObject("Подсказки навигации", typeof(RectTransform)).AddComponent<Text>();
+            navigationHint.transform.SetParent(transform, false);
+            var rect = navigationHint.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.right;
+            rect.anchoredPosition = new Vector2(-30f, 27f);
+            rect.sizeDelta = new Vector2(365f, 24f);
+            navigationHint.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            navigationHint.fontSize = 17;
+            navigationHint.alignment = TextAnchor.MiddleRight;
+            navigationHint.color = new Color32(210, 192, 163, 235);
+            navigationHint.raycastTarget = false;
         }
 
         private void SetFullScreenText(bool enabled)
