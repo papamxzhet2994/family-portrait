@@ -70,6 +70,8 @@ namespace FamilyPortrait.Floors
             private readonly Dictionary<Vector2Int, int> occupied = new();
             private readonly int boss;
             private readonly FloorModifier initialModifiers;
+            private readonly Queue<int> pathPending = new();
+            private int[] pathParents = Array.Empty<int>();
 
             internal Builder(FloorLayout baseline, FloorConfiguration config, Predicate<RoomTemplate> allowedBoss,
                 FloorModifier initialModifiers)
@@ -90,9 +92,17 @@ namespace FamilyPortrait.Floors
 
             internal FloorLayout Build()
             {
-                if (boss < 0 || !TryPath(0, boss, out List<int> spine))
+                int spineLength = boss < 0 ? 0 : FindPathLength(0, boss);
+                if (spineLength == 0)
                     return baseline;
 
+                int[] spine = new int[spineLength];
+                int id = boss;
+                for (int i = spineLength - 1; i >= 0; i--)
+                {
+                    spine[i] = id;
+                    id = pathParents[id];
+                }
                 var alternate = AddDetour(spine, out int danger);
                 var secret = AddShortcut();
                 bool strange = (initialModifiers & FloorModifier.StrangeBirthday) != 0;
@@ -112,10 +122,10 @@ namespace FamilyPortrait.Floors
                 return new FloorLayout(baseline.Seed, baseline.UsedFallback, rooms.ToArray(), routes);
             }
 
-            private FloorRouteLink? AddDetour(List<int> spine, out int danger)
+            private FloorRouteLink? AddDetour(int[] spine, out int danger)
             {
                 var ready = new List<(int first, int last, RoomExits across, Vector2Int one, Vector2Int two, uint rank)>();
-                for (int i = 1; i + 1 < spine.Count; i++)
+                for (int i = 1; i + 1 < spine.Length; i++)
                 {
                     var first = rooms[spine[i]];
                     var last = rooms[spine[i + 1]];
@@ -161,7 +171,7 @@ namespace FamilyPortrait.Floors
 
                 // Dense shapes sometimes occupy both sides of every suitable spine edge. An empty-cell
                 // detour around one edge still offers a genuine return to that same main route.
-                for (int i = spine.Count - 2; i >= 1; i--)
+                for (int i = spine.Length - 2; i >= 1; i--)
                 {
                     FloorRoom first = rooms[spine[i]], last = rooms[spine[i + 1]];
                     if (!CanHostDetour(first) || !CanHostDetour(last, allowBoss: true) ||
@@ -252,16 +262,18 @@ namespace FamilyPortrait.Floors
                         if ((rooms[first.Id].Exits & side) != 0 ||
                             !occupied.TryGetValue(first.Cell + FloorGrid.Offset(side), out int last) ||
                             last >= baseline.Rooms.Count || last <= first.Id ||
-                            rooms[last].Kind != RoomKind.Combat || rooms[last].Depth < 2 ||
-                            !TryPath(first.Id, last, out var old) || old.Count < 4 ||
+                            rooms[last].Kind != RoomKind.Combat || rooms[last].Depth < 2)
+                            continue;
+                        int oldLength = FindPathLength(first.Id, last);
+                        if (oldLength < 4 ||
                             Pick(first.Kind, rooms[first.Id].Exits | side, first.ContentSeed, rooms[first.Id].Template) == null ||
                             Pick(rooms[last].Kind, rooms[last].Exits | FloorGrid.Opposite(side), rooms[last].ContentSeed,
                                 rooms[last].Template) == null)
                             continue;
                         uint rank = Rank(0x35BBE0A1u, first.ContentSeed, rooms[last].ContentSeed);
-                        if (old.Count < bestDistance || old.Count == bestDistance && rank <= bestRank)
+                        if (oldLength < bestDistance || oldLength == bestDistance && rank <= bestRank)
                             continue;
-                        bestDistance = old.Count;
+                        bestDistance = oldLength;
                         bestRank = rank;
                         firstId = first.Id;
                         lastId = last;
@@ -331,7 +343,7 @@ namespace FamilyPortrait.Floors
                 RoomTemplate chosen = null;
                 uint best = 0;
                 int index = 0;
-                foreach (var template in config.Templates)
+                foreach (var template in config.TemplateSpan)
                 {
                     ++index;
                     if (!template.Supports(kind, exits) || kind == RoomKind.Boss &&
@@ -347,14 +359,16 @@ namespace FamilyPortrait.Floors
                 return chosen;
             }
 
-            private bool TryPath(int start, int end, out List<int> route)
+            // All candidates use the same search order. Only the main spine needs the path itself.
+            private int FindPathLength(int start, int end)
             {
-                int[] parent = new int[rooms.Count];
-                Array.Fill(parent, -1);
-                var pending = new Queue<int>();
-                pending.Enqueue(start);
-                parent[start] = start;
-                while (pending.TryDequeue(out int id) && parent[end] < 0)
+                if (pathParents.Length < rooms.Count)
+                    pathParents = new int[rooms.Count];
+                Array.Fill(pathParents, -1, 0, rooms.Count);
+                pathPending.Clear();
+                pathPending.Enqueue(start);
+                pathParents[start] = start;
+                while (pathPending.TryDequeue(out int id) && pathParents[end] < 0)
                 {
                     var room = rooms[id];
                     for (int i = 0; i < 4; i++)
@@ -362,21 +376,18 @@ namespace FamilyPortrait.Floors
                         var side = FloorGrid.Direction(i);
                         if ((room.Exits & side) == 0 ||
                             !occupied.TryGetValue(room.Cell + FloorGrid.Offset(side), out int next) ||
-                            parent[next] >= 0 || rooms[next].Kind == RoomKind.Secret)
+                            pathParents[next] >= 0 || rooms[next].Kind == RoomKind.Secret)
                             continue;
-                        parent[next] = id;
-                        pending.Enqueue(next);
+                        pathParents[next] = id;
+                        pathPending.Enqueue(next);
                     }
                 }
-                route = null;
-                if (parent[end] < 0)
-                    return false;
-                route = new List<int>();
-                for (int id = end; id != start; id = parent[id])
-                    route.Add(id);
-                route.Add(start);
-                route.Reverse();
-                return true;
+                if (pathParents[end] < 0)
+                    return 0;
+                int length = 1;
+                for (int id = end; id != start; id = pathParents[id])
+                    length++;
+                return length;
             }
 
             private uint Rank(uint salt, int one, int two) => FloorModifierRules.Mix(

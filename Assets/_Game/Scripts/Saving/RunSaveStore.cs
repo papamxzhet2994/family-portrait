@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using UnityEngine;
+using Unity.Profiling;
 
 namespace FamilyPortrait.Saving
 {
@@ -35,6 +36,8 @@ namespace FamilyPortrait.Saving
     /// <summary>One checkpoint slot. Call only when no encounter, transition or reward choice is in flight.</summary>
     public sealed class RunSaveStore
     {
+        private static readonly ProfilerMarker SaveSample = new("FP.Checkpoint.Save");
+        private static readonly ProfilerMarker LoadSample = new("FP.Checkpoint.Load");
         private const int MaxBytes = 2 * 1024 * 1024;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         // All stores in this game process share the lock. Simultaneous game processes are not supported.
@@ -88,6 +91,7 @@ namespace FamilyPortrait.Saving
 
         public RunSaveResult Save(RunSnapshot snapshot)
         {
+            using var sample = SaveSample.Auto();
             if (snapshot != null && snapshot.schemaVersion != RunSnapshot.CurrentSchema)
                 return Result(RunSaveStatus.UnsupportedVersion);
             if (!SnapshotValidation.IsValid(snapshot))
@@ -147,6 +151,7 @@ namespace FamilyPortrait.Saving
 
         public RunSaveResult Load(string expectedLayoutSignature = null)
         {
+            using var sample = LoadSample.Auto();
             if (expectedLayoutSignature != null && !SnapshotValidation.IsSignature(expectedLayoutSignature))
                 return Result(RunSaveStatus.InvalidSnapshot);
             lock (Gate)

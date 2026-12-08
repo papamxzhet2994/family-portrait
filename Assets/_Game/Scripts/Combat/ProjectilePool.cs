@@ -31,6 +31,7 @@ namespace FamilyPortrait.Combat
         private Light pickupGlow;
         private int cursor;
 
+        internal CombatProjectile.DrawingBuffer Geometry { get; } = new();
         internal Material ActiveItemRibbonMaterial => ribbonMaterial;
         internal float ActiveItemHostileClock { get; set; } = 1f;
         internal EnemyAttackEffects Effects { get; private set; }

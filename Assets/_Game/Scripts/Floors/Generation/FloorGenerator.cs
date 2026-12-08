@@ -99,7 +99,7 @@ namespace FamilyPortrait.Floors
         private static void ValidateCatalog(FloorConfiguration config, int seed)
         {
             var identifiers = new HashSet<string>(StringComparer.Ordinal);
-            foreach (RoomTemplate template in config.Templates)
+            foreach (RoomTemplate template in config.TemplateSpan)
                 if (template == null || string.IsNullOrWhiteSpace(template.Identifier) ||
                     !identifiers.Add(template.Identifier))
                     throw new FloorGenerationException(seed, "The catalog contains a missing template or a duplicate identifier.");
@@ -339,7 +339,7 @@ namespace FamilyPortrait.Floors
 
         private static bool HasTemplate(FloorConfiguration config, RoomKind kind, RoomExits exits, Predicate<RoomTemplate> allowed = null)
         {
-            foreach (RoomTemplate template in config.Templates)
+            foreach (RoomTemplate template in config.TemplateSpan)
                 if (template.Supports(kind, exits) && (allowed == null || allowed(template)))
                     return true;
             return false;
@@ -349,14 +349,14 @@ namespace FamilyPortrait.Floors
             Predicate<RoomTemplate> allowed = null)
         {
             int total = 0;
-            foreach (RoomTemplate template in config.Templates)
+            foreach (RoomTemplate template in config.TemplateSpan)
                 if (template.Supports(node.Kind, node.Exits) && (allowed == null || allowed(template)))
                     total += WeightedDifficulty(template, rank);
             if (total == 0)
                 return null;
 
             int roll = sequence.Index(total);
-            foreach (RoomTemplate template in config.Templates)
+            foreach (RoomTemplate template in config.TemplateSpan)
             {
                 if (!template.Supports(node.Kind, node.Exits) || allowed != null && !allowed(template))
                     continue;

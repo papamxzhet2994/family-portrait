@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Generic;
 using FamilyPortrait.Enemies;
 using UnityEngine;
@@ -116,24 +117,48 @@ namespace FamilyPortrait.Floors
                 int start = NearestFree(origin);
                 if (start < 0)
                     return visited;
-                var pending = new Queue<int>();
-                pending.Enqueue(start);
-                visited[start] = true;
-                while (pending.TryDequeue(out int i))
+                var pending = ArrayPool<int>.Shared.Rent(free.Length);
+                int head = 0, tail = 0;
+                try
                 {
-                    if (i % width > 0) Visit(i - 1);
-                    if (i % width + 1 < width) Visit(i + 1);
-                    if (i >= width) Visit(i - width);
-                    if (i + width < free.Length) Visit(i + width);
+                    pending[tail++] = start;
+                    visited[start] = true;
+                    while (head < tail)
+                    {
+                        int i = pending[head++];
+                        if (i % width > 0) Visit(i - 1);
+                        if (i % width + 1 < width) Visit(i + 1);
+                        if (i >= width) Visit(i - width);
+                        if (i + width < free.Length) Visit(i + width);
+                    }
+                    return visited;
                 }
-                return visited;
+                finally
+                {
+                    ArrayPool<int>.Shared.Return(pending);
+                }
 
                 void Visit(int i)
                 {
                     if (!free[i] || visited[i])
                         return;
                     visited[i] = true;
-                    pending.Enqueue(i);
+                    pending[tail++] = i;
+                }
+            }
+
+            private readonly struct SpawnCell
+            {
+                internal readonly bool Available;
+                internal readonly Vector3 Point;
+                internal readonly float Distance, AnchorDistance;
+
+                internal SpawnCell(Vector3 point, float distance, float anchorDistance)
+                {
+                    Available = true;
+                    Point = point;
+                    Distance = distance;
+                    AnchorDistance = anchorDistance;
                 }
             }
 
@@ -141,12 +166,42 @@ namespace FamilyPortrait.Floors
             {
                 Vector3 entry = PlayerEntry(entryIndex);
                 var connected = ReachableFrom(entry);
-                // Depth 1 remains the authored introductory encounter. Restarts repeat a seed;
-                // different seeds intentionally choose different viable spaces, not grid tie-breaks.
+                var candidates = ArrayPool<SpawnCell>.Shared.Rent(connected.Length);
+                try
+                {
+                    // Door lanes, distance from entry and distance to authored spawn anchors do
+                    // not change between actors or retries. Keep these out of the roster loop.
+                    for (int i = 0; i < connected.Length; i++)
+                    {
+                        candidates[i] = default;
+                        if (!connected[i])
+                            continue;
+                        Vector3 point = Point(i);
+                        float distance = (point - entry).magnitude;
+                        if (distance < clearance || InDoorLane(point))
+                            continue;
+                        float authored = 10f;
+                        foreach (var anchor in room.Template.EnemySpawns)
+                            authored = Mathf.Min(authored, (anchor - point).magnitude);
+                        candidates[i] = new SpawnCell(point, distance, authored);
+                    }
+                    return ScoreSpawns(plan, entryIndex, clearance, entry, candidates, connected.Length);
+                }
+                finally
+                {
+                    ArrayPool<SpawnCell>.Shared.Return(candidates);
+                }
+            }
+
+            private List<Vector3> ScoreSpawns(EnemyEncounter.Plan plan, int entryIndex, float clearance,
+                Vector3 entry, SpawnCell[] candidates, int count)
+            {
+                // Preserve both the authored tutorial and the exact search order and score
+                // arithmetic of generated encounters, including ties.
                 bool tutorial = room.Depth == 1;
                 bool vary = seededVariation && !tutorial;
                 uint seed = Mix(unchecked((uint)room.ContentSeed ^ ((uint)entryIndex + 1u) * 0x9E3779B9u));
-                var best = new List<Vector3>(plan.Roster.Length);
+                List<Vector3> best = null;
                 int attempts = vary ? 4 : 1;
                 for (int attempt = 0; attempt < attempts; attempt++)
                 {
@@ -163,42 +218,39 @@ namespace FamilyPortrait.Floors
                         Vector3 focus = vary ? Focus(entry, preferredRange, actorSeed) : default;
                         int current = -1;
                         float highScore = float.NegativeInfinity;
-                        int start = vary ? 0 :
-                            (int)(unchecked((uint)room.ContentSeed + 281u * (uint)actor) % (uint)free.Length);
-                        for (int cursor = 0; cursor < connected.Length; cursor++)
+                        int i = vary ? 0 :
+                            (int)(unchecked((uint)room.ContentSeed + 281u * (uint)actor) % (uint)count);
+                        for (int cursor = 0; cursor < count; cursor++)
                         {
-                            int i = (cursor + start) % connected.Length;
-                            if (!connected[i])
+                            ref readonly var cell = ref candidates[i];
+                            int index = i;
+                            if (++i == count)
+                                i = 0;
+                            if (!cell.Available || cell.Distance < minDistance)
                                 continue;
-                            Vector3 candidate = Point(i);
-                            float distance = (candidate - entry).magnitude;
-                            if (distance < minDistance || InDoorLane(candidate))
-                                continue;
+                            Vector3 candidate = cell.Point;
                             float separation = 6f;
                             foreach (Vector3 other in positions)
                                 separation = Mathf.Min(separation, (other - candidate).magnitude);
                             if (separation < 1.60f)
                                 continue;
-                            float authored = 10f;
-                            foreach (var anchor in room.Template.EnemySpawns)
-                                authored = Mathf.Min(authored, (anchor - candidate).magnitude);
-                            float score = -Mathf.Abs(distance - preferredRange) * .75f + separation * .42f;
+                            float score = -Mathf.Abs(cell.Distance - preferredRange) * .75f + separation * .42f;
                             if (!vary)
-                                score -= authored * .34f;
+                                score -= cell.AnchorDistance * .34f;
                             else
-                                score -= (focus - candidate).magnitude * .85f + authored * .08f;
+                                score -= (focus - candidate).magnitude * .85f + cell.AnchorDistance * .08f;
                             if (score <= highScore)
                                 continue;
                             highScore = score;
-                            current = i;
+                            current = index;
                         }
                         if (current < 0)
                             break;
-                        positions.Add(Point(current));
+                        positions.Add(candidates[current].Point);
                     }
                     if (positions.Count == plan.Roster.Length)
                         return positions;
-                    if (positions.Count > best.Count)
+                    if (best == null || positions.Count > best.Count)
                         best = positions;
                 }
                 return best;

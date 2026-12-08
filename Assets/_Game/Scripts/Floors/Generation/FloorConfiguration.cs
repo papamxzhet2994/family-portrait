@@ -35,6 +35,7 @@ namespace FamilyPortrait.Floors
         public int AbandonedChance => Mathf.Clamp(abandonedChance, 0, 100);
         public EncounterTuning Encounters => encounters ??= new EncounterTuning();
         public IReadOnlyList<RoomTemplate> Templates => templates;
+        internal System.ReadOnlySpan<RoomTemplate> TemplateSpan => templates;
         internal bool AllowPaidDoors { get; private set; } = true;
 
         // Separate runtime rules without changing the saved inspector asset or the regular floor.

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FamilyPortrait.Childhood;
 using FamilyPortrait.Enemies;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace FamilyPortrait.Combat
@@ -10,14 +11,30 @@ namespace FamilyPortrait.Combat
     {
         private enum Motion { Flight, Impact, Surge }
 
+        private static readonly ProfilerMarker ContactSample = new("FP.Projectiles.FindContact");
+        private static readonly ProfilerMarker MeshSample = new("FP.Projectiles.DrawMesh");
+
         private const float ImpactTime = .32f;
         private const float SurgeTime = .85f;
         private readonly RaycastHit[] hits = new RaycastHit[32];
         private readonly Collider[] overlaps = new Collider[24];
-        private readonly List<Vector3> vertices = new List<Vector3>(256);
-        private readonly List<Color> colors = new List<Color>(256);
-        private readonly List<Vector4> refraction = new List<Vector4>(256);
-        private readonly List<int> triangles = new List<int>(768);
+        // A draw fills these lists and immediately uploads them to its own Mesh on the main
+        // thread. Holding a separate staging copy for each pooled impulse multiplies allocation
+        // without changing what Unity renders. Include the high-contrast hostile brackets.
+        internal sealed class DrawingBuffer
+        {
+            internal readonly List<Vector3> Vertices = new(320);
+            internal readonly List<Color> Colors = new(320);
+            internal readonly List<Vector4> Refraction = new(320);
+            internal readonly List<int> Triangles = new(768);
+        }
+
+        private DrawingBuffer drawBuffer;
+        private List<Vector3> vertices => drawBuffer.Vertices;
+        private List<Color> colors => drawBuffer.Colors;
+        private List<Vector4> refraction => drawBuffer.Refraction;
+        private List<int> triangles => drawBuffer.Triangles;
+
         private Mesh mesh;
         private ProjectilePool pool;
         private Light surgeGlow;
@@ -46,6 +63,7 @@ namespace FamilyPortrait.Combat
         public void Initialize(ProjectilePool ownerPool = null)
         {
             pool = ownerPool;
+            drawBuffer = ownerPool != null ? ownerPool.Geometry : new DrawingBuffer();
             mesh = new Mesh { name = "Sound pressure bands" };
             mesh.MarkDynamic();
             GetComponent<MeshFilter>().sharedMesh = mesh;
@@ -298,6 +316,7 @@ namespace FamilyPortrait.Combat
         private bool FindContact(Vector3 from, Vector3 direction, float distance, float radius, bool inspectOverlap,
             out Health target, out float closest, out Vector3 normal)
         {
+            using var sample = ContactSample.Auto();
             target = null;
             closest = distance;
             normal = -direction;
@@ -381,6 +400,7 @@ namespace FamilyPortrait.Combat
 
         private void Draw()
         {
+            using var sample = MeshSample.Auto();
             drawnFlash = AccessibilitySettings.FlashIntensity;
             drawnDensity = CombatVisuals.Density;
             drawnContrast = CombatVisuals.Contrast;

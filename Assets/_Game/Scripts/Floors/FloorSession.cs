@@ -1,3 +1,4 @@
+using Unity.Profiling;
 using System;
 using System.Collections.Generic;
 using FamilyPortrait.Characters;
@@ -48,6 +49,9 @@ namespace FamilyPortrait.Floors
         [SerializeField] private Stage02Enemy[] enemyPrefabs;
 
         private Vector2 CellSpacing => roomFormatVersion == 0 ? new Vector2(18f, 14f) : new Vector2(22f, 17.8f);
+        private static readonly ProfilerMarker BeginSample = new("FP.Floor.Begin");
+        private static readonly ProfilerMarker EnterSample = new("FP.Floor.EnterRoom");
+        private static readonly ProfilerMarker CreateSample = new("FP.Floor.CreateRoom");
         private const float EntryCooldown = .24f;
         private const float PreviousRoomHold = .86f;
 
@@ -304,6 +308,7 @@ namespace FamilyPortrait.Floors
         internal bool Begin(Stage02Run owner, Stage02Room start, GameplayHeroMotor hero,
             ProjectilePool pool, BrokenMicrophone reward, GameObject extension)
         {
+            using var sample = BeginSample.Auto();
             if (configuration == null || bedroom == null || bedroomExit == null ||
                 enemyPrefabs == null || enemyPrefabs.Length == 0 || hero == null)
                 return false;
@@ -505,6 +510,7 @@ namespace FamilyPortrait.Floors
 
         private void Enter(FloorRoom destination, RoomExits heading)
         {
+            using var sample = EnterSample.Auto();
             RoomInstance previous = instances[Current.Id];
             int sideIndex = IndexOf(FloorGrid.Opposite(heading));
             RoomInstance next = instances[destination.Id] ?? CreateRoom(destination, sideIndex);
@@ -569,6 +575,7 @@ namespace FamilyPortrait.Floors
 
         private RoomInstance CreateRoom(FloorRoom room, int entryIndex)
         {
+            using var sample = CreateSample.Auto();
             var result = new RoomInstance();
             var root = new GameObject($"{room.Id:00} · {room.Template.Title}");
             root.SetActive(false);

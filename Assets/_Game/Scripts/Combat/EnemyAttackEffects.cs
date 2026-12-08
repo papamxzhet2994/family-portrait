@@ -1,4 +1,5 @@
 using FamilyPortrait.ThirdParty.Lightning;
+using Unity.Profiling;
 using UnityEngine;
 using static FamilyPortrait.Combat.AttackEffectMesh;
 
@@ -37,6 +38,7 @@ namespace FamilyPortrait.Combat
         private static readonly Color Jade = new(.50f, .90f, .73f);
         private static readonly Vector3 ArchUp = new(0f, .82f, -.57f);
         private static readonly Vector3 ArchNormal = Vector3.Cross(Vector3.right, ArchUp);
+        private static readonly ProfilerMarker MeshSample = new("FP.Combat.EnemyEffectsMesh");
         private readonly Burst[] bursts = new Burst[24];
         private AttackEffectMesh inkMesh;
         private CombatMeshPack meshPack;
@@ -118,6 +120,7 @@ namespace FamilyPortrait.Combat
             float delta = Time.deltaTime;
             if (!occupied || delta <= 0f && drawnFlash == AccessibilitySettings.FlashIntensity && drawnDensity == CombatVisuals.Density)
                 return;
+            using var sample = MeshSample.Auto();
             drawnFlash = AccessibilitySettings.FlashIntensity;
             drawnDensity = CombatVisuals.Density;
 

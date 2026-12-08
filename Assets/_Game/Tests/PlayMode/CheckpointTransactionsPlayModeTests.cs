@@ -243,6 +243,42 @@ namespace FamilyPortrait.Tests
 
         private Component CurrentBoss() => Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");
 
+        [UnityTest]
+        public IEnumerator RepeatedRoomVisitsReuseInstancesAndResumeTheLatestCheckpoint()
+        {
+            yield return StartRun(RoomKind.Shop);
+            for (int resume = 0; resume < 4; resume++)
+            {
+                FloorRoom shop = Enter(RoomKind.Shop);
+                var original = Prop<Component>(run, "CurrentRoom");
+                for (int transition = 0; transition < 12; transition++)
+                {
+                    Assert.That(Enter(RoomKind.Start).Id, Is.Zero);
+                    yield return null;
+                    Assert.That(Enter(RoomKind.Shop).Id, Is.EqualTo(shop.Id));
+                    Assert.That(Prop<Component>(run, "CurrentRoom"), Is.SameAs(original));
+                    Call(run, "SetPaused", true);
+                    Assert.That(ReadSlot().currentRoomId, Is.EqualTo(Id(shop)));
+                    Call(run, "SetPaused", false);
+                    yield return null;
+                }
+                yield return ContinueThroughMainMenu();
+                Assert.That(Current.Id, Is.EqualTo(shop.Id));
+                Assert.That(Prop<int>(run, "EnemyCount"), Is.Zero);
+            }
+
+            for (int restart = 0; restart < 2; restart++)
+            {
+                int oldScene = SceneManager.GetActiveScene().handle;
+                Call(run, "Restart");
+                yield return WaitUntil(() => SceneManager.GetActiveScene().handle != oldScene && File.Exists(SlotPath));
+                Bind();
+                Assert.That(Current.Id, Is.Zero);
+                Assert.That(Prop<int>(player, "Coins"), Is.Zero);
+                Assert.That(Prop<int>(run, "EnemyCount"), Is.Zero);
+            }
+        }
+
         private string SlotPath => Path.Combine(directory, "childhood-i-run.json");
         private Slot ReadSlot() => JsonUtility.FromJson<Slot>(File.ReadAllText(SlotPath));
         private static string Id(FloorRoom room) => room.Id.ToString(CultureInfo.InvariantCulture);

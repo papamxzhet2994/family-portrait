@@ -197,6 +197,34 @@ namespace FamilyPortrait.Tests
             Assert.AreEqual(610, store.Load().Snapshot.seed);
         }
 
+        [Test]
+        public void RepeatedSaveContinueAndNewRunLeaveOnlyTheLatestTwoFiles()
+        {
+            for (int run = 0; run < 16; run++)
+            {
+                Assert.AreEqual(RunSaveStatus.Cleared, store.PrepareNewRun().Status);
+                Assert.AreEqual(RunSaveStatus.NotFound, store.Load().Status);
+                for (int checkpoint = 0; checkpoint < 32; checkpoint++)
+                {
+                    RunSnapshot snapshot = Example(run * 100 + 1);
+                    snapshot.elapsedSeconds += checkpoint * 5f;
+                    snapshot.player.coins = checkpoint % (PlayerSnapshot.CoinLimit + 1);
+                    snapshot.player.activeItemId = "broken-megaphone";
+                    snapshot.player.activeCharges = checkpoint % 4;
+                    Assert.AreEqual(RunSaveStatus.Saved, store.Save(snapshot).Status);
+                    var reopened = new RunSaveStore(directory);
+                    var result = reopened.Load(snapshot.layoutSignature);
+                    Assert.AreEqual(RunSaveStatus.Loaded, result.Status);
+                    Assert.AreEqual(snapshot.seed, result.Snapshot.seed);
+                    Assert.AreEqual(snapshot.elapsedSeconds, result.Snapshot.elapsedSeconds);
+                    Assert.AreEqual(snapshot.player.coins, result.Snapshot.player.coins);
+                    Assert.AreEqual(snapshot.player.activeItemId, result.Snapshot.player.activeItemId);
+                    Assert.AreEqual(snapshot.player.activeCharges, result.Snapshot.player.activeCharges);
+                }
+                Assert.That(Directory.GetFiles(directory), Is.EquivalentTo(new[] { store.PrimaryPath, store.BackupPath }));
+            }
+        }
+
         private static LayoutRoomIdentity[] Identity() => new[]
         {
             new LayoutRoomIdentity { roomId = "bedroom", templateId = "bedroom-a", roomKind = 1, exits = 2 },
