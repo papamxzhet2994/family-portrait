@@ -219,36 +219,7 @@ namespace FamilyPortrait.Controls
             int slash = path.IndexOf('/');
             string name = path.Substring(slash + 1);
             if (slot == ControlSlot.Gamepad)
-            {
-                Gamepad pad = Pad ?? Gamepad.current;
-                string label = pad == null ? "" : pad.layout + " " + pad.description.product + " " + pad.description.manufacturer;
-                bool dualSense = label.IndexOf("dualsense", StringComparison.OrdinalIgnoreCase) >= 0;
-                bool ps = dualSense || label.IndexOf("dualshock", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    label.IndexOf("playstation", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    label.IndexOf("sony", StringComparison.OrdinalIgnoreCase) >= 0;
-                return name switch
-                {
-                    "buttonSouth" => ps ? "×" : "A",
-                    "buttonEast" => ps ? "○" : "B",
-                    "buttonWest" => ps ? "□" : "X",
-                    "buttonNorth" => ps ? "△" : "Y",
-                    "leftTrigger" => ps ? "L2" : "LT",
-                    "rightTrigger" => ps ? "R2" : "RT",
-                    "leftShoulder" => ps ? "L1" : "LB",
-                    "rightShoulder" => ps ? "R1" : "RB",
-                    "leftStickPress" => ps ? "L3" : "LS",
-                    "rightStickPress" => ps ? "R3" : "RS",
-                    "leftStick" => "Левый стик",
-                    "rightStick" => "Правый стик",
-                    "start" => ps ? "Options" : "Menu",
-                    "select" => dualSense ? "Create" : ps ? "Share" : "View",
-                    "dpad/up" => "D-pad ↑",
-                    "dpad/down" => "D-pad ↓",
-                    "dpad/left" => "D-pad ←",
-                    "dpad/right" => "D-pad →",
-                    _ => name.ToUpperInvariant()
-                };
-            }
+                return PadBindingLabel(name);
             return name switch
             {
                 "leftButton" => "ЛКМ",
@@ -262,6 +233,48 @@ namespace FamilyPortrait.Controls
                 "enter" => "Enter",
                 _ => Find(Keyboard.current, path)?.shortDisplayName ??
                     Find(Keyboard.current, path)?.displayName ?? name.ToUpperInvariant()
+            };
+        }
+
+        internal static string FloorPadBindingLabel(ControlAction action, Gamepad pad)
+        {
+            string path = BindingPath(action, ControlSlot.Gamepad);
+            return path.Length == 0 ? "−" : PadBindingLabel(path.Substring(path.IndexOf('/') + 1), pad);
+        }
+
+        internal static string FaceAimBindingLabel(Gamepad pad) =>
+            $"↑ {PadBindingLabel("buttonNorth", pad)}   ← {PadBindingLabel("buttonWest", pad)}   " +
+            $"↓ {PadBindingLabel("buttonSouth", pad)}   → {PadBindingLabel("buttonEast", pad)}";
+
+        private static string PadBindingLabel(string name, Gamepad pad = null)
+        {
+            pad ??= Pad ?? Gamepad.current;
+            string label = pad == null ? "" : pad.layout + " " + pad.description.product + " " + pad.description.manufacturer;
+            bool dualSense = label.IndexOf("dualsense", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool ps = dualSense || label.IndexOf("dualshock", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                label.IndexOf("playstation", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                label.IndexOf("sony", StringComparison.OrdinalIgnoreCase) >= 0;
+            return name switch
+            {
+                "buttonSouth" => ps ? "×" : "A",
+                "buttonEast" => ps ? "○" : "B",
+                "buttonWest" => ps ? "□" : "X",
+                "buttonNorth" => ps ? "△" : "Y",
+                "leftTrigger" => ps ? "L2" : "LT",
+                "rightTrigger" => ps ? "R2" : "RT",
+                "leftShoulder" => ps ? "L1" : "LB",
+                "rightShoulder" => ps ? "R1" : "RB",
+                "leftStickPress" => ps ? "L3" : "LS",
+                "rightStickPress" => ps ? "R3" : "RS",
+                "leftStick" => "Левый стик",
+                "rightStick" => "Правый стик",
+                "start" => ps ? "Options" : "Menu",
+                "select" => dualSense ? "Create" : ps ? "Share" : "View",
+                "dpad/up" => "D-pad ↑",
+                "dpad/down" => "D-pad ↓",
+                "dpad/left" => "D-pad ←",
+                "dpad/right" => "D-pad →",
+                _ => name.ToUpperInvariant()
             };
         }
 

@@ -6,6 +6,7 @@ using FamilyPortrait.Combat;
 using FamilyPortrait.Enemies;
 using FamilyPortrait.Environment;
 using FamilyPortrait.Progression;
+using FamilyPortrait.Saving;
 using UnityEngine;
 
 namespace FamilyPortrait.Floors
@@ -399,6 +400,9 @@ namespace FamilyPortrait.Floors
                 tutorial.SetParent(bedroom.transform, true);
                 tutorial.gameObject.SetActive(true);
                 crateSource = tutorial.GetComponentInChildren<BreakableTarget>(true);
+                if (gameObject.scene.path == PendingRunCheckpoint.ChildhoodScene)
+                    BedroomChalk.Install(bedroom.transform, tutorial, owner.Challenge?.SuppressScream == true,
+                        owner.Challenge?.NoCoinEarnings == true);
             }
 
             origin = start.transform.position + Vector3.right * 5.5f;

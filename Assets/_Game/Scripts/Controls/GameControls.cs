@@ -27,7 +27,7 @@ namespace FamilyPortrait.Controls
         private static readonly Dictionary<(int device, string path), InputControl> resolved = new();
         private static readonly string[] arrowAliases = { "upArrow", "downArrow", "leftArrow", "rightArrow" };
         private static int sampledFrame = -1;
-        private static Gamepad activePad;
+        private static Gamepad activePad, connectedHintPad;
         private static bool usingPad, disconnected, hasFired, attackPressed, attackHeld;
         private static bool aimEngaged;
         private static Vector2 moveVector, aimVector;
@@ -36,6 +36,17 @@ namespace FamilyPortrait.Controls
 
         public static bool UsingGamepad { get { Sample(); return usingPad; } }
         public static Gamepad Pad { get { Sample(); return activePad; } }
+        // A newly connected pad can change a drawing before its first press.
+        // This is presentation only: it never changes the active input scheme.
+        internal static Gamepad FloorHintPad
+        {
+            get
+            {
+                Sample();
+                return usingPad ? activePad : connectedHintPad?.added == true && connectedHintPad.enabled
+                    ? connectedHintPad : null;
+            }
+        }
         public static Vector2 MoveVector { get { Sample(); return moveVector; } }
         public static Vector2 AimVector { get { Sample(); return aimVector; } }
         public static bool AttackHeld { get { Sample(); return attackHeld; } }
@@ -55,6 +66,7 @@ namespace FamilyPortrait.Controls
             resolved.Clear();
             sampledFrame = -1;
             activePad = null;
+            connectedHintPad = Gamepad.current;
             ResetDirectionalAim();
             usingPad = disconnected = hasFired = attackPressed = attackHeld = aimEngaged = false;
             moveVector = aimVector = Vector2.zero;
@@ -89,6 +101,15 @@ namespace FamilyPortrait.Controls
 
         private static void OnDeviceChange(InputDevice device, InputDeviceChange change)
         {
+            if (device is Gamepad hintPad)
+            {
+                if (change is InputDeviceChange.Added or InputDeviceChange.Reconnected or InputDeviceChange.Enabled)
+                    connectedHintPad = hintPad;
+                else if (connectedHintPad == hintPad &&
+                    change is InputDeviceChange.Disabled or InputDeviceChange.Removed or InputDeviceChange.Disconnected)
+                    connectedHintPad = null;
+            }
+
             // Removed/disabled devices can re-use their ids on a later connection.
             if (change == InputDeviceChange.Removed || change == InputDeviceChange.Disconnected ||
                 change == InputDeviceChange.Disabled || change == InputDeviceChange.Reconnected)
@@ -227,6 +248,7 @@ namespace FamilyPortrait.Controls
                 ResetDirectionalAim();
             }
             usingPad = false;
+            connectedHintPad = null;
         }
 
         private static bool Intent(Vector2 current, Vector2 previous, float deadzone)

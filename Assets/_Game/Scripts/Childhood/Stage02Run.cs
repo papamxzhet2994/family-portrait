@@ -162,7 +162,11 @@ namespace FamilyPortrait.Childhood
         {
             extension.SetActive(true);
             var extensionRoot = extension.transform;
-            extensionRoot.Find("Tutorial")?.gameObject.SetActive(true);
+            var tutorial = extensionRoot.Find("Tutorial");
+            if (tutorial != null)
+                tutorial.gameObject.SetActive(true);
+            if (tutorial != null && gameObject.scene.path == PendingRunCheckpoint.ChildhoodScene)
+                BedroomChalk.Install(tutorial, tutorial, false, false);
             var east = extensionRoot.Find("Hall/Hall east gate");
             var west = extensionRoot.Find("Hall/Hall west gate");
             RoomDoor eastGate = east != null ? east.GetComponent<RoomDoor>() : null;
