@@ -38,7 +38,7 @@ namespace FamilyPortrait.Floors
                 try
                 {
                     var allow = new HashSet<string>(oldPool, StringComparer.Ordinal);
-                    FloorLayout result = FloorGenerator.Generate(source, seed, template => allow.Contains(template.Identifier), InitialModifiers);
+                    FloorLayout result = FloorGenerator.Generate(source, seed, template => allow.Contains(template.Identifier), InitialModifiers, routeVersion != 0);
                     checkpointBossPool = oldPool;
                     return result;
                 }
@@ -55,7 +55,7 @@ namespace FamilyPortrait.Floors
                     (template.RoomKinds & RoomKind.Boss) != 0 && AvailableBoss(template))
                 .Select(template => template.Identifier).Distinct(StringComparer.Ordinal)
                 .OrderBy(id => id, StringComparer.Ordinal).ToArray();
-            return FloorGenerator.Generate(source, seed, AvailableBoss, InitialModifiers);
+            return FloorGenerator.Generate(source, seed, AvailableBoss, InitialModifiers, routeVersion != 0);
         }
 
         // A room is logically entered before the camera and outgoing scenery finish moving.
@@ -76,6 +76,7 @@ namespace FamilyPortrait.Floors
                 floorId = CheckpointFloorId,
                 seed = Layout.Seed,
                 roomFormatVersion = roomFormatVersion,
+                routeVersion = routeVersion,
                 modifierStateVersion = ModifierStateVersion,
                 initialModifierFlags = (int)InitialModifiers,
                 activeModifierFlags = (int)ActiveModifiers,
@@ -122,6 +123,7 @@ namespace FamilyPortrait.Floors
                     if (television != null && television.IsOn)
                         AddAction(actions, TelevisionActionPrefix + StableNodeId(instance, television),
                             RoomActionFlags.SwitchOn, true);
+                SaveRouteActions(room, instance, actions);
                 saved.actions = actions.ToArray();
                 var rewards = new List<RoomRewardSnapshot>();
                 AddReward(rewards, instance, RewardPrimary, instance.Reward);
@@ -149,7 +151,7 @@ namespace FamilyPortrait.Floors
             resumedRoom = null;
             pendingCheckpoint = null;
             if (saved == null || Layout == null || saved.floorId != CheckpointFloorId || saved.seed != Layout.Seed ||
-                saved.roomFormatVersion != roomFormatVersion || !MatchesModifierCheckpoint(saved) || saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
+                saved.roomFormatVersion != roomFormatVersion || saved.routeVersion != routeVersion || !MatchesModifierCheckpoint(saved) || saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
                 return false;
 
             EnsureLayoutIdentity();
@@ -193,6 +195,9 @@ namespace FamilyPortrait.Floors
                     return DiscardPreparedCheckpointRooms();
             }
 
+            if (!ValidateRouteEnvelope(savedById, saved.boss, destination, entryIndex))
+                return DiscardPreparedCheckpointRooms();
+
             // A visited secret must have a matching broken entrance in its host room.
             foreach (FloorRoom room in Layout.Rooms)
                 if (room.Kind == RoomKind.Secret && savedById[CheckpointId(room)].status != SavedRoomStatus.Unvisited &&
@@ -211,6 +216,7 @@ namespace FamilyPortrait.Floors
                 if (state.status == SavedRoomStatus.Cleared)
                     entry.Combat.RestoreCleared(motor.transform, room.Kind == RoomKind.Boss && saved.boss.rewardClaimed);
                 ApplyCheckpointActions(entry, state);
+                RestoreRouteActions(room, entry, state);
                 RestoreCheckpointRewards(room, entry, state);
                 RestoreActiveOffer(room, entry, state);
                 entry.State = state.status == SavedRoomStatus.Cleared ? Visit.Cleared : Visit.Visited;
@@ -218,6 +224,7 @@ namespace FamilyPortrait.Floors
             }
 
             Current = destination;
+            RefreshRouteFixtures();
             RefreshModifierCombat();
             RoomInstance current = instances[destination.Id];
             current.CheckpointEntry = entryIndex;
@@ -254,7 +261,8 @@ namespace FamilyPortrait.Floors
 
             foreach (RoomActionSnapshot action in state.actions)
             {
-                if (action.actionId == MirrorAction && entry.Mirror != null && action.flags == RoomActionFlags.CostPaid ||
+                if (ValidRouteAction(room, state, action) ||
+                    action.actionId == MirrorAction && entry.Mirror != null && action.flags == RoomActionFlags.CostPaid ||
                     action.actionId == QuietAction && entry.QuietProp != null && action.flags == RoomActionFlags.Consumed ||
                     action.actionId == TelephoneAction && entry.Telephone != null && action.flags == RoomActionFlags.Consumed ||
                     action.actionId == WardrobeAction && entry.Stash != null && state.status == SavedRoomStatus.Cleared &&

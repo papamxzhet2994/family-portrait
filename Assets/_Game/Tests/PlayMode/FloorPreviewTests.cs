@@ -435,11 +435,60 @@ namespace FamilyPortrait.Tests
             yield return WaitFor(() => State(boss) is "Recovery" or "PhaseTransition");
         }
 
-        private IEnumerator OpenPreview(int seed)
+        [UnityTest]
+        public IEnumerator OptionalTollStaysClosedUntilPaidAndRecordsTheOpeningOnce()
+        {
+            var configuration = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
+            int seed = Enumerable.Range(1, 200).First(i => FloorGenerator.Generate(configuration, i,
+                t => ChildhoodBossUnlocks.None.Allows(t), FloorModifier.None, true).Routes.GatedRoomId >= 0);
+            yield return OpenPreview(seed, legacy: false);
+
+            var leaf = layout.Rooms[layout.Routes.GatedRoomId];
+            var intoHost = Enumerable.Range(0, 4).Select(FloorGrid.Direction)
+                .First(side => layout.TryGetNeighbor(leaf, side, out _));
+            Assert.That(layout.TryGetNeighbor(leaf, intoHost, out var host), Is.True);
+            var arrival = Enumerable.Range(0, 4).Select(FloorGrid.Direction)
+                .First(side => side != FloorGrid.Opposite(intoHost) && layout.TryGetNeighbor(host, side, out _));
+            CallPrivate(session, "Enter", host, FloorGrid.Opposite(arrival));
+            yield return ClearCombat();
+
+            var opening = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren<Transform>(true)
+                .Single(t => t.name == FloorGrid.Opposite(intoHost).ToString() &&
+                    t.GetComponents<Component>().Any(c => c != null && c.GetType().Name == "RoomOpening"));
+            void AtDoor(float localZ) => Place(opening.TransformPoint(new Vector3(0f, .02f, localZ)));
+            AtDoor(-.45f);
+            yield return Tap(GamepadButton.South);
+            Assert.That(Current, Is.SameAs(host));
+            Assert.That(CallPrivate(session, "RouteStyle", host, FloorGrid.Opposite(intoHost)).ToString(),
+                Is.EqualTo("Locked"));
+
+            CallPrivate(player, "AddCoins", 4);
+            AtDoor(-1.25f);
+            yield return Tap(GamepadButton.South);
+            Assert.That(CallPrivate(session, "RouteStyle", host, FloorGrid.Opposite(intoHost)).ToString(),
+                Is.EqualTo("Open"));
+            const System.Reflection.BindingFlags All = System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            int Wallet() => (int)player.GetType().GetProperty("Coins", All).GetValue(player);
+            Assert.That(Wallet(), Is.EqualTo(2));
+            yield return Tap(GamepadButton.South);
+            Assert.That(Wallet(), Is.EqualTo(2), "An already open door never charges again.");
+            string saved = JsonUtility.ToJson(CallPrivate(session, "CaptureCheckpoint", 15f, false));
+            Assert.That(saved, Does.Contain($"route.open.{host.Id}.{leaf.Id}"));
+            yield return new WaitForSeconds(.65f);
+            AtDoor(-.44f);
+            yield return WaitFor(() => Current == leaf);
+        }
+
+        private static object CallPrivate(Component target, string name, params object[] args) =>
+            target.GetType().GetMethod(name, System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(target, args);
+
+        private IEnumerator OpenPreview(int seed, bool legacy = true)
         {
             SessionState.SetInt(SeedKey, seed);
             UnityEditor.SessionState.SetInt(FamilyPortrait.Floors.FloorModifierRules.PreviewOverrideKey, 0);
-            UnityEditor.SessionState.SetBool(FamilyPortrait.Floors.RoomFormatPlan.PreviewLegacyKey, true);
+            UnityEditor.SessionState.SetBool(FamilyPortrait.Floors.RoomFormatPlan.PreviewLegacyKey, legacy);
             SessionState.SetBool(HasSeed, true);
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             pad = InputSystem.AddDevice<Gamepad>();

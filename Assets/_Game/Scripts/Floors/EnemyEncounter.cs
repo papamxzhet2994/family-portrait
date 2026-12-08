@@ -97,6 +97,7 @@ namespace FamilyPortrait.Floors
                 Vector2 dimensions = effectiveSize?.Invoke(room) ?? room.Template.RoomSize;
                 float area = dimensions.x * dimensions.y;
                 float shortSide = Mathf.Min(dimensions.x, dimensions.y);
+                bool danger = room.Id == floor.Routes.DangerRoomId;
                 bool corridor = varied && shortSide <= 9.3f && Mathf.Max(dimensions.x, dimensions.y) >= shortSide * 1.50f;
                 bool screens = id.StartsWith("televisions-", StringComparison.Ordinal);
                 bool narrow = id.StartsWith("storage-", StringComparison.Ordinal) ||
@@ -117,11 +118,15 @@ namespace FamilyPortrait.Floors
                     Mathf.RoundToInt(Mathf.Lerp(tuning.EarlyBudget, tuning.LateBudget, depth)) +
                     (room.Depth >= 3 && room.Template.Difficulty >= 2 ? 1 : 0) + extraBudget, 2,
                     narrow ? tuning.CrampedBudget : Mathf.Min(8, tuning.LateBudget + extraBudget));
+                if (danger && room.Depth > 1)
+                    budget = Mathf.Min(8, budget + (narrow ? 1 : 2));
                 var style = EncounterStyle.Group;
                 bool special = !quiet && !narrow && !screens && room.Depth >= 3 &&
                     room.Template.EnemySpawns.Length >= 2 &&
                     specials < Mathf.Min(4, tuning.MaxSpecialRooms + (strange ? 1 : 0));
-                if (special && !eliteUsed && room.Depth >= 4 &&
+                if (danger && room.Depth > 1 && room.Template.EnemySpawns.Length >= 2)
+                    style = EncounterStyle.Waves;
+                else if (special && !eliteUsed && room.Depth >= 4 &&
                     Mix(seed ^ 0x7aa31u) % 100 < Mathf.Min(58, tuning.EliteChance + (strange ? 17 : 0)))
                     style = EncounterStyle.Elite;
                 else if (special && Mix(seed ^ 0x31a62u) % 100 < Mathf.Min(100, tuning.SpecialChance + (strange ? 32 : 0)))
@@ -137,8 +142,9 @@ namespace FamilyPortrait.Floors
                 {
                     if (style == EncounterStyle.Elite)
                         style = EncounterStyle.Group;
-                    bool pair = !quiet && room.Depth >= 3 && room.Template.EnemySpawns.Length >= 2 && budget >= 3 &&
-                        (!screens || room.Depth >= 4) && (!corridor || room.Depth >= 4);
+                    bool pair = room.Template.EnemySpawns.Length >= 2 && budget >= 3 &&
+                        (danger && room.Depth > 1 || !quiet && room.Depth >= 3 &&
+                         (!screens || room.Depth >= 4) && (!corridor || room.Depth >= 4));
                     Group? candidate = pair ? Choose(groups, roster, tuning, budget, true, seed, seen, varied) : null;
                     candidate ??= Choose(groups, roster, tuning, budget, false, seed, seen, varied);
                     if (candidate.HasValue)
@@ -152,7 +158,7 @@ namespace FamilyPortrait.Floors
                     {
                         // Only the second wave can add a third enemy, and only if affordable.
                         int spare = budget - Cost(kinds, tuning);
-                        var reserve = kinds[0] != Kind.Whisper && kinds[1] != Kind.Whisper &&
+                        var reserve = !quiet && kinds[0] != Kind.Whisper && kinds[1] != Kind.Whisper &&
                             Find(roster, Kind.Whisper) != null && spare >= tuning.Cost((int)Kind.Whisper);
                         if (reserve)
                             kinds = new[] { kinds[0], kinds[1], Kind.Whisper };

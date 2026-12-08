@@ -71,7 +71,7 @@ namespace FamilyPortrait.Childhood
                 Floor?.CanPowerCassette == true ? "Включить магнитофон" :
                 Floor?.CanHearCassette == true ? "Послушать кассету" :
                 Floor?.CanReadPhotoAlbum == true ? "Листать альбом" :
-                Floor?.NearbyActiveAction ?? Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
+                Floor?.NearbyRouteAction ?? Floor?.NearbyActiveAction ?? Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
                     NearbyTelevision?.ActionLabel ?? string.Empty;
 
 #if UNITY_EDITOR
@@ -150,11 +150,13 @@ namespace FamilyPortrait.Childhood
             if (Floor?.Current != null)
             {
                 ProfileProgress.Visited(Floor.Current.Kind.ToString().ToLowerInvariant());
-                if (Floor.Current.Kind is RoomKind.Secret or RoomKind.Abandoned)
+                if ((Floor.Current.Kind is RoomKind.Secret or RoomKind.Abandoned) &&
+                    Floor.Current.Id != Floor.Layout.Routes.PostBossRoomId)
                     ProfileProgress.SecretFound(Floor.Current.Template.Identifier);
             }
             room.Boss?.SetCameraFeedback(frame);
             room.Enter(player.transform);
+            Floor?.StartRouteTrial(room);
             Floor?.ArmSecretPassages(room);
             combat.SetRoomBattle(room.State == Stage02Room.Progress.Active);
             Stage02Audio.Active?.SetCombat(room.Boss == null && room.State == Stage02Room.Progress.Active);
@@ -283,6 +285,14 @@ namespace FamilyPortrait.Childhood
                 SaveStableCheckpoint();
                 return;
             }
+            if (Floor != null && Floor.TryRouteInteraction(out string routeResponse))
+            {
+                if (routeResponse != null)
+                    hud.Announce(routeResponse, string.Empty, 1.8f);
+                else
+                    SaveStableCheckpoint();
+                return;
+            }
             if (TryFinishFloor())
                 return;
             if (Floor?.TryStartChallenge() == true)
@@ -312,6 +322,8 @@ namespace FamilyPortrait.Childhood
                 {
                     case RoomKind.Event:
                         ProfileProgress.FoundMemory("photo-event");
+                        if (Floor.ApplyRouteEvent() is string routeEvent)
+                            foundBody += "\n" + routeEvent;
                         if (Floor.RemoveCurse(out var liftedByMemory))
                             foundBody += $"\nСнято: {liftedByMemory.Title}";
                         break;
@@ -387,6 +399,8 @@ namespace FamilyPortrait.Childhood
                 SaveStableCheckpoint();
             }
         }
+
+        internal void ShowRouteTrial(string condition) => hud.Announce("Доп. испытание", condition, 2.8f);
 
         internal void OnSecretPassageOpened()
         {
@@ -533,6 +547,8 @@ namespace FamilyPortrait.Childhood
         internal void OnFloorRoomCleared(Stage02Room room)
         {
             bool firstClear = floor.Cleared(room);
+            if (firstClear)
+                floor.ResolveRouteClear(roomTookDamage);
             if (firstClear && (floor.Current?.Kind == RoomKind.Combat || room.Boss != null || room.IsChallenge))
                 combat.RechargeActive(floor.Current?.Kind == RoomKind.Combat, roomTookDamage);
             if (firstClear && floor.Current?.Kind == RoomKind.Combat)

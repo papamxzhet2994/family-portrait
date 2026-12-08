@@ -286,7 +286,8 @@ namespace FamilyPortrait.Childhood
                 if (door == null || door.State == next)
                     continue;
                 door.SetState(next, Stage02Audio.Active == null);
-                Stage02Audio.Active?.PlayDoor(door.transform.position, next == DoorState.Blocked);
+                if (!door.AccessLocked && door.gameObject.activeInHierarchy)
+                    Stage02Audio.Active?.PlayDoor(door.transform.position, next == DoorState.Blocked);
             }
         }
 

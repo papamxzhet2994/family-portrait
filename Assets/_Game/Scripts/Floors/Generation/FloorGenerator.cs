@@ -68,7 +68,11 @@ namespace FamilyPortrait.Floors
 
         // These are the immutable starting modifiers, not the current room effects.
         public static FloorLayout Generate(FloorConfiguration config, int seed, Predicate<RoomTemplate> allowedBoss,
-            FloorModifier initialModifiers)
+            FloorModifier initialModifiers) =>
+            Generate(config, seed, allowedBoss, initialModifiers, false);
+
+        public static FloorLayout Generate(FloorConfiguration config, int seed, Predicate<RoomTemplate> allowedBoss,
+            FloorModifier initialModifiers, bool enableRoutes)
         {
             if (config == null)
                 throw new ArgumentNullException(nameof(config));
@@ -82,7 +86,7 @@ namespace FamilyPortrait.Floors
                 int depth = Math.Min(count - 3, config.MinimumBossDistance + sequence.Index(3));
                 var nodes = Shape(count, depth, false, ref sequence);
                 if (nodes != null && SelectRooms(config, nodes, seed, false, ref sequence, out var layout, allowedBoss, initialModifiers))
-                    return layout;
+                    return enableRoutes ? FloorRoutePlan.AddTo(layout, config, allowedBoss, initialModifiers) : layout;
             }
 
             var fallback = Shape(config.MinRooms, config.MinimumBossDistance, true, ref sequence);

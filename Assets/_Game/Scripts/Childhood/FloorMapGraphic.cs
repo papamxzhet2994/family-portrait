@@ -2,6 +2,11 @@ using FamilyPortrait.Floors;
 using UnityEngine;
 using UnityEngine.UI;
 
+namespace FamilyPortrait.Floors
+{
+    internal enum RouteMapStyle { None, Hidden, Locked, Danger, Open }
+}
+
 namespace FamilyPortrait.Childhood
 {
     internal sealed class FloorMapGraphic : Graphic
@@ -12,6 +17,7 @@ namespace FamilyPortrait.Childhood
         private static readonly Color32 Seal = new(135, 49, 42, 255);
         private static readonly Color32 Green = new(62, 83, 59, 255);
         private static readonly Color32 RewardInk = new(119, 68, 23, 255);
+        private static readonly Color32 RouteRiskInk = new(149, 76, 35, 255);
         private FloorSession floor;
         private bool expanded;
         private Text title;
@@ -73,10 +79,34 @@ namespace FamilyPortrait.Childhood
                     ? "План квартиры   /   " + floor.Current.Template.Title
                     : MemoryLost ? "План по памяти" : "План квартиры";
             if (legend != null)
-                legend.text = !expanded ? "Tab / Select   ·   Схема" : MemoryLost
-                    ? "● здесь   ✓ зачищено   · короткая черта: выход"
-                    : "<color=#87312A>● здесь</color>   <color=#774417>◆ награда</color>   <color=#3E533B>✓ зачищено</color>   × испытание  ◧ сделка";
+            {
+                if (!expanded)
+                    legend.text = "Tab / Select   ·   Схема";
+                else if (HasKnownOptionalRoute())
+                    legend.text = MemoryLost
+                        ? "● здесь   ✓ зачищено   ╫ заперто   ··· риск   − выход"
+                        : "● здесь   ◆ награда   ✓ зачищено   ╫ заперто   ··· риск";
+                else
+                    legend.text = MemoryLost
+                        ? "● здесь   ✓ зачищено   · короткая черта: выход"
+                        : "<color=#87312A>● здесь</color>   <color=#774417>◆ награда</color>   <color=#3E533B>✓ зачищено</color>   × испытание  ◧ сделка";
+            }
             SetVerticesDirty();
+        }
+
+        private bool HasKnownOptionalRoute()
+        {
+            if (floor.Layout == null)
+                return false;
+            foreach (FloorRoom room in floor.Layout.Rooms)
+            {
+                if (!DrawCell(room) || floor.Status(room) == FloorSession.Visit.Unvisited)
+                    continue;
+                for (int i = 0; i < 4; i++)
+                    if (floor.RouteStyle(room, FloorGrid.Direction(i)) is RouteMapStyle.Locked or RouteMapStyle.Danger)
+                        return true;
+            }
+            return false;
         }
 
         protected override void OnDestroy()
@@ -123,22 +153,32 @@ namespace FamilyPortrait.Childhood
                     continue;
                 for (int i = 0; i < 4; i++)
                 {
-                    if (!floor.Layout.TryGetNeighbor(room, FloorGrid.Direction(i), out var adjacent) ||
-                        !floor.IsVisible(adjacent))
+                    RoomExits side = FloorGrid.Direction(i);
+                    if (!floor.Layout.TryGetNeighbor(room, side, out var adjacent))
                         continue;
-                    if (!DrawCell(adjacent))
+                    RouteMapStyle route = floor.RouteStyle(room, side);
+                    if (route == RouteMapStyle.Hidden ||
+                        route == RouteMapStyle.None && !floor.IsVisible(adjacent))
+                        continue;
+                    bool neighborShown = DrawCell(adjacent);
+                    if (neighborShown && adjacent.Id < room.Id && floor.Status(adjacent) != FloorSession.Visit.Unvisited)
+                        continue;
+
+                    Vector2 from = Center(room);
+                    Vector2 to = Center(adjacent);
+                    Vector2 toward = (to - from).normalized;
+                    float fromEdge = EdgeDistance(TileSize(room, step), toward);
+                    // A known gate may still have only a stub under Lost Memories; its far tile
+                    // never contributes its size or position to the visible connector.
+                    if (!neighborShown)
                     {
-                        Vector2 from = Center(room);
-                        Vector2 toward = (Center(adjacent) - from).normalized;
-                        Vector2 half = TileSize(room, step) * .5f;
-                        float boundary = Mathf.Abs(toward.x) * half.x + Mathf.Abs(toward.y) * half.y;
-                        // Memory reveals the door, not the shape or type of the room beyond it.
-                        Stroke(mesh, from, from + toward * (boundary + step * .14f), 1.15f, Graphite);
+                        Vector2 end = from + toward * (fromEdge + step * .14f);
+                        DrawConnector(mesh, from, end, from + toward * fromEdge, end, route, step, true);
                         continue;
                     }
-                    if (adjacent.Id < room.Id && floor.Status(adjacent) != FloorSession.Visit.Unvisited)
-                        continue;
-                    Stroke(mesh, Center(room), Center(adjacent), 1.5f, Graphite);
+                    float toEdge = EdgeDistance(TileSize(adjacent, step), toward);
+                    DrawConnector(mesh, from, to, from + toward * fromEdge, to - toward * toEdge,
+                        route, step, false);
                 }
             }
 
@@ -178,6 +218,56 @@ namespace FamilyPortrait.Childhood
                     Stroke(mesh, v + new Vector2(0, -1.6f), v + new Vector2(3.2f, 3f), 1.1f, Green);
                 }
             }
+        }
+
+        private static float EdgeDistance(Vector2 size, Vector2 toward) =>
+            (Mathf.Abs(toward.x) * size.x + Mathf.Abs(toward.y) * size.y) * .5f;
+
+        private static void DrawConnector(VertexHelper mesh, Vector2 from, Vector2 to, Vector2 visibleStart,
+            Vector2 visibleEnd, RouteMapStyle route, float step, bool stub)
+        {
+            if (route is RouteMapStyle.None or RouteMapStyle.Open)
+            {
+                Stroke(mesh, from, to, stub ? 1.15f : 1.5f, Graphite);
+                return;
+            }
+
+            Vector2 delta = visibleEnd - visibleStart;
+            float length = delta.magnitude;
+            if (length <= .01f)
+                return;
+
+            Vector2 center = (visibleStart + visibleEnd) * .5f;
+            Vector2 along = delta / length;
+            Vector2 perpendicular = new Vector2(-along.y, along.x);
+            if (route == RouteMapStyle.Danger)
+            {
+                // Tiny maps may only leave a one-pixel gap between two wide rooms:
+                // in that case draw the same three dashes across it rather than along it.
+                if (length < 4.5f)
+                {
+                    float width = Mathf.Min(length * .44f, .8f);
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        Vector2 mark = center + perpendicular * (i * 1.8f);
+                        Stroke(mesh, mark - along * width, mark + along * width, .95f, RouteRiskInk);
+                    }
+                }
+                else
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = i / 3f;
+                        Stroke(mesh, visibleStart + delta * a, visibleStart + delta * (a + .21f), 1.6f, RouteRiskInk);
+                    }
+                return;
+            }
+
+            Stroke(mesh, from, to, stub ? 1.15f : 1.5f, Seal);
+            Vector2 bar = perpendicular * Mathf.Clamp(step * .12f, 1.7f, 3.65f);
+            float offset = Mathf.Min(length * .23f, 1.5f);
+            Stroke(mesh, center - along * offset - bar, center - along * offset + bar, 1.15f, Seal);
+            if (length > 2.5f)
+                Stroke(mesh, center + along * offset - bar, center + along * offset + bar, 1.15f, Seal);
         }
 
         private Vector2 TileSize(FloorRoom room, float step)

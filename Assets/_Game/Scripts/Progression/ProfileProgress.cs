@@ -114,6 +114,9 @@ namespace FamilyPortrait.Progression
         }
         public static void Visited(string roomKindId) => Record("room", roomKindId);
         public static void ChallengeCleared() => Record("milestone", "challenge_cleared");
+        internal static void DangerousRouteCleared() => Record("milestone", ProgressBook.DangerousRouteFact);
+        internal static void RouteTrialWon() => Record("milestone", ProgressBook.RouteTrialFact);
+        internal static void RouteEpilogueFound() => SecretFound(ProgressBook.RouteEpilogueSecretId);
         public static void MirrorAccepted() => Record("milestone", "mirror_accepted");
         public static void FoundMemory(string memoryId)
         {

@@ -8,6 +8,9 @@ namespace FamilyPortrait.Progression
     public sealed class ProgressBook
     {
         public const int FormatVersion = 1;
+        public const string DangerousRouteFact = "dangerous_route_cleared";
+        public const string RouteTrialFact = "route_trial_won";
+        public const string RouteEpilogueSecretId = "route_epilogue";
 
         private readonly HashSet<string> facts = new(StringComparer.Ordinal);
 
@@ -79,6 +82,9 @@ namespace FamilyPortrait.Progression
                 "still_here" => Has("room", "abandoned"),
                 "exchange" => Has("milestone", "exchange_completed"),
                 "without_a_scratch" => Has("milestone", "damage_free_floor"),
+                "other_way" => Has("milestone", DangerousRouteFact),
+                "held_steady" => Has("milestone", RouteTrialFact),
+                "unwritten" => Has("secret", RouteEpilogueSecretId),
                 _ => false
             };
 

@@ -33,6 +33,7 @@ namespace FamilyPortrait.Saving
         public string floorId;
         public int seed;
         public int roomFormatVersion;
+        public int routeVersion;
         public int modifierStateVersion;
         public int initialModifierFlags;
         public int activeModifierFlags;
@@ -189,6 +190,7 @@ namespace FamilyPortrait.Saving
         internal static bool IsValid(RunSnapshot run)
         {
             if (run == null || run.schemaVersion != RunSnapshot.CurrentSchema ||
+                run.routeVersion < 0 || run.routeVersion > 1 ||
                 run.roomFormatVersion < 0 || run.roomFormatVersion > 1 || !ValidModifierEnvelope(run) || !IsId(run.floorId) ||
                 !IsId(run.currentRoomId) || (!string.IsNullOrEmpty(run.checkpointAnchorId) && !IsId(run.checkpointAnchorId)) ||
                 !IsSignature(run.layoutSignature) || !IsFinite(run.elapsedSeconds) ||

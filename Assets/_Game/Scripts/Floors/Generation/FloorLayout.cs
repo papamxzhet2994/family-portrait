@@ -9,14 +9,16 @@ namespace FamilyPortrait.Floors
         public int Seed { get; }
         public bool UsedFallback { get; }
         public IReadOnlyList<FloorRoom> Rooms { get; }
+        public FloorRoutePlan Routes { get; }
 
         private readonly Dictionary<Vector2Int, FloorRoom> byCell;
 
-        internal FloorLayout(int seed, bool usedFallback, FloorRoom[] rooms)
+        internal FloorLayout(int seed, bool usedFallback, FloorRoom[] rooms, FloorRoutePlan routes = null)
         {
             Seed = seed;
             UsedFallback = usedFallback;
             Rooms = Array.AsReadOnly(rooms);
+            Routes = routes ?? FloorRoutePlan.Empty;
             byCell = new Dictionary<Vector2Int, FloorRoom>(rooms.Length);
             foreach (FloorRoom room in rooms)
                 byCell.Add(room.Cell, room);

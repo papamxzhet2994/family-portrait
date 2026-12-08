@@ -57,6 +57,29 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void OptionalRouteAwardsOnlyOnSpecificMilestonesAndSurviveReload()
+        {
+            var profile = new ProgressBook(new[] { "defeated:big_mouth", "milestone:challenge_cleared", "room:abandoned" });
+            Assert.That(profile.Awarded("other_way"), Is.False);
+            Assert.That(profile.Awarded("held_steady"), Is.False);
+            Assert.That(profile.Awarded("unwritten"), Is.False);
+
+            Assert.That(profile.Record("milestone", ProgressBook.DangerousRouteFact), Is.True);
+            Assert.That(profile.Record("milestone", ProgressBook.DangerousRouteFact), Is.False);
+            Assert.That(profile.Awarded("other_way"), Is.True);
+            Assert.That(profile.Awarded("held_steady"), Is.False);
+            Assert.That(profile.Record("milestone", ProgressBook.RouteTrialFact), Is.True);
+            Assert.That(profile.Record("secret", ProgressBook.RouteEpilogueSecretId), Is.True);
+            Assert.That(profile.Record("secret", ProgressBook.RouteEpilogueSecretId), Is.False);
+
+            var reopened = new ProgressBook(profile.Export());
+            Assert.That(reopened.Awarded("other_way"), Is.True);
+            Assert.That(reopened.Awarded("held_steady"), Is.True);
+            Assert.That(reopened.Awarded("unwritten"), Is.True);
+            Assert.That(reopened.Count("secret"), Is.EqualTo(1));
+        }
+
+        [Test]
         public void CollectionsCountDistinctFactsAcrossRestarts()
         {
             var profile = new ProgressBook(new[] { "item:feedback", "item:delay", "item:feedback" });

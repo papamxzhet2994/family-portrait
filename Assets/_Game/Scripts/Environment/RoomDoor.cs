@@ -16,11 +16,20 @@ namespace FamilyPortrait.Environment
 
         private readonly Collider[] sweep = new Collider[16];
         private float angle;
+        private bool accessLocked;
 
         public DoorState State => state;
-        internal bool Passable => state == DoorState.Open && angle >= 82f;
+        private DoorState EffectiveState => accessLocked ? DoorState.Blocked : state;
+        internal bool AccessLocked => accessLocked;
+        internal bool Passable => EffectiveState == DoorState.Open && angle >= 82f;
 
-        private void Awake() => SetPose(state == DoorState.Open ? swingAngle : 0f);
+        internal void SetAccessLocked(bool locked)
+        {
+            accessLocked = locked;
+            UpdateLock();
+        }
+
+        private void Awake() => SetPose(EffectiveState == DoorState.Open ? swingAngle : 0f);
 
         public void SetState(DoorState next) => SetState(next, true);
 
@@ -29,7 +38,7 @@ namespace FamilyPortrait.Environment
             if (next == state)
                 return;
 
-            if (playHingeSound && hingeSound != null && (state == DoorState.Open || next == DoorState.Open))
+            if (!accessLocked && playHingeSound && hingeSound != null && (state == DoorState.Open || next == DoorState.Open))
                 hingeSound.Play();
 
             state = next;
@@ -38,12 +47,12 @@ namespace FamilyPortrait.Environment
 
         private void Update()
         {
-            float target = state == DoorState.Open ? swingAngle : 0f;
+            float target = EffectiveState == DoorState.Open ? swingAngle : 0f;
             if (angle == target)
                 return;
 
             // Combat locks close after the player is already clear of the doorway.
-            float speed = state == DoorState.Blocked ? degreesPerSecond * 3.5f : degreesPerSecond;
+            float speed = EffectiveState == DoorState.Blocked ? degreesPerSecond * 3.5f : degreesPerSecond;
             float next = Mathf.MoveTowards(angle, target, speed * Time.deltaTime);
             int steps = Mathf.CeilToInt(Mathf.Abs(next - angle) / 5f);
             for (int step = steps; step > 0; step--)
@@ -78,7 +87,7 @@ namespace FamilyPortrait.Environment
 
         private void UpdateLock()
         {
-            bool show = state == DoorState.Blocked && angle <= 0.1f;
+            bool show = EffectiveState == DoorState.Blocked && angle <= 0.1f;
             if (lockIndicator.activeSelf != show)
                 lockIndicator.SetActive(show);
         }

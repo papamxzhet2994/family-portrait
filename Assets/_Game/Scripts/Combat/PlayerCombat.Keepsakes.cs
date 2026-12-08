@@ -9,6 +9,14 @@ namespace FamilyPortrait.Combat
         private int birthday, independentClears, companionCount;
         private float tinnitusClock, perfectClearUntil;
         internal int Coins { get; private set; }
+
+        internal bool TryPayRouteToll(int cost)
+        {
+            if (!CanControl || cost <= 0 || Coins < cost)
+                return false;
+            Coins -= cost;
+            return true;
+        }
         internal bool CanBuyBandage => CanControl && Coins >= 2 && Health.Current < Health.Max;
 
         internal int AddCoins(int amount)

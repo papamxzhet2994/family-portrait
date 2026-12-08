@@ -29,6 +29,8 @@ namespace FamilyPortrait.Floors
             public ChildhoodTelephone Telephone;
             public WardrobeStash Stash;
             public List<SecretPassage> SecretPassages;
+            public List<RouteFixture> RouteFixtures;
+            public bool RouteDangerCleared, RouteTrialWon, RouteEventUsed;
             public ToyChest ToyChest;
             public OldPhotoAlbum Album;
             public CassetteAmplifier Amplifier;
@@ -284,13 +286,15 @@ namespace FamilyPortrait.Floors
 
         public bool IsVisible(FloorRoom room)
         {
+            if (HideRouteRoom(room))
+                return false;
             if (room.Kind == RoomKind.Secret)
                 return revealedSecrets.Contains(room.Id);
             if (Status(room) != Visit.Unvisited)
                 return true;
             for (int i = 0; i < 4; i++)
                 if (Layout.TryGetNeighbor(room, FloorGrid.Direction(i), out var adjacent) &&
-                    Status(adjacent) != Visit.Unvisited)
+                    RouteStyle(room, FloorGrid.Direction(i)) != RouteMapStyle.Hidden && Status(adjacent) != Visit.Unvisited)
                     return true;
             return false;
         }
@@ -321,6 +325,11 @@ namespace FamilyPortrait.Floors
             }
 #endif
             PrepareModifiers(seed);
+            routeVersion = pendingCheckpoint?.routeVersion ?? FloorRoutePlan.CurrentVersion;
+#if UNITY_EDITOR
+            if (pendingCheckpoint == null && UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
+                routeVersion = 0;
+#endif
             try
             {
                 Layout = GenerateCheckedLayout(configuration, seed);
@@ -371,6 +380,7 @@ namespace FamilyPortrait.Floors
             origin = start.transform.position + Vector3.right * 5.5f;
             origin.y = 0f;
             instances = new RoomInstance[Layout.Rooms.Count];
+            PrepareRoutes();
             Current = Layout.Rooms[0];
             instances[Current.Id] = new RoomInstance
             {
@@ -397,11 +407,13 @@ namespace FamilyPortrait.Floors
             if (current.State == Visit.Active || Time.time < enterAfter)
                 return;
 
+            TickRouteCue();
             Vector3 position = motor.transform.position;
             for (int i = 0; i < 4; i++)
             {
                 RoomExits side = FloorGrid.Direction(i);
-                if (!Layout.TryGetNeighbor(Current, side, out var neighbor) || !CanTraverse(neighbor))
+                if (!Layout.TryGetNeighbor(Current, side, out var neighbor) || !CanTraverse(neighbor) ||
+                    GateBetween(Current, neighbor) is { Open: false })
                     continue;
 
                 bool reached;
@@ -495,6 +507,8 @@ namespace FamilyPortrait.Floors
                 next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active :
                     destination.Kind == RoomKind.Combat && next.Combat.State == Stage02Room.Progress.Cleared
                         ? Visit.Cleared : Visit.Visited;
+            if (destination.Id == Layout.Routes.PostBossRoomId)
+                ProfileProgress.RouteEpilogueFound();
             if (returningCleared)
                 TryPlayParanoia(destination, next, position);
             Changed?.Invoke();
@@ -563,12 +577,14 @@ namespace FamilyPortrait.Floors
                 result.Openings[IndexOf(direction)] = opening;
                 bool connected = Layout.TryGetNeighbor(room, direction, out var neighbor);
                 bool hiddenSecret = connected && !CanTraverse(neighbor);
+                RouteGate routeGate = connected ? GateBetween(room, neighbor) : null;
                 opening.SetDoorEnabled(connected && !hiddenSecret);
                 if (hiddenSecret)
                     ConfigureSecretPassage(result, opening, neighbor);
                 if (!connected || hiddenSecret)
                     continue;
                 opening.Door.SetState(DoorState.Open, false);
+                if (routeGate != null) AddRouteFixture(result, opening, routeGate);
                 activeDoors.Add(opening.Door);
             }
 
@@ -635,6 +651,7 @@ namespace FamilyPortrait.Floors
                 }
             }
             ConfigureQuietRoom(room, result, root.transform, environment);
+            ConfigureRouteReward(room, result);
             AddActiveOffer(room, result, entryIndex);
             result.Combat.Cleared += run.OnFloorRoomCleared;
             instances[room.Id] = result;
