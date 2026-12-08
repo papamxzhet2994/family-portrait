@@ -60,6 +60,13 @@ namespace FamilyPortrait.Floors
                     entry.State == Visit.Active || entry.ActivePickup == null ||
                     !entry.ActivePickup.InRange(motor.transform))
                     return null;
+                if (Current.Kind == RoomKind.Shop && entry.QuietProp?.NearbyAction(run.Player) != null)
+                {
+                    Vector3 offset = entry.ActivePickup.transform.position - motor.transform.position;
+                    offset.y = 0f;
+                    if (entry.QuietProp.DistanceSquared(motor.transform.position) < offset.sqrMagnitude)
+                        return null;
+                }
                 return entry.ActivePickup;
             }
         }
@@ -71,7 +78,8 @@ namespace FamilyPortrait.Floors
                 var pickup = NearbyActivePickup;
                 if (pickup == null)
                     return null;
-                string title = pickup.Definition.Title;
+                string title = FloorModifierIcons.Conceal(this, pickup.Definition.Id)
+                    ? "Неизвестный предмет" : pickup.Definition.Title;
                 if (pickup.Price > 0)
                     return run.Player.Coins < pickup.Price
                         ? $"{title} · нужно {pickup.Price} мон." : $"{title} · {pickup.Price} мон.";

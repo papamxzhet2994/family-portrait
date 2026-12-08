@@ -66,7 +66,7 @@ namespace FamilyPortrait.Enemies
         private static readonly Profile Tantrum = new(15f, 1.12f, 1.88f, .99f, 4.1f, .44f, .88f, 2.3f, .66f, 3.6f, 1.4f, .49f);
 
         internal const int MockeryPellets = 5;
-        internal const float MockerySpread = 23f;
+        internal const float MockerySpread = 23f, WatcherForkAngle = 13f;
         private const float DeathTime = .57f;
         private static readonly float[] EmptyFan = Array.Empty<float>();
         private readonly float[] fanClearance = new float[MockeryPellets];
@@ -81,6 +81,7 @@ namespace FamilyPortrait.Enemies
         private float timeLeft, stateAge, attackDelay, orbitDirection, plannedTravel, staggerAt, footfallAt, hitSoundAt;
         private float spawnOffset, warningTime, idleAfterReposition, repositionCommitAt, openingAttackDelay;
         private int attackCount;
+        private bool forkedWatcherShot;
         private bool attackSpent, activated, deathSignalled, aimLocked, frenzy, frenzyPending, alternate, splitFan, followupPending;
 
         public event Action<Stage02Enemy> Defeated;
@@ -201,6 +202,9 @@ namespace FamilyPortrait.Enemies
             if (!activated || dt <= 0f)
                 return;
             float motionScale = CurrentState == State.Death || playerHealth == null ? 1f : playerHealth.HostileClockScale;
+            // Preserve the actual warning and lunge windows; accelerate patrol, repositioning and recovery.
+            if (playerHealth != null && CurrentState is (State.Chase or State.Idle or State.Recovery or State.Reposition))
+                motionScale *= playerHealth.EncounterClockMultiplier;
             dt *= motionScale;
             stateAge += dt;
             timeLeft -= dt;
@@ -330,6 +334,10 @@ namespace FamilyPortrait.Enemies
                     (attackPermission == null || attackPermission(this)))
                 {
                     splitFan = archetype == Archetype.Mockery && (attackCount & 1) == 1;
+                    forkedWatcherShot = archetype == Archetype.Watcher && playerHealth?.UnwantedAttention == true &&
+                        distance >= 3.4f && (attackCount + (spawnOffset >= .5f ? 1 : 0)) % 2 == 1;
+                    if (forkedWatcherShot)
+                        warningTime = Mathf.Max(1.34f, warningTime);
                     Face(lockedAim, dt, true);
                     ChangeState(State.Telegraph, warningTime);
                     return Vector3.zero;
@@ -536,8 +544,18 @@ namespace FamilyPortrait.Enemies
             else
             {
                 Vector3 origin = presentation.AimOrigin(lockedAim, offenseOrigin);
-                projectiles.SpawnEnemy(origin, lockedAim, gameObject, profile.damage, profile.shotSpeed,
-                    profile.reach + .55f, profile.knockback, HostileShot.Shard, profile.impactRadius);
+                if (forkedWatcherShot)
+                {
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector3 ray = Quaternion.Euler(0f, side * WatcherForkAngle, 0f) * lockedAim;
+                        projectiles.SpawnEnemy(origin, ray, gameObject, profile.damage * .85f, profile.shotSpeed,
+                            profile.reach + .55f, profile.knockback, HostileShot.Shard, profile.impactRadius);
+                    }
+                }
+                else
+                    projectiles.SpawnEnemy(origin, lockedAim, gameObject, profile.damage, profile.shotSpeed,
+                        profile.reach + .55f, profile.knockback, HostileShot.Shard, profile.impactRadius);
                 EmitAttackEffect(EnemyAttackFx.WatcherShot, origin, .42f);
             }
         }
@@ -683,8 +701,18 @@ namespace FamilyPortrait.Enemies
             float progress = attackFollowup ? Mathf.Clamp01(stateAge / EnemyTactics.MockeryFollowupTime)
                 : Mathf.Clamp01(stateAge / warningTime);
             int delayed = splitFan && !attackFollowup ? EnemyTactics.MockeryFollowupLanes : 0;
-            cue.Show(archetype, start, lockedAim, length, progress, profile.impactRadius, aimLocked,
-                presentation.AimOrigin(lockedAim, offenseOrigin), fan, lanes, delayed);
+            Vector3 focus = presentation.AimOrigin(lockedAim, offenseOrigin);
+            if (archetype == Archetype.Watcher && forkedWatcherShot)
+            {
+                float left = body.Clearance(transform.position, Quaternion.Euler(0f, -WatcherForkAngle, 0f) *
+                    lockedAim, profile.reach + .55f, .17f);
+                float right = body.Clearance(transform.position, Quaternion.Euler(0f, WatcherForkAngle, 0f) *
+                    lockedAim, profile.reach + .55f, .17f);
+                cue.ShowWatcherFork(start, lockedAim, left, right, progress, aimLocked, focus);
+            }
+            else
+                cue.Show(archetype, start, lockedAim, length, progress, profile.impactRadius, aimLocked,
+                    focus, fan, lanes, delayed);
             TellVariant(lockedAim, length, progress);
         }
 

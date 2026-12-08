@@ -68,6 +68,29 @@ namespace FamilyPortrait.Enemies
             inkMesh.Upload();
         }
 
+        internal void ShowWatcherFork(Vector3 start, Vector3 forward, float left, float right, float progress,
+            bool locked, Vector3 focus)
+        {
+            effectDuration = 0f;
+            transform.SetPositionAndRotation(start, Quaternion.LookRotation(forward, Vector3.up));
+            inkMesh.Begin();
+            float opacity = Mathf.Lerp(.55f, .94f, progress);
+            float light = AudioPreferences.ReducedFlashes ? .57f : 1f;
+            DrawAim(0f, progress, opacity, light, locked, transform.InverseTransformPoint(focus));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 ray = Quaternion.Euler(0f, side * Stage02Enemy.WatcherForkAngle, 0f) * Vector3.forward;
+                float length = side < 0 ? left : right;
+                if (length <= .12f)
+                    continue;
+                float step = length / 9f;
+                for (int dash = 1; dash < 9; dash++)
+                    inkMesh.Line(ray * (dash * step), ray * ((dash + (locked ? .76f : .45f)) * step),
+                        locked ? .055f : .035f, Ink(Amber, opacity * (locked ? .94f : .62f)), Brush.Ink);
+            }
+            inkMesh.Upload();
+        }
+
         private void DrawChargeLane(float length, float radius, float opacity, float progress, bool tantrum)
         {
             Color rim = tantrum ? Rose : Amber;

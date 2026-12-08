@@ -1,3 +1,4 @@
+using System;
 using FamilyPortrait.Combat;
 using FamilyPortrait.Floors;
 using UnityEngine;
@@ -8,12 +9,14 @@ namespace FamilyPortrait.Childhood
     {
         private readonly RoomKind kind;
         private readonly Transform anchor;
+        private readonly Func<int, int> optionalCoins;
         private bool used;
 
-        internal QuietRoomProp(RoomKind kind, Transform anchor)
+        internal QuietRoomProp(RoomKind kind, Transform anchor, Func<int, int> optionalCoins = null)
         {
             this.kind = kind;
             this.anchor = anchor;
+            this.optionalCoins = optionalCoins;
         }
 
         internal bool CheckpointUsed => used;
@@ -75,7 +78,7 @@ namespace FamilyPortrait.Childhood
                 case RoomKind.Secret:
                     title = "Наше место";
                     body = "На помятом плане квартиры за стеной подписано: «наше место».";
-                    int coins = player.AddCoins(2);
+                    int coins = player.AddCoins(optionalCoins?.Invoke(2) ?? 2);
                     if (coins > 0)
                         body += $"  ·  +{coins} мон.";
                     break;

@@ -143,6 +143,37 @@ namespace FamilyPortrait.Childhood
             return treasure == primaryInTreasure ? feedback : delay;
         }
 
+        // Deterministic independent draw. Reserve one rare option for each slot even if
+        // only one slot rolls rare or they are found in a different order.
+        internal CatalogPickup PickRareBonus(int seed, bool treasure)
+        {
+            var normalTreasure = Pick(seed, true);
+            var normalCombat = Pick(seed, false);
+            var rare = new[] { tinnitus, perfectChild, independence, happyBirthday, screamingInside,
+                childhoodPhotograph, notGoodEnough, emptyChair };
+            CatalogPickup RareFor(uint salt, CatalogPickup excluded)
+            {
+                CatalogPickup best = null;
+                uint score = 0;
+                for (int i = 0; i < rare.Length; i++)
+                {
+                    var item = rare[i];
+                    if (item == null || item.ItemId == normalTreasure?.ItemId ||
+                        item.ItemId == normalCombat?.ItemId || item.ItemId == excluded?.ItemId)
+                        continue;
+                    uint rank = Hash(unchecked((uint)seed ^ salt ^ (uint)(i + 1) * 0x9E3779B9u));
+                    if (best == null || rank > score)
+                    {
+                        best = item;
+                        score = rank;
+                    }
+                }
+                return best;
+            }
+            var treasureRare = RareFor(0x84A8E8A7u, null);
+            return treasure ? treasureRare : RareFor(0x29BD579Fu, treasureRare);
+        }
+
         internal CatalogPickup PickChallenge(int seed, PlayerCombat hero = null)
         {
             var treasure = Pick(seed, true);

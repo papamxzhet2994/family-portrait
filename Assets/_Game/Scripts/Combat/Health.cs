@@ -29,7 +29,10 @@ namespace FamilyPortrait.Combat
         private float vulnerableAt;
         private bool initialized;
         internal float HostileClockScale { get; set; } = 1f;
-        internal float BossClockScale => Mathf.Lerp(1f, HostileClockScale, .5f);
+        internal float EncounterClockMultiplier { get; set; } = 1f;
+        internal float BossClockScale => Mathf.Lerp(1f, HostileClockScale, .5f) *
+            Mathf.Lerp(1f, EncounterClockMultiplier, .35f);
+        internal bool UnwantedAttention { get; set; }
 
         public float Max => maximum;
         public float Current => initialized ? current : maximum;

@@ -20,6 +20,7 @@ namespace FamilyPortrait.Floors
         private const string TelephoneAction = "telephone", WardrobeAction = "wardrobe-stash";
         private const string ToyChestAction = "toy-chest", AlbumAction = "old-photo-album";
         private const string CassetteAction = "cassette-memory";
+        private const string ParanoiaAction = "paranoia-seen";
         private RunSnapshot pendingCheckpoint;
         private string checkpointSignature;
         private string bossTemplateForCheckpoint;
@@ -37,7 +38,7 @@ namespace FamilyPortrait.Floors
                 try
                 {
                     var allow = new HashSet<string>(oldPool, StringComparer.Ordinal);
-                    FloorLayout result = FloorGenerator.Generate(source, seed, template => allow.Contains(template.Identifier));
+                    FloorLayout result = FloorGenerator.Generate(source, seed, template => allow.Contains(template.Identifier), InitialModifiers);
                     checkpointBossPool = oldPool;
                     return result;
                 }
@@ -54,7 +55,7 @@ namespace FamilyPortrait.Floors
                     (template.RoomKinds & RoomKind.Boss) != 0 && AvailableBoss(template))
                 .Select(template => template.Identifier).Distinct(StringComparer.Ordinal)
                 .OrderBy(id => id, StringComparer.Ordinal).ToArray();
-            return FloorGenerator.Generate(source, seed, AvailableBoss);
+            return FloorGenerator.Generate(source, seed, AvailableBoss, InitialModifiers);
         }
 
         // A room is logically entered before the camera and outgoing scenery finish moving.
@@ -74,6 +75,9 @@ namespace FamilyPortrait.Floors
             {
                 floorId = CheckpointFloorId,
                 seed = Layout.Seed,
+                modifierStateVersion = ModifierStateVersion,
+                initialModifierFlags = (int)InitialModifiers,
+                activeModifierFlags = (int)ActiveModifiers,
                 layoutSignature = checkpointSignature,
                 currentRoomId = CheckpointId(Current),
                 checkpointAnchorId = EntryId(entry.CheckpointEntry),
@@ -111,6 +115,7 @@ namespace FamilyPortrait.Floors
                 else if (instance.ToyChest?.MedicineAvailable == true)
                     AddAction(actions, ToyChestAction, RoomActionFlags.RewardSpawned, true);
                 AddAction(actions, AlbumAction, RoomActionFlags.MemoryCollected, instance.Album?.Read == true);
+                AddAction(actions, ParanoiaAction, RoomActionFlags.Consumed, instance.ParanoiaSeen);
                 AddAction(actions, CassetteAction, RoomActionFlags.MemoryCollected, instance.Amplifier?.MemoryHeard == true);
                 foreach (ChildhoodTelevision television in instance.Televisions)
                     if (television != null && television.IsOn)
@@ -143,7 +148,7 @@ namespace FamilyPortrait.Floors
             resumedRoom = null;
             pendingCheckpoint = null;
             if (saved == null || Layout == null || saved.floorId != CheckpointFloorId || saved.seed != Layout.Seed ||
-                saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
+                !MatchesModifierCheckpoint(saved) || saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
                 return false;
 
             EnsureLayoutIdentity();
@@ -212,6 +217,7 @@ namespace FamilyPortrait.Floors
             }
 
             Current = destination;
+            RefreshModifierCombat();
             RoomInstance current = instances[destination.Id];
             current.CheckpointEntry = entryIndex;
             if (entryIndex >= 0)
@@ -257,6 +263,8 @@ namespace FamilyPortrait.Floors
                             action.flags == RoomActionFlags.RewardSpawned && entry.ToyChest.CanRestoreMedicine) ||
                     action.actionId == AlbumAction && entry.Album != null && action.flags == RoomActionFlags.MemoryCollected &&
                         (room.Kind == RoomKind.Treasure || state.status == SavedRoomStatus.Cleared) ||
+                    action.actionId == ParanoiaAction && room.Kind == RoomKind.Combat &&
+                        state.status == SavedRoomStatus.Cleared && action.flags == RoomActionFlags.Consumed ||
                     action.actionId == CassetteAction && entry.Amplifier != null && state.status == SavedRoomStatus.Cleared &&
                         action.flags == RoomActionFlags.MemoryCollected ||
                     action.flags == RoomActionFlags.SwitchOn && entry.Televisions.Any(tv =>
@@ -310,6 +318,8 @@ namespace FamilyPortrait.Floors
             {
                 if (action.actionId == MirrorAction)
                     entry.Mirror.RestoreCheckpointPaid();
+                else if (action.actionId == ParanoiaAction)
+                    entry.ParanoiaSeen = true;
                 else if (action.actionId == QuietAction)
                     entry.QuietProp.RestoreCheckpointUsed();
                 else if (action.actionId == TelephoneAction)

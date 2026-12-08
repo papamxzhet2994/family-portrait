@@ -63,7 +63,12 @@ namespace FamilyPortrait.Floors
 
         public static int NewSeed() => Guid.NewGuid().GetHashCode();
 
-        public static FloorLayout Generate(FloorConfiguration config, int seed, Predicate<RoomTemplate> allowedBoss = null)
+        public static FloorLayout Generate(FloorConfiguration config, int seed, Predicate<RoomTemplate> allowedBoss = null) =>
+            Generate(config, seed, allowedBoss, FloorModifier.None);
+
+        // These are the immutable starting modifiers, not the current room effects.
+        public static FloorLayout Generate(FloorConfiguration config, int seed, Predicate<RoomTemplate> allowedBoss,
+            FloorModifier initialModifiers)
         {
             if (config == null)
                 throw new ArgumentNullException(nameof(config));
@@ -76,12 +81,12 @@ namespace FamilyPortrait.Floors
                 int count = config.MinRooms + sequence.Index(config.MaxRooms - config.MinRooms + 1);
                 int depth = Math.Min(count - 3, config.MinimumBossDistance + sequence.Index(3));
                 var nodes = Shape(count, depth, false, ref sequence);
-                if (nodes != null && SelectRooms(config, nodes, seed, false, ref sequence, out var layout, allowedBoss))
+                if (nodes != null && SelectRooms(config, nodes, seed, false, ref sequence, out var layout, allowedBoss, initialModifiers))
                     return layout;
             }
 
             var fallback = Shape(config.MinRooms, config.MinimumBossDistance, true, ref sequence);
-            if (fallback != null && SelectRooms(config, fallback, seed, true, ref sequence, out var safeLayout, allowedBoss))
+            if (fallback != null && SelectRooms(config, fallback, seed, true, ref sequence, out var safeLayout, allowedBoss, FloorModifier.None))
                 return safeLayout;
 
             throw new FloorGenerationException(seed, "No compatible templates for the rooms in the reserve layout.");
@@ -162,7 +167,7 @@ namespace FamilyPortrait.Floors
         }
 
         private static bool SelectRooms(FloorConfiguration config, List<Node> nodes, int seed, bool reserve,
-            ref Sequence sequence, out FloorLayout layout, Predicate<RoomTemplate> allowedBoss)
+            ref Sequence sequence, out FloorLayout layout, Predicate<RoomTemplate> allowedBoss, FloorModifier initialModifiers)
         {
             layout = null;
             Node boss = null;
@@ -178,15 +183,31 @@ namespace FamilyPortrait.Floors
             if (!Place(config, nodes, RoomKind.Treasure, false, choices, ref sequence))
                 return false;
 
+            bool memories = (initialModifiers & FloorModifier.GoodMemories) != 0;
+            bool birthday = (initialModifiers & FloorModifier.StrangeBirthday) != 0;
+            int eventChance = AdjustChance(config.EventChance, (memories ? 24 : 0) + (birthday ? 16 : 0));
+            int secretChance = AdjustChance(config.SecretChance, birthday ? 24 : 0);
+            int challengeChance = AdjustChance(config.ChallengeChance, birthday ? 21 : memories ? -25 : 0);
+            int choiceChance = AdjustChance(config.ChoiceChance, birthday ? 18 : memories ? -18 : 0);
+            int sonyaChance = AdjustChance(config.SonyaChance, memories ? 46 : 0);
+            int abandonedChance = AdjustChance(config.AbandonedChance, birthday ? 19 : 0);
+
             // Reserve enough encounters even if all optional room rolls succeed.
             int optionalSlots = nodes.Count - 6;
             if (sequence.Index(100) < config.ShopChance && Place(config, nodes, RoomKind.Shop, false, choices, ref sequence))
                 optionalSlots--;
-            if (optionalSlots > 0 && sequence.Index(100) < config.SecretChance &&
+            if (optionalSlots > 0 && sequence.Index(100) < secretChance &&
                 Place(config, nodes, RoomKind.Secret, true, choices, ref sequence))
                 optionalSlots--;
-            if (optionalSlots > 0 && sequence.Index(100) < config.EventChance)
-                Place(config, nodes, RoomKind.Event, false, choices, ref sequence);
+            if (optionalSlots > 0 && sequence.Index(100) < eventChance &&
+                Place(config, nodes, RoomKind.Event, false, choices, ref sequence))
+                optionalSlots--;
+            if (birthday && optionalSlots > 0 && eventChance > 0)
+            {
+                var secondEvent = new Sequence(unchecked(seed ^ (int)0xD29AD327));
+                if (secondEvent.Index(100) < 70)
+                    Place(config, nodes, RoomKind.Event, true, choices, ref secondEvent);
+            }
 
             var rooms = new FloorRoom[nodes.Count];
             for (int i = 0; i < nodes.Count; i++)
@@ -200,10 +221,10 @@ namespace FamilyPortrait.Floors
                     unchecked((int)sequence.NextBits()));
             }
             // An optional event leaf may become a challenge. Keep all normal draws unchanged.
-            if (!reserve && config.ChallengeChance > 0)
+            if (!reserve && challengeChance > 0)
             {
                 var challenge = new Sequence(unchecked(seed ^ (int)0x48A5C3DF));
-                if (challenge.Index(100) < config.ChallengeChance)
+                if (challenge.Index(100) < challengeChance)
                     for (int i = 0; i < nodes.Count; i++)
                     {
                         if (nodes[i].Kind != RoomKind.Event || !IsLeaf(nodes[i]))
@@ -243,21 +264,25 @@ namespace FamilyPortrait.Floors
             }
             if (!reserve)
             {
-                ReplaceLeaf(config, rooms, seed ^ 0x174C2B95, config.ChoiceChance, RoomKind.Event, RoomKind.Choice);
-                ReplaceLeaf(config, rooms, seed ^ 0x61481253, config.AbandonedChance, RoomKind.Secret, RoomKind.Abandoned);
+                ReplaceLeaf(config, rooms, seed ^ 0x174C2B95, choiceChance, RoomKind.Event, RoomKind.Choice);
+                ReplaceLeaf(config, rooms, seed ^ 0x61481253, abandonedChance, RoomKind.Secret, RoomKind.Abandoned);
                 int combats = 0;
                 foreach (var room in rooms)
                     if (room.Kind == RoomKind.Combat)
                         combats++;
                 if (combats > 3)
-                    ReplaceLeaf(config, rooms, seed ^ 0x2F18D567, config.SonyaChance, RoomKind.Combat, RoomKind.Sonya,
-                        room => room.Depth >= 3 && (room.Template.Identifier.StartsWith("sonya-", StringComparison.Ordinal) ||
+                    ReplaceLeaf(config, rooms, seed ^ 0x2F18D567, sonyaChance, RoomKind.Combat, RoomKind.Sonya,
+                        room => room.Depth >= (memories ? 2 : 3) && (memories || room.Template.Identifier.StartsWith("sonya-", StringComparison.Ordinal) ||
                             room.Template.Identifier.StartsWith("living-", StringComparison.Ordinal) ||
                             room.Template.Identifier == "wardrobes"));
             }
             layout = new FloorLayout(seed, reserve, rooms);
             return true;
         }
+
+        // A zero in the authored catalog explicitly disables that optional room type.
+        private static int AdjustChance(int configured, int delta) =>
+            configured == 0 ? 0 : Math.Clamp(configured + delta, 0, 100);
 
         private static void ReplaceLeaf(FloorConfiguration config, FloorRoom[] rooms, int seed, int chance,
             RoomKind source, RoomKind replacement, Predicate<FloorRoom> filter = null)

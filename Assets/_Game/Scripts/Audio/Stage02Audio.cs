@@ -396,11 +396,11 @@ namespace FamilyPortrait.Audio
             Play(cassetteLatch, position, .52f, 1f, 1f);
         }
 
-        internal void PlayWhiteNoiseBurst(Vector3 position)
+        internal void PlayWhiteNoiseBurst(Vector3 position, float volume = .45f)
         {
             if (whiteNoiseBurst == null)
                 whiteNoiseBurst = Resources.Load<AudioClip>("ChildhoodWhiteNoiseBurst");
-            Play(whiteNoiseBurst, position, .45f, .98f, 1.02f);
+            Play(whiteNoiseBurst, position, volume, .98f, 1.02f);
         }
 
         internal void PlayToyChestCue(Vector3 position, bool snap)

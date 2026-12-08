@@ -208,7 +208,7 @@ MonoBehaviour:
     radius: 1.2
   - id: old-photograph
     title: "Старая фотография"
-    description: "Восстанавливает 2 ОЗ. При полном здоровье заряд не тратится."
+    description: "Восстанавливает 2 ОЗ и снимает проклятие. При полном здоровье заряд не тратится."
     kind: 6
     capacity: 5
     cost: 5

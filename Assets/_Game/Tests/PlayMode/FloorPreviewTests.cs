@@ -438,6 +438,7 @@ namespace FamilyPortrait.Tests
         private IEnumerator OpenPreview(int seed)
         {
             SessionState.SetInt(SeedKey, seed);
+            UnityEditor.SessionState.SetInt(FamilyPortrait.Floors.FloorModifierRules.PreviewOverrideKey, 0);
             SessionState.SetBool(HasSeed, true);
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             pad = InputSystem.AddDevice<Gamepad>();

@@ -31,6 +31,7 @@ namespace FamilyPortrait.Childhood
             legend = Label("Подпись карты", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 11, false);
             legend.text = "Tab / Select   ·   Схема";
             floor.Changed += OnFloorChanged;
+            OnFloorChanged();
         }
 
         private Text Label(string label, Font font, int size, bool top)
@@ -57,18 +58,24 @@ namespace FamilyPortrait.Childhood
         {
             expanded = !expanded;
             rectTransform.sizeDelta = expanded ? new Vector2(332f, 244f) : new Vector2(188f, 138f);
-            legend.text = expanded
-                ? "<color=#87312A>● здесь</color>   <color=#774417>◆ награда</color>   <color=#3E533B>✓ зачищено</color>   × испытание  ◧ сделка"
-                : "Tab / Select   ·   Схема";
             OnFloorChanged();
         }
+
+        private bool MemoryLost => floor.HasModifier(FloorModifier.LostMemories);
+
+        private bool DrawCell(FloorRoom room) => floor.IsVisible(room) &&
+            (!MemoryLost || room == floor.Current || floor.Status(room) != FloorSession.Visit.Unvisited);
 
         private void OnFloorChanged()
         {
             if (title != null)
                 title.text = expanded && floor.Current != null
                     ? "План квартиры   /   " + floor.Current.Template.Title
-                    : "План квартиры";
+                    : MemoryLost ? "План по памяти" : "План квартиры";
+            if (legend != null)
+                legend.text = !expanded ? "Tab / Select   ·   Схема" : MemoryLost
+                    ? "● здесь   ✓ зачищено   · короткая черта: выход"
+                    : "<color=#87312A>● здесь</color>   <color=#774417>◆ награда</color>   <color=#3E533B>✓ зачищено</color>   × испытание  ◧ сделка";
             SetVerticesDirty();
         }
 
@@ -99,7 +106,7 @@ namespace FamilyPortrait.Childhood
             Vector2Int high = low;
             foreach (FloorRoom room in floor.Layout.Rooms)
             {
-                if (!floor.IsVisible(room))
+                if (!DrawCell(room))
                     continue;
                 low = Vector2Int.Min(low, room.Cell);
                 high = Vector2Int.Max(high, room.Cell);
@@ -112,13 +119,19 @@ namespace FamilyPortrait.Childhood
 
             foreach (FloorRoom room in floor.Layout.Rooms)
             {
-                if (!floor.IsVisible(room) || floor.Status(room) == FloorSession.Visit.Unvisited)
+                if (!DrawCell(room) || floor.Status(room) == FloorSession.Visit.Unvisited)
                     continue;
                 for (int i = 0; i < 4; i++)
                 {
                     if (!floor.Layout.TryGetNeighbor(room, FloorGrid.Direction(i), out var adjacent) ||
                         !floor.IsVisible(adjacent))
                         continue;
+                    if (!DrawCell(adjacent))
+                    {
+                        Vector2 from = Center(room);
+                        Stroke(mesh, from, Vector2.Lerp(from, Center(adjacent), .43f), 1.15f, Graphite);
+                        continue;
+                    }
                     if (adjacent.Id < room.Id && floor.Status(adjacent) != FloorSession.Visit.Unvisited)
                         continue;
                     Stroke(mesh, Center(room), Center(adjacent), 1.5f, Graphite);
@@ -127,7 +140,7 @@ namespace FamilyPortrait.Childhood
 
             foreach (FloorRoom room in floor.Layout.Rooms)
             {
-                if (!floor.IsVisible(room))
+                if (!DrawCell(room))
                     continue;
                 bool current = room == floor.Current;
                 FloorSession.Visit visit = floor.Status(room);
@@ -142,8 +155,9 @@ namespace FamilyPortrait.Childhood
                 };
                 Quad(mesh, tile, inside);
                 Outline(mesh, tile, current ? 2f : 1f, current ? Seal : Graphite);
-                DrawMark(mesh, room.Kind, center, step * .14f, current);
-                if (floor.HasUnclaimedReward(room))
+                bool rememberDetails = current || !MemoryLost || (room.ContentSeed & 3) == 0;
+                DrawMark(mesh, rememberDetails ? room.Kind : RoomKind.Combat, center, step * .14f, current);
+                if (rememberDetails && floor.HasUnclaimedReward(room))
                 {
                     Vector2 stamp = new(tile.xMax - 2f, tile.yMax - 1f);
                     float radius = Mathf.Clamp(step * .12f, 2.2f, 4.2f);

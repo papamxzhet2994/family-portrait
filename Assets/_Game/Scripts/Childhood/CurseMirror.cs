@@ -15,12 +15,12 @@ namespace FamilyPortrait.Childhood
         internal bool CanReach(Transform player) => isActiveAndEnabled && !Paid &&
             RunPickup.Within(player, transform.position, interactionRadius);
 
-        internal string Offer(PlayerCombat player, RunPickup prize)
+        internal string Offer(PlayerCombat player, RunPickup prize, string visiblePrize, string warning)
         {
             if (prize == null || !CanReach(player.transform))
                 return null;
             return player.Health.CanSpendHealth(price, 1f)
-                ? $"{price} ОЗ → {prize.ItemName}"
+                ? $"{price} ОЗ → {visiblePrize ?? prize.ItemName}{warning}"
                 : $"Цена: {price} ОЗ. Нужно {price + 1} ОЗ";
         }
 

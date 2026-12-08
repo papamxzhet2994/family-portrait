@@ -22,6 +22,7 @@ namespace FamilyPortrait.Floors
             public EncounterSpace SpawnSpace;
             public RunPickup Reward, Bonus;
             public ActiveItemPickup ActivePickup;
+            public bool ParanoiaSeen;
             public int ActivePickupState;
             public CurseMirror Mirror;
             public QuietRoomProp QuietProp;
@@ -97,9 +98,20 @@ namespace FamilyPortrait.Floors
             return true;
         }
 
-        internal string NearbyBargain =>
-            Current?.Kind == RoomKind.Curse && instances[Current.Id] is RoomInstance entry
-                ? entry.Mirror?.Offer(run.Player, entry.Bonus) : null;
+        internal string NearbyBargain
+        {
+            get
+            {
+                if (Current?.Kind != RoomKind.Curse || instances[Current.Id] is not RoomInstance entry ||
+                    entry.Bonus == null || entry.Mirror?.CanReach(run.Player.transform) != true)
+                    return null;
+                string title = entry.Bonus is CatalogPickup item && FloorModifierIcons.Conceal(this, item.ItemId)
+                    ? "Неизвестный предмет" : null;
+                var curse = MirrorCurse();
+                string warning = curse != null ? $"\n+ {curse.Title}" : null;
+                return entry.Mirror?.Offer(run.Player, entry.Bonus, title, warning);
+            }
+        }
 
         internal bool TryAcceptBargain()
         {
@@ -115,8 +127,16 @@ namespace FamilyPortrait.Floors
             return true;
         }
 
-        internal string NearbyQuietAction => Current != null ?
-            instances[Current.Id]?.QuietProp?.NearbyAction(run.Player) : null;
+        internal string NearbyQuietAction
+        {
+            get
+            {
+                string action = Current != null ? instances[Current.Id]?.QuietProp?.NearbyAction(run.Player) : null;
+                return action != null && Current.Kind == RoomKind.Event &&
+                    FloorModifierRules.ActiveCurse(ActiveModifiers) != FloorModifier.None
+                    ? action + " · снять проклятие" : action;
+            }
+        }
 
         internal bool CanAnswerTelephone
         {
@@ -300,6 +320,7 @@ namespace FamilyPortrait.Floors
                 UnityEditor.SessionState.EraseBool("FamilyPortrait.FloorPreview.HasSeed");
             }
 #endif
+            PrepareModifiers(seed);
             try
             {
                 Layout = GenerateCheckedLayout(configuration, seed);
@@ -329,6 +350,7 @@ namespace FamilyPortrait.Floors
                 bonusCombatId = earliest?.Id ?? -1;
             }
             PlanActiveOffers();
+            RefreshModifierCombat();
             if (extension.transform.Find("Tutorial") is Transform tutorial)
             {
                 tutorial.SetParent(bedroom.transform, true);
@@ -445,6 +467,7 @@ namespace FamilyPortrait.Floors
             previous.ToyChest?.CancelTrap();
             SilenceCassette();
             Current = destination;
+            RefreshModifierCombat();
             next.CheckpointEntry = sideIndex;
             run.MarkCheckpointDirty();
             Vector3 anchor = destination.Kind == RoomKind.Start ? next.Combat.transform.position : next.Root.transform.position;
@@ -456,11 +479,14 @@ namespace FamilyPortrait.Floors
             shots?.Clear();
             next.Root.SetActive(true);
             motor.PlaceInRoom(position, Quaternion.LookRotation(new Vector3(side.x, 0f, side.y)));
+            bool returningCleared = next.State == Visit.Cleared;
             run.EnterRoom(next.Combat);
             if (next.State == Visit.Unvisited)
                 next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active :
                     destination.Kind == RoomKind.Combat && next.Combat.State == Stage02Room.Progress.Cleared
                         ? Visit.Cleared : Visit.Visited;
+            if (returningCleared)
+                TryPlayParanoia(destination, next, position);
             Changed?.Invoke();
         }
 
@@ -556,7 +582,7 @@ namespace FamilyPortrait.Floors
                 Vector3 anchor = treasure
                     ? room.Template.RewardPoint + new Vector3(1.7f, 0f, .32f)
                     : CombatRewardPoint(room.Template);
-                result.Bonus = Instantiate(catalog.Pick(Layout.Seed, treasure), root.transform);
+                result.Bonus = Instantiate(PickModifiedReward(room, treasure), root.transform);
                 result.Bonus.transform.localPosition = anchor;
                 result.Bonus.gameObject.SetActive(treasure);
             }
@@ -567,7 +593,7 @@ namespace FamilyPortrait.Floors
                 crate.gameObject.SetActive(true);
             }
 
-            var plan = encounterPlans[room.Id];
+            var plan = PlanModifiedEncounter(room);
             if (plan != null)
                 result.SpawnSpace = new EncounterSpace(root.transform, room);
             Stage02Enemy[] enemies = SpawnEnemies(result, plan, entryIndex);
@@ -674,7 +700,7 @@ namespace FamilyPortrait.Floors
             uint roll = (key ^ (key >> 16)) % 6u;
             int reward = roll < 1u ? 0 : roll == 1u ? 1 : 2;
             breakable.BrokenForCheckpoint += () =>
-                run.OnPiggyBankBroken(reward, target.transform.position);
+                run.OnPiggyBankBroken(ModifyOptionalCoins(reward), target.transform.position);
         }
 
         private static bool IsAlbumRoom(FloorRoom room) =>
@@ -737,7 +763,7 @@ namespace FamilyPortrait.Floors
             foreach (var candidate in environment.GetComponentsInChildren<Transform>(true))
             {
                 if (candidate.name == propName && result.QuietProp == null && EnabledUntil(candidate, environment.transform))
-                    result.QuietProp = new QuietRoomProp(room.Kind, candidate);
+                    result.QuietProp = new QuietRoomProp(room.Kind, candidate, ModifyOptionalCoins);
                 if (room.Kind == RoomKind.Sonya && candidate.name == ChildhoodTelephone.PropName &&
                     result.Telephone == null && EnabledUntil(candidate, environment.transform))
                     result.Telephone = new ChildhoodTelephone(candidate);

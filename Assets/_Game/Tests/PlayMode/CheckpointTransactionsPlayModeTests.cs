@@ -30,7 +30,12 @@ namespace FamilyPortrait.Tests
         private FloorRoom Current => Prop<FloorRoom>(floor, "Current");
         private Component Health => Prop<Component>(run, "Health");
 
-        [Serializable] private sealed class Slot { public string currentRoomId; public Actor player; }
+        [Serializable] private sealed class Slot
+        {
+            public string currentRoomId;
+            public Actor player;
+            public int initialModifierFlags, activeModifierFlags;
+        }
         [Serializable] private sealed class Actor { public float health; public int coins; public string[] itemIds; }
 
         [SetUp]
@@ -119,6 +124,37 @@ namespace FamilyPortrait.Tests
             Place(FindMirror().transform.position);
             yield return Tap();
             Assert.That(ReadSlot().player.itemIds, Is.EqualTo(new[] { item }));
+        }
+
+        [UnityTest]
+        public IEnumerator MirrorCurseAndPhotographCleansingPersistAfterContinue()
+        {
+            yield return StartRun(RoomKind.Curse,
+                modifiers => FloorModifierRules.ActiveCurse(modifiers) == FloorModifier.None);
+            FloorRoom mirrorRoom = Enter(RoomKind.Curse);
+            Place(FindMirror().transform.position);
+            yield return Tap();
+            var initial = (FloorModifier)ReadSlot().initialModifierFlags;
+            var gained = (FloorModifier)ReadSlot().activeModifierFlags;
+            Assert.That(FloorModifierRules.ActiveCurse(gained), Is.Not.EqualTo(FloorModifier.None));
+            Assert.That(gained & initial, Is.EqualTo(initial));
+
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id, Is.EqualTo(mirrorRoom.Id));
+            Assert.That(Prop<FloorModifier>(floor, "ActiveModifiers"), Is.EqualTo(gained));
+            Assert.That(Prop<bool>(FindMirror(), "Paid"), Is.True);
+
+            Type catalogType = Type.GetType("FamilyPortrait.Childhood.ItemRewardCatalog, Assembly-CSharp", true);
+            var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog", catalogType);
+            var photograph = Call(catalog, "FindActive", "old-photograph");
+            Call(player, "EquipActiveItem", photograph, Prop<int>(photograph, "StartingCharges"));
+            Assert.That(Call(run, "TryActivateEquippedItem"), Is.True);
+            Assert.That((FloorModifier)ReadSlot().activeModifierFlags, Is.EqualTo(initial));
+
+            yield return ContinueThroughMainMenu();
+            Assert.That(Prop<FloorModifier>(floor, "ActiveModifiers"), Is.EqualTo(initial));
+            Assert.That(Prop<int>(player, "ActiveCharges"), Is.Zero);
+            Assert.That(Prop<bool>(FindMirror(), "Paid"), Is.True, "Cleansing cannot reset the paid mirror.");
         }
 
         [UnityTest]
@@ -211,11 +247,17 @@ namespace FamilyPortrait.Tests
         private Slot ReadSlot() => JsonUtility.FromJson<Slot>(File.ReadAllText(SlotPath));
         private static string Id(FloorRoom room) => room.Id.ToString(CultureInfo.InvariantCulture);
 
-        private IEnumerator StartRun(RoomKind needed)
+        private IEnumerator StartRun(RoomKind needed, Func<FloorModifier, bool> filter = null)
         {
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
-            int seed = Enumerable.Range(1, 200).First(i => FloorGenerator.Generate(config, i,
-                t => t.Identifier is not ("no-signal-arena" or "mr-cuddles-arena")).Rooms.Any(r => r.Kind == needed));
+            int seed = Enumerable.Range(1, 400).First(i =>
+            {
+                var modifiers = filter == null ? FloorModifier.None : FloorModifierRules.ForSeed(i);
+                return (filter == null || filter(modifiers)) && FloorGenerator.Generate(config, i,
+                    t => t.Identifier is not ("no-signal-arena" or "mr-cuddles-arena"), modifiers)
+                    .Rooms.Any(r => r.Kind == needed);
+            });
+            SessionState.SetInt(FloorModifierRules.PreviewOverrideKey, filter == null ? 0 : -1);
             SessionState.SetInt(SeedKey, seed);
             SessionState.SetBool(HasSeed, true);
             yield return SceneManager.LoadSceneAsync("Childhood");

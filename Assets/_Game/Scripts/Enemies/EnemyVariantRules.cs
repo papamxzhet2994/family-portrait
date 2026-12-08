@@ -12,7 +12,11 @@ namespace FamilyPortrait.Enemies
         internal static bool ShouldRoll(uint floorSeed) => Mix(floorSeed ^ 0xccbf1u) % 100u < 69u;
 
         internal static EnemyVariant ForEncounter(uint seed, int depth, float area, int budget,
-            Kind first, Kind? second, int slot)
+            Kind first, Kind? second, int slot) =>
+            ForModifiedEncounter(seed, depth, area, budget, first, second, slot, false);
+
+        internal static EnemyVariant ForModifiedEncounter(uint seed, int depth, float area, int budget,
+            Kind first, Kind? second, int slot, bool preferRare)
         {
             if (depth < 2 || area < 124f || slot < 0 || slot > 1 || slot == 1 && !second.HasValue)
                 return EnemyVariant.None;
@@ -25,6 +29,15 @@ namespace FamilyPortrait.Enemies
                 int candidateSlot = startSlot ^ attempt;
                 Kind kind = candidateSlot == 0 ? first : second.Value;
                 uint typeRoll = Mix(seed ^ (0x4ab0261u * (uint)(candidateSlot + 1)));
+                if (preferRare)
+                {
+                    EnemyVariant firstRare = (typeRoll & 1u) == 0u ? EnemyVariant.Resonant : EnemyVariant.Infected;
+                    var secondRare = firstRare == EnemyVariant.Resonant ? EnemyVariant.Infected : EnemyVariant.Resonant;
+                    if (Allowed(firstRare, kind, depth, area, spare, second.HasValue))
+                        return slot == candidateSlot ? firstRare : EnemyVariant.None;
+                    if (Allowed(secondRare, kind, depth, area, spare, second.HasValue))
+                        return slot == candidateSlot ? secondRare : EnemyVariant.None;
+                }
                 for (int offset = 0; offset < 6; offset++)
                 {
                     var variant = (EnemyVariant)(1 + (int)((typeRoll + (uint)offset) % 6u));

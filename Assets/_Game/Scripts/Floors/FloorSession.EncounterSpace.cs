@@ -6,7 +6,7 @@ namespace FamilyPortrait.Floors
 {
     public sealed partial class FloorSession
     {
-        private sealed class EncounterSpace
+        private sealed partial class EncounterSpace
         {
             private const float Step = .48f;
             private readonly Transform root;

@@ -1,5 +1,6 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Floors;
 using FamilyPortrait.Progression;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -35,6 +36,7 @@ namespace FamilyPortrait.Childhood
         private string pickupCaption;
         private PauseItemPanel items;
         private ActiveItemHud activeItemHud;
+        private FloorModifierHud modifierHud;
         private Image noticeIcon, chargeFill;
         private RectTransform chargeTrack;
         private Text achievementToast;
@@ -45,6 +47,7 @@ namespace FamilyPortrait.Childhood
         {
             view = Instantiate(viewPrefab, transform, false);
             activeItemHud = new ActiveItemHud(view.gameplay.transform);
+            modifierHud = new FloorModifierHud(view.gameplay.transform);
             pulseColor = view.pulseAccent.color;
             stitches = new Image[view.pulseFill.Length];
             for (int i = 0; i < stitches.Length; i++)
@@ -143,6 +146,7 @@ namespace FamilyPortrait.Childhood
                 map.ToggleSize();
 
             activeItemHud.Draw(run.Player, run.UsingGamepad);
+            modifierHud.Draw(run.Floor?.ActiveModifiers ?? FloorModifier.None);
             view.itemSlot.SetActive(run.Player.Overloaded);
             DrawCharge();
             view.pulseAccent.color = health.Invulnerable ? Color.Lerp(pulseColor, Color.white, .45f) : pulseColor;
@@ -399,7 +403,7 @@ namespace FamilyPortrait.Childhood
             bool showItems = showCard && run.Paused && !run.Dead;
             if (showItems && items == null)
                 items = new PauseItemPanel(view);
-            items?.Show(showItems, run.Player);
+            items?.Show(showItems, run.Player, run.Floor?.ActiveModifiers ?? FloorModifier.None);
             if (cardVisible == showCard)
                 return;
             cardVisible = showCard;

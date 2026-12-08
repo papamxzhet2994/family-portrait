@@ -43,6 +43,17 @@ namespace FamilyPortrait.Combat
         private float bufferedUntil = -1f;
         private float canFireAt, releaseAt, aimPoseUntil;
 
+        private bool insomniaFireRate;
+
+        internal void SetFloorCombatModifiers(bool insomnia, int pressure, bool unwantedAttention)
+        {
+            insomniaFireRate = insomnia;
+            if (Health == null)
+                return;
+            Health.EncounterClockMultiplier = 1f + (insomnia ? .14f : 0f) + .035f * Mathf.Clamp(pressure, 0, 2);
+            Health.UnwantedAttention = unwantedAttention;
+        }
+
         public Health Health => health != null ? health : GetComponent<Health>();
         public PlayerStatValues Stats
         {
@@ -51,6 +62,8 @@ namespace FamilyPortrait.Combat
                 var value = loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults,
                     temporary, ItemContext);
                 value = ApplyActiveItemModifiers(value);
+                if (insomniaFireRate)
+                    value = new StatModifiers { FireRateRatio = .10f }.Apply(value);
                 if (exchangeHealthSpent > 0f)
                     value.MaxHealth = Mathf.Max(1f, value.MaxHealth - exchangeHealthSpent);
                 return value;

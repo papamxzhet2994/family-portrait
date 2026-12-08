@@ -32,6 +32,9 @@ namespace FamilyPortrait.Saving
         public int schemaVersion = CurrentSchema;
         public string floorId;
         public int seed;
+        public int modifierStateVersion;
+        public int initialModifierFlags;
+        public int activeModifierFlags;
         public string layoutSignature;
         public string currentRoomId;
         public string checkpointAnchorId; // Optional stable spawn marker within the current room.
@@ -184,7 +187,8 @@ namespace FamilyPortrait.Saving
 
         internal static bool IsValid(RunSnapshot run)
         {
-            if (run == null || run.schemaVersion != RunSnapshot.CurrentSchema || !IsId(run.floorId) ||
+            if (run == null || run.schemaVersion != RunSnapshot.CurrentSchema ||
+                !ValidModifierEnvelope(run) || !IsId(run.floorId) ||
                 !IsId(run.currentRoomId) || (!string.IsNullOrEmpty(run.checkpointAnchorId) && !IsId(run.checkpointAnchorId)) ||
                 !IsSignature(run.layoutSignature) || !IsFinite(run.elapsedSeconds) ||
                 run.elapsedSeconds < 0 || !ValidatePlayer(run.player) || !ValidateBoss(run.boss) ||
@@ -215,6 +219,16 @@ namespace FamilyPortrait.Saving
                     hasCurrent = room.status != SavedRoomStatus.Unvisited;
             }
             return hasCurrent;
+        }
+
+        private static bool ValidModifierEnvelope(RunSnapshot run)
+        {
+            // Game-layer compatibility and individual flag meanings are validated during
+            // layout restore; this storage assembly intentionally knows only the envelope.
+            if (run.modifierStateVersion == 0)
+                return run.initialModifierFlags == 0 && run.activeModifierFlags == 0;
+            return run.modifierStateVersion == 1 && run.initialModifierFlags >= 0 &&
+                run.activeModifierFlags >= 0;
         }
 
         private static bool ValidatePlayer(PlayerSnapshot player)

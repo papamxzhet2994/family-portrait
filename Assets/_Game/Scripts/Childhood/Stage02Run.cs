@@ -59,7 +59,9 @@ namespace FamilyPortrait.Childhood
             CurrentPickup != null && CurrentPickup.InRange(player.transform);
         internal bool CanFinishFloor => started && !leaving && !Paused && !Dead && !Completed &&
             current?.Boss?.NearExit == true;
-        internal string NearbyItemName => CanTakeItem ? CurrentPickup.ItemName : string.Empty;
+        internal string NearbyItemName => !CanTakeItem ? string.Empty :
+            CurrentPickup is CatalogPickup prize && FloorModifierIcons.Conceal(Floor, prize.ItemId)
+                ? "Неизвестный предмет" : CurrentPickup.ItemName;
         private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && !Completed
             ? Floor?.NearbyTelevision(player.transform.position) : null;
         internal string NearbyPropAction => !started || leaving || Paused || Dead || Completed
@@ -178,6 +180,8 @@ namespace FamilyPortrait.Childhood
                 return false;
             var item = combat.ActiveItem;
             (stageAudio ?? Stage02Audio.Active)?.PlayPropCue(item.Cue, player.transform.position);
+            if (item.Kind == ActiveItemKind.OldPhotograph && Floor.RemoveCurse(out var lifted))
+                hud.Announce(item.Title, $"+2 ОЗ. Снято: {lifted.Title}", 3.8f, item.Icon);
             MarkCheckpointDirty();
             SaveStableCheckpoint();
             return true;
@@ -286,6 +290,8 @@ namespace FamilyPortrait.Childhood
             if (Floor?.TryAcceptBargain() == true)
             {
                 ProfileProgress.MirrorAccepted();
+                if (Floor.TakeMirrorCurse(out var gained))
+                    hud.Announce(gained.Title, gained.Description, 4.2f);
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 Stage02Audio.Active?.PlayUi();
@@ -304,7 +310,11 @@ namespace FamilyPortrait.Childhood
                 Stage02Audio.Active?.PlayUi();
                 switch (Floor.Current.Kind)
                 {
-                    case FamilyPortrait.Floors.RoomKind.Event: ProfileProgress.FoundMemory("photo-event"); break;
+                    case RoomKind.Event:
+                        ProfileProgress.FoundMemory("photo-event");
+                        if (Floor.RemoveCurse(out var liftedByMemory))
+                            foundBody += $"\nСнято: {liftedByMemory.Title}";
+                        break;
                     case FamilyPortrait.Floors.RoomKind.Sonya: ProfileProgress.FoundMemory("sonya-note"); break;
                     case FamilyPortrait.Floors.RoomKind.Abandoned: ProfileProgress.FoundMemory("height-marks"); break;
                     case FamilyPortrait.Floors.RoomKind.Secret: ProfileProgress.FoundMemory("plaster-note"); break;
@@ -528,6 +538,9 @@ namespace FamilyPortrait.Childhood
             if (firstClear && floor.Current?.Kind == RoomKind.Combat)
             {
                 combat.SetIndependentClears(floor.CountRegularClears());
+                int premium = floor.GrantPressurePremium();
+                if (premium > 0)
+                    hud.Announce("Семейное давление", $"+{premium} мон. за глубокую комнату", 2.2f);
                 ResupplyFromBackpack();
                 if (!roomTookDamage && combat.GrantPerfectClear())
                     hud.Announce("Без царапин", "+20% к темпу атаки на 12 с", 2.4f);

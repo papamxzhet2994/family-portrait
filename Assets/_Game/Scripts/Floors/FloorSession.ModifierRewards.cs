@@ -1,0 +1,51 @@
+using FamilyPortrait.Childhood;
+using UnityEngine;
+
+namespace FamilyPortrait.Floors
+{
+    public sealed partial class FloorSession
+    {
+        private CatalogPickup PickModifiedReward(FloorRoom room, bool treasure)
+        {
+            // Existing builds without modifiers retain the old paired reward route.
+            int chance = (HasModifier(FloorModifier.EmptyPockets) ? 35 : 0) +
+                (HasModifier(FloorModifier.LuckyChildhood) ? 40 : 0) +
+                (HasModifier(FloorModifier.FamilyPressure) && room.Depth >= 3 ? 15 : 0);
+            if (chance > 0)
+            {
+                uint roll = unchecked((uint)Layout.Seed ^ (uint)room.ContentSeed ^ 0xF9B8B8DDu);
+                unchecked
+                {
+                    roll ^= roll >> 16;
+                    roll *= 0x7FEB352Du;
+                    roll ^= roll >> 15;
+                    roll *= 0x846CA68Bu;
+                    roll ^= roll >> 16;
+                }
+                if (roll % 100u < (uint)Mathf.Min(chance, 65) &&
+                    catalog.PickRareBonus(Layout.Seed, treasure) is CatalogPickup rare)
+                    return rare;
+            }
+            return catalog.Pick(Layout.Seed, treasure);
+        }
+
+        private int ModifyOptionalCoins(int baseline)
+        {
+            if (HasModifier(FloorModifier.EmptyPockets))
+                baseline = Mathf.Max(0, baseline - 1);
+            if (HasModifier(FloorModifier.QuietDay))
+                baseline = Mathf.Max(0, baseline - 1);
+            return baseline;
+        }
+
+        // Must be called only after this room's first committed clear, before saving.
+        // Coins share the same transaction as the clear; revisits can't duplicate them.
+        internal int GrantPressurePremium()
+        {
+            if (!HasModifier(FloorModifier.FamilyPressure) || Current?.Kind != RoomKind.Combat ||
+                Current.Depth < 3 || ExploredModifierRooms() < 4)
+                return 0;
+            return run.Player.AddCoins(1);
+        }
+    }
+}

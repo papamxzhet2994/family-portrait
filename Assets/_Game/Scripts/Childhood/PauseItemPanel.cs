@@ -1,4 +1,5 @@
 using FamilyPortrait.Combat;
+using FamilyPortrait.Floors;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,7 +8,7 @@ namespace FamilyPortrait.Childhood
     // A read-only second page of the existing pause card; leaves EventSystem navigation untouched.
     internal sealed class PauseItemPanel
     {
-        private const float Width = 326f, Gap = 24f, RowHeight = 53f;
+        private const float Width = 326f, Gap = 24f, RowHeight = 53f, ModifierHeight = 63f;
         private const int VisibleRows = 4;
         private readonly RectTransform pauseCard, overlay, page, content;
         private readonly Vector2 cardCentre;
@@ -15,7 +16,10 @@ namespace FamilyPortrait.Childhood
         private readonly ItemRewardCatalog catalog;
         private readonly Sprite microphone;
         private readonly ScrollRect scroll;
+        private readonly Text caption;
+        private FloorModifier shownModifiers;
         private int count;
+        private float rowsHeight, visibleHeight;
         private bool showing;
 
         internal PauseItemPanel(Stage02HudView view)
@@ -37,7 +41,7 @@ namespace FamilyPortrait.Childhood
             page.anchorMin = page.anchorMax = new Vector2(.5f,.5f);
             page.pivot = new Vector2(.5f,.5f);
 
-            var caption = Label("Run item heading",page,labelFont,23,new Color32(80,48,38,255));
+            caption = Label("Run item heading",page,labelFont,23,new Color32(80,48,38,255));
             caption.text = "Предметы забега";
             Place(caption.rectTransform,14,7,Width-28,28);
             var border = Node("Ink line",page).gameObject.AddComponent<Image>();
@@ -69,7 +73,7 @@ namespace FamilyPortrait.Childhood
             page.gameObject.SetActive(false);
         }
 
-        internal void Show(bool shouldShow, PlayerCombat loadout)
+        internal void Show(bool shouldShow, PlayerCombat loadout, FloorModifier modifiers = FloorModifier.None)
         {
             if (!shouldShow || loadout == null)
             {
@@ -80,16 +84,20 @@ namespace FamilyPortrait.Childhood
                 return;
             }
 
-            if (!showing)
+            if (!showing || modifiers != shownModifiers)
             {
                 showing = true;
-                Populate(loadout);
+                shownModifiers = modifiers;
+                Populate(loadout, modifiers);
             }
 
             page.gameObject.SetActive(count > 0);
             if (count == 0)
+            {
+                pauseCard.anchoredPosition = cardCentre;
                 return;
-            float height = 50f + RowHeight * Mathf.Min(VisibleRows,count);
+            }
+            float height = 50f + visibleHeight;
             page.sizeDelta = new Vector2(Width,height);
             bool wide = overlay.rect.width >= pauseCard.rect.width + Width + 2f*Gap;
             pauseCard.anchoredPosition = cardCentre + (wide
@@ -100,7 +108,7 @@ namespace FamilyPortrait.Childhood
                 : new Vector2(0f,-(pauseCard.rect.height+Gap)*.5f));
         }
 
-        private void Populate(PlayerCombat loadout)
+        private void Populate(PlayerCombat loadout, FloorModifier modifiers)
         {
             for(int i=content.childCount-1;i>=0;i--)
             {
@@ -109,6 +117,12 @@ namespace FamilyPortrait.Childhood
                 Object.Destroy(row.gameObject);
             }
             count = 0;
+            rowsHeight = visibleHeight = 0f;
+            caption.text = modifiers == FloorModifier.None ? "Предметы забега" : "Эффекты и предметы";
+            foreach (var modifier in FloorModifierRules.Definitions)
+                if ((modifiers & modifier.Id) != 0)
+                    Row(modifier.Id.ToString(), modifier.Title, modifier.Description,
+                        FloorModifierIcons.Icon(modifier.Id), false, true);
             if (loadout.Overloaded)
                 Row("broken_microphone","Сломанный микрофон","+20% к урону, +19% к радиусу",microphone,false);
             if (loadout.Silenced)
@@ -122,16 +136,20 @@ namespace FamilyPortrait.Childhood
                     Row(item.ItemId,item.ItemName,spent ? "Потрачен: спас от смертельного удара" :
                         loadout.PickupEffect(item.ItemId, item.Effect),item.Icon,spent);
                 }
-            content.sizeDelta = new Vector2(0f,count*RowHeight);
+            content.sizeDelta = new Vector2(0f, rowsHeight);
             content.anchoredPosition = Vector2.zero;
             scroll.vertical = count > VisibleRows;
         }
 
-        private void Row(string id,string title,string description,Sprite sprite,bool spent)
+        private void Row(string id,string title,string description,Sprite sprite,bool spent,bool modifier = false)
         {
             var row = Node(id,content);
             float width = Width-18f;
-            Place(row,0,count*RowHeight,width,RowHeight-1);
+            float height = modifier ? ModifierHeight : RowHeight;
+            Place(row, 0, rowsHeight, width, height - 1f);
+            rowsHeight += height;
+            if (count < VisibleRows)
+                visibleHeight += height;
             var paper = row.gameObject.AddComponent<Image>();
             paper.raycastTarget = false;
             paper.color = new Color32(95,65,41,count%2==0?(byte)30:(byte)16);
@@ -141,6 +159,7 @@ namespace FamilyPortrait.Childhood
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             icon.color = sprite == null ? new Color32(102,61,44,82) :
+                modifier ? new Color32(120,58,43,255) :
                 spent ? new Color32(167,142,121,170) : Color.white;
             Place(icon.rectTransform,8,7,36,36);
             if (sprite == null)
@@ -158,7 +177,14 @@ namespace FamilyPortrait.Childhood
             var detail = Label("Item detail",row,detailFont,13,new Color32(102,69,55,255));
             detail.text = description;
             detail.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Place(detail.rectTransform,52,25,width-60,26);
+            if (modifier)
+            {
+                detail.verticalOverflow = VerticalWrapMode.Truncate;
+                detail.resizeTextForBestFit = true;
+                detail.resizeTextMinSize = 10;
+                detail.resizeTextMaxSize = 13;
+            }
+            Place(detail.rectTransform, 52, 25, width - 60, modifier ? 35 : 26);
             count++;
         }
 

@@ -184,6 +184,7 @@ namespace FamilyPortrait.Tests
         private IEnumerator Open(int seed)
         {
             SessionState.SetInt(SeedKey, seed);
+            UnityEditor.SessionState.SetInt(FamilyPortrait.Floors.FloorModifierRules.PreviewOverrideKey, 0);
             SessionState.SetBool(HasSeed, true);
             yield return SceneManager.LoadSceneAsync("Childhood");
             yield return null;

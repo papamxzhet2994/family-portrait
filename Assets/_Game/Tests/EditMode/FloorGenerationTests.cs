@@ -46,6 +46,36 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void StartingModifiersOnlyBiasOptionalRoomsWithoutBlockingRequiredRoutes()
+        {
+            const int sample = 256;
+            int baseMemory = 0, goodMemory = 0, baseSpecial = 0, birthdaySpecial = 0;
+            for (int seed = -sample / 2; seed < sample / 2; seed++)
+            {
+                var baseline = FloorGenerator.Generate(Config, seed);
+                var nonLayout = FloorGenerator.Generate(Config, seed, null,
+                    FloorModifier.EmptyPockets | FloorModifier.Insomnia);
+                var good = FloorGenerator.Generate(Config, seed, null, FloorModifier.GoodMemories);
+                var birthday = FloorGenerator.Generate(Config, seed, null, FloorModifier.StrangeBirthday);
+                Assert.That(Signature(nonLayout), Is.EqualTo(Signature(baseline)), $"seed={seed}");
+                Assert.That(Signature(birthday), Is.EqualTo(Signature(FloorGenerator.Generate(Config, seed,
+                    null, FloorModifier.StrangeBirthday))), $"replay seed={seed}");
+                Verify(good, Config);
+                Verify(birthday, Config);
+                baseMemory += baseline.Rooms.Count(IsMemory);
+                goodMemory += good.Rooms.Count(IsMemory);
+                baseSpecial += baseline.Rooms.Count(IsUnusual);
+                birthdaySpecial += birthday.Rooms.Count(IsUnusual);
+            }
+            Assert.That(goodMemory, Is.GreaterThan(baseMemory));
+            Assert.That(birthdaySpecial, Is.GreaterThan(baseSpecial));
+
+            static bool IsMemory(FloorRoom room) => room.Kind is RoomKind.Event or RoomKind.Sonya;
+            static bool IsUnusual(FloorRoom room) => room.Kind is RoomKind.Event or RoomKind.Secret or
+                RoomKind.Abandoned or RoomKind.Challenge or RoomKind.Choice;
+        }
+
+        [Test]
         public void RehearsalOnlyReplacesOptionalLeavesAndPreservesOrdinarySeedDraws()
         {
             var withoutChallenge = Object.Instantiate(Config);
