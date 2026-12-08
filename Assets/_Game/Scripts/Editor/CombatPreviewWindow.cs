@@ -12,6 +12,15 @@ namespace FamilyPortrait.Editor
         private Stage02Enemy spawned;
         private BigMouthAttack pattern;
         private float health = 6f;
+        private int fxSample;
+        private static readonly string[] FxOptions =
+        {
+            "Приземление Игрушки", "Залп «Нет сигнала»", "Кабель «Нет сигнала»", "Вопль Большого Рта",
+            "Рывок Шептуна", "Когти Ползуна", "Выпад Истерика",
+            "Удар Большого Рта о пол", "Топот Мистера Обнимашки",
+            "Осколок Наблюдателя в полёте", "Снаряд «Нет сигнала» в полёте",
+            "Крик Адама", "Крик Адама с перегрузом"
+        };
         private StatModifiers playerModifiers;
 
         [MenuItem("Family Portrait/CHILDHOOD I/Испытание боя")]
@@ -40,7 +49,7 @@ namespace FamilyPortrait.Editor
 
             using (new EditorGUI.DisabledScope(run.Dead || run.Paused))
             {
-                if (GUILayout.Button("Перейти на арену BIG MOUTH"))
+                if (GUILayout.Button("Перейти на арену босса забега"))
                     run.Floor.PreviewEnterBoss();
                 if (GUILayout.Button("Начать бой с боссом заново"))
                     run.Floor.PreviewEnterBoss(true);
@@ -67,10 +76,61 @@ namespace FamilyPortrait.Editor
                     if (GUILayout.Button("Опустить здоровье до фазы 3"))
                         boss.PreviewPhase(3);
                 }
+                var signal = run.CurrentRoom?.Boss is NoSignalEncounter encounter ?
+                    encounter.GetComponentInChildren<NoSignalBoss>() : null;
+                if (signal != null)
+                {
+                    EditorGUILayout.LabelField($"НЕТ СИГНАЛА · канал {signal.Channel} · {signal.Health.Current:0.#} ОЗ");
+                    using (new EditorGUI.DisabledScope(!signal.PreviewCanSetChannel || signal.Channel >= 3))
+                        if (GUILayout.Button("Перейти к третьему каналу"))
+                            signal.PreviewSetChannel(3);
+                    using (new EditorGUI.DisabledScope(!signal.PreviewCanStartRaster))
+                        if (GUILayout.Button("Повторить «Срыв эфира» (с уроном)"))
+                            signal.PreviewRaster();
+                }
+                PreviewEffects(run);
                 EditPlayer(run);
             }
             if (GUILayout.Button("Новый забег"))
                 run.Restart();
+        }
+
+        private void PreviewEffects(Stage02Run run)
+        {
+            EditorGUILayout.Space();
+            fxSample = EditorGUILayout.Popup("3D-эффект", fxSample, FxOptions);
+            if (run.CurrentRoom == null || !GUILayout.Button("Показать эффект без урона"))
+                return;
+            var pool = FindFirstObjectByType<ProjectilePool>();
+            if (pool == null)
+                return;
+            Vector3 player = run.Player.transform.position;
+            Bounds room = run.CurrentRoom.CameraBounds;
+            Vector3 center = room.center;
+            center.y = player.y;
+            Vector3 forward = center - player;
+            if (forward.sqrMagnitude < .04f)
+                forward = run.Player.transform.forward;
+            Vector3 direction = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+            if (direction.sqrMagnitude < .01f)
+                direction = Vector3.forward;
+            Vector3 start = room.ClosestPoint(player + direction * 2f);
+            start.y = player.y;
+            Vector3 end = room.ClosestPoint(start + direction * 4.5f);
+            end.y = start.y;
+            Vector3 cable = end - start;
+            if (fxSample is 9 or 10)
+            {
+                pool.PreviewHostileFlight(start, direction, cable.magnitude, run.Player.gameObject, fxSample == 10);
+                return;
+            }
+            if (fxSample is 11 or 12)
+            {
+                pool.PreviewPlayerFlight(start, direction, cable.magnitude, run.Player.gameObject,
+                    run.Player.Stats.Radius, fxSample == 12);
+                return;
+            }
+            pool.PreviewCombatFx(start, fxSample == 2 ? cable : direction, fxSample, cable.magnitude);
         }
 
         private void Spawn(Stage02Run run)

@@ -220,6 +220,51 @@ namespace FamilyPortrait.Combat
                     radius, knockback, true, false, blockingMask, style, arcHeight);
         }
 
+#if UNITY_EDITOR
+        public void PreviewHostileFlight(Vector3 origin, Vector3 direction, float distance, GameObject previewOwner,
+            bool broadcast)
+        {
+            if (distance < .5f || previewOwner == null)
+                return;
+            var slot = Rent();
+            // The real flight renderer, but an empty collision mask and zero combat stats.
+            slot?.Launch(origin + Vector3.up * 1.05f, direction, previewOwner, 0f, 4.1f, distance,
+                broadcast ? .16f : .18f, 0f, true, false, 0,
+                broadcast ? HostileShot.Broadcast : HostileShot.Shard);
+        }
+
+        public void PreviewPlayerFlight(Vector3 origin, Vector3 direction, float distance, GameObject previewOwner,
+            float radius, bool overload)
+        {
+            if (distance < .5f || previewOwner == null)
+                return;
+            var slot = Rent();
+            slot?.Launch(origin + Vector3.up * 1.15f, direction, previewOwner, 0f, 4.1f, distance,
+                radius, 0f, false, overload, 0);
+        }
+
+        public void PreviewCombatFx(Vector3 origin, Vector3 direction, int sample, float cableLength)
+        {
+            EnemyAttackFx kind = sample switch
+            {
+                1 => EnemyAttackFx.SignalBroadcast,
+                2 => EnemyAttackFx.SignalCable,
+                3 => EnemyAttackFx.BossShout,
+                4 => EnemyAttackFx.WhisperRush,
+                5 => EnemyAttackFx.CrawlerClaw,
+                6 => EnemyAttackFx.TantrumRush,
+                7 => EnemyAttackFx.BossSlam,
+                8 => EnemyAttackFx.CuddlesStomp,
+                _ => EnemyAttackFx.ToyLanding
+            };
+            bool high = sample is 1 or 3;
+            float size = sample == 2 ? Mathf.Clamp(cableLength, .45f, 4.5f) :
+                sample == 1 ? .94f : sample == 3 ? 1.08f : sample is 7 or 8 ? 1.65f : 1.25f;
+            float lift = high ? 1.1f : sample is 4 or 6 ? .38f : sample == 5 ? .13f : .07f;
+            Effects?.Play(kind, gameObject, origin + Vector3.up * lift, direction, size);
+        }
+#endif
+
         public void ClearHostile(GameObject owner)
         {
             if (projectiles == null || owner == null)

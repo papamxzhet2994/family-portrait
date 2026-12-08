@@ -91,9 +91,8 @@ namespace FamilyPortrait.UI
 
         public void NewGame()
         {
-            if (!ConfirmNewCheckpointRun() || !transition.Load(introScene))
+            if (starting || !ConfirmNewCheckpointRun() || !transition.LoadPrepared(introScene, PrepareNewCheckpointRun))
                 return;
-            ClearCheckpointForNewGame();
             starting = true;
             EventSystem.current.SetSelectedGameObject(null);
             navigationSound.Play();

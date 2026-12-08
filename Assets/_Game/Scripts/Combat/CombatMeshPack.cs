@@ -82,11 +82,15 @@ namespace FamilyPortrait.Combat
                     => new Color(.44f, .79f, 1.05f),
                 EnemyAttackFx.WatcherShot => new Color(.46f, .91f, .66f),
                 EnemyAttackFx.MockeryVolley or EnemyAttackFx.BossLaugh => new Color(.96f, .45f, .91f),
-                EnemyAttackFx.ToyLanding or EnemyAttackFx.CuddlesLanding or EnemyAttackFx.CuddlesHug
-                    => new Color(.90f, .74f, .52f),
+                EnemyAttackFx.ToyLanding or EnemyAttackFx.CuddlesLanding or EnemyAttackFx.CuddlesStomp
+                    or EnemyAttackFx.BossSlam or EnemyAttackFx.TantrumFrenzy => new Color(.63f, .59f, .52f),
+                EnemyAttackFx.CuddlesHug => new Color(.90f, .74f, .52f),
                 _ => new Color(1.05f, .68f, .37f)
             };
             float expand = 1f - (1f - time) * (1f - time);
+            Vector3 bounds = mesh.bounds.size;
+            // Keep apparent sizes consistent, independent of FBX units or importer scale.
+            float units = 1f / Mathf.Max(.001f, Mathf.Max(bounds.x, Mathf.Max(bounds.y, bounds.z)));
             var (filter, renderer) = pool[slot];
             Vector3 p = world, scale = Vector3.one * size;
             Quaternion pose = aim;
@@ -95,22 +99,22 @@ namespace FamilyPortrait.Combat
                 case Shape.Claw:
                     p += aim * new Vector3(0f, .18f * size, size * (.19f + .37f * expand));
                     pose *= Quaternion.Euler(-14f, 0f, Mathf.Lerp(-31f, 25f, expand) + Mathf.Sin(variation) * 11f);
-                    scale *= Mathf.Lerp(.85f, 1.47f, expand);
+                    scale *= Mathf.Lerp(1.34f, 2.00f, expand);
                     break;
                 case Shape.Pressure:
                     p += aim * Vector3.forward * (size * (.08f + .58f * expand));
                     pose *= Quaternion.Euler(-7f, 0f, Mathf.Lerp(-13f, 15f, time));
-                    scale *= Mathf.Lerp(.80f, 1.72f, expand);
+                    scale *= Mathf.Lerp(1.25f, 2.08f, expand);
                     break;
                 case Shape.Ring:
                     float sweep = Mathf.Lerp(.59f, 2.49f, expand);
-                    scale = new Vector3(size * sweep, size * (reduced ? .31f : .92f) * (1f - time * .48f), size * sweep);
+                    scale = new Vector3(size * sweep, size * (reduced ? .58f : 1.34f) * (1f - time * .48f), size * sweep);
                     pose *= Quaternion.Euler(0f, variation * 83f, 0f);
                     break;
                 case Shape.Fragments:
                     p += Vector3.up * (size * (.13f + Mathf.Sin(Mathf.PI * time) * .44f));
                     pose *= Quaternion.Euler(time * 48f, variation * 83f + time * 120f, time * 48f);
-                    scale *= Mathf.Lerp(.72f, 1.62f, expand);
+                    scale *= Mathf.Lerp(1.03f, 1.94f, expand);
                     break;
                 case Shape.Fork:
                     scale = new Vector3(size * .84f, size * (reduced ? .61f : 1.39f), size * .84f);
@@ -119,11 +123,15 @@ namespace FamilyPortrait.Combat
                 case Shape.Sparks:
                     p += aim * new Vector3(0f, .05f, size * (.18f + .43f * expand));
                     pose *= Quaternion.Euler(40f, 0f, Mathf.Sin(variation) * 21f);
-                    scale *= Mathf.Lerp(.66f, 1.53f, expand);
+                    scale *= Mathf.Lerp(1.21f, 1.93f, expand);
                     break;
             }
 
-            filter.transform.SetPositionAndRotation(p, pose);
+            scale *= units;
+            Vector3 pivot = shape == Shape.Ring || shape == Shape.Fork
+                ? new Vector3(mesh.bounds.center.x, mesh.bounds.min.y, mesh.bounds.center.z)
+                : Vector3.zero;
+            filter.transform.SetPositionAndRotation(p - pose * Vector3.Scale(pivot, scale), pose);
             filter.transform.localScale = scale;
             if (filter.sharedMesh != mesh)
                 filter.sharedMesh = mesh;

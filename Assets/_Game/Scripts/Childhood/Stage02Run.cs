@@ -32,7 +32,8 @@ namespace FamilyPortrait.Childhood
         private Health health;
         private Stage02Room current;
         private bool started, pauseReady, deathStarted, leaving, usingGamepad;
-        private float timeOfDeath, floorExitAt;
+        private float timeOfDeath, completedAt;
+        private string completionSummary;
         private const string Menu = "Assets/_Game/Scenes/MainMenu.unity";
         private const string StartScene = "Assets/_Game/Scenes/Childhood.unity";
 
@@ -42,6 +43,11 @@ namespace FamilyPortrait.Childhood
         public bool ShowDeath => deathStarted && Time.unscaledTime >= timeOfDeath + deathDelay;
         public float DeathFade => !deathStarted ? 0f :
             Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - timeOfDeath) / Mathf.Max(.1f, deathDelay));
+        public bool Completed { get; private set; }
+        internal bool ShowCompletion => Completed && Time.unscaledTime >= completedAt + .65f;
+        internal float CompletionFade => !Completed ? 0f :
+            Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - completedAt) / .55f);
+        internal string CompletionSummary => completionSummary;
         public PlayerCombat Player => combat;
         public Stage02Room CurrentRoom => current;
         public int EnemyCount => current != null ? current.Remaining : 0;
@@ -49,13 +55,14 @@ namespace FamilyPortrait.Childhood
         public FloorSession Floor => floor != null && floor.Layout != null ? floor : null;
         private RunPickup CurrentPickup => Floor == null ? microphone :
             current?.Boss != null ? current.Boss.Reward : floor.CurrentReward;
-        public bool CanTakeItem => started && !Paused && !Dead && floorExitAt <= 0f &&
+        public bool CanTakeItem => started && !Paused && !Dead && !Completed &&
             CurrentPickup != null && CurrentPickup.InRange(player.transform);
-        internal bool CanFinishFloor => floorExitAt <= 0f && current?.Boss?.NearExit == true;
+        internal bool CanFinishFloor => started && !leaving && !Paused && !Dead && !Completed &&
+            current?.Boss?.NearExit == true;
         internal string NearbyItemName => CanTakeItem ? CurrentPickup.ItemName : string.Empty;
-        private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && floorExitAt <= 0f
+        private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && !Completed
             ? Floor?.NearbyTelevision(player.transform.position) : null;
-        internal string NearbyPropAction => !started || leaving || Paused || Dead || floorExitAt > 0f
+        internal string NearbyPropAction => !started || leaving || Paused || Dead || Completed
             ? string.Empty : Floor?.CanStartChallenge == true ? "Начать: две волны" :
                 Floor?.CanAnswerTelephone == true ? "Снять трубку" :
                 Floor?.CanTakeWardrobeStash == true ? WardrobeStash.Prompt :
@@ -165,15 +172,8 @@ namespace FamilyPortrait.Childhood
 
         private void Update()
         {
-            if (!started || leaving)
+            if (!started || leaving || Completed)
                 return;
-
-            if (floorExitAt > 0f)
-            {
-                if (Time.time >= floorExitAt)
-                    ReturnToMenu();
-                return;
-            }
 
             var keyboard = Keyboard.current;
             var pad = Gamepad.current;
@@ -249,11 +249,8 @@ namespace FamilyPortrait.Childhood
                 }
                 return;
             }
-            if (CanFinishFloor && floor.CompleteCurrentFloor())
-            {
-                FinishFloor();
+            if (TryFinishFloor())
                 return;
-            }
             if (Floor?.TryStartChallenge() == true)
                 return;
             if (Floor?.TryAcceptBargain() == true)
@@ -376,16 +373,29 @@ namespace FamilyPortrait.Childhood
             hud.Announce($"Волна {wave} из 2", string.Empty, 1.65f);
         }
 
-        private void FinishFloor()
+        private bool TryFinishFloor()
         {
+            if (!CanFinishFloor || Floor?.CompleteCurrentFloor() != true)
+                return false;
+
+            Completed = true;
+            completedAt = Time.unscaledTime;
+            int seconds = Mathf.Max(0, Mathf.FloorToInt(checkpointSeconds));
+            string time = seconds >= 3600
+                ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}"
+                : $"{seconds / 60:00}:{seconds % 60:00}";
+            string boss = current.Boss.EncounterName;
+            string condition = tookDamage ? string.Empty : "\nБез полученного урона";
+            completionSummary = $"{boss} · {time}\nЗачищено комнат: {Floor.CountRegularClears()} · Сид: {Floor.Layout.Seed}{condition}";
             DeleteRunCheckpoint();
             ProfileProgress.CompletedRun(checkpointSeconds);
             ProfileProgress.FloorCompleted(!tookDamage);
             FlushProfileLedger();
-            floorExitAt = Time.time + 1.65f;
             combat.SetControlEnabled(false);
+            combat.SetRoomBattle(false);
+            projectiles?.Clear();
             stageAudio?.FadeOut();
-            hud.Announce("CHILDHOOD I ПРОЙДЕН", string.Empty, 2.45f);
+            return true;
         }
 
         private void UpdateFixedRoom()
@@ -403,7 +413,7 @@ namespace FamilyPortrait.Childhood
 
         public void SetPaused(bool value)
         {
-            if (!started || Dead || leaving || floorExitAt > 0f || Paused == value)
+            if (!started || Dead || leaving || Completed || Paused == value)
                 return;
             if (!value)
                 hud.CloseSettings();
@@ -528,7 +538,7 @@ namespace FamilyPortrait.Childhood
 
         private void Die(Health sender)
         {
-            if (deathStarted)
+            if (deathStarted || Completed)
                 return;
             deathStarted = true;
             ProfileProgress.RunDied(current?.State == Stage02Room.Progress.Active ? current.Boss?.EncounterId : null);

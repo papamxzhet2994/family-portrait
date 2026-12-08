@@ -29,7 +29,9 @@ namespace FamilyPortrait.Core
                 entry = StartCoroutine(Reveal());
         }
 
-        public bool Load(string scenePath)
+        public bool Load(string scenePath) => LoadPrepared(scenePath, null);
+
+        public bool LoadPrepared(string scenePath, System.Func<bool> prepare)
         {
             if (leaving)
                 return false;
@@ -45,6 +47,9 @@ namespace FamilyPortrait.Core
                 Debug.LogError($"Scene is missing from the enabled build list: {scenePath}", this);
                 return false;
             }
+
+            if (prepare != null && !prepare())
+                return false;
 
             leaving = true;
             if (entry != null)

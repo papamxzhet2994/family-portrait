@@ -155,6 +155,51 @@ namespace FamilyPortrait.Saving
             }
         }
 
+        /// <summary>Called after the user confirms a new run. Keep unreadable bytes available for repair.</summary>
+        public RunSaveResult PrepareNewRun()
+        {
+            lock (Gate)
+            {
+                RunSaveResult old = Load();
+                if (old.Status == RunSaveStatus.StorageError)
+                    return old;
+                if (NeedsArchive(old.Status))
+                {
+                    try
+                    {
+                        string archive = Path.Combine(directory, "RunRecovery",
+                            DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture)
+                            + "-" + Guid.NewGuid().ToString("N"));
+                        Directory.CreateDirectory(archive);
+                        Preserve(PrimaryPath, archive);
+                        Preserve(BackupPath, archive);
+                    }
+                    catch (Exception ex) when (IsStorageFailure(ex))
+                    {
+                        // Do not touch the live slot unless every source was safely copied.
+                        return Result(RunSaveStatus.StorageError, ex.GetType().Name);
+                    }
+                }
+                return old.Status == RunSaveStatus.NotFound ? Result(RunSaveStatus.Cleared) : Clear();
+            }
+        }
+
+        public static bool NeedsArchive(RunSaveStatus status) => status is RunSaveStatus.InvalidSnapshot or
+            RunSaveStatus.UnsupportedVersion or RunSaveStatus.LayoutMismatch or RunSaveStatus.RecoveredBackup;
+
+        private static void Preserve(string source, string archive)
+        {
+            if (!Exists(source))
+                return;
+            using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var output = new FileStream(Path.Combine(archive, Path.GetFileName(source)),
+                FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                input.CopyTo(output);
+                output.Flush(true);
+            }
+        }
+
         public RunSaveResult Clear()
         {
             lock (Gate)

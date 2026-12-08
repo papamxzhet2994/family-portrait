@@ -63,28 +63,87 @@ namespace FamilyPortrait.Combat
                     GroundCrest(ink, light);
                     break;
                 default:
-                    Wake(.77f, .83f, .14f, ink, light);
-                    Facets(size * 1.52f, size * 1.93f, .72f, -.34f + phase * .92f, ink, light);
-                    Shard(new Vector3(0f, size * .62f, size * 1.48f), Vector3.forward,
-                        size * 1.95f, size * .24f, Ink(ink.Edge, .78f * light));
+                    WatcherSplinter(ink, light);
                     break;
             }
         }
 
+        private void WatcherSplinter(ShotInk ink, float light)
+        {
+            // A narrow solid wedge, with a bright line across the upper face to read from above.
+            Wake(.59f, .71f, .04f, ink, light);
+            float roll = Mathf.Sin(phase * 9f) * .19f;
+            Vector3 axis = new(Mathf.Cos(roll), Mathf.Sin(roll), 0f);
+            Vector3 up = new(-axis.y, axis.x, 0f);
+            Vector3 nose = Vector3.forward * (size * 1.68f);
+            Vector3 heel = Vector3.back * (size * 1.28f);
+            Vector3 left = -axis * (size * .72f);
+            Vector3 right = axis * (size * .72f);
+            Vector3 keel = -up * (size * .68f) + Vector3.back * (size * .17f);
+            Vector3 spine = up * (size * .94f) + Vector3.back * (size * .18f);
+            Color rind = Ink(ink.Shadow, .95f);
+            Color glass = Ink(ink.Core, .93f * light);
+            Color rim = Ink(ink.Edge, light);
+            HostileTriangle(nose, left, spine, glass, rim);
+            HostileTriangle(right, nose, spine, rind, glass);
+            HostileTriangle(heel, right, spine, glass, rim);
+            HostileTriangle(left, heel, spine, rind, glass);
+            HostileTriangle(nose, right, keel, rind, glass);
+            HostileTriangle(left, nose, keel, rind, glass);
+            HostileTriangle(right, heel, keel, rind, glass);
+            HostileTriangle(heel, left, keel, rind, glass);
+            Shard(Vector3.Lerp(spine, nose, .21f) + up * (size * .033f), Vector3.forward,
+                size * 1.16f, size * .20f, rim);
+        }
+
         private void BroadcastRaster(ShotInk ink, float light)
         {
-            Wake(1.48f, .94f, .30f, ink, light);
-            Vector3 face = Vector3.forward * (size * .72f);
-            float tilt = .14f * Mathf.Sin(phase * 11f);
-            for (int i = -2; i <= 2; i++)
+            // Three solid slivers of a broken CRT image. Unlike the Shard, the silhouette is
+            // broad, stepped, and blue; it doesn't need bloom to read in the Game view.
+            int bands = reducedFlashes ? 2 : 3;
+            float drift = Mathf.Sin(phase * 10f) * .16f;
+            for (int i = 0; i < bands; i++)
             {
-                float height = size * i * .31f;
-                Vector3 center = face + new Vector3(tilt * i * size, height, -Mathf.Abs(i) * size * .20f);
-                float width = size * (2.35f - Mathf.Abs(i) * .44f);
-                Shard(center, Vector3.right, width, size * .29f, Ink(ink.Shadow, .91f));
-                Shard(center + Vector3.forward * .026f, Vector3.right, width * .88f, size * .18f,
-                    Ink(i % 2 == 0 ? ink.Edge : ink.Core, .93f * light));
+                float j = i - (bands - 1) * .5f;
+                Vector3 p = new(size * j * drift, size * j * .59f, size * (.84f - Mathf.Abs(j) * .21f));
+                float halfWidth = size * (1.39f - Mathf.Abs(j) * .18f);
+                ScanSlat(p, halfWidth, size * .18f, size * (.66f + Mathf.Abs(j) * .13f), ink, light);
             }
+
+            // Loose scan fragments are actually behind the shot, and never extend behind the muzzle.
+            int scraps = reducedFlashes ? 2 : 5;
+            for (int i = scraps - 1; i >= 0; i--)
+            {
+                float back = size * (1.40f + i * .97f);
+                if (back > travel)
+                    continue;
+                float side = Mathf.Sin(i * 2.73f + phase * 7f);
+                Vector3 p = Behind(back) + new Vector3(side * size * .84f, size * ((i % 3) - 1) * .31f, 0f);
+                ScanSlat(p, size * (.64f - i * .07f), size * .068f, size * .19f, ink,
+                    light * (.72f - i * .10f));
+            }
+        }
+
+        private void ScanSlat(Vector3 p, float halfWidth, float rise, float depth, ShotInk ink, float light)
+        {
+            Vector3 left = p - Vector3.right * halfWidth;
+            Vector3 right = p + Vector3.right * halfWidth;
+            Vector3 ridge = Vector3.up * rise;
+            Vector3 back = Vector3.back * depth;
+            Vector3 a = left + ridge, b = right + ridge;
+            Vector3 c = b + back, d = a + back;
+            Vector3 toe = Vector3.down * rise;
+            Color dark = Ink(ink.Shadow, .69f * light);
+            Color body = Ink(ink.Core, .87f * light);
+            Color line = Ink(ink.Edge, .97f * light);
+            HostileTriangle(a, b, d, line, body);
+            HostileTriangle(b, c, d, body, dark);
+            HostileTriangle(left + toe, right + toe, a, dark, line);
+            HostileTriangle(right + toe, b, a, body, line);
+            HostileTriangle(b, right + toe, c, dark, body);
+            HostileTriangle(right + toe, right + toe + back, c, dark, body);
+            HostileTriangle(a, d, left + toe, body, dark);
+            HostileTriangle(d, left + toe + back, left + toe, dark, body);
         }
 
         private void LaughCrest(ShotInk ink, float light)
@@ -198,7 +257,12 @@ namespace FamilyPortrait.Combat
             float t = phase / ImpactTime;
             float fade = (1f - t) * (reducedFlashes ? .56f : 1f);
             float radius = size * Mathf.Lerp(.75f, 2.22f, 1f - (1f - t) * (1f - t));
-            float curl = hostileStyle == HostileShot.Shard ? .76f : .64f;
+            if (hostileStyle is HostileShot.Broadcast or HostileShot.Shard)
+            {
+                DrawSplitImpact(ink, t, fade, radius);
+                return;
+            }
+            const float curl = .64f;
             bool low = hitBody && hostileStyle == HostileShot.Shockwave;
             if (hostileStyle == HostileShot.Spit)
             {
@@ -226,6 +290,32 @@ namespace FamilyPortrait.Combat
                     Vector3.up * (-.17f * t * t);
                 Shard(at, direction, size * (.40f + .25f * (i % 3)) * (1f - .71f * t), size * .15f,
                     Ink(i % 3 == 0 ? ink.Core : ink.Edge, fade * (.56f + .12f * (i % 3))));
+            }
+        }
+
+        private void DrawSplitImpact(ShotInk ink, float t, float fade, float radius)
+        {
+            int pieces = reducedFlashes ? 4 : 9;
+            bool raster = hostileStyle == HostileShot.Broadcast;
+            for (int i = 0; i < pieces; i++)
+            {
+                float angle = i * 2.399963f + .44f;
+                Vector3 outward = new(Mathf.Cos(angle), .34f + .26f * Mathf.Sin(angle), Mathf.Sin(angle) * .76f);
+                Vector3 point = outward * (radius * (.54f + .14f * (i % 4))) -
+                    Vector3.up * (size * .72f * t * t);
+                float width = size * (.28f + .10f * (i % 3)) * (1f - .51f * t);
+                if (raster)
+                    ScanSlat(point, width, size * .066f, size * .33f, ink, fade);
+                else
+                {
+                    Vector3 side = Vector3.Cross(Vector3.up, outward).normalized * width * .44f;
+                    Vector3 ridge = Vector3.up * (width * .49f);
+                    Vector3 tip = point + outward * width;
+                    Color core = Ink(ink.Core, .84f * fade);
+                    Color edge = Ink(ink.Edge, fade);
+                    HostileTriangle(point - side, point + side, tip + ridge, core, edge);
+                    HostileTriangle(point + side, point + ridge, tip + ridge, Ink(ink.Shadow, fade), edge);
+                }
             }
         }
 

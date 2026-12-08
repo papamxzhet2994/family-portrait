@@ -13,14 +13,14 @@ namespace FamilyPortrait.UI
         private Text newRunLabel;
         private string originalNewRunLabel;
         private float confirmNewRunUntil = -1f;
+        private RunSaveStatus confirmedStatus;
 
         private Selectable PrepareContinueButton()
         {
             if (!RunSaveStore.RuntimeEnabled)
                 return firstHomeControl;
             checkpointStore = RunSaveStore.ForCurrentProfile();
-            if (!CanContinue(checkpointStore.Load()))
-                return firstHomeControl;
+            RunSaveResult result = checkpointStore.Load();
             Button original = firstHomeControl as Button;
             if (original == null)
                 return firstHomeControl;
@@ -33,6 +33,10 @@ namespace FamilyPortrait.UI
                 newRunLabel.resizeTextMinSize = Mathf.Min(23, newRunLabel.fontSize);
                 newRunLabel.resizeTextMaxSize = newRunLabel.fontSize;
             }
+            if (result.Status == RunSaveStatus.NotFound)
+                return firstHomeControl;
+
+            bool usable = CanContinue(result);
             var originalRect = (RectTransform)original.transform;
             // Six rows must fit on the album cover, including Continue and Archive.
             const float rowGap = 46f;
@@ -69,7 +73,13 @@ namespace FamilyPortrait.UI
             }
             var caption = continueRun.GetComponentInChildren<Text>(true);
             if (caption != null)
-                caption.text = "Продолжить";
+            {
+                caption.text = CheckpointLabel(result.Status);
+                caption.resizeTextForBestFit = true;
+                caption.resizeTextMinSize = Mathf.Min(17, caption.fontSize);
+                caption.resizeTextMaxSize = caption.fontSize;
+            }
+            continueRun.interactable = usable;
             continueRun.onClick = new Button.ButtonClickedEvent();
             continueRun.onClick.AddListener(ContinueCheckpoint);
 
@@ -80,13 +90,23 @@ namespace FamilyPortrait.UI
             continuation.selectOnDown = original;
             continueRun.navigation = continuation;
             vertical.mode = Navigation.Mode.Explicit;
-            vertical.selectOnUp = continueRun;
+            vertical.selectOnUp = usable ? continueRun : null;
             original.navigation = vertical;
-            return continueRun;
+            return usable ? continueRun : firstHomeControl;
         }
 
         private static bool CanContinue(RunSaveResult result) =>
             result.Status == RunSaveStatus.Loaded || result.Status == RunSaveStatus.RecoveredBackup;
+
+        private static string CheckpointLabel(RunSaveStatus status) => status switch
+        {
+            RunSaveStatus.Loaded => "Продолжить",
+            RunSaveStatus.RecoveredBackup => "Из резервной копии",
+            RunSaveStatus.UnsupportedVersion or RunSaveStatus.LayoutMismatch => "Сейв несовместим",
+            RunSaveStatus.StorageError => "Нет доступа к сейву",
+            RunSaveStatus.InvalidSnapshot => "Сейв повреждён",
+            _ => "Нет сохранения"
+        };
 
         private void ContinueCheckpoint()
         {
@@ -96,7 +116,10 @@ namespace FamilyPortrait.UI
             if (!CanContinue(result))
             {
                 continueRun.interactable = false;
-                EventSystem.current.SetSelectedGameObject(firstHomeControl.gameObject);
+                var caption = continueRun.GetComponentInChildren<Text>(true);
+                if (caption != null)
+                    caption.text = CheckpointLabel(result.Status);
+                EventSystem.current?.SetSelectedGameObject(firstHomeControl.gameObject);
                 return;
             }
 
@@ -110,13 +133,31 @@ namespace FamilyPortrait.UI
 
         private bool ConfirmNewCheckpointRun()
         {
-            if (continueRun == null || !continueRun.interactable || Time.unscaledTime <= confirmNewRunUntil)
+            if (!RunSaveStore.RuntimeEnabled)
                 return true;
+            checkpointStore ??= RunSaveStore.ForCurrentProfile();
+            RunSaveStatus status = checkpointStore.Load().Status;
+            if (status == RunSaveStatus.NotFound)
+                return true;
+            if (status == RunSaveStatus.StorageError)
+            {
+                ShowNewRunMessage("Нет доступа к сейву");
+                return false;
+            }
+            if (Time.unscaledTime <= confirmNewRunUntil && confirmedStatus == status)
+                return true;
+
+            confirmedStatus = status;
+            ShowNewRunMessage(RunSaveStore.NeedsArchive(status) ? "В архив и начать?" : "Стереть забег?");
+            navigationSound?.Play();
+            return false;
+        }
+
+        private void ShowNewRunMessage(string text)
+        {
             confirmNewRunUntil = Time.unscaledTime + 3f;
             if (newRunLabel != null)
-                newRunLabel.text = "Стереть забег?";
-            navigationSound.Play();
-            return false;
+                newRunLabel.text = text;
         }
 
         private void TickCheckpointMenu()
@@ -128,15 +169,24 @@ namespace FamilyPortrait.UI
                 newRunLabel.text = originalNewRunLabel;
         }
 
-        private void ClearCheckpointForNewGame()
+        private bool PrepareNewCheckpointRun()
         {
+            if (RunSaveStore.RuntimeEnabled)
+            {
+                RunSaveStore store = checkpointStore ?? RunSaveStore.ForCurrentProfile();
+                var result = store.PrepareNewRun();
+                if (result.Status != RunSaveStatus.Cleared)
+                {
+                    // A retry is a new confirmation, not permission to force a failing write.
+                    confirmedStatus = RunSaveStatus.StorageError;
+                    ShowNewRunMessage("Не удалось начать");
+                    Debug.LogWarning($"CHILDHOOD I: could not prepare a new run ({result.Status}).", this);
+                    return false;
+                }
+            }
+
             PendingRunCheckpoint.Set(null);
-            if (!RunSaveStore.RuntimeEnabled)
-                return;
-            RunSaveStore store = checkpointStore ?? RunSaveStore.ForCurrentProfile();
-            var result = store.Clear();
-            if (result.Status != RunSaveStatus.Cleared)
-                Debug.LogWarning($"CHILDHOOD I: could not clear old checkpoint ({result.Status}).", this);
+            return true;
         }
     }
 }

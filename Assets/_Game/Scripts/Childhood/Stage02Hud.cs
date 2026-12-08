@@ -29,6 +29,7 @@ namespace FamilyPortrait.Childhood
         private Image[] stitches;
         private FloorMapGraphic map;
         private Text seedLabel;
+        private Text completionLabel;
         private Text pickupAction, bossIntro, bossCaption;
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
@@ -119,7 +120,7 @@ namespace FamilyPortrait.Childhood
                 debugView = !debugView;
 #endif
 
-            bool covered = run.Paused || run.Dead;
+            bool covered = run.Paused || run.Dead || run.Completed;
             view.gameplay.SetActive(!covered);
             if (covered)
             {
@@ -152,7 +153,7 @@ namespace FamilyPortrait.Childhood
             if (showAction && pickupAction != null)
             {
                 string nearby = canTake ? run.NearbyItemName : string.Empty;
-                pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? pickupCaption : nearby) : canFinish ? "ВЫЙТИ" : propAction;
+                pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? pickupCaption : nearby) : canFinish ? "ЗАВЕРШИТЬ ЗАБЕГ" : propAction;
                 pickupAction.resizeTextForBestFit = true;
                 pickupAction.resizeTextMinSize = 10;
                 pickupAction.resizeTextMaxSize = pickupAction.fontSize;
@@ -386,8 +387,9 @@ namespace FamilyPortrait.Childhood
 
         private void DrawOverlay()
         {
-            view.overlay.alpha = run.Dead ? run.DeathFade : 1f;
-            bool showCard = (run.Paused || run.ShowDeath) &&
+            bool completed = run.Completed;
+            view.overlay.alpha = completed ? run.CompletionFade : run.Dead ? run.DeathFade : 1f;
+            bool showCard = (run.Paused || run.ShowDeath || run.ShowCompletion) &&
                 (view.settings == null || !view.settings.gameObject.activeSelf);
             view.overlayCard.SetActive(showCard);
             bool showItems = showCard && run.Paused && !run.Dead;
@@ -400,20 +402,37 @@ namespace FamilyPortrait.Childhood
             if (!showCard)
                 return;
 
-            view.overlayTitle.text = run.Dead ? "Адам погиб" : "Пауза";
-            view.photograph.transform.parent.gameObject.SetActive(run.Dead && photograph != null);
-            view.resume.gameObject.SetActive(!run.Dead);
+            view.overlayTitle.text = completed ? "CHILDHOOD I пройден" : run.Dead ? "Адам погиб" : "Пауза";
+            view.photograph.transform.parent.gameObject.SetActive((completed || run.Dead) && photograph != null);
+            view.resume.gameObject.SetActive(!completed && !run.Dead);
             if (view.openSettings != null)
-                view.openSettings.gameObject.SetActive(!run.Dead && preferences != null);
+                view.openSettings.gameObject.SetActive(!completed && !run.Dead && preferences != null);
             if (seedLabel != null)
             {
-                seedLabel.gameObject.SetActive(!run.Dead);
+                seedLabel.gameObject.SetActive(!completed && !run.Dead);
                 seedLabel.text = $"Сид: {run.Floor.Layout.Seed}";
                 if (run.Player.Coins > 0)
                     seedLabel.text += $" · Монеты: {run.Player.Coins}";
             }
-            view.retryLabel.text = "Начать заново";
-            EventSystem.current?.SetSelectedGameObject(run.Dead ? view.retry.gameObject : view.resume.gameObject);
+            if (completed)
+            {
+                if (completionLabel == null)
+                {
+                    completionLabel = Instantiate(seedLabel, view.overlayCard.transform, false);
+                    completionLabel.name = "Floor completion summary";
+                    completionLabel.transform.SetSiblingIndex(seedLabel.transform.GetSiblingIndex() + 1);
+                    completionLabel.supportRichText = false;
+                    completionLabel.GetComponent<LayoutElement>().preferredHeight = 59f;
+                }
+                completionLabel.text = run.CompletionSummary;
+                completionLabel.gameObject.SetActive(true);
+            }
+            else if (completionLabel != null)
+                completionLabel.gameObject.SetActive(false);
+
+            view.retryLabel.text = completed ? "Новый забег" : "Начать заново";
+            EventSystem.current?.SetSelectedGameObject(completed ? view.menu.gameObject :
+                run.Dead ? view.retry.gameObject : view.resume.gameObject);
         }
 
         private void AddFloorDisplay()

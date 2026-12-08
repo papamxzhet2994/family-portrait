@@ -582,5 +582,27 @@ namespace FamilyPortrait.Enemies
         }
 
         private static Vector3 Planar(Vector3 value) => new Vector3(value.x, 0f, value.z).normalized;
+#if UNITY_EDITOR
+        public bool PreviewCanSetChannel => target != null && !target.IsDead && health.DamageEnabled &&
+            (state is State.Ready or State.Recover or State.Warn or State.Attack);
+        public bool PreviewCanStartRaster => PreviewCanSetChannel && Channel == 3 &&
+            (state is State.Ready or State.Recover);
+
+        public bool PreviewSetChannel(int channel)
+        {
+            if (!PreviewCanSetChannel || channel <= Channel || channel > 3)
+                return false;
+            float fraction = channel == 2 ? .63f : .28f;
+            return health.ApplyDamage(health.Current - health.Max * fraction, Vector3.zero);
+        }
+
+        public bool PreviewRaster()
+        {
+            if (!PreviewCanStartRaster)
+                return false;
+            StartRaster();
+            return true;
+        }
+#endif
     }
 }

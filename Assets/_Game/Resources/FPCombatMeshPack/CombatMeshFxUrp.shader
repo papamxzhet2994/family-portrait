@@ -13,7 +13,7 @@ Shader "FamilyPortrait/Combat Mesh FX"
             Tags { "LightMode"="SRPDefaultUnlit" }
             Cull Back
             ZWrite Off
-            Blend SrcAlpha OneMinusSrcAlpha
+            Blend One OneMinusSrcAlpha
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -23,22 +23,37 @@ Shader "FamilyPortrait/Combat Mesh FX"
             CBUFFER_END
 
             struct Attributes { float3 pos : POSITION; float3 normal : NORMAL; half4 color : COLOR; };
-            struct Varyings { float4 pos : SV_POSITION; half shade : TEXCOORD0; };
+            struct Varyings
+            {
+                float4 pos : SV_POSITION;
+                float3 world : TEXCOORD0;
+                half3 normal : TEXCOORD1;
+                half value : TEXCOORD2;
+            };
 
             Varyings Vert(Attributes v)
             {
                 Varyings o;
-                o.pos = TransformObjectToHClip(v.pos);
-                half3 n = TransformObjectToWorldNormal(v.normal);
-                half l = saturate(dot(n, half3(.39h, .81h, -.43h)));
-                o.shade = max(.60h, v.color.r) * (.44h + .76h * l);
+                o.world = TransformObjectToWorld(v.pos);
+                o.pos = TransformWorldToHClip(o.world);
+                o.normal = TransformObjectToWorldNormal(v.normal);
+                o.value = max(.60h, v.color.r);
                 return o;
             }
 
             half4 Frag(Varyings f) : SV_Target
             {
-                half core = saturate((f.shade - .66h) * 1.72h);
-                return half4(lerp(_Ink.rgb * f.shade, _Ink.rgb * .63h + .52h, core), _Ink.a);
+                half3 n = normalize(f.normal);
+                half3 view = GetWorldSpaceNormalizeViewDir(f.world);
+                half rim = 1.0h - saturate(dot(n, view));
+                rim *= rim;
+                half top = saturate(dot(n, half3(.39h, .81h, -.43h)));
+                half stripe = frac(f.world.y * 13.0 + f.world.x * .52 + f.world.z * .37);
+                half stripeShade = lerp(.69h, 1.0h, smoothstep(.16h, .74h, stripe));
+                half3 body = _Ink.rgb * f.value * (.31h + .89h * top) * stripeShade;
+                half3 edge = lerp(_Ink.rgb, half3(1.0h, .93h, .86h), .57h) * rim * 1.12h;
+                half solid = saturate(_Ink.a * (.69h + .17h * top));
+                return half4(body * solid + edge * _Ink.a, solid);
             }
             ENDHLSL
         }

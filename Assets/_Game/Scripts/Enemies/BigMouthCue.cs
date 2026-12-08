@@ -108,13 +108,22 @@ namespace FamilyPortrait.Enemies
         private void WarnBite(float progress)
         {
             float opacity = Mathf.Lerp(.57f, .90f, progress);
+            if (AudioPreferences.ReducedFlashes)
+                opacity *= .68f;
             Vector3 left = ClampGround(new Vector3(-width, 0, range));
             Vector3 right = ClampGround(new Vector3(width, 0, range));
             Vector3 startLeft = Vector3.left * width;
             Vector3 startRight = Vector3.right * width;
+            Color chalk = Ink(Chalk, .93f * opacity);
+            Color shadow = Ink(new Color(.115f, .063f, .048f), .89f * opacity);
             inkMesh.Quad(startLeft, startRight, right, left, Ink(Ember, .16f), Ink(Ember, .052f));
-            inkMesh.Line(startLeft, left, .057f, Ink(Chalk, .75f * opacity), Brush.Ink);
-            inkMesh.Line(startRight, right, .057f, Ink(Chalk, .75f * opacity), Brush.Ink);
+            // Contrast on both the dark rug and the pale boards: fixed edges with a hard stop cap.
+            inkMesh.Line(startLeft, left, .145f, shadow);
+            inkMesh.Line(startRight, right, .145f, shadow);
+            inkMesh.Line(left, right, .145f, shadow);
+            inkMesh.Line(startLeft, left, .062f, chalk, Brush.Ink);
+            inkMesh.Line(startRight, right, .062f, chalk, Brush.Ink);
+            inkMesh.Line(left, right, .072f, chalk, Brush.Ink);
             for (int i = 1; i <= 5; i++)
             {
                 float depth = range * (i * .154f + .16f * progress);
@@ -123,6 +132,14 @@ namespace FamilyPortrait.Enemies
                 Vector3 b = ClampGround(new Vector3(width * .20f, .012f, depth - .16f));
                 inkMesh.Triangle(a, b, tooth, Ink(Ember, .12f), Ink(Chalk, .67f * opacity));
             }
+
+            // Match the interpolation of the actual visible corridor, even when a wall clips it.
+            Vector3 barLeft = Vector3.Lerp(startLeft, left, .14f + .77f * progress);
+            Vector3 barRight = Vector3.Lerp(startRight, right, .14f + .77f * progress);
+            Vector3 aBar = Vector3.Lerp(barLeft, barRight, .09f) + Vector3.up * .016f;
+            Vector3 bBar = Vector3.Lerp(barLeft, barRight, .91f) + Vector3.up * .016f;
+            inkMesh.Line(aBar, bBar, .12f, shadow);
+            inkMesh.Line(aBar, bBar, .058f, Ink(Ember, .91f * opacity), Brush.Ink);
         }
 
         private void WarnLanes(Color color, float progress, float offset)

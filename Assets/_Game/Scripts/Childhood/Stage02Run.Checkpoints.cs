@@ -62,7 +62,7 @@ namespace FamilyPortrait.Childhood
 
         private void SaveStableCheckpoint()
         {
-            if (checkpointStore == null || checkpointDisabled || Dead || floorExitAt > 0f ||
+            if (checkpointStore == null || checkpointDisabled || Dead || Completed ||
                 Floor?.CanCaptureCheckpoint != true)
                 return;
 

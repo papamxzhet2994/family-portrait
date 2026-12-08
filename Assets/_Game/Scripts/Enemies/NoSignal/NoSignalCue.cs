@@ -201,40 +201,57 @@ namespace FamilyPortrait.Enemies
             bool reduced = AudioPreferences.ReducedFlashes;
             float gain = reduced ? .71f : .91f;
             float t = Mathf.Clamp01(progress);
-            Color gap = new(.71f, 1f, .86f, gain);
-            Color gapWash = new(.28f, .82f, .62f, reduced ? .047f : .08f);
-            Quad(safe.min, new Vector2(safe.xMax, safe.yMin), safe.max,
-                new Vector2(safe.xMin, safe.yMax), gapWash);
-
-            // The open corridor is bracketed and marked with inward chevrons, not colour alone.
-            foreach (int side in RasterSides)
-            {
-                float x = side < 0 ? safe.xMin : safe.xMax;
-                float inward = -side * .34f;
-                Line(new Vector2(x, area.yMin), new Vector2(x, area.yMax), .047f, gap);
-                for (int i = 1; i < 7; i++)
-                {
-                    float z = Mathf.Lerp(area.yMin, area.yMax, i / 7f);
-                    Vector2 tip = new(x + inward, z);
-                    Line(new Vector2(x + inward * .37f, z - .19f), tip, .07f, gap);
-                    Line(tip, new Vector2(x + inward * .37f, z + .19f), .07f, gap);
-                }
-            }
+            DrawRasterCorridor(area, safe, gain, reduced);
 
             Color head = Color.Lerp(new Color(.37f, .83f, 1f, gain),
                 new Color(.93f, .64f, 1f, gain), pass / 2f);
             float start = reverse ? area.yMax - .11f : area.yMin + .11f;
             if (safe.xMin > area.xMin + .01f)
-                RasterSide(area, area.xMin, safe.xMin, start, t, active, reverse, head, reduced);
+                RasterSide(area, area.xMin, safe.xMin, start, t, active, reverse, head, reduced, true);
             if (safe.xMax < area.xMax - .01f)
-                RasterSide(area, safe.xMax, area.xMax, start, t, active, reverse, head, reduced);
+                RasterSide(area, safe.xMax, area.xMax, start, t, active, reverse, head, reduced, false);
             CommitGeometry();
         }
 
         private static readonly int[] RasterSides = { -1, 1 };
 
+        private void DrawRasterCorridor(Rect area, Rect safe, float gain, bool reduced)
+        {
+            Color chalk = new(.83f, .98f, .88f, gain);
+            Color backing = new(.053f, .091f, .084f, gain * .94f);
+            Color wash = new(.28f, .77f, .58f, reduced ? .06f : .092f);
+            Quad(safe.min, new Vector2(safe.xMax, safe.yMin), safe.max,
+                new Vector2(safe.xMin, safe.yMax), wash);
+
+            // These are fixed borders of the current safe rectangle, not timers or moving hazards.
+            float inset = Mathf.Min(.095f, safe.width * .08f);
+            float arrow = Mathf.Min(.37f, safe.width * .18f);
+            float halfTick = Mathf.Min(.15f, area.height * .027f);
+            int pairs = Mathf.Clamp(Mathf.FloorToInt(area.height / 1.5f), 3, 10);
+            foreach (int side in RasterSides)
+            {
+                float edge = side < 0 ? safe.xMin : safe.xMax;
+                float inner = edge - side * inset;
+                Vector2 from = new(inner, area.yMin + halfTick);
+                Vector2 to = new(inner, area.yMax - halfTick);
+                Line(from, to, inset * 1.64f, backing);
+                Line(from, to, inset * .71f, chalk);
+                for (int i = 1; i <= pairs; i++)
+                {
+                    float z = Mathf.Lerp(area.yMin, area.yMax, i / (pairs + 1f));
+                    Vector2 tip = new(inner - side * arrow, z);
+                    Vector2 a = new(inner, z - halfTick);
+                    Vector2 b = new(inner, z + halfTick);
+                    Line(a, tip, inset * 1.65f, backing);
+                    Line(tip, b, inset * 1.65f, backing);
+                    Line(a, tip, inset * .64f, chalk);
+                    Line(tip, b, inset * .64f, chalk);
+                }
+            }
+        }
+
         private void RasterSide(Rect area, float left, float right, float start, float t, bool active,
-            bool reverse, Color head, bool reduced)
+            bool reverse, Color head, bool reduced, bool gapOnRight)
         {
             float direction = reverse ? -1f : 1f;
             if (!active)
@@ -282,7 +299,12 @@ namespace FamilyPortrait.Enemies
                 float from = left + stride * (i + .045f) / cells;
                 float to = left + stride * (i + .955f) / cells;
                 float mid = (from + to) * .5f;
-                float h = (1.25f + .46f * Mathf.Sin(i * 2.4f + t * 9f)) * rise * (reduced ? .63f : 1f);
+                float fromGap = gapOnRight ? right - mid : mid - left;
+                // Keep the glass wall tall farther out, then fold it down on the safe side.
+                // This stops the bright top from visually crowding the rail in the angled camera.
+                float clearance = Mathf.SmoothStep(.38f, 1f, fromGap / 1.82f);
+                float h = (1.25f + .46f * Mathf.Sin(i * 2.4f + t * 9f)) * rise * clearance *
+                    (reduced ? .63f : 1f);
                 float z0 = Mathf.Lerp(edge, trail, .08f);
                 float z1 = Mathf.Lerp(edge, trail, .53f + .17f * Mathf.Sin(i * 1.7f + t * 5f));
                 float z2 = Mathf.Lerp(edge, trail, .94f);
@@ -302,7 +324,7 @@ namespace FamilyPortrait.Enemies
                     RasterEdge(r, behind, .035f, seam);
                 }
 
-                if (!reduced && cells > 1)
+                if (!reduced && cells > 1 && fromGap > 1.04f)
                 {
                     float lift = (.93f + .42f * Mathf.Sin(i * 2.13f - t * 7f)) * rise;
                     float x = Mathf.Lerp(from, to, .49f + .23f * Mathf.Sin(i * 1.32f + t * 8f));

@@ -159,6 +159,44 @@ namespace FamilyPortrait.Tests
             Assert.AreNotEqual(ordered, LayoutSignature.Compute("childhood-i", layout));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ConfirmedReplacementPreservesUnreadablePrimaryAndBackupByteForByte(bool futureVersion)
+        {
+            store.Save(Example(601));
+            store.Save(Example(602));
+            byte[] primary = futureVersion ? System.Text.Encoding.UTF8.GetBytes("{\"schemaVersion\":99}") :
+                new byte[] { 0xff, 0x03, 0x00, 0xe7 };
+            File.WriteAllBytes(store.PrimaryPath, primary);
+            byte[] backup = File.ReadAllBytes(store.BackupPath);
+            Assert.AreEqual(futureVersion ? RunSaveStatus.UnsupportedVersion : RunSaveStatus.RecoveredBackup,
+                store.Load().Status);
+
+            Assert.AreEqual(RunSaveStatus.Cleared, store.PrepareNewRun().Status);
+            Assert.AreEqual(RunSaveStatus.NotFound, store.Load().Status);
+            string recovery = Directory.GetDirectories(Path.Combine(directory, "RunRecovery"))[0];
+            CollectionAssert.AreEqual(primary, File.ReadAllBytes(Path.Combine(recovery, Path.GetFileName(store.PrimaryPath))));
+            CollectionAssert.AreEqual(backup, File.ReadAllBytes(Path.Combine(recovery, Path.GetFileName(store.BackupPath))));
+
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(Example(603)).Status);
+            Assert.AreEqual(603, store.Load().Snapshot.seed);
+        }
+
+        [Test]
+        public void BlockedRecoveryFolderLeavesBothLiveFilesUntouched()
+        {
+            store.Save(Example(610));
+            store.Save(Example(611));
+            File.WriteAllText(store.PrimaryPath, "{\"schema");
+            string backup = File.ReadAllText(store.BackupPath);
+            File.WriteAllText(Path.Combine(directory, "RunRecovery"), "blocks directory creation");
+            Assert.AreEqual(RunSaveStatus.StorageError, store.PrepareNewRun().Status);
+            Assert.AreEqual("{\"schema", File.ReadAllText(store.PrimaryPath));
+            Assert.AreEqual(backup, File.ReadAllText(store.BackupPath));
+            Assert.IsFalse(File.Exists(store.ClearedPath));
+            Assert.AreEqual(610, store.Load().Snapshot.seed);
+        }
+
         private static LayoutRoomIdentity[] Identity() => new[]
         {
             new LayoutRoomIdentity { roomId = "bedroom", templateId = "bedroom-a", roomKind = 1, exits = 2 },

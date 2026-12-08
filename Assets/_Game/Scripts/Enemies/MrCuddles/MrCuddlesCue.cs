@@ -82,7 +82,7 @@ namespace FamilyPortrait.Enemies
                     DrawLanding(b, radius, active, first, fraction, age, ink, fill);
                     break;
                 default:
-                    DrawStomp(a, radius, active, first, second, age, ink, fill);
+                    DrawStomp(a, radius, active, first, second, fraction, age, ink, fill);
                     break;
             }
             CommitGeometry();
@@ -107,13 +107,17 @@ namespace FamilyPortrait.Enemies
         }
 
         private void DrawStomp(Vector2 center, float radius, bool active, bool first, bool second,
-            float age, Color ink, Color fill)
+            float warningProgress, float age, Color ink, Color fill)
         {
             const float inner = CuddlesTiming.StompInnerRadius, outer = CuddlesTiming.StompOuterRadius;
+            Color seam = new(1f, .86f, .68f, ink.a * .84f);
             if (!first)
             {
                 Ring(center, 0f, radius, fill);
                 Ring(center, radius - .09f, radius, ink);
+                float progress = active ? Mathf.Lerp(.68f, 1f, age / CuddlesTiming.StompImpact) : .68f * warningProgress;
+                float position = Mathf.Lerp(radius - .18f, .23f, progress);
+                Ring(center, position - .065f, position, seam);
             }
             // Second impact is stitched while waiting for the first. Once the center hits,
             // keep only the actual next danger band, with its safe gap unpainted.
@@ -124,6 +128,10 @@ namespace FamilyPortrait.Enemies
                 {
                     Ring(center, inner, inner + .065f, ink);
                     Ring(center, outer - .083f, outer, ink);
+                    float waiting = Mathf.InverseLerp(CuddlesTiming.StompImpact, CuddlesTiming.StompOuterImpact, age);
+                    // The stitching brightens progressively around the outer band. It never
+                    // touches the safe center and isn't a third ring that can deal damage.
+                    StitchedEdge(center, (inner + outer) * .5f, seam, 1 + Mathf.FloorToInt(waiting * 23f));
                 }
                 else
                 {
@@ -140,10 +148,10 @@ namespace FamilyPortrait.Enemies
             }
         }
 
-        private void StitchedEdge(Vector2 center, float radius, Color ink)
+        private void StitchedEdge(Vector2 center, float radius, Color ink, int visible = 24)
         {
             const int count = 24;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < Mathf.Min(count, visible); i++)
             {
                 Vector2 a = Radial(i * 2f * Mathf.PI / count);
                 Vector2 b = Radial((i + .58f) * 2f * Mathf.PI / count);

@@ -77,26 +77,21 @@ namespace FamilyPortrait.Combat
                 Size = Mathf.Max(.12f, size),
                 Duration = kind switch
                 {
-                    EnemyAttackFx.BossSlam or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.CuddlesOuterStomp or EnemyAttackFx.SignalStatic => .65f,
-                    EnemyAttackFx.CuddlesLanding or EnemyAttackFx.SignalSwitch => .68f,
-                    EnemyAttackFx.SignalCable => .38f,
-                    EnemyAttackFx.BossPhase => .72f,
-                    EnemyAttackFx.ToyLanding => .62f,
-                    EnemyAttackFx.TantrumFrenzy => .57f,
-                    EnemyAttackFx.BossBite => .34f,
+                    EnemyAttackFx.BossSlam or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.CuddlesOuterStomp => .94f,
+                    EnemyAttackFx.CuddlesLanding or EnemyAttackFx.ToyLanding => .86f,
+                    EnemyAttackFx.SignalStatic or EnemyAttackFx.SignalSwitch or EnemyAttackFx.BossPhase => .81f,
+                    EnemyAttackFx.SignalCable => .57f,
+                    EnemyAttackFx.TantrumFrenzy => .72f,
                     EnemyAttackFx.ResonanceLink => .21f,
                     EnemyAttackFx.SpeakerBurst => .25f,
-                    EnemyAttackFx.BossLaugh or EnemyAttackFx.MockeryVolley => .37f,
-                    _ => .37f
+                    _ => .49f
                 },
                 Variation = (++serial % 47) * .513f,
                 Reduced = AudioPreferences.ReducedFlashes
             };
-            if (kind == EnemyAttackFx.SignalCable)
+            if (kind == EnemyAttackFx.SignalCable && !bursts[slot].Reduced)
             {
-                bool reduced = bursts[slot].Reduced;
-                var generator = new LightningGenerator(reduced ? 12 : 23, 3.8f,
-                    reduced ? .09f : .22f, 1, serial);
+                var generator = new LightningGenerator(23, 3.8f, .22f, 1, serial);
                 bursts[slot].Bolt = generator.Generate(Vector3.zero, Vector3.forward);
             }
             occupied = true;
@@ -150,16 +145,37 @@ namespace FamilyPortrait.Combat
         private void Render(Matrix4x4 frame, in Burst burst, int index)
         {
             float t = burst.Age / burst.Duration;
-            float alpha = (1f - t) * (burst.Reduced ? .53f : 1f);
+            bool playerEffect = burst.Kind is EnemyAttackFx.ResonanceLink or EnemyAttackFx.SpeakerBurst;
+            float alpha = (playerEffect ? 1f - t : 1f - Mathf.SmoothStep(0f, 1f, (t - .12f) / .86f)) *
+                (burst.Reduced ? .58f : 1f);
             float size = burst.Size;
             float variation = burst.Variation;
+            // Layer this impact once. The older ring/FBX is a second silhouette and reads as
+            // a colored effect over the floor, hiding the short contact and late dust.
+            if (burst.Kind is EnemyAttackFx.BossSlam or EnemyAttackFx.ToyLanding or EnemyAttackFx.CuddlesLanding
+                or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.TantrumFrenzy)
+            {
+                meshPack?.Hide(index); // Slots can have held another attack.
+                ImpactCrown(frame, t, size, alpha, variation, burst.Reduced);
+                return;
+            }
+            if (burst.Kind == EnemyAttackFx.SignalCable)
+            {
+                meshPack?.Hide(index);
+                CableCrown(frame, t, size, alpha, variation, burst.Reduced);
+                if (burst.Bolt != null && !burst.Reduced)
+                    DrawImportedBolt(frame, burst.Bolt, t, size, alpha, variation);
+                return;
+            }
             bool usesImportedMesh = meshPack != null && meshPack.Render(index, burst.Kind, burst.Position,
                 burst.Rotation, size, t, alpha, variation, burst.Reduced);
-            PackLayer(frame, burst.Kind, t, size, alpha * (usesImportedMesh ? .66f : 1f), variation, burst.Reduced);
-            if (burst.Bolt != null)
-                DrawImportedBolt(frame, burst.Bolt, t, size, alpha);
-            else if (!usesImportedMesh)
+            bool sculpted = DrawAttackSilhouette(frame, burst.Kind, t, size, alpha, variation, burst.Reduced);
+            PackLayer(frame, burst.Kind, t, size, alpha * (sculpted ? .27f : usesImportedMesh ? .43f : 1f),
+                variation, burst.Reduced);
+            if (!usesImportedMesh && !sculpted)
                 RenderVolume(frame, burst.Kind, t, size, alpha, variation, burst.Reduced);
+            if (sculpted)
+                alpha *= .38f; // The old brush marks are texture, not the attack silhouette.
             switch (burst.Kind)
             {
                 case EnemyAttackFx.SignalStatic:
@@ -169,19 +185,11 @@ namespace FamilyPortrait.Combat
                 case EnemyAttackFx.SignalBroadcast:
                     Muzzle(frame, t, size, alpha, variation, new Color(.56f, .83f, 1f), Jade, 2);
                     break;
-                case EnemyAttackFx.SignalCable:
-                    break; // Atlas strips follow the exact world-space cable segment.
                 case EnemyAttackFx.CuddlesOuterStomp:
                     ScuffedRing(frame, size * Mathf.Lerp(.90f, 1f, t), .112f, variation, Ink(Copper, .71f * alpha));
                     break;
                 case EnemyAttackFx.CuddlesHug:
                     Swipe(frame, t, size, alpha, Ceramic, 2);
-                    break;
-                case EnemyAttackFx.CuddlesLanding:
-                    FloorImpact(frame, t, size, alpha, variation, Ceramic, Ash, 13, burst.Reduced);
-                    break;
-                case EnemyAttackFx.CuddlesStomp:
-                    FloorImpact(frame, t, size, alpha, variation, Ceramic, Copper, 16, burst.Reduced);
                     break;
                 case EnemyAttackFx.SpeakerBurst:
                     SpeakerRing(frame, t, size, alpha, variation);
@@ -189,17 +197,8 @@ namespace FamilyPortrait.Combat
                 case EnemyAttackFx.ResonanceLink:
                     ResonanceTrace(frame, t, size, alpha);
                     break;
-                case EnemyAttackFx.ToyLanding:
-                    FloorImpact(frame, t, size, alpha, variation, Ceramic, Rose, 11, burst.Reduced);
-                    break;
-                case EnemyAttackFx.BossSlam:
-                    FloorImpact(frame, t, size, alpha, variation, Ivory, Copper, 18, burst.Reduced);
-                    break;
                 case EnemyAttackFx.BossPhase:
                     FloorImpact(frame, t, size, alpha, variation, Ash, BloodOrange, 14, burst.Reduced);
-                    break;
-                case EnemyAttackFx.TantrumFrenzy:
-                    FloorImpact(frame, t, size, alpha, variation, Ceramic, BloodOrange, 9, burst.Reduced);
                     break;
                 case EnemyAttackFx.WatcherShot:
                     Muzzle(frame, t, size, alpha, variation, Jade, new Color(.26f, .55f, .50f), 1);
@@ -231,31 +230,39 @@ namespace FamilyPortrait.Combat
             }
         }
 
-        private void DrawImportedBolt(Matrix4x4 frame, LightningStrike bolt, float t, float length, float fade)
+        private void DrawImportedBolt(Matrix4x4 frame, LightningStrike bolt, float t, float length,
+            float fade, float seed)
         {
+            float strength = fade * (1f - Mathf.SmoothStep(0f, 1f, t / .62f));
+            if (strength < .018f)
+                return;
             foreach (LightningBranch branch in bolt.Branches)
             {
-                Color hue = branch.Depth == 0 ? new Color(.57f, .86f, 1f) : Copper;
-                float width = (.072f - .05f * t) * branch.Width;
+                if (branch.Depth == 0 || branch.Points.Count < 2)
+                    continue; // One trunk. Only the imported fork topology is layered onto it.
+                Vector3 anchor = branch.Points[0];
+                float width = (.091f - .057f * t) * branch.Width;
+                Vector3 a = ForkPoint(anchor, anchor, length, t, seed);
                 for (int i = 1; i < branch.Points.Count; i++)
                 {
-                    Vector3 a = BoltPoint(branch.Points[i - 1], length, t);
-                    Vector3 b = BoltPoint(branch.Points[i], length, t);
-                    Ribbon(frame, a, b, width * 2.45f, width * 2f, Ink(hue, .45f * fade),
-                        Ink(hue, .43f * fade), Vector3.up);
-                    Ribbon(frame, a + Vector3.up * .016f, b + Vector3.up * .016f, width * .71f, width * .62f,
-                        Ink(new Color(.83f, .97f, 1f), .99f * fade), Ink(hue, .88f * fade), Vector3.right);
+                    Vector3 b = ForkPoint(branch.Points[i], anchor, length, t, seed);
+                    Ribbon(frame, a, b, width * 2.35f, width * 1.75f,
+                        Ink(CrtBlue, .69f * strength), Ink(CrtBlue, .48f * strength), Vector3.up);
+                    Ribbon(frame, a, b, width * .72f, width * .45f,
+                        Ink(CrtWhite, .91f * strength), Ink(CrtBlue, .59f * strength), Vector3.up, Brush.Flat);
+                    a = b;
                 }
             }
         }
 
-        private static Vector3 BoltPoint(Vector3 point, float length, float t)
+        private static Vector3 ForkPoint(Vector3 point, Vector3 anchor, float length, float t, float seed)
         {
             float u = Mathf.Clamp01(point.z);
-            float arch = Mathf.Sin(u * Mathf.PI);
-            return new Vector3(Mathf.Clamp(point.x * 2.25f, -.34f, .34f) * arch,
-                (.16f + .27f * (1f - t)) * arch + Mathf.Clamp(point.y * 1.65f, -.08f, .16f) * arch,
-                length * u);
+            Vector3 spine = CableSpine(u, length, t, seed, false);
+            float cross = Mathf.Clamp((point.x - anchor.x) * 1.78f, -.21f, .21f);
+            float lift = Mathf.Clamp((point.y - anchor.y) * 1.64f, -.20f, .38f);
+            float y = Mathf.Max(.02f, spine.y + lift);
+            return new Vector3(Mathf.Clamp(spine.x + cross, -.47f, .47f), y, spine.z);
         }
 
         private void PackLayer(Matrix4x4 frame, EnemyAttackFx kind, float t, float size, float fade,
@@ -276,18 +283,6 @@ namespace FamilyPortrait.Combat
                         Vector3 across = Vector3.Cross(Vector3.up, ray);
                         Stamp(frame, ray * radius + Vector3.up * (.09f + .27f * Mathf.Sin(Mathf.PI * t)),
                             across * .28f, ArchUp * .34f, Ink(Ceramic, .78f * fade), Brush.PackSpark);
-                    }
-                    return;
-                }
-                case EnemyAttackFx.SignalCable:
-                {
-                    int count = Mathf.Clamp(Mathf.CeilToInt(size / 1.15f), 1, 8);
-                    for (int i = 0; i < count; i++)
-                    {
-                        float center = size * (i + .5f) / count;
-                        Stamp(frame, Vector3.forward * center + Vector3.up * .03f,
-                            Vector3.forward * (size * .5f / count), Vector3.right * ((i & 1) == 0 ? .43f : -.43f),
-                            Ink(Copper, .91f * fade), Brush.PackTrace);
                     }
                     return;
                 }
@@ -497,9 +492,9 @@ namespace FamilyPortrait.Combat
         }
 
         private void Ribbon(Matrix4x4 frame, Vector3 start, Vector3 end, float first, float last,
-            Color near, Color far, Vector3 normal) =>
+            Color near, Color far, Vector3 normal, Brush brush = Brush.Ink) =>
             inkMesh.Ribbon(frame.MultiplyPoint3x4(start), frame.MultiplyPoint3x4(end), first, last,
-                near, far, frame.MultiplyVector(normal));
+                near, far, frame.MultiplyVector(normal), brush);
 
         private void Stamp(Matrix4x4 frame, Vector3 at, Vector3 across, Vector3 lift, Color ink, Brush brush) =>
             inkMesh.Stamp(frame.MultiplyPoint3x4(at), frame.MultiplyVector(across), frame.MultiplyVector(lift), ink, brush);

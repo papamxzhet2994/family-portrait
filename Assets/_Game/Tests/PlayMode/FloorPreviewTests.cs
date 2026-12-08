@@ -221,7 +221,37 @@ namespace FamilyPortrait.Tests
                 .GetField("exit", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .GetValue(encounter);
             Place(exit.transform.position);
+            var profile = Type.GetType("FamilyPortrait.Progression.ProfileProgress, Assembly-CSharp", true);
+            var statistics = profile.GetProperty("Statistics",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+            var finished = statistics.GetType().GetField("finished");
+            int before = (int)finished.GetValue(statistics);
+
             yield return Tap(GamepadButton.South);
+            yield return WaitFor(() => GameObject.Find("Floor completion summary") != null);
+            Assert.That(Prop<bool>(run, "Completed"), Is.True);
+            Assert.That(Prop<bool>(player, "CanControl"), Is.False);
+            var details = GameObject.Find("Floor completion summary").GetComponent<UnityEngine.UI.Text>();
+            Assert.That(details.text, Does.Contain("БОЛЬШОЙ РОТ"));
+            Assert.That(details.text, Does.Contain($"Сид: {layout.Seed}"));
+            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(before + 1));
+            Assert.That(details.transform.parent.name, Is.EqualTo("Overlay card"));
+
+            // The old automatic return fired after 1.65 seconds. The summary now waits for a decision.
+            yield return new WaitForSecondsRealtime(1.85f);
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(ScenePath));
+            Assert.That(details.gameObject.activeInHierarchy, Is.True);
+            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(before + 1));
+
+            var hud = Find("FamilyPortrait.Childhood.Stage02HudView");
+            var menu = (UnityEngine.UI.Button)hud.GetType()
+                .GetField("menu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .GetValue(hud);
+            var retry = (UnityEngine.UI.Button)hud.GetType()
+                .GetField("retry", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .GetValue(hud);
+            Assert.That(menu.gameObject.activeInHierarchy && retry.gameObject.activeInHierarchy, Is.True);
+            menu.onClick.Invoke();
             yield return WaitFor(() => SceneManager.GetActiveScene().name == "MainMenu");
         }
 
