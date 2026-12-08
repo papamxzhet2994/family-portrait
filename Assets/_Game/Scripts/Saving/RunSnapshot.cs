@@ -30,12 +30,17 @@ namespace FamilyPortrait.Saving
     public sealed class RunSnapshot
     {
         public const int CurrentSchema = 1;
+        public const string ChildhoodFirstFloor = "childhood-i";
+        public const string ChildhoodSecondFloor = "childhood-ii";
         public int schemaVersion = CurrentSchema;
         public string floorId;
         public string challengeId;
         public int challengeRevision;
         public float challengeBossDefeatedAt;
-        public int seed;
+        public int seed; // Current floor's generation seed.
+        public int campaignSeed; // Root seed on floor II; old floor-I saves have no separate seed.
+        public bool advanceToSecondFloor; // Durable exit accepted, but floor II has not committed yet.
+        public int handoffCombatClears; // Floor-I clears contributing to permanent item bonuses on II.
         public RunDifficulty difficulty;
         public int difficultyRevision;
         public bool hardRewardUnlock;
@@ -53,6 +58,9 @@ namespace FamilyPortrait.Saving
         public RunReport history;
         public float elapsedSeconds;
         public bool tookDamage;
+
+        public bool IsSecondFloor => string.Equals(floorId, ChildhoodSecondFloor, StringComparison.Ordinal);
+        public int RootSeed => IsSecondFloor ? campaignSeed : seed;
     }
 
     [Serializable]
@@ -223,10 +231,13 @@ namespace FamilyPortrait.Saving
             if (!string.IsNullOrEmpty(run.challengeId) && run.difficulty != RunDifficulty.Normal)
                 return false;
 
+            if (!ValidCampaignEnvelope(run))
+                return false;
+
             if (run.challengeId == DailyRunRules.ChallengeId &&
                 (run.history?.dailyRecipe == null || run.history.dailyRecipe.revision != run.challengeRevision))
                 return false;
-            if (run.history != null && (!run.history.IsValidCheckpoint() || run.history.seed != run.seed ||
+            if (run.history != null && (!run.history.IsValidCheckpoint() || run.history.seed != run.RootSeed ||
                 run.history.difficulty != run.difficulty || run.history.difficultyRevision != run.difficultyRevision ||
                 run.history.hardRewardUnlock != run.hardRewardUnlock ||
                 !StringComparer.Ordinal.Equals(run.history.challengeId ?? "", run.challengeId ?? "") ||
@@ -257,6 +268,25 @@ namespace FamilyPortrait.Saving
                     hasCurrent = room.status != SavedRoomStatus.Unvisited;
             }
             return hasCurrent;
+        }
+
+        private static bool ValidCampaignEnvelope(RunSnapshot run)
+        {
+            if (run.handoffCombatClears < 0 || !run.advanceToSecondFloor && run.handoffCombatClears != 0)
+                return false;
+            if (run.IsSecondFloor)
+                return !run.advanceToSecondFloor && string.IsNullOrEmpty(run.challengeId) &&
+                    run.history?.floorIndex == 1;
+
+            if ((run.campaignSeed != 0 && run.campaignSeed != run.seed) ||
+                (run.history != null && run.history.floorIndex != 0))
+                return false;
+
+            // All existing boss exits are available on defeat regardless of reward pickup.
+            return !run.advanceToSecondFloor ||
+                string.Equals(run.floorId, RunSnapshot.ChildhoodFirstFloor, StringComparison.Ordinal) &&
+                string.IsNullOrEmpty(run.challengeId) && run.boss.status == SavedBossStatus.Defeated &&
+                run.history?.bossDefeated == true && run.handoffCombatClears <= run.history.cleared;
         }
 
         private static bool ValidModifierEnvelope(RunSnapshot run)

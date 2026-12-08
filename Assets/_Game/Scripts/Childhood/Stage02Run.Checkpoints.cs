@@ -54,7 +54,8 @@ namespace FamilyPortrait.Childhood
                 Difficulty = Challenge != null ? RunDifficulty.Normal : (requestedCheckpoint?.difficulty ?? launchMode);
                 HardRewardsEnabled = Difficulty == RunDifficulty.Hard &&
                     (requestedCheckpoint?.hardRewardUnlock ?? ProfileProgress.HardRewardsUnlocked);
-                if (requestedCheckpoint != null)
+                SelectCampaignFloor();
+                if (requestedCheckpoint != null && floorHandoff == null)
                     floor?.PrepareCheckpoint(requestedCheckpoint);
             }
             if (!RunSaveStore.RuntimeEnabled || !inChildhood)
@@ -74,8 +75,13 @@ namespace FamilyPortrait.Childhood
 
         private Stage02Room RestoreRunCheckpoint()
         {
+            if (floorHandoff != null)
+            {
+                requestedCheckpoint = null;
+                return RestoreCampaignHandoff(floorHandoff);
+            }
             if (requestedCheckpoint == null)
-                return rooms[0];
+                return Floor?.CurrentRoomComponent ?? rooms[0];
 
             RunSnapshot requested = requestedCheckpoint;
             requestedCheckpoint = null;
@@ -86,6 +92,8 @@ namespace FamilyPortrait.Childhood
                 tookDamage = requested.tookDamage;
                 lastStableCheckpoint = requested;
                 RestoreRunJournal(requested.history);
+                if (requested.IsSecondFloor)
+                    ProfileProgress.ReachedChildhoodSecondFloor();
                 if (Challenge != null)
                 {
                     challengeBossTime = requested.boss.status == SavedBossStatus.Defeated
@@ -97,7 +105,9 @@ namespace FamilyPortrait.Childhood
             checkpointDisabled = true;
             hud.Announce("ЗАБЕГ НЕ ВОССТАНОВЛЕН",
                 "Сохранение не подходит этой сборке. Открыта спальня; старый файл не изменён.", 5f);
-            return rooms[0];
+            if (requested.IsSecondFloor)
+                return null;
+            return Floor?.CurrentRoomComponent ?? rooms[0];
         }
 
         internal void MarkCheckpointDirty() => checkpointDirty = true;
@@ -146,6 +156,7 @@ namespace FamilyPortrait.Childhood
             if (result.Status == RunSaveStatus.Saved)
             {
                 lastStableCheckpoint = snapshot;
+                AwardCampaignArrival(snapshot);
                 if (RankedDaily)
                     ProfileProgress.MarkDailyCheckpoint(DailyRecipe.day, dailyTicket.AttemptId);
             }

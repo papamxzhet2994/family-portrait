@@ -14,7 +14,7 @@ namespace FamilyPortrait.Floors
 {
     public sealed partial class FloorSession
     {
-        private const string CheckpointFloorId = "childhood-i";
+        private string CheckpointFloorId => IsSecondFloor ? ChildhoodCampaign.SecondFloorId : ChildhoodCampaign.FirstFloorId;
         private const string RewardPrimary = "primary", RewardBonus = "bonus", RewardBoss = "boss";
         private const string MirrorAction = "mirror", QuietAction = "quiet-prop", TelevisionActionPrefix = "tv.";
         private const string TelephoneAction = "telephone", WardrobeAction = "wardrobe-stash";
@@ -29,11 +29,11 @@ namespace FamilyPortrait.Floors
 
         private string[] checkpointBossPool = Array.Empty<string>();
 
-        private FloorLayout GenerateCheckedLayout(FloorConfiguration source, int seed)
+        private FloorLayout GenerateCheckedLayout(FloorConfiguration source, int seed, string[] carriedBossPool = null)
         {
-            string[] oldPool = pendingCheckpoint?.boss?.eligibleTemplateIds;
+            string[] oldPool = pendingCheckpoint?.boss?.eligibleTemplateIds ?? carriedBossPool;
             string templateId = pendingCheckpoint?.boss?.templateId;
-            if (oldPool != null && oldPool.Length > 0 && !string.IsNullOrEmpty(templateId))
+            if (oldPool != null && oldPool.Length > 0 && (carriedBossPool != null || !string.IsNullOrEmpty(templateId)))
             {
                 try
                 {
@@ -75,6 +75,7 @@ namespace FamilyPortrait.Floors
             {
                 floorId = CheckpointFloorId,
                 seed = Layout.Seed,
+                campaignSeed = IsSecondFloor ? OriginalSeed : 0,
                 roomFormatVersion = roomFormatVersion,
                 routeVersion = routeVersion,
                 modifierStateVersion = ModifierStateVersion,
@@ -234,7 +235,7 @@ namespace FamilyPortrait.Floors
                     current.Root.transform).position;
                 anchor.y = 0f;
                 Vector3 position = anchor + (current.SpawnSpace?.PlayerEntry(entryIndex) ??
-                    destination.Template.EntryPoints[entryIndex]);
+                    EntryPointsFor(destination)[entryIndex]);
                 Vector2Int face = FloorGrid.Offset(FloorGrid.Opposite(FloorGrid.Direction(entryIndex)));
                 motor.PlaceInRoom(position, Quaternion.LookRotation(new Vector3(face.x, 0, face.y)));
             }

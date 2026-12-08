@@ -29,18 +29,37 @@ namespace FamilyPortrait.UI
             return usable ? continueRun : firstHomeControl;
         }
 
-        private static bool CanContinue(RunSaveResult result) =>
-            result.Status == RunSaveStatus.Loaded || result.Status == RunSaveStatus.RecoveredBackup;
-
-        private static string CheckpointLabel(RunSaveResult result) => result.Status switch
+        private static bool CanContinue(RunSaveResult result)
         {
-            RunSaveStatus.Loaded => "Продолжить · " + DifficultyMenuView.Name(result.Snapshot.difficulty),
-            RunSaveStatus.RecoveredBackup => "Из копии · " + DifficultyMenuView.Name(result.Snapshot.difficulty),
-            RunSaveStatus.UnsupportedVersion or RunSaveStatus.LayoutMismatch => "Сейв несовместим",
-            RunSaveStatus.StorageError => "Нет доступа к сейву",
-            RunSaveStatus.InvalidSnapshot => "Сейв повреждён",
-            _ => "Нет сохранения"
-        };
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            if (IsSecondFloorSlot(result.Snapshot))
+                return false;
+#endif
+            return result.Status == RunSaveStatus.Loaded || result.Status == RunSaveStatus.RecoveredBackup;
+        }
+
+        private static bool IsSecondFloorSlot(RunSnapshot snapshot) =>
+            snapshot != null && (snapshot.floorId == RunSnapshot.ChildhoodSecondFloor || snapshot.advanceToSecondFloor);
+
+        private static string CheckpointMode(RunSnapshot snapshot) =>
+            DifficultyMenuView.Name(snapshot.difficulty) + (IsSecondFloorSlot(snapshot) ? " · CHILDHOOD II" : "");
+
+        private static string CheckpointLabel(RunSaveResult result)
+        {
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            if (IsSecondFloorSlot(result.Snapshot))
+                return "Сейв полной версии";
+#endif
+            return result.Status switch
+            {
+                RunSaveStatus.Loaded => "Продолжить · " + CheckpointMode(result.Snapshot),
+                RunSaveStatus.RecoveredBackup => "Из копии · " + CheckpointMode(result.Snapshot),
+                RunSaveStatus.UnsupportedVersion or RunSaveStatus.LayoutMismatch => "Сейв несовместим",
+                RunSaveStatus.StorageError => "Нет доступа к сейву",
+                RunSaveStatus.InvalidSnapshot => "Сейв повреждён",
+                _ => "Нет сохранения"
+            };
+        }
 
         private void ContinueCheckpoint()
         {

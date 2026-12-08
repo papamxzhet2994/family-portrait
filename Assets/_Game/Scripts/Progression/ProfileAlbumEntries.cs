@@ -87,9 +87,9 @@ namespace FamilyPortrait.Progression
             return new[]
             {
                 new Entry("runs_started", "Начато забегов", totals.started.ToString()),
-                new Entry("runs_finished", "Этаж завершён", totals.finished.ToString()),
+                new Entry("runs_finished", "Завершено забегов", totals.finished.ToString()),
                 new Entry("run_deaths", "Смерти Адама", totals.deaths.ToString()),
-                new Entry("time", "Время в CHILDHOOD I", FormatDuration(totals.activeSeconds)),
+                new Entry("time", "Время в игре", FormatDuration(totals.activeSeconds)),
                 new Entry("personal_best", "Лучшее прохождение", FormatDuration(totals.bestFloorSeconds, "Пока нет")),
                 new Entry("enemies", "Побеждено противников", totals.enemies.ToString()),
                 new Entry("bosses", "Побеждено боссов", totals.bosses.ToString()),
@@ -170,6 +170,10 @@ namespace FamilyPortrait.Progression
             new("no_signal", "Эфир закончен", "Победи Нет сигнала."),
             new("mr_cuddles", "Швы разошлись", "Победи Мистера Обнимашку."),
             new("childhood_done", "За порогом", "Пройди CHILDHOOD I и выйди через люк."),
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            new(ProgressBook.ChildhoodSecondReached, "Этажом ниже", "Спустись на CHILDHOOD II в обычном забеге."),
+            new(ProgressBook.ChildhoodSecondCompleted, "До самого низа", "Пройди CHILDHOOD II в обычном забеге."),
+#endif
             new("trinkets", "Полные карманы", "Найди три разных предмета."),
             new("collection", "Коллекционер", "Найди шесть разных предметов."),
             new("two_echoes", "Два эха", "Найди «Обратную связь» и «Эхо»."),

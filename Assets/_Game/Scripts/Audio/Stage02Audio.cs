@@ -4,7 +4,7 @@ using UnityEngine.Audio;
 
 namespace FamilyPortrait.Audio
 {
-    /// <summary>Mixer-routed cues and synchronized music beds for the first Childhood slice.</summary>
+    /// <summary>Mixer-routed cues and synchronized music beds for the Childhood floors.</summary>
     [DisallowMultipleComponent]
     public sealed class Stage02Audio : MonoBehaviour
     {
@@ -67,6 +67,9 @@ namespace FamilyPortrait.Audio
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
         private bool started, fighting, paused, fadingOut, personalScore;
+        private bool childhoodSecondFloor, switchingFloorScore;
+        private AudioClip coldApartment, secondFloorPressure;
+        private const string SecondFloorScoreRoot = "ChildhoodIIScore/";
         private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
         private AudioClip originalBossScore, requestedBossScore;
         private float introDuck;
@@ -139,6 +142,7 @@ namespace FamilyPortrait.Audio
                 ui.Stop();
             System.Array.Clear(ends, 0, ends.Length);
             started = false;
+            switchingFloorScore = false;
             paused = false;
             fighting = false;
             fadingOut = false;
@@ -157,8 +161,6 @@ namespace FamilyPortrait.Audio
                 return;
             started = true;
             firstBeat = AudioSettings.dspTime + Mathf.Max(.12f, musicDelay);
-            AudioClip calmMix = PersonalScore.Load(PersonalScore.Calm);
-            AudioClip combatMix = PersonalScore.Load(PersonalScore.Combat);
             originalBossScore = PersonalScore.Load(PersonalScore.Boss);
             if (originalBossScore == null)
                 originalBossScore = bossMusic;
@@ -166,6 +168,36 @@ namespace FamilyPortrait.Audio
             boss.clip = null;
             boss.loop = true;
             boss.volume = 0f;
+            ScheduleFloorBeds();
+            Schedule(air, bedroomAir, firstBeat);
+        }
+
+        /// <summary>Call before Begin on resume, or while the current floor fades out.</summary>
+        public void SetChildhoodSecondFloor(bool value)
+        {
+            if (childhoodSecondFloor == value)
+                return;
+            childhoodSecondFloor = value;
+            switchingFloorScore = started;
+        }
+
+        private void ScheduleFloorBeds()
+        {
+            if (childhoodSecondFloor)
+            {
+                coldApartment ??= Resources.Load<AudioClip>(SecondFloorScoreRoot + "ColdApartment");
+                secondFloorPressure ??= Resources.Load<AudioClip>(SecondFloorScoreRoot + "Pressure");
+                if (coldApartment != null && secondFloorPressure != null)
+                {
+                    personalScore = false;
+                    Schedule(bed, coldApartment, firstBeat);
+                    Schedule(strings, secondFloorPressure, firstBeat);
+                    return;
+                }
+            }
+
+            AudioClip calmMix = PersonalScore.Load(PersonalScore.Calm);
+            AudioClip combatMix = PersonalScore.Load(PersonalScore.Combat);
             personalScore = calmMix != null && combatMix != null;
             Schedule(bed, personalScore ? calmMix : safeMusic, firstBeat);
             // The two imported mixes may be unrelated in tempo. Keep their playheads
@@ -173,7 +205,27 @@ namespace FamilyPortrait.Audio
             Schedule(strings, personalScore ? combatMix : combatStrings, firstBeat);
             if (!personalScore)
                 Schedule(machinery, combatMachinery, firstBeat);
-            Schedule(air, bedroomAir, firstBeat);
+        }
+
+        private void SwitchFloorBeds(double now)
+        {
+            // Stop only after the floor fade has reached silence. Keep the existing
+            // ambience moving underneath the change and reuse all music sources.
+            foreach (AudioSource source in new[] { bed, strings, machinery, boss })
+            {
+                source.Stop();
+                source.clip = null;
+                source.volume = 0f;
+            }
+            firstBeat = now + .12d;
+            bossStartAt = -1d;
+            bossPhase = 0;
+            victorySilence = bossIntro = false;
+            requestedBossScore = originalBossScore;
+            fightMix = startMix = bossMix = bossIntensity = silenceMix = introDuck = 0f;
+            exitMix = 1f;
+            fadingOut = switchingFloorScore = false;
+            ScheduleFloorBeds();
         }
 
         public void SetCombat(bool active) => fighting = active;
@@ -457,6 +509,15 @@ namespace FamilyPortrait.Audio
             double now = AudioSettings.dspTime;
             if (now < firstBeat)
                 return;
+            if (switchingFloorScore)
+            {
+                startMix = Mathf.MoveTowards(startMix, 0f, dt / .34f);
+                if (startMix <= 0f || exitMix <= 0f)
+                {
+                    SwitchFloorBeds(now);
+                    return;
+                }
+            }
             bool dedicatedTheme = bossPhase > 0 && requestedBossScore != null;
             if (fadingOut)
             {
@@ -486,7 +547,8 @@ namespace FamilyPortrait.Audio
                 bossIntensity = Mathf.MoveTowards(bossIntensity, Mathf.Max(0, bossPhase - 1), dt * 1.65f);
                 silenceMix = Mathf.MoveTowards(silenceMix, victorySilence ? 1f : 0f,
                     dt * (victorySilence ? 3f : 1.1f));
-                startMix = Mathf.MoveTowards(startMix, 1f, 1.2f * dt);
+                if (!switchingFloorScore)
+                    startMix = Mathf.MoveTowards(startMix, 1f, 1.2f * dt);
 
                 bool combatRequested = !bossIntro && !victorySilence && !dedicatedTheme && (fighting || bossPhase > 0);
                 float fade = personalScore ? (combatRequested ? .62f : .91f) :

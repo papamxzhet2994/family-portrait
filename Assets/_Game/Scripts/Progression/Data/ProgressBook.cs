@@ -10,6 +10,8 @@ namespace FamilyPortrait.Progression
         public const int FormatVersion = 1;
         public const string DangerousRouteFact = "dangerous_route_cleared";
         public const string RouteTrialFact = "route_trial_won";
+        public const string ChildhoodSecondReached = "childhood_ii_reached";
+        public const string ChildhoodSecondCompleted = "childhood_ii_completed";
         public const string RouteEpilogueSecretId = "route_epilogue";
         public const string HardTrophyCategory = "hard_trophy";
         public const string HardClearTrophyId = "hard-clear-badge";
@@ -96,6 +98,8 @@ namespace FamilyPortrait.Progression
                 "no_signal" => Has("defeated", "no_signal"),
                 "mr_cuddles" => Has("defeated", "mr_cuddles"),
                 "childhood_done" => Has("milestone", "floor_completed"),
+                ChildhoodSecondReached => Has("milestone", ChildhoodSecondReached) || Has("milestone", ChildhoodSecondCompleted),
+                ChildhoodSecondCompleted => Has("milestone", ChildhoodSecondCompleted),
                 "trinkets" => Count("item") >= 3,
                 "collection" => Count("item") >= 6,
                 "two_echoes" => Has("item", "feedback") && Has("item", "delay"),

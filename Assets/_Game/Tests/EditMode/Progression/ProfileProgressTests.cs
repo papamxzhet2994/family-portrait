@@ -6,6 +6,28 @@ namespace FamilyPortrait.Tests
     public sealed class ProfileProgressTests
     {
         [Test]
+        public void SecondFloorProgressIsOrderedAndPersistsWithoutDuplicateFacts()
+        {
+            var progress = new ProgressBook(new[] { "milestone:floor_completed" });
+            Assert.That(progress.Awarded("childhood_done"), Is.True);
+            Assert.That(progress.Awarded(ProgressBook.ChildhoodSecondReached), Is.False);
+            Assert.That(progress.Awarded(ProgressBook.ChildhoodSecondCompleted), Is.False);
+
+            Assert.That(progress.Record("milestone", ProgressBook.ChildhoodSecondReached), Is.True);
+            Assert.That(progress.Record("milestone", ProgressBook.ChildhoodSecondReached), Is.False);
+            Assert.That(progress.Awarded(ProgressBook.ChildhoodSecondReached), Is.True);
+            Assert.That(progress.Awarded(ProgressBook.ChildhoodSecondCompleted), Is.False);
+            Assert.That(progress.Record("milestone", ProgressBook.ChildhoodSecondCompleted), Is.True);
+            Assert.That(progress.Record("milestone", ProgressBook.ChildhoodSecondCompleted), Is.False);
+
+            var reopened = new ProgressBook(progress.Export());
+            Assert.That(reopened.Awarded(ProgressBook.ChildhoodSecondReached), Is.True);
+            Assert.That(reopened.Awarded(ProgressBook.ChildhoodSecondCompleted), Is.True);
+            var completedOnly = new ProgressBook(new[] { "milestone:" + ProgressBook.ChildhoodSecondCompleted });
+            Assert.That(completedOnly.Awarded(ProgressBook.ChildhoodSecondReached), Is.True);
+        }
+
+        [Test]
         public void RepeatedEventsAreIdempotentAndExportsAreStable()
         {
             var profile = new ProgressBook();

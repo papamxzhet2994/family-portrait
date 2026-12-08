@@ -205,7 +205,8 @@ namespace FamilyPortrait.Childhood
             {
                 string nearby = canTake ? run.NearbyItemName : string.Empty;
                 pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? "Подобрать" : nearby) : canFinish
-                    ? (run.Challenge != null ? "ЗАВЕРШИТЬ ЗАБЕГ" : "ЗАВЕРШИТЬ ДЕМО") : propAction;
+                    ? (run.AdvancesToSecondFloor ? "СПУСТИТЬСЯ НА CHILDHOOD II" :
+                        run.Challenge == null && run.IsDemoCampaign ? "ЗАВЕРШИТЬ ДЕМО" : "ЗАВЕРШИТЬ ЗАБЕГ") : propAction;
                 pickupAction.resizeTextForBestFit = true;
                 pickupAction.resizeTextMinSize = 10;
                 pickupAction.resizeTextMaxSize = pickupAction.fontSize;
@@ -514,7 +515,8 @@ namespace FamilyPortrait.Childhood
                 return;
 
             view.overlayTitle.text = completed ? (run.DailyRecipe != null ? "Забег дня пройден" :
-                run.Challenge != null ? "Испытание пройдено" : "Демоверсия пройдена") :
+                run.Challenge != null ? "Испытание пройдено" :
+                run.IsDemoCampaign ? "Демоверсия пройдена" : "Забег пройден") :
                 run.Dead ? run.ChallengeFailure ?? "Адам погиб" : "Пауза";
             Texture faces = photograph;
             if ((completed || run.Dead) && run.ResultReport != null)
@@ -533,7 +535,7 @@ namespace FamilyPortrait.Childhood
                 seedLabel.gameObject.SetActive(!completed && !run.Dead);
                 seedLabel.text = (run.DailyHeading != null ? run.DailyHeading + " · " :
                     run.Challenge == null ? DifficultyMenuView.Name(run.Difficulty) + " · " : "") +
-                    $"Сид: {run.Floor.Layout.Seed}";
+                    $"Сид: {run.CampaignSeed}";
                 if (run.Player.Coins > 0)
                     seedLabel.text += $" · Монеты: {run.Player.Coins}";
             }
@@ -562,15 +564,15 @@ namespace FamilyPortrait.Childhood
 
             view.retryLabel.text = run.DailyRecipe != null
                 ? "Повтор вне зачёта" : completed ? "Новый забег" : "Начать заново";
-            DrawDemoEnding(completed);
+            DrawEnding(completed);
             EventSystem.current?.SetSelectedGameObject(OverlayFirst().gameObject);
         }
 
-        private void DrawDemoEnding(bool completed)
+        private void DrawEnding(bool completed)
         {
             if (chapterLabel != null)
-                chapterLabel.text = completed ? "FAMILY PORTRAIT · CHILDHOOD I" : "CHILDHOOD I";
-            if (!completed)
+                chapterLabel.text = completed ? $"FAMILY PORTRAIT · {run.FloorTitle}" : run.FloorTitle;
+            if (!completed || !run.IsDemoCampaign || run.Challenge != null)
             {
                 if (endingNote != null)
                     endingNote.gameObject.SetActive(false);
@@ -684,7 +686,7 @@ namespace FamilyPortrait.Childhood
             map = new GameObject("Floor map", typeof(RectTransform), typeof(CanvasRenderer))
                 .AddComponent<FloorMapGraphic>();
             map.transform.SetParent(view.gameplay.transform, false);
-            map.Bind(run.Floor, view.roomName.font);
+            map.Bind(run.Floor, view.roomName.font, run.IsSecondFloor ? run.FloorTitle : null);
 
             seedLabel = new GameObject("Run seed", typeof(RectTransform), typeof(LayoutElement)).AddComponent<Text>();
             seedLabel.transform.SetParent(view.overlayCard.transform, false);
@@ -698,7 +700,7 @@ namespace FamilyPortrait.Childhood
             seedLabel.alignment = TextAnchor.MiddleCenter;
             seedLabel.raycastTarget = false;
             seedLabel.GetComponent<LayoutElement>().preferredHeight = 24f;
-            seedLabel.text = $"Сид: {run.Floor.Layout.Seed}";
+            seedLabel.text = $"Сид: {run.CampaignSeed}";
         }
 
         private void OpenSettings()

@@ -34,7 +34,11 @@ namespace FamilyPortrait.UI
             {
                 edition.gameObject.name = "Demo version";
                 edition.gameObject.SetActive(true);
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
                 edition.text = $"CHILDHOOD DEMO   ·   v{Application.version}";
+#else
+                edition.text = $"CHILDHOOD   ·   v{Application.version}";
+#endif
                 edition.font = body;
                 edition.fontStyle = FontStyle.Normal;
                 edition.fontSize = 17;

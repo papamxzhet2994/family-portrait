@@ -337,7 +337,9 @@ namespace FamilyPortrait.UI
             {
                 string cause = report.outcome == RunOutcome.Defeat ?
                     $"\nПричина поражения: {DeathCause(report.deathReason)}" : "";
-                body.text = $"Комнаты: {report.visited} посещено / {report.cleared} зачищено\n" +
+                string chapters = RunReportPresentation.ClearedChapters(report);
+                string completed = string.IsNullOrEmpty(chapters) ? "" : $"Этажи пройдены: {chapters}\n";
+                body.text = completed + $"Комнаты: {report.visited} посещено / {report.cleared} зачищено\n" +
                     $"Урон: {report.damageDealt:0.#} нанесено / {report.damageTaken:0.#} получено\n" +
                     $"Найдено секретов: {report.secretIds?.Length ?? 0}\n" +
                     $"Модификаторы: {Modifiers(report.modifiers)}{cause}";
@@ -362,7 +364,8 @@ namespace FamilyPortrait.UI
                 detailsLabel.text = detailPage + 1 < DetailPageCount(report) ? "Ещё предметы" : "К итогу";
             }
             footnote.text = error ?? (report.partialHistory ? "Запись начата после загрузки старого сохранения." :
-                replay.interactable ? "Повтор не влияет на рекорды." : "Повтор этого сида недоступен.");
+                replay.interactable ? (report.floorIndex == 1 ? "Можно повторить первый этаж. Вне рекордов."
+                    : "Повтор не влияет на рекорды.") : "Повтор этого сида недоступен.");
         }
 
         private void DrawPortrait(RunReport report, bool show)
@@ -406,10 +409,12 @@ namespace FamilyPortrait.UI
                 .Select(id => $"{Enemy(id)} {totals.BossVictories.FirstOrDefault(boss => boss.Id == id).Count}"));
             string items = string.Join(" · ", totals.ItemFrequency.OrderByDescending(row => row.Count)
                 .ThenBy(row => row.Id, StringComparer.Ordinal).Take(3).Select(row => $"{Item(row.Id)} ×{row.Count}"));
+            string campaign = totals.SecondFloorReached > 0
+                ? $"\nCHILDHOOD II: дошли {totals.SecondFloorReached} · прошли {totals.SecondFloorCompleted}" : "";
             return
                 $"Записано: {totals.Runs}    Побед: {totals.Wins}    Поражений: {totals.Defeats}\n" +
                 $"Прервано: {totals.Abandoned}    Доля побед: {totals.WinRate:P0}\n" +
-                $"Текущая серия: {totals.CurrentWinStreak}    Лучшая: {totals.LongestWinStreak}\n\n" +
+                $"Текущая серия: {totals.CurrentWinStreak}    Лучшая: {totals.LongestWinStreak}{campaign}\n\n" +
                 $"Общее время: {Duration(totals.TotalPlaySeconds)}\n" +
                 $"Самая быстрая победа: {Duration(totals.FastestVictorySeconds)}\n" +
                 $"Рекорд урона: {totals.MostDamageDealt:0.#} нанесено / {totals.MostDamageTaken:0.#} получено\n\n" +
@@ -434,7 +439,7 @@ namespace FamilyPortrait.UI
 
         private static string TypeOf(RunReport report) => report.HasDailyRecipe ? "Забег дня" :
             string.IsNullOrEmpty(report.challengeId)
-                ? DifficultyMenuView.Name(report.difficulty) + " · CHILDHOOD I"
+                ? DifficultyMenuView.Name(report.difficulty) + " · " + RunReportPresentation.Chapter(report)
                 : ChallengeCatalog.Find(report.challengeId)?.Title ?? "Испытание из другой версии";
 
         private static string Result(RunOutcome outcome) => outcome switch

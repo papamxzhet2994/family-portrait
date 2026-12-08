@@ -7,6 +7,17 @@ namespace FamilyPortrait.Childhood
 {
     internal static class RunReportPresentation
     {
+        internal static string Chapter(RunReport run) => run.floorIndex == 1 ? "CHILDHOOD II" : "CHILDHOOD I";
+
+        internal static string ClearedChapters(RunReport run)
+        {
+            string[] floors = run.completedFloorIds;
+            if (floors == null || !floors.Contains(RunSnapshot.ChildhoodFirstFloor, StringComparer.Ordinal))
+                return string.Empty;
+            return floors.Contains(RunSnapshot.ChildhoodSecondFloor, StringComparer.Ordinal)
+                ? "CHILDHOOD I и II" : "CHILDHOOD I";
+        }
+
         internal static string Summary(RunReport run, string trophy)
         {
             string headline = $"Сид {run.seed}   ·   {ProfileAlbumEntries.FormatDuration(run.seconds)}";
@@ -15,6 +26,8 @@ namespace FamilyPortrait.Childhood
                     (run.practice ? " · вне зачёта" : "");
             else if (run.practice)
                 headline = "Тренировка · " + headline;
+            if (run.floorIndex == 1)
+                headline = Chapter(run) + "   ·   " + headline;
             string ending = run.outcome == RunOutcome.Defeat
                 ? Death(run) : string.IsNullOrEmpty(run.bossId) ? null : Opponent(run.bossId);
             string damage = $"Урон {run.damageDealt:0.#} / {run.damageTaken:0.#} ОЗ   ·   Побеждено {run.kills}";

@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace FamilyPortrait.Core
 {
@@ -14,6 +15,7 @@ namespace FamilyPortrait.Core
 
         private Coroutine entry;
         private bool leaving;
+        private Text chapterStamp;
 
         public float ExitProgress => leaving ? curtain.alpha : 0f;
 
@@ -25,13 +27,19 @@ namespace FamilyPortrait.Core
 
         private void Start()
         {
-            if (!startRevealed)
+            if (!startRevealed && entry == null)
                 entry = StartCoroutine(Reveal());
         }
 
         public bool Load(string scenePath) => LoadPrepared(scenePath, null);
 
-        public bool LoadPrepared(string scenePath, System.Func<bool> prepare)
+        public bool LoadPrepared(string scenePath, System.Func<bool> prepare) =>
+            LoadPrepared(scenePath, prepare, false);
+
+        internal bool LoadChapter(string scenePath, System.Func<bool> prepare) =>
+            LoadPrepared(scenePath, prepare, true);
+
+        private bool LoadPrepared(string scenePath, System.Func<bool> prepare, bool chapter)
         {
             if (leaving)
                 return false;
@@ -56,20 +64,57 @@ namespace FamilyPortrait.Core
                 StopCoroutine(entry);
 
             curtain.blocksRaycasts = true;
-            StartCoroutine(FadeAndLoad(sceneIndex, scenePath));
+            if (chapter)
+                InstallChapterStamp(37f);
+            StartCoroutine(FadeAndLoad(sceneIndex, scenePath, chapter));
             return true;
+        }
+
+        internal void RevealChapter()
+        {
+            if (leaving || curtain == null)
+                return;
+            if (entry != null)
+                StopCoroutine(entry);
+            curtain.alpha = 1f;
+            curtain.blocksRaycasts = true;
+            InstallChapterStamp(0f);
+            entry = StartCoroutine(Reveal());
+        }
+
+        private void InstallChapterStamp(float offset)
+        {
+            if (chapterStamp != null)
+                return;
+            var sheet = new GameObject("Chapter impression", typeof(RectTransform), typeof(Text));
+            sheet.transform.SetParent(curtain.transform, false);
+            chapterStamp = sheet.GetComponent<Text>();
+            chapterStamp.text = "CHILDHOOD II\n·";
+            chapterStamp.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            chapterStamp.fontSize = 31;
+            chapterStamp.alignment = TextAnchor.MiddleCenter;
+            chapterStamp.color = new Color(.61f, .72f, .76f);
+            chapterStamp.raycastTarget = false;
+            chapterStamp.rectTransform.sizeDelta = new Vector2(430f, 104f);
+            chapterStamp.rectTransform.anchoredPosition = new Vector2(0f, offset);
         }
 
         private IEnumerator Reveal()
         {
-            yield return FadeTo(0f, entrySeconds);
+            if (chapterStamp != null)
+                yield return new WaitForSecondsRealtime(.32f);
+            yield return FadeTo(0f, chapterStamp == null ? entrySeconds : .95f);
+            if (chapterStamp != null)
+                Destroy(chapterStamp.gameObject);
             curtain.blocksRaycasts = false;
             entry = null;
         }
 
-        private IEnumerator FadeAndLoad(int sceneIndex, string scenePath)
+        private IEnumerator FadeAndLoad(int sceneIndex, string scenePath, bool chapter)
         {
-            yield return FadeTo(1f, exitSeconds);
+            yield return FadeTo(1f, chapter ? 1.05f : exitSeconds);
+            if (chapter)
+                yield return new WaitForSecondsRealtime(.2f);
 #if UNITY_EDITOR
             if (sceneIndex < 0)
             {
@@ -89,7 +134,11 @@ namespace FamilyPortrait.Core
             {
                 yield return null;
                 elapsed += Time.unscaledDeltaTime;
-                curtain.alpha = Mathf.Lerp(initial, target, Mathf.Clamp01(elapsed / seconds));
+                float fraction = Mathf.Clamp01(elapsed / seconds);
+                curtain.alpha = Mathf.Lerp(initial, target, fraction);
+                if (chapterStamp != null)
+                    chapterStamp.rectTransform.anchoredPosition = new Vector2(0f, target > initial
+                        ? Mathf.SmoothStep(37f, 0f, fraction) : Mathf.SmoothStep(0f, -23f, fraction));
             }
 
             curtain.alpha = target;

@@ -8,7 +8,7 @@ namespace FamilyPortrait.Floors
         private CatalogPickup PickModifiedReward(FloorRoom room, bool treasure)
         {
             // Existing builds without modifiers retain the old paired reward route.
-            int chance = (HasModifier(FloorModifier.EmptyPockets) ? 35 : 0) +
+            int chance = configuration.RareRewardChance + (HasModifier(FloorModifier.EmptyPockets) ? 35 : 0) +
                 (HasModifier(FloorModifier.LuckyChildhood) ? 40 : 0) +
                 (HasModifier(FloorModifier.FamilyPressure) && room.Depth >= 3 ? 15 : 0);
             if (chance > 0)

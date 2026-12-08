@@ -45,9 +45,10 @@ namespace FamilyPortrait.Floors
             if (size == authored)
                 return;
 
-            Transform wallShell = environment.Find("Walls and openings");
+            Transform shell = environment.Find("Cold apartment shell") ?? environment;
+            Transform wallShell = shell.Find("Walls and openings");
             Transform floorShell = null;
-            foreach (Transform child in environment)
+            foreach (Transform child in shell)
                 if (child.name.StartsWith("Floor ·", System.StringComparison.Ordinal))
                 {
                     floorShell = child;
@@ -68,7 +69,13 @@ namespace FamilyPortrait.Floors
             // Change the position of furnishings, never the size or skeleton of the furniture.
             // Empty organizers are recursed into; an authored prop keeps all of its children together.
             foreach (Transform child in environment)
-                if (child != wallShell && child != floorShell)
+                if (child == shell)
+                {
+                    foreach (Transform furnishing in shell)
+                        if (furnishing != wallShell && furnishing != floorShell)
+                            MoveProp(furnishing);
+                }
+                else if (child != wallShell && child != floorShell)
                     MoveProp(child);
 
             // Protect all door approaches before keeping a reshaped floor. A custom placement

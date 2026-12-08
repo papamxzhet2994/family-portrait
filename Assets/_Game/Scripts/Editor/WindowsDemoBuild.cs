@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -14,6 +15,9 @@ namespace FamilyPortrait.Editor
         private const string FileName = "FAMILY PORTRAIT - CHILDHOOD Demo.exe";
         private const string IconPath = "Assets/_Game/Art/Brand/ChildhoodDemoIcon.png";
         private const string PersonalScore = "Assets/_Game/LocalScore";
+        private const string SecondFloor = "Assets/_Game/Floors/ChildhoodII";
+        private const string HeldResourcesName = "__ChildhoodDemoHeldResources";
+        private const string RestoreMenu = "Family Portrait/CHILDHOOD I/Восстановить ресурсы второго этажа после сборки";
         private static readonly string[] Scenes =
         {
             "Assets/_Game/Scenes/MainMenu.unity",
@@ -68,7 +72,10 @@ namespace FamilyPortrait.Editor
             foreach (string scene in Scenes)
                 if (AssetDatabase.LoadAssetAtPath<SceneAsset>(scene) == null)
                     throw new BuildFailedException("The demo scene is missing: " + scene);
-            if (Directory.Exists(Path.Combine(project, PersonalScore)) ||
+            string localScoreDirectory = Path.Combine(project, PersonalScore);
+            if ((Directory.Exists(localScoreDirectory) &&
+                    Directory.EnumerateFiles(localScoreDirectory, "*", SearchOption.AllDirectories)
+                        .Any(path => !string.Equals(Path.GetExtension(path), ".meta", StringComparison.OrdinalIgnoreCase))) ||
                 AssetDatabase.GetDependencies(Scenes, true).Any(path =>
                     path.StartsWith(PersonalScore + "/", StringComparison.OrdinalIgnoreCase)))
                 throw new BuildFailedException("Use a clean checkout without the personal-use LocalScore assets.");
@@ -93,34 +100,37 @@ namespace FamilyPortrait.Editor
             string originalName = PlayerSettings.productName;
             bool originalFrameStats = PlayerSettings.enableFrameTimingStats;
             string executable = Path.Combine(directory, FileName);
+            string staging = Path.Combine(Path.GetDirectoryName(directory.TrimEnd(Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar)), ".fp-demo-" + Guid.NewGuid().ToString("N"));
             try
             {
-                Directory.CreateDirectory(directory);
-                PlayerSettings.productName = Product;
-                PlayerSettings.enableFrameTimingStats = false;
-                PlayerSettings.SetIcons(target, icons, IconKind.Application);
-                BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                using (ExcludeSecondFloorResources())
                 {
-                    scenes = Scenes,
-                    locationPathName = executable,
-                    target = BuildTarget.StandaloneWindows64,
-                    options = BuildOptions.StrictMode
-                });
-                if (report.summary.result != BuildResult.Succeeded)
-                    throw new BuildFailedException("Windows demo build: " + report.summary.result);
-                if (!File.Exists(executable) || !File.Exists(Path.Combine(directory, "UnityPlayer.dll")) ||
-                    !Directory.Exists(Path.Combine(directory, Path.GetFileNameWithoutExtension(executable) + "_Data")))
-                    throw new BuildFailedException("Expected .exe, UnityPlayer.dll and matching _Data folder.");
-                foreach (var notice in Notices)
-                    File.Copy(Path.Combine(project, notice.path), Path.Combine(directory, notice.name), overwrite: false);
-                File.WriteAllText(Path.Combine(directory, "DEMO-README.txt"),
-                    Product + " · " + version + "\n" +
-                    (distributionApproved ? "Закрытая демонстрация. Не выкладывать публично.\n" :
-                        "Сборка для проверки автором. Не передавать третьим лицам до подтверждения прав.\n") +
-                    "Распакуйте все файлы в одну папку и запустите " + FileName + ".\n" +
-                    "Не переносите .exe отдельно от UnityPlayer.dll и папки _Data.\n" +
-                    "Сохранения демоверсии хранятся отдельно от редакторского прототипа.\n" +
-                    "Лицензии сторонних ассетов находятся в THIRD-PARTY-NOTICES.txt и соседних файлах.\n");
+                    VerifyDemoDependencies();
+                    Directory.CreateDirectory(staging);
+                    PlayerSettings.productName = Product;
+                    PlayerSettings.enableFrameTimingStats = false;
+                    PlayerSettings.SetIcons(target, icons, IconKind.Application);
+                    string stagedExecutable = Path.Combine(staging, FileName);
+                    BuildReport report = BuildPipeline.BuildPlayer(CreatePlayerOptions(stagedExecutable));
+                    if (report.summary.result != BuildResult.Succeeded)
+                        throw new BuildFailedException("Windows demo build: " + report.summary.result);
+                    VerifyPackedAssets(report);
+                    if (!File.Exists(stagedExecutable) || !File.Exists(Path.Combine(staging, "UnityPlayer.dll")) ||
+                        !Directory.Exists(Path.Combine(staging, Path.GetFileNameWithoutExtension(stagedExecutable) + "_Data")))
+                        throw new BuildFailedException("Expected .exe, UnityPlayer.dll and matching _Data folder.");
+                    foreach (var notice in Notices)
+                        File.Copy(Path.Combine(project, notice.path), Path.Combine(staging, notice.name), overwrite: false);
+                    File.WriteAllText(Path.Combine(staging, "DEMO-README.txt"),
+                        Product + " · " + version + "\n" +
+                        (distributionApproved ? "Закрытая демонстрация. Не выкладывать публично.\n" :
+                            "Сборка для проверки автором. Не передавать третьим лицам до подтверждения прав.\n") +
+                        "Распакуйте все файлы в одну папку и запустите " + FileName + ".\n" +
+                        "Не переносите .exe отдельно от UnityPlayer.dll и папки _Data.\n" +
+                        "Сохранения демоверсии хранятся отдельно от редакторского прототипа.\n" +
+                        "Лицензии сторонних ассетов находятся в THIRD-PARTY-NOTICES.txt и соседних файлах.\n");
+                }
+                PublishVerifiedPackage(staging, directory);
                 Debug.Log($"Windows x64, Release, {Product} {version}: {executable}");
             }
             finally
@@ -129,6 +139,136 @@ namespace FamilyPortrait.Editor
                 PlayerSettings.enableFrameTimingStats = originalFrameStats;
                 PlayerSettings.SetIcons(target, oldIcons != null && oldIcons.Length == iconCount
                     ? oldIcons : new Texture2D[iconCount], IconKind.Application);
+                if (Directory.Exists(staging))
+                    Debug.LogWarning("The temporary demo output was not published. Inspect or remove: " + staging);
+            }
+        }
+
+        private static void PublishVerifiedPackage(string staging, string directory)
+        {
+            if (!Directory.Exists(directory))
+            {
+                Directory.Move(staging, directory);
+                return;
+            }
+            if (Directory.EnumerateFileSystemEntries(directory).Any())
+                throw new BuildFailedException("The selected output directory is no longer empty.");
+            foreach (string entry in Directory.GetFileSystemEntries(staging))
+            {
+                string destination = Path.Combine(directory, Path.GetFileName(entry));
+                if (Directory.Exists(entry))
+                    Directory.Move(entry, destination);
+                else
+                    File.Move(entry, destination);
+            }
+            Directory.Delete(staging, recursive: false);
+        }
+
+        private static BuildPlayerOptions CreatePlayerOptions(string executable) => new()
+        {
+            scenes = Scenes,
+            locationPathName = executable,
+            target = BuildTarget.StandaloneWindows64,
+            extraScriptingDefines = new[] { "FAMILY_PORTRAIT_CHILDHOOD_DEMO" },
+            options = BuildOptions.StrictMode | BuildOptions.DetailedBuildReport
+        };
+
+        private static bool InAssetFolder(string path, string folder) =>
+            !string.IsNullOrEmpty(path) && path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase);
+
+        private static bool ExcludedAsset(string path) =>
+            InAssetFolder(path, SecondFloor) || InAssetFolder(path, PersonalScore);
+
+        private static void VerifyDemoDependencies()
+        {
+            // Everything below a Resources directory is a build-entry asset, even if a scene does not reference it.
+            string[] resourceRoots = AssetDatabase.GetAllAssetPaths().Where(path =>
+                path.StartsWith("Assets/", StringComparison.Ordinal) &&
+                path.IndexOf("/Resources/", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                !AssetDatabase.IsValidFolder(path)).ToArray();
+            string[] preloaded = PlayerSettings.GetPreloadedAssets().Where(asset => asset != null)
+                .Select(AssetDatabase.GetAssetPath).Where(path => !string.IsNullOrEmpty(path)).ToArray();
+            string leak = AssetDatabase.GetDependencies(Scenes.Concat(resourceRoots).Concat(preloaded).Distinct().ToArray(), true)
+                .FirstOrDefault(ExcludedAsset);
+            if (leak != null)
+                throw new BuildFailedException("First-floor content references a demo-excluded asset: " + leak);
+        }
+
+        private static void VerifyPackedAssets(BuildReport report)
+        {
+            var packed = report.packedAssets;
+            if (packed == null || packed.Length == 0)
+                throw new BuildFailedException("The detailed build report did not list packed assets.");
+            string leak = packed.SelectMany(file => file.contents)
+                .Select(asset => asset.sourceAssetPath).FirstOrDefault(ExcludedAsset);
+            if (leak != null)
+                throw new BuildFailedException("A demo-excluded asset was packed. Do not distribute this build: " + leak);
+        }
+
+        private static IEnumerable<string> SecondFloorFolders(string name) =>
+            AssetDatabase.GetAllAssetPaths().Where(path => InAssetFolder(path, SecondFloor) &&
+                string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase) &&
+                AssetDatabase.IsValidFolder(path))
+                .OrderByDescending(path => path.Count(c => c == '/'));
+
+        private static string Sibling(string path, string newName) =>
+            path.Substring(0, path.LastIndexOf('/') + 1) + newName;
+
+        private static void MoveAsset(string source, string destination)
+        {
+            // MoveAsset keeps the folder's .meta and the GUIDs of its descendants intact.
+            string error = AssetDatabase.MoveAsset(source, destination);
+            if (!string.IsNullOrEmpty(error))
+                throw new BuildFailedException($"Could not move {source} to {destination}: {error}");
+        }
+
+        private static IDisposable ExcludeSecondFloorResources()
+        {
+            if (SecondFloorFolders(HeldResourcesName).Any())
+                throw new BuildFailedException("A previous demo build was interrupted. Restore the second-floor resources via " + RestoreMenu + ".");
+
+            var scope = new DemoResourcesScope();
+            try
+            {
+                foreach (string source in SecondFloorFolders("Resources").ToArray())
+                {
+                    string destination = Sibling(source, HeldResourcesName);
+                    MoveAsset(source, destination);
+                    scope.Record(source, destination);
+                }
+                return scope;
+            }
+            catch
+            {
+                scope.Dispose();
+                throw;
+            }
+        }
+
+        [MenuItem(RestoreMenu)]
+        private static void RestoreSecondFloorResources()
+        {
+            if (BuildPipeline.isBuildingPlayer || EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new BuildFailedException("Stop the build or Play Mode before restoring demo resources.");
+            foreach (string held in SecondFloorFolders(HeldResourcesName).ToArray())
+                MoveAsset(held, Sibling(held, "Resources"));
+        }
+
+        private sealed class DemoResourcesScope : IDisposable
+        {
+            private readonly List<(string Source, string Held)> moves = new();
+
+            public void Record(string source, string held) => moves.Add((source, held));
+
+            public void Dispose()
+            {
+                // In the event of nested Resources roots, undo the parent move before its child.
+                for (int i = moves.Count - 1; i >= 0; i--)
+                {
+                    var (source, held) = moves[i];
+                    MoveAsset(held, source);
+                    moves.RemoveAt(i);
+                }
             }
         }
 

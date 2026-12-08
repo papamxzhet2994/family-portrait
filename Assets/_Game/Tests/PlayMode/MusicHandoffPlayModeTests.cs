@@ -89,6 +89,55 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator SecondFloorUsesSynchronizedBedsAndCanReturnToTheFirstScore()
+        {
+            var secondCalm = Resources.Load<AudioClip>("ChildhoodIIScore/ColdApartment");
+            var secondCombat = Resources.Load<AudioClip>("ChildhoodIIScore/Pressure");
+            Assert.That(secondCalm, Is.Not.Null);
+            Assert.That(secondCombat, Is.Not.Null);
+            Assert.That(secondCalm.samples, Is.EqualTo(secondCombat.samples));
+            Assert.That(secondCalm.frequency, Is.EqualTo(secondCombat.frequency));
+
+            calm = TestClip("First floor calm");
+            combat = TestClip("First floor combat");
+            emitter = new GameObject("Second floor score rig");
+            emitter.SetActive(false);
+            Component audio = emitter.AddComponent(Type.GetType("FamilyPortrait.Audio.Stage02Audio, Assembly-CSharp", true));
+            Set(audio, "beginOnEnable", false);
+            Set(audio, "safeMusic", calm);
+            Set(audio, "combatStrings", combat);
+            Call(audio, "SetChildhoodSecondFloor", true); // Continue directly into CHILDHOOD II.
+            emitter.SetActive(true);
+            Call(audio, "Begin", 0f);
+            var bed = Field<AudioSource>(audio, "bed");
+            var pressure = Field<AudioSource>(audio, "strings");
+            yield return WaitFor(() => bed.volume > .14f && bed.timeSamples > 0);
+            Assert.That(bed.clip, Is.SameAs(secondCalm));
+            Assert.That(pressure.clip, Is.SameAs(secondCombat));
+            Assert.That(pressure.volume, Is.Zero.Within(.0001f));
+
+            int beforeCombat = bed.timeSamples;
+            Call(audio, "SetCombat", true);
+            yield return WaitFor(() => pressure.volume > .06f && pressure.timeSamples > 0);
+            Assert.That(bed.timeSamples, Is.GreaterThan(beforeCombat));
+            Assert.That(Mathf.Abs(bed.timeSamples - pressure.timeSamples), Is.LessThan(8192),
+                "The pressure layer starts on the same DSP transport as the exploration layer.");
+
+            Call(audio, "FadeOut");
+            Call(audio, "SetChildhoodSecondFloor", false);
+            Assert.That(bed.clip, Is.SameAs(secondCalm), "A playing floor score must not cut when the request arrives.");
+            Call(audio, "SetCombat", false);
+            yield return WaitFor(() => bed.clip != secondCalm && bed.volume > .14f && bed.timeSamples > 0);
+
+            Call(audio, "SetChildhoodSecondFloor", true);
+            yield return WaitFor(() => bed.clip == secondCalm && bed.volume > .14f && bed.timeSamples > 0);
+            int resumed = bed.timeSamples;
+            Call(audio, "SetChildhoodSecondFloor", true);
+            yield return WaitFor(() => bed.timeSamples > resumed);
+            Assert.That(bed.clip, Is.SameAs(secondCalm), "Selecting the current floor does not restart its score.");
+        }
+
+        [UnityTest]
         public IEnumerator LeavingPausedRunReleasesTheListenerAndFadesTheScore()
         {
             yield return SceneManager.LoadSceneAsync("Childhood");

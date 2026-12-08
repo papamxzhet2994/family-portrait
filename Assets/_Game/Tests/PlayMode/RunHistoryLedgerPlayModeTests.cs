@@ -70,6 +70,41 @@ namespace FamilyPortrait.Tests
             Assert.That(Call(reopened, "Add", hard), Is.False);
         }
 
+        [Test]
+        public void NarrowAndFullCampaignResultsRetainSeparateSecondFloorCounts()
+        {
+            var type = Type.GetType("FamilyPortrait.Progression.RunHistoryLedger, Assembly-CSharp", true);
+            object ledger = Activator.CreateInstance(type, true);
+            Assert.That(Call(ledger, "Add", Report("demo-victory", "Victory", 20f)), Is.True);
+
+            object defeat = Report("second-floor-defeat", "Defeat", 44f);
+            var reportType = defeat.GetType();
+            reportType.GetField("floorIndex").SetValue(defeat, 1);
+            // Malformed source lists are normalized; dying on II must not count as clearing it.
+            reportType.GetField("completedFloorIds").SetValue(defeat,
+                new[] { "childhood-i", "childhood-ii", "unrelated" });
+            Assert.That(Call(ledger, "Add", defeat), Is.True);
+
+            object victory = Report("campaign-victory", "Victory", 78f);
+            reportType.GetField("floorIndex").SetValue(victory, 1);
+            reportType.GetField("completedFloorIds").SetValue(victory,
+                new[] { "childhood-ii", "childhood-i", "childhood-ii" });
+            Assert.That(Call(ledger, "Add", victory), Is.True);
+            Assert.That(Call(ledger, "Add", victory), Is.False);
+
+            object reopened = JsonUtility.FromJson(JsonUtility.ToJson(ledger), type);
+            Call(reopened, "Normalize");
+            Assert.That(Get(Get(reopened, "Ordinary"), "SecondFloorReached"), Is.EqualTo(2));
+            Assert.That(Get(Get(reopened, "Ordinary"), "SecondFloorCompleted"), Is.EqualTo(1));
+            Assert.That(Get(Get(reopened, "Ordinary"), "Wins"), Is.EqualTo(2));
+            var recent = ((IEnumerable)Get(reopened, "Records")).Cast<object>().ToArray();
+            Assert.That(reportType.GetField("completedFloorIds").GetValue(recent[0]),
+                Is.EqualTo(new[] { "childhood-i", "childhood-ii" }));
+            Assert.That(reportType.GetField("completedFloorIds").GetValue(recent[1]),
+                Is.EqualTo(new[] { "childhood-i" }));
+            Assert.That(reportType.GetField("completedFloorIds").GetValue(recent[2]), Is.Empty);
+        }
+
         private static object Report(string id, string outcome, float seconds, string challenge = null,
             string boss = null, string attacker = null)
         {

@@ -178,6 +178,8 @@ namespace FamilyPortrait.Progression
             report.secretIds = SanitizeIds(source.secretIds);
             report.collectedActiveIds = SanitizeIds(source.collectedActiveIds);
             report.eligibleBossTemplateIds = SanitizeIds(source.eligibleBossTemplateIds, 16);
+            report.floorIndex = string.IsNullOrEmpty(report.challengeId) && source.floorIndex == 1 ? 1 : 0;
+            report.completedFloorIds = NormalizeFloorIds(source.completedFloorIds, report.floorIndex, report.outcome);
             if (report.build is RunBuildStats stats)
             {
                 stats.health = Finite(stats.health);
@@ -195,6 +197,16 @@ namespace FamilyPortrait.Progression
                 stats.impulses = Nonnegative(stats.impulses);
             }
             return report;
+        }
+
+        private static string[] NormalizeFloorIds(string[] values, int floorIndex, RunOutcome outcome)
+        {
+            if (floorIndex != 1 || values == null ||
+                Array.IndexOf(values, RunSnapshot.ChildhoodFirstFloor) < 0)
+                return Array.Empty<string>();
+            return outcome == RunOutcome.Victory && Array.IndexOf(values, RunSnapshot.ChildhoodSecondFloor) >= 0
+                ? new[] { RunSnapshot.ChildhoodFirstFloor, RunSnapshot.ChildhoodSecondFloor }
+                : new[] { RunSnapshot.ChildhoodFirstFloor };
         }
 
         private static string[] SanitizeIds(string[] values, int limit = 64)
@@ -246,6 +258,7 @@ namespace FamilyPortrait.Progression
         private const int MaxKinds = 64;
 
         [SerializeField] private int wins, defeats, abandoned, currentWinStreak, longestWinStreak, mostItems;
+        [SerializeField] private int secondFloorReached, secondFloorCompleted;
         [SerializeField] private double totalPlaySeconds, longestRunSeconds, fastestVictorySeconds;
         [SerializeField] private double mostDamageTaken, mostDamageDealt;
         [SerializeField] private List<RunHistoryCount> bossVictories = new();
@@ -256,6 +269,8 @@ namespace FamilyPortrait.Progression
         public int Wins => wins;
         public int Defeats => defeats;
         public int Abandoned => abandoned;
+        public int SecondFloorReached => secondFloorReached;
+        public int SecondFloorCompleted => secondFloorCompleted;
         public double WinRate => wins == 0 ? 0d : (double)wins / (wins + defeats);
         public int CurrentWinStreak => currentWinStreak;
         public int LongestWinStreak => longestWinStreak;
@@ -284,6 +299,13 @@ namespace FamilyPortrait.Progression
 
         internal void Count(RunReport report)
         {
+            if (report.floorIndex == 1)
+            {
+                secondFloorReached = RunHistoryLedger.Increment(secondFloorReached);
+                if (report.outcome == RunOutcome.Victory && report.completedFloorIds != null &&
+                    Array.IndexOf(report.completedFloorIds, RunSnapshot.ChildhoodSecondFloor) >= 0)
+                    secondFloorCompleted = RunHistoryLedger.Increment(secondFloorCompleted);
+            }
             totalPlaySeconds = GoodMetric(totalPlaySeconds + report.seconds);
             longestRunSeconds = Math.Max(longestRunSeconds, report.seconds);
             mostDamageTaken = Math.Max(mostDamageTaken, report.damageTaken);
@@ -327,6 +349,8 @@ namespace FamilyPortrait.Progression
             wins = RunHistoryLedger.Nonnegative(wins);
             defeats = RunHistoryLedger.Nonnegative(defeats);
             abandoned = RunHistoryLedger.Nonnegative(abandoned);
+            secondFloorReached = Math.Clamp(secondFloorReached, 0, Runs);
+            secondFloorCompleted = Math.Clamp(secondFloorCompleted, 0, Math.Min(wins, secondFloorReached));
             longestWinStreak = Math.Clamp(longestWinStreak, 0, wins);
             currentWinStreak = Math.Clamp(currentWinStreak, 0, longestWinStreak);
             mostItems = Math.Clamp(mostItems, 0, 128);

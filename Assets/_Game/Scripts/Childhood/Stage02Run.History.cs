@@ -29,7 +29,7 @@ namespace FamilyPortrait.Childhood
                 id = dailyTicket?.AttemptId ?? Guid.NewGuid().ToString("N"),
                 dailyRecipe = DailyRecipe,
                 startedUtcTicks = DateTime.UtcNow.Ticks,
-                seed = Floor.Layout.Seed,
+                seed = CampaignSeed,
                 difficulty = Difficulty,
                 difficultyRevision = DifficultyRules.Revision,
                 hardRewardUnlock = HardRewardsEnabled,
@@ -92,7 +92,8 @@ namespace FamilyPortrait.Childhood
             stamp.lastAttackerId = historyCombat?.LastAttackerId;
             stamp.deathReason = historyCombat?.DeathReason;
             stamp.kills = historyCombat?.Kills ?? 0;
-            stamp.visited = stamp.cleared = 0;
+            stamp.visited = stamp.priorFloorVisited;
+            stamp.cleared = stamp.priorFloorCleared;
             foreach (var room in Floor.Layout.Rooms)
             {
                 if (Floor.Status(room) == FloorSession.Visit.Unvisited)

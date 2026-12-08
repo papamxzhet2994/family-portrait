@@ -23,10 +23,12 @@ namespace FamilyPortrait.Childhood
         private bool expanded;
         private Text title;
         private Text legend;
+        private string floorTitle;
 
-        internal void Bind(FloorSession session, Font font)
+        internal void Bind(FloorSession session, Font font, string chapterTitle)
         {
             floor = session;
+            floorTitle = chapterTitle;
             raycastTarget = false;
             RectTransform panel = rectTransform;
             panel.anchorMin = panel.anchorMax = Vector2.one;
@@ -34,7 +36,7 @@ namespace FamilyPortrait.Childhood
             panel.anchoredPosition = new Vector2(-24f, -93f);
             panel.sizeDelta = new Vector2(188f, 138f);
             title = Label("Заголовок схемы", font, 16, true);
-            title.text = "План квартиры";
+            title.text = floorTitle ?? "План квартиры";
             legend = Label("Подпись карты", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 11, false);
             RefreshBindingHint();
             floor.Changed += OnFloorChanged;
@@ -84,9 +86,13 @@ namespace FamilyPortrait.Childhood
         private void OnFloorChanged()
         {
             if (title != null)
+            {
+                string mapTitle = MemoryLost ? (floorTitle == null ? "План по памяти" : floorTitle + " · по памяти") :
+                    floorTitle ?? "План квартиры";
                 title.text = expanded && floor.Current != null
-                    ? "План квартиры   /   " + floor.Current.Template.Title
-                    : MemoryLost ? "План по памяти" : "План квартиры";
+                    ? (floorTitle ?? "План квартиры") + "   /   " + floor.Current.Template.Title
+                    : mapTitle;
+            }
             if (legend != null)
             {
                 if (!expanded)

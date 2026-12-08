@@ -71,6 +71,9 @@ namespace FamilyPortrait.Floors
         public FloorLayout Layout { get; private set; }
         public FloorRoom Current { get; private set; }
         public bool IsComplete { get; private set; }
+        internal Stage02Room CurrentRoomComponent => Current == null ? null : instances[Current.Id]?.Combat;
+        internal bool IsSecondFloor { get; private set; }
+        internal int OriginalSeed { get; private set; }
         public RunPickup CurrentReward
         {
             get
@@ -306,9 +309,13 @@ namespace FamilyPortrait.Floors
         }
 
         internal bool Begin(Stage02Run owner, Stage02Room start, GameplayHeroMotor hero,
-            ProjectilePool pool, BrokenMicrophone reward, GameObject extension)
+            ProjectilePool pool, BrokenMicrophone reward, GameObject extension, RunSnapshot handoff = null,
+            FloorConfiguration secondConfiguration = null)
         {
             using var sample = BeginSample.Auto();
+            IsSecondFloor = secondConfiguration != null;
+            if (IsSecondFloor)
+                configuration = secondConfiguration;
             if (configuration == null || bedroom == null || bedroomExit == null ||
                 enemyPrefabs == null || enemyPrefabs.Length == 0 || hero == null)
                 return false;
@@ -317,7 +324,8 @@ namespace FamilyPortrait.Floors
                 return false;
             difficulty = owner.DifficultyRules;
             replayRecipe = owner.ReplayRecipe;
-            int seed = replayRecipe?.seed ?? pendingCheckpoint?.seed ??
+            int seed = handoff != null ? ChildhoodCampaign.SecondSeed(handoff.seed) :
+                replayRecipe?.seed ?? pendingCheckpoint?.seed ??
                 (challenge != null ? owner.ChallengeSeed : FloorGenerator.NewSeed());
             bossUnlocks = ChildhoodBossPool.FromProgress(ProfileProgress.Awarded("big_mouth"),
                 ProfileProgress.Awarded("trial"));
@@ -330,23 +338,24 @@ namespace FamilyPortrait.Floors
                     bossUnlocks = (ChildhoodBossUnlocks)previewRoll;
             }
 
-            if (replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+            if (!IsSecondFloor && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
             {
                 seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);
                 UnityEditor.SessionState.EraseBool("FamilyPortrait.FloorPreview.HasSeed");
             }
 #endif
-            PrepareModifiers(seed);
+            PrepareModifiers(seed, handoff);
             routeVersion = replayRecipe?.routeVersion ?? pendingCheckpoint?.routeVersion ?? FloorRoutePlan.CurrentVersion;
 #if UNITY_EDITOR
-            if (replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+            if (!IsSecondFloor && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
                 routeVersion = 0;
 #endif
             try
             {
-                Layout = replayRecipe != null ? GenerateReplayLayout(configuration, seed) : GenerateCheckedLayout(configuration, seed);
+                Layout = replayRecipe != null ? GenerateReplayLayout(configuration, seed) :
+                    GenerateCheckedLayout(configuration, seed, handoff?.boss?.eligibleTemplateIds);
                 if (Layout == null)
                     return false;
                 if (replayRecipe != null && !string.IsNullOrEmpty(replayRecipe.layoutSignature))
@@ -369,7 +378,7 @@ namespace FamilyPortrait.Floors
             roomFormatVersion = replayRecipe?.roomFormatVersion ??
                 pendingCheckpoint?.roomFormatVersion ?? RoomFormatPlan.CurrentVersion;
 #if UNITY_EDITOR
-            if (replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+            if (!IsSecondFloor && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
             {
                 UnityEditor.SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
@@ -380,7 +389,8 @@ namespace FamilyPortrait.Floors
             encounterPlans = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs, configuration.Encounters,
                 FloorModifier.None, 0, roomFormatVersion == 0 ? null : (Func<FloorRoom, Vector2>)RoomDimensions,
                 difficulty);
-            run.Player.SetRunSeed(Layout.Seed);
+            OriginalSeed = handoff?.seed ?? (IsSecondFloor ? pendingCheckpoint?.campaignSeed ?? seed : seed);
+            run.Player.SetRunSeed(OriginalSeed);
             motor = hero;
             shots = pool;
             rewardSource = reward;
@@ -400,7 +410,7 @@ namespace FamilyPortrait.Floors
             }
             PlanActiveOffers();
             RefreshModifierCombat();
-            if (extension.transform.Find("Tutorial") is Transform tutorial)
+            if (!IsSecondFloor && extension.transform.Find("Tutorial") is Transform tutorial)
             {
                 tutorial.SetParent(bedroom.transform, true);
                 tutorial.gameObject.SetActive(true);
@@ -415,6 +425,17 @@ namespace FamilyPortrait.Floors
             instances = new RoomInstance[Layout.Rooms.Count];
             PrepareRoutes();
             Current = Layout.Rooms[0];
+            if (IsSecondFloor)
+            {
+                var landing = CreateRoom(Current, FirstOpenSide(Current));
+                landing.State = Visit.Visited;
+                landing.Root.SetActive(true);
+                bedroom.SetActive(false);
+                motor.PlaceInRoom(landing.Root.transform.position + new Vector3(0f, .03f, 0f),
+                    Quaternion.LookRotation(Vector3.left));
+                enterAfter = Time.time + EntryCooldown;
+                return true;
+            }
             instances[Current.Id] = new RoomInstance
             {
                 Root = bedroom, Combat = start, State = Visit.Visited,
@@ -450,7 +471,7 @@ namespace FamilyPortrait.Floors
                     continue;
 
                 bool reached;
-                if (Current.Kind == RoomKind.Start)
+                if (!IsSecondFloor && Current.Kind == RoomKind.Start)
                 {
                     Vector3 local = position - bedroomExit.position;
                     reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
@@ -530,7 +551,7 @@ namespace FamilyPortrait.Floors
             anchor.y = 0f;
             Vector2Int side = FloorGrid.Offset(heading);
             Vector3 position = anchor + (next.SpawnSpace?.PlayerEntry(sideIndex) ??
-                destination.Template.EntryPoints[sideIndex]);
+                EntryPointsFor(destination)[sideIndex]);
             run.Player.CancelPendingShot();
             shots?.Clear();
             next.Root.SetActive(true);
@@ -631,7 +652,7 @@ namespace FamilyPortrait.Floors
             fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);
             fill.type = LightType.Point;
             fill.range = 15f;
-            fill.intensity = dressing != null ? 8.25f * dressing.Fill : 6.4f;
+            fill.intensity = IsSecondFloor ? 5.3f : dressing != null ? 8.25f * dressing.Fill : 6.4f;
             fill.color = room.Kind == RoomKind.Secret ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
 

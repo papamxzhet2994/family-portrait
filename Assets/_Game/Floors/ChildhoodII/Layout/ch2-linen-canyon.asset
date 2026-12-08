@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78f3629204f941f4915ef3a0e5569001, type: 3}
+  m_Name: ch2-linen-canyon
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.RoomTemplate
+  identifier: ch2-linen-canyon
+  title: "\u041a\u0430\u043d\u044c\u043e\u043d \u043f\u043b\u0430\u0442\u044f\u043d\u044b\u0445 \u0448\u043a\u0430\u0444\u043e\u0432"
+  environment: {fileID: 10001, guid: 9718db1f2321090c08d016b11792731c, type: 3}
+  roomKinds: 2
+  supportedExits: 15
+  roomSize: {x: 16, y: 12}
+  footprint: {x: 1, y: 1}
+  difficulty: 3
+  weight: 11
+  entryPoints:
+  - {x: 0, y: 0.03, z: 4.65}
+  - {x: 6.65, y: 0.03, z: 0}
+  - {x: 0, y: 0.03, z: -4.65}
+  - {x: -6.65, y: 0.03, z: 0}
+  enemySpawns:
+  - {x: -2.9, y: 0.03, z: 1.83}
+  - {x: 2.85, y: 0.03, z: 1.86}
+  - {x: -1.92, y: 0.03, z: -2.8}
+  - {x: 2.58, y: 0.03, z: -2.88}
+  - {x: 1.8, y: 0.03, z: 3.56}
+  rewardPoint: {x: 0, y: 0, z: 0}
+  fillColor: {r: 0.59, g: 0.78, b: 0.91, a: 1}

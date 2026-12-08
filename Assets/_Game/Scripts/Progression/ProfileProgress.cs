@@ -304,6 +304,9 @@ namespace FamilyPortrait.Progression
             Store(changed);
         }
 
+        internal static void ReachedChildhoodSecondFloor() => Record("milestone", ProgressBook.ChildhoodSecondReached);
+        internal static void CompletedChildhoodSecondFloor() => Record("milestone", ProgressBook.ChildhoodSecondCompleted);
+
         internal static bool HardRewardsUnlocked => Awarded("hard_childhood_done");
 
         internal static bool HasDifficultyBossMark(RunDifficulty difficulty, string bossId) =>

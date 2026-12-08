@@ -32,12 +32,22 @@ namespace FamilyPortrait.Tests
 
         [Serializable] private sealed class Slot
         {
-            public string currentRoomId;
+            public string currentRoomId, floorId, layoutSignature;
             public float elapsedSeconds;
             public Actor player;
+            public Journal history;
+            public int seed, campaignSeed;
+            public bool advanceToSecondFloor;
             public int initialModifierFlags, activeModifierFlags;
         }
-        [Serializable] private sealed class Actor { public float health; public int coins; public string[] itemIds; }
+        [Serializable] private sealed class Actor
+        {
+            public float health;
+            public int coins, activeCharges;
+            public string activeItemId;
+            public string[] itemIds;
+        }
+        [Serializable] private sealed class Journal { public string id; public int floorIndex, visited, cleared, seed; }
 
         [SetUp]
         public void SetUp()
@@ -55,6 +65,7 @@ namespace FamilyPortrait.Tests
         public IEnumerator TearDown()
         {
             SessionState.EraseBool(HasSeed);
+            SessionState.EraseBool("FamilyPortrait.TestSingleFloor");
             InputSystem.RemoveDevice(pad);
             InputSystem.settings.backgroundBehavior = background;
             Time.timeScale = 1f;
@@ -182,6 +193,7 @@ namespace FamilyPortrait.Tests
         [UnityTest]
         public IEnumerator DefeatedBossResumesWithoutRespawningAndExitCommitsOnlyOnce()
         {
+            SessionState.SetBool("FamilyPortrait.TestSingleFloor", true);
             yield return StartRun(RoomKind.Boss);
             FloorRoom arena = Enter(RoomKind.Boss);
             var boss = CurrentBoss();
@@ -246,6 +258,67 @@ namespace FamilyPortrait.Tests
             yield return WaitUntil(() => SceneManager.GetActiveScene().name == "MainMenu");
             Assert.That(GameObject.Find("Continue run button"), Is.Null);
             Assert.That((int)finished.GetValue(statistics), Is.EqualTo(beforeExit + 1));
+        }
+
+        [UnityTest]
+        public IEnumerator ChildhoodSecondFloorCarriesAdamAndTheSafeSaveThenDeathRestartsOnFirstFloor()
+        {
+            yield return StartRun(RoomKind.Boss);
+            var before = ReadSlot();
+            Call(player, "EquipItem", "distortion");
+            Call(player, "AddCoins", 4);
+            Assert.That(Call(Health, "ApplyDamage", 2f, Vector3.zero, null), Is.True);
+            var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",
+                Type.GetType("FamilyPortrait.Childhood.ItemRewardCatalog, Assembly-CSharp", true));
+            Call(player, "EquipActiveItem", Call(catalog, "FindActive", "old-photograph"), 1);
+            Enter(RoomKind.Boss);
+            var boss = CurrentBoss();
+            yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
+            Assert.That(Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f, Vector3.zero, player.gameObject),
+                Is.True);
+            yield return WaitUntil(() => Prop<bool>(boss, "Cleared"));
+            Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
+            int oldScene = SceneManager.GetActiveScene().handle;
+            Assert.That(Prop<bool>(run, "AdvancesToSecondFloor"), Is.True);
+            yield return Tap();
+            Slot marker = ReadSlot();
+            Assert.That(marker.advanceToSecondFloor, Is.True, "Hatch commits before the animation.");
+            Assert.That(marker.floorId, Is.EqualTo("childhood-i"));
+            yield return WaitUntil(() => SceneManager.GetActiveScene().handle != oldScene &&
+                ReadSlot().floorId == "childhood-ii");
+            Bind();
+            yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
+            Slot landed = ReadSlot();
+            Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
+            Assert.That(Current.Template.Identifier, Is.EqualTo("ch2-landing"));
+            Assert.That(landed.advanceToSecondFloor, Is.False);
+            Assert.That(landed.campaignSeed, Is.EqualTo(before.seed));
+            Assert.That(landed.seed, Is.EqualTo(unchecked((int)FloorRoutePlan.RollForRoom(before.seed, 0, 0xC8192A6Du))));
+            Assert.That(landed.history.id, Is.EqualTo(before.history.id));
+            Assert.That(landed.history.floorIndex, Is.EqualTo(1));
+            Assert.That(landed.history.visited, Is.GreaterThan(marker.history.visited));
+            Assert.That(landed.player.health, Is.EqualTo(marker.player.health));
+            Assert.That(landed.player.coins, Is.EqualTo(marker.player.coins));
+            Assert.That(landed.player.itemIds, Does.Contain("distortion"));
+            Assert.That(landed.player.itemIds, Is.EqualTo(marker.player.itemIds));
+            Assert.That(landed.player.activeItemId, Is.EqualTo("old-photograph"));
+            Assert.That(landed.player.activeCharges, Is.EqualTo(marker.player.activeCharges));
+
+            yield return ContinueThroughMainMenu();
+            Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
+            Assert.That(ReadSlot().layoutSignature, Is.EqualTo(landed.layoutSignature));
+            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(landed.player.health));
+            Assert.That(Call(Health, "ApplyDamage", 1000f, Vector3.zero, null), Is.True);
+            yield return WaitUntil(() => Prop<bool>(run, "Dead") && !File.Exists(SlotPath));
+            Assert.That(Prop<object>(run, "ResultReport"), Is.Not.Null);
+            oldScene = SceneManager.GetActiveScene().handle;
+            Call(run, "Restart");
+            yield return WaitUntil(() => SceneManager.GetActiveScene().handle != oldScene && File.Exists(SlotPath));
+            Bind();
+            Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.False);
+            Assert.That(ReadSlot().floorId, Is.EqualTo("childhood-i"));
+            Assert.That(ReadSlot().history.id, Is.Not.EqualTo(before.history.id));
+            Assert.That(Prop<int>(player, "Coins"), Is.Zero);
         }
 
         private Component CurrentBoss() => Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");

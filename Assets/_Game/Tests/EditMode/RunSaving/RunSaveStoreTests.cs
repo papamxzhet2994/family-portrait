@@ -60,6 +60,118 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void FloorTwoKeepsRootSeedCountersAndExitMarkerAsRecoveryBackup()
+        {
+            RunSnapshot handoff = Example(0);
+            handoff.advanceToSecondFloor = true;
+            handoff.handoffCombatClears = 1;
+            handoff.boss.rewardClaimed = false; // Taking the boss reward is optional.
+            handoff.history = Journal(handoff.seed);
+            handoff.history.bossDefeated = true;
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(handoff).Status);
+            Assert.IsTrue(store.Load().Snapshot.advanceToSecondFloor);
+            Assert.AreEqual(1, store.Load().Snapshot.handoffCombatClears);
+
+            RunSnapshot second = SecondFloor(handoff.seed, 7219);
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(second).Status);
+            RunSnapshot read = store.Load().Snapshot;
+            Assert.IsTrue(read.IsSecondFloor);
+            Assert.IsFalse(read.advanceToSecondFloor);
+            Assert.AreEqual(7219, read.seed);
+            Assert.AreEqual(0, read.RootSeed, "The signed root seed needs no special sentinel.");
+            Assert.AreEqual(read.RootSeed, read.history.seed);
+            Assert.AreEqual(read.player.health, handoff.player.health);
+            CollectionAssert.AreEqual(handoff.player.itemIds, read.player.itemIds);
+            Assert.AreEqual(2, read.history.priorFloorVisited);
+            Assert.AreEqual(1, read.history.priorFloorCleared);
+            Assert.AreEqual(1, read.history.priorFloorCombatClears);
+
+            RunReport clone = read.history.Clone();
+            clone.completedFloorIds[0] = "changed";
+            CollectionAssert.AreEqual(new[] { RunSnapshot.ChildhoodFirstFloor }, read.history.completedFloorIds);
+
+            File.WriteAllText(store.PrimaryPath, "{");
+            RunSaveResult recovered = store.Load();
+            Assert.AreEqual(RunSaveStatus.RecoveredBackup, recovered.Status);
+            Assert.IsFalse(recovered.Snapshot.IsSecondFloor);
+            Assert.IsTrue(recovered.Snapshot.advanceToSecondFloor);
+        }
+
+        [Test]
+        public void CampaignEnvelopeRejectsImproperFloorTwoOrHandoff()
+        {
+            RunSnapshot second = SecondFloor(-331, 7788);
+            second.history.seed = second.seed;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+            second.history.seed = second.campaignSeed;
+            second.history.priorFloorCombatClears = second.history.priorFloorCleared + 1;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+            second.history.priorFloorCombatClears = second.history.priorFloorCleared;
+            second.history.completedFloorIds = Array.Empty<string>();
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+            second.history.completedFloorIds = new[] { RunSnapshot.ChildhoodFirstFloor };
+            second.advanceToSecondFloor = true;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+
+            RunSnapshot handoff = Example(-331);
+            handoff.advanceToSecondFloor = true;
+            handoff.history = Journal(handoff.seed);
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(handoff).Status,
+                "The floor-I boss was not recorded as defeated.");
+            handoff.history.bossDefeated = true;
+            handoff.handoffCombatClears = handoff.history.cleared + 1;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(handoff).Status);
+            handoff.handoffCombatClears = 0;
+            handoff.history.practice = true;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(handoff).Status);
+        }
+
+        [Test]
+        public void LegacyFloorOneJournalLoadsWithoutCampaignFields()
+        {
+            RunSnapshot run = Example(-1159);
+            run.history = Journal(run.seed);
+            string json = UnityEngine.JsonUtility.ToJson(run);
+            foreach (string field in new[] { "campaignSeed", "advanceToSecondFloor", "handoffCombatClears",
+                         "floorIndex", "priorFloorVisited", "priorFloorCleared", "priorFloorCombatClears", "completedFloorIds" })
+                json = System.Text.RegularExpressions.Regex.Replace(json,
+                    $"\"{field}\":(?:-?\\d+|true|false|\\[\\]),", "");
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(store.PrimaryPath, json);
+            RunSaveResult result = store.Load();
+            Assert.AreEqual(RunSaveStatus.Loaded, result.Status);
+            Assert.IsFalse(result.Snapshot.advanceToSecondFloor);
+            Assert.AreEqual(run.seed, result.Snapshot.RootSeed);
+            Assert.AreEqual(0, result.Snapshot.history.floorIndex);
+        }
+
+        private static RunReport Journal(int seed) => new RunReport
+        {
+            id = "954475ebab88419e909f2d2a23b6e4cc",
+            startedUtcTicks = 630822816000000000L,
+            seed = seed,
+            seconds = 100f,
+            visited = 2,
+            cleared = 1
+        };
+
+        private static RunSnapshot SecondFloor(int rootSeed, int floorSeed)
+        {
+            RunSnapshot run = Example(floorSeed);
+            run.floorId = RunSnapshot.ChildhoodSecondFloor;
+            run.campaignSeed = rootSeed;
+            run.layoutSignature = LayoutSignature.Compute(run.floorId, Identity());
+            run.history = Journal(rootSeed);
+            run.history.floorIndex = 1;
+            run.history.priorFloorVisited = 2;
+            run.history.priorFloorCleared = 1;
+            run.history.priorFloorCombatClears = 1;
+            run.history.visited = 3;
+            run.history.completedFloorIds = new[] { RunSnapshot.ChildhoodFirstFloor };
+            return run;
+        }
+
+        [Test]
         public void RoundTripPreservesAllState()
         {
             RunSnapshot expected = Example(9515);

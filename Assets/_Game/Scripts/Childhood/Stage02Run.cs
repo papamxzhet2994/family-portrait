@@ -104,7 +104,18 @@ namespace FamilyPortrait.Childhood
             PrepareChallengeStats();
             combat.SetDifficultyRules(DifficultyRules);
             historyCombat = new RunCombatTelemetry(combat);
-            bool generated = floor != null && floor.Begin(this, rooms[0], motor, projectiles, microphone, extension);
+            bool generated = floor != null && floor.Begin(this, rooms[0], motor, projectiles, microphone, extension,
+                floorHandoff, secondConfiguration);
+            if (!generated && secondConfiguration != null)
+            {
+                // Never start an unrelated new run in place of a failed transition or II save.
+                checkpointDisabled = true;
+                combat.SetControlEnabled(false);
+                transition?.Load(Menu);
+                leaving = true;
+                Debug.LogWarning("CHILDHOOD II: failed to load; the previous checkpoint was preserved.", this);
+                return;
+            }
             if (generated)
                 extension.SetActive(false);
             else if (Challenge == null && ReplayRecipe == null)
@@ -120,12 +131,22 @@ namespace FamilyPortrait.Childhood
             if (stageAudio != null)
             {
                 stageAudio.gameObject.SetActive(true);
+                stageAudio.SetChildhoodSecondFloor(IsSecondFloor);
                 stageAudio.Begin(musicDelay);
             }
             hud.gameObject.SetActive(true);
             Stage02Room arrived = RestoreRunCheckpoint();
+            if (arrived == null)
+            {
+                combat.SetControlEnabled(false);
+                transition?.Load(Menu);
+                leaving = true;
+                return;
+            }
             BeginRunJournal();
             EnterRoom(arrived);
+            if (floorHandoff != null)
+                CompleteCampaignArrival();
             if (RankedDaily && (checkpointDisabled || dailyTicket.Snapshot != null && !resumedCheckpoint))
             {
                 EndFailedChallenge("Сохранение дня не открыто", "unplayable");
@@ -186,7 +207,7 @@ namespace FamilyPortrait.Childhood
             combat.ResetActiveItemEffects();
             combat.SetRoomBattle(false);
             roomTookDamage = false;
-            combat.SetIndependentClears(Floor?.CountRegularClears() ?? 0);
+            combat.SetIndependentClears(WholeRunCombatClears);
             current = room;
             RecordEncounteredBoss(room.Boss);
             bossProfileSeconds = 0f;
@@ -247,6 +268,14 @@ namespace FamilyPortrait.Childhood
         {
             if (!started || leaving)
                 return;
+            if (revealControlAt > 0f)
+            {
+                if (Time.unscaledTime < revealControlAt)
+                    return;
+                revealControlAt = 0f;
+                if (!Paused && !Dead)
+                    combat.SetControlEnabled(true);
+            }
             if (Completed || Dead)
             {
                 if (RankedDaily && !dailyTerminalSaved && Time.unscaledTime >= nextDailyTerminalSave)
@@ -505,6 +534,8 @@ namespace FamilyPortrait.Childhood
         {
             if (!CanFinishFloor)
                 return false;
+            if (AdvancesToSecondFloor)
+                return TryAdvanceCampaign();
             if (Challenge?.NoHit == true && tookDamage)
             {
                 EndFailedChallenge("Адам получил урон", "damage-rule");
@@ -524,6 +555,8 @@ namespace FamilyPortrait.Childhood
                 return false;
 
             Completed = true;
+            if (IsSecondFloor && history != null)
+                history.completedFloorIds = new[] { ChildhoodCampaign.FirstFloorId, ChildhoodCampaign.SecondFloorId };
             CloseRunJournal(RunOutcome.Victory);
             GameControls.StopRumble();
             completedAt = Time.unscaledTime;
@@ -539,8 +572,11 @@ namespace FamilyPortrait.Childhood
             else
             {
                 ProfileProgress.CompletedRun(checkpointSeconds);
-                ProfileProgress.FloorCompleted(!tookDamage);
-                if (RecordsDifficulty)
+                if (IsSecondFloor)
+                    ProfileProgress.CompletedChildhoodSecondFloor();
+                else
+                    ProfileProgress.FloorCompleted(!tookDamage);
+                if (RecordsDifficulty && !IsSecondFloor)
                 {
                     bool alreadyAwarded = ProfileProgress.HardRewardsUnlocked;
                     ProfileProgress.DifficultyFloorCompleted(Difficulty, !tookDamage, health.Current <= 1f);
@@ -679,7 +715,7 @@ namespace FamilyPortrait.Childhood
                 combat.RechargeActive(floor.Current?.Kind == RoomKind.Combat, roomTookDamage);
             if (firstClear && floor.Current?.Kind == RoomKind.Combat)
             {
-                combat.SetIndependentClears(floor.CountRegularClears());
+                combat.SetIndependentClears(WholeRunCombatClears);
                 int premium = floor.GrantPressurePremium();
                 if (premium > 0)
                     hud.Announce("Семейное давление", $"+{premium} мон. за глубокую комнату", 2.2f);
