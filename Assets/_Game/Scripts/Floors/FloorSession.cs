@@ -282,7 +282,8 @@ namespace FamilyPortrait.Floors
 
         private ChildhoodBossUnlocks bossUnlocks;
 
-        private bool AvailableBoss(RoomTemplate template) => bossUnlocks.Allows(template);
+        private bool AvailableBoss(RoomTemplate template) => challenge != null
+            ? challenge.AllowsBoss(template.Identifier) : bossUnlocks.Allows(template);
 
         public bool IsVisible(FloorRoom room)
         {
@@ -306,7 +307,9 @@ namespace FamilyPortrait.Floors
                 enemyPrefabs == null || enemyPrefabs.Length == 0 || hero == null)
                 return false;
 
-            int seed = pendingCheckpoint?.seed ?? FloorGenerator.NewSeed();
+            if (!PrepareChallengeFloor(owner.Challenge))
+                return false;
+            int seed = pendingCheckpoint?.seed ?? (challenge != null ? owner.ChallengeSeed : FloorGenerator.NewSeed());
             bossUnlocks = ChildhoodBossPool.FromProgress(ProfileProgress.Awarded("big_mouth"),
                 ProfileProgress.Awarded("trial"));
 #if UNITY_EDITOR
@@ -318,7 +321,7 @@ namespace FamilyPortrait.Floors
                     bossUnlocks = (ChildhoodBossUnlocks)previewRoll;
             }
 
-            if (pendingCheckpoint == null && UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
+            if (challenge == null && pendingCheckpoint == null && UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
             {
                 seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);
                 UnityEditor.SessionState.EraseBool("FamilyPortrait.FloorPreview.HasSeed");
@@ -327,7 +330,7 @@ namespace FamilyPortrait.Floors
             PrepareModifiers(seed);
             routeVersion = pendingCheckpoint?.routeVersion ?? FloorRoutePlan.CurrentVersion;
 #if UNITY_EDITOR
-            if (pendingCheckpoint == null && UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
+            if (challenge == null && pendingCheckpoint == null && UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
                 routeVersion = 0;
 #endif
             try
@@ -343,7 +346,7 @@ namespace FamilyPortrait.Floors
             run = owner;
             roomFormatVersion = pendingCheckpoint?.roomFormatVersion ?? RoomFormatPlan.CurrentVersion;
 #if UNITY_EDITOR
-            if (pendingCheckpoint == null && UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
+            if (challenge == null && pendingCheckpoint == null && UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
             {
                 UnityEditor.SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
                 roomFormatVersion = 0;
@@ -597,7 +600,7 @@ namespace FamilyPortrait.Floors
             fill.color = room.Kind == RoomKind.Secret ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
 
-            if (room.Kind == RoomKind.Treasure && rewardSource != null)
+            if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone"))
             {
                 result.Reward = Instantiate(rewardSource, root.transform);
                 result.Reward.transform.localPosition = room.Template.RewardPoint;
@@ -609,9 +612,13 @@ namespace FamilyPortrait.Floors
                 Vector3 anchor = treasure
                     ? room.Template.RewardPoint + new Vector3(1.7f, 0f, .32f)
                     : CombatRewardPoint(room.Template);
-                result.Bonus = Instantiate(PickModifiedReward(room, treasure), root.transform);
-                result.Bonus.transform.localPosition = RoomPoint(room, anchor);
-                result.Bonus.gameObject.SetActive(treasure);
+                var offered = ChallengePickup(room, PickModifiedReward(room, treasure), 0x419A0F63u);
+                if (offered != null)
+                {
+                    result.Bonus = Instantiate(offered, root.transform);
+                    result.Bonus.transform.localPosition = RoomPoint(room, anchor);
+                    result.Bonus.gameObject.SetActive(treasure);
+                }
             }
             if (crateSource != null && room.Template.Identifier.StartsWith("storage-", StringComparison.Ordinal))
             {
@@ -642,7 +649,7 @@ namespace FamilyPortrait.Floors
             {
                 result.Mirror = environment.GetComponentInChildren<CurseMirror>(true);
                 var prize = result.Mirror != null && catalog != null && catalog.Ready ?
-                    catalog.PickBargain(Layout.Seed, run.Player) : null;
+                    ChallengePickup(room, catalog.PickBargain(Layout.Seed, run.Player), 0x1762D9CBu) : null;
                 if (prize != null)
                 {
                     result.Bonus = Instantiate(prize, root.transform);
@@ -769,12 +776,20 @@ namespace FamilyPortrait.Floors
             if (room.Kind == RoomKind.Choice && catalog != null && catalog.Ready &&
                 catalog.TryPickChoice(Layout.Seed, run.Player, out var first, out var second))
             {
-                result.Reward = Instantiate(first, root);
-                result.Bonus = Instantiate(second, root);
-                result.Reward.transform.localPosition = new Vector3(-.96f, 0f, .52f);
-                result.Bonus.transform.localPosition = new Vector3(.96f, 0f, .52f);
-                result.Reward.gameObject.SetActive(true);
-                result.Bonus.gameObject.SetActive(true);
+                first = ChallengePickup(room, first, 0x63D5E109u);
+                second = ChallengePickup(room, second, 0x3B4D71AFu, first?.ItemId);
+                if (first != null)
+                {
+                    result.Reward = Instantiate(first, root);
+                    result.Reward.transform.localPosition = new Vector3(-.96f, 0f, .52f);
+                    result.Reward.gameObject.SetActive(true);
+                }
+                if (second != null)
+                {
+                    result.Bonus = Instantiate(second, root);
+                    result.Bonus.transform.localPosition = new Vector3(.96f, 0f, .52f);
+                    result.Bonus.gameObject.SetActive(true);
+                }
             }
 
             string propName = room.Kind switch
@@ -813,10 +828,11 @@ namespace FamilyPortrait.Floors
         private void ConfigureChallenge(FloorRoom room, RoomInstance result, Transform root, GameObject environment)
         {
             var bell = environment.GetComponentInChildren<ChallengeBell>(true);
-            var prize = catalog != null && catalog.Ready ? catalog.PickChallenge(Layout.Seed, run.Player) : null;
-            var first = FindEnemy(Stage02Enemy.Archetype.Whisper);
-            var toy = FindEnemy(Stage02Enemy.Archetype.Toy);
-            var watcher = FindEnemy(Stage02Enemy.Archetype.Watcher);
+            var prize = catalog != null && catalog.Ready
+                ? ChallengePickup(room, catalog.PickChallenge(Layout.Seed, run.Player), 0xE94A3661u) : null;
+            var first = FindEnemy(Stage02Enemy.Archetype.Whisper) ?? ChallengeRosterFallback(0);
+            var toy = FindEnemy(Stage02Enemy.Archetype.Toy) ?? ChallengeRosterFallback(1);
+            var watcher = FindEnemy(Stage02Enemy.Archetype.Watcher) ?? ChallengeRosterFallback(2);
             if (bell == null || prize == null || first == null || toy == null || watcher == null ||
                 room.Template.EnemySpawns.Length < 3)
                 return; // Stay a safe room if a custom catalog is incomplete.
@@ -847,6 +863,7 @@ namespace FamilyPortrait.Floors
             actor.transform.localPosition = position;
             actor.SetProjectilePool(shots);
             actor.SetOpeningAttackDelay(attackDelay);
+            ScaleChallengeEnemy(actor);
             actor.gameObject.SetActive(false);
             return actor;
         }
@@ -877,6 +894,7 @@ namespace FamilyPortrait.Floors
             {
                 var enemy = Instantiate(EnemyEncounter.Find(enemyPrefabs, plan.Roster[i]), entry.Root.transform);
                 enemy.SetVariant(plan.Variants[i]);
+                ScaleChallengeEnemy(enemy);
                 enemy.transform.localPosition = positions[i];
                 enemy.SetProjectilePool(shots);
                 enemy.SetOpeningAttackDelay(i == 0 ? .08f : .52f + .30f * i);

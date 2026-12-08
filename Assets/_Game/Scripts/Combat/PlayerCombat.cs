@@ -50,7 +50,8 @@ namespace FamilyPortrait.Combat
             insomniaFireRate = insomnia;
             if (Health == null)
                 return;
-            Health.EncounterClockMultiplier = 1f + (insomnia ? .14f : 0f) + .035f * Mathf.Clamp(pressure, 0, 2);
+            Health.EncounterClockMultiplier = (1f + (insomnia ? .14f : 0f) + .035f * Mathf.Clamp(pressure, 0, 2)) *
+                (challenge?.EnemyTempoMultiplier ?? 1f);
             Health.UnwantedAttention = unwantedAttention;
         }
 
@@ -59,11 +60,12 @@ namespace FamilyPortrait.Combat
         {
             get
             {
-                var value = loadout.Resolve(stats != null ? stats.Values : PlayerStatValues.Defaults,
+                var value = loadout.Resolve(ChallengeBase(),
                     temporary, ItemContext);
                 value = ApplyActiveItemModifiers(value);
                 if (insomniaFireRate)
                     value = new StatModifiers { FireRateRatio = .10f }.Apply(value);
+                value.MaxHealth = ChallengeMaximum(value.MaxHealth);
                 if (exchangeHealthSpent > 0f)
                     value.MaxHealth = Mathf.Max(1f, value.MaxHealth - exchangeHealthSpent);
                 return value;
@@ -97,8 +99,8 @@ namespace FamilyPortrait.Combat
         internal int WallBounceBudget => loadout.WallBounces + (RoomAmplifierOn ? 1 : 0);
         public Vector3 LastShotOrigin { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
-        internal bool IsScreamHeld => CanControl && !waitingForFireRelease && GameControls.AttackHeld;
-        public bool IsAimingWeapon => CanControl &&
+        internal bool IsScreamHeld => CanControl && !ScreamDisabled && !waitingForFireRelease && GameControls.AttackHeld;
+        public bool IsAimingWeapon => CanControl && !ScreamDisabled &&
             (shotPending || !waitingForFireRelease && GameControls.AttackHeld || Time.time < aimPoseUntil);
         public string DebugText
         {
@@ -228,6 +230,8 @@ namespace FamilyPortrait.Combat
             TickWhiteNoise(Time.deltaTime);
             TickTinnitus(Time.deltaTime);
             UpdateAim();
+            if (ScreamDisabled)
+                return;
             if (projectilePool == null)
                 projectilePool = UnityEngine.Object.FindFirstObjectByType<ProjectilePool>();
             bool held = GameControls.AttackHeld;

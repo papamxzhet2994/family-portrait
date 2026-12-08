@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67e9657bfa3a4f5d82fa2d5e1263f0de, type: 3}
+  m_Name: Broken Headphones
+  m_EditorClassIdentifier:
+  id: "broken-headphones"
+  title: "Broken Headphones"
+  rewardTitle: "Неоновый штекер"
+  unlockHint: "Пройди Noise Pollution"
+  description: "Импульсы виляют, отражаются и передают удар соседу. «Сломанные очки» добавляют дальность и разброс."
+  order: 7
+  revision: 1
+  requiresFloorClear: 0
+  prerequisiteId: "noise-pollution"
+  startingItems:
+  - "unstable_frequency"
+  - "broken_glasses"
+  - "resonance"
+  - "feedback"
+  startingActiveItem: "broken-megaphone"
+  randomStartingItems: []
+  randomStartingItemCount: 0
+  randomStartingActiveItems: []
+  startingCoins: 0
+  maximumHealth: 0
+  damageMultiplier: 1
+  fireRateMultiplier: 1
+  moveSpeedMultiplier: 1
+  companionCount: 0
+  suppressScream: 0
+  noCoinEarnings: 0
+  noShops: 0
+  noHit: 0
+  timeLimitSeconds: 0
+  enemyHealthMultiplier: 1
+  enemyTempoMultiplier: 1
+  forcedModifiers: 4
+  addSeededModifier: 0
+  itemPool:
+  - "unstable_frequency"
+  - "broken_glasses"
+  - "resonance"
+  - "feedback"
+  - "delay"
+  - "octaver"
+  - "distortion"
+  - "loose_tooth"
+  - "white_noise"
+  - "emergency-battery"
+  - "broken-megaphone"
+  - "panic-button"
+  - "old-photograph"
+  enemyPool: []
+  roomPool:
+  - "bedroom"
+  - "keepsake-room"
+  - "gift-room"
+  - "dinner-arena"
+  - "no-signal-arena"
+  - "hall-clock"
+  - "televisions-single"
+  - "televisions-twins"
+  - "wardrobes"
+  - "storage-stacks"
+  - "living-set"
+  - "living-after"
+  - "lost-corner"
+  - "challenge-rehearsal"
+  - "exchange"
+  - "photo-event"
+  bossPool:
+  - "dinner-arena"
+  - "no-signal-arena"

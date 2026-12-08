@@ -85,6 +85,8 @@ namespace FamilyPortrait.Progression
                 "other_way" => Has("milestone", DangerousRouteFact),
                 "held_steady" => Has("milestone", RouteTrialFact),
                 "unwritten" => Has("secret", RouteEpilogueSecretId),
+                "first_challenge_win" => HasAny("challenge"),
+                "ten_challenge_wins" => Count("challenge") >= 10,
                 _ => false
             };
 

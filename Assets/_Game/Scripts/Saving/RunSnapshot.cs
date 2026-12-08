@@ -31,6 +31,9 @@ namespace FamilyPortrait.Saving
         public const int CurrentSchema = 1;
         public int schemaVersion = CurrentSchema;
         public string floorId;
+        public string challengeId;
+        public int challengeRevision;
+        public float challengeBossDefeatedAt;
         public int seed;
         public int roomFormatVersion;
         public int routeVersion;
@@ -187,6 +190,9 @@ namespace FamilyPortrait.Saving
         internal static bool IsSignature(string signature) => signature != null && signature.Length == 64 &&
             signature.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
 
+        internal static bool IsChallengeId(string id) =>
+            !string.IsNullOrEmpty(id) && id.Length <= 48 && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
+
         internal static bool IsValid(RunSnapshot run)
         {
             if (run == null || run.schemaVersion != RunSnapshot.CurrentSchema ||
@@ -196,6 +202,12 @@ namespace FamilyPortrait.Saving
                 !IsSignature(run.layoutSignature) || !IsFinite(run.elapsedSeconds) ||
                 run.elapsedSeconds < 0 || !ValidatePlayer(run.player) || !ValidateBoss(run.boss) ||
                 !Unique(run.rooms, room => room?.roomId, MaxRooms) || run.rooms.Length == 0)
+                return false;
+
+            if (string.IsNullOrEmpty(run.challengeId) ? run.challengeBossDefeatedAt != 0f || run.challengeRevision != 0 :
+                    !IsChallengeId(run.challengeId) || run.challengeRevision < 1 || !IsFinite(run.challengeBossDefeatedAt) ||
+                    run.challengeBossDefeatedAt < 0f || run.challengeBossDefeatedAt > run.elapsedSeconds ||
+                    run.challengeBossDefeatedAt > 0f && run.boss.status != SavedBossStatus.Defeated)
                 return false;
 
             bool hasCurrent = false;

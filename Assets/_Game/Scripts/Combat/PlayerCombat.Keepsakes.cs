@@ -21,6 +21,8 @@ namespace FamilyPortrait.Combat
 
         internal int AddCoins(int amount)
         {
+            if (amount > 0 && !CanEarnCoins)
+                return 0;
             int before = Coins;
             Coins = Mathf.Clamp(Coins + amount, 0, PlayerSnapshot.CoinLimit);
             return Coins - before;

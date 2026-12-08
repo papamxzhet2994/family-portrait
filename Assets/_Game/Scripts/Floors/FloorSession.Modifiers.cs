@@ -12,11 +12,12 @@ namespace FamilyPortrait.Floors
         private void PrepareModifiers(int seed)
         {
             // Old checkpoints were made without any modifiers, including generation effects.
-            InitialModifiers = pendingCheckpoint == null ? FloorModifierRules.ForSeed(seed) :
+            InitialModifiers = pendingCheckpoint == null
+                ? (challenge?.ModifiersForSeed(seed) ?? FloorModifierRules.ForSeed(seed)) :
                 pendingCheckpoint.modifierStateVersion == ModifierStateVersion ?
                     (FloorModifier)pendingCheckpoint.initialModifierFlags : FloorModifier.None;
 #if UNITY_EDITOR
-            if (pendingCheckpoint == null)
+            if (pendingCheckpoint == null && challenge == null)
             {
                 int preview = UnityEditor.SessionState.GetInt(FloorModifierRules.PreviewOverrideKey, -1);
                 UnityEditor.SessionState.EraseInt(FloorModifierRules.PreviewOverrideKey);
@@ -54,6 +55,11 @@ namespace FamilyPortrait.Floors
         internal bool RemoveCurse(out FloorModifierDefinition removed)
         {
             FloorModifier flag = FloorModifierRules.ActiveCurse(ActiveModifiers);
+            if (challenge != null && (challenge.ForcedModifiers & flag) != 0)
+            {
+                removed = null;
+                return false;
+            }
             removed = FloorModifierRules.Find(flag);
             if (removed == null)
                 return false;

@@ -32,7 +32,7 @@ namespace FamilyPortrait.Childhood
         private FloorMapGraphic map;
         private Text seedLabel;
         private Text completionLabel;
-        private Text overlayHint;
+        private Text overlayHint, challengeStatus;
         private Text pickupAction, bossIntro, bossCaption;
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
@@ -56,6 +56,8 @@ namespace FamilyPortrait.Childhood
                 stitches[i] = view.pulseFill[i].GetComponent<Image>();
             view.photograph.texture = photograph;
             MakeOverlayHint();
+            if (run.Challenge != null)
+                MakeChallengeStatus();
             pickupAction = view.pickupPrompt.transform.Find("Action")?.GetComponent<Text>();
             pickupCaption = pickupAction != null ? pickupAction.text : string.Empty;
             if (run.Floor != null)
@@ -161,6 +163,8 @@ namespace FamilyPortrait.Childhood
                 map.RefreshBindingHint();
             }
 
+            if (challengeStatus != null && challengeStatus.text != run.ChallengeStatus)
+                challengeStatus.text = run.ChallengeStatus;
             activeItemHud.Draw(run.Player);
             modifierHud.Draw(run.Floor?.ActiveModifiers ?? FloorModifier.None);
             view.itemSlot.SetActive(run.Player.Overloaded);
@@ -431,7 +435,8 @@ namespace FamilyPortrait.Childhood
             if (!showCard)
                 return;
 
-            view.overlayTitle.text = completed ? "CHILDHOOD I пройден" : run.Dead ? "Адам погиб" : "Пауза";
+            view.overlayTitle.text = completed ? (run.Challenge != null ? "Испытание пройдено" : "CHILDHOOD I пройден") :
+                run.Dead ? run.ChallengeFailure ?? "Адам погиб" : "Пауза";
             view.photograph.transform.parent.gameObject.SetActive((completed || run.Dead) && photograph != null);
             view.resume.gameObject.SetActive(!completed && !run.Dead);
             if (view.openSettings != null)
@@ -451,7 +456,7 @@ namespace FamilyPortrait.Childhood
                     completionLabel.name = "Floor completion summary";
                     completionLabel.transform.SetSiblingIndex(seedLabel.transform.GetSiblingIndex() + 1);
                     completionLabel.supportRichText = false;
-                    completionLabel.GetComponent<LayoutElement>().preferredHeight = 59f;
+                    completionLabel.GetComponent<LayoutElement>().preferredHeight = run.Challenge != null ? 86f : 59f;
                 }
                 completionLabel.text = run.CompletionSummary;
                 completionLabel.gameObject.SetActive(true);
@@ -464,6 +469,23 @@ namespace FamilyPortrait.Childhood
         }
 
         private Selectable OverlayFirst() => run.Completed ? view.menu : run.Dead ? view.retry : view.resume;
+
+        private void MakeChallengeStatus()
+        {
+            challengeStatus = new GameObject("Challenge title and timer", typeof(RectTransform)).AddComponent<Text>();
+            challengeStatus.transform.SetParent(view.gameplay.transform, false);
+            var rect = challengeStatus.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, 0f);
+            rect.pivot = new Vector2(.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 22f);
+            rect.sizeDelta = new Vector2(435f, 29f);
+            challengeStatus.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            challengeStatus.fontSize = 17;
+            challengeStatus.alignment = TextAnchor.MiddleCenter;
+            challengeStatus.color = new Color32(231, 211, 171, 235);
+            challengeStatus.raycastTarget = false;
+            challengeStatus.text = run.ChallengeStatus;
+        }
 
         private void MakeOverlayHint()
         {

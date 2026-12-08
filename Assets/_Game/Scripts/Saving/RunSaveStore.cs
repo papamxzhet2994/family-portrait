@@ -49,11 +49,23 @@ namespace FamilyPortrait.Saving
         public static bool RuntimeEnabled => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TestRootKey)) ||
             !Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") < 0;
 
-        public static RunSaveStore ForCurrentProfile()
+        private static string ProfileDirectory
         {
-            string testRoot = Environment.GetEnvironmentVariable(TestRootKey);
-            return new RunSaveStore(!string.IsNullOrEmpty(testRoot) ? testRoot :
-                Path.Combine(Application.persistentDataPath, "FamilyPortrait"));
+            get
+            {
+                string testRoot = Environment.GetEnvironmentVariable(TestRootKey);
+                return !string.IsNullOrEmpty(testRoot) ? testRoot :
+                    Path.Combine(Application.persistentDataPath, "FamilyPortrait");
+            }
+        }
+
+        public static RunSaveStore ForCurrentProfile() => new RunSaveStore(ProfileDirectory);
+
+        public static RunSaveStore ForChallenge(string id)
+        {
+            if (!SnapshotValidation.IsChallengeId(id))
+                throw new ArgumentException("Expected a stable challenge ID.", nameof(id));
+            return new RunSaveStore(Path.Combine(ProfileDirectory, "Challenges", id));
         }
 
         // An explicit directory is convenient for profile selection, tests and tooling.

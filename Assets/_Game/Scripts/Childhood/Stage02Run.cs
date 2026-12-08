@@ -4,6 +4,7 @@ using FamilyPortrait.Progression;
 using FamilyPortrait.Characters;
 using FamilyPortrait.Core;
 using FamilyPortrait.Controls;
+using FamilyPortrait.Challenges;
 using FamilyPortrait.UI;
 using FamilyPortrait.Environment;
 using FamilyPortrait.Floors;
@@ -94,9 +95,11 @@ namespace FamilyPortrait.Childhood
             started = true;
             motor = player.GetComponent<GameplayHeroMotor>();
             PrepareRunCheckpoint();
-            if (floor != null && floor.Begin(this, rooms[0], motor, projectiles, microphone, extension))
+            PrepareChallengeStats();
+            bool generated = floor != null && floor.Begin(this, rooms[0], motor, projectiles, microphone, extension);
+            if (generated)
                 extension.SetActive(false);
-            else
+            else if (Challenge == null)
                 BeginFixedRooms();
             passageEnd.SetActive(false);
             health.Died += Die;
@@ -113,7 +116,15 @@ namespace FamilyPortrait.Childhood
             }
             hud.gameObject.SetActive(true);
             EnterRoom(RestoreRunCheckpoint());
-            if (!resumedCheckpoint)
+            if (Challenge != null && !generated)
+            {
+                checkpointDisabled = true;
+                EndFailedChallenge("Не удалось собрать этаж");
+                return;
+            }
+            if (Challenge != null)
+                BeginChallengeContent();
+            else if (!resumedCheckpoint)
                 ProfileProgress.RunStarted();
             FlushProfileLedger();
             MarkCheckpointDirty();
@@ -237,6 +248,8 @@ namespace FamilyPortrait.Childhood
                 UpdateFixedRoom();
             TickProfileLedger();
             TickRunCheckpoint();
+            if (!TickChallenge())
+                return;
 
             if (current.Boss != null)
             {
@@ -434,6 +447,12 @@ namespace FamilyPortrait.Childhood
         {
             if (!CanFinishFloor)
                 return false;
+            if (Challenge?.NoHit == true && tookDamage ||
+                Challenge?.TimeLimitSeconds > 0f && (challengeBossTime < 0f || challengeBossTime > Challenge.TimeLimitSeconds))
+            {
+                EndFailedChallenge("Условие испытания не выполнено");
+                return true;
+            }
             if (!TryDeleteRunCheckpoint())
             {
                 hud.Announce("ЗАБЕГ НЕ ЗАКРЫТ", "Не удалось обновить сохранение. Попробуй люк ещё раз.", 3f);
@@ -452,8 +471,13 @@ namespace FamilyPortrait.Childhood
             string boss = current.Boss.EncounterName;
             string condition = tookDamage ? string.Empty : "\nБез полученного урона";
             completionSummary = $"{boss} · {time}\nЗачищено комнат: {Floor.CountRegularClears()} · Сид: {Floor.Layout.Seed}{condition}";
-            ProfileProgress.CompletedRun(checkpointSeconds);
-            ProfileProgress.FloorCompleted(!tookDamage);
+            if (Challenge != null)
+                RecordChallengeVictory();
+            else
+            {
+                ProfileProgress.CompletedRun(checkpointSeconds);
+                ProfileProgress.FloorCompleted(!tookDamage);
+            }
             FlushProfileLedger();
             combat.SetControlEnabled(false);
             combat.SetRoomBattle(false);
@@ -500,12 +524,13 @@ namespace FamilyPortrait.Childhood
 
         private void Leave(string path, bool restart = false)
         {
-            if (leaving || transition == null || !transition.Load(path))
+            System.Func<bool> prepare = restart && Challenge != null ? () => ChallengeLaunch.PrepareNew(Challenge.Id) : null;
+            if (leaving || transition == null || !transition.LoadPrepared(path, prepare))
                 return;
 
-            if (restart)
+            if (restart && Challenge == null)
                 TryDeleteRunCheckpoint();
-            else
+            else if (!restart)
                 SaveStableCheckpoint();
             FlushProfileLedger();
             leaving = true;
@@ -552,6 +577,8 @@ namespace FamilyPortrait.Childhood
                 Stage02Audio.Active?.PlayHurt(player.transform.position);
             frame.Shake(.106f);
             GameControls.Rumble(.65f, .42f, .20f);
+            if (Challenge?.NoHit == true)
+                EndFailedChallenge("Адам получил урон");
         }
 
         private void Step() => Stage02Audio.Active?.PlayStep(player.transform.position);
@@ -575,6 +602,7 @@ namespace FamilyPortrait.Childhood
             MarkCheckpointDirty();
             if (room.Boss != null)
             {
+                OnChallengeBossDefeated();
                 ProfileProgress.DefeatedBoss(room.Boss.EncounterId, bossProfileSeconds);
                 GameControls.Rumble(.76f, .44f, .42f);
             }
@@ -626,7 +654,10 @@ namespace FamilyPortrait.Childhood
                 return;
             deathStarted = true;
             GameControls.StopRumble();
-            ProfileProgress.RunDied(current?.State == Stage02Room.Progress.Active ? current.Boss?.EncounterId : null);
+            if (Challenge != null)
+                ReportChallengeFailure();
+            else
+                ProfileProgress.RunDied(current?.State == Stage02Room.Progress.Active ? current.Boss?.EncounterId : null);
             FlushProfileLedger();
             TryDeleteRunCheckpoint();
             timeOfDeath = Time.unscaledTime;
@@ -656,6 +687,11 @@ namespace FamilyPortrait.Childhood
                 return;
             GameControls.StopRumble();
             FlushProfileLedger();
+            if (Challenge != null)
+            {
+                ChallengeProgress.ResetAttempt();
+                ProfileProgress.SuppressOrdinaryRunStats = false;
+            }
             foreach (var room in rooms)
                 if (room != null)
                     room.Cleared -= RoomCleared;

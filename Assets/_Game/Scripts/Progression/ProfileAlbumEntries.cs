@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FamilyPortrait.Childhood;
+using FamilyPortrait.Challenges;
 using UnityEngine;
 
 namespace FamilyPortrait.Progression
@@ -34,6 +35,9 @@ namespace FamilyPortrait.Progression
                     if (active != null)
                         entries.Add(new Entry(active.Id, active.Title, active.Description, active.Icon));
             entries.Add(new Entry("silenced", "Тишина", "+30% к базовому урону крика"));
+            foreach (var challenge in ChallengeCatalog.All)
+                entries.Add(new Entry(challenge.Id, challenge.RewardTitle, $"Трофей испытания «{challenge.Title}».",
+                    discovery: ChallengeProgress.RewardFactCategory));
             return entries;
         }
 
@@ -140,6 +144,8 @@ namespace FamilyPortrait.Progression
             new("other_way", "Другой дорогой", "Зачистил опасную комнату на обходном маршруте."),
             new("held_steady", "Не дрогнул", "Выполнил необязательное условие боя."),
             new("unwritten", "За краем страницы", "В альбоме осталось ещё немного места."),
+            new("first_challenge_win", "Другое правило", "Впервые выйди из отдельного испытания победителем."),
+            new("ten_challenge_wins", "Десять правил", "Собери трофеи десяти разных испытаний."),
         };
     }
 }

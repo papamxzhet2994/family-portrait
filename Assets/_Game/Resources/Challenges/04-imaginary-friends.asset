@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67e9657bfa3a4f5d82fa2d5e1263f0de, type: 3}
+  m_Name: Imaginary Friends
+  m_EditorClassIdentifier:
+  id: "imaginary-friends"
+  title: "Imaginary Friends"
+  rewardTitle: "Кукольная фотография"
+  unlockHint: "Пройди Dead Silence"
+  description: "Два спутника атакуют сами, но твой крик слабее. Замедляй врагов, чтобы спутники успевали."
+  order: 3
+  revision: 1
+  requiresFloorClear: 0
+  prerequisiteId: "dead-silence"
+  startingItems:
+  - "family_portrait"
+  - "resonance"
+  startingActiveItem: "dead-silence"
+  randomStartingItems: []
+  randomStartingItemCount: 0
+  randomStartingActiveItems: []
+  startingCoins: 0
+  maximumHealth: 0
+  damageMultiplier: 0.62
+  fireRateMultiplier: 1
+  moveSpeedMultiplier: 1
+  companionCount: 2
+  suppressScream: 0
+  noCoinEarnings: 0
+  noShops: 0
+  noHit: 0
+  timeLimitSeconds: 0
+  enemyHealthMultiplier: 1
+  enemyTempoMultiplier: 1
+  forcedModifiers: 0
+  addSeededModifier: 0
+  itemPool: []
+  enemyPool:
+  - "whisper"
+  - "toy"
+  - "crawler"
+  - "mockery"
+  - "tantrum"
+  roomPool:
+  - "bedroom"
+  - "keepsake-room"
+  - "gift-room"
+  - "mr-cuddles-arena"
+  - "hall-shoes"
+  - "playroom-rabbit"
+  - "playroom-truck"
+  - "toys-corner"
+  - "sonya-stacks"
+  - "sonya-window"
+  - "challenge-rehearsal"
+  - "photo-event"
+  - "lost-corner"
+  bossPool:
+  - "mr-cuddles-arena"

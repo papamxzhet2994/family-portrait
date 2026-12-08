@@ -1,4 +1,6 @@
 using FamilyPortrait.Core;
+using FamilyPortrait.Challenges;
+using FamilyPortrait.Saving;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using FamilyPortrait.Controls;
@@ -33,6 +35,7 @@ namespace FamilyPortrait.UI
         private float[] loopVolumes;
         private bool starting;
         private ProfileAlbumView archive;
+        private ChallengeMenuView challenges;
         private Selectable panelDefault;
         private Text navigationHint;
 
@@ -72,6 +75,10 @@ namespace FamilyPortrait.UI
             }
             archive = ProfileAlbumView.Create(transform, home, creditsPanel, ShowArchive, Back,
                 navigationSound != null ? navigationSound.outputAudioMixerGroup : null);
+            challenges = ChallengeMenuView.Create(transform, home, creditsPanel, firstHomeControl as Button,
+                ShowChallenges, Back, LaunchChallenge);
+            if (challenges != null && transition != null && transition.transform.parent == transform)
+                challenges.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
             Button back = FindSettingsBack();
             Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen, reducedFlashes);
             if (opener != null)
@@ -85,7 +92,10 @@ namespace FamilyPortrait.UI
             }
             MakeNavigationHint();
             UiNavigation.Prepare();
-            Show(home, PrepareContinueButton());
+            Selectable startingSelection = PrepareContinueButton();
+            if (challenges != null)
+                ChallengeMenuView.WireHome(home, firstHomeControl);
+            Show(home, startingSelection);
         }
 
         private void Update()
@@ -115,6 +125,11 @@ namespace FamilyPortrait.UI
             }
             if (ControlSettingsPanel.IsOpen || currentPanel == archive?.Panel && archive.DetailOpen)
                 UiNavigation.Tick(null);
+            else if (currentPanel != null && currentPanel == challenges?.Panel)
+            {
+                challenges.Tick();
+                UiNavigation.Tick(currentPanel.transform, challenges.First);
+            }
             else if (currentPanel != null)
                 UiNavigation.Tick(currentPanel.transform, currentPanel == archive?.Panel ? archive.First : panelDefault);
         }
@@ -139,11 +154,32 @@ namespace FamilyPortrait.UI
             Show(archive.Panel, archive.First, true);
         }
 
+        public void ShowChallenges()
+        {
+            if (challenges == null || starting)
+                return;
+            challenges.Refresh();
+            Show(challenges.Panel, challenges.First, true);
+        }
+
+        private bool LaunchChallenge(ChallengeDefinition trial, bool continuing)
+        {
+            if (starting || !transition.LoadPrepared(PendingRunCheckpoint.ChildhoodScene, () =>
+                    continuing ? ChallengeLaunch.PrepareContinue(trial.Id) : ChallengeLaunch.PrepareNew(trial.Id)))
+                return false;
+            starting = true;
+            EventSystem.current?.SetSelectedGameObject(null);
+            navigationSound?.Play();
+            return true;
+        }
+
         public void Back()
         {
             if (ControlSettingsPanel.IsCapturing || ControlSettingsPanel.TryClose())
                 return;
             if (archive != null && currentPanel == archive.Panel && archive.CloseDetail())
+                return;
+            if (challenges != null && currentPanel == challenges.Panel && challenges.CancelConfirmation())
                 return;
             if (currentPanel == settingsPanel)
                 settings.Save();
@@ -189,6 +225,8 @@ namespace FamilyPortrait.UI
             creditsPanel.SetActive(next == creditsPanel);
             if (archive != null)
                 archive.Panel.SetActive(next == archive.Panel);
+            if (challenges != null)
+                challenges.Panel.SetActive(next == challenges.Panel);
             EventSystem.current?.SetSelectedGameObject(firstControl != null ? firstControl.gameObject : null);
             if (playSound)
                 navigationSound.Play();

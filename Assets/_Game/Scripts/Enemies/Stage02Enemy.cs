@@ -113,6 +113,16 @@ namespace FamilyPortrait.Enemies
 
         internal void SetOpeningAttackDelay(float extraSeconds) => openingAttackDelay = Mathf.Max(0f, extraSeconds);
 
+        private float challengeHealthMultiplier = 1f;
+
+        internal void SetChallengeHealthMultiplier(float multiplier)
+        {
+            float next = Mathf.Clamp(multiplier, .25f, 3f);
+            if (presentation != null && !activated && !Mathf.Approximately(next, challengeHealthMultiplier))
+                health.Configure(Mathf.Max(1f, health.Max * next / challengeHealthMultiplier), .05f);
+            challengeHealthMultiplier = next;
+        }
+
 #if UNITY_EDITOR
         public void ConfigurePreview(Transform target, ProjectilePool projectiles)
         {
@@ -142,7 +152,7 @@ namespace FamilyPortrait.Enemies
             profile.shotSpeed = Mathf.Max(.2f, profile.shotSpeed);
             profile.impactRadius = Mathf.Max(.1f, profile.impactRadius);
             profile.staggerInterval = Mathf.Max(.8f, profile.staggerInterval);
-            health.Configure(Mathf.Max(1f, profile.health), .05f);
+            health.Configure(Mathf.Max(1f, profile.health * challengeHealthMultiplier), .05f);
             body = new EnemyBody(controller, obstacleMask);
             presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype);
             cue = AddCue("Attack cue");

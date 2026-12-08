@@ -1,4 +1,5 @@
 using FamilyPortrait.Saving;
+using FamilyPortrait.Challenges;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -6,28 +7,40 @@ namespace FamilyPortrait.Childhood
     public sealed partial class Stage02Run
     {
         private RunSaveStore checkpointStore;
-        private RunSnapshot requestedCheckpoint;
+        private RunSnapshot requestedCheckpoint, lastChallengeCheckpoint;
+        private float nextTimerFlush;
         private bool checkpointDirty, checkpointDisabled, checkpointFailureLogged;
         private float checkpointSeconds, checkpointRetryAfter;
 
         private void PrepareRunCheckpoint()
         {
-            if (!RunSaveStore.RuntimeEnabled || gameObject.scene.path != PendingRunCheckpoint.ChildhoodScene)
+            bool inChildhood = gameObject.scene.path == PendingRunCheckpoint.ChildhoodScene;
+            if (inChildhood)
+            {
+                Challenge = ChallengeLaunch.Consume(out int seed, out var saved);
+                ChallengeSeed = seed;
+                requestedCheckpoint = Challenge != null ? saved : PendingRunCheckpoint.Consume();
+                if (requestedCheckpoint != null && !string.Equals(requestedCheckpoint.challengeId ?? "",
+                        Challenge?.Id ?? "", System.StringComparison.Ordinal))
+                {
+                    requestedCheckpoint = null;
+                    checkpointDisabled = true;
+                }
+                if (requestedCheckpoint != null)
+                    floor?.PrepareCheckpoint(requestedCheckpoint);
+            }
+            if (!RunSaveStore.RuntimeEnabled || !inChildhood)
             {
                 checkpointDisabled = true;
                 return;
             }
 
-            checkpointStore = RunSaveStore.ForCurrentProfile();
-            requestedCheckpoint = PendingRunCheckpoint.Consume();
+            checkpointStore = Challenge != null ? RunSaveStore.ForChallenge(Challenge.Id) : RunSaveStore.ForCurrentProfile();
             if (requestedCheckpoint != null)
-            {
-                floor?.PrepareCheckpoint(requestedCheckpoint);
                 return;
-            }
 
             // Opening a scene or developer preview directly must not replace the player's real run.
-            checkpointDisabled = checkpointStore.Load().Status != RunSaveStatus.NotFound;
+            checkpointDisabled |= checkpointStore.Load().Status != RunSaveStatus.NotFound;
         }
 
         private Stage02Room RestoreRunCheckpoint()
@@ -42,6 +55,12 @@ namespace FamilyPortrait.Childhood
                 checkpointSeconds = requested.elapsedSeconds;
                 resumedCheckpoint = true;
                 tookDamage = requested.tookDamage;
+                if (Challenge != null)
+                {
+                    lastChallengeCheckpoint = requested;
+                    challengeBossTime = requested.boss.status == SavedBossStatus.Defeated
+                        ? requested.challengeBossDefeatedAt : -1f;
+                }
                 return restored;
             }
 
@@ -56,21 +75,32 @@ namespace FamilyPortrait.Childhood
         private void TickRunCheckpoint()
         {
             checkpointSeconds += Time.deltaTime;
-            if (checkpointDirty && Time.unscaledTime >= checkpointRetryAfter)
+            bool timedFlush = Challenge?.TimeLimitSeconds > 0f && challengeBossTime < 0f &&
+                Time.unscaledTime >= nextTimerFlush;
+            if ((checkpointDirty || timedFlush) && Time.unscaledTime >= checkpointRetryAfter)
                 SaveStableCheckpoint();
         }
 
         private void SaveStableCheckpoint()
         {
-            if (checkpointStore == null || checkpointDisabled || Dead || Completed ||
-                Floor?.CanCaptureCheckpoint != true)
+            if (checkpointStore == null || checkpointDisabled || Dead || Completed || Floor == null)
                 return;
 
-            RunSnapshot snapshot = floor.CaptureCheckpoint(checkpointSeconds, tookDamage);
+            bool safe = floor.CanCaptureCheckpoint;
+            RunSnapshot snapshot = safe ? floor.CaptureCheckpoint(checkpointSeconds, tookDamage) :
+                Challenge?.TimeLimitSeconds > 0f ? lastChallengeCheckpoint : null;
             if (snapshot == null)
                 return;
-
+            // Do not save an active encounter. Only carry elapsed time forward on its last safe snapshot.
+            snapshot.elapsedSeconds = Mathf.Max(snapshot.elapsedSeconds, checkpointSeconds);
+            snapshot.challengeId = Challenge?.Id;
+            snapshot.challengeRevision = Challenge?.Revision ?? 0;
+            if (safe)
+                snapshot.challengeBossDefeatedAt = Mathf.Max(0f, challengeBossTime);
+            nextTimerFlush = Time.unscaledTime + 5f;
             RunSaveResult result = checkpointStore.Save(snapshot);
+            if (Challenge != null && result.Status == RunSaveStatus.Saved)
+                lastChallengeCheckpoint = snapshot;
             checkpointDirty = result.Status == RunSaveStatus.StorageError;
             if (checkpointDirty)
                 checkpointRetryAfter = Time.unscaledTime + 2f;

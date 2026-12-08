@@ -100,8 +100,8 @@ namespace FamilyPortrait.Floors
                 uint postBossChance = strange ? 36u : 28u;
                 int postBoss = danger >= 0 && Rank(0xB173291Fu, baseline.Seed, 0) % 100u < postBossChance
                     ? AddLeaf(RoomKind.Abandoned, 0xD6E45821u, id => id == boss) : -1;
-                int coin = AddLeaf(RoomKind.Abandoned, 0xC25E6431u,
-                    id => rooms[id].Kind == RoomKind.Combat && id < baseline.Rooms.Count && rooms[id].Depth >= 2);
+                int coin = config.AllowPaidDoors ? AddLeaf(RoomKind.Abandoned, 0xC25E6431u,
+                    id => rooms[id].Kind == RoomKind.Combat && id < baseline.Rooms.Count && rooms[id].Depth >= 2) : -1;
                 int conditional = AddLeaf(RoomKind.Challenge, 0xB34F703Bu,
                     id => rooms[id].Kind == RoomKind.Combat && id < baseline.Rooms.Count && rooms[id].Depth >= 2);
                 uint rareChance = 18u + (strange ? 12u : 0u) + (memories ? 10u : 0u);

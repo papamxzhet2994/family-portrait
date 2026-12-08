@@ -35,6 +35,22 @@ namespace FamilyPortrait.Floors
         public int AbandonedChance => Mathf.Clamp(abandonedChance, 0, 100);
         public EncounterTuning Encounters => encounters ??= new EncounterTuning();
         public IReadOnlyList<RoomTemplate> Templates => templates;
+        internal bool AllowPaidDoors { get; private set; } = true;
+
+        // Separate runtime rules without changing the saved inspector asset or the regular floor.
+        public FloorConfiguration WithChallengeRules(System.Predicate<RoomTemplate> allowed, bool noShops, bool noCoins)
+        {
+            var copy = Instantiate(this);
+            var filtered = new List<RoomTemplate>(templates.Length);
+            foreach (var template in templates)
+                if (template != null && (allowed == null || allowed(template)))
+                    filtered.Add(template);
+            copy.templates = filtered.ToArray();
+            if (noShops)
+                copy.shopChance = copy.curseChance = 0;
+            copy.AllowPaidDoors = !noCoins;
+            return copy;
+        }
     }
     [System.Serializable]
     public sealed class EncounterTuning

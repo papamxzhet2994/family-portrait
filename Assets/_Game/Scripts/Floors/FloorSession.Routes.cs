@@ -237,6 +237,7 @@ namespace FamilyPortrait.Floors
                 prize = catalog.PickRareBonus(seed, false);
             if (prize == null)
                 prize = catalog.PickChallenge(seed);
+            prize = ChallengePickup(room, prize, 0x9CC86211u);
             if (prize == null)
                 return;
             entry.Reward = Instantiate(prize, entry.Root.transform);
@@ -287,7 +288,8 @@ namespace FamilyPortrait.Floors
                 (HasModifier(FloorModifier.EmptyPockets) ? 20 : 0);
             if (catalog?.Ready == true && entry.Reward == null &&
                 RouteRoll(Current, 0x7B9010A1u) % 100u < (uint)rareChance &&
-                catalog.PickRareBonus(unchecked((int)RouteRoll(Current, 0xEA241853u)), true) is CatalogPickup prize)
+                ChallengePickup(Current, catalog.PickRareBonus(unchecked((int)RouteRoll(Current, 0xEA241853u)), true),
+                    0x63AA0573u) is CatalogPickup prize)
             {
                 entry.Reward = Instantiate(prize, entry.Root.transform);
                 entry.Reward.transform.localPosition = Current.Template.RewardPoint;

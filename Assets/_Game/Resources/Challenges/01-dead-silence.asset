@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67e9657bfa3a4f5d82fa2d5e1263f0de, type: 3}
+  m_Name: Dead Silence
+  m_EditorClassIdentifier:
+  id: "dead-silence"
+  title: "Dead Silence"
+  rewardTitle: "Медаль «Тихий час»"
+  unlockHint: "Доступно сразу"
+  description: "Адам не может кричать. Дай спутнику пространство, а колонкой удерживай опасные углы."
+  order: 0
+  revision: 1
+  requiresFloorClear: 0
+  prerequisiteId: ""
+  startingItems:
+  - "mothers_sweater"
+  startingActiveItem: "faulty-speaker"
+  randomStartingItems: []
+  randomStartingItemCount: 0
+  randomStartingActiveItems: []
+  startingCoins: 0
+  maximumHealth: 8
+  damageMultiplier: 1
+  fireRateMultiplier: 1
+  moveSpeedMultiplier: 1
+  companionCount: 1
+  suppressScream: 1
+  noCoinEarnings: 0
+  noShops: 0
+  noHit: 0
+  timeLimitSeconds: 0
+  enemyHealthMultiplier: 0.84
+  enemyTempoMultiplier: 0.9
+  forcedModifiers: 0
+  addSeededModifier: 0
+  itemPool:
+  - "faulty-speaker"
+  - "panic-button"
+  - "comfort-blanket"
+  - "old-photograph"
+  - "dead-silence"
+  - "mothers_sweater"
+  - "old_backpack"
+  - "sister_gift"
+  - "last_cookie"
+  - "family_portrait"
+  - "independence"
+  - "childhood_photograph"
+  enemyPool:
+  - "whisper"
+  - "watcher"
+  - "toy"
+  - "crawler"
+  - "tantrum"
+  roomPool:
+  - "bedroom"
+  - "keepsake-room"
+  - "gift-room"
+  - "dinner-arena"
+  - "hall-shoes"
+  - "hall-clock"
+  - "living-set"
+  - "living-after"
+  - "playroom-rabbit"
+  - "storage-paper"
+  - "photo-event"
+  - "lost-corner"
+  - "sonya-window"
+  bossPool:
+  - "dinner-arena"

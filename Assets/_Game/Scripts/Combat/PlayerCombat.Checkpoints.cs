@@ -31,15 +31,15 @@ namespace FamilyPortrait.Combat
         // Validate the entire loadout and computed HP cap before changing gameplay state.
         internal bool CanRestoreCheckpoint(PlayerSnapshot saved)
         {
-            if (saved == null || !TryReadSavedLoadout(saved, out RunItemLoadout trial, out float paid))
+            if (saved == null || (!CanEarnCoins && saved.coins != 0) || !TryReadSavedLoadout(saved, out RunItemLoadout trial, out float paid))
                 return false;
             var active = SavedActiveDefinition(saved);
             if (!string.IsNullOrEmpty(saved.activeItemId) &&
                 (active == null || saved.activeCharges < 0 || saved.activeCharges > active.Capacity))
                 return false;
-            var basis = stats != null ? stats.Values : PlayerStatValues.Defaults;
+            var basis = ChallengeBase();
             var resolved = trial.Resolve(basis, default, ItemContext);
-            float cap = Mathf.Max(1f, resolved.MaxHealth - paid);
+            float cap = Mathf.Max(1f, ChallengeMaximum(resolved.MaxHealth) - paid);
             return Mathf.Abs(saved.maxHealth - cap) < .001f && saved.health > 0 && saved.health <= cap;
         }
 

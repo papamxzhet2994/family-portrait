@@ -78,6 +78,10 @@ namespace FamilyPortrait.Floors
                 pressure = 0;
             pressure = Mathf.Clamp(pressure, 0, 2);
             var result = new Plan[floor.Rooms.Count];
+            int minimumEnemyCost = int.MaxValue;
+            foreach (var prefab in roster)
+                if (prefab != null)
+                    minimumEnemyCost = Mathf.Min(minimumEnemyCost, tuning.Cost((int)prefab.EnemyType));
             int bossDepth = 4;
             foreach (var room in floor.Rooms)
                 if (room.Kind == RoomKind.Boss)
@@ -118,6 +122,8 @@ namespace FamilyPortrait.Floors
                     Mathf.RoundToInt(Mathf.Lerp(tuning.EarlyBudget, tuning.LateBudget, depth)) +
                     (room.Depth >= 3 && room.Template.Difficulty >= 2 ? 1 : 0) + extraBudget, 2,
                     narrow ? tuning.CrampedBudget : Mathf.Min(8, tuning.LateBudget + extraBudget));
+                if (minimumEnemyCost != int.MaxValue && Find(roster, Kind.Whisper) == null)
+                    budget = Mathf.Max(budget, minimumEnemyCost);
                 if (danger && room.Depth > 1)
                     budget = Mathf.Min(8, budget + (narrow ? 1 : 2));
                 var style = EncounterStyle.Group;

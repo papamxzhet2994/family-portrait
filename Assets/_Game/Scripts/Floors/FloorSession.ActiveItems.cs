@@ -17,6 +17,10 @@ namespace FamilyPortrait.Floors
             if (catalog == null)
                 return;
             var excluded = new HashSet<string>(System.StringComparer.Ordinal);
+            if (challenge != null)
+                foreach (var entry in catalog.ActiveItems)
+                    if (entry != null && !AllowsChallengeItem(entry.Id))
+                        excluded.Add(entry.Id);
             Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Treasure), ActiveItemSource.Treasure);
             Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Shop), ActiveItemSource.Shop);
             Assign(Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Id != bonusCombatId)
