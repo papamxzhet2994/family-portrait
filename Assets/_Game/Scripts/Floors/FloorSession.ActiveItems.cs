@@ -36,7 +36,7 @@ namespace FamilyPortrait.Floors
         {
             if (!activeOffers.TryGetValue(room.Id, out var item))
                 return;
-            Vector3 reward = room.Template.RewardPoint;
+            Vector3 reward = RoomPoint(room, room.Template.RewardPoint);
             Vector3 first = entry.Reward != null ? entry.Reward.transform.localPosition : reward;
             Vector3 second = entry.Bonus != null ? entry.Bonus.transform.localPosition : reward;
             var space = entry.SpawnSpace ?? new EncounterSpace(entry.Root.transform, room);

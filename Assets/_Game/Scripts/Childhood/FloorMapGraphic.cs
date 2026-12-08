@@ -129,7 +129,11 @@ namespace FamilyPortrait.Childhood
                     if (!DrawCell(adjacent))
                     {
                         Vector2 from = Center(room);
-                        Stroke(mesh, from, Vector2.Lerp(from, Center(adjacent), .43f), 1.15f, Graphite);
+                        Vector2 toward = (Center(adjacent) - from).normalized;
+                        Vector2 half = TileSize(room, step) * .5f;
+                        float boundary = Mathf.Abs(toward.x) * half.x + Mathf.Abs(toward.y) * half.y;
+                        // Memory reveals the door, not the shape or type of the room beyond it.
+                        Stroke(mesh, from, from + toward * (boundary + step * .14f), 1.15f, Graphite);
                         continue;
                     }
                     if (adjacent.Id < room.Id && floor.Status(adjacent) != FloorSession.Visit.Unvisited)
@@ -145,7 +149,8 @@ namespace FamilyPortrait.Childhood
                 bool current = room == floor.Current;
                 FloorSession.Visit visit = floor.Status(room);
                 Vector2 center = Center(room);
-                var tile = new Rect(center - new Vector2(.34f, .28f) * step, new Vector2(.68f, .56f) * step);
+                Vector2 size = TileSize(room, step);
+                var tile = new Rect(center - size * .5f, size);
                 Color32 inside = visit switch
                 {
                     FloorSession.Visit.Cleared => new Color32(191, 194, 139, 255),
@@ -156,21 +161,38 @@ namespace FamilyPortrait.Childhood
                 Quad(mesh, tile, inside);
                 Outline(mesh, tile, current ? 2f : 1f, current ? Seal : Graphite);
                 bool rememberDetails = current || !MemoryLost || (room.ContentSeed & 3) == 0;
-                DrawMark(mesh, rememberDetails ? room.Kind : RoomKind.Combat, center, step * .14f, current);
+                float markSize = Mathf.Min(step * .14f, Mathf.Min(size.x, size.y) * .29f);
+                DrawMark(mesh, rememberDetails ? room.Kind : RoomKind.Combat, center, markSize, current);
                 if (rememberDetails && floor.HasUnclaimedReward(room))
                 {
-                    Vector2 stamp = new(tile.xMax - 2f, tile.yMax - 1f);
-                    float radius = Mathf.Clamp(step * .12f, 2.2f, 4.2f);
+                    float radius = Mathf.Min(Mathf.Clamp(step * .12f, 1.3f, 4.2f),
+                        Mathf.Min(size.x, size.y) * .24f);
+                    Vector2 stamp = new(tile.xMax - radius - .65f, tile.yMax - radius - .65f);
                     Quad(mesh, stamp + Vector2.up * radius, stamp + Vector2.right * radius,
                         stamp + Vector2.down * radius, stamp + Vector2.left * radius, RewardInk);
                 }
-                if (visit == FloorSession.Visit.Cleared && step > 12)
+                if (visit == FloorSession.Visit.Cleared && step > 12 && Mathf.Min(size.x, size.y) > 5.5f)
                 {
                     Vector2 v = new(tile.xMax - 4.5f, tile.yMin + 3.4f);
                     Stroke(mesh, v + new Vector2(-2, 0), v + new Vector2(0, -1.6f), 1.1f, Green);
                     Stroke(mesh, v + new Vector2(0, -1.6f), v + new Vector2(3.2f, 3f), 1.1f, Green);
                 }
             }
+        }
+
+        private Vector2 TileSize(FloorRoom room, float step)
+        {
+            Vector2 ordinary = new(.68f, .56f);
+            if (room.Kind != RoomKind.Combat)
+                return ordinary * step;
+
+            Vector2 authored = room.Template.RoomSize;
+            Vector2 effective = floor.RoomDimensions(room);
+            float xRatio = authored.x > 0f ? effective.x / authored.x : 1f;
+            float yRatio = authored.y > 0f ? effective.y / authored.y : 1f;
+            // Keep each drawing inside its logical cell so doors and nearby rooms stay separate.
+            return new Vector2(Mathf.Clamp(ordinary.x * xRatio, .26f, .87f),
+                Mathf.Clamp(ordinary.y * yRatio, .24f, .81f)) * step;
         }
 
         private static void DrawMark(VertexHelper mesh, RoomKind kind, Vector2 center, float s, bool current)

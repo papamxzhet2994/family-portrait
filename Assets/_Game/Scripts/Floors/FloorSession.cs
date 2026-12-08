@@ -44,7 +44,7 @@ namespace FamilyPortrait.Floors
         [SerializeField] private Transform bedroomExit;
         [SerializeField] private Stage02Enemy[] enemyPrefabs;
 
-        private static readonly Vector2 CellSpacing = new(18f, 14f);
+        private Vector2 CellSpacing => roomFormatVersion == 0 ? new Vector2(18f, 14f) : new Vector2(22f, 17.8f);
         private const float EntryCooldown = .24f;
         private const float PreviousRoomHold = .86f;
 
@@ -332,7 +332,17 @@ namespace FamilyPortrait.Floors
             }
 
             run = owner;
-            encounterPlans = EnemyEncounter.PlanFloor(Layout, enemyPrefabs, configuration.Encounters);
+            roomFormatVersion = pendingCheckpoint?.roomFormatVersion ?? RoomFormatPlan.CurrentVersion;
+#if UNITY_EDITOR
+            if (pendingCheckpoint == null && UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
+            {
+                UnityEditor.SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
+                roomFormatVersion = 0;
+            }
+#endif
+            roomFormats = RoomFormatPlan.Select(Layout, roomFormatVersion);
+            encounterPlans = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs, configuration.Encounters,
+                FloorModifier.None, 0, roomFormatVersion == 0 ? null : (Func<FloorRoom, Vector2>)RoomDimensions);
             run.Player.SetRunSeed(Layout.Seed);
             motor = hero;
             shots = pool;
@@ -525,6 +535,7 @@ namespace FamilyPortrait.Floors
             if (dressing != null)
                 dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName :
                     IsAlbumRoom(room) ? OldPhotoAlbum.PropName : null);
+            ApplyRoomFormat(room, environment.transform);
             result.Televisions = environment.GetComponentsInChildren<ChildhoodTelevision>(true);
             if (room.Id == stashRoomId)
                 foreach (var prop in environment.GetComponentsInChildren<Transform>(true))
@@ -583,19 +594,19 @@ namespace FamilyPortrait.Floors
                     ? room.Template.RewardPoint + new Vector3(1.7f, 0f, .32f)
                     : CombatRewardPoint(room.Template);
                 result.Bonus = Instantiate(PickModifiedReward(room, treasure), root.transform);
-                result.Bonus.transform.localPosition = anchor;
+                result.Bonus.transform.localPosition = RoomPoint(room, anchor);
                 result.Bonus.gameObject.SetActive(treasure);
             }
             if (crateSource != null && room.Template.Identifier.StartsWith("storage-", StringComparison.Ordinal))
             {
                 var crate = Instantiate(crateSource, root.transform);
-                crate.transform.localPosition = new Vector3(-.2f, 0f, -2.5f);
+                crate.transform.localPosition = RoomPoint(room, new Vector3(-.2f, 0f, -2.5f));
                 crate.gameObject.SetActive(true);
             }
 
             var plan = PlanModifiedEncounter(room);
             if (plan != null)
-                result.SpawnSpace = new EncounterSpace(root.transform, room);
+                result.SpawnSpace = new EncounterSpace(root.transform, room, RoomDimensions(room), EntryPointsFor(room), roomFormatVersion != 0);
             Stage02Enemy[] enemies = SpawnEnemies(result, plan, entryIndex);
             if (room.Kind == RoomKind.Combat && enemies.Length == 0 && result.Bonus != null)
                 result.Bonus.gameObject.SetActive(true);
@@ -604,7 +615,7 @@ namespace FamilyPortrait.Floors
             var boss = room.Kind == RoomKind.Boss ? environment.GetComponentInChildren<BossEncounter>(true) : null;
             if (room.Kind == RoomKind.Boss && boss == null)
                 Debug.LogError($"CHILDHOOD I: boss encounter is missing from {room.Template.Identifier}.", environment);
-            result.Combat.ConfigureFloorRoom(room.Template.Title, room.Template.RoomSize, activeDoors.ToArray(), enemies,
+            result.Combat.ConfigureFloorRoom(room.Template.Title, RoomDimensions(room), activeDoors.ToArray(), enemies,
                 boss, shots, room.ContentSeed);
             if (plan != null)
                 result.Combat.ConfigureEncounter(plan.Style, enemies, configuration.Encounters, (actors, target) =>
@@ -685,8 +696,8 @@ namespace FamilyPortrait.Floors
             var target = new GameObject("Ceramic piggy bank");
             target.layer = layer;
             target.transform.SetParent(root, false);
-            target.transform.localPosition = room.Template.Identifier == "storage-paper" ?
-                new Vector3(2.90f, 0f, -2.35f) : new Vector3(-2.85f, 0f, 2.45f);
+            target.transform.localPosition = RoomPoint(room, room.Template.Identifier == "storage-paper" ?
+                new Vector3(2.90f, 0f, -2.35f) : new Vector3(-2.85f, 0f, 2.45f));
             var whole = Instantiate(wholePrefab, target.transform, false);
             var shards = Instantiate(shardsPrefab, target.transform, false);
             var collider = target.AddComponent<BoxCollider>();

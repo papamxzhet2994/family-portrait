@@ -28,8 +28,9 @@ namespace FamilyPortrait.Floors
             {
                 cachedEncounterModifiers = flags;
                 cachedPressure = pressure;
-                modifierEncounterPlans = EnemyEncounter.PlanFloorWithModifiers(Layout, enemyPrefabs,
-                    configuration.Encounters, flags, pressure);
+                modifierEncounterPlans = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs,
+                    configuration.Encounters, flags, pressure, roomFormatVersion == 0 ? null :
+                        (System.Func<FloorRoom, Vector2>)RoomDimensions);
             }
             return modifierEncounterPlans[room.Id];
         }

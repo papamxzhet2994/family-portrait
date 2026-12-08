@@ -37,36 +37,41 @@ namespace FamilyPortrait.Floors
         private static readonly Group[] Hall =
         {
             new(Kind.Whisper), new(Kind.Crawler), new(Kind.Tantrum),
-            new(Kind.Crawler, Kind.Whisper), new(Kind.Whisper, Kind.Watcher)
+            new(Kind.Crawler, Kind.Whisper), new(Kind.Whisper, Kind.Watcher), new(Kind.Crawler, Kind.Tantrum)
         };
         private static readonly Group[] Cluttered =
         {
             new(Kind.Tantrum), new(Kind.Whisper), new(Kind.Toy),
-            new(Kind.Whisper, Kind.Toy), new(Kind.Whisper, Kind.Tantrum)
+            new(Kind.Whisper, Kind.Toy), new(Kind.Whisper, Kind.Tantrum), new(Kind.Crawler, Kind.Toy)
         };
         private static readonly Group[] Toys =
         {
             new(Kind.Toy), new(Kind.Crawler), new(Kind.Tantrum),
-            new(Kind.Whisper, Kind.Toy), new(Kind.Toy, Kind.Crawler), new(Kind.Tantrum, Kind.Toy)
+            new(Kind.Whisper, Kind.Toy), new(Kind.Toy, Kind.Crawler), new(Kind.Tantrum, Kind.Toy), new(Kind.Crawler, Kind.Whisper)
         };
         private static readonly Group[] Screens =
         {
             new(Kind.Watcher), new(Kind.Mockery), new(Kind.Tantrum),
-            new(Kind.Watcher, Kind.Whisper), new(Kind.Watcher, Kind.Tantrum), new(Kind.Mockery, Kind.Whisper)
+            new(Kind.Watcher, Kind.Whisper), new(Kind.Watcher, Kind.Tantrum), new(Kind.Mockery, Kind.Whisper), new(Kind.Watcher, Kind.Crawler)
         };
         private static readonly Group[] Reception =
         {
             new(Kind.Mockery), new(Kind.Watcher), new(Kind.Toy), new(Kind.Tantrum),
             new(Kind.Mockery, Kind.Whisper), new(Kind.Crawler, Kind.Watcher), new(Kind.Toy, Kind.Watcher),
-            new(Kind.Tantrum, Kind.Crawler)
+            new(Kind.Tantrum, Kind.Crawler), new(Kind.Whisper, Kind.Toy), new(Kind.Crawler, Kind.Whisper)
         };
 
         internal static Plan[] PlanFloor(FloorLayout floor, Stage02Enemy[] roster, EncounterTuning tuning) =>
             PlanFloorWithModifiers(floor, roster, tuning, FloorModifier.None, 0);
 
         internal static Plan[] PlanFloorWithModifiers(FloorLayout floor, Stage02Enemy[] roster, EncounterTuning tuning,
-            FloorModifier modifiers, int pressure)
+            FloorModifier modifiers, int pressure) =>
+            PlanFloorForGeometry(floor, roster, tuning, modifiers, pressure, null);
+
+        internal static Plan[] PlanFloorForGeometry(FloorLayout floor, Stage02Enemy[] roster, EncounterTuning tuning,
+            FloorModifier modifiers, int pressure, Func<FloorRoom, Vector2> effectiveSize)
         {
+            bool varied = effectiveSize != null;
             bool strange = (modifiers & FloorModifier.BrokenReality) != 0;
             bool quiet = (modifiers & FloorModifier.QuietDay) != 0;
             if ((modifiers & FloorModifier.FamilyPressure) == 0)
@@ -89,10 +94,13 @@ namespace FamilyPortrait.Floors
             foreach (var room in ordered)
             {
                 string id = room.Template.Identifier;
-                float area = room.Template.RoomSize.x * room.Template.RoomSize.y;
+                Vector2 dimensions = effectiveSize?.Invoke(room) ?? room.Template.RoomSize;
+                float area = dimensions.x * dimensions.y;
+                float shortSide = Mathf.Min(dimensions.x, dimensions.y);
+                bool corridor = varied && shortSide <= 9.3f && Mathf.Max(dimensions.x, dimensions.y) >= shortSide * 1.50f;
                 bool screens = id.StartsWith("televisions-", StringComparison.Ordinal);
                 bool narrow = id.StartsWith("storage-", StringComparison.Ordinal) ||
-                    id.StartsWith("hall-", StringComparison.Ordinal) || id == "wardrobes" || area < 150f;
+                    id.StartsWith("hall-", StringComparison.Ordinal) || id == "wardrobes" || corridor || area < 150f;
                 Group[] groups = id switch
                 {
                     _ when id.StartsWith("hall-", StringComparison.Ordinal) => Hall,
@@ -130,9 +138,9 @@ namespace FamilyPortrait.Floors
                     if (style == EncounterStyle.Elite)
                         style = EncounterStyle.Group;
                     bool pair = !quiet && room.Depth >= 3 && room.Template.EnemySpawns.Length >= 2 && budget >= 3 &&
-                        (!screens || room.Depth >= 4);
-                    Group? candidate = pair ? Choose(groups, roster, tuning, budget, true, seed, seen) : null;
-                    candidate ??= Choose(groups, roster, tuning, budget, false, seed, seen);
+                        (!screens || room.Depth >= 4) && (!corridor || room.Depth >= 4);
+                    Group? candidate = pair ? Choose(groups, roster, tuning, budget, true, seed, seen, varied) : null;
+                    candidate ??= Choose(groups, roster, tuning, budget, false, seed, seen, varied);
                     if (candidate.HasValue)
                         kinds = candidate.Value.ToArray();
                     else
@@ -215,11 +223,13 @@ namespace FamilyPortrait.Floors
         }
 
         private static Group? Choose(Group[] groups, Stage02Enemy[] roster, EncounterTuning tuning,
-            int budget, bool paired, uint seed, System.Collections.Generic.Dictionary<int, int> seen)
+            int budget, bool paired, uint seed, System.Collections.Generic.Dictionary<int, int> seen, bool varied)
         {
             Group? best = null;
             int score = int.MinValue;
-            for (int i = 0; i < groups.Length; i++)
+            // Keep the original pools and weight/order when continuing a pre-format run.
+            int count = varied ? groups.Length : groups == Reception ? groups.Length - 2 : groups.Length - 1;
+            for (int i = 0; i < count; i++)
             {
                 Group group = groups[i];
                 int cost = tuning.Cost((int)group.First) +
@@ -229,7 +239,7 @@ namespace FamilyPortrait.Floors
                     continue;
                 seen.TryGetValue(group.Key, out int repeats);
                 int roll = (int)(Mix(unchecked(seed + 0x9e3779b9u * (uint)(i + 1))) % 100);
-                int value = roll + cost * 16 - repeats * 130;
+                int value = roll + cost * (varied ? 7 : 16) - repeats * 130;
                 if (value > score)
                 {
                     score = value;

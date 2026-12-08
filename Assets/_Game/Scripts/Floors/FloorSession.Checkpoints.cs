@@ -75,6 +75,7 @@ namespace FamilyPortrait.Floors
             {
                 floorId = CheckpointFloorId,
                 seed = Layout.Seed,
+                roomFormatVersion = roomFormatVersion,
                 modifierStateVersion = ModifierStateVersion,
                 initialModifierFlags = (int)InitialModifiers,
                 activeModifierFlags = (int)ActiveModifiers,
@@ -148,7 +149,7 @@ namespace FamilyPortrait.Floors
             resumedRoom = null;
             pendingCheckpoint = null;
             if (saved == null || Layout == null || saved.floorId != CheckpointFloorId || saved.seed != Layout.Seed ||
-                !MatchesModifierCheckpoint(saved) || saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
+                saved.roomFormatVersion != roomFormatVersion || !MatchesModifierCheckpoint(saved) || saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
                 return false;
 
             EnsureLayoutIdentity();
@@ -364,7 +365,7 @@ namespace FamilyPortrait.Floors
 
             if (PickupId(existing) != saved.itemId)
             {
-                Vector3 position = existing != null ? existing.transform.localPosition : CheckpointRewardAnchor(room, bonus);
+                Vector3 position = existing != null ? existing.transform.localPosition : RoomPoint(room, CheckpointRewardAnchor(room, bonus));
                 RemoveCheckpointPickup(existing);
                 existing = Instantiate(FindCheckpointPickup(saved.itemId), instance.Root.transform);
                 existing.transform.localPosition = position;

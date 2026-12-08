@@ -259,6 +259,7 @@ namespace FamilyPortrait.Tests
             });
             SessionState.SetInt(FloorModifierRules.PreviewOverrideKey, filter == null ? 0 : -1);
             SessionState.SetInt(SeedKey, seed);
+            UnityEditor.SessionState.SetBool(FamilyPortrait.Floors.RoomFormatPlan.PreviewLegacyKey, true);
             SessionState.SetBool(HasSeed, true);
             yield return SceneManager.LoadSceneAsync("Childhood");
             yield return WaitUntil(() => File.Exists(SlotPath));

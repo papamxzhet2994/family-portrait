@@ -609,6 +609,7 @@ namespace FamilyPortrait.Tests
         {
 #if UNITY_EDITOR
             UnityEditor.SessionState.SetInt(FamilyPortrait.Floors.FloorModifierRules.PreviewOverrideKey, 0);
+            UnityEditor.SessionState.SetBool(FamilyPortrait.Floors.RoomFormatPlan.PreviewLegacyKey, true);
             UnityEditor.SessionState.SetBool("FamilyPortrait.FloorPreview.HasSeed",true);
             UnityEditor.SessionState.SetInt("FamilyPortrait.FloorPreview.Seed",seed);
 #endif

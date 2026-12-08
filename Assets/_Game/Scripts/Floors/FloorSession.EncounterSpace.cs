@@ -14,12 +14,16 @@ namespace FamilyPortrait.Floors
             private readonly int width, height;
             private readonly Vector2 min;
             private readonly bool[] free;
+            private readonly Vector3[] doorEntries;
+            private readonly bool seededVariation;
 
-            internal EncounterSpace(Transform root, FloorRoom room)
+            internal EncounterSpace(Transform root, FloorRoom room, Vector2? roomSize = null, Vector3[] entryPoints = null, bool seededVariation = true)
             {
                 this.root = root;
                 this.room = room;
-                Vector2 dimensions = room.Template.RoomSize;
+                this.seededVariation = seededVariation;
+                doorEntries = entryPoints ?? room.Template.EntryPoints.ToArray();
+                Vector2 dimensions = roomSize ?? room.Template.RoomSize;
                 min = -.5f * dimensions + Vector2.one * .63f;
                 width = Mathf.Max(1, Mathf.FloorToInt(-min.x * 2f / Step) + 1);
                 height = Mathf.Max(1, Mathf.FloorToInt(-min.y * 2f / Step) + 1);
@@ -97,7 +101,7 @@ namespace FamilyPortrait.Floors
 
             internal Vector3 PlayerEntry(int side)
             {
-                Vector3 authored = room.Template.EntryPoints[side];
+                Vector3 authored = doorEntries[side];
                 int index = NearestFree(authored);
                 if (index < 0)
                     return authored;
@@ -135,46 +139,95 @@ namespace FamilyPortrait.Floors
 
             internal List<Vector3> Select(EnemyEncounter.Plan plan, int entryIndex, float clearance)
             {
-                var positions = new List<Vector3>(plan.Roster.Length);
                 Vector3 entry = PlayerEntry(entryIndex);
                 var connected = ReachableFrom(entry);
-                for (int actor = 0; actor < plan.Roster.Length; actor++)
+                // Depth 1 remains the authored introductory encounter. Restarts repeat a seed;
+                // different seeds intentionally choose different viable spaces, not grid tie-breaks.
+                bool tutorial = room.Depth == 1;
+                bool vary = seededVariation && !tutorial;
+                uint seed = Mix(unchecked((uint)room.ContentSeed ^ ((uint)entryIndex + 1u) * 0x9E3779B9u));
+                var best = new List<Vector3>(plan.Roster.Length);
+                int attempts = vary ? 4 : 1;
+                for (int attempt = 0; attempt < attempts; attempt++)
                 {
-                    bool ranged = EnemyEncounter.Ranged(plan.Roster[actor]);
-                    int start = (int)(unchecked((uint)room.ContentSeed + 281u * (uint)actor) % (uint)free.Length);
-                    float best = float.NegativeInfinity;
-                    int chosen = -1;
-                    for (int j = 0; j < free.Length; j++)
+                    uint salt = Mix(unchecked(seed + (uint)attempt * 0x85EBCA6Bu));
+                    var positions = new List<Vector3>(plan.Roster.Length);
+                    for (int actor = 0; actor < plan.Roster.Length; actor++)
                     {
-                        int i = (start + j) % free.Length;
-                        if (!connected[i])
-                            continue;
-                        Vector3 candidate = Point(i);
-                        float distance = (candidate - entry).magnitude;
-                        float minimum = room.Depth == 1 ? clearance : clearance + (ranged ? .85f : 0f);
-                        if (distance < minimum || InDoorLane(candidate))
-                            continue;
-                        float separation = 6f;
-                        foreach (Vector3 other in positions)
-                            separation = Mathf.Min(separation, (other - candidate).magnitude);
-                        if (separation < 1.60f)
-                            continue;
-                        float authored = 10f;
-                        foreach (var anchor in room.Template.EnemySpawns)
-                            authored = Mathf.Min(authored, (anchor - candidate).magnitude);
+                        bool ranged = EnemyEncounter.Ranged(plan.Roster[actor]);
+                        uint actorSeed = Mix(unchecked(salt + (uint)actor * 0x27D4EB2Du));
+                        float minDistance = tutorial ? clearance : clearance + (ranged ? .85f : 0f);
                         float preferredRange = ranged ? 5.8f : 3.9f;
-                        float score = -Mathf.Abs(distance - preferredRange) * .75f +
-                            separation * .42f - authored * .34f;
-                        if (score <= best)
-                            continue;
-                        best = score;
-                        chosen = i;
+                        if (vary)
+                            preferredRange += (Unit(actorSeed ^ 0x9BAEE041u) - .35f) * 3.15f;
+                        Vector3 focus = vary ? Focus(entry, preferredRange, actorSeed) : default;
+                        int current = -1;
+                        float highScore = float.NegativeInfinity;
+                        int start = vary ? 0 :
+                            (int)(unchecked((uint)room.ContentSeed + 281u * (uint)actor) % (uint)free.Length);
+                        for (int cursor = 0; cursor < connected.Length; cursor++)
+                        {
+                            int i = (cursor + start) % connected.Length;
+                            if (!connected[i])
+                                continue;
+                            Vector3 candidate = Point(i);
+                            float distance = (candidate - entry).magnitude;
+                            if (distance < minDistance || InDoorLane(candidate))
+                                continue;
+                            float separation = 6f;
+                            foreach (Vector3 other in positions)
+                                separation = Mathf.Min(separation, (other - candidate).magnitude);
+                            if (separation < 1.60f)
+                                continue;
+                            float authored = 10f;
+                            foreach (var anchor in room.Template.EnemySpawns)
+                                authored = Mathf.Min(authored, (anchor - candidate).magnitude);
+                            float score = -Mathf.Abs(distance - preferredRange) * .75f + separation * .42f;
+                            if (!vary)
+                                score -= authored * .34f;
+                            else
+                                score -= (focus - candidate).magnitude * .85f + authored * .08f;
+                            if (score <= highScore)
+                                continue;
+                            highScore = score;
+                            current = i;
+                        }
+                        if (current < 0)
+                            break;
+                        positions.Add(Point(current));
                     }
-                    if (chosen < 0)
-                        break;
-                    positions.Add(Point(chosen));
+                    if (positions.Count == plan.Roster.Length)
+                        return positions;
+                    if (positions.Count > best.Count)
+                        best = positions;
                 }
-                return positions;
+                return best;
+            }
+
+            private static Vector3 Focus(Vector3 entry, float radius, uint seed)
+            {
+                Vector3 forward = new Vector3(-entry.x, 0f, -entry.z).normalized;
+                if (forward.sqrMagnitude < .01f)
+                    forward = Vector3.forward;
+                float angle = (Unit(seed ^ 0xB5297A4Du) * 2f - 1f) * 1.06f;
+                Vector3 lateral = new Vector3(forward.z, 0f, -forward.x);
+                Vector3 target = entry + (Mathf.Cos(angle) * forward + Mathf.Sin(angle) * lateral) * radius;
+                target.y = 0f;
+                return target;
+            }
+
+            private static float Unit(uint value) => (Mix(value) >> 8) * (1f / 16777216f);
+
+            private static uint Mix(uint value)
+            {
+                unchecked
+                {
+                    value ^= value >> 16;
+                    value *= 0x7FEB352Du;
+                    value ^= value >> 15;
+                    value *= 0x846CA68Bu;
+                    return value ^ value >> 16;
+                }
             }
 
             internal Vector3? ItemLocation(int actualEntry, Vector3 desired, Vector3 first, Vector3 second)
@@ -210,7 +263,7 @@ namespace FamilyPortrait.Floors
                 {
                     if ((room.Exits & FloorGrid.Direction(side)) == 0)
                         continue;
-                    if ((p - room.Template.EntryPoints[side]).sqrMagnitude < 1.72f * 1.72f)
+                    if ((p - doorEntries[side]).sqrMagnitude < 1.72f * 1.72f)
                         return true;
                 }
                 return false;

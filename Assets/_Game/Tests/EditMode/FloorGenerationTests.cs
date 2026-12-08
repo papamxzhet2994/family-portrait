@@ -76,6 +76,40 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void CombatFormatsRepeatBySeedAndPreserveSpecialRoomsAndLegacyRuns()
+        {
+            var seen = new HashSet<RoomFormat>();
+            for (int seed = -128; seed < 128; seed++)
+            {
+                var layout = FloorGenerator.Generate(Config, seed, null, FloorModifierRules.ForSeed(seed));
+                var shapes = RoomFormatPlan.Select(layout, RoomFormatPlan.CurrentVersion);
+                Assert.That(shapes, Is.EqualTo(RoomFormatPlan.Select(layout, RoomFormatPlan.CurrentVersion)));
+                Assert.That(RoomFormatPlan.Select(layout, 0), Is.All.EqualTo(RoomFormat.Standard));
+                int eligible = layout.Rooms.Count(room => room.Kind == RoomKind.Combat && room.Depth > 1);
+                int corridors = 0, great = 0;
+                foreach (var room in layout.Rooms)
+                {
+                    RoomFormat shape = shapes[room.Id];
+                    seen.Add(shape);
+                    if (room.Kind != RoomKind.Combat || room.Depth <= 1)
+                        Assert.That(shape, Is.EqualTo(RoomFormat.Standard));
+                    if (shape == RoomFormat.Great) great++;
+                    if (shape is RoomFormat.CorridorEastWest or RoomFormat.CorridorNorthSouth) corridors++;
+                    var size = RoomFormatPlan.Size(shape, room.Template.RoomSize);
+                    Assert.That(size.x, Is.LessThan(22f));
+                    Assert.That(size.y, Is.LessThan(17.8f));
+                }
+                if (!layout.UsedFallback && eligible >= 2)
+                {
+                    Assert.That(corridors, Is.EqualTo(1));
+                    Assert.That(great, Is.EqualTo(1));
+                }
+            }
+            Assert.That(seen, Is.EquivalentTo(new[] { RoomFormat.Standard, RoomFormat.Great,
+                RoomFormat.CorridorEastWest, RoomFormat.CorridorNorthSouth }));
+        }
+
+        [Test]
         public void RehearsalOnlyReplacesOptionalLeavesAndPreservesOrdinarySeedDraws()
         {
             var withoutChallenge = Object.Instantiate(Config);
