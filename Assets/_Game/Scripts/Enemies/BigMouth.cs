@@ -14,6 +14,8 @@ namespace FamilyPortrait.Enemies
         private static readonly float[] SpitAngles = { -25f, 0f, 25f };
         private static readonly float[] LaughAngles = { -44f, -22f, 0f, 22f, 44f };
         private static readonly float[] SlamAngles = { 0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f };
+        private static readonly float[] CounterbeatAngles = { -148f, -94f, -40f, 40f, 94f, 148f };
+        private const float CounterbeatStep = 12f, CounterbeatPause = .68f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private const float ShoutReach = 7.2f;
         private const float ShoutAngle = 25f;
@@ -53,7 +55,7 @@ namespace FamilyPortrait.Enemies
         private Bounds arena;
         private Vector3 lockedAim, attackOrigin;
         private float time, limit, biteDistance, nextBreath, flashUntil, nextHurtSound, orbitSide = 1f;
-        private int emitted;
+        private int emitted, advancedTurn;
         private bool attackSpent, flashing, disengaged, followingUp, aimTracking, previewAttack;
         private BigMouthAttack? nextAttack;
         private BigMouthPattern pattern;
@@ -62,6 +64,10 @@ namespace FamilyPortrait.Enemies
         public State CurrentState { get; private set; }
         public BigMouthAttack CurrentAttack { get; private set; }
         public bool IsFollowUp => followingUp;
+        internal bool HardPatterns { get; set; }
+        private bool Counterbeat => HardPatterns && Phase >= 2 && CurrentAttack == BigMouthAttack.Outburst;
+        private int SlamWaves => Counterbeat ? 3 : slamWaves;
+        private float SlamInterval => Counterbeat ? CounterbeatPause : slamInterval;
         public int Phase { get; private set; } = 1;
         public event Action<BigMouth> Defeated;
 
@@ -210,7 +216,10 @@ namespace FamilyPortrait.Enemies
             {
                 if (TryPhaseTransition())
                     return;
-                BeginTelegraph(choice.Select(random, Phase, DistanceToTarget(), BiteClearance(aim)));
+                var selected = HardPatterns && Phase >= 2 && ++advancedTurn % 4 == 1
+                    ? choice.Remember(BigMouthAttack.Outburst)
+                    : choice.Select(random, Phase, DistanceToTarget(), BiteClearance(aim));
+                BeginTelegraph(selected);
                 return;
             }
             Face(aim, 175f * delta);
@@ -253,7 +262,7 @@ namespace FamilyPortrait.Enemies
         private void BeginRecovery()
         {
             cue.Hide();
-            float recovery = pattern.Recovery * Tempo;
+            float recovery = Counterbeat ? Mathf.Max(1.38f, pattern.Recovery) : pattern.Recovery * Tempo;
             bool missedBite = CurrentAttack == BigMouthAttack.Bite && !attackSpent;
             if (missedBite)
                 recovery += .28f;
@@ -333,24 +342,27 @@ namespace FamilyPortrait.Enemies
                     Warn("TelegraphLaugh", laugh, 1.15f, 6.4f, 0f, LaughAngles);
                     break;
                 default:
-                    Warn("TelegraphSlam", inhale, 1.25f, 5.5f, 0f, SlamAngles);
+                    Warn("TelegraphSlam", inhale, 1.25f, Counterbeat ? 10f : 5.5f, 0f,
+                        Counterbeat ? CounterbeatAngles : SlamAngles);
                     break;
             }
         }
 
         private void Warn(string animation, AudioClip sound, float clipTime, float range, float width, float[] angles)
         {
-            Enter(State.Telegraph, animation, pattern.Warning * Tempo, clipTime);
+            float warning = Counterbeat ? Mathf.Max(1.30f, pattern.Warning) : pattern.Warning * Tempo;
+            Enter(State.Telegraph, animation, warning, clipTime);
             Vector3 origin = CurrentAttack is BigMouthAttack.Spit or BigMouthAttack.Laughter
                 ? attackOrigin + lockedAim * .88f : attackOrigin;
             int additional = CurrentAttack switch
             {
                 BigMouthAttack.Spit when Phase > 1 => 1,
                 BigMouthAttack.Laughter when Phase == 3 => 1,
-                BigMouthAttack.Outburst => Mathf.Max(0, slamWaves - 1),
+                BigMouthAttack.Outburst => Mathf.Max(0, SlamWaves - 1),
                 _ => 0
             };
-            cue.Prepare(CurrentAttack, origin, lockedAim, range, width, angles, arena, additional);
+            cue.Prepare(CurrentAttack, origin, lockedAim, range, width, angles, arena, additional,
+                Counterbeat ? CounterbeatStep : 10f);
             cue.ShowWarning(0f, !aimTracking, EffectMouth);
             Sound(sound, .62f);
         }
@@ -384,7 +396,7 @@ namespace FamilyPortrait.Enemies
                 _ => ("Slam", .75f)
             };
             float duration = CurrentAttack == BigMouthAttack.Outburst
-                ? Mathf.Max(pattern.Duration, .26f + (slamWaves - 1) * slamInterval + .18f)
+                ? Mathf.Max(pattern.Duration, .26f + (SlamWaves - 1) * SlamInterval + .18f)
                 : pattern.Duration;
             Enter(State.Attack, clip, duration, seconds);
         }
@@ -472,7 +484,7 @@ namespace FamilyPortrait.Enemies
                         cue.ShowPendingVolley(1, Mathf.InverseLerp(.13f, .53f, t));
                     break;
                 case BigMouthAttack.Outburst:
-                    while (emitted < slamWaves && time >= .22f + emitted * slamInterval)
+                    while (emitted < SlamWaves && time >= .22f + emitted * SlamInterval)
                     {
                         if (emitted == 0)
                         {
@@ -482,15 +494,18 @@ namespace FamilyPortrait.Enemies
                         cameraFrame?.Shake(emitted == 0 ? .127f : .07f);
                         EmitAttackEffect(EnemyAttackFx.BossSlam, attackOrigin + Vector3.up * .075f,
                             emitted == 0 ? 1.42f : 1.03f);
-                        foreach (float angle in SlamAngles)
-                            Shot(angle + emitted * 10f, HostileShot.Shockwave, 4.2f + .19f * emitted, .24f);
+                        if (Counterbeat && emitted > 0)
+                            Sound(slam, .61f);
+                        foreach (float angle in Counterbeat ? CounterbeatAngles : SlamAngles)
+                            Shot(angle + emitted * (Counterbeat ? CounterbeatStep : 10f), HostileShot.Shockwave,
+                                4.2f + .19f * emitted, .24f);
                         emitted++;
-                        if (emitted == slamWaves)
+                        if (emitted == SlamWaves)
                             cue.Hide();
                     }
-                    if (emitted > 0 && emitted < slamWaves)
+                    if (emitted > 0 && emitted < SlamWaves)
                         cue.ShowPendingVolley(emitted, Mathf.InverseLerp(
-                            .22f + (emitted - 1) * slamInterval, .22f + emitted * slamInterval, time));
+                            .22f + (emitted - 1) * SlamInterval, .22f + emitted * SlamInterval, time));
                     break;
             }
         }

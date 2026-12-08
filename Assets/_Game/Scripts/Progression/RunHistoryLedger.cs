@@ -23,6 +23,9 @@ namespace FamilyPortrait.Progression
         [SerializeField] private List<RunReport> records = new();
         [SerializeField] private List<string> acceptedRunIds = new();
         [SerializeField] private RunHistorySummary ordinary = new();
+        [SerializeField] private int difficultyVersion;
+        [SerializeField] private RunHistorySummary normal = new();
+        [SerializeField] private RunHistorySummary hard = new();
         [SerializeField] private RunHistorySummary challenges = new();
         [SerializeField] private List<ChallengeRow> byChallenge = new();
 
@@ -32,6 +35,8 @@ namespace FamilyPortrait.Progression
 
         internal IReadOnlyList<RunReport> Records => readOnlyRecords ??= records.AsReadOnly();
         internal RunHistorySummary Ordinary => ordinary;
+        internal RunHistorySummary Normal => normal;
+        internal RunHistorySummary Hard => hard;
         internal RunHistorySummary Challenges => challenges;
 
         internal RunHistorySummary ForChallenge(string id)
@@ -63,7 +68,10 @@ namespace FamilyPortrait.Progression
             }
 
             if (string.IsNullOrEmpty(report.challengeId))
+            {
                 ordinary.Count(report);
+                (report.difficulty == RunDifficulty.Hard ? hard : normal).Count(report);
+            }
             else
             {
                 challenges.Count(report);
@@ -112,6 +120,18 @@ namespace FamilyPortrait.Progression
 
             ordinary ??= new RunHistorySummary();
             ordinary.Normalize();
+            if (difficultyVersion == 0)
+            {
+                // Older profiles only had one ordinary mode. Copy the full aggregate, not just
+                // the recent cards (which may no longer cover the lifetime total).
+                normal = ordinary.Copy();
+                hard = new RunHistorySummary();
+                difficultyVersion = 1;
+            }
+            normal ??= new RunHistorySummary();
+            normal.Normalize();
+            hard ??= new RunHistorySummary();
+            hard.Normalize();
             challenges ??= new RunHistorySummary();
             challenges.Normalize();
             var cleanChallenges = new List<ChallengeRow>();
@@ -136,6 +156,7 @@ namespace FamilyPortrait.Progression
                 return null;
 
             RunReport report = source.Clone();
+            report.difficulty = source.difficulty == RunDifficulty.Hard ? RunDifficulty.Hard : RunDifficulty.Normal;
             report.challengeId = IdOrNull(source.challengeId);
             report.bossId = IdOrNull(source.bossId);
             report.bossTemplateId = IdOrNull(source.bossTemplateId);
@@ -251,6 +272,15 @@ namespace FamilyPortrait.Progression
         public int DeadliestEnemyDeaths => Top(enemyDeaths).Count;
         public string TopBossId => Top(bossVictories).Id;
         public int TopBossWins => Top(bossVictories).Count;
+
+        internal RunHistorySummary Copy()
+        {
+            var copy = (RunHistorySummary)MemberwiseClone();
+            copy.bossVictories = new List<RunHistoryCount>(bossVictories);
+            copy.enemyDeaths = new List<RunHistoryCount>(enemyDeaths);
+            copy.itemFrequency = new List<RunHistoryCount>(itemFrequency);
+            return copy;
+        }
 
         internal void Count(RunReport report)
         {

@@ -10,10 +10,9 @@ namespace FamilyPortrait.UI
     {
         private RunSaveStore checkpointStore;
         private Button continueRun;
-        private Text newRunLabel;
-        private string originalNewRunLabel;
         private float confirmNewRunUntil = -1f;
         private RunSaveStatus confirmedStatus;
+        private RunDifficulty confirmedDifficulty;
 
         private Selectable PrepareContinueButton()
         {
@@ -25,8 +24,7 @@ namespace FamilyPortrait.UI
             if (original == null)
                 return firstHomeControl;
 
-            newRunLabel = original.GetComponentInChildren<Text>(true);
-            originalNewRunLabel = newRunLabel?.text;
+            Text newRunLabel = original.GetComponentInChildren<Text>(true);
             if (newRunLabel != null)
             {
                 newRunLabel.resizeTextForBestFit = true;
@@ -74,7 +72,7 @@ namespace FamilyPortrait.UI
             var caption = continueRun.GetComponentInChildren<Text>(true);
             if (caption != null)
             {
-                caption.text = CheckpointLabel(result.Status);
+                caption.text = CheckpointLabel(result);
                 caption.resizeTextForBestFit = true;
                 caption.resizeTextMinSize = Mathf.Min(17, caption.fontSize);
                 caption.resizeTextMaxSize = caption.fontSize;
@@ -98,10 +96,10 @@ namespace FamilyPortrait.UI
         private static bool CanContinue(RunSaveResult result) =>
             result.Status == RunSaveStatus.Loaded || result.Status == RunSaveStatus.RecoveredBackup;
 
-        private static string CheckpointLabel(RunSaveStatus status) => status switch
+        private static string CheckpointLabel(RunSaveResult result) => result.Status switch
         {
-            RunSaveStatus.Loaded => "Продолжить",
-            RunSaveStatus.RecoveredBackup => "Из резервной копии",
+            RunSaveStatus.Loaded => "Продолжить · " + DifficultyMenuView.Name(result.Snapshot.difficulty),
+            RunSaveStatus.RecoveredBackup => "Из копии · " + DifficultyMenuView.Name(result.Snapshot.difficulty),
             RunSaveStatus.UnsupportedVersion or RunSaveStatus.LayoutMismatch => "Сейв несовместим",
             RunSaveStatus.StorageError => "Нет доступа к сейву",
             RunSaveStatus.InvalidSnapshot => "Сейв повреждён",
@@ -118,7 +116,7 @@ namespace FamilyPortrait.UI
                 continueRun.interactable = false;
                 var caption = continueRun.GetComponentInChildren<Text>(true);
                 if (caption != null)
-                    caption.text = CheckpointLabel(result.Status);
+                    caption.text = CheckpointLabel(result);
                 EventSystem.current?.SetSelectedGameObject(firstHomeControl.gameObject);
                 return;
             }
@@ -131,7 +129,7 @@ namespace FamilyPortrait.UI
             navigationSound.Play();
         }
 
-        private bool ConfirmNewCheckpointRun()
+        private bool ConfirmNewCheckpointRun(RunDifficulty difficulty)
         {
             if (!RunSaveStore.RuntimeEnabled)
                 return true;
@@ -144,11 +142,15 @@ namespace FamilyPortrait.UI
                 ShowNewRunMessage("Нет доступа к сейву");
                 return false;
             }
-            if (Time.unscaledTime <= confirmNewRunUntil && confirmedStatus == status)
+            if (Time.unscaledTime <= confirmNewRunUntil && confirmedStatus == status && confirmedDifficulty == difficulty)
                 return true;
 
             confirmedStatus = status;
-            ShowNewRunMessage(RunSaveStore.NeedsArchive(status) ? "В архив и начать?" : "Стереть забег?");
+            confirmedDifficulty = difficulty;
+            string mode = DifficultyMenuView.Name(difficulty);
+            ShowNewRunMessage(RunSaveStore.NeedsArchive(status)
+                ? $"Сохранение уйдёт в архив. Нажми {mode} ещё раз."
+                : $"Текущий забег будет заменён. Нажми {mode} ещё раз.");
             navigationSound?.Play();
             return false;
         }
@@ -156,17 +158,23 @@ namespace FamilyPortrait.UI
         private void ShowNewRunMessage(string text)
         {
             confirmNewRunUntil = Time.unscaledTime + 3f;
-            if (newRunLabel != null)
-                newRunLabel.text = text;
+            difficultyMenu?.Say(text);
         }
 
         private void TickCheckpointMenu()
         {
-            if (confirmNewRunUntil < 0f || Time.unscaledTime <= confirmNewRunUntil || starting)
+            if (confirmNewRunUntil < 0f || starting)
                 return;
+            bool lostFocus = difficultyMenu != null && currentPanel == difficultyMenu.Panel && EventSystem.current != null &&
+                EventSystem.current.currentSelectedGameObject != difficultyMenu.ModeTarget(confirmedDifficulty);
+            if (Time.unscaledTime > confirmNewRunUntil || lostFocus)
+                ResetNewRunConfirmation();
+        }
+
+        private void ResetNewRunConfirmation()
+        {
             confirmNewRunUntil = -1f;
-            if (newRunLabel != null)
-                newRunLabel.text = originalNewRunLabel;
+            difficultyMenu?.Say(null);
         }
 
         private bool PrepareNewCheckpointRun()

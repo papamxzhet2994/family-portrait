@@ -114,10 +114,12 @@ namespace FamilyPortrait.Floors
             return (initial & ~ActiveCurse(initial)) == (active & ~ActiveCurse(active));
         }
 
-        public static FloorModifier ForSeed(int seed)
+        public static FloorModifier ForSeed(int seed) => ForSeed(seed, 48);
+
+        public static FloorModifier ForSeed(int seed, int curseChance)
         {
             uint state = Mix(unchecked((uint)seed) ^ 0x6844e9efu);
-            FloorModifier result = state % 100u < 48u
+            FloorModifier result = state % 100u < (uint)Math.Clamp(curseChance, 0, 100)
                 ? Pick(Mix(state ^ 0x89e18285u), 0, true, false) : 0;
             if (Mix(state ^ 0xb54cda56u) % 100u < 34u)
                 result |= Pick(Mix(state ^ 0xc13fa9a9u), result, false, false);

@@ -35,9 +35,22 @@ namespace FamilyPortrait.Progression
                     if (active != null)
                         entries.Add(new Entry(active.Id, active.Title, active.Description, active.Icon));
             entries.Add(new Entry("silenced", "Тишина", "+30% к базовому урону крика"));
+            entries.Add(new Entry(ProgressBook.HardClearTrophyId, "Жестяной знак",
+                "Трофей за первое прохождение CHILDHOOD I на высокой сложности.",
+                discovery: ProgressBook.HardTrophyCategory));
             foreach (var challenge in ChallengeCatalog.All)
                 entries.Add(new Entry(challenge.Id, challenge.RewardTitle, $"Трофей испытания «{challenge.Title}».",
                     discovery: ChallengeProgress.RewardFactCategory));
+            entries.Add(new Entry("big_mouth", "Осколок зуба", "Трофей Hard: победа над Большим Ртом.",
+                discovery: "hard_boss"));
+            entries.Add(new Entry("no_signal", "Плата помех", "Трофей Hard: победа над Нет сигнала.",
+                discovery: "hard_boss"));
+            entries.Add(new Entry("mr_cuddles", "Медная пуговица", "Трофей Hard: победа над Мистером Обнимашкой.",
+                discovery: "hard_boss"));
+            entries.Add(new Entry("flawless", "Чистая страница", "Трофей Hard: этаж пройден без урона.",
+                discovery: "hard_clear"));
+            entries.Add(new Entry("low-health", "Последний пластырь", "Трофей Hard: этаж пройден с 1 ОЗ или меньше.",
+                discovery: "hard_clear"));
             return entries;
         }
 
@@ -173,6 +186,13 @@ namespace FamilyPortrait.Progression
             new("unwritten", "За краем страницы", "В альбоме осталось ещё немного места."),
             new("first_challenge_win", "Другое правило", "Впервые выйди из отдельного испытания победителем."),
             new("ten_challenge_wins", "Десять правил", "Собери трофеи десяти разных испытаний."),
+            new("hard_childhood_done", "Ничего лёгкого", "Пройди CHILDHOOD I на высокой сложности."),
+            new("hard_big_mouth", "Не перекричишь", "Победи Большого Рта на высокой сложности."),
+            new("hard_no_signal", "Тишина в эфире", "Победи Нет сигнала на высокой сложности."),
+            new("hard_mr_cuddles", "Последняя нитка", "Победи Мистера Обнимашку на высокой сложности."),
+            new("hard_all_bosses", "Трое за дверью", "Победи всех трёх боссов CHILDHOOD I на высокой сложности."),
+            new("hard_flawless", "Ни одной царапины", "Пройди CHILDHOOD I на высокой сложности без урона."),
+            new("hard_low_health", "На последнем дыхании", "Пройди CHILDHOOD I на высокой сложности с 1 ОЗ или меньше."),
         };
     }
 }

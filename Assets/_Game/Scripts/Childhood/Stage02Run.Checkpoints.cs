@@ -1,5 +1,6 @@
 using FamilyPortrait.Saving;
 using FamilyPortrait.Challenges;
+using FamilyPortrait.Progression;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -15,6 +16,7 @@ namespace FamilyPortrait.Childhood
         private void PrepareRunCheckpoint()
         {
             bool inChildhood = gameObject.scene.path == PendingRunCheckpoint.ChildhoodScene;
+            RunDifficulty launchMode = inChildhood ? PendingRunDifficulty.Consume() : RunDifficulty.Normal;
             if (!inChildhood)
                 MarkDebugRun();
             if (inChildhood)
@@ -22,6 +24,8 @@ namespace FamilyPortrait.Childhood
                 ReplayRecipe = RunHistoryReplay.Consume();
                 if (ReplayRecipe != null)
                 {
+                    Difficulty = ReplayRecipe.difficulty;
+                    HardRewardsEnabled = Difficulty == RunDifficulty.Hard && ReplayRecipe.hardRewardUnlock;
                     Challenge = ChallengeCatalog.Find(ReplayRecipe.challengeId);
                     ChallengeSeed = ReplayRecipe.seed;
                     checkpointDisabled = true;
@@ -36,6 +40,9 @@ namespace FamilyPortrait.Childhood
                     requestedCheckpoint = null;
                     checkpointDisabled = true;
                 }
+                Difficulty = Challenge != null ? RunDifficulty.Normal : (requestedCheckpoint?.difficulty ?? launchMode);
+                HardRewardsEnabled = Difficulty == RunDifficulty.Hard &&
+                    (requestedCheckpoint?.hardRewardUnlock ?? ProfileProgress.HardRewardsUnlocked);
                 if (requestedCheckpoint != null)
                     floor?.PrepareCheckpoint(requestedCheckpoint);
             }
@@ -109,6 +116,9 @@ namespace FamilyPortrait.Childhood
                 snapshot.history = CaptureRunJournal();
             else if (snapshot.history != null)
                 snapshot.history.seconds = snapshot.elapsedSeconds;
+            snapshot.difficulty = Difficulty;
+            snapshot.difficultyRevision = DifficultyRules.Revision;
+            snapshot.hardRewardUnlock = HardRewardsEnabled;
             snapshot.challengeId = Challenge?.Id;
             snapshot.challengeRevision = Challenge?.Revision ?? 0;
             if (safe)

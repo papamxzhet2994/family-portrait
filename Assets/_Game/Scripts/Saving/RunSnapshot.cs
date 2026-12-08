@@ -10,6 +10,7 @@ namespace FamilyPortrait.Saving
     // Do not reorder or reuse persisted enum values. Make schema changes explicit.
     public enum SavedRoomStatus { Unvisited = 0, Visited = 1, Cleared = 2 }
     public enum SavedBossStatus { NotEncountered = 0, Defeated = 1 }
+    public enum RunDifficulty { Normal = 0, Hard = 1 }
 
     [Flags]
     public enum RoomActionFlags
@@ -35,6 +36,9 @@ namespace FamilyPortrait.Saving
         public int challengeRevision;
         public float challengeBossDefeatedAt;
         public int seed;
+        public RunDifficulty difficulty;
+        public int difficultyRevision;
+        public bool hardRewardUnlock;
         public int roomFormatVersion;
         public int routeVersion;
         public int modifierStateVersion;
@@ -194,9 +198,14 @@ namespace FamilyPortrait.Saving
         internal static bool IsChallengeId(string id) =>
             !string.IsNullOrEmpty(id) && id.Length <= 48 && id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
 
+        internal static bool ValidDifficulty(RunDifficulty mode, int revision) =>
+            mode == RunDifficulty.Normal && revision == 0 || mode == RunDifficulty.Hard && revision == 1;
+
         internal static bool IsValid(RunSnapshot run)
         {
             if (run == null || run.schemaVersion != RunSnapshot.CurrentSchema ||
+                !ValidDifficulty(run.difficulty, run.difficultyRevision) ||
+                run.hardRewardUnlock && run.difficulty != RunDifficulty.Hard ||
                 run.routeVersion < 0 || run.routeVersion > 1 ||
                 run.roomFormatVersion < 0 || run.roomFormatVersion > 1 || !ValidModifierEnvelope(run) || !IsId(run.floorId) ||
                 !IsId(run.currentRoomId) || (!string.IsNullOrEmpty(run.checkpointAnchorId) && !IsId(run.checkpointAnchorId)) ||
@@ -211,7 +220,12 @@ namespace FamilyPortrait.Saving
                     run.challengeBossDefeatedAt > 0f && run.boss.status != SavedBossStatus.Defeated)
                 return false;
 
+            if (!string.IsNullOrEmpty(run.challengeId) && run.difficulty != RunDifficulty.Normal)
+                return false;
+
             if (run.history != null && (!run.history.IsValidCheckpoint() || run.history.seed != run.seed ||
+                run.history.difficulty != run.difficulty || run.history.difficultyRevision != run.difficultyRevision ||
+                run.history.hardRewardUnlock != run.hardRewardUnlock ||
                 !StringComparer.Ordinal.Equals(run.history.challengeId ?? "", run.challengeId ?? "") ||
                 run.history.seconds > run.elapsedSeconds + .01f))
                 return false;

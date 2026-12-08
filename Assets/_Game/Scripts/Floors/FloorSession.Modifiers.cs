@@ -20,7 +20,7 @@ namespace FamilyPortrait.Floors
             }
             // Old checkpoints were made without any modifiers, including generation effects.
             InitialModifiers = pendingCheckpoint == null
-                ? (challenge?.ModifiersForSeed(seed) ?? FloorModifierRules.ForSeed(seed)) :
+                ? (challenge?.ModifiersForSeed(seed) ?? FloorModifierRules.ForSeed(seed, difficulty.CurseChance)) :
                 pendingCheckpoint.modifierStateVersion == ModifierStateVersion ?
                     (FloorModifier)pendingCheckpoint.initialModifierFlags : FloorModifier.None;
 #if UNITY_EDITOR

@@ -1,0 +1,26 @@
+using FamilyPortrait.Difficulty;
+
+namespace FamilyPortrait.Floors
+{
+    public sealed partial class FloorSession
+    {
+        private DifficultyDefinition difficulty;
+
+        private void AddDemandingCombatReward(FloorRoom room, RoomInstance entry, EnemyEncounter.Plan plan)
+        {
+            if (difficulty.DemandingRewardChance <= 0 || catalog?.Ready != true ||
+                plan == null || plan.Roster.Length == 0 || plan.Style == EncounterStyle.Group ||
+                room.Depth < 3 || entry.Bonus != null || room.Id == Layout.Routes.DangerRoomId)
+                return;
+            int chance = difficulty.DemandingRewardChance + (run.HardRewardsEnabled ? 12 : 0);
+            if (RouteRoll(room, 0x7763CBBB) % 100u >= chance)
+                return;
+            var reward = catalog.PickRareBonus(unchecked((int)RouteRoll(room, 0x75F3C821)), false);
+            if (reward == null)
+                return;
+            entry.Bonus = Instantiate(reward, entry.Root.transform);
+            entry.Bonus.transform.localPosition = RoomPoint(room, CombatRewardPoint(room.Template));
+            entry.Bonus.gameObject.SetActive(false);
+        }
+    }
+}

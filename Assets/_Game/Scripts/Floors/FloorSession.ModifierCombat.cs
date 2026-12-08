@@ -30,7 +30,7 @@ namespace FamilyPortrait.Floors
                 cachedPressure = pressure;
                 modifierEncounterPlans = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs,
                     configuration.Encounters, flags, pressure, roomFormatVersion == 0 ? null :
-                        (System.Func<FloorRoom, Vector2>)RoomDimensions);
+                        (System.Func<FloorRoom, Vector2>)RoomDimensions, difficulty);
             }
             return modifierEncounterPlans[room.Id];
         }

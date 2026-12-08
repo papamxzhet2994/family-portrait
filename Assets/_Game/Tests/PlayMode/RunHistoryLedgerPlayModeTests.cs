@@ -41,6 +41,35 @@ namespace FamilyPortrait.Tests
             Assert.That(Get(trial, "DeadliestEnemyId"), Is.EqualTo("toy"));
         }
 
+        [Test]
+        public void LegacyAggregateBecomesNormalAndHardPersistsSeparately()
+        {
+            var type = Type.GetType("FamilyPortrait.Progression.RunHistoryLedger, Assembly-CSharp", true);
+            object ledger = Activator.CreateInstance(type, true);
+            for (int i = 0; i < 100; i++)
+                Call(ledger, "Add", Report("legacy-normal-" + i, "Victory", 20f));
+
+            // Equivalent to a saved legacy document where the difficulty fields are absent.
+            type.GetField("difficultyVersion", Instance).SetValue(ledger, 0);
+            type.GetField("normal", Instance).SetValue(ledger, null);
+            type.GetField("hard", Instance).SetValue(ledger, null);
+            object reopened = JsonUtility.FromJson(JsonUtility.ToJson(ledger), type);
+            Call(reopened, "Normalize");
+            Assert.That(Get(Get(reopened, "Normal"), "Wins"), Is.EqualTo(100), "Copy all legacy wins, not 96 retained cards.");
+            Assert.That(Get(Get(reopened, "Hard"), "Runs"), Is.EqualTo(0));
+
+            object hard = Report("hard-fresh", "Defeat", 18f);
+            var field = hard.GetType().GetField("difficulty");
+            field.SetValue(hard, Enum.Parse(field.FieldType, "Hard"));
+            Assert.That(Call(reopened, "Add", hard), Is.True);
+            reopened = JsonUtility.FromJson(JsonUtility.ToJson(reopened), type);
+            Call(reopened, "Normalize");
+            Assert.That(Get(Get(reopened, "Ordinary"), "Runs"), Is.EqualTo(101));
+            Assert.That(Get(Get(reopened, "Normal"), "Runs"), Is.EqualTo(100));
+            Assert.That(Get(Get(reopened, "Hard"), "Defeats"), Is.EqualTo(1));
+            Assert.That(Call(reopened, "Add", hard), Is.False);
+        }
+
         private static object Report(string id, string outcome, float seconds, string challenge = null,
             string boss = null, string attacker = null)
         {

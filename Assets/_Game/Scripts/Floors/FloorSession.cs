@@ -309,6 +309,7 @@ namespace FamilyPortrait.Floors
 
             if (!PrepareChallengeFloor(owner.Challenge))
                 return false;
+            difficulty = owner.DifficultyRules;
             replayRecipe = owner.ReplayRecipe;
             int seed = replayRecipe?.seed ?? pendingCheckpoint?.seed ??
                 (challenge != null ? owner.ChallengeSeed : FloorGenerator.NewSeed());
@@ -371,12 +372,15 @@ namespace FamilyPortrait.Floors
 #endif
             roomFormats = RoomFormatPlan.Select(Layout, roomFormatVersion);
             encounterPlans = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs, configuration.Encounters,
-                FloorModifier.None, 0, roomFormatVersion == 0 ? null : (Func<FloorRoom, Vector2>)RoomDimensions);
+                FloorModifier.None, 0, roomFormatVersion == 0 ? null : (Func<FloorRoom, Vector2>)RoomDimensions,
+                difficulty);
             run.Player.SetRunSeed(Layout.Seed);
             motor = hero;
             shots = pool;
             rewardSource = reward;
             stashRoomId = SelectStashRoom();
+            if (stashRoomId >= 0 && RouteRoll(Layout.Rooms[stashRoomId], 0xD60E42DBu) % 100u >= difficulty.WardrobeChance)
+                stashRoomId = -1;
             catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
             if (catalog != null && catalog.Ready)
             {
@@ -651,6 +655,8 @@ namespace FamilyPortrait.Floors
             if (plan != null)
                 result.SpawnSpace = new EncounterSpace(root.transform, room, RoomDimensions(room), EntryPointsFor(room), roomFormatVersion != 0);
             Stage02Enemy[] enemies = SpawnEnemies(result, plan, entryIndex);
+            if (enemies.Length > 0)
+                AddDemandingCombatReward(room, result, plan);
             if (room.Kind == RoomKind.Combat && enemies.Length == 0 && result.Bonus != null)
                 result.Bonus.gameObject.SetActive(true);
 
@@ -768,7 +774,7 @@ namespace FamilyPortrait.Floors
             room.Kind == RoomKind.Treasure && room.Template.Identifier == "keepsake-room" ||
             room.Kind == RoomKind.Combat && room.Template.Identifier == "photographs-wall";
 
-        private static void ConfigureFurnitureActions(FloorRoom room, RoomInstance result, Transform root, Transform environment)
+        private void ConfigureFurnitureActions(FloorRoom room, RoomInstance result, Transform root, Transform environment)
         {
             bool toyRoom = room.Kind == RoomKind.Combat && room.Template.Identifier is
                 "playroom-truck" or "playroom-rabbit" or "toys-corner";
@@ -782,7 +788,9 @@ namespace FamilyPortrait.Floors
                 if (toyRoom && prop.name == "ToyTrunk")
                 {
                     uint key = unchecked((uint)room.ContentSeed * 0x7FEB352Du);
-                    bool trap = ((key ^ (key >> 16)) % 3u) == 0u;
+                    bool trap = difficulty.ChestTrapChance < 0
+                        ? ((key ^ (key >> 16)) % 3u) == 0u
+                        : RouteRoll(room, 0x75FB83E9u) % 100u < difficulty.ChestTrapChance;
                     var marker = new GameObject("Toy chest interaction");
                     marker.transform.SetParent(root, false);
                     result.ToyChest = marker.AddComponent<ToyChest>();
@@ -864,9 +872,13 @@ namespace FamilyPortrait.Floors
                 return; // Stay a safe room if a custom catalog is incomplete.
 
             var points = room.Template.EnemySpawns;
+            var pressure = difficulty.ExtraChallengeEnemy ? FindEnemy(Stage02Enemy.Archetype.Crawler) : null;
+            Stage02Enemy opener = MakeDormant(first, root, points[0], .25f);
+            var firstWave = pressure != null
+                ? new[] { opener, MakeDormant(pressure, root, points[2], 1.3f) } : new[] { opener };
             result.Combat.ConfigureChallenge(bell, new[]
             {
-                new[] { MakeDormant(first, root, points[0], .25f) },
+                firstWave,
                 new[] { MakeDormant(toy, root, points[1], .1f), MakeDormant(watcher, root, points[2], .84f) }
             });
             result.Combat.ChallengeWaveStarted += run.OnChallengeWaveStarted;

@@ -232,7 +232,7 @@ namespace FamilyPortrait.Floors
                 room.Id == Layout.Routes.PostBossRoomId;
             if (!danger && !sideReward || room.Kind == RoomKind.Challenge || entry.Reward != null || catalog?.Ready != true)
                 return;
-            int rareChance = (danger ? 62 : 34) + (HasModifier(FloorModifier.LuckyChildhood) ? 20 : 0) +
+            int rareChance = (danger ? 62 + Mathf.Min(18, difficulty.DemandingRewardChance / 3) : 34) + (HasModifier(FloorModifier.LuckyChildhood) ? 20 : 0) +
                 (HasModifier(FloorModifier.EmptyPockets) ? 12 : 0) + (HasModifier(FloorModifier.FamilyPressure) && danger ? 8 : 0);
             int seed = unchecked((int)RouteRoll(room, 0xA1343BC4u));
             CatalogPickup prize = null;

@@ -18,17 +18,18 @@ namespace FamilyPortrait.UI
     {
         private const float Width = 1000f, Height = 622f;
         private const int Rows = 6, ItemsPerPage = 9;
+        private const int NormalSection = 1, HardSection = 2, ChallengeSection = 3, TotalsSection = 4;
         private static readonly Color32 Ink = new(62, 33, 25, 255);
         private static readonly Color32 Muted = new(104, 77, 65, 255);
         private static readonly Color32 Rust = new(134, 57, 41, 255);
         private static readonly Color32 Moss = new(58, 84, 62, 255);
-        private static readonly string[] Sections = { "Все забеги", "Обычные", "Испытания", "Итоги" };
+        private static readonly string[] Sections = { "Все забеги", "Normal", "Hard", "Испытания", "Итоги" };
 
         private readonly Font font;
         private readonly Button[] tabs = new Button[Sections.Length], rows = new Button[Rows];
         private readonly Text[] tabLabels = new Text[Sections.Length], rowLabels = new Text[Rows], rowMeta = new Text[Rows];
         private readonly Button back, previous, next, details, replay;
-        private readonly Text count, pages, heading, body, footnote, detailsLabel, empty, ordinaryTotals, challengeTotals, completion;
+        private readonly Text count, pages, heading, body, footnote, detailsLabel, empty, normalTotals, hardTotals, challengeTotals, completion;
         private readonly GameObject pageSpread, totalsSpread;
         private readonly RectTransform portraitCard;
         private readonly RawImage portrait;
@@ -180,13 +181,15 @@ namespace FamilyPortrait.UI
             RectTransform totals = Node("История / итоги", panel);
             Place(totals, 0, 0, Width, Height);
             totalsSpread = totals.gameObject;
-            Tint(totals, 499, 136, 1, 400, new Color32(130, 70, 47, 130));
-            var ordinaryTitle = Label(totals, "Обычные забеги", 28, Ink, 30, 138, 443, 40);
-            ordinaryTitle.fontStyle = FontStyle.Bold;
-            var challengeTitle = Label(totals, "Испытания", 28, Ink, 526, 138, 445, 40);
-            challengeTitle.fontStyle = FontStyle.Bold;
-            ordinaryTotals = Label(totals, "", 17, Ink, 31, 191, 443, 357, TextAnchor.UpperLeft);
-            challengeTotals = Label(totals, "", 17, Ink, 527, 191, 442, 357, TextAnchor.UpperLeft);
+            Tint(totals, 343, 136, 1, 407, new Color32(130, 70, 47, 130));
+            Tint(totals, 661, 136, 1, 407, new Color32(130, 70, 47, 130));
+            var normalTitle = Label(totals, "Normal", 26, Ink, 30, 138, 290, 40);
+            var hardTitle = Label(totals, "Hard", 26, Rust, 361, 138, 287, 40);
+            var challengeTitle = Label(totals, "Испытания", 26, Ink, 679, 138, 292, 40);
+            normalTitle.fontStyle = hardTitle.fontStyle = challengeTitle.fontStyle = FontStyle.Bold;
+            normalTotals = Label(totals, "", 16, Ink, 31, 189, 291, 364, TextAnchor.UpperLeft);
+            hardTotals = Label(totals, "", 16, Ink, 361, 189, 287, 364, TextAnchor.UpperLeft);
+            challengeTotals = Label(totals, "", 16, Ink, 679, 189, 292, 364, TextAnchor.UpperLeft);
             completion = Label(totals, "", 16, Rust, 207, 562, 762, 41, TextAnchor.MiddleRight);
             back = MakeButton(panel, "Назад", close, 29, 562, 151, 41, out _);
             Panel.SetActive(false);
@@ -231,9 +234,9 @@ namespace FamilyPortrait.UI
         {
             section = index;
             RunHistoryLedger ledger = ProfileProgress.RunHistory;
-            bool totals = index == 3;
-            list = totals ? Array.Empty<RunReport>() : ledger.Records.Where(report => index == 0 ||
-                (index == 1) == string.IsNullOrEmpty(report.challengeId)).ToArray();
+            bool totals = index == TotalsSection;
+            list = totals ? Array.Empty<RunReport>() :
+                ledger.Records.Where(report => MatchesSection(report, index)).ToArray();
             page = chosen = detailPage = 0;
             describedId = error = null;
             pageSpread.SetActive(!totals);
@@ -247,7 +250,8 @@ namespace FamilyPortrait.UI
             if (totals)
             {
                 Hide();
-                ordinaryTotals.text = FormatTotals(ledger.Ordinary);
+                normalTotals.text = FormatTotals(ledger.Normal);
+                hardTotals.text = FormatTotals(ledger.Hard);
                 challengeTotals.text = FormatTotals(ledger.Challenges);
                 var progress = ProfileAlbumEntries.Completion();
                 completion.text = $"Коллекция {progress.Items}/{progress.TotalItems}    ·    " +
@@ -259,6 +263,18 @@ namespace FamilyPortrait.UI
                 Draw();
             if (focus)
                 EventSystem.current?.SetSelectedGameObject(tabs[section].gameObject);
+        }
+
+        private static bool MatchesSection(RunReport report, int section)
+        {
+            bool challenge = !string.IsNullOrEmpty(report.challengeId);
+            return section switch
+            {
+                NormalSection => !challenge && report.difficulty == RunDifficulty.Normal,
+                HardSection => !challenge && report.difficulty == RunDifficulty.Hard,
+                ChallengeSection => challenge,
+                _ => true
+            };
         }
 
         private void SelectSlot(int slot)
@@ -447,7 +463,8 @@ namespace FamilyPortrait.UI
         }
 
         private static string TypeOf(RunReport report) => string.IsNullOrEmpty(report.challengeId)
-            ? "Обычный забег" : ChallengeCatalog.Find(report.challengeId)?.Title ?? Readable(report.challengeId);
+            ? DifficultyMenuView.Name(report.difficulty) + " · CHILDHOOD I"
+            : ChallengeCatalog.Find(report.challengeId)?.Title ?? Readable(report.challengeId);
 
         private static string Result(RunOutcome outcome) => outcome switch
         {

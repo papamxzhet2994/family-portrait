@@ -29,6 +29,10 @@ namespace FamilyPortrait.Enemies
         private float since, until, baseY, radius;
         private int index, seedOffset;
         private bool first, second;
+        private bool reboundQueued, rebound;
+        private int leapCount;
+
+        internal bool HardPatterns { get; set; }
 
         public Health Health => health != null ? health : GetComponent<Health>();
         public int Phase { get; private set; } = 1;
@@ -114,7 +118,7 @@ namespace FamilyPortrait.Enemies
             {
                 case State.Ready:
                 case State.Rest:
-                    if (state == State.Ready || age > .48f)
+                    if (state == State.Ready || !reboundQueued && age > .48f)
                         Shuffle(delta);
                     if (next)
                     {
@@ -123,9 +127,12 @@ namespace FamilyPortrait.Enemies
                         if (desired > Phase)
                         {
                             Phase++;
+                            reboundQueued = false;
                             PlayMotion("Stagger", .95f);
                             Go(State.Transition, 1.08f);
                         }
+                        else if (reboundQueued)
+                            WarnRebound();
                         else
                             Telegraph();
                     }
@@ -174,6 +181,8 @@ namespace FamilyPortrait.Enemies
             int next = (index++ + seedOffset) % 4;
             move = Phase == 1 ? (next == 1 || next == 3 ? CuddlesAttack.Leap : CuddlesAttack.Hug) :
                 next == 0 ? CuddlesAttack.Stomp : next == 2 ? CuddlesAttack.Hug : CuddlesAttack.Leap;
+            rebound = false;
+            reboundQueued = HardPatterns && Phase >= 2 && move == CuddlesAttack.Leap && leapCount++ % 2 == 0;
             origin = transform.position;
             Vector3 position = target.transform.position;
             aim = Direction(position - origin);
@@ -193,6 +202,25 @@ namespace FamilyPortrait.Enemies
             Stage02Audio.Active?.PlayEnemyTell(origin, 2);
             PlayMotion("Windup", .73f / duration);
             Go(State.Warn, duration);
+        }
+
+        private void WarnRebound()
+        {
+            reboundQueued = false;
+            rebound = true;
+            move = CuddlesAttack.Leap;
+            origin = transform.position;
+            Vector3 toward = target.transform.position - origin;
+            toward.y = 0f;
+            aim = toward.sqrMagnitude > .025f ? toward.normalized : transform.forward;
+            Face(aim, 360f);
+            locked = Clamp(origin + Vector3.ClampMagnitude(toward, 5.65f));
+            radius = 1.80f;
+            first = second = false;
+            const float warning = 1.19f;
+            Stage02Audio.Active?.PlayEnemyTell(origin, 2);
+            PlayMotion("Windup", .73f / warning);
+            Go(State.Warn, warning);
         }
 
         private void Engage()
@@ -279,7 +307,8 @@ namespace FamilyPortrait.Enemies
                 visual.localPosition = Vector3.zero;
             cue?.Clear();
             PlayMotion("Stagger", .83f);
-            Go(State.Rest, move == CuddlesAttack.Leap ? 1.37f : move == CuddlesAttack.Stomp ? 1.30f : 1.18f);
+            Go(State.Rest, reboundQueued ? .83f : rebound ? 1.48f :
+                move == CuddlesAttack.Leap ? 1.37f : move == CuddlesAttack.Stomp ? 1.30f : 1.18f);
         }
 
         private void Impact(Vector3 position, float magnitude, EnemyAttackFx effect, float size)

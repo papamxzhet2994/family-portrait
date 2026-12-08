@@ -24,6 +24,9 @@ namespace FamilyPortrait.Saving
         public int seed, activeCharges, modifiers, kills, visited, cleared;
         public float seconds, damageDealt, damageTaken;
         public RunOutcome outcome;
+        public RunDifficulty difficulty;
+        public int difficultyRevision;
+        public bool hardRewardUnlock;
         public bool bossDefeated, partialHistory, seedRecipe, practice;
         public int routeVersion, roomFormatVersion, initialModifiers, challengeRevision;
         public string[] itemIds = Array.Empty<string>(), mutationIds = Array.Empty<string>(),
@@ -45,6 +48,8 @@ namespace FamilyPortrait.Saving
         }
 
         public bool IsValidCheckpoint() => !practice && outcome == RunOutcome.InProgress && endedUtcTicks == 0 &&
+            SnapshotValidation.ValidDifficulty(difficulty, difficultyRevision) &&
+            (!hardRewardUnlock || difficulty == RunDifficulty.Hard) &&
             id != null && id.Length == 32 && Guid.TryParseExact(id, "N", out _) &&
             startedUtcTicks > 0 && startedUtcTicks <= DateTime.MaxValue.Ticks &&
             Finite(seconds) && Finite(damageDealt) && Finite(damageTaken) &&

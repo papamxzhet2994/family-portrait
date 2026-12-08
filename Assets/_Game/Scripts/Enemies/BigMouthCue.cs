@@ -23,12 +23,13 @@ namespace FamilyPortrait.Enemies
         private BigMouthAttack attack;
         private float range, width;
         private float[] angles;
+        private float volleyShift;
         private int secondaryWaves;
 
         private void Awake() => inkMesh = new AttackEffectMesh(this, "Big Mouth attack marks and pressure", 1800);
 
         internal void Prepare(BigMouthAttack kind, Vector3 origin, Vector3 forward,
-            float distance, float radiusOrAngle, float[] patternAngles, Bounds room, int waves)
+            float distance, float radiusOrAngle, float[] patternAngles, Bounds room, int waves, float shift = 10f)
         {
             attack = kind;
             range = distance;
@@ -36,6 +37,7 @@ namespace FamilyPortrait.Enemies
             angles = patternAngles;
             arena = room;
             secondaryWaves = waves;
+            volleyShift = shift;
             transform.position = origin + .075f * Vector3.up;
             if (attack == BigMouthAttack.Shout)
                 for (int i = 0; i <= ShoutSegments; i++)
@@ -71,7 +73,7 @@ namespace FamilyPortrait.Enemies
                     WarnBite(progress);
                     break;
                 case BigMouthAttack.Outburst:
-                    WarnLanes(Ember, progress, 10f);
+                    WarnLanes(Ember, progress, volleyShift);
                     break;
                 case BigMouthAttack.Laughter:
                     WarnLanes(Violet, progress, 0f);
@@ -172,7 +174,7 @@ namespace FamilyPortrait.Enemies
                     break;
                 case BigMouthAttack.Outburst:
                     foreach (float angle in angles)
-                        Lane(angle + 10f * volley, range, Ink(Chalk, gain), progress, 3, 0.9f);
+                        Lane(angle + volleyShift * volley, range, Ink(Chalk, gain), progress, 3, 0.9f);
                     break;
             }
             inkMesh.Upload();

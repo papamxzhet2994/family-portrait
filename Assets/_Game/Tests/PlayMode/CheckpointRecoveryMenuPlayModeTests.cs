@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -67,7 +68,18 @@ namespace FamilyPortrait.Tests
             Assert.AreEqual(original, File.ReadAllText(primary));
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "RunRecovery")));
 
-            newGame.Invoke(instance, null);
+            var normal = GameObject.Find("Normal difficulty option").GetComponent<Button>();
+            var hard = GameObject.Find("Hard difficulty option").GetComponent<Button>();
+            EventSystem.current.SetSelectedGameObject(normal.gameObject);
+            normal.onClick.Invoke();
+            EventSystem.current.SetSelectedGameObject(hard.gameObject);
+            hard.onClick.Invoke(); // Consent for Normal cannot delete a save when switching to Hard.
+            yield return null;
+            Assert.AreEqual("MainMenu", SceneManager.GetActiveScene().name);
+            Assert.AreEqual(original, File.ReadAllText(primary));
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "RunRecovery")));
+
+            hard.onClick.Invoke();
             float until = Time.realtimeSinceStartup + 6f;
             while (SceneManager.GetActiveScene().name == "MainMenu" && Time.realtimeSinceStartup < until)
                 yield return null;

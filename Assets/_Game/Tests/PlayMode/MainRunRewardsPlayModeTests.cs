@@ -616,6 +616,7 @@ namespace FamilyPortrait.Tests
             yield return SceneManager.LoadSceneAsync("MainMenu");
             yield return null;
             Call(Find("FamilyPortrait.UI.MainMenuController"),"NewGame");
+            GameObject.Find("Normal difficulty option").GetComponent<Button>().onClick.Invoke();
             yield return Until(() => SceneManager.GetActiveScene().name=="Intro","New Game opens the introduction.");
             if (pad == null || !pad.added)
                 pad = InputSystem.AddDevice<Gamepad>();

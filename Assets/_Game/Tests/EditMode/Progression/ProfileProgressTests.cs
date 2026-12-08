@@ -80,6 +80,34 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void LegacyNormalMarksDoNotCreditFutureHardWinsOnNormal()
+        {
+            var profile = new ProgressBook(new[] { "defeated:big_mouth", "milestone:floor_completed",
+                "milestone:damage_free_floor", "item:feedback" });
+            Assert.That(profile.ImportLegacyNormalMarks(), Is.True);
+            Assert.That(profile.Has("normal_boss", "big_mouth"), Is.True);
+            Assert.That(profile.Has("normal_item", "feedback"), Is.True);
+            Assert.That(profile.Has("normal_clear", "childhood-i"), Is.True);
+            Assert.That(profile.Has("normal_clear", "flawless"), Is.True);
+            Assert.That(profile.Awarded("hard_childhood_done"), Is.False);
+            Assert.That(profile.Awarded("hard_big_mouth"), Is.False);
+
+            profile.Record("defeated", "no_signal");
+            profile.Record("hard_boss", "no_signal");
+            profile.Record("hard_item", "delay");
+            profile.Record("hard_clear", "childhood-i");
+            profile.Record("hard_clear", "low-health");
+            var reopened = new ProgressBook(profile.Export());
+            Assert.That(reopened.ImportLegacyNormalMarks(), Is.False);
+            Assert.That(reopened.Has("normal_boss", "no_signal"), Is.False);
+            Assert.That(reopened.Has("normal_item", "delay"), Is.False);
+            Assert.That(reopened.Awarded("hard_no_signal"), Is.True);
+            Assert.That(reopened.Awarded("hard_childhood_done"), Is.True);
+            Assert.That(reopened.Awarded("hard_low_health"), Is.True);
+            Assert.That(reopened.Awarded("hard_flawless"), Is.False);
+        }
+
+        [Test]
         public void CollectionsCountDistinctFactsAcrossRestarts()
         {
             var profile = new ProgressBook(new[] { "item:feedback", "item:delay", "item:feedback" });

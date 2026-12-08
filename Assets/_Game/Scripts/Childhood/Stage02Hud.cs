@@ -3,6 +3,7 @@ using FamilyPortrait.Characters;
 using FamilyPortrait.Combat;
 using FamilyPortrait.Floors;
 using FamilyPortrait.Progression;
+using FamilyPortrait.Saving;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using FamilyPortrait.Controls;
@@ -66,6 +67,8 @@ namespace FamilyPortrait.Childhood
             {
                 AddFloorDisplay();
                 AddBossDisplay();
+                if (run.Challenge == null)
+                    MakeDifficultyBadge();
             }
             view.resume.onClick.AddListener(() => Act(() => run.SetPaused(false)));
             view.retry.onClick.AddListener(() => Act(run.Restart));
@@ -457,7 +460,8 @@ namespace FamilyPortrait.Childhood
             if (seedLabel != null)
             {
                 seedLabel.gameObject.SetActive(!completed && !run.Dead);
-                seedLabel.text = $"Сид: {run.Floor.Layout.Seed}";
+                seedLabel.text = (run.Challenge == null ? DifficultyMenuView.Name(run.Difficulty) + " · " : "") +
+                    $"Сид: {run.Floor.Layout.Seed}";
                 if (run.Player.Coins > 0)
                     seedLabel.text += $" · Монеты: {run.Player.Coins}";
             }
@@ -475,8 +479,10 @@ namespace FamilyPortrait.Childhood
                     completionLabel.resizeTextMaxSize = 15;
                 }
                 completionLabel.GetComponent<LayoutElement>().preferredHeight = run.ResultReport != null ? 98f : 59f;
-                completionLabel.text = run.ResultReport != null ?
+                string summary = run.ResultReport != null ?
                     RunReportPresentation.Summary(run.ResultReport, run.ResultReward) : run.CompletionSummary;
+                completionLabel.text = run.Challenge == null
+                    ? DifficultyMenuView.Name(run.Difficulty) + "\n" + summary : summary;
                 completionLabel.gameObject.SetActive(true);
             }
             else if (completionLabel != null)
@@ -487,6 +493,34 @@ namespace FamilyPortrait.Childhood
         }
 
         private Selectable OverlayFirst() => run.Completed ? view.menu : run.Dead ? view.retry : view.resume;
+
+        private void MakeDifficultyBadge()
+        {
+            var badge = new GameObject("Run difficulty badge", typeof(RectTransform)).AddComponent<Image>();
+            badge.transform.SetParent(view.gameplay.transform, false);
+            var anchor = badge.rectTransform;
+            anchor.anchorMin = anchor.anchorMax = anchor.pivot = Vector2.one;
+            // Sit left of the room tab, not on top of the map below it.
+            anchor.anchoredPosition = new Vector2(-270f, -23f);
+            anchor.sizeDelta = new Vector2(82f, 27f);
+            badge.sprite = view.roomName.transform.parent.GetComponent<Image>()?.sprite;
+            bool hard = run.Difficulty == RunDifficulty.Hard;
+            badge.color = hard ? new Color32(193, 139, 103, 250) : new Color32(209, 185, 143, 242);
+            badge.raycastTarget = false;
+            var caption = new GameObject("Run difficulty", typeof(RectTransform)).AddComponent<Text>();
+            caption.transform.SetParent(badge.transform, false);
+            var frame = caption.rectTransform;
+            frame.anchorMin = Vector2.zero;
+            frame.anchorMax = Vector2.one;
+            frame.offsetMin = frame.offsetMax = Vector2.zero;
+            caption.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            caption.fontSize = 15;
+            caption.fontStyle = hard ? FontStyle.Bold : FontStyle.Normal;
+            caption.alignment = TextAnchor.MiddleCenter;
+            caption.color = hard ? new Color32(83, 24, 21, 255) : new Color32(76, 57, 34, 255);
+            caption.raycastTarget = false;
+            caption.text = DifficultyMenuView.Name(run.Difficulty);
+        }
 
         private void MakeChallengeStatus()
         {
@@ -538,6 +572,9 @@ namespace FamilyPortrait.Childhood
             seedLabel.transform.SetSiblingIndex(3);
             seedLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             seedLabel.fontSize = 14;
+            seedLabel.resizeTextForBestFit = true;
+            seedLabel.resizeTextMinSize = 11;
+            seedLabel.resizeTextMaxSize = 14;
             seedLabel.color = new Color32(102, 80, 67, 255);
             seedLabel.alignment = TextAnchor.MiddleCenter;
             seedLabel.raycastTarget = false;

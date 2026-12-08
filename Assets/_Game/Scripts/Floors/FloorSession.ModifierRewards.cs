@@ -35,7 +35,7 @@ namespace FamilyPortrait.Floors
                 baseline = Mathf.Max(0, baseline - 1);
             if (HasModifier(FloorModifier.QuietDay))
                 baseline = Mathf.Max(0, baseline - 1);
-            return baseline;
+            return Mathf.Max(0, baseline - (difficulty?.CoinDropReduction ?? 0));
         }
 
         // Must be called only after this room's first committed clear, before saving.

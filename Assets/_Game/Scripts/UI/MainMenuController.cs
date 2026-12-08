@@ -38,6 +38,7 @@ namespace FamilyPortrait.UI
         private ProfileAlbumView archive;
         private ChallengeMenuView challenges;
         private RunHistoryView history;
+        private DifficultyMenuView difficultyMenu;
         private Selectable panelDefault;
         private Text navigationHint;
 
@@ -85,6 +86,10 @@ namespace FamilyPortrait.UI
                 ShowHistory, Back, ReplayHistoryRun);
             if (history != null && transition != null && transition.transform.parent == transform)
                 history.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
+            difficultyMenu = new DifficultyMenuView(transform, creditsPanel,
+                firstHomeControl.GetComponentInChildren<Text>(true)?.font, StartWithDifficulty, Back);
+            if (transition != null && transition.transform.parent == transform)
+                difficultyMenu.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
             Button back = FindSettingsBack();
             Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen, reducedFlashes);
             if (opener != null)
@@ -149,11 +154,26 @@ namespace FamilyPortrait.UI
 
         public void NewGame()
         {
-            if (starting || !ConfirmNewCheckpointRun() || !transition.LoadPrepared(introScene, PrepareNewCheckpointRun))
+            if (starting || difficultyMenu == null)
+                return;
+            ResetNewRunConfirmation();
+            Show(difficultyMenu.Panel, difficultyMenu.First, true);
+        }
+
+        private void StartWithDifficulty(RunDifficulty difficulty)
+        {
+            if (starting || currentPanel != difficultyMenu.Panel || !ConfirmNewCheckpointRun(difficulty) ||
+                !transition.LoadPrepared(introScene, () =>
+                {
+                    if (!PrepareNewCheckpointRun())
+                        return false;
+                    PendingRunDifficulty.Set(difficulty);
+                    return true;
+                }))
                 return;
             starting = true;
             EventSystem.current?.SetSelectedGameObject(null);
-            navigationSound.Play();
+            navigationSound?.Play();
         }
 
         public void ShowSettings() => Show(settingsPanel, firstSettingsControl, true);
@@ -215,6 +235,8 @@ namespace FamilyPortrait.UI
                 return;
             if (currentPanel == settingsPanel)
                 settings.Save();
+            if (currentPanel == difficultyMenu?.Panel)
+                ResetNewRunConfirmation();
 
             Selectable previous = previousHomeControl != null ? previousHomeControl.GetComponent<Selectable>() : null;
             Show(home, previous != null ? previous : firstHomeControl, true);
@@ -259,6 +281,8 @@ namespace FamilyPortrait.UI
                 archive.Panel.SetActive(next == archive.Panel);
             if (challenges != null)
                 challenges.Panel.SetActive(next == challenges.Panel);
+            if (difficultyMenu != null)
+                difficultyMenu.Panel.SetActive(next == difficultyMenu.Panel);
             if (history != null)
             {
                 if (next != history.Panel)

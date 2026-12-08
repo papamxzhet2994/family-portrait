@@ -39,6 +39,9 @@ namespace FamilyPortrait.Enemies
         private int index, offset, emitted, rasterFirstLane, rasterPass;
         private float rasterPrevious;
         private bool playedRaster, rasterHit;
+        private bool staticEchoPending, staticEcho;
+        private int staticAttacks;
+        internal bool HardPatterns { get; set; }
         private bool flip;
 
         public Health Health => health != null ? health : GetComponent<Health>();
@@ -194,9 +197,21 @@ namespace FamilyPortrait.Enemies
                         StrikeCable(echoCableEnd, true);
                     if (next)
                     {
+                        if (mode == NoSignalAttack.Static && staticEchoPending)
+                        {
+                            // Drop the first set of danger tiles before warning the inverse checkerboard.
+                            // The centre corridor remains safe through both strikes.
+                            staticEchoPending = false;
+                            staticEcho = true;
+                            flip = !flip;
+                            Go(State.Warn, 1.12f);
+                            Play(staticCharge, .46f, .82f);
+                            break;
+                        }
                         cue?.Clear();
                         SetRecoveryPoint();
-                        Go(State.Recover, mode == NoSignalAttack.Cable ? (Channel == 3 ? 1.32f : 1.53f) :
+                        Go(State.Recover, staticEcho ? 1.47f :
+                            mode == NoSignalAttack.Cable ? (Channel == 3 ? 1.32f : 1.53f) :
                             (Channel == 3 ? 1.03f : 1.19f));
                     }
                     break;
@@ -316,8 +331,12 @@ namespace FamilyPortrait.Enemies
         private void Telegraph()
         {
             mode = NoSignalPattern.Choose(Channel, index++, offset);
+            staticEcho = staticEchoPending = false;
             if (mode == NoSignalAttack.Static)
+            {
                 flip = !flip;
+                staticEchoPending = HardPatterns && Channel >= 2 && staticAttacks++ % 2 == 0;
+            }
             attackOrigin = transform.position;
             facing = Planar(target.transform.position - attackOrigin);
             if (facing.sqrMagnitude < .01f)

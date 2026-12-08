@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FamilyPortrait.Progression;
+using FamilyPortrait.Saving;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.EventSystems;
@@ -293,6 +294,31 @@ namespace FamilyPortrait.UI
             (Categories[section] == null ? ProfileProgress.Awarded(entry.Id) :
                 ProfileProgress.Has(entry.Discovery ?? Categories[section], entry.Id));
 
+        private string DifficultyMarks(ProfileAlbumEntries.Entry entry, bool revealed)
+        {
+            if (!revealed)
+                return null;
+            bool normal, hard;
+            if (section == 0)
+            {
+                if (entry.Discovery == ProgressBook.HardTrophyCategory)
+                    return "Трофей · высокая";
+                if (entry.Discovery != null)
+                    return null;
+                normal = ProfileProgress.HasDifficultyItemMark(RunDifficulty.Normal, entry.Id);
+                hard = ProfileProgress.HasDifficultyItemMark(RunDifficulty.Hard, entry.Id);
+            }
+            else if (section == 1 && entry.Discovery != "variant")
+            {
+                normal = ProfileProgress.HasDifficultyBossMark(RunDifficulty.Normal, entry.Id);
+                hard = ProfileProgress.HasDifficultyBossMark(RunDifficulty.Hard, entry.Id);
+            }
+            else
+                return null;
+            return normal ? hard ? "Обычная · Высокая" : "Обычная"
+                : hard ? "Высокая" : null;
+        }
+
         private void Draw()
         {
             int known = entries.Count(Revealed);
@@ -323,20 +349,26 @@ namespace FamilyPortrait.UI
                 string outcome = section == 1 && revealed && count == null
                     ? ProfileProgress.Has(entry.Discovery == "variant" ? "variant_defeated" : "defeated", entry.Id)
                         ? " · Побеждён" : " · Встречен" : string.Empty;
-                row.Facts.gameObject.SetActive(count != null);
+                string difficulty = DifficultyMarks(entry, revealed);
+                bool hasFacts = count != null || difficulty != null;
+                row.Facts.gameObject.SetActive(hasFacts);
                 if (count != null)
                 {
                     row.Facts.text = count.boss
                         ? $"Бои {count.sightings} · Поб. {count.wins} · Пор. {count.losses} · Лучшее {ProfileAlbumEntries.FormatDuration(count.bestSeconds, "—")}"
                         : $"Встречи {count.sightings} · Победы {count.wins}";
                 }
+                else
+                    row.Facts.text = difficulty;
                 bool hasMedia = section == MemoriesSection && revealed &&
                     (!string.IsNullOrEmpty(entry.ImageResource) || !string.IsNullOrEmpty(entry.AudioResource));
                 row.OpenMemory.gameObject.SetActive(hasMedia);
                 float bodyWidth = hasMedia ? Width - 246 : Width - 120;
-                Place(row.Title.rectTransform, 61, 4, count != null ? Width - 462 : bodyWidth, 23);
+                Place(row.Title.rectTransform, 61, 4, count != null ? Width - 462 : hasFacts ? Width - 310 : bodyWidth, 23);
                 Place(row.Body.rectTransform, 61, 28, bodyWidth, 31);
                 row.Body.text = revealed || Categories[section] == null ? entry.Body + outcome : "Эта страница пока пуста.";
+                if (count != null && difficulty != null)
+                    row.Body.text += $" · Победы: {difficulty}";
                 row.Body.color = revealed ? Ink : Faded;
             }
             previous.interactable = page > 0;

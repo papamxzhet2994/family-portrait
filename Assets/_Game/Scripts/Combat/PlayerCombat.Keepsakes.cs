@@ -17,7 +17,7 @@ namespace FamilyPortrait.Combat
             Coins -= cost;
             return true;
         }
-        internal bool CanBuyBandage => CanControl && Coins >= 2 && Health.Current < Health.Max;
+        internal bool CanBuyBandage => CanControl && Coins >= BandagePrice && Health.Current < Health.Max;
 
         internal int AddCoins(int amount)
         {
@@ -36,7 +36,7 @@ namespace FamilyPortrait.Combat
             Health.Heal(2f);
             float gain = Health.Current - before;
             if (gain > 0f)
-                Coins -= 2;
+                Coins -= BandagePrice;
             return gain;
         }
 

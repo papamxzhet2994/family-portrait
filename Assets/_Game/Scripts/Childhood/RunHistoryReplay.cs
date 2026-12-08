@@ -1,4 +1,5 @@
 using FamilyPortrait.Challenges;
+using FamilyPortrait.Difficulty;
 using FamilyPortrait.Saving;
 using UnityEngine;
 
@@ -14,6 +15,8 @@ namespace FamilyPortrait.Childhood
         internal static bool CanReplay(RunReport record)
         {
             if (record == null || !record.seedRecipe ||
+                record.difficulty is not (RunDifficulty.Normal or RunDifficulty.Hard) ||
+                record.difficultyRevision != DifficultyDefinition.For(record.difficulty).Revision ||
                 record.eligibleBossTemplateIds == null || record.eligibleBossTemplateIds.Length == 0 ||
                 string.IsNullOrEmpty(record.bossTemplateId) ||
                 System.Array.IndexOf(record.eligibleBossTemplateIds, record.bossTemplateId) < 0 ||

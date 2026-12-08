@@ -47,7 +47,9 @@ namespace FamilyPortrait.Progression
                     ledger = new ProfileRunLedger();
                     challengeLedger = new ChallengeRunLedger();
                     runHistory = new RunHistoryLedger();
-                    return book = new ProgressBook();
+                    book = new ProgressBook();
+                    book.ImportLegacyNormalMarks();
+                    return book;
                 }
                 files = new ProfileFileStore(Path.Combine(Application.persistentDataPath, "FamilyPortrait"),
                     ProgressBook.FormatVersion, ReadVersion);
@@ -58,6 +60,7 @@ namespace FamilyPortrait.Progression
                 ledgerDirty = loaded.NeedsWrite;
                 Document candidate = Read(loaded.Json);
                 book = new ProgressBook(candidate?.facts);
+                ledgerDirty |= book.ImportLegacyNormalMarks();
                 ledger = candidate?.statistics ?? new ProfileRunLedger();
                 ledger.Normalize();
                 challengeLedger = candidate?.challenges ?? new ChallengeRunLedger();
@@ -235,6 +238,42 @@ namespace FamilyPortrait.Progression
             bool changed = Book.Record("milestone", "floor_completed");
             if (damageFree)
                 changed |= Book.Record("milestone", "damage_free_floor");
+            Store(changed);
+        }
+
+        internal static bool HardRewardsUnlocked => Awarded("hard_childhood_done");
+
+        internal static bool HasDifficultyBossMark(RunDifficulty difficulty, string bossId) =>
+            Has(difficulty == RunDifficulty.Hard ? "hard_boss" : "normal_boss", bossId);
+
+        internal static bool HasDifficultyItemMark(RunDifficulty difficulty, string itemId) =>
+            Has(difficulty == RunDifficulty.Hard ? "hard_item" : "normal_item", itemId);
+
+        internal static void DifficultyBossDefeated(RunDifficulty difficulty, string bossId)
+        {
+            if (difficulty is RunDifficulty.Normal or RunDifficulty.Hard)
+                Record(difficulty == RunDifficulty.Hard ? "hard_boss" : "normal_boss", bossId);
+        }
+
+        internal static void DifficultyItemPickedUp(RunDifficulty difficulty, string itemId)
+        {
+            if (difficulty is RunDifficulty.Normal or RunDifficulty.Hard)
+                Record(difficulty == RunDifficulty.Hard ? "hard_item" : "normal_item", itemId);
+        }
+
+        internal static void DifficultyFloorCompleted(RunDifficulty difficulty, bool flawless, bool lowHealth)
+        {
+            if (SuppressOrdinaryRunStats || difficulty is not (RunDifficulty.Normal or RunDifficulty.Hard))
+                return;
+
+            string category = difficulty == RunDifficulty.Hard ? "hard_clear" : "normal_clear";
+            bool changed = Book.Record(category, "childhood-i");
+            if (flawless)
+                changed |= Book.Record(category, "flawless");
+            if (lowHealth)
+                changed |= Book.Record(category, "low-health");
+            if (difficulty == RunDifficulty.Hard)
+                changed |= Book.Record(ProgressBook.HardTrophyCategory, ProgressBook.HardClearTrophyId);
             Store(changed);
         }
 

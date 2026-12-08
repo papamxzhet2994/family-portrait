@@ -53,7 +53,7 @@ namespace FamilyPortrait.Floors
             node.transform.position = entry.Root.transform.TransformPoint(position.Value);
             entry.ActivePickup = node.AddComponent<ActiveItemPickup>();
             entry.ActivePickup.Place(item, item.StartingCharges,
-                room.Kind == RoomKind.Shop ? item.Price : 0, room.Kind != RoomKind.Combat);
+                room.Kind == RoomKind.Shop ? item.Price + difficulty.ShopSurcharge : 0, room.Kind != RoomKind.Combat);
         }
 
         private ActiveItemPickup NearbyActivePickup

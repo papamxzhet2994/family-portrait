@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46cf2c544c3446f7857ae6e7dad3a43b, type: 3}
+  m_Name: Normal
+  m_EditorClassIdentifier:
+  mode: 0
+  revision: 0
+  curseChance: 48
+  encounterBudgetBonus: 0
+  eliteChanceBonus: 0
+  specialChanceBonus: 0
+  eliteRoomLimit: 1
+  earlierMixedGroups: 0
+  extraBossPatterns: 0
+  extraChallengeEnemy: 0
+  wardrobeChance: 100
+  backpackEvery: 1
+  coinDropReduction: 0
+  shopSurcharge: 0
+  demandingRewardChance: 0
+  chestTrapChance: -1

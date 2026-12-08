@@ -5,6 +5,7 @@ using FamilyPortrait.Characters;
 using FamilyPortrait.Core;
 using FamilyPortrait.Controls;
 using FamilyPortrait.Challenges;
+using FamilyPortrait.Difficulty;
 using FamilyPortrait.Saving;
 using FamilyPortrait.UI;
 using FamilyPortrait.Environment;
@@ -40,6 +41,10 @@ namespace FamilyPortrait.Childhood
         private const string Menu = "Assets/_Game/Scenes/MainMenu.unity";
         private const string StartScene = "Assets/_Game/Scenes/Childhood.unity";
 
+        public RunDifficulty Difficulty { get; private set; }
+        internal DifficultyDefinition DifficultyRules => DifficultyDefinition.For(Difficulty);
+        internal bool HardRewardsEnabled { get; private set; }
+        private bool RecordsDifficulty => Challenge == null && !HistoryPractice;
         public Health Health => health;
         public bool Paused { get; private set; }
         public bool Dead => deathStarted;
@@ -97,6 +102,7 @@ namespace FamilyPortrait.Childhood
             motor = player.GetComponent<GameplayHeroMotor>();
             PrepareRunCheckpoint();
             PrepareChallengeStats();
+            combat.SetDifficultyRules(DifficultyRules);
             historyCombat = new RunCombatTelemetry(combat);
             bool generated = floor != null && floor.Begin(this, rooms[0], motor, projectiles, microphone, extension);
             if (generated)
@@ -177,6 +183,7 @@ namespace FamilyPortrait.Childhood
                 }
             }
             room.Boss?.SetCameraFeedback(frame);
+            room.Boss?.SetHardPatterns(DifficultyRules.ExtraBossPatterns);
             room.Enter(player.transform);
             Floor?.StartRouteTrial(room);
             Floor?.ArmSecretPassages(room);
@@ -287,6 +294,18 @@ namespace FamilyPortrait.Childhood
                     body += "\nФрагмент CHILDHOOD I пройден";
                 hud.Announce(item.ItemName, body, 5f, item.Icon);
                 Floor?.TookRoomReward(item);
+                if (RecordsDifficulty)
+                {
+                    string difficultyItem = item switch
+                    {
+                        CatalogPickup named => named.ItemId,
+                        BrokenMicrophone => "broken_microphone",
+                        SilencedPickup => "silenced",
+                        _ => null
+                    };
+                    if (!string.IsNullOrEmpty(difficultyItem))
+                        ProfileProgress.DifficultyItemPickedUp(Difficulty, difficultyItem);
+                }
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 switch (item)
@@ -307,6 +326,8 @@ namespace FamilyPortrait.Childhood
             if (Floor != null && floor.TryTakeActive(out ActiveItemDefinition taken))
             {
                 RecordRunActiveItem(taken.Id);
+                if (RecordsDifficulty)
+                    ProfileProgress.DifficultyItemPickedUp(Difficulty, taken.Id);
                 projectiles?.PlayPickupSurge(player.transform.position);
                 stageAudio?.PlayPickup(player.transform.position);
                 hud.Announce(taken.Title, taken.Description, 3.8f, taken.Icon);
@@ -495,6 +516,13 @@ namespace FamilyPortrait.Childhood
             {
                 ProfileProgress.CompletedRun(checkpointSeconds);
                 ProfileProgress.FloorCompleted(!tookDamage);
+                if (RecordsDifficulty)
+                {
+                    bool alreadyAwarded = ProfileProgress.HardRewardsUnlocked;
+                    ProfileProgress.DifficultyFloorCompleted(Difficulty, !tookDamage, health.Current <= 1f);
+                    if (Difficulty == RunDifficulty.Hard && !alreadyAwarded && ProfileProgress.HardRewardsUnlocked)
+                        ResultReward = "Жестяной знак";
+                }
             }
             FlushProfileLedger();
             combat.SetControlEnabled(false);
@@ -544,7 +572,7 @@ namespace FamilyPortrait.Childhood
         {
             System.Func<bool> prepare = !restart ? null : ReplayRecipe != null
                 ? () => RunHistoryReplay.Prepare(ReplayRecipe)
-                : Challenge != null ? () => ChallengeLaunch.PrepareRestart(Challenge.Id) : null;
+                : Challenge != null ? () => ChallengeLaunch.PrepareRestart(Challenge.Id) : ContinueDifficultyOnRestart;
             if (leaving || transition == null || !transition.LoadPrepared(path, prepare))
                 return;
 
@@ -567,6 +595,12 @@ namespace FamilyPortrait.Childhood
             AudioListener.pause = false;
             // Keep the existing transition canvas above the pause or death overlay.
             hud.gameObject.SetActive(false);
+        }
+
+        private bool ContinueDifficultyOnRestart()
+        {
+            PendingRunDifficulty.Set(Difficulty);
+            return true;
         }
 
         private void Fired(bool overloaded)
@@ -628,6 +662,8 @@ namespace FamilyPortrait.Childhood
             {
                 OnChallengeBossDefeated();
                 ProfileProgress.DefeatedBoss(room.Boss.EncounterId, bossProfileSeconds);
+                if (firstClear && RecordsDifficulty)
+                    ProfileProgress.DifficultyBossDefeated(Difficulty, room.Boss.EncounterId);
                 GameControls.Rumble(.76f, .44f, .42f);
             }
             if (room.IsChallenge && room.ChallengeWave == 2)
@@ -638,6 +674,8 @@ namespace FamilyPortrait.Childhood
         private void ResupplyFromBackpack()
         {
             if (Dead || health.IsDead || !combat.OwnsItem(RunItemLoadout.OldBackpack))
+                return;
+            if (Floor.CountRegularClears() % DifficultyRules.BackpackEvery != 0)
                 return;
             float before = health.Current;
             health.Heal(.5f);

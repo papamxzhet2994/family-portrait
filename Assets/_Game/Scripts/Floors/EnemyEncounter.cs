@@ -1,5 +1,6 @@
 using System;
 using FamilyPortrait.Enemies;
+using FamilyPortrait.Difficulty;
 using UnityEngine;
 using Kind = FamilyPortrait.Enemies.Stage02Enemy.Archetype;
 
@@ -69,8 +70,13 @@ namespace FamilyPortrait.Floors
             PlanFloorForGeometry(floor, roster, tuning, modifiers, pressure, null);
 
         internal static Plan[] PlanFloorForGeometry(FloorLayout floor, Stage02Enemy[] roster, EncounterTuning tuning,
-            FloorModifier modifiers, int pressure, Func<FloorRoom, Vector2> effectiveSize)
+            FloorModifier modifiers, int pressure, Func<FloorRoom, Vector2> effectiveSize,
+            DifficultyDefinition difficulty = null)
         {
+            bool mixed = difficulty?.EarlierMixedGroups == true;
+            int extraElite = difficulty?.EliteChanceBonus ?? 0;
+            int extraSpecial = difficulty?.SpecialChanceBonus ?? 0;
+            int eliteRoomLimit = difficulty?.EliteRoomLimit ?? 1;
             bool varied = effectiveSize != null;
             bool strange = (modifiers & FloorModifier.BrokenReality) != 0;
             bool quiet = (modifiers & FloorModifier.QuietDay) != 0;
@@ -94,7 +100,7 @@ namespace FamilyPortrait.Floors
 
             var seen = new System.Collections.Generic.Dictionary<int, int>();
             int specials = 0;
-            bool eliteUsed = false;
+            int eliteRooms = 0;
             foreach (var room in ordered)
             {
                 string id = room.Template.Identifier;
@@ -117,7 +123,10 @@ namespace FamilyPortrait.Floors
 
                 uint seed = Mix(unchecked((uint)floor.Seed) ^ unchecked((uint)room.ContentSeed));
                 float depth = Mathf.InverseLerp(2f, Mathf.Max(4, bossDepth), room.Depth);
-                int extraBudget = room.Depth >= 3 && !narrow ? pressure + (strange && !screens ? 1 : 0) : 0;
+                int extraBudget = room.Depth >= 3 && !narrow ? pressure + (strange && !screens ? 1 : 0) +
+                    (difficulty?.EncounterBudgetBonus ?? 0) : 0;
+                if (mixed && !narrow && !screens && room.Depth == 2)
+                    extraBudget++;
                 int budget = room.Depth == 1 ? tuning.Cost((int)Kind.Whisper) : Mathf.Clamp(
                     Mathf.RoundToInt(Mathf.Lerp(tuning.EarlyBudget, tuning.LateBudget, depth)) +
                     (room.Depth >= 3 && room.Template.Difficulty >= 2 ? 1 : 0) + extraBudget, 2,
@@ -129,13 +138,14 @@ namespace FamilyPortrait.Floors
                 var style = EncounterStyle.Group;
                 bool special = !quiet && !narrow && !screens && room.Depth >= 3 &&
                     room.Template.EnemySpawns.Length >= 2 &&
-                    specials < Mathf.Min(4, tuning.MaxSpecialRooms + (strange ? 1 : 0));
+                    specials < Mathf.Min(4, tuning.MaxSpecialRooms + (strange ? 1 : 0) + (extraSpecial > 0 ? 1 : 0));
                 if (danger && room.Depth > 1 && room.Template.EnemySpawns.Length >= 2)
                     style = EncounterStyle.Waves;
-                else if (special && !eliteUsed && room.Depth >= 4 &&
-                    Mix(seed ^ 0x7aa31u) % 100 < Mathf.Min(58, tuning.EliteChance + (strange ? 17 : 0)))
+                else if (special && eliteRooms < eliteRoomLimit && room.Depth >= (extraElite > 0 ? 3 : 4) &&
+                    Mix(seed ^ 0x7aa31u) % 100 < Mathf.Min(extraElite > 0 ? 74 : 58,
+                        tuning.EliteChance + extraElite + (strange ? 17 : 0)))
                     style = EncounterStyle.Elite;
-                else if (special && Mix(seed ^ 0x31a62u) % 100 < Mathf.Min(100, tuning.SpecialChance + (strange ? 32 : 0)))
+                else if (special && Mix(seed ^ 0x31a62u) % 100 < Mathf.Min(100, tuning.SpecialChance + extraSpecial + (strange ? 32 : 0)))
                     style = room.Template.EnemySpawns.Length >= 3 && (seed & 1u) == 0
                         ? EncounterStyle.Waves : EncounterStyle.Ambush;
 
@@ -149,9 +159,9 @@ namespace FamilyPortrait.Floors
                     if (style == EncounterStyle.Elite)
                         style = EncounterStyle.Group;
                     bool pair = room.Template.EnemySpawns.Length >= 2 && budget >= 3 &&
-                        (danger && room.Depth > 1 || !quiet && room.Depth >= 3 &&
+                        (danger && room.Depth > 1 || !quiet && room.Depth >= (mixed && !narrow ? 2 : 3) &&
                          (!screens || room.Depth >= 4) && (!corridor || room.Depth >= 4));
-                    Group? candidate = pair ? Choose(groups, roster, tuning, budget, true, seed, seen, varied) : null;
+                    Group? candidate = pair ? Choose(groups, roster, tuning, budget, true, seed, seen, varied, mixed) : null;
                     candidate ??= Choose(groups, roster, tuning, budget, false, seed, seen, varied);
                     if (candidate.HasValue)
                         kinds = candidate.Value.ToArray();
@@ -175,7 +185,8 @@ namespace FamilyPortrait.Floors
 
                 if (style != EncounterStyle.Group)
                     specials++;
-                eliteUsed |= style == EncounterStyle.Elite;
+                if (style == EncounterStyle.Elite)
+                    eliteRooms++;
                 if (kinds.Length > 0)
                 {
                     var key = new Group(kinds[0], kinds.Length > 1 ? (Kind?)kinds[1] : null).Key;
@@ -186,7 +197,7 @@ namespace FamilyPortrait.Floors
                 if (style == EncounterStyle.Elite)
                     variants[0] = EnemyVariant.Elite;
                 else if (!quiet && style == EncounterStyle.Group && !narrow && !screens && room.Depth >= 3 &&
-                    kinds.Length > 0 && Mix(seed ^ 0x670adu) % 100 < (strange ? 73 : 34))
+                    kinds.Length > 0 && Mix(seed ^ 0x670adu) % 100 < (strange ? 73 : 34) + extraElite / 2)
                 {
                     Kind? second = kinds.Length == 2 ? kinds[1] : null;
                     int scaledBudget = budget - Cost(kinds, tuning) + EnemyVariantRules.BaseCost(kinds[0]) +
@@ -235,7 +246,8 @@ namespace FamilyPortrait.Floors
         }
 
         private static Group? Choose(Group[] groups, Stage02Enemy[] roster, EncounterTuning tuning,
-            int budget, bool paired, uint seed, System.Collections.Generic.Dictionary<int, int> seen, bool varied)
+            int budget, bool paired, uint seed, System.Collections.Generic.Dictionary<int, int> seen, bool varied,
+            bool preferMixed = false)
         {
             Group? best = null;
             int score = int.MinValue;
@@ -251,7 +263,10 @@ namespace FamilyPortrait.Floors
                     continue;
                 seen.TryGetValue(group.Key, out int repeats);
                 int roll = (int)(Mix(unchecked(seed + 0x9e3779b9u * (uint)(i + 1))) % 100);
-                int value = roll + cost * (varied ? 7 : 16) - repeats * 130;
+                // On Hard mix a ranged threat with a pursuer, without pairing two ranged enemies.
+                int mixedPreference = preferMixed && group.Second.HasValue &&
+                    Ranged(group.First) != Ranged(group.Second.Value) ? 78 : 0;
+                int value = roll + mixedPreference + cost * (varied ? 7 : 16) - repeats * 130;
                 if (value > score)
                 {
                     score = value;

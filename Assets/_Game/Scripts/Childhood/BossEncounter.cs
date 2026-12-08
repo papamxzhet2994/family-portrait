@@ -12,6 +12,9 @@ namespace FamilyPortrait.Childhood
         public abstract string EncounterName { get; }
         public virtual string EncounterId => "big_mouth";
         internal AudioClip AlternateTheme => alternateTheme;
+        internal bool HardPatterns { get; private set; }
+
+        internal void SetHardPatterns(bool hard) => HardPatterns = hard;
         internal abstract void RestoreCheckpoint(Transform player, bool rewardTaken);
         public abstract Health Health { get; }
         public abstract SilencedPickup Reward { get; }

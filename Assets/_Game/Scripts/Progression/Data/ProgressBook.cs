@@ -11,6 +11,11 @@ namespace FamilyPortrait.Progression
         public const string DangerousRouteFact = "dangerous_route_cleared";
         public const string RouteTrialFact = "route_trial_won";
         public const string RouteEpilogueSecretId = "route_epilogue";
+        public const string HardTrophyCategory = "hard_trophy";
+        public const string HardClearTrophyId = "hard-clear-badge";
+
+        private const string DifficultyMarkMigration = "difficulty_marks_v1";
+        private static readonly string[] ChildhoodBosses = { "big_mouth", "no_signal", "mr_cuddles" };
 
         private readonly HashSet<string> facts = new(StringComparer.Ordinal);
 
@@ -36,6 +41,28 @@ namespace FamilyPortrait.Progression
             if (category == "defeated")
                 changed |= facts.Add("enemy:" + id);
             return changed;
+        }
+
+        // Before difficulty existed, all campaign facts were earned on Normal.
+        // Mark only once; a later Hard kill retains its own mark without backfilling Normal.
+        public bool ImportLegacyNormalMarks()
+        {
+            if (!Record("milestone", DifficultyMarkMigration))
+                return false;
+
+            foreach (string bossId in ChildhoodBosses)
+                if (Has("defeated", bossId))
+                    Record("normal_boss", bossId);
+
+            const string itemPrefix = "item:";
+            foreach (string value in facts.Where(fact => fact.StartsWith(itemPrefix, StringComparison.Ordinal)).ToArray())
+                Record("normal_item", value.Substring(itemPrefix.Length));
+
+            if (Has("milestone", "floor_completed"))
+                Record("normal_clear", "childhood-i");
+            if (Has("milestone", "damage_free_floor"))
+                Record("normal_clear", "flawless");
+            return true;
         }
 
         public bool Has(string category, string id) => Valid(category) && Valid(id) && facts.Contains(category + ":" + id);
@@ -66,7 +93,7 @@ namespace FamilyPortrait.Progression
                 "a_price" => Has("milestone", "mirror_accepted"),
                 "remembered" => HasAny("memory"),
                 "big_mouth" => Has("defeated", "big_mouth"),
-            "no_signal" => Has("defeated", "no_signal"),
+                "no_signal" => Has("defeated", "no_signal"),
                 "mr_cuddles" => Has("defeated", "mr_cuddles"),
                 "childhood_done" => Has("milestone", "floor_completed"),
                 "trinkets" => Count("item") >= 3,
@@ -87,6 +114,13 @@ namespace FamilyPortrait.Progression
                 "unwritten" => Has("secret", RouteEpilogueSecretId),
                 "first_challenge_win" => HasAny("challenge"),
                 "ten_challenge_wins" => Count("challenge") >= 10,
+                "hard_childhood_done" => Has("hard_clear", "childhood-i"),
+                "hard_flawless" => Has("hard_clear", "flawless"),
+                "hard_low_health" => Has("hard_clear", "low-health"),
+                "hard_big_mouth" => Has("hard_boss", "big_mouth"),
+                "hard_no_signal" => Has("hard_boss", "no_signal"),
+                "hard_mr_cuddles" => Has("hard_boss", "mr_cuddles"),
+                "hard_all_bosses" => ChildhoodBosses.All(boss => Has("hard_boss", boss)),
                 _ => false
             };
 

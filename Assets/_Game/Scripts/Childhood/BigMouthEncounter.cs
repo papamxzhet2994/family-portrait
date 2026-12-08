@@ -67,6 +67,7 @@ namespace FamilyPortrait.Childhood
             actorHealth = player.GetComponent<Health>();
             introducing = true;
             fightAt = Time.time + introDuration;
+            boss.HardPatterns = HardPatterns;
             boss.BeginIntro(player, projectiles, room, seed);
         }
 
