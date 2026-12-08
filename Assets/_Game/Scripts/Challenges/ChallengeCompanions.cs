@@ -50,6 +50,7 @@ namespace FamilyPortrait.Challenges
             for (int i = 0; i < followers.Length; ++i)
             {
                 var actor = new GameObject(i % 2 == 0 ? "Друг · Кролик" : "Друг · Лиса");
+                RunCombatTelemetry.BindSource(actor, hero);
                 actor.transform.SetParent(transform, true);
                 actor.transform.position = hero.transform.position;
                 var visual = new GameObject("Companion visual").transform;

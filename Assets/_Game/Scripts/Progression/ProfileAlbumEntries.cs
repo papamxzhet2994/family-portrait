@@ -41,6 +41,33 @@ namespace FamilyPortrait.Progression
             return entries;
         }
 
+        internal static (int Items, int TotalItems, int Achievements, int TotalAchievements,
+            int Challenges, int TotalChallenges) Completion()
+        {
+            int items = 0, totalItems = 0;
+            var countedItems = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (var item in Items())
+            {
+                if (item.Discovery == ChallengeProgress.RewardFactCategory || !countedItems.Add(item.Id))
+                    continue;
+                totalItems++;
+                if (ProfileProgress.Has(item.Discovery ?? "item", item.Id))
+                    items++;
+            }
+
+            int achievements = 0;
+            foreach (var entry in Achievements)
+                if (ProfileProgress.Awarded(entry.Id))
+                    achievements++;
+
+            int challenges = 0;
+            foreach (var challenge in ChallengeCatalog.All)
+                if (ChallengeProgress.Completed(challenge.Id))
+                    challenges++;
+
+            return (items, totalItems, achievements, Achievements.Length, challenges, ChallengeCatalog.All.Count);
+        }
+
         internal static IReadOnlyList<Entry> Statistics()
         {
             var totals = ProfileProgress.Statistics;

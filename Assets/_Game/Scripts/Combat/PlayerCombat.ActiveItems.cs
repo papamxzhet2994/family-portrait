@@ -255,6 +255,7 @@ namespace FamilyPortrait.Combat
         private void DeploySpeaker(ActiveItemDefinition item, Stage02Room room, Vector3 at)
         {
             speakerActor = new GameObject("Active item · Faulty Speaker");
+            RunCombatTelemetry.BindSource(speakerActor, this);
             speakerActor.transform.SetParent(room.transform, true);
             speakerActor.transform.position = at;
             if (item.Model != null)

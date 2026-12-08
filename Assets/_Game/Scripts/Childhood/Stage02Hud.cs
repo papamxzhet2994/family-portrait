@@ -1,4 +1,5 @@
 using FamilyPortrait.Audio;
+using FamilyPortrait.Characters;
 using FamilyPortrait.Combat;
 using FamilyPortrait.Floors;
 using FamilyPortrait.Progression;
@@ -33,6 +34,7 @@ namespace FamilyPortrait.Childhood
         private Text seedLabel;
         private Text completionLabel;
         private Text overlayHint, challengeStatus;
+        private AdamDossierPreview resultPortrait;
         private Text pickupAction, bossIntro, bossCaption;
         private BossHealthGraphic bossHealth;
         private string pickupCaption;
@@ -56,7 +58,7 @@ namespace FamilyPortrait.Childhood
                 stitches[i] = view.pulseFill[i].GetComponent<Image>();
             view.photograph.texture = photograph;
             MakeOverlayHint();
-            if (run.Challenge != null)
+            if (run.RunModeStatus != null)
                 MakeChallengeStatus();
             pickupAction = view.pickupPrompt.transform.Find("Action")?.GetComponent<Text>();
             pickupCaption = pickupAction != null ? pickupAction.text : string.Empty;
@@ -88,6 +90,10 @@ namespace FamilyPortrait.Childhood
         private void OnDisable()
         {
             ProfileProgress.AchievementUnlocked -= OnAchievement;
+            resultPortrait?.Dispose();
+            resultPortrait = null;
+            if (view?.photograph != null)
+                view.photograph.texture = photograph;
             achievements.Clear();
             if (achievementToast != null)
                 achievementToast.gameObject.SetActive(false);
@@ -163,8 +169,8 @@ namespace FamilyPortrait.Childhood
                 map.RefreshBindingHint();
             }
 
-            if (challengeStatus != null && challengeStatus.text != run.ChallengeStatus)
-                challengeStatus.text = run.ChallengeStatus;
+            if (challengeStatus != null && challengeStatus.text != run.RunModeStatus)
+                challengeStatus.text = run.RunModeStatus;
             activeItemHud.Draw(run.Player);
             modifierHud.Draw(run.Floor?.ActiveModifiers ?? FloorModifier.None);
             view.itemSlot.SetActive(run.Player.Overloaded);
@@ -437,7 +443,14 @@ namespace FamilyPortrait.Childhood
 
             view.overlayTitle.text = completed ? (run.Challenge != null ? "Испытание пройдено" : "CHILDHOOD I пройден") :
                 run.Dead ? run.ChallengeFailure ?? "Адам погиб" : "Пауза";
-            view.photograph.transform.parent.gameObject.SetActive((completed || run.Dead) && photograph != null);
+            Texture faces = photograph;
+            if ((completed || run.Dead) && run.ResultReport != null)
+            {
+                resultPortrait ??= new AdamDossierPreview();
+                faces = resultPortrait.GetTexture(run.ResultReport) ?? photograph;
+            }
+            view.photograph.texture = faces;
+            view.photograph.transform.parent.gameObject.SetActive((completed || run.Dead) && faces != null);
             view.resume.gameObject.SetActive(!completed && !run.Dead);
             if (view.openSettings != null)
                 view.openSettings.gameObject.SetActive(!completed && !run.Dead && preferences != null);
@@ -448,7 +461,7 @@ namespace FamilyPortrait.Childhood
                 if (run.Player.Coins > 0)
                     seedLabel.text += $" · Монеты: {run.Player.Coins}";
             }
-            if (completed)
+            if (seedLabel != null && (completed || run.Dead && run.ResultReport != null))
             {
                 if (completionLabel == null)
                 {
@@ -456,9 +469,14 @@ namespace FamilyPortrait.Childhood
                     completionLabel.name = "Floor completion summary";
                     completionLabel.transform.SetSiblingIndex(seedLabel.transform.GetSiblingIndex() + 1);
                     completionLabel.supportRichText = false;
-                    completionLabel.GetComponent<LayoutElement>().preferredHeight = run.Challenge != null ? 86f : 59f;
+                    completionLabel.fontSize = 15;
+                    completionLabel.resizeTextForBestFit = true;
+                    completionLabel.resizeTextMinSize = 12;
+                    completionLabel.resizeTextMaxSize = 15;
                 }
-                completionLabel.text = run.CompletionSummary;
+                completionLabel.GetComponent<LayoutElement>().preferredHeight = run.ResultReport != null ? 98f : 59f;
+                completionLabel.text = run.ResultReport != null ?
+                    RunReportPresentation.Summary(run.ResultReport, run.ResultReward) : run.CompletionSummary;
                 completionLabel.gameObject.SetActive(true);
             }
             else if (completionLabel != null)
@@ -484,7 +502,7 @@ namespace FamilyPortrait.Childhood
             challengeStatus.alignment = TextAnchor.MiddleCenter;
             challengeStatus.color = new Color32(231, 211, 171, 235);
             challengeStatus.raycastTarget = false;
-            challengeStatus.text = run.ChallengeStatus;
+            challengeStatus.text = run.RunModeStatus;
         }
 
         private void MakeOverlayHint()

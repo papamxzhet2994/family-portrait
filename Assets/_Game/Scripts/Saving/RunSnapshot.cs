@@ -46,6 +46,7 @@ namespace FamilyPortrait.Saving
         public RoomSnapshot[] rooms = Array.Empty<RoomSnapshot>();
         public PlayerSnapshot player;
         public BossSnapshot boss;
+        public RunReport history;
         public float elapsedSeconds;
         public bool tookDamage;
     }
@@ -208,6 +209,11 @@ namespace FamilyPortrait.Saving
                     !IsChallengeId(run.challengeId) || run.challengeRevision < 1 || !IsFinite(run.challengeBossDefeatedAt) ||
                     run.challengeBossDefeatedAt < 0f || run.challengeBossDefeatedAt > run.elapsedSeconds ||
                     run.challengeBossDefeatedAt > 0f && run.boss.status != SavedBossStatus.Defeated)
+                return false;
+
+            if (run.history != null && (!run.history.IsValidCheckpoint() || run.history.seed != run.seed ||
+                !StringComparer.Ordinal.Equals(run.history.challengeId ?? "", run.challengeId ?? "") ||
+                run.history.seconds > run.elapsedSeconds + .01f))
                 return false;
 
             bool hasCurrent = false;

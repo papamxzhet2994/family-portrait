@@ -16,14 +16,24 @@ namespace FamilyPortrait.Challenges
             ChallengeCatalog.Find(id) is ChallengeDefinition definition && ChallengeProgress.Unlocked(definition) &&
             TryRead(id, out _);
 
-        internal static bool PrepareNew(string id)
+        internal static bool PrepareNew(string id) => Prepare(id, archive: true);
+
+        internal static bool PrepareRestart(string id) => Prepare(id, archive: false);
+
+        private static bool Prepare(string id, bool archive)
         {
             ChallengeDefinition definition = ChallengeCatalog.Find(id);
             if (definition == null || !ChallengeProgress.Unlocked(definition))
                 return false;
-            if (RunSaveStore.RuntimeEnabled &&
-                RunSaveStore.ForChallenge(id).PrepareNewRun().Status != RunSaveStatus.Cleared)
-                return false;
+            if (RunSaveStore.RuntimeEnabled)
+            {
+                var store = RunSaveStore.ForChallenge(id);
+                var previous = archive ? store.Load().Snapshot : null;
+                if (store.PrepareNewRun().Status != RunSaveStatus.Cleared)
+                    return false;
+                if (archive)
+                    Childhood.Stage02Run.ArchiveAbandonedCheckpoint(previous);
+            }
             PendingRunCheckpoint.Set(null);
             pending = definition;
             snapshot = null;

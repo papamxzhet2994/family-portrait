@@ -204,6 +204,8 @@ namespace FamilyPortrait.Combat
 
         private void RefreshAfterSave(Health _) => RefreshRunLook();
 
+        internal string[] VisibleRunMutations() => mutationLook?.VisibleItems(this) ?? Array.Empty<string>();
+
         private void RefreshRunLook()
         {
             if (mutationLook == null)

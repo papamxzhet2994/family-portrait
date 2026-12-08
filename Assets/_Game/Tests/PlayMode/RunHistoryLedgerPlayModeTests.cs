@@ -1,0 +1,66 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class RunHistoryLedgerPlayModeTests
+    {
+        private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        [Test]
+        public void RecentCardsAndLifetimeTotalsRoundTripWithoutDoubleCounting()
+        {
+            // Use an isolated ledger; this test never alters the campaign profile or disk.
+            var type = Type.GetType("FamilyPortrait.Progression.RunHistoryLedger, Assembly-CSharp", true);
+            object ledger = Activator.CreateInstance(type, true);
+            object win = Report("history-first", "Victory", 20f, boss: "big_mouth");
+            Assert.That(Call(ledger, "Add", win), Is.True);
+            Assert.That(Call(ledger, "Add", win), Is.False);
+            for (int i = 0; i < 100; i++)
+                Assert.That(Call(ledger, "Add", Report("history-abandoned-" + i, "Abandoned", 5f)), Is.True);
+            object challenge = Report("history-challenge", "Defeat", 34f, challenge: "glass-child", attacker: "toy");
+            Assert.That(Call(ledger, "Add", challenge), Is.True);
+
+            object reopened = JsonUtility.FromJson(JsonUtility.ToJson(ledger), type);
+            Call(reopened, "Normalize");
+            Assert.That(Call(reopened, "Add", win), Is.False, "Evicted cards must still be deduplicated.");
+            var cards = ((IEnumerable)Get(reopened, "Records")).Cast<object>().ToArray();
+            Assert.That(cards.Length, Is.EqualTo(96));
+            Assert.That(cards[0].GetType().GetField("id").GetValue(cards[0]), Is.EqualTo("history-challenge"));
+            object campaign = Get(reopened, "Ordinary");
+            Assert.That(Get(campaign, "Runs"), Is.EqualTo(101));
+            Assert.That(Get(campaign, "CurrentWinStreak"), Is.EqualTo(1));
+            Assert.That(Get(campaign, "WinRate"), Is.EqualTo(1d));
+            Assert.That(Get(campaign, "TopBossId"), Is.EqualTo("big_mouth"));
+            object trial = Call(reopened, "ForChallenge", "glass-child");
+            Assert.That(Get(trial, "Defeats"), Is.EqualTo(1));
+            Assert.That(Get(trial, "DeadliestEnemyId"), Is.EqualTo("toy"));
+        }
+
+        private static object Report(string id, string outcome, float seconds, string challenge = null,
+            string boss = null, string attacker = null)
+        {
+            var type = Type.GetType("FamilyPortrait.Saving.RunReport, FamilyPortrait.RunSaving", true);
+            object report = Activator.CreateInstance(type);
+            var outcomeField = type.GetField("outcome");
+            outcomeField.SetValue(report, Enum.Parse(outcomeField.FieldType, outcome));
+            type.GetField("id").SetValue(report, id);
+            type.GetField("seconds").SetValue(report, seconds);
+            type.GetField("challengeId").SetValue(report, challenge);
+            type.GetField("bossId").SetValue(report, boss);
+            type.GetField("bossDefeated").SetValue(report, boss != null);
+            type.GetField("lastAttackerId").SetValue(report, attacker);
+            return report;
+        }
+
+        private static object Call(object target, string method, params object[] args) =>
+            target.GetType().GetMethod(method, Instance).Invoke(target, args);
+
+        private static object Get(object target, string property) =>
+            target.GetType().GetProperty(property, Instance).GetValue(target);
+    }
+}

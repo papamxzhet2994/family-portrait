@@ -309,7 +309,9 @@ namespace FamilyPortrait.Floors
 
             if (!PrepareChallengeFloor(owner.Challenge))
                 return false;
-            int seed = pendingCheckpoint?.seed ?? (challenge != null ? owner.ChallengeSeed : FloorGenerator.NewSeed());
+            replayRecipe = owner.ReplayRecipe;
+            int seed = replayRecipe?.seed ?? pendingCheckpoint?.seed ??
+                (challenge != null ? owner.ChallengeSeed : FloorGenerator.NewSeed());
             bossUnlocks = ChildhoodBossPool.FromProgress(ProfileProgress.Awarded("big_mouth"),
                 ProfileProgress.Awarded("trial"));
 #if UNITY_EDITOR
@@ -321,21 +323,34 @@ namespace FamilyPortrait.Floors
                     bossUnlocks = (ChildhoodBossUnlocks)previewRoll;
             }
 
-            if (challenge == null && pendingCheckpoint == null && UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
+            if (replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+                UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
             {
                 seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);
                 UnityEditor.SessionState.EraseBool("FamilyPortrait.FloorPreview.HasSeed");
             }
 #endif
             PrepareModifiers(seed);
-            routeVersion = pendingCheckpoint?.routeVersion ?? FloorRoutePlan.CurrentVersion;
+            routeVersion = replayRecipe?.routeVersion ?? pendingCheckpoint?.routeVersion ?? FloorRoutePlan.CurrentVersion;
 #if UNITY_EDITOR
-            if (challenge == null && pendingCheckpoint == null && UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
+            if (replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+                UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
                 routeVersion = 0;
 #endif
             try
             {
-                Layout = GenerateCheckedLayout(configuration, seed);
+                Layout = replayRecipe != null ? GenerateReplayLayout(configuration, seed) : GenerateCheckedLayout(configuration, seed);
+                if (Layout == null)
+                    return false;
+                if (replayRecipe != null && !string.IsNullOrEmpty(replayRecipe.layoutSignature))
+                {
+                    EnsureLayoutIdentity();
+                    if (!string.Equals(replayRecipe.layoutSignature, checkpointSignature, StringComparison.Ordinal))
+                    {
+                        Layout = null;
+                        return false;
+                    }
+                }
             }
             catch (FloorGenerationException exception)
             {
@@ -344,9 +359,11 @@ namespace FamilyPortrait.Floors
             }
 
             run = owner;
-            roomFormatVersion = pendingCheckpoint?.roomFormatVersion ?? RoomFormatPlan.CurrentVersion;
+            roomFormatVersion = replayRecipe?.roomFormatVersion ??
+                pendingCheckpoint?.roomFormatVersion ?? RoomFormatPlan.CurrentVersion;
 #if UNITY_EDITOR
-            if (challenge == null && pendingCheckpoint == null && UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
+            if (replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+                UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
             {
                 UnityEditor.SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
                 roomFormatVersion = 0;
@@ -511,7 +528,10 @@ namespace FamilyPortrait.Floors
                     destination.Kind == RoomKind.Combat && next.Combat.State == Stage02Room.Progress.Cleared
                         ? Visit.Cleared : Visit.Visited;
             if (destination.Id == Layout.Routes.PostBossRoomId)
+            {
                 ProfileProgress.RouteEpilogueFound();
+                run.RecordRunSecret("route_epilogue");
+            }
             if (returningCleared)
                 TryPlayParanoia(destination, next, position);
             Changed?.Invoke();
@@ -696,6 +716,12 @@ namespace FamilyPortrait.Floors
 
             if (candidate == null)
                 return false;
+#if UNITY_EDITOR
+            if (Stage02Run.EditorCombatPreviewOpen)
+                run.MarkDebugRun();
+#elif DEVELOPMENT_BUILD
+            run.MarkDebugRun();
+#endif
             if (repeat && instances[candidate.Id] is RoomInstance old)
             {
                 if (retiring == old)

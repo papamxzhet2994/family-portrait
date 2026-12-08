@@ -66,6 +66,7 @@ namespace FamilyPortrait.Floors
             if (!notify)
                 return;
             ProfileProgress.SecretFound(gate.Destination.Template.Identifier);
+            run.RecordRunSecret(gate.Destination.Template.Identifier);
             run.OnSecretPassageOpened();
             Changed?.Invoke();
         }

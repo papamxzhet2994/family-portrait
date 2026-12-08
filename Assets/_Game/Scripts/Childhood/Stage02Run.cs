@@ -5,6 +5,7 @@ using FamilyPortrait.Characters;
 using FamilyPortrait.Core;
 using FamilyPortrait.Controls;
 using FamilyPortrait.Challenges;
+using FamilyPortrait.Saving;
 using FamilyPortrait.UI;
 using FamilyPortrait.Environment;
 using FamilyPortrait.Floors;
@@ -96,10 +97,11 @@ namespace FamilyPortrait.Childhood
             motor = player.GetComponent<GameplayHeroMotor>();
             PrepareRunCheckpoint();
             PrepareChallengeStats();
+            historyCombat = new RunCombatTelemetry(combat);
             bool generated = floor != null && floor.Begin(this, rooms[0], motor, projectiles, microphone, extension);
             if (generated)
                 extension.SetActive(false);
-            else if (Challenge == null)
+            else if (Challenge == null && ReplayRecipe == null)
                 BeginFixedRooms();
             passageEnd.SetActive(false);
             health.Died += Die;
@@ -115,11 +117,14 @@ namespace FamilyPortrait.Childhood
                 stageAudio.Begin(musicDelay);
             }
             hud.gameObject.SetActive(true);
-            EnterRoom(RestoreRunCheckpoint());
-            if (Challenge != null && !generated)
+            Stage02Room arrived = RestoreRunCheckpoint();
+            BeginRunJournal();
+            EnterRoom(arrived);
+            if ((Challenge != null || ReplayRecipe != null) && !generated)
             {
                 checkpointDisabled = true;
-                EndFailedChallenge("Не удалось собрать этаж");
+                EndFailedChallenge(ReplayRecipe != null ? "Этот сид больше нельзя повторить" :
+                    "Не удалось собрать этаж", "unplayable");
                 return;
             }
             if (Challenge != null)
@@ -159,13 +164,17 @@ namespace FamilyPortrait.Childhood
             roomTookDamage = false;
             combat.SetIndependentClears(Floor?.CountRegularClears() ?? 0);
             current = room;
+            RecordEncounteredBoss(room.Boss);
             bossProfileSeconds = 0f;
             if (Floor?.Current != null)
             {
                 ProfileProgress.Visited(Floor.Current.Kind.ToString().ToLowerInvariant());
                 if ((Floor.Current.Kind is RoomKind.Secret or RoomKind.Abandoned) &&
                     Floor.Current.Id != Floor.Layout.Routes.PostBossRoomId)
+                {
                     ProfileProgress.SecretFound(Floor.Current.Template.Identifier);
+                    RecordRunSecret(Floor.Current.Template.Identifier);
+                }
             }
             room.Boss?.SetCameraFeedback(frame);
             room.Enter(player.transform);
@@ -285,7 +294,10 @@ namespace FamilyPortrait.Childhood
                     case CatalogPickup known:
                         ProfileProgress.PickedUp(known.ItemId);
                         if (known.ItemId == RunItemLoadout.ChildhoodPhotograph)
+                        {
                             ProfileProgress.FoundMemory("childhood-photograph");
+                            RecordRunSecret("childhood-photograph");
+                        }
                         break;
                     case BrokenMicrophone _: ProfileProgress.PickedUp("broken_microphone"); break;
                     case SilencedPickup _: ProfileProgress.PickedUp("silenced"); break;
@@ -294,6 +306,7 @@ namespace FamilyPortrait.Childhood
             }
             if (Floor != null && floor.TryTakeActive(out ActiveItemDefinition taken))
             {
+                RecordRunActiveItem(taken.Id);
                 projectiles?.PlayPickupSurge(player.transform.position);
                 stageAudio?.PlayPickup(player.transform.position);
                 hud.Announce(taken.Title, taken.Description, 3.8f, taken.Icon);
@@ -447,10 +460,14 @@ namespace FamilyPortrait.Childhood
         {
             if (!CanFinishFloor)
                 return false;
-            if (Challenge?.NoHit == true && tookDamage ||
-                Challenge?.TimeLimitSeconds > 0f && (challengeBossTime < 0f || challengeBossTime > Challenge.TimeLimitSeconds))
+            if (Challenge?.NoHit == true && tookDamage)
             {
-                EndFailedChallenge("Условие испытания не выполнено");
+                EndFailedChallenge("Адам получил урон", "damage-rule");
+                return true;
+            }
+            if (Challenge?.TimeLimitSeconds > 0f && (challengeBossTime < 0f || challengeBossTime > Challenge.TimeLimitSeconds))
+            {
+                EndFailedChallenge("Время вышло", "time-limit");
                 return true;
             }
             if (!TryDeleteRunCheckpoint())
@@ -462,6 +479,7 @@ namespace FamilyPortrait.Childhood
                 return false;
 
             Completed = true;
+            CloseRunJournal(RunOutcome.Victory);
             GameControls.StopRumble();
             completedAt = Time.unscaledTime;
             int seconds = Mathf.Max(0, Mathf.FloorToInt(checkpointSeconds));
@@ -524,13 +542,19 @@ namespace FamilyPortrait.Childhood
 
         private void Leave(string path, bool restart = false)
         {
-            System.Func<bool> prepare = restart && Challenge != null ? () => ChallengeLaunch.PrepareNew(Challenge.Id) : null;
+            System.Func<bool> prepare = !restart ? null : ReplayRecipe != null
+                ? () => RunHistoryReplay.Prepare(ReplayRecipe)
+                : Challenge != null ? () => ChallengeLaunch.PrepareRestart(Challenge.Id) : null;
             if (leaving || transition == null || !transition.LoadPrepared(path, prepare))
                 return;
 
-            if (restart && Challenge == null)
-                TryDeleteRunCheckpoint();
-            else if (!restart)
+            if (restart)
+            {
+                bool reset = Challenge != null || TryDeleteRunCheckpoint();
+                if (reset && !Dead && !Completed)
+                    CloseRunJournal(RunOutcome.Abandoned);
+            }
+            else
                 SaveStableCheckpoint();
             FlushProfileLedger();
             leaving = true;
@@ -653,6 +677,7 @@ namespace FamilyPortrait.Childhood
             if (deathStarted || Completed)
                 return;
             deathStarted = true;
+            CloseRunJournal(RunOutcome.Defeat);
             GameControls.StopRumble();
             if (Challenge != null)
                 ReportChallengeFailure();
@@ -687,11 +712,11 @@ namespace FamilyPortrait.Childhood
                 return;
             GameControls.StopRumble();
             FlushProfileLedger();
+            historyCombat?.Dispose();
             if (Challenge != null)
-            {
                 ChallengeProgress.ResetAttempt();
+            if (Challenge != null || HistoryPractice)
                 ProfileProgress.SuppressOrdinaryRunStats = false;
-            }
             foreach (var room in rooms)
                 if (room != null)
                     room.Cleared -= RoomCleared;

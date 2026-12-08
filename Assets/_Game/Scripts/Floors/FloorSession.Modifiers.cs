@@ -11,6 +11,13 @@ namespace FamilyPortrait.Floors
 
         private void PrepareModifiers(int seed)
         {
+            if (replayRecipe != null)
+            {
+                var recorded = (FloorModifier)replayRecipe.initialModifiers;
+                InitialModifiers = ActiveModifiers = FloorModifierRules.IsValid(recorded)
+                    ? recorded : FloorModifier.None;
+                return;
+            }
             // Old checkpoints were made without any modifiers, including generation effects.
             InitialModifiers = pendingCheckpoint == null
                 ? (challenge?.ModifiersForSeed(seed) ?? FloorModifierRules.ForSeed(seed)) :

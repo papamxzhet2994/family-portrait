@@ -204,7 +204,10 @@ namespace FamilyPortrait.Floors
             gate.OpenedAt = Current.Id;
             RefreshRouteFixtures(true, gate);
             if (gate.Rule == RouteLock.Shortcut)
+            {
                 ProfileProgress.SecretFound("childhood-shortcut");
+                run.RecordRunSecret("childhood-shortcut");
+            }
             run.MarkCheckpointDirty();
             Changed?.Invoke();
             return true;

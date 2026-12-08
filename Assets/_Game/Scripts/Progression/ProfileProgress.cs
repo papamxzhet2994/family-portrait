@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using FamilyPortrait.Challenges;
+using FamilyPortrait.Saving;
 using UnityEngine;
 
 namespace FamilyPortrait.Progression
@@ -19,11 +20,13 @@ namespace FamilyPortrait.Progression
             public string[] facts;
             public ProfileRunLedger statistics;
             public ChallengeRunLedger challenges;
+            public RunHistoryLedger runHistory;
         }
 
         private static ProgressBook book;
         private static ProfileRunLedger ledger;
         private static ChallengeRunLedger challengeLedger;
+        private static RunHistoryLedger runHistory;
         private static bool ledgerDirty;
         private static ProfileFileStore files;
         private static bool readOnly;
@@ -43,6 +46,7 @@ namespace FamilyPortrait.Progression
                 {
                     ledger = new ProfileRunLedger();
                     challengeLedger = new ChallengeRunLedger();
+                    runHistory = new RunHistoryLedger();
                     return book = new ProgressBook();
                 }
                 files = new ProfileFileStore(Path.Combine(Application.persistentDataPath, "FamilyPortrait"),
@@ -58,6 +62,8 @@ namespace FamilyPortrait.Progression
                 ledger.Normalize();
                 challengeLedger = candidate?.challenges ?? new ChallengeRunLedger();
                 challengeLedger.Normalize();
+                runHistory = candidate?.runHistory ?? new RunHistoryLedger();
+                runHistory.Normalize();
                 if (readOnly)
                     Debug.LogWarning("FAMILY PORTRAIT: архив профиля открыт без записи; исходные данные сохранены.");
                 foreach (var achievement in ProfileAlbumEntries.Achievements)
@@ -83,6 +89,26 @@ namespace FamilyPortrait.Progression
                 _ = Book;
                 return challengeLedger;
             }
+        }
+
+        internal static RunHistoryLedger RunHistory
+        {
+            get
+            {
+                _ = Book;
+                return runHistory;
+            }
+        }
+
+        // Terminal challenge and ordinary reports use the same archive with separate counters.
+        // Querying an in-progress report never writes anything; the caller owns debug/replay eligibility.
+        internal static bool RecordRunReport(RunReport report)
+        {
+            if (!RunHistory.Add(report))
+                return false;
+            ledgerDirty = true;
+            SaveDocument();
+            return true;
         }
 
         internal static void SaveChallengeStatistics()
@@ -221,6 +247,7 @@ namespace FamilyPortrait.Progression
             book = null;
             ledger = null;
             challengeLedger = null;
+            runHistory = null;
             SuppressOrdinaryRunStats = false;
             ChallengeProgress.ResetAttempt();
             ledgerDirty = false;
@@ -260,7 +287,8 @@ namespace FamilyPortrait.Progression
                 version = ProgressBook.FormatVersion,
                 facts = Book.Export(),
                 statistics = Statistics,
-                challenges = ChallengeStatistics
+                challenges = ChallengeStatistics,
+                runHistory = RunHistory
             });
             ledgerDirty = !files.TryWrite(current);
             if (ledgerDirty && !writeWarning)

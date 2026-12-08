@@ -7,7 +7,7 @@ namespace FamilyPortrait.Childhood
     public sealed partial class Stage02Run
     {
         private RunSaveStore checkpointStore;
-        private RunSnapshot requestedCheckpoint, lastChallengeCheckpoint;
+        private RunSnapshot requestedCheckpoint, lastStableCheckpoint;
         private float nextTimerFlush;
         private bool checkpointDirty, checkpointDisabled, checkpointFailureLogged;
         private float checkpointSeconds, checkpointRetryAfter;
@@ -15,8 +15,18 @@ namespace FamilyPortrait.Childhood
         private void PrepareRunCheckpoint()
         {
             bool inChildhood = gameObject.scene.path == PendingRunCheckpoint.ChildhoodScene;
+            if (!inChildhood)
+                MarkDebugRun();
             if (inChildhood)
             {
+                ReplayRecipe = RunHistoryReplay.Consume();
+                if (ReplayRecipe != null)
+                {
+                    Challenge = ChallengeCatalog.Find(ReplayRecipe.challengeId);
+                    ChallengeSeed = ReplayRecipe.seed;
+                    checkpointDisabled = true;
+                    return;
+                }
                 Challenge = ChallengeLaunch.Consume(out int seed, out var saved);
                 ChallengeSeed = seed;
                 requestedCheckpoint = Challenge != null ? saved : PendingRunCheckpoint.Consume();
@@ -55,9 +65,10 @@ namespace FamilyPortrait.Childhood
                 checkpointSeconds = requested.elapsedSeconds;
                 resumedCheckpoint = true;
                 tookDamage = requested.tookDamage;
+                lastStableCheckpoint = requested;
+                RestoreRunJournal(requested.history);
                 if (Challenge != null)
                 {
-                    lastChallengeCheckpoint = requested;
                     challengeBossTime = requested.boss.status == SavedBossStatus.Defeated
                         ? requested.challengeBossDefeatedAt : -1f;
                 }
@@ -75,7 +86,7 @@ namespace FamilyPortrait.Childhood
         private void TickRunCheckpoint()
         {
             checkpointSeconds += Time.deltaTime;
-            bool timedFlush = Challenge?.TimeLimitSeconds > 0f && challengeBossTime < 0f &&
+            bool timedFlush = !checkpointDisabled && lastStableCheckpoint != null &&
                 Time.unscaledTime >= nextTimerFlush;
             if ((checkpointDirty || timedFlush) && Time.unscaledTime >= checkpointRetryAfter)
                 SaveStableCheckpoint();
@@ -88,19 +99,24 @@ namespace FamilyPortrait.Childhood
 
             bool safe = floor.CanCaptureCheckpoint;
             RunSnapshot snapshot = safe ? floor.CaptureCheckpoint(checkpointSeconds, tookDamage) :
-                Challenge?.TimeLimitSeconds > 0f ? lastChallengeCheckpoint : null;
+                lastStableCheckpoint;
             if (snapshot == null)
                 return;
             // Do not save an active encounter. Only carry elapsed time forward on its last safe snapshot.
             snapshot.elapsedSeconds = Mathf.Max(snapshot.elapsedSeconds, checkpointSeconds);
+            snapshot.tookDamage |= tookDamage;
+            if (safe)
+                snapshot.history = CaptureRunJournal();
+            else if (snapshot.history != null)
+                snapshot.history.seconds = snapshot.elapsedSeconds;
             snapshot.challengeId = Challenge?.Id;
             snapshot.challengeRevision = Challenge?.Revision ?? 0;
             if (safe)
                 snapshot.challengeBossDefeatedAt = Mathf.Max(0f, challengeBossTime);
             nextTimerFlush = Time.unscaledTime + 5f;
             RunSaveResult result = checkpointStore.Save(snapshot);
-            if (Challenge != null && result.Status == RunSaveStatus.Saved)
-                lastChallengeCheckpoint = snapshot;
+            if (result.Status == RunSaveStatus.Saved)
+                lastStableCheckpoint = snapshot;
             checkpointDirty = result.Status == RunSaveStatus.StorageError;
             if (checkpointDirty)
                 checkpointRetryAfter = Time.unscaledTime + 2f;

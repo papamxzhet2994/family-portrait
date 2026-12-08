@@ -12,6 +12,7 @@ namespace FamilyPortrait.Childhood
         private float challengeBossTime = -1f;
         private ChallengeCompanions challengeCompanions;
         internal string ChallengeFailure { get; private set; }
+        internal string ResultReward { get; private set; }
         internal string ChallengeStatus
         {
             get
@@ -27,9 +28,9 @@ namespace FamilyPortrait.Childhood
 
         private void PrepareChallengeStats()
         {
+            ProfileProgress.SuppressOrdinaryRunStats = Challenge != null || HistoryPractice;
             if (Challenge == null)
                 return;
-            ProfileProgress.SuppressOrdinaryRunStats = true;
             combat.SetChallengeRules(Challenge);
         }
 
@@ -43,12 +44,16 @@ namespace FamilyPortrait.Childhood
                     combat.EquipItem(id);
                 var catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
                 if (catalog != null && catalog.FindActive(Challenge.StartingActiveItemForSeed(ChallengeSeed)) is ActiveItemDefinition active)
+                {
                     combat.EquipActiveItem(active, active.Capacity);
-                ChallengeProgress.Started(Challenge.Id);
+                    RecordRunActiveItem(active.Id);
+                }
+                if (!HistoryPractice)
+                    ChallengeProgress.Started(Challenge.Id);
             }
-            else
+            else if (!HistoryPractice)
                 ChallengeProgress.Resumed(Challenge.Id);
-            trialRegistered = true;
+            trialRegistered = !HistoryPractice;
             if (Challenge.CompanionCount > 0)
             {
                 challengeCompanions = gameObject.AddComponent<ChallengeCompanions>();
@@ -64,7 +69,7 @@ namespace FamilyPortrait.Childhood
             if (Challenge.TimeLimitSeconds > 0f && challengeBossTime < 0f &&
                 checkpointSeconds >= Challenge.TimeLimitSeconds)
             {
-                EndFailedChallenge("Время вышло");
+                EndFailedChallenge("Время вышло", "time-limit");
                 return false;
             }
             challengeCompanions?.Tick(current);
@@ -77,17 +82,18 @@ namespace FamilyPortrait.Childhood
                 challengeBossTime = checkpointSeconds;
         }
 
-        private void EndFailedChallenge(string reason)
+        private void EndFailedChallenge(string reason, string historyReason = "damage-rule")
         {
             if (Dead || Completed)
                 return;
             ChallengeFailure = reason;
+            historyCombat?.SetDeathReason(historyReason);
             Die(health);
         }
 
         private void ReportChallengeFailure()
         {
-            if (Challenge == null || trialResolved || !trialRegistered)
+            if (Challenge == null || trialResolved || !trialRegistered || HistoryPractice)
                 return;
             trialResolved = true;
             ChallengeProgress.Failed(Challenge.Id);
@@ -96,9 +102,14 @@ namespace FamilyPortrait.Childhood
         private void RecordChallengeVictory()
         {
             trialResolved = true;
+            if (HistoryPractice)
+                return;
             float seconds = Challenge.TimeLimitSeconds > 0f ? challengeBossTime : checkpointSeconds;
             if (ChallengeProgress.Won(Challenge, Mathf.Max(0f, seconds)))
-                completionSummary += $"\nНаграда: {Challenge.RewardTitle}";
+            {
+                ResultReward = Challenge.RewardTitle;
+                completionSummary += $"\nНаграда: {ResultReward}";
+            }
         }
     }
 }

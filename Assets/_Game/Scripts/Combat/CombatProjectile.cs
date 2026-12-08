@@ -28,6 +28,7 @@ namespace FamilyPortrait.Combat
         private const float OrbitRadius = 1.18f, OrbitDuration = 1.15f, OrbitSpeed = 5.3f;
         private float orbitStartAngle;
         private GameObject source;
+        private RunDamageOrigin attribution;
         private Motion motion;
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
@@ -57,6 +58,7 @@ namespace FamilyPortrait.Combat
             if (forward.sqrMagnitude < .5f || owner == null)
                 return;
             source = owner;
+            attribution = RunCombatTelemetry.Identify(owner);
             power = damage;
             speed = Mathf.Max(.1f, velocity);
             range = Mathf.Max(.1f, distance);
@@ -125,6 +127,7 @@ namespace FamilyPortrait.Combat
         public void Surge(Vector3 at, Light glow, float peak)
         {
             source = null;
+            attribution = default;
             orbit = false;
             hostile = false;
             distorted = false;
@@ -343,14 +346,14 @@ namespace FamilyPortrait.Combat
                 return;
             if (!resonates && !speakerBurst && !toothProc)
             {
-                target.ApplyDirectedDamage(power, forward * impulse, source, forward);
+                target.ApplyAttributedDamage(power, forward * impulse, source, forward, attribution);
                 return;
             }
             Vector3 start = ProjectilePool.ResonancePoint(target);
             float before = target.Current;
             bool toothTarget = toothProc && (target.GetComponentInParent<Stage02Enemy>() != null ||
                 target.GetComponentInParent<BossEncounter>() != null);
-            if (!target.ApplyDirectedDamage(power, forward * impulse, source, forward))
+            if (!target.ApplyAttributedDamage(power, forward * impulse, source, forward, attribution))
                 return;
             if (toothTarget && source != null && source.TryGetComponent<PlayerCombat>(out var player))
                 player.TryQueueToothPulse(target, start, power);

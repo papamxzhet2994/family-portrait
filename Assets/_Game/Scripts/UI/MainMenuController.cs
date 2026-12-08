@@ -1,5 +1,6 @@
 using FamilyPortrait.Core;
 using FamilyPortrait.Challenges;
+using FamilyPortrait.Childhood;
 using FamilyPortrait.Saving;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -36,6 +37,7 @@ namespace FamilyPortrait.UI
         private bool starting;
         private ProfileAlbumView archive;
         private ChallengeMenuView challenges;
+        private RunHistoryView history;
         private Selectable panelDefault;
         private Text navigationHint;
 
@@ -79,6 +81,10 @@ namespace FamilyPortrait.UI
                 ShowChallenges, Back, LaunchChallenge);
             if (challenges != null && transition != null && transition.transform.parent == transform)
                 challenges.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
+            history = RunHistoryView.Create(transform, home, creditsPanel, firstHomeControl as Button,
+                ShowHistory, Back, ReplayHistoryRun);
+            if (history != null && transition != null && transition.transform.parent == transform)
+                history.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
             Button back = FindSettingsBack();
             Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen, reducedFlashes);
             if (opener != null)
@@ -93,8 +99,10 @@ namespace FamilyPortrait.UI
             MakeNavigationHint();
             UiNavigation.Prepare();
             Selectable startingSelection = PrepareContinueButton();
-            if (challenges != null)
+            if (challenges != null || history != null)
                 ChallengeMenuView.WireHome(home, firstHomeControl);
+            if (history != null)
+                RunHistoryView.FitCover(home, firstHomeControl);
             Show(home, startingSelection);
         }
 
@@ -130,6 +138,11 @@ namespace FamilyPortrait.UI
                 challenges.Tick();
                 UiNavigation.Tick(currentPanel.transform, challenges.First);
             }
+            else if (currentPanel != null && currentPanel == history?.Panel)
+            {
+                history.Tick();
+                UiNavigation.Tick(currentPanel.transform, history.First);
+            }
             else if (currentPanel != null)
                 UiNavigation.Tick(currentPanel.transform, currentPanel == archive?.Panel ? archive.First : panelDefault);
         }
@@ -160,6 +173,25 @@ namespace FamilyPortrait.UI
                 return;
             challenges.Refresh();
             Show(challenges.Panel, challenges.First, true);
+        }
+
+        public void ShowHistory()
+        {
+            if (history == null || starting)
+                return;
+            history.Refresh();
+            Show(history.Panel, history.First, true);
+        }
+
+        private bool ReplayHistoryRun(RunReport report)
+        {
+            if (starting || !transition.LoadPrepared(PendingRunCheckpoint.ChildhoodScene, () =>
+                    RunHistoryReplay.Prepare(report)))
+                return false;
+            starting = true;
+            EventSystem.current?.SetSelectedGameObject(null);
+            navigationSound?.Play();
+            return true;
         }
 
         private bool LaunchChallenge(ChallengeDefinition trial, bool continuing)
@@ -227,10 +259,18 @@ namespace FamilyPortrait.UI
                 archive.Panel.SetActive(next == archive.Panel);
             if (challenges != null)
                 challenges.Panel.SetActive(next == challenges.Panel);
+            if (history != null)
+            {
+                if (next != history.Panel)
+                    history.Hide();
+                history.Panel.SetActive(next == history.Panel);
+            }
             EventSystem.current?.SetSelectedGameObject(firstControl != null ? firstControl.gameObject : null);
             if (playSound)
                 navigationSound.Play();
         }
+
+        private void OnDestroy() => history?.Hide();
 
         private Button FindSettingsBack()
         {

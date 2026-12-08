@@ -23,6 +23,24 @@ namespace FamilyPortrait.Characters
             catalog = Resources.Load<AdamMutationCatalog>(AdamMutationCatalog.ResourcePath);
         }
 
+        internal string[] VisibleItems(PlayerCombat player)
+        {
+            if (catalog == null || mounts == null)
+                return Array.Empty<string>();
+            var result = new List<string>();
+            foreach (var entry in catalog.Entries)
+            {
+                if (string.IsNullOrEmpty(entry.itemId) || !player.OwnsItem(entry.itemId) || entry.hideAfterGiftSpent && player.SisterGiftSpent)
+                    continue;
+                bool mesh = selected.TryGetValue(entry.slot, out var winner) && winner.itemId == entry.itemId &&
+                    applied.ContainsKey(entry.slot);
+                bool shape = !string.IsNullOrEmpty(entry.shape) && appliedShapes.Contains(entry.shape);
+                if ((mesh || shape || (entry.skinMarks & appliedSkin) != 0) && !result.Contains(entry.itemId))
+                    result.Add(entry.itemId);
+            }
+            return result.ToArray();
+        }
+
         internal void Refresh(PlayerCombat player, ISet<string> previewIds = null)
         {
             if (mounts == null || catalog == null)

@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b6a97fd4f3056c49f8abce70baf3606, type: 3}
+  m_Name: Source
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Characters.AdamDossierSource
+  actor: {fileID: 324628909153009112, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
+  openingBody: {fileID: 2959467708922500008, guid: c948602627d72e44fa45ff50a5154108, type: 3}
+  openingSurface: {fileID: 2100000, guid: 88ca1e6e045ef1846b789cff4d614c1a, type: 2}
+  idle: {fileID: 7400000, guid: 53a1274e7fab54ddabc1ce7535913666, type: 2}
+  shader: {fileID: 4800000, guid: fd950ff419f15e9aa2bea9ee57dfd1e4, type: 3}

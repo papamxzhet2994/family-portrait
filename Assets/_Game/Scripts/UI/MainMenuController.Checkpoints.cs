@@ -174,6 +174,7 @@ namespace FamilyPortrait.UI
             if (RunSaveStore.RuntimeEnabled)
             {
                 RunSaveStore store = checkpointStore ?? RunSaveStore.ForCurrentProfile();
+                RunSnapshot previous = store.Load().Snapshot;
                 var result = store.PrepareNewRun();
                 if (result.Status != RunSaveStatus.Cleared)
                 {
@@ -183,6 +184,7 @@ namespace FamilyPortrait.UI
                     Debug.LogWarning($"CHILDHOOD I: could not prepare a new run ({result.Status}).", this);
                     return false;
                 }
+                FamilyPortrait.Childhood.Stage02Run.ArchiveAbandonedCheckpoint(previous);
             }
 
             PendingRunCheckpoint.Set(null);

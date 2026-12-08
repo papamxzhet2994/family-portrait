@@ -33,6 +33,7 @@ namespace FamilyPortrait.Combat
         internal float BossClockScale => Mathf.Lerp(1f, HostileClockScale, .5f) *
             Mathf.Lerp(1f, EncounterClockMultiplier, .35f);
         internal bool UnwantedAttention { get; set; }
+        internal RunCombatTelemetry RunTelemetry { get; set; }
 
         public float Max => maximum;
         public float Current => initialized ? current : maximum;
@@ -92,7 +93,11 @@ namespace FamilyPortrait.Combat
         public bool ApplyDamage(float damage, Vector3 knockback, GameObject source = null) =>
             ApplyDirectedDamage(damage, knockback, source, default);
 
-        internal bool ApplyDirectedDamage(float damage, Vector3 knockback, GameObject source, Vector3 incomingDirection)
+        internal bool ApplyDirectedDamage(float damage, Vector3 knockback, GameObject source, Vector3 incomingDirection) =>
+            ApplyAttributedDamage(damage, knockback, source, incomingDirection, default);
+
+        internal bool ApplyAttributedDamage(float damage, Vector3 knockback, GameObject source, Vector3 incomingDirection,
+            RunDamageOrigin origin)
         {
             if (!initialized)
                 Configure(maximum, invulnerability);
@@ -113,7 +118,9 @@ namespace FamilyPortrait.Combat
             bool saved = reserve > 0f;
             current = saved ? Mathf.Min(reserve, maximum) : current - actual;
             vulnerableAt = Time.time + (saved ? Mathf.Max(invulnerability, 1.2f) : invulnerability);
-            Hit?.Invoke(new DamageHit(actual, knockback * scale, source, incomingDirection));
+            var hit = new DamageHit(actual, knockback * scale, source, incomingDirection);
+            RunCombatTelemetry.Record(this, hit, !saved && current <= 0f, origin);
+            Hit?.Invoke(hit);
             Changed?.Invoke(this);
             if (saved)
                 SavedFromDeath?.Invoke(this);

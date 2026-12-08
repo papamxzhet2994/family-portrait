@@ -1,0 +1,53 @@
+using System;
+using System.Linq;
+using FamilyPortrait.Progression;
+using FamilyPortrait.Saving;
+
+namespace FamilyPortrait.Childhood
+{
+    internal static class RunReportPresentation
+    {
+        internal static string Summary(RunReport run, string trophy)
+        {
+            string headline = $"Сид {run.seed}   ·   {ProfileAlbumEntries.FormatDuration(run.seconds)}";
+            if (run.practice)
+                headline = "Тренировка · " + headline;
+            string ending = run.outcome == RunOutcome.Defeat
+                ? Death(run) : string.IsNullOrEmpty(run.bossId) ? null : Opponent(run.bossId);
+            string damage = $"Урон {run.damageDealt:0.#} / {run.damageTaken:0.#} ОЗ   ·   Побеждено {run.kills}";
+            string rooms = $"Комнаты {run.visited} / {run.cleared} зачищ.   ·   Секреты {run.secretIds.Length}";
+            string build = $"Предметы {run.itemIds.Length}   ·   Мутации {run.mutationIds.Length}   ·   Спутники {run.companionIds.Length}";
+            if (!string.IsNullOrEmpty(run.activeItemId))
+                build += "   ·   Активный предмет";
+            string extra = string.IsNullOrEmpty(trophy) ? null : "Трофей: " + trophy;
+            return string.Join("\n", new[] { headline, ending, damage, rooms, build, extra }.Where(s => !string.IsNullOrEmpty(s)));
+        }
+
+        internal static string Death(RunReport run) => run.deathReason switch
+        {
+            "time-limit" => "Закончилось время",
+            "damage-rule" => "Условие без урона нарушено" +
+                (string.IsNullOrEmpty(run.lastAttackerId) ? "" : " · " + Opponent(run.lastAttackerId)),
+            "unplayable" => "Этот этаж не удалось загрузить",
+            "enemy" or "boss" or "hazard" or "self" => "Последний удар: " + Opponent(run.lastAttackerId),
+            _ => "Причина смерти неизвестна"
+        };
+
+        internal static string Opponent(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return "Неизвестный источник";
+            foreach (var actor in ProfileAlbumEntries.Enemies)
+                if (string.Equals(actor.Id, id, StringComparison.Ordinal))
+                    return actor.Title;
+            return id switch
+            {
+                "electrical_fault" => "Повреждённый удлинитель",
+                "toy_chest" => "Пружина в сундуке",
+                "adam" => "Собственная атака",
+                "unknown" => "Неизвестный источник",
+                _ => id
+            };
+        }
+    }
+}
