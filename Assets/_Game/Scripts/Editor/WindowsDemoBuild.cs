@@ -77,7 +77,11 @@ namespace FamilyPortrait.Editor
                     throw new BuildFailedException("A third-party notice is missing: " + notice.path);
 
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
-            if (icon == null || icon.width != icon.height || icon.width < 256)
+            var iconImporter = AssetImporter.GetAtPath(IconPath) as TextureImporter;
+            if (icon == null || iconImporter == null)
+                throw new BuildFailedException("The demo icon did not import as a texture.");
+            iconImporter.GetSourceTextureWidthAndHeight(out int iconWidth, out int iconHeight);
+            if (iconWidth != iconHeight || iconWidth < 256)
                 throw new BuildFailedException("The demo icon must be a square texture of at least 256 pixels.");
 
             var target = NamedBuildTarget.Standalone;
