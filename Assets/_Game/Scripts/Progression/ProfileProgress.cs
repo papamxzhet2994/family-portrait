@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace FamilyPortrait.Progression
@@ -21,8 +22,9 @@ namespace FamilyPortrait.Progression
         private static ProgressBook book;
         private static ProfileRunLedger ledger;
         private static bool ledgerDirty;
-        private static bool newerFormat;
-        private static string lastGood;
+        private static ProfileFileStore files;
+        private static bool readOnly;
+        private static bool writeWarning;
         private static readonly HashSet<string> reported = new(StringComparer.Ordinal);
 
         public static event Action<string> AchievementUnlocked;
@@ -38,20 +40,19 @@ namespace FamilyPortrait.Progression
                     ledger = new ProfileRunLedger();
                     return book = new ProgressBook();
                 }
-                string current = PlayerPrefs.GetString(Key);
-                Document primary = Read(current);
-                newerFormat = primary?.version > ProgressBook.FormatVersion;
-                Document candidate = primary?.version == ProgressBook.FormatVersion && primary.facts != null
-                    ? primary : Read(PlayerPrefs.GetString(PreviousKey));
-                if (candidate?.version == ProgressBook.FormatVersion && candidate.facts != null)
-                {
-                    book = new ProgressBook(candidate.facts);
-                    lastGood = JsonUtility.ToJson(candidate);
-                }
-                else
-                    book = new ProgressBook();
+                files = new ProfileFileStore(Path.Combine(Application.persistentDataPath, "FamilyPortrait"),
+                    ProgressBook.FormatVersion, ReadVersion);
+                // Leave the older build's snapshots untouched, even after copying one.
+                var loaded = files.LoadOrMigrate(() => PlayerPrefs.GetString(Key),
+                    () => PlayerPrefs.GetString(PreviousKey));
+                readOnly = !loaded.CanWrite;
+                ledgerDirty = loaded.NeedsWrite;
+                Document candidate = Read(loaded.Json);
+                book = new ProgressBook(candidate?.facts);
                 ledger = candidate?.statistics ?? new ProfileRunLedger();
                 ledger.Normalize();
+                if (readOnly)
+                    Debug.LogWarning("FAMILY PORTRAIT: архив профиля открыт без записи; исходные данные сохранены.");
                 foreach (var achievement in ProfileAlbumEntries.Achievements)
                     if (book.Awarded(achievement.Id))
                         reported.Add(achievement.Id);
@@ -171,8 +172,9 @@ namespace FamilyPortrait.Progression
             book = null;
             ledger = null;
             ledgerDirty = false;
-            newerFormat = false;
-            lastGood = null;
+            files = null;
+            readOnly = false;
+            writeWarning = false;
             reported.Clear();
             AchievementUnlocked = null;
         }
@@ -191,9 +193,11 @@ namespace FamilyPortrait.Progression
 
         private static void SaveDocument()
         {
-            ledgerDirty = false;
-            if (newerFormat || Ephemeral)
+            if (readOnly || Ephemeral)
+            {
+                ledgerDirty = false;
                 return;
+            }
 
             string current = JsonUtility.ToJson(new Document
             {
@@ -201,11 +205,10 @@ namespace FamilyPortrait.Progression
                 facts = Book.Export(),
                 statistics = Statistics
             });
-            if (!string.IsNullOrEmpty(lastGood))
-                PlayerPrefs.SetString(PreviousKey, lastGood);
-            PlayerPrefs.SetString(Key, current);
-            PlayerPrefs.Save();
-            lastGood = current;
+            ledgerDirty = !files.TryWrite(current);
+            if (ledgerDirty && !writeWarning)
+                Debug.LogWarning("FAMILY PORTRAIT: не удалось записать архив профиля, повторим при следующем сохранении.");
+            writeWarning = ledgerDirty;
         }
 
         private static bool Ephemeral
@@ -224,6 +227,15 @@ namespace FamilyPortrait.Progression
                 return false;
 #endif
             }
+        }
+
+        private static int ReadVersion(string json)
+        {
+            Document document = Read(json);
+            if (document == null)
+                return 0;
+            return document.version > ProgressBook.FormatVersion || document.facts != null
+                ? document.version : 0;
         }
 
         private static Document Read(string text)
