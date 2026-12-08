@@ -47,6 +47,9 @@ namespace FamilyPortrait.UI
             int firstIndex = rows.IndexOf(first);
             if (firstIndex < 0)
                 return null;
+            // The first button may already be sliding in at Start. The clone has no
+            // registered animation target yet, so its live X is not an authored position.
+            Vector2 origin = Rest((RectTransform)first.transform);
             Button entry = UnityEngine.Object.Instantiate(first, container, false);
             entry.name = "Challenges menu button";
             entry.onClick = new Button.ButtonClickedEvent();
@@ -57,12 +60,12 @@ namespace FamilyPortrait.UI
                 label.text = "Испытания";
             rows.Insert(firstIndex + 1, entry);
 
-            Vector2 origin = Rest((RectTransform)first.transform);
             const float stride = 46f;
             for (int i = 0; i < rows.Count; i++)
             {
                 var rect = (RectTransform)rows[i].transform;
-                var position = new Vector2(Rest(rect).x, origin.y - i * stride);
+                float rowX = rows[i] == entry ? origin.x : Rest(rect).x;
+                var position = new Vector2(rowX, origin.y - i * stride);
                 rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 42f);
                 if (animation == null)
                     rect.anchoredPosition = position;

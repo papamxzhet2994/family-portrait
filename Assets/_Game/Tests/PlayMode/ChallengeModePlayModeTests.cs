@@ -44,6 +44,31 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ChallengeMenuButtonUsesTheAuthoredColumnAfterAnimationAndReturn()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            GameObject entry = null;
+            yield return WaitFor(() => (entry = GameObject.Find("Challenges menu button")) != null);
+            var menu = (Component)UnityEngine.Object.FindFirstObjectByType(TypeOf("UI.MainMenuController"));
+            var home = (GameObject)menu.GetType().GetField("home", Members).GetValue(menu);
+            var first = (Component)menu.GetType().GetField("firstHomeControl", Members).GetValue(menu);
+            var animation = home.GetComponent(TypeOf("UI.MenuPanel"));
+            var newGame = (RectTransform)first.transform;
+            var challenges = (RectTransform)entry.transform;
+
+            var column = (Vector2)Invoke(animation, "RestPosition", newGame);
+            var stored = (Vector2)Invoke(animation, "RestPosition", challenges);
+            Assert.That(stored.x, Is.EqualTo(column.x).Within(.01f),
+                "A runtime clone must not capture the animated horizontal offset.");
+            yield return WaitFor(() => Mathf.Abs(challenges.anchoredPosition.x - column.x) <= .01f);
+
+            Invoke(menu, "ShowChallenges");
+            Invoke(menu, "Back");
+            yield return WaitFor(() => Mathf.Abs(challenges.anchoredPosition.x - newGame.anchoredPosition.x) <= .01f &&
+                Mathf.Abs(challenges.anchoredPosition.x - column.x) <= .01f);
+        }
+
+        [UnityTest]
         public IEnumerator DeadSilenceHasItsOwnCheckpointAndCompanionWhilePrimaryAttackStaysSilent()
         {
             string normal = Path.Combine(folder, "childhood-i-run.json");
