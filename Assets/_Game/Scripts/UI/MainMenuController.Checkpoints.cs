@@ -1,4 +1,3 @@
-using System.Linq;
 using FamilyPortrait.Saving;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -20,76 +19,13 @@ namespace FamilyPortrait.UI
                 return firstHomeControl;
             checkpointStore = RunSaveStore.ForCurrentProfile();
             RunSaveResult result = checkpointStore.Load();
-            Button original = firstHomeControl as Button;
-            if (original == null)
-                return firstHomeControl;
-
-            Text newRunLabel = original.GetComponentInChildren<Text>(true);
-            if (newRunLabel != null)
-            {
-                newRunLabel.resizeTextForBestFit = true;
-                newRunLabel.resizeTextMinSize = Mathf.Min(23, newRunLabel.fontSize);
-                newRunLabel.resizeTextMaxSize = newRunLabel.fontSize;
-            }
             if (result.Status == RunSaveStatus.NotFound)
                 return firstHomeControl;
 
             bool usable = CanContinue(result);
-            var originalRect = (RectTransform)original.transform;
-            // Six rows must fit on the album cover, including Continue and Archive.
-            const float rowGap = 46f;
-            const float rowHeight = 42f;
-            var group = originalRect.parent;
-            var animation = home.GetComponent<MenuPanel>();
-            Vector2 Rest(RectTransform rect) =>
-                animation != null ? animation.RestPosition(rect) : rect.anchoredPosition;
-            Vector2 originalPosition = Rest(originalRect);
-            var menuActions = group.GetComponentsInChildren<Button>(true)
-                .Where(button => button.transform.parent == group)
-                .Select(button => (RectTransform)button.transform)
-                .OrderByDescending(rect => Rest(rect).y).ToArray();
-
-            continueRun = Instantiate(original, group, false);
-            continueRun.name = "Continue run button";
-            continueRun.transform.SetSiblingIndex(original.transform.GetSiblingIndex());
-            var continueRect = (RectTransform)continueRun.transform;
-
-            void Place(RectTransform rect, Vector2 position, RectTransform before = null)
-            {
-                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowHeight);
-                if (animation != null)
-                    animation.PlaceRow(rect, position, before);
-                else
-                    rect.anchoredPosition = position;
-            }
-
-            Place(continueRect, originalPosition, before: originalRect);
-            for (int i = 0; i < menuActions.Length; i++)
-            {
-                RectTransform rect = menuActions[i];
-                Place(rect, new Vector2(Rest(rect).x, originalPosition.y - (i + 1) * rowGap));
-            }
-            var caption = continueRun.GetComponentInChildren<Text>(true);
-            if (caption != null)
-            {
-                caption.text = CheckpointLabel(result);
-                caption.resizeTextForBestFit = true;
-                caption.resizeTextMinSize = Mathf.Min(17, caption.fontSize);
-                caption.resizeTextMaxSize = caption.fontSize;
-            }
+            continueRun = MenuPaper.Action(home.transform, "Continue run button", CheckpointLabel(result),
+                Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), ContinueCheckpoint, usable);
             continueRun.interactable = usable;
-            continueRun.onClick = new Button.ButtonClickedEvent();
-            continueRun.onClick.AddListener(ContinueCheckpoint);
-
-            var vertical = original.navigation;
-            var continuation = vertical;
-            continuation.mode = Navigation.Mode.Explicit;
-            continuation.selectOnUp = null;
-            continuation.selectOnDown = original;
-            continueRun.navigation = continuation;
-            vertical.mode = Navigation.Mode.Explicit;
-            vertical.selectOnUp = usable ? continueRun : null;
-            original.navigation = vertical;
             return usable ? continueRun : firstHomeControl;
         }
 
@@ -117,6 +53,7 @@ namespace FamilyPortrait.UI
                 var caption = continueRun.GetComponentInChildren<Text>(true);
                 if (caption != null)
                     caption.text = CheckpointLabel(result);
+                LayoutCover();
                 EventSystem.current?.SetSelectedGameObject(firstHomeControl.gameObject);
                 return;
             }
@@ -166,7 +103,7 @@ namespace FamilyPortrait.UI
             if (confirmNewRunUntil < 0f || starting)
                 return;
             bool lostFocus = difficultyMenu != null && currentPanel == difficultyMenu.Panel && EventSystem.current != null &&
-                EventSystem.current.currentSelectedGameObject != difficultyMenu.ModeTarget(confirmedDifficulty);
+                EventSystem.current.currentSelectedGameObject != difficultyMenu.ModeTarget(confirmedDifficulty)?.gameObject;
             if (Time.unscaledTime > confirmNewRunUntil || lostFocus)
                 ResetNewRunConfirmation();
         }

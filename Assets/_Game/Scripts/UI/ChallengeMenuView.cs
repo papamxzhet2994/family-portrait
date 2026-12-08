@@ -11,18 +11,14 @@ namespace FamilyPortrait.UI
 {
     internal sealed class ChallengeMenuView
     {
-        private const float Width = 876f, Height = 584f;
-        private const int Rows = 6;
-        private static readonly Color32 Ink = new(62, 33, 25, 255);
-        private static readonly Color32 Faded = new(104, 77, 65, 255);
-        private static readonly Color32 Rust = new(133, 57, 43, 255);
-        private static readonly Color32 Completed = new(60, 85, 65, 255);
-
+        private const float Width = 900f, Height = 570f;
+        private const int Rows = 10;
         private readonly Font font;
         private readonly Button[] rowButtons = new Button[Rows];
         private readonly Text[] rowTitles = new Text[Rows], rowStates = new Text[Rows];
+        private readonly Image[] markers = new Image[Rows];
         private readonly Button previous, next, back, start, resume;
-        private readonly Text count, pages, title, badge, description, reward, stats, notice;
+        private readonly Text count, pages, title, badge, description, reward, stats, notice, startLabel;
         private readonly Func<ChallengeDefinition, bool, bool> launch;
         private readonly IReadOnlyList<ChallengeDefinition> definitions;
         private readonly bool[] unlocked, completed, continues;
@@ -32,88 +28,9 @@ namespace FamilyPortrait.UI
         internal GameObject Panel { get; }
         internal Selectable First => definitions.Count == 0 ? back : rowButtons[selected % Rows];
 
-        internal static ChallengeMenuView Create(Transform canvas, GameObject home, GameObject credits,
-            Button first, Action open, Action close, Func<ChallengeDefinition, bool, bool> launch)
-        {
-            if (first == null || ChallengeCatalog.All.Count == 0)
-                return null;
-
-            var container = first.transform.parent;
-            var animation = home.GetComponent<MenuPanel>();
-            Vector2 Rest(RectTransform rect) => animation != null ? animation.RestPosition(rect) : rect.anchoredPosition;
-            var rows = container.GetComponentsInChildren<Button>(true)
-                .Where(button => button.transform.parent == container)
-                .OrderByDescending(button => Rest((RectTransform)button.transform).y).ToList();
-            int firstIndex = rows.IndexOf(first);
-            if (firstIndex < 0)
-                return null;
-            // The first button may already be sliding in at Start. The clone has no
-            // registered animation target yet, so its live X is not an authored position.
-            Vector2 origin = Rest((RectTransform)first.transform);
-            Button entry = UnityEngine.Object.Instantiate(first, container, false);
-            entry.name = "Challenges menu button";
-            entry.onClick = new Button.ButtonClickedEvent();
-            entry.onClick.AddListener(() => open());
-            entry.transform.SetSiblingIndex(first.transform.GetSiblingIndex() + 1);
-            Text label = entry.GetComponentInChildren<Text>(true);
-            if (label != null)
-                label.text = "Испытания";
-            rows.Insert(firstIndex + 1, entry);
-
-            const float stride = 46f;
-            for (int i = 0; i < rows.Count; i++)
-            {
-                var rect = (RectTransform)rows[i].transform;
-                float rowX = rows[i] == entry ? origin.x : Rest(rect).x;
-                var position = new Vector2(rowX, origin.y - i * stride);
-                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 42f);
-                if (animation == null)
-                    rect.anchoredPosition = position;
-                else
-                    animation.PlaceRow(rect, position, before: i + 1 < rows.Count ? (RectTransform)rows[i + 1].transform : null);
-            }
-
-            Sprite paper = credits.GetComponentsInChildren<Image>(true)
-                .FirstOrDefault(image => image.name.EndsWith("paper", StringComparison.OrdinalIgnoreCase))?.sprite;
-            return new ChallengeMenuView(canvas, label != null ? label.font : null, paper, close, launch);
-        }
-
-        internal static void WireHome(GameObject home, Selectable firstHomeControl)
-        {
-            if (firstHomeControl == null)
-                return;
-            var group = firstHomeControl.transform.parent;
-            var animation = home.GetComponent<MenuPanel>();
-            float RowY(Button button)
-            {
-                var rect = (RectTransform)button.transform;
-                return (animation != null ? animation.RestPosition(rect) : rect.anchoredPosition).y;
-            }
-            var rows = group.GetComponentsInChildren<Button>(true)
-                .Where(button => button.transform.parent == group && button.gameObject.activeSelf)
-                .OrderByDescending(RowY).ToArray();
-            if (rows.Length > 6)
-            {
-                // With normal Continue + Challenges there are seven authored cover actions.
-                // Keep the bottom row within the 602px paper, even with its rotation.
-                float firstTop = RowY(rows[0]);
-                for (int i = 0; i < rows.Length; i++)
-                {
-                    var rect = (RectTransform)rows[i].transform;
-                    Vector2 rest = animation != null ? animation.RestPosition(rect) : rect.anchoredPosition;
-                    var line = new Vector2(rest.x, firstTop - i * 41f);
-                    rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 37f);
-                    if (animation == null)
-                        rect.anchoredPosition = line;
-                    else
-                        animation.PlaceRow(rect, line);
-                }
-            }
-            var navigable = rows.Where(button => button.interactable).ToArray();
-            for (int i = 0; i < navigable.Length; i++)
-                Link(navigable[i], up: i > 0 ? navigable[i - 1] : null,
-                    down: i + 1 < navigable.Length ? navigable[i + 1] : null);
-        }
+        internal static ChallengeMenuView Create(Transform canvas, Font titleFont, Sprite paper,
+            Action close, Func<ChallengeDefinition, bool, bool> launch) =>
+            ChallengeCatalog.All.Count == 0 ? null : new ChallengeMenuView(canvas, titleFont, paper, close, launch);
 
         private ChallengeMenuView(Transform canvas, Font titleFont, Sprite paper, Action close,
             Func<ChallengeDefinition, bool, bool> launch)
@@ -128,39 +45,43 @@ namespace FamilyPortrait.UI
             Panel = panel.gameObject;
             panel.anchorMin = panel.anchorMax = new Vector2(.5f, .5f);
             panel.sizeDelta = new Vector2(Width, Height);
-            var background = Image(panel, paper, paper != null ? Color.white : new Color32(217, 193, 157, 255));
-            background.raycastTarget = true;
-            Tint(panel, 0, 0, Width, Height, new Color32(224, 201, 168, 210));
-            Text heading = Label(panel, "Испытания", 42, Ink, 30, 11, 460, 64);
-            heading.font = titleFont != null ? titleFont : font;
-            count = Label(panel, "Завершено", 17, Faded, 568, 24, 275, 34, TextAnchor.MiddleRight);
-            Tint(panel, 30, 76, Width - 60, 2, new Color32(133, 72, 49, 155));
-            Tint(panel, 393, 98, 1, 388, new Color32(133, 72, 49, 130));
+            MenuPaper.Surface(panel, paper);
+            MenuPaper.Title(Label(panel, "Испытания", 42, MenuPaper.Ink, 36, 16, 510, 56), titleFont);
+            count = Label(panel, "", 17, MenuPaper.Muted, 568, 28, 296, 36, TextAnchor.MiddleRight);
+            Tint(panel, 36, 81, Width - 72, 1, MenuPaper.Rule);
 
             for (int i = 0; i < Rows; i++)
             {
                 int slot = i;
-                Button row = Button(panel, string.Empty, () => SelectSlot(slot), 30, 95 + i * 58, 339, 50, out Text label);
+                Button row = Button(panel, string.Empty, () => SelectSlot(slot), 36, 97 + i * 36, 342, 34, out Text label);
                 row.name = "Вариант испытания " + (i + 1);
                 rowTitles[i] = label;
-                Place(label.rectTransform, 12, 4, 313, 24);
-                rowStates[i] = Label(row.transform, "", 13, Faded, 12, 28, 313, 19);
+                Place(label.rectTransform, 12, 0, 245, 34);
+                label.alignment = TextAnchor.MiddleLeft;
+                markers[i] = Tint(row.transform, 0, 0, 3, 34, MenuPaper.Accent);
+                rowStates[i] = Label(row.transform, "", 14, MenuPaper.Muted, 252, 1, 80, 31, TextAnchor.MiddleRight);
                 rowButtons[i] = row;
             }
-            previous = Button(panel, "‹", () => Turn(-1), 30, 453, 45, 37, out _);
-            next = Button(panel, "›", () => Turn(1), 324, 453, 45, 37, out _);
-            pages = Label(panel, "", 15, Faded, 82, 453, 235, 37, TextAnchor.MiddleCenter);
-            title = Label(panel, "", 29, Ink, 420, 91, 426, 47);
+            previous = Button(panel, "‹", () => Turn(-1), 36, 464, 46, 34, out _);
+            next = Button(panel, "›", () => Turn(1), 332, 464, 46, 34, out _);
+            pages = Label(panel, "", 15, MenuPaper.Muted, 94, 464, 226, 34, TextAnchor.MiddleCenter);
+            bool paged = PageCount > 1;
+            previous.gameObject.SetActive(paged);
+            next.gameObject.SetActive(paged);
+            pages.gameObject.SetActive(paged);
+
+            const int detailX = 428, detailWidth = 436;
+            title = Label(panel, "", 32, MenuPaper.Ink, detailX, 102, detailWidth, 46);
             title.fontStyle = FontStyle.Bold;
-            badge = Label(panel, "", 15, Rust, 421, 139, 421, 24);
-            badge.fontStyle = FontStyle.Bold;
-            description = Label(panel, "", 17, Ink, 421, 172, 420, 145, TextAnchor.UpperLeft);
-            reward = Label(panel, "", 17, Rust, 421, 323, 420, 70, TextAnchor.UpperLeft);
-            stats = Label(panel, "", 16, Faded, 421, 396, 420, 82, TextAnchor.UpperLeft);
-            notice = Label(panel, "", 15, Rust, 421, 477, 421, 37, TextAnchor.UpperLeft);
-            back = Button(panel, "Назад", close, 30, 520, 132, 43, out _);
-            start = Button(panel, "Начать", () => Launch(false), 421, 520, 177, 43, out _);
-            resume = Button(panel, "Продолжить", () => Launch(true), 616, 520, 225, 43, out _);
+            badge = Label(panel, "", 16, MenuPaper.Muted, detailX, 151, detailWidth, 30);
+            description = Label(panel, "", 21, MenuPaper.Ink, detailX, 198, detailWidth, 100, TextAnchor.UpperLeft);
+            reward = Label(panel, "", 17, MenuPaper.Muted, detailX, 310, detailWidth, 42, TextAnchor.UpperLeft);
+            stats = Label(panel, "", 17, MenuPaper.Muted, detailX, 358, detailWidth, 35, TextAnchor.UpperLeft);
+            notice = Label(panel, "", 17, MenuPaper.Accent, detailX, 426, detailWidth, 65, TextAnchor.MiddleLeft);
+            Tint(panel, 36, 506, Width - 72, 1, MenuPaper.Rule);
+            back = Button(panel, "Назад", close, 36, 517, 132, 38, out _);
+            start = Button(panel, "Начать", () => Launch(false), 452, 517, 192, 38, out startLabel);
+            resume = Button(panel, "Продолжить", () => Launch(true), 668, 517, 196, 38, out _, true);
             Panel.SetActive(false);
         }
 
@@ -240,7 +161,7 @@ namespace FamilyPortrait.UI
             if (!continuing && continues[selected] && (confirmUntil < 0f || Time.unscaledTime > confirmUntil))
             {
                 confirmUntil = Time.unscaledTime + 4f;
-                notice.text = "Нажми «Начать» ещё раз, чтобы заменить сохранение этого испытания.";
+                notice.text = "Нажми ещё раз: сохранение испытания будет заменено.";
                 return;
             }
             if (!launch(definitions[selected], continuing))
@@ -262,49 +183,45 @@ namespace FamilyPortrait.UI
                     continue;
                 rowTitles[i].text = definitions[index].Title;
                 rowTitles[i].fontStyle = index == selected ? FontStyle.Bold : FontStyle.Normal;
-                rowStates[i].text = State(index);
-                rowStates[i].color = completed[index] ? Completed : Faded;
+                rowTitles[i].color = !unlocked[index] ? MenuPaper.Muted : MenuPaper.Ink;
+                markers[i].enabled = index == selected;
+                rowStates[i].text = completed[index] ? "Пройдено" : !unlocked[index] ? "Закрыто" : "";
+                rowStates[i].color = completed[index] ? MenuPaper.Success : MenuPaper.Muted;
             }
-            count.text = $"Завершено: {completed.Count(done => done)}/{definitions.Count}";
-            pages.text = $"Лист {page + 1} / {PageCount}";
+            count.text = $"Пройдено {completed.Count(done => done)}/{definitions.Count}";
+            pages.text = $"{page + 1} / {PageCount}";
             previous.interactable = page > 0;
             next.interactable = page + 1 < PageCount;
             if (definitions.Count > 0)
             {
                 ChallengeDefinition definition = definitions[selected];
                 title.text = definition.Title;
-                badge.text = State(selected);
-                badge.color = completed[selected] ? Completed : Rust;
-                description.text = unlocked[selected] ? definition.Description :
-                    "Условие открытия\n" + definition.UnlockHint;
-                reward.text = string.IsNullOrWhiteSpace(definition.RewardTitle) ? string.Empty : "Награда\n" + definition.RewardTitle;
-                stats.text = FormatStats(definition.Id);
+                badge.text = completed[selected] ? "Пройдено" : continues[selected] ? "Попытка сохранена" : "";
+                badge.color = completed[selected] ? MenuPaper.Success : MenuPaper.Muted;
+                description.text = definition.Description;
+                reward.text = !unlocked[selected] ? definition.UnlockHint
+                    : !completed[selected] && !string.IsNullOrWhiteSpace(definition.RewardTitle)
+                        ? "Награда: " + definition.RewardTitle : "";
+                var record = ChallengeProgress.GetStats(definition.Id);
+                stats.text = record.BestSeconds > 0d
+                    ? $"Лучшее время: {ProfileAlbumEntries.FormatDuration(record.BestSeconds, "—")}" : "";
             }
             notice.text = string.Empty;
-            start.interactable = definitions.Count > 0 && unlocked[selected];
-            resume.interactable = definitions.Count > 0 && unlocked[selected] && continues[selected];
+            bool available = definitions.Count > 0 && unlocked[selected];
+            bool resumable = available && continues[selected];
+            start.gameObject.SetActive(available);
+            start.interactable = available;
+            startLabel.text = resumable ? "Начать заново" : "Начать";
+            Place((RectTransform)start.transform, resumable ? 452 : 668, 517, resumable ? 192 : 196, 38);
+            MenuPaper.Button(start, startLabel, primary: !resumable);
+            resume.gameObject.SetActive(resumable);
+            resume.interactable = resumable;
             Wire(shown);
-        }
-
-        private static string FormatStats(string id)
-        {
-            var record = ChallengeProgress.GetStats(id);
-            if (record.Attempts == 0)
-                return "Попыток пока не было";
-            return $"Попыток: {record.Attempts}    Побед: {record.Wins}    Поражений: {record.Deaths}\n" +
-                $"Лучшее время: {ProfileAlbumEntries.FormatDuration(record.BestSeconds, "—")}";
-        }
-
-        private string State(int id)
-        {
-            if (!unlocked[id]) return "Закрыто";
-            if (continues[id]) return completed[id] ? "Пройдено · есть сохранение" : "Есть сохранение";
-            return completed[id] ? "Пройдено" : "Открыто";
         }
 
         private void Wire(int shown)
         {
-            Selectable primary = start.interactable ? start : back;
+            Selectable primary = resume.interactable ? resume : start.interactable ? start : back;
             Selectable pager = previous.interactable ? previous : next.interactable ? next : back;
             Selectable row = shown > 0 ? rowButtons[selected % Rows] : back;
             for (int i = 0; i < shown; i++)
@@ -323,22 +240,16 @@ namespace FamilyPortrait.UI
                 selectOnDown = down, selectOnLeft = left, selectOnRight = right };
 
         private Button Button(Transform parent, string caption, Action clicked,
-            float x, float y, float width, float height, out Text text)
+            float x, float y, float width, float height, out Text text, bool primary = false)
         {
             RectTransform rect = Node(caption, parent);
             Place(rect, x, y, width, height);
-            Image(rect, null, new Color32(164, 125, 97, 255));
+            rect.gameObject.AddComponent<Image>();
             var button = rect.gameObject.AddComponent<Button>();
-            var colors = button.colors;
-            colors.normalColor = new Color32(235, 216, 192, 230);
-            colors.highlightedColor = new Color32(255, 229, 193, 255);
-            colors.selectedColor = new Color32(255, 227, 181, 255);
-            colors.pressedColor = new Color32(189, 131, 98, 255);
-            colors.disabledColor = new Color32(164, 157, 145, 180);
-            button.colors = colors;
             button.targetGraphic = rect.GetComponent<Image>();
             button.onClick.AddListener(() => clicked());
-            text = Label(rect, caption, 17, Ink, 7, 0, width - 14, height, TextAnchor.MiddleCenter);
+            text = Label(rect, caption, 17, MenuPaper.Ink, 7, 0, width - 14, height, TextAnchor.MiddleCenter);
+            MenuPaper.Button(button, text, primary);
             return button;
         }
 
@@ -361,18 +272,13 @@ namespace FamilyPortrait.UI
             return label;
         }
 
-        private static void Tint(Transform parent, float x, float y, float width, float height, Color color)
+        private static Image Tint(Transform parent, float x, float y, float width, float height, Color color)
         {
-            var rect = Node("Бумага / чернила", parent);
+            var rect = Node("Чернила", parent);
             Place(rect, x, y, width, height);
-            Image(rect, null, color).raycastTarget = false;
-        }
-
-        private static Image Image(RectTransform rect, Sprite sprite, Color color)
-        {
             var image = rect.gameObject.AddComponent<Image>();
-            image.sprite = sprite;
             image.color = color;
+            image.raycastTarget = false;
             return image;
         }
 

@@ -36,6 +36,13 @@ namespace FamilyPortrait.Tests
             Assert.That(page.interactable, Is.True);
             page.onClick.Invoke();
             Assert.That(archive.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("Лист 2 / ")), Is.True);
+            var historyEntry = archive.GetComponentsInChildren<Button>().Single(b => b.name == "История забегов");
+            historyEntry.onClick.Invoke();
+            var history = GameObject.Find("Run history panel");
+            Assert.That(history, Is.Not.Null);
+            Assert.That(archive.activeSelf, Is.False);
+            history.GetComponentsInChildren<Button>().Single(b => b.name == "Назад").onClick.Invoke();
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(historyEntry.gameObject));
             archive.GetComponentsInChildren<Button>().Single(b => b.name == "Назад").onClick.Invoke();
             Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(entry.gameObject));
             Assert.That(archive.activeSelf, Is.False);

@@ -11,30 +11,24 @@ using UnityEngine.UI;
 
 namespace FamilyPortrait.UI
 {
-    // Match the existing album spreads and preserve the authored cover-button animation.
     internal sealed class DailyRunMenuView
     {
         private const float Width = 1000f, Height = 622f;
         private const int Rows = 6;
-        private static readonly Color32 Ink = new(62, 33, 25, 255);
-        private static readonly Color32 Faded = new(104, 77, 65, 255);
-        private static readonly Color32 Rust = new(133, 57, 43, 255);
-        private static readonly Color32 Moss = new(60, 85, 65, 255);
-        private static readonly Color32 RuleInk = new(133, 72, 49, 145);
 
         private readonly Font font;
-        private readonly Button todayTab, archiveTab, back, primary, practice, earlier, later;
+        private readonly Button todayTab, archiveTab, back, primary, practice, details, earlier, later;
         private readonly Button[] rows = new Button[Rows];
         private readonly Text[] rowTitle = new Text[Rows], rowStatus = new Text[Rows];
-        private readonly Text countdown, dateHeading, stageLabel, statusLabel, conditions, result, totals,
-            primaryLabel, notice, pageLabel, archiveHint;
-        private readonly RectTransform archiveControls, todayNotes;
+        private readonly Text todayLabel, archiveLabel, countdown, dateHeading, statusLabel, conditions, summary,
+            detailsLabel, detailsBody, primaryLabel, notice, pageLabel, archiveHint;
+        private readonly RectTransform archiveControls;
         private readonly Dictionary<string, string> itemNames = new(StringComparer.Ordinal);
         private readonly Func<DailyRunRecipe, DailyMenuAction, bool> launch;
         private DailyRunEntry[] entries = Array.Empty<DailyRunEntry>();
         private DailyRunRecipe today, shownRecipe;
         private DailyMenuAction primaryAction;
-        private bool showingArchive, clockBehind;
+        private bool showingArchive, detailsOpen, clockBehind;
         private float refreshAt;
         private int page, selected;
         private string error;
@@ -42,54 +36,9 @@ namespace FamilyPortrait.UI
         internal GameObject Panel { get; }
         internal Selectable First => showingArchive ? archiveTab : todayTab;
 
-        internal static DailyRunMenuView Create(Transform canvas, GameObject home, GameObject credits,
-            Button first, Action open, Action close, Func<DailyRunRecipe, DailyMenuAction, bool> launch)
-        {
-            if (first == null)
-                return null;
-            var group = first.transform.parent;
-            var animation = home.GetComponent<MenuPanel>();
-            Vector2 Rest(RectTransform rect) => animation != null ? animation.RestPosition(rect) : rect.anchoredPosition;
-            var buttons = group.GetComponentsInChildren<Button>(true)
-                .Where(button => button.transform.parent == group)
-                .OrderByDescending(button => Rest((RectTransform)button.transform).y).ToList();
-            int insertAfter = buttons.FindIndex(button => button.name == "Challenges menu button");
-            if (insertAfter < 0)
-                insertAfter = buttons.IndexOf(first);
-            if (insertAfter < 0)
-                return null;
-
-            Vector2 origin = Rest((RectTransform)first.transform);
-            Button entry = UnityEngine.Object.Instantiate(first, group, false);
-            entry.name = "Daily run menu button";
-            Text label = entry.GetComponentInChildren<Text>(true);
-            if (label != null)
-            {
-                label.text = "Ежедневный забег";
-                label.resizeTextForBestFit = true;
-                label.resizeTextMinSize = Mathf.Min(18, label.fontSize);
-                label.resizeTextMaxSize = label.fontSize;
-            }
-            entry.onClick = new Button.ButtonClickedEvent();
-            entry.onClick.AddListener(() => open());
-            entry.transform.SetSiblingIndex(buttons[insertAfter].transform.GetSiblingIndex() + 1);
-            buttons.Insert(insertAfter + 1, entry);
-            for (int i = 0; i < buttons.Count; i++)
-            {
-                var rect = (RectTransform)buttons[i].transform;
-                var rest = new Vector2(buttons[i] == entry ? origin.x : Rest(rect).x, origin.y - i * 41f);
-                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 37f);
-                if (animation == null)
-                    rect.anchoredPosition = rest;
-                else
-                    animation.PlaceRow(rect, rest,
-                        before: i + 1 < buttons.Count ? (RectTransform)buttons[i + 1].transform : null);
-            }
-
-            Sprite paper = credits.GetComponentsInChildren<Image>(true)
-                .FirstOrDefault(candidate => candidate.name.EndsWith("paper", StringComparison.OrdinalIgnoreCase))?.sprite;
-            return new DailyRunMenuView(canvas, label != null ? label.font : null, paper, close, launch);
-        }
+        internal static DailyRunMenuView Create(Transform canvas, Font titleFont, Sprite paper,
+            Action close, Func<DailyRunRecipe, DailyMenuAction, bool> launch) =>
+            new(canvas, titleFont, paper, close, launch);
 
         private DailyRunMenuView(Transform canvas, Font titleFont, Sprite paper,
             Action close, Func<DailyRunRecipe, DailyMenuAction, bool> launch)
@@ -100,62 +49,49 @@ namespace FamilyPortrait.UI
             Panel = panel.gameObject;
             panel.anchorMin = panel.anchorMax = new Vector2(.5f, .5f);
             panel.sizeDelta = new Vector2(Width, Height);
-            var sheet = panel.gameObject.AddComponent<Image>();
-            sheet.sprite = paper;
-            sheet.color = paper != null ? Color.white : new Color32(214, 188, 152, 255);
-            Tint(panel, 0, 0, Width, Height, new Color32(223, 201, 168, 218));
-            var title = Label(panel, "Ежедневный забег", 40, Ink, 29, 11, 610, 56);
-            title.font = titleFont != null ? titleFont : font;
-            countdown = Label(panel, "", 17, Faded, 647, 20, 324, 37, TextAnchor.MiddleRight);
-            Tint(panel, 29, 73, 942, 2, RuleInk);
-            todayTab = MakeButton(panel, "Сегодня", () => ShowTab(false), 29, 84, 150, 38, out _);
-            archiveTab = MakeButton(panel, "Архив", () => ShowTab(true), 189, 84, 150, 38, out _);
-            Tint(panel, 375, 141, 1, 396, RuleInk);
-
-            todayNotes = Node("Сводка ежедневных забегов", panel);
-            Place(todayNotes, 29, 140, 320, 392);
-            Label(todayNotes, "Личные рекорды", 25, Ink, 0, 0, 320, 42).fontStyle = FontStyle.Bold;
-            totals = Label(todayNotes, "", 19, Faded, 0, 53, 320, 149, TextAnchor.UpperLeft);
-            Tint(todayNotes, 0, 218, 312, 1, RuleInk);
-            Label(todayNotes, "Зачётная попытка одна. Повтор не меняет счёт и серию побед.",
-                18, Rust, 0, 236, 312, 64, TextAnchor.UpperLeft);
-            Label(todayNotes, "Новый забег открывается в 00:00 UTC. Начатый можно закончить позже.",
-                16, Faded, 0, 308, 312, 62, TextAnchor.UpperLeft);
+            MenuPaper.Surface(panel, paper);
+            MenuPaper.Title(Label(panel, "Ежедневный забег", 40, MenuPaper.Ink, 36, 15, 610, 56), titleFont);
+            countdown = Label(panel, "", 17, MenuPaper.Muted, 647, 22, 317, 37, TextAnchor.MiddleRight);
+            Tint(panel, 36, 77, 928, 1, MenuPaper.Rule);
+            todayTab = MakeButton(panel, "Сегодня", () => ShowTab(false), 36, 92, 130, 38, out todayLabel);
+            archiveTab = MakeButton(panel, "Архив", () => ShowTab(true), 174, 92, 130, 38, out archiveLabel);
 
             archiveControls = Node("Календарь ежедневных забегов", panel);
-            Place(archiveControls, 29, 140, 320, 393);
+            Place(archiveControls, 36, 150, 308, 393);
+            Tint(archiveControls, 322, 6, 1, 354, MenuPaper.Rule);
             for (int i = 0; i < Rows; i++)
             {
                 int slot = i;
-                rows[i] = MakeButton(archiveControls, "", () => SelectDate(slot), 0, i * 50, 320, 45, out rowTitle[i]);
+                rows[i] = MakeButton(archiveControls, "", () => SelectDate(slot), 0, i * 49, 308, 43, out rowTitle[i]);
                 rows[i].name = "Daily archive date " + (i + 1);
-                Place(rowTitle[i].rectTransform, 12, 3, 296, 23);
+                Place(rowTitle[i].rectTransform, 12, 3, 284, 23);
                 rowTitle[i].alignment = TextAnchor.MiddleLeft;
-                rowStatus[i] = Label(rows[i].transform, "", 13, Faded, 12, 25, 296, 16);
+                rowStatus[i] = Label(rows[i].transform, "", 14, MenuPaper.Muted, 12, 25, 284, 16);
             }
-            earlier = MakeButton(archiveControls, "‹", () => Turn(1), 0, 307, 43, 36, out _);
-            later = MakeButton(archiveControls, "›", () => Turn(-1), 277, 307, 43, 36, out _);
-            pageLabel = Label(archiveControls, "", 15, Faded, 52, 307, 216, 36, TextAnchor.MiddleCenter);
-            archiveHint = Label(archiveControls, "", 14, Faded, 0, 350, 319, 38, TextAnchor.UpperLeft);
+            earlier = MakeButton(archiveControls, "‹", () => Turn(1), 0, 300, 43, 36, out _);
+            later = MakeButton(archiveControls, "›", () => Turn(-1), 265, 300, 43, 36, out _);
+            pageLabel = Label(archiveControls, "", 15, MenuPaper.Muted, 52, 300, 204, 36, TextAnchor.MiddleCenter);
+            archiveHint = Label(archiveControls, "", 16, MenuPaper.Muted, 0, 350, 308, 38, TextAnchor.UpperLeft);
 
-            dateHeading = Label(panel, "", 34, Ink, 402, 140, 557, 52);
+            dateHeading = Label(panel, "", 36, MenuPaper.Ink, 0, 0, 0, 0);
             dateHeading.fontStyle = FontStyle.Bold;
-            stageLabel = Label(panel, "", 17, Rust, 402, 196, 558, 27);
-            statusLabel = Label(panel, "", 17, Faded, 402, 230, 558, 29);
-            statusLabel.fontStyle = FontStyle.Bold;
-            Tint(panel, 402, 266, 555, 1, RuleInk);
-            conditions = Label(panel, "", 19, Ink, 402, 281, 558, 133, TextAnchor.UpperLeft);
-            result = Label(panel, "", 18, Faded, 402, 424, 558, 86, TextAnchor.UpperLeft);
-            notice = Label(panel, "", 16, Rust, 402, 518, 558, 36);
-            back = MakeButton(panel, "Назад", close, 29, 560, 144, 43, out _);
-            primary = MakeButton(panel, "Начать", StartPrimary, 402, 560, 239, 43, out primaryLabel);
-            practice = MakeButton(panel, "Играть вне зачёта", StartPractice, 655, 560, 302, 43, out _);
+            statusLabel = Label(panel, "", 18, MenuPaper.Accent, 0, 0, 0, 0);
+            conditions = Label(panel, "", 21, MenuPaper.Ink, 0, 0, 0, 0, TextAnchor.UpperLeft);
+            summary = Label(panel, "", 17, MenuPaper.Muted, 0, 0, 0, 0, TextAnchor.UpperLeft);
+            detailsBody = Label(panel, "", 16, MenuPaper.Muted, 0, 0, 0, 0, TextAnchor.UpperLeft);
+            notice = Label(panel, "", 15, MenuPaper.Accent, 0, 0, 0, 0, TextAnchor.UpperLeft);
+
+            Tint(panel, 36, 550, 928, 1, MenuPaper.Rule);
+            back = MakeButton(panel, "Назад", close, 36, 562, 132, 43, out _);
+            details = MakeButton(panel, "Подробнее", ToggleDetails, 177, 562, 148, 43, out detailsLabel);
+            primary = MakeButton(panel, "Начать", StartPrimary, 522, 562, 198, 43, out primaryLabel, true);
+            practice = MakeButton(panel, "Вне зачёта", StartPractice, 731, 562, 233, 43, out _);
             Panel.SetActive(false);
         }
 
         internal void Refresh()
         {
-            showingArchive = false;
+            showingArchive = detailsOpen = false;
             page = selected = 0;
             error = null;
             itemNames.Clear();
@@ -217,7 +153,16 @@ namespace FamilyPortrait.UI
             if (showingArchive == archive)
                 return;
             showingArchive = archive;
+            detailsOpen = false;
             error = null;
+            Draw();
+        }
+
+        private void ToggleDetails()
+        {
+            if (shownRecipe == null)
+                return;
+            detailsOpen = !detailsOpen;
             Draw();
         }
 
@@ -259,16 +204,10 @@ namespace FamilyPortrait.UI
 
         private void Draw()
         {
-            todayNotes.gameObject.SetActive(!showingArchive);
             archiveControls.gameObject.SetActive(showingArchive);
-            todayTab.GetComponentInChildren<Text>(true).fontStyle = showingArchive ? FontStyle.Normal : FontStyle.Bold;
-            archiveTab.GetComponentInChildren<Text>(true).fontStyle = showingArchive ? FontStyle.Bold : FontStyle.Normal;
+            todayLabel.fontStyle = showingArchive ? FontStyle.Normal : FontStyle.Bold;
+            archiveLabel.fontStyle = showingArchive ? FontStyle.Bold : FontStyle.Normal;
             DailyRunStats stats = ProfileProgress.DailyRuns.Stats;
-            totals.text = $"Попытки: {stats.Attempts}    Победы: {stats.Wins}    Поражения: {stats.Losses}\n"
-                + $"Серия: {stats.CurrentStreak}    Лучшая: {stats.BestStreak}\n"
-                + $"Рекорд очков: {(stats.Completed > 0 ? stats.BestScore.ToString() : "нет")}\n"
-                + $"Лучшая победа: {ProfileAlbumEntries.FormatDuration(stats.BestSeconds, "нет")}\n"
-                + $"Время в зачёте: {ProfileAlbumEntries.FormatDuration(stats.TotalSeconds)}";
 
             page = Mathf.Clamp(page, 0, PageCount - 1);
             int visible = ShownRows;
@@ -284,13 +223,12 @@ namespace FamilyPortrait.UI
                     rowTitle[i].text = DateText(entry.recipe);
                     rowTitle[i].fontStyle = i == selected ? FontStyle.Bold : FontStyle.Normal;
                     rowStatus[i].text = FormatStatus(entry);
-                    rowStatus[i].color = entry.report?.outcome == RunOutcome.Victory ? Moss : Faded;
+                    rowStatus[i].color = entry.report?.outcome == RunOutcome.Victory ? MenuPaper.Success : MenuPaper.Muted;
                 }
                 pageLabel.text = $"Лист {page + 1} / {PageCount}";
                 earlier.interactable = page + 1 < PageCount;
                 later.interactable = page > 0;
-                archiveHint.text = visible == 0 ? "Зачётных записей пока нет." :
-                    "Здесь только зачётные попытки, даже незавершённые.";
+                archiveHint.text = visible == 0 ? "Зачётных записей пока нет." : string.Empty;
             }
 
             DailyRunEntry chosen = showingArchive
@@ -301,24 +239,47 @@ namespace FamilyPortrait.UI
             bool continuation = compatible && DailyRunLaunch.CanContinue(shownRecipe);
             bool fresh = compatible && !showingArchive && DailyRunLaunch.HasUnstartedAttempt(shownRecipe);
             primaryAction = continuation ? DailyMenuAction.Resume : DailyMenuAction.Start;
-            primaryLabel.text = continuation ? "Продолжить" : "Начать зачётный";
-            primary.interactable = continuation || fresh;
-            practice.interactable = compatible && DailyRunLaunch.CanPractice(shownRecipe);
+            primaryLabel.text = continuation ? "Продолжить" : "Начать забег";
+            bool hasPrimary = continuation || fresh;
+            bool hasPractice = compatible && DailyRunLaunch.CanPractice(shownRecipe);
+            primary.interactable = hasPrimary;
+            primary.gameObject.SetActive(hasPrimary);
+            practice.interactable = hasPractice;
+            practice.gameObject.SetActive(hasPractice);
+            details.interactable = shownRecipe != null;
+            details.gameObject.SetActive(details.interactable);
+            detailsLabel.text = detailsOpen ? "Свернуть" : "Подробнее";
             dateHeading.text = shownRecipe == null ? "Архив пуст" : DateText(shownRecipe);
-            stageLabel.text = shownRecipe == null ? string.Empty :
-                $"CHILDHOOD I   ·   Сид {shownRecipe.seed}   ·   v{shownRecipe.gameVersion}";
-            statusLabel.text = shownRecipe == null ? "" : continuation ? "Есть сохранение" : fresh ? "Одна зачётная попытка" :
-                chosen != null ? FormatStatus(chosen, false) : "Зачётная попытка недоступна";
-            statusLabel.color = chosen?.report?.outcome == RunOutcome.Victory ? Moss : Rust;
+            statusLabel.text = shownRecipe == null || continuation ? "" : fresh ? "Одна зачётная попытка" :
+                chosen != null ? FormatStatus(chosen, false) : "";
+            statusLabel.color = chosen?.report?.outcome == RunOutcome.Victory ? MenuPaper.Success : MenuPaper.Accent;
             conditions.text = shownRecipe == null ? "" : FormatConditions(shownRecipe);
-            result.text = chosen?.report != null ? FormatResult(chosen, compatible) : shownRecipe == null
-                ? "После первой зачётной попытки здесь появятся условия и результат дня."
-                : "Очки за босса, комнаты, врагов, секреты и испытания.\nУрон и время снижают результат.";
+            summary.text = chosen?.report != null && chosen.report.outcome is (RunOutcome.Victory or RunOutcome.Defeat)
+                ? $"{chosen.report.dailyScore} очков" : string.Empty;
+            if (!showingArchive)
+            {
+                string statsLine = $"Личный рекорд: {(stats.Completed > 0 ? $"{stats.BestScore} очков" : "нет")}  ·  Серия: {stats.CurrentStreak}";
+                summary.text = string.IsNullOrEmpty(summary.text) ? statsLine : $"{summary.text}   /   {statsLine}";
+            }
+            detailsBody.text = detailsOpen && shownRecipe != null ? FormatDetails(shownRecipe, stats, chosen, compatible) : "";
             notice.text = error ?? (shownRecipe != null && !compatible ? "Запись из другой версии. Доступен только результат." :
                 shownRecipe != null && !DailyRunLaunch.RankedAvailable ? "В этой сессии доступен только забег вне зачёта." :
                 chosen != null && chosen.report == null && !continuation && !fresh
                     ? "Сохранение попытки недоступно." : string.Empty);
+            LayoutBrief();
             Wire(showingArchive ? visible : 0);
+        }
+
+        private void LayoutBrief()
+        {
+            // Today reads as one short column; the archive uses the same content beside the list.
+            float x = showingArchive ? 388f : 158f, width = showingArchive ? 576f : 674f;
+            Place(dateHeading.rectTransform, x, 153, width, 54);
+            Place(statusLabel.rectTransform, x, 213, width, 29);
+            Place(conditions.rectTransform, x, 258, width, 100);
+            Place(summary.rectTransform, x, 363, width, 36);
+            Place(detailsBody.rectTransform, x, 399, width, 115);
+            Place(notice.rectTransform, x, 519, width, 28);
         }
 
         private static string DateText(DailyRunRecipe recipe) =>
@@ -346,9 +307,23 @@ namespace FamilyPortrait.UI
             string itemLabels = string.Join(", ", recipe.ItemIds.Select(ItemName));
             FloorModifier flags = ChallengeDefinition.DailyModifiers(recipe);
             string modifiers = string.Join(", ", FloorModifierRules.Definitions.Where(m => (flags & m.Id) != 0).Select(m => m.Title));
-            return $"Предметы: {itemLabels}\nАктивный: {ItemName(recipe.ActiveItemId)}\n" +
-                $"До бонусов предметов: {recipe.MaximumHealth:0.##} ОЗ · урон ×{recipe.DamageMultiplier:0.##} " +
-                $"· атака ×{recipe.FireRateMultiplier:0.##}\nМонеты: {recipe.StartingCoins}   ·   {modifiers}";
+            return $"{itemLabels}\nАктивный предмет: {ItemName(recipe.ActiveItemId)}\nМодификатор: {modifiers}";
+        }
+
+        private string FormatDetails(DailyRunRecipe recipe, DailyRunStats stats, DailyRunEntry entry, bool compatible)
+        {
+            string identity = $"CHILDHOOD I  ·  Сид {recipe.seed}  ·  v{recipe.gameVersion}";
+            if (recipe.IsValid())
+                identity += $"\n{recipe.MaximumHealth:0.##} ОЗ · урон ×{recipe.DamageMultiplier:0.##} · атака ×{recipe.FireRateMultiplier:0.##}" +
+                    $" · монеты: {recipe.StartingCoins} (до бонусов предметов)";
+            if (entry?.report != null)
+                identity += "\n" + FormatResult(entry, compatible);
+            if (!showingArchive)
+                identity += $"\nПопытки: {stats.Attempts} · Победы: {stats.Wins} · Поражения: {stats.Losses} · Лучшая серия: {stats.BestStreak}" +
+                    $"\nЛучшая победа: {ProfileAlbumEntries.FormatDuration(stats.BestSeconds, "нет")} · Время в зачёте: {ProfileAlbumEntries.FormatDuration(stats.TotalSeconds)}";
+            if (entry?.report == null && !showingArchive)
+                identity += "\nОчки за босса, комнаты, врагов, секреты и испытания. Урон и время снижают результат.";
+            return identity;
         }
 
         private string ItemName(string id) =>
@@ -369,10 +344,12 @@ namespace FamilyPortrait.UI
 
         private void Wire(int visible)
         {
-            Selectable right = primary.interactable ? primary : practice.interactable ? practice : back;
+            Selectable play = primary.interactable ? primary : practice.interactable ? practice : null;
+            Selectable info = details.interactable ? details : null;
+            Selectable right = play ?? info ?? back;
             Selectable selectedRow = visible > 0 ? rows[selected] : null;
-            Selectable low = earlier.isActiveAndEnabled && earlier.interactable ? earlier :
-                later.isActiveAndEnabled && later.interactable ? later : back;
+            Selectable low = showingArchive && earlier.interactable ? earlier :
+                showingArchive && later.interactable ? later : back;
             Link(todayTab, down: selectedRow ?? right, right: archiveTab);
             Link(archiveTab, down: selectedRow ?? right, left: todayTab, right: right);
             for (int i = 0; i < visible; i++)
@@ -380,9 +357,10 @@ namespace FamilyPortrait.UI
                     down: i + 1 < visible ? rows[i + 1] : low, right: right);
             Link(earlier, up: selectedRow, down: back, right: later.interactable ? later : right);
             Link(later, up: selectedRow, down: back, left: earlier.interactable ? earlier : back, right: right);
-            Link(back, up: low != back ? low : selectedRow ?? First, right: right == back ? null : right);
-            Link(primary, up: selectedRow ?? First, left: back, right: practice.interactable ? practice : null);
-            Link(practice, up: selectedRow ?? First, left: primary.interactable ? primary : back);
+            Link(back, up: low != back ? low : selectedRow ?? First, right: info ?? play);
+            Link(details, up: selectedRow ?? First, left: back, right: play);
+            Link(primary, up: selectedRow ?? First, left: info ?? back, right: practice.interactable ? practice : null);
+            Link(practice, up: selectedRow ?? First, left: primary.interactable ? primary : info ?? back);
         }
 
         private static void Link(Selectable item, Selectable up = null, Selectable down = null,
@@ -391,23 +369,16 @@ namespace FamilyPortrait.UI
                 selectOnDown = down, selectOnLeft = left, selectOnRight = right };
 
         private Button MakeButton(Transform parent, string caption, Action clicked,
-            float x, float y, float width, float height, out Text text)
+            float x, float y, float width, float height, out Text text, bool emphasized = false)
         {
             RectTransform rect = Node(caption, parent);
             Place(rect, x, y, width, height);
             var image = rect.gameObject.AddComponent<Image>();
-            image.color = new Color32(164, 125, 97, 255);
             var button = rect.gameObject.AddComponent<Button>();
-            var colors = button.colors;
-            colors.normalColor = new Color32(235, 216, 192, 230);
-            colors.highlightedColor = new Color32(255, 229, 193, 255);
-            colors.selectedColor = new Color32(255, 227, 181, 255);
-            colors.pressedColor = new Color32(189, 131, 98, 255);
-            colors.disabledColor = new Color32(164, 157, 145, 180);
-            button.colors = colors;
             button.targetGraphic = image;
             button.onClick.AddListener(() => clicked());
-            text = Label(rect, caption, 17, Ink, 7, 0, width - 14, height, TextAnchor.MiddleCenter);
+            text = Label(rect, caption, 17, MenuPaper.Ink, 7, 0, width - 14, height, TextAnchor.MiddleCenter);
+            MenuPaper.Button(button, text, emphasized);
             return button;
         }
 

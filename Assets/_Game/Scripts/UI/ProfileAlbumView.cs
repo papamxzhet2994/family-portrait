@@ -14,11 +14,10 @@ namespace FamilyPortrait.UI
     internal sealed class ProfileAlbumView
     {
         private const int RowsPerPage = 5, MemoriesSection = 3, StatsSection = 5;
-        private const float Width = 820;
-        private static readonly Color Ink = new Color32(62, 33, 25, 255);
-        private static readonly Color Faded = new Color32(104, 77, 65, 255);
-        private static readonly Color Red = new Color32(130, 58, 46, 255);
-        private static readonly Color Paper = new Color32(217, 193, 157, 255);
+        private const float Width = 900, Height = 570, Margin = 28;
+        private static Color Ink => MenuPaper.Ink;
+        private static Color Faded => MenuPaper.Muted;
+        private static Color Red => MenuPaper.Accent;
         private static readonly string[] TabTitles = { "Предметы", "Бестиарий", "Комнаты", "Воспоминания", "Достижения", "Статистика" };
         private static readonly string[] Categories = { "item", "enemy", "room", "memory", null, null };
         private readonly Func<IReadOnlyList<ProfileAlbumEntries.Entry>>[] sections =
@@ -33,7 +32,7 @@ namespace FamilyPortrait.UI
 
         private readonly Button[] tabs = new Button[TabTitles.Length];
         private readonly Row[] rows = new Row[RowsPerPage];
-        private readonly Button previous, next, back;
+        private readonly Button previous, next, back, history;
         private readonly Text pageNumber, status;
         private IReadOnlyList<ProfileAlbumEntries.Entry> entries;
         private int section, page;
@@ -47,6 +46,7 @@ namespace FamilyPortrait.UI
 
         internal GameObject Panel { get; }
         internal Selectable First => tabs[section];
+        internal Selectable HistoryTarget => history;
         internal bool DetailOpen => detail.gameObject.activeSelf;
 
         private sealed class Row
@@ -54,65 +54,15 @@ namespace FamilyPortrait.UI
             internal RectTransform Root;
             internal Image Icon;
             internal Text Title, Body, Index, Facts;
-            internal Button OpenMemory;
+            internal Button OpenDetail;
         }
 
-        internal static ProfileAlbumView Create(Transform canvas, GameObject home, GameObject creditsPanel,
-            Action open, Action close, AudioMixerGroup memoryOutput)
-        {
-            Button[] homeButtons = home.GetComponentsInChildren<Button>(true);
-            Button credits = FindHomeAction(homeButtons, "ShowCredits");
-            Button quit = FindHomeAction(homeButtons, "Quit");
-            if (credits == null || quit == null)
-                return null;
+        internal static ProfileAlbumView Create(Transform canvas, Font titleFont, Sprite paper,
+            Action showHistory, Action hide, AudioMixerGroup sfx) =>
+            new ProfileAlbumView(canvas, titleFont, paper, showHistory, hide, sfx);
 
-            var creditRect = (RectTransform)credits.transform;
-            var quitRect = (RectTransform)quit.transform;
-            var animation = home.GetComponent<MenuPanel>();
-            Vector2 previousQuit = animation != null ? animation.RestPosition(quitRect) : quitRect.anchoredPosition;
-            Vector2 creditsPosition = animation != null ? animation.RestPosition(creditRect) : creditRect.anchoredPosition;
-            Vector2 exitPosition = previousQuit + (previousQuit - creditsPosition);
-
-            Button entry = UnityEngine.Object.Instantiate(credits, credits.transform.parent, false);
-            entry.name = "Profile archive button";
-            entry.transform.SetSiblingIndex(quitRect.GetSiblingIndex());
-            var entryRect = (RectTransform)entry.transform;
-            if (animation != null)
-            {
-                animation.PlaceRow(quitRect, exitPosition);
-                animation.PlaceRow(entryRect, previousQuit, before: quitRect);
-            }
-            else
-            {
-                quitRect.anchoredPosition = exitPosition;
-                entryRect.anchoredPosition = previousQuit;
-            }
-            Text label = entry.GetComponentInChildren<Text>(true);
-            if (label != null)
-                label.text = "Архив";
-            entry.onClick = new Button.ButtonClickedEvent();
-            entry.onClick.AddListener(() => open());
-
-            Navigation navigation = credits.navigation;
-            navigation.mode = Navigation.Mode.Explicit;
-            navigation.selectOnDown = entry;
-            credits.navigation = navigation;
-            navigation = entry.navigation;
-            navigation.mode = Navigation.Mode.Explicit;
-            navigation.selectOnUp = credits;
-            navigation.selectOnDown = quit;
-            entry.navigation = navigation;
-            navigation = quit.navigation;
-            navigation.mode = Navigation.Mode.Explicit;
-            navigation.selectOnUp = entry;
-            quit.navigation = navigation;
-
-            Sprite paper = creditsPanel.GetComponentsInChildren<Image>(true)
-                .FirstOrDefault(image => image.name.EndsWith("paper", StringComparison.OrdinalIgnoreCase))?.sprite;
-            return new ProfileAlbumView(canvas, label != null ? label.font : null, paper, close, memoryOutput);
-        }
-
-        private ProfileAlbumView(Transform canvas, Font titleFont, Sprite sprite, Action close, AudioMixerGroup memoryOutput)
+        private ProfileAlbumView(Transform canvas, Font titleFont, Sprite sprite,
+            Action showHistory, Action close, AudioMixerGroup memoryOutput)
         {
             Font regular = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             titleFont = titleFont != null ? titleFont : regular;
@@ -120,12 +70,8 @@ namespace FamilyPortrait.UI
             Panel = panel.gameObject;
             panel.SetAsLastSibling();
             panel.anchorMin = panel.anchorMax = new Vector2(.5f, .5f);
-            panel.sizeDelta = new Vector2(Width, 566);
-            Image background = Picture("Archive paper", panel, sprite, sprite != null ? Color.white : Paper);
-            Fit(background.rectTransform);
-            // Keeps textured paper subordinate to the type.
-            Image wash = Picture("Archive paper wash", panel, null, new Color32(220, 199, 168, 205));
-            Fit(wash.rectTransform);
+            panel.sizeDelta = new Vector2(Width, Height);
+            MenuPaper.Surface(panel, sprite);
 
             var listing = Rect("Archive list", panel);
             Fit(listing);
@@ -133,11 +79,15 @@ namespace FamilyPortrait.UI
 
             var heading = Label("Archive title", listing, titleFont, 46, Ink, TextAnchor.MiddleLeft);
             heading.text = "Архив";
-            Place(heading.rectTransform, 24, 11, 360, 62);
-            status = Label("Discoveries", listing, regular, 17, Faded, TextAnchor.MiddleRight);
-            Place(status.rectTransform, 370, 23, 426, 40);
+            MenuPaper.Title(heading, titleFont);
+            Place(heading.rectTransform, Margin, 12, 360, 58);
+            history = Control(listing, regular, "История забегов", showHistory);
+            Place((RectTransform)history.transform, Width - Margin - 172, 24, 172, 38);
+            Place(Picture("Heading rule", listing, null, MenuPaper.Rule).rectTransform, Margin, 76, Width - 2 * Margin, 1);
+            status = Label("Discoveries", listing, regular, 15, Faded, TextAnchor.MiddleLeft);
+            Place(status.rectTransform, 177, 506, 200, 39);
 
-            float tabWidth = (Width - 48 - (tabs.Length - 1) * 6) / tabs.Length;
+            float tabWidth = (Width - 2 * Margin - (tabs.Length - 1) * 6) / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
@@ -146,17 +96,15 @@ namespace FamilyPortrait.UI
                 label.resizeTextForBestFit = true;
                 label.resizeTextMinSize = 13;
                 label.resizeTextMaxSize = label.fontSize;
-                Place((RectTransform)tabs[i].transform, 24 + i * (tabWidth + 6), 82, tabWidth, 40);
+                Place((RectTransform)tabs[i].transform, Margin + i * (tabWidth + 6), 91, tabWidth, 38);
             }
 
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = Rect("Archive card", listing);
-                Place(row, 24, 139 + i * 64, Width - 48, 60);
-                var fill = Picture("Background", row, null, new Color32(110, 67, 45, i % 2 == 0 ? (byte)31 : (byte)18));
-                Fit(fill.rectTransform);
-                var strip = Picture("Index paper", row, null, new Color32(101, 62, 46, 28));
-                Place(strip.rectTransform, 6, 8, 43, 42);
+                Place(row, Margin, 145 + i * 66, Width - 2 * Margin, 64);
+                Place(Picture("Page rule", row, null, MenuPaper.Rule).rectTransform,
+                    0, 63, Width - 2 * Margin, 1);
                 var icon = Picture("Item illustration", row, null, Color.white);
                 icon.preserveAspect = true;
                 Place(icon.rectTransform, 7, 9, 41, 40);
@@ -171,25 +119,28 @@ namespace FamilyPortrait.UI
                 var facts = Label("Encounter counts", row, regular, 14, Red, TextAnchor.MiddleRight);
                 Place(facts.rectTransform, Width - 390, 4, 328, 23);
                 int slot = i;
-                var openMemory = Control(row, regular, "Открыть", () => OpenMemory(slot));
+                var openMemory = Control(row, regular, "Открыть", () => OpenEntry(slot));
                 Place((RectTransform)openMemory.transform, Width - 176, 12, 113, 35);
                 openMemory.gameObject.SetActive(false);
                 rows[i] = new Row { Root = row, Index = index, Title = title, Body = body,
-                    Icon = icon, Facts = facts, OpenMemory = openMemory };
+                    Icon = icon, Facts = facts, OpenDetail = openMemory };
             }
 
             back = Control(listing, regular, "Назад", close);
-            previous = Control(listing, regular, "Предыдущая", () => Turn(-1));
-            next = Control(listing, regular, "Следующая", () => Turn(1));
-            Place((RectTransform)back.transform, 24, 505, 142, 41);
-            Place((RectTransform)previous.transform, 390, 505, 137, 41);
-            Place((RectTransform)next.transform, 659, 505, 137, 41);
-            pageNumber = Label("Page number", listing, regular, 16, Faded, TextAnchor.MiddleCenter);
-            Place(pageNumber.rectTransform, 531, 505, 124, 41);
+            previous = Control(listing, regular, "‹", () => Turn(-1));
+            next = Control(listing, regular, "›", () => Turn(1));
+            previous.name = "Предыдущая";
+            next.name = "Следующая";
+            Place((RectTransform)back.transform, Margin, 506, 122, 39);
+            Place((RectTransform)previous.transform, Width - Margin - 178, 506, 44, 39);
+            Place((RectTransform)next.transform, Width - Margin - 44, 506, 44, 39);
+            pageNumber = Label("Page number", listing, regular, 15, Faded, TextAnchor.MiddleCenter);
+            Place(pageNumber.rectTransform, Width - Margin - 130, 506, 82, 39);
             detail = Rect("Memory detail", panel);
             Fit(detail);
-            Fit(Picture("Print paper", detail, null, Paper).rectTransform);
+            MenuPaper.Surface(detail, sprite);
             detailTitle = Label("Memory title", detail, regular, 34, Ink, TextAnchor.MiddleLeft);
+            MenuPaper.Title(detailTitle, titleFont);
             Place(detailTitle.rectTransform, 32, 18, Width - 64, 58);
             detailImage = Picture("Memory print", detail, null, Color.white);
             detailImage.preserveAspect = true;
@@ -197,7 +148,7 @@ namespace FamilyPortrait.UI
             detailBody = Label("Memory text", detail, regular, 21, Ink, TextAnchor.MiddleCenter);
             detailBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             detailBack = Control(detail, regular, "Назад", () => CloseDetail());
-            detailPlay = Control(detail, regular, "Воспроизвести", PlayMemory);
+            detailPlay = Control(detail, regular, "Воспроизвести", PlayMemory, primary: true);
             Place((RectTransform)detailBack.transform, 32, 500, 140, 43);
             Place((RectTransform)detailPlay.transform, Width - 224, 500, 192, 43);
             memoryVoice = detail.gameObject.AddComponent<AudioSource>();
@@ -228,10 +179,10 @@ namespace FamilyPortrait.UI
             return true;
         }
 
-        private void OpenMemory(int slot)
+        private void OpenEntry(int slot)
         {
             int index = page * RowsPerPage + slot;
-            if (section != MemoriesSection || index < 0 || index >= entries.Count)
+            if (index < 0 || index >= entries.Count)
                 return;
             var entry = entries[index];
             if (!Revealed(entry))
@@ -241,15 +192,19 @@ namespace FamilyPortrait.UI
                 ? null : Resources.Load<Sprite>(entry.ImageResource);
             AudioClip clip = string.IsNullOrEmpty(entry.AudioResource)
                 ? null : Resources.Load<AudioClip>(entry.AudioResource);
-            if (print == null && clip == null)
+            if (section != 1 && (section != MemoriesSection || print == null && clip == null))
                 return;
 
-            detailOrigin = rows[slot].OpenMemory;
+            detailOrigin = rows[slot].OpenDetail;
             detailTitle.text = entry.Title;
-            detailBody.text = entry.Body;
+            detailBody.text = section == 1 ? BestiaryDetails(entry) : entry.Body;
+            detailBody.alignment = section == 1 ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter;
             detailImage.sprite = print;
             detailImage.enabled = print != null;
-            Place(detailBody.rectTransform, 48, print != null ? 405 : 190, Width - 96, 74);
+            if (section == 1)
+                Place(detailBody.rectTransform, 48, 128, Width - 96, 290);
+            else
+                Place(detailBody.rectTransform, 48, print != null ? 405 : 190, Width - 96, 74);
             memoryVoice.clip = clip;
             detailPlay.gameObject.SetActive(clip != null);
             Link(detailBack, right: clip != null ? detailPlay : null);
@@ -257,6 +212,22 @@ namespace FamilyPortrait.UI
             listGroup.interactable = listGroup.blocksRaycasts = false;
             detail.gameObject.SetActive(true);
             EventSystem.current?.SetSelectedGameObject((clip != null ? detailPlay : detailBack).gameObject);
+        }
+
+        private string BestiaryDetails(ProfileAlbumEntries.Entry entry)
+        {
+            var count = ProfileProgress.Statistics.Find(entry.Id);
+            var lines = new List<string> { entry.Body };
+            if (count != null)
+            {
+                lines.Add($"Встречи: {count.sightings}   Победы: {count.wins}");
+                if (count.boss)
+                    lines.Add($"Поражения: {count.losses}   Лучшее время: {ProfileAlbumEntries.FormatDuration(count.bestSeconds, "—")}");
+            }
+            string marks = DifficultyMarks(entry, true);
+            if (!string.IsNullOrEmpty(marks))
+                lines.Add($"Победы по сложности: {marks}");
+            return string.Join("\n\n", lines);
         }
 
         private void PlayMemory()
@@ -322,12 +293,11 @@ namespace FamilyPortrait.UI
         private void Draw()
         {
             int known = entries.Count(Revealed);
-            status.text = section == StatsSection ? "CHILDHOOD I" : $"{known} / {entries.Count} открыто";
+            status.text = section == StatsSection ? "" : $"{known} из {entries.Count}";
             for (int i = 0; i < tabs.Length; i++)
             {
                 var text = tabs[i].GetComponentInChildren<Text>();
-                text.fontStyle = i == section ? FontStyle.Bold : FontStyle.Normal;
-                text.color = i == section ? Red : Ink;
+                MenuPaper.Button(tabs[i], text, primary: i == section);
             }
             for (int i = 0; i < rows.Length; i++)
             {
@@ -341,7 +311,7 @@ namespace FamilyPortrait.UI
                 var portrait = revealed ? entry.Icon : null;
                 row.Icon.sprite = portrait;
                 row.Icon.enabled = portrait != null;
-                row.Index.text = section == StatsSection ? "•" : revealed ? (index + 1).ToString("00") : "?";
+                row.Index.text = section == StatsSection ? "·" : revealed ? (index + 1).ToString("00") : "—";
                 row.Index.enabled = portrait == null;
                 row.Title.text = revealed || Categories[section] == null ? entry.Title : "Не открыто";
                 row.Title.color = revealed ? Ink : Faded;
@@ -350,79 +320,65 @@ namespace FamilyPortrait.UI
                     ? ProfileProgress.Has(entry.Discovery == "variant" ? "variant_defeated" : "defeated", entry.Id)
                         ? " · Побеждён" : " · Встречен" : string.Empty;
                 string difficulty = DifficultyMarks(entry, revealed);
-                bool hasFacts = count != null || difficulty != null;
+                string facts = difficulty ?? (count != null ?
+                    count.wins > 0 ? $"Побед: {count.wins}" : $"Встреч: {count.sightings}" : null);
+                bool hasFacts = !string.IsNullOrEmpty(facts);
                 row.Facts.gameObject.SetActive(hasFacts);
-                if (count != null)
-                {
-                    row.Facts.text = count.boss
-                        ? $"Бои {count.sightings} · Поб. {count.wins} · Пор. {count.losses} · Лучшее {ProfileAlbumEntries.FormatDuration(count.bestSeconds, "—")}"
-                        : $"Встречи {count.sightings} · Победы {count.wins}";
-                }
-                else
-                    row.Facts.text = difficulty;
+                row.Facts.text = facts;
                 bool hasMedia = section == MemoriesSection && revealed &&
                     (!string.IsNullOrEmpty(entry.ImageResource) || !string.IsNullOrEmpty(entry.AudioResource));
-                row.OpenMemory.gameObject.SetActive(hasMedia);
-                float bodyWidth = hasMedia ? Width - 246 : Width - 120;
-                Place(row.Title.rectTransform, 61, 4, count != null ? Width - 462 : hasFacts ? Width - 310 : bodyWidth, 23);
+                bool hasDetail = hasMedia || section == 1 && revealed;
+                row.OpenDetail.gameObject.SetActive(hasDetail);
+                float bodyWidth = hasDetail ? Width - 246 : Width - 120;
+                Place(row.Title.rectTransform, 61, 4, hasFacts ? 430 : bodyWidth, 23);
+                Place(row.Facts.rectTransform, 506, 4, hasDetail ? 205 : 330, 23);
                 Place(row.Body.rectTransform, 61, 28, bodyWidth, 31);
-                row.Body.text = revealed || Categories[section] == null ? entry.Body + outcome : "Эта страница пока пуста.";
-                if (count != null && difficulty != null)
-                    row.Body.text += $" · Победы: {difficulty}";
+                row.Body.text = revealed || Categories[section] == null ? entry.Body + outcome : "";
                 row.Body.color = revealed ? Ink : Faded;
             }
             previous.interactable = page > 0;
             next.interactable = page + 1 < PageCount;
+            bool multiplePages = PageCount > 1;
+            previous.gameObject.SetActive(multiplePages);
+            next.gameObject.SetActive(multiplePages);
+            pageNumber.gameObject.SetActive(multiplePages);
             pageNumber.text = $"Лист {page + 1} / {PageCount}";
-            var memoryActions = rows.Where(row => row.Root.gameObject.activeSelf &&
-                row.OpenMemory.gameObject.activeSelf).Select(row => row.OpenMemory).ToArray();
+            var entryActions = rows.Where(row => row.Root.gameObject.activeSelf &&
+                row.OpenDetail.gameObject.activeSelf).Select(row => row.OpenDetail).ToArray();
             var pager = previous.interactable ? previous : next.interactable ? next : back;
-            for (int i = 0; i < memoryActions.Length; i++)
-                Link(memoryActions[i], up: i == 0 ? tabs[MemoriesSection] : memoryActions[i - 1],
-                    down: i + 1 < memoryActions.Length ? memoryActions[i + 1] : pager);
+            for (int i = 0; i < entryActions.Length; i++)
+                Link(entryActions[i], up: i == 0 ? tabs[section] : entryActions[i - 1],
+                    down: i + 1 < entryActions.Length ? entryActions[i + 1] : pager);
 
             for (int i = 0; i < tabs.Length; i++)
-                Link(tabs[i], left: i > 0 ? tabs[i - 1] : null, right: i + 1 < tabs.Length ? tabs[i + 1] : null,
-                    down: i == MemoriesSection && memoryActions.Length > 0 ? memoryActions[0] : i < 2 ? back : pager);
-            var lastMemory = memoryActions.LastOrDefault();
-            Link(back, up: lastMemory != null ? lastMemory : tabs[0],
+                Link(tabs[i], up: history, left: i > 0 ? tabs[i - 1] : null,
+                    right: i + 1 < tabs.Length ? tabs[i + 1] : history,
+                    down: i == section && entryActions.Length > 0 ? entryActions[0] : i < 2 ? back : pager);
+            Link(history, down: tabs[section], left: tabs[tabs.Length - 1]);
+            var lastEntry = entryActions.LastOrDefault();
+            Link(back, up: lastEntry != null ? lastEntry : tabs[0],
                 right: previous.interactable ? previous : next.interactable ? next : null);
-            Link(previous, up: lastMemory != null ? lastMemory : tabs[2],
+            Link(previous, up: lastEntry != null ? lastEntry : tabs[2],
                 left: back, right: next.interactable ? next : null);
-            Link(next, up: lastMemory != null ? lastMemory : tabs[tabs.Length - 1],
+            Link(next, up: lastEntry != null ? lastEntry : tabs[tabs.Length - 1],
                 left: previous.interactable ? previous : back);
         }
-
-        private static Button FindHomeAction(Button[] buttons, string method) => buttons.FirstOrDefault(b =>
-        {
-            for (int i = 0; i < b.onClick.GetPersistentEventCount(); i++)
-                if (b.onClick.GetPersistentMethodName(i) == method)
-                    return true;
-            return false;
-        });
 
         private static void Link(Selectable item, Selectable up = null, Selectable down = null,
             Selectable left = null, Selectable right = null) =>
             item.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = up,
                 selectOnDown = down, selectOnLeft = left, selectOnRight = right };
 
-        private static Button Control(RectTransform panel, Font font, string title, Action action)
+        private static Button Control(RectTransform panel, Font font, string title, Action action, bool primary = false)
         {
             var root = Rect(title, panel);
             var image = root.gameObject.AddComponent<Image>();
-            image.color = new Color32(179, 146, 117, 255);
             var button = root.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
-            ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color32(246, 202, 169, 255);
-            colors.selectedColor = new Color32(246, 202, 169, 255);
-            colors.pressedColor = new Color32(158, 109, 84, 255);
-            colors.disabledColor = new Color32(163, 147, 132, 190);
-            button.colors = colors;
             var text = Label("Caption", root, font, 17, Ink, TextAnchor.MiddleCenter);
             text.text = title;
             Fit(text.rectTransform);
+            MenuPaper.Button(button, text, primary);
             button.onClick.AddListener(() => action());
             return button;
         }

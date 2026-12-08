@@ -44,28 +44,23 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator ChallengeMenuButtonUsesTheAuthoredColumnAfterAnimationAndReturn()
+        public IEnumerator ChallengesKeepFocusAcrossBothLevelsOfTheMenu()
         {
             yield return SceneManager.LoadSceneAsync("MainMenu");
-            GameObject entry = null;
-            yield return WaitFor(() => (entry = GameObject.Find("Challenges menu button")) != null);
+            GameObject modes = null;
+            yield return WaitFor(() => (modes = GameObject.Find("Modes menu button")) != null);
+            Assert.That(GameObject.Find("Challenges menu button"), Is.Null);
             var menu = (Component)UnityEngine.Object.FindFirstObjectByType(TypeOf("UI.MainMenuController"));
-            var home = (GameObject)menu.GetType().GetField("home", Members).GetValue(menu);
-            var first = (Component)menu.GetType().GetField("firstHomeControl", Members).GetValue(menu);
-            var animation = home.GetComponent(TypeOf("UI.MenuPanel"));
-            var newGame = (RectTransform)first.transform;
-            var challenges = (RectTransform)entry.transform;
-
-            var column = (Vector2)Invoke(animation, "RestPosition", newGame);
-            var stored = (Vector2)Invoke(animation, "RestPosition", challenges);
-            Assert.That(stored.x, Is.EqualTo(column.x).Within(.01f),
-                "A runtime clone must not capture the animated horizontal offset.");
-            yield return WaitFor(() => Mathf.Abs(challenges.anchoredPosition.x - column.x) <= .01f);
-
+            EventSystem.current.SetSelectedGameObject(modes);
+            Invoke(menu, "ShowModes");
+            GameObject challenges = GameObject.Find("Challenges menu button");
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(challenges));
             Invoke(menu, "ShowChallenges");
+            Assert.That(GameObject.Find("Challenges panel"), Is.Not.Null);
             Invoke(menu, "Back");
-            yield return WaitFor(() => Mathf.Abs(challenges.anchoredPosition.x - newGame.anchoredPosition.x) <= .01f &&
-                Mathf.Abs(challenges.anchoredPosition.x - column.x) <= .01f);
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(challenges));
+            Invoke(menu, "Back");
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(modes));
         }
 
         [UnityTest]

@@ -18,18 +18,17 @@ namespace FamilyPortrait.UI
     {
         private const float Width = 1000f, Height = 622f;
         private const int Rows = 6, ItemsPerPage = 9;
-        private const int NormalSection = 1, HardSection = 2, ChallengeSection = 3, TotalsSection = 4;
-        private static readonly Color32 Ink = new(62, 33, 25, 255);
-        private static readonly Color32 Muted = new(104, 77, 65, 255);
-        private static readonly Color32 Rust = new(134, 57, 41, 255);
-        private static readonly Color32 Moss = new(58, 84, 62, 255);
-        private static readonly string[] Sections = { "Все забеги", "Normal", "Hard", "Испытания", "Итоги" };
+        private static readonly string[] Modes = { "Все режимы", "Normal", "Hard", "Испытания" };
+        private static readonly Color32 Ink = MenuPaper.Ink, Muted = MenuPaper.Muted,
+            Accent = MenuPaper.Accent, Success = MenuPaper.Success;
 
         private readonly Font font;
-        private readonly Button[] tabs = new Button[Sections.Length], rows = new Button[Rows];
-        private readonly Text[] tabLabels = new Text[Sections.Length], rowLabels = new Text[Rows], rowMeta = new Text[Rows];
-        private readonly Button back, previous, next, details, replay;
-        private readonly Text count, pages, heading, body, footnote, detailsLabel, empty, normalTotals, hardTotals, challengeTotals, completion;
+        private readonly Button[] tabs = new Button[2], rows = new Button[Rows];
+        private readonly Text[] tabLabels = new Text[2], rowLabels = new Text[Rows], rowMeta = new Text[Rows];
+        private readonly Image[] markers = new Image[Rows];
+        private readonly Button back, previous, next, details, replay, filter, recordDetails;
+        private readonly Text pages, heading, body, footnote, detailsLabel, empty, normalTotals, hardTotals, challengeTotals,
+            completion, filterLabel, recordDetailsLabel;
         private readonly GameObject pageSpread, totalsSpread;
         private readonly RectTransform portraitCard;
         private readonly RawImage portrait;
@@ -42,79 +41,15 @@ namespace FamilyPortrait.UI
         private readonly Dictionary<string, ProfileAlbumEntries.Entry> items = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> enemies = new(StringComparer.Ordinal);
         private RunReport[] list = Array.Empty<RunReport>();
-        private int section, page, chosen, detailPage;
+        private int section, mode, page, chosen, detailPage;
+        private bool expandedRecords;
         private string describedId, error;
 
         internal GameObject Panel { get; }
         internal Selectable First => tabs[section];
 
-        internal static RunHistoryView Create(Transform canvas, GameObject home, GameObject credits, Button first,
-            Action open, Action close, Func<RunReport, bool> startReplay)
-        {
-            if (first == null)
-                return null;
-            Transform parent = first.transform.parent;
-            MenuPanel animation = home.GetComponent<MenuPanel>();
-            Vector2 Rest(RectTransform rect) => animation != null ? animation.RestPosition(rect) : rect.anchoredPosition;
-            var controls = parent.GetComponentsInChildren<Button>(true).Where(b => b.transform.parent == parent)
-                .OrderByDescending(b => Rest((RectTransform)b.transform).y).ToList();
-            int insertAfter = controls.FindIndex(b => b.name == "Challenges menu button");
-            if (insertAfter < 0)
-                insertAfter = controls.IndexOf(first);
-            if (insertAfter < 0)
-                return null;
-
-            Vector2 origin = Rest((RectTransform)first.transform);
-            Button entry = UnityEngine.Object.Instantiate(first, parent, false);
-            entry.name = "Run history menu button";
-            Text label = entry.GetComponentInChildren<Text>(true);
-            if (label != null) label.text = "История";
-            entry.onClick = new Button.ButtonClickedEvent();
-            entry.onClick.AddListener(() => open());
-            entry.transform.SetSiblingIndex(controls[insertAfter].transform.GetSiblingIndex() + 1);
-            controls.Insert(insertAfter + 1, entry);
-            for (int i = 0; i < controls.Count; i++)
-            {
-                RectTransform box = (RectTransform)controls[i].transform;
-                Vector2 target = new Vector2(controls[i] == entry ? origin.x : Rest(box).x, origin.y - i * 41f);
-                box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 37f);
-                if (animation == null)
-                    box.anchoredPosition = target;
-                else
-                    animation.PlaceRow(box, target,
-                        before: i + 1 < controls.Count ? (RectTransform)controls[i + 1].transform : null);
-            }
-
-            Sprite paper = credits.GetComponentsInChildren<Image>(true)
-                .FirstOrDefault(candidate => candidate.name.EndsWith("paper", StringComparison.OrdinalIgnoreCase))?.sprite;
-            return new RunHistoryView(canvas, label != null ? label.font : null, paper, close, startReplay);
-        }
-
-        // Continue is created after authored + dynamic rows. Tighten only the eight-row case.
-        internal static void FitCover(GameObject home, Selectable firstHomeControl)
-        {
-            if (firstHomeControl == null)
-                return;
-            Transform group = firstHomeControl.transform.parent;
-            MenuPanel animation = home.GetComponent<MenuPanel>();
-            Vector2 Rest(RectTransform rect) => animation != null ? animation.RestPosition(rect) : rect.anchoredPosition;
-            var rows = group.GetComponentsInChildren<Button>(true)
-                .Where(b => b.transform.parent == group && b.gameObject.activeSelf)
-                .Select(b => (RectTransform)b.transform).OrderByDescending(r => Rest(r).y).ToArray();
-            if (rows.Length < 8)
-                return;
-            float top = Rest(rows[0]).y;
-            float stride = Mathf.Min(39f, (top + 264f) / (rows.Length - 1));
-            for (int i = 0; i < rows.Length; i++)
-            {
-                Vector2 target = new Vector2(Rest(rows[i]).x, top - i * stride);
-                rows[i].SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, stride - 4f);
-                if (animation == null)
-                    rows[i].anchoredPosition = target;
-                else
-                    animation.PlaceRow(rows[i], target);
-            }
-        }
+        internal static RunHistoryView Create(Transform canvas, Font titleFont, Sprite paper,
+            Action close, Func<RunReport, bool> launch) => new(canvas, titleFont, paper, close, launch);
 
         private RunHistoryView(Transform canvas, Font titleFont, Sprite paper, Action close, Func<RunReport, bool> startReplay)
         {
@@ -124,41 +59,37 @@ namespace FamilyPortrait.UI
             Panel = panel.gameObject;
             panel.anchorMin = panel.anchorMax = new Vector2(.5f, .5f);
             panel.sizeDelta = new Vector2(Width, Height);
-            var sheet = panel.gameObject.AddComponent<Image>();
-            sheet.sprite = paper;
-            sheet.color = paper != null ? Color.white : new Color32(214, 188, 152, 255);
-            Tint(panel, 0, 0, Width, Height, new Color32(223, 201, 168, 218));
-            var title = Label(panel, "История забегов", 40, Ink, 29, 11, 610, 56);
-            title.font = titleFont != null ? titleFont : font;
-            count = Label(panel, "", 16, Muted, 646, 22, 319, 37, TextAnchor.MiddleRight);
-            Tint(panel, 29, 73, 942, 2, new Color32(130, 70, 47, 150));
-            for (int i = 0; i < tabs.Length; i++)
-            {
-                int index = i;
-                tabs[i] = MakeButton(panel, Sections[i], () => ShowSection(index), 29 + i * 165, 84, 151, 38, out tabLabels[i]);
-            }
+            MenuPaper.Surface(panel, paper);
+            MenuPaper.Title(Label(panel, "История", 36, Ink, 36, 16, 610, 56), titleFont);
+            Tint(panel, 36, 76, 928, 1, MenuPaper.Rule);
+            tabs[0] = MakeButton(panel, "Забеги", () => ShowSection(0), 36, 85, 140, 37, out tabLabels[0]);
+            tabs[1] = MakeButton(panel, "Рекорды", () => ShowSection(1), 187, 85, 140, 37, out tabLabels[1]);
             RectTransform spread = Node("История / лист забега", panel);
             Place(spread, 0, 0, Width, Height);
             pageSpread = spread.gameObject;
-            Tint(spread, 423, 135, 1, 396, new Color32(130, 70, 47, 130));
+            Tint(spread, 422, 141, 1, 394, MenuPaper.Rule);
+            filter = MakeButton(spread, Modes[0], CycleMode, 36, 138, 355, 34, out filterLabel);
+            filterLabel.alignment = TextAnchor.MiddleLeft;
             for (int i = 0; i < Rows; i++)
             {
                 int slot = i;
-                rows[i] = MakeButton(spread, "", () => SelectSlot(slot), 29, 137 + i * 58, 372, 50, out rowLabels[i]);
+                rows[i] = MakeButton(spread, "", () => SelectSlot(slot), 36, 182 + i * 49, 355, 43, out rowLabels[i]);
                 rows[i].name = "Запись забега " + (i + 1);
-                Place(rowLabels[i].rectTransform, 12, 4, 346, 24);
+                Place(rowLabels[i].rectTransform, 13, 1, 326, 24);
                 rowLabels[i].alignment = TextAnchor.MiddleLeft;
-                rowMeta[i] = Label(rows[i].transform, "", 13, Muted, 12, 27, 346, 19);
+                rowMeta[i] = Label(rows[i].transform, "", 13, Muted, 13, 23, 326, 18);
+                markers[i] = Tint(rows[i].transform, 0, 3, 3, 37, Accent);
+                markers[i].enabled = false;
             }
-            previous = MakeButton(spread, "‹", () => Turn(-1), 29, 493, 45, 37, out _);
-            next = MakeButton(spread, "›", () => Turn(1), 356, 493, 45, 37, out _);
-            pages = Label(spread, "", 14, Muted, 78, 493, 274, 37, TextAnchor.MiddleCenter);
-            heading = Label(spread, "", 28, Ink, 448, 135, 519, 45);
+            previous = MakeButton(spread, "‹", () => Turn(-1), 36, 488, 43, 36, out _);
+            next = MakeButton(spread, "›", () => Turn(1), 348, 488, 43, 36, out _);
+            pages = Label(spread, "", 14, Muted, 84, 488, 258, 36, TextAnchor.MiddleCenter);
+            heading = Label(spread, "", 28, Ink, 450, 149, 514, 45);
             heading.fontStyle = FontStyle.Bold;
-            body = Label(spread, "", 18, Ink, 450, 192, 518, 326, TextAnchor.UpperLeft);
+            body = Label(spread, "", 18, Ink, 450, 211, 514, 292, TextAnchor.UpperLeft);
             portraitCard = Node("Портрет сборки Адама", spread);
-            Place(portraitCard, 740, 190, 228, 200);
-            Tint(portraitCard, 0, 0, 228, 200, new Color32(101, 57, 40, 36));
+            Place(portraitCard, 736, 211, 228, 200);
+            Tint(portraitCard, 0, 0, 228, 200, MenuPaper.Rule);
             var inset = Node("Отпечаток", portraitCard);
             Place(inset, 7, 7, 214, 154);
             portrait = inset.gameObject.AddComponent<RawImage>();
@@ -173,25 +104,26 @@ namespace FamilyPortrait.UI
                 swatchNames[i] = Label(portraitCard, "", 13, Ink, 46, 12 + i * 36, 169, 24);
             }
             portraitCard.gameObject.SetActive(false);
-            footnote = Label(spread, "", 13, Muted, 450, 524, 519, 33);
-            details = MakeButton(spread, "Сборка", NextDetail, 450, 562, 201, 41, out detailsLabel);
-            replay = MakeButton(spread, "Повторить сид", Replay, 667, 562, 302, 41, out _);
-            empty = Label(spread, "Записей пока нет", 19, Muted, 41, 172, 350, 50);
+            footnote = Label(spread, "", 14, Muted, 450, 516, 514, 35);
+            details = MakeButton(spread, "Подробнее", NextDetail, 450, 562, 196, 41, out detailsLabel);
+            replay = MakeButton(spread, "Повторить сид", Replay, 700, 562, 264, 41, out _, true);
+            empty = Label(spread, "Здесь пока пусто", 19, Muted, 41, 194, 350, 50);
 
             RectTransform totals = Node("История / итоги", panel);
             Place(totals, 0, 0, Width, Height);
             totalsSpread = totals.gameObject;
-            Tint(totals, 343, 136, 1, 407, new Color32(130, 70, 47, 130));
-            Tint(totals, 661, 136, 1, 407, new Color32(130, 70, 47, 130));
+            Tint(totals, 343, 153, 1, 355, MenuPaper.Rule);
+            Tint(totals, 661, 153, 1, 355, MenuPaper.Rule);
             var normalTitle = Label(totals, "Normal", 26, Ink, 30, 138, 290, 40);
-            var hardTitle = Label(totals, "Hard", 26, Rust, 361, 138, 287, 40);
+            var hardTitle = Label(totals, "Hard", 26, Accent, 361, 138, 287, 40);
             var challengeTitle = Label(totals, "Испытания", 26, Ink, 679, 138, 292, 40);
             normalTitle.fontStyle = hardTitle.fontStyle = challengeTitle.fontStyle = FontStyle.Bold;
-            normalTotals = Label(totals, "", 16, Ink, 31, 189, 291, 364, TextAnchor.UpperLeft);
-            hardTotals = Label(totals, "", 16, Ink, 361, 189, 287, 364, TextAnchor.UpperLeft);
-            challengeTotals = Label(totals, "", 16, Ink, 679, 189, 292, 364, TextAnchor.UpperLeft);
-            completion = Label(totals, "", 16, Rust, 207, 562, 762, 41, TextAnchor.MiddleRight);
-            back = MakeButton(panel, "Назад", close, 29, 562, 151, 41, out _);
+            normalTotals = Label(totals, "", 16, Ink, 31, 189, 291, 314, TextAnchor.UpperLeft);
+            hardTotals = Label(totals, "", 16, Ink, 361, 189, 287, 314, TextAnchor.UpperLeft);
+            challengeTotals = Label(totals, "", 16, Ink, 679, 189, 285, 314, TextAnchor.UpperLeft);
+            completion = Label(totals, "", 15, Muted, 36, 510, 928, 37);
+            recordDetails = MakeButton(totals, "Все показатели", ToggleRecords, 716, 562, 248, 41, out recordDetailsLabel);
+            back = MakeButton(panel, "Назад", close, 36, 562, 151, 41, out _);
             Panel.SetActive(false);
         }
 
@@ -234,29 +166,21 @@ namespace FamilyPortrait.UI
         {
             section = index;
             RunHistoryLedger ledger = ProfileProgress.RunHistory;
-            bool totals = index == TotalsSection;
-            list = totals ? Array.Empty<RunReport>() :
-                ledger.Records.Where(report => MatchesSection(report, index)).ToArray();
+            bool totals = index == 1;
+            list = totals ? Array.Empty<RunReport>() : ledger.Records.Where(report => MatchesMode(report, mode)).ToArray();
             page = chosen = detailPage = 0;
             describedId = error = null;
             pageSpread.SetActive(!totals);
             totalsSpread.SetActive(totals);
-            count.text = totals ? "Личный архив · CHILDHOOD I" : $"Записей на листах: {list.Length}";
             for (int i = 0; i < tabs.Length; i++)
             {
                 tabLabels[i].fontStyle = i == index ? FontStyle.Bold : FontStyle.Normal;
-                tabLabels[i].color = i == index ? Rust : Ink;
+                tabLabels[i].color = i == index ? Accent : Ink;
             }
             if (totals)
             {
                 Hide();
-                normalTotals.text = FormatTotals(ledger.Normal);
-                hardTotals.text = FormatTotals(ledger.Hard);
-                challengeTotals.text = FormatTotals(ledger.Challenges);
-                var progress = ProfileAlbumEntries.Completion();
-                completion.text = $"Коллекция {progress.Items}/{progress.TotalItems}    ·    " +
-                    $"Достижения {progress.Achievements}/{progress.TotalAchievements}    ·    " +
-                    $"Испытания {progress.Challenges}/{progress.TotalChallenges}";
+                DrawRecords();
                 Wire(0);
             }
             else
@@ -265,16 +189,41 @@ namespace FamilyPortrait.UI
                 EventSystem.current?.SetSelectedGameObject(tabs[section].gameObject);
         }
 
-        private static bool MatchesSection(RunReport report, int section)
+        private void CycleMode()
+        {
+            mode = (mode + 1) % Modes.Length;
+            ShowSection(0, focus: false);
+        }
+
+        private static bool MatchesMode(RunReport report, int mode)
         {
             bool challenge = !string.IsNullOrEmpty(report.challengeId);
-            return section switch
+            return mode switch
             {
-                NormalSection => !challenge && report.difficulty == RunDifficulty.Normal,
-                HardSection => !challenge && report.difficulty == RunDifficulty.Hard,
-                ChallengeSection => challenge,
+                1 => !challenge && report.difficulty == RunDifficulty.Normal,
+                2 => !challenge && report.difficulty == RunDifficulty.Hard,
+                3 => challenge,
                 _ => true
             };
+        }
+
+        private void ToggleRecords()
+        {
+            expandedRecords = !expandedRecords;
+            DrawRecords();
+        }
+
+        private void DrawRecords()
+        {
+            var ledger = ProfileProgress.RunHistory;
+            normalTotals.text = FormatTotals(ledger.Normal);
+            hardTotals.text = FormatTotals(ledger.Hard);
+            challengeTotals.text = FormatTotals(ledger.Challenges);
+            var progress = ProfileAlbumEntries.Completion();
+            completion.text = $"Коллекция {progress.Items}/{progress.TotalItems}   ·   " +
+                $"Достижения {progress.Achievements}/{progress.TotalAchievements}   ·   " +
+                $"Испытания {progress.Challenges}/{progress.TotalChallenges}";
+            recordDetailsLabel.text = expandedRecords ? "Кратко" : "Все показатели";
         }
 
         private void SelectSlot(int slot)
@@ -326,6 +275,7 @@ namespace FamilyPortrait.UI
         private void Draw()
         {
             int visible = Mathf.Min(Rows, list.Length - page * Rows);
+            filterLabel.text = Modes[mode] + "   ›";
             for (int i = 0; i < Rows; i++)
             {
                 rows[i].gameObject.SetActive(i < visible);
@@ -333,24 +283,30 @@ namespace FamilyPortrait.UI
                     continue;
                 RunReport report = list[page * Rows + i];
                 rowLabels[i].text = TypeOf(report);
+                markers[i].enabled = chosen == page * Rows + i;
+                rowLabels[i].color = markers[i].enabled ? Accent : Ink;
                 rowLabels[i].fontStyle = chosen == page * Rows + i ? FontStyle.Bold : FontStyle.Normal;
                 rowMeta[i].text = $"{When(report)}    ·    {Result(report.outcome)}    ·    {Duration(report.seconds)}";
-                rowMeta[i].color = report.outcome == RunOutcome.Victory ? Moss :
-                    report.outcome == RunOutcome.Defeat ? Rust : Muted;
+                rowMeta[i].color = report.outcome == RunOutcome.Victory ? Success :
+                    report.outcome == RunOutcome.Defeat ? Accent : Muted;
             }
             empty.gameObject.SetActive(visible == 0);
             previous.interactable = page > 0;
             next.interactable = page + 1 < PageCount;
-            pages.text = visible > 0 ? $"Лист {page + 1} / {PageCount}" : string.Empty;
+            previous.gameObject.SetActive(PageCount > 1);
+            next.gameObject.SetActive(PageCount > 1);
+            pages.text = PageCount > 1 ? $"Лист {page + 1} / {PageCount}" : string.Empty;
             DrawDetails(Current);
             Wire(visible);
         }
 
         private static int DetailPageCount(RunReport report) =>
-            2 + ((report.itemIds?.Length ?? 0) + ItemsPerPage - 1) / ItemsPerPage;
+            3 + ((report.itemIds?.Length ?? 0) + ItemsPerPage - 1) / ItemsPerPage;
 
         private void DrawDetails(RunReport report)
         {
+            details.gameObject.SetActive(report != null);
+            replay.gameObject.SetActive(report != null);
             details.interactable = report != null;
             if (report?.id != describedId)
             {
@@ -359,28 +315,35 @@ namespace FamilyPortrait.UI
             }
             else if (report == null) replay.interactable = false;
             heading.text = report == null ? "" : $"{Result(report.outcome)} · {TypeOf(report)}";
-            DrawPortrait(report, detailPage <= 1);
+            DrawPortrait(report, detailPage == 2);
             if (report == null)
             {
                 body.text = footnote.text = string.Empty;
-                detailsLabel.text = "Сборка";
+                detailsLabel.text = "Подробнее";
                 return;
             }
             if (detailPage == 0)
             {
-                string fate = report.outcome == RunOutcome.Defeat ?
-                    $"\nПоследний удар: {Enemy(report.lastAttackerId)}\nПричина: {DeathCause(report.deathReason)}" : "";
-                string boss = Enemy(report.bossId);
-                if (report.bossDefeated) boss += " (побеждён)";
-                body.text = $"{When(report)}    ·    {Duration(report.seconds)}\nСид: {report.seed}\n\n" +
-                    $"Комнаты: {report.visited} посещено / {report.cleared} зачищено\n" +
-                    $"Противники: {report.kills}     Босс: {boss}\n" +
-                    $"Урон: {report.damageDealt:0.#} нанесено / {report.damageTaken:0.#} получено\n" +
-                    $"Найдено секретов: {report.secretIds?.Length ?? 0}\n" +
-                    $"Модификаторы: {Modifiers(report.modifiers)}{fate}";
-                detailsLabel.text = "Сборка";
+                string fate = report.outcome == RunOutcome.Defeat
+                    ? $"\nПоследний удар: {Enemy(report.lastAttackerId)}" : "";
+                string boss = string.IsNullOrEmpty(report.bossId) ? "" :
+                    $"\n{Enemy(report.bossId)}{(report.bossDefeated ? " побеждён" : "")}";
+                body.text = $"{When(report)}   ·   {Duration(report.seconds)}\n" +
+                    $"{report.cleared} комнат зачищено   ·   {report.kills} противников\n" +
+                    $"Сид {report.seed}{boss}{fate}";
+                detailsLabel.text = "Подробнее";
             }
             else if (detailPage == 1)
+            {
+                string cause = report.outcome == RunOutcome.Defeat ?
+                    $"\nПричина поражения: {DeathCause(report.deathReason)}" : "";
+                body.text = $"Комнаты: {report.visited} посещено / {report.cleared} зачищено\n" +
+                    $"Урон: {report.damageDealt:0.#} нанесено / {report.damageTaken:0.#} получено\n" +
+                    $"Найдено секретов: {report.secretIds?.Length ?? 0}\n" +
+                    $"Модификаторы: {Modifiers(report.modifiers)}{cause}";
+                detailsLabel.text = "Чем играл";
+            }
+            else if (detailPage == 2)
             {
                 string active = !string.IsNullOrEmpty(report.activeItemId) ?
                     $"{Item(report.activeItemId)} · заряды: {report.activeCharges}" : "—";
@@ -388,25 +351,25 @@ namespace FamilyPortrait.UI
                     $"Найденные активные: {Names(report.collectedActiveIds, Item)}\n" +
                     $"Мутации: {Names(report.mutationIds, Item)}\n" +
                     $"Спутники: {Names(report.companionIds, Companion)}\n\n{Build(report.build)}";
-                detailsLabel.text = DetailPageCount(report) > 2 ? "Предметы" : "Итог";
+                detailsLabel.text = DetailPageCount(report) > 3 ? "Предметы" : "К итогу";
             }
             else
             {
-                int itemPage = detailPage - 2;
+                int itemPage = detailPage - 3;
                 var all = report.itemIds ?? Array.Empty<string>();
                 body.text = $"Пассивные предметы · {all.Length}\n\n" +
                     string.Join("\n", all.Skip(itemPage * ItemsPerPage).Take(ItemsPerPage).Select(id => "• " + Item(id)));
-                detailsLabel.text = detailPage + 1 < DetailPageCount(report) ? "Ещё предметы" : "Итог";
+                detailsLabel.text = detailPage + 1 < DetailPageCount(report) ? "Ещё предметы" : "К итогу";
             }
             footnote.text = error ?? (report.partialHistory ? "Запись начата после загрузки старого сохранения." :
-                replay.interactable ? "Повтор создаёт тот же старт. Это не запись действий." : "Повтор этого сида недоступен.");
+                replay.interactable ? "Повтор не влияет на рекорды." : "Повтор этого сида недоступен.");
         }
 
         private void DrawPortrait(RunReport report, bool show)
         {
             bool visible = report != null && show;
             portraitCard.gameObject.SetActive(visible);
-            Place(body.rectTransform, 450, 192, visible ? 278 : 518, 326);
+            Place(body.rectTransform, 450, 211, visible ? 269 : 514, 292);
             if (!visible || string.Equals(report.id, portraitId, StringComparison.Ordinal))
                 return;
             portraitId = report.id;
@@ -431,6 +394,13 @@ namespace FamilyPortrait.UI
 
         private string FormatTotals(RunHistorySummary totals)
         {
+            if (totals.Runs == 0)
+                return "Пока нет записей";
+            if (!expandedRecords)
+                return $"Побед: {totals.Wins} из {totals.Wins + totals.Defeats}\n" +
+                    $"Лучшая серия: {totals.LongestWinStreak}\n" +
+                    $"Быстрее всего: {Duration(totals.FastestVictorySeconds)}\n" +
+                    $"Рекорд урона: {totals.MostDamageDealt:0.#}";
             string bosses = string.Join(" · ", new[] { "big_mouth", "no_signal", "mr_cuddles" }
                 .Concat(totals.BossVictories.Select(record => record.Id)).Distinct(StringComparer.Ordinal)
                 .Select(id => $"{Enemy(id)} {totals.BossVictories.FirstOrDefault(boss => boss.Id == id).Count}"));
@@ -510,18 +480,27 @@ namespace FamilyPortrait.UI
 
         private void Wire(int visible)
         {
+            if (section == 1)
+            {
+                Link(tabs[0], right: tabs[1], down: back);
+                Link(tabs[1], left: tabs[0], down: recordDetails);
+                Link(back, up: tabs[0], right: recordDetails);
+                Link(recordDetails, up: tabs[1], left: back);
+                return;
+            }
             Selectable primary = details.interactable && visible > 0 ? details : back;
             Selectable pager = previous.interactable ? previous : next.interactable ? next : back;
             Selectable listItem = visible > 0 ? rows[chosen % Rows] : tabs[section];
             for (int i = 0; i < tabs.Length; i++)
-                Link(tabs[i], down: visible > 0 ? rows[0] : back,
+                Link(tabs[i], down: filter,
                     left: i > 0 ? tabs[i - 1] : null, right: i + 1 < tabs.Length ? tabs[i + 1] : null);
+            Link(filter, up: tabs[0], down: visible > 0 ? rows[0] : back, right: visible > 0 ? details : null);
             for (int i = 0; i < visible; i++)
-                Link(rows[i], up: i > 0 ? rows[i - 1] : tabs[section], down: i + 1 < visible ? rows[i + 1] : pager,
+                Link(rows[i], up: i > 0 ? rows[i - 1] : filter, down: i + 1 < visible ? rows[i + 1] : pager,
                     right: primary);
             Link(previous, up: listItem, down: back, right: next.interactable ? next : primary);
             Link(next, up: listItem, down: back, left: previous.interactable ? previous : listItem, right: primary);
-            Link(back, up: visible > 0 && pager != back ? pager : listItem, right: visible > 0 ? primary : null);
+            Link(back, up: visible > 0 && pager != back ? pager : visible > 0 ? listItem : filter, right: visible > 0 ? primary : null);
             Link(details, up: listItem, left: back, right: replay.interactable ? replay : null);
             Link(replay, up: listItem, left: details);
         }
@@ -532,23 +511,16 @@ namespace FamilyPortrait.UI
                 selectOnDown = down, selectOnLeft = left, selectOnRight = right };
 
         private Button MakeButton(Transform parent, string caption, Action clicked,
-            float x, float y, float width, float height, out Text text)
+            float x, float y, float width, float height, out Text text, bool primary = false)
         {
             RectTransform rect = Node(caption, parent);
             Place(rect, x, y, width, height);
             Image image = rect.gameObject.AddComponent<Image>();
-            image.color = new Color32(165, 128, 99, 255);
             var button = rect.gameObject.AddComponent<Button>();
-            var colors = button.colors;
-            colors.normalColor = new Color32(241, 220, 196, 228);
-            colors.highlightedColor = new Color32(255, 230, 193, 255);
-            colors.selectedColor = new Color32(255, 228, 181, 255);
-            colors.pressedColor = new Color32(195, 141, 103, 255);
-            colors.disabledColor = new Color32(162, 151, 136, 185);
-            button.colors = colors;
             button.targetGraphic = image;
             button.onClick.AddListener(() => clicked());
-            text = Label(rect, caption, 17, Ink, 7, 0, width - 14, height, TextAnchor.MiddleCenter);
+            text = Label(rect, caption, 17, Ink, 10, 0, width - 20, height, TextAnchor.MiddleCenter);
+            MenuPaper.Button(button, text, primary);
             return button;
         }
 
@@ -571,13 +543,14 @@ namespace FamilyPortrait.UI
             return label;
         }
 
-        private static void Tint(Transform parent, float x, float y, float width, float height, Color color)
+        private static Image Tint(Transform parent, float x, float y, float width, float height, Color color)
         {
             RectTransform rect = Node("Бумага / чернила", parent);
             Place(rect, x, y, width, height);
             Image image = rect.gameObject.AddComponent<Image>();
             image.color = color;
             image.raycastTarget = false;
+            return image;
         }
 
         private static RectTransform Node(string name, Transform parent)

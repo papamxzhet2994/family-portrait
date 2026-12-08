@@ -17,28 +17,25 @@ namespace FamilyPortrait.Tests
             BindingFlags.Static | BindingFlags.Instance;
 
         [UnityTest]
-        public IEnumerator EntryUsesAuthoredColumnAndDailySpreadHasGamepadNavigation()
+        public IEnumerator DailyIsInsideModesAndShowsOnlyTheBriefUntilDetailsOpen()
         {
             yield return SceneManager.LoadSceneAsync("MainMenu");
-            GameObject entry = null;
-            yield return WaitFor(() => (entry = GameObject.Find("Daily run menu button")) != null);
+            GameObject mode = null;
+            yield return WaitFor(() => (mode = GameObject.Find("Modes menu button")) != null);
             Type type = Type.GetType("FamilyPortrait.UI.MainMenuController, Assembly-CSharp", true);
             Component menu = UnityEngine.Object.FindFirstObjectByType(type) as Component;
-            var home = (GameObject)type.GetField("home", Members).GetValue(menu);
-            var first = (Selectable)type.GetField("firstHomeControl", Members).GetValue(menu);
-            Component animation = home.GetComponent(Type.GetType("FamilyPortrait.UI.MenuPanel, Assembly-CSharp", true));
-            var rest = animation.GetType().GetMethod("RestPosition", Members);
-            var firstBox = (RectTransform)first.transform;
-            var entryBox = (RectTransform)entry.transform;
+            Assert.That(GameObject.Find("Daily run menu button"), Is.Null);
+            Assert.That(GameObject.Find("Challenges menu button"), Is.Null);
+            Assert.That(GameObject.Find("Run history panel"), Is.Null);
 
-            var column = (Vector2)rest.Invoke(animation, new object[] { firstBox });
-            var dailyTarget = (Vector2)rest.Invoke(animation, new object[] { entryBox });
-            Assert.That(dailyTarget.x, Is.EqualTo(column.x).Within(.01f));
+            EventSystem.current.SetSelectedGameObject(mode);
+            mode.GetComponent<Button>().onClick.Invoke();
             var challenges = GameObject.Find("Challenges menu button").GetComponent<Button>();
-            var daily = entry.GetComponent<Button>();
+            var daily = GameObject.Find("Daily run menu button").GetComponent<Button>();
             Assert.That(challenges.navigation.selectOnDown, Is.EqualTo(daily));
-
-            EventSystem.current.SetSelectedGameObject(entry);
+            Assert.That(((RectTransform)challenges.transform).anchoredPosition.x,
+                Is.EqualTo(((RectTransform)daily.transform).anchoredPosition.x));
+            EventSystem.current.SetSelectedGameObject(daily.gameObject);
             daily.onClick.Invoke();
             GameObject panel = GameObject.Find("Daily run panel");
             Assert.That(panel, Is.Not.Null);
@@ -46,16 +43,23 @@ namespace FamilyPortrait.Tests
             var todayTab = EventSystem.current.currentSelectedGameObject.GetComponent<Button>();
             var archiveTab = todayTab.navigation.selectOnRight as Button;
             Assert.That(archiveTab?.name, Is.EqualTo("Архив"));
-            foreach (string snippet in new[] { "CHILDHOOD I", "Монеты:", "Личные рекорды" })
-                Assert.That(Array.Exists(panel.GetComponentsInChildren<Text>(), text => text.text?.Contains(snippet) == true),
-                    Is.True, $"Missing {snippet} on the daily brief.");
+            foreach (string snippet in new[] { "Активный предмет:", "Модификатор:", "Личный рекорд:" })
+                Assert.That(HasText(panel, snippet), Is.True, $"Missing {snippet} on the daily brief.");
+            Assert.That(HasText(panel, "CHILDHOOD I"), Is.False);
+            GameObject.Find("Подробнее").GetComponent<Button>().onClick.Invoke();
+            Assert.That(HasText(panel, "CHILDHOOD I"), Is.True);
+            Assert.That(HasText(panel, "монеты:"), Is.True);
             archiveTab.onClick.Invoke();
             Assert.That(panel.transform.Find("Календарь ежедневных забегов").gameObject.activeSelf, Is.True);
 
             type.GetMethod("Back", Members).Invoke(menu, Array.Empty<object>());
-            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(entry));
-            yield return WaitFor(() => Mathf.Abs(entryBox.anchoredPosition.x - column.x) <= .01f);
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(daily.gameObject));
+            type.GetMethod("Back", Members).Invoke(menu, Array.Empty<object>());
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(mode));
         }
+
+        private static bool HasText(GameObject panel, string snippet) =>
+            Array.Exists(panel.GetComponentsInChildren<Text>(), text => text.text?.Contains(snippet) == true);
 
         private static IEnumerator WaitFor(Func<bool> ready)
         {

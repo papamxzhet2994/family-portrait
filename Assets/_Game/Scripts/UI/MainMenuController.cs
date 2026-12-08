@@ -77,24 +77,19 @@ namespace FamilyPortrait.UI
                 reducedFlashes.SetIsOnWithoutNotify(enabled);
                 reducedFlashesText.text = enabled ? "ВКЛ" : "ВЫКЛ";
             }
-            archive = ProfileAlbumView.Create(transform, home, creditsPanel, ShowArchive, Back,
+            Font heading = home.transform.Find("Title line 1")?.GetComponent<Text>()?.font;
+            Sprite paper = MenuPaper.FindSheet(creditsPanel)?.sprite ?? MenuPaper.FindSheet(home)?.sprite;
+            archive = ProfileAlbumView.Create(transform, heading, paper, ShowHistory, Back,
                 navigationSound != null ? navigationSound.outputAudioMixerGroup : null);
-            challenges = ChallengeMenuView.Create(transform, home, creditsPanel, firstHomeControl as Button,
-                ShowChallenges, Back, LaunchChallenge);
-            if (challenges != null && transition != null && transition.transform.parent == transform)
-                challenges.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
-            history = RunHistoryView.Create(transform, home, creditsPanel, firstHomeControl as Button,
-                ShowHistory, Back, ReplayHistoryRun);
-            if (history != null && transition != null && transition.transform.parent == transform)
-                history.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
-            dailyMenu = DailyRunMenuView.Create(transform, home, creditsPanel, firstHomeControl as Button,
-                ShowDailyRun, Back, LaunchDailyRun);
-            if (dailyMenu != null && transition != null && transition.transform.parent == transform)
-                dailyMenu.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
-            difficultyMenu = new DifficultyMenuView(transform, creditsPanel,
-                firstHomeControl.GetComponentInChildren<Text>(true)?.font, StartWithDifficulty, Back);
-            if (transition != null && transition.transform.parent == transform)
-                difficultyMenu.Panel.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
+            challenges = ChallengeMenuView.Create(transform, heading, paper, Back, LaunchChallenge);
+            history = RunHistoryView.Create(transform, heading, paper, Back, ReplayHistoryRun);
+            dailyMenu = DailyRunMenuView.Create(transform, heading, paper, Back, LaunchDailyRun);
+            difficultyMenu = new DifficultyMenuView(transform, paper, heading, StartWithDifficulty, Back);
+            BuildModes(heading, paper);
+            foreach (GameObject page in new[] { archive?.Panel, challenges?.Panel, history?.Panel,
+                         dailyMenu?.Panel, difficultyMenu.Panel, modesPanel })
+                if (page != null && transition != null && transition.transform.parent == transform)
+                    page.transform.SetSiblingIndex(transition.transform.GetSiblingIndex());
             Button back = FindSettingsBack();
             Button opener = UiNavigation.CloneSettingsButton(back, master, music, effects, fullScreen, reducedFlashes);
             if (opener != null)
@@ -106,13 +101,11 @@ namespace FamilyPortrait.UI
                     controlPanel?.Open();
                 });
             }
+            StyleSettingsPages(heading, back, opener);
             MakeNavigationHint();
             UiNavigation.Prepare();
             Selectable startingSelection = PrepareContinueButton();
-            if (challenges != null || history != null || dailyMenu != null)
-                ChallengeMenuView.WireHome(home, firstHomeControl);
-            if (history != null || dailyMenu != null)
-                RunHistoryView.FitCover(home, firstHomeControl);
+            BuildCover();
             Show(home, startingSelection);
         }
 
@@ -202,7 +195,7 @@ namespace FamilyPortrait.UI
             if (challenges == null || starting)
                 return;
             challenges.Refresh();
-            Show(challenges.Panel, challenges.First, true);
+            OpenModePage(challenges.Panel, challenges.First, challengeEntry);
         }
 
         public void ShowHistory()
@@ -218,7 +211,7 @@ namespace FamilyPortrait.UI
             if (dailyMenu == null || starting)
                 return;
             dailyMenu.Refresh();
-            Show(dailyMenu.Panel, dailyMenu.First, true);
+            OpenModePage(dailyMenu.Panel, dailyMenu.First, dailyEntry);
         }
 
         private bool LaunchDailyRun(DailyRunRecipe recipe, DailyMenuAction action)
@@ -268,6 +261,21 @@ namespace FamilyPortrait.UI
                 return;
             if (challenges != null && currentPanel == challenges.Panel && challenges.CancelConfirmation())
                 return;
+            if (currentPanel != null && (currentPanel == challenges?.Panel || currentPanel == dailyMenu?.Panel))
+            {
+                Show(modesPanel, lastModeFocus != null ? lastModeFocus : firstMode, true);
+                return;
+            }
+            if (currentPanel != null && currentPanel == history?.Panel && archive != null)
+            {
+                Show(archive.Panel, archive.HistoryTarget, true);
+                return;
+            }
+            if (currentPanel == creditsPanel)
+            {
+                Show(settingsPanel, creditsEntry != null ? creditsEntry : firstSettingsControl, true);
+                return;
+            }
             if (currentPanel == settingsPanel)
                 settings.Save();
             if (currentPanel == difficultyMenu?.Panel)
@@ -312,6 +320,8 @@ namespace FamilyPortrait.UI
             home.SetActive(next == home);
             settingsPanel.SetActive(next == settingsPanel);
             creditsPanel.SetActive(next == creditsPanel);
+            if (modesPanel != null)
+                modesPanel.SetActive(next == modesPanel);
             if (archive != null)
                 archive.Panel.SetActive(next == archive.Panel);
             if (challenges != null)
@@ -328,7 +338,7 @@ namespace FamilyPortrait.UI
             }
             EventSystem.current?.SetSelectedGameObject(firstControl != null ? firstControl.gameObject : null);
             if (playSound)
-                navigationSound.Play();
+                navigationSound?.Play();
         }
 
         private void OnDestroy() => history?.Hide();

@@ -263,7 +263,7 @@ namespace FamilyPortrait.Tests
             yield return PadTap(GamepadButton.East);
             Assert.That(archive.activeSelf, Is.False);
             Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(archiveEntry));
-            yield return SelectWithPad(GamepadButton.DpadUp, selected =>
+            yield return SelectWithPad(GamepadButton.DpadDown, selected =>
             {
                 Button button = selected?.GetComponent<Button>();
                 return button != null && Enumerable.Range(0, button.onClick.GetPersistentEventCount())
