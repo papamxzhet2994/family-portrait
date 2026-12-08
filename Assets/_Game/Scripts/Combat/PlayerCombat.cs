@@ -38,6 +38,7 @@ namespace FamilyPortrait.Combat
         private bool echoOverloaded, echoRearVoice, echoDistorted, echoWavering;
         private Vector3 aim, stickAim;
         private InputDevice lastAimPad;
+        private PadAimMode lastAimMode;
         private bool hasAim, hadStickDirection, shotPending, waitingForFireRelease;
         private float bufferedUntil = -1f;
         private float canFireAt, releaseAt, aimPoseUntil;
@@ -457,26 +458,37 @@ namespace FamilyPortrait.Combat
             if (GameControls.UsingGamepad)
             {
                 Gamepad pad = GameControls.Pad;
-                if (lastAimPad != pad)
+                PadAimMode mode = GameControls.AimMode;
+                if (lastAimPad != pad || lastAimMode != mode)
                 {
                     stickAim = Vector3.zero;
                     hadStickDirection = false;
                     lastAimPad = pad;
+                    lastAimMode = mode;
                 }
+                Vector3 right = Vector3.ProjectOnPlane(aimCamera.transform.right, Vector3.up).normalized;
+                Vector3 forward = Vector3.Cross(right, Vector3.up);
                 Vector2 stick = GameControls.AimVector;
                 bool directAim = stick.sqrMagnitude > .0001f;
                 if (directAim)
                 {
-                    Vector3 right = Vector3.ProjectOnPlane(aimCamera.transform.right, Vector3.up).normalized;
-                    Vector3 target = (right * stick.x + Vector3.Cross(right, Vector3.up) * stick.y).normalized;
+                    Vector3 target = (right * stick.x + forward * stick.y).normalized;
                     // First aim from neutral snaps; sensitivity sets the turn rate during a continuous sweep.
                     float turnRate = 1440f * GameControls.AimSensitivity;
-                    stickAim = !hadStickDirection || stickAim.sqrMagnitude < .5f ? target :
+                    stickAim = mode != PadAimMode.Analog ||
+                        !hadStickDirection || stickAim.sqrMagnitude < .5f ? target :
                         Vector3.RotateTowards(stickAim, target, turnRate * Mathf.Deg2Rad * Time.deltaTime, 0f);
                 }
                 hadStickDirection = directAim;
                 aim = stickAim.sqrMagnitude > .5f ? stickAim : transform.forward;
-                hasAim = directAim || GameControls.AttackHeld;
+                if (stickAim.sqrMagnitude <= .5f && mode != PadAimMode.Analog)
+                {
+                    Vector2 facing = GameControls.SnapCardinal(new Vector2(
+                        Vector3.Dot(aim, right), Vector3.Dot(aim, forward)), Vector2.zero);
+                    aim = right * facing.x + forward * facing.y;
+                }
+                hasAim = directAim || GameControls.AttackHeld ||
+                    (mode != PadAimMode.Analog && (shotPending || Time.time <= bufferedUntil));
                 return;
             }
 

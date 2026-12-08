@@ -40,9 +40,9 @@ namespace FamilyPortrait.UI
         private readonly List<(ControlAction action, string label)> available = new();
         private readonly Slider[] tuning = new Slider[4];
         private readonly Text[] values = new Text[4];
-        private Button previous, next, reset, close, cancelCapture;
+        private Button previous, next, reset, close, cancelCapture, aimModeButton;
         private RectTransform card;
-        private Text status, pageLabel, resetCaption, captureTitle, captureMessage;
+        private Text status, pageLabel, resetCaption, captureTitle, captureMessage, aimModeCaption;
         private GameObject bindingsPage, tuningPage, captureCard;
         private CanvasGroup body;
         private Transform settingsPage;
@@ -378,8 +378,9 @@ namespace FamilyPortrait.UI
             available.Clear();
             if (tab < 2)
                 foreach (var action in Actions)
-                    if (GameControls.CanBind(action.action, (ControlSlot)tab))
+                    if (GameControls.CanRebindInCurrentMode(action.action, (ControlSlot)tab))
                         available.Add(action);
+            page = Mathf.Clamp(page, 0, Mathf.Max(0, (available.Count - 1) / Rows));
             bool showBindings = tab < 2;
             bindingsPage.SetActive(showBindings);
             tuningPage.SetActive(!showBindings);
@@ -389,9 +390,17 @@ namespace FamilyPortrait.UI
             next.interactable = showBindings && (page + 1) * Rows < available.Count;
             pageLabel.text = showBindings ? $"Страница {page + 1} / {Mathf.Max(1, (available.Count + Rows - 1) / Rows)}" : "";
             status.text = showBindings
-                ? tab == 1 ? "D-pad и стики: навигация · Нажми строку, чтобы назначить кнопку" :
+                ? tab == 1 ? GameControls.AimMode == PadAimMode.FaceButtons
+                    ? "Атака кнопками: назначения этого режима хранятся отдельно" :
+                        "Нажми строку, чтобы назначить кнопку геймпада" :
                     "Выбери действие, чтобы сменить клавишу или кнопку мыши"
-                : "Изменения применяются сразу и сохраняются автоматически";
+                : GameControls.AimMode switch
+                {
+                    PadAimMode.FourDirections => "Правый стик: ровно вверх, вниз, влево или вправо",
+                    PadAimMode.FaceButtons => "Y/△ ↑   A/× ↓   X/□ ←   B/○ →   ·   взаимодействие: " +
+                        GameControls.BindingLabel(ControlAction.Interact, ControlSlot.Gamepad),
+                    _ => "Правый стик: свободное направление крика"
+                };
             for (int i = 0; i < tabs.Length; i++)
                 tabs[i].GetComponentInChildren<Text>().color = i == tab ? Accent : Ink;
 
@@ -413,7 +422,18 @@ namespace FamilyPortrait.UI
             else
             {
                 SyncTuning();
-                bodyNodes.AddRange(tuning);
+                aimModeCaption.text = GameControls.AimMode switch
+                {
+                    PadAimMode.FourDirections => "Стик: 4 направления  ›",
+                    PadAimMode.FaceButtons => "Кнопки: 4 направления  ›",
+                    _ => "Свободный прицел  ›"
+                };
+                bodyNodes.Add(aimModeButton);
+                tuning[1].interactable = GameControls.AimMode != PadAimMode.FaceButtons;
+                tuning[2].interactable = GameControls.AimMode == PadAimMode.Analog;
+                foreach (var slider in tuning)
+                    if (slider.interactable)
+                        bodyNodes.Add(slider);
             }
 
             var foot = new List<Selectable>();
@@ -431,6 +451,13 @@ namespace FamilyPortrait.UI
             for (int i = 0; i < foot.Count; i++)
                 Link(foot[i], bodyNodes.Count > 0 ? bodyNodes[bodyNodes.Count - 1] : tabs[tab], null,
                     foot[(i + foot.Count - 1) % foot.Count], foot[(i + 1) % foot.Count]);
+        }
+
+        private void CycleAimMode()
+        {
+            ClearReset();
+            GameControls.SetPadAimMode((PadAimMode)(((int)GameControls.AimMode + 1) % 3));
+            Render();
         }
 
         private void ReadTuning()
@@ -468,7 +495,7 @@ namespace FamilyPortrait.UI
             Place(Label(screen, "Управление", 37, Ink, TextAnchor.MiddleLeft).rectTransform, 24, 10, 772, 50);
             var rules = Tint("Section rule", screen, Accent);
             Place(rules.rectTransform, 24, 67, 772, 2);
-            string[] headings = { "Клавиатура и мышь", "Геймпад", "Стики и вибрация" };
+            string[] headings = { "Клавиатура и мышь", "Геймпад", "Прицел и вибрация" };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
@@ -492,12 +519,15 @@ namespace FamilyPortrait.UI
             RectTransform adjustment = Rect("Stick and rumble settings", screen);
             Fill(adjustment);
             tuningPage = adjustment.gameObject;
+            Place(Label(adjustment, "Режим атаки", 21, Ink, TextAnchor.MiddleLeft).rectTransform, 24, 145, 370, 38);
+            aimModeButton = ButtonAt(adjustment, "", 399, 143, 397, 40, CycleAimMode);
+            aimModeCaption = aimModeButton.GetComponentInChildren<Text>();
             string[] names = { "Мёртвая зона движения", "Мёртвая зона прицела", "Чувствительность прицела", "Сила вибрации" };
             string[] detail = { "Убирает дрейф левого стика", "Убирает дрейф и случайные выстрелы",
                 "Скорость доводки направления на правом стике", "Урон, сильные атаки и события боя" };
             for (int i = 0; i < tuning.Length; i++)
             {
-                float y = 152 + i * 63;
+                float y = 194 + i * 54;
                 Place(Label(adjustment, names[i], 20, Ink, TextAnchor.MiddleLeft).rectTransform, 24, y, 370, 26);
                 Place(Label(adjustment, detail[i], 15, Faded, TextAnchor.MiddleLeft).rectTransform, 24, y + 26, 370, 23);
                 tuning[i] = MakeSlider(adjustment, names[i], 400, y + 2, i < 2 ? .05f : i == 2 ? .35f : 0f,

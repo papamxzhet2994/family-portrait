@@ -16,6 +16,8 @@ namespace FamilyPortrait.Controls
         private sealed class SavedControls
         {
             public string[] paths = new string[Count * Slots];
+            public string[] facePaths = new string[Count];
+            public int padAimMode;
             public float moveDeadzone = DefaultMoveDeadzone;
             public float aimDeadzone = DefaultAimDeadzone;
             public float aimSensitivity = DefaultAimSensitivity;
@@ -29,6 +31,33 @@ namespace FamilyPortrait.Controls
         public static float AimDeadzone => Preferences.aimDeadzone;
         public static float AimSensitivity => Preferences.aimSensitivity;
         public static float Vibration => Preferences.vibration;
+        public static PadAimMode AimMode => (PadAimMode)Preferences.padAimMode;
+
+        public static void SetPadAimMode(PadAimMode mode)
+        {
+            if ((uint)mode > (uint)PadAimMode.FaceButtons || mode == AimMode)
+                return;
+            Preferences.padAimMode = (int)mode;
+            ChangedBindings();
+            Save();
+        }
+
+        public static bool CanRebindInCurrentMode(ControlAction action, ControlSlot slot) =>
+            CanBind(action, slot) &&
+            (slot != ControlSlot.Gamepad || AimMode != PadAimMode.FaceButtons || action != ControlAction.AimStick);
+
+        private static bool UsesFaceProfile(ControlAction action, ControlSlot slot) =>
+            slot == ControlSlot.Gamepad && AimMode == PadAimMode.FaceButtons && IsFaceProfileAction(action);
+
+        private static bool IsFaceProfileAction(ControlAction action) =>
+            action is ControlAction.Attack or ControlAction.Interact or ControlAction.ActiveItem or
+                ControlAction.Pause or ControlAction.Map;
+
+        private static string FaceDefault(ControlAction action) => action == ControlAction.Interact
+            ? "<Gamepad>/rightShoulder" : DefaultPath(action, ControlSlot.Gamepad);
+
+        private static bool IsFaceButton(string path) => path is "<Gamepad>/buttonSouth" or "<Gamepad>/buttonEast" or
+            "<Gamepad>/buttonWest" or "<Gamepad>/buttonNorth";
 
         // Separate contexts allow Interact/B during a run and Back/B in a menu.
         internal static bool IsMenuAction(ControlAction action) => action is ControlAction.Confirm or ControlAction.Back;
@@ -48,7 +77,9 @@ namespace FamilyPortrait.Controls
         {
             if (!CanBind(action, slot))
                 return string.Empty;
-            return Preferences.paths[(int)action * Slots + (int)slot] ?? DefaultPath(action, slot);
+            return UsesFaceProfile(action, slot)
+                ? Preferences.facePaths[(int)action] ?? FaceDefault(action)
+                : Preferences.paths[(int)action * Slots + (int)slot] ?? DefaultPath(action, slot);
         }
 
         private static string DefaultPath(ControlAction action, ControlSlot slot)
@@ -101,8 +132,13 @@ namespace FamilyPortrait.Controls
         public static bool TryRebind(ControlAction action, ControlSlot slot, InputControl control, out string error)
         {
             error = "Эту кнопку нельзя назначить.";
-            if (!CanBind(action, slot) || control == null || !TryPath(action, slot, control, out var path))
+            if (!CanRebindInCurrentMode(action, slot) || control == null || !TryPath(action, slot, control, out var path))
                 return false;
+            if (UsesFaceProfile(action, slot) && IsFaceButton(path))
+            {
+                error = "Эти четыре кнопки заняты направлениями атаки.";
+                return false;
+            }
             if (UsedByAnother(action, slot, path))
             {
                 if (action is ControlAction.MoveStick or ControlAction.AimStick)
@@ -123,8 +159,13 @@ namespace FamilyPortrait.Controls
             return true;
         }
 
-        private static void StorePath(ControlAction action, ControlSlot slot, string path) =>
-            Preferences.paths[(int)action * Slots + (int)slot] = path == DefaultPath(action, slot) ? null : path;
+        private static void StorePath(ControlAction action, ControlSlot slot, string path)
+        {
+            if (UsesFaceProfile(action, slot))
+                Preferences.facePaths[(int)action] = path == FaceDefault(action) ? null : path;
+            else
+                Preferences.paths[(int)action * Slots + (int)slot] = path == DefaultPath(action, slot) ? null : path;
+        }
 
         private static bool TryPath(ControlAction action, ControlSlot slot, InputControl control, out string path)
         {
@@ -255,6 +296,7 @@ namespace FamilyPortrait.Controls
             BindingRevision++;
             resolved.Clear();
             samples.Clear();
+            ResetDirectionalAim();
         }
 
         private static SavedControls Load()
@@ -272,6 +314,9 @@ namespace FamilyPortrait.Controls
             d.aimDeadzone = ClampValue(old.aimDeadzone, .05f, .55f, DefaultAimDeadzone);
             d.aimSensitivity = ClampValue(old.aimSensitivity, .35f, 2.5f, DefaultAimSensitivity);
             d.vibration = ClampValue(old.vibration, 0f, 1f, DefaultVibration);
+            if ((uint)old.padAimMode <= (uint)PadAimMode.FaceButtons)
+                d.padAimMode = old.padAimMode;
+            RestoreFaceProfile(old, d);
             if (old.paths == null || old.paths.Length != Count * Slots)
                 return d;
             for (int slot = 0; slot < Slots; slot++)
@@ -292,6 +337,31 @@ namespace FamilyPortrait.Controls
                         d.paths[i * Slots + slot] = path;
                 }
             return d;
+        }
+
+        private static void RestoreFaceProfile(SavedControls old, SavedControls target)
+        {
+            if (old.facePaths == null || old.facePaths.Length != Count)
+                return;
+            var valid = new string[Count];
+            for (int i = 0; i < Count; i++)
+            {
+                var action = (ControlAction)i;
+                string path = old.facePaths[i];
+                if (IsFaceProfileAction(action) && ValidPath(action, ControlSlot.Gamepad, path) && !IsFaceButton(path))
+                    valid[i] = path;
+            }
+            // Validate as a complete profile so a legitimate exchange of assignments survives reload.
+            for (int i = 0; i < Count; i++)
+            {
+                if (valid[i] == null)
+                    continue;
+                for (int j = 0; j < Count; j++)
+                    if (j != i && IsFaceProfileAction((ControlAction)j) &&
+                        valid[i] == (valid[j] ?? FaceDefault((ControlAction)j)))
+                        return;
+            }
+            target.facePaths = valid;
         }
 
         private static bool ValidPath(ControlAction action, ControlSlot slot, string path)

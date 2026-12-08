@@ -55,6 +55,7 @@ namespace FamilyPortrait.Controls
             resolved.Clear();
             sampledFrame = -1;
             activePad = null;
+            ResetDirectionalAim();
             usingPad = disconnected = hasFired = attackPressed = attackHeld = aimEngaged = false;
             moveVector = aimVector = Vector2.zero;
             preferences = null;
@@ -109,6 +110,7 @@ namespace FamilyPortrait.Controls
         {
             disconnected |= usingPad;
             activePad = null;
+            ResetDirectionalAim();
             usingPad = false;
             aimEngaged = false;
             moveVector = aimVector = Vector2.zero;
@@ -136,6 +138,7 @@ namespace FamilyPortrait.Controls
             bool pointerMotion = mouse != null && (mouse.delta.ReadValue().sqrMagnitude >= 4f ||
                 mouse.scroll.ReadValue().sqrMagnitude > .01f);
 
+            bool faceMode = AimMode == PadAimMode.FaceButtons;
             Gamepad candidate = null;
             int candidateRank = 0;
             foreach (var pad in Gamepad.all)
@@ -146,7 +149,7 @@ namespace FamilyPortrait.Controls
                 var value = new PadSample
                 {
                     Move = ReadStick(pad, ControlAction.MoveStick),
-                    Aim = ReadStick(pad, ControlAction.AimStick),
+                    Aim = faceMode ? Vector2.zero : ReadStick(pad, ControlAction.AimStick),
                     LeftTrigger = pad.leftTrigger.ReadValue(),
                     RightTrigger = pad.rightTrigger.ReadValue()
                 };
@@ -172,6 +175,7 @@ namespace FamilyPortrait.Controls
                 {
                     StopRumble();
                     aimEngaged = false;
+                    ResetDirectionalAim();
                 }
                 activePad = candidate;
                 usingPad = true;
@@ -179,14 +183,25 @@ namespace FamilyPortrait.Controls
             else if (pointerMotion)
                 SwitchToDesktop();
 
+            bool faceTap = false;
             if (usingPad && activePad != null && samples.TryGetValue(activePad.deviceId, out var active))
             {
                 moveVector = Radial(active.Move, MoveDeadzone);
-                aimVector = Radial(active.Aim, AimDeadzone);
-                // Hysteresis prevents a controller hovering on the threshold issuing repeated taps.
-                float start = Mathf.Min(.66f, AimDeadzone + .075f);
-                float stop = Mathf.Min(start, AimDeadzone + .025f);
-                aimEngaged = active.Aim.sqrMagnitude >= (aimEngaged ? stop * stop : start * start);
+                if (faceMode)
+                {
+                    aimVector = FaceAim(activePad, out aimEngaged);
+                    faceTap = !aimEngaged && aimVector.sqrMagnitude > .5f;
+                }
+                else
+                {
+                    aimVector = Radial(active.Aim, AimDeadzone);
+                    if (AimMode == PadAimMode.FourDirections)
+                        aimVector = previousCardinal = SnapCardinal(aimVector, previousCardinal);
+                    // Hysteresis prevents a controller hovering on the threshold issuing repeated taps.
+                    float start = Mathf.Min(.66f, AimDeadzone + .075f);
+                    float stop = Mathf.Min(start, AimDeadzone + .025f);
+                    aimEngaged = active.Aim.sqrMagnitude >= (aimEngaged ? stop * stop : start * start);
+                }
             }
             else
             {
@@ -200,14 +215,17 @@ namespace FamilyPortrait.Controls
             }
             var fire = usingPad ? PadButton(ControlAction.Attack) : DesktopButton(ControlAction.Attack);
             attackHeld = aimEngaged || fire?.isPressed == true;
-            attackPressed = !hasFired && (attackHeld || fire?.wasPressedThisFrame == true);
+            attackPressed = !hasFired && (attackHeld || faceTap || fire?.wasPressedThisFrame == true);
             hasFired = attackHeld;
         }
 
         private static void SwitchToDesktop()
         {
             if (usingPad)
+            {
                 StopRumble();
+                ResetDirectionalAim();
+            }
             usingPad = false;
         }
 
@@ -277,7 +295,7 @@ namespace FamilyPortrait.Controls
 
         private static ButtonControl LegacyPadButton(ControlAction action)
         {
-            if (!IsDefault(action, ControlSlot.Gamepad))
+            if (AimMode == PadAimMode.FaceButtons || !IsDefault(action, ControlSlot.Gamepad))
                 return null;
             string path = action == ControlAction.Interact ? "<Gamepad>/buttonSouth" :
                 action == ControlAction.ActiveItem ? "<Gamepad>/buttonWest" : null;

@@ -110,6 +110,73 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator DirectionalModesKeepTriggersAndPreventFaceButtonsFromAlsoInteracting()
+        {
+            yield return OpenChildhood();
+            SetAimMode("FourDirections");
+            Pad(new GamepadState { rightStick = new Vector2(.85f, .52f) });
+            yield return null;
+            Assert.That((Vector2)Controls.GetProperty("AimVector", Members).GetValue(null), Is.EqualTo(Vector2.right));
+            Pad(new GamepadState { rightStick = new Vector2(.69f, .72f) });
+            yield return null;
+            Assert.That((Vector2)Controls.GetProperty("AimVector", Members).GetValue(null), Is.EqualTo(Vector2.right),
+                "A tiny change at the diagonal must not flip the cardinal direction.");
+            Pad(new GamepadState { rightStick = new Vector2(.40f, .88f) });
+            yield return null;
+            Assert.That((Vector2)Controls.GetProperty("AimVector", Members).GetValue(null), Is.EqualTo(Vector2.up));
+            Pad(default);
+            yield return new WaitForSecondsRealtime(.42f);
+
+            SetAimMode("FaceButtons");
+            Pad(new GamepadState { rightStick = Vector2.right });
+            yield return null;
+            Assert.That((bool)Controls.GetProperty("AttackHeld", Members).GetValue(null), Is.False);
+            Pad(new GamepadState(GamepadButton.East));
+            yield return null;
+            Assert.That((Vector2)Controls.GetProperty("AimVector", Members).GetValue(null), Is.EqualTo(Vector2.right));
+            Assert.That((bool)Controls.GetProperty("AttackHeld", Members).GetValue(null), Is.True);
+            Assert.That(InputActionValue("Held", "Interact"), Is.False);
+            Pad(new GamepadState(GamepadButton.West) { rightTrigger = 1f });
+            yield return null;
+            Assert.That((Vector2)Controls.GetProperty("AimVector", Members).GetValue(null), Is.EqualTo(Vector2.left));
+            Assert.That(InputActionValue("Held", "ActiveItem"), Is.False);
+            Assert.That(InputActionValue("Pressed", "Attack"), Is.False,
+                "RT and direction buttons share the same held attack.");
+            Pad(new GamepadState(GamepadButton.RightShoulder));
+            yield return null;
+            Assert.That(InputActionValue("Held", "Interact"), Is.True);
+            Assert.That((bool)Controls.GetProperty("AttackHeld", Members).GetValue(null), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator FaceButtonModeKeepsASeparateSavedProfileAndDoesNotStealMenuControls()
+        {
+            Assert.That(Rebind("Interact", "Gamepad", pad.buttonNorth, out _), Is.True);
+            SetAimMode("FaceButtons");
+            Assert.That(BindingPath("Interact"), Does.EndWith("rightShoulder"));
+            Assert.That(BindingPath("Back"), Does.EndWith("buttonEast"));
+            Assert.That(Rebind("ActiveItem", "Gamepad", pad.buttonWest, out _), Is.False);
+            Assert.That(Rebind("ActiveItem", "Gamepad", pad.rightShoulder, out _), Is.False);
+            Assert.That(Rebind("Interact", "Gamepad", pad.leftShoulder, out _), Is.True);
+            CallControls("ReloadPreferences");
+            Assert.That(Controls.GetProperty("AimMode", Members).GetValue(null).ToString(), Is.EqualTo("FaceButtons"));
+            Assert.That(BindingPath("Interact"), Does.EndWith("leftShoulder"));
+            SetAimMode("Analog");
+            Assert.That(BindingPath("Interact"), Does.EndWith("buttonNorth"));
+            yield return null;
+        }
+
+        private static void SetAimMode(string mode) => Controls.GetMethod("SetPadAimMode", Members)
+            .Invoke(null, new[] { Enum.Parse(TypeOf("Controls.PadAimMode"), mode) });
+
+        private static bool InputActionValue(string method, string action) =>
+            (bool)Controls.GetMethod(method, Members).Invoke(null, new[] { Enum.Parse(TypeOf("Controls.ControlAction"), action) });
+
+        private static string BindingPath(string action) =>
+            (string)Controls.GetMethod("BindingPath", Members).Invoke(null,
+                new[] { Enum.Parse(TypeOf("Controls.ControlAction"), action), Enum.Parse(TypeOf("Controls.ControlSlot"), "Gamepad") });
+
+        [UnityTest]
         public IEnumerator KeyboardTakesOverAndRemovingTheActivePadPausesWithoutStuckFire()
         {
             yield return OpenChildhood();
