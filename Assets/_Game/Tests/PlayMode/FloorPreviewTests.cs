@@ -48,6 +48,64 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ExplorationIsCloserWithoutChangingTheBedroomOrBossFrame()
+        {
+            yield return OpenPreview(41);
+            var camera = Camera.main;
+            var frame = Find("FamilyPortrait.Environment.RoomCameraFrame");
+            var type = frame.GetType();
+            const System.Reflection.BindingFlags state = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            var scale = type.GetField("explorationScale", state);
+            var targetZoom = type.GetField("destinationZoom", state);
+            float TargetZoom() => (float)targetZoom.GetValue(frame);
+            float newScale = (float)scale.GetValue(frame);
+            Assert.That(newScale, Is.EqualTo(.60f).Within(.0001f));
+
+            float OldTarget()
+            {
+                scale.SetValue(frame, .67f);
+                Call(frame, "Fit");
+                float old = TargetZoom();
+                scale.SetValue(frame, newScale);
+                Call(frame, "Fit");
+                return old;
+            }
+
+            Assert.That(TargetZoom(), Is.EqualTo(OldTarget()).Within(.001f));
+            Assert.That(Call(session, "PreviewEnterCombat"), Is.True);
+            float combatZoom = TargetZoom();
+            Assert.That(combatZoom / OldTarget(), Is.EqualTo(.60f / .67f).Within(.001f));
+            yield return ClearCombat();
+
+            var room = Prop<Component>(run, "CurrentRoom");
+            var bounds = Prop<Bounds>(room, "CameraBounds");
+            foreach (float aspect in new[] { 16f / 9f, 4f / 3f })
+            {
+                camera.aspect = aspect;
+                Call(frame, "Fit");
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    Vector3 spot = bounds.center + new Vector3(side * (bounds.extents.x - 1.1f), 0f,
+                        side * (bounds.extents.z - 1.1f));
+                    spot.y = player.transform.position.y;
+                    Place(spot);
+                    yield return new WaitForSeconds(.85f);
+                    Vector3 head = camera.WorldToViewportPoint(player.transform.position + 1.3f * Vector3.up);
+                    Assert.That(head.x, Is.InRange(.035f, .965f));
+                    Assert.That(head.y, Is.InRange(.035f, .965f));
+                    Assert.That(head.z, Is.GreaterThan(0f));
+                }
+            }
+
+            Assert.That(Call(session, "PreviewEnterBoss", false), Is.True);
+            Assert.That(TargetZoom(), Is.EqualTo(OldTarget()).Within(.001f), "Boss introduction frame");
+            var boss = Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");
+            yield return WaitFor(() => !Prop<bool>(boss, "IntroActive"));
+            Assert.That(TargetZoom(), Is.EqualTo(OldTarget()).Within(.001f), "Boss arena gameplay frame");
+        }
+
+        [UnityTest]
         public IEnumerator BossUnlocksFromThePlanAreUsedInThePreviewOnly()
         {
             var configuration = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
@@ -148,7 +206,7 @@ namespace FamilyPortrait.Tests
                 yield return Cross(hop.side, hop.room);
             foreach (var hop in Path(first, treasure))
                 yield return Cross(hop.side, hop.room);
-            Assert.That(Prop<Component>(session, "CurrentReward"), Is.SameAs(reward));
+            Assert.That(Prop<Component>(session, "CurrentReward"), Is.Not.SameAs(reward), "An already claimed microphone is no longer offered.");
             Assert.That(reward.gameObject.activeSelf, Is.False);
 
             var previous = session;

@@ -21,7 +21,7 @@ namespace FamilyPortrait.Environment
         [SerializeField, Min(.01f)] private float zoomTransitionTime = .55f;
         [SerializeField, Range(30f, 60f)] private float explorationPitch = 42f;
         [SerializeField, Range(-25f, 0f)] private float explorationYaw = -12f;
-        [SerializeField, Range(.55f, .95f)] private float explorationScale = .67f;
+        [SerializeField, Range(.55f, .95f)] private float explorationScale = .60f;
         [SerializeField, Range(.02f, .5f)] private float shakeSeconds = .19f;
         [SerializeField, Range(0f, .3f)] private float maxShake = .13f;
 
