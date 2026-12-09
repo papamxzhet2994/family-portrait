@@ -125,9 +125,9 @@ namespace FamilyPortrait.Progression
             new("no_signal", "Нет сигнала", "Треск и помехи отмечают разряды. Перед ударом кабелей видны две линии."),
             new("mr_cuddles", "Мистер Обнимашка", "Раскрывает руки перед рывком. По кругу на полу видно место приземления."),
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
-            new("puppet_master", "Кукловод", "Руки бьют по дуге, нити пересекают зал. Когда часть нитей рвётся, его движения меняются.", imageResource: "ChildhoodII/Bestiary/PuppetMaster"),
-            new("other_me", "Другой я", "Повторяет направление твоих криков с задержкой. У оригинала тёплый свет в чашке сломанных наушников.", imageResource: "ChildhoodII/Bestiary/OtherMe"),
-            new("uninvited", "Незваный", "Перед рывком наваливается всем телом. Между расходящимися волнами остаются просветы.", imageResource: "ChildhoodII/Bestiary/Uninvited"),
+            new("puppet_master", "Кукловод", "Руки бьют по дуге. Две струны режут зал по очереди: после первой смотри, где натянулась вторая.", imageResource: "ChildhoodII/Bestiary/PuppetMaster"),
+            new("other_me", "Другой я", "Возвращает крик с задержкой. Только у настоящего двойника видны дуга наушников и свисающий провод.", imageResource: "ChildhoodII/Bestiary/OtherMe"),
+            new("uninvited", "Незваный", "Перед рывком наваливается всем телом. Стрелки у ног показывают, в какую сторону раскроется разрыв в кольце волн.", imageResource: "ChildhoodII/Bestiary/Uninvited"),
             new("puppet", "Марионетка", "За деревянным щелчком следует длинный замах. Иногда отмечает сразу две полосы.", imageResource: "ChildhoodII/Bestiary/Puppet"),
             new("hollow", "Пустая оболочка", "Замирает перед выстрелом. Три линии выдают веер; от него укрывает мебель.", imageResource: "ChildhoodII/Bestiary/Hollow"),
             new("twins", "Близнецы", "Один бросается вперёд, второй стреляет издали. Когда нить рвётся, оставшийся меняет атаки.", imageResource: "ChildhoodII/Bestiary/Twins"),

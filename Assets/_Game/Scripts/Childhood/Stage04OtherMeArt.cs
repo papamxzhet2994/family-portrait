@@ -20,7 +20,7 @@ namespace FamilyPortrait.Childhood
             LeftCollar, LeftShoulder, LeftElbow, LeftHand, LeftThumb, LeftClaw,
             RightCollar, RightShoulder, RightElbow, RightHand, RightThumb, RightClaw,
             LeftHip, LeftKnee, LeftAnkle, LeftToe, RightHip, RightKnee, RightAnkle, RightToe,
-            Cable, CrownSplinter, LeftSplinter, RightSplinter, BackSplinter, Count
+            Cable, CrownSplinter, LeftSplinter, RightSplinter, BackSplinter, Headband, RibFan, SplitSeam, Count
         }
 
         private const float Tau = Mathf.PI * 2f;
@@ -75,6 +75,9 @@ namespace FamilyPortrait.Childhood
             Put(Joint.LeftSplinter, Joint.Head, new(-.44f, .13f, .08f));
             Put(Joint.RightSplinter, Joint.Chest, new(.45f, .28f, .12f));
             Put(Joint.BackSplinter, Joint.Chest, new(-.21f, .60f, -.25f));
+            Put(Joint.Headband, Joint.Head, Vector3.zero);
+            Put(Joint.RibFan, Joint.Chest, new(-.22f, .11f, -.14f));
+            Put(Joint.SplitSeam, Joint.Pelvis, new(.066f, .23f, -.028f));
             return bones;
 
             void Put(Joint joint, Joint? parent, Vector3 socket)
@@ -194,6 +197,7 @@ namespace FamilyPortrait.Childhood
             Shard(Joint.LeftSplinter, .26f, Ink.Scar);
             Shard(Joint.RightSplinter, .43f, Ink.Glass);
             Shard(Joint.BackSplinter, .38f, Ink.Canvas);
+            OpenAnatomy();
             return skin.Complete();
 
             void Brow(Joint joint, bool left)
@@ -212,17 +216,47 @@ namespace FamilyPortrait.Childhood
                     new(width * .92f, height * .67f), new(width * .22f, height * .81f));
             }
 
+            void OpenAnatomy()
+            {
+                // Three scabbed slats project past only one shoulder. The empty space between
+                // them is the tell even from the gameplay camera; avoid a solid shoulder pad.
+                for (int i = 0; i < 3; i++)
+                {
+                    float y = .095f * i, z = -.087f * i;
+                    Vector3 root = new(.055f, y, z + .147f);
+                    Vector3 bend = new(-.251f - .046f * i, y + .083f, z + .075f);
+                    Vector3 ridge = new(-.482f - .074f * i, y + .195f, z - .063f - .026f * i);
+                    Vector3 tip = new(-.442f - .078f * i, y + .277f + .034f * i, z - .19f - .012f * i);
+                    skin.Path(Joint.RibFan, new[] { root, bend, ridge, tip }, .050f - .004f * i, .015f,
+                        i == 1 ? Ink.Glass : Ink.Teeth, 5);
+                    skin.Wedge(Joint.RibFan, Ink.Scar, bend + Vector3.down * .035f, ridge,
+                        ridge + new Vector3(.02f, .014f, .068f), Vector3.Lerp(bend, tip, .69f) + Vector3.down * .062f);
+                }
+                // A thin torn seam connects the offset halves of the torso, leaving a broad
+                // dark gap on either side instead of moving a solid trunk upward with the coat.
+                skin.Path(Joint.SplitSeam, new[] { new Vector3(-.081f, -.045f, .016f),
+                    new Vector3(-.013f, .082f, -.033f), new Vector3(.123f, .165f, -.035f),
+                    new Vector3(.172f, .275f, -.102f) }, .050f, .028f, Ink.Soot, 5);
+                skin.Path(Joint.SplitSeam, new[] { new Vector3(-.058f, -.029f, .050f),
+                    new Vector3(.009f, .082f, .018f), new Vector3(.138f, .139f, -.014f),
+                    new Vector3(.186f, .256f, -.067f) }, .015f, .010f, Ink.Red, 5);
+            }
+
             void Headphones()
             {
                 // Three plates and solder bridges leave a real gap over the cracked right cup.
                 var band = new[] { new Vector3(-.338f, .252f, -.024f), new(-.357f, .412f, -.064f),
                     new(-.273f, .563f, -.075f), new(-.125f, .674f, -.077f), new(.027f, .689f, -.057f),
                     new(.164f, .645f, -.040f), new(.222f, .573f, -.018f) };
-                skin.Path(Joint.Head, band, .046f, .034f, Ink.Red, 7);
+                skin.Path(Joint.Headband, band, .056f, .045f, Ink.Red, 7);
+                var rubbedRidge = new Vector3[band.Length - 2];
+                for (int i = 0; i < rubbedRidge.Length; i++)
+                    rubbedRidge[i] = band[i + 1] + new Vector3(.004f, .018f, .045f);
+                skin.Path(Joint.Headband, rubbedRidge, .016f, .013f, Ink.Scar, 5);
                 var lining = new Vector3[band.Length - 1];
                 for (int i = 0; i < lining.Length; i++)
                     lining[i] = band[i] + new Vector3(.003f, -.032f, .025f);
-                skin.Path(Joint.Head, lining, .024f, .019f, Ink.Foam, 6);
+                skin.Path(Joint.Headband, lining, .027f, .022f, Ink.Foam, 6);
                 skin.Path(Joint.RightPad, new[] { new Vector3(.025f, .016f, -.032f), new(.119f, .108f, -.029f),
                     new(.116f, .215f, -.031f), new(.053f, .27f, -.060f) }, .036f, .018f, Ink.Red, 6);
                 skin.Rod(Joint.RightPad, new(.119f, .215f, -.03f), new(.045f, .288f, -.018f), .008f, .006f, Ink.Amber, 5);
@@ -336,9 +370,10 @@ namespace FamilyPortrait.Childhood
                 float ageOut = Mathf.Clamp01(death);
                 float ending = Mathf.SmoothStep(0f, 1f, ageOut), buckle = ending * ending;
                 float final = phase < 2 ? 0f : 1f;
+                float fractured = final * (echo ? .56f : 1f) * (1f - .24f * ending);
                 float instability = phase == 0 ? 0f : phase == 1 ? .42f : 1f;
                 float glitch = Mathf.Sin(time * 15.9f + Mathf.Sin(time * 7.3f) * .81f) * instability;
-                float cadence = time * Mathf.Lerp(7.7f, 12.2f, final);
+                float cadence = time * Mathf.Lerp(7.7f, 12.2f, final) - (echo ? .73f : 0f);
                 float step = Mathf.Sin(cadence) * movement;
                 float late = Mathf.Sin(cadence + .64f + final * .5f) * movement;
                 float rest = Mathf.Sin(time * 2.45f);
@@ -353,7 +388,8 @@ namespace FamilyPortrait.Childhood
                 float pulse = attack == 1 ? jerk : 0f;
                 float mirror = attack == 2 ? gather : 0f;
                 float tear = attack == 4 ? Mathf.Max(gather, jerk) : 0f;
-                float jaw = (attack is 0 or 1 or 4 ? jerk : 0f) * (attack == 1 ? 1f : .73f);
+                float returnRecoil = attack == 4 && !echo ? RiseAndFall(t, .84f, .89f, .985f) : 0f;
+                float jaw = (attack is 0 or 1 or 4 ? jerk : 0f) * (attack == 1 ? 1f : .73f) + .43f * returnRecoil;
 
                 for (int i = 0; i < bones.Length; i++)
                 {
@@ -367,6 +403,8 @@ namespace FamilyPortrait.Childhood
                     -.042f * pulse + .17f * buckle));
                 Rot(Joint.Pelvis, 5f + 6f * step + 13f * final + 39f * buckle,
                     -9f * late - 33f * shift + 8f * glitch + 34f * buckle, -6f * step + 11f * final - 31f * buckle);
+                Shift(Joint.Chest, new((.232f + .026f * glitch) * fractured,
+                    (.245f - .044f * pulse) * fractured, -.139f * fractured));
                 Rot(Joint.Chest, 7f + 3f * rest + 23f * final - 20f * pulse - 15f * pain + 29f * buckle,
                     8f * late + 24f * shift - 13f * mirror + 11f * glitch + 16f * buckle + 13f * listening,
                     -5f + 7f * step - 13f * final + 19f * tear - 20f * pain);
@@ -374,12 +412,14 @@ namespace FamilyPortrait.Childhood
                     1f + .14f * mirror + .09f * pulse);
                 Rot(Joint.Throat, -8f - 19f * mimic + 16f * pulse + 10f * final, 12f * mirror - 8f * glitch,
                     11f + 26f * final + 22f * pain + 51f * buckle);
-                Rot(Joint.Head, 6f + 8f * mimic - 16f * pulse - 18f * final - 9f * glitch - 19f * pain,
+                Rot(Joint.Head, 6f + 8f * mimic - 16f * pulse - 18f * final - 9f * glitch - 19f * pain -
+                    17f * returnRecoil,
                     -13f * mirror + 16f * shift + 10f * step + 14f * glitch + 37f * listening - 45f * twitch, -8f - 11f * mimic - 29f * final +
                     22f * tear + 8f * pain - 31f * buckle + 24f * listening);
-                Shift(Joint.Head, new(.018f * mirror + .079f * final, .014f * rest + .068f * final, -.045f * mimic));
-                Scale(Joint.Head, 1f + .09f * final + .11f * mirror, 1f + .21f * final + .048f * jerk,
-                    1f - .16f * final + .09f * pulse);
+                Shift(Joint.Head, new(.018f * mirror + .135f * fractured, .014f * rest - .034f * final,
+                    -.045f * mimic + .13f * fractured));
+                Scale(Joint.Head, 1f - .06f * final + .11f * mirror, 1f + .14f * final + .048f * jerk,
+                    1f - .21f * final + .09f * pulse);
                 Rot(Joint.Jaw, -4f - 14f * final - 47f * jaw - 7f * pain - 24f * ending, 8f * tear,
                     -5f - 13f * final - 14f * jaw);
                 Shift(Joint.Jaw, new(.007f * rest - .052f * final, -.021f * jaw - .022f * final, .022f * pulse));
@@ -388,6 +428,22 @@ namespace FamilyPortrait.Childhood
                 Rot(Joint.LeftBrow, 0f, 0f, 6f + 11f * mimic + 13f * pain);
                 Rot(Joint.RightBrow, 0f, 0f, -8f - 13f * mirror + 6f * glitch - 15f * jerk);
                 Rot(Joint.Cable, 10f * late - 29f * jerk + 18f * pulse, 12f * step, -3f - 13f * glitch + 11f * mirror);
+                Shift(Joint.Headband, new(-.075f * fractured, .081f * fractured, -.024f * fractured));
+                Rot(Joint.Headband, 11f * fractured * glitch, 8f * fractured, -18f * fractured);
+                if (echo)
+                {
+                    // Copies still look human, but never have the raised arch or its cable.
+                    // This is a geometric clue, even through greyscale / reduced effects.
+                    Scale(Joint.Headband, .0001f, .0001f, .0001f);
+                    Scale(Joint.Cable, .0001f, .0001f, .0001f);
+                    Scale(Joint.RightPad, .66f, .73f, .80f);
+                }
+                float exposed = Mathf.Max(.0001f, fractured);
+                Scale(Joint.RibFan, exposed, exposed, exposed);
+                Scale(Joint.SplitSeam, exposed, exposed, exposed);
+                Rot(Joint.RibFan, 15f * glitch * fractured + 11f * returnRecoil, -20f * tear + 14f * returnRecoil,
+                    -19f * fractured + 26f * tear - 16f * returnRecoil);
+                Rot(Joint.SplitSeam, -6f * glitch * fractured, -9f * shift, -5f * rest * fractured);
                 Arm(true);
                 Arm(false);
                 Leg(true);
@@ -496,7 +552,7 @@ namespace FamilyPortrait.Childhood
 
             internal Mesh Complete()
             {
-                var mesh = new Mesh { name = "Other Me · tailored atlas and 34-bone skin", hideFlags = HideFlags.DontSave };
+                var mesh = new Mesh { name = "Other Me · tailored atlas and 37-bone skin", hideFlags = HideFlags.DontSave };
                 if (vertices.Count > ushort.MaxValue)
                     mesh.indexFormat = IndexFormat.UInt32;
                 mesh.SetVertices(vertices);

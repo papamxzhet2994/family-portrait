@@ -40,12 +40,13 @@ namespace FamilyPortrait.Childhood
 
             private sealed class CordLine
             {
-                internal Transform Tie;
+                internal Transform Tie, Peg;
                 internal LineRenderer Renderer;
                 internal Vector3 Hook;
             }
 
-            private readonly Transform carriage, hips, ribs, skull, jaw, bar, plate, pennant;
+            internal const float YokeHinge = .19f;
+            private readonly Transform carriage, hips, ribs, skull, jaw, bar, leftYoke, rightYoke, plate, pennant;
             private readonly ClawArm[] arms = new ClawArm[2];
             private readonly Stilt[] legs = new Stilt[2];
             private readonly CordLine[] lines = new CordLine[8];
@@ -64,10 +65,12 @@ namespace FamilyPortrait.Childhood
                 pennant = Joint(ribs, "Pinned scrap collar", P(-.36f, .31f, .216f));
                 bar = Joint(carriage, "Broken marionette yoke", P(0, 3.14f, -.095f));
 
+                leftYoke = Joint(bar, "Left ratchet wing", P(-YokeHinge, 0f, 0f));
+                rightYoke = Joint(bar, "Right broken wing", P(YokeHinge, 0f, 0f));
                 SculptHips(hips);
                 SculptRibs(ribs, pennant);
                 SculptSkull(skull, jaw, plate);
-                SculptBar(bar);
+                SculptBar(bar, leftYoke, rightYoke);
                 for (int i = 0; i < 2; i++)
                 {
                     float sign = i == 0 ? -1f : 1f;
@@ -101,7 +104,10 @@ namespace FamilyPortrait.Childhood
                 line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 if (SharedSkin != null)
                     line.sharedMaterial = SharedSkin;
-                lines[index] = new CordLine { Tie = tie, Renderer = line, Hook = hook };
+                float wing = Mathf.Abs(hook.x) > YokeHinge ? Mathf.Sign(hook.x) : 0f;
+                lines[index] = new CordLine { Tie = tie, Renderer = line,
+                    Peg = wing < 0f ? leftYoke : wing > 0f ? rightYoke : bar,
+                    Hook = hook - Vector3.right * (wing * YokeHinge) };
             }
 
             internal override void Pose(float time, int phase, int attack, float action, float stride, float hurt, float death)
@@ -118,6 +124,9 @@ namespace FamilyPortrait.Childhood
                     fraysAt = time;
                 else if (phase < 2)
                     fraysAt = -1f;
+                float sinceSnap = fraysAt < 0f ? 0f : Mathf.Max(0f, time - fraysAt);
+                float loose = fraysAt < 0f ? 0f : Smooth(sinceSnap / .49f);
+                float springBack = Mathf.Sin(35f * sinceSnap) * loose * Mathf.Exp(-4.2f * sinceSnap);
                 float panic = Mathf.Lerp(.25f, 1f, fractured);
                 float breath = Mathf.Sin(time * 2.8f);
                 float gait = Mathf.Clamp01(stride);
@@ -129,11 +138,18 @@ namespace FamilyPortrait.Childhood
                 carriage.localPosition = P(0f, (.021f * breath + gait * .029f * Mathf.Abs(Mathf.Sin(time * 8.3f))) * alive,
                     0f);
                 carriage.localRotation = Quaternion.identity;
-                hips.localPosition = P(.031f * Mathf.Sin(time * 2.7f) * alive, 1.24f - .53f * death - .31f * dropped, -.06f);
-                hips.localRotation = Quaternion.Euler(4f * breath * alive, 5f * shake,
-                    (.2f * breath + 9f * shake) * alive - 17f * death);
-                float turn = 6f * breath + 13f * shake, lean = 6f * recoil, cant = 4f * breath + 7f * shake;
+                hips.localPosition = P((.031f * Mathf.Sin(time * 2.7f) - .084f * loose) * alive,
+                    1.24f - .53f * death - .31f * dropped - .098f * loose * alive, -.06f);
+                hips.localRotation = Quaternion.Euler((4f * breath + 5f * loose) * alive, 5f * shake,
+                    (.2f * breath + 9f * shake - 10f * loose) * alive - 17f * death);
+                float turn = 6f * breath + 13f * shake, lean = 6f * recoil + 10f * loose, cant = 4f * breath + 7f * shake;
                 float left = 0f, right = 0f, billow = 0f, steer = 0f;
+                float brace = action <= .65f ? 0f : Smooth(Mathf.InverseLerp(.65f, .74f, action)) *
+                    (1f - Smooth(Mathf.InverseLerp(.78f, .99f, action)));
+                float stroke = Smooth(Mathf.InverseLerp(.54f, .78f, action)) *
+                    (1f - Smooth(Mathf.InverseLerp(.82f, 1f, action)));
+                float secondBeat = Smooth(Mathf.InverseLerp(.80f, .89f, action)) *
+                    (1f - Smooth(Mathf.InverseLerp(.91f, 1f, action)));
                 switch (attack)
                 {
                     case -2:
@@ -146,20 +162,24 @@ namespace FamilyPortrait.Childhood
                         billow = riseSnap;
                         break;
                     case 0:
-                        // Wind-up pulls the shoulder behind the ribs; contact swings the long right limb through.
-                        turn -= 34f * anticipation - 62f * lash;
-                        lean += 12f * lash;
-                        right = -31f * anticipation + 99f * lash;
-                        left = 26f * anticipation + 34f * lash;
-                        steer = 24f * lash;
-                        billow = .60f * anticipation;
+                        // The broad left hand braces; the unequal claw stays readable on the outside
+                        // of the wind-up, then leads the whole shoulder across the marked arc.
+                        turn -= 37f * anticipation - 76f * stroke;
+                        lean += 8f * anticipation + 14f * stroke;
+                        right = -35f * anticipation + 118f * stroke;
+                        left = 30f * anticipation + 17f * lash;
+                        steer = 43f * stroke;
+                        billow = .65f * anticipation * (1f - .55f * brace);
                         break;
                     case 1:
-                        lean -= 22f * anticipation - 16f * lash;
-                        right = 59f * anticipation;
-                        left = 56f * anticipation;
-                        cant += 7f * lash;
-                        billow = .95f * anticipation;
+                        // Hands move apart as the cables tighten, then both elbow joints buckle
+                        // inward on release. The yoke, not the claw, leads this attack.
+                        lean -= 28f * anticipation - 21f * brace;
+                        right = 72f * anticipation - 32f * brace + 18f * secondBeat;
+                        left = 63f * anticipation - 26f * brace + 56f * secondBeat;
+                        cant += 11f * brace - 18f * secondBeat;
+                        steer = -17f * anticipation + 29f * brace - 16f * secondBeat;
+                        billow = Mathf.Clamp01(anticipation * .94f + lash * .13f + secondBeat * .41f);
                         break;
                     case 2:
                         turn += 12f * anticipation;
@@ -176,12 +196,14 @@ namespace FamilyPortrait.Childhood
                         billow = .52f * anticipation;
                         break;
                     case 4:
-                        turn += (27f * Mathf.Sin(time * 11.6f)) * anticipation - 43f * lash;
-                        lean += 15f * lash - 18f * anticipation;
-                        left = 70f * anticipation + 12f * lash;
-                        right = 77f * lash + 32f * anticipation;
-                        steer = 22f * lash;
-                        billow = .84f * anticipation;
+                        // A broken hand lunges independently: the still-tethered side is dragged
+                        // backwards before both rebound in opposite directions.
+                        turn += 31f * anticipation - 67f * stroke + 10f * shake + 36f * secondBeat;
+                        lean += 19f * brace - 21f * anticipation - 12f * secondBeat;
+                        left = 79f * anticipation - 21f * stroke + 62f * secondBeat;
+                        right = 122f * stroke + 17f * anticipation - 29f * secondBeat;
+                        steer = 33f * stroke - 18f * anticipation - 20f * secondBeat;
+                        billow = Mathf.Clamp01(.90f * anticipation + .32f * secondBeat);
                         break;
                 }
 
@@ -195,20 +217,25 @@ namespace FamilyPortrait.Childhood
                 bar.localPosition = P(.057f * breath * alive + .18f * death, 3.14f + .12f * billow * alive - 2.32f * death - .92f * dropped, -.095f - .38f * death);
                 bar.localRotation = Quaternion.Euler((-9f * billow + 3f * breath) * alive + 11f * death,
                     (8f * shake - .29f * turn) * alive + 40f * death, (12f * shake + 4f * breath) * alive - 68f * death + 36f * dropped - 9f * riseSnap);
-                float loose = fraysAt < 0f ? 0f : Smooth((time - fraysAt) / .56f);
-                plate.localPosition = plateRest + P(.17f * loose + .17f * death, -.083f * loose - .11f * death,
-                    .04f * loose + .13f * death);
-                plate.localRotation = Quaternion.Euler((14f * loose + 3.2f * shake) * alive + 41f * death,
-                    8f * loose, -33f * loose + 27f * death);
+                bar.localPosition -= Up * (.18f * loose * alive);
+                leftYoke.localRotation = Quaternion.Euler(-14f * loose - 10f * springBack, 12f * loose,
+                    18f * loose + 9f * billow + 31f * springBack);
+                rightYoke.localRotation = Quaternion.Euler(23f * loose + 20f * springBack, -20f * loose,
+                    -41f * loose - 8f * billow - 48f * springBack);
+                plate.localPosition = plateRest + P(.24f * loose + .17f * death, -.16f * loose - .11f * death,
+                    -.012f * loose + .13f * death);
+                plate.localRotation = Quaternion.Euler((25f * loose + 3.2f * shake) * alive + 41f * death,
+                    -23f * loose + 21f * springBack, -64f * loose + 27f * death);
 
                 for (int i = 0; i < arms.Length; i++)
                 {
                     float sign = i == 0 ? -1f : 1f;
-                    float lift = i == 0 ? left : right;
+                    float lift = i == 0 ? left + 10f * loose : right - 12f * loose + 18f * springBack;
                     float lagged = Mathf.Sin(time * 7.8f + i * 2.1f) * gait;
                     arms[i].Shoulder.localRotation = Quaternion.Euler(
                         (-lift + lagged * 13f + recoil * 8f) * alive - (i == 0 ? 59f : 44f) * death,
-                        sign * (-9f - steer + shake * 11f) * alive, sign * ((12f + lift * .31f + 5f * shake) * alive - 13f * death));
+                        sign * (-9f - steer + shake * 11f) * alive,
+                        sign * ((12f + lift * .31f + 5f * shake + (i == 0 ? 9f : 20f) * loose) * alive - 13f * death));
                     arms[i].Elbow.localRotation = Quaternion.Euler(
                         (-28f + lift * .32f - lash * 17f - 11f * lagged) * alive + (i == 0 ? 25f : 12f) * death,
                         sign * (17f * shake + lift * .16f) * alive, sign * (7f + 9f * anticipation) * alive);
@@ -238,7 +265,7 @@ namespace FamilyPortrait.Childhood
                     if (!item.Renderer.enabled)
                         continue;
                     bool cut = i == 2 || i == 5 || i == 7;
-                    Vector3 a = carriage.InverseTransformPoint(bar.TransformPoint(item.Hook));
+                    Vector3 a = carriage.InverseTransformPoint(item.Peg.TransformPoint(item.Hook));
                     Vector3 far = carriage.InverseTransformPoint(item.Tie.position);
                     float broken = cut ? Mathf.Max(loose, death) : death * .61f;
                     float slack = Mathf.Lerp(.111f, .021f, taut) + .23f * dropped;
@@ -248,6 +275,8 @@ namespace FamilyPortrait.Childhood
                     Vector3 near = P(a.x + droop.x * 1.44f, a.y - remainder, a.z + .14f * Mathf.Sin(time * 4.7f + i));
                     Vector3 b = Vector3.Lerp(far, near, broken);
                     Color hue = Color.Lerp(Cord, HotCord, Mathf.Clamp01(taut * glow * .79f));
+                    item.Renderer.widthMultiplier = (i == 1 || i == 2 ? .020f : .0125f) *
+                        (1f + .38f * taut * (1f - broken));
                     item.Renderer.startColor = Tone(hue, dim);
                     item.Renderer.endColor = Tone(hue, dim * (broken > .5f ? .63f : .87f));
                     for (int j = 0; j < 8; j++)
@@ -365,6 +394,17 @@ namespace FamilyPortrait.Childhood
             Vector3 a = P(-.124f,.385f,.279f), b = P(-.107f,.292f,.282f), c = P(-.143f,.244f,.285f);
             f.Rod(a,b,.011f,.014f,Soot,5); f.Rod(b,c,.014f,.008f,Soot,5);
             f.Rod(P(.129f,.373f,.284f),P(.096f,.263f,.284f),.011f,.009f,Walnut,5);
+            f.Rod(P(-.363f,.17f,.024f),P(-.389f,.268f,.073f),.030f,.021f,Tin,7);
+            f.Plate(new[] { V(.096f,-.023f),V(.174f,-.002f),V(.247f,-.064f),V(.204f,-.162f),
+                V(.118f,-.137f) },.273f,.046f,DullRed);
+            for (int clamp = 0; clamp < 3; clamp++)
+            {
+                float x=.137f+clamp*.035f, y=-.043f-clamp*.013f;
+                f.Rod(P(x,y,.294f),P(x+.054f,y-.037f,.298f),.012f,.016f,StaleGold,6);
+                f.Rod(P(x+.054f,y-.037f,.298f),P(x+.058f,y-.069f,.289f),.014f,.011f,Tin,6);
+            }
+            f.Rod(P(-.291f,.217f,.289f),P(-.229f,.237f,.296f),.020f,.017f,Walnut,6);
+            f.Rod(P(-.229f,.237f,.296f),P(-.126f,.214f,.305f),.017f,.012f,Bridle,6);
             f.Rod(P(-.224f,-.081f,.322f),P(-.287f,-.058f,.298f),.009f,.013f,Tin,5);
             for (int h = 0; h < 4; h++)
             {
@@ -397,28 +437,46 @@ namespace FamilyPortrait.Childhood
             cheek.Attach(plate,"Cracked stand-off cheekplate");
         }
 
-        private static void SculptBar(Transform bar)
+        private static void SculptBar(Transform bar, Transform leftYoke, Transform rightYoke)
         {
             var f = new Stage04BossSculpt();
-            f.Box(P(0,.001f,0),P(2.31f,.113f,.219f),Walnut);
             f.Box(P(.029f,.002f,-.118f),P(.156f,.101f,.760f),Bridle);
             f.Box(P(.055f,.077f,-.092f),P(.242f,.08f,.353f),Soot);
             f.Box(P(.051f,.115f,-.095f),P(.172f,.048f,.228f),Bronze);
-            for (int s=-1;s<=1;s+=2)
-            {
-                f.Rod(P(s*1.065f,.015f,-.070f),P(s*1.213f,.087f,-.135f),.077f,.021f,EdgeWood,5);
-                f.Rod(P(s*1.032f,-.024f,.067f),P(s*1.236f,-.003f,.032f),.062f,.005f,StaleGold,5);
-                for (int i=0;i<4;i++)
-                {
-                    float x=s*(.158f+i*.277f), z=(i%2==0?.045f:-.066f);
-                    f.Rod(P(x,.069f,z),P(x,.128f+(i%2)*.038f,z),.022f,.016f,Bronze,6);
-                    f.Torus(P(x,-.045f,z),Front,.037f,.009f,Tin,8,4);
-                }
-                f.Rod(P(s*.219f,.059f,.082f),P(s*.98f,.062f,.095f),.013f,.007f,EdgeWood,5);
-            }
+            f.Box(P(0,.001f,.014f),P(.391f,.122f,.218f),Walnut);
             f.Rod(P(.028f,.07f,.164f),P(.021f,.078f,.311f),.048f,.03f,StaleGold,7);
             f.Torus(P(.045f,.111f,-.310f),Front,.065f,.012f,Tin,10,4);
-            f.Attach(bar,"Split threaded yoke and tie screws");
+            f.Torus(P(0,.086f,.021f),Up,.113f,.018f,Tin,12,4);
+            f.Attach(bar,"Yoke fulcrum and iron crank");
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float form = side;
+                Vector3 At(float x, float y, float z) => P(form*(x-Body.YokeHinge), y, z);
+                var wing = new Stage04BossSculpt();
+                wing.Box(At(.67f,.001f,0f),P(.955f,.117f,.224f),side<0 ? Walnut : Bridle);
+                wing.Rod(At(1.015f,.012f,-.057f),At(1.248f,.054f,-.13f),.079f,.007f,EdgeWood,6);
+                wing.Rod(At(.998f,-.029f,.069f),At(side<0?1.286f:1.168f,-.002f,.053f),.064f,.004f,StaleGold,5);
+                wing.Rod(At(.21f,.026f,.124f),At(.44f,.039f,.125f),.031f,.019f,Tin,6);
+                for (int i=0;i<4;i++)
+                {
+                    float x=.25f+i*.259f, z=(i%2==0?.045f:-.066f);
+                    wing.Rod(At(x,.069f,z),At(x,.128f+(i%2)*.038f,z),.022f,.016f,Bronze,6);
+                    wing.Torus(At(x,-.045f,z),Front,.037f,.009f,Tin,8,4);
+                }
+                if (side < 0)
+                {
+                    wing.Rod(At(.45f,.073f,.091f),At(.94f,.071f,.086f),.016f,.007f,EdgeWood,6);
+                    wing.Torus(At(.69f,.104f,.008f),Up,.082f,.011f,StaleGold,9,4);
+                }
+                else
+                {
+                    Vector3 a=At(.52f,.065f,.111f), b=At(.63f,.021f,.118f), c=At(.725f,-.054f,.111f);
+                    wing.Rod(a,b,.015f,.012f,Tin,5); wing.Rod(b,c,.015f,.022f,Soot,5);
+                    wing.Rod(At(.87f,.034f,-.07f),At(.964f,-.099f,-.095f),.044f,.017f,Walnut,6);
+                }
+                wing.Attach(side<0?leftYoke:rightYoke,side<0?"Brass winding wing":"Splintered thread wing");
+            }
         }
 
         private static Body.ClawArm MakeArm(Transform ribs, float side)
@@ -455,18 +513,32 @@ namespace FamilyPortrait.Childhood
             fore.Attach(arm.Elbow,"Hinged forearm, stays and wrist cuffs");
 
             var hand = new Stage04BossSculpt();
-            hand.Orb(P(0,-.107f,.016f),P(.148f,.145f,.105f),s<0?Walnut:StaleGold,9,5,.41f);
+            hand.Orb(P(0,-.107f,.016f),P(s<0?.125f:.183f,.145f,.105f),s<0?Walnut:StaleGold,9,5,.41f);
             hand.Rod(P(-s*.019f,-.06f,-.055f),P(-s*.017f,-.08f,.114f),.031f,.043f,Tin,7);
-            for(int i=0;i<4;i++)
+            for (int i = 0; i < (s < 0f ? 4 : 3); i++)
             {
-                float x=-.111f+i*.073f, reach=.36f+(i==1 || i==2?.081f:.018f);
-                Vector3 a=P(x,-.166f,.047f), b=P(x+s*.042f,-reach+.105f,.062f+(i%2)*.041f);
-                Vector3 c=P(x+s*.049f,-reach,.159f+(i%2)*.034f), tip=P(x+s*.031f,-reach+.054f,.254f);
-                hand.Rod(a,b,.040f,.028f,i%2==0?Bone:EdgeWood,6);
-                hand.Rod(b,c,.028f,.020f,Tin,5);
-                hand.Rod(c,tip,.023f,.003f,Ivory,6);
+                float x = s < 0f ? -.097f + i*.062f : -.139f + i*.119f;
+                float reach = s < 0f ? .31f + i*.019f : .47f + (i == 1 ? .091f : .041f);
+                float spread = (i-1f) * (s < 0f ? .018f : .053f);
+                Vector3 a = P(x,-.166f,.047f), b = P(x+spread,-reach+.13f,.069f+(i%2)*.041f);
+                Vector3 c = P(x+spread+s*.018f,-reach,.150f+(i%2)*.034f);
+                Vector3 tip = P(x+spread-s*.025f,-reach+.05f,s < 0f ? .212f : .340f);
+                hand.Rod(a,b,s<0f?.030f:.051f,.029f,i%2==0?Bone:EdgeWood,6);
+                hand.Rod(b,c,.032f,.018f,Tin,6);
+                hand.Rod(c,tip,s<0f?.020f:.033f,.003f,Ivory,6);
                 hand.Rod(P(x,-.18f,.08f),P(x,-.208f,.10f),.012f,.012f,Bronze,5);
+                if (s > 0f)
+                    hand.Face(b,b + Front*.053f,c + Front*.042f,c,Vector3.right,StaleGold);
             }
+            if (s < 0f)
+            {
+                // Dark cloth wraps the thinner hand twice, leaving the hooked claw as the
+                // only bright metal silhouette across the sweeping attack.
+                hand.Rod(P(-.136f,-.11f,.098f),P(.096f,-.156f,.119f),.026f,.021f,DullRed,7);
+                hand.Rod(P(-.074f,-.052f,.092f),P(.105f,-.100f,.119f),.025f,.019f,Red,7);
+            }
+            else
+                hand.Torus(P(.005f,-.119f,.116f),Front,.116f,.016f,EdgeWood,10,4);
             hand.Rod(P(-s*.085f,-.159f,.072f),P(-s*.231f,-.265f,.126f),.049f,.029f,Walnut,7);
             hand.Rod(P(-s*.231f,-.265f,.126f),P(-s*.202f,-.327f,.211f),.031f,.002f,Tin,6);
             hand.Torus(P(-s*.007f,.004f,-.039f),Front,.048f,.011f,StaleGold,8,4);

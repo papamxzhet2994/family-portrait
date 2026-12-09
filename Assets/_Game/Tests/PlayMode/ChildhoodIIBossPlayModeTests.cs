@@ -203,16 +203,66 @@ namespace FamilyPortrait.Tests
             Assert.That(Read<float>(fixture.Player, "Current"), Is.EqualTo(hp - 1f), "One hit when the moving body reaches Adam.");
         }
 
+        [Test]
+        public void ShockwaveRingHasOneAimedWaveAndALargeMirroredSafeArc()
+        {
+            var wave = Game("Childhood.Stage04BossEncounter").GetMethod("WaveHeading", Members);
+            float[] left = Enumerable.Range(0, 7).Select(i => (float)wave.Invoke(null, new object[] { i, -1 })).ToArray();
+            float[] right = Enumerable.Range(0, 7).Select(i => (float)wave.Invoke(null, new object[] { i, 1 })).ToArray();
+            Assert.That(left, Is.EqualTo(right.Select(angle => -angle)));
+            foreach (var sample in new[] { left, right })
+            {
+                Assert.That(sample.Distinct().Count(), Is.EqualTo(7));
+                Assert.That(sample.Count(angle => Mathf.Abs(angle) < .001f), Is.EqualTo(1));
+                var sorted = sample.OrderBy(x => x).ToArray();
+                var gaps = sorted.Skip(1).Select((x, i) => x - sorted[i]).Append(360f - sorted[6] + sorted[0]);
+                Assert.That(gaps.Count(x => x >= 90f), Is.EqualTo(1));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SecondThreadUsesTheOriginalTellAndHasItsOwnWindowToDodge()
+        {
+            Fixture f = Create(0);
+            Component boss = f.Encounter;
+            f.Player.transform.position = f.Center + Vector3.forward * 3f;
+            Start(f, SeedForFirstStrike(0, 1));
+            yield return Until(() => (bool)Call(boss, "FinishIntro"), "intro");
+            yield return Until(() => Read<int>(boss, "CurrentAttack") >= 0, "thread tell");
+            Assert.That(Read<int>(boss, "CurrentAttack"), Is.EqualTo(1));
+            var type = boss.GetType();
+            var lanes = (Array)type.GetField("lanes", Members).GetValue(boss);
+            var held = lanes.GetValue(1);
+            var lt = held.GetType();
+            Assert.That(lt.GetField("Follow", Members).GetValue(held), Is.True);
+            Vector3 a = (Vector3)lt.GetField("From", Members).GetValue(held);
+            Vector3 b = (Vector3)lt.GetField("To", Members).GetValue(held);
+            // Dodge the first, then move into the old lane before the independently telegraphed return.
+            f.Player.transform.position = f.Center - Vector3.forward * 4f;
+            float hp = Read<float>(f.Player, "Current");
+            Time.timeScale = 1f;
+            yield return Until(() => (bool)type.GetField("impact", Members).GetValue(boss), "first cut");
+            Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(hp));
+            Assert.That((bool)type.GetField("followReleased", Members).GetValue(boss), Is.False);
+            float left = (float)type.GetField("followAt", Members).GetValue(boss) -
+                (float)type.GetField("clock", Members).GetValue(boss);
+            Assert.That(left, Is.GreaterThan(.37f));
+            f.Player.transform.position = Vector3.Lerp(a, b, .63f) + Vector3.up * .03f;
+            yield return Until(() => (bool)type.GetField("followReleased", Members).GetValue(boss), "return cut");
+            Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(hp - 1f));
+            Assert.That(lt.GetField("To", Members).GetValue(lanes.GetValue(1)), Is.EqualTo(b), "No re-aim between beats.");
+        }
+
         private static int SeedForFirstPuppetStrike() => SeedForFirstStrike(0);
 
-        private static int SeedForFirstStrike(int variant)
+        private static int SeedForFirstStrike(int variant, int wheelIndex = 0)
         {
             for (int i = 0; i < 128; i++)
             {
                 uint entropy = unchecked((uint)i ^ (0xDA9554BFu + (uint)variant * 0x9E3779B9u));
                 entropy ^= entropy >> 16;
                 entropy = unchecked(entropy * 0x7FEB352Du);
-                if (entropy % 20u % 4u == 0u)
+                if (entropy % 20u % 4u == (uint)wheelIndex)
                     return i;
             }
             throw new InvalidOperationException("No seed starts with the first pattern.");

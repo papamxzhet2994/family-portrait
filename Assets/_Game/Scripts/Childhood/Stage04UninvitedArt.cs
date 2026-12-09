@@ -33,6 +33,11 @@ namespace FamilyPortrait.Childhood
             Transform leftFoot = Joint(stage, "Forward knee", V(-.49f, .94f, .27f));
             Transform rightFoot = Joint(stage, "Crossed knee", V(.44f, .98f, -.25f));
             Transform leadJaw = Joint(judge, "Asymmetric jaw", V(.02f, -.24f, .18f));
+            Transform reachingFingers = Joint(reachFore, "Invitation fingers", V(-.23f, -.32f, .39f));
+            Transform foldingFingers = Joint(foldFore, "Grasping fingers", V(-.15f, .55f, .43f));
+            Transform leftLapel = Joint(trunk, "Opening wool lapel", V(-.47f, .49f, .63f));
+            Transform rightLapel = Joint(trunk, "Opening velvet lapel", V(.58f, .37f, .62f));
+            Transform witness = Joint(trunk, "The face in the lining", V(.11f, .13f, .65f));
 
             var body = new Stage04BossSculpt();
             // The dark wool volume is not the whole torso: shoulders and an exposed smaller
@@ -70,7 +75,20 @@ namespace FamilyPortrait.Childhood
                     .014f, .014f, i % 3 == 0 ? Pale : Brass, 5);
             }
 
+            // The humped shoulder is held together with seam ribs rather than round armor.
+            for (int i = 0; i < 5; i++)
+            {
+                float y = .32f + .115f * i;
+                float inward = .046f * i;
+                body.Rod(V(-.75f + inward, y, -.34f), V(-.44f + inward, y + .087f, -.60f),
+                    .037f, .049f, i == 4 ? Brass : Cuff, 6);
+                body.Rod(V(-.44f + inward, y + .087f, -.60f), V(.08f + inward, y - .069f, -.48f),
+                    .049f, .023f, i == 4 ? Brass : Wool, 6);
+            }
             body.Attach(trunk, "Stitched clothes, crossed rib folds");
+            Lapel(leftLapel, 1, Wool);
+            Lapel(rightLapel, -1, Velvet);
+            SculptFace(witness, .82f, Nacre, false, false);
 
             SculptFace(judge, 1.13f, Nacre, true, false);
             SculptFace(borrowed, .86f, Clay, false, true);
@@ -91,7 +109,7 @@ namespace FamilyPortrait.Childhood
             var reachHand = new Stage04BossSculpt();
             reachHand.Rod(V(.02f, 0f, -.12f), V(-.22f, -.24f, .30f), .144f, .099f, Clay, 8);
             reachHand.Torus(V(-.218f, -.237f, .262f), V(-.26f, -.36f, .67f), .112f, .036f, Brass, 10);
-            Hand(reachHand, V(-.23f, -.32f, .39f), 1.24f, -1, Nacre);
+            Hand(reachHand, V(-.23f, -.32f, .39f), 1.35f, -1, Nacre, reachingFingers);
             reachHand.Attach(reachFore, "Invitation palm");
 
             var curled = new Stage04BossSculpt();
@@ -101,7 +119,7 @@ namespace FamilyPortrait.Childhood
             var foldedHand = new Stage04BossSculpt();
             foldedHand.Rod(V(.02f, 0f, .02f), V(-.11f, .45f, .39f), .124f, .082f, Nacre, 8);
             foldedHand.Torus(V(-.09f, .34f, .30f), V(.08f, .77f, .55f), .104f, .027f, Ink, 10);
-            Hand(foldedHand, V(-.15f, .55f, .43f), .93f, 1, Clay);
+            Hand(foldedHand, V(-.15f, .55f, .43f), 1.12f, 1, Clay, foldingFingers);
             foldedHand.Attach(foldFore, "Hand over the throat");
 
             var back = new Stage04BossSculpt();
@@ -129,7 +147,27 @@ namespace FamilyPortrait.Childhood
             Leg(leftFoot, true);
             Leg(rightFoot, false);
             return new Rig(stage, trunk, judge, borrowed, foldedFace, leadJaw, reach, reachFore, fold, foldFore,
-                rear, shed, leftFoot, rightFoot);
+                rear, shed, leftFoot, rightFoot, reachingFingers, foldingFingers, leftLapel, rightLapel, witness);
+        }
+
+        private static void Lapel(Transform joint, int side, Color cloth)
+        {
+            // Long angular flaps split apart at the seams. Light outer piping keeps the fold
+            // legible above the two bodies, including on the dark parts of the room.
+            var flap = new Stage04BossSculpt();
+            var outline = new[] { new Vector2(0f, .10f), new Vector2(side * .31f, -.03f),
+                new Vector2(side * .48f, -.34f), new Vector2(side * .18f, -.76f),
+                new Vector2(side * .05f, -.55f), new Vector2(-side * .085f, -.25f) };
+            flap.Plate(outline, .037f, .052f, cloth);
+            flap.Rod(V(0f, .089f, .056f), V(side * .307f, -.037f, .064f), .028f, .024f, Cuff, 7);
+            flap.Rod(V(side * .307f, -.037f, .064f), V(side * .47f, -.34f, .064f), .025f, .019f, Cuff, 7);
+            flap.Rod(V(side * .47f, -.34f, .064f), V(side * .177f, -.736f, .067f), .019f, .015f, Nacre, 7);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p = V(side * (.32f - .046f * i), -.48f - .059f * i, .070f);
+                flap.Rod(p, p + V(-side * .07f, .012f, 0f), .014f, .010f, i == 0 ? Brass : Nacre, 5);
+            }
+            flap.Attach(joint, "Split coat with a stitched edge");
         }
 
         private static void SculptFace(Transform at, float scale, Color skin, bool round, bool shut)
@@ -139,6 +177,13 @@ namespace FamilyPortrait.Childhood
             face.Orb(S(-.035f, .025f, -.058f), S(.29f, .355f, .243f), Ink, 12, 6, .18f);
             face.Orb(S(-.016f, .018f, .038f), S(.281f, .334f, .218f), skin, 12, 6, round ? .097f : .19f);
             face.Orb(S(-.066f, .192f, -.099f), S(.275f, .203f, .218f), round ? Bruise : Velvet, 9, 4, .19f);
+            face.Rod(S(-.233f, .174f, -.035f), S(-.124f, .303f, .093f), .050f * scale, .026f * scale, round ? Wool : Velvet, 6);
+            face.Rod(S(-.123f, .302f, .094f), S(.103f, .259f, .175f), .027f * scale, .018f * scale, Ink, 6);
+            if (round)
+            {
+                face.Rod(S(-.244f, -.072f, .102f), S(-.139f, -.238f, .141f), .023f * scale, .018f * scale, Brass, 6);
+                face.Rod(S(-.139f, -.238f, .141f), S(.012f, -.283f, .169f), .018f * scale, .016f * scale, Nacre, 6);
+            }
             face.Orb(S(-.167f, -.083f, .153f), S(.118f, .138f, .100f), skin, 8, 4, .18f);
             face.Orb(S(.167f, -.071f, .149f), S(.106f, .114f, .098f), skin, 8, 4, .14f);
             face.Orb(S(.025f, .020f, .256f), S(.068f, .095f, .075f), skin, 8, 4, .17f);
@@ -169,23 +214,30 @@ namespace FamilyPortrait.Childhood
             face.Attach(at, "Brow, eyes and faceted mask");
         }
 
-        private static void Hand(Stage04BossSculpt shape, Vector3 start, float size, int side, Color skin)
+        private static void Hand(Stage04BossSculpt shape, Vector3 start, float size, int side, Color skin,
+            Transform fingerJoint = null)
         {
             Vector3 P(float x, float y, float z) => start + V(x * side, y, z) * size;
             shape.Orb(P(0, .001f, .07f), V(.132f, .104f, .17f) * size, skin, 9, 4, .15f);
             shape.Rod(P(.092f, .013f, .065f), P(.196f, .061f, .141f),
                 .045f * size, .027f * size, skin, 6);
+            var fingers = fingerJoint == null ? shape : new Stage04BossSculpt();
+            if (fingerJoint != null)
+                fingerJoint.localPosition = P(0f, .03f, .13f);
+            Vector3 firstJoint = fingerJoint == null ? Vector3.zero : fingerJoint.localPosition;
             for (int i = 0; i < 4; i++)
             {
                 float u = -.101f + .061f * i;
                 float length = .256f + (i == 1 || i == 2 ? .066f : 0f);
-                Vector3 first = P(u, .018f + .007f * i, .173f);
-                Vector3 bend = P(u * 1.48f, .089f + .027f * i, length);
-                Vector3 last = P(u * 1.55f, .049f + .021f * i, length + .095f);
-                shape.Rod(first, bend, .032f * size, .028f * size, skin, 6);
-                shape.Rod(bend, last, .028f * size, .020f * size, skin, 6);
-                shape.Orb(last, V(.024f, .020f, .037f) * size, Pale, 7, 3, .11f);
+                Vector3 first = P(u, .018f + .007f * i, .173f) - firstJoint;
+                Vector3 bend = P(u * 1.58f, .089f + .027f * i, length) - firstJoint;
+                Vector3 last = P(u * 1.65f, .049f + .021f * i, length + .112f) - firstJoint;
+                fingers.Rod(first, bend, .034f * size, .027f * size, skin, 6);
+                fingers.Rod(bend, last, .028f * size, .021f * size, skin, 6);
+                fingers.Orb(last, V(.026f, .020f, .039f) * size, Pale, 7, 3, .11f);
             }
+            if (fingerJoint != null)
+                fingers.Attach(fingerJoint, "Articulated knuckle fan");
             shape.Rod(P(-.071f, .095f, .064f), P(.073f, .104f, .107f),
                 .014f * size, .010f * size, Clay, 5);
         }
@@ -210,18 +262,22 @@ namespace FamilyPortrait.Childhood
         private sealed class Rig : Stage04BossRig
         {
             private readonly Transform stage, trunk, judge, borrowed, hidden, jaw, reach, fore, fold, wrist, rear,
-                shed, legLeft, legRight;
-            private readonly Vector3 shedRest, trunkRest, leftRest, rightRest;
+                shed, legLeft, legRight, reachDigits, foldDigits, leftLapel, rightLapel, witness;
+            private readonly Vector3 shedRest, trunkRest, leftRest, rightRest, foreRest, wristRest;
             private int observedPhase;
             private float phaseChangedAt = -2f;
 
             internal Rig(Transform stage, Transform trunk, Transform judge, Transform borrowed, Transform hidden,
                 Transform jaw, Transform reach, Transform fore, Transform fold, Transform wrist, Transform rear,
-                Transform shed, Transform legLeft, Transform legRight)
+                Transform shed, Transform legLeft, Transform legRight, Transform reachDigits, Transform foldDigits,
+                Transform leftLapel, Transform rightLapel, Transform witness)
             {
                 this.stage = stage; this.trunk = trunk; this.judge = judge; this.borrowed = borrowed; this.hidden = hidden;
                 this.jaw = jaw; this.reach = reach; this.fore = fore; this.fold = fold; this.wrist = wrist;
                 this.rear = rear; this.shed = shed; this.legLeft = legLeft; this.legRight = legRight;
+                this.reachDigits = reachDigits; this.foldDigits = foldDigits; this.leftLapel = leftLapel;
+                this.rightLapel = rightLapel; this.witness = witness;
+                foreRest = fore.localPosition; wristRest = wrist.localPosition;
                 shedRest = shed.localPosition; trunkRest = trunk.localPosition;
                 leftRest = legLeft.localPosition; rightRest = legRight.localPosition;
                 Pose(0f, 0, -1, 0f, 0f, 0f, 0f);
@@ -235,17 +291,21 @@ namespace FamilyPortrait.Childhood
                     phaseChangedAt = time;
                 }
 
-                float peelPhase = phase == 2 ? Eased(time - phaseChangedAt, 0f, .40f) : 0f;
+                float twistPhase = phase == 0 ? 0f : phase == 2 ? 1f : Eased(time - phaseChangedAt, 0f, .45f);
+                float peelPhase = phase == 2 ? Eased(time - phaseChangedAt, 0f, .58f) : 0f;
                 float beat = time * (phase == 2 ? 10.1f : 7.7f);
                 float quiet = Mathf.Sin(beat * .37f);
                 float step = Mathf.Sin(beat) * stride;
                 float held = attack >= 0 ? Eased(action, .04f, .51f) * (1f - Eased(action, .58f, .674f)) : 0f;
-                float release = attack >= 0 ? Accent(action, .54f, .65f, .94f) : 0f;
-                float jolt = attack >= 0 ? Accent(action, .623f, .654f, .75f) : 0f;
+                float release = attack >= 0 ? Accent(action, .56f, .65f, .93f) : 0f;
+                float jolt = attack >= 0 ? Accent(action, .618f, .652f, .745f) : 0f;
+                float coil = attack == 0 ? Accent(action, .06f, .48f, .646f) : 0f;
+                float spreadPose = attack == 2 ? Accent(action, .35f, .64f, .94f) : 0f;
                 float rush = attack == 0 ? release : 0f;
                 float slaps = attack == 1 ? release : 0f;
-                float returnHand = attack == 1 ? Accent(action, .65f, .78f, .93f) : 0f;
-                float thirdHand = attack == 1 && phase >= 1 ? Accent(action, .76f, .87f, .98f) : 0f;
+                float nearHands = attack == 1 ? Accent(action, .53f, .65f, .80f) : 0f;
+                float longHand = attack == 1 ? Accent(action, .76f, .89f, .99f) : 0f;
+                float delayedWave = attack == 4 ? Accent(action, .81f, .89f, .99f) : 0f;
                 float wave = attack == 2 ? release : 0f;
                 float breakApart = attack == 3 ? Accent(action, .46f, .69f, .98f) : 0f;
                 float inversion = attack == 4 ? Accent(action, .21f, .66f, .97f) : 0f;
@@ -255,51 +315,73 @@ namespace FamilyPortrait.Childhood
                 float secondStir = attack == -2 ? Accent(action, .27f, .58f, .98f) : 0f;
 
 
-                stage.localPosition = V(.09f * quiet - .18f * ended,
-                    -.57f * ended, .075f * step + .18f * rush);
-                stage.localRotation = Quaternion.Euler(7f * rush - 12f * hurt + 54f * ended,
-                    -9f * wave + 16f * deathTwist, 4f * step + 18f * inversion - 23f * ended);
+                stage.localPosition = V(.068f * quiet - .18f * ended,
+                    -.57f * ended, .065f * step + .24f * rush - .095f * coil);
+                stage.localRotation = Quaternion.Euler(13f * rush - 10f * coil - 12f * hurt + 54f * ended,
+                    -9f * wave + 16f * deathTwist, 4f * step + 15f * inversion - 23f * ended);
                 trunk.localPosition = trunkRest + V(.075f * quiet + .09f * inversion,
-                    .11f * Mathf.Abs(step) - .29f * rush - .16f * peelPhase + .10f * wave,
-                    -.18f * held + .26f * rush + .09f * jolt);
+                    .11f * Mathf.Abs(step) - .29f * rush - .22f * peelPhase + .15f * wave - .19f * coil,
+                    -.18f * held + .29f * rush + .09f * jolt - .07f * coil + .15f * longHand -
+                    .14f * delayedWave);
                 trunk.localRotation = Quaternion.Euler(-9f * held + 13f * jolt + 8f * rush + 16f * inversion,
-                    6f * step - 12f * slaps + 12f * returnHand + 22f * firstStir,
+                    6f * step - 12f * slaps + 12f * nearHands + 22f * firstStir,
                     -11f + 6f * quiet - 13f * hurt + 18f * peelPhase - 11f * secondStir);
 
                 judge.localRotation = Quaternion.Euler(-20f - 19f * held + 22f * jolt - 21f * inversion,
                     -16f + 9f * step + 29f * rush - 38f * firstStir, -21f + 7f * quiet + 14f * hurt);
                 borrowed.localRotation = Quaternion.Euler(-32f - 18f * wave + 27f * hurt,
                     23f - 39f * inversion + 42f * secondStir, 31f - 9f * quiet - 23f * peelPhase);
-                hidden.localRotation = Quaternion.Euler(-19f - 21f * peelPhase, 158f + 27f * inversion,
-                    -24f + 19f * deathTwist);
+                hidden.localRotation = Quaternion.Euler(-19f - 27f * peelPhase,
+                    158f - 84f * peelPhase - 43f * inversion, -24f + 19f * deathTwist - 25f * peelPhase);
+                float gape = .22f * twistPhase + .72f * peelPhase + .34f * spreadPose + .24f * inversion +
+                    .28f * delayedWave;
+                leftLapel.localRotation = Quaternion.Euler(-4f + 18f * spreadPose, -69f * gape,
+                    -8f - 18f * gape + 7f * quiet);
+                rightLapel.localRotation = Quaternion.Euler(3f - 13f * spreadPose, 67f * gape,
+                    11f + 28f * gape - 4f * quiet);
+                float reveal = Mathf.Clamp01((peelPhase - .18f) * 1.27f + .24f * inversion);
+                if (witness.gameObject.activeSelf != (reveal > .01f))
+                    witness.gameObject.SetActive(reveal > .01f);
+                witness.localScale = Vector3.one * Mathf.Lerp(.28f, .87f, reveal);
+                witness.localRotation = Quaternion.Euler(-42f - 12f * spreadPose, 6f + 32f * inversion,
+                    18f - 23f * inversion + 5f * quiet);
                 jaw.localRotation = Quaternion.Euler(8f + 38f * wave + 29f * rush + 19f * inversion + 25f * secondStir, 6f * slaps, 5f);
 
                 reach.localRotation = Quaternion.Euler(7f + 15f * held - 29f * slaps + 18f * hurt,
                     -16f + 31f * slaps + 20f * inversion,
                     -9f + 19f * step + 34f * held - 51f * slaps + 18f * wave);
-                fore.localRotation = Quaternion.Euler(-8f - 38f * rush + 28f * returnHand,
-                    -16f - 23f * held + 44f * slaps,
-                    14f + 22f * wave - 29f * jolt + 31f * ended);
-                fold.localRotation = Quaternion.Euler(-9f + 21f * rush - 35f * returnHand,
+                fore.localPosition = foreRest + V(-.12f * slaps, -.085f * coil, .22f * slaps + .085f * rush);
+                fore.localRotation = Quaternion.Euler(-8f - 38f * rush + 28f * nearHands,
+                    -16f - 31f * held + 23f * slaps + 17f * longHand,
+                    14f + 32f * spreadPose - 29f * jolt + 31f * ended);
+                reachDigits.localRotation = Quaternion.Euler(28f * held - 39f * slaps - 18f * spreadPose +
+                    54f * coil + 18f * ended, -11f * slaps + 12f * peelPhase, 7f * hurt);
+                fold.localRotation = Quaternion.Euler(-9f + 21f * rush - 35f * nearHands,
                     21f - 33f * wave + 12f * breakApart,
-                    -13f - 13f * step - 29f * held + 57f * returnHand - 22f * inversion);
-                wrist.localRotation = Quaternion.Euler(28f - 37f * returnHand,
-                    -26f + 59f * inversion + 34f * rush, -19f - 29f * returnHand + 6f * quiet);
-                rear.localRotation = Quaternion.Euler(12f - 29f * wave + 42f * thirdHand,
-                    -24f - 22f * breakApart + 40f * inversion, 7f + 10f * quiet - 24f * hurt + 62f * thirdHand);
+                    -13f - 13f * step - 29f * held + 57f * nearHands - 22f * inversion);
+                wrist.localPosition = wristRest + V(.15f * nearHands, -.09f * coil, .235f * nearHands);
+                wrist.localRotation = Quaternion.Euler(28f - 43f * nearHands - 22f * spreadPose,
+                    -26f + 57f * inversion + 34f * rush, -19f - 29f * nearHands + 6f * quiet);
+                foldDigits.localRotation = Quaternion.Euler(21f + 35f * held - 63f * nearHands +
+                    39f * inversion + 12f * ended, 16f * nearHands, -8f * spreadPose);
+                rear.localRotation = Quaternion.Euler(12f - 29f * wave + 53f * longHand - 37f * delayedWave,
+                    -24f - 22f * breakApart + 40f * inversion + 20f * longHand,
+                    7f + 10f * quiet - 24f * hurt + 31f * longHand);
 
                 // On an isolated fragment strike the side figure unwinds and recoils. In the
                 // last phase it remains a much lower castoff, unmasking the torso and freeing
                 // the arm silhouette rather than merely multiplying the same animation speed.
-                shed.localPosition = shedRest + V(-.55f * breakApart - .49f * peelPhase,
-                    -.45f * peelPhase + .33f * breakApart - .35f * ended,
-                    -.36f * breakApart - .46f * peelPhase);
+                shed.localPosition = shedRest + V(-.79f * breakApart - .73f * peelPhase,
+                    -.58f * peelPhase + .24f * breakApart - .35f * ended,
+                    -.44f * breakApart - .52f * peelPhase);
                 shed.localRotation = Quaternion.Euler(12f + 41f * breakApart + 36f * peelPhase + 66f * ended,
                     -19f - 58f * breakApart + 93f * peelPhase, -29f + 51f * breakApart + 47f * peelPhase);
-                shed.localScale = Vector3.one * (1f - .43f * peelPhase - .10f * ended);
+                shed.localScale = Vector3.one * (1f - .49f * peelPhase - .10f * ended);
 
-                legLeft.localPosition = leftRest + V(-.18f * inversion, .13f * Mathf.Max(0f, step), .095f * step);
-                legRight.localPosition = rightRest + V(.15f * inversion, .11f * Mathf.Max(0f, -step), -.12f * step);
+                legLeft.localPosition = leftRest + V(-.18f * inversion - .23f * peelPhase,
+                    .13f * Mathf.Max(0f, step), .095f * step + .13f * coil);
+                legRight.localPosition = rightRest + V(.15f * inversion + .15f * peelPhase,
+                    .11f * Mathf.Max(0f, -step), -.12f * step - .23f * coil);
                 legLeft.localRotation = Quaternion.Euler(17f * step - 24f * rush - 53f * ended,
                     -12f + 23f * inversion, 13f + 17f * ended);
                 legRight.localRotation = Quaternion.Euler(-19f * step + 7f * wave - 61f * ended,
