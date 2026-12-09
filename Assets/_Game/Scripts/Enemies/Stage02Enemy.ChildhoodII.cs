@@ -26,7 +26,7 @@ namespace FamilyPortrait.Enemies
         private Stage02Enemy twin;
         private bool linkedTwin, twinSecondary;
         private float rage, observedAt = -100f;
-        private Vector3 rememberedShot, secondOrigin, secondFxOrigin;
+        private Vector3 rememberedShot, secondOrigin, secondFxOrigin, announcedLanding;
         private PlayerCombat observedCombat;
         private EnemyVariantCue secondCue, secondFlankCue, secondExtraCue;
         private DollMark[] dollMarks;
@@ -43,7 +43,7 @@ namespace FamilyPortrait.Enemies
 
         internal void ConfigureSecondFloorGroup(Stage02Enemy[] peers, int slot)
         {
-            if ((!IsChildhoodII && !UsesFirstFloorPressure) || peers.Length < 2)
+            if (!UsesRoomRoles || peers.Length < 2)
                 return;
             secondRoomPeers = peers;
             secondRoomSlot = slot;
@@ -178,7 +178,12 @@ namespace FamilyPortrait.Enemies
             else if (CurrentState is State.Chase or State.Reposition)
             {
                 attackDelay = Mathf.Max(0f, attackDelay - dt);
-                if (attackDelay <= 0f && distance <= CommitRange() &&
+                if (SecondFloorBackline && TryBacklinePeel(toward, distance, out Vector3 peel))
+                {
+                    velocity = peel * (Speed * .88f);
+                    Face(toward, dt);
+                }
+                else if (attackDelay <= 0f && distance <= CommitRange() &&
                     body.Sight(transform.position, toward, Mathf.Max(0f, distance - .25f)) &&
                     (attackPermission == null || attackPermission(this)))
                     BeginSecondFloorAttack(toward, distance);
@@ -193,9 +198,18 @@ namespace FamilyPortrait.Enemies
                 {
                     if (SecondRush || SecondLeap)
                         plannedTravel = Mathf.Min(plannedTravel, body.DashClearance(lockedAim, plannedTravel));
-                    if (SecondLeap)
-                        body.SetPlayerPassThrough(true);
-                    ChangeState(State.Attack, secondDuration);
+                    if (SecondLeap && !MatchesDollLanding(announcedLanding, transform.position + lockedAim * plannedTravel))
+                    {
+                        // A moving prop crossed the route after the circle was committed.
+                        // Don't replace the advertised landing with a surprise one.
+                        FinishSecondAttack();
+                    }
+                    else
+                    {
+                        if (SecondLeap)
+                            body.SetPlayerPassThrough(true);
+                        ChangeState(State.Attack, secondDuration);
+                    }
                 }
             }
             else if (CurrentState == State.Attack && (SecondRush || SecondLeap))
@@ -256,13 +270,17 @@ namespace FamilyPortrait.Enemies
             }
             if (SecondFloorBackline)
             {
-                if (distance > 5.4f)
-                    return toward + side * .13f;
-                if (distance < 2.8f && body.HasStepClearance((-toward + side * .55f).normalized))
-                    return -toward + side * .55f;
-                if (archetype == Archetype.Reflection && targetVelocity.sqrMagnitude > .32f)
-                    return Vector3.Reflect(targetVelocity.normalized, side) * .66f + toward * .34f;
-                return side + toward * (distance > 3.6f ? .34f : 0f);
+                Vector3 preferred = distance > 5.4f ? toward + side * .13f :
+                    side + toward * (distance > 4.65f ? .30f : 0f);
+                if (archetype == Archetype.Reflection && distance <= 5.4f)
+                {
+                    float mirroredStep = -Vector3.Dot(targetVelocity, side);
+                    if (Mathf.Abs(mirroredStep) > .65f)
+                        preferred = side * Mathf.Sign(mirroredStep) + toward * (distance > 4.65f ? .22f : 0f);
+                }
+                if (TryBacklinePeel(toward, distance, out Vector3 peel))
+                    return peel;
+                return BacklineWithCover(toward, distance, preferred);
             }
 
             if (TrySecondFloorFlank(toward, distance, out Vector3 flank))
@@ -278,13 +296,16 @@ namespace FamilyPortrait.Enemies
         private bool TrySecondFloorFlank(Vector3 toward, float distance, out Vector3 intent)
         {
             intent = Vector3.zero;
-            if (secondRoomPeers == null || (secondRoomSlot & 1) == 0 ||
+            if (secondRoomPeers == null || secondRoomSlot == 0 ||
                 distance <= (IsChildhoodII ? CommitRange() : Reach) + .20f)
                 return false;
 
             Vector3 right = Vector3.Cross(Vector3.up, toward);
-            foreach (Stage02Enemy ally in secondRoomPeers)
+            // The first live melee actor in this line keeps the approach; later
+            // actors yield even if there is a shooter between them in the roster.
+            for (int i = 0; i < secondRoomSlot; i++)
             {
+                Stage02Enemy ally = secondRoomPeers[i];
                 if (ally == null || ally == this || !ally.activated || !ally.isActiveAndEnabled ||
                     ally.IsDefeated || ally.CombatBackline)
                     continue;
@@ -300,7 +321,7 @@ namespace FamilyPortrait.Enemies
                 float away = Mathf.Abs(lateral) > .24f ? -Mathf.Sign(lateral) : orbitDirection;
                 Vector3 candidate = (toward * .83f + right * (.60f * away)).normalized;
                 if (!body.HasStepClearance(candidate))
-                    return false; // In a narrow lane use normal obstacle-aware pursuit.
+                    continue; // In a narrow lane use normal obstacle-aware pursuit.
                 intent = candidate;
                 return true;
             }
@@ -346,7 +367,17 @@ namespace FamilyPortrait.Enemies
             {
                 float wanted = secondMove == SecondMove.LongRush ? 4.56f :
                     SecondLeap ? Mathf.Clamp(distance, .82f, 3.70f) : 2.85f;
+                if (SecondLeap)
+                {
+                    Vector3 cut = DollCutoffDirection(toward, targetVelocity, distance);
+                    if (Vector3.Dot(cut, toward) < .9999f &&
+                        body.DashClearance(cut, wanted) >= wanted &&
+                        body.HasGround(transform.position + cut * wanted))
+                        lockedAim = cut;
+                }
                 plannedTravel = body.DashClearance(lockedAim, wanted);
+                if (SecondLeap)
+                    announcedLanding = transform.position + lockedAim * plannedTravel;
             }
             if (archetype == Archetype.Grudge)
                 rage = Mathf.Max(0f, rage - (secondMove == SecondMove.LongRush ? .72f : .08f));
@@ -382,7 +413,7 @@ namespace FamilyPortrait.Enemies
             if (secondCue == null || !(SecondRush || SecondLeap))
                 return;
             if (SecondLeap)
-                secondCue.Circle(secondOrigin + lockedAim * plannedTravel, secondWidth, DollInk, progress, false);
+                secondCue.Circle(announcedLanding, secondWidth, DollInk, progress, false);
             else
                 ShowSecondLane(secondCue, lockedAim, Cord, progress, secondWidth);
         }
@@ -418,13 +449,16 @@ namespace FamilyPortrait.Enemies
                 if (blocked || timeLeft <= 0f)
                 {
                     var ground = transform.position;
-                    TryAreaHit(ground, secondWidth, 1f);
-                    PlantDollMark(ground);
-                    if (secondMove == SecondMove.ScatteringLeap)
+                    if (MatchesDollLanding(announcedLanding, ground))
                     {
-                        Vector3 trail = ground - lockedAim * 1.65f;
-                        if (body.Sight(ground, -lockedAim, 1.65f))
-                            PlantDollMark(trail);
+                        TryAreaHit(ground, secondWidth, 1f);
+                        PlantDollMark(ground);
+                        if (secondMove == SecondMove.ScatteringLeap)
+                        {
+                            Vector3 trail = ground - lockedAim * 1.65f;
+                            if (body.Sight(ground, -lockedAim, 1.65f))
+                                PlantDollMark(trail);
+                        }
                     }
                     projectiles?.Effects?.PlayChildhoodII(EnemyAttackFx.IIDollSpring, gameObject,
                         ground + Vector3.up * .065f, lockedAim, secondWidth, 0f);

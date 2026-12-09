@@ -726,7 +726,12 @@ namespace FamilyPortrait.Floors
                 boss, shots, room.ContentSeed);
             if (plan != null)
             {
-                if (!IsSecondFloor && room.Kind == RoomKind.Combat && room.Depth > 1)
+                if (IsSecondFloor)
+                {
+                    foreach (var enemy in enemies)
+                        enemy.EnableRoomRoles(); // Visiting first-floor archetypes keep their attack timings.
+                }
+                else if (room.Kind == RoomKind.Combat && room.Depth > 1)
                     result.Combat.ConfigureFirstFloorPressure(enemies);
                 Func<Vector3, bool> clearOfHazards = hazardVersion == 0 ? null :
                     point => SafeHazardReinforcement(result, point);

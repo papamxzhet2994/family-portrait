@@ -146,14 +146,16 @@ namespace FamilyPortrait.Tests
             PlaceTarget(Vector3.forward * 6f);
             var first = CreateEnemy("Grudge", Vector3.left * .35f);
             var second = CreateEnemy("Puppet", Vector3.right * .35f);
-            var peers = Array.CreateInstance(first.GetType(), 2);
+            var shooter = CreateEnemy("Hollow", Vector3.right * 4f);
+            var peers = Array.CreateInstance(first.GetType(), 3);
             peers.SetValue(first, 0);
-            peers.SetValue(second, 1);
+            peers.SetValue(shooter, 1);
+            peers.SetValue(second, 2);
             Physics.SyncTransforms();
             Call(first, "ConfigurePreview", target.transform, pool);
             Call(second, "ConfigurePreview", target.transform, pool);
             Call(first, "ConfigureSecondFloorGroup", peers, 0);
-            Call(second, "ConfigureSecondFloorGroup", peers, 1);
+            Call(second, "ConfigureSecondFloorGroup", peers, 2);
 
             Vector3 toward = (target.transform.position - second.transform.position).normalized;
             var flank = (Vector3)Call(second, "SecondIntent", toward, 6f);
@@ -162,6 +164,74 @@ namespace FamilyPortrait.Tests
             Assert.That(Vector3.Dot(flank, toward), Is.GreaterThan(.6f), "Do not orbit without closing distance.");
             Assert.That((Vector3)Call(first, "SecondIntent", Vector3.forward, 6f), Is.EqualTo(Vector3.forward));
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BacklineRetreatsInTheOpenButKeepsItsAttackWhenCornered()
+        {
+            CreateArena();
+            PlaceTarget(Vector3.forward * 1.8f);
+            var shooter = CreateEnemy("Hollow", Vector3.zero);
+            Call(shooter, "ConfigurePreview", target.transform, pool);
+            Physics.SyncTransforms();
+
+            object[] peel = { Vector3.forward, 1.8f, Vector3.zero };
+            Assert.That(shooter.GetType().GetMethod("TryBacklinePeel", Members).Invoke(shooter, peel), Is.True);
+            Assert.That(Vector3.Dot((Vector3)peel[2], Vector3.back), Is.GreaterThan(.7f));
+
+            var wall = new GameObject("Solid retreat test");
+            wall.layer = LayerMask.NameToLayer("EnvironmentSolid");
+            wall.transform.SetParent(arena.transform, false);
+            wall.transform.localPosition = new Vector3(0f, .8f, -.66f);
+            wall.AddComponent<BoxCollider>().size = new Vector3(4f, 1.6f, .16f);
+            Physics.SyncTransforms();
+            Assert.That(shooter.GetType().GetMethod("TryBacklinePeel", Members).Invoke(shooter, peel), Is.False);
+            shooter.GetType().GetField("attackDelay", Members).SetValue(shooter, 0f);
+            Call(shooter, "ChangeState", Enum.Parse(shooter.GetType().GetNestedType("State", Members), "Chase"), 0f);
+            Call(shooter, "UpdateSecondFloorCombat", .02f, Vector3.forward, 1.8f);
+            Assert.That(Phase(shooter), Is.EqualTo("Attack"), "A blocked retreat must not stall a shooter.");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ABlockedSightlineUsesAnOpenSideInsteadOfChargingTheFurniture()
+        {
+            CreateArena();
+            PlaceTarget(Vector3.forward * 5.2f);
+            var shooter = CreateEnemy("Hollow", Vector3.zero);
+            Call(shooter, "ConfigurePreview", target.transform, pool);
+
+            var cabinet = new GameObject("Solid furniture");
+            cabinet.layer = LayerMask.NameToLayer("EnvironmentSolid");
+            cabinet.transform.SetParent(arena.transform, false);
+            cabinet.transform.localPosition = new Vector3(0f, .8f, 2.15f);
+            cabinet.AddComponent<BoxCollider>().size = new Vector3(1f, 1.6f, .6f);
+            Physics.SyncTransforms();
+
+            Vector3 step = (Vector3)Call(shooter, "BacklineWithCover", Vector3.forward, 5.2f, Vector3.forward);
+            Assert.That(Mathf.Abs(step.x), Is.GreaterThan(.85f));
+            Assert.That(step.z, Is.InRange(.1f, .4f));
+            yield return null;
+        }
+
+        [Test]
+        public void DollLeadsSidewaysWithoutExtendingItsLeapOrRetargetingTheWarning()
+        {
+            var enemy = GameType("Enemies.Stage02Enemy");
+            var cut = enemy.GetMethod("DollCutoffDirection", Members);
+            Vector3 Pick(Vector3 motion, float range) =>
+                (Vector3)cut.Invoke(null, new object[] { Vector3.forward, motion, range });
+
+            Assert.That(Pick(Vector3.forward * 4f, 3f), Is.EqualTo(Vector3.forward));
+            Assert.That(Pick(Vector3.right * 4f, 1.6f), Is.EqualTo(Vector3.forward));
+            Vector3 right = Pick(Vector3.right * 4f, 3f);
+            Vector3 left = Pick(Vector3.left * 4f, 3f);
+            Assert.That(right.x, Is.GreaterThan(.25f));
+            Assert.That(left.x, Is.EqualTo(-right.x).Within(.0001f));
+            Assert.That(right.magnitude * 3f, Is.EqualTo(3f).Within(.0001f));
+            var matches = enemy.GetMethod("MatchesDollLanding", Members);
+            Assert.That(matches.Invoke(null, new object[] { Vector3.forward * 3f, Vector3.forward * 2.85f }), Is.True);
+            Assert.That(matches.Invoke(null, new object[] { Vector3.forward * 3f, Vector3.forward * 1.5f }), Is.False);
         }
 
         [UnityTest]

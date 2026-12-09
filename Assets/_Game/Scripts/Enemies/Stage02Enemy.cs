@@ -362,6 +362,11 @@ namespace FamilyPortrait.Enemies
             attackDelay = Mathf.Max(0f, attackDelay - dt);
             bool relocating = CurrentState == State.Reposition;
             bool canCommit = !relocating || stateAge >= repositionCommitAt;
+            if (UsesRoomRoles && Ranged && TryBacklinePeel(toward, distance, out Vector3 peel))
+            {
+                Face(toward, dt);
+                return peel * (Speed * .86f);
+            }
             if (canCommit && attackDelay <= 0f && distance <= Reach &&
                 body.Sight(transform.position, toward, Mathf.Max(0f, distance - .24f)))
             {
@@ -430,8 +435,13 @@ namespace FamilyPortrait.Enemies
 
             Vector3 intent = EnemyTactics.Pursuit(archetype, toward, targetVelocity, distance, orbitDirection,
                 stateAge, relocating, frenzy);
-            if (UsesFirstFloorPressure && !Ranged && TrySecondFloorFlank(toward, distance, out Vector3 flank))
-                intent = flank;
+            if (UsesRoomRoles)
+            {
+                if (Ranged)
+                    intent = BacklineWithCover(toward, distance, intent);
+                else if (TrySecondFloorFlank(toward, distance, out Vector3 flank))
+                    intent = flank;
+            }
             Vector3 direction = body.Steer(intent);
             Vector3 look = Ranged || direction.sqrMagnitude < .01f ? toward : direction;
             if (relocating && archetype == Archetype.Toy)
