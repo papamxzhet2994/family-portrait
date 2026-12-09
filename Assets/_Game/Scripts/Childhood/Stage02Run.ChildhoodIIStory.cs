@@ -188,6 +188,14 @@ namespace FamilyPortrait.Childhood
                     if (storyPauseOnReturn && !leaving && !Completed && !Dead)
                         SetPaused(true);
                     storyPauseOnReturn = false;
+                }, () =>
+                {
+                    if (this == null || !storyLocked)
+                        return;
+                    ReleaseStoryControl(true);
+                    if (storyPauseOnReturn && !leaving && !Completed && !Dead)
+                        SetPaused(true);
+                    storyPauseOnReturn = false;
                 }))
                 return false;
 
@@ -213,7 +221,7 @@ namespace FamilyPortrait.Childhood
                 return;
             storyLocked = false;
             Time.timeScale = storyPreviousTimeScale;
-            if (resume)
+            if (resume && combat != null)
             {
                 // A held skip/pause button can't pause or re-trigger the hatch upon dismissal.
                 pauseReady = false;

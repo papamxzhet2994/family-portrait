@@ -257,7 +257,7 @@ namespace FamilyPortrait.UI
 
                 replayingStory = true;
                 detailGroup.interactable = detailGroup.blocksRaycasts = false;
-                if (!ChildhoodIIStoryPlayer.TryPlay(playbackParent, detailStory, EndStoryReplay))
+                if (!ChildhoodIIStoryPlayer.TryPlay(playbackParent, detailStory, EndStoryReplay, EndStoryReplay))
                     EndStoryReplay();
                 return;
             }

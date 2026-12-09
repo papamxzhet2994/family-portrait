@@ -18,28 +18,49 @@ namespace FamilyPortrait
         private Text subtitle, hint;
         private Image progress, veil;
         private GameObject focusBefore;
-        private Action finished;
+        private Canvas hostCanvas;
+        private Action finished, interrupted;
+        private bool mounted, focusSuspended;
         private int index, startedFrame;
         private float timeInBeat, duration;
         private bool closing;
         internal static bool IsPlaying => active != null;
         internal static bool BlocksInput => IsPlaying || closedFrame == Time.frameCount;
 
-        internal static bool TryPlay(Transform parent, string id, Action finished = null)
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetPlayback()
+        {
+            active = null;
+            closedFrame = -1;
+        }
+
+        internal static bool TryPlay(Transform parent, string id, Action finished = null, Action interrupted = null)
         {
             var entry = ChildhoodIIStory.Find(id);
-            if (parent == null || entry == null || IsPlaying) return false;
+            if (parent == null || entry == null || BlocksInput) return false;
             var canvas = parent.GetComponentInParent<Canvas>();
             if (canvas == null || !canvas.isActiveAndEnabled) return false;
             var rect = Rect("CHILDHOOD II — " + entry.Title, canvas.rootCanvas.transform, Vector2.zero, Vector2.one);
             var player = rect.gameObject.AddComponent<ChildhoodIIStoryPlayer>();
             active = player;
             player.entry = entry;
+            player.hostCanvas = canvas;
             player.finished = finished;
+            player.interrupted = interrupted;
             player.startedFrame = Time.frameCount;
-            player.Build(rect);
-            player.BeginBeat();
-            return true;
+            try
+            {
+                player.Build(rect);
+                player.BeginBeat();
+                player.mounted = true;
+                return true;
+            }
+            catch (Exception problem)
+            {
+                Debug.LogWarning("Memory playback unavailable: " + problem.Message, player);
+                player.TearDown(false);
+                return false;
+            }
         }
 
         private void Build(RectTransform root)
@@ -55,6 +76,7 @@ namespace FamilyPortrait
             try { visual = new ChildhoodIIStoryVisual(entry.Medium); }
             catch (Exception problem) { Debug.LogWarning("Memory art unavailable: " + problem.Message, this); }
             print.texture = visual?.Texture;
+            print.enabled = print.texture != null;
             print.uvRect = new Rect(0f, 0f, 1f, 1f);
             var fit = print.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectRatio = print.texture == null ? 16f / 9f : (float)print.texture.width / print.texture.height;
@@ -117,12 +139,37 @@ namespace FamilyPortrait
             subtitle.text = voice.clip != null && !AccessibilitySettings.SubtitlesEnabled ? "" :
                 string.IsNullOrEmpty(beat.speaker) ? beat.line : $"{beat.speaker}: {beat.line}";
             subtitle.resizeTextMaxSize = Mathf.RoundToInt(27f * AccessibilitySettings.SubtitleScale);
-            visual?.Show(index, 0f);
+            ShowVisual(index, 0f);
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!mounted || closing || Application.isBatchMode) return;
+            focusSuspended = !hasFocus;
+            if (focusSuspended)
+            {
+                voice.Pause();
+                foley.Pause();
+            }
+            else
+            {
+                voice.UnPause();
+                foley.UnPause();
+            }
         }
 
         private void Update()
         {
-            hint.text = $"Пропустить  [{GameControls.Prompt(ControlAction.Back)}]";
+            // Canvas.enabled can change without disabling the overlay GameObject.
+            if (hostCanvas == null || !hostCanvas.isActiveAndEnabled)
+            {
+                TearDown(false);
+                return;
+            }
+            if (focusSuspended) return;
+            string binding = GameControls.Prompt(ControlAction.Back);
+            if (binding is "−" or "") binding = GameControls.Prompt(ControlAction.Pause);
+            hint.text = binding is "−" or "" ? "Пропустить" : $"Пропустить  [{binding}]";
             if (Time.frameCount != startedFrame &&
                 (GameControls.Pressed(ControlAction.Back) || GameControls.Pressed(ControlAction.Pause)))
             {
@@ -142,30 +189,53 @@ namespace FamilyPortrait
             if (index == entry.beats.Length - 1)
                 fade = Mathf.Max(fade, 1f - Mathf.Clamp01((duration - timeInBeat) / .32f));
             veil.color = new Color(.032f, .039f, .045f, fade);
-            visual?.Show(index, timeInBeat);
+            ShowVisual(index, timeInBeat);
         }
 
-        private void Close()
+        private void ShowVisual(int beat, float elapsed)
+        {
+            if (visual == null) return;
+            try { visual.Show(beat, elapsed); }
+            catch (Exception problem)
+            {
+                // A failed piece of art cannot strand Adam or block completion of a run.
+                Debug.LogWarning("Memory art unavailable: " + problem.Message, this);
+                visual.Dispose();
+                visual = null;
+                if (GetComponentInChildren<RawImage>() is RawImage print)
+                {
+                    print.texture = null;
+                    print.enabled = false;
+                }
+            }
+        }
+
+        private void Close() => TearDown(true);
+
+        private void TearDown(bool completed)
         {
             if (closing) return;
             closing = true;
-            closedFrame = Time.frameCount;
-            var done = finished;
-            finished = null;
-            gameObject.SetActive(false);
+            var done = mounted ? (completed ? finished : interrupted) : null;
+            if (active == this)
+            {
+                active = null;
+                closedFrame = Time.frameCount;
+            }
+            finished = interrupted = null;
+            if (voice != null) voice.Stop();
+            if (foley != null) foley.Stop();
+            visual?.Dispose();
+            visual = null;
+            if (gameObject.activeSelf) gameObject.SetActive(false);
             if (EventSystem.current != null && focusBefore != null && focusBefore.activeInHierarchy)
                 EventSystem.current.SetSelectedGameObject(focusBefore);
             Destroy(gameObject);
             done?.Invoke();
         }
 
-        private void OnDisable()
-        {
-            if (active == this) active = null;
-            if (voice != null) voice.Stop();
-            visual?.Dispose();
-            visual = null;
-        }
+        // Scene/Canvas teardown is not a skip. It restores the caller, but never opens the next floor.
+        private void OnDisable() => TearDown(false);
 
         private static RectTransform Rect(string label, Transform parent, Vector2 min, Vector2 max)
         {

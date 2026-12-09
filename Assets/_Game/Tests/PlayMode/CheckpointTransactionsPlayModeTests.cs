@@ -373,6 +373,60 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<int>(player, "Coins"), Is.Zero);
         }
 
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [UnityTest]
+        public IEnumerator InterruptedEpilogueKeepsTheBossCheckpointAndTheHatchCompletesOnceAfterContinue()
+        {
+            using var book = new ChildhoodIIStoryPlayModeTests.IsolatedBook();
+            yield return StartRun(RoomKind.Boss);
+            Enter(RoomKind.Boss);
+            var boss = CurrentBoss();
+            yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
+            Assert.That(Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f,
+                Vector3.zero, player.gameObject), Is.True);
+            yield return WaitUntil(() => Prop<bool>(boss, "Cleared"));
+            Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
+            yield return Tap();
+            Assert.That(ReadSlot().advanceToSecondFloor, Is.True);
+            yield return WaitUntil(() => GameObject.Find("Skip memory") != null);
+            GameObject.Find("Skip memory").GetComponent<Button>().onClick.Invoke();
+            Bind();
+            yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
+            Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
+
+            Enter(RoomKind.Boss);
+            boss = CurrentBoss();
+            yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
+            Assert.That(Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f,
+                Vector3.zero, player.gameObject), Is.True);
+            yield return WaitUntil(() => Prop<bool>(boss, "Cleared") && ReadSlot().boss.status == 1);
+            Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
+            yield return Tap();
+            var skip = GameObject.Find("Skip memory");
+            Assert.That(skip, Is.Not.Null);
+            Assert.That(Prop<bool>(run, "Completed"), Is.False);
+            Assert.That(Time.timeScale, Is.Zero);
+
+            // Removing the playback UI must not act like winning, but it must release gameplay.
+            skip.transform.parent.gameObject.SetActive(false);
+            yield return null;
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+            Assert.That(Prop<bool>(player, "CanControl"), Is.True);
+            Assert.That(Prop<bool>(run, "Completed"), Is.False);
+            Assert.That(ReadSlot().boss.status, Is.EqualTo(1));
+
+            yield return ContinueThroughMainMenu();
+            boss = CurrentBoss();
+            Assert.That(Prop<bool>(boss, "Cleared"), Is.True);
+            Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
+            yield return Tap();
+            Assert.That(GameObject.Find("Skip memory"), Is.Null, "The already discovered epilogue belongs in the archive.");
+            Assert.That(Prop<bool>(run, "Completed"), Is.True);
+            Assert.That(File.Exists(SlotPath), Is.False);
+            Assert.That(Call(run, "TryFinishFloor"), Is.False, "The hatch cannot complete a second time.");
+        }
+#endif
+
         private Component CurrentBoss() => Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");
 
         [UnityTest]

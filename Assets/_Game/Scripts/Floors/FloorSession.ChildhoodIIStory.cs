@@ -18,7 +18,11 @@ namespace FamilyPortrait.Floors
             var reward = RoomPoint(room, room.Template.RewardPoint);
             var bonus = room.Kind == RoomKind.Combat ? RoomPoint(room, CombatRewardPoint(room.Template)) : reward;
             var active = space.ItemLocation(0, reward + new Vector3(-1.6f, 0, -.55f), reward, bonus);
-            var position = space.StoryLocation(desired, reward, bonus, active, worldOccupied);
+            var occupied = new List<Vector3>(worldOccupied.Count + entry.Hazards.Length);
+            occupied.AddRange(worldOccupied);
+            foreach (var hazard in entry.Hazards)
+                if (hazard != null) occupied.Add(hazard.transform.position);
+            var position = space.StoryLocation(desired, reward, bonus, active, occupied);
             return position.HasValue ? host.TransformPoint(position.Value) : null;
         }
 
@@ -32,6 +36,12 @@ namespace FamilyPortrait.Floors
                     side++;
                 var connected = ReachableFrom(PlayerEntry(side));
                 var entranceCells = EnemyEntranceCells;
+                var reserved = new Vector3[occupied.Count];
+                for (int i = 0; i < reserved.Length; i++)
+                {
+                    reserved[i] = root.InverseTransformPoint(occupied[i]);
+                    reserved[i].y = 0f;
+                }
                 int best = -1;
                 float bestScore = float.PositiveInfinity;
                 for (int i = 0; i < connected.Length; i++)
@@ -51,8 +61,14 @@ namespace FamilyPortrait.Floors
                     score += StoryProximity(position, bonus, 1.65f, 12f);
                     if (active.HasValue)
                         score += StoryProximity(position, active.Value, 1.6f, 16f);
-                    foreach (var point in occupied)
-                        score += StoryProximity(position, root.InverseTransformPoint(point), 2.2f, 80f);
+                    foreach (var point in reserved)
+                    {
+                        float separation = (position - point).sqrMagnitude;
+                        // Never stack two interactables in a single grid cell. Keep a strong
+                        // preference for more clearance where a narrow room offers a choice.
+                        if (separation < .52f * .52f) { score = float.PositiveInfinity; break; }
+                        score += StoryProximity(position, point, 2.2f, 80f);
+                    }
                     if (score >= bestScore)
                         continue;
                     best = i;

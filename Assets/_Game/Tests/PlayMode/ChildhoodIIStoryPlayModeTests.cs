@@ -124,7 +124,37 @@ namespace FamilyPortrait.Tests
             Assert.That(IsDiscovered("her-empty-room"), Is.False, "Archive playback must not grant discoveries.");
         }
 
-        private sealed class IsolatedBook : IDisposable
+        [UnityTest]
+        public IEnumerator LosingTheCanvasInterruptsWithoutCompletingAndPlaybackCanOpenAgain()
+        {
+            var player = Runtime("FamilyPortrait.ChildhoodIIStoryPlayer");
+            var canvas = new GameObject("Story owner test", typeof(Canvas));
+            try
+            {
+                int finished = 0, interrupted = 0;
+                Action finish = () => finished++;
+                Action cancel = () => interrupted++;
+                Assert.That(Invoke(player, "TryPlay", canvas.transform, FirstMemory, finish, cancel), Is.True);
+                yield return null;
+                canvas.SetActive(false);
+                Assert.That(interrupted, Is.EqualTo(1));
+                Assert.That(finished, Is.Zero);
+                Assert.That(player.GetProperty("IsPlaying", Static).GetValue(null), Is.False);
+                canvas.SetActive(true);
+                Assert.That(Invoke(player, "TryPlay", canvas.transform, FirstMemory, finish, cancel),
+                    Is.False, "Dismissal cannot fall through to reopening in the same frame.");
+                yield return null;
+                Assert.That(Invoke(player, "TryPlay", canvas.transform, FirstMemory, finish, cancel), Is.True);
+                canvas.GetComponentsInChildren<Button>().Single(b => b.name == "Skip memory").onClick.Invoke();
+                Assert.That(finished, Is.EqualTo(1));
+                Assert.That(interrupted, Is.EqualTo(1));
+                yield return null;
+                Assert.That(canvas.GetComponentsInChildren<Button>(true), Is.Empty);
+            }
+            finally { UnityEngine.Object.Destroy(canvas); }
+        }
+
+        internal sealed class IsolatedBook : IDisposable
         {
             internal readonly FieldInfo Field = Profile.GetField("book", Static);
             private readonly FieldInfo dirty = Profile.GetField("ledgerDirty", Static);

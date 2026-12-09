@@ -11,9 +11,9 @@ namespace FamilyPortrait
     /// No room objects, global lighting, player cameras, listeners or source assets are edited.</summary>
     internal sealed class ChildhoodIIStoryVisual : IDisposable
     {
-        private const int StageLayer = 31;
+        private const int StageLayer = 30;
         // Outside the gameplay cameras, lights, physics and normal room generation.
-        private static readonly Vector3 Studio = new Vector3(0, -8192, 0);
+        private static readonly Vector3 Studio = new Vector3(0, -2048, 0);
         private readonly GameObject root;
         private readonly Camera camera;
         private readonly RenderTexture target;
@@ -28,6 +28,10 @@ namespace FamilyPortrait
         private Vector3 eye = new Vector3(.35f, 1.65f, -5f);
         private Vector3 focus = new Vector3(0f, 1.14f, 0f);
         private float height = 1.42f;
+        private int composedBeat = -1;
+        private Vector3 previousPosition;
+        private Quaternion previousRotation;
+        private float previousSize;
 
         internal Texture Texture => target;
 
@@ -39,53 +43,61 @@ namespace FamilyPortrait
             root.transform.position = Studio;
             root.SetActive(false);
 
-            target = new RenderTexture(768, 432, 24, RenderTextureFormat.ARGB32)
+            try
             {
-                name = "Childhood II story frame", antiAliasing = 1, useMipMap = false,
-                filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave
-            };
-            var mount = Node("Memory camera", root.transform, eye);
-            camera = mount.gameObject.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(.034f, .039f, .050f);
-            camera.orthographic = true;
-            camera.aspect = 768f / 432f;
-            camera.nearClipPlane = .03f;
-            camera.farClipPlane = 18f;
-            camera.cullingMask = unchecked(1 << StageLayer);
-            camera.targetTexture = target;
-            camera.allowHDR = false;
-            camera.allowMSAA = false;
-            camera.depth = -100f;
-            camera.useOcclusionCulling = false;
-            var options = camera.GetUniversalAdditionalCameraData();
-            options.renderPostProcessing = false;
-            options.renderShadows = false;
-            options.volumeLayerMask = 0;
+                target = new RenderTexture(768, 432, 24, RenderTextureFormat.ARGB32)
+                {
+                    name = "Childhood II story frame", antiAliasing = 1, useMipMap = false,
+                    filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave
+                };
+                var mount = Node("Memory camera", root.transform, eye);
+                camera = mount.gameObject.AddComponent<Camera>();
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(.034f, .039f, .050f);
+                camera.orthographic = true;
+                camera.aspect = 768f / 432f;
+                camera.nearClipPlane = .03f;
+                camera.farClipPlane = 18f;
+                camera.cullingMask = unchecked(1 << StageLayer);
+                camera.targetTexture = target;
+                camera.allowHDR = false;
+                camera.allowMSAA = false;
+                camera.depth = -100f;
+                camera.useOcclusionCulling = false;
+                var options = camera.GetUniversalAdditionalCameraData();
+                options.renderPostProcessing = false;
+                options.renderShadows = false;
+                options.volumeLayerMask = 0;
 
-            unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-            ink = Pigment(0x302a31); dark = Pigment(0x262933); oak = Pigment(0x835044);
-            shade = Pigment(0x403640); chalk = Pigment(0xeecc98); warm = Pigment(0xad714b);
-            paper = Pigment(0xdac59c, Grain()); wall = Pigment(0x5d6869, Grain());
-            floor = Pigment(0x464451); red = Pigment(0xb64345); blue = Pigment(0x426577);
+                unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                ink = Pigment(0x302a31); dark = Pigment(0x262933); oak = Pigment(0x835044);
+                shade = Pigment(0x403640); chalk = Pigment(0xeecc98); warm = Pigment(0xad714b);
+                paper = Pigment(0xdac59c, Grain()); wall = Pigment(0x5d6869, Grain());
+                floor = Pigment(0x464451); red = Pigment(0xb64345); blue = Pigment(0x426577);
 
-            switch (medium)
-            {
-                case "Door": Door(); break;
-                case "Room": EmptyRoom(); break;
-                case "Tape": Tape(); break;
-                case "Drawing": Drawing(false); break;
-                case "Object": Headphones(); break;
-                case "Document": Document(); break;
-                case "Photo": Photo(); break;
-                case "Scene": Landing(); break;
-                case "Threshold": Threshold(); break;
-                case "Epilogue": Drawing(true); break;
-                default: EmptyRoom(); break;
+                switch (medium)
+                {
+                    case "Door": Door(); break;
+                    case "Room": EmptyRoom(); break;
+                    case "Tape": Tape(); break;
+                    case "Drawing": Drawing(false); break;
+                    case "Object": Headphones(); break;
+                    case "Document": Document(); break;
+                    case "Photo": Photo(); break;
+                    case "Scene": Landing(); break;
+                    case "Threshold": Threshold(); break;
+                    case "Epilogue": Drawing(true); break;
+                    default: EmptyRoom(); break;
+                }
+
+                Show(0, 0f);
+                root.SetActive(true);
             }
-
-            Show(0, 0f);
-            root.SetActive(true);
+            catch
+            {
+                Dispose();
+                throw;
+            }
         }
 
         internal void Show(int beat, float elapsed)
@@ -186,9 +198,17 @@ namespace FamilyPortrait
                     break;
             }
 
-            camera.transform.localPosition = pos;
-            camera.transform.localRotation = Quaternion.LookRotation(at - pos);
-            camera.orthographicSize = Mathf.Max(.48f, size);
+            if (composedBeat != beat)
+            {
+                previousPosition = camera.transform.localPosition;
+                previousRotation = camera.transform.localRotation;
+                previousSize = camera.orthographicSize;
+                composedBeat = beat;
+            }
+            float blend = beat == 0 ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t / .24f));
+            camera.transform.localPosition = Vector3.Lerp(previousPosition, pos, blend);
+            camera.transform.localRotation = Quaternion.Slerp(previousRotation, Quaternion.LookRotation(at - pos), blend);
+            camera.orthographicSize = Mathf.Lerp(previousSize, Mathf.Max(.48f, size), blend);
         }
 
         private void Door()
@@ -559,25 +579,38 @@ namespace FamilyPortrait
             if (asset == null) return null;
             var body = Node(name + " • performer", root.transform, at);
             body.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            var figure = Object.Instantiate(asset, body, false);
+            var orientation = Node("Normalized facing", body, Vector3.zero);
+            var figure = Object.Instantiate(asset, orientation, false);
             foreach (Transform part in figure.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = StageLayer;
             foreach (Animator animator in figure.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
             foreach (Collider col in figure.GetComponentsInChildren<Collider>(true)) col.enabled = false;
             var renderers = figure.GetComponentsInChildren<Renderer>(true);
             if (renderers.Length == 0) return null;
-            Bounds bounds = renderers[0].bounds;
+            // The stage is still inactive here. Read mesh-local extents, not a possibly empty
+            // world-space SkinnedMeshRenderer.bounds, and normalize before turning the actor.
+            Bounds bounds = default;
+            bool firstCorner = true;
             foreach (Renderer renderer in renderers)
             {
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
                 if (renderer is SkinnedMeshRenderer skin) skin.updateWhenOffscreen = true;
-                bounds.Encapsulate(renderer.bounds);
+                Bounds local = renderer.localBounds;
+                var toBody = orientation.worldToLocalMatrix * renderer.localToWorldMatrix;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    Vector3 p = toBody.MultiplyPoint3x4(local.center + Vector3.Scale(local.extents,
+                        new Vector3((corner & 1) == 0 ? -1f : 1f,
+                            (corner & 2) == 0 ? -1f : 1f, (corner & 4) == 0 ? -1f : 1f)));
+                    if (firstCorner) { bounds = new Bounds(p, Vector3.zero); firstCorner = false; }
+                    else bounds.Encapsulate(p);
+                }
             }
-            float factor = stature / Mathf.Clamp(bounds.size.y, .3f, 3.2f);
-            Vector3 center = body.InverseTransformPoint(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z));
+            float factor = stature / Mathf.Max(.01f, bounds.size.y);
+            Vector3 floorCenter = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             figure.transform.localScale *= factor;
-            figure.transform.localPosition = -center * factor;
-            var actor = new Actor(body, figure.transform);
+            figure.transform.localPosition = (figure.transform.localPosition - floorCenter) * factor;
+            var actor = new Actor(body, orientation);
             actor.TurnIntoFrame();
             return actor;
         }
@@ -781,8 +814,11 @@ namespace FamilyPortrait
             if (root == null) return;
             root.SetActive(false);
             if (camera != null) camera.targetTexture = null;
-            target.Release();
-            Object.Destroy(target);
+            if (target != null)
+            {
+                target.Release();
+                Object.Destroy(target);
+            }
             foreach (Object asset in owned)
                 if (asset != null) Object.Destroy(asset);
             Object.Destroy(root);
