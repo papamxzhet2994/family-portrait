@@ -68,6 +68,67 @@ namespace FamilyPortrait.Tests
             Assert.That(events, Is.Zero);
         }
 
+        [Test]
+        public void CuddlesHugEasesAtBothEndsAndKeepsItsTravelAcrossFrameRates()
+        {
+            var distanceAt = GameType("FamilyPortrait.Enemies.CuddlesTiming").GetMethod(
+                "HugDistanceAt", BindingFlags.Static | BindingFlags.NonPublic);
+            float Distance(float age) => (float)distanceAt.Invoke(null, new object[] { age });
+            Assert.That(Distance(.16f), Is.Zero);
+            Assert.That(Distance(.60f), Is.EqualTo(4.64f).Within(.0001f));
+            Assert.That(Distance(.17f) - Distance(.16f), Is.LessThan(.012f));
+            Assert.That(Distance(.56f) - Distance(.55f), Is.LessThan(.012f));
+            Assert.That(Distance(.32f) - Distance(.31f), Is.GreaterThan(.13f));
+            foreach (float frame in new[] { 1f / 30f, 1f / 60f, 1f / 144f, .103f })
+            {
+                float travelled = 0f;
+                for (float age = .01f; age < .75f; age += frame)
+                {
+                    float step = Distance(age + frame) - Distance(age);
+                    Assert.That(step, Is.GreaterThanOrEqualTo(-.00001f));
+                    travelled += step;
+                }
+                Assert.That(travelled, Is.EqualTo(4.64f).Within(.0001f));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NoSignalCableAndEchoRetainDifferentReadableShapesWithoutFlashes()
+        {
+            Type settings = GameType("FamilyPortrait.AccessibilitySettings");
+            var flash = settings.GetProperty("FlashIntensity");
+            var density = settings.GetProperty("EffectsIntensity");
+            float oldFlash = (float)flash.GetValue(null), oldDensity = (float)density.GetValue(null);
+            shots = new GameObject("Test boss effect pool");
+            var pool = shots.AddComponent(GameType("FamilyPortrait.Combat.ProjectilePool"));
+            Transform view = shots.transform.Find("Enemy attack effects");
+            var effects = view.GetComponent(GameType("FamilyPortrait.Combat.EnemyAttackEffects"));
+            var mesh = view.GetComponent<MeshFilter>().sharedMesh;
+            try
+            {
+                flash.SetValue(null, 0f);
+                density.SetValue(null, .5f);
+                Call(effects, "PlaySignalCable", shots, Vector3.zero, Vector3.forward, 5f, false);
+                yield return null;
+                Assert.That(mesh.vertexCount, Is.Positive);
+                Assert.That(mesh.colors.Any(c => c.b - c.r > .50f && c.a > .035f), Is.True);
+
+                Call(pool, "ClearHostile", shots);
+                Call(effects, "PlaySignalCable", shots, Vector3.zero, Vector3.forward, 5f, true);
+                yield return null;
+                Assert.That(mesh.vertexCount, Is.Positive);
+                Assert.That(mesh.colors.Any(c => c.r > .6f && c.b - c.r < .30f && c.a > .035f), Is.True);
+                Assert.That(mesh.bounds.max.z, Is.EqualTo(5f).Within(.09f));
+                Call(pool, "ClearHostile", shots);
+                Assert.That(view.GetComponent<MeshRenderer>().enabled, Is.False);
+            }
+            finally
+            {
+                flash.SetValue(null, oldFlash);
+                density.SetValue(null, oldDensity);
+            }
+        }
+
         private Component Create(string id, string component)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(

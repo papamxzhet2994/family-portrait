@@ -31,7 +31,8 @@ namespace FamilyPortrait.Combat
         }
 
         // A short white impact, then physical debris and rolling, nearly monochrome dust.
-        private void ImpactCrown(Matrix4x4 frame, float t, float size, float fade, float seed, bool reduced, bool admitted)
+        private void ImpactCrown(Matrix4x4 frame, float t, float size, float fade, float seed, bool reduced, bool admitted,
+            bool plush)
         {
             Color graphite = new(.11f, .105f, .10f);
             Color ashGrey = new(.56f, .545f, .51f);
@@ -120,7 +121,21 @@ namespace FamilyPortrait.Combat
                 float shade = Mathf.Lerp(.53f, .20f, Mathf.Clamp01(height / (size * .8f)));
                 Stamp(frame, ground + Vector3.up * .012f, side * (fragment * 1.95f),
                     ray * (fragment * 1.43f), Ink(graphite, fade * shade), Brush.Dust);
-                FacetedChip(frame, center, x, y, z, Ink(graphite, fade * .96f), Ink(ashGrey, fade * .92f));
+                if (plush && i % 3 != 0)
+                {
+                    // Tufts of stuffing and loose thread read differently from the floor rubble.
+                    Color cotton = Ink(new Color(.96f, .89f, .74f), fade * .92f);
+                    Stamp(frame, center, x * 2.1f, z * 1.15f, cotton, Brush.Dust);
+                    if (!reduced)
+                    {
+                        Vector3 bent = center - x * 1.24f + y * .65f;
+                        Ribbon(frame, bent - x * .80f - z * .61f, bent, .022f, .032f,
+                            Ink(Ash, 0f), cotton, Vector3.up);
+                        Ribbon(frame, bent, center, .032f, .018f, cotton, Ink(Ash, fade * .59f), Vector3.up);
+                    }
+                }
+                else
+                    FacetedChip(frame, center, x, y, z, Ink(graphite, fade * .96f), Ink(ashGrey, fade * .92f));
                 if (!reduced && flash > .07f && (i % 3) == 1)
                     Ribbon(frame, center - ray * (size * .14f) - Vector3.up * (size * .09f),
                         center, .018f, .010f, Ink(Copper, .16f * flash), Ink(chalk, .82f * flash), Vector3.up, Brush.Flat);
@@ -133,15 +148,19 @@ namespace FamilyPortrait.Combat
             float arch = Mathf.Sin(u * Mathf.PI);
             float ripple = Mathf.Sin(u * (9f + length * 4.5f) + seed) * .66f +
                 Mathf.Sin(u * (17f + length * 8.3f) + seed * 1.77f) * .34f;
-            float lift = (reduced ? .46f : 1.17f) * (1f - .74f * t);
+            float release = Mathf.SmoothStep(0f, 1f, t);
+            float pulse = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(u - t * 5.5f) * 2.5f);
+            float lift = (reduced ? .46f : 1.17f) * (1f - .74f * release) * (.69f + .31f * pulse);
             float side = Mathf.Min(reduced ? .13f : .31f, length * .31f);
             return new Vector3(side * ripple * arch,
                 .047f + lift * arch * (.62f + .38f * Mathf.Abs(ripple)), u * length);
         }
 
-        private void CableCrown(Matrix4x4 frame, float t, float length, float fade, float seed, bool reduced)
+        private void CableCrown(Matrix4x4 frame, float t, float length, float fade, float seed, bool reduced, bool echo)
         {
             int steps = Mathf.Clamp(Mathf.CeilToInt(length * 4.8f), 5, 35);
+            Color edge = echo ? new Color(.73f, .47f, 1f) : CrtBlue;
+            Color core = echo ? new Color(.96f, .78f, 1f) : CrtWhite;
             float hotAge = 1f - Mathf.SmoothStep(0f, 1f, t / .52f);
             float scale = Mathf.Min(1f, length * 1.25f) * (reduced ? .62f : 1f);
             Vector3 last = CableSpine(0f, length, t, seed, reduced);
@@ -152,8 +171,8 @@ namespace FamilyPortrait.Combat
                 float mid = (i - .5f) / steps;
                 float running = Mathf.Clamp01(1f - Mathf.Abs(mid - t * 9f) * 2.8f) * hotAge;
                 float width = scale * (.046f + .107f * hotAge + .068f * running);
-                Color blue = Ink(CrtBlue, fade * (.19f + .28f * hotAge));
-                Color hot = Ink(CrtWhite, fade * (.49f + .47f * hotAge));
+                Color blue = Ink(edge, fade * (.19f + .28f * hotAge));
+                Color hot = Ink(core, fade * (.49f + .47f * hotAge));
                 Ribbon(frame, last, point, width * 2.35f, width * 2.15f, blue, blue, Vector3.up);
                 Ribbon(frame, last, point, width * .78f, width * .70f, hot, hot, Vector3.up, Brush.Flat);
                 Ribbon(frame, last, point, width * 1.38f, width * 1.15f, blue, hot, Vector3.right);
@@ -163,7 +182,7 @@ namespace FamilyPortrait.Combat
                     Vector3 foot = new(0f, .014f, point.z);
                     float spill = scale * .29f;
                     Stamp(frame, foot, Vector3.right * spill, Vector3.forward * (length / steps * 1.16f),
-                        Ink(CrtBlue, .58f * fade * hotAge), Brush.Dust);
+                        Ink(edge, .58f * fade * hotAge), Brush.Dust);
                     if (!reduced && t < .85f)
                     {
                         float sign = Mathf.Sin(i * 5.79f + seed) < 0f ? -1f : 1f;
@@ -171,7 +190,7 @@ namespace FamilyPortrait.Combat
                             .13f + .31f * Mathf.Sin(Mathf.PI * t), 0f);
                         FacetedChip(frame, chip, Vector3.right * .046f, Vector3.forward * .026f,
                             (Vector3.up + Vector3.right * sign * .35f) * (.075f + .14f * hotAge),
-                            blue, Ink(CrtWhite, fade * (.34f + hotAge * .61f)));
+                            blue, Ink(core, fade * (.34f + hotAge * .61f)));
                     }
                 }
                 last = point;

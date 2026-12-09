@@ -33,6 +33,7 @@ namespace FamilyPortrait.Enemies
         private Vector2 cableEnd, echoCableEnd;
         private Vector3 previousPosition;
         private float gait, strideWeight, hitPose, lastKick = -10f;
+        private float coilPose, snapPose, crouchPose, leanPose, antennaPose, recoilPose, scanPose;
         private State state;
         private NoSignalAttack mode;
         private float started, due, dim = 1f, stageFloor, damageResponse;
@@ -389,7 +390,7 @@ namespace FamilyPortrait.Enemies
             Vector3 start = new(attackOrigin.x, stageFloor + .095f, attackOrigin.z);
             Vector3 direction = new(end.x - start.x, 0f, end.y - start.z);
             if (direction.sqrMagnitude > .01f)
-                Fx(EnemyAttackFx.SignalCable, start, direction, direction.magnitude);
+                shots?.Effects?.PlaySignalCable(gameObject, start, direction, direction.magnitude, echo);
             CameraFeedback?.Shake(echo ? .064f : .093f);
             Play(cable, echo ? .61f : .82f);
             Vector2 player = NoSignalPattern.Ground(target.transform.position);
@@ -542,16 +543,25 @@ namespace FamilyPortrait.Enemies
             float powerDip = state == State.Switching ? .29f * tuningPose : 0f;
             float sag = state == State.Recover ? Mathf.Sin(fraction * Mathf.PI) : 0f;
             float side = ((index + offset) & 1) == 0 ? -1f : 1f;
-            if (state == State.Attack && mode == NoSignalAttack.Cable && emitted > 1)
-                side = -side;
-            float cableCoil = mode == NoSignalAttack.Cable ? anticipation * side : 0f;
-            float cableSnap = mode == NoSignalAttack.Cable ? kick * side : 0f;
-            float crouch = mode == NoSignalAttack.Static ? anticipation : 0f;
-            float rear = mode == NoSignalAttack.Broadcast ? anticipation : 0f;
-            float antenna = state == State.RasterWarn ? Mathf.SmoothStep(0f, 1f, fraction) :
+            bool cableAttack = mode == NoSignalAttack.Cable;
+            // Coil toward the next cable, but recoil in the direction of the one just fired.
+            float snapSide = state == State.Attack && emitted > 1 ? -side : side;
+            float echoCoil = state == State.Attack && cableAttack && Channel == 3 && emitted == 1
+                ? .72f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, NoSignalPattern.CableEchoDelay, elapsed))
+                : 0f;
+            float poseBlend = 1f - Mathf.Exp(-dt * 18f);
+            float impactBlend = 1f - Mathf.Exp(-dt * 32f);
+            float cableCoil = coilPose = Mathf.Lerp(coilPose, cableAttack ? anticipation * side - echoCoil * side : 0f, poseBlend);
+            float cableSnap = snapPose = Mathf.Lerp(snapPose, cableAttack && !raster ? kick * snapSide : 0f, impactBlend);
+            float crouch = crouchPose = Mathf.Lerp(crouchPose, mode == NoSignalAttack.Static ? anticipation : 0f, poseBlend);
+            float rear = leanPose = Mathf.Lerp(leanPose, mode == NoSignalAttack.Broadcast ? anticipation : 0f, poseBlend);
+            float antennaTarget = state == State.RasterWarn ? Mathf.SmoothStep(0f, 1f, fraction) :
                 state == State.RasterPass ? 1f - .28f * fraction : 0f;
-            float scanTilt = state == State.RasterPass ? (RasterReverse ? -1f : 1f) *
+            float antenna = antennaPose = Mathf.Lerp(antennaPose, antennaTarget, poseBlend);
+            float scanTarget = state == State.RasterPass ? (RasterReverse ? -1f : 1f) *
                 Mathf.Lerp(-11f, 11f, fraction) : 0f;
+            float scanTilt = scanPose = Mathf.Lerp(scanPose, scanTarget, poseBlend);
+            kick = recoilPose = Mathf.Lerp(recoilPose, kick, impactBlend);
 
             visual.localPosition = new Vector3(step * .08f,
                 .07f * Mathf.Abs(step) + .032f * breath - .26f * antenna - .21f * crouch + .13f * kick - .13f * sag - .39f * depth,

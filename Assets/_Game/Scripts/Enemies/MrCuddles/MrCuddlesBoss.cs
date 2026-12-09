@@ -88,7 +88,10 @@ namespace FamilyPortrait.Enemies
             cue?.Clear();
             shots?.ClearHostile(gameObject);
             if (visual != null)
+            {
                 visual.localPosition = Vector3.zero;
+                visual.localRotation = visualBind;
+            }
             if (!health.IsDead)
                 body.enabled = true;
             Go(State.Off, 0f);
@@ -247,7 +250,12 @@ namespace FamilyPortrait.Enemies
                 if (!first)
                     transform.position = leapPosition;
                 if (visual != null)
-                    visual.localPosition = Vector3.up * (1.38f * Mathf.Sin(Mathf.PI * t));
+                {
+                    float lift = t < 1f ? Mathf.Sin(Mathf.PI * t) : 0f;
+                    visual.localPosition = Vector3.up * (1.38f * lift);
+                    // Tilt into takeoff, then pitch forward into the same marked landing.
+                    visual.localRotation = visualBind * Quaternion.Euler(24f * (t - .36f) * lift, 0f, 0f);
+                }
                 if (!first && age >= CuddlesTiming.LeapImpact)
                 {
                     first = true;
@@ -260,11 +268,12 @@ namespace FamilyPortrait.Enemies
             }
             else if (move == CuddlesAttack.Hug)
             {
-                if (age >= .16f && age < .56f)
+                float strideBudget = CuddlesTiming.HugDistanceAt(age) - CuddlesTiming.HugDistanceAt(age - dt);
+                if (strideBudget > 0f)
                 {
-                    var aimStep = locked - transform.position;
-                    Vector3 stride = Vector3.ClampMagnitude(new Vector3(aimStep.x, 0f, aimStep.z), 11.6f * dt);
-                    body.Move(stride);
+                    Vector3 remaining = locked - transform.position;
+                    remaining.y = 0f;
+                    body.Move(Vector3.ClampMagnitude(remaining, strideBudget));
                 }
                 if (!first && age >= .27f)
                 {
@@ -304,7 +313,10 @@ namespace FamilyPortrait.Enemies
             if (!end)
                 return;
             if (visual != null)
+            {
                 visual.localPosition = Vector3.zero;
+                visual.localRotation = visualBind;
+            }
             cue?.Clear();
             PlayMotion("Stagger", .83f);
             Go(State.Rest, reboundQueued ? .83f : rebound ? 1.48f :

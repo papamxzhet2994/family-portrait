@@ -11,6 +11,22 @@ namespace FamilyPortrait.Enemies
     {
         internal const float LeapImpact = .56f, StompImpact = .21f, StompOuterImpact = .56f;
         internal const float StompInnerRadius = 2.25f, StompOuterRadius = 4.18f, HugSegmentEpsilon = .001f;
+        private const float HugStart = .16f, HugEnd = .56f, HugRamp = .075f;
+        private const float HugPeakSpeed = (HugEnd - HugStart) * 11.6f / (HugEnd - HugStart - HugRamp);
+
+        // Cumulative movement budget: smooth first/last frames, same total reach,
+        // and no dropped travel when a frame straddles either end of the lunge.
+        internal static float HugDistanceAt(float age)
+        {
+            float t = Mathf.Clamp(age - HugStart, 0f, HugEnd - HugStart);
+            const float brakeAt = HugEnd - HugStart - HugRamp;
+            if (t <= HugRamp)
+                return HugPeakSpeed * t * t / (2f * HugRamp);
+            if (t <= brakeAt)
+                return HugPeakSpeed * (t - HugRamp * .5f);
+            float brake = t - brakeAt;
+            return HugPeakSpeed * (t - HugRamp * .5f - brake * brake / (2f * HugRamp));
+        }
     }
 
     [DisallowMultipleComponent, RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]

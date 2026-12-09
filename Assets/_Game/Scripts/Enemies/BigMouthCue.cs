@@ -236,8 +236,9 @@ namespace FamilyPortrait.Enemies
         {
             inkMesh.Begin();
             float light = Mathf.Lerp(.49f, 1f, AccessibilitySettings.FlashIntensity);
-            float decay = 1f - Mathf.InverseLerp(.86f, 1f, age) * .58f;
-            float intensity = light * decay;
+            float fadeIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .98f, depth));
+            float decay = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.90f, 1f, age));
+            float intensity = light * decay * fadeIn;
             for (int i = 1; i <= ShoutSegments; i++)
             {
                 Vector3 a = ShoutPoint(i - 1, depth);
@@ -246,6 +247,23 @@ namespace FamilyPortrait.Enemies
                 // Stop drawing the moving crest after it runs into a wall.
                 if (Mathf.Max(shoutLimits[i - 1], shoutLimits[i]) < depth - .54f)
                     continue;
+
+                // A lower, broken wake follows the real clipped crest. No wake ahead of the damage front.
+                if (CombatVisuals.Density > .34f && depth > .90f && i % 3 != 0)
+                {
+                    float wakeDepth = depth - 1.14f;
+                    if (Mathf.Min(shoutLimits[i - 1], shoutLimits[i]) >= wakeDepth)
+                    {
+                        Vector3 wakeA = ShoutPoint(i - 1, wakeDepth);
+                        Vector3 wakeB = ShoutPoint(i, wakeDepth);
+                        float roll = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.90f, 2.5f, depth));
+                        Vector3 lift = Vector3.up * (.15f + .22f * roll);
+                        inkMesh.Quad(wakeA, wakeB, wakeB + lift, wakeA + lift,
+                            Ink(Blood, .10f * intensity), Ink(Ember, .43f * intensity * roll), Brush.Ink);
+                        inkMesh.Ribbon(wakeA + lift, wakeB + lift, .058f, .043f,
+                            Ink(Ember, .50f * intensity * roll), Ink(Dust, .21f * intensity), Vector3.up, Brush.Ink);
+                    }
+                }
 
                 Vector3 backA = ShoutPoint(i - 1, depth - .68f);
                 Vector3 backB = ShoutPoint(i, depth - .68f);
@@ -276,7 +294,9 @@ namespace FamilyPortrait.Enemies
         {
             transform.SetPositionAndRotation(position + .065f * Vector3.up, Quaternion.LookRotation(direction));
             float tail = Mathf.Min(1.08f, travelled);
-            float opacity = (1f - progress * .66f) * CombatVisuals.Flash(.56f);
+            float appear = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.18f, .32f, progress));
+            float settle = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.70f, .89f, progress));
+            float opacity = appear * settle * CombatVisuals.Flash(.56f);
             inkMesh.Begin();
             for (int side = -1; side <= 1; side += 2)
             {

@@ -62,6 +62,9 @@ namespace FamilyPortrait.Combat
             Enqueue(kind, owner, position, forward, size, Mathf.Clamp(path, -.50f, 1.45f));
         }
 
+        internal void PlaySignalCable(GameObject owner, Vector3 position, Vector3 direction, float length, bool echo)
+            => Enqueue(EnemyAttackFx.SignalCable, owner, position, direction, length, echo ? 1f : 0f);
+
         internal void PlayChildhoodII(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward,
             float size, float span)
         {
@@ -194,13 +197,14 @@ namespace FamilyPortrait.Combat
                 or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.TantrumFrenzy)
             {
                 meshPack?.Hide(index); // Slots can have held another attack.
-                ImpactCrown(frame, t, size, alpha, variation, reduced, burst.FlashAdmitted || drawnFlash >= .999f);
+                bool plush = burst.Kind is EnemyAttackFx.CuddlesLanding or EnemyAttackFx.CuddlesStomp;
+                ImpactCrown(frame, t, size, alpha, variation, reduced, burst.FlashAdmitted || drawnFlash >= .999f, plush);
                 return;
             }
             if (burst.Kind == EnemyAttackFx.SignalCable)
             {
                 meshPack?.Hide(index);
-                CableCrown(frame, t, size, alpha, variation, reduced);
+                CableCrown(frame, t, size, alpha, variation, reduced, burst.Span > 0f);
                 if (burst.Bolt != null && !reduced && CombatVisuals.Density > .5f && burst.FlashAdmitted)
                     DrawImportedBolt(frame, burst.Bolt, t, size, alpha, variation);
                 return;
