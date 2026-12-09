@@ -204,7 +204,7 @@ reward_go, reward_tr, reward_mono = 980000060, 980000061, 980000062
 room_root = 980000004
 enemy_monos, enemy_roots, enemy_text = [], [], ""
 for j, (name, pos) in enumerate((
-    ("Whisper", (1.35, 0, .62)), ("Whisper", (-5.55, 0, -1.80)),
+    ("Whisper", (2.5, 0, 1.02)), ("Whisper", (-5.55, 0, -1.80)),
     ("Watcher", (-7.85, 0, 1.05)), ("Toy", (-5.65, 0, 1.75)),
 )):
     i = 980002000 + j * 10

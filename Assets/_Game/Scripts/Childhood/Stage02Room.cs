@@ -229,6 +229,9 @@ namespace FamilyPortrait.Childhood
             waves = challengeWaves;
         }
 
+        internal void SetChallengeWavePlacement(System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocate)
+            => relocateWave = relocate;
+
         internal bool CanStartChallenge(Transform actor) => ChallengePending && waves.Length == 2 &&
             waves[0].Length > 0 && waves[1].Length > 0 && bell.CanReach(actor);
 
@@ -253,14 +256,19 @@ namespace FamilyPortrait.Childhood
                     old.Defeated -= EnemyDefeated;
             enemies = waves[index];
             ChallengeWave = index + 1;
-            if (!IsChallenge && relocateWave != null && (ambushDelay > 0f || index > 0))
+            if (relocateWave != null && (IsChallenge || ambushDelay > 0f || index > 0))
                 enemies = relocateWave(enemies, challenger.transform);
             Remaining = enemies.Length;
             currentAttacker = closeAttacker = rangedAttacker = null;
             attackAvailableAt = closeAttackAt = rangedAttackAt = nextMixedAttackAt = Time.time;
             if (Remaining == 0)
             {
-                CompleteCombat();
+                // A custom small room can be too crowded for a legal spawn. Do not
+                // activate an actor at its unsafe authored point or skip a later wave.
+                if (ChallengeWave < waves.Length)
+                    nextWaveAt = Time.time + waveDelay;
+                else
+                    CompleteCombat();
                 return;
             }
             foreach (var enemy in enemies)

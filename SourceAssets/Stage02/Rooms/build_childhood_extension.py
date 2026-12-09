@@ -320,7 +320,7 @@ tut=s.group('Tutorial',root,fileid=400030)
 for parent, idx, name, p in [
     (hall,400011,'Hall entry',(4.38,0,0)),
     (hall,400012,'Hall frame',(2.65,0,0)),
-    (hall,400013,'Whisper spawn',(1.35,0,.62)),
+    (hall,400013,'Whisper spawn',(2.5,0,1.02)),
     (arena,400021,'Playroom entry',(-2.05,0,0)),
     (arena,400022,'Playroom frame',(-5.1,0,0)),
     (arena,400023,'Playroom Whisper spawn',(-5.55,0,-1.80)),

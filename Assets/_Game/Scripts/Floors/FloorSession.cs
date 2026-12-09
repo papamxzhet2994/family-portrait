@@ -707,8 +707,11 @@ namespace FamilyPortrait.Floors
             }
 
             var plan = PlanModifiedEncounter(room);
-            if (plan != null)
+            if (plan != null || room.Kind == RoomKind.Challenge)
+            {
                 result.SpawnSpace = new EncounterSpace(root.transform, room, RoomDimensions(room), EntryPointsFor(room), roomFormatVersion != 0);
+                result.SpawnSpace.ProtectEnemyEntrances(result.Openings);
+            }
             Stage02Enemy[] enemies = SpawnEnemies(result, plan, entryIndex);
             if (enemies.Length > 0)
                 AddDemandingCombatReward(room, result, plan);
@@ -944,6 +947,8 @@ namespace FamilyPortrait.Floors
                 firstWave,
                 new[] { MakeDormant(toy, root, points[1], .1f), MakeDormant(watcher, root, points[2], .84f) }
             });
+            result.Combat.SetChallengeWavePlacement((actors, target) =>
+                result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance));
             result.Combat.ChallengeWaveStarted += run.OnChallengeWaveStarted;
             result.Bonus = Instantiate(prize, root);
             result.Bonus.transform.localPosition = room.Template.RewardPoint;

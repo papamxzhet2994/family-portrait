@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Generic;
 using FamilyPortrait.Enemies;
+using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Floors
@@ -17,6 +18,7 @@ namespace FamilyPortrait.Floors
             private readonly bool[] free;
             private readonly Vector3[] doorEntries;
             private readonly bool seededVariation;
+            private bool[] enemyEntranceCells;
 
             internal EncounterSpace(Transform root, FloorRoom room, Vector2? roomSize = null, Vector3[] entryPoints = null, bool seededVariation = true)
             {
@@ -165,6 +167,8 @@ namespace FamilyPortrait.Floors
             internal List<Vector3> Select(EnemyEncounter.Plan plan, int entryIndex, float clearance)
             {
                 Vector3 entry = PlayerEntry(entryIndex);
+                clearance = Mathf.Max(3.2f, clearance);
+                var reserved = EnemyEntranceCells;
                 var connected = ReachableFrom(entry);
                 var candidates = ArrayPool<SpawnCell>.Shared.Rent(connected.Length);
                 try
@@ -178,7 +182,7 @@ namespace FamilyPortrait.Floors
                             continue;
                         Vector3 point = Point(i);
                         float distance = (point - entry).magnitude;
-                        if (distance < clearance || InDoorLane(point))
+                        if (distance < clearance || reserved[i])
                             continue;
                         float authored = 10f;
                         foreach (var anchor in room.Template.EnemySpawns)
@@ -321,11 +325,58 @@ namespace FamilyPortrait.Floors
                 return false;
             }
 
+            private bool[] EnemyEntranceCells
+            {
+                get
+                {
+                    if (enemyEntranceCells == null)
+                        ProtectEnemyEntrances(null);
+                    return enemyEntranceCells;
+                }
+            }
+
+            internal void ProtectEnemyEntrances(RoomOpening[] openings)
+            {
+                // All exits count, not just the door Adam used. Take the actual threshold
+                // after room-format scaling and also protect the nav-adjusted arrival point.
+                var lanes = new List<EnemyEntranceLane>(4);
+                for (int side = 0; side < doorEntries.Length; side++)
+                {
+                    RoomExits exit = FloorGrid.Direction(side);
+                    if ((room.Exits & exit) == 0)
+                        continue;
+                    Vector2Int outward = FloorGrid.Offset(exit);
+                    Vector3 inward = new(-outward.x, 0f, -outward.y);
+                    Vector3 authored = doorEntries[side];
+                    Vector3 resolved = PlayerEntry(side);
+                    Vector3 threshold = openings != null && side < openings.Length && openings[side] != null
+                        ? root.InverseTransformPoint(openings[side].transform.position)
+                        : authored - inward * 1.35f;
+                    lanes.Add(new EnemyEntranceLane(threshold, inward, authored, resolved));
+                }
+
+                enemyEntranceCells = new bool[free.Length];
+                for (int i = 0; i < free.Length; i++)
+                {
+                    if (!free[i])
+                        continue;
+                    Vector3 point = Point(i);
+                    foreach (var lane in lanes)
+                        if (lane.Contains(point))
+                        {
+                            enemyEntranceCells[i] = true;
+                            break;
+                        }
+                }
+            }
+
             internal Stage02Enemy[] PlaceReinforcements(Stage02Enemy[] enemies, Transform player, float clearance,
                 System.Func<Vector3, bool> allowed = null)
             {
                 Vector3 actor = root.InverseTransformPoint(player.position);
                 actor.y = 0f;
+                clearance = Mathf.Max(3.2f, clearance);
+                var reserved = EnemyEntranceCells;
                 bool[] connected = ReachableFrom(actor);
                 var used = new List<Vector3>(enemies.Length);
                 var placed = new List<Stage02Enemy>(enemies.Length);
@@ -340,7 +391,7 @@ namespace FamilyPortrait.Floors
                             continue;
                         Vector3 p = Point(i);
                         float distance = (p - original).sqrMagnitude;
-                        if (distance >= best || (p - actor).sqrMagnitude < clearance * clearance || InDoorLane(p) ||
+                        if (distance >= best || (p - actor).sqrMagnitude < clearance * clearance || reserved[i] ||
                             allowed != null && !allowed(p))
                             continue;
                         bool overlaps = false;
@@ -359,6 +410,38 @@ namespace FamilyPortrait.Floors
                 }
                 return placed.ToArray();
             }
+        }
+
+        // Separate from the short item/passage clearance. Room rewards and door traversal
+        // keep their old rules, while an enemy body needs room to stay clear of the doorway.
+        internal readonly struct EnemyEntranceLane
+        {
+            private readonly Vector3 threshold, inward, sideways, authored, resolved;
+            private readonly float depth;
+
+            internal EnemyEntranceLane(Vector3 threshold, Vector3 inward, Vector3 authored, Vector3 resolved)
+            {
+                this.threshold = Flat(threshold);
+                this.inward = Flat(inward).normalized;
+                sideways = Vector3.Cross(Vector3.up, this.inward);
+                this.authored = Flat(authored);
+                this.resolved = Flat(resolved);
+                depth = Mathf.Max(3.20f, Mathf.Max(Vector3.Dot(this.authored - this.threshold, this.inward),
+                    Vector3.Dot(this.resolved - this.threshold, this.inward)) + 2.35f);
+            }
+
+            internal bool Contains(Vector3 point)
+            {
+                point = Flat(point);
+                Vector3 delta = point - threshold;
+                float down = Vector3.Dot(delta, inward);
+                return (down >= -.35f && down <= depth && Mathf.Abs(Vector3.Dot(delta, sideways)) <= 1.38f) ||
+                    delta.sqrMagnitude <= 1.65f * 1.65f ||
+                    (point - authored).sqrMagnitude <= 2.10f * 2.10f ||
+                    (point - resolved).sqrMagnitude <= 2.10f * 2.10f;
+            }
+
+            private static Vector3 Flat(Vector3 value) => new(value.x, 0f, value.z);
         }
     }
 }
