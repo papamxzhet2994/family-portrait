@@ -135,6 +135,10 @@ namespace FamilyPortrait.UI
 
         private void Update()
         {
+#if UNITY_EDITOR && !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            if (PreviewConsumesMenuInput)
+                return;
+#endif
             if (starting)
             {
                 if (navigationHint != null) navigationHint.enabled = false;

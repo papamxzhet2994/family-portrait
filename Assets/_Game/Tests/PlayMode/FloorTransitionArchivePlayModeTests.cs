@@ -119,6 +119,66 @@ namespace FamilyPortrait.Tests
             Assert.That(AlbumTransitions().Length, Is.EqualTo(1));
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator EditorPreviewUsesTheRunScreenWithoutDiscoveringTheClipOrChangingTheLastDraw()
+        {
+            using var book = new IsolatedBook();
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            var menuType = Runtime("FamilyPortrait.UI.MainMenuController");
+            var menu = UnityEngine.Object.FindFirstObjectByType(menuType);
+            Assert.That(menuType.GetProperty("CanPreviewFloorTransitions", Instance).GetValue(menu), Is.True);
+            var titles = (IReadOnlyList<string>)menuType.GetMethod("FloorTransitionPreviewTitles", Static).Invoke(null, null);
+            Assert.That(titles.Count, Is.EqualTo(6));
+            Assert.That(titles, Does.Contain("First Day"));
+
+            var preview = menuType.GetMethod("TryPreviewFloorTransition", Instance);
+            Assert.That(preview.Invoke(menu, new object[] { -1, true, null }), Is.False);
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                yield break;
+
+            const string lastKey = "FamilyPortrait.Transition.LastShown";
+            string previous = PlayerPrefs.GetString(lastKey, "");
+            bool previouslySet = PlayerPrefs.HasKey(lastKey);
+            const string sentinel = "floor-transition-previous-from-a-run";
+            PlayerPrefs.SetString(lastKey, sentinel);
+            GameObject overlay = null;
+            try
+            {
+                var focusBefore = EventSystem.current.currentSelectedGameObject;
+                Assert.That(preview.Invoke(menu, new object[] { 0, true, null }), Is.True);
+                overlay = GameObject.Find("Between floors · film");
+                Assert.That(overlay, Is.Not.Null);
+                var layers = overlay.GetComponentsInChildren<Transform>().Select(t => t.name).ToArray();
+                Assert.That(layers, Does.Contain("Handwritten floor marks"));
+                Assert.That(layers, Does.Contain("Memory thought window"));
+                Assert.That(layers, Does.Contain("Graphite thought outline"));
+                Assert.That(overlay.GetComponent<VideoPlayer>().clip, Is.SameAs(Member<VideoClip>(Entries()[0], "Clip")));
+
+                // Signal presentation without relying on asynchronous codec timing in this state-isolation test.
+                var playerType = Runtime("FamilyPortrait.Core.FloorTransitionPlayer");
+                playerType.GetMethod("FirstVisibleFrame", Instance).Invoke(overlay.GetComponent(playerType),
+                    new object[] { Time.realtimeSinceStartupAsDouble });
+                Assert.That(AlbumTransitions(), Is.Empty);
+                Assert.That(PlayerPrefs.GetString(lastKey), Is.EqualTo(sentinel));
+
+                overlay.SetActive(false);
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(focusBefore));
+                Assert.That(menuType.GetProperty("CanPreviewFloorTransitions", Instance).GetValue(menu), Is.False);
+                yield return null;
+                Assert.That(menuType.GetProperty("CanPreviewFloorTransitions", Instance).GetValue(menu), Is.True);
+                Assert.That(AlbumTransitions(), Is.Empty);
+            }
+            finally
+            {
+                if (overlay != null) overlay.SetActive(false);
+                if (previouslySet) PlayerPrefs.SetString(lastKey, previous);
+                else PlayerPrefs.DeleteKey(lastKey);
+            }
+        }
+#endif
+
         private sealed class IsolatedBook : IDisposable
         {
             private readonly FieldInfo field = Profile.GetField("book", Static);

@@ -1,5 +1,4 @@
 using System;
-using FamilyPortrait.Childhood;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.InputSystem;
@@ -24,6 +23,7 @@ namespace FamilyPortrait.Core
         private AudioSource score;
         private CanvasGroup reveal;
         private RawImage screen;
+        private FloorTransitionStageArt stageArt;
         private RenderTexture surface;
         private Transform owner;
         private Canvas owningCanvas, overlayCanvas;
@@ -87,7 +87,27 @@ namespace FamilyPortrait.Core
             reveal.interactable = false;
             reveal.blocksRaycasts = false;
 
-            RectTransform movie = NewRect(contents, "Uncropped frame", stretch: false);
+            RectTransform safeStage = null;
+            RectTransform pictureArea = contents;
+            if (!string.IsNullOrEmpty(fromLabel) && !string.IsNullOrEmpty(toLabel))
+            {
+                safeStage = NewRect(contents, "Memory stage · centered canvas", stretch: true);
+                var safeFit = safeStage.gameObject.AddComponent<AspectRatioFitter>();
+                safeFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                safeFit.aspectRatio = FloorTransitionLayout.Aspect;
+                stageArt = safeStage.gameObject.AddComponent<FloorTransitionStageArt>();
+                stageArt.raycastTarget = false;
+
+                pictureArea = NewRect(safeStage, "Memory thought window", stretch: true);
+                Anchor(pictureArea, FloorTransitionLayout.WindowMin, FloorTransitionLayout.WindowMax);
+                RectTransform top = NewRect(safeStage, "Handwritten floor marks", stretch: true);
+                Anchor(top, FloorTransitionLayout.MapMin, FloorTransitionLayout.MapMax);
+                FloorTransitionMarks marks = top.gameObject.AddComponent<FloorTransitionMarks>();
+                marks.raycastTarget = false;
+                marks.SetFloors(fromLabel, toLabel);
+            }
+
+            RectTransform movie = NewRect(pictureArea, "Uncropped frame", stretch: false);
             var fitter = movie.gameObject.AddComponent<AspectRatioFitter>();
             fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             // Decode in the coded dimensions. Display in the authored pixel aspect if the file carries one.
@@ -121,24 +141,12 @@ namespace FamilyPortrait.Core
                 throw new InvalidOperationException("The video render surface could not be created.");
             screen.texture = surface;
 
-            // Reserve a small strip above the movie only in a real run. Archive viewing shows the film alone.
-            if (!string.IsNullOrEmpty(fromLabel) && !string.IsNullOrEmpty(toLabel))
+            if (safeStage != null)
             {
-                contents = NewRect(contents, "Floor slip", stretch: true);
-                contents.offsetMax = new Vector2(0f, -72f);
-                movie.SetParent(contents, false);
-                RectTransform top = NewRect(contents.parent, "Handwritten floor marks", stretch: false);
-                top.anchorMin = top.anchorMax = new Vector2(.5f, 1f);
-                top.pivot = new Vector2(.5f, 1f);
-                top.anchoredPosition = new Vector2(0f, -8f);
-                top.sizeDelta = new Vector2(296f, 42f);
-                var routes = top.gameObject.AddComponent<FloorTransitionMarks>();
-                routes.raycastTarget = false;
-                var style = Resources.Load<BedroomChalkStyle>(BedroomChalkStyle.ResourcePath);
-                Font handwriting = style != null && style.Handwriting != null ? style.Handwriting :
-                    Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                MarkLabel(top, fromLabel, handwriting, -53f, -1.4f, new Color32(204, 194, 169, 208));
-                MarkLabel(top, toLabel, handwriting, 53f, 1.6f, new Color32(167, 193, 191, 226));
+                RectTransform line = NewRect(movie, "Graphite thought outline", stretch: true);
+                FloorTransitionThoughtFrame frame = line.gameObject.AddComponent<FloorTransitionThoughtFrame>();
+                frame.raycastTarget = false;
+                frame.SetStage(safeStage);
             }
 
             player = gameObject.AddComponent<VideoPlayer>();
@@ -250,7 +258,10 @@ namespace FamilyPortrait.Core
                     break;
 
                 case State.Playing:
-                    float opacity = Ease((float)(now - visibleAt) / FadeIn);
+                    float elapsed = (float)(now - visibleAt);
+                    if (stageArt != null)
+                        stageArt.Animate(elapsed);
+                    float opacity = Ease(elapsed / FadeIn);
                     reveal.alpha = opacity;
                     if (score != null)
                         score.volume = gain * opacity;
@@ -302,6 +313,8 @@ namespace FamilyPortrait.Core
             lastFrame = player.frame;
             focusedLast = Application.isFocused;
             screen.enabled = true;
+            if (stageArt != null)
+                stageArt.Animate(0f);
             reveal.alpha = Ease(Mathf.Clamp(Time.unscaledDeltaTime, .001f, .033f) / FadeIn);
             if (score != null)
             {
@@ -417,23 +430,11 @@ namespace FamilyPortrait.Core
                 callback?.Invoke();
         }
 
-        private static void MarkLabel(Transform parent, string value, Font font, float x, float angle, Color tint)
+        private static void Anchor(RectTransform frame, Vector2 min, Vector2 max)
         {
-            RectTransform rect = NewRect(parent, "Floor designation", stretch: false);
-            rect.anchoredPosition = new Vector2(x, -22f);
-            rect.sizeDelta = new Vector2(104f, 18f);
-            rect.localRotation = Quaternion.Euler(0f, 0f, angle);
-            var text = rect.gameObject.AddComponent<Text>();
-            text.text = value;
-            text.font = font;
-            text.fontSize = 14;
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 10;
-            text.resizeTextMaxSize = 14;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.supportRichText = false;
-            text.color = tint;
-            text.raycastTarget = false;
+            frame.anchorMin = min;
+            frame.anchorMax = max;
+            frame.offsetMin = frame.offsetMax = Vector2.zero;
         }
 
         private static RectTransform NewRect(Transform parent, string title, bool stretch)
@@ -447,62 +448,4 @@ namespace FamilyPortrait.Core
         }
     }
 
-    // Two floor marks, drawn as dry uneven ink lines rather than a menu banner or text overlay.
-    internal sealed class FloorTransitionMarks : MaskableGraphic
-    {
-        private static readonly Color32 Filled = new(204, 194, 169, 208);
-        private static readonly Color32 Next = new(146, 162, 162, 190);
-        private static readonly Color32 Faint = new(118, 116, 105, 166);
-
-        protected override void OnPopulateMesh(VertexHelper v)
-        {
-            v.Clear();
-            Outline(v, new Vector2(-53f, 0f), Filled, true);
-            Outline(v, new Vector2(53f, 0f), Next, false);
-            Vector2 a = new(-35f, -.3f);
-            for (int i = 0; i < 10; i++)
-            {
-                Vector2 b = new(a.x + 5.2f - .43f * (i % 3), Mathf.Sin(i * 1.8f) * 1.4f);
-                Stroke(v, a, b, 1.2f + .38f * (i % 2), Faint);
-                a = b + new Vector2(2.2f, -.22f * (i % 2));
-            }
-            Stroke(v, new Vector2(22f, -4f), new Vector2(28f, -.4f), 1.35f, Next);
-            Stroke(v, new Vector2(28f, -.4f), new Vector2(21f, 2.8f), 1.15f, Next);
-        }
-
-        private static void Outline(VertexHelper v, Vector2 center, Color32 color, bool marked)
-        {
-            Vector2 a = center + new Vector2(-16f, -10.6f), b = center + new Vector2(13.9f, -12.7f);
-            Vector2 c = center + new Vector2(15.7f, 10.4f), d = center + new Vector2(-14.6f, 12.2f);
-            Stroke(v, a, b, 1.9f, color);
-            Stroke(v, b, c, 2.1f, color);
-            Stroke(v, c, d, 1.7f, color);
-            Stroke(v, d, a, 1.9f, color);
-            Stroke(v, a + new Vector2(-2.2f, 2.1f), center + new Vector2(-16.9f, 4.7f), .8f, Faint);
-            if (marked)
-            {
-                Stroke(v, center + new Vector2(-7.3f, .2f), center + new Vector2(-2.6f, -4.9f), 2.1f, color);
-                Stroke(v, center + new Vector2(-2.6f, -4.9f), center + new Vector2(7.7f, 5.8f), 2.5f, color);
-            }
-            else
-            {
-                Stroke(v, center + new Vector2(-2.1f, -1.2f), center + new Vector2(2.8f, 3.2f), 2.3f, color);
-            }
-        }
-
-        private static void Stroke(VertexHelper v, Vector2 a, Vector2 b, float width, Color32 color)
-        {
-            Vector2 delta = b - a;
-            Vector2 normal = new Vector2(-delta.y, delta.x).normalized * (width * .5f);
-            int i = v.currentVertCount;
-            a.y -= 17f;
-            b.y -= 17f;
-            v.AddVert(a - normal, color, Vector2.zero);
-            v.AddVert(a + normal, color, Vector2.zero);
-            v.AddVert(b + normal * .74f, color, Vector2.zero);
-            v.AddVert(b - normal * .74f, color, Vector2.zero);
-            v.AddTriangle(i, i + 1, i + 2);
-            v.AddTriangle(i, i + 2, i + 3);
-        }
-    }
 }
