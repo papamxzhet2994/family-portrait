@@ -30,8 +30,8 @@ namespace FamilyPortrait.Tests
 #else
             using var book = new IsolatedBook();
             var entries = Entries();
-            Assert.That(entries.Length, Is.EqualTo(6), "All shipped transition assets must import as VideoClips.");
-            Assert.That(entries.Select(e => Member<string>(e, "Id")).Distinct().Count(), Is.EqualTo(6));
+            Assert.That(entries.Length, Is.EqualTo(8), "All shipped transition assets must import as VideoClips.");
+            Assert.That(entries.Select(e => Member<string>(e, "Id")).Distinct().Count(), Is.EqualTo(8));
             foreach (object entry in entries)
             {
                 Assert.That(Member<VideoClip>(entry, "Clip"), Is.Not.Null);
@@ -50,11 +50,29 @@ namespace FamilyPortrait.Tests
         }
 
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [TestCase("floor-transition-dog", "Dog", 309, 309)]
+        [TestCase("floor-transition-the-joke", "The Joke", 306, 307)]
+        public void NewTransitionPreservesAuthoredFramesTimingAndArtwork(string id, string title,
+            int width, int height)
+        {
+            var entry = Entries().Single(e => Member<string>(e, "Id") == id);
+            var clip = Member<VideoClip>(entry, "Clip");
+            Assert.That(Member<string>(entry, "Title"), Is.EqualTo(title));
+            Assert.That(Member<int>(entry, "Width"), Is.EqualTo(width));
+            Assert.That(Member<int>(entry, "Height"), Is.EqualTo(height));
+            Assert.That(clip.width, Is.EqualTo((uint)(width + width % 2)));
+            Assert.That(clip.height, Is.EqualTo((uint)(height + height % 2)));
+            Assert.That(clip.frameCount, Is.EqualTo(16UL));
+            Assert.That(clip.frameRate, Is.EqualTo(5.0).Within(.001));
+            Assert.That(clip.length, Is.EqualTo(3.2).Within(.001));
+            Assert.That(clip.audioTrackCount, Is.Zero);
+        }
+
         [UnityTest]
         public IEnumerator DiscoveredTransitionHasReplayDetailAndRestoresArchiveFocus()
         {
             using var book = new IsolatedBook();
-            object memory = Entries().First();
+            object memory = Entries().Single(e => Member<string>(e, "Id") == "floor-transition-the-joke");
             string title = Member<string>(memory, "Title");
             Discover(Member<string>(memory, "Id"));
             yield return SceneManager.LoadSceneAsync("MainMenu");
@@ -130,8 +148,10 @@ namespace FamilyPortrait.Tests
             var menu = UnityEngine.Object.FindFirstObjectByType(menuType);
             Assert.That(menuType.GetProperty("CanPreviewFloorTransitions", Instance).GetValue(menu), Is.True);
             var titles = (IReadOnlyList<string>)menuType.GetMethod("FloorTransitionPreviewTitles", Static).Invoke(null, null);
-            Assert.That(titles.Count, Is.EqualTo(6));
+            Assert.That(titles.Count, Is.EqualTo(8));
             Assert.That(titles, Does.Contain("First Day"));
+            Assert.That(titles, Does.Contain("Dog"));
+            Assert.That(titles, Does.Contain("The Joke"));
 
             var preview = menuType.GetMethod("TryPreviewFloorTransition", Instance);
             Assert.That(preview.Invoke(menu, new object[] { -1, true, null }), Is.False);

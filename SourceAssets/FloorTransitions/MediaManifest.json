@@ -125,6 +125,48 @@
       "sourceSha256": "da87aeee879f42576d55382cbcf8d3b5aa28827e4fb15f4aa734836a57bc8f7d",
       "minPsnr": 41.83,
       "meanPsnr": 42.95
+    },
+    {
+      "id": "dog",
+      "source": "image-gen-1(4).gif",
+      "sourceDimensions": [
+        309,
+        309
+      ],
+      "encodedDimensions": [
+        310,
+        310
+      ],
+      "frameCount": 16,
+      "durationSeconds": 3.2,
+      "frameDelayMs": 200,
+      "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
+      "size": 685106,
+      "sha256": "0b3fae288e6089da4a9a1d2d4f21f1e7da21cd41839384da81f20bf4f2f35290",
+      "sourceSha256": "566b2cf9c05b281a667c04cb793811b5071da1adb2d6ae8bca52dc159fb0d847",
+      "minPsnr": 42.33,
+      "meanPsnr": 42.52
+    },
+    {
+      "id": "the-joke",
+      "source": "image-gen-2(4).gif",
+      "sourceDimensions": [
+        306,
+        307
+      ],
+      "encodedDimensions": [
+        306,
+        308
+      ],
+      "frameCount": 16,
+      "durationSeconds": 3.2,
+      "frameDelayMs": 200,
+      "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
+      "size": 679285,
+      "sha256": "61b0331736124a01f0c126d6310c30e6392d6e045995430eab08b920317a1115",
+      "sourceSha256": "ead1a728124adaf743ce9efe6d8e8052bd16c1a95a1843a5e447dd874a582c39",
+      "minPsnr": 42.33,
+      "meanPsnr": 42.55
     }
   ],
   "audio": {

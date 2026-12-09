@@ -42,6 +42,20 @@
       "video": "FloorTransitions/first-day",
       "artworkWidth": 352,
       "artworkHeight": 261
+    },
+    {
+      "id": "floor-transition-dog",
+      "title": "Dog",
+      "video": "FloorTransitions/dog",
+      "artworkWidth": 309,
+      "artworkHeight": 309
+    },
+    {
+      "id": "floor-transition-the-joke",
+      "title": "The Joke",
+      "video": "FloorTransitions/the-joke",
+      "artworkWidth": 306,
+      "artworkHeight": 307
     }
   ]
 }
