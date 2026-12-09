@@ -32,7 +32,10 @@ namespace FamilyPortrait.Childhood
                 requestedCheckpoint == null ||
                 !(requestedCheckpoint.IsSecondFloor || requestedCheckpoint.advanceToSecondFloor))
                 return;
-            secondConfiguration = Resources.Load<FloorConfiguration>(ChildhoodCampaign.SecondConfiguration);
+            string configurationPath = requestedCheckpoint.advanceToSecondFloor
+                ? ChildhoodCampaign.SecondConfiguration
+                : ChildhoodCampaign.SecondConfigurationForSavedBoss(requestedCheckpoint.boss?.templateId);
+            secondConfiguration = Resources.Load<FloorConfiguration>(configurationPath);
             if (secondConfiguration != null && requestedCheckpoint.advanceToSecondFloor)
                 floorHandoff = requestedCheckpoint;
         }
@@ -57,13 +60,11 @@ namespace FamilyPortrait.Childhood
             snapshot.handoffCombatClears = Floor.CountRegularClears();
 
             // Validate the next catalog before replacing the current safe save. The same seed,
-            // starting modifiers and frozen boss pool are used after reloading the scene.
+            // starting modifiers and second-floor boss rule are used after reloading.
             try
             {
-                var allowed = new System.Collections.Generic.HashSet<string>(snapshot.boss.eligibleTemplateIds,
-                    StringComparer.Ordinal);
                 var layout = FloorGenerator.Generate(next, ChildhoodCampaign.SecondSeed(snapshot.seed),
-                    template => allowed.Contains(template.Identifier), (FloorModifier)snapshot.initialModifierFlags,
+                    template => ChildhoodCampaign.AllowsSecondBoss(template, snapshot.boss.templateId), (FloorModifier)snapshot.initialModifierFlags,
                     true);
                 if (layout.Rooms[0].Template.Environment == null)
                 {

@@ -355,7 +355,7 @@ namespace FamilyPortrait.Floors
             try
             {
                 Layout = replayRecipe != null ? GenerateReplayLayout(configuration, seed) :
-                    GenerateCheckedLayout(configuration, seed, handoff?.boss?.eligibleTemplateIds);
+                    GenerateCheckedLayout(configuration, seed, handoff?.boss?.templateId);
                 if (Layout == null)
                     return false;
                 if (replayRecipe != null && !string.IsNullOrEmpty(replayRecipe.layoutSignature))
@@ -443,7 +443,7 @@ namespace FamilyPortrait.Floors
             };
             AttachCheckpointBreakables(bedroom);
             if (Layout.UsedFallback)
-                Debug.LogWarning($"CHILDHOOD I: reserve layout for seed {Layout.Seed}.", this);
+                Debug.LogWarning($"{CheckpointFloorId}: reserve layout for seed {Layout.Seed}.", this);
             return true;
         }
 
@@ -695,7 +695,7 @@ namespace FamilyPortrait.Floors
             result.Combat = root.AddComponent<Stage02Room>();
             var boss = room.Kind == RoomKind.Boss ? environment.GetComponentInChildren<BossEncounter>(true) : null;
             if (room.Kind == RoomKind.Boss && boss == null)
-                Debug.LogError($"CHILDHOOD I: boss encounter is missing from {room.Template.Identifier}.", environment);
+                Debug.LogError($"{CheckpointFloorId}: boss encounter is missing from {room.Template.Identifier}.", environment);
             result.Combat.ConfigureFloorRoom(room.Template.Title, RoomDimensions(room), activeDoors.ToArray(), enemies,
                 boss, shots, room.ContentSeed);
             if (plan != null)

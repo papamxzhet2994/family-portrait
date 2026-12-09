@@ -36,10 +36,12 @@ namespace FamilyPortrait.Tests
             public float elapsedSeconds;
             public Actor player;
             public Journal history;
+            public BossSlot boss;
             public int seed, campaignSeed;
             public bool advanceToSecondFloor;
             public int initialModifierFlags, activeModifierFlags;
         }
+        [Serializable] private sealed class BossSlot { public string templateId; public string[] eligibleTemplateIds; }
         [Serializable] private sealed class Actor
         {
             public float health;
@@ -278,6 +280,7 @@ namespace FamilyPortrait.Tests
                 Is.True);
             yield return WaitUntil(() => Prop<bool>(boss, "Cleared"));
             Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
+            string firstBossId = Prop<string>(boss, "EncounterId");
             int oldScene = SceneManager.GetActiveScene().handle;
             Assert.That(Prop<bool>(run, "AdvancesToSecondFloor"), Is.True);
             yield return Tap();
@@ -291,6 +294,11 @@ namespace FamilyPortrait.Tests
             Slot landed = ReadSlot();
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
             Assert.That(Current.Template.Identifier, Is.EqualTo("ch2-landing"));
+            var second = Prop<FloorLayout>(floor, "Layout");
+            Assert.That(second.Rooms.All(r => r.Template.Identifier.StartsWith("ch2-", StringComparison.Ordinal)), Is.True);
+            Assert.That(landed.boss.eligibleTemplateIds, Does.Contain(landed.boss.templateId));
+            Assert.That(landed.boss.eligibleTemplateIds.All(id => id.StartsWith("ch2-", StringComparison.Ordinal)), Is.True);
+            Assert.That(landed.boss.templateId, Is.EqualTo(second.Rooms.Single(r => r.Kind == RoomKind.Boss).Template.Identifier));
             Assert.That(landed.advanceToSecondFloor, Is.False);
             Assert.That(landed.campaignSeed, Is.EqualTo(before.seed));
             Assert.That(landed.seed, Is.EqualTo(unchecked((int)FloorRoutePlan.RollForRoom(before.seed, 0, 0xC8192A6Du))));
@@ -308,6 +316,12 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
             Assert.That(ReadSlot().layoutSignature, Is.EqualTo(landed.layoutSignature));
             Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(landed.player.health));
+            Enter(RoomKind.Boss);
+            var lastBoss = CurrentBoss();
+            yield return WaitUntil(() => !Prop<bool>(lastBoss, "IntroActive") && Prop<bool>(player, "CanControl"));
+            string secondBossId = Prop<string>(lastBoss, "EncounterId");
+            Assert.That(secondBossId, Is.EqualTo("no_signal").Or.EqualTo("mr_cuddles"));
+            Assert.That(secondBossId, Is.Not.EqualTo(firstBossId));
             Assert.That(Call(Health, "ApplyDamage", 1000f, Vector3.zero, null), Is.True);
             yield return WaitUntil(() => Prop<bool>(run, "Dead") && !File.Exists(SlotPath));
             Assert.That(Prop<object>(run, "ResultReport"), Is.Not.Null);

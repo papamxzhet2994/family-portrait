@@ -276,9 +276,7 @@ namespace FamilyPortrait.Floors
                         combats++;
                 if (combats > 3)
                     ReplaceLeaf(config, rooms, seed ^ 0x2F18D567, sonyaChance, RoomKind.Combat, RoomKind.Sonya,
-                        room => room.Depth >= (memories ? 2 : 3) && (memories || room.Template.Identifier.StartsWith("sonya-", StringComparison.Ordinal) ||
-                            room.Template.Identifier.StartsWith("living-", StringComparison.Ordinal) ||
-                            room.Template.Identifier == "wardrobes"));
+                        room => room.Depth >= (memories ? 2 : 3) && (memories || config.CanReplaceWithSonya(room.Template)));
             }
             layout = new FloorLayout(seed, reserve, rooms);
             return true;

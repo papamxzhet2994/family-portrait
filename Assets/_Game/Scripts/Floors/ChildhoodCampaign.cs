@@ -5,6 +5,22 @@ namespace FamilyPortrait.Floors
         public const string DemoSymbol = "FAMILY_PORTRAIT_CHILDHOOD_DEMO";
         public const string FirstFloorId = "childhood-i", SecondFloorId = "childhood-ii";
         public const string SecondConfiguration = "ChildhoodII/ChildhoodIIFloor";
+        public const string LegacySecondConfiguration = "ChildhoodII/ChildhoodIIFloorLegacy";
+        public const string SecondNoSignal = "ch2-static-archive", SecondCuddles = "ch2-nursery-stage";
+
+        public static string SecondConfigurationForSavedBoss(string templateId) =>
+            templateId is "dinner-arena" or "no-signal-arena" or "mr-cuddles-arena"
+                ? LegacySecondConfiguration : SecondConfiguration;
+
+        // Both existing encounters are campaign content even on a fresh profile. Floor I's
+        // unlocks, results and preview remain untouched. Freeze this new pool in the II save.
+        public static bool AllowsSecondBoss(RoomTemplate room, string previousTemplate) =>
+            room.Identifier switch
+            {
+                SecondNoSignal => previousTemplate != "no-signal-arena",
+                SecondCuddles => previousTemplate != "mr-cuddles-arena",
+                _ => false
+            };
 #if FAMILY_PORTRAIT_CHILDHOOD_DEMO
         public const bool Demo = true;
 #else

@@ -29,11 +29,11 @@ namespace FamilyPortrait.Floors
 
         private string[] checkpointBossPool = Array.Empty<string>();
 
-        private FloorLayout GenerateCheckedLayout(FloorConfiguration source, int seed, string[] carriedBossPool = null)
+        private FloorLayout GenerateCheckedLayout(FloorConfiguration source, int seed, string previousBossTemplate = null)
         {
-            string[] oldPool = pendingCheckpoint?.boss?.eligibleTemplateIds ?? carriedBossPool;
+            string[] oldPool = pendingCheckpoint?.boss?.eligibleTemplateIds;
             string templateId = pendingCheckpoint?.boss?.templateId;
-            if (oldPool != null && oldPool.Length > 0 && (carriedBossPool != null || !string.IsNullOrEmpty(templateId)))
+            if (oldPool != null && oldPool.Length > 0 && !string.IsNullOrEmpty(templateId))
             {
                 try
                 {
@@ -49,13 +49,17 @@ namespace FamilyPortrait.Floors
                 }
             }
 
+            bool Eligible(RoomTemplate template) => IsSecondFloor && previousBossTemplate != null
+                ? ChildhoodCampaign.AllowsSecondBoss(template, previousBossTemplate)
+                : AvailableBoss(template);
+
             // Remember the available pool, not just the selected boss. Its full set can affect room
             // selection before the boss template is drawn, and profile unlocks may change since.
             checkpointBossPool = source.Templates.Where(template => template != null &&
-                    (template.RoomKinds & RoomKind.Boss) != 0 && AvailableBoss(template))
+                    (template.RoomKinds & RoomKind.Boss) != 0 && Eligible(template))
                 .Select(template => template.Identifier).Distinct(StringComparer.Ordinal)
                 .OrderBy(id => id, StringComparer.Ordinal).ToArray();
-            return FloorGenerator.Generate(source, seed, AvailableBoss, InitialModifiers, routeVersion != 0);
+            return FloorGenerator.Generate(source, seed, Eligible, InitialModifiers, routeVersion != 0);
         }
 
         // A room is logically entered before the camera and outgoing scenery finish moving.

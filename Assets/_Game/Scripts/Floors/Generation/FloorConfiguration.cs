@@ -21,6 +21,8 @@ namespace FamilyPortrait.Floors
         [SerializeField, Range(0, 65)] private int rareRewardChance;
         [SerializeField] private EncounterTuning encounters = new();
         [SerializeField] private RoomTemplate[] templates = System.Array.Empty<RoomTemplate>();
+        [Tooltip("Combat templates that can become a memory of Sonya on this floor.")]
+        [SerializeField] private RoomTemplate[] sonyaReplacementTemplates = System.Array.Empty<RoomTemplate>();
 
         public int MinRooms => Mathf.Clamp(minRooms, 8, 24);
         public int MaxRooms => Mathf.Clamp(maxRooms, MinRooms, 24);
@@ -39,6 +41,16 @@ namespace FamilyPortrait.Floors
         public IReadOnlyList<RoomTemplate> Templates => templates;
         internal System.ReadOnlySpan<RoomTemplate> TemplateSpan => templates;
         internal bool AllowPaidDoors { get; private set; } = true;
+
+        internal bool CanReplaceWithSonya(RoomTemplate template)
+        {
+            // Preserve the original recipe for shipped catalogs and saved layouts.
+            if (sonyaReplacementTemplates is { Length: > 0 })
+                return System.Array.IndexOf(sonyaReplacementTemplates, template) >= 0;
+            return template.Identifier.StartsWith("sonya-", System.StringComparison.Ordinal) ||
+                template.Identifier.StartsWith("living-", System.StringComparison.Ordinal) ||
+                template.Identifier == "wardrobes";
+        }
 
         // Separate runtime rules without changing the saved inspector asset or the regular floor.
         public FloorConfiguration WithChallengeRules(System.Predicate<RoomTemplate> allowed, bool noShops, bool noCoins)

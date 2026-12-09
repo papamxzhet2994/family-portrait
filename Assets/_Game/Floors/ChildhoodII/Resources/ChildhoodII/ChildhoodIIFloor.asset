@@ -24,6 +24,7 @@ MonoBehaviour:
   choiceChance: 70
   sonyaChance: 22
   abandonedChance: 54
+  rareRewardChance: 18
   encounters:
     earlyBudget: 3
     lateBudget: 7
@@ -36,7 +37,6 @@ MonoBehaviour:
     ambushDelay: 0.92
     attackGap: 0.34
     costs: 010000000200000002000000020000000300000002000000
-  rareRewardChance: 18
   templates:
   - {fileID: 11400000, guid: 6a0ae5bd163572fc7d38f1cb92f856eb, type: 2}
   - {fileID: 11400000, guid: fe95ee56cbc1207472cbbb5b3171b4c9, type: 2}
@@ -45,12 +45,15 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2639db06f7a7f666118f127e7097872c, type: 2}
   - {fileID: 11400000, guid: 391bacd8d41da0c0c75e0cbd4a68b23b, type: 2}
   - {fileID: 11400000, guid: 4b4bc245f0f21e9c1bb9e7a6b36bd118, type: 2}
-  - {fileID: 11400000, guid: ff30d287d798a1940b93c5c97acdc358, type: 2}
-  - {fileID: 11400000, guid: 7797747c709a6194e8d0189a5443e376, type: 2}
-  - {fileID: 11400000, guid: 47cf03a5d23ce29428b8d46c66942bc3, type: 2}
-  - {fileID: 11400000, guid: c052028aae6c15d44bdf86484ca3cf78, type: 2}
-  - {fileID: 11400000, guid: 7f9d7ef0322f445cb09ab88f5fa0372c, type: 2}
-  - {fileID: 11400000, guid: 36646580745fe9a4cbeaf4eab3c638e5, type: 2}
-  - {fileID: 11400000, guid: 6bf1ae46c5456c14582e779e3ab224cc, type: 2}
-  - {fileID: 11400000, guid: b3354709e35f440bb6f56cde41000503, type: 2}
-  - {fileID: 11400000, guid: b3354709e35f440bb6f56cde41000603, type: 2}
+  - {fileID: 11400000, guid: 41160c85236d5f7448f3bf6421ec0607, type: 2}
+  - {fileID: 11400000, guid: 3bbbcc89d315abe41a5c1eda1bd15b16, type: 2}
+  - {fileID: 11400000, guid: 7b00e4759906d49449f65a314c1962e3, type: 2}
+  - {fileID: 11400000, guid: d9de2af2d8675a746aed74f3e54a3da4, type: 2}
+  - {fileID: 11400000, guid: 57046050ba7bc2346bfd9475300b93d8, type: 2}
+  - {fileID: 11400000, guid: 988abf6756bb9b648919838aa64e44fb, type: 2}
+  - {fileID: 11400000, guid: ff187bd0cb8e19a4b941d5eebf24c6b7, type: 2}
+  - {fileID: 11400000, guid: 41375435f5746604299217abd107ca43, type: 2}
+  sonyaReplacementTemplates:
+  - {fileID: 11400000, guid: eb8a22b0264f917bbd0fd811fd19f070, type: 2}
+  - {fileID: 11400000, guid: fe95ee56cbc1207472cbbb5b3171b4c9, type: 2}
+  - {fileID: 11400000, guid: 988abf6756bb9b648919838aa64e44fb, type: 2}

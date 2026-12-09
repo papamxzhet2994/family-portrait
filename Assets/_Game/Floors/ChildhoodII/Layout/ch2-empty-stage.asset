@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78f3629204f941f4915ef3a0e5569001, type: 3}
+  m_Name: ch2-empty-stage
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.RoomTemplate
+  identifier: ch2-empty-stage
+  title: "\u0417\u0430\u043B \u0431\u0435\u0437 \u0437\u0440\u0438\u0442\u0435\u043B\u0435\u0439"
+  environment: {fileID: 6686568586645801337, guid: d39513e4e0cd1d445b3a079d96d9572b, type: 3}
+  roomKinds: 128
+  supportedExits: 15
+  roomSize: {x: 16, y: 12}
+  footprint: {x: 1, y: 1}
+  difficulty: 2
+  weight: 10
+  entryPoints:
+  - {x: 0, y: 0.03, z: 4.65}
+  - {x: 6.65, y: 0.03, z: 0}
+  - {x: 0, y: 0.03, z: -4.65}
+  - {x: -6.65, y: 0.03, z: 0}
+  enemySpawns:
+  - {x: 3.2, y: 0.03, z: 2.55}
+  - {x: -3.1, y: 0.03, z: -2.6}
+  - {x: 3.2, y: 0.03, z: -2.55}
+  rewardPoint: {x: 0.92, y: 0, z: 0.22}
+  fillColor: {r: 0.65, g: 0.72, b: 0.89, a: 1}
