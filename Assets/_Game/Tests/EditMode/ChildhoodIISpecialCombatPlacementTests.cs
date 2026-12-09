@@ -87,10 +87,10 @@ namespace FamilyPortrait.Tests
                 Vector3 origin = arrival;
                 if (trial)
                 {
-                    object[] sites = { side, room.Template.RewardPoint, null, null };
+                    object[] sites = { side, room.Template.RewardPoint, ChildhoodIISpecialRoomKind.DoubleTrouble, null, null };
                     probe.GetMethod("ChooseSpecialSites", Instance).Invoke(space, sites);
-                    Assert.That(sites[2], Is.TypeOf<Vector3>(), $"No bell site in {room.Template.Identifier}");
-                    origin = (Vector3)sites[2];
+                    Assert.That(sites[3], Is.TypeOf<Vector3>(), $"No bell site in {room.Template.Identifier}");
+                    origin = (Vector3)sites[3];
                 }
 
                 object[] pairs = { origin, arrival, clearance, trial, null, null };
