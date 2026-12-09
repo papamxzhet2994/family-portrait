@@ -62,6 +62,7 @@ namespace FamilyPortrait.Combat
             if (kind < EnemyAttackFx.IIPuppetCut || kind > EnemyAttackFx.IIDollMark)
                 return;
             Enqueue(kind, owner, position, forward, Mathf.Clamp(size, .12f, 1.1f), Mathf.Clamp(span, 0f, 4.7f));
+            if (kind == EnemyAttackFx.IIHollowPulse) PlayHollowDistortion(owner, position, forward.sqrMagnitude > .0001f ? forward.normalized : Vector3.forward, size, span);
         }
 
         private void Enqueue(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size, float span)
@@ -120,6 +121,7 @@ namespace FamilyPortrait.Combat
 
         internal void Clear(GameObject owner = null)
         {
+            ClearHollowDistortion(owner);
             occupied = false;
             for (int i = 0; i < bursts.Length; i++)
             {
