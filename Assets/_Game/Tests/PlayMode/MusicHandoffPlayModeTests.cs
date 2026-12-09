@@ -89,14 +89,14 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator SecondFloorUsesSynchronizedBedsAndCanReturnToTheFirstScore()
+        public IEnumerator SecondFloorCrossfadesIndependentLoopsWithoutRestartingThem()
         {
-            var secondCalm = Resources.Load<AudioClip>("ChildhoodIIScore/ColdApartment");
-            var secondCombat = Resources.Load<AudioClip>("ChildhoodIIScore/Pressure");
+            var secondCalm = Resources.Load<AudioClip>("ChildhoodIIScore/WarpedLullaby");
+            var secondCombat = Resources.Load<AudioClip>("ChildhoodIIScore/DungeonNostalgia");
             Assert.That(secondCalm, Is.Not.Null);
             Assert.That(secondCombat, Is.Not.Null);
-            Assert.That(secondCalm.samples, Is.EqualTo(secondCombat.samples));
-            Assert.That(secondCalm.frequency, Is.EqualTo(secondCombat.frequency));
+            Assert.That(secondCalm.length, Is.GreaterThan(35f));
+            Assert.That(secondCombat.length, Is.GreaterThan(35f));
 
             calm = TestClip("First floor calm");
             combat = TestClip("First floor combat");
@@ -115,13 +115,20 @@ namespace FamilyPortrait.Tests
             Assert.That(bed.clip, Is.SameAs(secondCalm));
             Assert.That(pressure.clip, Is.SameAs(secondCombat));
             Assert.That(pressure.volume, Is.Zero.Within(.0001f));
+            Assert.That(bed.loop && pressure.loop, Is.True);
 
             int beforeCombat = bed.timeSamples;
+            int pressureBefore = pressure.timeSamples;
             Call(audio, "SetCombat", true);
-            yield return WaitFor(() => pressure.volume > .06f && pressure.timeSamples > 0);
-            Assert.That(bed.timeSamples, Is.GreaterThan(beforeCombat));
-            Assert.That(Mathf.Abs(bed.timeSamples - pressure.timeSamples), Is.LessThan(8192),
-                "The pressure layer starts on the same DSP transport as the exploration layer.");
+            yield return WaitFor(() => pressure.volume > .18f && bed.volume < .0001f);
+            Assert.That(bed.timeSamples, Is.GreaterThan(beforeCombat), "The calm playhead continues under the fight.");
+            Assert.That(pressure.timeSamples, Is.GreaterThan(pressureBefore), "The combat playhead is not restarted.");
+
+            int beforeClear = bed.timeSamples;
+            Call(audio, "SetCombat", false);
+            yield return WaitFor(() => bed.volume > .18f && pressure.volume < .0001f);
+            Assert.That(bed.timeSamples, Is.GreaterThan(beforeClear));
+            Assert.That(pressure.clip, Is.SameAs(secondCombat));
 
             Call(audio, "FadeOut");
             Call(audio, "SetChildhoodSecondFloor", false);

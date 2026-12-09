@@ -19,7 +19,7 @@ namespace FamilyPortrait.Audio
         [SerializeField, Range(4, 20)] private int voiceCount = 10;
         [SerializeField, Min(.05f)] private float crossfadeTime = 1.15f;
 
-        [Header("Continuous beds • identical length/tempo for music")]
+        [Header("Procedural beds • identical length and tempo")]
         [SerializeField] private AudioClip safeMusic;
         [SerializeField] private AudioClip combatStrings;
         [SerializeField] private AudioClip combatMachinery;
@@ -66,9 +66,9 @@ namespace FamilyPortrait.Audio
         private AudioSource[] voices;
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
-        private bool started, fighting, paused, fadingOut, personalScore;
+        private bool started, fighting, paused, fadingOut, independentBeds;
         private bool childhoodSecondFloor, switchingFloorScore;
-        private AudioClip coldApartment, secondFloorPressure;
+        private AudioClip warpedLullaby, dungeonNostalgia, coldApartment, secondFloorPressure;
         private const string SecondFloorScoreRoot = "ChildhoodIIScore/";
         private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
         private AudioClip originalBossScore, requestedBossScore;
@@ -185,11 +185,23 @@ namespace FamilyPortrait.Audio
         {
             if (childhoodSecondFloor)
             {
+                warpedLullaby ??= Resources.Load<AudioClip>(SecondFloorScoreRoot + "WarpedLullaby");
+                dungeonNostalgia ??= Resources.Load<AudioClip>(SecondFloorScoreRoot + "DungeonNostalgia");
+                if (warpedLullaby != null && dungeonNostalgia != null)
+                {
+                    independentBeds = true;
+                    Schedule(bed, warpedLullaby, firstBeat);
+                    Schedule(strings, dungeonNostalgia, firstBeat);
+                    return;
+                }
+
+                // Keep the original synchronized score as a complete fallback, never mix one
+                // imported song with one procedural layer.
                 coldApartment ??= Resources.Load<AudioClip>(SecondFloorScoreRoot + "ColdApartment");
                 secondFloorPressure ??= Resources.Load<AudioClip>(SecondFloorScoreRoot + "Pressure");
                 if (coldApartment != null && secondFloorPressure != null)
                 {
-                    personalScore = false;
+                    independentBeds = false;
                     Schedule(bed, coldApartment, firstBeat);
                     Schedule(strings, secondFloorPressure, firstBeat);
                     return;
@@ -198,12 +210,12 @@ namespace FamilyPortrait.Audio
 
             AudioClip calmMix = PersonalScore.Load(PersonalScore.Calm);
             AudioClip combatMix = PersonalScore.Load(PersonalScore.Combat);
-            personalScore = calmMix != null && combatMix != null;
-            Schedule(bed, personalScore ? calmMix : safeMusic, firstBeat);
+            independentBeds = calmMix != null && combatMix != null;
+            Schedule(bed, independentBeds ? calmMix : safeMusic, firstBeat);
             // The two imported mixes may be unrelated in tempo. Keep their playheads
             // running and blend their gains instead of jumping to a hard-coded cue.
-            Schedule(strings, personalScore ? combatMix : combatStrings, firstBeat);
-            if (!personalScore)
+            Schedule(strings, independentBeds ? combatMix : combatStrings, firstBeat);
+            if (!independentBeds)
                 Schedule(machinery, combatMachinery, firstBeat);
         }
 
@@ -551,7 +563,7 @@ namespace FamilyPortrait.Audio
                     startMix = Mathf.MoveTowards(startMix, 1f, 1.2f * dt);
 
                 bool combatRequested = !bossIntro && !victorySilence && !dedicatedTheme && (fighting || bossPhase > 0);
-                float fade = personalScore ? (combatRequested ? .62f : .91f) :
+                float fade = independentBeds ? (combatRequested ? .62f : .91f) :
                     Mathf.Max(.05f, crossfadeTime) * (combatRequested ? 1f : 1.45f);
                 fightMix = Mathf.MoveTowards(fightMix, combatRequested ? 1f : 0f, dt / fade);
             }
@@ -562,7 +574,7 @@ namespace FamilyPortrait.Audio
             float bossEnvelope = Mathf.SmoothStep(0f, 1f, bossMix);
             boss.volume = gain * bossEnvelope * (.90f + .05f * bossIntensity);
             gain *= (1f - bossEnvelope) * Mathf.Lerp(1f, .32f, introDuck);
-            if (personalScore)
+            if (independentBeds)
             {
                 if (!dedicatedTheme)
                     gain *= 1f + .045f * bossIntensity;
