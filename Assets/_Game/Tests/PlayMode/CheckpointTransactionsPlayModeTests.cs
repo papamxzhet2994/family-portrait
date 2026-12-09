@@ -37,10 +37,12 @@ namespace FamilyPortrait.Tests
             public Actor player;
             public Journal history;
             public BossSlot boss;
+            public SavedRoom[] rooms;
             public int seed, campaignSeed, specialRoomVersion;
             public bool advanceToSecondFloor;
             public int initialModifierFlags, activeModifierFlags;
         }
+        [Serializable] private sealed class SavedRoom { public string roomId; public int status; }
         [Serializable] private sealed class BossSlot
         {
             public string bossId, templateId;
@@ -389,12 +391,25 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
             Assert.That(ReadSlot().layoutSignature, Is.EqualTo(landed.layoutSignature));
             Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(landed.player.health));
-            Enter(RoomKind.Combat);
+            FloorRoom inspected = Enter(RoomKind.Combat);
             Type enemyType = Type.GetType("FamilyPortrait.Enemies.Stage02Enemy, Assembly-CSharp", true);
-            Component[] actors = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren(enemyType, true);
+            Component combatRoom = Prop<Component>(run, "CurrentRoom");
+            Component[] actors = combatRoom.GetComponentsInChildren(enemyType, true);
             string[] secondRoster = { "Puppet", "Hollow", "Twins", "Grudge", "Reflection", "BrokenDoll" };
             Assert.That(actors.Any(actor => secondRoster.Contains(Prop<object>(actor, "EnemyType").ToString())),
                 Is.True, "A standard campaign room after Continue must actually spawn the second-floor roster.");
+            // Fast travel is a test helper, not a way around the locked combat exit: finish any
+            // active room (including delayed waves) before the next checkpoint is written.
+            Type enemyHealth = Type.GetType("FamilyPortrait.Combat.Health, Assembly-CSharp", true);
+            yield return WaitUntil(() =>
+            {
+                if (Prop<object>(combatRoom, "State").ToString() == "Cleared")
+                    return true;
+                foreach (Component actor in combatRoom.GetComponentsInChildren(enemyType, false))
+                    if (actor.GetComponent(enemyHealth) is Component target && !Prop<bool>(target, "IsDead"))
+                        Call(target, "ApplyDamage", 1000f, Vector3.zero, player.gameObject);
+                return Prop<object>(combatRoom, "State").ToString() == "Cleared";
+            }, 30f);
             Enter(RoomKind.Boss);
             var lastBoss = CurrentBoss();
             yield return WaitUntil(() => !Prop<bool>(lastBoss, "IntroActive") && Prop<bool>(player, "CanControl"));
@@ -407,6 +422,7 @@ namespace FamilyPortrait.Tests
             Assert.That(ReadSlot().boss.bossId, Is.EqualTo(secondBossId));
             Assert.That(ReadSlot().boss.templateId, Is.EqualTo(landed.boss.templateId));
             Assert.That(ReadSlot().boss.rewardClaimed, Is.False);
+            Assert.That(ReadSlot().rooms.Single(room => room.roomId == Id(inspected)).status, Is.EqualTo(2));
             Assert.That(Prop<Component>(lastBoss, "Reward").gameObject.activeInHierarchy, Is.True);
 
             yield return ContinueThroughMainMenu();
@@ -568,8 +584,19 @@ namespace FamilyPortrait.Tests
             Assert.That(button, Is.Not.Null);
             Assert.That(button.interactable, Is.True);
             button.onClick.Invoke();
-            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "Childhood");
-            yield return null;
+            yield return WaitUntil(() =>
+            {
+                var scene = SceneManager.GetActiveScene();
+                if (scene.name != "Childhood")
+                    return false;
+                var resumed = UnityEngine.Object.FindFirstObjectByType(Type.GetType(
+                    "FamilyPortrait.Childhood.Stage02Run, Assembly-CSharp", true)) as Component;
+                return resumed != null && resumed.gameObject.scene == scene &&
+                    Prop<Component>(resumed, "CurrentRoom") != null &&
+                    Prop<Component>(resumed, "Player") != null &&
+                    Prop<Component>(resumed, "Floor") is Component resumedFloor &&
+                    Prop<FloorLayout>(resumedFloor, "Layout") != null;
+            });
             Bind();
         }
 
