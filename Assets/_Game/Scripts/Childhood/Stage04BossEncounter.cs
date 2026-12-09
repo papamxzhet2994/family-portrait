@@ -132,6 +132,7 @@ namespace FamilyPortrait.Childhood
             cleared = true;
             health.RestoreCheckpoint(health.Max, 0, 0);
             health.DamageEnabled = false;
+            ClearMechanics();
             body.gameObject.SetActive(false);
             if (Reward != null) Reward.gameObject.SetActive(!rewardTaken);
             if (exit != null) exit.SetActive(true);
@@ -159,7 +160,7 @@ namespace FamilyPortrait.Childhood
             {
                 phase = nextPhase;
                 Stage04BossAudio.Play(variant, 3, 0, body.position);
-                Accent(EnemyAttackFx.BossPhase, body.position, body.forward, .68f);
+                Burst(Flourish.Phase, body.position, body.forward, .89f);
                 // Don't reset the attack wheel, stall for a phase cutscene or invalidate a visible tell.
             }
             else if (Time.time >= hurtCue)
@@ -183,7 +184,7 @@ namespace FamilyPortrait.Childhood
             ClearMechanics();
             shots?.Clear(hostileOnly: true);
             Stage04BossAudio.Play(variant, 5, 0, body.position);
-            Accent(EnemyAttackFx.BossPhase, body.position, body.forward, .8f);
+            Burst(Flourish.Fall, body.position, body.forward);
         }
 
         private void Update()
@@ -194,12 +195,14 @@ namespace FamilyPortrait.Childhood
             {
                 float death = Mathf.Clamp01((Time.time - deathAt) / .72f);
                 rig.Pose(clock + death, phase, -1, 0, 0, 0, death);
+                DrawBossArt();
                 if (death >= 1f && actorHealth != null && !actorHealth.IsDead)
                 {
                     dying = false;
                     cleared = true;
                     resumeMusicAt = Time.time + .45f;
                     body.gameObject.SetActive(false);
+                    ClearBossArt();
                     if (Reward != null) Reward.gameObject.SetActive(true);
                     if (exit != null) exit.SetActive(true);
                     Completed?.Invoke();
@@ -219,12 +222,14 @@ namespace FamilyPortrait.Childhood
             clock += dt;
             float stride = TickFight(dt);
             rig.Pose(clock, phase, attack, ActionProgress, stride, Mathf.Clamp01(1f - (Time.time - hurtTime) * 5.5f), 0);
+            DrawBossArt();
         }
 
         private void OnDestroy()
         {
             if (health != null) { health.Hit -= Hit; health.Died -= Die; }
             warningMesh?.Release();
+            impactArt?.Release();
         }
     }
 }

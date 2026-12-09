@@ -248,9 +248,44 @@ namespace FamilyPortrait.Tests
                 (float)type.GetField("clock", Members).GetValue(boss);
             Assert.That(left, Is.GreaterThan(.37f));
             f.Player.transform.position = Vector3.Lerp(a, b, .63f) + Vector3.up * .03f;
-            yield return Until(() => (bool)type.GetField("followReleased", Members).GetValue(boss), "return cut");
+            yield return Until(() => (bool)type.GetField("followReleased", Members).GetValue(boss), "return begins");
+            Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(hp), "The distant end cannot hit instantly.");
+            yield return Until(() => !(bool)type.GetField("threadLive", Members).GetValue(boss), "traveling cut resolves");
             Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(hp - 1f));
             Assert.That(lt.GetField("To", Members).GetValue(lanes.GetValue(1)), Is.EqualTo(b), "No re-aim between beats.");
+        }
+
+        [UnityTest]
+        public IEnumerator SummonUsesTwoArticulatedModelsAndDefeatClearsThem()
+        {
+            for (int kind = 0; kind <= 2; kind += 2)
+            {
+                Fixture f = Create(kind);
+                Component boss = f.Encounter;
+                Start(f, SeedForFirstStrike(kind, 3));
+                yield return Until(() => (bool)Call(boss, "FinishIntro"), "intro");
+                yield return Until(() => boss.GetComponentsInChildren(Game("Childhood.Stage04BossMinionArt"), false)
+                    .Length == 2, "both deployed attacks are visible");
+                var models = boss.GetComponentsInChildren(Game("Childhood.Stage04BossMinionArt"), false);
+                foreach (Component model in models)
+                {
+                    Assert.That(model.GetComponentsInChildren<MeshFilter>().Length, Is.EqualTo(5));
+                    Assert.That(model.GetComponentsInChildren<Collider>().Length, Is.Zero);
+                    Assert.That(model.GetComponentsInChildren(Game("Combat.Health")).Length, Is.Zero);
+                }
+                Component hp = Read<Component>(boss, "Health");
+                Assert.That((bool)Call(hp, "ApplyDamage", Read<float>(hp, "Max") + 10f, Vector3.zero,
+                    f.Player.gameObject), Is.True);
+                Assert.That(models.All(model => !model.gameObject.activeSelf), Is.True,
+                    "On defeat the models can no longer show an attack.");
+                yield return Until(() => Read<bool>(boss, "Cleared"), "victory");
+                var effect = boss.GetComponentsInChildren<MeshRenderer>(true)
+                    .Single(model => model.name == "Boss impact effects");
+                Assert.That(effect.enabled, Is.False, "Cosmetic mesh is cleared after the death pose.");
+                UnityEngine.Object.Destroy(court);
+                court = null;
+                yield return null;
+            }
         }
 
         private static int SeedForFirstPuppetStrike() => SeedForFirstStrike(0);
