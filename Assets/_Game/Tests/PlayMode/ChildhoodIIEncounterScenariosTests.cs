@@ -47,7 +47,7 @@ namespace FamilyPortrait.Tests
             for (int seed = -128; seed < 128; seed++)
             {
                 var layout = FloorGenerator.Generate(floor, seed, t =>
-                    t.Identifier is "ch2-static-archive" or "ch2-nursery-stage", factor, true);
+                    t.Identifier is "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited", factor, true);
                 object[] args = { layout, floor.Encounters, factor, 0, null, null, true };
                 var plan = (Array)planner.GetMethod("PlanSecondFloorWithEnvironment", Members).Invoke(null, args);
                 var repeat = (Array)planner.GetMethod("PlanSecondFloorWithEnvironment", Members).Invoke(null, args);

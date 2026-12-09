@@ -49,7 +49,7 @@ namespace FamilyPortrait.Floors
                 }
             }
 
-            bool Eligible(RoomTemplate template) => IsSecondFloor && previousBossTemplate != null
+            bool Eligible(RoomTemplate template) => IsSecondFloor
                 ? ChildhoodCampaign.AllowsSecondBoss(template, previousBossTemplate)
                 : AvailableBoss(template);
 
@@ -200,7 +200,9 @@ namespace FamilyPortrait.Floors
                     continue;
                 }
 
-                RoomInstance instance = instances[room.Id] ?? CreateRoom(room, FirstOpenSide(room));
+                string rememberedBossReward = room.Kind == RoomKind.Boss
+                    ? state.rewards.FirstOrDefault(reward => reward.slotId == RewardBoss)?.itemId : null;
+                RoomInstance instance = instances[room.Id] ?? CreateRoom(room, FirstOpenSide(room), rememberedBossReward);
                 if (!ValidateCheckpointContent(room, instance, state, saved.boss, saved.player) ||
                     !ValidateActiveOffer(room, instance, state))
                     return DiscardPreparedCheckpointRooms();

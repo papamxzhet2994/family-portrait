@@ -6,6 +6,28 @@ namespace FamilyPortrait.Tests
     public sealed class ProfileProgressTests
     {
         [Test]
+        public void SecondFloorBossTrophiesRequireDefeatAndTheSetSurvivesReload()
+        {
+            var profile = new ProgressBook();
+            string[] ids = { "puppet_master", "other_me", "uninvited" };
+            foreach (string id in ids)
+            {
+                Assert.That(profile.Record("enemy", id), Is.True);
+                Assert.That(profile.Awarded(id), Is.False, "Encountering is not defeating.");
+                Assert.That(profile.Record("item", id), Is.True);
+                Assert.That(profile.Awarded(id), Is.False, "A trophy does not depend on item pickup facts.");
+                Assert.That(profile.Record("defeated", id), Is.True);
+                Assert.That(profile.Record("defeated", id), Is.False);
+                Assert.That(profile.Awarded(id), Is.True);
+                Assert.That(profile.Awarded("childhood_ii_all_bosses"), Is.EqualTo(id == "uninvited"));
+            }
+            var restored = new ProgressBook(profile.Export());
+            foreach (string id in ids)
+                Assert.That(restored.Awarded(id), Is.True, id);
+            Assert.That(restored.Awarded("childhood_ii_all_bosses"), Is.True);
+        }
+
+        [Test]
         public void SecondFloorProgressIsOrderedAndPersistsWithoutDuplicateFacts()
         {
             var progress = new ProgressBook(new[] { "milestone:floor_completed" });

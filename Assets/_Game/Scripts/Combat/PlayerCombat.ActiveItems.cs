@@ -337,7 +337,8 @@ namespace FamilyPortrait.Combat
                 return null;
             // Do not turn interactive scenery or Adam into damage targets.
             return target.GetComponent<Stage02Enemy>() != null || target.GetComponent<BigMouth>() != null ||
-                target.GetComponent<NoSignalBoss>() != null || target.GetComponent<MrCuddlesBoss>() != null ? target : null;
+                target.GetComponent<NoSignalBoss>() != null || target.GetComponent<MrCuddlesBoss>() != null ||
+                target.GetComponentInParent<Stage04BossEncounter>() != null ? target : null;
         }
 
         private bool CanReachTarget(Vector3 from, Health target)

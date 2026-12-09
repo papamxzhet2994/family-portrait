@@ -38,6 +38,11 @@ namespace FamilyPortrait.Progression
             entries.Add(new Entry(ProgressBook.HardClearTrophyId, "Жестяной знак",
                 "Трофей за первое прохождение CHILDHOOD I на высокой сложности.",
                 discovery: ProgressBook.HardTrophyCategory));
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            entries.Add(new Entry("puppet_master", "Сломанная крестовина", "Трофей за победу над Кукловодом.", discovery: "defeated"));
+            entries.Add(new Entry("other_me", "Треснувшая чашка", "Трофей за победу над Другим Я.", discovery: "defeated"));
+            entries.Add(new Entry("uninvited", "Дверная цепочка", "Трофей за победу над Незваным.", discovery: "defeated"));
+#endif
             foreach (var challenge in ChallengeCatalog.All)
                 entries.Add(new Entry(challenge.Id, challenge.RewardTitle, $"Трофей испытания «{challenge.Title}».",
                     discovery: ChallengeProgress.RewardFactCategory));
@@ -120,6 +125,9 @@ namespace FamilyPortrait.Progression
             new("no_signal", "Нет сигнала", "Треск и помехи отмечают разряды. Перед ударом кабелей видны две линии."),
             new("mr_cuddles", "Мистер Обнимашка", "Раскрывает руки перед рывком. По кругу на полу видно место приземления."),
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            new("puppet_master", "Кукловод", "Руки бьют по дуге, нити пересекают зал. Когда часть нитей рвётся, его движения меняются.", imageResource: "ChildhoodII/Bestiary/PuppetMaster"),
+            new("other_me", "Другой я", "Повторяет направление твоих криков с задержкой. У оригинала тёплый свет в чашке сломанных наушников.", imageResource: "ChildhoodII/Bestiary/OtherMe"),
+            new("uninvited", "Незваный", "Перед рывком наваливается всем телом. Между расходящимися волнами остаются просветы.", imageResource: "ChildhoodII/Bestiary/Uninvited"),
             new("puppet", "Марионетка", "За деревянным щелчком следует длинный замах. Иногда отмечает сразу две полосы.", imageResource: "ChildhoodII/Bestiary/Puppet"),
             new("hollow", "Пустая оболочка", "Замирает перед выстрелом. Три линии выдают веер; от него укрывает мебель.", imageResource: "ChildhoodII/Bestiary/Hollow"),
             new("twins", "Близнецы", "Один бросается вперёд, второй стреляет издали. Когда нить рвётся, оставшийся меняет атаки.", imageResource: "ChildhoodII/Bestiary/Twins"),
@@ -179,6 +187,10 @@ namespace FamilyPortrait.Progression
             new("mr_cuddles", "Швы разошлись", "Победи Мистера Обнимашку."),
             new("childhood_done", "За порогом", "Пройди CHILDHOOD I и выйди через люк."),
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            new("puppet_master", "Нити перерезаны", "Победи THE PUPPET MASTER."),
+            new("other_me", "Не моё отражение", "Победи THE OTHER ME."),
+            new("uninvited", "Выйди из моей комнаты", "Победи THE UNINVITED."),
+            new("childhood_ii_all_bosses", "Никого за дверью", "Победи всех трёх новых боссов CHILDHOOD II."),
             new(ProgressBook.ChildhoodSecondReached, "Этажом ниже", "Спустись на CHILDHOOD II в обычном забеге."),
             new(ProgressBook.ChildhoodSecondCompleted, "До самого низа", "Пройди CHILDHOOD II в обычном забеге."),
 #endif

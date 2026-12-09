@@ -111,6 +111,18 @@ namespace FamilyPortrait.Combat
                 }
             }
 
+            var secondBoss = target.GetComponentInParent<Stage04BossEncounter>();
+            if (channelOwned && secondBoss != null && target.DamageEnabled && !target.IsDead)
+            {
+                channel = channelCounter == 0;
+                channelCounter = (channelCounter + 1) % 3;
+                if (channel)
+                {
+                    secondBoss.ApplyChannelSlow(1.05f);
+                    ExpansionItemArt.Play(DeadChannelId, center, direction, .56f);
+                }
+            }
+
             if (!collapse && !aftershock)
                 return;
 

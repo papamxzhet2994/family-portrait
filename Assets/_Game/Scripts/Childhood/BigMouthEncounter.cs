@@ -25,7 +25,7 @@ namespace FamilyPortrait.Childhood
         public override string EncounterName => DisplayName;
         public override Health Health => boss.Health;
         public BigMouth Boss => boss;
-        public override SilencedPickup Reward => reward;
+        public override RunPickup Reward => reward;
         public override bool IntroActive => introducing;
         private bool cleared;
         public override bool Cleared => cleared;

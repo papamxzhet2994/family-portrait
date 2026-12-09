@@ -97,6 +97,11 @@ namespace FamilyPortrait.Progression
                 "big_mouth" => Has("defeated", "big_mouth"),
                 "no_signal" => Has("defeated", "no_signal"),
                 "mr_cuddles" => Has("defeated", "mr_cuddles"),
+                "puppet_master" => Has("defeated", "puppet_master"),
+                "other_me" => Has("defeated", "other_me"),
+                "uninvited" => Has("defeated", "uninvited"),
+                "childhood_ii_all_bosses" => Has("defeated", "puppet_master") &&
+                    Has("defeated", "other_me") && Has("defeated", "uninvited"),
                 "childhood_done" => Has("milestone", "floor_completed"),
                 ChildhoodSecondReached => Has("milestone", ChildhoodSecondReached) || Has("milestone", ChildhoodSecondCompleted),
                 ChildhoodSecondCompleted => Has("milestone", ChildhoodSecondCompleted),

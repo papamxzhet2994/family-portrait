@@ -1,0 +1,509 @@
+using FamilyPortrait.Combat;
+using UnityEngine;
+using static FamilyPortrait.Childhood.Stage04BossSculpt;
+
+namespace FamilyPortrait.Childhood
+{
+    internal static class Stage04PuppetArt
+    {
+        private static readonly Color Soot = new(.105f, .083f, .095f);
+        private static readonly Color Bridle = new(.22f, .155f, .128f);
+        private static readonly Color Walnut = new(.43f, .268f, .178f);
+        private static readonly Color EdgeWood = new(.68f, .43f, .25f);
+        private static readonly Color Bone = new(.85f, .79f, .64f);
+        private static readonly Color Ivory = new(.99f, .91f, .75f);
+        private static readonly Color Tin = new(.375f, .420f, .465f);
+        private static readonly Color Bronze = new(.66f, .43f, .23f);
+        private static readonly Color Red = new(.60f, .25f, .24f);
+        private static readonly Color DullRed = new(.41f, .193f, .204f);
+        private static readonly Color Green = new(.185f, .342f, .319f);
+        private static readonly Color StaleGold = new(.72f, .573f, .374f);
+        private static readonly Color Cord = new(.77f, .50f, .39f, .90f);
+        private static readonly Color HotCord = new(.99f, .77f, .49f, .76f);
+        private static readonly Vector3 Up = Vector3.up, Front = Vector3.forward;
+        private static Vector3 P(float x, float y, float z) => new(x, y, z);
+        private static Vector2 V(float x, float y) => new(x, y);
+
+        internal static Stage04BossRig Build(Transform root) => root == null ? null : new Body(root);
+
+        private sealed class Body : Stage04BossRig
+        {
+            internal sealed class ClawArm
+            {
+                internal Transform Shoulder, Elbow, Claw, Tip;
+            }
+
+            internal sealed class Stilt
+            {
+                internal Transform Thigh, Shin, Shoe;
+            }
+
+            private sealed class CordLine
+            {
+                internal Transform Tie;
+                internal LineRenderer Renderer;
+                internal Vector3 Hook;
+            }
+
+            private readonly Transform carriage, hips, ribs, skull, jaw, bar, plate, pennant;
+            private readonly ClawArm[] arms = new ClawArm[2];
+            private readonly Stilt[] legs = new Stilt[2];
+            private readonly CordLine[] lines = new CordLine[8];
+            private readonly Vector3 plateRest = P(.167f, .025f, .284f);
+            private float fraysAt = -1f;
+
+            internal Body(Transform root)
+            {
+                carriage = Joint(root, "Puppet Master · motion root", Vector3.zero);
+                carriage.gameObject.AddComponent<Stage04BossMeshLease>();
+                hips = Joint(carriage, "Hanging belt", P(0, 1.24f, -.06f));
+                ribs = Joint(hips, "Hollow restraining cage", P(0, .44f, .036f));
+                skull = Joint(ribs, "Cut paper skull", P(.01f, .73f, .045f));
+                jaw = Joint(skull, "Hinged mouth", P(.022f, -.19f, .247f));
+                plate = Joint(skull, "Loose cheek shell", plateRest);
+                pennant = Joint(ribs, "Pinned scrap collar", P(-.36f, .31f, .216f));
+                bar = Joint(carriage, "Broken marionette yoke", P(0, 3.14f, -.095f));
+
+                SculptHips(hips);
+                SculptRibs(ribs, pennant);
+                SculptSkull(skull, jaw, plate);
+                SculptBar(bar);
+                for (int i = 0; i < 2; i++)
+                {
+                    float sign = i == 0 ? -1f : 1f;
+                    arms[i] = MakeArm(ribs, sign);
+                    legs[i] = MakeLeg(hips, sign);
+                }
+
+                Transform pin = Joint(skull, "Crown pull ring", P(-.052f, .334f, -.046f));
+                Transform back = Joint(ribs, "Back pull ring", P(.08f, .43f, -.26f));
+                MakeLine(0, pin, P(0, -.014f, .22f));
+                MakeLine(1, arms[0].Tip, P(-1.09f, -.045f, .0f));
+                MakeLine(2, arms[1].Tip, P(1.12f, -.035f, -.02f));
+                MakeLine(3, arms[0].Elbow, P(-.64f, -.036f, .035f));
+                MakeLine(4, arms[1].Elbow, P(.62f, -.035f, -.035f));
+                MakeLine(5, legs[0].Shin, P(-.39f, -.035f, -.147f));
+                MakeLine(6, legs[1].Shin, P(.42f, -.035f, -.15f));
+                MakeLine(7, back, P(.071f, -.04f, -.38f));
+                Pose(0f, 1, -1, 0f, 0f, 0f, 0f);
+            }
+
+            private void MakeLine(int index, Transform tie, Vector3 hook)
+            {
+                Transform at = Joint(carriage, $"Thread · {index + 1}", Vector3.zero);
+                var line = at.gameObject.AddComponent<LineRenderer>();
+                line.useWorldSpace = false;
+                line.positionCount = 8;
+                line.widthMultiplier = index == 1 || index == 2 ? .020f : .0125f;
+                line.startColor = line.endColor = Cord;
+                line.alignment = LineAlignment.View;
+                line.generateLightingData = true;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (SharedSkin != null)
+                    line.sharedMaterial = SharedSkin;
+                lines[index] = new CordLine { Tie = tie, Renderer = line, Hook = hook };
+            }
+
+            internal override void Pose(float time, int phase, int attack, float action, float stride, float hurt, float death)
+            {
+                action = Mathf.Clamp01(action);
+                death = Smooth(death);
+                float load = Smooth(Mathf.InverseLerp(.06f, .63f, action));
+                float letGo = 1f - Smooth(Mathf.InverseLerp(.65f, .99f, action));
+                float anticipation = action < .65f ? load : load * letGo;
+                float lash = action < .59f ? 0f : Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.59f, 1f, action));
+                float fractured = phase >= 2 ? 1f : 0f;
+                float shake = fractured * (.35f * Mathf.Sin(time * 21f) + .25f * Mathf.Sin(time * 37f));
+                if (phase >= 2 && fraysAt < 0f)
+                    fraysAt = time;
+                else if (phase < 2)
+                    fraysAt = -1f;
+                float panic = Mathf.Lerp(.25f, 1f, fractured);
+                float breath = Mathf.Sin(time * 2.8f);
+                float gait = Mathf.Clamp01(stride);
+                float alive = 1f - death;
+                float dropped = attack == -2 ? 1f - Smooth(Mathf.InverseLerp(.06f, .81f, action)) : 0f;
+                float riseSnap = attack == -2 ? Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.37f, .91f, action)) : 0f;
+                float recoil = Mathf.Clamp01(hurt) * alive;
+
+                carriage.localPosition = P(0f, (.021f * breath + gait * .029f * Mathf.Abs(Mathf.Sin(time * 8.3f))) * alive,
+                    0f);
+                carriage.localRotation = Quaternion.identity;
+                hips.localPosition = P(.031f * Mathf.Sin(time * 2.7f) * alive, 1.24f - .53f * death - .31f * dropped, -.06f);
+                hips.localRotation = Quaternion.Euler(4f * breath * alive, 5f * shake,
+                    (.2f * breath + 9f * shake) * alive - 17f * death);
+                float turn = 6f * breath + 13f * shake, lean = 6f * recoil, cant = 4f * breath + 7f * shake;
+                float left = 0f, right = 0f, billow = 0f, steer = 0f;
+                switch (attack)
+                {
+                    case -2:
+                        // Control bar takes the weight first; the limbs are pulled out of a loose pile.
+                        lean = 34f * dropped - 12f * riseSnap;
+                        turn = -26f * dropped + 9f * riseSnap;
+                        cant = 13f * dropped + 6f * riseSnap;
+                        left = 37f * dropped + 16f * riseSnap;
+                        right = -12f * dropped + 21f * riseSnap;
+                        billow = riseSnap;
+                        break;
+                    case 0:
+                        // Wind-up pulls the shoulder behind the ribs; contact swings the long right limb through.
+                        turn -= 34f * anticipation - 62f * lash;
+                        lean += 12f * lash;
+                        right = -31f * anticipation + 99f * lash;
+                        left = 26f * anticipation + 34f * lash;
+                        steer = 24f * lash;
+                        billow = .60f * anticipation;
+                        break;
+                    case 1:
+                        lean -= 22f * anticipation - 16f * lash;
+                        right = 59f * anticipation;
+                        left = 56f * anticipation;
+                        cant += 7f * lash;
+                        billow = .95f * anticipation;
+                        break;
+                    case 2:
+                        turn += 12f * anticipation;
+                        left = 49f * anticipation + 21f * lash;
+                        right = 48f * anticipation + 17f * lash;
+                        steer = 27f * anticipation;
+                        billow = anticipation;
+                        break;
+                    case 3:
+                        cant += 22f * anticipation;
+                        left = 90f * anticipation;
+                        right = 26f * anticipation + 37f * lash;
+                        steer = 12f * anticipation;
+                        billow = .52f * anticipation;
+                        break;
+                    case 4:
+                        turn += (27f * Mathf.Sin(time * 11.6f)) * anticipation - 43f * lash;
+                        lean += 15f * lash - 18f * anticipation;
+                        left = 70f * anticipation + 12f * lash;
+                        right = 77f * lash + 32f * anticipation;
+                        steer = 22f * lash;
+                        billow = .84f * anticipation;
+                        break;
+                }
+
+                ribs.localRotation = Quaternion.Euler((lean + .85f * breath) * alive + 47f * death,
+                    turn * alive + 12f * death, cant * alive - 28f * death);
+                skull.localRotation = Quaternion.Euler((-.38f * lean + 5.2f * breath - 8f * recoil) * alive + 28f * death,
+                    (-.46f * turn + 10f * shake) * alive, (9f * breath + 21f * shake) * alive - 35f * death + 17f * dropped - 8f * riseSnap);
+                jaw.localRotation = Quaternion.Euler(17f * death + (2f + 3f * breath + 8f * panic + 19f * lash +
+                    14f * anticipation + 10f * recoil) * alive, 0f, 4f * fractured * alive);
+                pennant.localRotation = Quaternion.Euler((6f * breath + 17f * lash) * alive, 8f * shake, -13f * death);
+                bar.localPosition = P(.057f * breath * alive + .18f * death, 3.14f + .12f * billow * alive - 2.32f * death - .92f * dropped, -.095f - .38f * death);
+                bar.localRotation = Quaternion.Euler((-9f * billow + 3f * breath) * alive + 11f * death,
+                    (8f * shake - .29f * turn) * alive + 40f * death, (12f * shake + 4f * breath) * alive - 68f * death + 36f * dropped - 9f * riseSnap);
+                float loose = fraysAt < 0f ? 0f : Smooth((time - fraysAt) / .56f);
+                plate.localPosition = plateRest + P(.17f * loose + .17f * death, -.083f * loose - .11f * death,
+                    .04f * loose + .13f * death);
+                plate.localRotation = Quaternion.Euler((14f * loose + 3.2f * shake) * alive + 41f * death,
+                    8f * loose, -33f * loose + 27f * death);
+
+                for (int i = 0; i < arms.Length; i++)
+                {
+                    float sign = i == 0 ? -1f : 1f;
+                    float lift = i == 0 ? left : right;
+                    float lagged = Mathf.Sin(time * 7.8f + i * 2.1f) * gait;
+                    arms[i].Shoulder.localRotation = Quaternion.Euler(
+                        (-lift + lagged * 13f + recoil * 8f) * alive - (i == 0 ? 59f : 44f) * death,
+                        sign * (-9f - steer + shake * 11f) * alive, sign * ((12f + lift * .31f + 5f * shake) * alive - 13f * death));
+                    arms[i].Elbow.localRotation = Quaternion.Euler(
+                        (-28f + lift * .32f - lash * 17f - 11f * lagged) * alive + (i == 0 ? 25f : 12f) * death,
+                        sign * (17f * shake + lift * .16f) * alive, sign * (7f + 9f * anticipation) * alive);
+                    arms[i].Claw.localRotation = Quaternion.Euler(
+                        (9f + 19f * anticipation + 21f * lash + 11f * shake) * alive + (i == 0 ? 40f : 19f) * death,
+                        sign * (8f + 17f * load) * alive, 15f * shake);
+
+                    float foot = Mathf.Sin(time * 8.3f + i * Mathf.PI) * gait;
+                    legs[i].Thigh.localRotation = Quaternion.Euler((foot * 29f + 7f * anticipation) * alive - 33f * death,
+                        sign * (4f + 6f * shake), sign * (11f * alive + 29f * death));
+                    legs[i].Shin.localRotation = Quaternion.Euler((Mathf.Max(0f, foot) * 29f + 8f * panic) * alive + 55f * death,
+                        sign * 2f, sign * 4f * alive);
+                    legs[i].Shoe.localRotation = Quaternion.Euler(-foot * 21f * alive - 23f * death, sign * 4f, 0f);
+                }
+
+                DrawThreads(time, billow, loose, death, dropped);
+            }
+
+            private void DrawThreads(float time, float taut, float loose, float death, float dropped)
+            {
+                float glow = CombatVisuals.Flash(.19f);
+                float dim = Mathf.Lerp(.66f, 1f, CombatVisuals.Density);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    var item = lines[i];
+                    item.Renderer.enabled = death < .97f;
+                    if (!item.Renderer.enabled)
+                        continue;
+                    bool cut = i == 2 || i == 5 || i == 7;
+                    Vector3 a = carriage.InverseTransformPoint(bar.TransformPoint(item.Hook));
+                    Vector3 far = carriage.InverseTransformPoint(item.Tie.position);
+                    float broken = cut ? Mathf.Max(loose, death) : death * .61f;
+                    float slack = Mathf.Lerp(.111f, .021f, taut) + .23f * dropped;
+                    Vector3 droop = P(Mathf.Sin(time * (5f + i * .45f) + i) * (.04f + .22f * broken),
+                        -.036f - slack * (1f + broken * 2f), -.4f * slack);
+                    float remainder = i switch { 2 => .69f, 5 => .78f, 7 => .40f, _ => .39f + .045f * i };
+                    Vector3 near = P(a.x + droop.x * 1.44f, a.y - remainder, a.z + .14f * Mathf.Sin(time * 4.7f + i));
+                    Vector3 b = Vector3.Lerp(far, near, broken);
+                    Color hue = Color.Lerp(Cord, HotCord, Mathf.Clamp01(taut * glow * .79f));
+                    item.Renderer.startColor = Tone(hue, dim);
+                    item.Renderer.endColor = Tone(hue, dim * (broken > .5f ? .63f : .87f));
+                    for (int j = 0; j < 8; j++)
+                    {
+                        float t = j / 7f;
+                        item.Renderer.SetPosition(j, Vector3.Lerp(a, b, t) + 4f * t * (1f - t) * droop);
+                    }
+                }
+            }
+
+            private static float Smooth(float t) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+        }
+
+        private static void SculptHips(Transform hips)
+        {
+            var mesh = new Stage04BossSculpt();
+            mesh.Orb(P(0,.034f,-.015f),P(.429f,.22f,.254f),Bridle,11,5,.36f);
+            mesh.Plate(new[] { V(-.393f,.10f), V(.32f,.11f), V(.414f,-.042f), V(.25f,-.135f),
+                V(-.12f,-.17f), V(-.423f,-.078f) },.238f,.083f,Walnut);
+            for (int i = 0; i < 7; i++)
+            {
+                float x = -.312f + i*.098f, y = -.038f - (i%2)*.046f;
+                mesh.Rod(P(x,y,.247f),P(x,y,.283f),.022f,.015f,Bronze,6);
+                if (i%2 == 0)
+                    mesh.Rod(P(x,.085f,.269f),P(x+.022f,-.11f,.28f),.013f,.009f,StaleGold,5);
+            }
+            mesh.Torus(P(.072f,.025f,.281f),Front,.088f,.024f,Tin,10,5);
+            mesh.Rod(P(.018f,.024f,.282f),P(.132f,.041f,.292f),.010f,.014f,EdgeWood,5);
+            mesh.Attach(hips,"Belt, holes and binding ring");
+        }
+
+        private static void SculptRibs(Transform ribs, Transform pennant)
+        {
+            var f = new Stage04BossSculpt();
+            f.Orb(P(.032f,-.15f,-.143f),P(.26f,.50f,.236f),Soot,10,5,.47f);
+            f.Orb(P(.012f,.28f,-.08f),P(.554f,.22f,.35f),Green,12,5,.31f);
+            f.Rod(P(-.018f,-.39f,-.154f),P(-.025f,.49f,-.143f),.086f,.056f,Bridle,8);
+            for (int i = 0; i < 6; i++)
+            {
+                float y = -.36f + i * .145f;
+                f.Orb(P(-.007f,y,-.211f),P(.131f,.081f,.08f),i % 2 == 0 ? Tin : Walnut,9,4,.34f);
+                f.Rod(P(-.087f,y,-.217f),P(-.093f,y,-.321f),.022f,.011f,Bronze,6);
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float spill = side < 0 ? 1f : .91f;
+                f.Plate(new[] { V(side*.55f,.362f),V(side*.30f,.537f),V(side*.178f,.43f),
+                    V(side*.281f,.20f),V(side*.545f,.12f),V(side*.65f,.236f) },
+                    .259f,.159f,side < 0 ? Tone(Green, 1.21f) : Red);
+                f.Orb(P(side*.537f,.249f,.106f),P(.157f,.157f,.164f),Bridle,9,5,.21f);
+                for (int rib = 0; rib < 4; rib++)
+                {
+                    float y = -.353f + rib*.156f, w = (.22f + rib*.078f) * spill;
+                    Vector3 pin = P(side*.094f,y,-.139f), elbow = P(side*w,y+.128f,.042f);
+                    Vector3 crotch = P(side*(w*.88f+.05f),y+.061f,.247f);
+                    Vector3 broken = P(side*((rib%2 == 0?.188f:.138f)+rib*.011f),y-.003f,.293f);
+                    f.Rod(pin,elbow,.048f,.047f,Tone(Walnut,1f + rib*.09f),7);
+                    f.Rod(elbow,crotch,.048f,.039f,EdgeWood,6);
+                    f.Rod(crotch,broken,.039f,.014f,side<0 ? Bone : StaleGold,6);
+                    f.Rod(crotch + Front*.025f,crotch - Up*.024f + Front*.085f,.019f,.025f,Tin,5);
+                    float r = .024f - rib*.002f;
+                    f.Rod(broken,broken + P(-side*.087f,.028f,.025f),r,.001f,Walnut,5);
+                }
+                f.Rod(P(side*.166f,.515f,.119f),P(side*.113f,.562f,.160f),.022f,.029f,Bronze,7);
+            }
+            // Small copper cam visible between open ribs, silhouetted by dark felt.
+            f.Orb(P(-.014f,-.038f,.064f),P(.131f,.158f,.085f),DullRed,9,5,.21f);
+            f.Torus(P(-.014f,-.019f,.153f),Front,.085f,.017f,Bronze,11,4);
+            f.Box(P(.035f,-.057f,.163f),P(.037f,.166f,.035f),Tin);
+            f.Rod(P(-.096f,-.058f,.180f),P(.078f,.025f,.184f),.013f,.013f,BrassCord(),6);
+            f.Rod(P(.000f,.366f,.014f),P(-.020f,.71f,.03f),.113f,.072f,Bridle,9);
+            f.Torus(P(-.016f,.523f,.043f),Up,.106f,.021f,Tin,10,5);
+            f.Rod(P(-.029f,.409f,-.284f),P(.105f,.471f,-.299f),.033f,.027f,Bronze,7);
+            f.Attach(ribs,"Openwork ribs, patched collar and ratchet");
+
+            var scraps = new Stage04BossSculpt();
+            scraps.Plate(new[] { V(-.139f,.077f),V(.204f,.063f),V(.112f,-.282f),
+                V(.029f,-.236f),V(-.023f,-.346f),V(-.114f,-.217f) },.129f,.06f,DullRed);
+            scraps.Rod(P(-.109f,.032f,.148f),P(.16f,.028f,.152f),.015f,.014f,Bronze,6);
+            scraps.Rod(P(.113f,.013f,.147f),P(.076f,-.174f,.154f),.014f,.008f,Bone,5);
+            scraps.Rod(P(-.013f,-.098f,.152f),P(-.051f,-.268f,.156f),.009f,.003f,Tin,5);
+            scraps.Attach(pennant,"Shredded pinstripe");
+        }
+
+        private static Color BrassCord() => Color.Lerp(Bronze, StaleGold, .43f);
+
+        private static void SculptSkull(Transform skull, Transform jaw, Transform plate)
+        {
+            var f = new Stage04BossSculpt();
+            f.Orb(P(0,.047f,-.045f),P(.39f,.39f,.333f),Bridle,11,6,.42f);
+            f.Plate(new[] { V(-.325f,.213f),V(-.281f,.347f),V(-.121f,.393f),V(.038f,.316f),V(.073f,.134f),
+                V(.045f,.017f),V(-.102f,-.173f),V(-.253f,-.134f),V(-.352f,.060f) },.275f,.115f,Bone);
+            f.Plate(new[] { V(-.004f,.307f),V(.091f,.396f),V(.262f,.314f),V(.359f,.171f),V(.27f,.095f),
+                V(.065f,.125f) },.272f,.151f,StaleGold);
+            f.Plate(new[] { V(-.122f,.193f),V(-.235f,.209f),V(-.314f,.101f),V(-.231f,.012f),V(-.109f,.058f) },
+                .299f,.043f,Soot);
+            f.Plate(new[] { V(-.127f,.147f),V(-.215f,.164f),V(-.282f,.101f),V(-.229f,.043f),V(-.141f,.077f) },
+                .308f,.017f,DullRed);
+            f.Orb(P(-.191f,.105f,.322f),P(.032f,.038f,.022f),Ivory,8,4,.32f);
+            f.Rod(P(-.191f,.092f,.345f),P(-.198f,.119f,.344f),.008f,.009f,Soot,5);
+            f.Plate(new[] { V(.106f,.185f),V(.229f,.188f),V(.317f,.109f),V(.263f,.019f),V(.132f,.053f) },
+                .296f,.042f,Soot);
+            f.Torus(P(.218f,.101f,.305f),Front,.058f,.011f,Tin,9,4);
+            f.Rod(P(.185f,.074f,.315f),P(.250f,.145f,.325f),.013f,.011f,Bronze,6);
+            f.Triangle(P(-.041f,.162f,.294f),P(.066f,.068f,.352f),P(-.065f,-.076f,.364f),Front,Ivory);
+            f.Triangle(P(-.041f,.162f,.294f),P(-.091f,.006f,.309f),P(-.065f,-.076f,.364f),Front,Walnut);
+            f.Plate(new[] { V(-.081f,-.181f),V(.05f,-.162f),V(.17f,-.072f),V(.09f,-.041f),
+                V(-.117f,-.073f),V(-.245f,-.107f) },.313f,.062f,Soot);
+            for (int tooth = 0; tooth < 4; tooth++)
+            {
+                float x = -.159f + tooth*.057f;
+                f.Triangle(P(x,-.088f,.328f),P(x+.035f,-.081f,.328f),P(x+.012f,-.131f-tooth*.005f,.341f),Front,
+                    tooth % 2 == 0 ? Ivory : Bone);
+            }
+            Vector3 a = P(-.124f,.385f,.279f), b = P(-.107f,.292f,.282f), c = P(-.143f,.244f,.285f);
+            f.Rod(a,b,.011f,.014f,Soot,5); f.Rod(b,c,.014f,.008f,Soot,5);
+            f.Rod(P(.129f,.373f,.284f),P(.096f,.263f,.284f),.011f,.009f,Walnut,5);
+            f.Rod(P(-.224f,-.081f,.322f),P(-.287f,-.058f,.298f),.009f,.013f,Tin,5);
+            for (int h = 0; h < 4; h++)
+            {
+                float x=-.296f+h*.036f,y=.244f+.023f*(h%2);
+                f.Rod(P(x,y,.289f),P(x+.015f,y+.038f,.291f),.008f,.006f,Bridle,5);
+            }
+            f.Torus(P(-.052f,.392f,-.051f),Front,.071f,.017f,Tin,9,5);
+            f.Rod(P(-.052f,.289f,-.051f),P(-.052f,.35f,-.051f),.029f,.028f,Bronze,7);
+            f.Attach(skull,"Asymmetric lacquer mask and needle-eye");
+
+            var jawMesh = new Stage04BossSculpt();
+            jawMesh.Orb(P(-.005f,-.047f,-.023f),P(.203f,.11f,.119f),Walnut,9,5,.34f);
+            jawMesh.Plate(new[] { V(-.178f,.033f),V(.18f,.035f),V(.143f,-.096f),V(.075f,-.134f),
+                V(-.085f,-.135f),V(-.179f,-.079f) },.119f,.062f,Bone);
+            for (int i = 0; i < 6; i++)
+            {
+                float x=-.136f+i*.049f;
+                jawMesh.Rod(P(x,-.058f,.127f),P(x+.003f,.016f,.136f),.008f,.013f,Soot,5);
+            }
+            for (int i = -1; i <= 1; i += 2)
+                jawMesh.Rod(P(i*.179f,-.037f,.097f),P(i*.192f,-.034f,.121f),.016f,.022f,Bronze,6);
+            jawMesh.Attach(jaw,"Hinged wooden teeth");
+
+            var cheek = new Stage04BossSculpt();
+            cheek.Plate(new[] { V(-.022f,.037f),V(.141f,.024f),V(.16f,-.076f),V(.057f,-.201f),
+                V(-.062f,-.129f),V(.009f,-.061f) },.044f,.058f,StaleGold);
+            cheek.Plate(new[] { V(.043f,-.009f),V(.115f,.014f),V(.134f,-.078f),V(.065f,-.126f),V(.021f,-.062f) },
+                .057f,.032f,Red);
+            cheek.Rod(P(.081f,-.023f,.069f),P(.069f,-.122f,.065f),.009f,.005f,Walnut,5);
+            cheek.Attach(plate,"Cracked stand-off cheekplate");
+        }
+
+        private static void SculptBar(Transform bar)
+        {
+            var f = new Stage04BossSculpt();
+            f.Box(P(0,.001f,0),P(2.31f,.113f,.219f),Walnut);
+            f.Box(P(.029f,.002f,-.118f),P(.156f,.101f,.760f),Bridle);
+            f.Box(P(.055f,.077f,-.092f),P(.242f,.08f,.353f),Soot);
+            f.Box(P(.051f,.115f,-.095f),P(.172f,.048f,.228f),Bronze);
+            for (int s=-1;s<=1;s+=2)
+            {
+                f.Rod(P(s*1.065f,.015f,-.070f),P(s*1.213f,.087f,-.135f),.077f,.021f,EdgeWood,5);
+                f.Rod(P(s*1.032f,-.024f,.067f),P(s*1.236f,-.003f,.032f),.062f,.005f,StaleGold,5);
+                for (int i=0;i<4;i++)
+                {
+                    float x=s*(.158f+i*.277f), z=(i%2==0?.045f:-.066f);
+                    f.Rod(P(x,.069f,z),P(x,.128f+(i%2)*.038f,z),.022f,.016f,Bronze,6);
+                    f.Torus(P(x,-.045f,z),Front,.037f,.009f,Tin,8,4);
+                }
+                f.Rod(P(s*.219f,.059f,.082f),P(s*.98f,.062f,.095f),.013f,.007f,EdgeWood,5);
+            }
+            f.Rod(P(.028f,.07f,.164f),P(.021f,.078f,.311f),.048f,.03f,StaleGold,7);
+            f.Torus(P(.045f,.111f,-.310f),Front,.065f,.012f,Tin,10,4);
+            f.Attach(bar,"Split threaded yoke and tie screws");
+        }
+
+        private static Body.ClawArm MakeArm(Transform ribs, float side)
+        {
+            float s = side;
+            var arm = new Body.ClawArm();
+            arm.Shoulder = Joint(ribs,s<0?"Spindled left shoulder":"Spindled right shoulder",P(s*.579f,.263f,.002f));
+            arm.Elbow = Joint(arm.Shoulder,"Loose elbow clevis",P(s*.094f,-.613f,-.037f));
+            arm.Claw = Joint(arm.Elbow,"Tethered hand",P(s*.019f,-.656f,.094f));
+            arm.Tip = Joint(arm.Claw,"Wrist knot",P(-s*.007f,-.019f,-.039f));
+
+            var upper = new Stage04BossSculpt();
+            upper.Orb(P(-s*.014f,-.037f,0),P(.168f,.177f,.181f),s<0?Walnut:Green,10,5,.35f);
+            upper.Rod(P(0,-.091f,-.017f),P(s*.089f,-.548f,-.031f),.111f,.047f,Walnut,8);
+            upper.Rod(P(s*.045f,-.114f,.02f),P(s*.099f,-.508f,.027f),.071f,.033f,EdgeWood,7);
+            upper.Rod(P(-s*.056f,-.122f,-.017f),P(s*.021f,-.579f,-.074f),.031f,.033f,Bridle,7);
+            for(int i=0;i<3;i++)
+            {
+                float y=-.188f-i*.099f,x=s*(.023f+i*.031f);
+                upper.Rod(P(x,y,.082f),P(x,y,-.099f),.019f,.014f,Bronze,6);
+            }
+            upper.Torus(P(s*.071f,-.518f,-.029f),Up,.067f,.018f,Tin,10,4);
+            upper.Attach(arm.Shoulder,"Doubled lacquered arm spars");
+
+            var fore = new Stage04BossSculpt();
+            fore.Orb(P(0,-.027f,.01f),P(.124f,.106f,.116f),Bridle,9,5,.34f);
+            fore.Rod(P(-.115f,-.015f,.005f),P(.112f,-.025f,.005f),.049f,.044f,Tin,7);
+            fore.Rod(P(-s*.057f,-.074f,.087f),P(s*.016f,-.605f,.114f),.057f,.035f,s<0?Bone:EdgeWood,7);
+            fore.Rod(P(s*.067f,-.073f,-.059f),P(s*.007f,-.579f,.032f),.067f,.036f,Walnut,7);
+            fore.Rod(P(-s*.028f,-.183f,.126f),P(s*.023f,-.510f,.148f),.016f,.013f,Bronze,6);
+            fore.Rod(P(s*.064f,-.227f,-.073f),P(-s*.025f,-.531f,.046f),.011f,.019f,Tin,6);
+            fore.Torus(P(s*.011f,-.559f,.087f),Up,.076f,.020f,Tin,10,4);
+            fore.Torus(P(s*.011f,-.608f,.092f),Up,.068f,.017f,Bronze,9,4);
+            fore.Attach(arm.Elbow,"Hinged forearm, stays and wrist cuffs");
+
+            var hand = new Stage04BossSculpt();
+            hand.Orb(P(0,-.107f,.016f),P(.148f,.145f,.105f),s<0?Walnut:StaleGold,9,5,.41f);
+            hand.Rod(P(-s*.019f,-.06f,-.055f),P(-s*.017f,-.08f,.114f),.031f,.043f,Tin,7);
+            for(int i=0;i<4;i++)
+            {
+                float x=-.111f+i*.073f, reach=.36f+(i==1 || i==2?.081f:.018f);
+                Vector3 a=P(x,-.166f,.047f), b=P(x+s*.042f,-reach+.105f,.062f+(i%2)*.041f);
+                Vector3 c=P(x+s*.049f,-reach,.159f+(i%2)*.034f), tip=P(x+s*.031f,-reach+.054f,.254f);
+                hand.Rod(a,b,.040f,.028f,i%2==0?Bone:EdgeWood,6);
+                hand.Rod(b,c,.028f,.020f,Tin,5);
+                hand.Rod(c,tip,.023f,.003f,Ivory,6);
+                hand.Rod(P(x,-.18f,.08f),P(x,-.208f,.10f),.012f,.012f,Bronze,5);
+            }
+            hand.Rod(P(-s*.085f,-.159f,.072f),P(-s*.231f,-.265f,.126f),.049f,.029f,Walnut,7);
+            hand.Rod(P(-s*.231f,-.265f,.126f),P(-s*.202f,-.327f,.211f),.031f,.002f,Tin,6);
+            hand.Torus(P(-s*.007f,.004f,-.039f),Front,.048f,.011f,StaleGold,8,4);
+            hand.Attach(arm.Claw,"Hooked fingers and wrist knot");
+            return arm;
+        }
+
+        private static Body.Stilt MakeLeg(Transform hips, float side)
+        {
+            float s=side;
+            var leg=new Body.Stilt();
+            leg.Thigh=Joint(hips,s<0?"Left uneven stilt":"Right uneven stilt",P(s*.269f,-.037f,-.002f));
+            leg.Shin=Joint(leg.Thigh,"Leg socket",P(s*.084f,-.535f,.031f));
+            leg.Shoe=Joint(leg.Shin,"Split wooden heel",P(s*.022f,-.554f,.011f));
+            var mesh=new Stage04BossSculpt();
+            mesh.Orb(P(0,-.088f,.004f),P(.134f,.192f,.136f),s<0?DullRed:Green,9,5,.37f);
+            mesh.Rod(P(.018f,-.102f,.011f),P(s*.084f,-.492f,.032f),.111f,.065f,Walnut,7);
+            mesh.Rod(P(s*.062f,-.118f,.081f),P(s*.117f,-.395f,.071f),.053f,.031f,EdgeWood,6);
+            mesh.Rod(P(-s*.088f,-.142f,.072f),P(s*.015f,-.485f,.072f),.029f,.013f,Green,6);
+            mesh.Torus(P(s*.07f,-.387f,.038f),Up,.095f,.020f,Bronze,9,4);
+            mesh.Attach(leg.Thigh,"Scarred supporting knee spar");
+
+            var shin=new Stage04BossSculpt();
+            shin.Orb(P(0,-.048f,.013f),P(.103f,.123f,.113f),Bridle,9,5,.39f);
+            shin.Rod(P(-.099f,-.029f,.028f),P(.104f,-.035f,.023f),.035f,.035f,Tin,7);
+            shin.Rod(P(-s*.040f,-.102f,-.039f),P(s*.024f,-.51f,.012f),.064f,.037f,Walnut,7);
+            shin.Rod(P(s*.053f,-.126f,.077f),P(s*.032f,-.527f,.062f),.069f,.033f,s<0?Bone:StaleGold,6);
+            shin.Torus(P(s*.024f,-.470f,.027f),Up,.061f,.014f,Bronze,9,4);
+            shin.Attach(leg.Shin,"Exposed lower stilt fasteners");
+
+            var foot=new Stage04BossSculpt();
+            foot.Orb(P(s*.016f,-.051f,.085f),P(.128f,.060f,.196f),Bridle,10,5,.49f);
+            foot.Rod(P(-s*.046f,-.044f,-.052f),P(-s*.055f,-.062f,.259f),.046f,.024f,EdgeWood,7);
+            foot.Rod(P(s*.067f,-.043f,-.052f),P(s*.078f,-.062f,.298f),.051f,.027f,Walnut,7);
+            foot.Rod(P(-s*.106f,-.052f,.146f),P(s*.104f,-.062f,.154f),.017f,.016f,Tin,6);
+            foot.Attach(leg.Shoe,"Cloven heel with toe patches");
+            return leg;
+        }
+    }
+}

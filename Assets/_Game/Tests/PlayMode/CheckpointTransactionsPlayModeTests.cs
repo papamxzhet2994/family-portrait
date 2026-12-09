@@ -41,7 +41,13 @@ namespace FamilyPortrait.Tests
             public bool advanceToSecondFloor;
             public int initialModifierFlags, activeModifierFlags;
         }
-        [Serializable] private sealed class BossSlot { public string templateId; public string[] eligibleTemplateIds; }
+        [Serializable] private sealed class BossSlot
+        {
+            public string bossId, templateId;
+            public string[] eligibleTemplateIds;
+            public int status;
+            public bool rewardClaimed;
+        }
         [Serializable] private sealed class Actor
         {
             public float health;
@@ -326,8 +332,34 @@ namespace FamilyPortrait.Tests
             var lastBoss = CurrentBoss();
             yield return WaitUntil(() => !Prop<bool>(lastBoss, "IntroActive") && Prop<bool>(player, "CanControl"));
             string secondBossId = Prop<string>(lastBoss, "EncounterId");
-            Assert.That(secondBossId, Is.EqualTo("no_signal").Or.EqualTo("mr_cuddles"));
+            Assert.That(secondBossId, Is.EqualTo("puppet_master").Or.EqualTo("other_me").Or.EqualTo("uninvited"));
             Assert.That(secondBossId, Is.Not.EqualTo(firstBossId));
+            Assert.That(Call(Prop<Component>(lastBoss, "Health"), "ApplyDamage", 1000f,
+                Vector3.zero, player.gameObject), Is.True);
+            yield return WaitUntil(() => Prop<bool>(lastBoss, "Cleared") && ReadSlot().boss.status == 1);
+            Assert.That(ReadSlot().boss.bossId, Is.EqualTo(secondBossId));
+            Assert.That(ReadSlot().boss.templateId, Is.EqualTo(landed.boss.templateId));
+            Assert.That(ReadSlot().boss.rewardClaimed, Is.False);
+            Assert.That(Prop<Component>(lastBoss, "Reward").gameObject.activeInHierarchy, Is.True);
+
+            yield return ContinueThroughMainMenu();
+            lastBoss = CurrentBoss();
+            Assert.That(Current.Template.Identifier, Is.EqualTo(landed.boss.templateId));
+            Assert.That(Prop<string>(lastBoss, "EncounterId"), Is.EqualTo(secondBossId));
+            Assert.That(Prop<bool>(lastBoss, "Cleared"), Is.True);
+            Assert.That(Prop<bool>(lastBoss, "IntroActive"), Is.False);
+            Assert.That(Prop<Component>(lastBoss, "Reward").gameObject.activeInHierarchy, Is.True,
+                "The pending reward is still present, but not a second encounter.");
+            Assert.That(ReadSlot().layoutSignature, Is.EqualTo(landed.layoutSignature));
+            var pendingPrize = Prop<Component>(lastBoss, "Reward");
+            string prizeId = Prop<string>(pendingPrize, "ItemId");
+            Assert.That(prizeId, Is.Not.Empty, "Second-floor bosses award ordinary compatible catalogue items.");
+            Place(pendingPrize.transform.position);
+            yield return Tap();
+            Assert.That(ReadSlot().boss.rewardClaimed, Is.True);
+            Assert.That(ReadSlot().player.itemIds, Does.Contain(prizeId));
+            Assert.That(pendingPrize.gameObject.activeSelf, Is.False);
+
             Assert.That(Call(Health, "ApplyDamage", 1000f, Vector3.zero, null), Is.True);
             yield return WaitUntil(() => Prop<bool>(run, "Dead") && !File.Exists(SlotPath));
             Assert.That(Prop<object>(run, "ResultReport"), Is.Not.Null);

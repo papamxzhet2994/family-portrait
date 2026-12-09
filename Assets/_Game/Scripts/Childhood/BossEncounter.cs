@@ -17,7 +17,7 @@ namespace FamilyPortrait.Childhood
         internal void SetHardPatterns(bool hard) => HardPatterns = hard;
         internal abstract void RestoreCheckpoint(Transform player, bool rewardTaken);
         public abstract Health Health { get; }
-        public abstract SilencedPickup Reward { get; }
+        public abstract RunPickup Reward { get; }
         public abstract bool IntroActive { get; }
         public abstract bool Cleared { get; }
         public abstract bool NearExit { get; }

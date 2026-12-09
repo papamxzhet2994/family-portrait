@@ -24,7 +24,7 @@ namespace FamilyPortrait.Childhood
         public override string EncounterId => "no_signal";
         public override string EncounterName => "НЕТ СИГНАЛА";
         public override Health Health => boss.Health;
-        public override SilencedPickup Reward => reward;
+        public override RunPickup Reward => reward;
         public override bool IntroActive => introducing;
         public override bool Cleared => cleared;
         public override bool NearExit => cleared && actor != null && exit.activeInHierarchy &&

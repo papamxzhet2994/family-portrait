@@ -24,7 +24,7 @@ namespace FamilyPortrait.Childhood
         public override string EncounterName => "МИСТЕР ОБНИМАШКА";
         public override string EncounterId => "mr_cuddles";
         public override Health Health => boss.Health;
-        public override SilencedPickup Reward => reward;
+        public override RunPickup Reward => reward;
         public override bool IntroActive => introducing;
         public override bool Cleared => cleared;
         public override bool NearExit => cleared && actor != null && exit.activeInHierarchy &&

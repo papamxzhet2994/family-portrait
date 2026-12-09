@@ -23,7 +23,7 @@ namespace FamilyPortrait.Tests
             var first = UnityEditor.AssetDatabase.LoadAssetAtPath<FloorConfiguration>(
                 "Assets/_Game/Settings/Childhood I Floor.asset");
             Assert.That(first.RareRewardChance, Is.Zero);
-            Func<RoomTemplate, bool> baseBoss = item => item.Identifier is not ("no-signal-arena" or "mr-cuddles-arena");
+            Func<RoomTemplate, bool> baseBoss = item => NewBossTemplates.Contains(item.Identifier);
             var layouts = new System.Collections.Generic.HashSet<string>();
             for (int seed = -64; seed < 64; seed++)
             {
@@ -58,28 +58,24 @@ namespace FamilyPortrait.Tests
                 Assert.That(AssetDatabase.GetDependencies(environment).Where(p =>
                     p.StartsWith("Assets/_Game/Floors/ChildhoodI/Rooms/", StringComparison.Ordinal)), Is.Empty);
             }
-            var bosses = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["ch2-static-archive"] = "no-signal-arena",
-                ["ch2-nursery-stage"] = "mr-cuddles-arena",
-            };
+
             var campaign = Type.GetType("FamilyPortrait.Floors.ChildhoodCampaign, Assembly-CSharp", true);
             var allow = (Func<RoomTemplate, string, bool>)Delegate.CreateDelegate(
                 typeof(Func<RoomTemplate, string, bool>), campaign.GetMethod("AllowsSecondBoss"));
             var roomsSeen = new HashSet<RoomKind>();
             var bossesSeen = new HashSet<string>();
-            foreach (string previous in bosses.Values.Append("dinner-arena"))
+            foreach (string previous in new[] { "dinner-arena", "no-signal-arena", "mr-cuddles-arena" })
             for (int seed = -128; seed < 128; seed++)
             {
                 var layout = FloorGenerator.Generate(second, seed, t => allow(t, previous), FloorModifier.None, true);
                 var boss = layout.Rooms.Single(r => r.Kind == RoomKind.Boss);
                 Assert.That(layout.UsedFallback, Is.False, $"Seed {seed}, boss {previous}");
-                Assert.That(bosses[boss.Template.Identifier], Is.Not.EqualTo(previous));
+                Assert.That(NewBossTemplates, Does.Contain(boss.Template.Identifier));
                 Assert.That(layout.Rooms.All(r => r.Template.Identifier.StartsWith("ch2-", StringComparison.Ordinal)), Is.True);
                 bossesSeen.Add(boss.Template.Identifier);
                 foreach(var room in layout.Rooms) roomsSeen.Add(room.Kind);
             }
-            Assert.That(bossesSeen, Is.EquivalentTo(bosses.Keys));
+            Assert.That(bossesSeen, Is.EquivalentTo(NewBossTemplates));
             CollectionAssert.IsSubsetOf(new[] { RoomKind.Shop, RoomKind.Secret, RoomKind.Event,
                 RoomKind.Challenge, RoomKind.Curse, RoomKind.Sonya, RoomKind.Abandoned }, roomsSeen);
         }
@@ -88,7 +84,7 @@ namespace FamilyPortrait.Tests
         public void ExpandedCombatPoolActuallyVariesRoomsWithinAndAcrossRuns()
         {
             var floor = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
-            var bossPool = new[] { "ch2-static-archive", "ch2-nursery-stage" };
+            var bossPool = NewBossTemplates;
             var combatTemplates = new HashSet<string>();
             int distinctRuns = 0;
             for (int seed = -48; seed < 48; seed++)
@@ -119,7 +115,7 @@ namespace FamilyPortrait.Tests
             for (int seed = -64; seed < 64; seed++)
             {
                 var layout = FloorGenerator.Generate(floor, seed, t =>
-                    t.Identifier is "ch2-static-archive" or "ch2-nursery-stage", factor, true);
+                    NewBossTemplates.Contains(t.Identifier), factor, true);
                 object[] args = {layout, floor.Encounters, factor, 0, null, null};
                 var plans = (Array)method.Invoke(null, args);
                 var repeated = (Array)method.Invoke(null, args);
@@ -444,6 +440,9 @@ namespace FamilyPortrait.Tests
             }
             Assert.That(changed, Is.GreaterThan(0));
         }
+
+        private static readonly string[] NewBossTemplates =
+            { "ch2-puppet-master", "ch2-other-me", "ch2-uninvited" };
 
         private static string Identity(FloorLayout plan) => string.Join("|", plan.Rooms.Select(room =>
             $"{room.Id},{room.Cell.x},{room.Cell.y},{room.Kind},{room.Exits},{room.Template.Identifier},{room.ContentSeed}"));

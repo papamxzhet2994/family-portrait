@@ -13,15 +13,16 @@ namespace FamilyPortrait.Floors
             templateId is "dinner-arena" or "no-signal-arena" or "mr-cuddles-arena"
                 ? LegacySecondConfiguration : SecondConfiguration;
 
-        // Both existing encounters are campaign content even on a fresh profile. Floor I's
-        // unlocks, results and preview remain untouched. Freeze this new pool in the II save.
+        public const string PuppetMasterArena = "ch2-puppet-master", OtherMeArena = "ch2-other-me",
+            UninvitedArena = "ch2-uninvited";
+
+        public static bool IsNewSecondBoss(string id) =>
+            id is PuppetMasterArena or OtherMeArena or UninvitedArena;
+
+        // A new campaign handoff uses only the new cast. Continue uses the exact eligible list
+        // recorded in the save, including the two previous second-floor encounters.
         public static bool AllowsSecondBoss(RoomTemplate room, string previousTemplate) =>
-            room.Identifier switch
-            {
-                SecondNoSignal => previousTemplate != "no-signal-arena",
-                SecondCuddles => previousTemplate != "mr-cuddles-arena",
-                _ => false
-            };
+            IsNewSecondBoss(room.Identifier);
 #if FAMILY_PORTRAIT_CHILDHOOD_DEMO
         public const bool Demo = true;
 #else

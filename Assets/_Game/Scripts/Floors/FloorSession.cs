@@ -1,3 +1,4 @@
+using System.Linq;
 using Unity.Profiling;
 using System;
 using System.Collections.Generic;
@@ -617,7 +618,7 @@ namespace FamilyPortrait.Floors
             return selected;
         }
 
-        private RoomInstance CreateRoom(FloorRoom room, int entryIndex)
+        private RoomInstance CreateRoom(FloorRoom room, int entryIndex, string restoredBossReward = null)
         {
             using var sample = CreateSample.Auto();
             var result = new RoomInstance();
@@ -632,6 +633,9 @@ namespace FamilyPortrait.Floors
                 dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName :
                     IsAlbumRoom(room) ? OldPhotoAlbum.PropName : null);
             ApplyRoomFormat(room, environment.transform);
+            if (IsSecondFloor && ChildhoodCampaign.IsNewSecondBoss(room.Template.Identifier))
+                ChildhoodIIBossArenaArt.Dress(environment.transform, room.Template.Identifier,
+                    RoomDimensions(room), room.Template.RewardPoint);
             result.Televisions = environment.GetComponentsInChildren<ChildhoodTelevision>(true);
             if (room.Id == stashRoomId)
                 foreach (var prop in environment.GetComponentsInChildren<Transform>(true))
@@ -721,6 +725,28 @@ namespace FamilyPortrait.Floors
 
             result.Combat = root.AddComponent<Stage02Room>();
             var boss = room.Kind == RoomKind.Boss ? environment.GetComponentInChildren<BossEncounter>(true) : null;
+            if (boss is Stage04BossEncounter secondBoss && catalog != null)
+            {
+                CatalogPickup prize = null;
+                if (!string.IsNullOrEmpty(restoredBossReward))
+                    prize = FindCheckpointPickup(restoredBossReward) as CatalogPickup;
+                else
+                {
+                    var all = catalog.Entries().Where(item => item != null && !run.Player.OwnsItem(item.ItemId)).ToArray();
+                    foreach (string preferred in Stage04BossEncounter.RewardPreferences[secondBoss.Variant])
+                    {
+                        prize = all.FirstOrDefault(item => item.ItemId == preferred);
+                        if (prize != null) break;
+                    }
+                    if (prize == null && all.Length > 0) prize = all[0];
+                }
+                if (prize != null)
+                {
+                    var pickup = Instantiate(prize, root.transform);
+                    pickup.transform.localPosition = room.Template.RewardPoint;
+                    secondBoss.SetBossReward(pickup);
+                }
+            }
             if (room.Kind == RoomKind.Boss && boss == null)
                 Debug.LogError($"{CheckpointFloorId}: boss encounter is missing from {room.Template.Identifier}.", environment);
             result.Combat.ConfigureFloorRoom(room.Template.Title, RoomDimensions(room), activeDoors.ToArray(), enemies,

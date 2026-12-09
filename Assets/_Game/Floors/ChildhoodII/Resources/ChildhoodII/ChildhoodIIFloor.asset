@@ -62,6 +62,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 62987dbae6cab3b45b6ca127e323ea80, type: 2}
   - {fileID: 11400000, guid: ff5d8fe4854fa1f48bb39cd71baee2ae, type: 2}
   - {fileID: 11400000, guid: e785a4ab4ca69104c908552b89ffa4a9, type: 2}
+  - {fileID: 11400000, guid: a0b0ca73cc7f40c5992067f5f2f14d32, type: 2}
+  - {fileID: 11400000, guid: d2124c7fce8d4bafacd0dd91f4fca3b3, type: 2}
+  - {fileID: 11400000, guid: 49b99ead8850458288cb1cb57e8c577a, type: 2}
   preferDistinctCombatTemplates: 1
   sonyaReplacementTemplates:
   - {fileID: 11400000, guid: eb8a22b0264f917bbd0fd811fd19f070, type: 2}
