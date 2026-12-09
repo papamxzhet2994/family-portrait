@@ -63,16 +63,16 @@ namespace FamilyPortrait.Childhood
         public FloorSession Floor => floor != null && floor.Layout != null ? floor : null;
         private RunPickup CurrentPickup => Floor == null ? microphone :
             current?.Boss != null ? current.Boss.Reward : floor.CurrentReward;
-        public bool CanTakeItem => started && !Paused && !Dead && !Completed &&
+        public bool CanTakeItem => started && !storyLocked && !Paused && !Dead && !Completed &&
             CurrentPickup != null && CurrentPickup.InRange(player.transform);
-        internal bool CanFinishFloor => started && !leaving && !Paused && !Dead && !Completed &&
+        internal bool CanFinishFloor => started && !storyLocked && !leaving && !Paused && !Dead && !Completed &&
             current?.Boss?.NearExit == true;
         internal string NearbyItemName => !CanTakeItem ? string.Empty :
             CurrentPickup is CatalogPickup prize && FloorModifierIcons.Conceal(Floor, prize.ItemId)
                 ? "Неизвестный предмет" : CurrentPickup.ItemName;
         private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && !Completed
             ? Floor?.NearbyTelevision(player.transform.position) : null;
-        internal string NearbyPropAction => !started || leaving || Paused || Dead || Completed
+        internal string NearbyPropAction => !started || storyLocked || leaving || Paused || Dead || Completed
             ? string.Empty : Floor?.CanStartChallenge == true ? "Начать: две волны" :
                 Floor?.CanAnswerTelephone == true ? "Снять трубку" :
                 Floor?.CanTakeWardrobeStash == true ? WardrobeStash.Prompt :
@@ -80,7 +80,7 @@ namespace FamilyPortrait.Childhood
                 Floor?.CanHearCassette == true ? "Послушать кассету" :
                 Floor?.CanReadPhotoAlbum == true ? "Листать альбом" :
                 Floor?.NearbyRouteAction ?? Floor?.NearbyActiveAction ?? Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
-                    Floor?.NearbyHazardAction ?? NearbyTelevision?.ActionLabel ?? string.Empty;
+                    Floor?.NearbyHazardAction ?? NearbyTelevision?.ActionLabel ?? NearbyStoryAction ?? string.Empty;
 
 #if UNITY_EDITOR
         // The floating combat tool intentionally runs while the Game view has no keyboard focus.
@@ -145,8 +145,16 @@ namespace FamilyPortrait.Childhood
             }
             BeginRunJournal();
             EnterRoom(arrived);
+            storyThresholdPending = IsSecondFloor && !IsDemoCampaign &&
+                Floor.Current.Kind == RoomKind.Start && !ChildhoodIIStory.Discovered(StoryThresholdId);
             if (floorHandoff != null)
                 CompleteCampaignArrival();
+            else if (storyThresholdPending)
+            {
+                // A quit during the saved arrival fade should not lose the one-time scene.
+                combat.SetControlEnabled(false);
+                revealControlAt = Time.unscaledTime + .72f;
+            }
             if (RankedDaily && (checkpointDisabled || dailyTicket.Snapshot != null && !resumedCheckpoint))
             {
                 EndFailedChallenge("Сохранение дня не открыто", "unplayable");
@@ -227,6 +235,7 @@ namespace FamilyPortrait.Childhood
             room.Enter(player.transform);
             Floor?.StartRouteTrial(room);
             Floor?.ArmSecretPassages(room);
+            EnterStoryAnchors(room);
             combat.SetRoomBattle(room.State == Stage02Room.Progress.Active);
             Stage02Audio.Active?.SetCombat(room.Boss == null && room.State == Stage02Room.Progress.Active);
             UpdateBossMusic(room.Boss);
@@ -291,7 +300,7 @@ namespace FamilyPortrait.Childhood
 
         private void Update()
         {
-            if (!started || leaving)
+            if (!started || leaving || storyLocked || ChildhoodIIStoryPlayer.BlocksInput)
                 return;
             if (revealControlAt > 0f)
             {
@@ -300,6 +309,12 @@ namespace FamilyPortrait.Childhood
                 revealControlAt = 0f;
                 if (!Paused && !Dead)
                     combat.SetControlEnabled(true);
+            }
+            if (storyThresholdPending && !Paused && !Completed && !Dead)
+            {
+                storyThresholdPending = false;
+                if (TryPresentStory(StoryThresholdId))
+                    return;
             }
             if (Completed || Dead)
             {
@@ -340,6 +355,7 @@ namespace FamilyPortrait.Childhood
                 floor.Tick();
             else
                 UpdateFixedRoom();
+            RefreshStoryAnchors();
             TickProfileLedger();
             TickRunCheckpoint();
             if (!TickChallenge())
@@ -527,7 +543,9 @@ namespace FamilyPortrait.Childhood
                 television.Toggle();
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
+                return;
             }
+            TryInspectStoryAnchor();
         }
 
         internal void ShowRouteTrial(string condition) => hud.Announce("Доп. испытание", condition, 2.8f);
@@ -563,6 +581,15 @@ namespace FamilyPortrait.Childhood
                 return false;
             if (AdvancesToSecondFloor)
                 return TryAdvanceCampaign();
+            if (IsSecondFloor && !IsDemoCampaign && TryPresentStory(StoryEpilogueId, () => { FinishCurrentFloor(); }))
+                return true;
+            return FinishCurrentFloor();
+        }
+
+        private bool FinishCurrentFloor()
+        {
+            if (!CanFinishFloor)
+                return false;
             if (Challenge?.NoHit == true && tookDamage)
             {
                 EndFailedChallenge("Адам получил урон", "damage-rule");
@@ -634,7 +661,7 @@ namespace FamilyPortrait.Childhood
 
         public void SetPaused(bool value)
         {
-            if (!started || Dead || leaving || Completed || Paused == value)
+            if (!started || storyLocked || Dead || leaving || Completed || Paused == value)
                 return;
             if (!value)
                 hud.CloseSettings();
@@ -666,7 +693,7 @@ namespace FamilyPortrait.Childhood
                 : ReplayRecipe != null
                 ? () => RunHistoryReplay.Prepare(ReplayRecipe)
                 : Challenge != null ? () => ChallengeLaunch.PrepareRestart(Challenge.Id) : ContinueDifficultyOnRestart;
-            if (leaving || transition == null || !transition.LoadPrepared(path, prepare))
+            if (storyLocked || leaving || transition == null || !transition.LoadPrepared(path, prepare))
                 return;
 
             if (restart)
@@ -835,13 +862,20 @@ namespace FamilyPortrait.Childhood
                 return;
 #endif
             if (!focused)
-                SetPaused(true);
+            {
+                if (storyLocked)
+                    storyPauseOnReturn = true;
+                else
+                    SetPaused(true);
+            }
         }
 
         private void OnDestroy()
         {
             if (!started)
                 return;
+            ReleaseStoryControl(false);
+            ClearStoryArt();
             GameControls.StopRumble();
             FlushProfileLedger();
             historyCombat?.Dispose();

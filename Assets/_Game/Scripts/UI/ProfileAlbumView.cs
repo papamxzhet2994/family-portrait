@@ -25,7 +25,7 @@ namespace FamilyPortrait.UI
             ProfileAlbumEntries.Items,
             () => ProfileAlbumEntries.Enemies,
             () => ProfileAlbumEntries.Rooms,
-            () => ProfileAlbumEntries.Memories,
+            ProfileAlbumEntries.Memories,
             () => ProfileAlbumEntries.Achievements,
             ProfileAlbumEntries.Statistics
         };
@@ -42,6 +42,11 @@ namespace FamilyPortrait.UI
         private readonly Image detailImage;
         private readonly Button detailBack, detailPlay;
         private readonly AudioSource memoryVoice;
+        private readonly Transform playbackParent;
+        private readonly CanvasGroup detailGroup;
+        private string detailStory;
+        private bool replayingStory;
+        private int storyEndedFrame = -1;
         private Button detailOrigin;
 
         internal GameObject Panel { get; }
@@ -64,6 +69,7 @@ namespace FamilyPortrait.UI
         private ProfileAlbumView(Transform canvas, Font titleFont, Sprite sprite,
             Action showHistory, Action close, AudioMixerGroup memoryOutput)
         {
+            playbackParent = canvas;
             Font regular = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             titleFont = titleFont != null ? titleFont : regular;
             var panel = Rect("Archive panel", canvas);
@@ -137,6 +143,7 @@ namespace FamilyPortrait.UI
             pageNumber = Label("Page number", listing, regular, 15, Faded, TextAnchor.MiddleCenter);
             Place(pageNumber.rectTransform, Width - Margin - 130, 506, 82, 39);
             detail = Rect("Memory detail", panel);
+            detailGroup = detail.gameObject.AddComponent<CanvasGroup>();
             Fit(detail);
             MenuPaper.Surface(detail, sprite);
             detailTitle = Label("Memory title", detail, regular, 34, Ink, TextAnchor.MiddleLeft);
@@ -167,6 +174,11 @@ namespace FamilyPortrait.UI
             if (!detail.gameObject.activeSelf)
                 return false;
 
+            // MainMenuController also sees Back; only the overlay advances/skips during replay.
+            if (replayingStory || storyEndedFrame == Time.frameCount)
+                return true;
+
+            detailStory = null;
             memoryVoice.Stop();
             memoryVoice.clip = null;
             detailImage.sprite = null;
@@ -192,10 +204,12 @@ namespace FamilyPortrait.UI
                 ? null : Resources.Load<Sprite>(entry.ImageResource);
             AudioClip clip = string.IsNullOrEmpty(entry.AudioResource)
                 ? null : Resources.Load<AudioClip>(entry.AudioResource);
-            if (section != 1 && (section != MemoriesSection || print == null && clip == null))
+            bool story = section == MemoriesSection && entry.StoryId != null;
+            if (section != 1 && (section != MemoriesSection || print == null && clip == null && !story))
                 return;
 
             detailOrigin = rows[slot].OpenDetail;
+            detailStory = story ? entry.StoryId : null;
             detailTitle.text = entry.Title;
             detailBody.text = section == 1 ? BestiaryDetails(entry) : entry.Body;
             detailBody.alignment = section == 1 ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter;
@@ -206,12 +220,13 @@ namespace FamilyPortrait.UI
             else
                 Place(detailBody.rectTransform, 48, print != null ? 405 : 190, Width - 96, 74);
             memoryVoice.clip = clip;
-            detailPlay.gameObject.SetActive(clip != null);
-            Link(detailBack, right: clip != null ? detailPlay : null);
+            bool canPlay = clip != null || story;
+            detailPlay.gameObject.SetActive(canPlay);
+            Link(detailBack, right: canPlay ? detailPlay : null);
             Link(detailPlay, left: detailBack);
             listGroup.interactable = listGroup.blocksRaycasts = false;
             detail.gameObject.SetActive(true);
-            EventSystem.current?.SetSelectedGameObject((clip != null ? detailPlay : detailBack).gameObject);
+            EventSystem.current?.SetSelectedGameObject((canPlay ? detailPlay : detailBack).gameObject);
         }
 
         private string BestiaryDetails(ProfileAlbumEntries.Entry entry)
@@ -232,11 +247,37 @@ namespace FamilyPortrait.UI
 
         private void PlayMemory()
         {
-            if (memoryVoice.clip == null || !detail.gameObject.activeInHierarchy)
+            if (!detail.gameObject.activeInHierarchy || replayingStory || storyEndedFrame == Time.frameCount)
+                return;
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            if (detailStory != null)
+            {
+                if (!ChildhoodIIStory.Discovered(detailStory))
+                    return;
+
+                replayingStory = true;
+                detailGroup.interactable = detailGroup.blocksRaycasts = false;
+                if (!ChildhoodIIStoryPlayer.TryPlay(playbackParent, detailStory, EndStoryReplay))
+                    EndStoryReplay();
+                return;
+            }
+#endif
+            if (memoryVoice.clip == null)
                 return;
 
             memoryVoice.Stop();
             memoryVoice.Play();
+        }
+
+        private void EndStoryReplay()
+        {
+            replayingStory = false;
+            storyEndedFrame = Time.frameCount;
+            if (detail == null)
+                return;
+            detailGroup.interactable = detailGroup.blocksRaycasts = true;
+            if (detail.gameObject.activeInHierarchy)
+                EventSystem.current?.SetSelectedGameObject(detailPlay.gameObject);
         }
 
         private void Open(int index)
@@ -261,9 +302,15 @@ namespace FamilyPortrait.UI
 
         private int PageCount => Mathf.Max(1, (entries.Count + RowsPerPage - 1) / RowsPerPage);
 
-        private bool Revealed(ProfileAlbumEntries.Entry entry) => section == StatsSection ||
-            (Categories[section] == null ? ProfileProgress.Awarded(entry.Id) :
+        private bool Revealed(ProfileAlbumEntries.Entry entry)
+        {
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            if (section == MemoriesSection && entry.StoryId != null)
+                return ChildhoodIIStory.Discovered(entry.StoryId);
+#endif
+            return section == StatsSection || (Categories[section] == null ? ProfileProgress.Awarded(entry.Id) :
                 ProfileProgress.Has(entry.Discovery ?? Categories[section], entry.Id));
+        }
 
         private string DifficultyMarks(ProfileAlbumEntries.Entry entry, bool revealed)
         {
@@ -326,7 +373,7 @@ namespace FamilyPortrait.UI
                 row.Facts.gameObject.SetActive(hasFacts);
                 row.Facts.text = facts;
                 bool hasMedia = section == MemoriesSection && revealed &&
-                    (!string.IsNullOrEmpty(entry.ImageResource) || !string.IsNullOrEmpty(entry.AudioResource));
+                    (entry.StoryId != null || !string.IsNullOrEmpty(entry.ImageResource) || !string.IsNullOrEmpty(entry.AudioResource));
                 bool hasDetail = hasMedia || section == 1 && revealed;
                 row.OpenDetail.gameObject.SetActive(hasDetail);
                 float bodyWidth = hasDetail ? Width - 246 : Width - 120;

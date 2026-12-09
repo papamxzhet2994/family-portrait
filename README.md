@@ -35,7 +35,7 @@ FAMILY PORTRAIT — авторский 3D action roguelite с психологи
 
 ## Витрина процедурного этажа
 
-Откройте `Assets/_Game/Scenes/Development/ChildhoodFloorPreview.unity` или запустите витрину с выбранным seed через **Family Portrait → Stage 03 → Preview Childhood I**. **Tab** или **View / Select** увеличивает карту. В паузе виден seed. [Правила генерации, проверка и границы итераций](Docs/FloorGeneration.md)
+Откройте `Assets/_Game/Scenes/Development/ChildhoodFloorPreview.unity` или запустите витрину с выбранным seed через **Family Portrait → Stage 03 → Preview Childhood I**. **Tab** или **View / Select** увеличивает карту. В паузе виден seed. [Правила генерации, проверка и границы итераций](Docs/FloorGeneration.md) · [Воспоминания CHILDHOOD II](Docs/ChildhoodIIStory.md)
 
 ## Проект
 

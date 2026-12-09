@@ -11,11 +11,12 @@ namespace FamilyPortrait.Progression
         {
             internal readonly string Id, Title, Body, Discovery, ImageResource, AudioResource;
             internal readonly Sprite Icon;
+            internal readonly string StoryId;
             internal Entry(string id, string title, string body, Sprite icon = null, string discovery = null,
-                string imageResource = null, string audioResource = null)
+                string imageResource = null, string audioResource = null, string storyId = null)
             {
                 Id = id; Title = title; Body = body; Icon = icon; Discovery = discovery;
-                ImageResource = imageResource; AudioResource = audioResource;
+                ImageResource = imageResource; AudioResource = audioResource; StoryId = storyId;
             }
         }
 
@@ -159,7 +160,7 @@ namespace FamilyPortrait.Progression
             new("secret", "За простенком", "Проход скрывался под потрескавшейся панелью."),
         };
 
-        internal static readonly Entry[] Memories =
+        private static readonly Entry[] ChildhoodMemories =
         {
             new("photo-event", "Не трогай рамку", "На снимке двое детей. На обороте: «Адам опять влез в кадр. Оставим так»."),
             new("sonya-note", "У подушки", "У подушки Сони лежит пластырь. Рядом обрывок бумаги: «Этот большой. Не экономь»."),
@@ -174,6 +175,22 @@ namespace FamilyPortrait.Progression
             new(CassetteAmplifier.MemoryId, CassetteAmplifier.MemoryTitle, CassetteAmplifier.MemoryBody,
                 audioResource: CassetteAmplifier.MemoryAudio),
         };
+
+        internal static IReadOnlyList<Entry> Memories()
+        {
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            return ChildhoodMemories;
+#else
+            var entries = new List<Entry>(ChildhoodMemories);
+            foreach (var story in ChildhoodIIStory.Entries)
+            {
+                string description = story.Id == ChildhoodIIStory.Threshold ? "Переход между этажами."
+                    : story.Id == ChildhoodIIStory.Epilogue ? "После победы на втором этаже." : story.Body;
+                entries.Add(new Entry(story.Id, story.Title, description, storyId: story.Id));
+            }
+            return entries;
+#endif
+        }
 
         internal static readonly Entry[] Achievements =
         {
