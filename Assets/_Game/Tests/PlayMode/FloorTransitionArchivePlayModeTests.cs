@@ -154,6 +154,16 @@ namespace FamilyPortrait.Tests
                 Assert.That(layers, Does.Contain("Handwritten floor marks"));
                 Assert.That(layers, Does.Contain("Memory thought window"));
                 Assert.That(layers, Does.Contain("Graphite thought outline"));
+                var stage = overlay.GetComponentsInChildren<RawImage>().Single(t => t.name == "Seated Adam and spotlight");
+                var route = overlay.GetComponentsInChildren<RawImage>().Single(t => t.name == "Handwritten floor marks");
+                Assert.That(stage.texture, Is.SameAs(Resources.Load<Texture2D>("FloorTransitions/InterludeStage")));
+                Assert.That(route.texture, Is.SameAs(Resources.Load<Texture2D>("FloorTransitions/InterludeRoute")));
+                Assert.That(stage.texture, Is.Not.Null);
+                Assert.That(route.texture, Is.Not.Null);
+                var frame = overlay.GetComponentsInChildren<Image>().Single(t => t.name == "Graphite thought outline");
+                Assert.That(frame.sprite, Is.Not.Null);
+                Assert.That(frame.type, Is.EqualTo(Image.Type.Sliced));
+                Assert.That(frame.fillCenter, Is.False);
                 Assert.That(overlay.GetComponent<VideoPlayer>().clip, Is.SameAs(Member<VideoClip>(Entries()[0], "Clip")));
 
                 // Signal presentation without relying on asynchronous codec timing in this state-isolation test.

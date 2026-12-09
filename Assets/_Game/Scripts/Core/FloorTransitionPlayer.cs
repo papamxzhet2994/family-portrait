@@ -23,7 +23,7 @@ namespace FamilyPortrait.Core
         private AudioSource score;
         private CanvasGroup reveal;
         private RawImage screen;
-        private FloorTransitionStageArt stageArt;
+        private Sprite thoughtFrame;
         private RenderTexture surface;
         private Transform owner;
         private Canvas owningCanvas, overlayCanvas;
@@ -95,16 +95,14 @@ namespace FamilyPortrait.Core
                 var safeFit = safeStage.gameObject.AddComponent<AspectRatioFitter>();
                 safeFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
                 safeFit.aspectRatio = FloorTransitionLayout.Aspect;
-                stageArt = safeStage.gameObject.AddComponent<FloorTransitionStageArt>();
-                stageArt.raycastTarget = false;
+                RectTransform art = NewRect(safeStage, "Seated Adam and spotlight", stretch: true);
+                FloorTransitionLayout.AddTexture(art, "Stage");
 
                 pictureArea = NewRect(safeStage, "Memory thought window", stretch: true);
                 Anchor(pictureArea, FloorTransitionLayout.WindowMin, FloorTransitionLayout.WindowMax);
                 RectTransform top = NewRect(safeStage, "Handwritten floor marks", stretch: true);
                 Anchor(top, FloorTransitionLayout.MapMin, FloorTransitionLayout.MapMax);
-                FloorTransitionMarks marks = top.gameObject.AddComponent<FloorTransitionMarks>();
-                marks.raycastTarget = false;
-                marks.SetFloors(fromLabel, toLabel);
+                FloorTransitionLayout.AddTexture(top, "Route");
             }
 
             RectTransform movie = NewRect(pictureArea, "Uncropped frame", stretch: false);
@@ -144,9 +142,9 @@ namespace FamilyPortrait.Core
             if (safeStage != null)
             {
                 RectTransform line = NewRect(movie, "Graphite thought outline", stretch: true);
-                FloorTransitionThoughtFrame frame = line.gameObject.AddComponent<FloorTransitionThoughtFrame>();
-                frame.raycastTarget = false;
-                frame.SetStage(safeStage);
+                line.offsetMin = new Vector2(-7f, -7f);
+                line.offsetMax = new Vector2(7f, 7f);
+                thoughtFrame = FloorTransitionLayout.AddFrame(line);
             }
 
             player = gameObject.AddComponent<VideoPlayer>();
@@ -259,8 +257,6 @@ namespace FamilyPortrait.Core
 
                 case State.Playing:
                     float elapsed = (float)(now - visibleAt);
-                    if (stageArt != null)
-                        stageArt.Animate(elapsed);
                     float opacity = Ease(elapsed / FadeIn);
                     reveal.alpha = opacity;
                     if (score != null)
@@ -313,8 +309,6 @@ namespace FamilyPortrait.Core
             lastFrame = player.frame;
             focusedLast = Application.isFocused;
             screen.enabled = true;
-            if (stageArt != null)
-                stageArt.Animate(0f);
             reveal.alpha = Ease(Mathf.Clamp(Time.unscaledDeltaTime, .001f, .033f) / FadeIn);
             if (score != null)
             {
@@ -397,6 +391,11 @@ namespace FamilyPortrait.Core
                 active = null;
             if (reveal != null)
                 reveal.alpha = 0f;
+            if (thoughtFrame != null)
+            {
+                Destroy(thoughtFrame);
+                thoughtFrame = null;
+            }
             if (score != null)
             {
                 score.volume = 0f;
