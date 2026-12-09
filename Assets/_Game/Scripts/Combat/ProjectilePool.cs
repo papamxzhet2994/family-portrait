@@ -248,6 +248,18 @@ namespace FamilyPortrait.Combat
 
         public void PreviewCombatFx(Vector3 origin, Vector3 direction, int sample, float cableLength)
         {
+            if (sample >= 13 && sample <= 20)
+            {
+                var second = (EnemyAttackFx)((int)EnemyAttackFx.IIPuppetCut + sample - 13);
+                bool shot = sample is 14 or 16 or 18;
+                bool grounded = sample is 17 or 19 or 20;
+                float height = shot ? .88f : grounded ? .06f : .44f;
+                float previewSize = sample is 17 or 19 or 20 ? .86f : .56f;
+                float extent = Mathf.Min(cableLength, shot ? 1.63f : 2.85f);
+                Effects?.PlayChildhoodII(second, gameObject, origin + Vector3.up * height, direction, previewSize, extent);
+                return;
+            }
+
             EnemyAttackFx kind = sample switch
             {
                 1 => EnemyAttackFx.SignalBroadcast,

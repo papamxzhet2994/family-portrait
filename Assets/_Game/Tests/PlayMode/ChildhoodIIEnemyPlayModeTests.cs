@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -84,6 +85,12 @@ namespace FamilyPortrait.Tests
                 }
                 yield return Until(() => Phase(enemy) == "Attack" || Phase(enemy) == "Recovery", kind + " releases attack");
                 Assert.That(Time.time - started, Is.GreaterThan(.28f), kind + " actionable warning");
+                string fx = kind switch
+                {
+                    "Puppet" => "IIPuppetCut", "Hollow" => "IIHollowPulse", "Twins" => "IITwinStriker",
+                    "Grudge" => "IIGrudgeWake", "Reflection" => "IIReflectionBreak", _ => "IIDollSpring"
+                };
+                yield return Until(() => HasOwnedBurst(actor, fx), kind + " triggers its actual volumetric effect");
                 yield return Until(() => Phase(enemy) == "Recovery", kind + " attack recovers");
                 Assert.That(Call(health, "ApplyDamage", 10000f, Vector3.zero, target), Is.True, kind);
                 Assert.That(Phase(enemy), Is.EqualTo("Death"), kind);
@@ -250,6 +257,127 @@ namespace FamilyPortrait.Tests
             var state = type.GetProperty("State", Members);
             state.SetValue(room, Enum.Parse(state.PropertyType, "Active"));
             return room;
+        }
+
+        [UnityTest]
+        public IEnumerator ChildhoodIIVolumesRenderAndRespectTheEffectsSlider()
+        {
+            CreateArena();
+            var settings = GameType("AccessibilitySettings");
+            var density = settings.GetProperty("EffectsIntensity", Members);
+            var flashes = settings.GetProperty("FlashIntensity", Members);
+            object originalDensity = density.GetValue(null), originalFlash = flashes.GetValue(null);
+            var volumes = Prop<Component>(pool, "Effects");
+            var surface = volumes.GetComponent<MeshRenderer>();
+            var filter = volumes.GetComponent<MeshFilter>();
+            string[] performers = { "Puppet","Hollow","Twins","Twins","Grudge","Reflection","BrokenDoll","BrokenDoll" };
+            string[] names = { "Strings","Ceramic","Striker","Receiver","Rubble","Mirror","Spring","Mark" };
+            string output = System.Environment.GetEnvironmentVariable("FP_CHILDHOOD_II_FX_REVIEW_DIR");
+            try
+            {
+                density.SetValue(null,1f);
+                flashes.SetValue(null,1f);
+                for (int i=0;i<performers.Length;i++)
+                {
+                    var subject = string.IsNullOrEmpty(output) ? null : CreateEnemy(performers[i], Vector3.back * .49f);
+                    if (i==3 && subject!=null)
+                    {
+                        var root = subject.transform.Find("Visual/Acting root");
+                        root.Find("TwinLeft").gameObject.SetActive(false);
+                        root.Find("TwinRight").gameObject.SetActive(true);
+                    }
+                    Call(pool,"Clear",true);
+                    Call(pool,"PreviewCombatFx",ArenaOrigin,Vector3.forward,i+13,2.4f);
+                    yield return Until(() => surface.enabled && filter.sharedMesh.vertexCount>17,
+                        "Three-dimensional mesh for "+names[i]);
+                    Assert.That(filter.sharedMesh.bounds.size.y,Is.GreaterThan(.09f),names[i]+" is not a flat stamp");
+                    Assert.That(filter.sharedMesh.bounds.size.z,Is.GreaterThan(.10f),names[i]);
+                    if (subject!=null)
+                    {
+                        yield return new WaitForSeconds(.10f);
+                        CaptureFxThumbnail(output,names[i]);
+                        Object.Destroy(subject.gameObject);
+                        yield return null;
+                    }
+                }
+
+                flashes.SetValue(null,0f);
+                Call(pool,"Clear",true);
+                Call(pool,"PreviewCombatFx",ArenaOrigin,Vector3.forward,13,2.4f);
+                yield return Until(() => surface.enabled,"quiet FX with flashes disabled");
+                Assert.That(filter.sharedMesh.colors.Max(color=>color.a),Is.LessThan(.48f));
+                density.SetValue(null,0f);
+                yield return Until(() => !surface.enabled,"decorative volumes disabled");
+
+                PlaceTarget(Vector3.forward*2f);
+                var puppet=CreateEnemy("Puppet",Vector3.zero);
+                Physics.SyncTransforms();
+                Call(puppet,"ConfigurePreview",target.transform,pool);
+                yield return Until(() => Phase(puppet)=="Telegraph" && VisibleCue(puppet),
+                    "Danger indicators remain visible at minimum effects.");
+                Assert.That(surface.enabled,Is.False);
+            }
+            finally
+            {
+                density.SetValue(null,originalDensity);
+                flashes.SetValue(null,originalFlash);
+            }
+        }
+
+        private bool HasOwnedBurst(GameObject owner,string kind)
+        {
+            var volume=Prop<Component>(pool,"Effects");
+            var slots=(Array)volume.GetType().GetField("bursts",Members).GetValue(volume);
+            foreach(object slot in slots)
+            {
+                var fields=slot.GetType();
+                if (Equals(fields.GetField("Owner",Members).GetValue(slot), owner) &&
+                    fields.GetField("Kind",Members).GetValue(slot).ToString()==kind)
+                    return true;
+            }
+            return false;
+        }
+
+        private static void CaptureFxThumbnail(string output,string name)
+        {
+            Directory.CreateDirectory(output);
+            var cameraObject=new GameObject("VFX review camera");
+            var camera=cameraObject.AddComponent<Camera>();
+            camera.enabled=false;
+            camera.orthographic=true;
+            camera.orthographicSize=1.86f;
+            camera.clearFlags=CameraClearFlags.SolidColor;
+            camera.backgroundColor=new Color(.074f,.089f,.11f);
+            Vector3 focus=ArenaOrigin+new Vector3(0f,.59f,.84f);
+            camera.transform.position=focus+new Vector3(.9f,5.75f,3.32f);
+            camera.transform.LookAt(focus);
+            var tex=new RenderTexture(620,620,24);
+            var pixels=new Texture2D(620,620,TextureFormat.RGB24,false);
+            var lighting=new GameObject("VFX review key").AddComponent<Light>();
+            lighting.type=LightType.Directional;
+            lighting.intensity=2.1f;
+            lighting.transform.rotation=Quaternion.Euler(49f,-43f,0f);
+            var before=RenderTexture.active;
+            try
+            {
+                Assert.That(tex.Create(),Is.True,"VFX contact sheet requires a graphics device.");
+                camera.targetTexture=tex;
+                camera.Render();
+                RenderTexture.active=tex;
+                pixels.ReadPixels(new Rect(0,0,620,620),0,0);
+                pixels.Apply();
+                File.WriteAllBytes(Path.Combine(output,name+".png"),pixels.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture=null;
+                RenderTexture.active=before;
+                tex.Release();
+                Object.Destroy(tex);
+                Object.Destroy(pixels);
+                Object.Destroy(cameraObject);
+                Object.Destroy(lighting.gameObject);
+            }
         }
 
         private void CreateArena()

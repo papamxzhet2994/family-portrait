@@ -26,7 +26,7 @@ namespace FamilyPortrait.Enemies
         private Stage02Enemy twin;
         private bool linkedTwin, twinSecondary;
         private float rage, observedAt = -100f;
-        private Vector3 rememberedShot, secondOrigin;
+        private Vector3 rememberedShot, secondOrigin, secondFxOrigin;
         private PlayerCombat observedCombat;
         private EnemyVariantCue secondCue, secondFlankCue, secondExtraCue;
         private DollMark[] dollMarks;
@@ -271,7 +271,7 @@ namespace FamilyPortrait.Enemies
             }
             if (archetype == Archetype.Grudge)
                 rage = Mathf.Max(0f, rage - (secondMove == SecondMove.LongRush ? .72f : .08f));
-            secondOrigin = transform.position;
+            secondOrigin = secondFxOrigin = transform.position;
             secondResolved = secondEchoSpent = false;
             warningTime = profile.warning;
             if (secondMove == SecondMove.LongRush)
@@ -335,7 +335,9 @@ namespace FamilyPortrait.Enemies
             {
                 // A moving body uses the ordinary capsule, not a ray going through furniture.
                 TrySecondSweep(start, transform.position - start, secondWidth, false);
-                if (blocked || timeLeft <= 0f) FinishSecondAttack();
+                bool ending = blocked || timeLeft <= 0f;
+                DrawSecondRush(ending);
+                if (ending) FinishSecondAttack();
                 return;
             }
             if (SecondLeap)
@@ -351,7 +353,8 @@ namespace FamilyPortrait.Enemies
                         if (body.Sight(ground, -lockedAim, 1.65f))
                             PlantDollMark(trail);
                     }
-                    EmitAttackEffect(EnemyAttackFx.ToyLanding, ground + Vector3.up * .065f, secondWidth);
+                    projectiles?.Effects?.PlayChildhoodII(EnemyAttackFx.IIDollSpring, gameObject,
+                        ground + Vector3.up * .065f, lockedAim, secondWidth, 0f);
                     FinishSecondAttack();
                 }
                 return;
@@ -366,10 +369,14 @@ namespace FamilyPortrait.Enemies
                 {
                     TrySecondSweep(secondOrigin, SideRay(-1) * secondLane, secondWidth, true);
                     TrySecondSweep(secondOrigin, SideRay(1) * secondLane, secondWidth, true);
-                    EmitAttackEffect(EnemyAttackFx.CrawlerClaw, secondOrigin + Vector3.up * .38f, .86f);
+                    DrawSecondSweep(SideRay(-1));
+                    DrawSecondSweep(SideRay(1));
                 }
                 else
+                {
                     TrySecondSweep(secondOrigin, lockedAim * secondLane, secondWidth, true);
+                    DrawSecondSweep(lockedAim);
+                }
             }
             if (secondMove == SecondMove.Repeat && secondResolved && !secondEchoSpent)
             {
@@ -397,7 +404,7 @@ namespace FamilyPortrait.Enemies
             }
             else
                 FireSecondRay(lockedAim, 1f);
-            EmitAttackEffect(EnemyAttackFx.WatcherShot, presentation.AimOrigin(lockedAim, offenseOrigin), .46f);
+
         }
 
         private void FireSecondRay(Vector3 direction, float factor)
@@ -415,6 +422,40 @@ namespace FamilyPortrait.Enemies
                 direction * Mathf.Max(0f, Mathf.Min(exitDistance - .08f, muzzleShift));
             projectiles.SpawnEnemy(origin, direction, gameObject, factor * profile.damage,
                 profile.shotSpeed, range, profile.knockback, archetype == Archetype.Reflection ? HostileShot.Shockwave : HostileShot.Shard);
+
+            float clearance = range - Mathf.Max(0f, Vector3.Dot(origin - secondOrigin, direction));
+            var effect = archetype == Archetype.Reflection ? EnemyAttackFx.IIReflectionBreak :
+                archetype == Archetype.Twins ? EnemyAttackFx.IITwinReceiver : EnemyAttackFx.IIHollowPulse;
+            projectiles.Effects?.PlayChildhoodII(effect, gameObject, origin, direction,
+                factor < .80f ? .40f : .52f, Mathf.Min(1.63f, clearance));
+        }
+
+        private void DrawSecondRush(bool ending)
+        {
+            Vector3 moved = Flatten(transform.position - secondFxOrigin);
+            float travel = moved.magnitude;
+            if (travel < (ending ? .13f : .58f))
+                return;
+            var grudge = archetype == Archetype.Grudge;
+            projectiles?.Effects?.PlayChildhoodII(grudge ? EnemyAttackFx.IIGrudgeWake : EnemyAttackFx.IITwinStriker,
+                gameObject, secondFxOrigin + Vector3.up * (grudge ? .025f : .24f), moved, secondWidth, travel);
+            secondFxOrigin = transform.position;
+        }
+
+        private void DrawSecondSweep(Vector3 direction)
+        {
+            if (projectiles?.Effects == null)
+                return;
+            float clear = body.Clearance(secondOrigin, direction, secondLane, .12f);
+            var kind = archetype switch
+            {
+                Archetype.Puppet => EnemyAttackFx.IIPuppetCut,
+                Archetype.Grudge => EnemyAttackFx.IIGrudgeWake,
+                _ => EnemyAttackFx.IITwinStriker
+            };
+            projectiles.Effects.PlayChildhoodII(kind, gameObject,
+                secondOrigin + Vector3.up * (archetype == Archetype.Grudge ? .035f : .44f),
+                direction, secondWidth, clear);
         }
 
         private void TrySecondSweep(Vector3 start, Vector3 displacement, float radius, bool directional)
@@ -462,6 +503,7 @@ namespace FamilyPortrait.Enemies
                 ref var mark = ref dollMarks[i];
                 if (mark.Elapsed <= 0f)
                     continue;
+                bool wasLive = mark.Elapsed > HazardWarmup;
                 mark.Elapsed += dt;
                 if (mark.Elapsed >= HazardDuration)
                 {
@@ -471,6 +513,9 @@ namespace FamilyPortrait.Enemies
                 }
                 bool live = mark.Elapsed > HazardWarmup;
                 mark.Cue.Circle(mark.Position, .86f, DollInk, mark.Elapsed / HazardWarmup, live);
+                if (live && !wasLive)
+                    projectiles?.Effects?.PlayChildhoodII(EnemyAttackFx.IIDollMark, gameObject,
+                        mark.Position + Vector3.up * .055f, Vector3.forward, .86f, 0f);
                 if (live && !mark.Spent && TryAreaHit(mark.Position, .86f, 1f))
                     mark.Spent = true;
             }

@@ -9,7 +9,8 @@ namespace FamilyPortrait.Combat
     {
         WhisperRush, WatcherShot, ToyLanding, CrawlerClaw, MockeryVolley, TantrumRush, TantrumFrenzy,
         BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase, ResonanceLink, SpeakerBurst,
-        CuddlesHug, CuddlesLanding, CuddlesStomp, CuddlesOuterStomp, SignalStatic, SignalBroadcast, SignalCable, SignalSwitch
+        CuddlesHug, CuddlesLanding, CuddlesStomp, CuddlesOuterStomp, SignalStatic, SignalBroadcast, SignalCable, SignalSwitch,
+        IIPuppetCut, IIHollowPulse, IITwinStriker, IITwinReceiver, IIGrudgeWake, IIReflectionBreak, IIDollSpring, IIDollMark
     }
 
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
@@ -21,7 +22,7 @@ namespace FamilyPortrait.Combat
             public EnemyAttackFx Kind;
             public Vector3 Position;
             public Quaternion Rotation;
-            public float Size, Age, Duration, Variation;
+            public float Size, Span, Age, Duration, Variation;
             public bool FlashAdmitted;
             public LightningStrike Bolt;
         }
@@ -52,7 +53,18 @@ namespace FamilyPortrait.Combat
             meshPack = new CombatMeshPack(transform, bursts.Length);
         }
 
-        internal void Play(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size)
+        internal void Play(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size) =>
+            Enqueue(kind, owner, position, forward, size, 0f);
+
+        internal void PlayChildhoodII(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward,
+            float size, float span)
+        {
+            if (kind < EnemyAttackFx.IIPuppetCut || kind > EnemyAttackFx.IIDollMark)
+                return;
+            Enqueue(kind, owner, position, forward, Mathf.Clamp(size, .12f, 1.1f), Mathf.Clamp(span, 0f, 4.7f));
+        }
+
+        private void Enqueue(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size, float span)
         {
             Vector3 direction = kind == EnemyAttackFx.ResonanceLink ? forward :
                 Vector3.ProjectOnPlane(forward, Vector3.up);
@@ -77,6 +89,7 @@ namespace FamilyPortrait.Combat
                 Position = position,
                 Rotation = Quaternion.LookRotation(direction),
                 Size = Mathf.Max(.12f, size),
+                Span = span,
                 Duration = kind switch
                 {
                     EnemyAttackFx.BossSlam or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.CuddlesOuterStomp => .94f,
@@ -86,10 +99,15 @@ namespace FamilyPortrait.Combat
                     EnemyAttackFx.TantrumFrenzy => .72f,
                     EnemyAttackFx.ResonanceLink => .21f,
                     EnemyAttackFx.SpeakerBurst => .25f,
+                    EnemyAttackFx.IIPuppetCut or EnemyAttackFx.IITwinStriker => .36f,
+                    EnemyAttackFx.IIHollowPulse or EnemyAttackFx.IITwinReceiver => .43f,
+                    EnemyAttackFx.IIReflectionBreak => .53f,
+                    EnemyAttackFx.IIGrudgeWake or EnemyAttackFx.IIDollSpring => .67f,
+                    EnemyAttackFx.IIDollMark => .42f,
                     _ => .49f
                 },
                 Variation = (++serial % 47) * .513f,
-                FlashAdmitted = CombatVisuals.TryFlash(Time.time, ref nextFlash)
+                FlashAdmitted = kind < EnemyAttackFx.IIPuppetCut && CombatVisuals.TryFlash(Time.time, ref nextFlash)
             };
             if (kind == EnemyAttackFx.SignalCable && AccessibilitySettings.FlashIntensity > 0f)
             {
@@ -150,6 +168,12 @@ namespace FamilyPortrait.Combat
         private void Render(Matrix4x4 frame, in Burst burst, int index)
         {
             float t = burst.Age / burst.Duration;
+            if (burst.Kind >= EnemyAttackFx.IIPuppetCut)
+            {
+                meshPack?.Hide(index); // A pool slot can previously have held an imported mesh.
+                RenderChildhoodII(frame, burst, t);
+                return;
+            }
             bool reduced = AccessibilitySettings.FlashIntensity < .65f || CombatVisuals.Density < .54f;
             bool playerEffect = burst.Kind is EnemyAttackFx.ResonanceLink or EnemyAttackFx.SpeakerBurst;
             float alpha = (playerEffect ? 1f - t : 1f - Mathf.SmoothStep(0f, 1f, (t - .12f) / .86f)) *
