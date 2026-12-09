@@ -81,7 +81,7 @@ namespace FamilyPortrait.Editor
                         Save("-Tell");
                         if (motionStrip)
                         {
-                            var poses=new[] {"Telegraph","Attack","Recovery"};
+                            var poses=new[] {"Chase","Telegraph","Attack","Recovery"};
                             for(int phase=0;phase<poses.Length;phase++)
                                 for(int frame=0;frame<8;frame++)
                                 {

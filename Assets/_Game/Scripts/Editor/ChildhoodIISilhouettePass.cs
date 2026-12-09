@@ -170,6 +170,26 @@ namespace FamilyPortrait.Editor
                     (interior ?? this).Quad(Ring(i,.86f,0),Ring(j,.86f,0),Ring(j,.24f,-length*.85f),Ring(i,.24f,-length*.85f));
                 }
             }
+            // Horizontal rings with hand-authored centers/radii keep the profiles faceted and asymmetric.
+            internal void Husk((Vector3 center,float width,float depth)[] rings,int sides)
+            {
+                Vector3 At(int r,int i)
+                {
+                    var (center,width,depth)=rings[r];
+                    float angle=2f*Mathf.PI*i/sides;
+                    float warp=1f+.09f*Mathf.Sin(3f*angle+.65f*r);
+                    return center+V(Mathf.Sin(angle)*width*warp,0f,Mathf.Cos(angle)*depth*warp);
+                }
+                for(int i=0;i<sides;i++)
+                {
+                    for(int r=0;r<rings.Length-1;r++)
+                        Quad(At(r,i),At(r,i+1),At(r+1,i+1),At(r+1,i));
+                    Face(rings[0].center,At(0,i+1),At(0,i));
+                    int last=rings.Length-1;
+                    Face(rings[last].center,At(last,i),At(last,i+1));
+                }
+            }
+
             internal Mesh Mesh(string name,Vector3 center)
             {
                 var mesh=new Mesh {name=name};
@@ -244,6 +264,23 @@ namespace FamilyPortrait.Editor
             a.Remove("Body","Slack upper string");
             a.Joint("Control bar","Body",V(.04f,1.64f,-.075f));
             a.Joint("Hinged jaw","Head",V(-.039f,-.112f,.158f));
+            // Take out the human rib cage, boots and both upper-arm masses. The only body
+            // silhouette left is a narrow wishbone hinged around an open triangle.
+            a.Remove("Torso","Carved rib cage","Painted stay","Sleeveless waist wrap");
+            var chassis=a.On("Torso","Bare splinter");
+            chassis.Wire(.045f,V(.02f,-.322f,-.08f),V(-.047f,-.064f,-.065f),V(-.011f,.21f,-.098f),
+                V(.12f,.385f,-.058f));
+            chassis.Wire(.033f,V(-.18f,.298f,.022f),V(.106f,.361f,-.06f),V(.285f,.289f,-.04f));
+            a.On("Torso","Soot iron").Wire(.021f,V(-.16f,.274f,.026f),V(-.019f,-.234f,.057f),
+                V(.245f,.274f,-.011f));
+            foreach(string leg in new[]{"LegL","LegR"})
+            {
+                float side=leg=="LegL"?-1f:1f;
+                a.Remove(leg,"Bent thigh","Thin shin spindle","Pronounced knee rivet","Offset foot");
+                a.On(leg,"Bare splinter").Wire(.026f,V(0f,.042f,0f),V(.104f*side,-.242f,-.072f),
+                    V(.079f*side,-.52f,.065f));
+                a.On(leg,"Bare splinter").Wire(.018f,V(.079f*side,-.52f,.065f),V(.105f*side,-.58f,.211f));
+            }
             // Split proscenium mask: exposed bare wood under one half and a long hanging jaw.
             a.On("Head","Flaked lacquer").Prism(new[]{
                 V(-.149f,.259f,.156f),V(-.198f,.066f,.132f),V(-.102f,-.187f,.165f),
@@ -266,7 +303,11 @@ namespace FamilyPortrait.Editor
             foreach(string arm in new[]{"ArmL","ArmR"})
             {
                 float s=arm=="ArmL"?-1:1;
-                a.On(arm,"Tarnished brass").Wire(.022f,V(.032f*s,-.12f,.018f),V(.11f*s,-.29f,.089f),V(.09f*s,-.37f,.131f));
+                a.Remove(arm,"Turned upper handle","Exposed elbow pivot","Lacquered palm");
+                a.On(arm,"Tarnished brass").Wire(.026f,V(0f,.035f,.002f),V(.05f*s,-.205f,.019f),
+                    V(.109f*s,-.38f,.067f));
+                a.On(arm,"Tarnished brass").Wire(.017f,V(.055f*s,-.295f,.085f),V(.137f*s,-.48f,.103f),
+                    V(.148f*s,-.68f,.125f));
                 a.On(arm,"Flaked lacquer").Prism(new[]{V(.075f*s,-.371f,.077f),V(.208f*s,-.39f,.08f),V(.176f*s,-.67f,.15f),V(.092f*s,-.55f,.15f)},V(0,0,-.035f));
             }
         }
@@ -310,6 +351,8 @@ namespace FamilyPortrait.Editor
         {
             a.Remove("Head","Washed ceramic head shell","Hollow face shadow","Chipped face rim left","Chipped face rim right","Single deep glaze");
             a.Remove("Torso","Void behind the ribs");
+            a.Remove("LegL","Bent thigh","Thin shin spindle","Pronounced knee rivet","Offset foot");
+            a.Remove("LegR","Bent thigh","Thin shin spindle","Pronounced knee rivet","Offset foot");
             a.Remove("ArmL","Vacant sleeve","Empty porcelain cuff");
             a.Remove("ArmR","Vacant sleeve","Empty porcelain cuff");
             // Shape the mask with an open, deep aperture, not a dark sticker or a sphere.
@@ -336,6 +379,24 @@ namespace FamilyPortrait.Editor
             a.On("Torso","Oil blue").Cloth(new[]{V(-.15f,.36f,-.07f),V(-.01f,.43f,-.115f),V(.19f,.33f,-.09f)},
                 new[]{V(-.18f,.035f,-.16f),V(.08f,.066f,-.28f),V(.20f,.044f,-.189f)},
                 new[]{V(-.23f,-.38f,-.22f),V(.137f,-.52f,-.36f),V(.25f,-.29f,-.24f)});
+            // A torn conical shroud replaces the silhouette of walking legs. An open front
+            // and the uneven hem leave a long slit and small holes visible from the game camera.
+            var shroud=a.On("Torso","Oil blue");
+            for(int i=0;i<11;i++)
+            {
+                float start=-2.69f+i*.451f,end=start+.451f;
+                if(i==5 || i==6)continue;
+                Vector3 Tail(float angle,int ring)
+                {
+                    float d=ring==0?.23f:ring==1?.392f:.51f;
+                    float y=ring==0?.31f:ring==1?-.10f:-.70f+.115f*Mathf.Cos(5f*angle)+.052f*Mathf.Sin(11f*angle);
+                    return V(d*Mathf.Sin(angle)-.056f*ring,y,d*.74f*Mathf.Cos(angle)-.09f*ring);
+                }
+                var bite=Tail(start,2);
+                if(i==1 || i==8)bite.y+=.21f;
+                shroud.Cloth(new[]{Tail(start,0),Tail(end,0)},new[]{Tail(start,1),Tail(end,1)},
+                    new[]{bite,Tail(end,2)});
+            }
             a.On("Torso","Tarnished brass").Wire(.014f,V(-.049f,.193f,.137f),V(-.009f,.161f,.159f),V(.04f,.181f,.131f));
         }
 
@@ -354,8 +415,29 @@ namespace FamilyPortrait.Editor
             var thread=a.On("Torso","Signal red");
             for(int i=0;i<5;i++)
                 thread.Wire(.010f,V(-.14f*s,.29f-i*.058f,.151f),V(.04f*s,.22f-i*.055f,.172f),V(.104f*s,.192f-i*.05f,.155f));
+            // The common face stays, but the left twin is a shield-like floor-hugging
+            // striker; the receiver is a two-pronged, tall tuning fork with spindly knees.
+            a.Remove("Torso","Old casing with stitched seam","Repair seam");
+            foreach(string leg in new[]{"LegL","LegR"})
+            {
+                float side=leg=="LegL"?-1f:1f;
+                a.Remove(leg,"Bent thigh","Thin shin spindle","Pronounced knee rivet","Offset foot");
+                if(receiver)
+                    a.On(leg,"Oil blue").Wire(.029f,V(0f,.038f,0f),V(.143f*side,-.242f,-.044f),
+                        V(.113f*side,-.513f,.097f),V(.136f*side,-.513f,.215f));
+                else
+                    a.On(leg,"Soot iron").Husk(new[]{(V(.101f*side,-.53f,.065f),.107f,.19f),
+                        (V(.13f*side,-.44f,.039f),.152f,.171f),(V(.01f,-.102f,-.027f),.094f,.103f)},6);
+            }
             if(receiver)
             {
+                var fork=a.On("Torso","Oil blue");
+                fork.Wire(.059f,V(-.11f,-.267f,-.042f),V(-.047f,-.043f,-.061f),
+                    V(-.143f,.367f,-.074f),V(-.234f,.72f,-.116f),V(-.295f,.978f,-.075f));
+                fork.Wire(.046f,V(.113f,-.26f,-.067f),V(.094f,-.025f,-.022f),
+                    V(.143f,.32f,-.06f),V(.225f,.61f,-.106f),V(.238f,.869f,-.089f));
+                a.On("Torso","Tarnished brass").Wire(.039f,V(-.22f,.746f,-.1f),V(-.285f,1.016f,-.063f));
+                a.On("Torso","Tarnished brass").Wire(.034f,V(.195f,.672f,-.123f),V(.251f,.924f,-.089f));
                 a.Remove("ArmR","Mismatched sleeve","Bent joint");
                 a.On("Head","Tarnished brass").Horn(V(.10f,-.027f,.29f),V(.51f,.27f,1),.155f,.097f,.275f,9,a.On("Head","Deep cavity"));
                 a.On("ArmR","Oil blue").Wire(.052f,V(0,.02f,0),V(.111f,-.255f,.044f),V(.268f,-.27f,.119f));
@@ -367,6 +449,9 @@ namespace FamilyPortrait.Editor
             }
             else
             {
+                a.On("Torso","Flaked lacquer").Husk(new[]{(V(.027f,-.338f,.091f),.319f,.23f),
+                    (V(.074f,-.172f,.097f),.453f,.324f),(V(.084f,.166f,-.04f),.405f,.24f),
+                    (V(.129f,.267f,-.032f),.273f,.139f)},8);
                 a.On("Head","Soot iron").Prism(new[]{V(-.115f,.028f,.201f),V(-.098f,-.176f,.20f),V(.033f,-.211f,.25f),
                     V(.161f,-.07f,.222f),V(.118f,-.018f,.198f)},V(0,0,-.054f));
                 a.On("Head","Tarnished brass").Wire(.013f,V(-.116f,-.01f,.229f),V(-.067f,-.116f,.234f),V(.004f,-.141f,.255f),V(.038f,-.076f,.239f));
@@ -383,6 +468,23 @@ namespace FamilyPortrait.Editor
         private static void Grudge(Sculpt a)
         {
             a.Pivot("Torso").localScale=new Vector3(1.11f,1f,1.15f);
+            a.Remove("Torso","Collapsed overcoat","Folded spine");
+            foreach(string leg in new[]{"LegL","LegR"})
+            {
+                float side=leg=="LegL"?-1f:1f;
+                a.Remove(leg,"Crushed trouser","Heavy shoe");
+                a.On(leg,"Grief wool").Husk(new[]{(V(.107f*side,-.515f,.106f),.17f,.253f),
+                    (V(.174f*side,-.418f,.099f),.215f,.261f),(V(.085f*side,-.173f,.017f),.123f,.127f)},8);
+            }
+            // Rockfall profile: the broadest contour sits down at the hip, with a much smaller
+            // off-axis summit. This is intentionally bigger than the shoulder contour.
+            a.On("Torso","Grief wool").Husk(new[]{(V(.001f,-.423f,.009f),.377f,.32f),
+                (V(.019f,-.282f,-.049f),.622f,.456f),(V(-.041f,-.115f,-.101f),.596f,.489f),
+                (V(.035f,.138f,-.136f),.529f,.411f),(V(.103f,.325f,-.207f),.437f,.317f),
+                (V(.054f,.548f,-.292f),.25f,.186f),(V(.129f,.612f,-.31f),.111f,.091f)},11);
+            a.On("Torso","Grief wool").Husk(new[]{(V(-.276f,-.315f,.1f),.241f,.202f),
+                (V(-.351f,-.11f,.144f),.254f,.239f),(V(-.279f,.096f,.137f),.20f,.172f),
+                (V(-.186f,.22f,.064f),.09f,.055f)},8);
             a.Remove("Head","Convex ruined head","Deep reverse mouth","Broken tooth","Sunken left eye","Sunken right eye","Burnt pinpoint");
             a.On("Head","Bruised hide").Horn(V(.02f,-.024f,.215f),V(.10f,.13f,1),.253f,.164f,.257f,11,a.On("Head","Deep cavity"));
             a.On("Head","Deep cavity").Prism(new[]{V(-.095f,.058f,.07f),V(.143f,.026f,.069f),V(.086f,-.122f,.05f),V(-.11f,-.125f,.05f)},V(0,0,-.07f));
@@ -441,12 +543,20 @@ namespace FamilyPortrait.Editor
             a.On("Head","Deep cavity").Prism(new[]{V(.031f,.076f,.203f),V(.133f,.077f,.20f),V(.103f,.009f,.203f)},V(0,0,-.014f));
             silver.Wire(.015f,V(-.055f,-.080f,.158f),V(.004f,-.093f,.185f),V(.107f,-.047f,.166f));
 
+            // The recognizable headphones/sleeve are the left half. The right half is
+            // a diagonal fan of mismatched shards separated by light gaps, not another arm.
+            a.Remove("ArmR","Long sleeve","Hanging hand");
+            a.Remove("LegR","School trouser","Sneaker","Rubber toe");
+            a.On("LegR","Oxidized mirror").Prism(new[]{V(.041f,-.024f,.014f),V(.117f,-.21f,-.072f),
+                V(.056f,-.393f,.146f),V(-.031f,-.202f,.139f)},V(0f,-.027f,-.051f));
+            a.On("LegR","Oxidized mirror").Prism(new[]{V(.082f,-.422f,.066f),V(.118f,-.605f,.114f),
+                V(-.025f,-.592f,.243f)},V(.019f,.008f,-.049f));
             Vector3[][] shards=
             {
-                new[]{V(.12f,.267f,-.105f),V(.40f,.424f,-.185f),V(.364f,.126f,-.251f),V(.225f,.102f,-.152f)},
-                new[]{V(.264f,.117f,-.152f),V(.52f,.226f,-.195f),V(.451f,-.083f,-.222f),V(.259f,-.045f,-.169f)},
-                new[]{V(-.167f,.25f,-.125f),V(-.313f,.315f,-.154f),V(-.253f,-.12f,-.244f),V(-.152f,.01f,-.205f)},
-                new[]{V(.042f,.393f,-.153f),V(.22f,.562f,-.222f),V(.253f,.292f,-.288f)}
+                new[]{V(.12f,.267f,-.105f),V(.69f,.599f,-.278f),V(.523f,.208f,-.305f),V(.276f,.122f,-.144f)},
+                new[]{V(.264f,.117f,-.152f),V(.892f,.266f,-.168f),V(.661f,-.166f,-.346f),V(.345f,-.121f,-.215f)},
+                new[]{V(-.167f,.25f,-.125f),V(-.283f,.324f,-.232f),V(-.343f,.046f,-.411f),V(-.152f,.01f,-.205f)},
+                new[]{V(.042f,.393f,-.153f),V(.36f,.714f,-.286f),V(.433f,.329f,-.338f)}
             };
             for (int i=0;i<shards.Length;i++)
             {
@@ -460,8 +570,11 @@ namespace FamilyPortrait.Editor
             }
             a.On("Torso","Signal red").Wire(.014f,V(-.229f,.399f,.092f),V(-.167f,.266f,.159f),V(-.074f,.17f,.174f),
                 V(.12f,.115f,.192f),V(.197f,-.056f,.124f));
-            a.On("ArmR","Silvered edge").Prism(new[]{V(.094f,-.33f,.081f),V(.206f,-.421f,.072f),
-                V(.212f,-.65f,.092f),V(.094f,-.547f,.128f)},V(.008f,.009f,-.054f));
+            var splitArm=a.On("ArmR","Silvered edge");
+            splitArm.Prism(new[]{V(-.068f,.022f,.071f),V(.203f,-.105f,.014f),
+                V(.294f,-.316f,-.037f),V(.048f,-.212f,.108f)},V(.008f,.009f,-.061f));
+            splitArm.Prism(new[]{V(.276f,-.368f,-.033f),V(.242f,-.681f,.113f),
+                V(.036f,-.573f,.16f),V(.121f,-.377f,.102f)},V(.008f,.009f,-.054f));
         }
 
         private static void Doll(Sculpt a)
@@ -469,6 +582,31 @@ namespace FamilyPortrait.Editor
             a.Remove("Torso","Canvas dress body","Hanging hem","Faded heart patch","Stitch");
             a.Remove("Head","Painted worn cap","Painted cheek left","Painted cheek right","Empty broken glass socket",
                 "Loose glass bead","Offset pupil","Crack under eye","Sawed left ribbon","Sawed right ribbon");
+            foreach(string leg in new[]{"LegL","LegR"})
+                a.Remove(leg,"Painted stocking","Exposed knee hinge","Stocking shin","Scuffed Mary Jane","Loose shoe strap");
+            foreach(string arm in new[]{"ArmL","ArmR"})
+            {
+                a.Remove(arm,"Porcelain forearm","Finger mitten","Ball hinge");
+                float side=arm=="ArmL"?-1f:1f;
+                a.On(arm,"Doll porcelain").Prism(new[]{V(.044f*side,-.06f,.07f),V(.217f*side,-.139f,.102f),
+                    V(.197f*side,-.253f,.194f),V(.02f*side,-.218f,.146f)},V(0f,0f,-.120f));
+            }
+            // The skirt becomes a shallow broken carousel canopy. With both legs gone,
+            // three exposed revolutions underneath read as a single squat spring mass.
+            var coil=a.On("Torso","Ochre spring");
+            for(int i=1;i<=27;i++)
+            {
+                Vector3 Spring(int step)
+                {
+                    float t=(float)step/27f;
+                    float angle=t*Mathf.PI*5.7f;
+                    return V(-.094f+Mathf.Sin(angle)*(.117f+.075f*t),-.201f-.398f*t,
+                        -.009f+Mathf.Cos(angle)*(.134f+.06f*t));
+                }
+                coil.Wire(.041f,Spring(i-1),Spring(i));
+            }
+            a.On("Torso","Ripped lining").Husk(new[]{(V(-.09f,-.642f,-.005f),.217f,.169f),
+                (V(-.073f,-.568f,-.007f),.238f,.176f),(V(-.064f,-.526f,-.004f),.157f,.114f)},8);
             // Make the dress as thin draped fabric with gaps, not a closed solid bell.
             var skirt=a.On("Torso","Velvet blue");
             var lining=a.On("Torso","Ripped lining");
@@ -478,8 +616,8 @@ namespace FamilyPortrait.Editor
             {
                 float t=2*Mathf.PI*k/count;
                 float pleat=1+Mathf.Cos(5*t)*.125f;
-                float radius=layer==0?.136f:layer==1?.238f:(.39f+.066f*Mathf.Cos(3*t))*pleat;
-                float y=layer==0?.194f:layer==1?-.056f:-.276f+.069f*Mathf.Sin(3*t)+(k%4==0?.046f:0);
+                float radius=layer==0?.174f:layer==1?.352f:(.50f+.069f*Mathf.Cos(3*t))*pleat;
+                float y=layer==0?.16f:layer==1?.035f:-.197f+.081f*Mathf.Sin(3*t)+(k%4==0?.057f:0);
                 return V(Mathf.Cos(t)*radius-.045f,y,Mathf.Sin(t)*radius*.7f-.023f);
             }
             for(int i=0;i<count;i++)

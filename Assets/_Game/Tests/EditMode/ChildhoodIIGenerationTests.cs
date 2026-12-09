@@ -306,6 +306,62 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void SevenPerformersHaveDistinctPrimaryMotionAtGameplayScale()
+        {
+            string[] performers={"Puppet","Hollow","TwinLeft","TwinRight","Grudge","Reflection","BrokenDoll"};
+            string[] parts={"Torso","Head","ArmL","ArmR","LegL","LegR"};
+            var signatures=new Dictionary<string,List<Quaternion>>();
+            foreach(string performer in performers)
+            {
+                string actorName=performer.StartsWith("Twin",StringComparison.Ordinal)?"Twins":performer;
+                string path="Assets/_Game/Floors/ChildhoodII/EnemyActors/"+actorName+".prefab";
+                var actor=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                try
+                {
+                    var poses=actor.GetComponentInChildren<Animation>();
+                    var figure=poses.transform.Find("Acting root/"+performer);
+                    Assert.That(figure,Is.Not.Null,performer);
+                    figure.gameObject.SetActive(true);
+                    var joints=new[]{figure}.Concat(parts.Select(name=>figure.Find(name))).ToArray();
+                    var rest=joints.Select(j=>j.localRotation).ToArray();
+                    var signature=new List<Quaternion>();
+                    foreach(string name in new[]{"Chase","Telegraph","Attack","Recovery"})
+                    {
+                        var clip=poses.GetClip(name);
+                        var rows=AnimationUtility.GetCurveBindings(clip);
+                        foreach(var joint in joints)
+                        {
+                            string bindingPath=AnimationUtility.CalculateTransformPath(joint,poses.transform);
+                            Assert.That(rows.Any(r=>r.path==bindingPath && r.propertyName.StartsWith("localEulerAngles",StringComparison.Ordinal)),
+                                Is.True,performer+" / "+name+" / "+joint.name);
+                        }
+                        Assert.That(rows.All(r=>r.path.StartsWith("Acting root/",StringComparison.Ordinal)),
+                            Is.True,"Animation must never move the combat root.");
+                        foreach(float time in new[]{.19f,.43f,.78f})
+                        {
+                            clip.SampleAnimation(poses.gameObject,clip.length*time);
+                            for(int j=0;j<joints.Length;j++)
+                                signature.Add(Quaternion.Inverse(rest[j])*joints[j].localRotation);
+                        }
+                    }
+                    signatures.Add(performer,signature);
+                }
+                finally{UnityEngine.Object.DestroyImmediate(actor);}
+            }
+
+            for(int i=0;i<performers.Length;i++)
+                for(int j=i+1;j<performers.Length;j++)
+                {
+                    var a=signatures[performers[i]];
+                    var b=signatures[performers[j]];
+                    double mean=Enumerable.Range(0,a.Count)
+                        .Select(k=>(double)Quaternion.Angle(a[k],b[k]))
+                        .Average();
+                    Assert.That(mean,Is.GreaterThan(11.0),performers[i]+" and "+performers[j]+" use too similar primary poses.");
+                }
+        }
+
+        [Test]
         public void EveryAuthoredRoomHasClearRoutesBetweenItsSupportedDoors()
         {
             var floor = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");

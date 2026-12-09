@@ -17,27 +17,25 @@ namespace FamilyPortrait.Editor
         private const string First = Root + "EnemyArt/PuppetHollowTwins/";
         private const string Second = Root + "EnemyArt/GrudgeReflectionDoll/";
         private const string Audio = Root + "EnemySound/";
-        private static readonly string[] Parts = { "Torso", "Head", "ArmL", "ArmR", "LegL", "LegR" };
         private static readonly string[] States =
             { "Idle", "Chase", "Reposition", "Spawn", "Telegraph", "Attack", "Recovery", "Hurt", "Death" };
 
         private readonly struct Acting
         {
             public readonly string Name, Art;
-            public readonly float Height, Radius, Gait, LeftAttack, RightAttack, Head;
-            public readonly bool Staccato;
-            public Acting(string name, string art, float height, float radius, float gait, float left, float right, float head, bool staccato = false)
-            { Name=name;Art=art;Height=height;Radius=radius;Gait=gait;LeftAttack=left;RightAttack=right;Head=head;Staccato=staccato; }
+            public readonly float Height, Radius;
+            public Acting(string name, string art, float height, float radius)
+            { Name=name;Art=art;Height=height;Radius=radius; }
         }
 
         private static readonly Acting[] Roster =
         {
-            new("Puppet", First+"Puppet.prefab", 1.53f, .29f, 27, -98, -56, 23, true),
-            new("Hollow", First+"Hollow.prefab", 1.49f, .32f, 12, -32, -40, -26),
-            new("Twins", First+"TwinLeft.prefab", 1.40f, .28f, 23, -83, -38, 17, true),
-            new("Grudge", Second+"Grudge.prefab", 1.66f, .46f, 12, -75, -74, -12),
-            new("Reflection", Second+"Reflection.prefab", 1.55f, .31f, 22, -18, -47, -38),
-            new("BrokenDoll", Second+"BrokenDoll.prefab", 1.34f, .30f, 38, -88, -24, 21, true)
+            new("Puppet", First+"Puppet.prefab", 1.53f, .29f),
+            new("Hollow", First+"Hollow.prefab", 1.49f, .32f),
+            new("Twins", First+"TwinLeft.prefab", 1.40f, .28f),
+            new("Grudge", Second+"Grudge.prefab", 1.66f, .46f),
+            new("Reflection", Second+"Reflection.prefab", 1.55f, .31f),
+            new("BrokenDoll", Second+"BrokenDoll.prefab", 1.34f, .30f)
         };
 
         [MenuItem("Family Portrait/CHILDHOOD II/Bake enemy actors and animation")]
@@ -160,101 +158,20 @@ namespace FamilyPortrait.Editor
                 "Attack"=>.63f,"Recovery"=>.91f,"Hurt"=>.24f,_=>.59f
             };
             var clip=new AnimationClip { name=state, legacy=true, frameRate=24, wrapMode=loop?WrapMode.Loop:WrapMode.ClampForever };
-            float[] positions={0f,.26f,.50f,.73f,1f};
-            Vector3[] baseTravel=new Vector3[5];
-            Vector3[] baseTurn=new Vector3[5];
-            float tilt=type == Stage02Enemy.Archetype.Grudge ? 40f : type == Stage02Enemy.Archetype.BrokenDoll ? 29f : 20f;
-            if(state=="Idle")
-                for(int k=0;k<positions.Length;k++) baseTravel[k]=Vector3.up*(Mathf.Sin(positions[k]*2f*Mathf.PI)*.024f);
-            else if(state=="Spawn")
+            ChildhoodIIBodyActing.Write(clip,visual,pose,type,state,length);
+            if(type==Stage02Enemy.Archetype.Puppet)
             {
-                baseTravel[0]=Vector3.down*.14f;baseTurn[0]=new Vector3(29f,0f,0);
-                baseTurn[2]=new Vector3(-11f,0f,4f);
-            }
-            else if(state=="Telegraph")
-            {
-                baseTurn[1]=new Vector3(-tilt*.23f,0f,-9f);baseTurn[4]=new Vector3(-tilt*.61f,0f,7f);
-            }
-            else if(state=="Attack")
-            {
-                baseTurn[0]=new Vector3(-tilt*.56f,0f,7f);
-                baseTurn[1]=new Vector3(type==Stage02Enemy.Archetype.Hollow?-17f:tilt,0f,-6f);
-                baseTurn[2]=baseTurn[1]*.65f;
-            }
-            else if(state=="Recovery")
-            {
-                baseTurn[0]=new Vector3(tilt*.56f,0f,-6f);
-                baseTurn[2]=new Vector3(tilt*.24f,0f,2f);
-            }
-            else if(state=="Hurt")
-            {
-                baseTurn[1]=new Vector3(-22f,8f,19f);baseTurn[2]=new Vector3(-9f,0f,-9f);
-            }
-            else if(state=="Death")
-            {
-                float side=type is Stage02Enemy.Archetype.Hollow or Stage02Enemy.Archetype.Twins?-1f:1f;
-                for(int k=1;k<positions.Length;k++)
+                foreach(string arm in new[] {"ArmL","ArmR"})
                 {
-                    float t=positions[k];
-                    baseTurn[k]=new Vector3(t*63f, t*13f*side,t*41f*side);
-                    baseTravel[k]=-Vector3.up*(.44f*t)+Vector3.back*(.09f*t);
-                }
-            }
-            // Character poses are presentation only: original states and clip durations stay intact.
-            for(int k=0;k<positions.Length;k++)
-                AddCharacterPose(type,state,positions[k],ref baseTurn[k],ref baseTravel[k]);
-            WriteTransform(clip, visual, pose, length, positions, baseTurn, baseTravel, false);
-            foreach(var part in visual.GetComponentsInChildren<Transform>(true))
-            {
-                int i=Array.IndexOf(Parts,part.name);
-                if(i<0)continue;
-                var bends=new Vector3[5];
-                for(int k=0;k<bends.Length;k++)
-                {
-                    float t=positions[k], wave=Mathf.Sin(t*Mathf.PI*2f);
-                    float handed=(i==2||i==5)?-1f:1f;
-                    if(state is "Chase" or "Reposition")
-                    {
-                        if(i>=2)bends[k].x=wave*actor.Gait*handed*(i>=4?1f:.6f);
-                        if(i<2)bends[k].z=wave*(i==1?actor.Head*.21f:3f);
-                    }
-                    else if(state is "Attack" or "Telegraph")
-                    {
-                        float a=state=="Attack" ? Mathf.Sin(Mathf.PI*Mathf.Pow(t,.64f)) : -t*.39f;
-                        if(i==2)bends[k].x=a*actor.LeftAttack;
-                        if(i==3)bends[k].x=a*actor.RightAttack;
-                        if(i==1)bends[k].x=a*actor.Head;
-                        if(i>=4)bends[k].x=type==Stage02Enemy.Archetype.BrokenDoll?a*handed*42f:a*handed*11f;
-                        bends[k].z=i is 2 or 3 ? handed*a*19f : 0f;
-                    }
-                    else if(state=="Death")
-                    {
-                        bends[k].x=t*(i>=4?handed*26f:i==1?-actor.Head:17f);
-                        bends[k].z=t*(i==1?-22f:i==2?-38f:i==3?35f:0f);
-                    }
-                    else if(state=="Hurt" && i<4)
-                    {
-                        bends[k].z=Mathf.Sin(t*Mathf.PI)*handed*(i==1?18f:11f);
-                        bends[k].x=-Mathf.Sin(t*Mathf.PI)*13f;
-                    }
-                    else if(state=="Idle" && i<=1) bends[k].z=wave*(i==1?actor.Head*.12f:1.75f);
-                }
-                bool rightTwin = type==Stage02Enemy.Archetype.Twins &&
-                    AnimationUtility.CalculateTransformPath(part,visual).Contains("TwinRight",StringComparison.Ordinal);
-                if (rightTwin && (state is "Telegraph" or "Attack"))
-                    for(int k=0;k<bends.Length;k++)
-                    {
-                        bends[k].x *= i is 2 or 3 ? -.47f : 1f;
-                        if(i==1)bends[k].z=positions[k]*-21f;
-                    }
-                WriteTransform(clip,visual,part,length,positions,bends,null,actor.Staccato && state is "Chase" or "Reposition");
-                if(type==Stage02Enemy.Archetype.Puppet && (i is 2 or 3))
-                {
-                    string pathToArm=AnimationUtility.CalculateTransformPath(part,visual);
-                    float restSize=part.localScale.y;
-                    var stretch=new AnimationCurve(positions.Select((t,k)=>new Keyframe(t*length,
-                        restSize*(state=="Attack" ? 1f + 1.18f*Mathf.Sin(t*Mathf.PI) : 1f))).ToArray());
-                    AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve(pathToArm,typeof(Transform),"m_LocalScale.y"),stretch);
+                    Transform joint=pose.GetChild(0).Find(arm);
+                    string pathToArm=AnimationUtility.CalculateTransformPath(joint,visual);
+                    float restSize=joint.localScale.y;
+                    var curve=state=="Attack" ? new AnimationCurve(
+                        new Keyframe(0,restSize),new Keyframe(length*.21f,restSize*1.29f),
+                        new Keyframe(length*.58f,restSize*1.11f),new Keyframe(length,restSize)) :
+                        AnimationCurve.Constant(0,length,restSize);
+                    AnimationUtility.SetEditorCurve(clip,
+                        EditorCurveBinding.FloatCurve(pathToArm,typeof(Transform),"m_LocalScale.y"),curve);
                 }
             }
             BakeSecondaryMotion(clip,visual,state,length);
@@ -263,47 +180,6 @@ namespace FamilyPortrait.Editor
             if(existing==null){AssetDatabase.CreateAsset(clip,path);return clip;}
             EditorUtility.CopySerialized(clip,existing);Object.DestroyImmediate(clip);
             return existing;
-        }
-
-        private static void AddCharacterPose(Stage02Enemy.Archetype kind,string state,float t,
-            ref Vector3 turn,ref Vector3 slide)
-        {
-            float step=Mathf.Sin(t*2f*Mathf.PI);
-            float action=Mathf.Sin(t*Mathf.PI);
-            if(state is "Chase" or "Reposition")
-            {
-                if(kind==Stage02Enemy.Archetype.Puppet)
-                {
-                    turn+=new Vector3(3f+step*4f,step*7f,step*10f);
-                    slide+=new Vector3(step*.045f,Mathf.Abs(step)*.033f,0f);
-                }
-                else if(kind==Stage02Enemy.Archetype.Hollow)
-                {
-                    turn+=new Vector3(-3f,step*4f,step*1.6f);
-                    slide+=new Vector3(step*.025f,Mathf.Abs(step)*.015f,0f);
-                }
-                else if(kind==Stage02Enemy.Archetype.Grudge)
-                {
-                    turn+=new Vector3(8f+Mathf.Abs(step)*9f,step*2.7f,step*4f);
-                    slide+=new Vector3(step*.054f,-Mathf.Abs(step)*.047f,0f);
-                }
-                else if(kind==Stage02Enemy.Archetype.BrokenDoll)
-                {
-                    turn+=new Vector3(-5f+6f*step,step*3.5f,-step*8f);
-                    slide+=new Vector3(step*.03f,0f,0f); // Existing runtime hop supplies elevation.
-                }
-            }
-            if(state=="Telegraph")
-            {
-                if(kind==Stage02Enemy.Archetype.Grudge)
-                    slide+=new Vector3(0f,-t*.10f,-t*.065f);
-                else if(kind==Stage02Enemy.Archetype.BrokenDoll)
-                    slide+=new Vector3(0f,-t*t*.105f,0f);
-                else if(kind==Stage02Enemy.Archetype.Hollow)
-                    turn+=new Vector3(-t*9f,0f,-t*4f);
-            }
-            else if(state=="Attack" && kind==Stage02Enemy.Archetype.Reflection)
-                turn+=new Vector3(0f,action*7f,-action*5f);
         }
 
         private static readonly string[] DetailJoints =
