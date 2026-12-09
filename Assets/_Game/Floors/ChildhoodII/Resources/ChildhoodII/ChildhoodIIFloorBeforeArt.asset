@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3c718940b27a46dca2f1123d2bc6683e, type: 3}
-  m_Name: Childhood II Floor Before Art
+  m_Name: ChildhoodIIFloorBeforeArt
   m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.FloorConfiguration
   minRooms: 9
   maxRooms: 13
