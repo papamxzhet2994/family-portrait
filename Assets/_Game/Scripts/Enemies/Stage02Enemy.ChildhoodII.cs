@@ -43,7 +43,7 @@ namespace FamilyPortrait.Enemies
 
         internal void ConfigureSecondFloorGroup(Stage02Enemy[] peers, int slot)
         {
-            if (!IsChildhoodII || peers.Length < 2)
+            if ((!IsChildhoodII && !UsesFirstFloorPressure) || peers.Length < 2)
                 return;
             secondRoomPeers = peers;
             secondRoomSlot = slot;
@@ -278,14 +278,15 @@ namespace FamilyPortrait.Enemies
         private bool TrySecondFloorFlank(Vector3 toward, float distance, out Vector3 intent)
         {
             intent = Vector3.zero;
-            if (secondRoomPeers == null || (secondRoomSlot & 1) == 0 || distance <= CommitRange() + .20f)
+            if (secondRoomPeers == null || (secondRoomSlot & 1) == 0 ||
+                distance <= (IsChildhoodII ? CommitRange() : Reach) + .20f)
                 return false;
 
             Vector3 right = Vector3.Cross(Vector3.up, toward);
             foreach (Stage02Enemy ally in secondRoomPeers)
             {
                 if (ally == null || ally == this || !ally.activated || !ally.isActiveAndEnabled ||
-                    ally.IsDefeated || ally.SecondFloorBackline)
+                    ally.IsDefeated || ally.CombatBackline)
                     continue;
 
                 Vector3 toAlly = Flatten(ally.transform.position - transform.position);

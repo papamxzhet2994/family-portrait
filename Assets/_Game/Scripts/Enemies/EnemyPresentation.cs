@@ -38,6 +38,7 @@ namespace FamilyPortrait.Enemies
         private float hitLeft, bodyRoll, bodyPitch, stride, moveReference;
         private AnimationState locomotionClip;
         private float hitColorLeft, nextHitFlash;
+        private float poseLift, posePitch, poseYaw, poseRoll;
 
         public EnemyPresentation(Transform root, Transform visual, Animator animator, Animation legacy,
             float yaw, Stage02Enemy.Archetype kind)
@@ -201,8 +202,14 @@ namespace FamilyPortrait.Enemies
                 pitch += bodyPitch;
                 roll += bodyRoll + 7f * hitLeft / HitDuration;
             }
-            visual.localPosition = position + Vector3.up * lift;
-            visual.localRotation = orientation * Quaternion.Euler(pitch, yaw, roll);
+            // Keep the procedural overlay continuous when Enter samples the new clip at dt = 0.
+            float poseBlend = 1f - Mathf.Exp(-Mathf.Max(0f, dt) * 23f);
+            poseLift = Mathf.Lerp(poseLift, lift, poseBlend);
+            posePitch = Mathf.Lerp(posePitch, pitch, poseBlend);
+            poseYaw = Mathf.Lerp(poseYaw, yaw, poseBlend);
+            poseRoll = Mathf.Lerp(poseRoll, roll, poseBlend);
+            visual.localPosition = position + Vector3.up * poseLift;
+            visual.localRotation = orientation * Quaternion.Euler(posePitch, poseYaw, poseRoll);
             float compression = .035f * hitLeft / HitDuration;
             visual.localScale = Vector3.Scale(scale, new Vector3(1f + compression, 1f - compression, 1f + compression));
         }

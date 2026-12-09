@@ -133,6 +133,12 @@ namespace FamilyPortrait.Childhood
             return true;
         }
 
+        internal void ConfigureFirstFloorPressure(Stage02Enemy[] roster)
+        {
+            foreach (var actor in roster)
+                actor.EnableFirstFloorPressure();
+        }
+
         internal void ConfigureEncounter(EncounterStyle style, Stage02Enemy[] roster, EncounterTuning tuning,
             System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocate)
         {
@@ -170,8 +176,8 @@ namespace FamilyPortrait.Childhood
 
         private bool TryCommitAttack(Stage02Enemy attacker)
         {
-            if (attacker.UsesSecondFloorCombat)
-                return attacker.SecondFloorBackline
+            if (attacker.UsesSecondFloorCombat || attacker.UsesFirstFloorPressure)
+                return attacker.CombatBackline
                     ? TryCommitSecondFloorAttack(attacker, ref rangedAttacker, ref rangedAttackAt)
                     : TryCommitSecondFloorAttack(attacker, ref closeAttacker, ref closeAttackAt);
 

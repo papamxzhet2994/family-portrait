@@ -193,6 +193,43 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator FasterWatcherShootsWithoutALaneAndKeepsMoving()
+        {
+            var area = new GameObject("First floor pressure test");
+            fixtures.Add(area);
+            area.transform.position = new Vector3(425f, 0f, 425f);
+            var ground = new GameObject("Ground", typeof(BoxCollider));
+            ground.transform.SetParent(area.transform, false);
+            ground.transform.localPosition = Vector3.down * .3f;
+            ground.GetComponent<BoxCollider>().size = new Vector3(25f, .6f, 25f);
+            var pool = area.AddComponent(GameType("Combat.ProjectilePool"));
+            var target = new GameObject("Target", typeof(CharacterController));
+            target.transform.SetParent(area.transform, false);
+            target.transform.localPosition = Vector3.forward * 4.5f;
+            var health = target.AddComponent(GameType("Combat.Health"));
+            Call(health, "Configure", 100f, 0f);
+            var template = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "Watcher.prefab");
+            var actor = Object.Instantiate(template, area.transform);
+            actor.transform.localPosition = Vector3.up * .03f;
+            var enemy = actor.GetComponent(GameType("Enemies.Stage02Enemy"));
+            Assert.That(Property(enemy, "UsesFirstFloorPressure"), Is.False, "Default preview and tutorial keep their original pace.");
+            Call(enemy, "EnableFirstFloorPressure");
+            Physics.SyncTransforms();
+            Call(enemy, "ConfigurePreview", target.transform, pool);
+            float timeout = Time.realtimeSinceStartup + 6f;
+            while (Phase(enemy) != "Attack")
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(timeout), "Watcher did not fire.");
+                Assert.That(Phase(enemy), Is.Not.EqualTo("Telegraph"), "A standard shot does not paint a lane.");
+                yield return null;
+            }
+            Assert.That(area.GetComponentsInChildren(GameType("Combat.CombatProjectile")).Length, Is.GreaterThan(0));
+            Vector3 atRelease = actor.transform.position;
+            yield return new WaitForSeconds(.16f);
+            Assert.That(Vector3.Distance(atRelease, actor.transform.position), Is.GreaterThan(.03f));
+        }
+
+        [UnityTest]
         public IEnumerator AttackEffectPoolKeepsOtherOwnersAndRespectsReducedEffects()
         {
             var flash = GameType("AccessibilitySettings").GetProperty("FlashIntensity");

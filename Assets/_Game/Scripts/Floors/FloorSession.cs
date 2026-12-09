@@ -712,8 +712,12 @@ namespace FamilyPortrait.Floors
             result.Combat.ConfigureFloorRoom(room.Template.Title, RoomDimensions(room), activeDoors.ToArray(), enemies,
                 boss, shots, room.ContentSeed);
             if (plan != null)
+            {
+                if (!IsSecondFloor && room.Kind == RoomKind.Combat && room.Depth > 1)
+                    result.Combat.ConfigureFirstFloorPressure(enemies);
                 result.Combat.ConfigureEncounter(plan.Style, enemies, configuration.Encounters, (actors, target) =>
                     result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance));
+            }
             if (room.Kind == RoomKind.Challenge)
                 ConfigureChallenge(room, result, root.transform, environment);
             if (room.Kind == RoomKind.Curse)

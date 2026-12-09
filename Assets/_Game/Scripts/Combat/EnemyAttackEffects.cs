@@ -56,6 +56,12 @@ namespace FamilyPortrait.Combat
         internal void Play(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size) =>
             Enqueue(kind, owner, position, forward, size, 0f);
 
+        internal void PlayFirstFloorAccent(EnemyAttackFx kind, GameObject owner, Vector3 position,
+            Vector3 forward, float size, float path)
+        {
+            Enqueue(kind, owner, position, forward, size, Mathf.Clamp(path, -.50f, 1.45f));
+        }
+
         internal void PlayChildhoodII(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward,
             float size, float span)
         {
@@ -197,6 +203,44 @@ namespace FamilyPortrait.Combat
                 CableCrown(frame, t, size, alpha, variation, reduced);
                 if (burst.Bolt != null && !reduced && CombatVisuals.Density > .5f && burst.FlashAdmitted)
                     DrawImportedBolt(frame, burst.Bolt, t, size, alpha, variation);
+                return;
+            }
+            if (burst.Span != 0f && burst.Kind is (EnemyAttackFx.WhisperRush or EnemyAttackFx.CrawlerClaw or
+                EnemyAttackFx.TantrumRush or EnemyAttackFx.WatcherShot or EnemyAttackFx.MockeryVolley))
+            {
+                meshPack?.Hide(index);
+                if (CombatVisuals.Density <= .03f)
+                    return;
+                bool shot = burst.Kind is EnemyAttackFx.WatcherShot or EnemyAttackFx.MockeryVolley;
+                Color ink = burst.Kind switch
+                {
+                    EnemyAttackFx.WatcherShot => Jade,
+                    EnemyAttackFx.MockeryVolley => Violet,
+                    EnemyAttackFx.TantrumRush => BloodOrange,
+                    EnemyAttackFx.CrawlerClaw => Copper,
+                    _ => Ivory
+                };
+                float fade = (1f - Mathf.SmoothStep(0f, 1f, t)) *
+                    Mathf.Lerp(.36f, 1f, CombatVisuals.Density) * (reduced ? .64f : 1f);
+                if (burst.Span < 0f)
+                    FloorImpact(frame, t, size, fade, variation, Ash, ink, reduced ? 3 : 7, reduced);
+                else
+                {
+                    float reach = burst.Span * Mathf.Lerp(.58f, 1f, t);
+                    int strokes = reduced ? 1 : shot ? 2 : 3;
+                    for (int i = 0; i < strokes; i++)
+                    {
+                        float x = strokes == 1 ? 0f : (i - (strokes - 1) * .5f) * size * .29f;
+                        Ribbon(frame, new Vector3(x, .022f, reach * .19f * t),
+                            new Vector3(x * (shot ? 1.85f : 1.28f), .071f, reach),
+                            size * .077f, size * .018f, Ink(ink, .72f * fade),
+                            Ink(ink, .12f * fade), Vector3.up);
+                    }
+                    if (shot)
+                        Muzzle(frame, t, size * .72f, fade * .67f, variation, ink, Soot, reduced ? 1 : 2);
+                    else
+                        Swipe(frame, t, size, fade * .69f, ink, strokes);
+                }
                 return;
             }
             bool usesImportedMesh = CombatVisuals.Density >= .42f && meshPack != null && meshPack.Render(index, burst.Kind, burst.Position,
