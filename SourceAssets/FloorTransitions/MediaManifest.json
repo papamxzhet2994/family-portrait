@@ -138,14 +138,15 @@
         310
       ],
       "frameCount": 16,
-      "durationSeconds": 3.2,
-      "frameDelayMs": 200,
+      "durationSeconds": 7.2,
+      "frameDelayMs": 450,
       "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
       "size": 685106,
-      "sha256": "0b3fae288e6089da4a9a1d2d4f21f1e7da21cd41839384da81f20bf4f2f35290",
+      "sha256": "d20b02b5975bcb5c4e798cedb1f60dc3f3f6b4810ec177e2211be0cf27eb5de7",
       "sourceSha256": "566b2cf9c05b281a667c04cb793811b5071da1adb2d6ae8bca52dc159fb0d847",
       "minPsnr": 42.33,
-      "meanPsnr": 42.52
+      "meanPsnr": 42.52,
+      "sourceFrameDelayMs": 200
     },
     {
       "id": "the-joke",
@@ -159,14 +160,15 @@
         308
       ],
       "frameCount": 16,
-      "durationSeconds": 3.2,
-      "frameDelayMs": 200,
+      "durationSeconds": 7.2,
+      "frameDelayMs": 450,
       "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
-      "size": 679285,
-      "sha256": "61b0331736124a01f0c126d6310c30e6392d6e045995430eab08b920317a1115",
+      "size": 679284,
+      "sha256": "c91c8c6fb13889f7f25f8f6fa9cd7ddfc6d10a7e88ce6df296452d9e9e8d8327",
       "sourceSha256": "ead1a728124adaf743ce9efe6d8e8052bd16c1a95a1843a5e447dd874a582c39",
       "minPsnr": 42.33,
-      "meanPsnr": 42.55
+      "meanPsnr": 42.55,
+      "sourceFrameDelayMs": 200
     }
   ],
   "audio": {

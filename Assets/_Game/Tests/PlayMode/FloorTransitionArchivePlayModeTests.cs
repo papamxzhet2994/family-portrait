@@ -52,7 +52,7 @@ namespace FamilyPortrait.Tests
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
         [TestCase("floor-transition-dog", "Dog", 309, 309)]
         [TestCase("floor-transition-the-joke", "The Joke", 306, 307)]
-        public void NewTransitionPreservesAuthoredFramesTimingAndArtwork(string id, string title,
+        public void NewTransitionMatchesSharedPaceAndPreservesAuthoredFrames(string id, string title,
             int width, int height)
         {
             var entry = Entries().Single(e => Member<string>(e, "Id") == id);
@@ -63,8 +63,8 @@ namespace FamilyPortrait.Tests
             Assert.That(clip.width, Is.EqualTo((uint)(width + width % 2)));
             Assert.That(clip.height, Is.EqualTo((uint)(height + height % 2)));
             Assert.That(clip.frameCount, Is.EqualTo(16UL));
-            Assert.That(clip.frameRate, Is.EqualTo(5.0).Within(.001));
-            Assert.That(clip.length, Is.EqualTo(3.2).Within(.001));
+            Assert.That(clip.frameRate, Is.EqualTo(20d / 9d).Within(.001));
+            Assert.That(clip.length, Is.EqualTo(7.2).Within(.001));
             Assert.That(clip.audioTrackCount, Is.Zero);
         }
 
