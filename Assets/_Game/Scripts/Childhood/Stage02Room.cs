@@ -48,7 +48,8 @@ namespace FamilyPortrait.Childhood
         private int contentSeed;
         private float ambushDelay, waveDelay = 1.6f, attackGap, attackAvailableAt;
         private System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocateWave;
-        private Stage02Enemy currentAttacker;
+        private Stage02Enemy currentAttacker, closeAttacker, rangedAttacker;
+        private float closeAttackAt, rangedAttackAt, nextMixedAttackAt;
 
         private void Awake()
         {
@@ -142,8 +143,11 @@ namespace FamilyPortrait.Childhood
             attackGap = tuning.AttackGap;
             waveDelay = tuning.WaveDelay;
             relocateWave = relocate;
-            foreach (var actor in roster)
-                actor.SetAttackPermission(TryCommitAttack);
+            for (int i = 0; i < roster.Length; i++)
+            {
+                roster[i].SetAttackPermission(TryCommitAttack);
+                roster[i].ConfigureSecondFloorGroup(roster, i);
+            }
 
             if (style == EncounterStyle.Waves && roster.Length >= 2)
             {
@@ -166,6 +170,11 @@ namespace FamilyPortrait.Childhood
 
         private bool TryCommitAttack(Stage02Enemy attacker)
         {
+            if (attacker.UsesSecondFloorCombat)
+                return attacker.SecondFloorBackline
+                    ? TryCommitSecondFloorAttack(attacker, ref rangedAttacker, ref rangedAttackAt)
+                    : TryCommitSecondFloorAttack(attacker, ref closeAttacker, ref closeAttackAt);
+
             if (currentAttacker != null && currentAttacker.isActiveAndEnabled &&
                 currentAttacker.CurrentState is Stage02Enemy.State.Telegraph or Stage02Enemy.State.Attack)
                 return false;
@@ -177,6 +186,28 @@ namespace FamilyPortrait.Childhood
             if (Time.time < attackAvailableAt)
                 return false;
             currentAttacker = attacker;
+            return true;
+        }
+
+        private bool TryCommitSecondFloorAttack(Stage02Enemy attacker, ref Stage02Enemy owner, ref float readyAt)
+        {
+            if (owner != null && owner.isActiveAndEnabled &&
+                owner.CurrentState is Stage02Enemy.State.Telegraph or Stage02Enemy.State.Attack)
+                return false;
+
+            float now = Time.time;
+            if (owner != null)
+            {
+                owner = null;
+                // Keep a brief gap for two enemies in the same role without making the other role wait.
+                readyAt = now + Mathf.Clamp(attackGap * .38f, .14f, .28f);
+            }
+
+            // A melee move and a volley can overlap, but cannot start on the same beat.
+            if (now < readyAt || now < nextMixedAttackAt)
+                return false;
+            owner = attacker;
+            nextMixedAttackAt = now + .18f;
             return true;
         }
 
@@ -212,8 +243,8 @@ namespace FamilyPortrait.Childhood
             if (!IsChallenge && relocateWave != null && (ambushDelay > 0f || index > 0))
                 enemies = relocateWave(enemies, challenger.transform);
             Remaining = enemies.Length;
-            currentAttacker = null;
-            attackAvailableAt = Time.time;
+            currentAttacker = closeAttacker = rangedAttacker = null;
+            attackAvailableAt = closeAttackAt = rangedAttackAt = nextMixedAttackAt = Time.time;
             if (Remaining == 0)
             {
                 CompleteCombat();

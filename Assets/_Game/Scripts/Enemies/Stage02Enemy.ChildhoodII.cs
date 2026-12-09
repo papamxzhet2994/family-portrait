@@ -34,7 +34,21 @@ namespace FamilyPortrait.Enemies
         private SecondMove secondMove;
         private float secondDuration, secondWidth, secondLane;
         private bool secondResolved, secondEchoSpent;
+        private Stage02Enemy[] secondRoomPeers;
+        private int secondRoomSlot;
         private bool IsChildhoodII => archetype >= Archetype.Puppet && archetype <= Archetype.BrokenDoll;
+        internal bool UsesSecondFloorCombat => IsChildhoodII;
+        internal bool SecondFloorBackline => archetype is Archetype.Hollow or Archetype.Reflection ||
+            archetype == Archetype.Twins && twinSecondary && !TwinEnraged;
+
+        internal void ConfigureSecondFloorGroup(Stage02Enemy[] peers, int slot)
+        {
+            if (!IsChildhoodII || peers.Length < 2)
+                return;
+            secondRoomPeers = peers;
+            secondRoomSlot = slot;
+            openingAttackDelay = Mathf.Min(openingAttackDelay, .27f + .08f * (slot % 3));
+        }
         public float Aggression => rage;
         public bool TwinEnraged => linkedTwin && (twin == null || twin.IsDefeated);
         internal Vector3 ReplayedAim => rememberedShot;
@@ -240,16 +254,56 @@ namespace FamilyPortrait.Enemies
                 if (gap.sqrMagnitude > 23f)
                     return gap.normalized * .79f + toward * .24f;
             }
+            if (SecondFloorBackline)
+            {
+                if (distance > 5.4f)
+                    return toward + side * .13f;
+                if (distance < 2.8f && body.HasStepClearance((-toward + side * .55f).normalized))
+                    return -toward + side * .55f;
+                if (archetype == Archetype.Reflection && targetVelocity.sqrMagnitude > .32f)
+                    return Vector3.Reflect(targetVelocity.normalized, side) * .66f + toward * .34f;
+                return side + toward * (distance > 3.6f ? .34f : 0f);
+            }
+
+            if (TrySecondFloorFlank(toward, distance, out Vector3 flank))
+                return flank;
             return archetype switch
             {
-                Archetype.Hollow => distance < 3.1f ? -toward + side * .43f : distance > 5.5f ? toward : side,
-                Archetype.Reflection when targetVelocity.sqrMagnitude > .32f => Vector3.Reflect(targetVelocity.normalized, side) * .80f + toward * .39f,
-                Archetype.Reflection => toward * (distance < 3.8f ? -.78f : .52f) + side * .76f,
-                Archetype.Twins when twinSecondary && distance < 2.8f => side * .55f - toward,
                 Archetype.Puppet => toward + .37f * side * Mathf.Sin(stateAge * 6.6f),
                 Archetype.BrokenDoll => toward + side * .35f,
                 _ => toward
             };
+        }
+
+        private bool TrySecondFloorFlank(Vector3 toward, float distance, out Vector3 intent)
+        {
+            intent = Vector3.zero;
+            if (secondRoomPeers == null || (secondRoomSlot & 1) == 0 || distance <= CommitRange() + .20f)
+                return false;
+
+            Vector3 right = Vector3.Cross(Vector3.up, toward);
+            foreach (Stage02Enemy ally in secondRoomPeers)
+            {
+                if (ally == null || ally == this || !ally.activated || !ally.isActiveAndEnabled ||
+                    ally.IsDefeated || ally.SecondFloorBackline)
+                    continue;
+
+                Vector3 toAlly = Flatten(ally.transform.position - transform.position);
+                if (toAlly.sqrMagnitude > 19.36f)
+                    continue;
+                Vector3 allyApproach = toward * distance - toAlly;
+                if (allyApproach.sqrMagnitude < .04f || Vector3.Dot(toward, allyApproach.normalized) < .78f)
+                    continue;
+
+                float lateral = Vector3.Dot(toAlly, right);
+                float away = Mathf.Abs(lateral) > .24f ? -Mathf.Sign(lateral) : orbitDirection;
+                Vector3 candidate = (toward * .83f + right * (.60f * away)).normalized;
+                if (!body.HasStepClearance(candidate))
+                    return false; // In a narrow lane use normal obstacle-aware pursuit.
+                intent = candidate;
+                return true;
+            }
+            return false;
         }
 
         private float CommitRange() => archetype switch

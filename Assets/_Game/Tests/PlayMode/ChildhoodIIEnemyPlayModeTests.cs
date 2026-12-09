@@ -116,6 +116,55 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator FloorTwoAllowsMixedPressureWithoutAnAttackOnTheSameBeat()
+        {
+            CreateArena();
+            PlaceTarget(Vector3.forward * 3f);
+            var room = ActiveFixtureRoom();
+            var front = CreateEnemy("Puppet", Vector3.zero);
+            var secondFront = CreateEnemy("Grudge", Vector3.left * 2f);
+            var shooter = CreateEnemy("Hollow", Vector3.right * 2f);
+            var secondShooter = CreateEnemy("Reflection", Vector3.right * 3f);
+            var state = front.GetType().GetNestedType("State", Members);
+            object attack = Enum.Parse(state, "Attack");
+
+            Assert.That(Call(room, "TryCommitAttack", front), Is.True);
+            Call(front, "ChangeState", attack, 1f);
+            Assert.That(Call(room, "TryCommitAttack", shooter), Is.False, "No simultaneous starts.");
+            yield return new WaitForSeconds(.21f);
+            Assert.That(Call(room, "TryCommitAttack", secondFront), Is.False, "Only one committed melee enemy.");
+            Assert.That(Call(room, "TryCommitAttack", shooter), Is.True, "A volley can overlap a melee attack.");
+            Call(shooter, "ChangeState", attack, 1f);
+            yield return new WaitForSeconds(.21f);
+            Assert.That(Call(room, "TryCommitAttack", secondShooter), Is.False, "Only one active volley.");
+        }
+
+        [UnityTest]
+        public IEnumerator SecondMeleeChoosesADifferentApproachWithoutGivingUpPursuit()
+        {
+            CreateArena();
+            PlaceTarget(Vector3.forward * 6f);
+            var first = CreateEnemy("Grudge", Vector3.left * .35f);
+            var second = CreateEnemy("Puppet", Vector3.right * .35f);
+            var peers = Array.CreateInstance(first.GetType(), 2);
+            peers.SetValue(first, 0);
+            peers.SetValue(second, 1);
+            Physics.SyncTransforms();
+            Call(first, "ConfigurePreview", target.transform, pool);
+            Call(second, "ConfigurePreview", target.transform, pool);
+            Call(first, "ConfigureSecondFloorGroup", peers, 0);
+            Call(second, "ConfigureSecondFloorGroup", peers, 1);
+
+            Vector3 toward = (target.transform.position - second.transform.position).normalized;
+            var flank = (Vector3)Call(second, "SecondIntent", toward, 6f);
+            Vector3 lateral = Vector3.Cross(Vector3.up, toward);
+            Assert.That(Vector3.Dot(flank, lateral), Is.GreaterThan(.35f), "Step away from the adjacent ally.");
+            Assert.That(Vector3.Dot(flank, toward), Is.GreaterThan(.6f), "Do not orbit without closing distance.");
+            Assert.That((Vector3)Call(first, "SecondIntent", Vector3.forward, 6f), Is.EqualTo(Vector3.forward));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator TwinsStayLinkedAndGrudgeOnlyEscalatesWhenActuallyHit()
         {
             CreateArena();
