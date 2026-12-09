@@ -52,29 +52,53 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private MixedEntry[] mixedPool = Array.Empty<MixedEntry>();
 
         [SerializeField] private ActiveItemDefinition[] activeItems = Array.Empty<ActiveItemDefinition>();
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        private ActiveItemDefinition[] combinedActiveItems, combinedSource;
+#endif
 
-        internal IReadOnlyList<ActiveItemDefinition> ActiveItems => activeItems;
+        internal IReadOnlyList<ActiveItemDefinition> ActiveItems
+        {
+            get
+            {
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
+                return activeItems;
+#else
+                if (combinedActiveItems == null || combinedSource != activeItems)
+                {
+                    combinedSource = activeItems;
+                    combinedActiveItems = new ActiveItemDefinition[activeItems.Length + ExpansionItemCatalog.Actives.Length];
+                    Array.Copy(activeItems, combinedActiveItems, activeItems.Length);
+                    Array.Copy(ExpansionItemCatalog.Actives, 0, combinedActiveItems, activeItems.Length, ExpansionItemCatalog.Actives.Length);
+                }
+                return combinedActiveItems;
+#endif
+            }
+        }
 
         internal ActiveItemDefinition FindActive(string id)
         {
             if (string.IsNullOrEmpty(id))
                 return null;
-            foreach (var item in activeItems)
+            foreach (var item in ActiveItems)
                 if (item != null && item.Id == id)
                     return item;
             return null;
         }
 
         internal ActiveItemDefinition PickActive(int seed, int contentSeed, ActiveItemSource source, HashSet<string> excluded)
+            => PickActiveExpansion(seed, contentSeed, source, excluded, 0);
+
+        internal ActiveItemDefinition PickActiveExpansion(int seed, int contentSeed, ActiveItemSource source,
+            HashSet<string> excluded, int tier)
         {
             ActiveItemDefinition best = null;
             uint score = 0;
             uint index = 0;
-            foreach (var item in activeItems)
+            foreach (var item in tier <= 0 ? activeItems : ActiveItems)
             {
                 uint roll = Hash(unchecked((uint)seed ^ (uint)contentSeed ^ (++index * 0x9E3779B9u)));
                 if (item == null || string.IsNullOrEmpty(item.Id) || excluded.Contains(item.Id) || !item.AvailableFrom(source) ||
-                    best != null && roll <= score)
+                    !ExpansionItemCatalog.Available(item.Id, tier) || best != null && roll <= score)
                     continue;
                 best = item;
                 score = roll;
@@ -83,6 +107,14 @@ namespace FamilyPortrait.Childhood
         }
 
         internal IEnumerable<CatalogPickup> Entries()
+        {
+            foreach (CatalogPickup item in BaseEntries())
+                yield return item;
+            foreach (CatalogPickup item in ExpansionItemCatalog.Entries())
+                yield return item;
+        }
+
+        internal IEnumerable<CatalogPickup> BaseEntries()
         {
             yield return feedback;
             yield return delay;
@@ -181,7 +213,7 @@ namespace FamilyPortrait.Childhood
             CatalogPickup chosen = null;
             uint best = 0;
             uint index = 0;
-            foreach (var item in Entries())
+            foreach (var item in BaseEntries())
             {
                 uint roll = Hash(unchecked((uint)seed + ++index * 0x9E3779B9u));
                 if (item == null || item == octaver || item == resonance || item == brokenSpeaker || item == mothersSweater || item == oldBackpack ||
@@ -224,7 +256,7 @@ namespace FamilyPortrait.Childhood
             first = null;
             second = null;
             uint firstRoll = 0, secondRoll = 0, index = 0;
-            foreach (var candidate in Entries())
+            foreach (var candidate in BaseEntries())
             {
                 uint roll = Hash(unchecked((uint)seed ^ (++index * 0xF53C6D13u)));
                 if (candidate == null || candidate == octaver || candidate == resonance || candidate == brokenSpeaker ||

@@ -15,8 +15,19 @@ namespace FamilyPortrait.Combat
         internal float WhiteNoiseCharge => noiseClock / WhiteNoisePeriod;
         internal float StoredScreamCharge => storedScream / StoredScreamLimit;
 
+        private void ClearExpansionRoomEffects()
+        {
+            ClearExpansionHits();
+            ClearExpansionShots();
+            ClearExpansionDemons();
+            projectilePool?.ClearExpansionPulses(gameObject);
+            FamilyPortrait.Childhood.ExpansionItemArt.ClearEffects();
+        }
+
         internal void SetRoomBattle(bool active)
         {
+            if (!active)
+                ClearExpansionRoomEffects();
             if (roomFight == active)
                 return;
             roomFight = active;

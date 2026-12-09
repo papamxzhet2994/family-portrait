@@ -1,5 +1,6 @@
 using FamilyPortrait.Childhood;
 using FamilyPortrait.Enemies;
+using FamilyPortrait.Floors;
 using UnityEngine;
 
 namespace FamilyPortrait.Combat
@@ -91,6 +92,18 @@ namespace FamilyPortrait.Combat
                         return false;
                     shieldUntil = now + item.Duration;
                     break;
+                case ActiveItemKind.DeadPixels:
+                    if (!inCombat || projectilePool == null || !projectilePool.TryFreezeHostileProjectiles(item.Duration))
+                        return false;
+                    follow = false;
+                    break;
+                case ActiveItemKind.MemoryLoss:
+                    if (inCombat || room.GetComponentInParent<FloorSession>() is not FloorSession floor ||
+                        !floor.TryRerollRoomReward(room, this, out at))
+                        return false;
+                    follow = false;
+                    visualSize = Mathf.Clamp(item.Radius, .9f, 1.65f);
+                    break;
                 case ActiveItemKind.EmergencyBattery:
                     if (!inCombat || now < rateUntil)
                         return false;
@@ -113,7 +126,10 @@ namespace FamilyPortrait.Combat
                 default:
                     return false;
             }
-            Pulse(item.Kind, at, visualSize, follow);
+            if (item.Kind is ActiveItemKind.DeadPixels or ActiveItemKind.MemoryLoss)
+                ExpansionItemArt.Play(item.Id, at, transform.forward, visualSize, false);
+            else
+                Pulse(item.Kind, at, visualSize, follow);
             return true;
         }
 

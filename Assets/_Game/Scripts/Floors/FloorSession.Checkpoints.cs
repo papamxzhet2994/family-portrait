@@ -129,6 +129,8 @@ namespace FamilyPortrait.Floors
                     if (television != null && television.IsOn)
                         AddAction(actions, TelevisionActionPrefix + StableNodeId(instance, television),
                             RoomActionFlags.SwitchOn, true);
+                if (MemoryLossAction(instance.MemoryLossSlot) is string memoryLoss)
+                    AddAction(actions, memoryLoss, RoomActionFlags.Consumed, true);
                 SaveRouteActions(room, instance, actions);
                 saved.actions = actions.ToArray();
                 if (saved.status == SavedRoomStatus.Cleared)
@@ -276,7 +278,7 @@ namespace FamilyPortrait.Floors
 
             foreach (RoomActionSnapshot action in state.actions)
             {
-                if (ValidRouteAction(room, state, action) ||
+                if (ValidRouteAction(room, state, action) || ValidMemoryLossAction(room, state, action) ||
                     action.actionId == MirrorAction && entry.Mirror != null && action.flags == RoomActionFlags.CostPaid ||
                     action.actionId == QuietAction && entry.QuietProp != null && action.flags == RoomActionFlags.Consumed ||
                     action.actionId == TelephoneAction && entry.Telephone != null && action.flags == RoomActionFlags.Consumed ||
@@ -340,7 +342,9 @@ namespace FamilyPortrait.Floors
                 tv?.RestoreCheckpointState(false);
             foreach (RoomActionSnapshot action in state.actions)
             {
-                if (action.actionId == MirrorAction)
+                if (MemoryLossRecordedSlot(action) is string memoryLossSlot)
+                    entry.MemoryLossSlot = memoryLossSlot;
+                else if (action.actionId == MirrorAction)
                     entry.Mirror.RestoreCheckpointPaid();
                 else if (action.actionId == ParanoiaAction)
                     entry.ParanoiaSeen = true;

@@ -90,6 +90,66 @@ namespace FamilyPortrait.Combat
                     speaker: speaker, tooth: tooth, wavering: wavering);
         }
 
+        internal void SpawnExpansionPrimary(Vector3 origin, Vector3 direction, GameObject owner, PlayerStatValues values,
+            bool overloaded, LayerMask mask, int wallBounces, bool distorted, bool resonates, bool speaker,
+            bool tooth, bool wavering)
+        {
+            var slot = Rent();
+            if (slot == null)
+                return;
+            // Only the lead pulse of actual player input has these new hit procs. Echoes,
+            // satellites, flanks and ability shots keep their existing non-recursive routes.
+            slot.SetExpansionLaunchMode(true, false);
+            slot.Launch(origin, direction, owner, values.Damage, values.ProjectileSpeed, values.Range, values.Radius,
+                values.Knockback, false, overloaded, blockingMask.value & mask.value, wallBounces: wallBounces,
+                distort: distorted, resonance: resonates, speaker: speaker, tooth: tooth, wavering: wavering);
+        }
+
+        internal bool SpawnExpansionPulse(Vector3 origin, Vector3 direction, GameObject owner,
+            PlayerStatValues values, LayerMask mask)
+        {
+            if (projectiles == null || owner == null || direction.sqrMagnitude < .01f)
+                return false;
+            int extra = 0, vacant = 0;
+            foreach (var projectile in projectiles)
+            {
+                if (!projectile.gameObject.activeSelf)
+                    vacant++;
+                else if (projectile.IsExpansionExtra)
+                    extra++;
+            }
+            // Leave room for ordinary Adam attacks and enemy cues/shots in busy combinations.
+            if (extra >= Mathf.Clamp(projectiles.Length / 5, 2, 12) || vacant <= Mathf.Min(6, projectiles.Length / 3))
+                return false;
+            var slot = Rent();
+            if (slot == null)
+                return false;
+            slot.SetExpansionLaunchMode(false, true);
+            slot.Launch(origin, direction, owner, values.Damage, values.ProjectileSpeed, values.Range, values.Radius,
+                values.Knockback, false, false, blockingMask.value & mask.value);
+            return slot.gameObject.activeSelf;
+        }
+
+        internal void ClearExpansionPulses(GameObject owner)
+        {
+            if (projectiles == null)
+                return;
+            foreach (var projectile in projectiles)
+                if (projectile.gameObject.activeSelf && projectile.BelongsToExpansionExtra(owner))
+                    projectile.gameObject.SetActive(false);
+        }
+
+        internal bool TryFreezeHostileProjectiles(float seconds)
+        {
+            if (projectiles == null)
+                return false;
+            bool froze = false;
+            foreach (var projectile in projectiles)
+                if (projectile.gameObject.activeSelf && projectile.IsHostileFlight)
+                    froze |= projectile.TryFreezeDeadPixels(seconds);
+            return froze;
+        }
+
         internal void SpawnTinnitus(GameObject owner, float damage, LayerMask mask, bool fuzzy)
         {
             for (int i = 0; i < 2; i++)

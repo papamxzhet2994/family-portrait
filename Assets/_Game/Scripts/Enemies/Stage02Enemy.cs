@@ -224,7 +224,7 @@ namespace FamilyPortrait.Enemies
             // Preserve the actual warning and lunge windows; accelerate patrol, repositioning and recovery.
             if (playerHealth != null && CurrentState is (State.Chase or State.Idle or State.Recovery or State.Reposition))
                 motionScale *= playerHealth.EncounterClockMultiplier;
-            dt *= motionScale;
+            dt *= motionScale * ExpansionImpactClock;
             stateAge += dt;
             timeLeft -= dt;
             if (CurrentState == State.Death)

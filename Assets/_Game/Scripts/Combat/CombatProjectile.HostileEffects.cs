@@ -5,6 +5,80 @@ namespace FamilyPortrait.Combat
 {
     public sealed partial class CombatProjectile
     {
+        private float deadPixelsSince, deadPixelsUntil;
+        private int deadPixelsFrame;
+
+        internal bool TryFreezeDeadPixels(float seconds)
+        {
+            if (!(seconds > 0f) || !isActiveAndEnabled || !IsHostileFlight || deadPixelsUntil > 0f)
+                return false;
+
+            deadPixelsSince = Time.time;
+            deadPixelsUntil = deadPixelsSince + Mathf.Clamp(seconds, .35f, 3f);
+            deadPixelsFrame = 0;
+            Draw();
+            return true;
+        }
+
+        private void ResetDeadPixels()
+        {
+            deadPixelsSince = deadPixelsUntil = 0f;
+            deadPixelsFrame = 0;
+        }
+
+        // A still picture of the original shot, not a global slow or a lingering AoE.
+        // Leave the flight before movement, sweep casts, flight animation or range advance.
+        private bool TickDeadPixels()
+        {
+            if (deadPixelsUntil <= 0f || !IsHostileFlight)
+                return false;
+
+            if (Time.time >= deadPixelsUntil)
+            {
+                ResetDeadPixels();
+                gameObject.SetActive(false);
+                return true;
+            }
+
+            var progress = Mathf.InverseLerp(deadPixelsSince, deadPixelsUntil, Time.time);
+            int next = Mathf.Min(4, Mathf.FloorToInt(Mathf.InverseLerp(.72f, 1f, progress) * 5f));
+            if (next != deadPixelsFrame || drawnFlash != AccessibilitySettings.FlashIntensity ||
+                drawnDensity != CombatVisuals.Density || drawnContrast != CombatVisuals.Contrast ||
+                drawnPalette != AccessibilitySettings.ColorMode)
+            {
+                deadPixelsFrame = next;
+                Draw();
+            }
+            return true;
+        }
+
+        private void DrawDeadPixels(ShotInk ink)
+        {
+            float spread = Mathf.Max(.12f, size) * (1.1f + .12f * deadPixelsFrame);
+            float alpha = 1f - .14f * deadPixelsFrame;
+            Color slate = CombatVisuals.Safe(new Color(.12f, .20f, .28f));
+            Color light = CombatVisuals.Safe(Color.Lerp(new Color(.72f, .94f, .98f), ink.Edge, .14f));
+            float height = Mathf.Max(.12f, size * .72f);
+            for (int i = 0; i < 5; i++)
+            {
+                if (i != 0 && deadPixelsFrame >= 5 - i)
+                    continue;
+                float x = i == 0 ? 0f : ((i & 1) == 1 ? -1f : 1f) * spread * (i < 3 ? 1f : .45f);
+                float z = i < 3 ? 0f : ((i & 1) == 1 ? -1f : 1f) * spread;
+                Vector3 p = new(x, height + spread * (i % 3) * .17f, z);
+                float w = spread * (i == 0 ? .56f : .28f), dim = i == 0 ? alpha : alpha * .79f;
+                Pixel(p, w, Ink(slate, dim));
+                Pixel(p + Vector3.up * .016f, w * .68f, Ink(light, dim));
+            }
+
+            void Pixel(Vector3 p, float w, Color tint)
+            {
+                Vector3 x = Vector3.right * w, z = Vector3.forward * w;
+                HostileTriangle(p - x - z, p - x + z, p + x + z, tint, tint);
+                HostileTriangle(p - x - z, p + x + z, p + x - z, tint, tint);
+            }
+        }
+
         private readonly struct ShotInk
         {
             internal readonly Color Shadow, Core, Edge;
@@ -54,6 +128,11 @@ namespace FamilyPortrait.Combat
         private void DrawHostileShot()
         {
             ShotInk ink = FlightInk;
+            if (deadPixelsUntil > 0f)
+            {
+                DrawDeadPixels(ink);
+                return;
+            }
             float light = CombatVisuals.Flash(.65f);
             switch (hostileStyle)
             {

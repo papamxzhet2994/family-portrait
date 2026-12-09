@@ -45,7 +45,7 @@ namespace FamilyPortrait.Floors
                 return offered;
             CatalogPickup chosen = null;
             uint score = 0, index = 0;
-            foreach (var item in catalog.Entries())
+            foreach (var item in catalog.BaseEntries())
             {
                 index++;
                 if (item == null || item.ItemId == exclude || !AllowsChallengeItem(item.ItemId))

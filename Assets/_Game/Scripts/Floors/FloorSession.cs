@@ -26,6 +26,7 @@ namespace FamilyPortrait.Floors
             public ActiveItemPickup ActivePickup;
             public bool ParanoiaSeen;
             public int ActivePickupState;
+            public string MemoryLossSlot;
             public CurseMirror Mirror;
             public QuietRoomProp QuietProp;
             public ChildhoodTelephone Telephone;

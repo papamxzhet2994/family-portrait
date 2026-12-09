@@ -10,6 +10,7 @@ namespace FamilyPortrait.Characters
     {
         private readonly AdamMutationMounts mounts;
         private readonly AdamMutationCatalog catalog;
+        private readonly ExpansionCharacterLook expansion;
         private readonly Dictionary<AdamMutationSlot, AdamMutationCatalog.Entry> selected = new();
         private readonly Dictionary<AdamMutationSlot, GameObject> applied = new();
         private readonly Dictionary<string,float> desiredWeights = new(StringComparer.Ordinal);
@@ -20,14 +21,18 @@ namespace FamilyPortrait.Characters
         internal AdamRunMutationLook(AdamMutationMounts mounts)
         {
             this.mounts = mounts;
+            expansion = new ExpansionCharacterLook(mounts);
             catalog = Resources.Load<AdamMutationCatalog>(AdamMutationCatalog.ResourcePath);
         }
 
         internal string[] VisibleItems(PlayerCombat player)
         {
-            if (catalog == null || mounts == null)
+            if (mounts == null)
                 return Array.Empty<string>();
             var result = new List<string>();
+            expansion.ListVisible(player, result);
+            if (catalog == null)
+                return result.ToArray();
             foreach (var entry in catalog.Entries)
             {
                 if (string.IsNullOrEmpty(entry.itemId) || !player.OwnsItem(entry.itemId) || entry.hideAfterGiftSpent && player.SisterGiftSpent)
@@ -43,7 +48,10 @@ namespace FamilyPortrait.Characters
 
         internal void Refresh(PlayerCombat player, ISet<string> previewIds = null)
         {
-            if (mounts == null || catalog == null)
+            if (mounts == null)
+                return;
+            expansion.Refresh(player, previewIds);
+            if (catalog == null)
                 return;
             selected.Clear();
             desiredWeights.Clear();

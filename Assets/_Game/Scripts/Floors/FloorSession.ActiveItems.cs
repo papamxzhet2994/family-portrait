@@ -32,7 +32,7 @@ namespace FamilyPortrait.Floors
             {
                 if (room == null)
                     return;
-                var item = catalog.PickActive(Layout.Seed, room.ContentSeed, source, excluded);
+                var item = catalog.PickActiveExpansion(Layout.Seed, room.ContentSeed, source, excluded, ExpansionRewardTier);
                 if (item != null && excluded.Add(item.Id))
                     activeOffers.Add(room.Id, item);
             }

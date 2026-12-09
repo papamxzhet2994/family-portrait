@@ -19,14 +19,17 @@ namespace FamilyPortrait.Childhood
             Definition = item;
             Charges = charges;
             Price = price;
-            if (item?.Model != null)
-            {
+            if (item?.IsExpansion == true)
+                model = ExpansionItemArt.Model(item.Id, transform)?.gameObject;
+            else if (item?.Model != null)
                 model = Instantiate(item.Model, transform, false);
+            else
+                model = null;
+            if (model != null)
+            {
                 model.transform.localPosition = Vector3.up * .32f;
                 model.transform.localScale = Vector3.one * .72f;
             }
-            else
-                model = null;
             gameObject.SetActive(visible && item != null);
         }
 

@@ -103,6 +103,9 @@ namespace FamilyPortrait.Progression
                 "trinkets" => Count("item") >= 3,
                 "collection" => Count("item") >= 6,
                 "two_echoes" => Has("item", "feedback") && Has("item", "delay"),
+                ExpansionItemProgress.First => ExpansionItemProgress.Ids.Any(id => Has("item", id)),
+                ExpansionItemProgress.Six => ExpansionItemProgress.Ids.Count(id => Has("item", id)) >= 6,
+                ExpansionItemProgress.Complete => ExpansionItemProgress.Ids.All(id => Has("item", id)),
                 "three_faces" => Count("enemy") >= 3,
                 "three_defeats" => Count("defeated") >= 3,
                 "six_originals" => Has("defeated", "whisper") && Has("defeated", "watcher") &&

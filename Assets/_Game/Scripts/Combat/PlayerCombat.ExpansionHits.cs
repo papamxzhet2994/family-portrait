@@ -1,0 +1,264 @@
+using FamilyPortrait.Childhood;
+using FamilyPortrait.Enemies;
+using UnityEngine;
+
+namespace FamilyPortrait.Combat
+{
+    public sealed partial class PlayerCombat
+    {
+        private const string SoundCollapseId = "sound_collapse";
+        private const string DeadChannelId = "dead_channel";
+        private const string PressurePointId = "pressure_point";
+        private const string DamagedEardrumId = "damaged_eardrum";
+        private const string AftershockId = "aftershock";
+
+        private const int PressureMaximum = 3;
+        private const float PressureWindow = 1.55f;
+        private const float CollapseRadius = 2.08f;
+        private const float CollapseDuration = .42f;
+        private const float AftershockDelay = .39f;
+        private const float AftershockRadius = 1.34f;
+
+        private struct ExpansionImpact
+        {
+            internal bool Occupied, Collapse, Aftershock, Channel;
+            internal Vector3 Center;
+            internal Stage02Room Room;
+            internal float Age, PullAt, Damage;
+        }
+
+        // Secondary emissions never use the primary projectile branch. Bound the total count and
+        // spatial queries separately; wide and fast older builds can still fire every pulse.
+        private readonly ExpansionImpact[] expansionImpacts = new ExpansionImpact[6];
+        private readonly Collider[] expansionContacts = new Collider[48];
+        private readonly Health[] expansionRecipients = new Health[48];
+        private readonly Stage02Enemy[] expansionSlowed = new Stage02Enemy[24];
+        private Health pressureTarget;
+        private float pressureUntil, nextCollapseAt, nextAftershockAt;
+        private int pressureStacks, channelCounter;
+
+        internal float AdjustExpansionHit(Health target, float damage, float traveled)
+        {
+            if (!roomFight || !(damage > 0f) || target == null)
+                return damage;
+            bool eardrum = loadout.Has(DamagedEardrumId);
+            bool pressure = target == pressureTarget && Time.time <= pressureUntil && loadout.Has(PressurePointId);
+            if ((!eardrum && !pressure) || !IsExpansionOpponent(target))
+                return damage;
+
+            if (eardrum)
+                damage *= EardrumMultiplier(traveled);
+            if (pressure)
+                damage *= PressureMultiplier(pressureStacks, !IsExpansionEnemy(target));
+            return damage;
+        }
+
+        internal static float EardrumMultiplier(float distance) => Mathf.Lerp(1.62f, 1f,
+            Mathf.InverseLerp(.60f, 7.7f, distance));
+
+        internal static float PressureMultiplier(int stacks, bool boss) =>
+            1f + Mathf.Clamp(stacks, 0, PressureMaximum) * (boss ? .075f : .115f);
+
+        internal void OnExpansionHit(Health target, Vector3 contact, float actualDamage)
+        {
+            if (!roomFight || !CanControl || !(actualDamage > 0f))
+                return;
+            bool pressure = loadout.Has(PressurePointId), eardrum = loadout.Has(DamagedEardrumId);
+            bool channelOwned = loadout.Has(DeadChannelId);
+            bool collapse = Time.time >= nextCollapseAt && loadout.Has(SoundCollapseId);
+            bool aftershock = Time.time >= nextAftershockAt && loadout.Has(AftershockId);
+            if ((!pressure && !eardrum && !channelOwned && !collapse && !aftershock) || !IsExpansionOpponent(target))
+                return;
+            Vector3 center = new(contact.x, target.transform.position.y, contact.z);
+            Vector3 direction = Vector3.ProjectOnPlane(center - transform.position, Vector3.up).normalized;
+            if (direction.sqrMagnitude < .01f)
+                direction = Vector3.forward;
+
+            if (pressure)
+            {
+                int previous = target == pressureTarget && Time.time <= pressureUntil ? pressureStacks : 0;
+                pressureStacks = Mathf.Min(PressureMaximum, previous + 1);
+                pressureTarget = target;
+                pressureUntil = Time.time + PressureWindow;
+                if (previous != pressureStacks && pressureStacks is (1 or PressureMaximum))
+                    ExpansionItemArt.Play(PressurePointId, center, direction, .46f);
+            }
+
+            if (eardrum &&
+                Vector3.ProjectOnPlane(center - transform.position, Vector3.up).sqrMagnitude <= 1.8f * 1.8f)
+                ExpansionItemArt.Play(DamagedEardrumId, center, direction, .68f);
+
+            var enemy = target.GetComponentInParent<Stage02Enemy>();
+            bool channel = channelOwned && enemy != null && !enemy.IsDefeated &&
+                (++channelCounter % 3 == 1);
+            if (channel)
+            {
+                SlowExpansionEnemy(enemy, .63f, 1.15f);
+                ExpansionItemArt.Play(DeadChannelId, center, direction, .64f);
+            }
+
+            if (!collapse && !aftershock)
+                return;
+
+            for (int i = 0; i < expansionImpacts.Length; i++)
+            {
+                if (expansionImpacts[i].Occupied)
+                    continue;
+                expansionImpacts[i] = new ExpansionImpact
+                {
+                    Occupied = true,
+                    Collapse = collapse,
+                    Aftershock = aftershock,
+                    Channel = channel,
+                    Center = center,
+                    Room = target.GetComponentInParent<Stage02Room>(),
+                    Damage = Mathf.Clamp(.58f + .38f * actualDamage, .86f, 7f)
+                };
+                if (collapse)
+                {
+                    nextCollapseAt = Time.time + .30f;
+                    ExpansionItemArt.Play(SoundCollapseId, center, direction, CollapseRadius);
+                }
+                if (aftershock)
+                    nextAftershockAt = Time.time + .24f;
+                break;
+            }
+        }
+
+        private void TickExpansionHits(float dt)
+        {
+            if (!roomFight || dt <= 0f)
+                return;
+            for (int i = 0; i < expansionImpacts.Length && roomFight; i++)
+            {
+                var value = expansionImpacts[i];
+                if (!value.Occupied)
+                    continue;
+                value.Age += dt;
+                bool pull = value.Collapse && value.Age <= CollapseDuration && value.Age >= value.PullAt;
+                if (pull)
+                    value.PullAt = value.Age + .062f;
+                bool detonate = value.Aftershock && value.Age >= AftershockDelay;
+                if (detonate)
+                    value.Aftershock = false;
+                if (value.Age >= CollapseDuration)
+                    value.Collapse = false;
+                value.Occupied = value.Collapse || value.Aftershock;
+                // Write before invoking Health, since killing the last opponent can end the room.
+                expansionImpacts[i] = value.Occupied ? value : default;
+
+                if (pull)
+                    PullExpansionOpponents(value);
+                if (detonate && roomFight)
+                    DetonateExpansionImpact(value);
+            }
+        }
+
+        private void PullExpansionOpponents(ExpansionImpact area)
+        {
+            int count = FillExpansionRecipients(area, CollapseRadius);
+            for (int i = 0; i < count; i++)
+            {
+                Health victim = expansionRecipients[i];
+                expansionRecipients[i] = null;
+                if (victim == null || !CanReachTarget(area.Center, victim))
+                    continue;
+                var enemy = victim.GetComponentInParent<Stage02Enemy>();
+                if (enemy == null || enemy.IsDefeated)
+                    continue;
+                // When paired with Dead Channel, the pull transports the brief movement lockout
+                // to neighbours instead of adding more projectiles or more damage.
+                if (area.Channel)
+                    SlowExpansionEnemy(enemy, .78f, .44f);
+                enemy.PullExpansionImpact(area.Center);
+            }
+        }
+
+        private void DetonateExpansionImpact(ExpansionImpact area)
+        {
+            ExpansionItemArt.Play(AftershockId, area.Center, Vector3.forward, AftershockRadius);
+            int count = FillExpansionRecipients(area, AftershockRadius);
+            for (int i = 0; i < count; i++)
+            {
+                Health victim = expansionRecipients[i];
+                expansionRecipients[i] = null;
+                if (!roomFight || victim == null || !CanReachTarget(area.Center, victim))
+                    continue;
+                Vector3 direction = Vector3.ProjectOnPlane(victim.transform.position - area.Center, Vector3.up).normalized;
+                // This path respects armor, invulnerability, statistics and room clear rules, but
+                // intentionally never calls any primary impact or projectile-synergy hooks.
+                victim.ApplyDirectedDamage(area.Damage, direction * .84f, gameObject, direction);
+            }
+        }
+
+        private int FillExpansionRecipients(ExpansionImpact area, float radius)
+        {
+            float square = radius * radius;
+            int contacts = Physics.OverlapSphereNonAlloc(area.Center + Vector3.up * .62f, radius + .30f,
+                expansionContacts, ~0, QueryTriggerInteraction.Collide);
+            int count = 0;
+            for (int i = 0; i < contacts; i++)
+            {
+                Collider collider = expansionContacts[i];
+                expansionContacts[i] = null;
+                Health actor = collider != null ? collider.GetComponentInParent<Health>() : null;
+                if (actor == null || actor.IsDead || !actor.DamageEnabled || !actor.isActiveAndEnabled ||
+                    !IsExpansionOpponent(actor) || actor.GetComponentInParent<Stage02Room>() != area.Room)
+                    continue;
+                Vector3 offset = actor.transform.position - area.Center;
+                if (Mathf.Abs(offset.y) > 1.3f || Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude > square)
+                    continue;
+                bool seen = false;
+                for (int r = 0; r < count && !seen; r++)
+                    seen = expansionRecipients[r] == actor;
+                if (!seen)
+                    expansionRecipients[count++] = actor;
+            }
+            return count;
+        }
+
+        private void SlowExpansionEnemy(Stage02Enemy enemy, float rate, float duration)
+        {
+            int available = -1;
+            for (int s = 0; s < expansionSlowed.Length; s++)
+            {
+                var current = expansionSlowed[s];
+                if (current == enemy)
+                {
+                    available = s;
+                    break;
+                }
+                if (available < 0 && (current == null || !current.HasExpansionDisruption))
+                    available = s;
+            }
+            if (available >= 0)
+            {
+                expansionSlowed[available] = enemy;
+                enemy.ApplyExpansionDisruption(rate, duration);
+            }
+        }
+
+        private void ClearExpansionHits()
+        {
+            pressureTarget = null;
+            pressureStacks = channelCounter = 0;
+            pressureUntil = nextCollapseAt = nextAftershockAt = 0f;
+            System.Array.Clear(expansionImpacts, 0, expansionImpacts.Length);
+            System.Array.Clear(expansionRecipients, 0, expansionRecipients.Length);
+            System.Array.Clear(expansionContacts, 0, expansionContacts.Length);
+            for (int i = 0; i < expansionSlowed.Length; i++)
+            {
+                if (expansionSlowed[i] != null)
+                    expansionSlowed[i].ClearExpansionDisruption();
+                expansionSlowed[i] = null;
+            }
+        }
+
+        private static bool IsExpansionEnemy(Health target) => target.GetComponentInParent<Stage02Enemy>() != null;
+
+        private static bool IsExpansionOpponent(Health target) => target != null &&
+            (IsExpansionEnemy(target) || target.GetComponentInParent<BossEncounter>() != null ||
+            target.GetComponentInParent<BigMouth>() != null || target.GetComponentInParent<NoSignalBoss>() != null ||
+            target.GetComponentInParent<MrCuddlesBoss>() != null);
+    }
+}

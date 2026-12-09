@@ -6,7 +6,7 @@ namespace FamilyPortrait.Childhood
     internal enum ActiveItemKind
     {
         PanicButton, BrokenMegaphone, CassetteRewind, DeadSilence, ComfortBlanket,
-        EmergencyBattery, OldPhotograph, FaultySpeaker
+        EmergencyBattery, OldPhotograph, FaultySpeaker, DeadPixels, MemoryLoss
     }
 
     [Flags]
@@ -29,6 +29,16 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private Sprite icon;
         [SerializeField] private AudioClip cue;
 
+        internal static ActiveItemDefinition Expansion(string id, string title, string description, ActiveItemKind kind,
+            int capacity, int cost, int price, float duration, float radius, ActiveItemSource sources) =>
+            new()
+            {
+                id = id, title = title, description = description, kind = kind, capacity = capacity,
+                cost = cost, price = price, duration = duration, radius = radius, sources = sources,
+                recharge = ActiveItemRecharge.RegularBattle
+            };
+
+        internal bool IsExpansion => kind is ActiveItemKind.DeadPixels or ActiveItemKind.MemoryLoss;
         public string Id => id;
         public string Title => title;
         public string Description => description;
@@ -42,8 +52,11 @@ namespace FamilyPortrait.Childhood
         public float Duration => duration;
         public float Power => power;
         public float Radius => radius;
-        public GameObject Model => model != null ? model : (model = Resources.Load<GameObject>("ActiveItems/Models/" + id));
-        public Sprite Icon => icon != null ? icon : (icon = Resources.Load<Sprite>("ActiveItems/Icons/" + id));
-        public AudioClip Cue => cue != null ? cue : (cue = Resources.Load<AudioClip>("ActiveItems/Audio/" + id));
+        public GameObject Model => model != null ? model :
+            model = IsExpansion ? ExpansionItemCatalog.ActiveModel(id) : Resources.Load<GameObject>("ActiveItems/Models/" + id);
+        public Sprite Icon => icon != null ? icon :
+            icon = IsExpansion ? ExpansionItemArt.Icon(id) : Resources.Load<Sprite>("ActiveItems/Icons/" + id);
+        public AudioClip Cue => cue != null ? cue :
+            cue = IsExpansion ? ExpansionItemArt.Cue(id) : Resources.Load<AudioClip>("ActiveItems/Audio/" + id);
     }
 }

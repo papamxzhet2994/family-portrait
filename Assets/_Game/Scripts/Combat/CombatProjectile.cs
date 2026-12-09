@@ -49,6 +49,15 @@ namespace FamilyPortrait.Combat
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
         private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, toothProc, hitBody, admitImpactFlash;
+        private bool expansionPrimary, expansionExtra, nextExpansionPrimary, nextExpansionExtra;
+        internal bool IsExpansionExtra => expansionExtra;
+        internal bool BelongsToExpansionExtra(GameObject owner) => expansionExtra && source == owner;
+
+        internal void SetExpansionLaunchMode(bool primary, bool extra)
+        {
+            nextExpansionPrimary = primary;
+            nextExpansionExtra = extra;
+        }
         private bool ReducedFlashes => AccessibilitySettings.FlashIntensity < .65f;
         private float drawnFlash, drawnDensity, drawnContrast;
         private AccessibilityColorMode drawnPalette;
@@ -74,6 +83,10 @@ namespace FamilyPortrait.Combat
             HostileShot style = HostileShot.Shard, float arc = 0f, int wallBounces = 0, bool distort = false, bool bass = false,
             bool resonance = false, bool speaker = false, bool tooth = false, bool wavering = false)
         {
+            ResetDeadPixels();
+            expansionPrimary = !enemy && nextExpansionPrimary;
+            expansionExtra = !enemy && nextExpansionExtra;
+            nextExpansionPrimary = nextExpansionExtra = false;
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
             if (forward.sqrMagnitude < .5f || owner == null)
                 return;
@@ -99,6 +112,10 @@ namespace FamilyPortrait.Combat
             // Keep the collision channel near center-mass even when the visible band starts at Adam's mouth.
             float height = !hostile ? .63f : style == HostileShot.Shockwave ? size + .035f : .78f;
             Vector3 body = owner.transform.position + Vector3.up * height;
+            // Ally and mirror pulses originate at the secondary emitter, not at Adam.
+            // Their first swept step still tests contact in the normal collision channel.
+            if (expansionExtra)
+                body = new Vector3(at.x, body.y, at.z);
             castPosition = new Vector3(at.x, body.y, at.z);
             shotHeight = body.y;
             muzzleLift = hostile && style != HostileShot.Shockwave ? Mathf.Clamp(at.y - shotHeight, 0f, 1.12f) : 0f;
@@ -146,6 +163,8 @@ namespace FamilyPortrait.Combat
         public void Surge(Vector3 at, Light glow, float peak)
         {
             source = null;
+            expansionPrimary = expansionExtra = nextExpansionPrimary = nextExpansionExtra = false;
+            ResetDeadPixels();
             attribution = default;
             orbit = false;
             hostile = false;
@@ -180,6 +199,8 @@ namespace FamilyPortrait.Combat
                     Draw();
                 return;
             }
+            if (TickDeadPixels())
+                return;
             if (IsHostileFlight)
                 dt *= pool != null ? pool.ActiveItemHostileClock : 1f;
             phase += dt;
@@ -369,21 +390,31 @@ namespace FamilyPortrait.Combat
             }
             if (target == null)
                 return;
-            if (!resonates && !speakerBurst && !toothProc)
+            PlayerCombat hero = expansionPrimary && source != null ? source.GetComponent<PlayerCombat>() : null;
+            if (hero == null && !resonates && !speakerBurst && !toothProc)
             {
                 target.ApplyAttributedDamage(power, forward * impulse, source, forward, attribution);
                 return;
             }
+
             Vector3 start = ProjectilePool.ResonancePoint(target);
             float before = target.Current;
+            float hitPower = hero != null ? hero.AdjustExpansionHit(target, power, travel) : power;
             bool toothTarget = toothProc && (target.GetComponentInParent<Stage02Enemy>() != null ||
                 target.GetComponentInParent<BossEncounter>() != null);
-            if (!target.ApplyAttributedDamage(power, forward * impulse, source, forward, attribution))
+            if (!target.ApplyAttributedDamage(hitPower, forward * impulse, source, forward, attribution))
                 return;
+            float dealt = before - target.Current;
+            if (hero != null && dealt > 0f)
+            {
+                hero.OnExpansionHit(target, start, dealt);
+                if (target.IsDead)
+                    hero.OnExpansionDefeat(target);
+            }
             if (toothTarget && source != null && source.TryGetComponent<PlayerCombat>(out var player))
-                player.TryQueueToothPulse(target, start, power);
+                player.TryQueueToothPulse(target, start, hitPower);
             if ((resonates || speakerBurst) && pool != null)
-                pool.ResolveScreamImpact(target, start, source, before - target.Current, surfaces, resonates, speakerBurst);
+                pool.ResolveScreamImpact(target, start, source, dealt, surfaces, resonates, speakerBurst);
         }
 
         private bool Relevant(Collider collider, out Health target)

@@ -5,12 +5,34 @@ namespace FamilyPortrait.Floors
 {
     public sealed partial class FloorSession
     {
+        // Unlocks are based on run progress so mid-run profile changes cannot shift a fixed seed.
+        private int ExpansionRewardTier =>
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            0;
+#else
+            challenge != null || replayRecipe != null || run.DailyRecipe != null || run.IsDemoCampaign ? 0 : IsSecondFloor ? 2 : 1;
+#endif
+
         private CatalogPickup PickModifiedReward(FloorRoom room, bool treasure)
         {
             // Existing builds without modifiers retain the old paired reward route.
             int chance = configuration.RareRewardChance + (HasModifier(FloorModifier.EmptyPockets) ? 35 : 0) +
                 (HasModifier(FloorModifier.LuckyChildhood) ? 40 : 0) +
                 (HasModifier(FloorModifier.FamilyPressure) && room.Depth >= 3 ? 15 : 0);
+            int tier = ExpansionRewardTier;
+            if (tier > 0)
+            {
+                uint expansionRoll = ExpansionItemCatalog.Roll(Layout.Seed, room.ContentSeed,
+                    treasure ? 0x32AE8645u : 0x61C029ABu);
+                bool rareExpansion = expansionRoll % 100u < (uint)Mathf.Clamp(tier * 7 + chance / 3, 0, 29);
+                if (rareExpansion && ExpansionItemCatalog.Pick(Layout.Seed, room.ContentSeed, tier, true,
+                    treasure, run.Player) is CatalogPickup rareReward)
+                    return rareReward;
+                if ((expansionRoll >> 9) % 100u < (uint)(treasure ? 46 : 34) &&
+                    ExpansionItemCatalog.Pick(Layout.Seed, room.ContentSeed, tier, false, treasure,
+                        run.Player) is CatalogPickup expanded)
+                    return expanded;
+            }
             if (chance > 0)
             {
                 uint roll = unchecked((uint)Layout.Seed ^ (uint)room.ContentSeed ^ 0xF9B8B8DDu);

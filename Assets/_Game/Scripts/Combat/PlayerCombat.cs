@@ -69,6 +69,7 @@ namespace FamilyPortrait.Combat
                 var value = loadout.Resolve(ChallengeBase(),
                     temporary, ItemContext);
                 value = ApplyActiveItemModifiers(value);
+                value = ApplyExpansionShotStats(value);
                 if (insomniaFireRate)
                     value = new StatModifiers { FireRateRatio = .10f }.Apply(value);
                 value.MaxHealth = ChallengeMaximum(value.MaxHealth);
@@ -155,6 +156,7 @@ namespace FamilyPortrait.Combat
             health.IncomingScale = null;
             health.AbsorbHit = null;
             ResetActiveItemEffects();
+            ClearExpansionRoomEffects();
             CancelPendingShot();
         }
 
@@ -281,6 +283,9 @@ namespace FamilyPortrait.Combat
             TickActiveItemEffects();
             TickWhiteNoise(Time.deltaTime);
             TickTinnitus(Time.deltaTime);
+            TickExpansionHits(Time.deltaTime);
+            TickExpansionShots(Time.deltaTime);
+            TickExpansionDemons(Time.deltaTime);
             bool toggle = AccessibilitySettings.ToggleAttack;
             if (toggle != lastAttackMode)
             {
@@ -387,7 +392,8 @@ namespace FamilyPortrait.Combat
             bool wavering = loadout.Has(RunItemLoadout.UnstableFrequency);
             SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, distorted, fuzzSeed, wavering,
                 loadout.Has(RunItemLoadout.Resonance), loadout.Has(RunItemLoadout.BrokenSpeaker),
-                loadout.Has(RunItemLoadout.LooseTooth));
+                loadout.Has(RunItemLoadout.LooseTooth), expansionLead: true);
+            FireExpansionExtras(origin, direct, values);
             if (loadout.Has(RunItemLoadout.Octaver))
                 SpawnSubPulse(origin, direct, values, primaryDamage);
 
@@ -469,9 +475,10 @@ namespace FamilyPortrait.Combat
 
         private void SpawnAttack(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
             bool overloaded, int bounces, bool rearVoice, bool distorted, uint fuzzSeed, bool wavering,
-            bool resonance = false, bool speaker = false, bool tooth = false)
+            bool resonance = false, bool speaker = false, bool tooth = false, bool expansionLead = false)
         {
-            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, fuzzSeed, wavering, resonance, speaker, tooth);
+            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, fuzzSeed, wavering,
+                resonance, speaker, tooth, expansionLead);
             if (!rearVoice)
                 return;
             values.Damage *= .70f;
@@ -483,7 +490,7 @@ namespace FamilyPortrait.Combat
 
         private void SpawnBurst(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
             bool overloaded, int bounces, bool distorted, uint fuzzSeed, bool wavering,
-            bool resonance = false, bool speaker = false, bool tooth = false)
+            bool resonance = false, bool speaker = false, bool tooth = false, bool expansionLead = false)
         {
             for (int i = 0; i < values.Impulses; i++)
             {
@@ -498,10 +505,15 @@ namespace FamilyPortrait.Combat
                     wave.Radius *= Mathf.Lerp(.84f, 1.28f, (sample >> 16) / 65535f);
                 }
                 bool lead = i == values.Impulses / 2;
-                projectilePool.SpawnPlayer(origin + direction * .045f,
-                    Quaternion.AngleAxis(offset, Vector3.up) * direction, gameObject, wave, overloaded, blockingMask,
-                    bounces, distorted, resonates: resonance && lead, speaker: speaker && lead, tooth: tooth && lead,
-                    wavering: wavering);
+                Vector3 start = origin + direction * .045f;
+                Vector3 shot = Quaternion.AngleAxis(offset, Vector3.up) * direction;
+                if (expansionLead && lead)
+                    projectilePool.SpawnExpansionPrimary(start, shot, gameObject, wave, overloaded, blockingMask,
+                        bounces, distorted, resonance, speaker, tooth, wavering);
+                else
+                    projectilePool.SpawnPlayer(start, shot, gameObject, wave, overloaded, blockingMask,
+                        bounces, distorted, resonates: resonance && lead, speaker: speaker && lead, tooth: tooth && lead,
+                        wavering: wavering);
             }
         }
 
@@ -583,6 +595,7 @@ namespace FamilyPortrait.Combat
         private void React(DamageHit hit)
         {
             StoreScream(hit);
+            OnExpansionHeroHit(hit);
             motor.AddKnockback(hit.Knockback);
             if (!health.IsDead)
                 hero?.PlayHurt();
@@ -591,6 +604,7 @@ namespace FamilyPortrait.Combat
         private void Die(Health _)
         {
             ResetActiveItemEffects();
+            ClearExpansionRoomEffects();
             SetControlEnabled(false);
             hero?.PlayDeath();
         }

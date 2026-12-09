@@ -26,7 +26,8 @@ namespace FamilyPortrait.Tests
         private const string OverrideRoot = "FP_TEST_RUN_CHECKPOINT_ROOT";
         private const string CatalogPath = "ChildhoodRewards/ItemRewardCatalog";
         private static readonly string[] Ids = { "panic-button", "broken-megaphone", "cassette-rewind",
-            "dead-silence", "comfort-blanket", "emergency-battery", "old-photograph", "faulty-speaker" };
+            "dead-silence", "comfort-blanket", "emergency-battery", "old-photograph", "faulty-speaker",
+            "dead_pixels", "memory_loss" };
         private string directory, previousRoot;
         private Keyboard keyboard;
         private InputSettings.BackgroundBehavior previousBackground;
@@ -72,7 +73,7 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
-        public void CatalogAndArchiveExposeEightDistinctModelsIconsAndCues()
+        public void CatalogAndArchiveExposeTenDistinctModelsIconsAndCues()
         {
             Assert.That(Catalog, Is.Not.Null);
             var definitions = ((IEnumerable)Prop<object>(Catalog, "ActiveItems")).Cast<object>().ToArray();
@@ -290,6 +291,90 @@ namespace FamilyPortrait.Tests
             Assert.That(Call(run, "TryActivateEquippedItem"), Is.True);
             Assert.That(near.gameObject.activeSelf, Is.False);
             Assert.That(far.gameObject.activeSelf, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator DeadPixelsFreezesOnlyPresentIncomingShotsAndFizzlesWithoutTargets()
+        {
+            yield return Open();
+            Enter(FirstCombat());
+            foreach (var foe in Room.GetComponentsInChildren<MonoBehaviour>().Where(e => e.GetType().Name == "Stage02Enemy"))
+                foe.enabled = false;
+            Equip("dead_pixels");
+            int full = Charges;
+            Assert.That(Call(run, "TryActivateEquippedItem"), Is.False);
+            Assert.That(Charges, Is.EqualTo(full));
+
+            var pool = Field<Component>(run, "projectiles");
+            var owner = new GameObject("Dead pixels emitter");
+            try
+            {
+                owner.transform.position = Room.transform.position + new Vector3(0f, 0f, 45f);
+                var poolEntries = ((IEnumerable)Field<object>(pool, "projectiles")).Cast<Component>();
+                Call(pool, "PreviewHostileFlight", owner.transform.position, Vector3.right, 10f, owner, false);
+                var frozen = poolEntries.Single(p => p.gameObject.activeSelf && Prop<bool>(p, "IsHostileFlight"));
+                var point = frozen.transform.position;
+                Assert.That(Call(run, "TryActivateEquippedItem"), Is.True);
+                Assert.That(Charges, Is.EqualTo(full - Prop<int>(Definition("dead_pixels"), "UseCost")));
+                Assert.That(Prop<float>(Health, "HostileClockScale"), Is.EqualTo(1f));
+
+                Call(pool, "PreviewHostileFlight", owner.transform.position + Vector3.forward, Vector3.right, 10f, owner, false);
+                var later = poolEntries.Single(p => p != frozen && p.gameObject.activeSelf && Prop<bool>(p, "IsHostileFlight"));
+                var laterPoint = later.transform.position;
+                yield return new WaitForSeconds(.10f);
+                Assert.That(frozen.gameObject.activeSelf, Is.True);
+                Assert.That(frozen.transform.position, Is.EqualTo(point));
+                Assert.That(later.transform.position, Is.Not.EqualTo(laterPoint), "Shots launched after activation keep moving.");
+                Call(run, "SetPaused", true);
+                yield return new WaitForSecondsRealtime(.18f);
+                Assert.That(frozen.gameObject.activeSelf, Is.True);
+                Assert.That(frozen.transform.position, Is.EqualTo(point));
+                Call(run, "SetPaused", false);
+                yield return Until(() => !frozen.gameObject.activeSelf);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(owner);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MemoryLossKeepsReplacementAndUseMarkerOncePerRoomThroughContinue()
+        {
+            yield return Open(RoomKind.Treasure);
+            Equip("memory_loss");
+            int full = Charges;
+            Assert.That(Call(run, "TryActivateEquippedItem"), Is.False);
+            Assert.That(Charges, Is.EqualTo(full));
+
+            FloorRoom treasure = Enter(Prop<FloorLayout>(floor, "Layout").Rooms.First(r => r.Kind == RoomKind.Treasure));
+            var catalogPickup = GameType("Childhood.CatalogPickup");
+            Component old = Room.GetComponentInChildren(catalogPickup);
+            Assert.That(old, Is.Not.Null);
+            string originalId = Prop<string>(old, "ItemId");
+            var position = old.transform.position;
+            Assert.That(Call(run, "TryActivateEquippedItem"), Is.True);
+            Assert.That(Charges, Is.EqualTo(full - Prop<int>(Definition("memory_loss"), "UseCost")));
+            var replacement = Room.GetComponentInChildren(catalogPickup);
+            string replacementId = Prop<string>(replacement, "ItemId");
+            Assert.That(replacementId, Is.Not.EqualTo(originalId));
+            Assert.That(replacement.transform.position, Is.EqualTo(position));
+
+            Call(run, "ReturnToMenu");
+            yield return Until(() => SceneManager.GetActiveScene().name == "MainMenu");
+            var button = GameObject.Find("Continue run button")?.GetComponent<Button>();
+            Assert.That(button?.interactable, Is.True);
+            button.onClick.Invoke();
+            yield return Until(() => SceneManager.GetActiveScene().name == "Childhood");
+            yield return null;
+            Bind();
+            Assert.That(Prop<FloorRoom>(floor, "Current").Id, Is.EqualTo(treasure.Id));
+            Assert.That(Prop<string>(Room.GetComponentInChildren(catalogPickup), "ItemId"), Is.EqualTo(replacementId));
+            int restoredCharges = Charges;
+            Assert.That(restoredCharges, Is.EqualTo(full - Prop<int>(Definition("memory_loss"), "UseCost")));
+            Equip("memory_loss", full); // Verify the once-per-room gate independently of remaining charges.
+            Assert.That(Call(run, "TryActivateEquippedItem"), Is.False);
+            Assert.That(Charges, Is.EqualTo(full));
         }
 
         private IEnumerator Open(RoomKind kind = RoomKind.Combat)

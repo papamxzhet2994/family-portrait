@@ -79,7 +79,12 @@ namespace FamilyPortrait.Combat
                 id == BrokenJaw || id == UnstableFrequency || id == UnsentMessage || id == NotGoodEnough ||
                 id == WhiteNoise || id == ScreamingInside || id == Tinnitus || id == FamilyPortrait ||
                 id == PerfectChild || id == EmptyChair || id == BrokenGlasses || id == Independence ||
-                id == HappyBirthday || id == ChildhoodPhotograph) && equipped.Add(id);
+                id == HappyBirthday || id == ChildhoodPhotograph || IsExpansionPassive(id)) && equipped.Add(id);
+
+        private static bool IsExpansionPassive(string id) => id is
+            "sound_collapse" or "screaming_mirror" or "broken_frequency" or "nervous_system" or
+            "dead_channel" or "inner_demons" or "pressure_point" or "damaged_eardrum" or
+            "aftershock" or "uncontrolled_anger";
 
         internal bool TrySpendGift()
         {
