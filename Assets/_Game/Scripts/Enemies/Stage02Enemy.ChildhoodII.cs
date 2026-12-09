@@ -1,0 +1,479 @@
+using FamilyPortrait.Combat;
+using UnityEngine;
+
+namespace FamilyPortrait.Enemies
+{
+    // Floor II changes attack decisions, not health, doors, projectile pooling or actor ownership.
+    public sealed partial class Stage02Enemy
+    {
+        private enum SecondMove { Lash, Scissor, Rush, LongRush, Bolt, Fork, Repeat, Leap, ScatteringLeap }
+        private struct DollMark
+        {
+            public EnemyVariantCue Cue;
+            public Vector3 Position;
+            public float Elapsed;
+            public bool Spent;
+        }
+
+        private static readonly Color Ceramic = new(.55f, .87f, 1f);
+        private static readonly Color Cord = new(1f, .62f, .39f);
+        private static readonly Color Mirror = new(.91f, .65f, 1f);
+        private static readonly Color DollInk = new(.91f, .54f, .68f);
+        private const float HazardWarmup = .65f, HazardDuration = 2.45f;
+        [SerializeField] private GameObject twinLeftArt, twinRightArt;
+        [SerializeField] private LineRenderer twinCord;
+
+        private Stage02Enemy twin;
+        private bool linkedTwin, twinSecondary;
+        private float rage, observedAt = -100f;
+        private Vector3 rememberedShot, secondOrigin;
+        private PlayerCombat observedCombat;
+        private EnemyVariantCue secondCue, secondFlankCue, secondExtraCue;
+        private DollMark[] dollMarks;
+        private int nextDollMark;
+        private SecondMove secondMove;
+        private float secondDuration, secondWidth, secondLane;
+        private bool secondResolved, secondEchoSpent;
+        private bool IsChildhoodII => archetype >= Archetype.Puppet && archetype <= Archetype.BrokenDoll;
+        public float Aggression => rage;
+        public bool TwinEnraged => linkedTwin && (twin == null || twin.IsDefeated);
+        internal Vector3 ReplayedAim => rememberedShot;
+
+        public void LinkTwin(Stage02Enemy other, bool secondary)
+        {
+            if (archetype != Archetype.Twins || other == this || other == null || other.archetype != Archetype.Twins)
+                return;
+            twin = other;
+            linkedTwin = true;
+            twinSecondary = secondary;
+            if (twinLeftArt != null) twinLeftArt.SetActive(!secondary);
+            if (twinRightArt != null) twinRightArt.SetActive(secondary);
+            UpdateTwinCord();
+        }
+
+        private void UpdateTwinCord()
+        {
+            if (twinCord == null)
+                return;
+            bool live = linkedTwin && !twinSecondary && !IsDefeated && !TwinEnraged && twin.gameObject.activeInHierarchy;
+            twinCord.enabled = live;
+            if (!live) return;
+            Vector3 a = transform.position + Vector3.up * .74f;
+            Vector3 b = twin.transform.position + Vector3.up * .74f;
+            Vector3 d = b - a;
+            float sag = Mathf.Min(.41f, d.magnitude * .11f);
+            twinCord.SetPosition(0, a);
+            twinCord.SetPosition(1, a + .31f * d - Vector3.up * sag);
+            twinCord.SetPosition(2, a + .67f * d - Vector3.up * sag);
+            twinCord.SetPosition(3, b);
+        }
+
+        private static Profile SecondFloorProfile(Archetype type) => type switch
+        {
+            Archetype.Puppet => new(18f, 2.34f, 3.38f, 1.06f, 6.40f, .49f, .84f, 2.4f, .64f, 5f, 1.55f, .82f),
+            Archetype.Hollow => new(16f, 1.16f, 7.30f, 1.30f, 0f, .50f, 1.05f, 1.5f, .19f, 4.1f, 1.6f, .75f, 5.2f),
+            Archetype.Twins => new(11f, 1.62f, 5.20f, 1.24f, 5.30f, .51f, .88f, 1.8f, .55f, 4f, 1.45f, .86f, 4.85f),
+            Archetype.Grudge => new(30f, 1.13f, 3.75f, 1.25f, 5.10f, .62f, 1.22f, 3.3f, .72f, 7.2f, 2.3f, .90f),
+            Archetype.Reflection => new(19f, 1.72f, 7.45f, 1.25f, 0f, .64f, 1.02f, 1.5f, .16f, 4.7f, 1.55f, .99f, 5.15f),
+            Archetype.BrokenDoll => new(17f, 1.82f, 3.94f, 1.22f, 5.30f, .73f, .95f, 2.15f, .92f, 4.9f, 1.65f, .89f),
+            _ => Whisper
+        };
+
+        private void InitializeSecondFloorCombat()
+        {
+            secondCue = VariantMark("Floor II committed warning");
+            if (archetype is Archetype.Hollow or Archetype.Twins or Archetype.Puppet or Archetype.Reflection)
+                secondFlankCue = VariantMark("Floor II second direction");
+            if (archetype is Archetype.Hollow or Archetype.Reflection)
+                secondExtraCue = VariantMark("Floor II third direction");
+            if (archetype == Archetype.BrokenDoll)
+                dollMarks = new[]
+                {
+                    new DollMark { Cue = VariantMark("Broken Doll hazard A") },
+                    new DollMark { Cue = VariantMark("Broken Doll hazard B") }
+                };
+        }
+
+        private void BeginSecondFloorObservation()
+        {
+            if (archetype != Archetype.Reflection || player == null)
+                return;
+            observedCombat = player.GetComponentInParent<PlayerCombat>() ?? player.GetComponentInChildren<PlayerCombat>();
+            if (observedCombat != null)
+                observedCombat.Fired += ObserveSecondFloorScream;
+        }
+
+        private void ObserveSecondFloorScream(bool _)
+        {
+            if (observedCombat == null || IsDefeated || (player.position - transform.position).sqrMagnitude > 100f)
+                return;
+            var direction = Flatten(observedCombat.LastPrimaryHearingDirection);
+            if (direction.sqrMagnitude < .04f)
+                return;
+            rememberedShot = direction.normalized;
+            observedAt = Time.time;
+        }
+
+        private void ObserveSecondFloorHit(DamageHit hit)
+        {
+            if (archetype == Archetype.Grudge && hit.Amount > 0f)
+                rage = Mathf.Clamp01(rage + Mathf.Min(.42f, hit.Amount * .087f));
+        }
+
+        private void EndSecondFloorCombat()
+        {
+            if (observedCombat != null)
+                observedCombat.Fired -= ObserveSecondFloorScream;
+            observedCombat = null;
+            if (twinCord != null) twinCord.enabled = false;
+            HideSecondFloorTell();
+            if (dollMarks == null)
+                return;
+            for (int i = 0; i < dollMarks.Length; i++)
+            {
+                dollMarks[i].Elapsed = 0f;
+                dollMarks[i].Cue?.Hide();
+            }
+        }
+
+        private void HideSecondFloorTell()
+        {
+            secondCue?.Hide();
+            secondFlankCue?.Hide();
+            secondExtraCue?.Hide();
+        }
+
+        private void UpdateSecondFloorCombat(float dt, Vector3 toward, float distance)
+        {
+            TickDollMarks(dt);
+            if (archetype == Archetype.Twins) UpdateTwinCord();
+            Vector3 start = transform.position;
+            Vector3 velocity = Vector3.zero;
+            if (CurrentState is State.Idle or State.Spawn or State.Hurt or State.Recovery)
+            {
+                Face(toward, dt);
+                if (timeLeft <= 0f)
+                    ChangeState(State.Chase);
+            }
+            else if (CurrentState is State.Chase or State.Reposition)
+            {
+                attackDelay = Mathf.Max(0f, attackDelay - dt);
+                if (attackDelay <= 0f && distance <= CommitRange() &&
+                    body.Sight(transform.position, toward, Mathf.Max(0f, distance - .25f)) &&
+                    (attackPermission == null || attackPermission(this)))
+                    WarnSecondFloor(toward, distance);
+                else
+                {
+                    Vector3 steer = body.Steer(SecondIntent(toward, distance).normalized);
+                    float pace = archetype switch
+                    {
+                        Archetype.Puppet => .22f + 1.35f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(stateAge * 11.6f)), 2f),
+                        Archetype.BrokenDoll => .44f + .72f * Mathf.Abs(Mathf.Sin(stateAge * 7f)),
+                        Archetype.Grudge => .91f + .38f * rage,
+                        Archetype.Twins when TwinEnraged => 1.27f,
+                        _ => 1f
+                    };
+                    if (archetype == Archetype.Hollow && distance < 7.1f) pace *= .65f;
+                    Face(archetype is Archetype.Hollow or Archetype.Reflection ? toward : steer, dt);
+                    velocity = steer * (Speed * pace);
+                }
+            }
+            else if (CurrentState == State.Telegraph)
+            {
+                DrawSecondFloorTell(Mathf.Clamp01(stateAge / warningTime));
+                Face(lockedAim, dt, true);
+                if (timeLeft <= 0f)
+                {
+                    if (SecondRush || SecondLeap)
+                        plannedTravel = Mathf.Min(plannedTravel, body.DashClearance(lockedAim, plannedTravel));
+                    if (SecondLeap)
+                        body.SetPlayerPassThrough(true);
+                    ChangeState(State.Attack, secondDuration);
+                }
+            }
+            else if (CurrentState == State.Attack && (SecondRush || SecondLeap))
+            {
+                float from = ProgressSecond((stateAge - dt) / secondDuration);
+                float to = ProgressSecond(stateAge / secondDuration);
+                velocity = lockedAim * (Mathf.Max(0f, to - from) * plannedTravel / dt);
+            }
+
+            bool blocked = body.Move(velocity, dt);
+            if (CurrentState == State.Attack)
+                ResolveSecondFloorAttack(start, blocked);
+            else if (velocity.sqrMagnitude > .32f)
+                Footfall();
+
+            presentation.Pose(CurrentState, stateAge, secondDuration, dt,
+                Flatten(transform.position - start) / dt, warningTime, orbitDirection);
+            if (visual != null && CurrentState == State.Attack && SecondLeap)
+                visual.localPosition += Vector3.up * (.83f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(stateAge / secondDuration)));
+            else if (visual != null && CurrentState == State.Chase && archetype == Archetype.BrokenDoll)
+                visual.localPosition += Vector3.up * (.15f * Mathf.Abs(Mathf.Sin(stateAge * 7f)));
+        }
+
+        private Vector3 SecondIntent(Vector3 toward, float distance)
+        {
+            Vector3 side = Vector3.Cross(Vector3.up, toward) * orbitDirection;
+            if (archetype == Archetype.Twins && linkedTwin && !TwinEnraged)
+            {
+                Vector3 gap = Flatten(twin.transform.position - transform.position);
+                if (gap.sqrMagnitude > 23f)
+                    return gap.normalized * .79f + toward * .24f;
+            }
+            return archetype switch
+            {
+                Archetype.Hollow => distance < 3.1f ? -toward + side * .43f : distance > 5.5f ? toward : side,
+                Archetype.Reflection when targetVelocity.sqrMagnitude > .32f => Vector3.Reflect(targetVelocity.normalized, side) * .80f + toward * .39f,
+                Archetype.Reflection => toward * (distance < 3.8f ? -.78f : .52f) + side * .76f,
+                Archetype.Twins when twinSecondary && distance < 2.8f => side * .55f - toward,
+                Archetype.Puppet => toward + .37f * side * Mathf.Sin(stateAge * 6.6f),
+                Archetype.BrokenDoll => toward + side * .35f,
+                _ => toward
+            };
+        }
+
+        private float CommitRange() => archetype == Archetype.Twins && !twinSecondary && !TwinEnraged
+            ? 3.35f : profile.reach + (archetype == Archetype.Grudge && rage >= .54f ? .95f : 0f);
+
+        private void WarnSecondFloor(Vector3 toward, float distance)
+        {
+            bool odd = (attackCount++ & 1) != 0;
+            secondMove = archetype switch
+            {
+                Archetype.Puppet => odd ? SecondMove.Scissor : SecondMove.Lash,
+                Archetype.Hollow => odd ? SecondMove.Fork : SecondMove.Bolt,
+                Archetype.Twins when twinSecondary && !TwinEnraged => odd ? SecondMove.Fork : SecondMove.Bolt,
+                Archetype.Twins when twinSecondary => odd ? SecondMove.Repeat : SecondMove.Rush,
+                Archetype.Twins when TwinEnraged => odd ? SecondMove.Bolt : SecondMove.LongRush,
+                Archetype.Twins => odd ? SecondMove.Lash : SecondMove.Rush,
+                Archetype.Grudge => rage >= .54f ? SecondMove.LongRush : odd ? SecondMove.Lash : SecondMove.Rush,
+                Archetype.Reflection => Time.time - observedAt < 5f && rememberedShot.sqrMagnitude > .1f && odd
+                    ? SecondMove.Repeat : SecondMove.Bolt,
+                _ => odd ? SecondMove.ScatteringLeap : SecondMove.Leap
+            };
+            bool replay = archetype == Archetype.Reflection && secondMove == SecondMove.Repeat;
+            lockedAim = replay ? rememberedShot : toward;
+            if (replay)
+                observedAt = -100f;
+            aimLocked = true;
+            plannedTravel = 0f;
+            secondDuration = secondMove == SecondMove.Repeat ? .87f :
+                SecondLeap ? profile.attack : secondMove == SecondMove.LongRush ? .70f : profile.attack;
+            secondWidth = SecondLeap ? profile.impactRadius
+                : secondMove == SecondMove.LongRush ? .91f : SecondRush ? .67f : secondMove == SecondMove.Scissor ? .49f : .51f;
+            secondLane = SecondRanged ? profile.reach + 1f : archetype == Archetype.Puppet ? 3.0f : 2.63f;
+            if (SecondRush || SecondLeap)
+            {
+                float wanted = secondMove == SecondMove.LongRush ? 4.56f :
+                    SecondLeap ? Mathf.Clamp(distance, .82f, 3.70f) : 2.85f;
+                plannedTravel = body.DashClearance(lockedAim, wanted);
+            }
+            if (archetype == Archetype.Grudge)
+                rage = Mathf.Max(0f, rage - (secondMove == SecondMove.LongRush ? .72f : .08f));
+            secondOrigin = transform.position;
+            secondResolved = secondEchoSpent = false;
+            warningTime = profile.warning;
+            if (secondMove == SecondMove.LongRush)
+                warningTime = Mathf.Max(1.43f, warningTime);
+            if (Faster || TwinEnraged)
+                warningTime = Mathf.Max(.90f, warningTime * .89f);
+            ChangeState(State.Telegraph, warningTime);
+        }
+
+        private bool SecondLeap => secondMove is SecondMove.Leap or SecondMove.ScatteringLeap;
+        private bool SecondRush => secondMove is SecondMove.Rush or SecondMove.LongRush;
+        private bool SecondRanged => secondMove is SecondMove.Bolt or SecondMove.Fork or SecondMove.Repeat;
+        private float ProgressSecond(float t) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+
+        private void DrawSecondFloorTell(float progress)
+        {
+            if (secondCue == null)
+                return;
+            var color = archetype switch
+            {
+                Archetype.Hollow => Ceramic, Archetype.Reflection => Mirror, Archetype.BrokenDoll => DollInk,
+                Archetype.Twins when twinSecondary => Ceramic, _ => Cord
+            };
+            if (SecondLeap)
+                secondCue.Circle(secondOrigin + lockedAim * plannedTravel, secondWidth, color, progress, false);
+            else if (secondMove == SecondMove.Fork)
+            {
+                if (archetype == Archetype.Hollow)
+                    ShowSecondLane(secondExtraCue, lockedAim, color, progress, .24f);
+                ShowSecondLane(secondCue, SideRay(-1), color, progress, .24f);
+                ShowSecondLane(secondFlankCue, SideRay(1), color, progress, .24f);
+            }
+            else if (secondMove == SecondMove.Scissor)
+            {
+                ShowSecondLane(secondCue, SideRay(-1), color, progress, secondWidth);
+                ShowSecondLane(secondFlankCue, SideRay(1), color, progress, secondWidth);
+            }
+            else
+                ShowSecondLane(secondCue, lockedAim, color, progress, SecondRanged ? .23f : secondWidth);
+            TellVariant(lockedAim, SecondRush ? plannedTravel : secondLane, progress);
+        }
+
+        private Vector3 SideRay(int side)
+        {
+            float angle = secondMove == SecondMove.Scissor ? 18f : archetype == Archetype.Twins ? 14f : 21f;
+            return Quaternion.AngleAxis(side * angle, Vector3.up) * lockedAim;
+        }
+
+        private void ShowSecondLane(EnemyVariantCue marker, Vector3 aim, Color color, float progress, float width)
+        {
+            if (marker == null)
+                return;
+            float limit = SecondRush ? plannedTravel : secondLane;
+            float clear = body.Clearance(secondOrigin, aim, limit, SecondRush ? .29f : .12f);
+            marker.ThreatLane(secondOrigin, aim, Mathf.Max(.19f, clear), width, color, progress, SecondRanged);
+        }
+
+        private void ResolveSecondFloorAttack(Vector3 start, bool blocked)
+        {
+            if (SecondRush)
+            {
+                // A moving body uses the ordinary capsule, not a ray going through furniture.
+                TrySecondSweep(start, transform.position - start, secondWidth, false);
+                if (blocked || timeLeft <= 0f) FinishSecondAttack();
+                return;
+            }
+            if (SecondLeap)
+            {
+                if (blocked || timeLeft <= 0f)
+                {
+                    var ground = transform.position;
+                    TryAreaHit(ground, secondWidth, 1f);
+                    PlantDollMark(ground);
+                    if (secondMove == SecondMove.ScatteringLeap)
+                    {
+                        Vector3 trail = ground - lockedAim * 1.65f;
+                        if (body.Sight(ground, -lockedAim, 1.65f))
+                            PlantDollMark(trail);
+                    }
+                    EmitAttackEffect(EnemyAttackFx.ToyLanding, ground + Vector3.up * .065f, secondWidth);
+                    FinishSecondAttack();
+                }
+                return;
+            }
+
+            if (!secondResolved && stateAge >= .10f)
+            {
+                secondResolved = true;
+                if (SecondRanged)
+                    ReleaseSecondShot();
+                else if (secondMove == SecondMove.Scissor)
+                {
+                    TrySecondSweep(secondOrigin, SideRay(-1) * secondLane, secondWidth, true);
+                    TrySecondSweep(secondOrigin, SideRay(1) * secondLane, secondWidth, true);
+                    EmitAttackEffect(EnemyAttackFx.CrawlerClaw, secondOrigin + Vector3.up * .38f, .86f);
+                }
+                else
+                    TrySecondSweep(secondOrigin, lockedAim * secondLane, secondWidth, true);
+            }
+            if (secondMove == SecondMove.Repeat && secondResolved && !secondEchoSpent)
+            {
+                if (stateAge < .56f)
+                    ShowSecondLane(secondCue, lockedAim, Mirror, Mathf.Clamp01((stateAge - .10f) / .46f), .22f);
+                else
+                {
+                    secondEchoSpent = true;
+                    HideSecondFloorTell();
+                    FireSecondRay(lockedAim, .75f);
+                }
+            }
+            if (timeLeft <= 0f)
+                FinishSecondAttack();
+        }
+
+        private void ReleaseSecondShot()
+        {
+            if (secondMove == SecondMove.Fork)
+            {
+                FireSecondRay(SideRay(-1), .92f);
+                if (archetype == Archetype.Hollow)
+                    FireSecondRay(lockedAim, .87f);
+                FireSecondRay(SideRay(1), .92f);
+            }
+            else
+                FireSecondRay(lockedAim, 1f);
+            EmitAttackEffect(EnemyAttackFx.WatcherShot, presentation.AimOrigin(lockedAim, offenseOrigin), .46f);
+        }
+
+        private void FireSecondRay(Vector3 direction, float factor)
+        {
+            if (projectiles == null)
+                return;
+            float range = body.Clearance(secondOrigin, direction, secondLane, .14f);
+            if (range < .36f)
+                return;
+            Vector3 muzzle = presentation.AimOrigin(direction, offenseOrigin);
+            // Bring it back inside the collision capsule if the muzzle is jammed against a wall.
+            float muzzleShift = Mathf.Clamp(Vector3.Dot(muzzle - transform.position, direction), 0f, .52f);
+            float exitDistance = body.Clearance(transform.position, direction, muzzleShift + .09f, .14f);
+            Vector3 origin = transform.position + Vector3.up * .88f +
+                direction * Mathf.Max(0f, Mathf.Min(exitDistance - .08f, muzzleShift));
+            projectiles.SpawnEnemy(origin, direction, gameObject, factor * profile.damage,
+                profile.shotSpeed, range, profile.knockback, archetype == Archetype.Reflection ? HostileShot.Shockwave : HostileShot.Shard);
+        }
+
+        private void TrySecondSweep(Vector3 start, Vector3 displacement, float radius, bool directional)
+        {
+            if (attackSpent || player == null || playerHealth == null || playerHealth.IsDead)
+                return;
+            Vector3 travel = Flatten(displacement);
+            Vector3 toActor = Flatten(player.position - start);
+            float originalLength = travel.magnitude;
+            if (directional && originalLength > .001f)
+                travel = travel.normalized * body.Clearance(start, travel.normalized, originalLength, .12f);
+            if (directional && Vector3.Dot(toActor, travel) < 0f)
+                return;
+            Vector3 center = start + travel * (travel.sqrMagnitude < .0001f ? 0f :
+                Mathf.Clamp01(Vector3.Dot(toActor, travel) / travel.sqrMagnitude));
+            if (Vector3.Dot(Flatten(player.position - center), lockedAim) < -.72f)
+                return;
+            if (TryAreaHit(center, radius, profile.damage))
+                attackSpent = true;
+        }
+
+        private void FinishSecondAttack()
+        {
+            attackDelay = profile.releaseDelay * VariantRest * (TwinEnraged ? .80f : 1f);
+            ChangeState(State.Recovery, profile.recovery * VariantRest * (TwinEnraged ? .78f : 1f));
+        }
+
+        private void PlantDollMark(Vector3 place)
+        {
+            if (dollMarks == null || !body.HasGround(place))
+                return;
+            ref var mark = ref dollMarks[nextDollMark++ % dollMarks.Length];
+            mark.Position = place;
+            mark.Elapsed = .001f;
+            mark.Spent = false;
+            mark.Cue.Circle(place, .86f, DollInk, 0f, false);
+        }
+
+        private void TickDollMarks(float dt)
+        {
+            if (dollMarks == null)
+                return;
+            for (int i = 0; i < dollMarks.Length; i++)
+            {
+                ref var mark = ref dollMarks[i];
+                if (mark.Elapsed <= 0f)
+                    continue;
+                mark.Elapsed += dt;
+                if (mark.Elapsed >= HazardDuration)
+                {
+                    mark.Elapsed = 0f;
+                    mark.Cue.Hide();
+                    continue;
+                }
+                bool live = mark.Elapsed > HazardWarmup;
+                mark.Cue.Circle(mark.Position, .86f, DollInk, mark.Elapsed / HazardWarmup, live);
+                if (live && !mark.Spent && TryAreaHit(mark.Position, .86f, 1f))
+                    mark.Spent = true;
+            }
+        }
+    }
+}

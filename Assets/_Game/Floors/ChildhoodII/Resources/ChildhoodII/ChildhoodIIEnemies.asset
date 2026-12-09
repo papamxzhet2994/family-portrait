@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 32fc10d24f451e0419ed044a7de6cc06, type: 3}
+  m_Name: ChildhoodIIEnemies
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Enemies.ChildhoodIIEnemyRoster
+  prefabs:
+  - {fileID: 844840780719640462, guid: b7a6ab1adcfddb4488df1b21c7473aaa, type: 3}
+  - {fileID: 777486307480764469, guid: 410271f68fb7cc84dae8d35387e30149, type: 3}
+  - {fileID: 1124509414917912981, guid: 739f4a7cca721a5448d50efa92e47103, type: 3}
+  - {fileID: 4485124766950118608, guid: 4394fde0816ebfe4d8bcd088d95425a3, type: 3}
+  - {fileID: 5349822645524215527, guid: 3f39915848ff4d540ac9b8cf79995722, type: 3}
+  - {fileID: 5230496622332884268, guid: f7c41873dc5f7de45a38802b8d7a818b, type: 3}

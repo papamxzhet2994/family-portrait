@@ -8,7 +8,7 @@ namespace FamilyPortrait.Enemies
     [DisallowMultipleComponent, RequireComponent(typeof(CharacterController), typeof(Health))]
     public sealed partial class Stage02Enemy : MonoBehaviour
     {
-        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum }
+        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll }
         public enum State { Idle, Chase, Telegraph, Attack, Recovery, Hurt, Death, Spawn, Reposition, Frenzy }
 
         [Serializable]
@@ -143,6 +143,7 @@ namespace FamilyPortrait.Enemies
                 Archetype.Crawler => Crawler,
                 Archetype.Mockery => Mockery,
                 Archetype.Tantrum => Tantrum,
+                _ when IsChildhoodII => SecondFloorProfile(archetype),
                 _ => Whisper
             };
             profile.reach = Mathf.Max(.2f, profile.reach);
@@ -158,6 +159,7 @@ namespace FamilyPortrait.Enemies
             cue = AddCue("Attack cue");
             hurtCue = AddCue("Impact flecks");
             BuildVariant();
+            if (IsChildhoodII) InitializeSecondFloorCombat();
             presentation.Enter(State.Idle, 0f, Speed);
         }
 
@@ -185,6 +187,7 @@ namespace FamilyPortrait.Enemies
             cue?.Hide();
             hurtCue?.Hide();
             CleanupVariant();
+            if (IsChildhoodII) EndSecondFloorCombat();
         }
 
         public void Activate(Transform target)
@@ -200,6 +203,7 @@ namespace FamilyPortrait.Enemies
             body.Track(player);
             lastPlayerPosition = player.position;
             activated = true;
+            if (IsChildhoodII) BeginSecondFloorObservation();
             spawnOffset = Mathf.Abs(Mathf.Sin(transform.position.x * .713f + transform.position.z * 1.571f));
             orbitDirection = spawnOffset < .5f ? -1f : 1f;
             attackDelay = (Ranged ? .68f : .31f) + .42f * spawnOffset + openingAttackDelay;
@@ -252,6 +256,11 @@ namespace FamilyPortrait.Enemies
             float distance = offset.magnitude;
             Vector3 toward = distance > .005f ? offset / distance : transform.forward;
             trackedDirection = toward;
+            if (IsChildhoodII)
+            {
+                UpdateSecondFloorCombat(dt, toward, distance);
+                return;
+            }
             Vector3 velocity = Vector3.zero;
             bool lunging = false;
             switch (CurrentState)
@@ -610,6 +619,7 @@ namespace FamilyPortrait.Enemies
             if (!activated)
                 return;
             ObserveVariantHit(hit);
+            if (IsChildhoodII) ObserveSecondFloorHit(hit);
             presentation.Impact();
             hurtCue.PlayHurt(body.Center, transform.forward);
             if (Time.time >= hitSoundAt)
@@ -642,6 +652,7 @@ namespace FamilyPortrait.Enemies
                 return;
             deathSignalled = true;
             activated = true;
+            if (IsChildhoodII) EndSecondFloorCombat();
             InterruptCounter();
             CleanupVariant();
             ChangeState(State.Death, VariantDeathTime);
@@ -662,6 +673,7 @@ namespace FamilyPortrait.Enemies
             if (next != State.Telegraph && Faster)
                 variantCue?.Hide();
             CurrentState = next;
+            if (IsChildhoodII && next != State.Telegraph) HideSecondFloorTell();
             stateAge = 0f;
             timeLeft = duration;
             if (next == State.Telegraph)
@@ -671,7 +683,8 @@ namespace FamilyPortrait.Enemies
                     PlayCue(sound.tell, .69f);
                 else
                     Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
-                DrawWarning();
+                if (IsChildhoodII) DrawSecondFloorTell(0f);
+                else DrawWarning();
             }
             else if (!Ranged || next != State.Recovery)
                 cue.Hide();

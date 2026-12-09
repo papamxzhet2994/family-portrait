@@ -47,6 +47,7 @@ namespace FamilyPortrait.Floors
         [SerializeField] private GameObject bedroom;
         [SerializeField] private Transform bedroomExit;
         [SerializeField] private Stage02Enemy[] enemyPrefabs;
+        private Stage02Enemy[] secondEnemyPrefabs;
 
         private Vector2 CellSpacing => roomFormatVersion == 0 ? new Vector2(18f, 14f) : new Vector2(22f, 17.8f);
         private static readonly ProfilerMarker BeginSample = new("FP.Floor.Begin");
@@ -320,6 +321,19 @@ namespace FamilyPortrait.Floors
                 enemyPrefabs == null || enemyPrefabs.Length == 0 || hero == null)
                 return false;
 
+            if (IsSecondFloor)
+            {
+                var stageTwo=Resources.Load<ChildhoodIIEnemyRoster>(ChildhoodIIEnemyRoster.ResourcePath);
+                secondEnemyPrefabs=stageTwo?.Prefabs;
+                if (secondEnemyPrefabs == null || secondEnemyPrefabs.Length != 6)
+                    return false;
+                var identities=new HashSet<Stage02Enemy.Archetype>();
+                foreach(var template in secondEnemyPrefabs)
+                    if(template==null || template.EnemyType<Stage02Enemy.Archetype.Puppet ||
+                        template.EnemyType>Stage02Enemy.Archetype.BrokenDoll || !identities.Add(template.EnemyType))
+                        return false;
+            }
+
             if (!PrepareChallengeFloor(owner.Challenge))
                 return false;
             difficulty = owner.DifficultyRules;
@@ -386,9 +400,7 @@ namespace FamilyPortrait.Floors
             }
 #endif
             roomFormats = RoomFormatPlan.Select(Layout, roomFormatVersion);
-            encounterPlans = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs, configuration.Encounters,
-                FloorModifier.None, 0, roomFormatVersion == 0 ? null : (Func<FloorRoom, Vector2>)RoomDimensions,
-                difficulty);
+            encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
             OriginalSeed = handoff?.seed ?? (IsSecondFloor ? pendingCheckpoint?.campaignSeed ?? seed : seed);
             run.Player.SetRunSeed(OriginalSeed);
             motor = hero;
@@ -897,15 +909,16 @@ namespace FamilyPortrait.Floors
             var bell = environment.GetComponentInChildren<ChallengeBell>(true);
             var prize = catalog != null && catalog.Ready
                 ? ChallengePickup(room, catalog.PickChallenge(Layout.Seed, run.Player), 0xE94A3661u) : null;
-            var first = FindEnemy(Stage02Enemy.Archetype.Whisper) ?? ChallengeRosterFallback(0);
-            var toy = FindEnemy(Stage02Enemy.Archetype.Toy) ?? ChallengeRosterFallback(1);
-            var watcher = FindEnemy(Stage02Enemy.Archetype.Watcher) ?? ChallengeRosterFallback(2);
+            var first = FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.Puppet : Stage02Enemy.Archetype.Whisper) ?? ChallengeRosterFallback(0);
+            var toy = FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.BrokenDoll : Stage02Enemy.Archetype.Toy) ?? ChallengeRosterFallback(1);
+            var watcher = FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.Hollow : Stage02Enemy.Archetype.Watcher) ?? ChallengeRosterFallback(2);
             if (bell == null || prize == null || first == null || toy == null || watcher == null ||
                 room.Template.EnemySpawns.Length < 3)
                 return; // Stay a safe room if a custom catalog is incomplete.
 
             var points = room.Template.EnemySpawns;
-            var pressure = difficulty.ExtraChallengeEnemy ? FindEnemy(Stage02Enemy.Archetype.Crawler) : null;
+            var pressure = difficulty.ExtraChallengeEnemy
+                ? FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.Grudge : Stage02Enemy.Archetype.Crawler) : null;
             Stage02Enemy opener = MakeDormant(first, root, points[0], .25f);
             var firstWave = pressure != null
                 ? new[] { opener, MakeDormant(pressure, root, points[2], 1.3f) } : new[] { opener };
@@ -918,6 +931,16 @@ namespace FamilyPortrait.Floors
             result.Bonus = Instantiate(prize, root);
             result.Bonus.transform.localPosition = room.Template.RewardPoint;
             result.Bonus.gameObject.SetActive(false);
+        }
+
+        private Stage02Enemy FindEncounterEnemy(Stage02Enemy.Archetype kind)
+        {
+            if (IsSecondFloor && secondEnemyPrefabs != null)
+            {
+                Stage02Enemy prefab=EnemyEncounter.Find(secondEnemyPrefabs,kind);
+                if(prefab!=null)return prefab;
+            }
+            return FindEnemy(kind);
         }
 
         private Stage02Enemy FindEnemy(Stage02Enemy.Archetype kind)
@@ -963,13 +986,19 @@ namespace FamilyPortrait.Floors
             var result = new Stage02Enemy[positions.Count];
             for (int i = 0; i < result.Length; i++)
             {
-                var enemy = Instantiate(EnemyEncounter.Find(enemyPrefabs, plan.Roster[i]), entry.Root.transform);
+                var enemy = Instantiate(FindEncounterEnemy(plan.Roster[i]), entry.Root.transform);
                 enemy.SetVariant(plan.Variants[i]);
                 ScaleChallengeEnemy(enemy);
                 enemy.transform.localPosition = positions[i];
                 enemy.SetProjectilePool(shots);
                 enemy.SetOpeningAttackDelay(i == 0 ? .08f : .52f + .30f * i);
                 result[i] = enemy;
+            }
+            if (result.Length == 2 && result[0].EnemyType == Stage02Enemy.Archetype.Twins &&
+                result[1].EnemyType == Stage02Enemy.Archetype.Twins)
+            {
+                result[0].LinkTwin(result[1], false);
+                result[1].LinkTwin(result[0], true);
             }
             return result;
         }

@@ -41,6 +41,12 @@ namespace FamilyPortrait.Enemies
             Archetype.Crawler => "crawler",
             Archetype.Mockery => "mockery",
             Archetype.Tantrum => "tantrum",
+            Archetype.Puppet => "puppet",
+            Archetype.Hollow => "hollow",
+            Archetype.Twins => "twins",
+            Archetype.Grudge => "grudge",
+            Archetype.Reflection => "reflection",
+            Archetype.BrokenDoll => "broken_doll",
             _ => string.Empty
         };
 
@@ -163,7 +169,8 @@ namespace FamilyPortrait.Enemies
                 counterQueuedUntil = 0f;
                 cue.Hide();
                 presentation.Enter(State.Telegraph, counterFiresAt - counterStartedAt, Speed);
-                Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
+                if (IsChildhoodII && sound.tell != null) PlayCue(sound.tell, .59f);
+                else Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
             }
 
             Face(counterAim, dt, true);
@@ -178,7 +185,8 @@ namespace FamilyPortrait.Enemies
                     projectiles.SpawnEnemy(transform.position + Vector3.up * .09f, counterAim, gameObject,
                         1f, 4.65f, length, 1.15f, HostileShot.Shockwave, .14f);
                 counterFiresAt = 0f;
-                Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
+                if (IsChildhoodII && sound.strike != null) PlayStrike();
+                else Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
                 variantCue.Hide();
                 ChangeState(State.Recovery, .33f);
                 attackDelay = Mathf.Max(attackDelay, .45f);

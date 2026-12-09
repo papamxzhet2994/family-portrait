@@ -104,6 +104,70 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void SecondFloorCombatUsesItsOwnDeterministicTeamsAndRespectsTightRooms()
+        {
+            var floor = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            const BindingFlags Hidden = BindingFlags.Static | BindingFlags.NonPublic;
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var planner = Type.GetType("FamilyPortrait.Floors.EnemyEncounter, Assembly-CSharp", true);
+            var method = planner.GetMethod("PlanSecondFloor", Hidden);
+            var seen = new HashSet<string>();
+            var styles = new HashSet<string>();
+            var seenVariations = new HashSet<string>();
+            string[] roster = { "Puppet", "Hollow", "Twins", "Grudge", "Reflection", "BrokenDoll" };
+            foreach (var factor in new[]{ FloorModifier.None, FloorModifier.BrokenReality, FloorModifier.QuietDay })
+            for (int seed = -64; seed < 64; seed++)
+            {
+                var layout = FloorGenerator.Generate(floor, seed, t =>
+                    t.Identifier is "ch2-static-archive" or "ch2-nursery-stage", factor, true);
+                object[] args = {layout, floor.Encounters, factor, 0, null, null};
+                var plans = (Array)method.Invoke(null, args);
+                var repeated = (Array)method.Invoke(null, args);
+                int oldEnemies = 0;
+                foreach (var room in layout.Rooms.Where(room => room.Kind == RoomKind.Combat))
+                {
+                    var plan = plans.GetValue(room.Id);
+                    var planType = plan.GetType();
+                    string[] GetArray(string key, object item) => ((Array)planType.GetField(key, Fields)
+                        .GetValue(item)).Cast<object>().Select(x => x.ToString()).ToArray();
+                    var group = GetArray("Roster", plan);
+                    var variants = GetArray("Variants", plan);
+                    var style = planType.GetField("Style", Fields).GetValue(plan).ToString();
+                    Assert.That(group, Is.EqualTo(GetArray("Roster", repeated.GetValue(room.Id))));
+                    Assert.That(variants, Is.EqualTo(GetArray("Variants", repeated.GetValue(room.Id))));
+                    Assert.That(style, Is.EqualTo(planType.GetField("Style", Fields)
+                        .GetValue(repeated.GetValue(room.Id)).ToString()));
+                    Assert.That(group.Any(roster.Contains), Is.True, room.Template.Identifier);
+                    oldEnemies += group.Count(kind => !roster.Contains(kind));
+                    seen.UnionWith(group.Where(roster.Contains));
+                    styles.Add(style);
+                    seenVariations.UnionWith(variants);
+                    if (group.Contains("Twins"))
+                    {
+                        Assert.That(group, Is.EqualTo(new[]{ "Twins", "Twins" }));
+                        Assert.That(style, Is.EqualTo("Group"));
+                    }
+                    if (room.Template.Identifier is "ch2-linen-canyon" or "ch2-stretched-hall")
+                    {
+                        Assert.That(group, Has.None.EqualTo("Twins"));
+                        Assert.That(group, Has.None.EqualTo("Grudge"));
+                    }
+                    if (factor == FloorModifier.QuietDay || room.Depth <= 1)
+                    {
+                        Assert.That(group.Length, Is.EqualTo(1));
+                        Assert.That(variants, Is.EqualTo(new[] { "None" }));
+                    }
+                }
+                Assert.That(oldEnemies, Is.LessThanOrEqualTo(1));
+            }
+            Assert.That(seen, Is.EquivalentTo(roster));
+            CollectionAssert.IsSubsetOf(new[] { "Group", "Waves", "Ambush", "Elite" }, styles);
+            CollectionAssert.IsSubsetOf(new[] { "Armored", "Aggressive", "Elite" }, seenVariations);
+            foreach (var name in roster)
+                Assert.That(Resources.Load<Sprite>("ChildhoodII/Bestiary/" + name), Is.Not.Null, name);
+        }
+
+        [Test]
         public void EveryAuthoredRoomHasClearRoutesBetweenItsSupportedDoors()
         {
             var floor = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");

@@ -73,6 +73,29 @@ namespace FamilyPortrait.Enemies
             ink.Upload();
         }
 
+        internal void ThreatLane(Vector3 origin, Vector3 direction, float length, float halfWidth,
+            Color color, float progress, bool dotted)
+        {
+            transform.SetPositionAndRotation(origin + Vector3.up * .079f,
+                Quaternion.LookRotation(direction, Vector3.up));
+            ink.Begin();
+            float strength = Mathf.Lerp(.63f, .94f, AccessibilitySettings.FlashIntensity) *
+                Mathf.Lerp(.64f, 1f, Mathf.Clamp01(progress));
+            int dashCount = dotted ? 12 : 7;
+            for (int i = 0; i < dashCount; i++)
+            {
+                float start = i * length / dashCount;
+                float end = Mathf.Min(length, start + length * (dotted ? .064f : .141f));
+                for (int side = -1; side <= 1; side += 2)
+                    ink.Line(new Vector3(side * halfWidth, 0f, start), new Vector3(side * halfWidth, 0f, end),
+                        .045f, Ink(color, strength), Brush.Ink);
+            }
+            float head = Mathf.Min(.34f, length * .35f);
+            ink.Line(new Vector3(-halfWidth, 0f, length - head), new Vector3(0f, 0f, length), .062f, Ink(color, strength));
+            ink.Line(new Vector3(halfWidth, 0f, length - head), new Vector3(0f, 0f, length), .062f, Ink(color, strength));
+            ink.Upload();
+        }
+
         private static Vector3 Point(float angle) => new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
     }
 }

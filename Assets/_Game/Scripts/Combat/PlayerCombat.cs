@@ -104,6 +104,7 @@ namespace FamilyPortrait.Combat
         internal bool RoomAmplifierOn { get; set; }
         internal int WallBounceBudget => loadout.WallBounces + (RoomAmplifierOn ? 1 : 0);
         public Vector3 LastShotOrigin { get; private set; }
+        internal Vector3 LastPrimaryHearingDirection { get; private set; }
         public bool CanControl => allowControl && Health != null && !Health.IsDead;
         internal bool IsScreamHeld => CanControl && !ScreamDisabled && ScreamInputHeld;
         internal bool IsAutoAttackArmed => AccessibilitySettings.ToggleAttack && IsScreamHeld;
@@ -409,6 +410,7 @@ namespace FamilyPortrait.Combat
             }
 
             ReleaseWhiteNoise(direct, noiseValues);
+            LastPrimaryHearingDirection = direct;
             Fired?.Invoke(Overloaded || MegaphoneBoostActive);
         }
 

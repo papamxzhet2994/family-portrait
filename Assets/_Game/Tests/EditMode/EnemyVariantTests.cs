@@ -17,7 +17,7 @@ namespace FamilyPortrait.Tests
         private static readonly Type Encounter = Type.GetType("FamilyPortrait.Floors.EnemyEncounter, Assembly-CSharp");
 
         [Test]
-        public void ReplayKeepsBaseEncountersAndCapsVariantsToOnePerFloor()
+        public void ReplayKeepsBaseEncountersAndCapsEliteRooms()
         {
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
             Assert.That(config, Is.Not.Null);
@@ -34,35 +34,46 @@ namespace FamilyPortrait.Tests
             for (int i = 0; i < roster.Length; i++)
                 roster.SetValue(prefabs[i], i);
 
-            MethodInfo select = Encounter.GetMethod("Select", Hidden);
-            MethodInfo variant = VariantRules.GetMethod("ForSpawn", Hidden);
+            MethodInfo planFloor = Encounter.GetMethod("PlanFloor", Hidden);
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
             var observed = new HashSet<string>();
             int encounters = 0, rare = 0;
             for (int seed = -128; seed < 128; seed++)
             {
                 FloorLayout layout = FloorGenerator.Generate(config, seed);
-                int floorVariants = 0;
+                object[] args = {layout, roster, config.Encounters};
+                var plans = (Array)planFloor.Invoke(null, args);
+                var repeated = (Array)planFloor.Invoke(null, args);
+                int elites = 0;
                 foreach (var room in layout.Rooms)
                 {
                     if (room.Kind != RoomKind.Combat)
                         continue;
                     encounters++;
-                    var selected = (Array)select.Invoke(null, new object[] {room, roster});
-                    for (int slot = 0; slot < selected.Length; slot++)
+                    var first = plans.GetValue(room.Id);
+                    var second = repeated.GetValue(room.Id);
+                    var type = first.GetType();
+                    var variants = (Array)type.GetField("Variants", Fields).GetValue(first);
+                    CollectionAssert.AreEqual((Array)type.GetField("Roster", Fields).GetValue(first),
+                        (Array)type.GetField("Roster", Fields).GetValue(second));
+                    CollectionAssert.AreEqual(variants, (Array)type.GetField("Variants", Fields).GetValue(second));
+                    int roomVariants = 0;
+                    foreach (object variant in variants)
                     {
-                        object[] args = {layout, room, selected, slot};
-                        string value = variant.Invoke(null, args).ToString();
-                        Assert.That(variant.Invoke(null, args).ToString(), Is.EqualTo(value));
+                        string value = variant.ToString();
                         if (room.Depth == 1 || layout.UsedFallback)
                             Assert.That(value, Is.EqualTo("None"));
                         if (value == "None")
                             continue;
                         observed.Add(value);
-                        floorVariants++;
+                        roomVariants++;
+                        rare++;
+                        if (value == "Elite")
+                            elites++;
                     }
+                    Assert.That(roomVariants, Is.LessThanOrEqualTo(1));
                 }
-                Assert.That(floorVariants, Is.LessThanOrEqualTo(1));
-                rare += floorVariants;
+                Assert.That(elites, Is.LessThanOrEqualTo(1));
             }
             Assert.That(rare, Is.GreaterThan(0), "Budgeting should allow some variants with the shipped room templates.");
             Assert.That(rare, Is.LessThan(encounters / 3), "Variants should not replace the ordinary roster.");

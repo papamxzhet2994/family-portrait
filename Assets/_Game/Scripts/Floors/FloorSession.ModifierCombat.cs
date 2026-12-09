@@ -10,6 +10,14 @@ namespace FamilyPortrait.Floors
         private int cachedPressure = -1;
         private EnemyEncounter.Plan[] modifierEncounterPlans;
 
+        private EnemyEncounter.Plan[] MakeEncounterPlans(FloorModifier modifiers,int pressure)
+        {
+            var size=roomFormatVersion==0 ? null : (System.Func<FloorRoom, Vector2>)RoomDimensions;
+            return IsSecondFloor
+                ? EnemyEncounter.PlanSecondFloor(Layout,configuration.Encounters,modifiers,pressure,size,difficulty)
+                : EnemyEncounter.PlanFloorForGeometry(Layout,enemyPrefabs,configuration.Encounters,modifiers,pressure,size,difficulty);
+        }
+
         // Only new encounters use new rules. Cleared rooms, recalled checkpoints and staged waves
         // never respawn a roster when a modifier is acquired or removed.
         private EnemyEncounter.Plan PlanModifiedEncounter(FloorRoom room)
@@ -28,9 +36,7 @@ namespace FamilyPortrait.Floors
             {
                 cachedEncounterModifiers = flags;
                 cachedPressure = pressure;
-                modifierEncounterPlans = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs,
-                    configuration.Encounters, flags, pressure, roomFormatVersion == 0 ? null :
-                        (System.Func<FloorRoom, Vector2>)RoomDimensions, difficulty);
+                modifierEncounterPlans = MakeEncounterPlans(flags, pressure);
             }
             return modifierEncounterPlans[room.Id];
         }

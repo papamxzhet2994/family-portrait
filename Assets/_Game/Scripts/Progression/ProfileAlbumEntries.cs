@@ -119,6 +119,14 @@ namespace FamilyPortrait.Progression
             new("big_mouth", "Большой Рот", "Сторожит выход из Опустевшей гостиной. После связки выжидает."),
             new("no_signal", "Нет сигнала", "Треск и помехи отмечают разряды. Перед ударом кабелей видны две линии."),
             new("mr_cuddles", "Мистер Обнимашка", "Раскрывает руки перед рывком. По кругу на полу видно место приземления."),
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            new("puppet", "Марионетка", "За деревянным щелчком следует длинный замах. Иногда отмечает сразу две полосы.", imageResource: "ChildhoodII/Bestiary/Puppet"),
+            new("hollow", "Пустая оболочка", "Замирает перед выстрелом. Три линии выдают веер; от него укрывает мебель.", imageResource: "ChildhoodII/Bestiary/Hollow"),
+            new("twins", "Близнецы", "Один бросается вперёд, второй стреляет издали. Когда нить рвётся, оставшийся меняет атаки.", imageResource: "ChildhoodII/Bestiary/Twins"),
+            new("grudge", "Злопамятный", "Запоминает попадания. Длинная широкая полоса предупреждает об усиленном выпаде.", imageResource: "ChildhoodII/Bestiary/Grudge"),
+            new("reflection", "Отражение", "Повторяет шаги и иногда запоминает направление последнего крика, но выстрел всё равно предупреждает.", imageResource: "ChildhoodII/Bestiary/Reflection"),
+            new("broken_doll", "Сломанная кукла", "После прыжка оставляет фарфоровые пятна. Пунктирная отметка становится опасной не сразу.", imageResource: "ChildhoodII/Bestiary/BrokenDoll"),
+#endif
             new("aggressive", "Агрессивный", "Рыжие шевроны выдают вариант с быстрыми выпадами.", discovery: "variant"),
             new("unstable", "Нестабильный", "После гибели выпускает волну. Круг предупреждает, куда она дойдёт.", discovery: "variant"),
             new("resonant", "Резонантный", "Может ответить звуковой волной на крик Адама.", discovery: "variant"),

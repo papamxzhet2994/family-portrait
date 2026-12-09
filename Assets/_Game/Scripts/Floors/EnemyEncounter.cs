@@ -8,7 +8,7 @@ namespace FamilyPortrait.Floors
 {
     internal enum EncounterStyle { Group, Waves, Ambush, Elite }
 
-    internal static class EnemyEncounter
+    internal static partial class EnemyEncounter
     {
         internal sealed class Plan
         {
@@ -276,7 +276,7 @@ namespace FamilyPortrait.Floors
             return best;
         }
 
-        internal static bool Ranged(Kind kind) => kind is Kind.Watcher or Kind.Mockery;
+        internal static bool Ranged(Kind kind) => kind is Kind.Watcher or Kind.Mockery or Kind.Hollow or Kind.Reflection;
 
         internal static Stage02Enemy Find(Stage02Enemy[] roster, Kind kind)
         {

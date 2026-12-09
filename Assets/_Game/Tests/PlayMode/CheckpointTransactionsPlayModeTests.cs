@@ -316,6 +316,12 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
             Assert.That(ReadSlot().layoutSignature, Is.EqualTo(landed.layoutSignature));
             Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(landed.player.health));
+            Enter(RoomKind.Combat);
+            Type enemyType = Type.GetType("FamilyPortrait.Enemies.Stage02Enemy, Assembly-CSharp", true);
+            Component[] actors = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren(enemyType, true);
+            string[] secondRoster = { "Puppet", "Hollow", "Twins", "Grudge", "Reflection", "BrokenDoll" };
+            Assert.That(actors.Any(actor => secondRoster.Contains(Prop<object>(actor, "EnemyType").ToString())),
+                Is.True, "A standard campaign room after Continue must actually spawn the second-floor roster.");
             Enter(RoomKind.Boss);
             var lastBoss = CurrentBoss();
             yield return WaitUntil(() => !Prop<bool>(lastBoss, "IntroActive") && Prop<bool>(player, "CanControl"));
