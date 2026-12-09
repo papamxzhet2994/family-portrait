@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FamilyPortrait.Controls;
 using FamilyPortrait.Floors;
 using FamilyPortrait.Progression;
@@ -38,6 +39,34 @@ namespace FamilyPortrait.Childhood
             secondConfiguration = Resources.Load<FloorConfiguration>(configurationPath);
             if (secondConfiguration != null && requestedCheckpoint.advanceToSecondFloor)
                 floorHandoff = requestedCheckpoint;
+            else if (configurationPath == ChildhoodCampaign.SecondConfiguration &&
+                !MatchesSecondFloorLayout(secondConfiguration, requestedCheckpoint))
+            {
+                // Older runs may have reached II before the art catalogue was expanded.
+                // Match the exact layout, not just the boss or seed, before choosing that catalogue.
+                var previous = Resources.Load<FloorConfiguration>(ChildhoodCampaign.BeforeArtSecondConfiguration);
+                if (MatchesSecondFloorLayout(previous, requestedCheckpoint))
+                    secondConfiguration = previous;
+            }
+        }
+
+        private static bool MatchesSecondFloorLayout(FloorConfiguration configuration, RunSnapshot saved)
+        {
+            if (configuration == null || saved.boss?.eligibleTemplateIds == null)
+                return false;
+            var allowed = new HashSet<string>(saved.boss.eligibleTemplateIds, StringComparer.Ordinal);
+            var modifiers = saved.modifierStateVersion == 0 ? FloorModifier.None : (FloorModifier)saved.initialModifierFlags;
+            try
+            {
+                var layout = FloorGenerator.Generate(configuration, saved.seed, room => allowed.Contains(room.Identifier),
+                    modifiers, saved.routeVersion != 0);
+                return string.Equals(saved.layoutSignature,
+                    FloorSession.ComputeCheckpointSignature(layout, ChildhoodCampaign.SecondFloorId), StringComparison.Ordinal);
+            }
+            catch (FloorGenerationException)
+            {
+                return false;
+            }
         }
 
         private bool TryAdvanceCampaign()

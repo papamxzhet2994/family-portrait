@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2
+ModelImporter:
+  serializedVersion: 22200
+  materials:
+    materialImportMode: 1
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+  meshes:
+    globalScale: 1
+    isReadable: 0
+  tangentSpace:
+    normalImportMode: 1
+  animationType: 0
+  importAnimation: 0

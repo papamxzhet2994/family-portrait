@@ -652,8 +652,9 @@ namespace FamilyPortrait.Floors
             fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);
             fill.type = LightType.Point;
             fill.range = 15f;
-            fill.intensity = IsSecondFloor ? 5.3f : dressing != null ? 8.25f * dressing.Fill : 6.4f;
-            fill.color = room.Kind == RoomKind.Secret ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
+            fill.intensity = IsSecondFloor ? 7.1f : dressing != null ? 8.25f * dressing.Fill : 6.4f;
+            fill.color = room.Kind == RoomKind.Secret && !IsSecondFloor
+                ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
 
             if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone"))

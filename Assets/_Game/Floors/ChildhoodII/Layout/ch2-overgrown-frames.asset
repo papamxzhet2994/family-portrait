@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78f3629204f941f4915ef3a0e5569001, type: 3}
+  m_Name: ch2-overgrown-frames
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.RoomTemplate
+  identifier: ch2-overgrown-frames
+  title: "\u0421\u0435\u043C\u044C\u044F \u0432 \u043F\u043E\u043B\u043D\u044B\u0439
+    \u0440\u043E\u0441\u0442"
+  environment: {fileID: 4600782753080578242, guid: 98ae0155a8338a043bdd035138ec72de, type: 3}
+  roomKinds: 2
+  supportedExits: 15
+  roomSize: {x: 16, y: 12}
+  footprint: {x: 1, y: 1}
+  difficulty: 2
+  weight: 12
+  entryPoints:
+  - {x: 0, y: 0.03, z: 4.65}
+  - {x: 6.65, y: 0.03, z: 0}
+  - {x: 0, y: 0.03, z: -4.65}
+  - {x: -6.65, y: 0.03, z: 0}
+  enemySpawns:
+  - {x: -2.8, y: 0.03, z: 1.75}
+  - {x: 2.85, y: 0.03, z: 2.52}
+  - {x: -3.16, y: 0.03, z: -2.62}
+  - {x: 2.43, y: 0.03, z: -2.41}
+  - {x: 3.56, y: 0.03, z: 0.74}
+  rewardPoint: {x: 0, y: 0, z: 0}
+  fillColor: {r: 0.67, g: 0.77, b: 0.99, a: 1}

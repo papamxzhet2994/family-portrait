@@ -53,6 +53,16 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 988abf6756bb9b648919838aa64e44fb, type: 2}
   - {fileID: 11400000, guid: ff187bd0cb8e19a4b941d5eebf24c6b7, type: 2}
   - {fileID: 11400000, guid: 41375435f5746604299217abd107ca43, type: 2}
+  - {fileID: 11400000, guid: a7df4993891420a4ba3feb78b2ac86bd, type: 2}
+  - {fileID: 11400000, guid: 9bdfcf97e917ce24bbf6021495dc3a91, type: 2}
+  - {fileID: 11400000, guid: a0a089141ae4a454ea3b7640122f2000, type: 2}
+  - {fileID: 11400000, guid: 9d4aa415300c6bf418a228cd1d56005b, type: 2}
+  - {fileID: 11400000, guid: 5ebe9dd83deef014db9f1bc1897b3a46, type: 2}
+  - {fileID: 11400000, guid: 6bd81ae338cc6f045a746d6c0169f20a, type: 2}
+  - {fileID: 11400000, guid: 62987dbae6cab3b45b6ca127e323ea80, type: 2}
+  - {fileID: 11400000, guid: ff5d8fe4854fa1f48bb39cd71baee2ae, type: 2}
+  - {fileID: 11400000, guid: e785a4ab4ca69104c908552b89ffa4a9, type: 2}
+  preferDistinctCombatTemplates: 1
   sonyaReplacementTemplates:
   - {fileID: 11400000, guid: eb8a22b0264f917bbd0fd811fd19f070, type: 2}
   - {fileID: 11400000, guid: fe95ee56cbc1207472cbbb5b3171b4c9, type: 2}

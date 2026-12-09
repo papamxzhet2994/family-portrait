@@ -1,0 +1,56 @@
+newmtl enamel
+Kd 0.43 0.57 0.57
+Ka 0.1 0.1 0.1
+Ks 0.03 0.03 0.03
+Ns 18
+d 1
+illum 2
+
+newmtl well
+Kd 0.25 0.39 0.39
+Ka 0.1 0.1 0.1
+Ks 0.03 0.03 0.03
+Ns 18
+d 1
+illum 2
+
+newmtl lip
+Kd 0.54 0.66 0.65
+Ka 0.1 0.1 0.1
+Ks 0.03 0.03 0.03
+Ns 18
+d 1
+illum 2
+
+newmtl chip
+Kd 0.115 0.137 0.111
+Ka 0.1 0.1 0.1
+Ks 0.03 0.03 0.03
+Ns 18
+d 1
+illum 2
+
+newmtl iron
+Kd 0.133 0.118 0.098
+Ka 0.1 0.1 0.1
+Ks 0.03 0.03 0.03
+Ns 18
+d 1
+illum 2
+
+newmtl brass
+Kd 0.3 0.22 0.11
+Ka 0.1 0.1 0.1
+Ks 0.03 0.03 0.03
+Ns 18
+d 1
+illum 2
+
+newmtl drain
+Kd 0.09 0.108 0.103
+Ka 0.1 0.1 0.1
+Ks 0.03 0.03 0.03
+Ns 18
+d 1
+illum 2
+

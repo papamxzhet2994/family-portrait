@@ -1,0 +1,132 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7380437480742833421
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7744121759042663453}
+  m_Layer: 0
+  m_Name: Hollow enamel bath
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7744121759042663453
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7380437480742833421}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 3500867723303666695}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &3971943802697425900
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 7744121759042663453}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.23
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1.05
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7635826562936255635, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cbb628375d1c094d35323fca041fb967, type: 2}
+    - target: {fileID: -7635826562936255635, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 1d6f6e71d0e5575baefe5a41ec94c4a4, type: 2}
+    - target: {fileID: -7635826562936255635, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 1d6f6e71d0e5575baefe5a41ec94c4a4, type: 2}
+    - target: {fileID: -7635826562936255635, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 4a973dc633cf1e4b6457fad2d73c8fa4, type: 2}
+    - target: {fileID: -7635826562936255635, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 1f2972701f00f4dd9869888edab1065e, type: 2}
+    - target: {fileID: -7635826562936255635, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: 'm_Materials.Array.data[5]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6613cbca079cee71d3fa6ff4a67bafcf, type: 2}
+    - target: {fileID: -7635826562936255635, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: 'm_Materials.Array.data[6]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 1f2972701f00f4dd9869888edab1065e, type: 2}
+    - target: {fileID: 919132149155446097, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+      propertyPath: m_Name
+      value: Hollow enamel sculpt
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+--- !u!4 &3500867723303666695 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3ff6ff3ebe34ddb9dff0b88cd41c8f2, type: 3}
+  m_PrefabInstance: {fileID: 3971943802697425900}
+  m_PrefabAsset: {fileID: 0}

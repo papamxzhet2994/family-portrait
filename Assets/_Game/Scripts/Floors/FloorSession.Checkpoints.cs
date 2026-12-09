@@ -448,13 +448,16 @@ namespace FamilyPortrait.Floors
         {
             if (checkpointSignature != null) return;
             bossTemplateForCheckpoint = Layout.Rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.Template.Identifier;
-            checkpointSignature = LayoutSignature.Compute(CheckpointFloorId, Layout.Rooms.Select(room => new LayoutRoomIdentity
+            checkpointSignature = ComputeCheckpointSignature(Layout, CheckpointFloorId);
+        }
+
+        internal static string ComputeCheckpointSignature(FloorLayout layout, string floorId) =>
+            LayoutSignature.Compute(floorId, layout.Rooms.Select(room => new LayoutRoomIdentity
             {
                 roomId = CheckpointId(room), templateId = room.Template.Identifier,
                 cellX = room.Cell.x, cellY = room.Cell.y, contentSeed = room.ContentSeed,
                 roomKind = (int)room.Kind, exits = (int)room.Exits
             }));
-        }
 
         private static string CheckpointId(FloorRoom room) => room.Id.ToString(CultureInfo.InvariantCulture);
         private static string EntryId(int index) => index < 0 ? "bedroom-start" : "entry-" + index;

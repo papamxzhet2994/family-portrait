@@ -214,13 +214,21 @@ namespace FamilyPortrait.Floors
             }
 
             var rooms = new FloorRoom[nodes.Count];
+            var usedCombat = config.PreferDistinctCombatTemplates ? new HashSet<RoomTemplate>() : null;
+            Predicate<RoomTemplate> unused = usedCombat != null ? template => !usedCombat.Contains(template) : null;
             for (int i = 0; i < nodes.Count; i++)
             {
                 Node node = nodes[i];
                 int rank = Mathf.Min(3, node.Depth * 4 / (boss.Depth + 1));
-                var template = PickTemplate(config, node, rank, ref sequence, node.Kind == RoomKind.Boss ? allowedBoss : null);
+                var filter = node.Kind == RoomKind.Boss ? allowedBoss : node.Kind == RoomKind.Combat ? unused : null;
+                var template = PickTemplate(config, node, rank, ref sequence, filter);
+                // A custom catalog may only have one fit for a particular door mask.
+                if (template == null && node.Kind == RoomKind.Combat && unused != null)
+                    template = PickTemplate(config, node, rank, ref sequence);
                 if (template == null)
                     return false;
+                if (node.Kind == RoomKind.Combat)
+                    usedCombat?.Add(template);
                 rooms[i] = new FloorRoom(i, node.Cell, node.Kind, node.Exits, node.Depth, template,
                     unchecked((int)sequence.NextBits()));
             }

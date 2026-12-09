@@ -5,6 +5,7 @@ namespace FamilyPortrait.Floors
         public const string DemoSymbol = "FAMILY_PORTRAIT_CHILDHOOD_DEMO";
         public const string FirstFloorId = "childhood-i", SecondFloorId = "childhood-ii";
         public const string SecondConfiguration = "ChildhoodII/ChildhoodIIFloor";
+        internal const string BeforeArtSecondConfiguration = "ChildhoodII/ChildhoodIIFloorBeforeArt";
         public const string LegacySecondConfiguration = "ChildhoodII/ChildhoodIIFloorLegacy";
         public const string SecondNoSignal = "ch2-static-archive", SecondCuddles = "ch2-nursery-stage";
 

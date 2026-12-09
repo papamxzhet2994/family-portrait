@@ -21,6 +21,7 @@ namespace FamilyPortrait.Floors
         [SerializeField, Range(0, 65)] private int rareRewardChance;
         [SerializeField] private EncounterTuning encounters = new();
         [SerializeField] private RoomTemplate[] templates = System.Array.Empty<RoomTemplate>();
+        [SerializeField] private bool preferDistinctCombatTemplates;
         [Tooltip("Combat templates that can become a memory of Sonya on this floor.")]
         [SerializeField] private RoomTemplate[] sonyaReplacementTemplates = System.Array.Empty<RoomTemplate>();
 
@@ -40,6 +41,7 @@ namespace FamilyPortrait.Floors
         public EncounterTuning Encounters => encounters ??= new EncounterTuning();
         public IReadOnlyList<RoomTemplate> Templates => templates;
         internal System.ReadOnlySpan<RoomTemplate> TemplateSpan => templates;
+        internal bool PreferDistinctCombatTemplates => preferDistinctCombatTemplates;
         internal bool AllowPaidDoors { get; private set; } = true;
 
         internal bool CanReplaceWithSonya(RoomTemplate template)

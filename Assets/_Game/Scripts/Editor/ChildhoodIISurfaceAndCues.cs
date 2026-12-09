@@ -1,0 +1,225 @@
+using System;
+using System.Linq;
+using FamilyPortrait.Environment;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Audio;
+using Object=UnityEngine.Object;
+
+namespace FamilyPortrait.Editor
+{
+    // Material overrides and room cues remain serialized on each ordinary prefab.
+    internal static class ChildhoodIISurfaceAndCues
+    {
+        const string Root="Assets/_Game/Floors/ChildhoodII/";
+        static readonly string[] Rooms={
+            "ch2-missing-water","ch2-double-bedroom","ch2-overgrown-frames","ch2-stretched-hall",
+            "ch2-turning-table","ch2-drawing-wall","ch2-crooked-clockwall","ch2-unwound-toyroom",
+            "ch2-supply-counter","ch2-unclaimed-gifts","ch2-landing","ch2-television-tide",
+            "ch2-static-archive","ch2-nursery-stage","ch2-negative-darkroom","ch2-mirror-seam",
+            "ch2-faded-projection","ch2-disconnected-room","ch2-folded-luggage"
+        };
+        public static void Build()
+        {
+            FinishBathModel();
+            foreach(var id in Rooms) Finish(id);
+            AssetDatabase.SaveAssets();
+        }
+        static void FinishBathModel()
+        {
+            const string modelPath = Root+"InteriorKit/EnamelBath.obj";
+            var asset=AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            if (asset == null) throw new InvalidOperationException("Missing the authored bath mesh");
+            const string prefabPath = Root+"InteriorKitRooms/Hollow enamel bath.prefab";
+            var prefab=PrefabUtility.LoadPrefabContents(prefabPath);
+            try
+            {
+                var old=prefab.transform.Find("Authored mesh arrangement");
+                if(old!=null)Object.DestroyImmediate(old.gameObject);
+                var existing=prefab.transform.Find("Hollow enamel sculpt");
+                if(existing!=null)Object.DestroyImmediate(existing.gameObject);
+                var model=(GameObject)PrefabUtility.InstantiatePrefab(asset,prefab.transform);
+                model.name="Hollow enamel sculpt";model.transform.localScale=new(1.23f,1f,1.05f);
+                string[] defaultSlots = { "iron", "enamel", "lip", "well", "brass", "drain", "chip" };
+                foreach(var renderer in model.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var existingSlots=renderer.sharedMaterials;
+                    for(int i=0;i<existingSlots.Length && i<defaultSlots.Length;i++)
+                    {
+                        string recognized=existingSlots[i]?.name.ToLowerInvariant();
+                        string slot=defaultSlots.FirstOrDefault(x=>recognized?.Contains(x)==true) ?? defaultSlots[i];
+                        string material=slot switch {
+                            "enamel" or "lip" => "Faded enamel", "well" => "Cracked porcelain",
+                            "chip" or "brass" => "Rust under paint", "drain" => "Window silver", _ => "Cold cast iron"};
+                        existingSlots[i]=AssetDatabase.LoadAssetAtPath<Material>(Root+"Materials/"+material+".mat");
+                    }
+                    renderer.sharedMaterials=existingSlots;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+                }
+                PrefabUtility.SaveAsPrefabAsset(prefab,prefabPath);
+            }
+            finally{PrefabUtility.UnloadPrefabContents(prefab);}
+        }
+
+        static void Finish(string id)
+        {
+            string path=Root+"Rooms/"+id+".prefab";
+            var room=PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var old=room.transform.Find("Atmosphere authoring");
+                if(old!=null)Object.DestroyImmediate(old.gameObject);
+                var group=new GameObject("Atmosphere authoring").transform;
+                group.SetParent(room.transform,false);
+                void Add(string name,Vector3 position,float yaw,float scale)
+                {
+                  var source=AssetDatabase.LoadAssetAtPath<GameObject>(Root+"InteriorKitRooms/"+name+".prefab");
+                  var prop=(GameObject)PrefabUtility.InstantiatePrefab(source,group);
+                  prop.transform.localPosition=position;prop.transform.localRotation=Quaternion.Euler(0,yaw,0);
+                  prop.transform.localScale=Vector3.one*scale;
+                }
+                if(id=="ch2-missing-water")
+                {
+                    var collision=room.GetComponentsInChildren<BoxCollider>(true)
+                        .First(x=>x.name=="Hollow enamel bath");
+                    collision.center=new(0f,.35f,0f);
+                    collision.size=new(1.96f,.66f,.80f);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(collision);
+                }
+                if(id=="ch2-landing")
+                {
+                    Add("Accordion radiator",new(-4.65f,0f,4.35f),4,1.22f);
+                    Add("Hall sequence meter",new(2.62f,.62f,4.52f),-4,1.3f);
+                    Add("Splintered triple frame",new(-3.23f,1.11f,4.54f),7,1.3f);
+                    Add("Door frame that stretches",new(4.32f,0f,4.72f),-3,.93f);
+                    Add("Heavy rug with turned edge",new(-2.87f,.027f,-1.92f),23,1.41f);
+                }
+                if(id=="ch2-unclaimed-gifts")
+                {
+                    Add("Small toy chest lid",new(4.5f,0,3.98f),-19,1.39f);
+                    Add("Swollen photograph frame",new(4.02f,.39f,5.08f),11,1.05f);
+                    Add("Railway ramp segments",new(-5.3f,0,.4f),63,1.27f);
+                    Add("Pinboard of erasures",new(-4f,.6f,4.7f),8,1.08f);
+                }
+                if(id=="ch2-television-tide")
+                {
+                    Add("Long tuning receiver",new(-4.13f,0,4.48f),15,1.49f);
+                    Add("Rounded CRT with mute dial",new(4.4f,.68f,4.3f),-14,1.48f);
+                    Add("Collapsed sideboard",new(4.4f,0,4.47f),-11,1.21f);
+                }
+                if(id=="ch2-faded-projection")
+                {
+                    Add("Splintered triple frame",new(-4.3f,.6f,4.78f),8,1.3f);
+                    Add("Scuffed marble shelf",new(4.05f,0f,4.42f),-7,1.25f);
+                    var board=room.GetComponentsInChildren<Transform>(true).First(t=>t.name=="Blank projection patch");
+                    board.localPosition=new(3.90f,1.25f,5.04f);
+                }
+                if(id=="ch2-disconnected-room")
+                {
+                    Add("Accordion radiator",new(-4.29f,0f,4.55f),12,1.22f);
+                    Add("Pinboard of erasures",new(3.64f,.67f,4.78f),-8,1.12f);
+                    Add("Splintered triple frame",new(-2.01f,.70f,4.65f),-6,1.15f);
+                }
+                if(id=="ch2-folded-luggage")
+                {
+                    Add("Wonky armoire",new(-4.84f,0f,3.98f),-16,.93f);
+                    Add("Glass medicine shelf",new(4.61f,0f,4.21f),8,.9f);
+                    Add("Splintered triple frame",new(4.9f,.42f,2.1f),-37,.83f);
+                }
+                if(id=="ch2-overgrown-frames")
+                {
+                    var prints=room.GetComponentsInChildren<MeshRenderer>(true)
+                        .Where(r=>r.name=="Print missing its centre").ToArray();
+                    for(int i=0;i<prints.Length;i++)
+                    {
+                        var name=i%2==0?"Family Photograph A":"Family Photograph B";
+                        prints[i].sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>(
+                            "Assets/_Game/Art/Materials/"+name+".mat");
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(prints[i]);
+                    }
+                }
+                string BaseName(Material mat) => mat==null?"":mat.name;
+                Material Get(string name)=>AssetDatabase.LoadAssetAtPath<Material>(Root+"RoomSurfaces/"+name+".mat");
+                var basis=room.transform.Find("Cold apartment shell");
+                if(basis!=null)
+                {
+                    string wall=id=="ch2-missing-water"?"Discoloured bath tile":
+                        id is "ch2-stretched-hall" or "ch2-overgrown-frames" or "ch2-crooked-clockwall" or "ch2-negative-darkroom" ? "Wet hallway plaster" : null;
+                    string floor=id=="ch2-missing-water"?"Soap stained mosaic":
+                        id is "ch2-landing" or "ch2-television-tide" or "ch2-drawing-wall" ? "Cracked linoleum" : null;
+                    foreach(var r in basis.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var mats=r.sharedMaterials;
+                        bool changed=false;
+                        for(var i=0;i<mats.Length;i++)
+                        {
+                            var oldName=BaseName(mats[i]);
+                            string replacement=oldName=="Torn silver wallpaper"?wall:oldName=="Watermarked parquet"?floor:null;
+                            if(replacement!=null && Get(replacement)!=null)
+                            { mats[i]=Get(replacement);changed=true; }
+                        }
+                        if(changed)
+                        {
+                            r.sharedMaterials=mats;
+                            PrefabUtility.RecordPrefabInstancePropertyModifications(r);
+                        }
+                    }
+                }
+                foreach(var r in room.GetComponentsInChildren<Renderer>(true))
+                {
+                    if(basis!=null && r.transform.IsChildOf(basis))continue;
+                    var mats=r.sharedMaterials;bool changed=false;
+                    for(var i=0;i<mats.Length;i++)
+                    {
+                        string replacement= BaseName(mats[i]) switch {
+                           "Faded enamel" => "Chipped enamel",
+                           "Swollen mahogany" => "Washed ash veneer",
+                           "Moth-eaten rug" => "Threadbare green fabric",
+                           "Dead photograph paper" when r.name is "Folded drawing" or "Ruffled book" => "School paper and chalk",
+                           _ => null
+                        };
+                        if(replacement!=null && Get(replacement)!=null){mats[i]=Get(replacement);changed=true;}
+                    }
+                    if(changed)
+                    {
+                        r.sharedMaterials=mats;
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(r);
+                    }
+                }
+                switch(id)
+                {
+                    case "ch2-missing-water": Local("Tiled room drop","Bent iron segment",new(-4.5f,.56f,4.8f),7f,Vector3.forward*3f);break;
+                    case "ch2-crooked-clockwall": Local("Dry clock tooth","Pendulum",new(-4.7f,1.36f,4.28f),3.7f,Vector3.forward*6f);break;
+                    case "ch2-television-tide": Local("CRT low crackle","Mute dial",new(4.4f,1.29f,4.19f),10.5f,Vector3.forward*8f);break;
+                    case "ch2-static-archive": Local("CRT low crackle","Hanging repair ticket",new(-3.57f,1.3f,4.3f),11.8f,Vector3.forward*2.7f);break;
+                    case "ch2-negative-darkroom": Local("Paper against rail","Wet contact sheets (west)",new(4.28f,1.28f,4.97f),12f,Vector3.forward*1.6f);break;
+                    case "ch2-nursery-stage": Local("Paper against rail","Puppet's blank face",new(-4.3f,.93f,4.45f),13f,Vector3.forward*3.4f);break;
+                }
+                PrefabUtility.SaveAsPrefabAsset(room,path);
+
+                void Local(string clip,string detail,Vector3 anchor,float period,Vector3 axis)
+                {
+                    var g=new GameObject("Local room cue "+clip);
+                    g.transform.SetParent(group,false);g.transform.localPosition=anchor;
+                    var source=g.AddComponent<AudioSource>();source.playOnAwake=false;
+                    source.clip=AssetDatabase.LoadAssetAtPath<AudioClip>(Root+"LocalSound/"+clip+".wav");
+                    if (source.clip == null) throw new InvalidOperationException("Missing local cue: " + clip);
+                    source.volume=.20f;source.spatialBlend=.71f;source.dopplerLevel=0;
+                    source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=15f;source.maxDistance=43f;
+                    var mixer=AssetDatabase.LoadAssetAtPath<AudioMixer>("Assets/_Game/Audio/Mixers/Apartment.mixer");
+                    source.outputAudioMixerGroup=mixer.FindMatchingGroups("SFX").First();
+                    var behavior=g.AddComponent<ChildhoodIIRoomMotion>();
+                    var so=new SerializedObject(behavior);
+                    var target=room.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==detail);
+                    if(target==null)throw new InvalidOperationException("No moving detail "+detail+" in "+id);
+                    so.FindProperty("movingDetail").objectReferenceValue=target;
+                    so.FindProperty("swingEuler").vector3Value=axis;
+                    so.FindProperty("cuePeriod").floatValue=period;
+                    so.FindProperty("localSource").objectReferenceValue=source;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
+            finally{PrefabUtility.UnloadPrefabContents(room);}
+        }
+    }
+}

@@ -84,6 +84,64 @@ namespace FamilyPortrait.Tests
                 RoomKind.Challenge, RoomKind.Curse, RoomKind.Sonya, RoomKind.Abandoned }, roomsSeen);
         }
 
+        [Test]
+        public void ExpandedCombatPoolActuallyVariesRoomsWithinAndAcrossRuns()
+        {
+            var floor = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            var bossPool = new[] { "ch2-static-archive", "ch2-nursery-stage" };
+            var combatTemplates = new HashSet<string>();
+            int distinctRuns = 0;
+            for (int seed = -48; seed < 48; seed++)
+            {
+                var layout = FloorGenerator.Generate(floor, seed, t => bossPool.Contains(t.Identifier), FloorModifier.None, true);
+                string[] combat = layout.Rooms.Where(room => room.Kind == RoomKind.Combat)
+                    .Select(room => room.Template.Identifier).ToArray();
+                combatTemplates.UnionWith(combat);
+                if (combat.Distinct().Count() == combat.Length) distinctRuns++;
+            }
+            Assert.That(combatTemplates.Count, Is.GreaterThanOrEqualTo(12));
+            Assert.That(distinctRuns, Is.GreaterThanOrEqualTo(86), "Room templates should rarely repeat in a single run.");
+        }
+
+        [Test]
+        public void EveryAuthoredRoomHasClearRoutesBetweenItsSupportedDoors()
+        {
+            var floor = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var controller = Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp", true);
+            var encounterSpace = controller.GetNestedType("EncounterSpace", BindingFlags.NonPublic);
+            var canWalk = encounterSpace.GetMethod("HasUsableDoorRoutes", Instance);
+            var roomType = typeof(FloorRoom).GetConstructors(Instance).Single();
+            var spaceType = encounterSpace.GetConstructors(Instance).Single();
+            var openingType = Type.GetType("FamilyPortrait.Environment.RoomOpening, Assembly-CSharp", true);
+            var setDoor = openingType.GetMethod("SetDoorEnabled", BindingFlags.Public | Instance);
+            foreach (var template in floor.Templates)
+            {
+                var stage = new GameObject("Clearance QA");
+                try
+                {
+                    RoomKind kind = (template.RoomKinds & RoomKind.Combat) != 0
+                        ? RoomKind.Combat : template.RoomKinds;
+                    var env = UnityEngine.Object.Instantiate(template.Environment, stage.transform);
+                    var room = roomType.Invoke(new object[] { 0, Vector2Int.zero, kind, template.SupportedExits,
+                        3, template, 754 });
+                    RoomExits found = 0;
+                    foreach (Component opening in env.GetComponentsInChildren(openingType, true))
+                    {
+                        if (!Enum.TryParse(opening.name, out RoomExits side)) continue;
+                        bool allowed = (template.SupportedExits & side) != 0;
+                        if (allowed) found |= side;
+                        setDoor.Invoke(opening, new object[] { allowed });
+                    }
+                    Assert.That(found, Is.EqualTo(template.SupportedExits), template.Identifier);
+                    var space = spaceType.Invoke(new object[] { stage.transform, room, template.RoomSize,
+                        null, true });
+                    Assert.That(canWalk.Invoke(space, null), Is.True, template.Identifier);
+                }
+                finally { UnityEngine.Object.DestroyImmediate(stage); }
+            }
+        }
+
         [TestCase("dinner-arena")]
         [TestCase("no-signal-arena")]
         [TestCase("mr-cuddles-arena")]
@@ -95,6 +153,38 @@ namespace FamilyPortrait.Tests
             Assert.That(legacy.Templates.Any(t => t.Identifier == "exchange"), Is.True);
             var oldLayout = FloorGenerator.Generate(legacy, 2736, t => t.Identifier == savedBoss, FloorModifier.None, true);
             Assert.That(oldLayout.Rooms.Single(room => room.Kind == RoomKind.Boss).Template.Identifier, Is.EqualTo(savedBoss));
+        }
+
+        [Test]
+        public void ExpandedCatalogRecognizesAnExistingSecondFloorByItsExactSignature()
+        {
+            var old = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloorBeforeArt");
+            var expanded = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            Assert.That(old.Templates.Count, Is.EqualTo(15));
+            Assert.That(expanded.Templates.Count, Is.GreaterThan(old.Templates.Count));
+            const BindingFlags RuntimeStatic = BindingFlags.Static | BindingFlags.NonPublic;
+            var compute = Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp", true)
+                .GetMethod("ComputeCheckpointSignature", RuntimeStatic);
+            var match = Type.GetType("FamilyPortrait.Childhood.Stage02Run, Assembly-CSharp", true)
+                .GetMethod("MatchesSecondFloorLayout", RuntimeStatic);
+            var snapshotType = Type.GetType("FamilyPortrait.Saving.RunSnapshot, FamilyPortrait.RunSaving", true);
+            var saved = Activator.CreateInstance(snapshotType);
+            var savedBoss = Activator.CreateInstance(snapshotType.GetField("boss").FieldType);
+            string[] pool = { "ch2-static-archive", "ch2-nursery-stage" };
+            savedBoss.GetType().GetField("eligibleTemplateIds").SetValue(savedBoss, pool);
+            snapshotType.GetField("boss").SetValue(saved, savedBoss);
+            snapshotType.GetField("routeVersion").SetValue(saved, 1);
+            int changed = 0;
+            for (int seed = 0; seed < 32; seed++)
+            {
+                snapshotType.GetField("seed").SetValue(saved, seed);
+                var layout = FloorGenerator.Generate(old, seed, t => pool.Contains(t.Identifier), FloorModifier.None, true);
+                snapshotType.GetField("layoutSignature").SetValue(saved, compute.Invoke(null,
+                    new object[] { layout, "childhood-ii" }));
+                Assert.That(match.Invoke(null, new[] { old, saved }), Is.True, $"old seed {seed}");
+                if (!(bool)match.Invoke(null, new[] { expanded, saved })) changed++;
+            }
+            Assert.That(changed, Is.GreaterThan(0));
         }
 
         private static string Identity(FloorLayout plan) => string.Join("|", plan.Rooms.Select(room =>

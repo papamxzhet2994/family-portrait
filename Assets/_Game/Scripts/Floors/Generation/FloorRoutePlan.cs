@@ -329,14 +329,14 @@ namespace FamilyPortrait.Floors
             private int AddRoom(Vector2Int cell, RoomKind kind, RoomExits exits, int depth, uint salt)
             {
                 int content = unchecked((int)Rank(salt, cell.x, cell.y));
-                var template = Pick(kind, exits, content);
+                var template = Pick(kind, exits, content, preferUnused: config.PreferDistinctCombatTemplates && kind == RoomKind.Combat);
                 int id = rooms.Count;
                 rooms.Add(new FloorRoom(id, cell, kind, exits, depth, template, content));
                 occupied.Add(cell, id);
                 return id;
             }
 
-            private RoomTemplate Pick(RoomKind kind, RoomExits exits, int content, RoomTemplate preferred = null)
+            private RoomTemplate Pick(RoomKind kind, RoomExits exits, int content, RoomTemplate preferred = null, bool preferUnused = false)
             {
                 if (preferred != null && preferred.Supports(kind, exits))
                     return preferred;
@@ -350,6 +350,17 @@ namespace FamilyPortrait.Floors
                         allowedBoss != null && !allowedBoss(template))
                         continue;
                     uint rank = Rank(0x4DC41097u, content, index);
+                    if (preferUnused)
+                    {
+                        bool alreadyUsed = false;
+                        foreach (var existing in rooms)
+                            if (existing.Kind == RoomKind.Combat && existing.Template == template)
+                            {
+                                alreadyUsed = true;
+                                break;
+                            }
+                        rank = (rank >> 1) | (alreadyUsed ? 0u : 1u << 31);
+                    }
                     if (chosen == null || rank > best)
                     {
                         best = rank;
