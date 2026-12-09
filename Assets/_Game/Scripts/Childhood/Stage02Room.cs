@@ -108,6 +108,8 @@ namespace FamilyPortrait.Childhood
                 {
                     environmentAmbushArmed = environmentAmbushConfigured;
                     nextWaveAt = Time.time + (environmentAmbushArmed ? EnvironmentAmbushWait : ambushDelay);
+                    if (environmentAmbushArmed)
+                        BeginEnvironmentAmbushWait(actor);
                 }
                 else
                     StartWave(0);
@@ -279,13 +281,13 @@ namespace FamilyPortrait.Childhood
                 HideEnvironmentAmbushWarning();
                 return;
             }
-            if (Time.time >= nextWaveAt)
+            if (environmentAmbushArmed)
             {
-                if (environmentAmbushArmed)
+                if (Time.time >= nextWaveAt || PassedEnvironmentAmbush())
                     NotifyEnvironmentInteraction();
-                else
-                    StartWave(ChallengeWave);
             }
+            else if (Time.time >= nextWaveAt)
+                StartWave(ChallengeWave);
             DrawEnvironmentAmbushWarning();
         }
 

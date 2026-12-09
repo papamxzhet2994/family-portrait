@@ -144,6 +144,41 @@ namespace FamilyPortrait.Tests
             yield return Until(() => GoDoorState() == "Open");
         }
 
+        [UnityTest]
+        public IEnumerator MovingPastTheMarkedDeviceStartsTheWarningWithoutWaitingAtClosedDoors()
+        {
+            Create("Ambush", true, 2);
+            player.transform.position = new Vector3(-5f, 0f, 0f);
+            var device = new GameObject("Test ambush device").transform;
+            device.SetParent(arena.transform, false);
+            device.localPosition = new Vector3(-3.2f, 0f, 3f);
+            Call(room, "SetEnvironmentAmbushAnchor", device);
+            int warnings = 0;
+            Subscribe("EnvironmentAmbushTelegraphed", () => warnings++);
+            yield return null;
+            Assert.That((bool)Call(room, "Enter", player.transform), Is.True);
+            yield return Until(() => arena.transform.Find("Ambush · chalk notice") != null);
+            Transform notice = arena.transform.Find("Ambush · chalk notice");
+            Assert.That(notice.position, Is.EqualTo(device.position + Vector3.up * 1.13f));
+            Assert.That(notice.GetComponent<MeshRenderer>().enabled, Is.True);
+            Assert.That(warnings, Is.Zero);
+
+            room.GetType().GetField("environmentAmbushEnteredAt", Members).SetValue(room, Time.time - 2f);
+            player.transform.position = new Vector3(-2f, 0f, 2.8f); // Advanced, but approaching the device.
+            yield return null;
+            yield return null;
+            Assert.That(Property<bool>("EnvironmentAmbushArmed"), Is.True);
+            Assert.That(warnings, Is.Zero);
+
+            player.transform.position = new Vector3(-1.75f, 0f, -2f); // Advanced past it on the other side.
+            yield return Until(() => warnings == 1);
+            Assert.That(Property<int>("Remaining"), Is.Zero, "A shorter wait still keeps the full warning.");
+            Assert.That(GoDoorState(), Is.EqualTo("Blocked"));
+            AdvanceCurrentWait();
+            yield return Until(() => Property<int>("Remaining") == 2);
+            Assert.That(notice.GetComponent<MeshRenderer>().enabled, Is.False);
+        }
+
         private void Create(string style, bool hasProp, int count)
         {
             arena = new GameObject("Test CHILDHOOD II arena");

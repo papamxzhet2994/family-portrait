@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Linq.Expressions;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -181,6 +182,42 @@ namespace FamilyPortrait.Tests
             yield return Until(() => !Read<bool>(tv, "IsBusy"), "pulse crosses the lane");
             Assert.That(Read<float>(health, "Current"), Is.EqualTo(5f));
             Assert.That(Read<float>(sideHealth, "Current"), Is.EqualTo(sideBefore));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoPeriodicMechanismsTakeTurnsWhileKeepingTheirOriginalTiming()
+        {
+            var player = Node("Adam clear of the mechanisms", Vector3.forward * 7f);
+            var health = player.AddComponent(GameType("Combat.Health"));
+            Component a = Mechanism("Wire", Vector3.left * 2f);
+            Component b = Mechanism("Floor", Vector3.right * 2f);
+            Array mechanisms = Array.CreateInstance(a.GetType(), 2);
+            mechanisms.SetValue(a, 0);
+            mechanisms.SetValue(b, 1);
+            var gate = GameType("Floors.FloorSession").GetMethod("IsAmbientSlotFree", Members);
+            var property = a.GetType().GetProperty("CanStartAmbient", Members);
+            var subject = Expression.Parameter(a.GetType(), "candidate");
+            var callback = Expression.Lambda(property.PropertyType,
+                Expression.Call(gate, Expression.Constant(mechanisms, mechanisms.GetType()), subject), subject).Compile();
+            property.SetValue(a, callback);
+            property.SetValue(b, callback);
+            Combat(a, health, true);
+            Combat(b, health, true);
+            var timer = a.GetType().GetField("timeLeft", Members);
+            timer.SetValue(a, 0f);
+            timer.SetValue(b, 0f);
+            yield return Until(() => Read<bool>(a, "IsBusy") || Read<bool>(b, "IsBusy"), "first quiet slot opened");
+            Component first = Read<bool>(a, "IsBusy") ? a : b;
+            Component second = first == a ? b : a;
+            Assert.That(Read<bool>(second, "IsBusy"), Is.False);
+            float limit = Time.realtimeSinceStartup + 4f;
+            while (!Read<bool>(second, "IsBusy") && Time.realtimeSinceStartup < limit)
+            {
+                Assert.That(Read<bool>(first, "IsBusy") && Read<bool>(second, "IsBusy"), Is.False);
+                yield return null;
+            }
+            Assert.That(Read<bool>(second, "IsBusy"), Is.True, "The yielding mechanism is not lost.");
+            Assert.That(Read<bool>(first, "IsBusy"), Is.False);
         }
 
         private GameObject Node(string name, Vector3 local)

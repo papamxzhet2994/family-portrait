@@ -10,8 +10,13 @@ namespace FamilyPortrait.Childhood
     {
         private const float EnvironmentAmbushWait = 4.2f;
         private const float EnvironmentAmbushTell = .78f;
+        private const float EnvironmentAmbushEarlyWait = 1.6f;
+        private const float EnvironmentAmbushAdvance = 2.8f;
+        private const float EnvironmentAmbushApproach = 3.1f;
         private bool environmentAmbushConfigured, environmentAmbushArmed;
-        private float environmentAmbushShownAt = -1f;
+        private float environmentAmbushShownAt = -1f, environmentAmbushEnteredAt;
+        private Vector3 environmentAmbushEntry, environmentAmbushInward;
+        private Transform environmentAmbushAnchor;
         private AttackEffectMesh environmentAmbushMarker;
 
         internal bool EnvironmentAmbushArmed => environmentAmbushArmed && State == Progress.Active;
@@ -25,6 +30,36 @@ namespace FamilyPortrait.Childhood
             environmentAmbushConfigured = interactionAvailable && StyleOfEncounter == EncounterStyle.Ambush;
         }
 
+        internal void SetEnvironmentAmbushAnchor(Transform anchor) => environmentAmbushAnchor = anchor;
+
+        private void BeginEnvironmentAmbushWait(Transform actor)
+        {
+            environmentAmbushEnteredAt = Time.time;
+            environmentAmbushEntry = actor.position;
+            Vector3 inward = transform.position - environmentAmbushEntry;
+            inward.y = 0f;
+            environmentAmbushInward = inward.normalized;
+        }
+
+        internal static bool CanResolvePassedAmbush(float elapsed, float movedInwards, float distanceToDeviceSquared) =>
+            elapsed >= EnvironmentAmbushEarlyWait && movedInwards >= EnvironmentAmbushAdvance &&
+            distanceToDeviceSquared >= EnvironmentAmbushApproach * EnvironmentAmbushApproach;
+
+        private bool PassedEnvironmentAmbush()
+        {
+            if (!EnvironmentAmbushArmed || environmentAmbushAnchor == null)
+                return false;
+            Vector3 at = challenger.transform.position;
+            Vector3 fromDevice = at - environmentAmbushAnchor.position;
+            fromDevice.y = 0f;
+            return CanResolvePassedAmbush(Time.time - environmentAmbushEnteredAt,
+                Vector3.Dot(at - environmentAmbushEntry, environmentAmbushInward), fromDevice.sqrMagnitude);
+        }
+
+        private Vector3 EnvironmentAmbushNoticePoint => environmentAmbushAnchor != null
+            ? environmentAmbushAnchor.position + Vector3.up * 1.13f
+            : transform.position + focusOffset + Vector3.up * .32f;
+
         internal bool NotifyEnvironmentInteraction()
         {
             if (!EnvironmentAmbushArmed || challenger == null || challenger.IsDead || Time.deltaTime <= 0f)
@@ -32,26 +67,31 @@ namespace FamilyPortrait.Childhood
             environmentAmbushArmed = false;
             environmentAmbushShownAt = Time.time;
             nextWaveAt = Time.time + EnvironmentAmbushTell;
-            if (environmentAmbushMarker == null)
-            {
-                var notice = new GameObject("Ambush · chalk notice");
-                notice.transform.SetParent(transform, false);
-                notice.transform.localPosition = focusOffset + Vector3.up * .32f;
-                MeshFilter filter = notice.AddComponent<MeshFilter>();
-                notice.AddComponent<MeshRenderer>();
-                environmentAmbushMarker = new AttackEffectMesh(filter, "Ambush · chalk notice", 128);
-            }
-
             DrawEnvironmentAmbushWarning();
-            Stage02Audio.Active?.PlayEnemyTell(CameraBounds.center, 2);
+            Stage02Audio.Active?.PlayEnemyTell(EnvironmentAmbushNoticePoint, 2);
             EnvironmentAmbushTelegraphed?.Invoke();
             return true;
         }
 
         private void DrawEnvironmentAmbushWarning()
         {
-            if (environmentAmbushShownAt < 0f || environmentAmbushMarker == null)
+            bool waitingOnDevice = EnvironmentAmbushArmed && environmentAmbushAnchor != null;
+            if (!waitingOnDevice && environmentAmbushShownAt < 0f)
                 return;
+            if (environmentAmbushMarker == null)
+            {
+                var notice = new GameObject("Ambush · chalk notice");
+                notice.transform.SetParent(transform, false);
+                notice.transform.position = EnvironmentAmbushNoticePoint;
+                MeshFilter filter = notice.AddComponent<MeshFilter>();
+                notice.AddComponent<MeshRenderer>();
+                environmentAmbushMarker = new AttackEffectMesh(filter, "Ambush · chalk notice", 128);
+            }
+            if (waitingOnDevice)
+            {
+                DrawAmbushDeviceMark();
+                return;
+            }
 
             float age = Mathf.Clamp01((Time.time - environmentAmbushShownAt) / EnvironmentAmbushTell);
             float converge = Mathf.SmoothStep(0f, 1f, age);
@@ -80,10 +120,30 @@ namespace FamilyPortrait.Childhood
             mesh.Upload();
         }
 
+        private void DrawAmbushDeviceMark()
+        {
+            // A small steady interaction mark over the device, not another danger region.
+            float lift = .07f * Mathf.Sin((Time.time - environmentAmbushEnteredAt) * 4f);
+            Vector3 middle = Vector3.up * lift;
+            Vector3 upright = new(0f, .75f, -.66f);
+            var mesh = environmentAmbushMarker;
+            Color shadow = new(.10f, .08f, .06f, .83f);
+            Color chalk = CombatVisuals.Informative(new Color(1f, .89f, .66f, .93f));
+            mesh.Begin();
+            mesh.Stamp(middle, (Vector3.right + upright) * .102f,
+                (Vector3.right - upright) * .102f, shadow, AttackEffectMesh.Brush.Flat);
+            mesh.Stamp(middle, (Vector3.right + upright) * .061f,
+                (Vector3.right - upright) * .061f, chalk, AttackEffectMesh.Brush.Flat);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 flank = middle + Vector3.right * (side * .26f);
+                mesh.Line(flank, flank + upright * .08f, .045f, chalk);
+            }
+            mesh.Upload();
+        }
+
         private void HideEnvironmentAmbushWarning()
         {
-            if (environmentAmbushShownAt < 0f)
-                return;
             environmentAmbushShownAt = -1f;
             environmentAmbushMarker?.Hide();
         }

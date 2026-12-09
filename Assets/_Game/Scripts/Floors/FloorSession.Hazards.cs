@@ -33,6 +33,8 @@ namespace FamilyPortrait.Floors
             entry.HazardEnemies = () => entry.Combat.ActiveCombatEnemies;
             entry.HazardStartEnemyCount = enemyCount;
             var hazards = new List<ChildhoodIIHazard>(sites.Count);
+            Func<ChildhoodIIHazard, bool> ambientSlot = sites.Count > 1 ?
+                candidate => IsAmbientSlotFree(entry.Hazards, candidate) : null;
             for (int i = 0; i < sites.Count; i++)
             {
                 HazardSite site = sites[i];
@@ -49,6 +51,7 @@ namespace FamilyPortrait.Floors
                 }
 
                 var hazard = prop.AddComponent<ChildhoodIIHazard>();
+                hazard.CanStartAmbient = ambientSlot;
                 bool ambushTrigger = entry.AmbushTrigger == null && entry.Combat.StyleOfEncounter == EncounterStyle.Ambush &&
                     site.Kind is ChildhoodIIHazardKind.Toy or ChildhoodIIHazardKind.Explosive;
                 hazard.Initialize(site.Kind, art, prop.transform.forward,
@@ -62,6 +65,16 @@ namespace FamilyPortrait.Floors
             }
             entry.Hazards = hazards.ToArray();
             entry.Combat.ConfigureEnvironmentAmbush(entry.AmbushTrigger != null);
+            if (entry.AmbushTrigger != null)
+                entry.Combat.SetEnvironmentAmbushAnchor(entry.AmbushTrigger.transform);
+        }
+
+        private static bool IsAmbientSlotFree(ChildhoodIIHazard[] hazards, ChildhoodIIHazard candidate)
+        {
+            foreach (var other in hazards)
+                if (other != candidate && other.IsBusy)
+                    return false;
+            return true;
         }
 
         private void RefreshHazards(RoomInstance entry)

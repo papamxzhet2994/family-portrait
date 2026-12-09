@@ -40,6 +40,7 @@ namespace FamilyPortrait.Environment
         internal bool CanBeSpent => Kind is ChildhoodIIHazardKind.Furniture or ChildhoodIIHazardKind.Mirror or
             ChildhoodIIHazardKind.Toy or ChildhoodIIHazardKind.Explosive;
         internal bool ToyProximityEnabled { get; set; } = true;
+        internal Func<ChildhoodIIHazard, bool> CanStartAmbient { get; set; }
         internal bool IsBusy => phase is Phase.Warning or Phase.Active;
 
         internal static float RadiusFor(ChildhoodIIHazardKind kind) => kind switch
@@ -256,7 +257,12 @@ namespace FamilyPortrait.Environment
                             SetSpentAndWarn();
                     }
                     else if (!spent && Kind is not (ChildhoodIIHazardKind.Furniture or ChildhoodIIHazardKind.Mirror or ChildhoodIIHazardKind.Explosive))
-                        BeginWarning();
+                    {
+                        if (CanStartAmbient == null || CanStartAmbient(this))
+                            BeginWarning();
+                        else
+                            timeLeft = .14f; // Yield to the room's existing warning, not to the frame rate.
+                    }
                     break;
                 case Phase.Warning:
                     if (timeLeft <= 0f)
