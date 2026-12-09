@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using FamilyPortrait.Childhood;
 using FamilyPortrait.Challenges;
+using FamilyPortrait.Core;
 using UnityEngine;
+using UnityEngine.Video;
 
 namespace FamilyPortrait.Progression
 {
@@ -12,11 +14,16 @@ namespace FamilyPortrait.Progression
             internal readonly string Id, Title, Body, Discovery, ImageResource, AudioResource;
             internal readonly Sprite Icon;
             internal readonly string StoryId;
+            internal readonly VideoClip TransitionClip;
+            internal readonly int TransitionWidth, TransitionHeight;
             internal Entry(string id, string title, string body, Sprite icon = null, string discovery = null,
-                string imageResource = null, string audioResource = null, string storyId = null)
+                string imageResource = null, string audioResource = null, string storyId = null,
+                VideoClip transitionClip = null, int transitionWidth = 0, int transitionHeight = 0)
             {
                 Id = id; Title = title; Body = body; Icon = icon; Discovery = discovery;
                 ImageResource = imageResource; AudioResource = audioResource; StoryId = storyId;
+                TransitionClip = transitionClip;
+                TransitionWidth = transitionWidth; TransitionHeight = transitionHeight;
             }
         }
 
@@ -187,6 +194,13 @@ namespace FamilyPortrait.Progression
                 string description = story.Id == ChildhoodIIStory.Threshold ? "Переход между этажами."
                     : story.Id == ChildhoodIIStory.Epilogue ? "После победы на втором этаже." : story.Body;
                 entries.Add(new Entry(story.Id, story.Title, description, storyId: story.Id));
+            }
+            foreach (var transition in FloorTransitionCatalog.Entries)
+            {
+                if (transition.Clip != null && FloorTransitionCatalog.Discovered(transition.Id))
+                    entries.Add(new Entry(transition.Id, transition.Title, "Заставка между этажами.",
+                        transitionClip: transition.Clip, transitionWidth: transition.Width,
+                        transitionHeight: transition.Height));
             }
             return entries;
 #endif

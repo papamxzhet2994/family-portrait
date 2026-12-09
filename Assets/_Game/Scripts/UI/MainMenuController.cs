@@ -4,6 +4,7 @@ using FamilyPortrait.Childhood;
 using FamilyPortrait.Saving;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Audio;
 using FamilyPortrait.Controls;
 using UnityEngine.UI;
 
@@ -34,6 +35,8 @@ namespace FamilyPortrait.UI
         private GameObject currentPanel;
         private GameObject previousHomeControl;
         private float[] loopVolumes;
+        private bool[] replayMutes;
+        private AudioMixerGroup replayMusicOutput;
         private bool starting;
         private ProfileAlbumView archive;
         private ChallengeMenuView challenges;
@@ -54,6 +57,8 @@ namespace FamilyPortrait.UI
                     AudioSource source = backgroundLoops[i];
                     if (source == null)
                         continue;
+                    if (source.outputAudioMixerGroup != null && source.outputAudioMixerGroup.name == "Music")
+                        replayMusicOutput ??= source.outputAudioMixerGroup;
                     if (personalMenu != null && source.outputAudioMixerGroup != null &&
                         source.outputAudioMixerGroup.name == "Music")
                     {
@@ -74,7 +79,8 @@ namespace FamilyPortrait.UI
             Font heading = home.transform.Find("Title line 1")?.GetComponent<Text>()?.font;
             Sprite paper = MenuPaper.FindSheet(creditsPanel)?.sprite ?? MenuPaper.FindSheet(home)?.sprite;
             archive = ProfileAlbumView.Create(transform, heading, paper, ShowHistory, Back,
-                navigationSound != null ? navigationSound.outputAudioMixerGroup : null);
+                navigationSound != null ? navigationSound.outputAudioMixerGroup : null,
+                replayMusicOutput, SetTransitionReplayActive);
             challenges = ChallengeMenuView.Create(transform, heading, paper, Back, LaunchChallenge);
             history = RunHistoryView.Create(transform, heading, paper, Back, ReplayHistoryRun);
             dailyMenu = DailyRunMenuView.Create(transform, heading, paper, Back, LaunchDailyRun);
@@ -103,6 +109,28 @@ namespace FamilyPortrait.UI
             Selectable startingSelection = PrepareContinueButton();
             BuildCover();
             Show(home, startingSelection);
+        }
+
+        private void SetTransitionReplayActive(bool active)
+        {
+            if (backgroundLoops == null)
+                return;
+            if (active && replayMutes == null)
+            {
+                replayMutes = new bool[backgroundLoops.Length];
+                for (int i = 0; i < backgroundLoops.Length; i++)
+                {
+                    if (backgroundLoops[i] == null) continue;
+                    replayMutes[i] = backgroundLoops[i].mute;
+                    backgroundLoops[i].mute = true;
+                }
+            }
+            else if (!active && replayMutes != null)
+            {
+                for (int i = 0; i < backgroundLoops.Length; i++)
+                    if (backgroundLoops[i] != null) backgroundLoops[i].mute = replayMutes[i];
+                replayMutes = null;
+            }
         }
 
         private void Update()

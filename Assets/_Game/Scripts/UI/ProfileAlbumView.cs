@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FamilyPortrait.Core;
 using FamilyPortrait.Progression;
 using FamilyPortrait.Saving;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 namespace FamilyPortrait.UI
 {
@@ -44,9 +46,13 @@ namespace FamilyPortrait.UI
         private readonly AudioSource memoryVoice;
         private readonly Transform playbackParent;
         private readonly CanvasGroup detailGroup;
-        private string detailStory;
-        private bool replayingStory;
-        private int storyEndedFrame = -1;
+        private readonly AudioMixerGroup transitionMusicOutput;
+        private readonly Action<bool> setTransitionReplayActive;
+        private string detailStory, detailTransitionId;
+        private VideoClip detailTransitionClip;
+        private int detailTransitionWidth, detailTransitionHeight;
+        private bool replaying;
+        private int replayEndedFrame = -1;
         private Button detailOrigin;
 
         internal GameObject Panel { get; }
@@ -63,13 +69,18 @@ namespace FamilyPortrait.UI
         }
 
         internal static ProfileAlbumView Create(Transform canvas, Font titleFont, Sprite paper,
-            Action showHistory, Action hide, AudioMixerGroup sfx) =>
-            new ProfileAlbumView(canvas, titleFont, paper, showHistory, hide, sfx);
+            Action showHistory, Action hide, AudioMixerGroup sfx,
+            AudioMixerGroup transitionMusicOutput = null, Action<bool> setTransitionReplayActive = null) =>
+            new ProfileAlbumView(canvas, titleFont, paper, showHistory, hide, sfx, transitionMusicOutput,
+                setTransitionReplayActive);
 
         private ProfileAlbumView(Transform canvas, Font titleFont, Sprite sprite,
-            Action showHistory, Action close, AudioMixerGroup memoryOutput)
+            Action showHistory, Action close, AudioMixerGroup memoryOutput,
+            AudioMixerGroup transitionMusicOutput, Action<bool> setTransitionReplayActive)
         {
             playbackParent = canvas;
+            this.transitionMusicOutput = transitionMusicOutput;
+            this.setTransitionReplayActive = setTransitionReplayActive;
             Font regular = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             titleFont = titleFont != null ? titleFont : regular;
             var panel = Rect("Archive panel", canvas);
@@ -175,10 +186,11 @@ namespace FamilyPortrait.UI
                 return false;
 
             // MainMenuController also sees Back; only the overlay advances/skips during replay.
-            if (replayingStory || storyEndedFrame == Time.frameCount)
+            if (replaying || replayEndedFrame == Time.frameCount)
                 return true;
 
-            detailStory = null;
+            detailStory = detailTransitionId = null;
+            detailTransitionClip = null;
             memoryVoice.Stop();
             memoryVoice.clip = null;
             detailImage.sprite = null;
@@ -205,11 +217,16 @@ namespace FamilyPortrait.UI
             AudioClip clip = string.IsNullOrEmpty(entry.AudioResource)
                 ? null : Resources.Load<AudioClip>(entry.AudioResource);
             bool story = section == MemoriesSection && entry.StoryId != null;
-            if (section != 1 && (section != MemoriesSection || print == null && clip == null && !story))
+            bool transition = section == MemoriesSection && entry.TransitionClip != null;
+            if (section != 1 && (section != MemoriesSection || print == null && clip == null && !story && !transition))
                 return;
 
             detailOrigin = rows[slot].OpenDetail;
             detailStory = story ? entry.StoryId : null;
+            detailTransitionId = transition ? entry.Id : null;
+            detailTransitionClip = transition ? entry.TransitionClip : null;
+            detailTransitionWidth = entry.TransitionWidth;
+            detailTransitionHeight = entry.TransitionHeight;
             detailTitle.text = entry.Title;
             detailBody.text = section == 1 ? BestiaryDetails(entry) : entry.Body;
             detailBody.alignment = section == 1 ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter;
@@ -220,7 +237,7 @@ namespace FamilyPortrait.UI
             else
                 Place(detailBody.rectTransform, 48, print != null ? 405 : 190, Width - 96, 74);
             memoryVoice.clip = clip;
-            bool canPlay = clip != null || story;
+            bool canPlay = clip != null || story || transition;
             detailPlay.gameObject.SetActive(canPlay);
             Link(detailBack, right: canPlay ? detailPlay : null);
             Link(detailPlay, left: detailBack);
@@ -247,7 +264,7 @@ namespace FamilyPortrait.UI
 
         private void PlayMemory()
         {
-            if (!detail.gameObject.activeInHierarchy || replayingStory || storyEndedFrame == Time.frameCount)
+            if (!detail.gameObject.activeInHierarchy || replaying || replayEndedFrame == Time.frameCount)
                 return;
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
             if (detailStory != null)
@@ -255,10 +272,22 @@ namespace FamilyPortrait.UI
                 if (!ChildhoodIIStory.Discovered(detailStory))
                     return;
 
-                replayingStory = true;
-                detailGroup.interactable = detailGroup.blocksRaycasts = false;
-                if (!ChildhoodIIStoryPlayer.TryPlay(playbackParent, detailStory, EndStoryReplay, EndStoryReplay))
-                    EndStoryReplay();
+                BeginReplay();
+                if (!ChildhoodIIStoryPlayer.TryPlay(playbackParent, detailStory, EndReplay, EndReplay))
+                    EndReplay();
+                return;
+            }
+            if (detailTransitionClip != null && FloorTransitionCatalog.Discovered(detailTransitionId))
+            {
+                BeginReplay();
+                setTransitionReplayActive?.Invoke(true);
+                if (!FloorTransitionPlayer.TryPlay(playbackParent, detailTransitionClip, FloorTransitionCatalog.Music,
+                    null, null, transitionMusicOutput, null, EndTransitionReplay, EndTransitionReplay,
+                    detailTransitionWidth, detailTransitionHeight))
+                {
+                    EndTransitionReplay();
+                    detailBody.text = "Не удалось воспроизвести заставку.";
+                }
                 return;
             }
 #endif
@@ -269,10 +298,24 @@ namespace FamilyPortrait.UI
             memoryVoice.Play();
         }
 
-        private void EndStoryReplay()
+        private void BeginReplay()
         {
-            replayingStory = false;
-            storyEndedFrame = Time.frameCount;
+            replaying = true;
+            detailGroup.interactable = detailGroup.blocksRaycasts = false;
+        }
+
+        private void EndTransitionReplay()
+        {
+            if (!replaying)
+                return;
+            setTransitionReplayActive?.Invoke(false);
+            EndReplay();
+        }
+
+        private void EndReplay()
+        {
+            replaying = false;
+            replayEndedFrame = Time.frameCount;
             if (detail == null)
                 return;
             detailGroup.interactable = detailGroup.blocksRaycasts = true;
@@ -307,6 +350,8 @@ namespace FamilyPortrait.UI
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
             if (section == MemoriesSection && entry.StoryId != null)
                 return ChildhoodIIStory.Discovered(entry.StoryId);
+            if (section == MemoriesSection && entry.TransitionClip != null)
+                return FloorTransitionCatalog.Discovered(entry.Id);
 #endif
             return section == StatsSection || (Categories[section] == null ? ProfileProgress.Awarded(entry.Id) :
                 ProfileProgress.Has(entry.Discovery ?? Categories[section], entry.Id));
@@ -373,7 +418,8 @@ namespace FamilyPortrait.UI
                 row.Facts.gameObject.SetActive(hasFacts);
                 row.Facts.text = facts;
                 bool hasMedia = section == MemoriesSection && revealed &&
-                    (entry.StoryId != null || !string.IsNullOrEmpty(entry.ImageResource) || !string.IsNullOrEmpty(entry.AudioResource));
+                    (entry.StoryId != null || entry.TransitionClip != null ||
+                        !string.IsNullOrEmpty(entry.ImageResource) || !string.IsNullOrEmpty(entry.AudioResource));
                 bool hasDetail = hasMedia || section == 1 && revealed;
                 row.OpenDetail.gameObject.SetActive(hasDetail);
                 float bodyWidth = hasDetail ? Width - 246 : Width - 120;

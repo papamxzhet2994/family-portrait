@@ -293,8 +293,10 @@ namespace FamilyPortrait.Tests
             Slot marker = ReadSlot();
             Assert.That(marker.advanceToSecondFloor, Is.True, "Hatch commits before the animation.");
             Assert.That(marker.floorId, Is.EqualTo("childhood-i"));
+            Assert.That(Prop<bool>(Health, "DamageEnabled"), Is.False);
+            Assert.That(Call(Health, "ApplyDamage", 1f, Vector3.zero, null), Is.False);
             yield return WaitUntil(() => SceneManager.GetActiveScene().handle != oldScene &&
-                ReadSlot().floorId == "childhood-ii");
+                ReadSlot().floorId == "childhood-ii", 25f);
             Bind();
             yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
             Slot landed = ReadSlot();
@@ -388,8 +390,12 @@ namespace FamilyPortrait.Tests
             Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
             yield return Tap();
             Assert.That(ReadSlot().advanceToSecondFloor, Is.True);
-            yield return WaitUntil(() => GameObject.Find("Skip memory") != null);
-            GameObject.Find("Skip memory").GetComponent<Button>().onClick.Invoke();
+            int departure = SceneManager.GetActiveScene().handle;
+            yield return WaitUntil(() => SceneManager.GetActiveScene().handle != departure &&
+                ReadSlot().floorId == "childhood-ii", 25f);
+            // An unsupported decoder can use the regular chapter fallback. The handoff still lands.
+            var oldThreshold = GameObject.Find("Skip memory");
+            if (oldThreshold != null) oldThreshold.GetComponent<Button>().onClick.Invoke();
             Bind();
             yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
@@ -541,9 +547,9 @@ namespace FamilyPortrait.Tests
             yield return new WaitForSecondsRealtime(.08f);
         }
 
-        private static IEnumerator WaitUntil(Func<bool> done)
+        private static IEnumerator WaitUntil(Func<bool> done, float timeout = 10f)
         {
-            float until = Time.realtimeSinceStartup + 10f;
+            float until = Time.realtimeSinceStartup + timeout;
             while (!done() && Time.realtimeSinceStartup < until) yield return null;
             Assert.That(done(), Is.True, "Timed out waiting for the normal scene or checkpoint.");
         }

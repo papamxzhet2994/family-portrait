@@ -1,0 +1,508 @@
+using System;
+using FamilyPortrait.Childhood;
+using UnityEngine;
+using UnityEngine.Audio;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.UI;
+using UnityEngine.Video;
+
+namespace FamilyPortrait.Core
+{
+    // One scene-local overlay. The caller owns run progression and the black scene curtain beneath it.
+    [DisallowMultipleComponent]
+    internal sealed class FloorTransitionPlayer : MonoBehaviour
+    {
+        private enum State { Preparing, WaitingForFrame, Playing, Fading, Closed }
+
+        private const float SkipGuard = .55f;
+        private const float FadeIn = .30f, FadeOut = .34f;
+        private const double StartupTimeout = 8d, StallTimeout = 4d;
+        private static FloorTransitionPlayer active;
+
+        private VideoPlayer player;
+        private AudioSource score;
+        private CanvasGroup reveal;
+        private RawImage screen;
+        private RenderTexture surface;
+        private Transform owner;
+        private Canvas owningCanvas, overlayCanvas;
+        private Action onStarted, onCompleted, onInterrupted;
+        private State state;
+        private double deadline, visibleAt, fadeAt;
+        private float gain, fadeAlpha, fadeGain, fadeLength;
+        private long lastFrame = -1;
+        private bool startedFrame, begun, unlocked, focusedLast, completedByFade;
+
+        internal static bool IsPlaying => active != null && active.state != State.Closed;
+
+        internal static bool TryPlay(Transform parent, VideoClip clip, AudioClip music, string fromLabel, string toLabel,
+            AudioMixerGroup musicOutput, Action started, Action completed, Action interrupted,
+            int artworkWidth = 0, int artworkHeight = 0)
+        {
+            if (IsPlaying || parent == null || !parent.gameObject.activeInHierarchy ||
+                clip == null || clip.width == 0 || clip.height == 0)
+                return false;
+
+            Canvas local = parent.GetComponentInParent<Canvas>(true);
+            Canvas canvas = local != null ? local.rootCanvas : null;
+            if (local == null || !local.isActiveAndEnabled || canvas == null || !canvas.isActiveAndEnabled)
+                return false;
+
+            RectTransform panel = NewRect(canvas.transform, "Between floors · film", stretch: true);
+            panel.SetAsLastSibling();
+            var view = panel.gameObject.AddComponent<FloorTransitionPlayer>();
+            try
+            {
+                view.Initialize(parent, local, canvas, clip, music, musicOutput, fromLabel, toLabel,
+                    artworkWidth, artworkHeight);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"Cannot open the transition film: {ex.Message}", view);
+                view.Close(false, false);
+                return false;
+            }
+
+            view.onStarted = started;
+            view.onCompleted = completed;
+            view.onInterrupted = interrupted;
+            active = view;
+            return true;
+        }
+
+        private void Initialize(Transform parent, Canvas local, Canvas root, VideoClip clip, AudioClip music,
+            AudioMixerGroup musicOutput, string fromLabel, string toLabel, int artworkWidth, int artworkHeight)
+        {
+            owner = parent;
+            owningCanvas = local;
+            overlayCanvas = root;
+            Image background = gameObject.AddComponent<Image>();
+            background.color = Color.black;
+            background.raycastTarget = true;
+
+            RectTransform contents = NewRect(transform, "Film and marks", stretch: true);
+            reveal = contents.gameObject.AddComponent<CanvasGroup>();
+            reveal.alpha = 0f;
+            reveal.interactable = false;
+            reveal.blocksRaycasts = false;
+
+            RectTransform movie = NewRect(contents, "Uncropped frame", stretch: false);
+            var fitter = movie.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            // Decode in the coded dimensions. Display in the authored pixel aspect if the file carries one.
+            uint pictureWidth = artworkWidth > 0 && (uint)artworkWidth <= clip.width ? (uint)artworkWidth : clip.width;
+            uint pictureHeight = artworkHeight > 0 && (uint)artworkHeight <= clip.height ? (uint)artworkHeight : clip.height;
+            float aspect = (float)pictureWidth / pictureHeight;
+            uint sarX = clip.pixelAspectRatioNumerator, sarY = clip.pixelAspectRatioDenominator;
+            if (sarX > 0 && sarY > 0)
+                aspect *= (float)sarX / sarY;
+            fitter.aspectRatio = aspect;
+            screen = movie.gameObject.AddComponent<RawImage>();
+            screen.color = Color.white;
+            // H.264 requires an even canvas. Ignore only the added right/bottom pixels, never crop original art.
+            screen.uvRect = new Rect(0f, (float)(clip.height - pictureHeight) / clip.height,
+                (float)pictureWidth / clip.width, (float)pictureHeight / clip.height);
+            screen.raycastTarget = false;
+            screen.enabled = false;
+
+            int limit = Mathf.Max(1, SystemInfo.maxTextureSize);
+            float scale = Mathf.Min(1f, (float)limit / Mathf.Max((float)clip.width, clip.height));
+            surface = new RenderTexture(Mathf.Max(1, Mathf.RoundToInt(clip.width * scale)),
+                Mathf.Max(1, Mathf.RoundToInt(clip.height * scale)), 0, RenderTextureFormat.ARGB32)
+            {
+                name = "Between floors · decoded frames",
+                useMipMap = false,
+                autoGenerateMips = false,
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            if (!surface.Create())
+                throw new InvalidOperationException("The video render surface could not be created.");
+            screen.texture = surface;
+
+            // Reserve a small strip above the movie only in a real run. Archive viewing shows the film alone.
+            if (!string.IsNullOrEmpty(fromLabel) && !string.IsNullOrEmpty(toLabel))
+            {
+                contents = NewRect(contents, "Floor slip", stretch: true);
+                contents.offsetMax = new Vector2(0f, -72f);
+                movie.SetParent(contents, false);
+                RectTransform top = NewRect(contents.parent, "Handwritten floor marks", stretch: false);
+                top.anchorMin = top.anchorMax = new Vector2(.5f, 1f);
+                top.pivot = new Vector2(.5f, 1f);
+                top.anchoredPosition = new Vector2(0f, -8f);
+                top.sizeDelta = new Vector2(296f, 42f);
+                var routes = top.gameObject.AddComponent<FloorTransitionMarks>();
+                routes.raycastTarget = false;
+                var style = Resources.Load<BedroomChalkStyle>(BedroomChalkStyle.ResourcePath);
+                Font handwriting = style != null && style.Handwriting != null ? style.Handwriting :
+                    Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                MarkLabel(top, fromLabel, handwriting, -53f, -1.4f, new Color32(204, 194, 169, 208));
+                MarkLabel(top, toLabel, handwriting, 53f, 1.6f, new Color32(167, 193, 191, 226));
+            }
+
+            player = gameObject.AddComponent<VideoPlayer>();
+            player.playOnAwake = false;
+            player.source = VideoSource.VideoClip;
+            player.clip = clip;
+            player.isLooping = false;
+            player.waitForFirstFrame = true;
+            player.skipOnDrop = false;
+            player.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
+            player.renderMode = VideoRenderMode.RenderTexture;
+            player.targetTexture = surface;
+            player.aspectRatio = VideoAspectRatio.Stretch;
+            player.audioOutputMode = VideoAudioOutputMode.None;
+            player.sendFrameReadyEvents = true;
+            player.prepareCompleted += Prepared;
+            player.frameReady += FrameDecoded;
+            player.errorReceived += Fail;
+            player.loopPointReached += ReachedEnd;
+
+            if (music != null)
+            {
+                score = gameObject.AddComponent<AudioSource>();
+                score.playOnAwake = false;
+                score.loop = false;
+                score.spatialBlend = 0f;
+                score.outputAudioMixerGroup = musicOutput;
+                score.ignoreListenerPause = true;
+                score.clip = music;
+                score.volume = 0f;
+                gain = musicOutput != null ? 1f :
+                    Mathf.Clamp01(PlayerPrefs.GetFloat("FamilyPortrait.MasterVolume", .85f)) *
+                    Mathf.Clamp01(PlayerPrefs.GetFloat("FamilyPortrait.MusicVolume", .75f));
+            }
+        }
+
+        private void Start()
+        {
+            if (state == State.Closed || player == null)
+                return;
+            state = State.Preparing;
+            deadline = Time.realtimeSinceStartupAsDouble + StartupTimeout;
+            try { player.Prepare(); }
+            catch (Exception ex) { Fail(player, ex.Message); }
+        }
+
+        private void Prepared(VideoPlayer source)
+        {
+            if (state != State.Preparing)
+                return;
+            state = State.WaitingForFrame;
+            deadline = Time.realtimeSinceStartupAsDouble + StartupTimeout;
+            try { source.Play(); }
+            catch (Exception ex) { Fail(source, ex.Message); }
+        }
+
+        private void FrameDecoded(VideoPlayer source, long frame)
+        {
+            if (state == State.WaitingForFrame && frame >= 0)
+            {
+                startedFrame = true;
+                // Poll progression after the first frame; avoid paying for a native C# event for every decoded frame.
+                source.sendFrameReadyEvents = false;
+            }
+        }
+
+        private void ReachedEnd(VideoPlayer source)
+        {
+            if (state == State.Playing)
+                BeginFade(natural: true);
+            else if (state == State.WaitingForFrame && !startedFrame)
+                Fail(source, "The video ended without returning a displayable frame.");
+        }
+
+        private void Fail(VideoPlayer source, string message)
+        {
+            if (state == State.Closed)
+                return;
+            Debug.LogWarning($"Transition film unavailable: {message}", this);
+            if (state is State.Playing or State.Fading)
+            {
+                completedByFade = false;
+                if (state == State.Playing)
+                    BeginFade(natural: false, success: false);
+            }
+            else
+                Close(false, true);
+        }
+
+        private void Update()
+        {
+            if (state == State.Closed)
+                return;
+            if (owner == null || !owner.gameObject.activeInHierarchy || owningCanvas == null ||
+                !owningCanvas.isActiveAndEnabled || overlayCanvas == null || !overlayCanvas.isActiveAndEnabled)
+            {
+                Close(false, true);
+                return;
+            }
+            double now = Time.realtimeSinceStartupAsDouble;
+            switch (state)
+            {
+                case State.Preparing:
+                case State.WaitingForFrame:
+                    if (startedFrame)
+                        FirstVisibleFrame(now);
+                    else if (now >= deadline)
+                        Fail(player, "Timed out waiting for the first frame.");
+                    break;
+
+                case State.Playing:
+                    float opacity = Ease((float)(now - visibleAt) / FadeIn);
+                    reveal.alpha = opacity;
+                    if (score != null)
+                        score.volume = gain * opacity;
+
+                    // A held button never counts; guard the frame that opens the skip window and
+                    // the first frame after regaining focus to discard edges delivered during either boundary.
+                    bool focused = Application.isFocused;
+                    if (unlocked && focused && focusedLast && Pressed())
+                    {
+                        BeginFade(natural: false);
+                        return;
+                    }
+                    focusedLast = focused;
+                    if (now - visibleAt >= SkipGuard)
+                        unlocked = true;
+
+                    if (lastFrame != player.frame)
+                    {
+                        lastFrame = player.frame;
+                        deadline = now + StallTimeout;
+                    }
+                    double remaining = player.length - player.time;
+                    if (player.length > .01d && remaining <= FadeOut && remaining >= 0d)
+                        BeginFade(natural: true);
+                    else if (now >= deadline)
+                        Fail(player, "Playback stopped returning frames.");
+                    break;
+
+                case State.Fading:
+                    float t = Mathf.Clamp01((float)(now - fadeAt) / fadeLength);
+                    float tail = 1f - Ease(t);
+                    reveal.alpha = fadeAlpha * tail;
+                    if (score != null)
+                        score.volume = fadeGain * tail;
+                    if (t >= 1f)
+                        Close(completedByFade, true);
+                    break;
+            }
+        }
+
+        private void FirstVisibleFrame(double now)
+        {
+            if (begun)
+                return;
+            begun = true;
+            state = State.Playing;
+            visibleAt = now;
+            deadline = now + StallTimeout;
+            lastFrame = player.frame;
+            focusedLast = Application.isFocused;
+            screen.enabled = true;
+            reveal.alpha = Ease(Mathf.Clamp(Time.unscaledDeltaTime, .001f, .033f) / FadeIn);
+            if (score != null)
+            {
+                score.volume = gain * reveal.alpha;
+                score.Play();
+            }
+            var started = onStarted;
+            onStarted = null;
+            started?.Invoke();
+        }
+
+        private void BeginFade(bool natural, bool success = true)
+        {
+            if (state != State.Playing)
+                return;
+            state = State.Fading;
+            completedByFade = success;
+            fadeAt = Time.realtimeSinceStartupAsDouble;
+            fadeAlpha = reveal.alpha;
+            fadeGain = score != null ? score.volume : 0f;
+            fadeLength = FadeOut;
+            if (natural)
+                fadeLength = Mathf.Clamp((float)(player.length - player.time), .14f, FadeOut);
+            else
+                player.Pause();
+        }
+
+        private static bool Pressed()
+        {
+            foreach (var device in InputSystem.devices)
+            {
+                if (device is Keyboard keys)
+                {
+                    foreach (var key in keys.allKeys)
+                        if (key.wasPressedThisFrame)
+                            return true;
+                }
+                else if (device is Gamepad pad)
+                {
+                    // Stick direction controls can synthesize button presses from drift.
+                    // Stick *clicks*, D-pad directions, and full trigger presses still count.
+                    if (Down(pad.buttonSouth) || Down(pad.buttonEast) || Down(pad.buttonNorth) || Down(pad.buttonWest) ||
+                        Down(pad.leftShoulder) || Down(pad.rightShoulder) || Down(pad.leftTrigger) || Down(pad.rightTrigger) ||
+                        Down(pad.leftStickButton) || Down(pad.rightStickButton) || Down(pad.startButton) || Down(pad.selectButton) ||
+                        Down(pad.dpad.up) || Down(pad.dpad.down) || Down(pad.dpad.left) || Down(pad.dpad.right))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool Down(ButtonControl button) => button != null && button.wasPressedThisFrame;
+        private static float Ease(float value) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(value));
+
+        private void OnApplicationFocus(bool focused)
+        {
+            // Even a very fast focus loss/return between Update calls must re-arm input.
+            if (!focused)
+                focusedLast = false;
+        }
+
+        private void OnDisable()
+        {
+            if (state != State.Closed)
+                Close(false, true);
+        }
+
+        private void OnDestroy()
+        {
+            if (state != State.Closed)
+                Close(false, true, destroy: false);
+        }
+
+        private void Close(bool success, bool notify, bool destroy = true)
+        {
+            if (state == State.Closed)
+                return;
+            state = State.Closed;
+            if (active == this)
+                active = null;
+            if (reveal != null)
+                reveal.alpha = 0f;
+            if (score != null)
+            {
+                score.volume = 0f;
+                score.Stop();
+                score.clip = null;
+            }
+            if (player != null)
+            {
+                player.prepareCompleted -= Prepared;
+                player.frameReady -= FrameDecoded;
+                player.errorReceived -= Fail;
+                player.loopPointReached -= ReachedEnd;
+                player.sendFrameReadyEvents = false;
+                player.Stop();
+                player.targetTexture = null;
+            }
+            if (screen != null)
+                screen.texture = null;
+            if (surface != null)
+            {
+                surface.Release();
+                Destroy(surface);
+                surface = null;
+            }
+
+            var callback = success ? onCompleted : onInterrupted;
+            onStarted = onCompleted = onInterrupted = null;
+            if (destroy)
+                Destroy(gameObject);
+            if (notify)
+                callback?.Invoke();
+        }
+
+        private static void MarkLabel(Transform parent, string value, Font font, float x, float angle, Color tint)
+        {
+            RectTransform rect = NewRect(parent, "Floor designation", stretch: false);
+            rect.anchoredPosition = new Vector2(x, -22f);
+            rect.sizeDelta = new Vector2(104f, 18f);
+            rect.localRotation = Quaternion.Euler(0f, 0f, angle);
+            var text = rect.gameObject.AddComponent<Text>();
+            text.text = value;
+            text.font = font;
+            text.fontSize = 14;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 10;
+            text.resizeTextMaxSize = 14;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.supportRichText = false;
+            text.color = tint;
+            text.raycastTarget = false;
+        }
+
+        private static RectTransform NewRect(Transform parent, string title, bool stretch)
+        {
+            var rect = (RectTransform)new GameObject(title, typeof(RectTransform)).transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = stretch ? Vector2.zero : new Vector2(.5f, .5f);
+            rect.anchorMax = stretch ? Vector2.one : new Vector2(.5f, .5f);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            return rect;
+        }
+    }
+
+    // Two floor marks, drawn as dry uneven ink lines rather than a menu banner or text overlay.
+    internal sealed class FloorTransitionMarks : MaskableGraphic
+    {
+        private static readonly Color32 Filled = new(204, 194, 169, 208);
+        private static readonly Color32 Next = new(146, 162, 162, 190);
+        private static readonly Color32 Faint = new(118, 116, 105, 166);
+
+        protected override void OnPopulateMesh(VertexHelper v)
+        {
+            v.Clear();
+            Outline(v, new Vector2(-53f, 0f), Filled, true);
+            Outline(v, new Vector2(53f, 0f), Next, false);
+            Vector2 a = new(-35f, -.3f);
+            for (int i = 0; i < 10; i++)
+            {
+                Vector2 b = new(a.x + 5.2f - .43f * (i % 3), Mathf.Sin(i * 1.8f) * 1.4f);
+                Stroke(v, a, b, 1.2f + .38f * (i % 2), Faint);
+                a = b + new Vector2(2.2f, -.22f * (i % 2));
+            }
+            Stroke(v, new Vector2(22f, -4f), new Vector2(28f, -.4f), 1.35f, Next);
+            Stroke(v, new Vector2(28f, -.4f), new Vector2(21f, 2.8f), 1.15f, Next);
+        }
+
+        private static void Outline(VertexHelper v, Vector2 center, Color32 color, bool marked)
+        {
+            Vector2 a = center + new Vector2(-16f, -10.6f), b = center + new Vector2(13.9f, -12.7f);
+            Vector2 c = center + new Vector2(15.7f, 10.4f), d = center + new Vector2(-14.6f, 12.2f);
+            Stroke(v, a, b, 1.9f, color);
+            Stroke(v, b, c, 2.1f, color);
+            Stroke(v, c, d, 1.7f, color);
+            Stroke(v, d, a, 1.9f, color);
+            Stroke(v, a + new Vector2(-2.2f, 2.1f), center + new Vector2(-16.9f, 4.7f), .8f, Faint);
+            if (marked)
+            {
+                Stroke(v, center + new Vector2(-7.3f, .2f), center + new Vector2(-2.6f, -4.9f), 2.1f, color);
+                Stroke(v, center + new Vector2(-2.6f, -4.9f), center + new Vector2(7.7f, 5.8f), 2.5f, color);
+            }
+            else
+            {
+                Stroke(v, center + new Vector2(-2.1f, -1.2f), center + new Vector2(2.8f, 3.2f), 2.3f, color);
+            }
+        }
+
+        private static void Stroke(VertexHelper v, Vector2 a, Vector2 b, float width, Color32 color)
+        {
+            Vector2 delta = b - a;
+            Vector2 normal = new Vector2(-delta.y, delta.x).normalized * (width * .5f);
+            int i = v.currentVertCount;
+            a.y -= 17f;
+            b.y -= 17f;
+            v.AddVert(a - normal, color, Vector2.zero);
+            v.AddVert(a + normal, color, Vector2.zero);
+            v.AddVert(b + normal * .74f, color, Vector2.zero);
+            v.AddVert(b - normal * .74f, color, Vector2.zero);
+            v.AddTriangle(i, i + 1, i + 2);
+            v.AddTriangle(i, i + 2, i + 3);
+        }
+    }
+}

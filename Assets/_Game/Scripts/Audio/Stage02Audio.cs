@@ -261,6 +261,20 @@ namespace FamilyPortrait.Audio
                 source.Stop();
         }
 
+        internal AudioMixerGroup TransitionMusicOutput => musicOutput;
+
+        internal void StopForFloorTransition()
+        {
+            // Called behind the black curtain, before the independent VideoPlayer theme starts.
+            // Stop scheduled sources too; a source with isPlaying == false can still be queued.
+            started = false;
+            foreach (var source in GetComponentsInChildren<AudioSource>(true))
+            {
+                source.Stop();
+                source.volume = 0f;
+            }
+        }
+
         public void FadeOut()
         {
             fadingOut = true;

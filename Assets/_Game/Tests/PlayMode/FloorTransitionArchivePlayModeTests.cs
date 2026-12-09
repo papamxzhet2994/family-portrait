@@ -1,0 +1,178 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using UnityEngine.Video;
+
+namespace FamilyPortrait.Tests
+{
+    // Tests have no dependency on the predefined game assembly.
+    public sealed class FloorTransitionArchivePlayModeTests
+    {
+        private const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private static Type Catalog => Runtime("FamilyPortrait.Core.FloorTransitionCatalog");
+        private static Type Profile => Runtime("FamilyPortrait.Progression.ProfileProgress");
+
+        [Test]
+        public void ArchiveIncludesOnlyOpenedTransitionMemoriesWithValidMedia()
+        {
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            Assert.That(AlbumTransitions(), Is.Empty);
+#else
+            using var book = new IsolatedBook();
+            var entries = Entries();
+            Assert.That(entries.Length, Is.EqualTo(6), "All shipped transition assets must import as VideoClips.");
+            Assert.That(entries.Select(e => Member<string>(e, "Id")).Distinct().Count(), Is.EqualTo(6));
+            foreach (object entry in entries)
+            {
+                Assert.That(Member<VideoClip>(entry, "Clip"), Is.Not.Null);
+                Assert.That(Member<int>(entry, "Width"), Is.Positive);
+                Assert.That(Member<int>(entry, "Height"), Is.Positive);
+            }
+            Assert.That(AlbumTransitions(), Is.Empty);
+            Discover(Member<string>(entries[0], "Id"));
+            Discover(Member<string>(entries[0], "Id"));
+            Discover("floor-transition-missing-file");
+            var album = AlbumTransitions();
+            Assert.That(album.Length, Is.EqualTo(1));
+            Assert.That(Member<string>(album[0], "Id"), Is.EqualTo(Member<string>(entries[0], "Id")));
+            Assert.That(Member<VideoClip>(album[0], "TransitionClip"), Is.SameAs(Member<VideoClip>(entries[0], "Clip")));
+#endif
+        }
+
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [UnityTest]
+        public IEnumerator DiscoveredTransitionHasReplayDetailAndRestoresArchiveFocus()
+        {
+            using var book = new IsolatedBook();
+            object memory = Entries().First();
+            string title = Member<string>(memory, "Title");
+            Discover(Member<string>(memory, "Id"));
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            var openArchive = GameObject.Find("Profile archive button")?.GetComponent<Button>();
+            Assert.That(openArchive, Is.Not.Null);
+            openArchive.onClick.Invoke();
+            var archive = GameObject.Find("Archive panel");
+            Assert.That(archive, Is.Not.Null);
+            ButtonNamed(archive, "Воспоминания").onClick.Invoke();
+
+            var next = ButtonNamed(archive, "Следующая");
+            Text row = MemoryTitle(archive, title);
+            while (row == null && next.interactable)
+            {
+                next.onClick.Invoke();
+                row = MemoryTitle(archive, title);
+            }
+            Assert.That(row, Is.Not.Null);
+            var open = ButtonNamed(row.transform.parent.gameObject, "Открыть");
+            EventSystem.current.SetSelectedGameObject(open.gameObject);
+            open.onClick.Invoke();
+            var detail = archive.transform.Find("Memory detail").gameObject;
+            var replay = ButtonNamed(detail, "Воспроизвести");
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(replay.gameObject));
+            Assert.That(detail.GetComponentsInChildren<Text>().Any(t => t.text == title), Is.True);
+
+            // Exercise the runtime overlay without waiting for a particular native decoder.
+            // Null graphics can still verify the entire archive's reveal and focus path.
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                var menuType = Runtime("FamilyPortrait.UI.MainMenuController");
+                var menu = UnityEngine.Object.FindFirstObjectByType(menuType);
+                var loops = ((AudioSource[])menuType.GetField("backgroundLoops", Instance).GetValue(menu)
+                    ?? Array.Empty<AudioSource>()).Where(source => source != null).ToArray();
+                var originalMutes = loops.Select(source => source.mute).ToArray();
+                replay.onClick.Invoke();
+                var overlay = GameObject.Find("Between floors · film");
+                Assert.That(overlay, Is.Not.Null);
+                try
+                {
+                    Assert.That(overlay.GetComponent<VideoPlayer>().clip, Is.SameAs(Member<VideoClip>(memory, "Clip")));
+                    Assert.That(overlay.GetComponentsInChildren<Transform>().Any(t => t.name == "Handwritten floor marks"), Is.False);
+                    Assert.That(loops.All(source => source.mute), Is.True);
+                    menuType.GetMethod("Back", Instance).Invoke(menu, null);
+                    Assert.That(detail.activeInHierarchy, Is.True, "Menu Back must only reach the film's skip route.");
+                }
+                finally
+                {
+                    overlay.SetActive(false);
+                }
+                Assert.That(loops.Select(source => source.mute).ToArray(), Is.EqualTo(originalMutes));
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(replay.gameObject));
+                menuType.GetMethod("Back", Instance).Invoke(menu, null);
+                Assert.That(detail.activeInHierarchy, Is.True, "The input that ended a film cannot also close the detail.");
+                yield return null;
+            }
+
+            ButtonNamed(detail, "Назад").onClick.Invoke();
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(open.gameObject));
+            Assert.That(detail.activeInHierarchy, Is.False);
+            Assert.That(AlbumTransitions().Length, Is.EqualTo(1));
+        }
+
+        private sealed class IsolatedBook : IDisposable
+        {
+            private readonly FieldInfo field = Profile.GetField("book", Static);
+            private readonly FieldInfo dirty = Profile.GetField("ledgerDirty", Static);
+            private readonly PropertyInfo suppressed = Profile.GetProperty("SuppressOrdinaryRunStats", Static);
+            private readonly object original, originalDirty, originalSuppressed;
+            private readonly HashSet<string> reported;
+            private readonly string[] originalReports;
+
+            internal IsolatedBook()
+            {
+                Assert.That(Profile.GetProperty("Ephemeral", Static).GetValue(null), Is.True);
+                _ = Profile.GetProperty("Book", Static).GetValue(null);
+                original = field.GetValue(null);
+                originalDirty = dirty.GetValue(null);
+                originalSuppressed = suppressed.GetValue(null);
+                reported = (HashSet<string>)Profile.GetField("reported", Static).GetValue(null);
+                originalReports = reported.ToArray();
+                field.SetValue(null, Activator.CreateInstance(original.GetType(), new object[] { Array.Empty<string>() }));
+                suppressed.SetValue(null, false);
+            }
+
+            public void Dispose()
+            {
+                field.SetValue(null, original);
+                dirty.SetValue(null, originalDirty);
+                suppressed.SetValue(null, originalSuppressed);
+                reported.Clear();
+                reported.UnionWith(originalReports);
+            }
+        }
+
+        private static object[] Entries() => ((IEnumerable)Catalog.GetProperty("Entries", Static).GetValue(null))
+            .Cast<object>().ToArray();
+        private static void Discover(string id) => Profile.GetMethod("FoundMemory", Static).Invoke(null, new object[] { id });
+        private static Button ButtonNamed(GameObject root, string name) =>
+            root.GetComponentsInChildren<Button>().Single(button => button.name == name);
+        private static Text MemoryTitle(GameObject root, string title) =>
+            root.GetComponentsInChildren<Text>().SingleOrDefault(text => text.name == "Title" && text.text == title);
+#endif
+        private static object[] AlbumTransitions()
+        {
+            var album = Runtime("FamilyPortrait.Progression.ProfileAlbumEntries");
+            return ((IEnumerable)album.GetMethod("Memories", Static).Invoke(null, null)).Cast<object>()
+                .Where(e => Member<VideoClip>(e, "TransitionClip") != null).ToArray();
+        }
+
+        private static Type Runtime(string name) => Type.GetType(name + ", Assembly-CSharp", true);
+        private static T Member<T>(object target, string name)
+        {
+            var type = target.GetType();
+            return type.GetProperty(name, Instance) is PropertyInfo property
+                ? (T)property.GetValue(target)
+                : (T)type.GetField(name, Instance).GetValue(target);
+        }
+    }
+}

@@ -1,0 +1,138 @@
+{
+  "clips": [
+    {
+      "id": "dont-leave",
+      "source": "Мальчик и погасший свет двери.gif",
+      "sourceDimensions": [
+        358,
+        267
+      ],
+      "encodedDimensions": [
+        358,
+        268
+      ],
+      "frameCount": 16,
+      "durationSeconds": 7.2,
+      "frameDelayMs": 450,
+      "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
+      "size": 700556,
+      "sha256": "7659bc35164e5f6ab6a77946e612bd2032e17047f9a90d37a2287de13278a922",
+      "sourceSha256": "878fbc748904cb28f91328d61382643455e87fa55b5e6b6726e01adce5700f3c",
+      "minPsnr": 42.6,
+      "meanPsnr": 42.86
+    },
+    {
+      "id": "happy-birthday",
+      "source": "Одинокий день рождения: свечи гаснут.gif",
+      "sourceDimensions": [
+        356,
+        264
+      ],
+      "encodedDimensions": [
+        356,
+        264
+      ],
+      "frameCount": 16,
+      "durationSeconds": 7.2,
+      "frameDelayMs": 450,
+      "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
+      "size": 748047,
+      "sha256": "7e85a4273559b084056cb1f2d433f0e8cdaa9bee6f98042e7fd96be2c4912387",
+      "sourceSha256": "a0e044250edd200d2ef82e8d12f9157344184cc07f406003d6b41ba5402c50b8",
+      "minPsnr": 41.79,
+      "meanPsnr": 42.65
+    },
+    {
+      "id": "grow-up",
+      "source": "Угольная метаморфоза в зеркале.gif",
+      "sourceDimensions": [
+        358,
+        267
+      ],
+      "encodedDimensions": [
+        358,
+        268
+      ],
+      "frameCount": 16,
+      "durationSeconds": 7.2,
+      "frameDelayMs": 450,
+      "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
+      "size": 700958,
+      "sha256": "fe19ba0ca6233561edd5c6853f236c5f5225fca5d437d70e76004dfd9be0bd54",
+      "sourceSha256": "77269f809b5f1afccc190f262057bdbeb027ffcc5f6053ef2db7809a330b4196",
+      "minPsnr": 42.11,
+      "meanPsnr": 42.17
+    },
+    {
+      "id": "the-promise",
+      "source": "Разрыв дружбы на рисунке.gif",
+      "sourceDimensions": [
+        354,
+        256
+      ],
+      "encodedDimensions": [
+        354,
+        256
+      ],
+      "frameCount": 16,
+      "durationSeconds": 7.2,
+      "frameDelayMs": 450,
+      "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
+      "size": 762954,
+      "sha256": "97782714a0775f567330ae39d3e73a43eef76fdff73b4e42c95f6ddc46933583",
+      "sourceSha256": "61e2576dd02893008c421a4ce0f383f02b1a4cb6ab6ca7c9074f9ce578f9f1d7",
+      "minPsnr": 41.56,
+      "meanPsnr": 41.95
+    },
+    {
+      "id": "family-portrait",
+      "source": "Искажённый семейный портрет: мрачная анимация.gif",
+      "sourceDimensions": [
+        354,
+        249
+      ],
+      "encodedDimensions": [
+        354,
+        250
+      ],
+      "frameCount": 16,
+      "durationSeconds": 7.2,
+      "frameDelayMs": 450,
+      "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
+      "size": 649560,
+      "sha256": "f2d221d40a9c6d90ffcc3b33e6a599ff5303225a3d97978889d7f50d39f7e278",
+      "sourceSha256": "b7df944fac394f32baf88fabc45553772a774fd8f903fa0461a7c69ae997b90f",
+      "minPsnr": 42.08,
+      "meanPsnr": 42.26
+    },
+    {
+      "id": "first-day",
+      "source": "Мрачный вход: двери закрываются.gif",
+      "sourceDimensions": [
+        352,
+        261
+      ],
+      "encodedDimensions": [
+        352,
+        262
+      ],
+      "frameCount": 16,
+      "durationSeconds": 7.2,
+      "frameDelayMs": 450,
+      "codec": "Constrained Baseline H.264 / yuv420p / BT.709",
+      "size": 717986,
+      "sha256": "d5443cdc5325d9377d8d5029415069ba88766f733362119bd24e279c3116c95c",
+      "sourceSha256": "da87aeee879f42576d55382cbcf8d3b5aa28827e4fb15f4aa734836a57bc8f7d",
+      "minPsnr": 41.83,
+      "meanPsnr": 42.95
+    }
+  ],
+  "audio": {
+    "source": "FAMILY_PORTRAIT_The_Space_Between(1).wav",
+    "path": "TheSpaceBetween.wav",
+    "sha256": "8ef59e57f6bcb1e9b728e3c38a6cf785f76e03d797c6ef8f2bf02edf78827e5a",
+    "size": 2116844,
+    "durationSeconds": 12,
+    "codec": "PCM s16le / 44.1k stereo"
+  }
+}

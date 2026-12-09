@@ -145,7 +145,7 @@ namespace FamilyPortrait.Childhood
             }
             BeginRunJournal();
             EnterRoom(arrived);
-            storyThresholdPending = IsSecondFloor && !IsDemoCampaign &&
+            storyThresholdPending = IsSecondFloor && !IsDemoCampaign && !FloorTransitionCatalog.Available &&
                 Floor.Current.Kind == RoomKind.Start && !ChildhoodIIStory.Discovered(StoryThresholdId);
             if (floorHandoff != null)
                 CompleteCampaignArrival();

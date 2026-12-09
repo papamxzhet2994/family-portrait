@@ -1,6 +1,8 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Audio;
 using UnityEngine.UI;
 
 namespace FamilyPortrait.Core
@@ -16,6 +18,7 @@ namespace FamilyPortrait.Core
         private Coroutine entry;
         private bool leaving;
         private Text chapterStamp;
+        private AsyncOperation heldChapterLoad;
 
         public float ExitProgress => leaving ? curtain.alpha : 0f;
 
@@ -34,12 +37,14 @@ namespace FamilyPortrait.Core
         public bool Load(string scenePath) => LoadPrepared(scenePath, null);
 
         public bool LoadPrepared(string scenePath, System.Func<bool> prepare) =>
-            LoadPrepared(scenePath, prepare, false);
+            LoadPrepared(scenePath, prepare, false, null, null, null, null, null);
 
-        internal bool LoadChapter(string scenePath, System.Func<bool> prepare) =>
-            LoadPrepared(scenePath, prepare, true);
+        internal bool LoadChapter(string scenePath, Func<bool> prepare, FloorTransitionCatalog.Entry cinematic,
+            string from, string to, AudioMixerGroup musicOutput, Action silenceOutgoing) =>
+            LoadPrepared(scenePath, prepare, true, cinematic, from, to, musicOutput, silenceOutgoing);
 
-        private bool LoadPrepared(string scenePath, System.Func<bool> prepare, bool chapter)
+        private bool LoadPrepared(string scenePath, Func<bool> prepare, bool chapter,
+            FloorTransitionCatalog.Entry cinematic, string from, string to, AudioMixerGroup musicOutput, Action silenceOutgoing)
         {
             if (leaving)
                 return false;
@@ -64,9 +69,9 @@ namespace FamilyPortrait.Core
                 StopCoroutine(entry);
 
             curtain.blocksRaycasts = true;
-            if (chapter)
+            if (chapter && cinematic == null)
                 InstallChapterStamp(37f);
-            StartCoroutine(FadeAndLoad(sceneIndex, scenePath, chapter));
+            StartCoroutine(FadeAndLoad(sceneIndex, scenePath, chapter, cinematic, from, to, musicOutput, silenceOutgoing));
             return true;
         }
 
@@ -110,20 +115,71 @@ namespace FamilyPortrait.Core
             entry = null;
         }
 
-        private IEnumerator FadeAndLoad(int sceneIndex, string scenePath, bool chapter)
+        private IEnumerator FadeAndLoad(int sceneIndex, string scenePath, bool chapter,
+            FloorTransitionCatalog.Entry cinematic, string from, string to, AudioMixerGroup musicOutput, Action silenceOutgoing)
         {
             yield return FadeTo(1f, chapter ? 1.05f : exitSeconds);
-            if (chapter)
+            if (cinematic != null)
+            {
+                silenceOutgoing?.Invoke();
+                bool started = false, closed = false;
+                if (FloorTransitionPlayer.TryPlay(curtain.transform, cinematic.Clip, FloorTransitionCatalog.Music,
+                    from, to, musicOutput, () =>
+                    {
+                        started = true;
+                        FloorTransitionCatalog.MarkShown(cinematic);
+                    }, () => closed = true, () => closed = true, cinematic.Width, cinematic.Height))
+                {
+                    // Let the VideoPlayer open the decoder before holding the SceneManager queue.
+                    while (!started && !closed) yield return null;
+                    AsyncOperation preload = null;
+                    if (started && !closed)
+                    {
+                        preload = LoadScene(sceneIndex, scenePath);
+                        if (preload != null)
+                        {
+                            heldChapterLoad = preload;
+                            preload.allowSceneActivation = false;
+                        }
+                    }
+                    try
+                    {
+                        while (!closed) yield return null;
+                    }
+                    finally
+                    {
+                        // Never leave Unity's async queue gated, even if this coroutine is stopped.
+                        ReleasePreload();
+                    }
+                    if (preload != null)
+                    {
+                        yield return preload;
+                        yield break;
+                    }
+                }
+            }
+            if (chapter && cinematic == null)
                 yield return new WaitForSecondsRealtime(.2f);
+            yield return LoadScene(sceneIndex, scenePath);
+        }
+
+        private void OnDestroy() => ReleasePreload();
+
+        private void ReleasePreload()
+        {
+            if (heldChapterLoad == null) return;
+            heldChapterLoad.allowSceneActivation = true;
+            heldChapterLoad = null;
+        }
+
+        private static AsyncOperation LoadScene(int sceneIndex, string scenePath)
+        {
 #if UNITY_EDITOR
             if (sceneIndex < 0)
-            {
-                yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(scenePath,
+                return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(scenePath,
                     new LoadSceneParameters(LoadSceneMode.Single));
-                yield break;
-            }
 #endif
-            yield return SceneManager.LoadSceneAsync(sceneIndex, LoadSceneMode.Single);
+            return SceneManager.LoadSceneAsync(sceneIndex, LoadSceneMode.Single);
         }
 
         private IEnumerator FadeTo(float target, float seconds)

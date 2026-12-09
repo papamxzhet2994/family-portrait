@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FamilyPortrait.Controls;
+using FamilyPortrait.Core;
 using FamilyPortrait.Floors;
 using FamilyPortrait.Progression;
 using FamilyPortrait.Saving;
@@ -108,13 +109,15 @@ namespace FamilyPortrait.Childhood
                 return true;
             }
 
+            var animation = FloorTransitionCatalog.Pick();
             if (!transition.LoadChapter(StartScene, () =>
                 {
                     if (checkpointStore.Save(snapshot).Status != RunSaveStatus.Saved)
                         return false;
                     PendingRunCheckpoint.Set(snapshot);
                     return true;
-                }))
+                }, animation, FloorTitle, "CHILDHOOD II", stageAudio != null ? stageAudio.TransitionMusicOutput : null,
+                () => stageAudio?.StopForFloorTransition()))
             {
                 hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Не удалось обновить сохранение. Попробуй ещё раз.", 3f);
                 return true;
@@ -123,6 +126,7 @@ namespace FamilyPortrait.Childhood
             FlushProfileLedger();
             GameControls.StopRumble();
             combat.SetControlEnabled(false);
+            health.DamageEnabled = false;
             combat.SetRoomBattle(false);
             projectiles?.Clear();
             stageAudio?.FadeOut();
