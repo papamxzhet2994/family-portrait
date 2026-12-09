@@ -61,7 +61,7 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator EachArchetypeWarnsBeforeDamageAndCompletesItsDeath()
+        public IEnumerator EachArchetypeUsesItsNewAttackRhythmAndCompletesItsDeath()
         {
             CreateArena();
             foreach (string kind in Names)
@@ -75,16 +75,29 @@ namespace FamilyPortrait.Tests
                 Physics.SyncTransforms();
                 Call(enemy, "ConfigurePreview", target.transform, pool);
                 Assert.That(Phase(enemy), Is.EqualTo("Spawn"), kind);
-                yield return Until(() => Phase(enemy) == "Telegraph" && VisibleCue(enemy), kind + " visible warning");
-                float started = Time.time;
-                for (int i = 0; i < 3; i++)
+                float testStart = Time.realtimeSinceStartup;
+                bool ranged = kind is "Hollow" or "Reflection";
+                bool heavy = kind is "Twins" or "Grudge" or "BrokenDoll";
+                if (ranged)
                 {
-                    Assert.That(Prop<float>(targetHealth, "Current"), Is.EqualTo(initial), kind + " damage during preview");
-                    Assert.That(OwnedShots(actor), Is.Zero, kind + " launched a projectile before release");
-                    yield return null;
+                    while (Phase(enemy) is not ("Attack" or "Recovery"))
+                    {
+                        Assert.That(Phase(enemy), Is.Not.EqualTo("Telegraph"), kind + " stopped to draw an aim lane");
+                        Assert.That(Time.realtimeSinceStartup - testStart, Is.LessThan(6f), kind + " did not attack");
+                        yield return null;
+                    }
+                    var origin = actor.transform.position;
+                    yield return Until(() => OwnedShots(actor) > 0, kind + " quick projectile release");
+                    Assert.That(Vector3.Distance(origin, actor.transform.position), Is.GreaterThan(.015f),
+                        kind + " keeps moving while firing");
                 }
-                yield return Until(() => Phase(enemy) == "Attack" || Phase(enemy) == "Recovery", kind + " releases attack");
-                Assert.That(Time.time - started, Is.GreaterThan(.28f), kind + " actionable warning");
+                else
+                {
+                    yield return Until(() => Phase(enemy) == "Telegraph", kind + " short preparation");
+                    Assert.That(VisibleCue(enemy), Is.EqualTo(heavy), kind + " only big moves get a floor cue");
+                    Assert.That(Prop<float>(targetHealth, "Current"), Is.EqualTo(initial), kind + " damage during preparation");
+                    yield return Until(() => Phase(enemy) is "Attack" or "Recovery", kind + " releases attack");
+                }
                 string fx = kind switch
                 {
                     "Puppet" => "IIPuppetCut", "Hollow" => "IIHollowPulse", "Twins" => "IITwinStriker",
@@ -135,7 +148,7 @@ namespace FamilyPortrait.Tests
             float initial = Prop<float>(targetHealth, "Current");
             Physics.SyncTransforms();
             Call(puppet, "ConfigurePreview", target.transform, pool);
-            yield return Until(() => Phase(puppet) == "Telegraph" && VisibleCue(puppet), "Puppet commits in a clear lane");
+            yield return Until(() => Phase(puppet) == "Telegraph", "Puppet commits in a clear lane");
             var capsule = puppet.GetComponent<CharacterController>();
             float enemyEdge = capsule.bounds.max.z;
             float targetEdge = target.GetComponent<CharacterController>().bounds.min.z;
@@ -221,7 +234,7 @@ namespace FamilyPortrait.Tests
             Component hollow = CreateEnemy("Hollow", Vector3.forward * 3.8f);
             Physics.SyncTransforms();
             Call(hollow, "ConfigurePreview", target.transform, pool);
-            yield return Until(() => Phase(hollow) == "Telegraph", "Hollow begins its windup");
+            yield return Until(() => Phase(hollow) == "Attack", "Hollow begins moving shot");
             var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog", GameType("Childhood.ItemRewardCatalog"));
             object item = ((IEnumerable)Prop<object>(catalog, "ActiveItems")).Cast<object>()
                 .Single(x => Prop<string>(x, "Id") == "dead-silence");
@@ -233,7 +246,7 @@ namespace FamilyPortrait.Tests
             float at = (float)winding.GetValue(hollow);
             float started = Time.time;
             yield return new WaitForSeconds(.23f);
-            Assert.That(Phase(hollow), Is.EqualTo("Telegraph"));
+            Assert.That(Phase(hollow), Is.EqualTo("Attack"));
             Assert.That(((float)winding.GetValue(hollow) - at) / (Time.time - started),
                 Is.EqualTo(scale).Within(.12f));
             Call(hero, "ResetActiveItemEffects");
@@ -310,10 +323,10 @@ namespace FamilyPortrait.Tests
                 yield return Until(() => !surface.enabled,"decorative volumes disabled");
 
                 PlaceTarget(Vector3.forward*2f);
-                var puppet=CreateEnemy("Puppet",Vector3.zero);
+                var grudge=CreateEnemy("Grudge",Vector3.zero);
                 Physics.SyncTransforms();
-                Call(puppet,"ConfigurePreview",target.transform,pool);
-                yield return Until(() => Phase(puppet)=="Telegraph" && VisibleCue(puppet),
+                Call(grudge,"ConfigurePreview",target.transform,pool);
+                yield return Until(() => Phase(grudge)=="Telegraph" && VisibleCue(grudge),
                     "Danger indicators remain visible at minimum effects.");
                 Assert.That(surface.enabled,Is.False);
             }

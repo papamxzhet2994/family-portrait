@@ -149,9 +149,15 @@ namespace FamilyPortrait.Enemies
             if (archetype == Archetype.Twins) UpdateTwinCord();
             Vector3 start = transform.position;
             Vector3 velocity = Vector3.zero;
-            if (CurrentState is State.Idle or State.Spawn or State.Hurt or State.Recovery)
+            if (CurrentState is State.Idle or State.Spawn or State.Hurt)
             {
                 Face(toward, dt);
+                if (timeLeft <= 0f)
+                    ChangeState(State.Chase);
+            }
+            else if (CurrentState == State.Recovery)
+            {
+                velocity = SecondAdvance(toward, distance, dt, SecondRanged ? .82f : .52f);
                 if (timeLeft <= 0f)
                     ChangeState(State.Chase);
             }
@@ -161,22 +167,9 @@ namespace FamilyPortrait.Enemies
                 if (attackDelay <= 0f && distance <= CommitRange() &&
                     body.Sight(transform.position, toward, Mathf.Max(0f, distance - .25f)) &&
                     (attackPermission == null || attackPermission(this)))
-                    WarnSecondFloor(toward, distance);
+                    BeginSecondFloorAttack(toward, distance);
                 else
-                {
-                    Vector3 steer = body.Steer(SecondIntent(toward, distance).normalized);
-                    float pace = archetype switch
-                    {
-                        Archetype.Puppet => .22f + 1.35f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(stateAge * 11.6f)), 2f),
-                        Archetype.BrokenDoll => .44f + .72f * Mathf.Abs(Mathf.Sin(stateAge * 7f)),
-                        Archetype.Grudge => .91f + .38f * rage,
-                        Archetype.Twins when TwinEnraged => 1.27f,
-                        _ => 1f
-                    };
-                    if (archetype == Archetype.Hollow && distance < 7.1f) pace *= .65f;
-                    Face(archetype is Archetype.Hollow or Archetype.Reflection ? toward : steer, dt);
-                    velocity = steer * (Speed * pace);
-                }
+                    velocity = SecondAdvance(toward, distance, dt, 1f);
             }
             else if (CurrentState == State.Telegraph)
             {
@@ -198,6 +191,15 @@ namespace FamilyPortrait.Enemies
                 velocity = lockedAim * (Mathf.Max(0f, to - from) * plannedTravel / dt);
             }
 
+            else if (CurrentState == State.Attack && SecondRanged)
+            {
+                // Commit to the aim at release, not to an old painted lane. Echoes keep their original direction.
+                if (!secondResolved && !(archetype == Archetype.Reflection && secondMove == SecondMove.Repeat))
+                    lockedAim = toward;
+                velocity = SecondAdvance(toward, distance, dt, .76f);
+                Face(lockedAim, dt, true);
+            }
+
             bool blocked = body.Move(velocity, dt);
             if (CurrentState == State.Attack)
                 ResolveSecondFloorAttack(start, blocked);
@@ -210,6 +212,23 @@ namespace FamilyPortrait.Enemies
                 visual.localPosition += Vector3.up * (.83f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(stateAge / secondDuration)));
             else if (visual != null && CurrentState == State.Chase && archetype == Archetype.BrokenDoll)
                 visual.localPosition += Vector3.up * (.15f * Mathf.Abs(Mathf.Sin(stateAge * 7f)));
+        }
+
+        private Vector3 SecondAdvance(Vector3 toward, float distance, float dt, float factor)
+        {
+            Vector3 steer = body.Steer(SecondIntent(toward, distance).normalized);
+            float pace = archetype switch
+            {
+                Archetype.Puppet => .43f + 1.12f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(stateAge * 11.6f)), 2f),
+                Archetype.BrokenDoll => .52f + .64f * Mathf.Abs(Mathf.Sin(stateAge * 7f)),
+                Archetype.Grudge => .91f + .38f * rage,
+                Archetype.Twins when TwinEnraged => 1.27f,
+                _ => 1f
+            };
+            Vector3 facing = archetype is Archetype.Hollow or Archetype.Reflection ? toward : steer;
+            if (CurrentState != State.Attack)
+                Face(facing, dt);
+            return steer * (Speed * pace * factor);
         }
 
         private Vector3 SecondIntent(Vector3 toward, float distance)
@@ -233,10 +252,15 @@ namespace FamilyPortrait.Enemies
             };
         }
 
-        private float CommitRange() => archetype == Archetype.Twins && !twinSecondary && !TwinEnraged
-            ? 3.35f : profile.reach + (archetype == Archetype.Grudge && rage >= .54f ? .95f : 0f);
+        private float CommitRange() => archetype switch
+        {
+            Archetype.Puppet => 2.45f,
+            Archetype.Hollow or Archetype.Reflection => 6.1f,
+            Archetype.Twins when !twinSecondary && !TwinEnraged => 3.35f,
+            _ => profile.reach + (archetype == Archetype.Grudge && rage >= .54f ? .95f : 0f)
+        };
 
-        private void WarnSecondFloor(Vector3 toward, float distance)
+        private void BeginSecondFloorAttack(Vector3 toward, float distance)
         {
             bool odd = (attackCount++ & 1) != 0;
             secondMove = archetype switch
@@ -262,7 +286,7 @@ namespace FamilyPortrait.Enemies
                 SecondLeap ? profile.attack : secondMove == SecondMove.LongRush ? .70f : profile.attack;
             secondWidth = SecondLeap ? profile.impactRadius
                 : secondMove == SecondMove.LongRush ? .91f : SecondRush ? .67f : secondMove == SecondMove.Scissor ? .49f : .51f;
-            secondLane = SecondRanged ? profile.reach + 1f : archetype == Archetype.Puppet ? 3.0f : 2.63f;
+            secondLane = SecondRanged ? profile.reach + 1f : archetype == Archetype.Puppet ? 2.34f : 2.63f;
             if (SecondRush || SecondLeap)
             {
                 float wanted = secondMove == SecondMove.LongRush ? 4.56f :
@@ -273,11 +297,23 @@ namespace FamilyPortrait.Enemies
                 rage = Mathf.Max(0f, rage - (secondMove == SecondMove.LongRush ? .72f : .08f));
             secondOrigin = secondFxOrigin = transform.position;
             secondResolved = secondEchoSpent = false;
-            warningTime = profile.warning;
-            if (secondMove == SecondMove.LongRush)
-                warningTime = Mathf.Max(1.43f, warningTime);
-            if (Faster || TwinEnraged)
-                warningTime = Mathf.Max(.90f, warningTime * .89f);
+            attackSpent = false;
+            if (SecondRanged)
+            {
+                warningTime = 0f;
+                ChangeState(State.Attack, secondDuration);
+                return;
+            }
+
+            // Only high-commitment moves have a floor marker; ordinary melee reads from the pose.
+            warningTime = secondMove switch
+            {
+                SecondMove.LongRush => .42f,
+                SecondMove.Rush => .29f,
+                SecondMove.ScatteringLeap => .43f,
+                SecondMove.Leap => .35f,
+                _ => .16f
+            };
             ChangeState(State.Telegraph, warningTime);
         }
 
@@ -288,30 +324,12 @@ namespace FamilyPortrait.Enemies
 
         private void DrawSecondFloorTell(float progress)
         {
-            if (secondCue == null)
+            if (secondCue == null || !(SecondRush || SecondLeap))
                 return;
-            var color = archetype switch
-            {
-                Archetype.Hollow => Ceramic, Archetype.Reflection => Mirror, Archetype.BrokenDoll => DollInk,
-                Archetype.Twins when twinSecondary => Ceramic, _ => Cord
-            };
             if (SecondLeap)
-                secondCue.Circle(secondOrigin + lockedAim * plannedTravel, secondWidth, color, progress, false);
-            else if (secondMove == SecondMove.Fork)
-            {
-                if (archetype == Archetype.Hollow)
-                    ShowSecondLane(secondExtraCue, lockedAim, color, progress, .24f);
-                ShowSecondLane(secondCue, SideRay(-1), color, progress, .24f);
-                ShowSecondLane(secondFlankCue, SideRay(1), color, progress, .24f);
-            }
-            else if (secondMove == SecondMove.Scissor)
-            {
-                ShowSecondLane(secondCue, SideRay(-1), color, progress, secondWidth);
-                ShowSecondLane(secondFlankCue, SideRay(1), color, progress, secondWidth);
-            }
+                secondCue.Circle(secondOrigin + lockedAim * plannedTravel, secondWidth, DollInk, progress, false);
             else
-                ShowSecondLane(secondCue, lockedAim, color, progress, SecondRanged ? .23f : secondWidth);
-            TellVariant(lockedAim, SecondRush ? plannedTravel : secondLane, progress);
+                ShowSecondLane(secondCue, lockedAim, Cord, progress, secondWidth);
         }
 
         private Vector3 SideRay(int side)
@@ -364,7 +382,10 @@ namespace FamilyPortrait.Enemies
             {
                 secondResolved = true;
                 if (SecondRanged)
+                {
+                    secondOrigin = transform.position;
                     ReleaseSecondShot();
+                }
                 else if (secondMove == SecondMove.Scissor)
                 {
                     TrySecondSweep(secondOrigin, SideRay(-1) * secondLane, secondWidth, true);
@@ -378,16 +399,11 @@ namespace FamilyPortrait.Enemies
                     DrawSecondSweep(lockedAim);
                 }
             }
-            if (secondMove == SecondMove.Repeat && secondResolved && !secondEchoSpent)
+            if (secondMove == SecondMove.Repeat && secondResolved && !secondEchoSpent && stateAge >= .56f)
             {
-                if (stateAge < .56f)
-                    ShowSecondLane(secondCue, lockedAim, Mirror, Mathf.Clamp01((stateAge - .10f) / .46f), .22f);
-                else
-                {
-                    secondEchoSpent = true;
-                    HideSecondFloorTell();
-                    FireSecondRay(lockedAim, .75f);
-                }
+                secondEchoSpent = true;
+                secondOrigin = transform.position;
+                FireSecondRay(lockedAim, .75f);
             }
             if (timeLeft <= 0f)
                 FinishSecondAttack();
@@ -479,8 +495,9 @@ namespace FamilyPortrait.Enemies
 
         private void FinishSecondAttack()
         {
-            attackDelay = profile.releaseDelay * VariantRest * (TwinEnraged ? .80f : 1f);
-            ChangeState(State.Recovery, profile.recovery * VariantRest * (TwinEnraged ? .78f : 1f));
+            attackDelay = profile.releaseDelay * .88f * VariantRest * (TwinEnraged ? .80f : 1f);
+            ChangeState(State.Recovery, profile.recovery * (SecondRanged ? .52f : .68f) *
+                VariantRest * (TwinEnraged ? .78f : 1f));
         }
 
         private void PlantDollMark(Vector3 place)
