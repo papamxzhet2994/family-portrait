@@ -34,6 +34,7 @@ public static class ChildhoodIIPuppetTrioAuthor
             if (name == "Puppet") Stringling(root.transform);
             else if (name == "Hollow") Empty(root.transform);
             else Twin(root.transform,name == "TwinRight");
+            FamilyPortrait.Editor.ChildhoodIISilhouettePass.Author(name, root.transform);
             PrefabUtility.SaveAsPrefabAsset(root, Dir+"/"+name+".prefab");
             Object.DestroyImmediate(root);
         }

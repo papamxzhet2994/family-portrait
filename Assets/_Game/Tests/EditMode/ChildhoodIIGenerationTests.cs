@@ -168,6 +168,61 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void SecondFloorRedesignMeshesKeepTheOriginalAnimationPivotsAndNoExtraColliders()
+        {
+            const string root = "Assets/_Game/Floors/ChildhoodII/";
+            var models = new Dictionary<string, string>
+            {
+                ["Puppet"] = "PuppetHollowTwins", ["Hollow"] = "PuppetHollowTwins",
+                ["TwinLeft"] = "PuppetHollowTwins", ["TwinRight"] = "PuppetHollowTwins",
+                ["Grudge"] = "GrudgeReflectionDoll", ["Reflection"] = "GrudgeReflectionDoll",
+                ["BrokenDoll"] = "GrudgeReflectionDoll",
+            };
+            foreach (var model in models)
+            {
+                var art = AssetDatabase.LoadAssetAtPath<GameObject>(root + "EnemyArt/" + model.Value + "/" + model.Key + ".prefab");
+                Assert.That(art, Is.Not.Null, model.Key);
+                Assert.That(art.GetComponentsInChildren<Collider>(true), Is.Empty, model.Key);
+                foreach (string part in new[] { "Torso", "Head", "ArmL", "ArmR", "LegL", "LegR" })
+                    Assert.That(art.transform.Find(part), Is.Not.Null, model.Key + " / " + part);
+                var redesigned = art.GetComponentsInChildren<MeshFilter>(true)
+                    .Where(filter => AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith(
+                        root + "EnemyArt/Silhouette/" + model.Key + "/", StringComparison.Ordinal))
+                    .ToArray();
+                Assert.That(redesigned.Length, Is.InRange(4, 17), model.Key + " paint is batched per animated pivot");
+                Assert.That(redesigned.All(filter =>
+                    filter.sharedMesh.vertexCount > 2 && filter.sharedMesh.uv.Length == filter.sharedMesh.vertexCount &&
+                    filter.GetComponent<MeshRenderer>().sharedMaterial.mainTexture != null), Is.True, model.Key);
+            }
+        }
+
+        [Test]
+        public void ActiveSecondFloorPrefabsSerializeAllNineNamedMotionClips()
+        {
+            string[] states = { "Idle", "Chase", "Reposition", "Spawn", "Telegraph", "Attack", "Recovery", "Hurt", "Death" };
+            foreach (string model in new[] { "Puppet", "Hollow", "Twins", "Grudge", "Reflection", "BrokenDoll" })
+            {
+                string path = "Assets/_Game/Floors/ChildhoodII/EnemyActors/" + model + ".prefab";
+                var loaded = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.That(loaded, Is.Not.Null, model);
+                var actor = UnityEngine.Object.Instantiate(loaded);
+                try
+                {
+                    var poses = actor.GetComponentInChildren<Animation>();
+                    Assert.That(poses, Is.Not.Null, model);
+                    foreach (string state in states)
+                    {
+                        var clip = poses.GetClip(state);
+                        Assert.That(clip, Is.Not.Null, model + " / " + state);
+                        Assert.That(clip.legacy && clip.length > .1f && AnimationUtility.GetCurveBindings(clip).Length >= 6,
+                            Is.True, model + " / " + state);
+                    }
+                }
+                finally { UnityEngine.Object.DestroyImmediate(actor); }
+            }
+        }
+
+        [Test]
         public void EveryAuthoredRoomHasClearRoutesBetweenItsSupportedDoors()
         {
             var floor = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");

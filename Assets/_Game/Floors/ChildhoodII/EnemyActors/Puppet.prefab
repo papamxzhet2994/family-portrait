@@ -44,16 +44,15 @@ Animation:
   serializedVersion: 4
   m_Animation: {fileID: 7400000, guid: 1e4b0b123717698468ce7a71ea320c75, type: 2}
   m_Animations:
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
   - {fileID: 7400000, guid: 1e4b0b123717698468ce7a71ea320c75, type: 2}
+  - {fileID: 7400000, guid: c23345e755a02ff48b38c226fbae2813, type: 2}
+  - {fileID: 7400000, guid: f9f2b8c3e9012de44999b193c46554a9, type: 2}
+  - {fileID: 7400000, guid: 1f6a466b35320b746a3371bdd949c894, type: 2}
+  - {fileID: 7400000, guid: 794b5428a1473a64e8a8f2dd142cdece, type: 2}
+  - {fileID: 7400000, guid: a7036dd98696c3c4086a1873bdc689cc, type: 2}
+  - {fileID: 7400000, guid: 2506089848b31be4f8919e415c8ffc18, type: 2}
+  - {fileID: 7400000, guid: f23cce6049766e84faeed32f8d292087, type: 2}
+  - {fileID: 7400000, guid: 5abc790871eb52d428e19b1a6076f93a, type: 2}
   m_WrapMode: 0
   m_PlayAutomatically: 0
   m_AnimatePhysics: 0

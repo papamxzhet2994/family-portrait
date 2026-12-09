@@ -32,6 +32,7 @@ public static class ChildhoodIIGrudgeDollArt
             if (name == "Grudge") Grudge(root.transform);
             else if (name == "Reflection") Reflection(root.transform);
             else Doll(root.transform);
+            FamilyPortrait.Editor.ChildhoodIISilhouettePass.Author(name, root.transform);
             PrefabUtility.SaveAsPrefabAsset(root, Dir+"/"+name+".prefab");
             Object.DestroyImmediate(root);
         }

@@ -20,8 +20,12 @@ namespace FamilyPortrait.Editor
             if(output.StartsWith(Application.dataPath+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Store preview images outside Assets.");
             Directory.CreateDirectory(output);
-            ChildhoodIIPuppetTrioAuthor.Build();
-            ChildhoodIIEnemyActorsAuthor.Build();
+            if (Array.IndexOf(args,"-fp-capture-only")<0)
+            {
+                ChildhoodIIPuppetTrioAuthor.Build();
+                ChildhoodIIGrudgeDollArt.Build();
+                ChildhoodIIEnemyActorsAuthor.Build();
+            }
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.39f,.44f,.53f);
@@ -63,11 +67,33 @@ namespace FamilyPortrait.Editor
                         camera.transform.position=focus+new Vector3(2.2f,3.8f,6.4f);
                         camera.transform.LookAt(focus);
                         camera.orthographicSize=Mathf.Max(.72f,bounds.size.y*.61f,bounds.size.x*.61f);
-                        camera.Render();
-                        camera.Render();
-                        RenderTexture.active=tex;
-                        pixels.ReadPixels(new Rect(0,0,620,620),0,0);pixels.Apply();
-                        File.WriteAllBytes(Path.Combine(output,template.EnemyType+".png"),pixels.EncodeToPNG());
+                        Save("");
+                        // Same elevation as the combat camera, at a constant world scale for the whole roster.
+                        Vector3 target = (other == null ? first.transform.position :
+                            (first.transform.position + other.transform.position)*.5f) + Vector3.up*.71f;
+                        camera.transform.position = target+new Vector3(.42f,5.75f,3.32f);
+                        camera.transform.LookAt(target);
+                        camera.orthographicSize=2.40f;
+                        Save("-Gameplay");
+                        SampleTell(first);
+                        if (other != null) SampleTell(other);
+                        Save("-Tell");
+
+                        void Save(string suffix)
+                        {
+                            camera.Render();
+                            camera.Render();
+                            RenderTexture.active=tex;
+                            pixels.ReadPixels(new Rect(0,0,620,620),0,0);pixels.Apply();
+                            File.WriteAllBytes(Path.Combine(output,template.EnemyType+suffix+".png"),pixels.EncodeToPNG());
+                        }
+
+                        static void SampleTell(GameObject unit)
+                        {
+                            var animation = unit.GetComponentInChildren<Animation>();
+                            var clip=animation.GetClip("Telegraph");
+                            clip.SampleAnimation(animation.gameObject,clip.length*.88f);
+                        }
                     }
                     finally{Object.DestroyImmediate(first);if(other!=null) Object.DestroyImmediate(other);}
                 }
