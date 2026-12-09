@@ -20,6 +20,7 @@ namespace FamilyPortrait.Editor
             if(output.StartsWith(Application.dataPath+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Store preview images outside Assets.");
             Directory.CreateDirectory(output);
+            bool motionStrip=Array.IndexOf(args,"-fp-motion-strip")>=0;
             if (Array.IndexOf(args,"-fp-capture-only")<0)
             {
                 ChildhoodIIPuppetTrioAuthor.Build();
@@ -78,9 +79,23 @@ namespace FamilyPortrait.Editor
                         SampleTell(first);
                         if (other != null) SampleTell(other);
                         Save("-Tell");
+                        if (motionStrip)
+                        {
+                            var poses=new[] {"Telegraph","Attack","Recovery"};
+                            for(int phase=0;phase<poses.Length;phase++)
+                                for(int frame=0;frame<8;frame++)
+                                {
+                                    float time=frame/7f;
+                                    Sample(first,poses[phase],time);
+                                    if(other!=null)Sample(other,poses[phase],time);
+                                    Save("-Motion-"+(phase*8+frame).ToString("00"));
+                                }
+                        }
 
                         void Save(string suffix)
                         {
+                            Refresh(first);
+                            if(other!=null)Refresh(other);
                             camera.Render();
                             camera.Render();
                             RenderTexture.active=tex;
@@ -88,11 +103,15 @@ namespace FamilyPortrait.Editor
                             File.WriteAllBytes(Path.Combine(output,template.EnemyType+suffix+".png"),pixels.EncodeToPNG());
                         }
 
-                        static void SampleTell(GameObject unit)
+                        static void Refresh(GameObject unit) => unit.GetComponentInChildren<PuppetStrings>()?.Refresh();
+
+                        static void SampleTell(GameObject unit) => Sample(unit,"Telegraph",.88f);
+
+                        static void Sample(GameObject unit,string state,float time)
                         {
                             var animation = unit.GetComponentInChildren<Animation>();
-                            var clip=animation.GetClip("Telegraph");
-                            clip.SampleAnimation(animation.gameObject,clip.length*.88f);
+                            var clip=animation.GetClip(state);
+                            clip.SampleAnimation(animation.gameObject,clip.length*time);
                         }
                     }
                     finally{Object.DestroyImmediate(first);if(other!=null) Object.DestroyImmediate(other);}

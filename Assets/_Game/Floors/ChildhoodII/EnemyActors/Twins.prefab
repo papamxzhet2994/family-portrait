@@ -30,7 +30,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5055612069210200330}
-  - {fileID: 9106436578489999227}
+  - {fileID: 1004078676140420154}
   m_Father: {fileID: 7682618834403075831}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5712631605031929352
@@ -297,7 +297,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Enemies.Stage02Enemy
   twinLeftArt: {fileID: 4671810781316432122}
-  twinRightArt: {fileID: 8222239398695067756}
+  twinRightArt: {fileID: 113989424140849965}
   twinCord: {fileID: 599786907840094535}
   archetype: 8
   visual: {fileID: 7682618834403075831}
@@ -455,12 +455,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ee82cb90366eb984593fd42cb301ea58, type: 3}
---- !u!1 &8222239398695067756 stripped
+--- !u!1 &113989424140849965 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2371341641856670949, guid: ee82cb90366eb984593fd42cb301ea58, type: 3}
   m_PrefabInstance: {fileID: 2412885337574756296}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &9106436578489999227 stripped
+--- !u!4 &1004078676140420154 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3212049851038606322, guid: ee82cb90366eb984593fd42cb301ea58, type: 3}
   m_PrefabInstance: {fileID: 2412885337574756296}

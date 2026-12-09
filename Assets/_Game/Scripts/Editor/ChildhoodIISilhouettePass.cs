@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using FamilyPortrait.Enemies;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -29,6 +30,7 @@ namespace FamilyPortrait.Editor
                 default: throw new ArgumentOutOfRangeException(nameof(id));
             }
             art.Save();
+            if (id=="Puppet") ArticulateStrings(art);
         }
 
         // All details of one surface on one pivot are baked into a single renderer.
@@ -38,7 +40,16 @@ namespace FamilyPortrait.Editor
             private readonly Transform root;
             private readonly Dictionary<(string pivot,string surface), Shape> shapes = new();
             internal Sculpt(string id,Transform root) { this.id=id;this.root=root; }
-            internal Transform Pivot(string p) => p=="Body"?root:root.Find(p);
+            private readonly Dictionary<string,Transform> joints = new();
+            internal Transform Pivot(string p) => p=="Body" ? root :
+                joints.TryGetValue(p,out var joint) ? joint : root.Find(p);
+            internal void Joint(string name,string parent,Vector3 position)
+            {
+                var joint=new GameObject(name).transform;
+                joint.SetParent(Pivot(parent),false);
+                joint.localPosition=position;
+                joints.Add(name,joint);
+            }
             internal void Remove(string pivot,params string[] exact)
             {
                 foreach (var t in Pivot(pivot).Cast<Transform>().Where(t=>exact.Contains(t.name)).ToArray())
@@ -62,7 +73,8 @@ namespace FamilyPortrait.Editor
                     if (!surfaces.TryGetValue(surface,out var mat))
                         surfaces[surface]=mat=Surface(dir,surface,id);
                     string name=pivot+" - "+surface;
-                    var m=Upsert(pair.Value.Mesh(name),dir+"/"+name+".asset");
+                    var center=joints.TryGetValue(pivot,out var joint) ? joint.localPosition : Vector3.zero;
+                    var m=Upsert(pair.Value.Mesh(name,center),dir+"/"+name+".asset");
                     var item=new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));
                     item.transform.SetParent(Pivot(pivot),false);
                     item.GetComponent<MeshFilter>().sharedMesh=m;
@@ -158,10 +170,10 @@ namespace FamilyPortrait.Editor
                     (interior ?? this).Quad(Ring(i,.86f,0),Ring(j,.86f,0),Ring(j,.24f,-length*.85f),Ring(i,.24f,-length*.85f));
                 }
             }
-            internal Mesh Mesh(string name)
+            internal Mesh Mesh(string name,Vector3 center)
             {
                 var mesh=new Mesh {name=name};
-                mesh.SetVertices(v);mesh.SetUVs(0,uv);mesh.SetColors(color);mesh.SetTriangles(tri,0);
+                mesh.SetVertices(v.Select(point=>point-center).ToArray());mesh.SetUVs(0,uv);mesh.SetColors(color);mesh.SetTriangles(tri,0);
                 mesh.RecalculateNormals();mesh.RecalculateBounds();
                 return mesh;
             }
@@ -230,6 +242,8 @@ namespace FamilyPortrait.Editor
         {
             a.Remove("Head","Wood mask cut from a hinge","Nail eye socket","Offset brass eye","Mask seam","Split painted chin");
             a.Remove("Body","Slack upper string");
+            a.Joint("Control bar","Body",V(.04f,1.64f,-.075f));
+            a.Joint("Hinged jaw","Head",V(-.039f,-.112f,.158f));
             // Split proscenium mask: exposed bare wood under one half and a long hanging jaw.
             a.On("Head","Flaked lacquer").Prism(new[]{
                 V(-.149f,.259f,.156f),V(-.198f,.066f,.132f),V(-.102f,-.187f,.165f),
@@ -239,16 +253,12 @@ namespace FamilyPortrait.Editor
                 V(.080f,-.092f,.177f),V(.019f,-.056f,.175f),V(.091f,.033f,.162f),V(.032f,.101f,.154f)},V(0,0,-.116f));
             a.On("Head","Soot iron").Wire(.017f,V(-.066f,.176f,.169f),V(-.104f,.116f,.180f),V(-.057f,.095f,.182f));
             a.On("Head","Tarnished brass").Horn(V(.094f,.108f,.159f),Vector3.forward,.035f,.029f,.033f,7);
-            a.On("Head","Bare splinter").Prism(new[]{
+            a.On("Hinged jaw","Bare splinter").Prism(new[]{
                 V(-.075f,-.105f,.173f),V(-.117f,-.223f,.215f),V(-.013f,-.292f,.225f),V(.074f,-.217f,.214f),V(.032f,-.151f,.177f)},V(0,-.009f,-.044f));
             a.On("Head","Soot iron").Wire(.013f,V(-.119f,-.091f,.141f),V(-.112f,-.218f,.157f),V(-.029f,-.251f,.176f),V(.075f,-.202f,.157f),V(.118f,-.074f,.128f));
-            var wood=a.On("Body","Bare splinter");
+            var wood=a.On("Control bar","Bare splinter");
             wood.Wire(.036f,V(-.43f,1.63f,-.10f),V(.04f,1.64f,-.075f),V(.38f,1.67f,-.185f));
             wood.Wire(.028f,V(-.09f,1.64f,-.28f),V(.052f,1.64f,.115f));
-            var cords=a.On("Body","Flaked lacquer");
-            cords.Wire(.010f,V(-.37f,1.62f,-.11f),V(-.27f,1.34f,-.04f),V(-.24f,1.10f,-.031f));
-            cords.Wire(.010f,V(.33f,1.65f,-.17f),V(.241f,1.45f,-.126f),V(.24f,1.07f,-.017f));
-            cords.Wire(.008f,V(.052f,1.64f,.11f),V(.026f,1.48f,.073f),V(.016f,1.26f,.035f));
             var ribbon=a.On("Torso","Flaked lacquer");
             ribbon.Cloth(new[]{V(-.19f,.24f,-.062f),V(-.128f,.32f,-.061f),V(-.046f,.332f,-.070f)},
                 new[]{V(-.258f,.02f,-.175f),V(-.182f,.045f,-.193f),V(-.034f,.036f,-.160f)},
@@ -261,6 +271,41 @@ namespace FamilyPortrait.Editor
             }
         }
 
+        private static void ArticulateStrings(Sculpt a)
+        {
+            var body=a.Pivot("Body");
+            var crossbar=a.Pivot("Control bar");
+            var parentNames=new[] {"ArmL","ArmR","Head"};
+            var knots=new[] {V(-.024f,-.105f,.018f),V(.028f,-.105f,.018f),V(-.022f,.16f,.028f)};
+            var pegs=new[] {V(-.395f,-.009f,-.032f),V(.316f,.021f,-.103f),V(.012f,-.006f,.169f)};
+            var rig=body.gameObject.AddComponent<PuppetStrings>();
+            var data=new SerializedObject(rig);
+            data.FindProperty("crossbar").objectReferenceValue=crossbar;
+            var anchors=data.FindProperty("anchors");
+            var threads=data.FindProperty("threads");
+            var sockets=data.FindProperty("pegs");
+            anchors.arraySize=threads.arraySize=sockets.arraySize=knots.Length;
+            var threadMaterial=AssetDatabase.LoadAssetAtPath<Material>(Root+"/Puppet/Flaked lacquer.mat");
+            for (int i=0;i<knots.Length;i++)
+            {
+                var anchor=new GameObject("Thread knot").transform;
+                anchor.SetParent(a.Pivot(parentNames[i]),false);
+                anchor.localPosition=knots[i];
+                var line=new GameObject("Working thread "+(i+1),typeof(LineRenderer)).GetComponent<LineRenderer>();
+                line.transform.SetParent(body,false);
+                line.useWorldSpace=false;
+                line.sharedMaterial=threadMaterial;
+                line.widthMultiplier=i==2?.019f:.026f;
+                line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                anchors.GetArrayElementAtIndex(i).objectReferenceValue=anchor;
+                threads.GetArrayElementAtIndex(i).objectReferenceValue=line;
+                sockets.GetArrayElementAtIndex(i).vector3Value=pegs[i];
+            }
+
+            data.ApplyModifiedPropertiesWithoutUndo();
+            rig.Refresh();
+        }
+
         private static void Hollow(Sculpt a)
         {
             a.Remove("Head","Washed ceramic head shell","Hollow face shadow","Chipped face rim left","Chipped face rim right","Single deep glaze");
@@ -270,7 +315,8 @@ namespace FamilyPortrait.Editor
             // Shape the mask with an open, deep aperture, not a dark sticker or a sphere.
             a.On("Head","Chalk enamel").Horn(V(-.007f,.121f,.213f),V(-.07f,.47f,1),.259f,.225f,.37f,11,a.On("Head","Deep cavity"));
             a.On("Head","Deep cavity").Prism(new[]{V(-.11f,.175f,-.115f),V(.113f,.147f,-.105f),V(.094f,-.047f,-.104f),V(-.081f,-.037f,-.118f)},V(0,0,-.029f));
-            a.On("Head","Jade glaze").Horn(V(.014f,.104f,.072f),V(-.07f,.47f,1),.067f,.077f,.073f,8);
+            a.Joint("Inner glaze","Head",V(.014f,.104f,.061f));
+            a.On("Inner glaze","Jade glaze").Horn(V(.014f,.104f,.072f),V(-.07f,.47f,1),.067f,.077f,.073f,8);
             a.On("Head","Chalk enamel").Prism(new[]{
                 V(-.224f,.096f,.11f),V(-.33f,.175f,.016f),V(-.29f,-.09f,-.017f),
                 V(-.231f,-.17f,.104f),V(-.183f,-.087f,.135f)},V(.052f,0,-.033f));
@@ -313,7 +359,8 @@ namespace FamilyPortrait.Editor
                 a.Remove("ArmR","Mismatched sleeve","Bent joint");
                 a.On("Head","Tarnished brass").Horn(V(.10f,-.027f,.29f),V(.51f,.27f,1),.155f,.097f,.275f,9,a.On("Head","Deep cavity"));
                 a.On("ArmR","Oil blue").Wire(.052f,V(0,.02f,0),V(.111f,-.255f,.044f),V(.268f,-.27f,.119f));
-                a.On("ArmR","Chalk enamel").Horn(V(.269f,-.256f,.238f),V(.5f,.31f,1),.135f,.101f,.24f,9,a.On("ArmR","Deep cavity"));
+                a.Joint("Receiver bell","ArmR",V(.188f,-.263f,.064f));
+                a.On("Receiver bell","Chalk enamel").Horn(V(.269f,-.256f,.238f),V(.5f,.31f,1),.135f,.101f,.24f,9,a.On("Receiver bell","Deep cavity"));
                 a.On("Torso","Oil blue").Cloth(new[]{V(-.21f,.31f,-.09f),V(-.06f,.40f,-.13f),V(.14f,.29f,-.08f)},
                     new[]{V(-.29f,.057f,-.108f),V(-.084f,.126f,-.211f),V(.216f,.032f,-.104f)},
                     new[]{V(-.25f,-.222f,-.096f),V(-.052f,-.38f,-.225f),V(.231f,-.124f,-.186f)});
@@ -323,10 +370,11 @@ namespace FamilyPortrait.Editor
                 a.On("Head","Soot iron").Prism(new[]{V(-.115f,.028f,.201f),V(-.098f,-.176f,.20f),V(.033f,-.211f,.25f),
                     V(.161f,-.07f,.222f),V(.118f,-.018f,.198f)},V(0,0,-.054f));
                 a.On("Head","Tarnished brass").Wire(.013f,V(-.116f,-.01f,.229f),V(-.067f,-.116f,.234f),V(.004f,-.141f,.255f),V(.038f,-.076f,.239f));
-                var fist=a.On("ArmL","Soot iron");
+                a.Joint("Striker knuckles","ArmL",V(-.119f,-.648f,.145f));
+                var fist=a.On("Striker knuckles","Soot iron");
                 fist.Prism(new[]{V(-.149f,-.64f,.22f),V(-.253f,-.748f,.19f),V(-.186f,-.849f,.20f),
                     V(-.087f,-.839f,.267f),V(.019f,-.732f,.266f),V(-.001f,-.664f,.229f)},V(.018f,.013f,-.145f));
-                a.On("ArmL","Tarnished brass").Wire(.028f,V(-.233f,-.702f,.172f),V(-.163f,-.718f,.239f),V(-.048f,-.719f,.258f));
+                a.On("Striker knuckles","Tarnished brass").Wire(.028f,V(-.233f,-.702f,.172f),V(-.163f,-.718f,.239f),V(-.048f,-.719f,.258f));
                 a.On("Torso","Flaked lacquer").Prism(new[]{V(.116f,.29f,.091f),V(.341f,.367f,.011f),V(.43f,.233f,-.027f),
                     V(.272f,.096f,.06f),V(.142f,.108f,.132f)},V(-.041f,-.012f,-.10f));
             }
@@ -348,11 +396,12 @@ namespace FamilyPortrait.Editor
             a.On("Head","Grief wool").Cloth(new[]{V(-.14f,.29f,-.04f),V(-.016f,.329f,.078f),V(.171f,.26f,.059f)},
                 new[]{V(-.199f,.121f,.181f),V(-.062f,.157f,.205f),V(.184f,.140f,.157f)},
                 new[]{V(-.19f,.032f,.202f),V(-.094f,.073f,.221f),V(.211f,.019f,.161f)});
-            var ox=a.On("Torso","Rust fold");
+            a.Joint("Coat fold","Torso",V(.037f,.402f,-.133f));
+            var ox=a.On("Coat fold","Rust fold");
             ox.Cloth(new[]{V(-.31f,.392f,.09f),V(-.209f,.488f,.041f),V(-.01f,.514f,-.022f),V(.236f,.426f,-.094f),V(.377f,.348f,-.123f)},
                 new[]{V(-.366f,.363f,-.077f),V(-.237f,.52f,-.126f),V(.037f,.60f,-.213f),V(.279f,.47f,-.238f),V(.415f,.346f,-.23f)},
                 new[]{V(-.272f,.114f,-.225f),V(-.143f,.244f,-.311f),V(.161f,.278f,-.449f),V(.328f,.177f,-.329f),V(.399f,.052f,-.233f)});
-            var pleats=a.On("Torso","Grief wool");
+            var pleats=a.On("Coat fold","Grief wool");
             for(int i=0;i<5;i++)
             {
                 float f=(i-2)*.10f;
@@ -391,8 +440,7 @@ namespace FamilyPortrait.Editor
             silver.Wire(.010f,V(.113f,.19f,.163f),V(.079f,.081f,.192f),V(.156f,.048f,.162f),V(.102f,-.099f,.165f));
             a.On("Head","Deep cavity").Prism(new[]{V(.031f,.076f,.203f),V(.133f,.077f,.20f),V(.103f,.009f,.203f)},V(0,0,-.014f));
             silver.Wire(.015f,V(-.055f,-.080f,.158f),V(.004f,-.093f,.185f),V(.107f,-.047f,.166f));
-            var plates=a.On("Torso","Oxidized mirror");
-            var slivers=a.On("Torso","Silvered edge");
+
             Vector3[][] shards=
             {
                 new[]{V(.12f,.267f,-.105f),V(.40f,.424f,-.185f),V(.364f,.126f,-.251f),V(.225f,.102f,-.152f)},
@@ -400,8 +448,13 @@ namespace FamilyPortrait.Editor
                 new[]{V(-.167f,.25f,-.125f),V(-.313f,.315f,-.154f),V(-.253f,-.12f,-.244f),V(-.152f,.01f,-.205f)},
                 new[]{V(.042f,.393f,-.153f),V(.22f,.562f,-.222f),V(.253f,.292f,-.288f)}
             };
-            foreach(var shard in shards)
+            for (int i=0;i<shards.Length;i++)
             {
+                var shard=shards[i];
+                string joint="Lagging shard "+(i+1);
+                a.Joint(joint,"Torso",shard[0]);
+                var plates=a.On(joint,"Oxidized mirror");
+                var slivers=a.On(joint,"Silvered edge");
                 plates.Prism(shard,V(0,-.021f,-.058f));
                 slivers.Wire(.011f,shard[0]+Vector3.forward*.010f,shard[1]+Vector3.forward*.010f,shard[2]+Vector3.forward*.010f);
             }
@@ -438,7 +491,8 @@ namespace FamilyPortrait.Editor
                 section.Cloth(new[]{Ring(i,0),Ring(j,0)},new[]{Ring(i,1),Ring(j,1)},new[]{lower,other});
                 if(i!=1 && i!=2 && i!=10)hems.Wire(.009f,lower+Vector3.up*.03f,other+Vector3.up*.03f);
             }
-            var key=a.On("Torso","Ochre spring");
+            a.Joint("Wind-up key","Torso",V(.143f,.163f,-.37f));
+            var key=a.On("Wind-up key","Ochre spring");
             key.Wire(.025f,V(.033f,.185f,-.142f),V(.090f,.181f,-.329f),V(.143f,.163f,-.37f));
             foreach(int s in new[]{-1,1})
             {

@@ -200,6 +200,9 @@ namespace FamilyPortrait.Editor
                     baseTravel[k]=-Vector3.up*(.44f*t)+Vector3.back*(.09f*t);
                 }
             }
+            // Character poses are presentation only: original states and clip durations stay intact.
+            for(int k=0;k<positions.Length;k++)
+                AddCharacterPose(type,state,positions[k],ref baseTurn[k],ref baseTravel[k]);
             WriteTransform(clip, visual, pose, length, positions, baseTurn, baseTravel, false);
             foreach(var part in visual.GetComponentsInChildren<Transform>(true))
             {
@@ -254,11 +257,127 @@ namespace FamilyPortrait.Editor
                     AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve(pathToArm,typeof(Transform),"m_LocalScale.y"),stretch);
                 }
             }
+            BakeSecondaryMotion(clip,visual,state,length);
             string path=Moves+actor.Name+" "+state+".anim";
             var existing=AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
             if(existing==null){AssetDatabase.CreateAsset(clip,path);return clip;}
             EditorUtility.CopySerialized(clip,existing);Object.DestroyImmediate(clip);
             return existing;
+        }
+
+        private static void AddCharacterPose(Stage02Enemy.Archetype kind,string state,float t,
+            ref Vector3 turn,ref Vector3 slide)
+        {
+            float step=Mathf.Sin(t*2f*Mathf.PI);
+            float action=Mathf.Sin(t*Mathf.PI);
+            if(state is "Chase" or "Reposition")
+            {
+                if(kind==Stage02Enemy.Archetype.Puppet)
+                {
+                    turn+=new Vector3(3f+step*4f,step*7f,step*10f);
+                    slide+=new Vector3(step*.045f,Mathf.Abs(step)*.033f,0f);
+                }
+                else if(kind==Stage02Enemy.Archetype.Hollow)
+                {
+                    turn+=new Vector3(-3f,step*4f,step*1.6f);
+                    slide+=new Vector3(step*.025f,Mathf.Abs(step)*.015f,0f);
+                }
+                else if(kind==Stage02Enemy.Archetype.Grudge)
+                {
+                    turn+=new Vector3(8f+Mathf.Abs(step)*9f,step*2.7f,step*4f);
+                    slide+=new Vector3(step*.054f,-Mathf.Abs(step)*.047f,0f);
+                }
+                else if(kind==Stage02Enemy.Archetype.BrokenDoll)
+                {
+                    turn+=new Vector3(-5f+6f*step,step*3.5f,-step*8f);
+                    slide+=new Vector3(step*.03f,0f,0f); // Existing runtime hop supplies elevation.
+                }
+            }
+            if(state=="Telegraph")
+            {
+                if(kind==Stage02Enemy.Archetype.Grudge)
+                    slide+=new Vector3(0f,-t*.10f,-t*.065f);
+                else if(kind==Stage02Enemy.Archetype.BrokenDoll)
+                    slide+=new Vector3(0f,-t*t*.105f,0f);
+                else if(kind==Stage02Enemy.Archetype.Hollow)
+                    turn+=new Vector3(-t*9f,0f,-t*4f);
+            }
+            else if(state=="Attack" && kind==Stage02Enemy.Archetype.Reflection)
+                turn+=new Vector3(0f,action*7f,-action*5f);
+        }
+
+        private static readonly string[] DetailJoints =
+        {
+            "Control bar","Hinged jaw","Inner glaze","Striker knuckles","Receiver bell",
+            "Coat fold","Lagging shard 1","Lagging shard 2","Lagging shard 3","Lagging shard 4","Wind-up key",
+        };
+
+        private static void BakeSecondaryMotion(AnimationClip clip,Transform visual,string state,float length)
+        {
+            float[] times={0f,.12f,.25f,.40f,.55f,.70f,.84f,1f};
+            foreach(var part in visual.GetComponentsInChildren<Transform>(true))
+            {
+                int channel=Array.IndexOf(DetailJoints,part.name);
+                if(channel<0)continue;
+                var euler=new Vector3[times.Length];
+                var offsets=new Vector3[times.Length];
+                for(int k=0;k<times.Length;k++)
+                    (euler[k],offsets[k])=DetailPose(channel,state,times[k]);
+                WriteTransform(clip,visual,part,length,times,euler,offsets,false);
+            }
+        }
+
+        private static (Vector3 Turn,Vector3 Slide) DetailPose(int part,string state,float t)
+        {
+            float wave=Mathf.Sin(Mathf.PI*2f*t);
+            float wind=t*t;
+            float kick=Mathf.Sin(Mathf.PI*Mathf.Clamp01(t/.76f));
+            float ring=Mathf.Sin(t*Mathf.PI*4f)*(1f-t);
+            bool travel=state is "Chase" or "Reposition";
+            bool warn=state=="Telegraph";
+            bool attack=state=="Attack";
+            bool rest=state=="Recovery";
+            bool fall=state=="Death";
+            float flutter=state=="Idle"?wave*.16f:travel?wave*.52f:0f;
+            float windup=warn?wind:attack?1f-t:0f;
+            float hit=state=="Hurt"?Mathf.Sin(Mathf.PI*t):0f;
+
+            switch(part)
+            {
+                case 0: // Crossbar shifts over the anchored hands; strings switch from sag to taut in world space.
+                    return (new Vector3(-windup*11f,flutter*12f+kick*(attack?9f:0f),
+                        flutter*24f-windup*16f+(attack?ring*22f:0f)+hit*17f),
+                        new Vector3(flutter*.12f,windup*.16f-(fall?t*.17f:0f),-windup*.045f));
+                case 1:
+                    return (new Vector3(windup*9f+(attack?kick*31f:0f)+(rest?ring*17f:0f)+hit*13f,0f,
+                        flutter*7f+(fall?t*16f:0f)),Vector3.zero);
+                case 2: // Keep the cue inside the ceramic rim. Only the glaze pumps forward.
+                    return (new Vector3(flutter*5f,windup*6f,0f),
+                        new Vector3(0f,windup*.018f,windup*.088f-(attack?kick*.074f:0f)+(rest?ring*.029f:0f)));
+                case 3:
+                    return (new Vector3(-windup*24f+(attack?kick*39f:0f)+hit*12f,flutter*8f,windup*12f),
+                        Vector3.forward*(attack?kick*.04f:0f));
+                case 4:
+                    return (new Vector3(windup*11f-(attack?kick*18f:0f)+(rest?ring*20f:0f),windup*12f,flutter*10f),
+                        Vector3.back*(attack?kick*.066f:0f));
+                case 5:
+                    return (new Vector3(flutter*9f-windup*10f+(attack?kick*23f:0f)+(rest?ring*14f:0f),
+                        0f,flutter*10f+hit*21f),Vector3.down*(fall?t*.11f:0f));
+                case 10:
+                    float keyTurn=warn?95f*wind:attack?95f+265f*(1f-Mathf.Pow(1f-t,3f)):
+                        rest?ring*23f:fall?-t*58f:flutter*42f;
+                    return (new Vector3(0f,0f,keyTurn),
+                        Vector3.back*(windup*.051f+(attack?kick*.022f:0f)));
+                default: // The mirror pieces fan out one after another, then follow with a damped return.
+                    float i=part-6;
+                    float staggered=Mathf.Clamp01((t-i*.075f)/(1f-i*.075f));
+                    float fan=(warn?staggered*staggered:attack?(1f-staggered)+
+                        Mathf.Sin(staggered*Mathf.PI*2f)*.38f:rest?ring*.40f:fall?t*.83f:0f)+hit*.32f;
+                    float phase=travel?wave*Mathf.Cos(i*.81f)*.19f:flutter;
+                    float sign=i==2?-1f:1f;
+                    return (new Vector3((fan+phase)*(12f+i*2f),sign*fan*23f,sign*(fan*16f+phase*12f)),
+                        new Vector3(sign*fan*(.037f+i*.009f),fan*.028f,-fan*.062f));
+            }
         }
 
         private static void WriteTransform(AnimationClip clip,Transform visual,Transform target,float length,float[] times,

@@ -223,6 +223,89 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void SecondFloorSecondaryPivotsMoveAndKeepTheirOriginalClipDuration()
+        {
+            var bindings = new Dictionary<string, string[]>
+            {
+                ["Puppet"] = new[] { "Control bar", "Hinged jaw" },
+                ["Hollow"] = new[] { "Inner glaze" },
+                ["Twins"] = new[] { "Striker knuckles", "Receiver bell" },
+                ["Grudge"] = new[] { "Coat fold" },
+                ["Reflection"] = new[] { "Lagging shard 1", "Lagging shard 2", "Lagging shard 3", "Lagging shard 4" },
+                ["BrokenDoll"] = new[] { "Wind-up key" },
+            };
+            foreach (var binding in bindings)
+            {
+                string path = "Assets/_Game/Floors/ChildhoodII/EnemyActors/" + binding.Key + ".prefab";
+                var actor = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                try
+                {
+                    var poses=actor.GetComponentInChildren<Animation>();
+                    var nodes=actor.GetComponentsInChildren<Transform>(true);
+                    var tell=poses.GetClip("Telegraph");
+                    var attack=poses.GetClip("Attack");
+                    Assert.That(tell.length, Is.EqualTo(1.16f).Within(.0001f), binding.Key);
+                    Assert.That(attack.length, Is.EqualTo(.63f).Within(.0001f), binding.Key);
+                    foreach(var name in binding.Value)
+                    {
+                        var joint=nodes.Single(node=>node.name==name);
+                        var curvePath=AnimationUtility.CalculateTransformPath(joint, poses.transform);
+                        Assert.That(AnimationUtility.GetCurveBindings(attack).Any(curve=>curve.path==curvePath),
+                            Is.True, binding.Key+" / "+name);
+                        attack.SampleAnimation(poses.gameObject,attack.length*.12f);
+                        var rotation=joint.localRotation;
+                        var position=joint.localPosition;
+                        attack.SampleAnimation(poses.gameObject,attack.length*.40f);
+                        Assert.That(Quaternion.Angle(rotation,joint.localRotation)>.9f ||
+                            Vector3.Distance(position,joint.localPosition)>.01f, Is.True, binding.Key+" / "+name);
+                    }
+                }
+                finally { UnityEngine.Object.DestroyImmediate(actor); }
+            }
+        }
+
+        [Test]
+        public void PuppetStringsKeepBothAnimatedEndpointsAttached()
+        {
+            var art=AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Floors/ChildhoodII/EnemyActors/Puppet.prefab");
+            var actor=UnityEngine.Object.Instantiate(art);
+            try
+            {
+                var rig=actor.GetComponentsInChildren<MonoBehaviour>(true).Single(x=>x.GetType().Name=="PuppetStrings");
+                var refresh=rig.GetType().GetMethod("Refresh");
+                var data=new SerializedObject(rig);
+                var bar=(Transform)data.FindProperty("crossbar").objectReferenceValue;
+                var anchors=data.FindProperty("anchors");
+                var pegs=data.FindProperty("pegs");
+                var threads=data.FindProperty("threads");
+                var poses=actor.GetComponentInChildren<Animation>();
+                var tell=poses.GetClip("Telegraph");
+                var fall=poses.GetClip("Death");
+                Assert.That(anchors.arraySize,Is.EqualTo(3));
+                actor.transform.SetPositionAndRotation(new Vector3(7f,.34f,-8f),Quaternion.Euler(0,43f,0));
+                foreach(var clip in new[]{tell,fall})
+                {
+                    clip.SampleAnimation(poses.gameObject,clip.length*.86f);
+                    refresh.Invoke(rig,null);
+                    for(int i=0;i<anchors.arraySize;i++)
+                    {
+                        var anchor=(Transform)anchors.GetArrayElementAtIndex(i).objectReferenceValue;
+                        var peg=pegs.GetArrayElementAtIndex(i).vector3Value;
+                        var line=(LineRenderer)threads.GetArrayElementAtIndex(i).objectReferenceValue;
+                        Assert.That(line.useWorldSpace,Is.False);
+                        Assert.That(line.positionCount,Is.EqualTo(7));
+                        Assert.That(Vector3.Distance(bar.TransformPoint(peg),line.transform.TransformPoint(line.GetPosition(0))),
+                            Is.LessThan(.0005f));
+                        Assert.That(Vector3.Distance(anchor.position,line.transform.TransformPoint(line.GetPosition(6))),
+                            Is.LessThan(.0005f));
+                    }
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(actor); }
+        }
+
+        [Test]
         public void EveryAuthoredRoomHasClearRoutesBetweenItsSupportedDoors()
         {
             var floor = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
