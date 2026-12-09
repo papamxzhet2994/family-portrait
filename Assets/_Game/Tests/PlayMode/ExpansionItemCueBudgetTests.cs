@@ -13,6 +13,9 @@ namespace FamilyPortrait.Tests
             BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Type Art = Type.GetType("FamilyPortrait.Childhood.ExpansionItemArt, Assembly-CSharp", true);
         private static readonly Type Fx = Type.GetType("FamilyPortrait.Childhood.ExpansionItemFx, Assembly-CSharp", true);
+        // The Play Mode asmdef cannot reference the predefined gameplay assembly.
+        private static readonly Type Accessibility = Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp", true);
+
         private Component Owned => (Component)Fx.GetField("active", Members).GetValue(null);
 
         [TearDown]
@@ -53,12 +56,14 @@ namespace FamilyPortrait.Tests
         [Test]
         public void MinimumEffectsRetainLeadOutlineBelowHostileWarningsAndRoomClearRemovesIt()
         {
-            float density = AccessibilitySettings.EffectsIntensity, flash = AccessibilitySettings.FlashIntensity;
+            PropertyInfo effectsIntensity = Accessibility.GetProperty("EffectsIntensity", Members);
+            PropertyInfo flashIntensity = Accessibility.GetProperty("FlashIntensity", Members);
+            float density = (float)effectsIntensity.GetValue(null), flash = (float)flashIntensity.GetValue(null);
             float timeScale = Time.timeScale;
             try
             {
-                AccessibilitySettings.EffectsIntensity = 0f;
-                AccessibilitySettings.FlashIntensity = 0f;
+                effectsIntensity.SetValue(null, 0f);
+                flashIntensity.SetValue(null, 0f);
                 Time.timeScale = 0f;
                 Prime(Vector3.zero);
                 Component view = Owned;
@@ -77,8 +82,8 @@ namespace FamilyPortrait.Tests
             finally
             {
                 Time.timeScale = timeScale;
-                AccessibilitySettings.EffectsIntensity = density;
-                AccessibilitySettings.FlashIntensity = flash;
+                effectsIntensity.SetValue(null, density);
+                flashIntensity.SetValue(null, flash);
             }
         }
 
