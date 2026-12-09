@@ -347,6 +347,8 @@ namespace FamilyPortrait.Childhood
                 float release = attack >= 0 ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.66f, .98f, t)) : 0f;
                 gather *= 1f - release;
                 float shift = attack == 3 ? RiseAndFall(t, .20f, .62f, .98f) : 0f;
+                float listening = attack == -2 ? RiseAndFall(t, 0f, .34f, .89f) : 0f;
+                float twitch = attack == -2 ? RiseAndFall(t, .42f, .53f, .82f) : 0f;
                 float mimic = attack == 0 ? gather : 0f;
                 float pulse = attack == 1 ? jerk : 0f;
                 float mirror = attack == 2 ? gather : 0f;
@@ -366,15 +368,15 @@ namespace FamilyPortrait.Childhood
                 Rot(Joint.Pelvis, 5f + 6f * step + 13f * final + 39f * buckle,
                     -9f * late - 33f * shift + 8f * glitch + 34f * buckle, -6f * step + 11f * final - 31f * buckle);
                 Rot(Joint.Chest, 7f + 3f * rest + 23f * final - 20f * pulse - 15f * pain + 29f * buckle,
-                    8f * late + 24f * shift - 13f * mirror + 11f * glitch + 16f * buckle,
+                    8f * late + 24f * shift - 13f * mirror + 11f * glitch + 16f * buckle + 13f * listening,
                     -5f + 7f * step - 13f * final + 19f * tear - 20f * pain);
                 Scale(Joint.Chest, 1f + .19f * final - .085f * pulse, 1f - .16f * final - .08f * pulse,
                     1f + .14f * mirror + .09f * pulse);
                 Rot(Joint.Throat, -8f - 19f * mimic + 16f * pulse + 10f * final, 12f * mirror - 8f * glitch,
                     11f + 26f * final + 22f * pain + 51f * buckle);
                 Rot(Joint.Head, 6f + 8f * mimic - 16f * pulse - 18f * final - 9f * glitch - 19f * pain,
-                    -13f * mirror + 16f * shift + 10f * step + 14f * glitch, -8f - 11f * mimic - 29f * final +
-                    22f * tear + 8f * pain - 31f * buckle);
+                    -13f * mirror + 16f * shift + 10f * step + 14f * glitch + 37f * listening - 45f * twitch, -8f - 11f * mimic - 29f * final +
+                    22f * tear + 8f * pain - 31f * buckle + 24f * listening);
                 Shift(Joint.Head, new(.018f * mirror + .079f * final, .014f * rest + .068f * final, -.045f * mimic));
                 Scale(Joint.Head, 1f + .09f * final + .11f * mirror, 1f + .21f * final + .048f * jerk,
                     1f - .16f * final + .09f * pulse);
@@ -405,7 +407,7 @@ namespace FamilyPortrait.Childhood
                     Joint thumb = left ? Joint.LeftThumb : Joint.RightThumb;
                     Joint claw = left ? Joint.LeftClaw : Joint.RightClaw;
                     float hunch = left ? final * 1.33f : final * .73f;
-                    float guard = left ? mirror : mirror * .83f;
+                    float guard = (left ? mirror : mirror * .83f) + (left ? listening : .29f * twitch);
                     float cross = shift * (left ? .51f : 1f);
                     Rot(collar, -6f * mirror + 12f * pain, sign * (8f * final + 13f * glitch),
                         sign * (5f + 13f * hunch - 15f * cross));

@@ -169,11 +169,47 @@ namespace FamilyPortrait.Tests
             }
         }
 
-        private static int SeedForFirstPuppetStrike()
+        [Test]
+        public void ReflectedScreamReturnsOnTheRememberedHorizontalAxis()
+        {
+            var method = Game("Childhood.Stage04BossEncounter").GetMethod("ReturnHeading", Members);
+            Vector3 saved = new Vector3(3f, .8f, 4f);
+            Vector3 fallback = Vector3.left;
+            var returned = (Vector3)method.Invoke(null, new object[] { saved, fallback });
+            Assert.That((returned - new Vector3(-.6f, 0f, -.8f)).magnitude, Is.LessThan(.0001f));
+            Assert.That(method.Invoke(null, new object[] { Vector3.up, fallback }), Is.EqualTo(fallback));
+        }
+
+        [UnityTest]
+        public IEnumerator UninvitedRushHurtsAtContactNotWhenTheFarEndFirstLightsUp()
+        {
+            Fixture fixture = Create(2);
+            Component boss = fixture.Encounter;
+            fixture.Player.transform.position = fixture.Center + Vector3.forward * 3.65f;
+            Start(fixture, SeedForFirstStrike(2));
+            yield return Until(() => (bool)Call(boss, "FinishIntro"), "intro");
+            yield return Until(() => Read<int>(boss, "CurrentAttack") >= 0, "rush warning");
+            Assert.That(Read<int>(boss, "CurrentAttack"), Is.Zero);
+
+            // Keep at the far end of the locked corridor: start-up cannot hit until the boss moves there.
+            float hp = Read<float>(fixture.Player, "Current");
+            var type = boss.GetType();
+            Time.timeScale = 1f;
+            yield return Until(() => (bool)type.GetField("rushing", Members).GetValue(boss), "rush release");
+            var end = (Vector3)type.GetField("rushTo", Members).GetValue(boss);
+            fixture.Player.transform.position = end - Vector3.up * end.y + Vector3.up * .03f;
+            Assert.That(Read<float>(fixture.Player, "Current"), Is.EqualTo(hp), "No damage at initial release.");
+            yield return Until(() => !(bool)type.GetField("rushing", Members).GetValue(boss), "rush motion");
+            Assert.That(Read<float>(fixture.Player, "Current"), Is.EqualTo(hp - 1f), "One hit when the moving body reaches Adam.");
+        }
+
+        private static int SeedForFirstPuppetStrike() => SeedForFirstStrike(0);
+
+        private static int SeedForFirstStrike(int variant)
         {
             for (int i = 0; i < 128; i++)
             {
-                uint entropy = unchecked((uint)i ^ 0xDA9554BFu);
+                uint entropy = unchecked((uint)i ^ (0xDA9554BFu + (uint)variant * 0x9E3779B9u));
                 entropy ^= entropy >> 16;
                 entropy = unchecked(entropy * 0x7FEB352Du);
                 if (entropy % 20u % 4u == 0u)

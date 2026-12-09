@@ -6,7 +6,15 @@ namespace FamilyPortrait.Childhood
 {
     public sealed partial class Stage04BossEncounter
     {
-        private enum Beat { Strike, Shot, Bar, Figure }
+        private enum Beat { Strike, Shot, Bar, Figure, Rush }
+        private struct CopiedShot
+        {
+            public Vector3 Heading;
+            public float Clock;
+        }
+
+        private const float CopyDelay = .42f, CopyExpires = 1.65f;
+        private const float RushDuration = .34f;
         private struct Lane
         {
             public Vector3 From, To;
@@ -38,10 +46,12 @@ namespace FamilyPortrait.Childhood
         private AttackEffectMesh warningMesh;
         private Transform warningRoot;
         private int laneCount, offset = -1;
-        private bool impact, rushing, mirrorReady;
-        private float startAttack, attackDuration, barsUntil, echoesUntil, rushStart;
-        private Vector3 facing, attackPoint, rushFrom, rushTo, oldAim, previousActor, strafe;
-        private readonly Vector3[] aimHistory = new Vector3[12];
+        private bool impact, rushing, landedContact, mirrorReady;
+        private float startAttack, attackDuration, barsUntil, echoesUntil, rushStart, rushWidth, nextAfterFigures;
+        private Vector3 facing, attackPoint, rushFrom, rushTo, previousActor, strafe;
+        private readonly CopiedShot[] copied = new CopiedShot[32];
+        private int copyIndex, copyCount;
+        private uint seenShot;
         private readonly Vector3[] motionHistory = new Vector3[12];
         private int historyCursor;
         private float nextSample;
@@ -55,14 +65,21 @@ namespace FamilyPortrait.Childhood
 
         private float TickFight(float dt)
         {
-            if (clock >= nextSample)
+            if (variant == 1 && hero != null && seenShot != hero.PrimaryShotSerial)
+            {
+                seenShot = hero.PrimaryShotSerial;
+                copied[copyIndex] = new CopiedShot { Heading = hero.LastPrimaryHeading, Clock = clock };
+                copyIndex = (copyIndex + 1) % copied.Length;
+                copyCount = Mathf.Min(copyCount + 1, copied.Length);
+            }
+
+            if (variant == 1 && clock >= nextSample)
             {
                 nextSample = clock + .066f;
                 Vector3 delta = Flat(actor.position - previousActor);
                 previousActor = actor.position;
-                aimHistory[historyCursor] = hero != null && hero.TryGetAim(out var aim) && hero.IsScreamHeld ? Flat(aim).normalized : Vector3.zero;
                 motionHistory[historyCursor] = delta.sqrMagnitude < .24f ? delta : Vector3.zero;
-                historyCursor = (historyCursor + 1) % aimHistory.Length;
+                historyCursor = (historyCursor + 1) % motionHistory.Length;
             }
             if (barsUntil > 0f && clock >= barsUntil)
                 HideBars();
@@ -70,7 +87,7 @@ namespace FamilyPortrait.Childhood
                 HideEchoes();
             TickFigures();
 
-            if (attack < 0 && clock >= nextAttack)
+            if (attack < 0 && clock >= Mathf.Max(nextAttack, nextAfterFigures))
                 PlanAttack();
 
             float stride = 0f;
@@ -84,12 +101,10 @@ namespace FamilyPortrait.Childhood
                 }
                 if (rushing)
                 {
-                    float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((clock - rushStart) / .24f));
-                    body.position = Vector3.Lerp(rushFrom, rushTo, t);
+                    StepRush();
                     stride = .95f;
-                    if (t >= 1f) rushing = false;
                 }
-                if (progress >= 1f)
+                if (progress >= 1f && !rushing)
                 {
                     attack = -1;
                     nextAttack = clock + Mathf.Max(.48f, (variant == 2 ? .89f : .76f) - .07f * phase - (HardPatterns ? .09f : 0f));
@@ -126,15 +141,27 @@ namespace FamilyPortrait.Childhood
                     speed = .68f + (phase == 2 ? 2.7f : 2.2f) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(clock * 8.3f)), 4f);
                     break;
             }
-            Vector3 next = Clamp(at + steering.normalized * (speed * dt), 1.18f);
-            if (Flat(next - actor.position).sqrMagnitude < 1.7f ||
-                !ClearPath(at + Vector3.up * .55f, next + Vector3.up * .55f, .36f))
+            Vector3 next;
+            if (!TryStep(steering, out next) &&
+                !TryStep(-side - aim * .34f, out next) &&
+                !TryStep(arena.center - at, out next))
                 next = at;
             body.position = next;
             Vector3 look = variant == 1 && phase == 2 && Flat(next - at).sqrMagnitude > .00001f ?
                 (next - at).normalized : aim;
             body.rotation = Quaternion.RotateTowards(body.rotation, Quaternion.LookRotation(look), dt * 480f);
             return Mathf.Clamp01(Flat(next - at).magnitude / Mathf.Max(.001f, 2.7f * dt));
+
+            bool TryStep(Vector3 desired, out Vector3 step)
+            {
+                step = Clamp(at + Flat(desired).normalized * (speed * dt), 1.18f);
+                if (Flat(step - at).sqrMagnitude < .000001f) return false;
+                float separation = Flat(step - actor.position).sqrMagnitude;
+                // When Adam moves into our space, allow retreat immediately instead of freezing
+                // until he leaves the exclusion radius on his own.
+                return (separation >= 1.7f || separation > distance * distance + .00001f) &&
+                    ClearPath(at + Vector3.up * .55f, step + Vector3.up * .55f, .36f);
+            }
         }
 
         private void PlanAttack()
@@ -157,14 +184,8 @@ namespace FamilyPortrait.Childhood
             rushing = false;
             laneCount = 0;
             Vector3 side = Quaternion.Euler(0f, 90f, 0f) * facing;
-            oldAim = Vector3.zero;
-            for (int i = 1; i < 6; i++)
-            {
-                int delayed = (historyCursor + i) % aimHistory.Length;
-                if (aimHistory[delayed].sqrMagnitude > .5f) { oldAim = aimHistory[delayed]; break; }
-            }
-            strafe = motionHistory[(historyCursor + 2) % motionHistory.Length];
-            if (oldAim.sqrMagnitude < .5f) oldAim = facing;
+            if (variant == 1)
+                strafe = motionHistory[(historyCursor + 2) % motionHistory.Length];
 
             if (variant == 0)
                 switch (attack)
@@ -184,7 +205,11 @@ namespace FamilyPortrait.Childhood
             else if (variant == 1)
                 switch (attack)
                 {
-                    case 0: Ray(attackPoint, oldAim, 0, 9.2f, .35f, Beat.Shot); break;
+                    case 0:
+                        facing = DelayedReturn(facing);
+                        body.rotation = Quaternion.LookRotation(facing);
+                        Ray(attackPoint, facing, 0, 9.2f, .35f, Beat.Shot);
+                        break;
                     case 1: Fan(attackPoint, facing, phase > 0 ? 5 : 3, 19f, 9f); break;
                     case 2:
                         ShowEchoes(side);
@@ -192,7 +217,7 @@ namespace FamilyPortrait.Childhood
                         // Copies only feint. The warm headset and the single real firing lane never lie.
                         break;
                     case 3:
-                        Ray(attackPoint, facing, 0, 3.9f, .72f, Beat.Strike);
+                        PlanRush(3.9f, .72f);
                         Ray(attackPoint, facing, (sequence & 1) == 0 ? -51f : 51f, 3f, .58f, Beat.Strike);
                         break;
                     case 4:
@@ -203,7 +228,7 @@ namespace FamilyPortrait.Childhood
             else
                 switch (attack)
                 {
-                    case 0: Ray(attackPoint, facing, 0f, 4.15f, 1.12f, Beat.Strike); break;
+                    case 0: PlanRush(4.15f, 1.12f); break;
                     case 1:
                         for (int i = -1; i <= 1; i++)
                             Ray(attackPoint + side * (.5f * i), facing, 57 * i, i == 0 ? 3.1f : 3.85f, .58f, Beat.Strike);
@@ -235,6 +260,33 @@ namespace FamilyPortrait.Childhood
             }
         }
 
+        private Vector3 DelayedReturn(Vector3 fallback)
+        {
+            for (int i = 1; i <= copyCount; i++)
+            {
+                CopiedShot candidate = copied[(copyIndex + copied.Length - i) % copied.Length];
+                float age = clock - candidate.Clock;
+                if (age > CopyExpires) break;
+                if (age >= CopyDelay) return ReturnHeading(candidate.Heading, fallback);
+            }
+            return fallback;
+        }
+
+        internal static Vector3 ReturnHeading(Vector3 remembered, Vector3 fallback)
+        {
+            Vector3 flat = Flat(remembered);
+            // Adam shot toward the mirror; the mirror returns the emission down the old axis.
+            // Copy aim, not damage, status effects, or the player's current target lock.
+            return flat.sqrMagnitude > .0001f ? -flat.normalized : fallback;
+        }
+
+        private void PlanRush(float range, float width)
+        {
+            Vector3 end = Clamp(ArenaEnd(attackPoint, facing, range), 1.12f);
+            if (ClearPath(attackPoint + Vector3.up * .54f, end + Vector3.up * .54f, width * .5f))
+                Add(attackPoint, end, width, Beat.Rush);
+        }
+
         private void Ray(Vector3 from, Vector3 direction, float angle, float length, float width, Beat beat)
         {
             Vector3 heading = Quaternion.Euler(0, angle, 0) * direction;
@@ -263,7 +315,7 @@ namespace FamilyPortrait.Childhood
                 cameraFeedback?.Shake(.063f);
 
             int barIndex = 0, figureIndex = 0;
-            bool struck = false;
+            landedContact = false;
             for (int i = 0; i < laneCount; i++)
             {
                 Lane lane = lanes[i];
@@ -271,15 +323,20 @@ namespace FamilyPortrait.Childhood
                 {
                     case Beat.Strike:
                         // Same locked endpoints and width as the warning; bodies do not shield Adam.
-                        if (!struck && DistanceToLane(actor.position, lane.From, lane.To) <= lane.Width * .5f + .18f &&
+                        if (!landedContact && TouchesAttack(actor.position, lane.From, lane.To, lane.Width) &&
                             ClearPath(lane.From + Vector3.up * .68f, actor.position + Vector3.up * .68f, .035f))
                         {
-                            struck = true;
+                            landedContact = true;
                             actorHealth.ApplyDirectedDamage(1f, Direction(lane.From, actor.position) * 2.7f,
                                 body.gameObject, Direction(lane.From, actor.position));
                         }
-                        if (i == 0 && (variant == 2 && attack == 0 || variant == 1 && attack == 3))
-                            RushTo(lane.To);
+                        break;
+                    case Beat.Rush:
+                        rushFrom = lane.From;
+                        rushTo = lane.To;
+                        rushStart = clock;
+                        rushWidth = lane.Width;
+                        rushing = true;
                         break;
                     case Beat.Shot: Fire(lane.From, lane.To, variant == 2 ? 5.5f : variant == 1 ? 7.35f : 6.8f); break;
                     case Beat.Bar:
@@ -292,7 +349,8 @@ namespace FamilyPortrait.Childhood
                         {
                             Vector3 target = ArenaEnd(lane.To, Direction(lane.To, actor.position), 5.8f);
                             figures[figureIndex] = new Figure { Origin = lane.From, Position = lane.To,
-                                Target = target, Start = clock, End = clock + 1.36f + .18f * figureIndex, Active = true };
+                                Target = target, Start = clock, End = clock + 1.36f + .25f * figureIndex, Active = true };
+                            nextAfterFigures = Mathf.Max(nextAfterFigures, figures[figureIndex].End + .09f);
                             figureIndex++;
                         }
                         break;
@@ -322,6 +380,7 @@ namespace FamilyPortrait.Childhood
                 if (!figure.Fired && clock >= figure.End - .34f)
                 {
                     figure.Fired = true;
+                    Stage04BossAudio.Play(variant, 2, 5, figure.Position);
                     Accent(variant == 0 ? EnemyAttackFx.IIPuppetCut : EnemyAttackFx.IIGrudgeWake,
                         figure.Position, Direction(figure.Position, figure.Target), .36f);
                     Fire(figure.Position, figure.Target, 5.55f);
@@ -330,17 +389,32 @@ namespace FamilyPortrait.Childhood
             }
         }
 
-        private void RushTo(Vector3 target)
+        private void StepRush()
         {
-            Vector3 point = Clamp(target, 1.12f);
-            Vector3 start = body.position;
-            if (!ClearPath(start + Vector3.up * .54f, point + Vector3.up * .54f, .43f))
+            Vector3 from = body.position;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((clock - rushStart) / RushDuration));
+            Vector3 to = Vector3.Lerp(rushFrom, rushTo, t);
+            if (!ClearPath(from + Vector3.up * .54f, to + Vector3.up * .54f, rushWidth * .5f))
+            {
+                rushing = false;
                 return;
-            rushFrom = start;
-            rushTo = point;
-            rushStart = clock;
-            rushing = true;
+            }
+
+            body.position = to;
+            if (!landedContact && Flat(to - from).sqrMagnitude > .000001f &&
+                TouchesAttack(actor.position, from, to, rushWidth) &&
+                ClearPath(from + Vector3.up * .68f, actor.position + Vector3.up * .68f, .04f))
+            {
+                landedContact = true;
+                Vector3 push = Direction(rushFrom, rushTo);
+                actorHealth.ApplyDirectedDamage(1f, push * 2.7f, body.gameObject, push);
+                cameraFeedback?.Shake(.051f);
+            }
+            if (t >= 1f) rushing = false;
         }
+
+        internal static bool TouchesAttack(Vector3 player, Vector3 from, Vector3 to, float width)
+            => DistanceToLane(player, from, to) <= width * .5f + .18f;
 
         private void RaiseBar(int index, Lane lane)
         {
@@ -403,7 +477,7 @@ namespace FamilyPortrait.Childhood
         private void DrawWarning()
         {
             bool tell = attack >= 0 && !impact;
-            if (!tell && barsUntil == 0 && echoesUntil == 0 && !figures[0].Active && !figures[1].Active)
+            if (!tell && !rushing && barsUntil == 0 && echoesUntil == 0 && !figures[0].Active && !figures[1].Active)
             {
                 warningMesh?.Hide();
                 return;
@@ -432,6 +506,13 @@ namespace FamilyPortrait.Childhood
                     Stroke(lane.From - across, lane.To - across, lane.Kind == Beat.Shot ? .045f : .062f, ink);
                     Stroke(lane.From + across, lane.To + across, lane.Kind == Beat.Shot ? .045f : .062f, ink);
                     Stroke(lane.To - across, lane.To + across, .075f, ink);
+                    if (lane.Kind == Beat.Rush)
+                    {
+                        Vector3 head = Direction(lane.From, lane.To);
+                        Vector3 tick = Vector3.Lerp(lane.From, lane.To, .68f);
+                        Stroke(tick - across - head * .24f, tick, .064f, ink);
+                        Stroke(tick + across - head * .24f, tick, .064f, ink);
+                    }
                     if (lane.Kind == Beat.Bar)
                     {
                         Stroke(lane.From - across, lane.From + across, .072f, ink);
@@ -442,6 +523,15 @@ namespace FamilyPortrait.Childhood
                         }
                     }
                 }
+            if (rushing)
+            {
+                // A fading wake behind the actual body, never ahead of the live hit.
+                Vector3 trail = Vector3.Lerp(body.position, rushFrom, .4f);
+                Vector3 perpendicular = Vector3.Cross(Vector3.up, Direction(rushFrom, rushTo)) * (rushWidth * .36f);
+                Color wake = new(ink.r, ink.g, ink.b, .47f);
+                Stroke(trail - perpendicular, body.position - perpendicular, .074f, wake);
+                Stroke(trail + perpendicular, body.position + perpendicular, .074f, wake);
+            }
             if (barsUntil > 0)
                 foreach (var bar in bars)
                 {
@@ -458,6 +548,15 @@ namespace FamilyPortrait.Childhood
                         Stroke(a + Vector3.up * ((j - 1) * .37f), b + Vector3.up * ((j - 1) * .37f), .057f, barrier, true);
                 }
 
+            if (echoesUntil > 0)
+            {
+                // Broken double underline under the real silhouette also works without color.
+                Vector3 across = Vector3.Cross(Vector3.up, body.forward);
+                Vector3 mark = body.position + body.forward * .50f;
+                Color key = CombatVisuals.Informative(new Color(1f, .82f, .48f, .86f));
+                Stroke(mark - across * .36f, mark - across * .08f, .078f, key);
+                Stroke(mark + across * .08f, mark + across * .36f, .078f, key);
+            }
             if (echoesUntil > 0)
                 for (int i = 0; i < echoes.Length; i++)
                     if (echoBodies[i].gameObject.activeSelf)

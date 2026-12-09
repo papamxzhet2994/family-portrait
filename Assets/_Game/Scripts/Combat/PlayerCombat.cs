@@ -227,6 +227,10 @@ namespace FamilyPortrait.Combat
             aimCamera = view;
         }
 
+        // Original input only: echoes, companions and item emissions must not be copied.
+        internal uint PrimaryShotSerial { get; private set; }
+        internal Vector3 LastPrimaryHeading { get; private set; }
+
         public bool TryGetAim(out Vector3 direction)
         {
             direction = aim;
@@ -358,6 +362,9 @@ namespace FamilyPortrait.Combat
             Vector3 direct = hasAim ? aim : transform.forward;
             Vector3 origin = MouthOrigin();
             LastShotOrigin = origin;
+            LastPrimaryHeading = direct;
+            PrimaryShotSerial = unchecked(PrimaryShotSerial + 1u);
+
 
             PlayerStatValues values = Stats;
             var noiseValues = values;

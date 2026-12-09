@@ -100,6 +100,8 @@ namespace FamilyPortrait.Childhood
                 return;
             actor = player;
             hero = player.GetComponent<PlayerCombat>();
+            seenShot = hero != null ? hero.PrimaryShotSerial : 0u;
+            previousActor = player.position;
             actorHealth = player.GetComponent<Health>();
             shots = projectiles;
             arena = room;

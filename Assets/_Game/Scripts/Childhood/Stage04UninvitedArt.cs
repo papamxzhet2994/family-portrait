@@ -251,6 +251,9 @@ namespace FamilyPortrait.Childhood
                 float inversion = attack == 4 ? Accent(action, .21f, .66f, .97f) : 0f;
                 float ended = Eased(death, 0f, 1f);
                 float deathTwist = Accent(death, 0f, .35f, 1f);
+                float firstStir = attack == -2 ? Accent(action, 0f, .36f, .83f) : 0f;
+                float secondStir = attack == -2 ? Accent(action, .27f, .58f, .98f) : 0f;
+
 
                 stage.localPosition = V(.09f * quiet - .18f * ended,
                     -.57f * ended, .075f * step + .18f * rush);
@@ -260,15 +263,16 @@ namespace FamilyPortrait.Childhood
                     .11f * Mathf.Abs(step) - .29f * rush - .16f * peelPhase + .10f * wave,
                     -.18f * held + .26f * rush + .09f * jolt);
                 trunk.localRotation = Quaternion.Euler(-9f * held + 13f * jolt + 8f * rush + 16f * inversion,
-                    6f * step - 12f * slaps + 12f * returnHand, -11f + 6f * quiet - 13f * hurt + 18f * peelPhase);
+                    6f * step - 12f * slaps + 12f * returnHand + 22f * firstStir,
+                    -11f + 6f * quiet - 13f * hurt + 18f * peelPhase - 11f * secondStir);
 
                 judge.localRotation = Quaternion.Euler(-20f - 19f * held + 22f * jolt - 21f * inversion,
-                    -16f + 9f * step + 29f * rush, -21f + 7f * quiet + 14f * hurt);
+                    -16f + 9f * step + 29f * rush - 38f * firstStir, -21f + 7f * quiet + 14f * hurt);
                 borrowed.localRotation = Quaternion.Euler(-32f - 18f * wave + 27f * hurt,
-                    23f - 39f * inversion, 31f - 9f * quiet - 23f * peelPhase);
+                    23f - 39f * inversion + 42f * secondStir, 31f - 9f * quiet - 23f * peelPhase);
                 hidden.localRotation = Quaternion.Euler(-19f - 21f * peelPhase, 158f + 27f * inversion,
                     -24f + 19f * deathTwist);
-                jaw.localRotation = Quaternion.Euler(8f + 38f * wave + 29f * rush + 19f * inversion, 6f * slaps, 5f);
+                jaw.localRotation = Quaternion.Euler(8f + 38f * wave + 29f * rush + 19f * inversion + 25f * secondStir, 6f * slaps, 5f);
 
                 reach.localRotation = Quaternion.Euler(7f + 15f * held - 29f * slaps + 18f * hurt,
                     -16f + 31f * slaps + 20f * inversion,
