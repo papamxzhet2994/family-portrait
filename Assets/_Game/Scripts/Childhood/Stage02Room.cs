@@ -68,6 +68,7 @@ namespace FamilyPortrait.Childhood
                     enemy.Defeated -= EnemyDefeated;
             if (Boss != null)
                 Boss.Completed -= CompleteCombat;
+            environmentAmbushMarker?.Release();
         }
 
         internal void ConfigureFloorRoom(string roomTitle, Vector2 dimensions, RoomDoor[] gates, Stage02Enemy[] roster,
@@ -104,7 +105,10 @@ namespace FamilyPortrait.Childhood
                 State = Progress.Active;
                 Doors(DoorState.Blocked);
                 if (ambushDelay > 0f)
-                    nextWaveAt = Time.time + ambushDelay;
+                {
+                    environmentAmbushArmed = environmentAmbushConfigured;
+                    nextWaveAt = Time.time + (environmentAmbushArmed ? EnvironmentAmbushWait : ambushDelay);
+                }
                 else
                     StartWave(0);
                 return true;
@@ -241,6 +245,7 @@ namespace FamilyPortrait.Childhood
         private void StartWave(int index)
         {
             nextWaveAt = -1f;
+            HideEnvironmentAmbushWarning();
             foreach (var old in enemies)
                 if (old != null)
                     old.Defeated -= EnemyDefeated;
@@ -267,9 +272,21 @@ namespace FamilyPortrait.Childhood
 
         private void Update()
         {
-            if (nextWaveAt >= 0f && Time.time >= nextWaveAt && Time.deltaTime > 0f &&
-                challenger != null && !challenger.IsDead)
-                StartWave(ChallengeWave);
+            if (nextWaveAt < 0f || Time.deltaTime <= 0f)
+                return;
+            if (challenger == null || challenger.IsDead)
+            {
+                HideEnvironmentAmbushWarning();
+                return;
+            }
+            if (Time.time >= nextWaveAt)
+            {
+                if (environmentAmbushArmed)
+                    NotifyEnvironmentInteraction();
+                else
+                    StartWave(ChallengeWave);
+            }
+            DrawEnvironmentAmbushWarning();
         }
 
         private void EnemyDefeated(Stage02Enemy enemy)
@@ -308,6 +325,8 @@ namespace FamilyPortrait.Childhood
             Remaining = 0;
             State = Progress.Cleared;
             nextWaveAt = -1f;
+            environmentAmbushArmed = false;
+            HideEnvironmentAmbushWarning();
             foreach (var fault in electricalFaults)
                 fault.Stop();
             Doors(DoorState.Open);

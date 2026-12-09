@@ -81,6 +81,7 @@ namespace FamilyPortrait.Floors
                 seed = Layout.Seed,
                 campaignSeed = IsSecondFloor ? OriginalSeed : 0,
                 roomFormatVersion = roomFormatVersion,
+                hazardVersion = hazardVersion,
                 routeVersion = routeVersion,
                 modifierStateVersion = ModifierStateVersion,
                 initialModifierFlags = (int)InitialModifiers,
@@ -130,6 +131,8 @@ namespace FamilyPortrait.Floors
                             RoomActionFlags.SwitchOn, true);
                 SaveRouteActions(room, instance, actions);
                 saved.actions = actions.ToArray();
+                if (saved.status == SavedRoomStatus.Cleared)
+                    saved.hazards = CaptureHazards(instance);
                 var rewards = new List<RoomRewardSnapshot>();
                 AddReward(rewards, instance, RewardPrimary, instance.Reward);
                 AddReward(rewards, instance, RewardBonus, instance.Bonus);
@@ -143,7 +146,7 @@ namespace FamilyPortrait.Floors
                 }
                 saved.grantedRewardIds = instance.TakenCheckpointSlots.OrderBy(id => id, StringComparer.Ordinal).ToArray();
                 saved.destroyedBreakableIds = instance.Root.GetComponentsInChildren<BreakableTarget>(true)
-                    .Where(breakable => breakable.CheckpointBroken)
+                    .Where(breakable => !IsHazardBreakable(breakable) && breakable.CheckpointBroken)
                     .Select(breakable => StableNodeId(instance, breakable))
                     .OrderBy(id => id, StringComparer.Ordinal).ToArray();
             }
@@ -156,7 +159,9 @@ namespace FamilyPortrait.Floors
             resumedRoom = null;
             pendingCheckpoint = null;
             if (saved == null || Layout == null || saved.floorId != CheckpointFloorId || saved.seed != Layout.Seed ||
-                saved.roomFormatVersion != roomFormatVersion || saved.routeVersion != routeVersion || !MatchesModifierCheckpoint(saved) || saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
+                saved.roomFormatVersion != roomFormatVersion || saved.hazardVersion != hazardVersion ||
+                saved.routeVersion != routeVersion || !MatchesModifierCheckpoint(saved) ||
+                saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
                 return false;
 
             EnsureLayoutIdentity();
@@ -189,7 +194,8 @@ namespace FamilyPortrait.Floors
                 RoomSnapshot state = savedById[CheckpointId(room)];
                 if (state.status == SavedRoomStatus.Unvisited)
                 {
-                    if (state.actions.Length != 0 || state.rewards.Length != 0 || state.destroyedBreakableIds.Length != 0)
+                    if (state.actions.Length != 0 || state.rewards.Length != 0 || state.destroyedBreakableIds.Length != 0 ||
+                        (state.hazards?.Length ?? 0) != 0)
                         return DiscardPreparedCheckpointRooms();
                     continue;
                 }
@@ -221,6 +227,7 @@ namespace FamilyPortrait.Floors
                 if (state.status == SavedRoomStatus.Cleared)
                     entry.Combat.RestoreCleared(motor.transform, room.Kind == RoomKind.Boss && saved.boss.rewardClaimed);
                 ApplyCheckpointActions(entry, state);
+                RestoreHazards(entry, state.hazards);
                 RestoreRouteActions(room, entry, state);
                 RestoreCheckpointRewards(room, entry, state);
                 RestoreActiveOffer(room, entry, state);
@@ -258,7 +265,10 @@ namespace FamilyPortrait.Floors
             if (bossHere && (entry.Combat.Boss == null || entry.Combat.Boss.EncounterId != boss.bossId))
                 return false;
 
+            if (!ValidateHazardStates(entry, state.hazards))
+                return false;
             var live = entry.Root.GetComponentsInChildren<BreakableTarget>(true)
+                .Where(breakable => !IsHazardBreakable(breakable))
                 .Select(breakable => StableNodeId(entry, breakable)).ToArray();
             if (live.Distinct(StringComparer.Ordinal).Count() != live.Length ||
                 state.destroyedBreakableIds.Any(id => !live.Contains(id, StringComparer.Ordinal)))
@@ -352,7 +362,8 @@ namespace FamilyPortrait.Floors
                             tv.RestoreCheckpointState(true);
             }
             foreach (var breakable in entry.Root.GetComponentsInChildren<BreakableTarget>(true))
-                if (state.destroyedBreakableIds.Contains(StableNodeId(entry, breakable), StringComparer.Ordinal))
+                if (!IsHazardBreakable(breakable) &&
+                    state.destroyedBreakableIds.Contains(StableNodeId(entry, breakable), StringComparer.Ordinal))
                     breakable.RestoreCheckpointBroken();
             RestoreOpenedSecretPassages(entry);
         }
@@ -441,7 +452,8 @@ namespace FamilyPortrait.Floors
         private void AttachCheckpointBreakables(GameObject root)
         {
             foreach (BreakableTarget target in root.GetComponentsInChildren<BreakableTarget>(true))
-                target.BrokenForCheckpoint += run.MarkCheckpointDirty;
+                if (!IsHazardBreakable(target))
+                    target.BrokenForCheckpoint += run.MarkCheckpointDirty;
         }
 
         private void EnsureLayoutIdentity()

@@ -80,7 +80,7 @@ namespace FamilyPortrait.Childhood
                 Floor?.CanHearCassette == true ? "Послушать кассету" :
                 Floor?.CanReadPhotoAlbum == true ? "Листать альбом" :
                 Floor?.NearbyRouteAction ?? Floor?.NearbyActiveAction ?? Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
-                    NearbyTelevision?.ActionLabel ?? string.Empty;
+                    Floor?.NearbyHazardAction ?? NearbyTelevision?.ActionLabel ?? string.Empty;
 
 #if UNITY_EDITOR
         // The floating combat tool intentionally runs while the Game view has no keyboard focus.
@@ -495,6 +495,8 @@ namespace FamilyPortrait.Childhood
                     return;
                 }
             }
+            if (Floor?.TryInteractHazard() == true)
+                return;
             if (NearbyTelevision is ChildhoodTelevision television)
             {
                 television.Toggle();

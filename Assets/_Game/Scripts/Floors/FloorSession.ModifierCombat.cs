@@ -14,7 +14,8 @@ namespace FamilyPortrait.Floors
         {
             var size=roomFormatVersion==0 ? null : (System.Func<FloorRoom, Vector2>)RoomDimensions;
             return IsSecondFloor
-                ? EnemyEncounter.PlanSecondFloor(Layout,configuration.Encounters,modifiers,pressure,size,difficulty)
+                ? EnemyEncounter.PlanSecondFloorWithEnvironment(Layout, configuration.Encounters, modifiers,
+                    pressure, size, difficulty, hazardVersion != 0)
                 : EnemyEncounter.PlanFloorForGeometry(Layout,enemyPrefabs,configuration.Encounters,modifiers,pressure,size,difficulty);
         }
 

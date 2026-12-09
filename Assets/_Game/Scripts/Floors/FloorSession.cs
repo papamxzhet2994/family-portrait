@@ -37,6 +37,11 @@ namespace FamilyPortrait.Floors
             public OldPhotoAlbum Album;
             public CassetteAmplifier Amplifier;
             public ChildhoodTelevision[] Televisions = Array.Empty<ChildhoodTelevision>();
+            public ChildhoodIIHazard[] Hazards = Array.Empty<ChildhoodIIHazard>();
+            public ChildhoodIIHazard AmbushTrigger;
+            public Func<Stage02Enemy[]> HazardEnemies;
+            public int HazardStartEnemyCount;
+            public bool ShiftingHazards;
             public readonly RoomOpening[] Openings = new RoomOpening[4];
             public Visit State;
             public int CheckpointEntry = -1;
@@ -400,6 +405,7 @@ namespace FamilyPortrait.Floors
             }
 #endif
             roomFormats = RoomFormatPlan.Select(Layout, roomFormatVersion);
+            hazardVersion = IsSecondFloor ? pendingCheckpoint?.hazardVersion ?? CurrentHazardVersion : 0;
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
             OriginalSeed = handoff?.seed ?? (IsSecondFloor ? pendingCheckpoint?.campaignSeed ?? seed : seed);
             run.Player.SetRunSeed(OriginalSeed);
@@ -468,6 +474,7 @@ namespace FamilyPortrait.Floors
             }
 
             RoomInstance current = instances[Current.Id];
+            RefreshHazards(current);
             if (current.ToyChest?.TickActive() == true)
                 run.MarkCheckpointDirty();
             if (current.State == Visit.Active || Time.time < enterAfter)
@@ -512,6 +519,7 @@ namespace FamilyPortrait.Floors
             if (room != active.Combat || active.State != Visit.Active)
                 return false;
             active.State = Visit.Cleared;
+            StopHazards(active);
             ArmSecretPassages(room);
             SilenceCassette();
             if (active.Bonus != null)
@@ -554,6 +562,7 @@ namespace FamilyPortrait.Floors
             enterAfter = Time.time + EntryCooldown;
 
             previous.ToyChest?.CancelTrap();
+            StopHazards(previous);
             SilenceCassette();
             Current = destination;
             RefreshModifierCombat();
@@ -574,6 +583,7 @@ namespace FamilyPortrait.Floors
                 next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active :
                     destination.Kind == RoomKind.Combat && next.Combat.State == Stage02Room.Progress.Cleared
                         ? Visit.Cleared : Visit.Visited;
+            RefreshHazards(next);
             if (destination.Id == Layout.Routes.PostBossRoomId)
             {
                 ProfileProgress.RouteEpilogueFound();
@@ -715,8 +725,11 @@ namespace FamilyPortrait.Floors
             {
                 if (!IsSecondFloor && room.Kind == RoomKind.Combat && room.Depth > 1)
                     result.Combat.ConfigureFirstFloorPressure(enemies);
+                Func<Vector3, bool> clearOfHazards = hazardVersion == 0 ? null :
+                    point => SafeHazardReinforcement(result, point);
                 result.Combat.ConfigureEncounter(plan.Style, enemies, configuration.Encounters, (actors, target) =>
-                    result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance));
+                    result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance, clearOfHazards));
+                ConfigureRoomHazards(room, result, environment.transform, enemies.Length);
             }
             if (room.Kind == RoomKind.Challenge)
                 ConfigureChallenge(room, result, root.transform, environment);

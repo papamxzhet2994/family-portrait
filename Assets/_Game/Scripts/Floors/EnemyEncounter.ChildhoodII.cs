@@ -23,6 +23,11 @@ namespace FamilyPortrait.Floors
 
         internal static Plan[] PlanSecondFloor(FloorLayout floor, EncounterTuning tuning, FloorModifier modifiers,
             int pressure, Func<FloorRoom, Vector2> effectiveSize, DifficultyDefinition difficulty = null)
+            => PlanSecondFloorWithEnvironment(floor, tuning, modifiers, pressure, effectiveSize, difficulty, false);
+
+        internal static Plan[] PlanSecondFloorWithEnvironment(FloorLayout floor, EncounterTuning tuning,
+            FloorModifier modifiers, int pressure, Func<FloorRoom, Vector2> effectiveSize,
+            DifficultyDefinition difficulty, bool environmentEncounters)
         {
             var result = new Plan[floor.Rooms.Count];
             int bossDepth = 5, eliteRooms = 0, specialRooms = 0;
@@ -76,7 +81,40 @@ namespace FamilyPortrait.Floors
 
                 bool special=!early && !quiet && !confined && room.Depth>=3 &&
                     specialRooms<tuning.MaxSpecialRooms+(strange?1:0);
-                if(special && actors.Length==1 && eliteRooms<(difficulty?.EliteRoomLimit ?? 1) &&
+                if (environmentEncounters && special)
+                {
+                    bool pair = actors.Length >= 2 && actors[0] != Kind.Twins;
+                    bool eliteEligible = !danger && actors[0] != Kind.Twins && room.Depth >= 4 &&
+                        eliteRooms < (difficulty?.EliteRoomLimit ?? 1) && budget >= SecondCost(single) + 2;
+                    uint eliteRoll = Mix(seed ^ 0xfa31u) % 100u;
+                    int eliteChance = Mathf.Min(58, tuning.EliteChance / 2 +
+                        (difficulty?.EliteChanceBonus ?? 0) + (strange ? 14 : 0));
+                    if (eliteEligible && eliteRoll < eliteChance)
+                    {
+                        actors = new[] { single };
+                        style = EncounterStyle.Elite;
+                        eliteRooms++;
+                    }
+                    else if (pair)
+                    {
+                        uint scenarioRoll = Mix(seed ^ 0xc13au) % 100u;
+                        int waveThreshold = Mathf.Clamp(tuning.SpecialChance / 2 +
+                            (difficulty?.SpecialChanceBonus ?? 0), 0, 68);
+                        int ambushThreshold = Mathf.Min(93, waveThreshold + tuning.SpecialChance / 3);
+                        if (danger || scenarioRoll < waveThreshold)
+                        {
+                            style = EncounterStyle.Waves;
+                            // Sometimes the second wave has two roles. Never grow the room's threat
+                            // budget or split the authored Twins pair.
+                            if (room.Template.EnemySpawns.Length >= 3 && area >= 172f && shortSide >= 10f &&
+                                Mix(seed ^ 0x64c31u) % 100u < 53u)
+                                actors = AddSecondWaveActor(actors, budget);
+                        }
+                        else if (scenarioRoll < ambushThreshold)
+                            style = EncounterStyle.Ambush;
+                    }
+                }
+                else if(special && actors.Length==1 && eliteRooms<(difficulty?.EliteRoomLimit ?? 1) &&
                     budget>=SecondCost(actors[0])+2 && room.Depth>=4 &&
                     Mix(seed ^ 0xfa31u)%100u<Mathf.Min(72,tuning.EliteChance+(difficulty?.EliteChanceBonus ?? 0)+(strange?18:0)))
                 {
@@ -108,6 +146,15 @@ namespace FamilyPortrait.Floors
                 result[room.Id]=new Plan{Style=style,Budget=budget,Roster=actors,Variants=variants};
             }
             return result;
+        }
+
+        private static Kind[] AddSecondWaveActor(Kind[] actors, int budget)
+        {
+            Kind extra = actors[0] != Kind.Puppet && actors[1] != Kind.Puppet ? Kind.Puppet : Kind.BrokenDoll;
+            if (extra == actors[0] || extra == actors[1] ||
+                SecondCost(actors[0]) + SecondCost(actors[1]) + SecondCost(extra) > budget)
+                return actors;
+            return new[] { actors[0], actors[1], extra };
         }
 
         private static Kind Featured(string id) => id switch

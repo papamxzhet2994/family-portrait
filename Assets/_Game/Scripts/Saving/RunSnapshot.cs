@@ -45,6 +45,7 @@ namespace FamilyPortrait.Saving
         public int difficultyRevision;
         public bool hardRewardUnlock;
         public int roomFormatVersion;
+        public int hazardVersion; // 0: legacy encounters; 1: CHILDHOOD II environmental encounters.
         public int routeVersion;
         public int modifierStateVersion;
         public int initialModifierFlags;
@@ -71,11 +72,20 @@ namespace FamilyPortrait.Saving
         public RoomActionFlags flags;
         public RoomActionSnapshot[] actions = Array.Empty<RoomActionSnapshot>();
         public RoomRewardSnapshot[] rewards = Array.Empty<RoomRewardSnapshot>();
+        public RoomHazardSnapshot[] hazards = Array.Empty<RoomHazardSnapshot>();
         public string[] grantedRewardIds = Array.Empty<string>();
         public string[] destroyedBreakableIds = Array.Empty<string>();
         public int activeOfferState; // 0: untouched, 1: taken, 2: free swapped item.
         public string droppedActiveItemId;
         public int droppedActiveCharges;
+    }
+
+    [Serializable]
+    public sealed class RoomHazardSnapshot
+    {
+        public string hazardId;
+        public bool spent;
+        public float remainingHealth;
     }
 
     [Serializable]
@@ -215,6 +225,7 @@ namespace FamilyPortrait.Saving
                 !ValidDifficulty(run.difficulty, run.difficultyRevision) ||
                 run.hardRewardUnlock && run.difficulty != RunDifficulty.Hard ||
                 run.routeVersion < 0 || run.routeVersion > 1 ||
+                run.hazardVersion is < 0 or > 1 || run.hazardVersion != 0 && !run.IsSecondFloor ||
                 run.roomFormatVersion < 0 || run.roomFormatVersion > 1 || !ValidModifierEnvelope(run) || !IsId(run.floorId) ||
                 !IsId(run.currentRoomId) || (!string.IsNullOrEmpty(run.checkpointAnchorId) && !IsId(run.checkpointAnchorId)) ||
                 !IsSignature(run.layoutSignature) || !IsFinite(run.elapsedSeconds) ||
@@ -262,12 +273,26 @@ namespace FamilyPortrait.Saving
                     room.actions.Any(action => !ValidFlags(action.flags)) ||
                     !Unique(room.rewards, reward => reward?.slotId, 16) ||
                     room.rewards.Any(reward => !IsId(reward.itemId) || reward.taken && reward.visible) ||
-                    !Unique(room.grantedRewardIds, id => id) || !Unique(room.destroyedBreakableIds, id => id))
+                    !Unique(room.grantedRewardIds, id => id) || !Unique(room.destroyedBreakableIds, id => id) ||
+                    !ValidateHazards(room, run.hazardVersion))
                     return false;
                 if (StringComparer.Ordinal.Equals(run.currentRoomId, room.roomId))
                     hasCurrent = room.status != SavedRoomStatus.Unvisited;
             }
             return hasCurrent;
+        }
+
+        private static bool ValidateHazards(RoomSnapshot room, int version)
+        {
+            // Previous JSON files did not contain the field and default to version zero.
+            if (version == 0)
+                return room.hazards == null || room.hazards.Length == 0;
+            if (!Unique(room.hazards, hazard => hazard?.hazardId, 8))
+                return false;
+            return room.hazards.Length == 0 || room.status == SavedRoomStatus.Cleared &&
+                !room.hazards.Any(hazard => !IsFinite(hazard.remainingHealth) ||
+                    hazard.remainingHealth < 0f || hazard.remainingHealth > 32f ||
+                    hazard.spent && hazard.remainingHealth != 0f);
         }
 
         private static bool ValidCampaignEnvelope(RunSnapshot run)

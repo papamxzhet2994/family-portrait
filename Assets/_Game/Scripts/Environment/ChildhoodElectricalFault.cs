@@ -104,12 +104,19 @@ namespace FamilyPortrait.Environment
         {
             if (target == null || target.IsDead)
                 return;
-            Vector3 offset = target.transform.position - transform.position;
-            if (Mathf.Abs(offset.y) > 1f)
-                return;
-            offset.y = 0f;
-            if (offset.sqrMagnitude <= radius * radius)
+            if (TryRadialOffset(transform.position, target.transform.position, radius, 1f, out Vector3 offset))
                 target.ApplyDamage(damage, offset.normalized * push, gameObject);
+        }
+
+        // Common acceptance geometry for short, physical room pulses. Individual
+        // hazards still decide when a hit lands, whether cover intervenes and how it is attributed.
+        internal static bool TryRadialOffset(Vector3 origin, Vector3 position, float radius, float height, out Vector3 offset)
+        {
+            offset = position - origin;
+            if (Mathf.Abs(offset.y) > height)
+                return false;
+            offset.y = 0f;
+            return offset.sqrMagnitude <= radius * radius;
         }
 
         private void Draw()

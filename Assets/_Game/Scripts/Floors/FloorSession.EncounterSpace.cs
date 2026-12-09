@@ -321,7 +321,8 @@ namespace FamilyPortrait.Floors
                 return false;
             }
 
-            internal Stage02Enemy[] PlaceReinforcements(Stage02Enemy[] enemies, Transform player, float clearance)
+            internal Stage02Enemy[] PlaceReinforcements(Stage02Enemy[] enemies, Transform player, float clearance,
+                System.Func<Vector3, bool> allowed = null)
             {
                 Vector3 actor = root.InverseTransformPoint(player.position);
                 actor.y = 0f;
@@ -339,7 +340,8 @@ namespace FamilyPortrait.Floors
                             continue;
                         Vector3 p = Point(i);
                         float distance = (p - original).sqrMagnitude;
-                        if (distance >= best || (p - actor).sqrMagnitude < clearance * clearance || InDoorLane(p))
+                        if (distance >= best || (p - actor).sqrMagnitude < clearance * clearance || InDoorLane(p) ||
+                            allowed != null && !allowed(p))
                             continue;
                         bool overlaps = false;
                         foreach (Vector3 spot in used)
