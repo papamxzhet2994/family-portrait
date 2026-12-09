@@ -53,6 +53,7 @@ namespace FamilyPortrait.Combat
         internal const string HappyBirthday = "happy_birthday";
         internal const string ChildhoodPhotograph = "childhood_photograph";
         internal bool GiftSpent { get; private set; }
+        internal int Revision { get; private set; }
 
         // Stable IDs and ordinal ordering are independent of pickup order and display language.
         private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
@@ -68,18 +69,40 @@ namespace FamilyPortrait.Combat
         {
             equipped.Clear();
             GiftSpent = false;
+            Revision++;
         }
 
         internal bool Has(string id) => equipped.Contains(id);
-        internal bool TryEquip(string id) =>
-            (id == Microphone || id == Silenced || id == Feedback || id == Delay ||
+        internal bool TryEquip(string id)
+        {
+            if (!IsKnownPassive(id) || !equipped.Add(id))
+                return false;
+            Revision++;
+            return true;
+        }
+
+        internal static bool CanRelinquishForSpecialRoom(string id) =>
+            id != Microphone && id != Silenced && id != SisterGift && id != ChildhoodPhotograph &&
+            IsKnownPassive(id);
+
+        internal bool TryExchangePassive(string from, string to)
+        {
+            // Validate both sides before changing the loadout. Protected keepsakes never leave it.
+            if (!CanRelinquishForSpecialRoom(from) || !Has(from) || !TryEquip(to))
+                return false;
+            equipped.Remove(from);
+            return true;
+        }
+
+        internal static bool IsKnownPassive(string id) =>
+            id == Microphone || id == Silenced || id == Feedback || id == Delay ||
                 id == Chorus || id == SecondVoice || id == Distortion || id == Overdrive ||
                 id == SisterGift || id == LastCookie || id == Octaver || id == Resonance || id == BrokenSpeaker ||
                 id == MothersSweater || id == OldBackpack || id == LooseTooth || id == Fuzz || id == Mute ||
                 id == BrokenJaw || id == UnstableFrequency || id == UnsentMessage || id == NotGoodEnough ||
                 id == WhiteNoise || id == ScreamingInside || id == Tinnitus || id == FamilyPortrait ||
                 id == PerfectChild || id == EmptyChair || id == BrokenGlasses || id == Independence ||
-                id == HappyBirthday || id == ChildhoodPhotograph || IsExpansionPassive(id)) && equipped.Add(id);
+                id == HappyBirthday || id == ChildhoodPhotograph || IsExpansionPassive(id);
 
         private static bool IsExpansionPassive(string id) => id is
             "sound_collapse" or "screaming_mirror" or "broken_frequency" or "nervous_system" or

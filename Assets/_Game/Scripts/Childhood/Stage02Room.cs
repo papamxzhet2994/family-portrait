@@ -48,6 +48,8 @@ namespace FamilyPortrait.Childhood
         private int contentSeed;
         private float ambushDelay, waveDelay = 1.6f, attackGap, attackAvailableAt;
         private System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocateWave;
+        private System.Predicate<Transform> singleChallengePlacement;
+        private bool mirroredCrossfire;
         private Stage02Enemy currentAttacker, closeAttacker, rangedAttacker;
         private float closeAttackAt, rangedAttackAt, nextMixedAttackAt;
 
@@ -104,6 +106,8 @@ namespace FamilyPortrait.Childhood
                 challenger = actor.GetComponentInParent<Health>() ?? actor.GetComponentInChildren<Health>();
                 State = Progress.Active;
                 Doors(DoorState.Blocked);
+                if (mirroredCrossfire)
+                    Stage02Audio.Active?.PlayWhiteNoiseBurst(transform.position);
                 if (ambushDelay > 0f)
                 {
                     environmentAmbushArmed = environmentAmbushConfigured;
@@ -232,12 +236,32 @@ namespace FamilyPortrait.Childhood
         internal void SetChallengeWavePlacement(System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocate)
             => relocateWave = relocate;
 
-        internal bool CanStartChallenge(Transform actor) => ChallengePending && waves.Length == 2 &&
-            waves[0].Length > 0 && waves[1].Length > 0 && bell.CanReach(actor);
+        // The curated second-floor fixture is one optional fight, not a renamed two-wave bell room.
+        internal void ConfigureSingleChallenge(ChallengeBell switchBell, Stage02Enemy[] roster,
+            EncounterTuning tuning, System.Predicate<Transform> placePair)
+        {
+            ConfigureEncounter(EncounterStyle.Group, roster, tuning, null);
+            ConfigureChallenge(switchBell, new[] { roster });
+            singleChallengePlacement = placePair;
+        }
+
+        internal void ConfigureMirroredCrossfire(Stage02Enemy[] roster, EncounterTuning tuning)
+        {
+            ConfigureEncounter(EncounterStyle.Group, roster, tuning, null);
+            waves = new[] { roster };
+            mirroredCrossfire = true;
+        }
+
+        internal bool CanStartChallenge(Transform actor) => ChallengePending && waves != null &&
+            (singleChallengePlacement != null
+                ? waves.Length == 1 && waves[0].Length == 2
+                : waves.Length == 2 && waves[0].Length > 0 && waves[1].Length > 0) &&
+            bell.CanReach(actor);
 
         internal bool StartChallenge(PlayerCombat player)
         {
-            if (!CanStartChallenge(player.transform) || !player.CanControl)
+            if (!CanStartChallenge(player.transform) || !player.CanControl ||
+                singleChallengePlacement != null && !singleChallengePlacement(player.transform))
                 return false;
             challenger = player.Health;
             State = Progress.Active;

@@ -47,7 +47,8 @@ namespace FamilyPortrait.Childhood
                 foreach (var room in layout.Rooms)
                 {
                     if (room.Id == layout.Routes.DangerRoomId || room.Id == layout.Routes.RareEventRoomId ||
-                        room.Kind is not (RoomKind.Start or RoomKind.Combat or RoomKind.Treasure or RoomKind.Event))
+                        room.Kind is not (RoomKind.Start or RoomKind.Combat or RoomKind.Treasure or RoomKind.Event) ||
+                        layout.SpecialRooms.KindFor(room.Id) != ChildhoodIISpecialRoomKind.None)
                         continue;
                     // Prefer a fitting authored room, but avoid putting several anchors
                     // in the same one if this seed has another ordinary room available.

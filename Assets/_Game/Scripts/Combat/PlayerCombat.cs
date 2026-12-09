@@ -245,13 +245,18 @@ namespace FamilyPortrait.Combat
         {
             if (Health == null || Health.IsDead || !loadout.TryEquip(id))
                 return false;
+            ApplyAcquiredPassive(id);
+            return true;
+        }
+
+        private void ApplyAcquiredPassive(string id)
+        {
             Health.SetMaximum(Stats.MaxHealth);
             if (id == RunItemLoadout.LastCookie)
                 Health.Heal(2f);
             if (id == RunItemLoadout.HappyBirthday && birthday == 0)
                 Health.Heal(1f);
             RefreshRunLook();
-            return true;
         }
 
         private float ScaleIncomingHit(DamageHit _) => loadout.Has(RunItemLoadout.MothersSweater) ? .78f : 1f;

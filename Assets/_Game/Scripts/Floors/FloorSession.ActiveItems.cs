@@ -50,7 +50,7 @@ namespace FamilyPortrait.Floors
             }
 
             Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Treasure), ActiveItemSource.Treasure);
-            Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Shop), ActiveItemSource.Shop);
+            Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Shop && SpecialKind(r) == ChildhoodIISpecialRoomKind.None), ActiveItemSource.Shop);
             Assign(Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Id != bonusCombatId)
                 .OrderByDescending(r => r.Depth).ThenBy(r => r.Id).FirstOrDefault(), ActiveItemSource.Combat);
 

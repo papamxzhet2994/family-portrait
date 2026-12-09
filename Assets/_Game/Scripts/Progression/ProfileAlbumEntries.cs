@@ -224,6 +224,10 @@ namespace FamilyPortrait.Progression
             new("childhood_ii_all_bosses", "Никого за дверью", "Победи всех трёх новых боссов CHILDHOOD II."),
             new(ProgressBook.ChildhoodSecondReached, "Этажом ниже", "Спустись на CHILDHOOD II в обычном забеге."),
             new(ProgressBook.ChildhoodSecondCompleted, "До самого низа", "Пройди CHILDHOOD II в обычном забеге."),
+            new("ii_unmarked", "Не на плане", "Открой один из скрытых проходов CHILDHOOD II."),
+            new("ii_wrong_turn", "Не туда свернул", "Выйди из Wrong Door победителем."),
+            new("ii_two_on_one", "Двое на одного", "Выиграй испытание Double Trouble."),
+            new("ii_spare_corner", "По закоулкам", "Воспользуйся тремя разными особыми комнатами CHILDHOOD II."),
 #endif
             new("trinkets", "Полные карманы", "Найди три разных предмета."),
             new("collection", "Коллекционер", "Найди шесть разных предметов."),

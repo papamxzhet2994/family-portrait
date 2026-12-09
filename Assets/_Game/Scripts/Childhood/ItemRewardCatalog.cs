@@ -175,21 +175,41 @@ namespace FamilyPortrait.Childhood
             return treasure == primaryInTreasure ? feedback : delay;
         }
 
+        private const int BaseRareCount = 8;
+        private CatalogPickup BaseRareOffer(int index) => index switch
+        {
+            0 => tinnitus, 1 => perfectChild, 2 => independence, 3 => happyBirthday,
+            4 => screamingInside, 5 => childhoodPhotograph, 6 => notGoodEnough, 7 => emptyChair,
+            _ => null
+        };
+
+        internal bool IsRarePassive(CatalogPickup item)
+        {
+            if (item == null || string.IsNullOrEmpty(item.ItemId))
+                return false;
+            for (int i = 0; i < BaseRareCount; i++)
+            {
+                CatalogPickup rare = BaseRareOffer(i);
+                // An authored asset and its instantiated pickup must resolve to the same pool.
+                if (rare != null && rare.ItemId == item.ItemId)
+                    return true;
+            }
+            return ExpansionItemCatalog.IsRarePassive(item.ItemId);
+        }
+
         // Deterministic independent draw. Reserve one rare option for each slot even if
         // only one slot rolls rare or they are found in a different order.
         internal CatalogPickup PickRareBonus(int seed, bool treasure)
         {
             var normalTreasure = Pick(seed, true);
             var normalCombat = Pick(seed, false);
-            var rare = new[] { tinnitus, perfectChild, independence, happyBirthday, screamingInside,
-                childhoodPhotograph, notGoodEnough, emptyChair };
             CatalogPickup RareFor(uint salt, CatalogPickup excluded)
             {
                 CatalogPickup best = null;
                 uint score = 0;
-                for (int i = 0; i < rare.Length; i++)
+                for (int i = 0; i < BaseRareCount; i++)
                 {
-                    var item = rare[i];
+                    var item = BaseRareOffer(i);
                     if (item == null || item.ItemId == normalTreasure?.ItemId ||
                         item.ItemId == normalCombat?.ItemId || item.ItemId == excluded?.ItemId)
                         continue;

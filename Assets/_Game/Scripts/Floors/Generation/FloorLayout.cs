@@ -10,6 +10,7 @@ namespace FamilyPortrait.Floors
         public bool UsedFallback { get; }
         public IReadOnlyList<FloorRoom> Rooms { get; }
         public FloorRoutePlan Routes { get; }
+        public ChildhoodIISpecialRoomPlan SpecialRooms { get; }
 
         private readonly Dictionary<Vector2Int, FloorRoom> byCell;
 
@@ -19,9 +20,27 @@ namespace FamilyPortrait.Floors
             UsedFallback = usedFallback;
             Rooms = Array.AsReadOnly(rooms);
             Routes = routes ?? FloorRoutePlan.Empty;
+            SpecialRooms = ChildhoodIISpecialRoomPlan.Empty;
             byCell = new Dictionary<Vector2Int, FloorRoom>(rooms.Length);
             foreach (FloorRoom room in rooms)
                 byCell.Add(room.Cell, room);
+        }
+
+        private FloorLayout(FloorLayout original, ChildhoodIISpecialRoomPlan specialRooms)
+        {
+            Seed = original.Seed;
+            UsedFallback = original.UsedFallback;
+            Rooms = original.Rooms;
+            Routes = original.Routes;
+            byCell = original.byCell;
+            SpecialRooms = specialRooms;
+        }
+
+        // Applied after the checkpoint recipe has selected the catalog and built its existing topology.
+        public FloorLayout WithChildhoodIISpecialRooms(int version)
+        {
+            var plan = ChildhoodIISpecialRoomPlan.Build(this, version);
+            return ReferenceEquals(plan, SpecialRooms) ? this : new FloorLayout(this, plan);
         }
 
         public bool TryGetNeighbor(FloorRoom room, RoomExits side, out FloorRoom neighbor)

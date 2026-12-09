@@ -37,6 +37,14 @@ namespace FamilyPortrait.Combat
             ActiveCharges = Mathf.Min(ActiveItem.Capacity, ActiveCharges + amount);
         }
 
+        internal bool RecoverSpecialCacheCharge()
+        {
+            if (!CanControl || ActiveItem == null || ActiveCharges >= ActiveItem.Capacity)
+                return false;
+            ActiveCharges++;
+            return true;
+        }
+
         private static ActiveItemDefinition SavedActiveDefinition(PlayerSnapshot snapshot) =>
             string.IsNullOrEmpty(snapshot.activeItemId) ? null :
                 Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath)?.FindActive(snapshot.activeItemId);

@@ -260,6 +260,7 @@ namespace FamilyPortrait.Progression
         }
 
         internal static void SecretFound(string id) => Record("secret", id);
+        internal static void CompletedChildhoodIISpecial(string id) => Record("childhood_ii_special", id);
         internal static void RunStarted()
         {
             if (SuppressOrdinaryRunStats) return;

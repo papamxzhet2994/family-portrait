@@ -67,6 +67,8 @@ namespace FamilyPortrait.Floors
             if (id < 0)
                 return;
             FloorRoom leaf = Layout.Rooms[id];
+            if (SpecialKind(leaf) != ChildhoodIISpecialRoomKind.None)
+                return;
             for (int i = 0; i < 4; i++)
                 if (Layout.TryGetNeighbor(leaf, FloorGrid.Direction(i), out var parent))
                 {
@@ -97,6 +99,8 @@ namespace FamilyPortrait.Floors
         {
             if (!Layout.TryGetNeighbor(from, side, out var to))
                 return RouteMapStyle.None;
+            if (IsHiddenWing(from) && !CanTraverse(from) || IsHiddenWing(to) && !CanTraverse(to))
+                return RouteMapStyle.Hidden;
             RouteGate gate = GateBetween(from, to);
             if (gate != null)
                 return Concealed(gate) ? RouteMapStyle.Hidden : gate.Open ? RouteMapStyle.Open : RouteMapStyle.Locked;

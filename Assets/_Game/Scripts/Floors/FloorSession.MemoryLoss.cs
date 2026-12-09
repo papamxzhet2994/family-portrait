@@ -18,7 +18,8 @@ namespace FamilyPortrait.Floors
             position = default;
             if (hero == null || catalog == null || !CanCaptureCheckpoint ||
                 instances[Current.Id] is not RoomInstance room || currentRoom != room.Combat ||
-                room.MemoryLossSlot != null || !MemoryLossRoom(Current.Kind, room.State == Visit.Cleared))
+                room.MemoryLossSlot != null || CurrentSpecialRoom != ChildhoodIISpecialRoomKind.None ||
+                !MemoryLossRoom(Current.Kind, room.State == Visit.Cleared))
                 return false;
 
             // Deliberately leave progression microphones, choice pairs, shops, active offers,
@@ -102,7 +103,7 @@ namespace FamilyPortrait.Floors
         private bool ValidMemoryLossAction(FloorRoom room, RoomSnapshot state, RoomActionSnapshot action)
         {
             string slot = MemoryLossRecordedSlot(action);
-            if (slot == null || action.flags != RoomActionFlags.Consumed ||
+            if (slot == null || SpecialKind(room) != ChildhoodIISpecialRoomKind.None || action.flags != RoomActionFlags.Consumed ||
                 !MemoryLossRoom(room.Kind, state.status == SavedRoomStatus.Cleared) ||
                 System.Array.Exists(state.actions, other => other != action && MemoryLossRecordedSlot(other) != null))
                 return false;

@@ -37,7 +37,7 @@ namespace FamilyPortrait.Tests
             public Actor player;
             public Journal history;
             public BossSlot boss;
-            public int seed, campaignSeed;
+            public int seed, campaignSeed, specialRoomVersion;
             public bool advanceToSecondFloor;
             public int initialModifierFlags, activeModifierFlags;
         }
@@ -269,6 +269,71 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ChildhoodIISpecialTradeConsumesExactlyOnceAndRestoresThroughContinue()
+        {
+            var config = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            int seed = Enumerable.Range(1, 200).First(i =>
+            {
+                FloorLayout plan = Pick(i);
+                return plan.Rooms.Any(r => plan.SpecialRooms.KindFor(r.Id) == ChildhoodIISpecialRoomKind.LostAndFound);
+            });
+            FloorLayout Pick(int i)
+            {
+                int secondSeed = unchecked((int)FloorRoutePlan.RollForRoom(i, 0, 0xC8192A6Du));
+                return FloorGenerator.Generate(config, secondSeed, t => t.Identifier is
+                    "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited", FloorModifier.None, true)
+                    .WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
+            }
+
+            yield return StartRun(RoomKind.Boss, fixedSeed: seed);
+            Call(player, "EquipItem", "distortion");
+            Enter(RoomKind.Boss);
+            var boss = CurrentBoss();
+            yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
+            Assert.That(Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f,
+                Vector3.zero, player.gameObject), Is.True);
+            yield return WaitUntil(() => Prop<bool>(boss, "Cleared"));
+            Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
+            yield return Tap();
+            yield return WaitUntil(() => File.Exists(SlotPath) && ReadSlot().floorId == "childhood-ii", 25f);
+            Bind();
+            yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
+            Assert.That(ReadSlot().specialRoomVersion, Is.EqualTo(ChildhoodIISpecialRoomPlan.CurrentVersion));
+
+            FloorLayout level = Prop<FloorLayout>(floor, "Layout");
+            var target = level.Rooms.Single(r => level.SpecialRooms.KindFor(r.Id) == ChildhoodIISpecialRoomKind.LostAndFound);
+            Call(floor, "Enter", target, FloorGrid.Opposite(target.Exits));
+            PutAdamAtStation();
+            Assert.That(Prop<string>(floor, "NearbySpecialRoomAction"), Does.Contain("Отдать"));
+            yield return Tap();
+            string[] purchased = ReadSlot().player.itemIds;
+            Assert.That(purchased, Has.Length.EqualTo(1));
+            Assert.That(purchased, Does.Not.Contain("distortion"));
+            Assert.That(ReadSlot().currentRoomId, Is.EqualTo(Id(target)));
+
+            yield return ContinueThroughMainMenu();
+            yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
+            Assert.That(Current.Id, Is.EqualTo(target.Id));
+            PutAdamAtStation();
+            Assert.That(Prop<string>(floor, "NearbySpecialRoomAction"), Is.Null);
+            yield return Tap();
+            CollectionAssert.AreEqual(purchased, ReadSlot().player.itemIds);
+            foreach (string gained in purchased)
+                Assert.That(Call(player, "OwnsItem", gained), Is.True);
+            Assert.That(Call(player, "OwnsItem", "distortion"), Is.False);
+
+            void PutAdamAtStation()
+            {
+                var rooms = (Array)floor.GetType().GetField("instances", Members).GetValue(floor);
+                var room = rooms.GetValue(target.Id);
+                var station = (Vector3?)room.GetType().GetField("SpecialActionPoint", Members).GetValue(room);
+                Assert.That(station.HasValue, Is.True);
+                var root = (GameObject)room.GetType().GetField("Root", Members).GetValue(room);
+                Place(root.transform.TransformPoint(station.Value));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ChildhoodSecondFloorCarriesAdamAndTheSafeSaveThenDeathRestartsOnFirstFloor()
         {
             yield return StartRun(RoomKind.Boss);
@@ -475,10 +540,10 @@ namespace FamilyPortrait.Tests
         private Slot ReadSlot() => JsonUtility.FromJson<Slot>(File.ReadAllText(SlotPath));
         private static string Id(FloorRoom room) => room.Id.ToString(CultureInfo.InvariantCulture);
 
-        private IEnumerator StartRun(RoomKind needed, Func<FloorModifier, bool> filter = null)
+        private IEnumerator StartRun(RoomKind needed, Func<FloorModifier, bool> filter = null, int? fixedSeed = null)
         {
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
-            int seed = Enumerable.Range(1, 400).First(i =>
+            int seed = fixedSeed ?? Enumerable.Range(1, 400).First(i =>
             {
                 var modifiers = filter == null ? FloorModifier.None : FloorModifierRules.ForSeed(i);
                 return (filter == null || filter(modifiers)) && FloorGenerator.Generate(config, i,

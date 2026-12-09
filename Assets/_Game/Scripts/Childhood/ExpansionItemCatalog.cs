@@ -71,6 +71,14 @@ namespace FamilyPortrait.Childhood
             return id is "dead_pixels" or "memory_loss";
         }
 
+        internal static bool IsRarePassive(string id)
+        {
+            foreach (Passive item in Passives)
+                if (item.Id == id)
+                    return item.Rare;
+            return false;
+        }
+
         internal static bool Available(string id, int tier)
         {
             foreach (Passive item in Passives)

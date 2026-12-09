@@ -35,6 +35,10 @@ namespace FamilyPortrait.Floors
             public List<SecretPassage> SecretPassages;
             public List<RouteFixture> RouteFixtures;
             public bool RouteDangerCleared, RouteTrialWon, RouteEventUsed;
+            public bool SpecialUsed;
+            public string SpecialTradedAway;
+            public Vector3? SpecialActionPoint;
+            public Vector3 SpecialOfferPoint;
             public ToyChest ToyChest;
             public OldPhotoAlbum Album;
             public CassetteAmplifier Amplifier;
@@ -286,10 +290,12 @@ namespace FamilyPortrait.Floors
                 return false;
             RoomInstance entry = instances[room.Id];
             if (entry == null)
-                return (room.Kind == RoomKind.Treasure || room.Kind == RoomKind.Choice) && IsVisible(room) &&
+                return SpecialKind(room) == ChildhoodIISpecialRoomKind.None &&
+                    (room.Kind == RoomKind.Treasure || room.Kind == RoomKind.Choice) && IsVisible(room) &&
                     (rewardSource != null || catalog != null && catalog.Ready);
             return entry.ActivePickup != null && entry.ActivePickup.gameObject.activeSelf ||
                 IsUntaken(entry.Reward) || IsUntaken(entry.Bonus) ||
+                !entry.SpecialUsed && entry.SpecialActionPoint.HasValue && HasSpecialCombatReserve(entry, SpecialKind(room)) ||
                 entry.Combat.Boss?.Cleared == true && IsUntaken(entry.Combat.Boss.Reward);
         }
 
@@ -301,11 +307,13 @@ namespace FamilyPortrait.Floors
         private bool AvailableBoss(RoomTemplate template) => challenge != null
             ? challenge.AllowsBoss(template.Identifier) : bossUnlocks.Allows(template);
 
+        internal ChildhoodIISpecialRoomKind CurrentSpecialRoom => SpecialKind(Current);
+
         public bool IsVisible(FloorRoom room)
         {
             if (HideRouteRoom(room))
                 return false;
-            if (room.Kind == RoomKind.Secret)
+            if (IsHiddenWing(room))
                 return revealedSecrets.Contains(room.Id);
             if (Status(room) != Visit.Unvisited)
                 return true;
@@ -379,6 +387,9 @@ namespace FamilyPortrait.Floors
                     GenerateCheckedLayout(configuration, seed, handoff?.boss?.templateId);
                 if (Layout == null)
                     return false;
+                specialRoomVersion = IsSecondFloor
+                    ? pendingCheckpoint?.specialRoomVersion ?? ChildhoodIISpecialRoomPlan.CurrentVersion : 0;
+                Layout = Layout.WithChildhoodIISpecialRooms(specialRoomVersion);
                 if (replayRecipe != null && !string.IsNullOrEmpty(replayRecipe.layoutSignature))
                 {
                     EnsureLayoutIdentity();
@@ -483,6 +494,7 @@ namespace FamilyPortrait.Floors
                 return;
 
             TickRouteCue();
+            TickSpecialEntranceCue(current);
             Vector3 position = motor.transform.position;
             for (int i = 0; i < 4; i++)
             {
@@ -521,6 +533,7 @@ namespace FamilyPortrait.Floors
             if (room != active.Combat || active.State != Visit.Active)
                 return false;
             active.State = Visit.Cleared;
+            ResolveSpecialCombat(Current, active);
             StopHazards(active);
             ArmSecretPassages(room);
             SilenceCassette();
@@ -622,7 +635,10 @@ namespace FamilyPortrait.Floors
         {
             using var sample = CreateSample.Auto();
             var result = new RoomInstance();
-            var root = new GameObject($"{room.Id:00} · {room.Template.Title}");
+            var special = SpecialKind(room);
+            bool original = special == ChildhoodIISpecialRoomKind.None;
+            string title = original ? room.Template.Title : ChildhoodIISpecialRoomPlan.Title(special);
+            var root = new GameObject($"{room.Id:00} · {title}");
             root.SetActive(false);
             root.transform.SetParent(transform, false);
             root.transform.position = origin + new Vector3(room.Cell.x * CellSpacing.x, 0f, room.Cell.y * CellSpacing.y);
@@ -652,7 +668,8 @@ namespace FamilyPortrait.Floors
                         result.Amplifier = new CassetteAmplifier(prop);
                         break;
                     }
-            ConfigureFurnitureActions(room, result, root.transform, environment.transform);
+            if (original)
+                ConfigureFurnitureActions(room, result, root.transform, environment.transform);
             if (room.Kind == RoomKind.Combat && room.Template.Identifier is "storage-stacks" or "storage-paper")
                 ConfigurePiggyBank(room, root.transform);
             var activeDoors = new List<RoomDoor>(4);
@@ -662,11 +679,17 @@ namespace FamilyPortrait.Floors
                     continue;
                 result.Openings[IndexOf(direction)] = opening;
                 bool connected = Layout.TryGetNeighbor(room, direction, out var neighbor);
-                bool hiddenSecret = connected && !CanTraverse(neighbor);
+                bool hiddenSecret = connected && IsHiddenWing(neighbor);
                 RouteGate routeGate = connected ? GateBetween(room, neighbor) : null;
                 opening.SetDoorEnabled(connected && !hiddenSecret);
                 if (hiddenSecret)
+                {
                     ConfigureSecretPassage(result, opening, neighbor);
+                    if (CanTraverse(neighbor))
+                        opening.SetDoorEnabled(true);
+                }
+                if (hiddenSecret && result.SecretPassages?.Exists(gate => gate.Opening == opening) == true)
+                    activeDoors.Add(opening.Door);
                 if (!connected || hiddenSecret)
                     continue;
                 opening.Door.SetState(DoorState.Open, false);
@@ -712,7 +735,7 @@ namespace FamilyPortrait.Floors
             }
 
             var plan = PlanModifiedEncounter(room);
-            if (plan != null || room.Kind == RoomKind.Challenge)
+            if (plan != null || room.Kind == RoomKind.Challenge || !original)
             {
                 result.SpawnSpace = new EncounterSpace(root.transform, room, RoomDimensions(room), EntryPointsFor(room), roomFormatVersion != 0);
                 result.SpawnSpace.ProtectEnemyEntrances(result.Openings);
@@ -749,7 +772,7 @@ namespace FamilyPortrait.Floors
             }
             if (room.Kind == RoomKind.Boss && boss == null)
                 Debug.LogError($"{CheckpointFloorId}: boss encounter is missing from {room.Template.Identifier}.", environment);
-            result.Combat.ConfigureFloorRoom(room.Template.Title, RoomDimensions(room), activeDoors.ToArray(), enemies,
+            result.Combat.ConfigureFloorRoom(title, RoomDimensions(room), activeDoors.ToArray(), enemies,
                 boss, shots, room.ContentSeed);
             if (plan != null)
             {
@@ -766,9 +789,9 @@ namespace FamilyPortrait.Floors
                     result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance, clearOfHazards));
                 ConfigureRoomHazards(room, result, environment.transform, enemies.Length);
             }
-            if (room.Kind == RoomKind.Challenge)
+            if (original && room.Kind == RoomKind.Challenge)
                 ConfigureChallenge(room, result, root.transform, environment);
-            if (room.Kind == RoomKind.Curse)
+            if (original && room.Kind == RoomKind.Curse)
             {
                 result.Mirror = environment.GetComponentInChildren<CurseMirror>(true);
                 var prize = result.Mirror != null && catalog != null && catalog.Ready ?
@@ -780,9 +803,14 @@ namespace FamilyPortrait.Floors
                     result.Bonus.gameObject.SetActive(false);
                 }
             }
-            ConfigureQuietRoom(room, result, root.transform, environment);
-            ConfigureRouteReward(room, result);
-            AddActiveOffer(room, result, entryIndex);
+            if (original)
+            {
+                ConfigureQuietRoom(room, result, root.transform, environment);
+                ConfigureRouteReward(room, result);
+                AddActiveOffer(room, result, entryIndex);
+            }
+            else
+                ConfigureSpecialRoom(room, result, environment.transform, special);
             result.Combat.Cleared += run.OnFloorRoomCleared;
             instances[room.Id] = result;
             AttachCheckpointBreakables(root);

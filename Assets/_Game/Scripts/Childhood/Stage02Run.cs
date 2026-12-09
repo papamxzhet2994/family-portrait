@@ -73,13 +73,14 @@ namespace FamilyPortrait.Childhood
         private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && !Completed
             ? Floor?.NearbyTelevision(player.transform.position) : null;
         internal string NearbyPropAction => !started || storyLocked || leaving || Paused || Dead || Completed
-            ? string.Empty : Floor?.CanStartChallenge == true ? "Начать: две волны" :
+            ? string.Empty : Floor?.CanStartChallenge == true
+                ? Floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.DoubleTrouble ? "Позвонить в колокольчик" : "Начать: две волны" :
                 Floor?.CanAnswerTelephone == true ? "Снять трубку" :
                 Floor?.CanTakeWardrobeStash == true ? WardrobeStash.Prompt :
                 Floor?.CanPowerCassette == true ? "Включить магнитофон" :
                 Floor?.CanHearCassette == true ? "Послушать кассету" :
                 Floor?.CanReadPhotoAlbum == true ? "Листать альбом" :
-                Floor?.NearbyRouteAction ?? Floor?.NearbyActiveAction ?? Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
+                Floor?.NearbySpecialRoomAction ?? Floor?.NearbyRouteAction ?? Floor?.NearbyActiveAction ?? Floor?.NearbyBargain ?? Floor?.NearbyQuietAction ?? Floor?.NearbyToyChest ??
                     Floor?.NearbyHazardAction ?? NearbyTelevision?.ActionLabel ?? NearbyStoryAction ?? string.Empty;
 
 #if UNITY_EDITOR
@@ -222,8 +223,10 @@ namespace FamilyPortrait.Childhood
             bossProfileSeconds = 0f;
             if (Floor?.Current != null)
             {
-                ProfileProgress.Visited(Floor.Current.Kind.ToString().ToLowerInvariant());
-                if ((Floor.Current.Kind is RoomKind.Secret or RoomKind.Abandoned) &&
+                var special = Floor.CurrentSpecialRoom;
+                ProfileProgress.Visited(special == ChildhoodIISpecialRoomKind.None
+                    ? Floor.Current.Kind.ToString().ToLowerInvariant() : Floor.SpecialProfileId(special));
+                if (special == ChildhoodIISpecialRoomKind.None && (Floor.Current.Kind is RoomKind.Secret or RoomKind.Abandoned) &&
                     Floor.Current.Id != Floor.Layout.Routes.PostBossRoomId)
                 {
                     ProfileProgress.SecretFound(Floor.Current.Template.Identifier);
@@ -429,6 +432,18 @@ namespace FamilyPortrait.Childhood
                 SaveStableCheckpoint();
                 return;
             }
+            if (Floor != null && Floor.TrySpecialRoomInteraction(out string specialResponse, out bool specialChanged))
+            {
+                if (!string.IsNullOrEmpty(specialResponse))
+                    hud.Announce(specialResponse, string.Empty, 2.5f);
+                if (specialChanged)
+                {
+                    Stage02Audio.Active?.PlayUi();
+                    MarkCheckpointDirty();
+                    SaveStableCheckpoint();
+                }
+                return;
+            }
             if (Floor != null && Floor.TryRouteInteraction(out string routeResponse))
             {
                 if (routeResponse != null)
@@ -439,8 +454,12 @@ namespace FamilyPortrait.Childhood
             }
             if (TryFinishFloor())
                 return;
-            if (Floor?.TryStartChallenge() == true)
+            if (Floor?.CanStartChallenge == true)
+            {
+                if (!Floor.TryStartChallenge() && Floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.DoubleTrouble)
+                    hud.Announce("Подойди к колокольчику с другой стороны", string.Empty, 2f);
                 return;
+            }
             if (Floor?.TryAcceptBargain() == true)
             {
                 ProfileProgress.MirrorAccepted();
@@ -550,9 +569,10 @@ namespace FamilyPortrait.Childhood
 
         internal void ShowRouteTrial(string condition) => hud.Announce("Доп. испытание", condition, 2.8f);
 
-        internal void OnSecretPassageOpened()
+        internal void OnSecretPassageOpened(bool subtle = false)
         {
-            hud.Announce("За простенком", "На карте появился проход", 2.45f);
+            if (!subtle)
+                hud.Announce("За простенком", "На карте появился проход", 2.45f);
             MarkCheckpointDirty();
             SaveStableCheckpoint();
         }
@@ -572,7 +592,8 @@ namespace FamilyPortrait.Childhood
             combat.SetRoomBattle(true);
             Stage02Audio.Active?.SetCombat(true);
             Stage02Audio.Active?.PlayUi();
-            hud.Announce($"Волна {wave} из 2", string.Empty, 1.65f);
+            if (Floor?.CurrentSpecialRoom != ChildhoodIISpecialRoomKind.DoubleTrouble)
+                hud.Announce($"Волна {wave} из 2", string.Empty, 1.65f);
         }
 
         private bool TryFinishFloor()
@@ -765,7 +786,8 @@ namespace FamilyPortrait.Childhood
             bool firstClear = floor.Cleared(room);
             if (firstClear)
                 floor.ResolveRouteClear(roomTookDamage);
-            if (firstClear && (floor.Current?.Kind == RoomKind.Combat || room.Boss != null || room.IsChallenge))
+            if (firstClear && (floor.Current?.Kind == RoomKind.Combat || room.Boss != null || room.IsChallenge ||
+                floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.WrongDoor))
                 combat.RechargeActive(floor.Current?.Kind == RoomKind.Combat, roomTookDamage);
             if (firstClear && floor.Current?.Kind == RoomKind.Combat)
             {

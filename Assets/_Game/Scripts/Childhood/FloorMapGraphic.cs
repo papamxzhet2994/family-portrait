@@ -89,8 +89,12 @@ namespace FamilyPortrait.Childhood
             {
                 string mapTitle = MemoryLost ? (floorTitle == null ? "План по памяти" : floorTitle + " · по памяти") :
                     floorTitle ?? "План квартиры";
-                title.text = expanded && floor.Current != null
-                    ? (floorTitle ?? "План квартиры") + "   /   " + floor.Current.Template.Title
+                string roomTitle = expanded && floor.Current != null
+                    ? ChildhoodIISpecialRoomPlan.Title(floor.Layout.SpecialRooms.KindFor(floor.Current.Id)) ??
+                        floor.Current.Template.Title
+                    : null;
+                title.text = roomTitle != null
+                    ? (floorTitle ?? "План квартиры") + "   /   " + roomTitle
                     : mapTitle;
             }
             if (legend != null)
@@ -190,7 +194,10 @@ namespace FamilyPortrait.Childhood
                     if (!floor.Layout.TryGetNeighbor(room, side, out var adjacent))
                         continue;
                     RouteMapStyle route = floor.RouteStyle(room, side);
-                    if (route == RouteMapStyle.Hidden ||
+                    var specialNeighbor = floor.Layout.SpecialRooms.KindFor(adjacent.Id);
+                    bool undisclosedSpecial = (specialNeighbor is ChildhoodIISpecialRoomKind.WrongDoor or
+                        ChildhoodIISpecialRoomKind.BehindTheWall) && !floor.IsVisible(adjacent);
+                    if (route == RouteMapStyle.Hidden || undisclosedSpecial ||
                         route == RouteMapStyle.None && !floor.IsVisible(adjacent))
                         continue;
                     bool neighborShown = DrawCell(adjacent);
@@ -244,7 +251,12 @@ namespace FamilyPortrait.Childhood
                 Outline(mesh, tile, current ? 2f : 1f, current ? outInk : Graphite);
                 bool rememberDetails = current || !MemoryLost || (room.ContentSeed & 3) == 0;
                 float markSize = Mathf.Min(step * .14f, Mathf.Min(size.x, size.y) * .29f);
-                DrawMark(mesh, rememberDetails ? room.Kind : RoomKind.Combat, center, markSize, current);
+                var special = floor.Layout.SpecialRooms.KindFor(room.Id);
+                if (special != ChildhoodIISpecialRoomKind.None && rememberDetails && visit != FloorSession.Visit.Unvisited)
+                    DrawSpecialMark(mesh, special, center, markSize, current);
+                else
+                    DrawMark(mesh, rememberDetails && special == ChildhoodIISpecialRoomKind.None
+                        ? room.Kind : RoomKind.Combat, center, markSize, current);
                 if (rememberDetails && floor.HasUnclaimedReward(room))
                 {
                     float radius = Mathf.Min(Mathf.Clamp(step * .12f, 1.3f, 4.2f),
@@ -327,6 +339,58 @@ namespace FamilyPortrait.Childhood
             // Keep each drawing inside its logical cell so doors and nearby rooms stay separate.
             return new Vector2(Mathf.Clamp(ordinary.x * xRatio, .26f, .87f),
                 Mathf.Clamp(ordinary.y * yRatio, .24f, .81f)) * step;
+        }
+
+        private static void DrawSpecialMark(VertexHelper mesh, ChildhoodIISpecialRoomKind kind,
+            Vector2 center, float s, bool current)
+        {
+            if (s < 1.3f)
+                return;
+            Color32 tint = current ? (Color32)SemanticInk(Seal, true) : Graphite;
+            float w = Mathf.Max(1f, s * .26f);
+            void Mark(float x0, float y0, float x1, float y1) =>
+                Stroke(mesh, center + new Vector2(x0, y0) * s, center + new Vector2(x1, y1) * s, w, tint);
+            void Box(float x0, float y0, float x1, float y1) =>
+                Outline(mesh, new Rect(center + new Vector2(x0, y0) * s, new Vector2(x1 - x0, y1 - y0) * s), w, tint);
+            switch (kind)
+            {
+                case ChildhoodIISpecialRoomKind.LostAndFound: // Two offset paper tags.
+                    Box(-.9f, -.61f, .22f, .37f);
+                    Mark(-.18f, .56f, .85f, .75f); Mark(.85f, .75f, 1f, -.26f); Mark(1f, -.26f, .48f, -.35f);
+                    break;
+                case ChildhoodIISpecialRoomKind.TheBargain: // Hand-drawn scales.
+                    Mark(-.98f, .34f, .98f, .34f); Mark(0f, .83f, 0f, -.79f); Mark(-.5f, -.79f, .5f, -.79f);
+                    Mark(-.83f, .33f, -.58f, -.2f); Mark(.83f, .33f, .58f, -.2f);
+                    break;
+                case ChildhoodIISpecialRoomKind.WrongDoor:
+                    Mark(-.71f, -.84f, -.72f, .68f); Mark(-.72f, .68f, .65f, .87f);
+                    Mark(.65f, .87f, .82f, -.58f); Mark(.16f, -.09f, .45f, -.09f);
+                    break;
+                case ChildhoodIISpecialRoomKind.TheCollector:
+                    Box(-.93f, -.58f, .89f, .14f); Box(-.59f, .14f, .5f, .7f);
+                    Mark(-.45f, -.2f, .43f, -.2f);
+                    break;
+                case ChildhoodIISpecialRoomKind.BehindTheWall:
+                    Mark(-.98f, .39f, -.26f, .39f); Mark(.23f, .39f, 1f, .39f);
+                    Mark(-.98f, -.5f, -.45f, -.5f); Mark(.43f, -.5f, 1f, -.5f);
+                    Mark(.12f, .87f, -.24f, -.15f); Mark(-.24f, -.15f, .27f, -.18f);
+                    Mark(.27f, -.18f, -.11f, -.88f);
+                    break;
+                case ChildhoodIISpecialRoomKind.DoubleTrouble:
+                    Mark(-.94f, -.73f, -.4f, .65f); Mark(-.4f, .65f, .03f, -.38f);
+                    Mark(.03f, -.38f, .46f, .65f); Mark(.46f, .65f, 1f, -.73f);
+                    break;
+                case ChildhoodIISpecialRoomKind.SecondChance:
+                    Mark(.65f, .67f, -.5f, .67f); Mark(-.5f, .67f, -.82f, .12f);
+                    Mark(-.82f, .12f, -.53f, -.63f); Mark(-.53f, -.63f, .74f, -.63f);
+                    Mark(.27f, .96f, .65f, .67f); Mark(.65f, .67f, .3f, .34f);
+                    break;
+                case ChildhoodIISpecialRoomKind.QuietRoom:
+                    Mark(-.64f, -.65f, .64f, -.65f); Mark(-.94f, .19f, -.68f, -.32f);
+                    Mark(-.68f, -.32f, .68f, -.32f); Mark(.68f, -.32f, .94f, .19f);
+                    Mark(-.47f, .37f, -.37f, .66f); Mark(.1f, .34f, .21f, .63f);
+                    break;
+            }
         }
 
         private static void DrawMark(VertexHelper mesh, RoomKind kind, Vector2 center, float s, bool current)

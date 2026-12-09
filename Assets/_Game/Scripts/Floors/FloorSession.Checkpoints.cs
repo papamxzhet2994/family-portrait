@@ -83,6 +83,7 @@ namespace FamilyPortrait.Floors
                 roomFormatVersion = roomFormatVersion,
                 hazardVersion = hazardVersion,
                 routeVersion = routeVersion,
+                specialRoomVersion = specialRoomVersion,
                 modifierStateVersion = ModifierStateVersion,
                 initialModifierFlags = (int)InitialModifiers,
                 activeModifierFlags = (int)ActiveModifiers,
@@ -132,6 +133,9 @@ namespace FamilyPortrait.Floors
                 if (MemoryLossAction(instance.MemoryLossSlot) is string memoryLoss)
                     AddAction(actions, memoryLoss, RoomActionFlags.Consumed, true);
                 SaveRouteActions(room, instance, actions);
+                if (instance.SpecialUsed)
+                    AddAction(actions, instance.SpecialTradedAway == null ? SpecialUsedAction :
+                        SpecialExchangePrefix + instance.SpecialTradedAway, RoomActionFlags.Consumed, true);
                 saved.actions = actions.ToArray();
                 if (saved.status == SavedRoomStatus.Cleared)
                     saved.hazards = CaptureHazards(instance);
@@ -157,7 +161,7 @@ namespace FamilyPortrait.Floors
             pendingCheckpoint = null;
             if (saved == null || Layout == null || saved.floorId != CheckpointFloorId || saved.seed != Layout.Seed ||
                 saved.roomFormatVersion != roomFormatVersion || saved.hazardVersion != hazardVersion ||
-                saved.routeVersion != routeVersion || !MatchesModifierCheckpoint(saved) ||
+                saved.routeVersion != routeVersion || saved.specialRoomVersion != specialRoomVersion || !MatchesModifierCheckpoint(saved) ||
                 saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
                 return false;
 
@@ -188,6 +192,12 @@ namespace FamilyPortrait.Floors
             if (!PrepareCheckpointActiveOffers(savedById, saved.player))
                 return DiscardPreparedCheckpointRooms();
 
+            string tradedAway = Layout.Rooms.Where(room => SpecialKind(room) == ChildhoodIISpecialRoomKind.LostAndFound)
+                .SelectMany(room => savedById[CheckpointId(room)].actions ?? Array.Empty<RoomActionSnapshot>())
+                .Where(action => action?.flags == RoomActionFlags.Consumed)
+                .Select(SpecialTradedId)
+                .FirstOrDefault(id => id != null && PlayerCombat.CanRelinquishForSpecialRoom(id));
+
             // Create only visited rooms. Validate their stable objects before changing health or active scenes.
             foreach (FloorRoom room in Layout.Rooms)
             {
@@ -203,7 +213,7 @@ namespace FamilyPortrait.Floors
                 string rememberedBossReward = room.Kind == RoomKind.Boss
                     ? state.rewards.FirstOrDefault(reward => reward.slotId == RewardBoss)?.itemId : null;
                 RoomInstance instance = instances[room.Id] ?? CreateRoom(room, FirstOpenSide(room), rememberedBossReward);
-                if (!ValidateCheckpointContent(room, instance, state, saved.boss, saved.player) ||
+                if (!ValidateCheckpointContent(room, instance, state, saved.boss, saved.player, tradedAway) ||
                     !ValidateActiveOffer(room, instance, state))
                     return DiscardPreparedCheckpointRooms();
             }
@@ -213,7 +223,7 @@ namespace FamilyPortrait.Floors
 
             // A visited secret must have a matching broken entrance in its host room.
             foreach (FloorRoom room in Layout.Rooms)
-                if (room.Kind == RoomKind.Secret && savedById[CheckpointId(room)].status != SavedRoomStatus.Unvisited &&
+                if (IsHiddenWing(room) && savedById[CheckpointId(room)].status != SavedRoomStatus.Unvisited &&
                     !CheckpointHasSecretEntrance(room, savedById))
                     return DiscardPreparedCheckpointRooms();
 
@@ -259,9 +269,11 @@ namespace FamilyPortrait.Floors
         }
 
         private bool ValidateCheckpointContent(FloorRoom room, RoomInstance entry, RoomSnapshot state,
-            BossSnapshot boss, PlayerSnapshot player)
+            BossSnapshot boss, PlayerSnapshot player, string tradedAway)
         {
-            if ((room.Kind == RoomKind.Combat || room.Kind == RoomKind.Boss) && state.status != SavedRoomStatus.Cleared)
+            if ((room.Kind == RoomKind.Combat || room.Kind == RoomKind.Boss ||
+                SpecialKind(room) == ChildhoodIISpecialRoomKind.WrongDoor && entry.Combat.HasCombat) &&
+                state.status != SavedRoomStatus.Cleared)
                 return false;
             bool bossHere = room.Kind == RoomKind.Boss;
             if (bossHere && (entry.Combat.Boss == null || entry.Combat.Boss.EncounterId != boss.bossId))
@@ -279,6 +291,7 @@ namespace FamilyPortrait.Floors
             foreach (RoomActionSnapshot action in state.actions)
             {
                 if (ValidRouteAction(room, state, action) || ValidMemoryLossAction(room, state, action) ||
+                    ValidSpecialRoomAction(room, state, action) ||
                     action.actionId == MirrorAction && entry.Mirror != null && action.flags == RoomActionFlags.CostPaid ||
                     action.actionId == QuietAction && entry.QuietProp != null && action.flags == RoomActionFlags.Consumed ||
                     action.actionId == TelephoneAction && entry.Telephone != null && action.flags == RoomActionFlags.Consumed ||
@@ -301,7 +314,7 @@ namespace FamilyPortrait.Floors
 
             foreach (RoomRewardSnapshot reward in state.rewards)
             {
-                if (reward.taken && !player.itemIds.Contains(reward.itemId, StringComparer.Ordinal))
+                if (reward.taken && reward.itemId != tradedAway && !player.itemIds.Contains(reward.itemId, StringComparer.Ordinal))
                     return false;
                 if (reward.slotId == RewardBoss)
                 {
@@ -347,6 +360,11 @@ namespace FamilyPortrait.Floors
             {
                 if (MemoryLossRecordedSlot(action) is string memoryLossSlot)
                     entry.MemoryLossSlot = memoryLossSlot;
+                else if (action.actionId == SpecialUsedAction || SpecialTradedId(action) != null)
+                {
+                    entry.SpecialUsed = true;
+                    entry.SpecialTradedAway = SpecialTradedId(action);
+                }
                 else if (action.actionId == MirrorAction)
                     entry.Mirror.RestoreCheckpointPaid();
                 else if (action.actionId == ParanoiaAction)
@@ -396,7 +414,9 @@ namespace FamilyPortrait.Floors
 
             if (PickupId(existing) != saved.itemId)
             {
-                Vector3 position = existing != null ? existing.transform.localPosition : RoomPoint(room, CheckpointRewardAnchor(room, bonus));
+                Vector3 position = existing != null ? existing.transform.localPosition :
+                    SpecialKind(room) != ChildhoodIISpecialRoomKind.None ? instance.SpecialOfferPoint :
+                    RoomPoint(room, CheckpointRewardAnchor(room, bonus));
                 RemoveCheckpointPickup(existing);
                 existing = Instantiate(FindCheckpointPickup(saved.itemId), instance.Root.transform);
                 existing.transform.localPosition = position;

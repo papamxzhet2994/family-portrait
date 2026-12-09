@@ -47,6 +47,7 @@ namespace FamilyPortrait.Saving
         public int roomFormatVersion;
         public int hazardVersion; // 0: legacy encounters; 1: CHILDHOOD II environmental encounters.
         public int routeVersion;
+        public int specialRoomVersion; // 0: existing rooms; 1: CHILDHOOD II special spaces.
         public int modifierStateVersion;
         public int initialModifierFlags;
         public int activeModifierFlags;
@@ -228,6 +229,7 @@ namespace FamilyPortrait.Saving
                 !ValidDifficulty(run.difficulty, run.difficultyRevision) ||
                 run.hardRewardUnlock && run.difficulty != RunDifficulty.Hard ||
                 run.routeVersion < 0 || run.routeVersion > 1 ||
+                run.specialRoomVersion is < 0 or > 1 || run.specialRoomVersion != 0 && !run.IsSecondFloor ||
                 run.hazardVersion is < 0 or > 1 || run.hazardVersion != 0 && !run.IsSecondFloor ||
                 run.roomFormatVersion < 0 || run.roomFormatVersion > 1 || !ValidModifierEnvelope(run) || !IsId(run.floorId) ||
                 !IsId(run.currentRoomId) || (!string.IsNullOrEmpty(run.checkpointAnchorId) && !IsId(run.checkpointAnchorId)) ||
