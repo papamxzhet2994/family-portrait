@@ -289,6 +289,17 @@ namespace FamilyPortrait.Childhood
         private void DrawRoom()
         {
             Stage02Room room = run.CurrentRoom;
+            // Scene transitions can briefly leave the HUD alive without a room.
+            if (room == null)
+            {
+                if (!ReferenceEquals(previousRoom, null))
+                {
+                    previousRoom = null;
+                    view.roomName.text = string.Empty;
+                    view.roomState.text = string.Empty;
+                }
+                return;
+            }
             bool unclaimed = run.Floor?.HasUnclaimedReward(run.Floor.Current) == true;
             if (room == previousRoom && run.EnemyCount == previousEnemyCount && previousUnclaimed == unclaimed &&
                 previousChallengeWave == room.ChallengeWave && previousBetweenWaves == room.BetweenWaves)
@@ -299,8 +310,11 @@ namespace FamilyPortrait.Childhood
             previousChallengeWave = room.ChallengeWave;
             previousBetweenWaves = room.BetweenWaves;
             view.roomName.text = room.Title;
-            view.roomState.text = run.Floor?.Current?.Kind == FamilyPortrait.Floors.RoomKind.Choice && unclaimed ?
-                "Можно взять только один предмет" : room.ChallengePending ? "Две волны за предмет. Дверь закроется." :
+            bool ordinaryChoice = run.Floor?.Current?.Kind == RoomKind.Choice &&
+                run.Floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.None;
+            view.roomState.text = ordinaryChoice && unclaimed ? "Можно взять только один предмет" :
+                room.ChallengePending ? (room.WaveCount == 1 ? "Два противника за награду. Дверь закроется." :
+                    "Две волны за предмет. Дверь закроется.") :
                 room.AmbushPending ? "Засада" :
                 room.BetweenWaves ? "Следующая волна" :
                 room.WaveCount > 1 && room.ChallengeWave > 0 && previousEnemyCount > 0 ?
