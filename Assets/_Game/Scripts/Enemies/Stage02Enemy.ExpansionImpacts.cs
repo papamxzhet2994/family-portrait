@@ -4,26 +4,40 @@ namespace FamilyPortrait.Enemies
 {
     public sealed partial class Stage02Enemy
     {
-        private float expansionDisruptionUntil, expansionDisruptionRate = 1f;
+        private float directDisruptionUntil, directDisruptionRate = 1f;
+        private float carriedDisruptionUntil, carriedDisruptionRate = 1f;
 
-        internal bool HasExpansionDisruption => Time.time < expansionDisruptionUntil && !IsDefeated;
+        internal bool HasExpansionDisruption => Time.time < Mathf.Max(directDisruptionUntil, carriedDisruptionUntil) &&
+            !IsDefeated;
         private float ExpansionImpactClock => HasExpansionDisruption &&
             CurrentState is (State.Chase or State.Idle or State.Recovery or State.Reposition)
-            ? expansionDisruptionRate : 1f;
+            ? Mathf.Min(Time.time < directDisruptionUntil ? directDisruptionRate : 1f,
+                Time.time < carriedDisruptionUntil ? carriedDisruptionRate : 1f) : 1f;
 
-        internal void ApplyExpansionDisruption(float rate, float seconds)
+        internal void ApplyExpansionDisruption(float rate, float seconds, bool carried)
         {
             if (IsDefeated || !activated)
                 return;
             rate = Mathf.Clamp(rate, .55f, .95f);
-            expansionDisruptionRate = HasExpansionDisruption ? Mathf.Min(expansionDisruptionRate, rate) : rate;
-            expansionDisruptionUntil = Mathf.Max(expansionDisruptionUntil, Time.time + Mathf.Clamp(seconds, .05f, 1.3f));
+            float until = Time.time + Mathf.Clamp(seconds, .05f, 1.3f);
+            // The softer slow carried by a vortex must not refresh the original hard slow.
+            // Each has its own expiration, and the strongest still-active one wins.
+            if (carried)
+            {
+                carriedDisruptionRate = rate;
+                carriedDisruptionUntil = Mathf.Max(carriedDisruptionUntil, until);
+            }
+            else
+            {
+                directDisruptionRate = rate;
+                directDisruptionUntil = Mathf.Max(directDisruptionUntil, until);
+            }
         }
 
         internal void ClearExpansionDisruption()
         {
-            expansionDisruptionUntil = 0f;
-            expansionDisruptionRate = 1f;
+            directDisruptionUntil = carriedDisruptionUntil = 0f;
+            directDisruptionRate = carriedDisruptionRate = 1f;
         }
 
         internal void PullExpansionImpact(Vector3 toward)

@@ -1,4 +1,3 @@
-using FamilyPortrait.Audio;
 using FamilyPortrait.Childhood;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -17,7 +16,7 @@ namespace FamilyPortrait.Combat
             expansionMirrorAt, expansionMirrorNext;
         private int expansionFrequencyBeat, expansionMirrorSide;
         private bool expansionMirrorPending, expansionMirrorFork;
-        private Vector3 expansionMirrorFoot, expansionMirrorMouth, expansionMirrorHeading;
+        private Vector3 expansionMirrorFoot, expansionMirrorMouth, expansionMirrorHeading, expansionMirrorInitialHeading;
         private PlayerStatValues expansionMirrorShot;
         private Transform expansionMirrorView, expansionMirrorBody;
         private Renderer expansionMirrorRenderer;
@@ -60,8 +59,20 @@ namespace FamilyPortrait.Combat
             if (expansionMirrorPending && age >= ExpansionMirrorWindup)
             {
                 expansionMirrorPending = false;
-                if (!ScreamDisabled && projectilePool != null && OpenMirrorFoot(expansionMirrorFoot))
-                    ReleaseExpansionMirror();
+                if (!ScreamDisabled && projectilePool != null)
+                {
+                    if (OpenMirrorFoot(expansionMirrorFoot))
+                        ReleaseExpansionMirror();
+                    else
+                    {
+                        // A moving prop took the echo's spot during the wind-up. Keep the
+                        // already-earned Frequency split, but emit it from Adam's clear origin.
+                        if (expansionMirrorFork)
+                            ReleaseExpansionFork(MouthOrigin(), expansionMirrorInitialHeading, expansionMirrorShot, false);
+                        expansionMirrorView.gameObject.SetActive(false);
+                        return;
+                    }
+                }
             }
             if (age >= ExpansionMirrorLife)
             {
@@ -168,12 +179,16 @@ namespace FamilyPortrait.Combat
             expansionMirrorHeading = (origin + heading * Mathf.Max(3.2f, shot.Range * .60f) -
                 expansionMirrorMouth).normalized;
             expansionMirrorShot = shot;
+            expansionMirrorInitialHeading = heading;
             expansionMirrorFork = fork;
             expansionMirrorAt = Time.time;
             expansionMirrorNext = Time.time + ExpansionMirrorPeriod;
+            ShowExpansionMirror(foot, offset, heading);
+            // Without a visible copy there must be no invisible echo or lost Frequency split.
+            if (expansionMirrorView == null || !expansionMirrorView.gameObject.activeSelf)
+                return false;
             expansionMirrorPending = true;
             expansionMirrorSide++;
-            ShowExpansionMirror(foot, offset, heading);
             return true;
         }
 
@@ -220,7 +235,6 @@ namespace FamilyPortrait.Combat
             }
 
             ExpansionItemArt.Play(ExpansionMirror, origin, heading, .92f);
-            Stage02Audio.Active?.PlayScreamEcho(origin);
         }
 
         private void ReleaseExpansionFork(Vector3 origin, Vector3 heading, PlayerStatValues shot, bool reflected)

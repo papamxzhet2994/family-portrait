@@ -600,6 +600,36 @@ namespace FamilyPortrait.Audio
                 blend <= 0f ? 0f : Mathf.Sin(angle));
         }
 
+        internal bool TryPlayItemAccent(AudioClip clip, Vector3 position, float gain)
+        {
+            if (!started || paused || fadingOut || AudioListener.pause || clip == null || voices == null)
+                return false;
+
+            // Decorative item cues never interrupt a voice, and leave at least two channels
+            // available to immediate enemy tells, telegraphs and critical player feedback.
+            int first = -1, available = 0;
+            for (int i = 0; i < voices.Length; i++)
+            {
+                if (voices[i].isPlaying)
+                    continue;
+                if (first < 0)
+                    first = i;
+                if (++available >= 3)
+                    break;
+            }
+            if (available < 3)
+                return false;
+
+            AudioSource source = voices[first];
+            source.transform.position = position;
+            source.pitch = 1f;
+            source.clip = clip;
+            source.volume = gain;
+            ends[first] = AudioSettings.dspTime + clip.length;
+            source.Play();
+            return true;
+        }
+
         private void Play(AudioClip clip, Vector3 position, float gain, float minPitch, float maxPitch)
         {
             if (!started || paused || fadingOut || clip == null)

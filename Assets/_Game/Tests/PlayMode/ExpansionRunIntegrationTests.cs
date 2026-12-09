@@ -86,6 +86,64 @@ namespace FamilyPortrait.Tests
             Assert.That(Field(player, "pressureStacks"), Is.EqualTo(0), "Room trackers cannot escape to the next floor.");
         }
 
+        [Test]
+        public void CrowdedSecondaryPulsesCannotReserveExistingScreamOrEnemySlots()
+        {
+            var player = Player("Player", Vector3.zero);
+            var foe = Place("Volley source", Vector3.forward * 10f);
+            var pool = Place("Shared pulse pool", Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            object stats = Property(player, "Stats");
+            Vector3 at = player.transform.position + Vector3.up * .86f;
+            var mask = (LayerMask)0;
+            var ordinary = (Array)Field(pool, "projectiles");
+            int extras = Mathf.Clamp(ordinary.Length / 5, 2, 12);
+            Assert.That(Field(pool, "expansionProjectiles"), Is.Null, "Don't allocate additional shots for the base build.");
+            for (int i = 0; i < extras; i++)
+                Assert.That(Call(pool, "SpawnExpansionPulse", at, Vector3.forward, player.gameObject, stats, mask), Is.True);
+            Assert.That(Call(pool, "SpawnExpansionPulse", at, Vector3.forward, player.gameObject, stats, mask), Is.False);
+            var secondary = (Array)Field(pool, "expansionProjectiles");
+            Assert.That(Active(secondary), Is.EqualTo(extras));
+            Assert.That(Active(ordinary), Is.Zero);
+
+            for (int i = 1; i < ordinary.Length; i++)
+                Call(pool, "SpawnPlayer", at, Vector3.forward, player.gameObject, stats, false, mask,
+                    0, false, false, false, false, false, false);
+            var shot = Enum.Parse(Game("Combat.HostileShot"), "Shard");
+            Call(pool, "SpawnEnemy", foe.transform.position + Vector3.up * .8f, Vector3.back, foe,
+                1f, 4f, 8f, 1f, shot, .18f, 0f);
+            Assert.That(Active(ordinary), Is.EqualTo(ordinary.Length), "The original capacity remains usable.");
+
+            Call(pool, "Clear", true);
+            Assert.That(Active(ordinary), Is.EqualTo(ordinary.Length - 1));
+            Assert.That(Active(secondary), Is.EqualTo(extras), "A hostile-only clear leaves friendly extra waves alone.");
+            Call(pool, "Clear", false);
+            Assert.That(Active(ordinary) + Active(secondary), Is.Zero);
+        }
+
+        [Test]
+        public void RejectedNewActiveHasAReasonWithoutSpendingACharge()
+        {
+            var actor = Game("Childhood.Stage02Run");
+            var refusal = actor.GetMethod("ExpansionItemRefusal", Members);
+            Type kind = Game("Childhood.ActiveItemKind");
+            object memory = Enum.Parse(kind, "MemoryLoss");
+            object freeze = Enum.Parse(kind, "DeadPixels");
+            Assert.That(refusal.Invoke(null, new object[] { memory, 2, 3, false, false }), Is.EqualTo("Мало зарядов"));
+            Assert.That(refusal.Invoke(null, new object[] { memory, 3, 3, true, false }), Is.EqualTo("Сначала зачисти"));
+            Assert.That(refusal.Invoke(null, new object[] { memory, 3, 3, false, false }), Is.EqualTo("Нет награды для замены"));
+            Assert.That(refusal.Invoke(null, new object[] { freeze, 4, 2, true, false }), Is.EqualTo("Нет летящих снарядов"));
+            Assert.That(refusal.Invoke(null, new object[] { memory, 0, 3, false, true }), Is.EqualTo("Уже использовано"));
+        }
+
+        private static int Active(Array values)
+        {
+            int n = 0;
+            foreach (Component projectile in values)
+                if (projectile.gameObject.activeSelf)
+                    n++;
+            return n;
+        }
+
         private IEnumerator Until(Func<bool> done)
         {
             float until = Time.realtimeSinceStartup + 4f;

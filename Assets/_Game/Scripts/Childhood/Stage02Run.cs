@@ -204,6 +204,7 @@ namespace FamilyPortrait.Childhood
 
         internal void EnterRoom(Stage02Room room)
         {
+            hud?.ClearActiveItemNotice();
             combat.ResetActiveItemEffects();
             combat.SetRoomBattle(false);
             roomTookDamage = false;
@@ -245,18 +246,42 @@ namespace FamilyPortrait.Childhood
 
         internal bool TryActivateEquippedItem()
         {
-            if (!started || leaving || Paused || Dead || Completed || Floor == null ||
-                !combat.TrySpendActiveCharge(current))
+            if (!started || leaving || Paused || Dead || Completed || Floor == null || !combat.CanControl)
                 return false;
             var item = combat.ActiveItem;
+            if (item == null)
+                return false;
+            if (!combat.TrySpendActiveCharge(current))
+            {
+                if (item.IsExpansion)
+                    hud?.ShowActiveItemNotice(item, ExpansionItemRefusal(item.Kind, combat.ActiveCharges, item.UseCost,
+                        current?.State == Stage02Room.Progress.Active, Floor.MemoryLossUsedHere));
+                return false;
+            }
+            hud?.ClearActiveItemNotice();
             if (item.Kind == ActiveItemKind.PanicButton)
                 GameControls.Rumble(.42f, .62f, .19f);
-            (stageAudio ?? Stage02Audio.Active)?.PlayPropCue(item.Cue, player.transform.position);
+            var effects = stageAudio ?? Stage02Audio.Active;
+            if (item.IsExpansion)
+                effects?.TryPlayItemAccent(item.Cue, player.transform.position, .52f);
+            else
+                effects?.PlayPropCue(item.Cue, player.transform.position);
             if (item.Kind == ActiveItemKind.OldPhotograph && Floor.RemoveCurse(out var lifted))
                 hud.Announce(item.Title, $"+2 ОЗ. Снято: {lifted.Title}", 3.8f, item.Icon);
             MarkCheckpointDirty();
             SaveStableCheckpoint();
             return true;
+        }
+
+        internal static string ExpansionItemRefusal(ActiveItemKind kind, int charges, int cost, bool fighting, bool usedHere)
+        {
+            if (kind == ActiveItemKind.MemoryLoss && usedHere)
+                return "Уже использовано";
+            if (charges < cost)
+                return "Мало зарядов";
+            if (kind == ActiveItemKind.DeadPixels)
+                return "Нет летящих снарядов";
+            return fighting ? "Сначала зачисти" : "Нет награды для замены";
         }
 
         private void UpdateBossMusic(BossEncounter encounter) =>

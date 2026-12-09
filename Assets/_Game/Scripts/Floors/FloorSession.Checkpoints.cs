@@ -140,12 +140,7 @@ namespace FamilyPortrait.Floors
                 AddReward(rewards, instance, RewardBonus, instance.Bonus);
                 AddReward(rewards, instance, RewardBoss, instance.Combat.Boss?.Reward);
                 saved.rewards = rewards.ToArray();
-                saved.activeOfferState = instance.ActivePickupState;
-                if (instance.ActivePickupState == 2)
-                {
-                    saved.droppedActiveItemId = instance.ActivePickup.Definition.Id;
-                    saved.droppedActiveCharges = instance.ActivePickup.Charges;
-                }
+                CaptureActiveOffer(room, instance, saved);
                 saved.grantedRewardIds = instance.TakenCheckpointSlots.OrderBy(id => id, StringComparer.Ordinal).ToArray();
                 saved.destroyedBreakableIds = instance.Root.GetComponentsInChildren<BreakableTarget>(true)
                     .Where(breakable => !IsHazardBreakable(breakable) && breakable.CheckpointBroken)
@@ -189,6 +184,9 @@ namespace FamilyPortrait.Floors
             if (destination == null || entryIndex < 0 && destination.Kind != RoomKind.Start ||
                 entryIndex >= 0 && (destination.Exits & FloorGrid.Direction(entryIndex)) == 0)
                 return false;
+
+            if (!PrepareCheckpointActiveOffers(savedById, saved.player))
+                return DiscardPreparedCheckpointRooms();
 
             // Create only visited rooms. Validate their stable objects before changing health or active scenes.
             foreach (FloorRoom room in Layout.Rooms)
@@ -325,6 +323,9 @@ namespace FamilyPortrait.Floors
 
         private bool DiscardPreparedCheckpointRooms()
         {
+            rememberedActiveOffers.Clear();
+            restoredActiveLocations.Clear();
+            PlanActiveOffers();
             foreach (FloorRoom room in Layout.Rooms)
             {
                 if (room.Kind == RoomKind.Start || instances[room.Id] is not RoomInstance candidate)

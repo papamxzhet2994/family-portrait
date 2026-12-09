@@ -50,7 +50,6 @@ namespace FamilyPortrait.Combat
         private int surfaces, bouncesLeft;
         private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, toothProc, hitBody, admitImpactFlash;
         private bool expansionPrimary, expansionExtra, nextExpansionPrimary, nextExpansionExtra;
-        internal bool IsExpansionExtra => expansionExtra;
         internal bool BelongsToExpansionExtra(GameObject owner) => expansionExtra && source == owner;
 
         internal void SetExpansionLaunchMode(bool primary, bool extra)
@@ -407,7 +406,7 @@ namespace FamilyPortrait.Combat
             float dealt = before - target.Current;
             if (hero != null && dealt > 0f)
             {
-                hero.OnExpansionHit(target, start, dealt);
+                hero.OnExpansionHit(target, start, dealt, travel);
                 if (target.IsDead)
                     hero.OnExpansionDefeat(target);
             }

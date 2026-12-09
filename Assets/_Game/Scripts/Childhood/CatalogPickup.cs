@@ -50,7 +50,7 @@ namespace FamilyPortrait.Childhood
             if (!player.EquipItem(itemId))
                 return false;
             if (expansion)
-                Stage02Audio.Active?.PlayPropCue(ExpansionItemArt.Cue(itemId), transform.position);
+                Stage02Audio.Active?.TryPlayItemAccent(ExpansionItemArt.Cue(itemId), transform.position, .52f);
             return true;
         }
     }

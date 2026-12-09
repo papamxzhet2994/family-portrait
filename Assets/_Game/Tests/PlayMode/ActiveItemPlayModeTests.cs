@@ -39,7 +39,12 @@ namespace FamilyPortrait.Tests
         private int Charges => Prop<int>(player, "ActiveCharges");
         private static UnityEngine.Object Catalog => Resources.Load(CatalogPath, GameType("Childhood.ItemRewardCatalog"));
 
-        [Serializable] private sealed class Slot { public Actor player; }
+        [Serializable] private sealed class Slot { public Actor player; public SavedRoom[] rooms; }
+        [Serializable] private sealed class SavedRoom
+        {
+            public string roomId, offeredActiveItemId;
+            public int activeOfferState, offeredActiveCharges, offeredActivePrice;
+        }
         [Serializable] private sealed class Actor { public string activeItemId; public int activeCharges, coins; }
 
         [SetUp]
@@ -168,6 +173,59 @@ namespace FamilyPortrait.Tests
             Assert.That(Charges, Is.EqualTo(droppedCharges));
             Assert.That(Prop<int>(player, "Coins"), Is.EqualTo(12 - price), "The dropped item is free.");
             AssertDrop(otherId, equippedCharges);
+        }
+
+        [UnityTest]
+        public IEnumerator UntouchedOfferKeepsItsIdChargesAndPriceWhenCatalogChangesBeforeContinue()
+        {
+            yield return Open(RoomKind.Shop);
+            FloorRoom shop = Enter(Prop<FloorLayout>(floor, "Layout").Rooms.First(r => r.Kind == RoomKind.Shop));
+            Component offer = ActivePickup();
+            object definition = Prop<object>(offer, "Definition");
+            string id = Prop<string>(definition, "Id");
+            int charges = Prop<int>(offer, "Charges"), price = Prop<int>(offer, "Price");
+            Assert.That(price, Is.Positive);
+            Call(run, "SaveStableCheckpoint");
+            var snapshot = ReadSlot().rooms.Single(room => room.roomId == shop.Id.ToString());
+            Assert.That(snapshot.activeOfferState, Is.Zero);
+            Assert.That(snapshot.offeredActiveItemId, Is.EqualTo(id));
+            Assert.That(snapshot.offeredActiveCharges, Is.EqualTo(charges));
+            Assert.That(snapshot.offeredActivePrice, Is.EqualTo(price));
+
+            var kind = definition.GetType();
+            var cents = kind.GetField("price", Members);
+            var capacity = kind.GetField("capacity", Members);
+            var sources = kind.GetField("sources", Members);
+            object oldPrice = cents.GetValue(definition), oldCapacity = capacity.GetValue(definition),
+                oldSources = sources.GetValue(definition);
+            try
+            {
+                cents.SetValue(definition, price == 12 ? 2 : 12);
+                capacity.SetValue(definition, charges == 1 ? 8 : 1);
+                sources.SetValue(definition, Enum.ToObject(sources.FieldType, 0));
+                Call(run, "ReturnToMenu");
+                yield return Until(() => SceneManager.GetActiveScene().name == "MainMenu");
+                var button = GameObject.Find("Continue run button")?.GetComponent<Button>();
+                Assert.That(button?.interactable, Is.True);
+                button.onClick.Invoke();
+                yield return Until(() => SceneManager.GetActiveScene().name == "Childhood");
+                yield return null;
+                Bind();
+                Assert.That(Prop<FloorRoom>(floor, "Current").Id, Is.EqualTo(shop.Id));
+                offer = ActivePickup();
+                Assert.That(Prop<string>(Prop<object>(offer, "Definition"), "Id"), Is.EqualTo(id));
+                Assert.That(Prop<int>(offer, "Charges"), Is.EqualTo(charges));
+                Assert.That(Prop<int>(offer, "Price"), Is.EqualTo(price));
+                var offers = (IDictionary)Field<object>(floor, "activeOffers");
+                Assert.That(offers.Keys.Cast<int>().Count(key =>
+                    Prop<FloorLayout>(floor, "Layout").Rooms[key].Kind == RoomKind.Shop), Is.EqualTo(1));
+            }
+            finally
+            {
+                cents.SetValue(definition, oldPrice);
+                capacity.SetValue(definition, oldCapacity);
+                sources.SetValue(definition, oldSources);
+            }
         }
 
         [UnityTest]
@@ -353,6 +411,9 @@ namespace FamilyPortrait.Tests
             Assert.That(old, Is.Not.Null);
             string originalId = Prop<string>(old, "ItemId");
             var position = old.transform.position;
+            Component activeOffer = ActivePickup();
+            string activeOfferId = Prop<string>(Prop<object>(activeOffer, "Definition"), "Id");
+            int offerCharges = Prop<int>(activeOffer, "Charges");
             Assert.That(Call(run, "TryActivateEquippedItem"), Is.True);
             Assert.That(Charges, Is.EqualTo(full - Prop<int>(Definition("memory_loss"), "UseCost")));
             var replacement = Room.GetComponentInChildren(catalogPickup);
@@ -370,6 +431,9 @@ namespace FamilyPortrait.Tests
             Bind();
             Assert.That(Prop<FloorRoom>(floor, "Current").Id, Is.EqualTo(treasure.Id));
             Assert.That(Prop<string>(Room.GetComponentInChildren(catalogPickup), "ItemId"), Is.EqualTo(replacementId));
+            activeOffer = ActivePickup();
+            Assert.That(Prop<string>(Prop<object>(activeOffer, "Definition"), "Id"), Is.EqualTo(activeOfferId));
+            Assert.That(Prop<int>(activeOffer, "Charges"), Is.EqualTo(offerCharges));
             int restoredCharges = Charges;
             Assert.That(restoredCharges, Is.EqualTo(full - Prop<int>(Definition("memory_loss"), "UseCost")));
             Equip("memory_loss", full); // Verify the once-per-room gate independently of remaining charges.

@@ -8,7 +8,9 @@ namespace FamilyPortrait.Childhood
     internal sealed class ActiveItemHud
     {
         private readonly Image panel, icon;
-        private readonly Text key, count;
+        private readonly Text key, count, notice;
+        private string noticeItem;
+        private float noticeUntil;
         private readonly Image[] marks = new Image[16];
         private static readonly Color Ink = new Color32(224, 204, 169, 255);
         private static readonly Color Dim = new Color32(163, 126, 112, 220);
@@ -28,6 +30,16 @@ namespace FamilyPortrait.Childhood
             key.resizeTextMinSize = 10;
             key.resizeTextMaxSize = 15;
             count = Label("Charge count", font, 14, new Vector2(26f, -5f));
+            notice = Block<Text>("Причина недоступности активного предмета", panel.transform,
+                new Vector2(.5f, 0f), new Vector2(0f, -12f), new Vector2(126f, 22f));
+            notice.font = font;
+            notice.fontSize = 12;
+            notice.alignment = TextAnchor.MiddleCenter;
+            notice.resizeTextForBestFit = true;
+            notice.resizeTextMinSize = 9;
+            notice.resizeTextMaxSize = 12;
+            notice.color = Ink;
+            notice.gameObject.SetActive(false);
             for (int i = 0; i < marks.Length; i++)
             {
                 marks[i] = Block<Image>("Charge mark " + i, panel.transform, new Vector2(.5f, .5f),
@@ -43,7 +55,13 @@ namespace FamilyPortrait.Childhood
             if (panel.gameObject.activeSelf != (item != null))
                 panel.gameObject.SetActive(item != null);
             if (item == null)
+            {
+                ClearNotice();
                 return;
+            }
+            bool showNotice = noticeItem == item.Id && Time.unscaledTime < noticeUntil;
+            if (notice.gameObject.activeSelf != showNotice)
+                notice.gameObject.SetActive(showNotice);
             int charges = player.ActiveCharges;
             icon.sprite = item.Icon;
             key.text = GameControls.Prompt(ControlAction.ActiveItem);
@@ -55,6 +73,24 @@ namespace FamilyPortrait.Childhood
                     marks[i].gameObject.SetActive(i < item.Capacity);
                 marks[i].color = i < charges ? Charge : new Color32(78, 60, 53, 255);
             }
+        }
+
+        internal void ShowNotice(ActiveItemDefinition item, string reason)
+        {
+            if (item == null || string.IsNullOrEmpty(reason))
+                return;
+            noticeItem = item.Id;
+            notice.text = reason;
+            noticeUntil = Time.unscaledTime + 1.65f;
+            notice.gameObject.SetActive(true);
+        }
+
+        internal void ClearNotice()
+        {
+            noticeUntil = 0f;
+            noticeItem = null;
+            if (notice.gameObject.activeSelf)
+                notice.gameObject.SetActive(false);
         }
 
         private Text Label(string name, Font font, int size, Vector2 position)

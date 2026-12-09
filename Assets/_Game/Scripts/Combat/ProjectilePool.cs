@@ -26,10 +26,10 @@ namespace FamilyPortrait.Combat
         private readonly ImpactRecipient[] impactRecipients = new ImpactRecipient[48];
         private readonly Collider[] impactColliders = new Collider[48];
         private readonly RaycastHit[] impactPathHits = new RaycastHit[32];
-        private CombatProjectile[] projectiles;
+        private CombatProjectile[] projectiles, expansionProjectiles;
         private Material temporaryMaterial;
         private Light pickupGlow;
-        private int cursor;
+        private int cursor, expansionCursor;
 
         internal CombatProjectile.DrawingBuffer Geometry { get; } = new();
         internal Material ActiveItemRibbonMaterial => ribbonMaterial;
@@ -63,19 +63,25 @@ namespace FamilyPortrait.Combat
             effects.transform.SetParent(transform, false);
             Effects = effects.AddComponent<EnemyAttackEffects>();
 
-            projectiles = new CombatProjectile[Mathf.Clamp(capacity, 12, 96)];
-            for (int i = 0; i < projectiles.Length; i++)
+            projectiles = BuildPool(Mathf.Clamp(capacity, 12, 96), "Impulse");
+        }
+
+        private CombatProjectile[] BuildPool(int size, string label)
+        {
+            var slots = new CombatProjectile[size];
+            for (int i = 0; i < slots.Length; i++)
             {
-                var item = new GameObject("Impulse " + (i + 1), typeof(MeshFilter), typeof(MeshRenderer));
+                var item = new GameObject(label + " " + (i + 1), typeof(MeshFilter), typeof(MeshRenderer));
                 item.SetActive(false);
                 item.transform.SetParent(transform, false);
                 var renderer = item.GetComponent<MeshRenderer>();
                 renderer.sharedMaterial = ribbonMaterial;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
-                projectiles[i] = item.AddComponent<CombatProjectile>();
-                projectiles[i].Initialize(this);
+                slots[i] = item.AddComponent<CombatProjectile>();
+                slots[i].Initialize(this);
             }
+            return slots;
         }
 
         public void SpawnPlayer(Vector3 origin, Vector3 direction, GameObject owner, PlayerStatValues values,
@@ -110,18 +116,10 @@ namespace FamilyPortrait.Combat
         {
             if (projectiles == null || owner == null || direction.sqrMagnitude < .01f)
                 return false;
-            int extra = 0, vacant = 0;
-            foreach (var projectile in projectiles)
-            {
-                if (!projectile.gameObject.activeSelf)
-                    vacant++;
-                else if (projectile.IsExpansionExtra)
-                    extra++;
-            }
-            // Leave room for ordinary Adam attacks and enemy cues/shots in busy combinations.
-            if (extra >= Mathf.Clamp(projectiles.Length / 5, 2, 12) || vacant <= Mathf.Min(6, projectiles.Length / 3))
-                return false;
-            var slot = Rent();
+            // The previous cap still applies, but extras never consume an original slot
+            // needed by a hostile volley, the main scream, old synergies or companions.
+            expansionProjectiles ??= BuildPool(Mathf.Clamp(projectiles.Length / 5, 2, 12), "Secondary impulse");
+            var slot = Rent(expansionProjectiles, ref expansionCursor);
             if (slot == null)
                 return false;
             slot.SetExpansionLaunchMode(false, true);
@@ -132,10 +130,10 @@ namespace FamilyPortrait.Combat
 
         internal void ClearExpansionPulses(GameObject owner)
         {
-            if (projectiles == null)
+            if (expansionProjectiles == null)
                 return;
-            foreach (var projectile in projectiles)
-                if (projectile.gameObject.activeSelf && projectile.BelongsToExpansionExtra(owner))
+            foreach (var projectile in expansionProjectiles)
+                if (projectile.gameObject.activeSelf && (owner == null || projectile.BelongsToExpansionExtra(owner)))
                     projectile.gameObject.SetActive(false);
         }
 
@@ -387,20 +385,24 @@ namespace FamilyPortrait.Combat
             foreach (var projectile in projectiles)
                 if (!hostileOnly || projectile.IsHostile)
                     projectile.gameObject.SetActive(false);
+            if (!hostileOnly)
+                ClearExpansionPulses(null);
             Effects?.Clear();
         }
 
-        private CombatProjectile Rent()
+        private CombatProjectile Rent() => Rent(projectiles, ref cursor);
+
+        private static CombatProjectile Rent(CombatProjectile[] slots, ref int next)
         {
-            if (projectiles == null)
+            if (slots == null)
                 return null;
-            for (int i = 0; i < projectiles.Length; i++)
+            for (int i = 0; i < slots.Length; i++)
             {
-                int index = (cursor + i) % projectiles.Length;
-                if (projectiles[index].gameObject.activeSelf)
+                int index = (next + i) % slots.Length;
+                if (slots[index].gameObject.activeSelf)
                     continue;
-                cursor = (index + 1) % projectiles.Length;
-                return projectiles[index];
+                next = (index + 1) % slots.Length;
+                return slots[index];
             }
             return null;
         }

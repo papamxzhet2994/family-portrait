@@ -9,7 +9,7 @@ namespace FamilyPortrait.Childhood
         private const float Tau = Mathf.PI * 2f;
         private static readonly AudioClip[] Voices = new AudioClip[ItemCount];
         private static readonly double[] LastAudio = new double[ItemCount];
-        private static double globalAudio, lastDsp;
+        private static double nextMinor, nextImpact, lastDsp;
         private static readonly float[] Seconds = { .46f, .32f, .29f, .27f, .43f, .38f, .24f, .28f, .38f, .32f, .45f, .48f };
 
         internal static AudioClip Cue(string id)
@@ -36,14 +36,18 @@ namespace FamilyPortrait.Childhood
             {
                 // A new audio session can reset DSP time with domain reload disabled.
                 System.Array.Clear(LastAudio, 0, LastAudio.Length);
-                globalAudio = 0d;
+                nextMinor = nextImpact = 0d;
             }
             lastDsp = now;
-            if (now < globalAudio || now < LastAudio[index])
+            bool impact = index is 0 or ExpansionItemFx.Aftershock or 10 or 11;
+            if (now < (impact ? nextImpact : nextMinor) || now < LastAudio[index])
                 return;
-            globalAudio = now + .065d;
-            LastAudio[index] = now + .21d;
-            audio.PlayEnemyCue(Cue(Ids[index]), position, index is 0 or 4 or 10 or 11 ? .62f : .45f, 1f, 1f);
+            if (!audio.TryPlayItemAccent(Cue(Ids[index]), position, impact ? .48f : .33f))
+                return;
+            if (impact)
+                nextImpact = now + .14d;
+            nextMinor = now + (impact ? .26d : .21d);
+            LastAudio[index] = now + (impact ? .28d : .40d);
         }
 
         internal static float[] Synthesize(int index)

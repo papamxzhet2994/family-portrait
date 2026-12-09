@@ -24,6 +24,7 @@ namespace FamilyPortrait.Combat
             internal bool Occupied, Collapse, Aftershock, Channel;
             internal Vector3 Center;
             internal Stage02Room Room;
+            internal int Wave;
             internal float Age, PullAt, Damage;
         }
 
@@ -32,9 +33,10 @@ namespace FamilyPortrait.Combat
         private readonly ExpansionImpact[] expansionImpacts = new ExpansionImpact[6];
         private readonly Collider[] expansionContacts = new Collider[48];
         private readonly Health[] expansionRecipients = new Health[48];
+        private readonly RaycastHit[] expansionCover = new RaycastHit[32];
         private readonly Stage02Enemy[] expansionSlowed = new Stage02Enemy[24];
         private Health pressureTarget;
-        private float pressureUntil, nextCollapseAt, nextAftershockAt;
+        private float pressureUntil, nextCollapseAt, nextAftershockAt, nextEardrumCue;
         private int pressureStacks, channelCounter;
 
         internal float AdjustExpansionHit(Health target, float damage, float traveled)
@@ -59,7 +61,7 @@ namespace FamilyPortrait.Combat
         internal static float PressureMultiplier(int stacks, bool boss) =>
             1f + Mathf.Clamp(stacks, 0, PressureMaximum) * (boss ? .075f : .115f);
 
-        internal void OnExpansionHit(Health target, Vector3 contact, float actualDamage)
+        internal void OnExpansionHit(Health target, Vector3 contact, float actualDamage, float traveled)
         {
             if (!roomFight || !CanControl || !(actualDamage > 0f))
                 return;
@@ -84,22 +86,37 @@ namespace FamilyPortrait.Combat
                     ExpansionItemArt.Play(PressurePointId, center, direction, .46f);
             }
 
-            if (eardrum &&
-                Vector3.ProjectOnPlane(center - transform.position, Vector3.up).sqrMagnitude <= 1.8f * 1.8f)
-                ExpansionItemArt.Play(DamagedEardrumId, center, direction, .68f);
+            if (eardrum && traveled >= 0f && Time.time >= nextEardrumCue)
+            {
+                // A close impact cue follows the distance the wave actually traveled, not Adam's
+                // position when it hits. Stepping forward cannot falsely sell a long-range strike.
+                float emphasis = Mathf.InverseLerp(1.34f, 1.62f, EardrumMultiplier(traveled));
+                if (emphasis > 0f)
+                {
+                    nextEardrumCue = Time.time + .12f;
+                    ExpansionItemArt.Play(DamagedEardrumId, center, direction, Mathf.Lerp(.48f, .68f, emphasis));
+                }
+            }
 
             var enemy = target.GetComponentInParent<Stage02Enemy>();
-            bool channel = channelOwned && enemy != null && !enemy.IsDefeated &&
-                (++channelCounter % 3 == 1);
-            if (channel)
+            bool channel = false;
+            if (channelOwned && enemy != null && !enemy.IsDefeated)
             {
-                SlowExpansionEnemy(enemy, .63f, 1.15f);
-                ExpansionItemArt.Play(DeadChannelId, center, direction, .64f);
+                channel = channelCounter == 0;
+                channelCounter = (channelCounter + 1) % 3;
+                if (channel)
+                {
+                    SlowExpansionEnemy(enemy, .63f, 1.15f, carried: false);
+                    ExpansionItemArt.Play(DeadChannelId, center, direction, .64f);
+                }
             }
 
             if (!collapse && !aftershock)
                 return;
 
+            Stage02Room room = target.GetComponentInParent<Stage02Room>();
+            if (room != null && (room.State != Stage02Room.Progress.Active || room.BetweenWaves))
+                return;
             for (int i = 0; i < expansionImpacts.Length; i++)
             {
                 if (expansionImpacts[i].Occupied)
@@ -111,7 +128,8 @@ namespace FamilyPortrait.Combat
                     Aftershock = aftershock,
                     Channel = channel,
                     Center = center,
-                    Room = target.GetComponentInParent<Stage02Room>(),
+                    Room = room,
+                    Wave = room != null ? room.ChallengeWave : 0,
                     Damage = Mathf.Clamp(.58f + .38f * actualDamage, .86f, 7f)
                 };
                 if (collapse)
@@ -120,7 +138,10 @@ namespace FamilyPortrait.Combat
                     ExpansionItemArt.Play(SoundCollapseId, center, direction, CollapseRadius);
                 }
                 if (aftershock)
+                {
                     nextAftershockAt = Time.time + .24f;
+                    ExpansionItemArt.PlayAftershockLeadIn(center, direction, AftershockRadius, AftershockDelay);
+                }
                 break;
             }
         }
@@ -134,6 +155,11 @@ namespace FamilyPortrait.Combat
                 var value = expansionImpacts[i];
                 if (!value.Occupied)
                     continue;
+                if (!ExpansionAreaIsCurrent(value))
+                {
+                    expansionImpacts[i] = default;
+                    continue;
+                }
                 value.Age += dt;
                 bool pull = value.Collapse && value.Age <= CollapseDuration && value.Age >= value.PullAt;
                 if (pull)
@@ -161,7 +187,7 @@ namespace FamilyPortrait.Combat
             {
                 Health victim = expansionRecipients[i];
                 expansionRecipients[i] = null;
-                if (victim == null || !CanReachTarget(area.Center, victim))
+                if (victim == null || !CanExpansionReach(area.Center, victim))
                     continue;
                 var enemy = victim.GetComponentInParent<Stage02Enemy>();
                 if (enemy == null || enemy.IsDefeated)
@@ -169,7 +195,7 @@ namespace FamilyPortrait.Combat
                 // When paired with Dead Channel, the pull transports the brief movement lockout
                 // to neighbours instead of adding more projectiles or more damage.
                 if (area.Channel)
-                    SlowExpansionEnemy(enemy, .78f, .44f);
+                    SlowExpansionEnemy(enemy, .78f, .44f, carried: true);
                 enemy.PullExpansionImpact(area.Center);
             }
         }
@@ -182,7 +208,8 @@ namespace FamilyPortrait.Combat
             {
                 Health victim = expansionRecipients[i];
                 expansionRecipients[i] = null;
-                if (!roomFight || victim == null || !CanReachTarget(area.Center, victim))
+                if (!roomFight || !ExpansionAreaIsCurrent(area) || victim == null ||
+                    !CanExpansionReach(area.Center, victim))
                     continue;
                 Vector3 direction = Vector3.ProjectOnPlane(victim.transform.position - area.Center, Vector3.up).normalized;
                 // This path respects armor, invulnerability, statistics and room clear rules, but
@@ -191,33 +218,87 @@ namespace FamilyPortrait.Combat
             }
         }
 
+        private static bool ExpansionAreaIsCurrent(ExpansionImpact area) => area.Room == null
+            ? ReferenceEquals(area.Room, null)
+            : area.Room.State == Stage02Room.Progress.Active && !area.Room.BetweenWaves &&
+                area.Wave == area.Room.ChallengeWave;
+
         private int FillExpansionRecipients(ExpansionImpact area, float radius)
         {
             float square = radius * radius;
-            int contacts = Physics.OverlapSphereNonAlloc(area.Center + Vector3.up * .62f, radius + .30f,
-                expansionContacts, ~0, QueryTriggerInteraction.Collide);
             int count = 0;
-            for (int i = 0; i < contacts; i++)
+            if (area.Room != null)
             {
-                Collider collider = expansionContacts[i];
-                expansionContacts[i] = null;
-                Health actor = collider != null ? collider.GetComponentInParent<Health>() : null;
-                if (actor == null || actor.IsDead || !actor.DamageEnabled || !actor.isActiveAndEnabled ||
-                    !IsExpansionOpponent(actor) || actor.GetComponentInParent<Stage02Room>() != area.Room)
-                    continue;
-                Vector3 offset = actor.transform.position - area.Center;
-                if (Mathf.Abs(offset.y) > 1.3f || Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude > square)
-                    continue;
-                bool seen = false;
-                for (int r = 0; r < count && !seen; r++)
-                    seen = expansionRecipients[r] == actor;
-                if (!seen)
-                    expansionRecipients[count++] = actor;
+                // Use the room's authored live wave. Many decoration colliders, hitbox shapes
+                // and their ordering cannot crowd an actual enemy out of a physics query.
+                var roster = area.Room.ActiveCombatEnemies;
+                if (roster != null)
+                    foreach (var enemy in roster)
+                        if (enemy != null && !enemy.IsDefeated)
+                            Offer(enemy.EnemyHealth);
+                if (area.Room.Boss != null)
+                    Offer(area.Room.Boss.Health);
+            }
+            else
+            {
+                // Choreography previews may mount actors without a Stage02Room.
+                int contacts = Physics.OverlapSphereNonAlloc(area.Center + Vector3.up * .62f, radius + .30f,
+                    expansionContacts, ~0, QueryTriggerInteraction.Collide);
+                for (int i = 0; i < contacts; i++)
+                {
+                    Collider collider = expansionContacts[i];
+                    expansionContacts[i] = null;
+                    Health actor = collider != null ? collider.GetComponentInParent<Health>() : null;
+                    if (actor != null && actor.GetComponentInParent<Stage02Room>() == null && IsExpansionOpponent(actor))
+                        Offer(actor);
+                }
             }
             return count;
+
+            void Offer(Health actor)
+            {
+                if (count >= expansionRecipients.Length || actor == null || actor.IsDead ||
+                    !actor.DamageEnabled || !actor.isActiveAndEnabled)
+                    return;
+                Vector3 offset = actor.transform.position - area.Center;
+                if (Mathf.Abs(offset.y) > 1.3f || Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude > square)
+                    return;
+                for (int r = 0; r < count; r++)
+                    if (expansionRecipients[r] == actor)
+                        return;
+                expansionRecipients[count++] = actor;
+            }
         }
 
-        private void SlowExpansionEnemy(Stage02Enemy enemy, float rate, float duration)
+        private bool CanExpansionReach(Vector3 origin, Health target)
+        {
+            const float height = .65f;
+            Vector3 from = origin + Vector3.up * height;
+            Vector3 offset = target.transform.position + Vector3.up * height - from;
+            float length = offset.magnitude;
+            if (length < .025f)
+                return true;
+            int hits = Physics.RaycastNonAlloc(from, offset / length, expansionCover, length, blockingMask,
+                QueryTriggerInteraction.Ignore);
+            if (hits == expansionCover.Length)
+                return false;
+            for (int i = 0; i < hits; i++)
+            {
+                var collider = expansionCover[i].collider;
+                if (collider == null || collider.transform.IsChildOf(transform) ||
+                    collider.transform.IsChildOf(target.transform))
+                    continue;
+                Health owner = collider.GetComponentInParent<Health>();
+                // Bodies do not shield neighbours from an area wave, but a solid destructible
+                // is still cover. Trigger-only props were filtered by the query.
+                if (owner == target || IsExpansionOpponent(owner))
+                    continue;
+                return false;
+            }
+            return true;
+        }
+
+        private void SlowExpansionEnemy(Stage02Enemy enemy, float rate, float duration, bool carried)
         {
             int available = -1;
             for (int s = 0; s < expansionSlowed.Length; s++)
@@ -234,7 +315,7 @@ namespace FamilyPortrait.Combat
             if (available >= 0)
             {
                 expansionSlowed[available] = enemy;
-                enemy.ApplyExpansionDisruption(rate, duration);
+                enemy.ApplyExpansionDisruption(rate, duration, carried);
             }
         }
 
@@ -242,10 +323,11 @@ namespace FamilyPortrait.Combat
         {
             pressureTarget = null;
             pressureStacks = channelCounter = 0;
-            pressureUntil = nextCollapseAt = nextAftershockAt = 0f;
+            pressureUntil = nextCollapseAt = nextAftershockAt = nextEardrumCue = 0f;
             System.Array.Clear(expansionImpacts, 0, expansionImpacts.Length);
             System.Array.Clear(expansionRecipients, 0, expansionRecipients.Length);
             System.Array.Clear(expansionContacts, 0, expansionContacts.Length);
+            System.Array.Clear(expansionCover, 0, expansionCover.Length);
             for (int i = 0; i < expansionSlowed.Length; i++)
             {
                 if (expansionSlowed[i] != null)

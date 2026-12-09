@@ -9,20 +9,46 @@ namespace FamilyPortrait.Floors
 {
     public sealed partial class FloorSession
     {
+        private readonly struct ActiveOfferTerms
+        {
+            public readonly ActiveItemDefinition Item;
+            public readonly int Charges, Price;
+
+            public ActiveOfferTerms(ActiveItemDefinition item, int charges, int price)
+            {
+                Item = item;
+                Charges = charges;
+                Price = price;
+            }
+        }
+
         private readonly Dictionary<int, ActiveItemDefinition> activeOffers = new();
+        private readonly Dictionary<int, ActiveOfferTerms> rememberedActiveOffers = new();
+        private readonly HashSet<string> restoredActiveLocations = new(System.StringComparer.Ordinal);
 
         private void PlanActiveOffers()
         {
             activeOffers.Clear();
             if (catalog == null)
                 return;
-            var excluded = new HashSet<string>(System.StringComparer.Ordinal);
+            var excluded = new HashSet<string>(restoredActiveLocations, System.StringComparer.Ordinal);
+            if (run.Player.ActiveItem is ActiveItemDefinition equipped)
+                excluded.Add(equipped.Id);
             if (run.DailyRecipe != null)
                 excluded.Add(run.DailyRecipe.ActiveItemId);
             if (challenge != null)
                 foreach (var entry in catalog.ActiveItems)
                     if (entry != null && !AllowsChallengeItem(entry.Id))
                         excluded.Add(entry.Id);
+
+            ActiveItemSource rememberedSources = 0;
+            foreach (var pair in rememberedActiveOffers)
+            {
+                activeOffers.Add(pair.Key, pair.Value.Item);
+                excluded.Add(pair.Value.Item.Id);
+                rememberedSources |= ActiveOfferSource(Layout.Rooms[pair.Key].Kind);
+            }
+
             Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Treasure), ActiveItemSource.Treasure);
             Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Shop), ActiveItemSource.Shop);
             Assign(Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Id != bonusCombatId)
@@ -30,11 +56,74 @@ namespace FamilyPortrait.Floors
 
             void Assign(FloorRoom room, ActiveItemSource source)
             {
-                if (room == null)
+                if (room == null || (rememberedSources & source) != 0)
                     return;
                 var item = catalog.PickActiveExpansion(Layout.Seed, room.ContentSeed, source, excluded, ExpansionRewardTier);
                 if (item != null && excluded.Add(item.Id))
                     activeOffers.Add(room.Id, item);
+            }
+        }
+
+        private static ActiveItemSource ActiveOfferSource(RoomKind kind) => kind switch
+        {
+            RoomKind.Treasure => ActiveItemSource.Treasure,
+            RoomKind.Shop => ActiveItemSource.Shop,
+            RoomKind.Combat => ActiveItemSource.Combat,
+            _ => 0
+        };
+
+        // Additive fields: older saves that have no terms still use the legacy deterministic plan.
+        // On current saves, restore terms before constructing rooms so the current catalog doesn't
+        // change a seen offer, lose a swapped pickup, or allocate an extra offer for the same source.
+        private bool PrepareCheckpointActiveOffers(Dictionary<string, RoomSnapshot> savedById, PlayerSnapshot player)
+        {
+            rememberedActiveOffers.Clear();
+            restoredActiveLocations.Clear();
+            if (!savedById.Values.Any(state => !string.IsNullOrEmpty(state.offeredActiveItemId)))
+                return true; // Keep exact historical generation for a pre-terms checkpoint.
+            if (!string.IsNullOrEmpty(player.activeItemId))
+                restoredActiveLocations.Add(player.activeItemId);
+            var booked = new HashSet<string>(System.StringComparer.Ordinal);
+            ActiveItemSource sources = 0;
+            foreach (FloorRoom room in Layout.Rooms)
+            {
+                RoomSnapshot state = savedById[CheckpointId(room)];
+                if (state.activeOfferState == 2 && !string.IsNullOrEmpty(state.droppedActiveItemId))
+                    restoredActiveLocations.Add(state.droppedActiveItemId);
+                if (string.IsNullOrEmpty(state.offeredActiveItemId))
+                    continue;
+
+                ActiveItemSource source = ActiveOfferSource(room.Kind);
+                var offered = catalog?.FindActive(state.offeredActiveItemId);
+                bool validPrice = source == ActiveItemSource.Shop ? state.offeredActivePrice is >= 1 and <= 14 :
+                    state.offeredActivePrice == 0;
+                if (source == 0 || (sources & source) != 0 || offered == null || !validPrice ||
+                    state.offeredActiveCharges is < 1 or > 16 || !booked.Add(offered.Id) ||
+                    state.status == SavedRoomStatus.Unvisited ||
+                    source == ActiveItemSource.Combat && state.status != SavedRoomStatus.Cleared ||
+                    !AllowsChallengeItem(offered.Id))
+                    return false;
+                sources |= source;
+                rememberedActiveOffers.Add(room.Id, new ActiveOfferTerms(offered, state.offeredActiveCharges,
+                    state.offeredActivePrice));
+            }
+            PlanActiveOffers();
+            return true;
+        }
+
+        private void CaptureActiveOffer(FloorRoom room, RoomInstance entry, RoomSnapshot snapshot)
+        {
+            snapshot.activeOfferState = entry.ActivePickupState;
+            if (entry.ActivePickup != null && rememberedActiveOffers.TryGetValue(room.Id, out var terms))
+            {
+                snapshot.offeredActiveItemId = terms.Item.Id;
+                snapshot.offeredActiveCharges = snapshot.activeOfferState == 0 ? entry.ActivePickup.Charges : terms.Charges;
+                snapshot.offeredActivePrice = snapshot.activeOfferState == 0 ? entry.ActivePickup.Price : terms.Price;
+            }
+            if (entry.ActivePickupState == 2)
+            {
+                snapshot.droppedActiveItemId = entry.ActivePickup.Definition.Id;
+                snapshot.droppedActiveCharges = entry.ActivePickup.Charges;
             }
         }
 
@@ -50,12 +139,17 @@ namespace FamilyPortrait.Floors
             // Do not block a path or put an offer inside a solid prop.
             if (!position.HasValue)
                 return;
+            if (!rememberedActiveOffers.TryGetValue(room.Id, out var terms))
+            {
+                terms = new ActiveOfferTerms(item, item.StartingCharges,
+                    room.Kind == RoomKind.Shop ? item.Price + difficulty.ShopSurcharge : 0);
+                rememberedActiveOffers.Add(room.Id, terms);
+            }
             var node = new GameObject("Active item offer");
             node.transform.SetParent(entry.Combat.transform, false);
             node.transform.position = entry.Root.transform.TransformPoint(position.Value);
             entry.ActivePickup = node.AddComponent<ActiveItemPickup>();
-            entry.ActivePickup.Place(item, item.StartingCharges,
-                room.Kind == RoomKind.Shop ? item.Price + difficulty.ShopSurcharge : 0, room.Kind != RoomKind.Combat);
+            entry.ActivePickup.Place(terms.Item, terms.Charges, terms.Price, room.Kind != RoomKind.Combat);
         }
 
         private ActiveItemPickup NearbyActivePickup
@@ -119,7 +213,10 @@ namespace FamilyPortrait.Floors
         private bool ValidateActiveOffer(FloorRoom room, RoomInstance entry, RoomSnapshot state)
         {
             if (state.activeOfferState == 0)
-                return true; // Older save or untouched deterministic offer.
+                return string.IsNullOrEmpty(state.offeredActiveItemId) || entry.ActivePickup != null &&
+                    entry.ActivePickup.Definition?.Id == state.offeredActiveItemId &&
+                    entry.ActivePickup.Charges == state.offeredActiveCharges &&
+                    entry.ActivePickup.Price == state.offeredActivePrice;
             if (entry.ActivePickup == null || room.Kind == RoomKind.Combat &&
                 state.status != SavedRoomStatus.Cleared)
                 return false;

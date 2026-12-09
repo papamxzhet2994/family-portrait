@@ -44,6 +44,8 @@ namespace FamilyPortrait.Childhood
         private BossHealthGraphic bossHealth;
         private PauseItemPanel items;
         private ActiveItemHud activeItemHud;
+        internal void ShowActiveItemNotice(ActiveItemDefinition item, string reason) => activeItemHud?.ShowNotice(item, reason);
+        internal void ClearActiveItemNotice() => activeItemHud?.ClearNotice();
         private FloorModifierHud modifierHud;
         private Image noticeIcon, chargeFill;
         private RectTransform chargeTrack;

@@ -10,6 +10,9 @@ namespace FamilyPortrait.Floors
         private const string MemoryLossPrimaryAction = "memory-loss.primary";
         private const string MemoryLossBonusAction = "memory-loss.bonus";
 
+        internal bool MemoryLossUsedHere => Current != null && instances != null &&
+            instances[Current.Id]?.MemoryLossSlot != null;
+
         internal bool TryRerollRoomReward(Stage02Room currentRoom, PlayerCombat hero, out Vector3 position)
         {
             position = default;

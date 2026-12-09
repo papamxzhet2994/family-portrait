@@ -76,6 +76,9 @@ namespace FamilyPortrait.Saving
         public string[] grantedRewardIds = Array.Empty<string>();
         public string[] destroyedBreakableIds = Array.Empty<string>();
         public int activeOfferState; // 0: untouched, 1: taken, 2: free swapped item.
+        public string offeredActiveItemId; // Original offer, including after a swap. Absent in older saves.
+        public int offeredActiveCharges;
+        public int offeredActivePrice;
         public string droppedActiveItemId;
         public int droppedActiveCharges;
     }
@@ -257,6 +260,7 @@ namespace FamilyPortrait.Saving
 
             bool hasCurrent = false;
             var activeLocations = new HashSet<string>(StringComparer.Ordinal);
+            var originalActiveOffers = new HashSet<string>(StringComparer.Ordinal);
             if (!string.IsNullOrEmpty(run.player.activeItemId))
                 activeLocations.Add(run.player.activeItemId);
             foreach (RoomSnapshot room in run.rooms)
@@ -264,6 +268,7 @@ namespace FamilyPortrait.Saving
                 if (room.status < SavedRoomStatus.Unvisited || room.status > SavedRoomStatus.Cleared ||
                     room.activeOfferState < 0 || room.activeOfferState > 2 ||
                     room.activeOfferState != 0 && room.status == SavedRoomStatus.Unvisited ||
+                    !ValidateActiveOfferTerms(room, originalActiveOffers) ||
                     room.activeOfferState == 2 && (!IsId(room.droppedActiveItemId) ||
                         room.droppedActiveCharges < 0 || room.droppedActiveCharges > 16 ||
                         !activeLocations.Add(room.droppedActiveItemId)) ||
@@ -280,6 +285,15 @@ namespace FamilyPortrait.Saving
                     hasCurrent = room.status != SavedRoomStatus.Unvisited;
             }
             return hasCurrent;
+        }
+
+        private static bool ValidateActiveOfferTerms(RoomSnapshot room, HashSet<string> originalOffers)
+        {
+            if (string.IsNullOrEmpty(room.offeredActiveItemId))
+                return room.offeredActiveCharges == 0 && room.offeredActivePrice == 0;
+            return room.status != SavedRoomStatus.Unvisited && IsId(room.offeredActiveItemId) &&
+                room.offeredActiveCharges is >= 1 and <= 16 && room.offeredActivePrice is >= 0 and <= 14 &&
+                originalOffers.Add(room.offeredActiveItemId);
         }
 
         private static bool ValidateHazards(RoomSnapshot room, int version)

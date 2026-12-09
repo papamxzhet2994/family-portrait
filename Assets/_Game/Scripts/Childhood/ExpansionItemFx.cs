@@ -13,9 +13,19 @@ namespace FamilyPortrait.Childhood
                 return;
             Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
             var heading = Quaternion.LookRotation(flat.sqrMagnitude < .0001f ? Vector3.forward : flat);
-            ExpansionItemFx.Add(index, position, heading, Mathf.Clamp(radius, .35f, 4.2f), Accent[index]);
-            if (playAudio)
+            bool shown = ExpansionItemFx.Add(index, position, heading, Mathf.Clamp(radius, .35f, 4.2f), Accent[index]);
+            if (shown && playAudio)
                 PlaySound(index, position + Vector3.up * .32f);
+        }
+
+        internal static void PlayAftershockLeadIn(Vector3 position, Vector3 direction, float radius, float seconds)
+        {
+            if (!(seconds > 0f))
+                return;
+            Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
+            var heading = Quaternion.LookRotation(flat.sqrMagnitude < .0001f ? Vector3.forward : flat);
+            ExpansionItemFx.Add(ExpansionItemFx.AftershockLead, position, heading, Mathf.Clamp(radius, .35f, 4.2f),
+                Accent[ExpansionItemFx.Aftershock], duration: seconds);
         }
 
         internal static void ClearEffects() => ExpansionItemFx.ClearAll();
@@ -27,13 +37,18 @@ namespace FamilyPortrait.Childhood
         private struct Burst
         {
             public Matrix4x4 Frame;
+            public Vector3 Position;
             public Color Ink;
             public float Age, Radius, Duration;
+            public bool Live => Duration > 0f && Age < Duration;
             public int Motif, Salt;
         }
 
         private const float Tau = Mathf.PI * 2f;
-        private const int Capacity = 8;
+        // Two shared slots for routine attack decoration, one for collapse, two timed lead-ins,
+        // one for the actual aftershock contact and one per rare active cast. No cross-tier stealing.
+        private const int Capacity = 8, MinorSlots = 2, FirstLeadSlot = 3, LeadSlots = 2;
+        internal const int Aftershock = 8, AftershockLead = 12;
         private static readonly Color Chalk = new(.93f, .90f, .79f);
         private static readonly Color Night = new(.12f, .09f, .16f);
         private static readonly Color Cyan = new(.48f, .85f, .95f);
@@ -42,17 +57,36 @@ namespace FamilyPortrait.Childhood
         private static ExpansionItemFx active;
         private readonly Burst[] bursts = new Burst[Capacity];
         private AttackEffectMesh surface;
+        private Material lowPriorityMaterial;
         private bool occupied, added;
         private float drawnDensity = -1f, drawnFlash = -1f;
-        private int sequence, cursor;
+        private int sequence;
+        private bool layerFadesMinor;
 
-        private void Awake() => surface = new AttackEffectMesh(this, "Expansion items · shared combat mesh", 6400);
+        private void Awake()
+        {
+            surface = new AttackEffectMesh(this, "Expansion items · shared combat mesh", 6400);
+            var renderer = GetComponent<MeshRenderer>();
+            Material warning = renderer.sharedMaterial;
+            if (warning != null)
+            {
+                // In the same transparent pass as the hostile tell, draw item accents first.
+                // Keep the shared resource itself unchanged (enemies and room hazards use it).
+                lowPriorityMaterial = new Material(warning)
+                {
+                    name = "Item accents · beneath hostile warnings",
+                    hideFlags = HideFlags.DontSave,
+                    renderQueue = warning.renderQueue - 1
+                };
+                renderer.sharedMaterial = lowPriorityMaterial;
+            }
+        }
 
-        internal static void Add(int motif, Vector3 at, Quaternion heading, float radius, Color ink)
+        internal static bool Add(int motif, Vector3 at, Quaternion heading, float radius, Color ink, float duration = 0f)
         {
             if (active == null)
                 active = new GameObject("Expansion item combat accents").AddComponent<ExpansionItemFx>();
-            active.Enqueue(motif, at, heading, radius, ink);
+            return active.Enqueue(motif, at, heading, radius, ink, duration);
         }
 
         internal static void ClearAll()
@@ -69,27 +103,63 @@ namespace FamilyPortrait.Childhood
             if (active == this)
                 active = null;
             surface?.Release();
+            if (lowPriorityMaterial != null)
+                Destroy(lowPriorityMaterial);
         }
 
-        private void Enqueue(int motif, Vector3 at, Quaternion heading, float radius, Color ink)
+        private bool Enqueue(int motif, Vector3 at, Quaternion heading, float radius, Color ink, float duration)
         {
-            int slot = cursor;
-            for (int i = 0; i < bursts.Length; i++)
+            int slot = motif switch { 0 => 2, AftershockLead => PickSlot(FirstLeadSlot, LeadSlots),
+                Aftershock => 5, 10 => 6, 11 => 7, _ => PickSlot(0, MinorSlots) };
+            if (motif == Aftershock)
+                RetireLead(at);
+            else if (slot < MinorSlots)
             {
-                int candidate = (i + cursor) % bursts.Length;
-                if (bursts[candidate].Duration <= 0f)
+                // A shotgun/synergy can report several contacts within a single rendered frame.
+                // Keep one accent per motif in the same patch instead of drawing brighter stacks.
+                for (int i = 0; i < MinorSlots; i++)
                 {
-                    slot = candidate;
-                    break;
+                    ref var old = ref bursts[i];
+                    if (old.Live && old.Motif == motif && old.Age < .10f &&
+                        (old.Position - at).sqrMagnitude <= .64f * .64f)
+                        return false;
                 }
             }
-            cursor = (slot + 1) % bursts.Length;
-            bursts[slot] = new Burst {
+            bursts[slot] = new Burst
+            {
                 Frame = transform.worldToLocalMatrix * Matrix4x4.TRS(at + Rise * .05f, heading, Vector3.one),
-                Ink = ink, Radius = radius, Motif = motif, Salt = ++sequence % 83,
-                Duration = motif switch { 0 => .51f, 8 => .55f, 10 => .62f, 11 => .67f, _ => .39f }
+                Position = at, Ink = ink, Radius = radius, Motif = motif, Salt = ++sequence % 83,
+                Duration = duration > 0f ? duration : motif switch
+                    { 0 => .51f, Aftershock => .55f, 10 => .62f, 11 => .67f, _ => .31f }
             };
             occupied = added = true;
+            return true;
+        }
+
+        private int PickSlot(int first, int count)
+        {
+            int oldest = first;
+            for (int i = first; i < first + count; i++)
+            {
+                if (!bursts[i].Live)
+                    return i;
+                if (bursts[i].Duration - bursts[i].Age < bursts[oldest].Duration - bursts[oldest].Age)
+                    oldest = i;
+            }
+            return oldest;
+        }
+
+        private void RetireLead(Vector3 at)
+        {
+            int match = -1;
+            for (int i = FirstLeadSlot; i < FirstLeadSlot + LeadSlots; i++)
+            {
+                if (bursts[i].Live && (bursts[i].Position - at).sqrMagnitude < .015f &&
+                    (match < 0 || bursts[i].Age > bursts[match].Age))
+                    match = i;
+            }
+            if (match >= 0)
+                bursts[match] = default;
         }
 
         private void LateUpdate()
@@ -104,6 +174,9 @@ namespace FamilyPortrait.Childhood
             drawnFlash = flash;
             occupied = added = false;
             surface.Begin();
+            layerFadesMinor = false;
+            for (int i = MinorSlots; i < bursts.Length && !layerFadesMinor; i++)
+                layerFadesMinor = bursts[i].Live;
             for (int i = 0; i < bursts.Length; i++)
             {
                 ref var burst = ref bursts[i];
@@ -115,7 +188,7 @@ namespace FamilyPortrait.Childhood
                     burst = default;
                     continue;
                 }
-                Write(burst, age);
+                Write(burst, age, i < MinorSlots);
                 burst.Age += dt;
                 occupied = true;
             }
@@ -125,10 +198,11 @@ namespace FamilyPortrait.Childhood
                 surface.Hide();
         }
 
-        private void Write(in Burst b, float t)
+        private void Write(in Burst b, float t, bool minor)
         {
             float fade = 1f - Mathf.SmoothStep(0f, 1f, t);
-            float strength = fade * Mathf.Lerp(.47f, 1f, CombatVisuals.Density) * CombatVisuals.Flash(.72f);
+            float strength = fade * Mathf.Lerp(.47f, 1f, CombatVisuals.Density) * CombatVisuals.Flash(.72f) *
+                (minor ? (layerFadesMinor ? .51f : .76f) : .90f);
             float radius = b.Radius;
             switch (b.Motif)
             {
@@ -189,7 +263,10 @@ namespace FamilyPortrait.Childhood
                     Arc(b.Frame, Rise * .067f, s * .89f, 3.34f, 2.26f, .047f, Ink(Chalk, strength * .69f), 12, folded: .12f);
                     break;
                 }
-                case 8:
+                case AftershockLead:
+                    DrawAftershockLead(b.Frame, radius, t);
+                    break;
+                case Aftershock:
                     GroundShock(b.Frame, radius, t, strength, b.Salt, b.Ink);
                     break;
                 case 9:
@@ -275,6 +352,30 @@ namespace FamilyPortrait.Childhood
             }
             if (CombatVisuals.Density > .34f)
                 Flecks(local, radius * .54f, 7, t, fade * .54f, salt, hue, drawIn: true);
+        }
+
+        private void DrawAftershockLead(Matrix4x4 local, float radius, float t)
+        {
+            // Fixed perimeter = affected ground, not a second hit. The broken rim doesn't translate
+            // or flash; a short inward-facing tick closes before the real impact.
+            const int marks = 12;
+            Color violet = new(.77f, .65f, .85f);
+            float ink = Mathf.Lerp(.46f, .62f, t) * CombatVisuals.Flash(.88f);
+            float rise = .032f;
+            for (int i = 0; i < marks; i++)
+            {
+                float start = i * Tau / marks;
+                Vector3 a = Ray(start + .09f) * radius + Rise * rise;
+                Vector3 b = Ray(start + .33f) * radius + Rise * rise;
+                Line(local, a, b, .067f, Ink(Night, .55f));
+                Line(local, a + Rise * .004f, b + Rise * .004f, .035f, Ink(violet, ink));
+            }
+            Vector3 tip = Vector3.forward * (radius * Mathf.Lerp(.46f, .20f, t)) + Rise * .046f;
+            Vector3 basePoint = tip + Vector3.forward * radius * .15f;
+            float barb = Mathf.Min(.095f, radius * .12f);
+            Color ochre = new(.91f, .74f, .47f);
+            Line(local, basePoint + Vector3.right * barb, tip, .035f, Ink(ochre, ink));
+            Line(local, tip, basePoint - Vector3.right * barb, .035f, Ink(ochre, ink));
         }
 
         private void GroundShock(Matrix4x4 local, float radius, float t, float fade, int salt, Color hue)
