@@ -48,10 +48,10 @@ Shader "FamilyPortrait/Stage04BossSkin"
             {
                 // Grain is locked to the bone-local surface. Broad worn cells, long fiber
                 // flecks and small matte chips remain attached when the limbs swing.
-                float3 point = input.raw;
-                float tile = Cell(floor(point * 49.0));
-                float lint = Cell(floor(point * float3(60.0, 7.0, 39.0)));
-                float wear = Cell(floor(point * 14.0));
+                float3 boneLocalPosition = input.raw;
+                float tile = Cell(floor(boneLocalPosition * 49.0));
+                float lint = Cell(floor(boneLocalPosition * float3(60.0, 7.0, 39.0)));
+                float wear = Cell(floor(boneLocalPosition * 14.0));
                 half streak = 0.93h + 0.11h * lint + 0.06h * tile;
                 half chip = lerp(1.0h, 0.82h + 0.19h * wear, step(0.82, wear) * step(0.75, tile));
                 half value = lerp(1.0h, streak * chip, input.color.a);
