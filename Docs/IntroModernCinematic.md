@@ -104,3 +104,9 @@ on the gameplay prefabs.
 meshes, and their imported PBR textures. The runtime camera capture test
 uses the ordinary New Game route and records matching cuts for visual
 comparison. There is no standalone performance benchmark in this pass.
+
+## Крупный план праздничного стола
+
+В первой сцене исходный цилиндр и полусферы заменены оригинальной моделью домашнего шоколадного торта: неровные коржи и прослойки крема, глазурь с отдельными потёками, насадки крема со звёздчатым сечением, смородина и завитки шоколада. У торта свои карты цвета и рельефа. Под ним и у каждого прибора новая фестончатая посуда с цветной каймой; у салфеток смоделированы сгибы.
+
+`IntroBirthdayTable.Apply` запекает ассеты для `Intro.unity` и не меняет общий префаб столовой. Пять свечей, их анимированные узлы, свет и исходные кадры Timeline остаются на прежних местах. `BirthdayTableUsesNewSculptedModelsWithoutMovingAnimatedCandles` проверяет привязки, габариты, посуду и свечи.

@@ -12,6 +12,41 @@ namespace FamilyPortrait.Tests
         private const string Game = "Assets/_Game/";
 
         [Test]
+        public void BirthdayTableUsesNewSculptedModelsWithoutMovingAnimatedCandles()
+        {
+            var scene = EditorSceneManager.OpenPreviewScene(Game+"Scenes/Intro.unity");
+            try
+            {
+                var cake=scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true))
+                    .Single(t=>t.name=="Birthday cake and candles");
+                var hero=cake.Find("Hand-decorated birthday cake");
+                Assert.That(hero,Is.Not.Null);
+                var geometry=hero.GetComponentsInChildren<MeshFilter>();
+                Assert.That(geometry.Length,Is.EqualTo(6));
+                foreach(var filter in geometry)
+                {
+                    Assert.That(AssetDatabase.GetAssetPath(filter.sharedMesh),Does.EndWith("/Birthday Table Closeup.asset"));
+                    Assert.That(filter.sharedMesh.vertexCount,Is.GreaterThan(500));
+                    Assert.That(filter.sharedMesh.bounds.max.x,Is.LessThan(.27f));
+                    Assert.That(filter.sharedMesh.bounds.max.y,Is.LessThan(.275f));
+                }
+                var glaze=hero.Find("Hand-poured ganache with six gravity drips").GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(glaze.bounds.size.y,Is.GreaterThan(.070f));
+                Assert.That(cake.Find("Layer cake").gameObject.activeSelf,Is.False);
+                Assert.That(cake.Find("Icing top").gameObject.activeSelf,Is.False);
+                Assert.That(Enumerable.Range(1,5).All(i=>cake.Find("Candle flame \u00B7 film "+i)!=null),Is.True);
+                var plate=cake.Find("Cake stand").GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(plate.subMeshCount,Is.EqualTo(2));
+                Assert.That(cake.parent.Find("Chipped plate").GetComponent<MeshFilter>().sharedMesh.name,
+                    Is.EqualTo("Scalloped porcelain side plate"));
+                Assert.That(cake.parent.Find("Folded paper napkin").GetComponent<MeshFilter>().sharedMesh.name,
+                    Is.EqualTo("Folded napkin sheets and ridges"));
+            }
+            finally { EditorSceneManager.ClosePreviewScene(scene); }
+        }
+
+
+        [Test]
         public void FilmRendererDoesNotReplaceEitherGameplayRenderer()
         {
             foreach(var platform in new[]{"PC","Mobile"})
