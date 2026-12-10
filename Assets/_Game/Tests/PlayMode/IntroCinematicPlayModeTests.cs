@@ -52,6 +52,40 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator DirectorCutStartsOnMovingCandlesAndOpensOutToTheFamily()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            var camera = Find("FamilyPortrait.Cinematics.IntroPicture").GetComponent<Camera>();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var cake = GameObject.Find("Birthday cake and candles").transform;
+            var flame = cake.Find("Candle flame · film 1");
+            Assert.That(flame, Is.Not.Null);
+
+            director.time = .61;
+            director.Evaluate();
+            yield return null;
+            float detail = Vector3.Distance(camera.transform.position, cake.position);
+            Assert.That(detail, Is.InRange(.35f, 1.60f));
+            Assert.That(flame.localScale.x, Is.InRange(.008f, .036f));
+            Assert.That(flame.localScale.z, Is.InRange(.008f, .036f));
+            var firstFlame = flame.localRotation;
+
+            director.time = 1.20;
+            director.Evaluate();
+            yield return null;
+            Assert.That(Quaternion.Angle(firstFlame, flame.localRotation), Is.GreaterThan(.3f));
+
+            director.time = 1.88;
+            director.Evaluate();
+            yield return null;
+            Assert.That(Vector3.Distance(camera.transform.position, cake.position), Is.GreaterThan(detail + 1.7f),
+                "Cut from the local candle detail to a composed wide of the family.");
+            Assert.That(camera.orthographic, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator ListeningBeatsStayContinuousAndCanBeSought()
         {
             yield return EnterThroughMainMenu();
@@ -171,9 +205,9 @@ namespace FamilyPortrait.Tests
             director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             (double time, string key)[] beats =
             {
-                (1.3, "dinner"), (11.8, "viktor"), (15.1, "adam-table"), (20.60, "sonya"),
-                (17.31, "comparison"), (19.66, "sonya-interrupts"), (21.16, "after-interruption"), (30.65, "reaction"), (45.20, "family-photo"), (54.65, "hall"),
-                (65.70, "phone"), (76.50, "bedroom"), (80.07, "first-knock"), (83.87, "hold-breath"), (89.48, "scream"),
+                (.72, "candle-insert"), (2.27, "dinner"), (5.88, "elena"), (11.8, "viktor"), (15.1, "adam-table"), (20.60, "sonya"),
+                (17.31, "comparison"), (18.28, "comparison-adam"), (19.66, "sonya-interrupts"), (21.16, "after-interruption"), (23.12, "elena-answers"), (25.61, "invitation"), (30.65, "reaction"), (45.20, "family-photo"), (47.16, "photo-print"), (54.65, "hall"), (58.04, "door-latch"),
+                (65.70, "phone"), (71.05, "headphones-voices"), (76.50, "bedroom"), (80.07, "first-knock"), (83.87, "hold-breath"), (89.48, "scream"),
                 (92.28, "doorway-title"), (96.50, "game-camera-transition")
             };
             var index = new StringBuilder("frame\tseconds\n");
@@ -194,7 +228,66 @@ namespace FamilyPortrait.Tests
                 index.AppendLine(name + "\t" + time.ToString("F2", CultureInfo.InvariantCulture));
             }
             File.WriteAllText(Path.Combine(target, "intro-frames.tsv"), index.ToString());
+#if UNITY_EDITOR
+            if (System.Environment.GetEnvironmentVariable("FP_INTRO_DIRECTOR_REEL") == "1")
+            {
+                var overlay = GameObject.Find("FAMILY PORTRAIT — title").GetComponentInParent<Canvas>();
+                yield return ExportDirectorReel(director, view, overlay, Path.Combine(target, "family-portrait-director-reel.mp4"));
+            }
+#endif
         }
+
+
+#if UNITY_EDITOR
+        private static IEnumerator ExportDirectorReel(PlayableDirector director, Camera camera, Canvas overlay, string output)
+        {
+            const int Width = 960, Height = 540, Rate = 24;
+            var attributes = new UnityEditor.Media.VideoTrackAttributes
+            {
+                width = Width, height = Height, frameRate = new UnityEditor.Media.MediaRational(Rate)
+            };
+            var previousActive = RenderTexture.active;
+            var previousTarget = camera.targetTexture;
+            var priorMode = overlay.renderMode;
+            var priorCamera = overlay.worldCamera;
+            float priorDistance = overlay.planeDistance;
+            var target = RenderTexture.GetTemporary(Width, Height, 24);
+            var image = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
+            var sections = new[] { (from: .12, length: 4.0), (from: 17.45, length: 4.2), (from: 74.95, length: 3.2) };
+            try
+            {
+                overlay.renderMode = RenderMode.ScreenSpaceCamera;
+                overlay.worldCamera = camera;
+                overlay.planeDistance = Mathf.Max(.12f, camera.nearClipPlane + .02f);
+                using var encoder = new UnityEditor.Media.MediaEncoder(output, attributes);
+                var request = new RenderPipeline.StandardRequest { destination = target };
+                foreach (var section in sections)
+                for (int i = 0; i < Mathf.RoundToInt((float)section.length * Rate); i++)
+                {
+                    director.time = section.from + i / (double)Rate;
+                    director.Evaluate();
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    RenderPipeline.SubmitRenderRequest(camera, request);
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                    image.Apply(false, false);
+                    RenderTexture.active = previousActive;
+                    Assert.That(encoder.AddFrame(image), Is.True, "Could not encode the current Unity camera frame.");
+                }
+            }
+            finally
+            {
+                overlay.renderMode = priorMode;
+                overlay.worldCamera = priorCamera;
+                overlay.planeDistance = priorDistance;
+                camera.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(image);
+            }
+        }
+#endif
 
         private static IEnumerator ObserveContinuousPlayback(PlayableDirector director)
         {
