@@ -52,6 +52,59 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ListeningBeatsStayContinuousAndCanBeSought()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+
+            var cast = director.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
+            Transform Joint(string name, string path) => cast.Single(node => node.name == name).Find(path);
+            Transform sonyaHead = Joint("Соня · сестра", "Aunt/Head");
+            Transform sonyaElbow = Joint("Соня · сестра", "Aunt/Left shoulder/Left elbow");
+            Transform elenaHead = Joint("Елена · мать", "Mother/Head");
+            Transform viktorHead = Joint("Виктор · отец", "Father/Head");
+            var actors = new[] { sonyaHead, sonyaElbow, elenaHead, viktorHead };
+            Assert.That(actors.All(bone => bone != null), Is.True);
+
+            director.time = 18.30;
+            director.Evaluate();
+            yield return null;
+            var initial = actors.Select(bone => bone.localRotation).ToArray();
+            var previous = (Quaternion[])initial.Clone();
+            var motion = new float[actors.Length];
+            Quaternion[] interruption = null;
+            for (int i = 1; i <= 105; i++)
+            {
+                director.time = 18.30 + i / 30.0;
+                director.Evaluate();
+                yield return null;
+                if (i == 39)
+                    interruption = actors.Select(bone => bone.localRotation).ToArray();
+                for (int j = 0; j < actors.Length; j++)
+                {
+                    Quaternion pose = actors[j].localRotation;
+                    Assert.That(Quaternion.Angle(previous[j], pose), Is.LessThan(10f), actors[j].name);
+                    motion[j] = Mathf.Max(motion[j], Quaternion.Angle(initial[j], pose));
+                    previous[j] = pose;
+                }
+            }
+
+            Assert.That(motion[0], Is.GreaterThan(19f), "Sonya should visibly redirect her attention.");
+            Assert.That(motion[1], Is.GreaterThan(12f), "Her interrupted gesture needs real elbow movement.");
+            Assert.That(motion[2], Is.GreaterThan(10f), "Elena reacts while Sonya speaks.");
+            Assert.That(motion[3], Is.GreaterThan(10f), "Viktor reacts even without a line.");
+            director.time = 19.60;
+            director.Evaluate();
+            yield return null;
+            for (int j = 0; j < actors.Length; j++)
+                Assert.That(Quaternion.Angle(interruption[j], actors[j].localRotation), Is.LessThan(.15f),
+                    "The pose must come from the film time, not previous animation history.");
+        }
+
+        [UnityTest]
         public IEnumerator TimelinePlaybackAndNaturalHandoffRestoreControl()
         {
             yield return EnterThroughMainMenu();
@@ -119,8 +172,8 @@ namespace FamilyPortrait.Tests
             (double time, string key)[] beats =
             {
                 (1.3, "dinner"), (11.8, "viktor"), (15.1, "adam-table"), (20.60, "sonya"),
-                (30.65, "reaction"), (45.20, "family-photo"), (54.65, "hall"),
-                (65.70, "phone"), (76.50, "bedroom"), (89.48, "scream"),
+                (17.31, "comparison"), (19.66, "sonya-interrupts"), (21.16, "after-interruption"), (30.65, "reaction"), (45.20, "family-photo"), (54.65, "hall"),
+                (65.70, "phone"), (76.50, "bedroom"), (80.07, "first-knock"), (83.87, "hold-breath"), (89.48, "scream"),
                 (92.28, "doorway-title"), (96.50, "game-camera-transition")
             };
             var index = new StringBuilder("frame\tseconds\n");
