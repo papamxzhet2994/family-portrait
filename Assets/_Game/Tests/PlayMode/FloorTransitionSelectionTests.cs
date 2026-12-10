@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace FamilyPortrait.Tests
 {
@@ -9,6 +10,21 @@ namespace FamilyPortrait.Tests
     {
         private static MethodInfo Selector => Type.GetType("FamilyPortrait.Core.FloorTransitionCatalog, Assembly-CSharp", true)
             .GetMethod("SelectIndex", BindingFlags.Static | BindingFlags.NonPublic);
+
+        [Test]
+        public void SchoolHandoffSelectsDedicatedRouteArtWithoutReplacingChildhoodArt()
+        {
+            var route = Type.GetType("FamilyPortrait.Core.FloorTransitionLayout, Assembly-CSharp", true)
+                .GetMethod("RouteSuffix", BindingFlags.Static | BindingFlags.NonPublic);
+            var childhood = (string)route.Invoke(null, new object[] { "CHILDHOOD II" });
+            var school = (string)route.Invoke(null, new object[] { "SCHOOL I" });
+            Assert.That(childhood, Is.EqualTo("Route"));
+            Assert.That(school, Is.EqualTo("RouteSchool"));
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            Assert.That(Resources.Load<Texture2D>("FloorTransitions/Interlude" + childhood), Is.Not.Null);
+            Assert.That(Resources.Load<Texture2D>("FloorTransitions/Interlude" + school), Is.Not.Null);
+#endif
+        }
 
         [Test]
         public void EveryOtherEntryIsReachableExactlyOncePerRollEvenAcrossFloorPairs()

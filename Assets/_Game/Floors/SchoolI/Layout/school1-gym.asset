@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78f3629204f941f4915ef3a0e5569001, type: 3}
+  m_Name: school1-gym
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.RoomTemplate
+  identifier: school1-gym
+  title: "\u0421\u043f\u043e\u0440\u0442\u0437\u0430\u043b \u0431\u0435\u0437 \u0441\u0432\u0438\u0441\u0442\u043a\u0430"
+  environment: {fileID: 10001, guid: a5bd7d8caf8324b5071df6b1e54f792f, type: 3}
+  roomKinds: 2
+  supportedExits: 15
+  roomSize: {x: 16, y: 12}
+  footprint: {x: 1, y: 1}
+  difficulty: 3
+  weight: 14
+  entryPoints:
+  - {x: 0, y: 0.03, z: 4.65}
+  - {x: 6.65, y: 0.03, z: 0}
+  - {x: 0, y: 0.03, z: -4.65}
+  - {x: -6.65, y: 0.03, z: 0}
+  enemySpawns:
+  - {x: -2.66, y: 0.03, z: 2.54}
+  - {x: 2.66, y: 0.03, z: 2.54}
+  - {x: -2.66, y: 0.03, z: -2.54}
+  - {x: 2.66, y: 0.03, z: -2.54}
+  - {x: 0, y: 0.03, z: 0}
+  rewardPoint: {x: 0, y: 0.025, z: 0.33}
+  fillColor: {r: 0.73, g: 0.82, b: 0.83, a: 1}

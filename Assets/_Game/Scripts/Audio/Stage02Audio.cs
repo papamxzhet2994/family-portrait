@@ -28,6 +28,11 @@ namespace FamilyPortrait.Audio
         [SerializeField, Range(0, 1)] private float musicGain = .31f;
         [SerializeField, Range(0, 1)] private float ambienceGain = .21f;
 
+        [Header("SCHOOL I score • intentionally empty until authored")]
+        [SerializeField] private AudioClip schoolExplorationMusic;
+        [SerializeField] private AudioClip schoolCombatMusic;
+        [SerializeField] private AudioClip schoolBossMusic;
+
         [Header("One-shot cues")]
         [SerializeField] private AudioClip[] screams;
         [SerializeField] private AudioClip[] overloadedScreams;
@@ -67,7 +72,7 @@ namespace FamilyPortrait.Audio
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
         private bool started, fighting, paused, fadingOut, independentBeds;
-        private bool childhoodSecondFloor, switchingFloorScore;
+        private bool childhoodSecondFloor, schoolFirstFloor, switchingFloorScore;
         private AudioClip warpedLullaby, dungeonNostalgia, coldApartment, secondFloorPressure;
         private const string SecondFloorScoreRoot = "ChildhoodIIScore/";
         private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
@@ -164,7 +169,7 @@ namespace FamilyPortrait.Audio
             originalBossScore = PersonalScore.Load(PersonalScore.Boss);
             if (originalBossScore == null)
                 originalBossScore = bossMusic;
-            requestedBossScore = originalBossScore;
+            requestedBossScore = schoolFirstFloor ? schoolBossMusic : originalBossScore;
             boss.clip = null;
             boss.loop = true;
             boss.volume = 0f;
@@ -181,8 +186,25 @@ namespace FamilyPortrait.Audio
             switchingFloorScore = started;
         }
 
+        /// <summary>Selects SCHOOL I without borrowing either Childhood soundtrack.</summary>
+        public void SetSchoolFirstFloor(bool value)
+        {
+            if (schoolFirstFloor == value)
+                return;
+            schoolFirstFloor = value;
+            switchingFloorScore = started;
+        }
+
         private void ScheduleFloorBeds()
         {
+            if (schoolFirstFloor)
+            {
+                independentBeds = true;
+                Schedule(bed, schoolExplorationMusic, firstBeat);
+                Schedule(strings, schoolCombatMusic, firstBeat);
+                return;
+            }
+
             if (childhoodSecondFloor)
             {
                 warpedLullaby ??= Resources.Load<AudioClip>(SecondFloorScoreRoot + "WarpedLullaby");
@@ -233,7 +255,7 @@ namespace FamilyPortrait.Audio
             bossStartAt = -1d;
             bossPhase = 0;
             victorySilence = bossIntro = false;
-            requestedBossScore = originalBossScore;
+            requestedBossScore = schoolFirstFloor ? schoolBossMusic : originalBossScore;
             fightMix = startMix = bossMix = bossIntensity = silenceMix = introDuck = 0f;
             exitMix = 1f;
             fadingOut = switchingFloorScore = false;
@@ -248,7 +270,7 @@ namespace FamilyPortrait.Audio
         {
             // Room state can change every frame. Leave the currently playing clip
             // untouched until the DSP transport has faded it to zero.
-            requestedBossScore = original ? originalBossScore : alternate;
+            requestedBossScore = schoolFirstFloor ? schoolBossMusic : original ? originalBossScore : alternate;
             bossPhase = Mathf.Clamp(phase, 0, 3);
             victorySilence = silence;
             bossIntro = intro;

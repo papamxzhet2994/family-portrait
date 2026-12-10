@@ -29,6 +29,12 @@ namespace FamilyPortrait.Core
             image.raycastTarget = false;
         }
 
+        internal static void AddRoute(RectTransform rect, string destination) =>
+            AddTexture(rect, RouteSuffix(destination));
+
+        internal static string RouteSuffix(string destination) =>
+            string.Equals(destination, "SCHOOL I", System.StringComparison.Ordinal) ? "RouteSchool" : "Route";
+
         internal static Sprite AddFrame(RectTransform rect)
         {
             var texture = Resources.Load<Texture2D>(Root + "Frame");

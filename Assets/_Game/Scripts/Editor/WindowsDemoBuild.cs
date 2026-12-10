@@ -16,8 +16,9 @@ namespace FamilyPortrait.Editor
         private const string IconPath = "Assets/_Game/Art/Brand/ChildhoodDemoIcon.png";
         private const string PersonalScore = "Assets/_Game/LocalScore";
         private const string SecondFloor = "Assets/_Game/Floors/ChildhoodII";
+        private const string SchoolFloor = "Assets/_Game/Floors/SchoolI";
         private const string HeldResourcesName = "__ChildhoodDemoHeldResources";
-        private const string RestoreMenu = "Family Portrait/CHILDHOOD I/Восстановить ресурсы второго этажа после сборки";
+        private const string RestoreMenu = "Family Portrait/CHILDHOOD I/Восстановить ресурсы следующих этажей после сборки";
         private static readonly string[] Scenes =
         {
             "Assets/_Game/Scenes/MainMenu.unity",
@@ -104,7 +105,7 @@ namespace FamilyPortrait.Editor
                 Path.AltDirectorySeparatorChar)), ".fp-demo-" + Guid.NewGuid().ToString("N"));
             try
             {
-                using (ExcludeSecondFloorResources())
+                using (ExcludeLaterFloorResources())
                 {
                     VerifyDemoDependencies();
                     Directory.CreateDirectory(staging);
@@ -177,7 +178,10 @@ namespace FamilyPortrait.Editor
             !string.IsNullOrEmpty(path) && path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase);
 
         private static bool ExcludedAsset(string path) =>
-            InAssetFolder(path, SecondFloor) || InAssetFolder(path, PersonalScore);
+            LaterFloorAsset(path) || InAssetFolder(path, PersonalScore);
+
+        private static bool LaterFloorAsset(string path) =>
+            InAssetFolder(path, SecondFloor) || InAssetFolder(path, SchoolFloor);
 
         private static void VerifyDemoDependencies()
         {
@@ -205,8 +209,8 @@ namespace FamilyPortrait.Editor
                 throw new BuildFailedException("A demo-excluded asset was packed. Do not distribute this build: " + leak);
         }
 
-        private static IEnumerable<string> SecondFloorFolders(string name) =>
-            AssetDatabase.GetAllAssetPaths().Where(path => InAssetFolder(path, SecondFloor) &&
+        private static IEnumerable<string> LaterFloorFolders(string name) =>
+            AssetDatabase.GetAllAssetPaths().Where(path => LaterFloorAsset(path) &&
                 string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase) &&
                 AssetDatabase.IsValidFolder(path))
                 .OrderByDescending(path => path.Count(c => c == '/'));
@@ -222,15 +226,15 @@ namespace FamilyPortrait.Editor
                 throw new BuildFailedException($"Could not move {source} to {destination}: {error}");
         }
 
-        private static IDisposable ExcludeSecondFloorResources()
+        private static IDisposable ExcludeLaterFloorResources()
         {
-            if (SecondFloorFolders(HeldResourcesName).Any())
-                throw new BuildFailedException("A previous demo build was interrupted. Restore the second-floor resources via " + RestoreMenu + ".");
+            if (LaterFloorFolders(HeldResourcesName).Any())
+                throw new BuildFailedException("A previous demo build was interrupted. Restore the later-floor resources via " + RestoreMenu + ".");
 
             var scope = new DemoResourcesScope();
             try
             {
-                foreach (string source in SecondFloorFolders("Resources").ToArray())
+                foreach (string source in LaterFloorFolders("Resources").ToArray())
                 {
                     string destination = Sibling(source, HeldResourcesName);
                     MoveAsset(source, destination);
@@ -246,11 +250,11 @@ namespace FamilyPortrait.Editor
         }
 
         [MenuItem(RestoreMenu)]
-        private static void RestoreSecondFloorResources()
+        private static void RestoreLaterFloorResources()
         {
             if (BuildPipeline.isBuildingPlayer || EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new BuildFailedException("Stop the build or Play Mode before restoring demo resources.");
-            foreach (string held in SecondFloorFolders(HeldResourcesName).ToArray())
+            foreach (string held in LaterFloorFolders(HeldResourcesName).ToArray())
                 MoveAsset(held, Sibling(held, "Resources"));
         }
 

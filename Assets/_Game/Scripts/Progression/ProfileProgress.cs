@@ -307,6 +307,8 @@ namespace FamilyPortrait.Progression
 
         internal static void ReachedChildhoodSecondFloor() => Record("milestone", ProgressBook.ChildhoodSecondReached);
         internal static void CompletedChildhoodSecondFloor() => Record("milestone", ProgressBook.ChildhoodSecondCompleted);
+        internal static void ReachedSchoolFirstFloor() => Record("milestone", ProgressBook.SchoolFirstReached);
+        internal static void CompletedSchoolFirstFloor() => Record("milestone", ProgressBook.SchoolFirstCompleted);
 
         internal static bool HardRewardsUnlocked => Awarded("hard_childhood_done");
 

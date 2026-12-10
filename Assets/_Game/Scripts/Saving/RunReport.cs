@@ -30,6 +30,7 @@ namespace FamilyPortrait.Saving
         public bool bossDefeated, partialHistory, seedRecipe, practice;
         public int routeVersion, roomFormatVersion, initialModifiers, challengeRevision;
         public int floorIndex; // Zero-based; old histories implicitly belong to CHILDHOOD I.
+        // Cumulative totals from all floors before floorIndex.
         public int priorFloorVisited, priorFloorCleared, priorFloorCombatClears;
         public string[] itemIds = Array.Empty<string>(), mutationIds = Array.Empty<string>(),
             companionIds = Array.Empty<string>(), secretIds = Array.Empty<string>(),
@@ -78,13 +79,14 @@ namespace FamilyPortrait.Saving
                 return priorFloorVisited == 0 && priorFloorCleared == 0 && priorFloorCombatClears == 0 &&
                     (completedFloorIds == null || completedFloorIds.Length == 0);
 
-            return floorIndex == 1 && string.IsNullOrEmpty(challengeId) &&
+            return floorIndex is 1 or 2 && string.IsNullOrEmpty(challengeId) &&
                 priorFloorVisited >= 0 && priorFloorVisited <= visited &&
                 priorFloorCleared >= 0 && priorFloorCleared <= priorFloorVisited &&
                 priorFloorCleared <= cleared && priorFloorCombatClears >= 0 &&
                 priorFloorCombatClears <= priorFloorCleared &&
-                completedFloorIds?.Length == 1 &&
-                string.Equals(completedFloorIds[0], RunSnapshot.ChildhoodFirstFloor, StringComparison.Ordinal);
+                completedFloorIds?.Length == floorIndex &&
+                string.Equals(completedFloorIds[0], RunSnapshot.ChildhoodFirstFloor, StringComparison.Ordinal) &&
+                (floorIndex != 2 || string.Equals(completedFloorIds[1], RunSnapshot.ChildhoodSecondFloor, StringComparison.Ordinal));
         }
 
         private static bool ValidIds(string[] values)

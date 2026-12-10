@@ -11,19 +11,22 @@ namespace FamilyPortrait.Childhood
 {
     public sealed partial class Stage02Run
     {
-        private FloorConfiguration secondConfiguration;
+        private FloorConfiguration campaignConfiguration;
+        private int campaignFloor;
         private RunSnapshot floorHandoff;
         private float revealControlAt;
         public bool IsSecondFloor => Floor?.IsSecondFloor == true;
-        internal string FloorTitle => IsSecondFloor ? "CHILDHOOD II" : "CHILDHOOD I";
+        public bool IsThirdFloor => Floor?.IsThirdFloor == true;
+        internal string FloorTitle => IsThirdFloor ? ChildhoodCampaign.ThirdTitle : IsSecondFloor ? "CHILDHOOD II" : "CHILDHOOD I";
         internal int CampaignSeed => Floor?.OriginalSeed ?? 0;
         internal bool IsDemoCampaign => ChildhoodCampaign.Demo || gameObject.scene.path != StartScene
 #if UNITY_EDITOR
             || UnityEditor.SessionState.GetBool("FamilyPortrait.TestSingleFloor", false)
 #endif
             ;
-        internal bool AdvancesToSecondFloor => !IsDemoCampaign && !IsSecondFloor &&
-            !HistoryPractice && Challenge == null && Floor != null;
+        private bool CanAdvanceCampaign => !IsDemoCampaign && !HistoryPractice && Challenge == null && Floor != null;
+        internal bool AdvancesToSecondFloor => CanAdvanceCampaign && !IsSecondFloor && !IsThirdFloor;
+        internal bool AdvancesToThirdFloor => CanAdvanceCampaign && IsSecondFloor;
 
         private int WholeRunCombatClears => (history?.priorFloorCombatClears ?? 0) +
             (Floor?.CountRegularClears() ?? 0);
@@ -31,23 +34,24 @@ namespace FamilyPortrait.Childhood
         private void SelectCampaignFloor()
         {
             if (IsDemoCampaign || Challenge != null || ReplayRecipe != null ||
-                requestedCheckpoint == null ||
-                !(requestedCheckpoint.IsSecondFloor || requestedCheckpoint.advanceToSecondFloor))
+                requestedCheckpoint == null || requestedCheckpoint.PendingFloorIndex == 0)
                 return;
-            string configurationPath = requestedCheckpoint.advanceToSecondFloor
-                ? ChildhoodCampaign.SecondConfiguration
-                : ChildhoodCampaign.SecondConfigurationForSavedBoss(requestedCheckpoint.boss?.templateId);
-            secondConfiguration = Resources.Load<FloorConfiguration>(configurationPath);
-            if (secondConfiguration != null && requestedCheckpoint.advanceToSecondFloor)
+
+            campaignFloor = requestedCheckpoint.PendingFloorIndex;
+            string configurationPath = campaignFloor == 2 ? ChildhoodCampaign.ThirdConfiguration :
+                requestedCheckpoint.HasFloorHandoff ? ChildhoodCampaign.SecondConfiguration :
+                ChildhoodCampaign.SecondConfigurationForSavedBoss(requestedCheckpoint.boss?.templateId);
+            campaignConfiguration = Resources.Load<FloorConfiguration>(configurationPath);
+            if (requestedCheckpoint.HasFloorHandoff)
                 floorHandoff = requestedCheckpoint;
             else if (configurationPath == ChildhoodCampaign.SecondConfiguration &&
-                !MatchesSecondFloorLayout(secondConfiguration, requestedCheckpoint))
+                !MatchesSecondFloorLayout(campaignConfiguration, requestedCheckpoint))
             {
                 // Older runs may have reached II before the art catalogue was expanded.
                 // Match the exact layout, not just the boss or seed, before choosing that catalogue.
                 var previous = Resources.Load<FloorConfiguration>(ChildhoodCampaign.BeforeArtSecondConfiguration);
                 if (MatchesSecondFloorLayout(previous, requestedCheckpoint))
-                    secondConfiguration = previous;
+                    campaignConfiguration = previous;
             }
         }
 
@@ -72,7 +76,12 @@ namespace FamilyPortrait.Childhood
 
         private bool TryAdvanceCampaign()
         {
-            var next = Resources.Load<FloorConfiguration>(ChildhoodCampaign.SecondConfiguration);
+            if (!CanFinishFloor || !(AdvancesToSecondFloor || AdvancesToThirdFloor))
+                return false;
+            bool school = AdvancesToThirdFloor;
+            string nextTitle = school ? ChildhoodCampaign.ThirdTitle : "CHILDHOOD II";
+            var next = Resources.Load<FloorConfiguration>(school
+                ? ChildhoodCampaign.ThirdConfiguration : ChildhoodCampaign.SecondConfiguration);
             if (next == null || transition == null || checkpointDisabled || checkpointStore == null)
             {
                 hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Не удалось подготовить следующий этаж. Сейв не изменён.", 3f);
@@ -86,17 +95,21 @@ namespace FamilyPortrait.Childhood
             snapshot.difficulty = Difficulty;
             snapshot.difficultyRevision = DifficultyRules.Revision;
             snapshot.hardRewardUnlock = HardRewardsEnabled;
-            snapshot.advanceToSecondFloor = true;
+            snapshot.advanceToSecondFloor = !school;
+            snapshot.advanceToThirdFloor = school;
             snapshot.handoffCombatClears = Floor.CountRegularClears();
 
             // Validate the next catalog before replacing the current safe save. The same seed,
             // starting modifiers and second-floor boss rule are used after reloading.
             try
             {
-                var layout = FloorGenerator.Generate(next, ChildhoodCampaign.SecondSeed(snapshot.seed),
-                    template => ChildhoodCampaign.AllowsSecondBoss(template, snapshot.boss.templateId), (FloorModifier)snapshot.initialModifierFlags,
-                    true);
-                if (layout.Rooms[0].Template.Environment == null)
+                int nextSeed = school ? ChildhoodCampaign.ThirdSeed(snapshot.RootSeed) :
+                    ChildhoodCampaign.SecondSeed(snapshot.RootSeed);
+                var layout = FloorGenerator.Generate(next, nextSeed,
+                    template => school ? ChildhoodCampaign.AllowsThirdBoss(template) :
+                        ChildhoodCampaign.AllowsSecondBoss(template, snapshot.boss.templateId),
+                    (FloorModifier)snapshot.initialModifierFlags, true);
+                if (layout.Rooms[0].Template.Environment == null || school && layout.UsedFallback)
                 {
                     hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Не найдено помещение за люком. Сейв не изменён.", 3f);
                     return true;
@@ -116,7 +129,7 @@ namespace FamilyPortrait.Childhood
                         return false;
                     PendingRunCheckpoint.Set(snapshot);
                     return true;
-                }, animation, FloorTitle, "CHILDHOOD II", stageAudio != null ? stageAudio.TransitionMusicOutput : null,
+                }, animation, FloorTitle, nextTitle, stageAudio != null ? stageAudio.TransitionMusicOutput : null,
                 () => stageAudio?.StopForFloorTransition()))
             {
                 hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Не удалось обновить сохранение. Попробуй ещё раз.", 3f);
@@ -136,7 +149,8 @@ namespace FamilyPortrait.Childhood
 
         private Stage02Room RestoreCampaignHandoff(RunSnapshot carried)
         {
-            if (!IsSecondFloor || carried.history == null || !combat.CanRestoreCheckpoint(carried.player))
+            if (!(IsSecondFloor && carried.advanceToSecondFloor || IsThirdFloor && carried.advanceToThirdFloor) ||
+                carried.history == null || !combat.CanRestoreCheckpoint(carried.player))
             {
                 checkpointDisabled = true;
                 return null;
@@ -146,11 +160,13 @@ namespace FamilyPortrait.Childhood
             resumedCheckpoint = true;
             combat.RestoreCheckpoint(carried.player);
             RestoreRunJournal(carried.history);
-            history.floorIndex = 1;
-            history.completedFloorIds = new[] { ChildhoodCampaign.FirstFloorId };
+            history.floorIndex = IsThirdFloor ? 2 : 1;
+            history.completedFloorIds = IsThirdFloor
+                ? new[] { ChildhoodCampaign.FirstFloorId, ChildhoodCampaign.SecondFloorId }
+                : new[] { ChildhoodCampaign.FirstFloorId };
             history.priorFloorVisited = history.visited;
             history.priorFloorCleared = history.cleared;
-            history.priorFloorCombatClears = carried.handoffCombatClears;
+            history.priorFloorCombatClears += carried.handoffCombatClears;
             // The final card should name the boss encountered on the active floor, not the prior one.
             history.bossId = null;
             history.bossDefeated = false;
@@ -159,24 +175,32 @@ namespace FamilyPortrait.Childhood
 
         private void CompleteCampaignArrival()
         {
-            transition?.RevealChapter();
+            transition?.RevealChapter(FloorTitle);
             combat.SetControlEnabled(false);
             revealControlAt = Time.unscaledTime + 1.3f;
-            hud.Announce(FloorTitle, "За люком", 3.2f);
+            hud.Announce(FloorTitle, IsThirdFloor ? string.Empty : "За люком", 3.2f);
             MarkCheckpointDirty();
             SaveStableCheckpoint();
         }
 
         private void AwardCampaignArrival(RunSnapshot stable)
         {
-            if (stable?.IsSecondFloor != true || floorHandoff == null)
+            if (stable == null || floorHandoff == null || stable.FloorIndex != floorHandoff.PendingFloorIndex)
                 return;
             bool undamaged = !floorHandoff.tookDamage;
             bool lowHealth = floorHandoff.player.health <= 1f;
             floorHandoff = null;
-            ProfileProgress.FloorCompleted(undamaged);
-            ProfileProgress.DifficultyFloorCompleted(Difficulty, undamaged, lowHealth);
-            ProfileProgress.ReachedChildhoodSecondFloor();
+            if (stable.IsThirdFloor)
+            {
+                ProfileProgress.CompletedChildhoodSecondFloor();
+                ProfileProgress.ReachedSchoolFirstFloor();
+            }
+            else
+            {
+                ProfileProgress.FloorCompleted(undamaged);
+                ProfileProgress.DifficultyFloorCompleted(Difficulty, undamaged, lowHealth);
+                ProfileProgress.ReachedChildhoodSecondFloor();
+            }
         }
     }
 }

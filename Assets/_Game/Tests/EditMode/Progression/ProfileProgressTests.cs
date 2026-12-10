@@ -50,6 +50,28 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void SchoolAchievementsRequireSchoolFactsAndSurviveReload()
+        {
+            var profile = new ProgressBook(new[] { "milestone:" + ProgressBook.ChildhoodSecondCompleted,
+                "enemy:big_mouth", "defeated:big_mouth" });
+            Assert.That(profile.Awarded(ProgressBook.SchoolFirstReached), Is.False);
+            Assert.That(profile.Awarded(ProgressBook.SchoolFirstCompleted), Is.False);
+            Assert.That(profile.Record("milestone", ProgressBook.SchoolFirstReached), Is.True);
+            Assert.That(profile.Record("milestone", ProgressBook.SchoolFirstReached), Is.False);
+            Assert.That(profile.Awarded(ProgressBook.SchoolFirstReached), Is.True);
+            Assert.That(profile.Awarded(ProgressBook.SchoolFirstCompleted), Is.False);
+            Assert.That(profile.Record("milestone", ProgressBook.SchoolFirstCompleted), Is.True);
+            Assert.That(profile.Record("milestone", ProgressBook.SchoolFirstCompleted), Is.False);
+
+            var reopened = new ProgressBook(profile.Export());
+            Assert.That(reopened.Awarded(ProgressBook.ChildhoodSecondCompleted), Is.True);
+            Assert.That(reopened.Awarded(ProgressBook.SchoolFirstReached), Is.True);
+            Assert.That(reopened.Awarded(ProgressBook.SchoolFirstCompleted), Is.True);
+            var completedOnly = new ProgressBook(new[] { "milestone:" + ProgressBook.SchoolFirstCompleted });
+            Assert.That(completedOnly.Awarded(ProgressBook.SchoolFirstReached), Is.True);
+        }
+
+        [Test]
         public void RepeatedEventsAreIdempotentAndExportsAreStable()
         {
             var profile = new ProgressBook();

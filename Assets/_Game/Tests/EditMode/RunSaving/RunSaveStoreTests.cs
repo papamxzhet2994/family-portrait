@@ -126,13 +126,127 @@ namespace FamilyPortrait.Tests
             Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(handoff).Status);
         }
 
+        [TestCase(0, RunDifficulty.Normal, 0)]
+        [TestCase(-214321, RunDifficulty.Hard, 1)]
+        public void SchoolHandoffKeepsTheWholeRunAndRecoversOnce(int rootSeed, RunDifficulty difficulty, int revision)
+        {
+            RunSnapshot handoff = SecondFloor(rootSeed, 9211);
+            handoff.advanceToThirdFloor = true;
+            handoff.handoffCombatClears = 2;
+            handoff.history.visited = 7;
+            handoff.history.cleared = 5;
+            handoff.history.bossDefeated = true;
+            handoff.boss.rewardClaimed = false;
+            handoff.player.activeItemId = "dead_pixels";
+            handoff.player.activeCharges = 2;
+            handoff.player.coins = 11;
+            handoff.difficulty = handoff.history.difficulty = difficulty;
+            handoff.difficultyRevision = handoff.history.difficultyRevision = revision;
+            handoff.hardRewardUnlock = handoff.history.hardRewardUnlock = difficulty == RunDifficulty.Hard;
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(handoff).Status);
+            Assert.AreEqual(2, store.Load().Snapshot.PendingFloorIndex);
+
+            RunSnapshot school = ThirdFloor(rootSeed, 15784);
+            school.player = handoff.player;
+            school.difficulty = school.history.difficulty = difficulty;
+            school.difficultyRevision = school.history.difficultyRevision = revision;
+            school.hardRewardUnlock = school.history.hardRewardUnlock = difficulty == RunDifficulty.Hard;
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(school).Status);
+            RunSnapshot saved = store.Load().Snapshot;
+            Assert.IsTrue(saved.IsThirdFloor);
+            Assert.IsFalse(saved.IsSecondFloor);
+            Assert.IsFalse(saved.HasFloorHandoff);
+            Assert.AreEqual(2, saved.FloorIndex);
+            Assert.AreEqual(2, saved.PendingFloorIndex);
+            Assert.AreEqual(rootSeed, saved.RootSeed);
+            Assert.AreEqual(15784, saved.seed);
+            Assert.AreEqual(difficulty, saved.difficulty);
+            Assert.AreEqual(handoff.player.health, saved.player.health);
+            Assert.AreEqual(handoff.player.maxHealth, saved.player.maxHealth);
+            Assert.AreEqual(11, saved.player.coins);
+            Assert.AreEqual("dead_pixels", saved.player.activeItemId);
+            Assert.AreEqual(2, saved.player.activeCharges);
+            CollectionAssert.AreEqual(handoff.player.itemIds, saved.player.itemIds);
+            CollectionAssert.AreEqual(handoff.player.spentGiftIds, saved.player.spentGiftIds);
+            Assert.AreEqual(-.16f, saved.player.statExchanges[0].deltas[0].ratioDelta);
+            Assert.AreEqual(7, saved.history.priorFloorVisited);
+            Assert.AreEqual(5, saved.history.priorFloorCleared);
+            Assert.AreEqual(3, saved.history.priorFloorCombatClears);
+
+            File.WriteAllText(store.PrimaryPath, "{");
+            RunSaveResult recovered = store.Load();
+            Assert.AreEqual(RunSaveStatus.RecoveredBackup, recovered.Status);
+            Assert.IsTrue(recovered.Snapshot.IsSecondFloor);
+            Assert.IsTrue(recovered.Snapshot.advanceToThirdFloor);
+            Assert.AreEqual(2, recovered.Snapshot.handoffCombatClears);
+            Assert.AreEqual(1, recovered.Snapshot.history.priorFloorCombatClears);
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(school).Status);
+            Assert.AreEqual(3, store.Load().Snapshot.history.priorFloorCombatClears);
+        }
+
+        [Test]
+        public void SchoolRejectsAmbiguousMarkersWrongSourceAndIncorrectFloorOrder()
+        {
+            var school = ThirdFloor(1981, 371);
+            school.advanceToThirdFloor = true;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(school).Status);
+            school.advanceToThirdFloor = false;
+            school.history.completedFloorIds = new[] { RunSnapshot.ChildhoodSecondFloor, RunSnapshot.ChildhoodFirstFloor };
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(school).Status);
+            school.history.completedFloorIds = new[] { RunSnapshot.ChildhoodFirstFloor, RunSnapshot.ChildhoodSecondFloor };
+            school.history.floorIndex = 1;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(school).Status);
+            school.history.floorIndex = 2;
+            school.hazardVersion = 1; // SCHOOL cannot load CHILDHOOD II content state.
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(school).Status);
+            school.hazardVersion = 0;
+            school.challengeId = school.history.challengeId = "glass-child";
+            school.challengeRevision = school.history.challengeRevision = 1;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(school).Status);
+
+            var first = Example(1981);
+            first.advanceToThirdFloor = true;
+            first.history = Journal(first.seed);
+            first.history.bossDefeated = true;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(first).Status);
+
+            var second = SecondFloor(1981, 6811);
+            second.advanceToSecondFloor = second.advanceToThirdFloor = true;
+            second.history.bossDefeated = true;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+            second.advanceToSecondFloor = false;
+            second.handoffCombatClears = 1; // All cleared rooms so far came from I.
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+            second.history.cleared++;
+            second.history.bossDefeated = false;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+            second.history.bossDefeated = true;
+            second.boss.status = SavedBossStatus.NotEncountered;
+            second.boss.rewardClaimed = false;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+        }
+
+        [Test]
+        public void LegacyFloorTwoDoesNotImplicitlyArmSchoolHandoff()
+        {
+            var second = SecondFloor(761, 31213);
+            string json = UnityEngine.JsonUtility.ToJson(second).Replace("\"advanceToThirdFloor\":false,", "");
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(store.PrimaryPath, json);
+            RunSaveResult result = store.Load();
+            Assert.AreEqual(RunSaveStatus.Loaded, result.Status);
+            Assert.IsTrue(result.Snapshot.IsSecondFloor);
+            Assert.IsFalse(result.Snapshot.HasFloorHandoff);
+            Assert.AreEqual(1, result.Snapshot.PendingFloorIndex);
+        }
+
         [Test]
         public void LegacyFloorOneJournalLoadsWithoutCampaignFields()
         {
             RunSnapshot run = Example(-1159);
             run.history = Journal(run.seed);
             string json = UnityEngine.JsonUtility.ToJson(run);
-            foreach (string field in new[] { "campaignSeed", "advanceToSecondFloor", "handoffCombatClears",
+            foreach (string field in new[] { "campaignSeed", "advanceToSecondFloor", "advanceToThirdFloor", "handoffCombatClears",
                          "floorIndex", "priorFloorVisited", "priorFloorCleared", "priorFloorCombatClears", "completedFloorIds" })
                 json = System.Text.RegularExpressions.Regex.Replace(json,
                     $"\"{field}\":(?:-?\\d+|true|false|\\[\\]),", "");
@@ -168,6 +282,23 @@ namespace FamilyPortrait.Tests
             run.history.priorFloorCombatClears = 1;
             run.history.visited = 3;
             run.history.completedFloorIds = new[] { RunSnapshot.ChildhoodFirstFloor };
+            return run;
+        }
+
+        private static RunSnapshot ThirdFloor(int rootSeed, int floorSeed)
+        {
+            RunSnapshot run = Example(floorSeed);
+            run.floorId = RunSnapshot.SchoolFirstFloor;
+            run.campaignSeed = rootSeed;
+            run.layoutSignature = LayoutSignature.Compute(run.floorId, Identity());
+            run.history = Journal(rootSeed);
+            run.history.floorIndex = 2;
+            run.history.priorFloorVisited = 7;
+            run.history.priorFloorCleared = 5;
+            run.history.priorFloorCombatClears = 3;
+            run.history.visited = 8;
+            run.history.cleared = 5;
+            run.history.completedFloorIds = new[] { RunSnapshot.ChildhoodFirstFloor, RunSnapshot.ChildhoodSecondFloor };
             return run;
         }
 

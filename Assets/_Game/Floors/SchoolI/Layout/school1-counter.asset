@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78f3629204f941f4915ef3a0e5569001, type: 3}
+  m_Name: school1-counter
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.RoomTemplate
+  identifier: school1-counter
+  title: "\u0411\u0443\u0444\u0435\u0442"
+  environment: {fileID: 10001, guid: c0ddf24f9bfe5e16980de7ff5cb7269b, type: 3}
+  roomKinds: 8
+  supportedExits: 15
+  roomSize: {x: 16, y: 12}
+  footprint: {x: 1, y: 1}
+  difficulty: 0
+  weight: 12
+  entryPoints:
+  - {x: 0, y: 0.03, z: 4.65}
+  - {x: 6.65, y: 0.03, z: 0}
+  - {x: 0, y: 0.03, z: -4.65}
+  - {x: -6.65, y: 0.03, z: 0}
+  enemySpawns: []
+  rewardPoint: {x: 0, y: 0.025, z: 0.33}
+  fillColor: {r: 0.73, g: 0.82, b: 0.83, a: 1}

@@ -70,12 +70,12 @@ namespace FamilyPortrait.Core
 
             curtain.blocksRaycasts = true;
             if (chapter && cinematic == null)
-                InstallChapterStamp(37f);
+                InstallChapterStamp(37f, to);
             StartCoroutine(FadeAndLoad(sceneIndex, scenePath, chapter, cinematic, from, to, musicOutput, silenceOutgoing));
             return true;
         }
 
-        internal void RevealChapter()
+        internal void RevealChapter(string floorTitle = null)
         {
             if (leaving || curtain == null)
                 return;
@@ -83,18 +83,18 @@ namespace FamilyPortrait.Core
                 StopCoroutine(entry);
             curtain.alpha = 1f;
             curtain.blocksRaycasts = true;
-            InstallChapterStamp(0f);
+            InstallChapterStamp(0f, floorTitle);
             entry = StartCoroutine(Reveal());
         }
 
-        private void InstallChapterStamp(float offset)
+        private void InstallChapterStamp(float offset, string floorTitle)
         {
             if (chapterStamp != null)
                 return;
             var sheet = new GameObject("Chapter impression", typeof(RectTransform), typeof(Text));
             sheet.transform.SetParent(curtain.transform, false);
             chapterStamp = sheet.GetComponent<Text>();
-            chapterStamp.text = "CHILDHOOD II\n·";
+            chapterStamp.text = (string.IsNullOrEmpty(floorTitle) ? "CHILDHOOD II" : floorTitle) + "\n·";
             chapterStamp.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             chapterStamp.fontSize = 31;
             chapterStamp.alignment = TextAnchor.MiddleCenter;
@@ -158,8 +158,12 @@ namespace FamilyPortrait.Core
                     }
                 }
             }
-            if (chapter && cinematic == null)
+            if (chapter)
+            {
+                // A missing film or unavailable decoder still shows the correct destination.
+                InstallChapterStamp(0f, to);
                 yield return new WaitForSecondsRealtime(.2f);
+            }
             yield return LoadScene(sceneIndex, scenePath);
         }
 

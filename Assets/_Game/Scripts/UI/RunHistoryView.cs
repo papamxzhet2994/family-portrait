@@ -121,6 +121,12 @@ namespace FamilyPortrait.UI
             normalTotals = Label(totals, "", 16, Ink, 31, 189, 291, 314, TextAnchor.UpperLeft);
             hardTotals = Label(totals, "", 16, Ink, 361, 189, 287, 314, TextAnchor.UpperLeft);
             challengeTotals = Label(totals, "", 16, Ink, 679, 189, 285, 314, TextAnchor.UpperLeft);
+            foreach (var column in new[] { normalTotals, hardTotals, challengeTotals })
+            {
+                column.resizeTextForBestFit = true;
+                column.resizeTextMinSize = 12;
+                column.resizeTextMaxSize = 16;
+            }
             completion = Label(totals, "", 15, Muted, 36, 510, 928, 37);
             recordDetails = MakeButton(totals, "Все показатели", ToggleRecords, 716, 562, 248, 41, out recordDetailsLabel);
             back = MakeButton(panel, "Назад", close, 36, 562, 151, 41, out _);
@@ -364,7 +370,7 @@ namespace FamilyPortrait.UI
                 detailsLabel.text = detailPage + 1 < DetailPageCount(report) ? "Ещё предметы" : "К итогу";
             }
             footnote.text = error ?? (report.partialHistory ? "Запись начата после загрузки старого сохранения." :
-                replay.interactable ? (report.floorIndex == 1 ? "Можно повторить первый этаж. Вне рекордов."
+                replay.interactable ? (report.floorIndex > 0 ? "Повтор доступен только на CHILDHOOD I. Вне рекордов."
                     : "Повтор не влияет на рекорды.") : "Повтор этого сида недоступен.");
         }
 
@@ -411,6 +417,8 @@ namespace FamilyPortrait.UI
                 .ThenBy(row => row.Id, StringComparer.Ordinal).Take(3).Select(row => $"{Item(row.Id)} ×{row.Count}"));
             string campaign = totals.SecondFloorReached > 0
                 ? $"\nCHILDHOOD II: дошли {totals.SecondFloorReached} · прошли {totals.SecondFloorCompleted}" : "";
+            if (totals.ThirdFloorReached > 0)
+                campaign += $"\nSCHOOL I: дошли {totals.ThirdFloorReached} · прошли {totals.ThirdFloorCompleted}";
             return
                 $"Записано: {totals.Runs}    Побед: {totals.Wins}    Поражений: {totals.Defeats}\n" +
                 $"Прервано: {totals.Abandoned}    Доля побед: {totals.WinRate:P0}\n" +

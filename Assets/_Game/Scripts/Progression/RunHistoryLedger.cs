@@ -178,7 +178,8 @@ namespace FamilyPortrait.Progression
             report.secretIds = SanitizeIds(source.secretIds);
             report.collectedActiveIds = SanitizeIds(source.collectedActiveIds);
             report.eligibleBossTemplateIds = SanitizeIds(source.eligibleBossTemplateIds, 16);
-            report.floorIndex = string.IsNullOrEmpty(report.challengeId) && source.floorIndex == 1 ? 1 : 0;
+            report.floorIndex = string.IsNullOrEmpty(report.challengeId) && !report.HasDailyRecipe &&
+                source.floorIndex is 1 or 2 ? source.floorIndex : 0;
             report.completedFloorIds = NormalizeFloorIds(source.completedFloorIds, report.floorIndex, report.outcome);
             if (report.build is RunBuildStats stats)
             {
@@ -201,12 +202,18 @@ namespace FamilyPortrait.Progression
 
         private static string[] NormalizeFloorIds(string[] values, int floorIndex, RunOutcome outcome)
         {
-            if (floorIndex != 1 || values == null ||
+            if (floorIndex == 0 || values == null ||
                 Array.IndexOf(values, RunSnapshot.ChildhoodFirstFloor) < 0)
                 return Array.Empty<string>();
-            return outcome == RunOutcome.Victory && Array.IndexOf(values, RunSnapshot.ChildhoodSecondFloor) >= 0
-                ? new[] { RunSnapshot.ChildhoodFirstFloor, RunSnapshot.ChildhoodSecondFloor }
-                : new[] { RunSnapshot.ChildhoodFirstFloor };
+
+            if (Array.IndexOf(values, RunSnapshot.ChildhoodSecondFloor) < 0 ||
+                floorIndex == 1 && outcome != RunOutcome.Victory)
+                return new[] { RunSnapshot.ChildhoodFirstFloor };
+
+            return floorIndex == 2 && outcome == RunOutcome.Victory &&
+                Array.IndexOf(values, RunSnapshot.SchoolFirstFloor) >= 0
+                ? new[] { RunSnapshot.ChildhoodFirstFloor, RunSnapshot.ChildhoodSecondFloor, RunSnapshot.SchoolFirstFloor }
+                : new[] { RunSnapshot.ChildhoodFirstFloor, RunSnapshot.ChildhoodSecondFloor };
         }
 
         private static string[] SanitizeIds(string[] values, int limit = 64)
@@ -259,6 +266,7 @@ namespace FamilyPortrait.Progression
 
         [SerializeField] private int wins, defeats, abandoned, currentWinStreak, longestWinStreak, mostItems;
         [SerializeField] private int secondFloorReached, secondFloorCompleted;
+        [SerializeField] private int thirdFloorReached, thirdFloorCompleted;
         [SerializeField] private double totalPlaySeconds, longestRunSeconds, fastestVictorySeconds;
         [SerializeField] private double mostDamageTaken, mostDamageDealt;
         [SerializeField] private List<RunHistoryCount> bossVictories = new();
@@ -271,6 +279,8 @@ namespace FamilyPortrait.Progression
         public int Abandoned => abandoned;
         public int SecondFloorReached => secondFloorReached;
         public int SecondFloorCompleted => secondFloorCompleted;
+        public int ThirdFloorReached => thirdFloorReached;
+        public int ThirdFloorCompleted => thirdFloorCompleted;
         public double WinRate => wins == 0 ? 0d : (double)wins / (wins + defeats);
         public int CurrentWinStreak => currentWinStreak;
         public int LongestWinStreak => longestWinStreak;
@@ -299,12 +309,18 @@ namespace FamilyPortrait.Progression
 
         internal void Count(RunReport report)
         {
-            if (report.floorIndex == 1)
+            var completed = report.completedFloorIds ?? Array.Empty<string>();
+            if (report.floorIndex >= 1)
             {
                 secondFloorReached = RunHistoryLedger.Increment(secondFloorReached);
-                if (report.outcome == RunOutcome.Victory && report.completedFloorIds != null &&
-                    Array.IndexOf(report.completedFloorIds, RunSnapshot.ChildhoodSecondFloor) >= 0)
+                if (Array.IndexOf(completed, RunSnapshot.ChildhoodSecondFloor) >= 0)
                     secondFloorCompleted = RunHistoryLedger.Increment(secondFloorCompleted);
+            }
+            if (report.floorIndex == 2)
+            {
+                thirdFloorReached = RunHistoryLedger.Increment(thirdFloorReached);
+                if (Array.IndexOf(completed, RunSnapshot.SchoolFirstFloor) >= 0)
+                    thirdFloorCompleted = RunHistoryLedger.Increment(thirdFloorCompleted);
             }
             totalPlaySeconds = GoodMetric(totalPlaySeconds + report.seconds);
             longestRunSeconds = Math.Max(longestRunSeconds, report.seconds);
@@ -350,7 +366,10 @@ namespace FamilyPortrait.Progression
             defeats = RunHistoryLedger.Nonnegative(defeats);
             abandoned = RunHistoryLedger.Nonnegative(abandoned);
             secondFloorReached = Math.Clamp(secondFloorReached, 0, Runs);
-            secondFloorCompleted = Math.Clamp(secondFloorCompleted, 0, Math.Min(wins, secondFloorReached));
+            // A loss on SCHOOL I can still have cleared CHILDHOOD II.
+            secondFloorCompleted = Math.Clamp(secondFloorCompleted, 0, secondFloorReached);
+            thirdFloorReached = Math.Clamp(thirdFloorReached, 0, secondFloorReached);
+            thirdFloorCompleted = Math.Clamp(thirdFloorCompleted, 0, Math.Min(wins, thirdFloorReached));
             longestWinStreak = Math.Clamp(longestWinStreak, 0, wins);
             currentWinStreak = Math.Clamp(currentWinStreak, 0, longestWinStreak);
             mostItems = Math.Clamp(mostItems, 0, 128);

@@ -29,7 +29,7 @@ namespace FamilyPortrait.Editor
             ("SourceAssets/Environment/ClutterPass/EverydayClutter-LICENSE.txt", "EverydayClutter-LICENSE.txt")
         };
 
-        [MenuItem("Family Portrait/Собрать два этажа (Windows x64 Release)")]
+        [MenuItem("Family Portrait/Собрать кампанию (Windows x64 Release)")]
         private static void FromMenu()
         {
             string path = EditorUtility.SaveFolderPanel("Новая пустая папка для Windows x64", "", "");
@@ -54,7 +54,7 @@ namespace FamilyPortrait.Editor
                 throw new BuildFailedException("Windows x64 Build Support for the selected scripting backend is required.");
             if (PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Standalone).Split(';')
                 .Any(symbol => symbol.Trim() == DemoDefine))
-                throw new BuildFailedException("Disable the demo define for the two-floor Release.");
+                throw new BuildFailedException("Disable the demo define for the campaign Release.");
             if (string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion))
                 throw new BuildFailedException("Set an explicit version in Unity Player Settings.");
 
@@ -71,7 +71,7 @@ namespace FamilyPortrait.Editor
             if (Directory.Exists(Path.Combine(project, "Assets/_Game/LocalScore")))
                 throw new BuildFailedException("Use a clean checkout without the optional LocalScore folder.");
             if (Scenes.Any(scene => AssetDatabase.LoadAssetAtPath<SceneAsset>(scene) == null))
-                throw new BuildFailedException("A scene on the two-floor campaign route is missing.");
+                throw new BuildFailedException("A scene on the campaign route is missing.");
 
             foreach (var notice in Notices)
                 if (!File.Exists(Path.Combine(project, notice.path)))
@@ -96,6 +96,7 @@ namespace FamilyPortrait.Editor
             var expected = new[]
             {
                 SecondFloor + "ChildhoodII/ChildhoodIIFloor.asset",
+                "Assets/_Game/Floors/SchoolI/Resources/SchoolI/SchoolIFloor.asset",
                 VideoRoot + "Catalog.json", VideoRoot + "TheSpaceBetween.wav",
                 VideoRoot + "dont-leave.mp4", VideoRoot + "happy-birthday.mp4", VideoRoot + "grow-up.mp4",
                 VideoRoot + "the-promise.mp4", VideoRoot + "family-portrait.mp4", VideoRoot + "first-day.mp4",

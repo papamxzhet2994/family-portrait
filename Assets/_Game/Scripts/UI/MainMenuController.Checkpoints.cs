@@ -32,7 +32,7 @@ namespace FamilyPortrait.UI
         private static bool CanContinue(RunSaveResult result)
         {
 #if FAMILY_PORTRAIT_CHILDHOOD_DEMO
-            if (IsSecondFloorSlot(result.Snapshot))
+            if (IsSecondFloorSlot(result.Snapshot) || IsThirdFloorSlot(result.Snapshot))
                 return false;
 #endif
             return result.Status == RunSaveStatus.Loaded || result.Status == RunSaveStatus.RecoveredBackup;
@@ -41,13 +41,17 @@ namespace FamilyPortrait.UI
         private static bool IsSecondFloorSlot(RunSnapshot snapshot) =>
             snapshot != null && (snapshot.floorId == RunSnapshot.ChildhoodSecondFloor || snapshot.advanceToSecondFloor);
 
+        private static bool IsThirdFloorSlot(RunSnapshot snapshot) =>
+            snapshot != null && (snapshot.IsThirdFloor || snapshot.advanceToThirdFloor);
+
         private static string CheckpointMode(RunSnapshot snapshot) =>
-            DifficultyMenuView.Name(snapshot.difficulty) + (IsSecondFloorSlot(snapshot) ? " · CHILDHOOD II" : "");
+            DifficultyMenuView.Name(snapshot.difficulty) +
+            (IsThirdFloorSlot(snapshot) ? " · SCHOOL I" : IsSecondFloorSlot(snapshot) ? " · CHILDHOOD II" : "");
 
         private static string CheckpointLabel(RunSaveResult result)
         {
 #if FAMILY_PORTRAIT_CHILDHOOD_DEMO
-            if (IsSecondFloorSlot(result.Snapshot))
+            if (IsSecondFloorSlot(result.Snapshot) || IsThirdFloorSlot(result.Snapshot))
                 return "Сейв полной версии";
 #endif
             return result.Status switch

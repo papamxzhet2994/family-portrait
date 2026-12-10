@@ -10,11 +10,11 @@ namespace FamilyPortrait.Floors
 #if FAMILY_PORTRAIT_CHILDHOOD_DEMO
             0;
 #else
-            challenge != null || replayRecipe != null || run.DailyRecipe != null || run.IsDemoCampaign ? 0 : IsSecondFloor ? 2 : 1;
+            challenge != null || replayRecipe != null || run.DailyRecipe != null || run.IsDemoCampaign ? 0 : (IsSecondFloor || IsThirdFloor ? 2 : 1);
 #endif
 
         private bool UseCampaignRewardPolicy => ExpansionRewardTier > 0 &&
-            configuration.CampaignRareRewardChance > 0 && roomFormatVersion != 0;
+            configuration.CampaignRareRewardChance > 0 && (roomFormatVersion != 0 || IsThirdFloor);
 
         private CatalogPickup PickModifiedReward(FloorRoom room, bool treasure)
         {

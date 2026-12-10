@@ -102,7 +102,7 @@ namespace FamilyPortrait.Core
                 Anchor(pictureArea, FloorTransitionLayout.WindowMin, FloorTransitionLayout.WindowMax);
                 RectTransform top = NewRect(safeStage, "Handwritten floor marks", stretch: true);
                 Anchor(top, FloorTransitionLayout.MapMin, FloorTransitionLayout.MapMax);
-                FloorTransitionLayout.AddTexture(top, "Route");
+                FloorTransitionLayout.AddRoute(top, toLabel);
             }
 
             RectTransform movie = NewRect(pictureArea, "Uncropped frame", stretch: false);

@@ -12,6 +12,8 @@ namespace FamilyPortrait.Progression
         public const string RouteTrialFact = "route_trial_won";
         public const string ChildhoodSecondReached = "childhood_ii_reached";
         public const string ChildhoodSecondCompleted = "childhood_ii_completed";
+        public const string SchoolFirstReached = "school_i_reached";
+        public const string SchoolFirstCompleted = "school_i_completed";
         public const string RouteEpilogueSecretId = "route_epilogue";
         public const string HardTrophyCategory = "hard_trophy";
         public const string HardClearTrophyId = "hard-clear-badge";
@@ -105,6 +107,8 @@ namespace FamilyPortrait.Progression
                 "childhood_done" => Has("milestone", "floor_completed"),
                 ChildhoodSecondReached => Has("milestone", ChildhoodSecondReached) || Has("milestone", ChildhoodSecondCompleted),
                 ChildhoodSecondCompleted => Has("milestone", ChildhoodSecondCompleted),
+                SchoolFirstReached => Has("milestone", SchoolFirstReached) || Has("milestone", SchoolFirstCompleted),
+                SchoolFirstCompleted => Has("milestone", SchoolFirstCompleted),
                 "ii_unmarked" => Has("secret", "ii_behind_the_wall") || Has("secret", "ii_wrong_door"),
                 "ii_wrong_turn" => Has("childhood_ii_special", "ii_wrong_door"),
                 "ii_two_on_one" => Has("childhood_ii_special", "ii_double_trouble"),

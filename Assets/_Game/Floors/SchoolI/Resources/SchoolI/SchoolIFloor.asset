@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c718940b27a46dca2f1123d2bc6683e, type: 3}
+  m_Name: SchoolIFloor
+  m_EditorClassIdentifier: FamilyPortrait.FloorGeneration::FamilyPortrait.Floors.FloorConfiguration
+  minRooms: 9
+  maxRooms: 13
+  minimumBossDistance: 5
+  generationAttempts: 32
+  shopChance: 57
+  secretChance: 55
+  eventChance: 50
+  challengeChance: 40
+  curseChance: 29
+  choiceChance: 80
+  sonyaChance: 0
+  abandonedChance: 27
+  rareRewardChance: 18
+  campaignRareRewardChance: 29
+  encounters:
+    earlyBudget: 3
+    lateBudget: 7
+    crampedBudget: 4
+    specialChance: 67
+    eliteChance: 22
+    maxSpecialRooms: 3
+    entryClearance: 3.1
+    waveDelay: 1.45
+    ambushDelay: 0.92
+    attackGap: 0.34
+    costs: 010000000200000002000000020000000300000002000000
+  templates:
+  - {fileID: 11400000, guid: cd6f6237d9a43d7269f1ec378d5feba1, type: 2}
+  - {fileID: 11400000, guid: 57837902028abec2782897de3860299b, type: 2}
+  - {fileID: 11400000, guid: a7bd49ce5e4e1a469310d7d48af705c0, type: 2}
+  - {fileID: 11400000, guid: 25ff8e182bc5e8dd056d5aa79f2d5952, type: 2}
+  - {fileID: 11400000, guid: 3fd988725361465d802a44193631d561, type: 2}
+  - {fileID: 11400000, guid: bc86845ac5e4af962fe68d4046a2481f, type: 2}
+  - {fileID: 11400000, guid: 48113e55daa8cd606db031277b803045, type: 2}
+  - {fileID: 11400000, guid: 84b331e73739a79981ac66fb33347fd7, type: 2}
+  - {fileID: 11400000, guid: 2f5cbbf9adaeed20e9cffda4af5b499f, type: 2}
+  - {fileID: 11400000, guid: be28d3c8340dd285e96b9a5b701e3c34, type: 2}
+  - {fileID: 11400000, guid: 8bf3572d9f6196eaccd7c094f73a33d5, type: 2}
+  - {fileID: 11400000, guid: 58adf68900bc2cb3f3e4deb383f87655, type: 2}
+  - {fileID: 11400000, guid: 77f4400c1429db43635468b818346dab, type: 2}
+  - {fileID: 11400000, guid: b230bcf75d5901d5ad61cb7bf057ea1c, type: 2}
+  - {fileID: 11400000, guid: 5d3f4e11646bfaa5005de2542dac53c1, type: 2}
+  - {fileID: 11400000, guid: 3384b0397fbb5e87dc84dba651fe4a0d, type: 2}
+  - {fileID: 11400000, guid: 69ab340dbf7a6c352292be18aeb0db5c, type: 2}
+  preferDistinctCombatTemplates: 1
+  sonyaReplacementTemplates: []

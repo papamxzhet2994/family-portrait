@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -38,8 +39,8 @@ namespace FamilyPortrait.Tests
             public Journal history;
             public BossSlot boss;
             public SavedRoom[] rooms;
-            public int seed, campaignSeed, specialRoomVersion;
-            public bool advanceToSecondFloor;
+            public int seed, campaignSeed, specialRoomVersion, hazardVersion, difficulty, handoffCombatClears;
+            public bool advanceToSecondFloor, advanceToThirdFloor;
             public int initialModifierFlags, activeModifierFlags;
         }
         [Serializable] private sealed class SavedRoom { public string roomId; public int status; }
@@ -52,12 +53,20 @@ namespace FamilyPortrait.Tests
         }
         [Serializable] private sealed class Actor
         {
-            public float health;
+            public float health, maxHealth;
             public int coins, activeCharges;
             public string activeItemId;
             public string[] itemIds;
         }
-        [Serializable] private sealed class Journal { public string id; public int floorIndex, visited, cleared, seed; }
+        [Serializable]
+        private sealed class Journal
+        {
+            public string id;
+            public int floorIndex, visited, cleared, seed, priorFloorVisited, priorFloorCleared, priorFloorCombatClears;
+            public string[] completedFloorIds, mutationIds;
+            public BuildStats build;
+        }
+        [Serializable] private sealed class BuildStats { public float damage, fireRate, moveSpeed; }
 
         [SetUp]
         public void SetUp()
@@ -335,9 +344,11 @@ namespace FamilyPortrait.Tests
             }
         }
 
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
         [UnityTest]
-        public IEnumerator ChildhoodSecondFloorCarriesAdamAndTheSafeSaveThenDeathRestartsOnFirstFloor()
+        public IEnumerator SecondFloorPersistsBossRewardThenSchoolDeathRestartsOnFirstFloor()
         {
+            using var book = new ChildhoodIIStoryPlayModeTests.IsolatedBook();
             yield return StartRun(RoomKind.Boss);
             var before = ReadSlot();
             Call(player, "EquipItem", "distortion");
@@ -443,25 +454,57 @@ namespace FamilyPortrait.Tests
             Assert.That(ReadSlot().player.itemIds, Does.Contain(prizeId));
             Assert.That(pendingPrize.gameObject.activeSelf, Is.False);
 
+            Place(((GameObject)lastBoss.GetType().GetField("exit", Members).GetValue(lastBoss)).transform.position);
+            yield return Tap();
+            var epilogue = GameObject.Find("Skip memory");
+            if (epilogue != null)
+                epilogue.GetComponent<Button>().onClick.Invoke();
+            yield return WaitUntil(() => File.Exists(SlotPath) && ReadSlot().floorId == "school-i", 25f);
+            Bind();
+            yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
+            Assert.That(Prop<bool>(run, "IsThirdFloor"), Is.True);
+            Assert.That(ReadSlot().history.priorFloorCombatClears, Is.GreaterThanOrEqualTo(1));
+            Assert.That(Call(player, "OwnsItem", prizeId), Is.True);
+
+            Enter(RoomKind.Combat);
+            Assert.That(Prop<int>(run, "EnemyCount"), Is.GreaterThan(0), "A School combat room must actually spawn tested enemies.");
+            yield return CaptureSchoolRoom("school-i-combat.png", 1.5f);
+            yield return WaitUntil(() => !Prop<bool>(Health, "Invulnerable"));
             Assert.That(Call(Health, "ApplyDamage", 1000f, Vector3.zero, null), Is.True);
             yield return WaitUntil(() => Prop<bool>(run, "Dead") && !File.Exists(SlotPath));
-            Assert.That(Prop<object>(run, "ResultReport"), Is.Not.Null);
+            object defeat = Prop<object>(run, "ResultReport");
+            Assert.That(defeat, Is.Not.Null);
+            Assert.That(defeat.GetType().GetField("floorIndex").GetValue(defeat), Is.EqualTo(2));
+            Assert.That(defeat.GetType().GetField("outcome").GetValue(defeat).ToString(), Is.EqualTo("Defeat"));
             oldScene = SceneManager.GetActiveScene().handle;
             Call(run, "Restart");
             yield return WaitUntil(() => SceneManager.GetActiveScene().handle != oldScene && File.Exists(SlotPath));
             Bind();
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.False);
+            Assert.That(Prop<bool>(run, "IsThirdFloor"), Is.False);
             Assert.That(ReadSlot().floorId, Is.EqualTo("childhood-i"));
             Assert.That(ReadSlot().history.id, Is.Not.EqualTo(before.history.id));
             Assert.That(Prop<int>(player, "Coins"), Is.Zero);
         }
 
-#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
         [UnityTest]
-        public IEnumerator InterruptedEpilogueKeepsTheBossCheckpointAndTheHatchCompletesOnceAfterContinue()
+        public IEnumerator InterruptedEpilogueKeepsTheBossCheckpointAndSchoolHandoffResumesExactlyOnce()
         {
             using var book = new ChildhoodIIStoryPlayModeTests.IsolatedBook();
+            var pendingDifficulty = Type.GetType("FamilyPortrait.Childhood.PendingRunDifficulty, Assembly-CSharp", true);
+            var difficultyType = Type.GetType("FamilyPortrait.Saving.RunDifficulty, FamilyPortrait.RunSaving", true);
+            pendingDifficulty.GetMethod("Set", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new[] { Enum.Parse(difficultyType, "Hard") });
             yield return StartRun(RoomKind.Boss);
+            int rootSeed = ReadSlot().seed;
+            Assert.That(ReadSlot().difficulty, Is.EqualTo(1));
+            Assert.That(Call(player, "EquipItem", "distortion"), Is.True);
+            Assert.That(Call(player, "EquipItem", "chorus"), Is.True);
+            Call(player, "AddCoins", 4);
+            Assert.That(Call(Health, "ApplyDamage", 1f, Vector3.zero, null), Is.True);
+            var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",
+                Type.GetType("FamilyPortrait.Childhood.ItemRewardCatalog, Assembly-CSharp", true));
+            Call(player, "EquipActiveItem", Call(catalog, "FindActive", "old-photograph"), 1);
             Enter(RoomKind.Boss);
             var boss = CurrentBoss();
             yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
@@ -508,9 +551,219 @@ namespace FamilyPortrait.Tests
             Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
             yield return Tap();
             Assert.That(GameObject.Find("Skip memory"), Is.Null, "The already discovered epilogue belongs in the archive.");
-            Assert.That(Prop<bool>(run, "Completed"), Is.True);
+            int oldScene = SceneManager.GetActiveScene().handle;
+            var marker = ReadSlot();
+            byte[] markerOnDisk = File.ReadAllBytes(SlotPath);
+            Assert.That(marker.floorId, Is.EqualTo("childhood-ii"));
+            Assert.That(marker.advanceToThirdFloor, Is.True, "The II exit must commit a durable marker before loading School.");
+            Assert.That(marker.advanceToSecondFloor, Is.False);
+            Assert.That(marker.history.floorIndex, Is.EqualTo(1));
+            Assert.That(Prop<bool>(run, "Completed"), Is.False);
+            Assert.That(Prop<bool>(Health, "DamageEnabled"), Is.False);
+            Assert.That(Call(run, "TryFinishFloor"), Is.False, "The hatch cannot accept a second interaction.");
+            Assert.That(SchoolAchievement("school_i_reached"), Is.False, "The destination is not reached until its checkpoint lands.");
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Direct3D11)
+            {
+                yield return WaitUntil(() => GameObject.Find("Between floors · film") != null ||
+                    SceneManager.GetActiveScene().handle != oldScene);
+                var film = GameObject.Find("Between floors · film");
+                Assert.That(film, Is.Not.Null, "The School hatch uses the existing floor film overlay.");
+                Assert.That(film.GetComponent<UnityEngine.Video.VideoPlayer>().clip, Is.Not.Null);
+                var route = film.GetComponentsInChildren<RawImage>().Single(t => t.name == "Handwritten floor marks");
+                Assert.That(route.texture, Is.SameAs(Resources.Load<Texture2D>("FloorTransitions/InterludeRouteSchool")));
+                var theme = Resources.Load<AudioClip>("FloorTransitions/TheSpaceBetween");
+                Assert.That(theme, Is.Not.Null);
+                Assert.That(film.GetComponent<AudioSource>().clip, Is.SameAs(theme));
+            }
+            yield return WaitUntil(() => SceneManager.GetActiveScene().handle != oldScene &&
+                File.Exists(SlotPath) && ReadSlot().floorId == "school-i", 25f);
+            Bind();
+            yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
+            Slot landed = ReadSlot();
+            CheckSchoolLanding(landed, marker, rootSeed);
+            Assert.That(SchoolAchievement("school_i_reached"), Is.True);
+            Assert.That(SchoolAchievement("school_i_completed"), Is.False);
+            yield return CaptureSchoolRoom("school-i-start.png", .35f);
+            Assert.That(landed.history.mutationIds, Does.Contain("distortion"),
+                "Loadout-based mutations must be rebuilt, not just item IDs restored.");
+            Assert.That(landed.history.build.damage, Is.EqualTo(marker.history.build.damage).Within(.0001f));
+            Assert.That(landed.history.build.fireRate, Is.EqualTo(marker.history.build.fireRate).Within(.0001f));
+            Assert.That(landed.history.build.moveSpeed, Is.EqualTo(marker.history.build.moveSpeed).Within(.0001f));
+
+            // Restore the exact bytes that would remain on disk if the process died during the interlude.
+            // Re-open via the same menu button and insist that the consumed marker is replaced by School.
+            Call(run, "ReturnToMenu");
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "MainMenu");
+            File.WriteAllBytes(SlotPath, markerOnDisk);
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return ChooseContinue();
+            yield return WaitUntil(() => Prop<bool>(player, "CanControl") && ReadSlot().floorId == "school-i");
+            Slot recovered = ReadSlot();
+            CheckSchoolLanding(recovered, marker, rootSeed);
+            Assert.That(recovered.layoutSignature, Is.EqualTo(landed.layoutSignature));
+            Assert.That(recovered.history.visited, Is.EqualTo(landed.history.visited));
+            Assert.That(recovered.history.cleared, Is.EqualTo(landed.history.cleared));
+
+            Enter(RoomKind.Boss);
+            boss = CurrentBoss();
+            Assert.That(Current.Template.Identifier, Is.EqualTo("school1-assembly-hall"));
+            yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
+            Assert.That(Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f,
+                Vector3.zero, player.gameObject), Is.True);
+            yield return WaitUntil(() => Prop<bool>(boss, "Cleared"));
+            yield return ContinueThroughMainMenu();
+            boss = CurrentBoss();
+            Assert.That(Prop<bool>(boss, "Cleared"), Is.True, "A defeated School fixture must not respawn on Continue.");
+            Place(((GameObject)boss.GetType().GetField("exit", Members).GetValue(boss)).transform.position);
+            yield return Tap();
+            Assert.That(Prop<bool>(run, "Completed"), Is.True, "The placeholder arena must finish the current campaign, not open a fourth floor.");
             Assert.That(File.Exists(SlotPath), Is.False);
-            Assert.That(Call(run, "TryFinishFloor"), Is.False, "The hatch cannot complete a second time.");
+            Assert.That(Call(run, "TryFinishFloor"), Is.False);
+            object report = Prop<object>(run, "ResultReport");
+            Assert.That(report.GetType().GetField("completedFloorIds").GetValue(report),
+                Is.EqualTo(new[] { "childhood-i", "childhood-ii", "school-i" }));
+            Assert.That(report.GetType().GetField("outcome").GetValue(report).ToString(), Is.EqualTo("Victory"));
+            Assert.That(SchoolAchievement("school_i_completed"), Is.True);
+        }
+
+        private static bool SchoolAchievement(string id) =>
+            (bool)Type.GetType("FamilyPortrait.Progression.ProfileProgress, Assembly-CSharp", true)
+                .GetMethod("Awarded", BindingFlags.Static | BindingFlags.Public).Invoke(null, new object[] { id });
+
+        private static IEnumerator CaptureSchoolRoom(string filename, float settleSeconds)
+        {
+            string folder = System.Environment.GetEnvironmentVariable("FP_SCHOOL_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(folder) ||
+                SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Direct3D11)
+                yield break;
+            yield return new WaitForSecondsRealtime(settleSeconds);
+            var camera = Camera.main;
+            if (camera == null)
+                yield break;
+            const int width = 1280, height = 720;
+            RenderTexture target = null;
+            Texture2D image = null;
+            var oldTarget = camera.targetTexture;
+            var oldActive = RenderTexture.active;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                target = RenderTexture.GetTemporary(width, height, 24);
+                image = new Texture2D(width, height, TextureFormat.RGB24, false);
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(Path.Combine(folder, filename), image.EncodeToPNG());
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Optional School room capture failed: " + exception.Message);
+            }
+            finally
+            {
+                camera.targetTexture = oldTarget;
+                RenderTexture.active = oldActive;
+                if (target != null) RenderTexture.ReleaseTemporary(target);
+                if (image != null) UnityEngine.Object.Destroy(image);
+            }
+        }
+
+        private void CheckSchoolLanding(Slot arrived, Slot marker, int rootSeed)
+        {
+            Assert.That(Prop<bool>(run, "IsThirdFloor"), Is.True);
+            Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.False);
+            Assert.That(Prop<string>(run, "FloorTitle"), Is.EqualTo("SCHOOL I"));
+            var mapTitle = GameObject.Find("Заголовок схемы")?.GetComponent<Text>();
+            Assert.That(mapTitle, Is.Not.Null);
+            Assert.That(mapTitle.text, Does.Contain("SCHOOL I"));
+            Assert.That(Current.Kind, Is.EqualTo(RoomKind.Start));
+            Assert.That(arrived.advanceToThirdFloor || arrived.advanceToSecondFloor, Is.False);
+            Assert.That(arrived.campaignSeed, Is.EqualTo(rootSeed));
+            var campaign = Type.GetType("FamilyPortrait.Floors.ChildhoodCampaign, Assembly-CSharp", true);
+            Assert.That(arrived.seed, Is.EqualTo(campaign.GetMethod("ThirdSeed").Invoke(null, new object[] { rootSeed })));
+            Assert.That(arrived.boss.templateId, Is.EqualTo("school1-assembly-hall"));
+            Assert.That(arrived.specialRoomVersion, Is.Zero, "Apartment-only special rooms do not leak into School.");
+            Assert.That(arrived.hazardVersion, Is.Zero, "Apartment-only hazards do not leak into School.");
+            Assert.That(arrived.difficulty, Is.EqualTo(marker.difficulty));
+            Assert.That(arrived.history.id, Is.EqualTo(marker.history.id));
+            Assert.That(arrived.history.floorIndex, Is.EqualTo(2));
+            Assert.That(arrived.history.completedFloorIds, Is.EqualTo(new[] { "childhood-i", "childhood-ii" }));
+            Assert.That(arrived.history.priorFloorVisited, Is.EqualTo(marker.history.visited));
+            Assert.That(arrived.history.priorFloorCleared, Is.EqualTo(marker.history.cleared));
+            Assert.That(arrived.history.priorFloorCombatClears,
+                Is.EqualTo(marker.history.priorFloorCombatClears + marker.handoffCombatClears));
+            Assert.That(arrived.player.health, Is.EqualTo(marker.player.health));
+            Assert.That(arrived.player.maxHealth, Is.EqualTo(marker.player.maxHealth));
+            Assert.That(arrived.player.coins, Is.EqualTo(marker.player.coins));
+            Assert.That(arrived.player.itemIds, Is.EqualTo(marker.player.itemIds));
+            Assert.That(arrived.player.activeItemId, Is.EqualTo(marker.player.activeItemId));
+            Assert.That(arrived.player.activeCharges, Is.EqualTo(marker.player.activeCharges));
+            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(arrived.player.health));
+        }
+
+        [Test]
+        public void SchoolConfigurationVariesBySeedWithoutBlockingTheMainRoute()
+        {
+            var config = Resources.Load<FloorConfiguration>("SchoolI/SchoolIFloor");
+            Assert.That(config, Is.Not.Null);
+            var campaign = Type.GetType("FamilyPortrait.Floors.ChildhoodCampaign, Assembly-CSharp", true);
+            var thirdSeed = campaign.GetMethod("ThirdSeed");
+            var signatures = new HashSet<string>();
+            var templates = new HashSet<string>();
+            int[] roots = Enumerable.Range(0, 256).Append(-1).Append(int.MinValue).Append(int.MaxValue).ToArray();
+            foreach (int root in roots)
+            {
+                int seed = (int)thirdSeed.Invoke(null, new object[] { root });
+                var modifiers = FloorModifierRules.ForSeed(root);
+                FloorLayout layout = Pick(seed, modifiers);
+                string fingerprint = Fingerprint(layout);
+                Assert.That(Fingerprint(Pick(seed, modifiers)), Is.EqualTo(fingerprint), $"seed {root}");
+                signatures.Add(fingerprint);
+                Assert.That(layout.UsedFallback, Is.False, $"seed {root}");
+                Assert.That(layout.Rooms[0].Kind, Is.EqualTo(RoomKind.Start));
+                var boss = layout.Rooms.Single(room => room.Kind == RoomKind.Boss);
+                Assert.That(boss.Template.Identifier, Is.EqualTo("school1-assembly-hall"));
+                var reachable = new HashSet<int> { 0 };
+                var queue = new Queue<FloorRoom>();
+                queue.Enqueue(layout.Rooms[0]);
+                foreach (var room in layout.Rooms)
+                {
+                    Assert.That(room.Template.Identifier, Does.StartWith("school1-"), $"seed {root}");
+                    Assert.That(room.Template.Environment, Is.Not.Null, room.Template.Identifier);
+                    templates.Add(room.Template.Identifier);
+                    foreach (RoomExits direction in Sides())
+                        if (layout.TryGetNeighbor(room, direction, out var neighbor))
+                        {
+                            Assert.That(layout.TryGetNeighbor(neighbor, FloorGrid.Opposite(direction), out var reverse), Is.True);
+                            Assert.That(reverse, Is.SameAs(room));
+                        }
+                        else
+                            Assert.That((room.Exits & direction) == 0, Is.True, $"dangling door: {room.Template.Identifier}");
+                }
+                while (queue.Count > 0)
+                {
+                    var room = queue.Dequeue();
+                    foreach (RoomExits direction in Sides())
+                        if (layout.TryGetNeighbor(room, direction, out var neighbor) &&
+                            neighbor.Kind != RoomKind.Secret &&
+                            layout.Routes.SecretShortcut?.Includes(room.Id, neighbor.Id) != true &&
+                            neighbor.Id != layout.Routes.GatedRoomId && neighbor.Id != layout.Routes.ConditionalRoomId &&
+                            neighbor.Id != layout.Routes.PostBossRoomId &&
+                            reachable.Add(neighbor.Id))
+                            queue.Enqueue(neighbor);
+                }
+                Assert.That(reachable, Does.Contain(boss.Id), $"seed {root} requires a secret or optional gated door");
+            }
+            Assert.That(signatures.Count, Is.GreaterThan(220));
+            Assert.That(templates.Count, Is.GreaterThanOrEqualTo(8), "A School run must use a distinct authored room pool.");
+
+            FloorLayout Pick(int seed, FloorModifier modifiers) => FloorGenerator.Generate(config, seed,
+                template => template.Identifier == "school1-assembly-hall", modifiers, true);
+            static IEnumerable<RoomExits> Sides() => Enumerable.Range(0, 4).Select(FloorGrid.Direction);
+            static string Fingerprint(FloorLayout layout) => string.Join("/", layout.Rooms.Select(room =>
+                $"{room.Id},{room.Cell.x},{room.Cell.y},{room.Kind},{room.Exits},{room.Template.Identifier},{room.ContentSeed}"));
         }
 #endif
 
@@ -580,6 +833,13 @@ namespace FamilyPortrait.Tests
         {
             Call(run, "ReturnToMenu");
             yield return WaitUntil(() => SceneManager.GetActiveScene().name == "MainMenu");
+            yield return ChooseContinue();
+        }
+
+        private IEnumerator ChooseContinue()
+        {
+            // A direct async MainMenu load can finish before MainMenuController.Start creates its buttons.
+            yield return WaitUntil(() => GameObject.Find("Continue run button") != null);
             var button = GameObject.Find("Continue run button")?.GetComponent<Button>();
             Assert.That(button, Is.Not.Null);
             Assert.That(button.interactable, Is.True);

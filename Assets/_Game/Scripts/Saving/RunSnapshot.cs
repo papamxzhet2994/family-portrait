@@ -32,15 +32,17 @@ namespace FamilyPortrait.Saving
         public const int CurrentSchema = 1;
         public const string ChildhoodFirstFloor = "childhood-i";
         public const string ChildhoodSecondFloor = "childhood-ii";
+        public const string SchoolFirstFloor = "school-i";
         public int schemaVersion = CurrentSchema;
         public string floorId;
         public string challengeId;
         public int challengeRevision;
         public float challengeBossDefeatedAt;
         public int seed; // Current floor's generation seed.
-        public int campaignSeed; // Root seed on floor II; old floor-I saves have no separate seed.
+        public int campaignSeed; // Root seed on later floors; old floor-I saves have no separate seed.
         public bool advanceToSecondFloor; // Durable exit accepted, but floor II has not committed yet.
-        public int handoffCombatClears; // Floor-I clears contributing to permanent item bonuses on II.
+        public bool advanceToThirdFloor; // Durable exit accepted, but SCHOOL I has not committed yet.
+        public int handoffCombatClears; // Source-floor clears to add once to cumulative item bonuses.
         public RunDifficulty difficulty;
         public int difficultyRevision;
         public bool hardRewardUnlock;
@@ -62,7 +64,11 @@ namespace FamilyPortrait.Saving
         public bool tookDamage;
 
         public bool IsSecondFloor => string.Equals(floorId, ChildhoodSecondFloor, StringComparison.Ordinal);
-        public int RootSeed => IsSecondFloor ? campaignSeed : seed;
+        public bool IsThirdFloor => string.Equals(floorId, SchoolFirstFloor, StringComparison.Ordinal);
+        public int FloorIndex => IsThirdFloor ? 2 : IsSecondFloor ? 1 : 0;
+        public bool HasFloorHandoff => advanceToSecondFloor || advanceToThirdFloor;
+        public int PendingFloorIndex => HasFloorHandoff ? FloorIndex + 1 : FloorIndex;
+        public int RootSeed => FloorIndex == 0 ? seed : campaignSeed;
     }
 
     [Serializable]
@@ -313,21 +319,29 @@ namespace FamilyPortrait.Saving
 
         private static bool ValidCampaignEnvelope(RunSnapshot run)
         {
-            if (run.handoffCombatClears < 0 || !run.advanceToSecondFloor && run.handoffCombatClears != 0)
+            if (run.advanceToSecondFloor && run.advanceToThirdFloor ||
+                run.handoffCombatClears < 0 || !run.HasFloorHandoff && run.handoffCombatClears != 0)
                 return false;
-            if (run.IsSecondFloor)
-                return !run.advanceToSecondFloor && string.IsNullOrEmpty(run.challengeId) &&
-                    run.history?.floorIndex == 1;
 
-            if ((run.campaignSeed != 0 && run.campaignSeed != run.seed) ||
+            if (run.FloorIndex > 0)
+            {
+                if (!string.IsNullOrEmpty(run.challengeId) || run.history?.floorIndex != run.FloorIndex)
+                    return false;
+            }
+            else if ((run.campaignSeed != 0 && run.campaignSeed != run.seed) ||
                 (run.history != null && run.history.floorIndex != 0))
                 return false;
 
-            // All existing boss exits are available on defeat regardless of reward pickup.
-            return !run.advanceToSecondFloor ||
-                string.Equals(run.floorId, RunSnapshot.ChildhoodFirstFloor, StringComparison.Ordinal) &&
-                string.IsNullOrEmpty(run.challengeId) && run.boss.status == SavedBossStatus.Defeated &&
-                run.history?.bossDefeated == true && run.handoffCombatClears <= run.history.cleared;
+            if (!run.HasFloorHandoff)
+                return true;
+
+            // Both exits open on defeat, independently of boss reward pickup. Account for
+            // this floor's combat clears only: the journal already holds earlier totals.
+            bool correctSource = run.advanceToSecondFloor ?
+                string.Equals(run.floorId, RunSnapshot.ChildhoodFirstFloor, StringComparison.Ordinal) : run.IsSecondFloor;
+            return correctSource && string.IsNullOrEmpty(run.challengeId) &&
+                run.boss.status == SavedBossStatus.Defeated && run.history?.bossDefeated == true &&
+                run.handoffCombatClears <= run.history.cleared - run.history.priorFloorCleared;
         }
 
         private static bool ValidModifierEnvelope(RunSnapshot run)

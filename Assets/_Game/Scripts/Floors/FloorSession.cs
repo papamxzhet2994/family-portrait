@@ -85,6 +85,8 @@ namespace FamilyPortrait.Floors
         public bool IsComplete { get; private set; }
         internal Stage02Room CurrentRoomComponent => Current == null ? null : instances[Current.Id]?.Combat;
         internal bool IsSecondFloor { get; private set; }
+        internal bool IsThirdFloor { get; private set; }
+        private bool IsChildhoodStart => !IsSecondFloor && !IsThirdFloor;
         internal int OriginalSeed { get; private set; }
         public RunPickup CurrentReward
         {
@@ -328,12 +330,17 @@ namespace FamilyPortrait.Floors
 
         internal bool Begin(Stage02Run owner, Stage02Room start, GameplayHeroMotor hero,
             ProjectilePool pool, BrokenMicrophone reward, GameObject extension, RunSnapshot handoff = null,
-            FloorConfiguration secondConfiguration = null)
+            FloorConfiguration campaignConfiguration = null, int campaignFloor = 0)
         {
             using var sample = BeginSample.Auto();
-            IsSecondFloor = secondConfiguration != null;
-            if (IsSecondFloor)
-                configuration = secondConfiguration;
+            IsSecondFloor = campaignFloor == 1;
+            IsThirdFloor = campaignFloor == 2;
+            if (!IsChildhoodStart)
+            {
+                if (campaignConfiguration == null)
+                    return false;
+                configuration = campaignConfiguration;
+            }
             if (configuration == null || bedroom == null || bedroomExit == null ||
                 enemyPrefabs == null || enemyPrefabs.Length == 0 || hero == null)
                 return false;
@@ -355,7 +362,9 @@ namespace FamilyPortrait.Floors
                 return false;
             difficulty = owner.DifficultyRules;
             replayRecipe = owner.ReplayRecipe;
-            int seed = handoff != null ? ChildhoodCampaign.SecondSeed(handoff.seed) :
+            int seed = handoff != null
+                ? IsThirdFloor ? ChildhoodCampaign.ThirdSeed(handoff.RootSeed) : ChildhoodCampaign.SecondSeed(handoff.RootSeed)
+                :
                 replayRecipe?.seed ?? pendingCheckpoint?.seed ??
                 (challenge != null ? owner.ChallengeSeed : FloorGenerator.NewSeed());
             bossUnlocks = ChildhoodBossPool.FromProgress(ProfileProgress.Awarded("big_mouth"),
@@ -369,7 +378,7 @@ namespace FamilyPortrait.Floors
                     bossUnlocks = (ChildhoodBossUnlocks)previewRoll;
             }
 
-            if (!IsSecondFloor && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+            if (IsChildhoodStart && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
             {
                 seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);
@@ -379,7 +388,7 @@ namespace FamilyPortrait.Floors
             PrepareModifiers(seed, handoff);
             routeVersion = replayRecipe?.routeVersion ?? pendingCheckpoint?.routeVersion ?? FloorRoutePlan.CurrentVersion;
 #if UNITY_EDITOR
-            if (!IsSecondFloor && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+            if (IsChildhoodStart && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
                 routeVersion = 0;
 #endif
@@ -410,9 +419,9 @@ namespace FamilyPortrait.Floors
 
             run = owner;
             roomFormatVersion = replayRecipe?.roomFormatVersion ??
-                pendingCheckpoint?.roomFormatVersion ?? RoomFormatPlan.CurrentVersion;
+                pendingCheckpoint?.roomFormatVersion ?? (IsThirdFloor ? 0 : RoomFormatPlan.CurrentVersion);
 #if UNITY_EDITOR
-            if (!IsSecondFloor && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+            if (IsChildhoodStart && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
             {
                 UnityEditor.SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
@@ -423,7 +432,7 @@ namespace FamilyPortrait.Floors
             hazardVersion = IsSecondFloor ? pendingCheckpoint?.hazardVersion ?? CurrentHazardVersion : 0;
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
             PrepareStableHazardLayout();
-            OriginalSeed = handoff?.seed ?? (IsSecondFloor ? pendingCheckpoint?.campaignSeed ?? seed : seed);
+            OriginalSeed = handoff?.RootSeed ?? pendingCheckpoint?.RootSeed ?? seed;
             run.Player.SetRunSeed(OriginalSeed);
             motor = hero;
             shots = pool;
@@ -444,7 +453,7 @@ namespace FamilyPortrait.Floors
             }
             PlanActiveOffers();
             RefreshModifierCombat();
-            if (!IsSecondFloor && extension.transform.Find("Tutorial") is Transform tutorial)
+            if (IsChildhoodStart && extension.transform.Find("Tutorial") is Transform tutorial)
             {
                 tutorial.SetParent(bedroom.transform, true);
                 tutorial.gameObject.SetActive(true);
@@ -459,7 +468,7 @@ namespace FamilyPortrait.Floors
             instances = new RoomInstance[Layout.Rooms.Count];
             PrepareRoutes();
             Current = Layout.Rooms[0];
-            if (IsSecondFloor)
+            if (!IsChildhoodStart)
             {
                 var landing = CreateRoom(Current, FirstOpenSide(Current));
                 landing.State = Visit.Visited;
@@ -507,7 +516,7 @@ namespace FamilyPortrait.Floors
                     continue;
 
                 bool reached;
-                if (!IsSecondFloor && Current.Kind == RoomKind.Start)
+                if (IsChildhoodStart && Current.Kind == RoomKind.Start)
                 {
                     Vector3 local = position - bedroomExit.position;
                     reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
@@ -705,8 +714,8 @@ namespace FamilyPortrait.Floors
             fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);
             fill.type = LightType.Point;
             fill.range = 15f;
-            fill.intensity = IsSecondFloor ? 7.1f : dressing != null ? 8.25f * dressing.Fill : 6.4f;
-            fill.color = room.Kind == RoomKind.Secret && !IsSecondFloor
+            fill.intensity = IsThirdFloor ? 7.1f : IsSecondFloor ? 7.1f : dressing != null ? 8.25f * dressing.Fill : 6.4f;
+            fill.color = room.Kind == RoomKind.Secret && IsChildhoodStart
                 ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
 

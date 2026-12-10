@@ -24,7 +24,7 @@ namespace FamilyPortrait.Floors
                 pendingCheckpoint.modifierStateVersion == ModifierStateVersion ?
                     (FloorModifier)pendingCheckpoint.initialModifierFlags : FloorModifier.None;
 #if UNITY_EDITOR
-            if (!IsSecondFloor && pendingCheckpoint == null && challenge == null)
+            if (IsChildhoodStart && pendingCheckpoint == null && challenge == null)
             {
                 int preview = UnityEditor.SessionState.GetInt(FloorModifierRules.PreviewOverrideKey, -1);
                 UnityEditor.SessionState.EraseInt(FloorModifierRules.PreviewOverrideKey);
@@ -35,11 +35,13 @@ namespace FamilyPortrait.Floors
             ActiveModifiers = pendingCheckpoint == null ? InitialModifiers :
                 pendingCheckpoint.modifierStateVersion == ModifierStateVersion ?
                     (FloorModifier)pendingCheckpoint.activeModifierFlags : FloorModifier.None;
-            if (handoff != null && handoff.modifierStateVersion == ModifierStateVersion)
+            if (handoff != null)
             {
                 // World modifiers are run state; new geometry is deterministic even when a curse was lifted.
-                InitialModifiers = (FloorModifier)handoff.initialModifierFlags;
-                ActiveModifiers = (FloorModifier)handoff.activeModifierFlags;
+                InitialModifiers = handoff.modifierStateVersion == ModifierStateVersion
+                    ? (FloorModifier)handoff.initialModifierFlags : FloorModifier.None;
+                ActiveModifiers = handoff.modifierStateVersion == ModifierStateVersion
+                    ? (FloorModifier)handoff.activeModifierFlags : FloorModifier.None;
             }
             if (!FloorModifierRules.IsValidCheckpoint(InitialModifiers, ActiveModifiers))
                 InitialModifiers = ActiveModifiers = FloorModifier.None;

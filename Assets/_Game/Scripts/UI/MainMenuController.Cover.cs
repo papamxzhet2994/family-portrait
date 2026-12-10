@@ -37,7 +37,7 @@ namespace FamilyPortrait.UI
 #if FAMILY_PORTRAIT_CHILDHOOD_DEMO
                 edition.text = $"CHILDHOOD DEMO   ·   v{Application.version}";
 #else
-                edition.text = $"CHILDHOOD I–II   ·   v{Application.version}";
+                edition.text = $"SCHOOL I PREVIEW   ·   v{Application.version}";
 #endif
                 edition.font = body;
                 edition.fontStyle = FontStyle.Normal;

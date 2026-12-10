@@ -3,8 +3,12 @@ namespace FamilyPortrait.Floors
     public static class ChildhoodCampaign
     {
         public const string DemoSymbol = "FAMILY_PORTRAIT_CHILDHOOD_DEMO";
-        public const string FirstFloorId = "childhood-i", SecondFloorId = "childhood-ii";
+        public const string FirstFloorId = "childhood-i", SecondFloorId = "childhood-ii", ThirdFloorId = "school-i";
         public const string SecondConfiguration = "ChildhoodII/ChildhoodIIFloor";
+        public const string ThirdConfiguration = "SchoolI/SchoolIFloor";
+        public const string ThirdArena = "school1-assembly-hall";
+        public const string ThirdTitle = "SCHOOL I";
+        public static bool AllowsThirdBoss(RoomTemplate room) => room.Identifier == ThirdArena;
         internal const string BeforeArtSecondConfiguration = "ChildhoodII/ChildhoodIIFloorBeforeArt";
         public const string LegacySecondConfiguration = "ChildhoodII/ChildhoodIIFloorLegacy";
         public const string SecondNoSignal = "ch2-static-archive", SecondCuddles = "ch2-nursery-stage";
@@ -32,5 +36,8 @@ namespace FamilyPortrait.Floors
         // Do not advance the global random stream or change any of the first-floor seeds.
         public static int SecondSeed(int runSeed) => unchecked((int)
             FloorRoutePlan.RollForRoom(runSeed, 0, 0xC8192A6Du));
+
+        public static int ThirdSeed(int runSeed) => unchecked((int)
+            FloorRoutePlan.RollForRoom(runSeed, 0, 0x5C40011Bu));
     }
 }

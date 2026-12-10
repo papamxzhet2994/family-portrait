@@ -208,6 +208,7 @@ namespace FamilyPortrait.Childhood
                 string nearby = canTake ? run.NearbyItemName : string.Empty;
                 pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? "Подобрать" : nearby) : canFinish
                     ? (run.AdvancesToSecondFloor ? "СПУСТИТЬСЯ НА CHILDHOOD II" :
+                        run.AdvancesToThirdFloor ? "ПЕРЕЙТИ В SCHOOL I" :
                         run.Challenge == null && run.IsDemoCampaign ? "ЗАВЕРШИТЬ ДЕМО" : "ЗАВЕРШИТЬ ЗАБЕГ") : propAction;
                 pickupAction.resizeTextForBestFit = true;
                 pickupAction.resizeTextMinSize = 10;
@@ -702,7 +703,7 @@ namespace FamilyPortrait.Childhood
             map = new GameObject("Floor map", typeof(RectTransform), typeof(CanvasRenderer))
                 .AddComponent<FloorMapGraphic>();
             map.transform.SetParent(view.gameplay.transform, false);
-            map.Bind(run.Floor, view.roomName.font, run.IsSecondFloor ? run.FloorTitle : null);
+            map.Bind(run.Floor, view.roomName.font, run.IsSecondFloor || run.IsThirdFloor ? run.FloorTitle : null);
 
             seedLabel = new GameObject("Run seed", typeof(RectTransform), typeof(LayoutElement)).AddComponent<Text>();
             seedLabel.transform.SetParent(view.overlayCard.transform, false);

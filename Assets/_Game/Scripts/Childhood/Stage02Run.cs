@@ -106,15 +106,15 @@ namespace FamilyPortrait.Childhood
             combat.SetDifficultyRules(DifficultyRules);
             historyCombat = new RunCombatTelemetry(combat);
             bool generated = floor != null && floor.Begin(this, rooms[0], motor, projectiles, microphone, extension,
-                floorHandoff, secondConfiguration);
-            if (!generated && secondConfiguration != null)
+                floorHandoff, campaignConfiguration, campaignFloor);
+            if (!generated && campaignFloor != 0)
             {
-                // Never start an unrelated new run in place of a failed transition or II save.
+                // Never start an unrelated new run in place of a failed transition or later-floor save.
                 checkpointDisabled = true;
                 combat.SetControlEnabled(false);
                 transition?.Load(Menu);
                 leaving = true;
-                Debug.LogWarning("CHILDHOOD II: failed to load; the previous checkpoint was preserved.", this);
+                Debug.LogWarning("Campaign floor failed to load; the previous checkpoint was preserved.", this);
                 return;
             }
             if (generated)
@@ -132,6 +132,7 @@ namespace FamilyPortrait.Childhood
             if (stageAudio != null)
             {
                 stageAudio.gameObject.SetActive(true);
+                stageAudio.SetSchoolFirstFloor(IsThirdFloor);
                 stageAudio.SetChildhoodSecondFloor(IsSecondFloor);
                 stageAudio.Begin(musicDelay);
             }
@@ -606,8 +607,17 @@ namespace FamilyPortrait.Childhood
                 return false;
             if (AdvancesToSecondFloor)
                 return TryAdvanceCampaign();
-            if (IsSecondFloor && !IsDemoCampaign && TryPresentStory(StoryEpilogueId, () => { FinishCurrentFloor(); }))
+            if (IsSecondFloor && !IsDemoCampaign &&
+                TryPresentStory(StoryEpilogueId, () =>
+                {
+                    if (AdvancesToThirdFloor)
+                        TryAdvanceCampaign();
+                    else
+                        FinishCurrentFloor();
+                }))
                 return true;
+            if (AdvancesToThirdFloor)
+                return TryAdvanceCampaign();
             return FinishCurrentFloor();
         }
 
@@ -634,8 +644,13 @@ namespace FamilyPortrait.Childhood
                 return false;
 
             Completed = true;
-            if (IsSecondFloor && history != null)
-                history.completedFloorIds = new[] { ChildhoodCampaign.FirstFloorId, ChildhoodCampaign.SecondFloorId };
+            if (history != null)
+            {
+                if (IsThirdFloor)
+                    history.completedFloorIds = new[] { ChildhoodCampaign.FirstFloorId, ChildhoodCampaign.SecondFloorId, ChildhoodCampaign.ThirdFloorId };
+                else if (IsSecondFloor)
+                    history.completedFloorIds = new[] { ChildhoodCampaign.FirstFloorId, ChildhoodCampaign.SecondFloorId };
+            }
             CloseRunJournal(RunOutcome.Victory);
             GameControls.StopRumble();
             completedAt = Time.unscaledTime;
@@ -645,17 +660,19 @@ namespace FamilyPortrait.Childhood
                 : $"{seconds / 60:00}:{seconds % 60:00}";
             string boss = current.Boss.EncounterName;
             string condition = tookDamage ? string.Empty : "\nБез полученного урона";
-            completionSummary = $"{boss} · {time}\nЗачищено комнат: {Floor.CountRegularClears()} · Сид: {Floor.Layout.Seed}{condition}";
+            completionSummary = $"{boss} · {time}\nЗачищено комнат: {WholeRunCombatClears} · Сид: {CampaignSeed}{condition}";
             if (Challenge != null)
                 RecordChallengeVictory();
             else
             {
                 ProfileProgress.CompletedRun(checkpointSeconds);
-                if (IsSecondFloor)
+                if (IsThirdFloor)
+                    ProfileProgress.CompletedSchoolFirstFloor();
+                else if (IsSecondFloor)
                     ProfileProgress.CompletedChildhoodSecondFloor();
                 else
                     ProfileProgress.FloorCompleted(!tookDamage);
-                if (RecordsDifficulty && !IsSecondFloor)
+                if (RecordsDifficulty && !IsSecondFloor && !IsThirdFloor)
                 {
                     bool alreadyAwarded = ProfileProgress.HardRewardsUnlocked;
                     ProfileProgress.DifficultyFloorCompleted(Difficulty, !tookDamage, health.Current <= 1f);

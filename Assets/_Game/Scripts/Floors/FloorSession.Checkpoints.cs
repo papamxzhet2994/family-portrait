@@ -14,7 +14,8 @@ namespace FamilyPortrait.Floors
 {
     public sealed partial class FloorSession
     {
-        private string CheckpointFloorId => IsSecondFloor ? ChildhoodCampaign.SecondFloorId : ChildhoodCampaign.FirstFloorId;
+        private string CheckpointFloorId => IsThirdFloor ? ChildhoodCampaign.ThirdFloorId :
+            IsSecondFloor ? ChildhoodCampaign.SecondFloorId : ChildhoodCampaign.FirstFloorId;
         private const string RewardPrimary = "primary", RewardBonus = "bonus", RewardBoss = "boss";
         private const string MirrorAction = "mirror", QuietAction = "quiet-prop", TelevisionActionPrefix = "tv.";
         private const string TelephoneAction = "telephone", WardrobeAction = "wardrobe-stash";
@@ -49,9 +50,8 @@ namespace FamilyPortrait.Floors
                 }
             }
 
-            bool Eligible(RoomTemplate template) => IsSecondFloor
-                ? ChildhoodCampaign.AllowsSecondBoss(template, previousBossTemplate)
-                : AvailableBoss(template);
+            bool Eligible(RoomTemplate template) => IsThirdFloor ? ChildhoodCampaign.AllowsThirdBoss(template) :
+                IsSecondFloor ? ChildhoodCampaign.AllowsSecondBoss(template, previousBossTemplate) : AvailableBoss(template);
 
             // Remember the available pool, not just the selected boss. Its full set can affect room
             // selection before the boss template is drawn, and profile unlocks may change since.
@@ -79,7 +79,7 @@ namespace FamilyPortrait.Floors
             {
                 floorId = CheckpointFloorId,
                 seed = Layout.Seed,
-                campaignSeed = IsSecondFloor ? OriginalSeed : 0,
+                campaignSeed = IsSecondFloor || IsThirdFloor ? OriginalSeed : 0,
                 roomFormatVersion = roomFormatVersion,
                 hazardVersion = hazardVersion,
                 routeVersion = routeVersion,
@@ -159,7 +159,8 @@ namespace FamilyPortrait.Floors
         {
             resumedRoom = null;
             pendingCheckpoint = null;
-            if (saved == null || Layout == null || saved.floorId != CheckpointFloorId || saved.seed != Layout.Seed ||
+            if (saved == null || saved.HasFloorHandoff || Layout == null || saved.floorId != CheckpointFloorId ||
+                saved.seed != Layout.Seed || saved.RootSeed != OriginalSeed ||
                 saved.roomFormatVersion != roomFormatVersion || saved.hazardVersion != hazardVersion ||
                 saved.routeVersion != routeVersion || saved.specialRoomVersion != specialRoomVersion || !MatchesModifierCheckpoint(saved) ||
                 saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))

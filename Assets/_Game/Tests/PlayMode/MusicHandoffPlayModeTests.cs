@@ -145,6 +145,39 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator SchoolDoesNotBorrowChildhoodMusicAndKeepsAmbienceReady()
+        {
+            calm = TestClip("Inherited childhood calm");
+            combat = TestClip("Inherited childhood pressure");
+            bossTheme = TestClip("Inherited childhood boss");
+            alternative = TestClip("Test ambience");
+
+            emitter = new GameObject("School score rig");
+            emitter.SetActive(false);
+            Component audio = emitter.AddComponent(Type.GetType("FamilyPortrait.Audio.Stage02Audio, Assembly-CSharp", true));
+            Set(audio, "beginOnEnable", false);
+            Set(audio, "safeMusic", calm);
+            Set(audio, "combatStrings", combat);
+            Set(audio, "bossMusic", bossTheme);
+            Set(audio, "bedroomAir", alternative);
+            Call(audio, "SetSchoolFirstFloor", true);
+            emitter.SetActive(true);
+            Call(audio, "Begin", 0f);
+
+            var air = Field<AudioSource>(audio, "air");
+            var boss = Field<AudioSource>(audio, "boss");
+            yield return WaitFor(() => air.volume > .04f && air.isPlaying);
+            Call(audio, "SetCombat", true);
+            Call(audio, "SetBossEncounterMix", 1, false, false, false, bossTheme);
+            yield return null;
+            Assert.That(Field<AudioSource>(audio, "bed").clip, Is.Null);
+            Assert.That(Field<AudioSource>(audio, "strings").clip, Is.Null);
+            Assert.That(Field<AudioSource>(audio, "machinery").clip, Is.Null);
+            Assert.That(boss.clip, Is.Null);
+            Assert.That(air.clip, Is.SameAs(alternative));
+        }
+
+        [UnityTest]
         public IEnumerator LeavingPausedRunReleasesTheListenerAndFadesTheScore()
         {
             yield return SceneManager.LoadSceneAsync("Childhood");

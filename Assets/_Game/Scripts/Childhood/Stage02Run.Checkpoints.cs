@@ -92,7 +92,12 @@ namespace FamilyPortrait.Childhood
                 tookDamage = requested.tookDamage;
                 lastStableCheckpoint = requested;
                 RestoreRunJournal(requested.history);
-                if (requested.IsSecondFloor)
+                if (requested.IsThirdFloor)
+                {
+                    ProfileProgress.CompletedChildhoodSecondFloor();
+                    ProfileProgress.ReachedSchoolFirstFloor();
+                }
+                else if (requested.IsSecondFloor)
                     ProfileProgress.ReachedChildhoodSecondFloor();
                 if (Challenge != null)
                 {
@@ -105,7 +110,7 @@ namespace FamilyPortrait.Childhood
             checkpointDisabled = true;
             hud.Announce("ЗАБЕГ НЕ ВОССТАНОВЛЕН",
                 "Сохранение не подходит этой сборке. Открыта спальня; старый файл не изменён.", 5f);
-            if (requested.IsSecondFloor)
+            if (requested.FloorIndex > 0)
                 return null;
             return Floor?.CurrentRoomComponent ?? rooms[0];
         }

@@ -29,20 +29,21 @@ namespace FamilyPortrait.Tests
                 "Normal builds must not inherit the demo define.");
         }
 
-        [Test]
-        public void SecondFloorResourcesAreOmittedAndRestoredWithTheirOriginalGuids()
+        [TestCase(SecondFloor)]
+        [TestCase("Assets/_Game/Floors/SchoolI/")]
+        public void LaterFloorResourcesAreOmittedAndRestoredWithTheirOriginalGuids(string floorFolder)
         {
-            var roots = AssetDatabase.GetAllAssetPaths().Where(path => path.StartsWith(SecondFloor, StringComparison.Ordinal) &&
+            var roots = AssetDatabase.GetAllAssetPaths().Where(path => path.StartsWith(floorFolder, StringComparison.Ordinal) &&
                 path.EndsWith("/Resources", StringComparison.Ordinal) && AssetDatabase.IsValidFolder(path))
                 .ToDictionary(path => path, AssetDatabase.AssetPathToGUID);
-            Assert.That(roots, Is.Not.Empty, "Childhood II should have its own Resources roots.");
+            Assert.That(roots, Is.Not.Empty, "Each later floor should have its own Resources roots.");
             Assert.That(roots.Values.All(guid => !string.IsNullOrEmpty(guid)), Is.True);
             string[] resourceFiles = AssetDatabase.GetAllAssetPaths().Where(path =>
                 roots.Keys.Any(root => path.StartsWith(root + "/", StringComparison.Ordinal)) &&
                 !AssetDatabase.IsValidFolder(path)).ToArray();
             Assert.That(resourceFiles, Is.Not.Empty);
             var assets = resourceFiles.ToDictionary(path => path, AssetDatabase.AssetPathToGUID);
-            using ((IDisposable)InvokeBuilder("ExcludeSecondFloorResources"))
+            using ((IDisposable)InvokeBuilder("ExcludeLaterFloorResources"))
             {
                 Assert.That(roots.Keys.All(path => !AssetDatabase.IsValidFolder(path)), Is.True);
                 foreach (string guid in assets.Values)
