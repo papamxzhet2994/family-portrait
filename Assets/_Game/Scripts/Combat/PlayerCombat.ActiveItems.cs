@@ -248,8 +248,7 @@ namespace FamilyPortrait.Combat
 
         private void PanicDamage(Stage02Room room, Vector3 position, float radius, float damage)
         {
-            int found = Physics.OverlapSphereNonAlloc(position + Vector3.up * .55f, radius, activeItemTargets,
-                ~0, QueryTriggerInteraction.Ignore);
+            int found = ItemHostileOverlap(position + Vector3.up * .55f, radius);
             int handled = 0;
             for (int i = 0; i < found && handled < activeItemDamaged.Length; ++i)
             {
@@ -303,8 +302,7 @@ namespace FamilyPortrait.Combat
             Vector3 at = speakerActor.transform.position;
             Health target = null;
             float closest = speakerRadius * speakerRadius;
-            int count = Physics.OverlapSphereNonAlloc(at + Vector3.up * .58f, speakerRadius, activeItemTargets,
-                ~0, QueryTriggerInteraction.Ignore);
+            int count = ItemHostileOverlap(at + Vector3.up * .58f, speakerRadius);
             for (int i = 0; i < count; ++i)
             {
                 Health candidate = TargetHealth(activeItemTargets[i]);
@@ -329,6 +327,11 @@ namespace FamilyPortrait.Combat
                 values, false, blockingMask, subPulse: true);
             Pulse(ActiveItemKind.FaultySpeaker, at, .65f, false);
         }
+
+        // The second-floor bosses use nonblocking trigger hurtboxes. TargetHealth still
+        // rejects scenery, interactables, and Adam; walls are checked separately.
+        private int ItemHostileOverlap(Vector3 position, float radius) =>
+            Physics.OverlapSphereNonAlloc(position, radius, activeItemTargets, ~0, QueryTriggerInteraction.Collide);
 
         private static Health TargetHealth(Collider collider)
         {

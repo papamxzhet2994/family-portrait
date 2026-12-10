@@ -14,7 +14,7 @@ namespace FamilyPortrait.Enemies
         [SerializeField] private GameObject model;
         [SerializeField] private NoSignalCue cue;
         [SerializeField] private AudioClip tuning, staticCharge, broadcast, cable, powerOff, rasterScan;
-        [SerializeField, Min(80f)] private float hitPoints = 208f;
+        [SerializeField, Min(80f)] private float hitPoints = 106f;
         [SerializeField, Range(.55f, .9f)] private float dimmedPracticalLight = .73f;
         [SerializeField, Min(.4f)] private float cableWidth = .58f;
 

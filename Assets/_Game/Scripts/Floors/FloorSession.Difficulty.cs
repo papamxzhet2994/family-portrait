@@ -16,7 +16,10 @@ namespace FamilyPortrait.Floors
             int chance = difficulty.DemandingRewardChance + (run.HardRewardsEnabled ? 12 : 0);
             if (!environmentElite && RouteRoll(room, 0x7763CBBB) % 100u >= chance)
                 return;
-            var reward = catalog.PickRareBonus(unchecked((int)RouteRoll(room, 0x75F3C821)), false);
+            var owner = UseCampaignRewardPolicy ? run.Player : null;
+            var reward = catalog.PickRareBonus(unchecked((int)RouteRoll(room, 0x75F3C821)), false, owner);
+            if (reward == null && owner != null)
+                reward = PickChildhoodIISpecialPrize(room, 0xCC0F68BEu, true);
             if (reward == null)
                 return;
             entry.Bonus = Instantiate(reward, entry.Root.transform);

@@ -32,6 +32,36 @@ namespace FamilyPortrait.Environment
         private Phase phase;
         private float timeLeft, phaseLength, reach, travel, moveFrom, moveTo;
         private int solidMask;
+        private Func<float> adamSpeed;
+        private float acceleration, reaction, entranceGrace;
+        private const float EscapePadding = .16f;
+
+        internal void ConfigurePacing(Func<float> movementSpeed, float heroAcceleration,
+            float reactionTime, float initialGrace)
+        {
+            adamSpeed = movementSpeed;
+            acceleration = heroAcceleration;
+            reaction = reactionTime;
+            entranceGrace = Mathf.Max(0f, initialGrace);
+        }
+
+        // Worst radial start is at the center. Include acceleration from rest, not
+        // just radius / top speed. Keep existing directional tells and impact timing.
+        internal static float EscapeWarningSeconds(ChildhoodIIHazardKind kind, float baseline,
+            float speed, float acceleration, float reaction)
+        {
+            if (kind is not (ChildhoodIIHazardKind.Wire or ChildhoodIIHazardKind.Floor or
+                ChildhoodIIHazardKind.Toy or ChildhoodIIHazardKind.Mirror or ChildhoodIIHazardKind.Explosive) ||
+                speed <= 0f || acceleration <= 0f || float.IsNaN(speed) || float.IsNaN(acceleration))
+                return baseline;
+
+            float target = RadiusFor(kind) + EscapePadding;
+            float timeToSpeed = speed / acceleration;
+            float acceleratedDistance = speed * timeToSpeed * .5f;
+            float travelTime = target <= acceleratedDistance ? Mathf.Sqrt(2f * target / acceleration)
+                : timeToSpeed + (target - acceleratedDistance) / speed;
+            return Mathf.Max(baseline, Mathf.Min(1.65f, travelTime + Mathf.Max(0f, reaction)));
+        }
 
         internal ChildhoodIIHazardKind Kind { get; private set; }
         internal bool Spent => spent;
@@ -161,7 +191,10 @@ namespace FamilyPortrait.Environment
                 return;
             // Deliberately offset the cycles of neighbouring mechanisms. Never damage on entrance.
             float stagger = Mathf.Repeat(Mathf.Abs(transform.localPosition.x * .67f + transform.localPosition.z * .37f), .85f);
-            SetPhase(Phase.Rest, 1.55f + stagger + (Kind == ChildhoodIIHazardKind.MovingObstacle ? .48f : 0f));
+            bool automatic = Kind is ChildhoodIIHazardKind.Wire or ChildhoodIIHazardKind.Television or
+                ChildhoodIIHazardKind.Floor or ChildhoodIIHazardKind.MovingObstacle;
+            SetPhase(Phase.Rest, 1.55f + stagger + (Kind == ChildhoodIIHazardKind.MovingObstacle ? .48f : 0f) +
+                (automatic ? entranceGrace : 0f));
         }
 
         internal bool CanInteract(Vector3 at) => combat && !spent && phase == Phase.Rest &&
@@ -294,7 +327,7 @@ namespace FamilyPortrait.Environment
             }
             else if (Kind == ChildhoodIIHazardKind.Television)
                 reach = Mathf.Min(reach, VisibleDistance(origin, heading, reach));
-            SetPhase(Phase.Warning, Kind switch
+            float authoredWarning = Kind switch
             {
                 ChildhoodIIHazardKind.Television => .81f,
                 ChildhoodIIHazardKind.Furniture => .92f,
@@ -303,7 +336,9 @@ namespace FamilyPortrait.Environment
                 ChildhoodIIHazardKind.MovingObstacle => .69f,
                 ChildhoodIIHazardKind.Explosive => .91f,
                 _ => .78f
-            });
+            };
+            SetPhase(Phase.Warning, adamSpeed == null ? authoredWarning :
+                EscapeWarningSeconds(Kind, authoredWarning, adamSpeed(), acceleration, reaction));
             view?.Cue(false, origin);
             Draw(false, 0f);
         }

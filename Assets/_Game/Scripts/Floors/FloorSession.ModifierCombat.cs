@@ -13,10 +13,14 @@ namespace FamilyPortrait.Floors
         private EnemyEncounter.Plan[] MakeEncounterPlans(FloorModifier modifiers,int pressure)
         {
             var size=roomFormatVersion==0 ? null : (System.Func<FloorRoom, Vector2>)RoomDimensions;
-            return IsSecondFloor
-                ? EnemyEncounter.PlanSecondFloorWithEnvironment(Layout, configuration.Encounters, modifiers,
-                    pressure, size, difficulty, hazardVersion != 0)
-                : EnemyEncounter.PlanFloorForGeometry(Layout,enemyPrefabs,configuration.Encounters,modifiers,pressure,size,difficulty);
+            if (!IsSecondFloor)
+                return EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs, configuration.Encounters,
+                    modifiers, pressure, size, difficulty);
+            if (challenge != null || replayRecipe != null)
+                return EnemyEncounter.PlanSecondFloorLegacyLayout(Layout, configuration.Encounters, modifiers,
+                    pressure, size, difficulty, hazardVersion != 0);
+            return EnemyEncounter.PlanSecondFloorWithEnvironment(Layout, configuration.Encounters, modifiers,
+                pressure, size, difficulty, hazardVersion != 0);
         }
 
         // Only new encounters use new rules. Cleared rooms, recalled checkpoints and staged waves

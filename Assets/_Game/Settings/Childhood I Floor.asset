@@ -24,6 +24,7 @@ MonoBehaviour:
   choiceChance: 42
   sonyaChance: 32
   abandonedChance: 42
+  campaignRareRewardChance: 14
   encounters:
     earlyBudget: 2
     lateBudget: 6

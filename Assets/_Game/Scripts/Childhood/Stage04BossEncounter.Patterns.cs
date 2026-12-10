@@ -19,7 +19,8 @@ namespace FamilyPortrait.Childhood
         private Lane threadLane;
         private float threadAt, threadProgress;
         private bool threadLive;
-        internal const float FollowWindup = .54f;
+        internal const float FollowWindup = .62f;
+        internal const float PrimaryImpactProgress = .65f;
         private const float FollowRecovery = .16f;
         private static readonly float[] RingOffsets = { -148f, -106f, -67f, -31f, 0f, 112f, 151f };
         private struct Lane
@@ -123,7 +124,7 @@ namespace FamilyPortrait.Childhood
             if (attack >= 0)
             {
                 float progress = ActionProgress;
-                if (!impact && progress >= .65f)
+                if (!impact && progress >= PrimaryImpactProgress)
                 {
                     impact = true;
                     ReleaseAttack();
@@ -153,7 +154,7 @@ namespace FamilyPortrait.Childhood
                 if (progress >= 1f && !rushing && !threadLive)
                 {
                     attack = -1;
-                    nextAttack = clock + Mathf.Max(.48f, (variant == 2 ? .89f : .76f) - .07f * phase - (HardPatterns ? .09f : 0f));
+                    nextAttack = clock + RecoveryWindow(variant, phase, HardPatterns);
                 }
             }
             else
@@ -210,6 +211,16 @@ namespace FamilyPortrait.Childhood
             }
         }
 
+        internal static float PrimaryDuration(int boss, int move, int phase, bool hard)
+        {
+            float duration = (boss == 2 ? 1.16f : 1.04f) + (move == 2 || move == 3 ? .19f : 0f);
+            return Mathf.Max(1.02f, duration - .044f * phase - (hard ? .052f : 0f));
+        }
+
+        // Hard keeps its quicker cadence, but never eliminates the window to move or counterattack.
+        internal static float RecoveryWindow(int boss, int phase, bool hard) =>
+            Mathf.Max(hard ? .70f : .78f, (boss == 2 ? 1.02f : .91f) - .06f * phase - (hard ? .08f : 0f));
+
         private void PlanAttack()
         {
             if (offset < 0)
@@ -223,9 +234,7 @@ namespace FamilyPortrait.Childhood
             attackPoint = body.position;
             facing = Direction(attackPoint, actor.position);
             body.rotation = Quaternion.LookRotation(facing);
-            attackDuration = (variant == 2 ? 1.16f : 1.04f) + (attack == 2 || attack == 3 ? .19f : 0f);
-            // Even the last Hard attack leaves >= .60 s to act from the first visual cue.
-            attackDuration = Mathf.Max(.94f, attackDuration - .044f * phase - (HardPatterns ? .052f : 0f));
+            attackDuration = PrimaryDuration(variant, attack, phase, HardPatterns);
             impact = false;
             rushing = false;
             hasFollow = followReleased = followAnnounced = false;
@@ -602,7 +611,7 @@ namespace FamilyPortrait.Childhood
             mesh.Begin();
             Color ink = CombatVisuals.Hazard(Ink[variant]);
             float t = secondBeat ? 1f - Mathf.Clamp01((followAt - clock) / FollowWindup) :
-                Mathf.Clamp01(ActionProgress / .65f);
+                Mathf.Clamp01(ActionProgress / PrimaryImpactProgress);
             if (tell)
                 for (int i = 0; i < laneCount; i++)
                 {

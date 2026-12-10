@@ -23,6 +23,8 @@ namespace FamilyPortrait.Difficulty
         [SerializeField, Range(0, 2)] private int shopSurcharge;
         [SerializeField, Range(0, 100)] private int demandingRewardChance;
         [SerializeField, Range(-1, 100)] private int chestTrapChance = -1;
+        [SerializeField, Range(0f, 1.5f)] private float earlyHazardGrace = .65f;
+        [SerializeField, Range(.22f, .5f)] private float hazardReactionSeconds = .34f;
 
         public RunDifficulty Mode => mode;
         public int Revision => revision;
@@ -40,6 +42,8 @@ namespace FamilyPortrait.Difficulty
         public int ShopSurcharge => Mathf.Clamp(shopSurcharge, 0, 2);
         public int DemandingRewardChance => Mathf.Clamp(demandingRewardChance, 0, 100);
         public int ChestTrapChance => Mathf.Clamp(chestTrapChance, -1, 100);
+        public float EarlyHazardGrace => Mathf.Clamp(earlyHazardGrace, 0f, 1.5f);
+        public float HazardReactionSeconds => Mathf.Clamp(hazardReactionSeconds, .22f, .5f);
 
         private static DifficultyDefinition normal, hard;
 
@@ -76,6 +80,8 @@ namespace FamilyPortrait.Difficulty
                 fallback.shopSurcharge = 1;
                 fallback.demandingRewardChance = 44;
                 fallback.chestTrapChance = 54;
+                fallback.earlyHazardGrace = .37f;
+                fallback.hazardReactionSeconds = .30f;
             }
             return fallback;
         }

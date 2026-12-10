@@ -28,6 +28,17 @@ namespace FamilyPortrait.Floors
         internal static Plan[] PlanSecondFloorWithEnvironment(FloorLayout floor, EncounterTuning tuning,
             FloorModifier modifiers, int pressure, Func<FloorRoom, Vector2> effectiveSize,
             DifficultyDefinition difficulty, bool environmentEncounters)
+            => PlanSecondFloorCore(floor, tuning, modifiers, pressure, effectiveSize, difficulty, environmentEncounters, false);
+
+        // Room hazard identities are recorded in checkpoints and must use the original encounter shapes.
+        internal static Plan[] PlanSecondFloorLegacyLayout(FloorLayout floor, EncounterTuning tuning,
+            FloorModifier modifiers, int pressure, Func<FloorRoom, Vector2> effectiveSize,
+            DifficultyDefinition difficulty, bool environmentEncounters)
+            => PlanSecondFloorCore(floor, tuning, modifiers, pressure, effectiveSize, difficulty, environmentEncounters, true);
+
+        private static Plan[] PlanSecondFloorCore(FloorLayout floor, EncounterTuning tuning,
+            FloorModifier modifiers, int pressure, Func<FloorRoom, Vector2> effectiveSize,
+            DifficultyDefinition difficulty, bool environmentEncounters, bool legacyLayout)
         {
             var result = new Plan[floor.Rooms.Count];
             int bossDepth = 5, eliteRooms = 0, specialRooms = 0;
@@ -57,15 +68,27 @@ namespace FamilyPortrait.Floors
                 bool early=room.Depth<=1;
                 uint seed=Mix(unchecked((uint)floor.Seed) ^ unchecked((uint)room.ContentSeed) ^ 0xA29EDB06u);
                 float progression=Mathf.InverseLerp(2f,Mathf.Max(4f,bossDepth),room.Depth);
+                // Hard may field two different roles earlier, but never in the entry fight or a tight corridor.
+                bool earlyMixed = difficulty?.EarlierMixedGroups == true;
+                bool earlyBudgetRoll = room.Depth is 2 or 3 && earlyMixed &&
+                    Mix(seed ^ 0x7d119a5du) % 100u < 60u;
+                bool bonusBudgetAllowed = legacyLayout ? room.Depth >= 4 :
+                    !confined && (room.Depth >= 4 || earlyBudgetRoll);
+                int difficultyBudget = bonusBudgetAllowed ? difficulty?.EncounterBudgetBonus ?? 0 : 0;
+                int specialChance = legacyLayout ? tuning.SpecialChance : tuning.SpecialChance * 4 / 5;
+                int specialBonus = difficulty?.SpecialChanceBonus ?? 0;
+                if (!legacyLayout)
+                    specialBonus = specialBonus * 2 / 3;
+                int eliteBaseChance = legacyLayout ? tuning.EliteChance : tuning.EliteChance * 4 / 5;
                 int budget=early ? 3 : Mathf.Clamp(
                     Mathf.RoundToInt(Mathf.Lerp(tuning.EarlyBudget,tuning.LateBudget,progression))+
-                    (danger ? 1:0)+(room.Depth>=4 ? Mathf.Clamp(pressure,0,2)+(difficulty?.EncounterBudgetBonus ?? 0):0),
+                    (danger ? 1:0)+(room.Depth>=4 ? Mathf.Clamp(pressure,0,2):0) + difficultyBudget,
                     3,confined?Mathf.Max(3,tuning.CrampedBudget):8);
                 var fav=Featured(room.Template.Identifier);
                 var single=ChooseSecondSingle(seed,fav,budget,confined,seen);
                 Kind[] actors={single};
                 EncounterStyle style=EncounterStyle.Group;
-                bool canGroup=!early && !quiet && room.Depth>= (difficulty?.EarlierMixedGroups==true?2:3) &&
+                bool canGroup=!early && !quiet && room.Depth>= (earlyMixed?2:3) &&
                     room.Template.EnemySpawns.Length>=2;
                 if(canGroup)
                 {
@@ -87,7 +110,7 @@ namespace FamilyPortrait.Floors
                     bool eliteEligible = !danger && actors[0] != Kind.Twins && room.Depth >= 4 &&
                         eliteRooms < (difficulty?.EliteRoomLimit ?? 1) && budget >= SecondCost(single) + 2;
                     uint eliteRoll = Mix(seed ^ 0xfa31u) % 100u;
-                    int eliteChance = Mathf.Min(58, tuning.EliteChance / 2 +
+                    int eliteChance = Mathf.Min(58, eliteBaseChance / 2 +
                         (difficulty?.EliteChanceBonus ?? 0) + (strange ? 14 : 0));
                     if (eliteEligible && eliteRoll < eliteChance)
                     {
@@ -98,9 +121,9 @@ namespace FamilyPortrait.Floors
                     else if (pair)
                     {
                         uint scenarioRoll = Mix(seed ^ 0xc13au) % 100u;
-                        int waveThreshold = Mathf.Clamp(tuning.SpecialChance / 2 +
-                            (difficulty?.SpecialChanceBonus ?? 0), 0, 68);
-                        int ambushThreshold = Mathf.Min(93, waveThreshold + tuning.SpecialChance / 3);
+                        int waveThreshold = Mathf.Clamp(specialChance / 2 +
+                            specialBonus, 0, 68);
+                        int ambushThreshold = Mathf.Min(93, waveThreshold + specialChance / 3);
                         if (danger || scenarioRoll < waveThreshold)
                         {
                             style = EncounterStyle.Waves;
@@ -116,14 +139,14 @@ namespace FamilyPortrait.Floors
                 }
                 else if(special && actors.Length==1 && eliteRooms<(difficulty?.EliteRoomLimit ?? 1) &&
                     budget>=SecondCost(actors[0])+2 && room.Depth>=4 &&
-                    Mix(seed ^ 0xfa31u)%100u<Mathf.Min(72,tuning.EliteChance+(difficulty?.EliteChanceBonus ?? 0)+(strange?18:0)))
+                    Mix(seed ^ 0xfa31u)%100u<Mathf.Min(72,eliteBaseChance+(difficulty?.EliteChanceBonus ?? 0)+(strange?18:0)))
                 {
                     style=EncounterStyle.Elite;
                     eliteRooms++;
                 }
                 else if(special && actors.Length>=2 && actors[0]!=Kind.Twins)
                 {
-                    if(danger || Mix(seed ^ 0xc13au)%100u<Mathf.Min(65,tuning.SpecialChance/2+(difficulty?.SpecialChanceBonus ?? 0)))
+                    if(danger || Mix(seed ^ 0xc13au)%100u<Mathf.Min(65,specialChance/2+specialBonus))
                         style=EncounterStyle.Waves;
                     else if(Mix(seed ^ 0xcc37u)%100u<18u)style=EncounterStyle.Ambush;
                 }

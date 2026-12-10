@@ -33,7 +33,8 @@ namespace FamilyPortrait.Combat
         private PlayerStatValues echoValues;
         private int echoBounces;
         private uint echoFuzzSeed;
-        private const float ChargeSeconds = 1.15f, SilenceSeconds = 1.8f;
+        private const float ChargeSeconds = 1.15f;
+        private const float SilenceSeconds = 1.10f;
         private float chargeTime, silenceTime;
         private bool echoOverloaded, echoRearVoice, echoDistorted, echoWavering;
         private Vector3 aim, stickAim;

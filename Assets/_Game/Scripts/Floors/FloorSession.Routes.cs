@@ -239,11 +239,14 @@ namespace FamilyPortrait.Floors
             int rareChance = (danger ? 62 + Mathf.Min(18, difficulty.DemandingRewardChance / 3) : 34) + (HasModifier(FloorModifier.LuckyChildhood) ? 20 : 0) +
                 (HasModifier(FloorModifier.EmptyPockets) ? 12 : 0) + (HasModifier(FloorModifier.FamilyPressure) && danger ? 8 : 0);
             int seed = unchecked((int)RouteRoll(room, 0xA1343BC4u));
+            var owner = UseCampaignRewardPolicy ? run.Player : null;
             CatalogPickup prize = null;
             if (RouteRoll(room, 0x387ECCB5u) % 100u < (uint)Mathf.Min(88, rareChance))
-                prize = catalog.PickRareBonus(seed, false);
+                prize = catalog.PickRareBonus(seed, false, owner);
             if (prize == null)
-                prize = catalog.PickChallenge(seed);
+                prize = catalog.PickChallenge(seed, owner);
+            if (prize == null && owner != null)
+                prize = catalog.PickAvailableCommon(seed, room.ContentSeed, false, owner);
             prize = ChallengePickup(room, prize, 0x9CC86211u);
             if (prize == null)
                 return;
@@ -295,7 +298,8 @@ namespace FamilyPortrait.Floors
                 (HasModifier(FloorModifier.EmptyPockets) ? 20 : 0);
             if (catalog?.Ready == true && entry.Reward == null &&
                 RouteRoll(Current, 0x7B9010A1u) % 100u < (uint)rareChance &&
-                ChallengePickup(Current, catalog.PickRareBonus(unchecked((int)RouteRoll(Current, 0xEA241853u)), true),
+                ChallengePickup(Current, catalog.PickRareBonus(unchecked((int)RouteRoll(Current, 0xEA241853u)), true,
+                    UseCampaignRewardPolicy ? run.Player : null),
                     0x63AA0573u) is CatalogPickup prize)
             {
                 entry.Reward = Instantiate(prize, entry.Root.transform);

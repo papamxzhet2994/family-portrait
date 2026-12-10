@@ -117,7 +117,7 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  maximumHealth: 238
+  maximumHealth: 108
   moveSpeed: 1.28
   biteTravel: 4.5
   slamWaves: 2

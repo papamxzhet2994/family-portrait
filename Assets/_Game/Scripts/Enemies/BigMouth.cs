@@ -27,7 +27,7 @@ namespace FamilyPortrait.Enemies
         [SerializeField] private Transform jaw;
         [SerializeField] private GameObject phaseWounds;
         [SerializeField] private LayerMask obstacleMask = ~0;
-        [SerializeField, Min(1f)] private float maximumHealth = 238f;
+        [SerializeField, Min(1f)] private float maximumHealth = 108f;
         [SerializeField, Min(.1f)] private float moveSpeed = 1.28f;
         [SerializeField, Min(.5f)] private float biteTravel = 4.5f;
         [SerializeField, Range(1, 3)] private int slamWaves = 2;
@@ -368,12 +368,15 @@ namespace FamilyPortrait.Enemies
             Sound(sound, .62f);
         }
 
+        internal static float ShoutTrackingWindow(float warning) =>
+            Mathf.Clamp(warning - .74f, 0f, .24f);
+
         private void TrackShout(float delta)
         {
             lockedAim = Vector3.RotateTowards(lockedAim, Aim(), delta * 2.8f, 0f);
             Face(lockedAim, 180f * delta);
             cue.SetAim(lockedAim);
-            aimTracking = time < limit * .32f;
+            aimTracking = time < ShoutTrackingWindow(limit);
             if (!aimTracking)
                 for (int i = 0; i <= BigMouthCue.ShoutSegments; i++)
                 {

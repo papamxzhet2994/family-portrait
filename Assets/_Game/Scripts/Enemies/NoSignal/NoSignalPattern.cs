@@ -62,7 +62,7 @@ namespace FamilyPortrait.Enemies
         }
 
         internal const int RasterPasses = 3, RasterLanes = 6;
-        internal const float RasterFirstTell = 1.64f, RasterNextTell = .88f, RasterTravel = 1.16f,
+        internal const float RasterFirstTell = 1.64f, RasterNextTell = 1.04f, RasterTravel = 1.16f,
             RasterHalfBand = .68f, RasterRest = 1.68f;
 
         internal static int RasterStart(Rect area, float playerX, bool alternate)

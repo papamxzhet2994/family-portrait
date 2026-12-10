@@ -33,7 +33,7 @@ namespace FamilyPortrait.Childhood
         private static readonly string[] Names = { "THE PUPPET MASTER", "THE OTHER ME", "THE UNINVITED" };
         private static readonly string[] Ids = { "puppet_master", "other_me", "uninvited" };
         private static readonly float[] IntroLengths = { 1.65f, 1.7f, 1.85f };
-        private static readonly float[] BaseHealth = { 54f, 50f, 60f };
+        private static readonly float[] BaseHealth = { 108f, 100f, 115f };
         internal static readonly string[][] RewardPreferences = {
             new[] { "aftershock", "broken_frequency", "delay", "chorus" },
             new[] { "screaming_mirror", "dead_channel", "second_voice", "feedback" },
@@ -120,7 +120,7 @@ namespace FamilyPortrait.Childhood
             running = true;
             health.DamageEnabled = true;
             hurtbox.enabled = true;
-            nextAttack = .82f;
+            nextAttack = 1.04f;
             return true;
         }
 

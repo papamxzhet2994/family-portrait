@@ -13,13 +13,20 @@ namespace FamilyPortrait.Floors
             challenge != null || replayRecipe != null || run.DailyRecipe != null || run.IsDemoCampaign ? 0 : IsSecondFloor ? 2 : 1;
 #endif
 
+        private bool UseCampaignRewardPolicy => ExpansionRewardTier > 0 &&
+            configuration.CampaignRareRewardChance > 0 && roomFormatVersion != 0;
+
         private CatalogPickup PickModifiedReward(FloorRoom room, bool treasure)
         {
-            // Existing builds without modifiers retain the old paired reward route.
-            int chance = configuration.RareRewardChance + (HasModifier(FloorModifier.EmptyPockets) ? 35 : 0) +
+            int modifierBonus = (HasModifier(FloorModifier.EmptyPockets) ? 35 : 0) +
                 (HasModifier(FloorModifier.LuckyChildhood) ? 40 : 0) +
                 (HasModifier(FloorModifier.FamilyPressure) && room.Depth >= 3 ? 15 : 0);
             int tier = ExpansionRewardTier;
+            if (UseCampaignRewardPolicy)
+                return PickCampaignReward(room, treasure, tier, modifierBonus);
+
+            // Demo, historical layout recipes and challenges keep the original roll.
+            int chance = configuration.RareRewardChance + modifierBonus;
             if (tier > 0)
             {
                 uint expansionRoll = ExpansionItemCatalog.Roll(Layout.Seed, room.ContentSeed,
@@ -51,13 +58,34 @@ namespace FamilyPortrait.Floors
             return catalog.Pick(Layout.Seed, treasure);
         }
 
+        private CatalogPickup PickCampaignReward(FloorRoom room, bool treasure, int tier, int modifierBonus)
+        {
+            int seed = Layout.Seed;
+            var pool = CampaignRewardPolicy.Select(seed, room.ContentSeed, treasure, tier,
+                configuration.CampaignRareRewardChance, modifierBonus);
+            CatalogPickup BaseRare() => catalog.PickRareBonus(seed, treasure, run.Player);
+            CatalogPickup Expansion(bool rare) => ExpansionItemCatalog.Pick(seed, room.ContentSeed, tier,
+                rare, treasure, run.Player);
+            CatalogPickup BaseCommon() => catalog.PickAvailableCommon(seed, room.ContentSeed, treasure, run.Player);
+
+            // Exhaust the intended rarity before rolling down. Only spill upwards if every
+            // common choice is already owned, so the slot doesn't become a dead reward.
+            return pool switch
+            {
+                CampaignRewardPolicy.Pool.ExpansionRare => Expansion(true) ?? BaseRare() ?? Expansion(false) ?? BaseCommon(),
+                CampaignRewardPolicy.Pool.BaseRare => BaseRare() ?? Expansion(true) ?? BaseCommon() ?? Expansion(false),
+                CampaignRewardPolicy.Pool.ExpansionCommon => Expansion(false) ?? BaseCommon() ?? BaseRare() ?? Expansion(true),
+                _ => BaseCommon() ?? Expansion(false) ?? BaseRare() ?? Expansion(true)
+            };
+        }
+
         private int ModifyOptionalCoins(int baseline)
         {
-            if (HasModifier(FloorModifier.EmptyPockets))
-                baseline = Mathf.Max(0, baseline - 1);
-            if (HasModifier(FloorModifier.QuietDay))
-                baseline = Mathf.Max(0, baseline - 1);
-            return Mathf.Max(0, baseline - (difficulty?.CoinDropReduction ?? 0));
+            bool empty = HasModifier(FloorModifier.EmptyPockets), quiet = HasModifier(FloorModifier.QuietDay);
+            int reduction = difficulty?.CoinDropReduction ?? 0;
+            return UseCampaignRewardPolicy
+                ? CampaignRewardPolicy.OptionalCoins(baseline, empty, quiet, reduction)
+                : Mathf.Max(0, baseline - (empty ? 1 : 0) - (quiet ? 1 : 0) - reduction);
         }
 
         // Must be called only after this room's first committed clear, before saving.

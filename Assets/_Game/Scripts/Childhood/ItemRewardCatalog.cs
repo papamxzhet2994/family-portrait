@@ -199,7 +199,7 @@ namespace FamilyPortrait.Childhood
 
         // Deterministic independent draw. Reserve one rare option for each slot even if
         // only one slot rolls rare or they are found in a different order.
-        internal CatalogPickup PickRareBonus(int seed, bool treasure)
+        internal CatalogPickup PickRareBonus(int seed, bool treasure, PlayerCombat hero = null)
         {
             var normalTreasure = Pick(seed, true);
             var normalCombat = Pick(seed, false);
@@ -211,7 +211,8 @@ namespace FamilyPortrait.Childhood
                 {
                     var item = BaseRareOffer(i);
                     if (item == null || item.ItemId == normalTreasure?.ItemId ||
-                        item.ItemId == normalCombat?.ItemId || item.ItemId == excluded?.ItemId)
+                        item.ItemId == normalCombat?.ItemId || item.ItemId == excluded?.ItemId ||
+                        hero?.OwnsItem(item.ItemId) == true)
                         continue;
                     uint rank = Hash(unchecked((uint)seed ^ salt ^ (uint)(i + 1) * 0x9E3779B9u));
                     if (best == null || rank > score)
@@ -224,6 +225,34 @@ namespace FamilyPortrait.Childhood
             }
             var treasureRare = RareFor(0x84A8E8A7u, null);
             return treasure ? treasureRare : RareFor(0x29BD579Fu, treasureRare);
+        }
+
+        internal CatalogPickup PickAvailableCommon(int seed, int contentSeed, bool treasure, PlayerCombat hero)
+        {
+            CatalogPickup planned = Pick(seed, treasure);
+            if (planned == null || hero == null ||
+                (!hero.OwnsItem(planned.ItemId) && !IsRarePassive(planned)))
+                return planned;
+
+            string reserved = Pick(seed, !treasure)?.ItemId;
+            CatalogPickup best = null;
+            uint score = 0;
+            foreach (CatalogPickup item in BaseEntries())
+            {
+                if (item == null || item.ItemId == reserved || IsRarePassive(item) || hero.OwnsItem(item.ItemId))
+                    continue;
+
+                uint salt = treasure ? 0x18CD434Du : 0x01E863ABu;
+                foreach (char character in item.ItemId)
+                    salt = unchecked((salt ^ character) * 16777619u);
+                uint rank = ExpansionItemCatalog.Roll(seed, contentSeed, salt);
+                if (best == null || rank > score)
+                {
+                    best = item;
+                    score = rank;
+                }
+            }
+            return best;
         }
 
         internal CatalogPickup PickChallenge(int seed, PlayerCombat hero = null)

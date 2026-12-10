@@ -30,6 +30,7 @@ namespace FamilyPortrait.Characters
         private PlayerCombat combat;
         private Vector3 knockback;
 
+        internal float CombatAcceleration => acceleration;
         public event Action Stepped;
         public void AddKnockback(Vector3 impulse) => knockback = Vector3.ProjectOnPlane(impulse, Vector3.up);
         private InputAction move;

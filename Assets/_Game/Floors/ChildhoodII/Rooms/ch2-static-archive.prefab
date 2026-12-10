@@ -7476,7 +7476,7 @@ MonoBehaviour:
   cable: {fileID: 8300000, guid: b3354709e35f440bb6f56cde41000523, type: 3}
   powerOff: {fileID: 8300000, guid: b3354709e35f440bb6f56cde41000524, type: 3}
   rasterScan: {fileID: 0}
-  hitPoints: 208
+  hitPoints: 112
   dimmedPracticalLight: 0.73
   cableWidth: 0.58
 --- !u!1 &8316026115699028721

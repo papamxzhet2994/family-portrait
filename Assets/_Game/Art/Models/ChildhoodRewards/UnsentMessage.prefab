@@ -141,7 +141,7 @@ MonoBehaviour:
   visual: {fileID: 7091623988724859010}
   itemId: unsent_message
   title: "Неотправленное сообщение"
-  description: "Отпусти атаку на 1,8 с: следующий крик на 55% сильнее"
+  description: "Отпусти атаку на 1,1 с: следующий крик на 55% сильнее"
   icon: {fileID: 21300000, guid: c9f5a4d044bd56148aa8f92081ccade6, type: 3}
 --- !u!1 &6070847142938896656
 GameObject:

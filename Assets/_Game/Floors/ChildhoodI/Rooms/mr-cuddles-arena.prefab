@@ -7335,7 +7335,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Enemies.MrCuddlesBoss
   model: {fileID: 919132149155446097, guid: b7114c39ae7f5e9992253091679c6636, type: 3}
   cue: {fileID: 8063210334567111755}
-  hitPoints: 192
+  hitPoints: 102
   visualYaw: 180
 --- !u!1 &8063210334567111753
 GameObject:

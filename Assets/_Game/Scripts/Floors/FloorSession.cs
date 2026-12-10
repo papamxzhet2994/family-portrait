@@ -420,6 +420,7 @@ namespace FamilyPortrait.Floors
             roomFormats = RoomFormatPlan.Select(Layout, roomFormatVersion);
             hazardVersion = IsSecondFloor ? pendingCheckpoint?.hazardVersion ?? CurrentHazardVersion : 0;
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
+            PrepareStableHazardLayout();
             OriginalSeed = handoff?.seed ?? (IsSecondFloor ? pendingCheckpoint?.campaignSeed ?? seed : seed);
             run.Player.SetRunSeed(OriginalSeed);
             motor = hero;

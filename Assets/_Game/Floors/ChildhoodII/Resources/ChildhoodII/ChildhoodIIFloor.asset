@@ -25,6 +25,7 @@ MonoBehaviour:
   sonyaChance: 22
   abandonedChance: 54
   rareRewardChance: 18
+  campaignRareRewardChance: 27
   encounters:
     earlyBudget: 3
     lateBudget: 7

@@ -13,6 +13,18 @@ namespace FamilyPortrait.Floors
     {
         private const int CurrentHazardVersion = 1;
         private int hazardVersion;
+        private EnemyEncounter.Plan[] hazardLayoutPlans;
+
+        private void PrepareStableHazardLayout()
+        {
+            if (hazardVersion == 0 || !IsSecondFloor)
+                return;
+            var size = roomFormatVersion == 0 ? null : (Func<FloorRoom, Vector2>)RoomDimensions;
+            // Keep the exact pre-balance layout stream. Changing which foes show up
+            // must not rename or remove hazards already serialized in Continue.
+            hazardLayoutPlans = EnemyEncounter.PlanSecondFloorLegacyLayout(Layout, configuration.Encounters,
+                FloorModifier.None, 0, size, difficulty, true);
+        }
 
         private void ConfigureRoomHazards(FloorRoom room, RoomInstance entry, Transform environment, int enemyCount)
         {
@@ -21,7 +33,7 @@ namespace FamilyPortrait.Floors
 
             // Placement is independent of entry, temporary modifiers and visit history.
             // Those may affect the live roster, but never change checkpoint object IDs.
-            EncounterStyle baseStyle = encounterPlans[room.Id]?.Style ?? EncounterStyle.Group;
+            EncounterStyle baseStyle = hazardLayoutPlans?[room.Id]?.Style ?? EncounterStyle.Group;
             uint layout = RouteRoll(room, 0xBF1703CFu);
             bool triggerSite = baseStyle == EncounterStyle.Ambush || room.Depth >= 2 && layout % 7u == 0u;
             bool shifting = !triggerSite && room.Depth >= 2 && (baseStyle == EncounterStyle.Waves || layout % 5u == 1u);
@@ -56,6 +68,9 @@ namespace FamilyPortrait.Floors
                     site.Kind is ChildhoodIIHazardKind.Toy or ChildhoodIIHazardKind.Explosive;
                 hazard.Initialize(site.Kind, art, prop.transform.forward,
                     ambushTrigger ? () => entry.Combat.NotifyEnvironmentInteraction() : null, run.MarkCheckpointDirty);
+                if (challenge == null && replayRecipe == null)
+                    hazard.ConfigurePacing(() => run.Player.Stats.MoveSpeed, motor.CombatAcceleration,
+                        difficulty.HazardReactionSeconds, room.Depth <= 2 ? difficulty.EarlyHazardGrace : 0f);
                 if (ambushTrigger)
                 {
                     entry.AmbushTrigger = hazard;

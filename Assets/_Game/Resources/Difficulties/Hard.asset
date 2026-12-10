@@ -28,3 +28,5 @@ MonoBehaviour:
   shopSurcharge: 1
   demandingRewardChance: 44
   chestTrapChance: 54
+  earlyHazardGrace: 0.37
+  hazardReactionSeconds: 0.30

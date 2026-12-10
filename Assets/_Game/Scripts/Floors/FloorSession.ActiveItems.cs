@@ -141,8 +141,11 @@ namespace FamilyPortrait.Floors
                 return;
             if (!rememberedActiveOffers.TryGetValue(room.Id, out var terms))
             {
-                terms = new ActiveOfferTerms(item, item.StartingCharges,
-                    room.Kind == RoomKind.Shop ? item.Price + difficulty.ShopSurcharge : 0);
+                int price = room.Kind != RoomKind.Shop ? 0 :
+                    UseCampaignRewardPolicy
+                        ? CampaignRewardPolicy.ActiveShopPrice(item.Price, difficulty.ShopSurcharge)
+                        : item.Price + difficulty.ShopSurcharge;
+                terms = new ActiveOfferTerms(item, item.StartingCharges, price);
                 rememberedActiveOffers.Add(room.Id, terms);
             }
             var node = new GameObject("Active item offer");

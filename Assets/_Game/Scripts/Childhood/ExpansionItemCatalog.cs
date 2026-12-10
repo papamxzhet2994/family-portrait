@@ -111,18 +111,8 @@ namespace FamilyPortrait.Childhood
 #endif
         }
 
-        internal static uint Roll(int seed, int contentSeed, uint salt)
-        {
-            unchecked
-            {
-                uint value = (uint)seed ^ ((uint)contentSeed * 0x9E3779B9u) ^ salt;
-                value ^= value >> 16;
-                value *= 0x7FEB352Du;
-                value ^= value >> 15;
-                value *= 0x846CA68Bu;
-                return value ^ (value >> 16);
-            }
-        }
+        internal static uint Roll(int seed, int contentSeed, uint salt) =>
+            Floors.CampaignRewardPolicy.Roll(seed, contentSeed, salt);
 
         internal static GameObject ActiveModel(string id)
         {

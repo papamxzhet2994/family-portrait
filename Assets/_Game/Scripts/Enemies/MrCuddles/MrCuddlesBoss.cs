@@ -12,7 +12,7 @@ namespace FamilyPortrait.Enemies
         private enum State { Idle, Intro, Ready, Warn, Attack, Rest, Transition, Dying, Off }
         [SerializeField] private GameObject model;
         [SerializeField] private MrCuddlesCue cue;
-        [SerializeField, Min(80f)] private float hitPoints = 192f;
+        [SerializeField, Min(80f)] private float hitPoints = 102f;
         [SerializeField] private float visualYaw = 180f;
 
         private Health health;

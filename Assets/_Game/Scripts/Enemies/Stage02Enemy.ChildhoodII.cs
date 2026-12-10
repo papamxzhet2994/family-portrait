@@ -84,12 +84,12 @@ namespace FamilyPortrait.Enemies
 
         private static Profile SecondFloorProfile(Archetype type) => type switch
         {
-            Archetype.Puppet => new(18f, 2.34f, 3.38f, 1.06f, 6.40f, .49f, .84f, 2.4f, .64f, 5f, 1.55f, .82f),
-            Archetype.Hollow => new(16f, 1.16f, 7.30f, 1.30f, 0f, .50f, 1.05f, 1.5f, .19f, 4.1f, 1.6f, .75f, 5.2f),
-            Archetype.Twins => new(11f, 1.62f, 5.20f, 1.24f, 5.30f, .51f, .88f, 1.8f, .55f, 4f, 1.45f, .86f, 4.85f),
-            Archetype.Grudge => new(30f, 1.13f, 3.75f, 1.25f, 5.10f, .62f, 1.22f, 3.3f, .72f, 7.2f, 2.3f, .90f),
-            Archetype.Reflection => new(19f, 1.72f, 7.45f, 1.25f, 0f, .64f, 1.02f, 1.5f, .16f, 4.7f, 1.55f, .99f, 5.15f),
-            Archetype.BrokenDoll => new(17f, 1.82f, 3.94f, 1.22f, 5.30f, .73f, .95f, 2.15f, .92f, 4.9f, 1.65f, .89f),
+            Archetype.Puppet => new(14f, 2.34f, 3.38f, 1.06f, 6.40f, .49f, .94f, 2.4f, .64f, 5f, 1.55f, .82f),
+            Archetype.Hollow => new(14f, 1.16f, 7.30f, 1.30f, 0f, .50f, 1.05f, 1.5f, .19f, 4.1f, 1.6f, .75f, 5.2f),
+            Archetype.Twins => new(10.5f, 1.62f, 5.20f, 1.24f, 5.30f, .51f, .88f, 1.8f, .55f, 4f, 1.45f, .86f, 4.85f),
+            Archetype.Grudge => new(24.5f, 1.13f, 3.75f, 1.25f, 5.10f, .62f, 1.22f, 3.3f, .72f, 7.2f, 2.3f, .90f),
+            Archetype.Reflection => new(17.5f, 1.72f, 7.45f, 1.25f, 0f, .64f, 1.02f, 1.5f, .16f, 4.7f, 1.55f, .99f, 5.15f),
+            Archetype.BrokenDoll => new(14f, 1.82f, 3.94f, 1.22f, 5.30f, .73f, .95f, 2.15f, .92f, 4.9f, 1.65f, .89f),
             _ => Whisper
         };
 
