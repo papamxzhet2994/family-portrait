@@ -70,12 +70,21 @@ namespace FamilyPortrait.Tests
             yield return null;
             Vector3 seated = sonya.position;
             Vector3 motherSeated = elena.position;
+            const string modelName = "Family dining chair - fitted visual";
+            var replacements = nodes.Where(t => t.name == modelName).ToArray();
+            Assert.That(replacements.Length, Is.EqualTo(7));
+            Transform chairVisual = chair.Find(modelName);
+            Assert.That(chairVisual, Is.Not.Null, "The authored chair keeps its matching Timeline target.");
+            Assert.That(chairVisual.GetComponent<MeshFilter>().sharedMesh, Is.Not.Null);
+            Assert.That(chair.GetComponentsInChildren<Renderer>(true).Count(r => r.enabled), Is.EqualTo(1));
+            Vector3 chairVisualStart = chairVisual.position;
             Vector3 chairStart = chair.position;
             director.time = 21.67;
             director.Evaluate();
             yield return null;
             Assert.That(sonya.position.y - seated.y, Is.GreaterThan(.26f), "Sonya stands, not just moves her arms.");
             Assert.That(Vector3.Distance(chair.position, chairStart), Is.GreaterThan(.48f), "Her chair moves with the rise.");
+            Assert.That(Vector3.Distance(chairVisual.position, chairVisualStart), Is.GreaterThan(.46f), "The new visual follows the chair movement.");
             float span = 0f, floor = float.MaxValue, travel = 0f;
             Vector3 previous = sonya.position;
             for (double t = 21.7; t < 26; t += 1.0 / 24)
