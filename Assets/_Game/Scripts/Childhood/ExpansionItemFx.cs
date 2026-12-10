@@ -208,14 +208,22 @@ namespace FamilyPortrait.Childhood
             {
                 case 0:
                 {
-                    // Concentric lips run inward, briefly drawing the far edge then swallowing it.
+                    // Three low lips fold inward with open gaps. The cold narrow
+                    // strokes communicate the pull without concealing active enemies.
                     float collapse = 1f - t * t;
-                    for (int band = 0; band < CombatVisuals.Details(3, 1); band++)
-                        Arc(b.Frame, Vector3.zero + Rise * (.065f + band * .15f), radius * (.15f + collapse * (.8f - band * .16f)),
-                            b.Salt * .29f + band * 1.65f + t * .70f, Tau - .88f, .065f - band * .01f,
-                            Ink(band == 0 ? b.Ink : Chalk, strength * (.76f - .18f * band)), 20, folded: .12f);
-                    if (CombatVisuals.Density > .25f)
-                        Flecks(b.Frame, radius, 8, t, strength * .64f, b.Salt, b.Ink, drawIn: true);
+                    Color pigment = CombatVisuals.Safe(b.Ink);
+                    float rim = radius * (.16f + .78f * collapse);
+                    for (int band = 0; band < 3; band++)
+                    {
+                        float bearing = b.Salt * .29f + band * Tau / 3f + t * .48f;
+                        Arc(b.Frame, Rise * .058f, rim, bearing, 1.30f, .042f,
+                            Ink(pigment, strength * .70f), 12, folded: .05f);
+                        Vector3 ray = Ray(bearing + .64f);
+                        Line(b.Frame, ray * (rim * .87f) + Rise * .072f, ray * (rim * .66f) + Rise * .078f,
+                            .026f, Ink(Chalk, strength * .66f));
+                    }
+                    if (CombatVisuals.Density > .37f)
+                        Flecks(b.Frame, radius, 4, t, strength * .42f, b.Salt, pigment, drawIn: true);
                     break;
                 }
                 case 1:
@@ -359,7 +367,7 @@ namespace FamilyPortrait.Childhood
             // Fixed perimeter = affected ground, not a second hit. The broken rim doesn't translate
             // or flash; a short inward-facing tick closes before the real impact.
             const int marks = 12;
-            Color violet = new(.77f, .65f, .85f);
+            Color violet = CombatVisuals.Safe(new Color(.77f, .65f, .85f));
             float ink = Mathf.Lerp(.46f, .62f, t) * CombatVisuals.Flash(.88f);
             float rise = .032f;
             for (int i = 0; i < marks; i++)
@@ -381,7 +389,7 @@ namespace FamilyPortrait.Childhood
         private void GroundShock(Matrix4x4 local, float radius, float t, float fade, int salt, Color hue)
         {
             float drift = 1f - (1f - t) * (1f - t);
-            int rails = CombatVisuals.Details(9, 5);
+            int rails = CombatVisuals.Details(7, 4);
             for (int i = 0; i < rails; i++)
             {
                 float heading = salt * .214f + i * Tau / rails;
@@ -396,8 +404,10 @@ namespace FamilyPortrait.Childhood
                 Line(local, tip, tip + side * .21f + Rise * (Mathf.Sin(Mathf.PI * t) * .17f),
                     .027f, Ink(Chalk, fade * .69f));
             }
-            Arc(local, Rise * .053f, radius * (.45f + .5f * drift), salt * .6f, Tau - .70f,
-                .047f, Ink(hue, fade * .64f), 20);
+            Color edge = CombatVisuals.Safe(hue);
+            for (int arc = 0; arc < 3; arc++)
+                Arc(local, Rise * .053f, radius * (.45f + .5f * drift), salt * .6f + arc * Tau / 3f, 1.19f,
+                    .043f, Ink(edge, fade * .54f), 9);
         }
 
         private void Slashes(Matrix4x4 local, float radius, float t, float fade, Color hue)

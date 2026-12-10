@@ -1,5 +1,6 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -36,7 +37,8 @@ namespace FamilyPortrait.Childhood
             base.Update();
             if (generatedVisual != null)
             {
-                generatedVisual.localPosition = Vector3.up * (.24f + .055f * Mathf.Sin(Time.time * 2.5f));
+                generatedVisual.localPosition = Vector3.up * (.24f + .055f * Mathf.Sin(Time.time * 2.5f) +
+                    RoomInteractionAccent.ArrivalOffset(PresentationAge, .11f));
                 generatedVisual.localRotation = Quaternion.Euler(0f, Time.time * 24f, 0f);
             }
         }

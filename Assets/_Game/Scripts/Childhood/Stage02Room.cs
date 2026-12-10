@@ -366,6 +366,11 @@ namespace FamilyPortrait.Childhood
             Doors(DoorState.Open);
             if (reward != null)
                 reward.SetActive(true);
+            if (Boss?.Reward is RunPickup prize && prize.gameObject.activeInHierarchy)
+            {
+                RoomInteractionAccent.Emit(transform, prize.transform.position + Vector3.up * .06f,
+                    RoomInteractionAccent.Kind.BossReward, 1.15f);
+            }
             Cleared?.Invoke(this);
         }
 
@@ -375,9 +380,7 @@ namespace FamilyPortrait.Childhood
             {
                 if (door == null || door.State == next)
                     continue;
-                door.SetState(next, Stage02Audio.Active == null);
-                if (!door.AccessLocked && door.gameObject.activeInHierarchy)
-                    Stage02Audio.Active?.PlayDoor(door.transform.position, next == DoorState.Blocked);
+                door.SetStateWithRoomCue(next);
             }
         }
 

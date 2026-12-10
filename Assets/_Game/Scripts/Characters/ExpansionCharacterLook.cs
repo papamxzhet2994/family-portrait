@@ -42,16 +42,15 @@ namespace FamilyPortrait.Characters
                     }
                     overlays.Remove(id);
                 }
-                if (!shouldShow || !mounts.TryGetMount(slot, out Transform mount))
+                if (!shouldShow || !mounts.TryGetMount(slot, out Transform mount) ||
+                    !mounts.TryGetRestBasis(slot, out Quaternion rotation, out Vector3 scale))
                     continue;
 
                 var node = new GameObject("Adam mutation · " + id);
                 Transform visual = node.transform;
                 visual.SetParent(mount, false);
-                Transform hero = mounts.GetComponentInChildren<HeroRig>(true)?.transform ?? mounts.transform;
-                visual.localRotation = Quaternion.Inverse(mount.rotation) * hero.rotation;
-                Vector3 scale = mount.lossyScale;
-                visual.localScale = new Vector3(InverseAxis(scale.x), InverseAxis(scale.y), InverseAxis(scale.z));
+                visual.localRotation = rotation;
+                visual.localScale = scale;
                 switch (id)
                 {
                     case "damaged_eardrum": DrawEar(visual); break;
@@ -74,8 +73,6 @@ namespace FamilyPortrait.Characters
                     destination.Add(id);
         }
 
-        private static float InverseAxis(float value) => 1f / Mathf.Max(.001f, Mathf.Abs(value));
-
         private static readonly Color32 Graphite = new(39, 43, 47, 255);
         private static readonly Color32 Steel = new(136, 155, 164, 255);
         private static readonly Color32 Linen = new(184, 177, 154, 255);
@@ -84,13 +81,15 @@ namespace FamilyPortrait.Characters
 
         private static void DrawEar(Transform root)
         {
-            Vector3 ear = new(-.155f, -.071f, .021f);
-            Piece(root, "Bent ear brace", Shard, ear, new(.077f, .139f, .123f), Graphite,
+            // The brace is below and behind the left cup; Delay's opposite cup and
+            // the front jaw mutations keep their own silhouette.
+            Vector3 ear = new(-.163f, -.104f, -.028f);
+            Piece(root, "Bent ear brace", Shard, ear, new(.061f, .113f, .097f), Graphite,
                 Quaternion.Euler(12, -15, 5));
             for (int i = 0; i < 4; i++)
             {
                 Vector3 at = ear + new Vector3(-.038f + i * .006f, -.034f + .022f * i, .008f);
-                Piece(root, "Frayed linen strip", Box, at, new(.018f, .022f, .106f),
+                Piece(root, "Frayed linen strip", Box, at, new(.014f, .019f, .079f),
                     i % 2 == 0 ? Linen : Steel, Quaternion.Euler(20f - 9f * i, 9f, -21f + 10f * i));
             }
             Link(root, "Exposed copper", ear + new Vector3(-.044f, -.049f, .033f),
@@ -99,28 +98,28 @@ namespace FamilyPortrait.Characters
 
         private static void DrawThroat(Transform root)
         {
-            var left = new Vector3(-.099f, -.032f, .045f);
-            var right = new Vector3(.099f, -.032f, .045f);
-            Vector3 center = new(0f, -.048f, .130f);
+            var left = new Vector3(-.080f, -.007f, .039f);
+            var right = new Vector3(.080f, -.007f, .039f);
+            Vector3 center = new(0f, -.018f, .103f);
             Link(root, "Left etched jaw", left, center, .033f, Graphite);
             Link(root, "Right etched jaw", center, right, .033f, Graphite);
             Piece(root, "Compression throat plate", Box, center + Vector3.forward * .01f,
-                new(.086f, .061f, .036f), Steel, Quaternion.Euler(-9, 0, -4));
+                new(.072f, .048f, .026f), Steel, Quaternion.Euler(-9, 0, -4));
             for (int i = -1; i <= 1; i++)
-                Piece(root, "Exposed pressure pin", Shard, center + new Vector3(.026f * i, .008f, .036f),
-                    new(.015f, .044f, .022f), Oxide, Quaternion.Euler(12, 0, 0));
+                Piece(root, "Exposed pressure pin", Shard, center + new Vector3(.021f * i, .006f, .024f),
+                    new(.014f, .031f, .017f), Oxide, Quaternion.Euler(12, 0, 0));
         }
 
         private static void DrawReceiver(Transform root)
         {
-            Vector3 seat = new(.13f, .05f, -.045f);
+            Vector3 seat = new(.145f, .027f, -.052f);
             Piece(root, "Back receiver", Box, seat, new(.14f, .19f, .06f), Graphite,
                 Quaternion.Euler(-6, 8, 12));
             for (int i = 0; i < 3; i++)
                 Piece(root, "Scorched contacts", Box, seat + new Vector3(-.04f + .035f * i, .052f, -.036f),
                     new(.016f, .062f, .012f), Oxide, Quaternion.Euler(0, 0, 13));
             Vector3 bend = seat + new Vector3(.074f, .25f, -.025f);
-            Vector3 tip = bend + new Vector3(-.06f, .18f, -.05f);
+            Vector3 tip = bend + new Vector3(.025f, .135f, -.05f);
             Link(root, "Crooked TV antenna", seat, bend, .019f, Steel);
             Link(root, "Loose upper antenna", bend, tip, .018f, Steel);
             Piece(root, "Dead dial at tip", Shard, tip, new(.05f, .052f, .044f), DullSignal, Quaternion.identity);
@@ -128,12 +127,12 @@ namespace FamilyPortrait.Characters
 
         private static void DrawWrist(Transform root)
         {
-            Piece(root, "Cracked solid wrist wrap", Shard, Vector3.zero,
-                new(.125f, .142f, .135f), Graphite, Quaternion.identity);
+            Piece(root, "Cracked solid wrist wrap", Shard, new Vector3(0f, .019f, -.013f),
+                new(.103f, .117f, .122f), Graphite, Quaternion.identity);
             for (int i = -1; i <= 1; i++)
             {
-                Vector3 start = new Vector3(i * .037f, -.034f, .053f);
-                Vector3 tip = start + new Vector3(.014f * i, .098f - .016f * Mathf.Abs(i), .065f);
+                Vector3 start = new Vector3(i * .029f, -.018f, .041f);
+                Vector3 tip = start + new Vector3(.014f * i, .071f - .013f * Mathf.Abs(i), .043f);
                 Link(root, "Fractured splint", start, tip, .018f, i == 0 ? Oxide : Linen);
                 Piece(root, "Split knuckle point", Shard, tip,
                     new(.027f, .048f, .041f), Steel, Quaternion.Euler(-22, 0, -20f * i));
@@ -171,7 +170,31 @@ namespace FamilyPortrait.Characters
             return root;
         }
 
-        private static Mesh Box => box ??= BuiltIn(PrimitiveType.Cube);
+        private static Mesh Box => box ??= BeveledHardware();
+
+        private static Mesh BeveledHardware()
+        {
+            // Eight clipped corners on each face, authored as flat facets to match
+            // the other aged metal components and avoid a stock cube silhouette.
+            var vertices = new Vector3[16];
+            var faces = new System.Collections.Generic.List<int>(84);
+            var perimeter = new[]
+            {
+                new Vector2(-.37f, -.5f), new Vector2(.35f, -.5f), new Vector2(.5f, -.34f),
+                new Vector2(.5f, .34f), new Vector2(.37f, .5f), new Vector2(-.36f, .5f),
+                new Vector2(-.5f, .33f), new Vector2(-.5f, -.35f)
+            };
+            for (int i = 0; i < 8; i++)
+            {
+                vertices[i] = new Vector3(perimeter[i].x, perimeter[i].y, -.5f);
+                vertices[i + 8] = new Vector3(perimeter[i].x * .88f, perimeter[i].y * .89f, .5f);
+                int next = (i + 1) & 7;
+                faces.AddRange(new[] { i, next, i + 8, i + 8, next, next + 8 });
+                if (i is > 0 and < 7)
+                    faces.AddRange(new[] { 0, i, next, 8, i + 8, next + 8 });
+            }
+            return Polyhedron("Bent item hardware", vertices, faces.ToArray());
+        }
         private static Mesh Shard => shard ??= Polyhedron("Angular splinter", new[]
         {
             new Vector3(0,.5f,0), new(-.5f,-.11f,0), new(0,-.08f,.5f),
@@ -185,16 +208,6 @@ namespace FamilyPortrait.Characters
             new(.21f,-.24f,.32f)
         }, new[] {0,2,1, 0,3,2, 0,4,3, 0,5,4, 0,6,5, 0,1,6,
             1,2,8, 2,3,8, 3,9,8, 3,4,9, 4,7,9, 4,5,7, 5,6,7, 6,1,7, 1,8,7, 8,9,7});
-
-        private static Mesh BuiltIn(PrimitiveType type)
-        {
-            var temporary = GameObject.CreatePrimitive(type);
-            temporary.SetActive(false);
-            Mesh mesh = temporary.GetComponent<MeshFilter>().sharedMesh;
-            if (Application.isPlaying) UnityEngine.Object.Destroy(temporary);
-            else UnityEngine.Object.DestroyImmediate(temporary);
-            return mesh;
-        }
 
         private static Mesh Polyhedron(string name, Vector3[] source, int[] faces)
         {

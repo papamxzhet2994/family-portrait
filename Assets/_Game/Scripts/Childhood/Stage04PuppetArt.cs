@@ -135,12 +135,13 @@ namespace FamilyPortrait.Childhood
                 float panic = Mathf.Lerp(.25f, 1f, fractured);
                 float breath = Mathf.Sin(time * 2.8f);
                 float gait = Mathf.Clamp01(stride);
+                float cadence = FootPhase(time * 8.3f);
                 float alive = 1f - death;
                 float dropped = attack == -2 ? 1f - Smooth(Mathf.InverseLerp(.06f, .81f, action)) : 0f;
                 float riseSnap = attack == -2 ? Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.37f, .91f, action)) : 0f;
                 float recoil = Mathf.Clamp01(hurt) * alive;
 
-                carriage.localPosition = P(0f, (.021f * breath + gait * .029f * Mathf.Abs(Mathf.Sin(time * 8.3f))) * alive,
+                carriage.localPosition = P(0f, (.021f * breath + gait * .029f * Mathf.Abs(Mathf.Sin(cadence))) * alive,
                     0f);
                 carriage.localRotation = Quaternion.identity;
                 hips.localPosition = P((.031f * Mathf.Sin(time * 2.7f) - .084f * loose) * alive,
@@ -253,7 +254,7 @@ namespace FamilyPortrait.Childhood
                     float sign = i == 0 ? -1f : 1f;
                     float release = Smooth(Mathf.InverseLerp(i == 0 ? .31f : .07f, i == 0 ? .98f : .72f, deathTime));
                     float lift = i == 0 ? left + 10f * loose : right - 12f * loose + 18f * springBack;
-                    float lagged = Mathf.Sin(time * 7.8f + i * 2.1f) * gait;
+                    float lagged = Mathf.Sin(cadence + i * 2.1f) * gait;
                     arms[i].Shoulder.localRotation = Quaternion.Euler(
                         (-lift + lagged * 13f + recoil * 8f) * (1f - release) - (i == 0 ? 71f : 39f) * release,
                         sign * (-9f - steer + shake * 11f) * alive,
@@ -283,7 +284,7 @@ namespace FamilyPortrait.Childhood
                         }
                     }
 
-                    float foot = Mathf.Sin(time * 8.3f + i * Mathf.PI) * gait;
+                    float foot = Mathf.Sin(cadence + i * Mathf.PI) * gait;
                     legs[i].Thigh.localRotation = Quaternion.Euler((foot * 29f + 7f * anticipation) * alive - 33f * death,
                         sign * (4f + 6f * shake), sign * (11f * alive + 29f * death));
                     legs[i].Shin.localRotation = Quaternion.Euler((Mathf.Max(0f, foot) * 29f + 8f * panic) * alive + 55f * death,

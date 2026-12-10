@@ -31,6 +31,9 @@ namespace FamilyPortrait.Characters
         [SerializeField, Range(0.08f, 0.6f)] private float releaseAt = 0.24f;
 
         private int[] shapeIndices;
+        private float[] expressionWeights;
+        private bool gameplayPresentation;
+        private float impulseLayerWeight;
         private bool hasLocomotionRate;
         private HeroExpression manualExpression;
         private float screamAge = -1f;
@@ -51,6 +54,7 @@ namespace FamilyPortrait.Characters
                 hasLocomotionRate |= parameter.nameHash == LocomotionRate;
             shapeIndices = new int[Enum.GetValues(typeof(HeroExpression)).Length];
             shapeIndices[0] = -1;
+            expressionWeights = new float[shapeIndices.Length];
             Mesh mesh = face.sharedMesh;
             for (int i = 1; i < shapeIndices.Length; i++)
             {
@@ -85,6 +89,8 @@ namespace FamilyPortrait.Characters
             point = null;
             return false;
         }
+
+        internal void EnableGameplayPresentation() => gameplayPresentation = true;
 
         public void SetGait(float speed, float playbackRate = 1f)
         {
@@ -129,7 +135,12 @@ namespace FamilyPortrait.Characters
             if (fallen)
                 return;
             impulseAge = 0f;
-            animator.Play(Scream, UpperBody, .17f);
+            // A repeated shot can interrupt the previous recoil. Blend from that pose
+            // rather than snapping it back to the start at high attack rates.
+            if (gameplayPresentation && impulseLayerWeight > .065f)
+                animator.CrossFade(Scream, .065f, UpperBody, .17f);
+            else
+                animator.Play(Scream, UpperBody, .17f);
         }
 
         public void PlayHurt()
@@ -137,7 +148,7 @@ namespace FamilyPortrait.Characters
             CancelScream();
             hurtAge = 0f;
             fallen = false;
-            animator.CrossFadeInFixedTime(Hurt, 0.07f, 0);
+            animator.CrossFadeInFixedTime(Hurt, gameplayPresentation ? .105f : .07f, 0);
         }
 
         public void PlayDeath()
@@ -154,6 +165,8 @@ namespace FamilyPortrait.Characters
             HeroExpression expression = manualExpression;
             float weight = 1f;
             bool release = false;
+            float desiredImpulseLayer = 0f;
+            bool longScream = screamAge >= 0f;
 
             if (screamAge >= 0f)
             {
@@ -181,7 +194,18 @@ namespace FamilyPortrait.Characters
                 float recover = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, 1f, progress));
                 weight = rise * recover;
                 expression = HeroExpression.Scream;
-                animator.SetLayerWeight(UpperBody, .61f * weight);
+                if (gameplayPresentation)
+                {
+                    float hurtMix = hurtAge < 0f ? 1f : Mathf.SmoothStep(.32f, 1f, Mathf.InverseLerp(.08f, .29f, hurtAge));
+                    desiredImpulseLayer = .61f * weight * hurtMix;
+                    if (hurtAge >= 0f && hurtAge < .19f)
+                    {
+                        expression = HeroExpression.Hurt;
+                        weight = Mathf.SmoothStep(0f, .9f, Mathf.InverseLerp(0f, .06f, hurtAge));
+                    }
+                }
+                else
+                    animator.SetLayerWeight(UpperBody, .61f * weight);
                 if (progress >= 1f)
                     impulseAge = -1f;
                 // Hurt can overlap the brief upper-body response without blocking movement or shots.
@@ -216,10 +240,22 @@ namespace FamilyPortrait.Characters
                 }
             }
 
+            if (gameplayPresentation && !longScream)
+            {
+                impulseLayerWeight = Mathf.Lerp(impulseLayerWeight, desiredImpulseLayer,
+                    1f - Mathf.Exp(-delta * (desiredImpulseLayer > impulseLayerWeight ? 35f : 24f)));
+                animator.SetLayerWeight(UpperBody, impulseLayerWeight);
+            }
+
             for (int i = 1; i < shapeIndices.Length; i++)
             {
-                if (shapeIndices[i] >= 0)
-                    face.SetBlendShapeWeight(shapeIndices[i], i == (int)expression ? 100f * weight : 0f);
+                if (shapeIndices[i] < 0)
+                    continue;
+                float target = i == (int)expression ? 100f * weight : 0f;
+                expressionWeights[i] = gameplayPresentation && !longScream
+                    ? Mathf.Lerp(expressionWeights[i], target, 1f - Mathf.Exp(-delta * 31f))
+                    : target;
+                face.SetBlendShapeWeight(shapeIndices[i], expressionWeights[i]);
             }
 
             if (release)
@@ -230,7 +266,8 @@ namespace FamilyPortrait.Characters
         {
             screamAge = -1f;
             impulseAge = -1f;
-            animator.SetLayerWeight(UpperBody, 0f);
+            if (!gameplayPresentation)
+                animator.SetLayerWeight(UpperBody, 0f);
         }
     }
 }

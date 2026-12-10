@@ -512,7 +512,10 @@ namespace FamilyPortrait.Enemies
         {
             float elapsed = Time.time - started;
             float fraction = Mathf.Clamp01(elapsed / Mathf.Max(.01f, due - started));
-            float depth = state == State.Dying ? Mathf.SmoothStep(0f, 1f, fraction) : state == State.Off && health.IsDead ? 1f : 0f;
+            float death = state == State.Dying ? fraction : state == State.Off && health.IsDead ? 1f : 0f;
+            float depth = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.16f, .86f, death));
+            float powerCut = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.07f, .31f, death));
+            float springFail = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.07f, .51f, death));
             bool raster = state is State.RasterWarn or State.RasterPass;
             float comfort = AccessibilitySettings.FlashIntensity;
             float wantedDim = Channel == 3 && state != State.Dying && state != State.Off
@@ -565,8 +568,8 @@ namespace FamilyPortrait.Enemies
 
             visual.localPosition = new Vector3(step * .08f,
                 .07f * Mathf.Abs(step) + .032f * breath - .26f * antenna - .21f * crouch + .13f * kick - .13f * sag - .39f * depth,
-                -.11f * rear - .15f * kick + .09f * antenna);
-            visual.localRotation = visualHeading * Quaternion.Euler(5f * walk + 11f * crouch - 18f * kick,
+                -.11f * rear - .15f * kick + .09f * antenna - .09f * springFail);
+            visual.localRotation = visualHeading * Quaternion.Euler(5f * walk + 11f * crouch - 18f * kick - 7f * springFail,
                 12f * cableCoil + 10f * tuningPose * Mathf.Sin(fraction * 7f),
                 step * 9f - 14f * cableCoil + 18f * cableSnap + 38f * depth);
             if (cabinet != null)
@@ -588,7 +591,7 @@ namespace FamilyPortrait.Enemies
             {
                 Color channel = Channel == 1 ? new(.65f, .76f, .71f) :
                     Channel == 2 ? new(.80f, .64f, .38f) : new(.56f, .68f, .84f);
-                float lamp = Mathf.Lerp(.05f, .88f, 1f - depth) + damageResponse * comfort;
+                float lamp = Mathf.Lerp(.05f, .88f, 1f - powerCut) + damageResponse * comfort * (1f - powerCut);
                 if (raster)
                     channel = new Color(.53f, .91f, .88f);
                 lamp = lamp * (1f - powerDip * comfort) +

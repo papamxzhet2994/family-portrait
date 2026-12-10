@@ -16,7 +16,7 @@ namespace FamilyPortrait.Enemies
             if (material == null)
                 return;
 
-            int drops = CombatVisuals.Details(29);
+            int drops = CombatVisuals.Details(14);
             if (drops == 0)
                 return;
             GameObject burst = new("Enemy death burst");
@@ -32,14 +32,14 @@ namespace FamilyPortrait.Enemies
             main.loop = false;
             main.duration = .25f;
             main.startLifetime = new ParticleSystem.MinMaxCurve(.25f, .59f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.35f, 4.1f);
-            main.startSize = new ParticleSystem.MinMaxCurve(.038f, .13f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.14f, 3.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.028f, .104f);
             main.startColor = new ParticleSystem.MinMaxGradient(
                 new Color(.21f, .010f, .018f, .91f), new Color(.62f, .045f, .057f, .93f));
             main.gravityModifier = 1.4f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.stopAction = ParticleSystemStopAction.Destroy;
-            main.maxParticles = 30;
+            main.maxParticles = 14;
             var fade = particles.colorOverLifetime;
             fade.enabled = true;
             fade.color = new Gradient
@@ -53,12 +53,12 @@ namespace FamilyPortrait.Enemies
             emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)drops) });
             var shape = particles.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 62f;
+            shape.angle = 48f;
             shape.radius = .12f;
             var renderer = burst.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = material;
             renderer.renderMode = ParticleSystemRenderMode.Stretch;
-            renderer.lengthScale = 1.15f;
+            renderer.lengthScale = .86f;
             renderer.velocityScale = .051f;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
@@ -84,15 +84,42 @@ namespace FamilyPortrait.Enemies
                 return stainMesh;
 
             var color = new Color(.128f, .009f, .017f, .86f);
+            // The old quad left a straight translucent edge across the floor.
+            // A reused, irregular fan dissolves into the texture without a decal projector.
+            Vector2[] rim = { new(-.46f, .04f), new(-.30f, .33f), new(-.10f, .29f), new(.015f, .49f),
+                new(.18f, .43f), new(.29f, .19f), new(.48f, .12f), new(.41f, -.07f),
+                new(.21f, -.14f), new(.17f, -.27f), new(-.05f, -.395f), new(-.13f, -.23f),
+                new(-.32f, -.18f), new(-.27f, -.05f) };
+            int count = rim.Length;
+            Vector3[] vertices = new Vector3[1 + count * 2];
+            Vector2[] uv = new Vector2[vertices.Length];
+            Color[] colors = new Color[vertices.Length];
+            int[] triangles = new int[count * 9];
+            colors[0] = color;
+            uv[0] = Vector2.one * .5f;
+            for (int i = 0; i < count; i++)
+            {
+                int inner = 1 + i, outer = inner + count, next = 1 + (i + 1) % count;
+                var point = new Vector3(rim[i].x, 0f, rim[i].y);
+                vertices[inner] = .86f * point;
+                vertices[outer] = point;
+                uv[inner] = Vector2.one * .5f + .86f * rim[i];
+                uv[outer] = Vector2.one * .5f + rim[i];
+                colors[inner] = color;
+                colors[outer] = new Color(color.r, color.g, color.b, 0f);
+                int t = i * 9;
+                triangles[t] = 0; triangles[t + 1] = inner; triangles[t + 2] = next;
+                triangles[t + 3] = inner; triangles[t + 4] = outer; triangles[t + 5] = next;
+                triangles[t + 6] = next; triangles[t + 7] = outer; triangles[t + 8] = next + count;
+            }
             stainMesh = new Mesh
             {
-                name = "Flat bloodstain",
+                name = "Soft torn bloodstain",
                 hideFlags = HideFlags.HideAndDontSave,
-                vertices = new[] { new Vector3(-.5f, 0, -.5f), new Vector3(-.5f, 0, .5f),
-                    new Vector3(.5f, 0, .5f), new Vector3(.5f, 0, -.5f) },
-                uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right },
-                colors = new[] { color, color, color, color },
-                triangles = new[] { 0, 1, 2, 0, 2, 3 }
+                vertices = vertices,
+                uv = uv,
+                colors = colors,
+                triangles = triangles
             };
             return stainMesh;
         }

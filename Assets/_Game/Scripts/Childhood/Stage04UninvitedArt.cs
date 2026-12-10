@@ -319,8 +319,8 @@ namespace FamilyPortrait.Childhood
                 float twistPhase = phase == 0 ? 0f : phase == 2 ? 1f : Eased(time - phaseChangedAt, 0f, .45f);
                 float peelPhase = phase == 2 ? Eased(time - phaseChangedAt, 0f, .58f) : 0f;
                 float beat = time * (phase == 2 ? 10.1f : 7.7f);
-                float quiet = Mathf.Sin(beat * .37f);
-                float step = Mathf.Sin(beat) * stride;
+                float quiet = Mathf.Sin(time * 2.85f);
+                float step = Mathf.Sin(FootPhase(beat)) * stride;
                 float held = attack >= 0 ? Eased(action, .04f, .51f) * (1f - Eased(action, .58f, .674f)) : 0f;
                 float release = attack >= 0 ? Accent(action, .56f, .65f, .93f) : 0f;
                 float jolt = attack >= 0 ? Accent(action, .618f, .652f, .745f) : 0f;
@@ -342,6 +342,7 @@ namespace FamilyPortrait.Childhood
                 float recover = attack >= 0 ? Accent(action, hasFollowup ? .897f : .677f,
                     hasFollowup ? .948f : .819f, 1f) : 0f;
                 float knees = Eased(death, .09f, .50f);
+                quiet *= 1f - Eased(death, .28f, .74f);
                 float buckle = Accent(death, .09f, .34f, .61f);
                 float ended = Eased(death, .32f, 1f);
                 float deathTwist = Accent(death, .13f, .52f, .92f);

@@ -127,9 +127,20 @@ namespace FamilyPortrait.Childhood
                         Flecks(p + Vector3.up * .24f, forward, side, age, mark.Salt, vein, edge, CombatVisuals.Details(8, 3), .66f);
                         break;
                     case Flourish.Phase:
-                    case Flourish.Fall:
                         Flecks(p + Vector3.up * .97f, forward, side, age, mark.Salt, vein, edge,
-                            CombatVisuals.Details(mark.Kind == Flourish.Fall ? 24 : 14, 5), mark.Kind == Flourish.Fall ? 1.8f : 1.05f);
+                            CombatVisuals.Details(10, 4), 1.05f);
+                        break;
+                    case Flourish.Fall:
+                        // Source fragments, then a smaller contact puff as the knees give.
+                        // Preserve the character silhouette instead of filling the arena.
+                        Flecks(p + Vector3.up * (.92f - .53f * age), forward, side, age, mark.Salt,
+                            vein, edge, CombatVisuals.Details(variant == 2 ? 10 : 8, 2), 1.12f);
+                        if (age > .38f && density > .2f)
+                        {
+                            float drift = Mathf.InverseLerp(.38f, 1f, age);
+                            Flecks(p + Vector3.up * .13f, forward, side, drift, mark.Salt + 1.1f,
+                                edge, edge, CombatVisuals.Details(5, 1), .63f);
+                        }
                         break;
                 }
             }

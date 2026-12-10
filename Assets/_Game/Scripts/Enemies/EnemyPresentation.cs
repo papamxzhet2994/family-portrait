@@ -35,9 +35,10 @@ namespace FamilyPortrait.Enemies
         private readonly MaterialPropertyBlock block;
         private readonly Stage02Enemy.Archetype kind;
         private bool hasClip;
-        private float hitLeft, bodyRoll, bodyPitch, stride, moveReference;
+        private float hitLeft, bodyRoll, bodyPitch, stride, moveReference, deathDuration;
         private AnimationState locomotionClip;
-        private float hitColorLeft, nextHitFlash;
+        private const float ImpactHold = .028f;
+        private float hitColorLeft, nextHitFlash, holdUntil, nextPoseHold;
         private float poseLift, posePitch, poseYaw, poseRoll;
 
         public EnemyPresentation(Transform root, Transform visual, Animator animator, Animation legacy,
@@ -94,19 +95,29 @@ namespace FamilyPortrait.Enemies
         internal void Enter(Stage02Enemy.State state, float duration, float moveSpeed)
         {
             moveReference = Mathf.Max(.2f, moveSpeed);
+            float phase = locomotionClip != null ? Mathf.Repeat(locomotionClip.normalizedTime, 1f) : 0f;
             locomotionClip = null;
-            hasClip = Play(state, duration, moveSpeed);
+            // Do not carry frames of the locomotion hold into telegraphs, strikes or death.
+            holdUntil = 0f;
+            if (state == Stage02Enemy.State.Death)
+                deathDuration = Mathf.Max(.1f, duration);
+            hasClip = Play(state, duration, moveSpeed, phase);
         }
 
-        private bool Play(Stage02Enemy.State state, float duration, float moveSpeed)
+        private bool Play(Stage02Enemy.State state, float duration, float moveSpeed, float phase)
         {
             int index = (int)state;
+            bool gait = state is Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition;
+            float blend = gait || state is Stage02Enemy.State.Idle or Stage02Enemy.State.Recovery ? .105f : .065f;
             if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
             {
                 int hash = animator.HasState(0, FullHashes[index]) ? FullHashes[index] : Hashes[index];
                 if (!animator.HasState(0, hash))
                     return false;
-                animator.CrossFadeInFixedTime(hash, .065f);
+                if (gait)
+                    animator.CrossFade(hash, .11f, 0, phase);
+                else
+                    animator.CrossFadeInFixedTime(hash, blend, 0, 0f);
                 return true;
             }
 
@@ -114,7 +125,7 @@ namespace FamilyPortrait.Enemies
             if (legacy == null)
                 return false;
             bool loop = state is Stage02Enemy.State.Idle or Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition;
-            if (state is Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition)
+            if (gait)
                 locomotionClip = legacy;
             legacy.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
             legacy.speed = state switch
@@ -122,14 +133,23 @@ namespace FamilyPortrait.Enemies
                 Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition => Mathf.Clamp(.58f + .22f * moveSpeed, .65f, 1.55f),
                 _ => duration > .01f ? Mathf.Clamp(legacy.length / duration, .45f, 1.65f) : 1f
             };
-            legacy.time = 0f;
-            animation.CrossFade(Names[index], .065f);
+            animation.CrossFade(Names[index], blend);
+            legacy.normalizedTime = gait ? phase : 0f;
+            if (gait)
+                legacy.speed = StrideRate(stride, moveReference);
             return true;
         }
 
         internal void Impact()
         {
             hitLeft = HitDuration;
+            float now = Time.time;
+            if (locomotionClip != null && now >= nextPoseHold && locomotionClip.speed > .12f)
+            {
+                holdUntil = now + ImpactHold;
+                nextPoseHold = now + .18f;
+                locomotionClip.speed = 0f;
+            }
             if (CombatVisuals.TryFlash(Time.time, ref nextHitFlash))
             {
                 hitColorLeft = HitDuration;
@@ -153,9 +173,9 @@ namespace FamilyPortrait.Enemies
                 bodyRoll = Mathf.Lerp(bodyRoll, -Mathf.Clamp(lateral / moveReference, -1f, 1f) * rollLimit, smoothing);
                 bodyPitch = Mathf.Lerp(bodyPitch, Mathf.Clamp(forward / moveReference, -.5f, 1f) *
                     (kind == Stage02Enemy.Archetype.Crawler ? 1.8f : 6f), smoothing);
-                stride = Mathf.Lerp(stride, movement.magnitude / moveReference, smoothing);
+                stride = Mathf.Lerp(stride, walking ? Mathf.Clamp(movement.magnitude / moveReference, 0f, 1.65f) : 0f, smoothing);
                 if (locomotionClip != null)
-                    locomotionClip.speed = Mathf.Clamp((.62f + moveReference * .18f) * stride, .24f, 1.85f);
+                    locomotionClip.speed = Time.time < holdUntil ? 0f : StrideRate(stride, moveReference);
             }
             if (kind == Stage02Enemy.Archetype.Toy && state == Stage02Enemy.State.Attack)
             {
@@ -184,9 +204,15 @@ namespace FamilyPortrait.Enemies
                     Stage02Enemy.State.Telegraph => -18f,
                     Stage02Enemy.State.Attack => 19f,
                     Stage02Enemy.State.Hurt => -12f,
-                    Stage02Enemy.State.Death => Mathf.MoveTowards(0f, 75f, age * 130f),
+                    Stage02Enemy.State.Death => 69f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .8f, age / deathDuration)),
                     _ => 0f
                 };
+            }
+            if (state == Stage02Enemy.State.Death && !hasClip)
+            {
+                float fall = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.21f, .94f, age / deathDuration));
+                roll = -14f * fall;
+                lift = -.18f * fall;
             }
             if (hitLeft > 0f && dt > 0f)
             {
@@ -194,13 +220,16 @@ namespace FamilyPortrait.Enemies
                 if (hitColorLeft > 0f)
                 {
                     hitColorLeft = Mathf.Max(0f, hitColorLeft - dt);
-                    SetHitColor(hitColorLeft / HitDuration);
+                    float fade = hitColorLeft / HitDuration;
+                    SetHitColor(fade * fade);
                 }
             }
+            float recoil = hitLeft / HitDuration;
+            recoil *= recoil;
             if (state != Stage02Enemy.State.Death)
             {
                 pitch += bodyPitch;
-                roll += bodyRoll + 7f * hitLeft / HitDuration;
+                roll += bodyRoll + 5.2f * recoil;
             }
             // Keep the procedural overlay continuous when Enter samples the new clip at dt = 0.
             float poseBlend = 1f - Mathf.Exp(-Mathf.Max(0f, dt) * 23f);
@@ -210,15 +239,20 @@ namespace FamilyPortrait.Enemies
             poseRoll = Mathf.Lerp(poseRoll, roll, poseBlend);
             visual.localPosition = position + Vector3.up * poseLift;
             visual.localRotation = orientation * Quaternion.Euler(posePitch, poseYaw, poseRoll);
-            float compression = .035f * hitLeft / HitDuration;
+            float compression = state == Stage02Enemy.State.Death ? 0f : .03f * recoil;
             visual.localScale = Vector3.Scale(scale, new Vector3(1f + compression, 1f - compression, 1f + compression));
         }
 
+        internal static float StrideRate(float walkedFraction, float moveReference)
+            => walkedFraction < .035f ? 0f : Mathf.Clamp((.62f + moveReference * .18f) * walkedFraction, 0f, 1.72f);
+
         private void SetHitColor(float strength)
         {
-            float blend = strength * (.52f * AccessibilitySettings.FlashIntensity);
+            float blend = strength * (.42f * AccessibilitySettings.FlashIntensity);
             foreach (Surface surface in surfaces)
             {
+                if (surface.Renderer == null)
+                    continue;
                 surface.Renderer.GetPropertyBlock(block, surface.Slot);
                 Color flash = new(1f, .79f, .65f, surface.Base.a);
                 block.SetColor(BaseColor, Color.Lerp(surface.Base, flash, blend));

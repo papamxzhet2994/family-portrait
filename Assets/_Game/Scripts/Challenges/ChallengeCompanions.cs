@@ -20,7 +20,8 @@ namespace FamilyPortrait.Challenges
             public GameObject Actor;
             public Transform Visual;
             public Vector3 VisualRest;
-            public Quaternion VisualRotation;
+            public Quaternion VisualRotation, ShownRotation;
+            public Vector3 RecoilDirection;
             public float FireAt, KickUntil;
         }
 
@@ -64,6 +65,7 @@ namespace FamilyPortrait.Challenges
                 {
                     Actor = actor, Visual = visual,
                     VisualRest = visual.localPosition, VisualRotation = visual.localRotation,
+                    ShownRotation = actor.transform.rotation,
                     FireAt = Time.time + .2f + i * .24f
                 };
             }
@@ -107,10 +109,7 @@ namespace FamilyPortrait.Challenges
                     : Vector3.MoveTowards(actor.position, center + desired, Time.deltaTime * 6.25f);
                 // Keep the decorative follower outside walls without adding a player collision.
                 actor.position = GroundedOrbit(center, Vector3.ProjectOnPlane(settled - center, Vector3.up));
-                float bounce = Mathf.Sin(time * 4.3f + i * 2.4f) * .075f;
-                follower.Visual.localPosition = follower.VisualRest + Vector3.up * bounce;
-                var kick = Mathf.Clamp01((follower.KickUntil - time) / .16f);
-                follower.Visual.localRotation = follower.VisualRotation * Quaternion.Euler(-14f * kick, 0f, 0f);
+                UpdateToyPose(ref follower, time, i);
 
                 if (swapped)
                     follower.FireAt = time + .21f + i * (interval / followers.Length);
@@ -129,6 +128,8 @@ namespace FamilyPortrait.Challenges
                 follower.FireAt = time + interval;
                 follower.KickUntil = time + .16f;
                 actor.rotation = Quaternion.LookRotation(direction, Vector3.up);
+                follower.RecoilDirection = direction;
+                UpdateToyPose(ref follower, time, i, turn: false);
 
                 var pulse = PlayerStatValues.Defaults;
                 pulse.Damage = damage;
@@ -140,6 +141,24 @@ namespace FamilyPortrait.Challenges
                     subPulse: true);
                 Stage02Audio.Active?.PlaySpeakerBurst(muzzle);
             }
+        }
+
+        private static void UpdateToyPose(ref Follower follower, float time, int index, bool turn = true)
+        {
+            // Projectile origin, targeting and orbit retain their existing transforms.
+            // Only the toy mesh rocks back as its own report plays.
+            float remaining = Mathf.Clamp01((follower.KickUntil - time) / .16f);
+            float recoil = remaining * remaining;
+            float bob = Mathf.Sin(time * 3.65f + index * 2.4f) * .053f;
+            float lean = Mathf.Sin(time * 2.85f + index * 1.7f) * 5f;
+            Transform actor = follower.Actor.transform;
+            follower.Visual.localPosition = follower.VisualRest + Vector3.up * (bob + .035f * recoil) -
+                actor.InverseTransformDirection(follower.RecoilDirection) * (.064f * recoil);
+            if (turn)
+                follower.ShownRotation = Quaternion.Slerp(follower.ShownRotation, actor.rotation,
+                    1f - Mathf.Exp(-20f * Time.deltaTime));
+            follower.Visual.rotation = follower.ShownRotation * follower.VisualRotation *
+                Quaternion.Euler(-16f * recoil, 0f, lean * (1f - recoil));
         }
 
         private Health FindTarget(Stage02Room current, Vector3 muzzle)

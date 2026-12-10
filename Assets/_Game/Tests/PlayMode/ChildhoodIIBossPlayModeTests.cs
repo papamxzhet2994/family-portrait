@@ -169,6 +169,52 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator FatalHitFallsFromLivePoseWithoutMovingTheHurtboxOrChangingRewardOrder()
+        {
+            for (int kind = 0; kind < Ids.Length; kind++)
+            {
+                Fixture f = Create(kind);
+                Component boss = f.Encounter;
+                f.Player.transform.position = f.Center + Vector3.forward * 3.8f;
+                Start(f, 3955 + kind);
+                yield return Until(() => (bool)Call(boss, "FinishIntro"), "intro");
+                yield return Until(() => Read<int>(boss, "CurrentAttack") >= 0, "active tell");
+                Time.timeScale = 1f;
+                Component hp = Read<Component>(boss, "Health");
+                Transform body = hp.transform;
+                Vector3 root = body.position;
+                var children = body.GetComponentsInChildren<Transform>(true).Skip(1).ToArray();
+                var position = children.Select(j => j.localPosition).ToArray();
+                var rotation = children.Select(j => j.localRotation).ToArray();
+                Assert.That((bool)Call(hp, "ApplyDamage", Read<float>(hp, "Max") + 1f,
+                    Vector3.zero, f.Player.gameObject), Is.True);
+                Assert.That(body.GetComponent<CapsuleCollider>().enabled, Is.False);
+                Assert.That(f.Reward.gameObject.activeSelf, Is.False);
+                var deathAt = boss.GetType().GetField("deathAt", Members);
+                // Evaluate the entry and the developed collapse deterministically in the same frame.
+                deathAt.SetValue(boss, Time.time);
+                Call(boss, "Update");
+                for (int i = 0; i < children.Length; i++)
+                {
+                    Assert.That(Vector3.Distance(children[i].localPosition, position[i]), Is.LessThan(.0001f));
+                    Assert.That(Quaternion.Angle(children[i].localRotation, rotation[i]), Is.LessThan(.1f));
+                }
+                deathAt.SetValue(boss, Time.time - .47f);
+                Call(boss, "Update");
+                Assert.That(Vector3.Distance(body.position, root), Is.LessThan(.0001f));
+                Assert.That(children.Where((j, i) => Vector3.Distance(j.localPosition, position[i]) > .05f ||
+                    Quaternion.Angle(j.localRotation, rotation[i]) > 12f), Is.Not.Empty);
+                Assert.That(f.Reward.gameObject.activeSelf, Is.False);
+                yield return Until(() => Read<bool>(boss, "Cleared"), "fall completes");
+                Assert.That(f.Reward.gameObject.activeSelf, Is.True);
+                UnityEngine.Object.Destroy(court);
+                court = null;
+                Time.timeScale = 4f;
+                yield return null;
+            }
+        }
+
         [Test]
         public void ReflectedScreamReturnsOnTheRememberedHorizontalAxis()
         {

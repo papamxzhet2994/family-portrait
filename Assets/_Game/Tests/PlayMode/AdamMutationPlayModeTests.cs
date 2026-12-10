@@ -99,6 +99,52 @@ namespace FamilyPortrait.Tests
             WeightIfPresent(face,Shape(face,"Mutation_JawDistention"),0f);
         }
 
+        [UnityTest]
+        public IEnumerator StackedExpansionAccessoriesKeepFixedSocketBasisAndDoNotReplaceAdam()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            yield return null;
+            var player = Find("FamilyPortrait.Combat.PlayerCombat");
+            var hero = player.GetComponentInChildren(GameType("FamilyPortrait.Characters.HeroRig"), true);
+            var face = (SkinnedMeshRenderer)Read(hero, "Face");
+            Mesh original = face.sharedMesh;
+            var mounts = player.GetComponentInChildren(GameType("FamilyPortrait.Characters.AdamMutationMounts"), true);
+            var basis = mounts.GetType().GetMethod("TryGetRestBasis", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(Call(player, "EquipBrokenMicrophone"), Is.EqualTo(true));
+            Assert.That(Call(player, "EquipItem", "distortion"), Is.EqualTo(true));
+            Assert.That(Call(player, "EquipItem", "delay"), Is.EqualTo(true));
+            foreach (var (id, name) in new[]
+            {
+                ("damaged_eardrum", "Head"), ("pressure_point", "Neck"),
+                ("dead_channel", "Back"), ("aftershock", "LeftHand")
+            })
+            {
+                Transform socket = Mount(player, name);
+                object[] lookup = { Enum.Parse(GameType("FamilyPortrait.Characters.AdamMutationSlot"), name), null, null };
+                Assert.That(basis.Invoke(mounts, lookup), Is.True);
+                Quaternion rotation = socket.localRotation;
+                socket.localRotation *= Quaternion.Euler(23f, -39f, 18f);
+                try
+                {
+                    Assert.That(Call(player, "EquipItem", id), Is.EqualTo(true));
+                    Transform overlay = socket.Find("Adam mutation · " + id);
+                    Assert.That(overlay, Is.Not.Null);
+                    Assert.That(Quaternion.Angle(overlay.localRotation, (Quaternion)lookup[1]), Is.LessThan(.05f));
+                    Assert.That(overlay.localScale, Is.EqualTo((Vector3)lookup[2]));
+                    Assert.That(overlay.GetComponentsInChildren<Collider>(), Is.Empty);
+                    Assert.That(overlay.GetComponentsInChildren<MeshRenderer>().Length, Is.GreaterThan(2));
+                }
+                finally
+                {
+                    socket.localRotation = rotation;
+                }
+            }
+
+            Assert.That(face.sharedMesh, Is.SameAs(original));
+            Assert.That(Mount(player, "Chest").Find("MicResonator(Clone)"), Is.Not.Null);
+            Assert.That(Mount(player, "Face").Find("DistortionJawTape(Clone)"), Is.Not.Null);
+        }
+
         private static int Shape(SkinnedMeshRenderer face,string name)
         {
             Mesh mesh=face.sharedMesh;

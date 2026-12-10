@@ -2,6 +2,7 @@ using System;
 using FamilyPortrait.Audio;
 using FamilyPortrait.Childhood;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Environment;
 using FamilyPortrait.Progression;
 using UnityEngine;
 
@@ -223,6 +224,9 @@ namespace FamilyPortrait.Floors
             }
 
             Stage02Audio.Active?.PlayPickup(position);
+            if (catalog.IsRarePassive(prize))
+                RoomInteractionAccent.Emit(entry.Root.transform, position + Vector3.up * .06f,
+                    RoomInteractionAccent.Kind.RarePickup);
             if (ExpansionItemCatalog.IsExpansion(prize.ItemId))
                 Stage02Audio.Active?.TryPlayItemAccent(ExpansionItemArt.Cue(prize.ItemId), position, .52f);
             ProfileProgress.PickedUp(prize.ItemId);

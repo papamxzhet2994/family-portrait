@@ -764,7 +764,7 @@ namespace FamilyPortrait.Enemies
                 alternate = !alternate;
                 var clip = alternate && sound.hurtAlternate != null ? sound.hurtAlternate : sound.hurt;
                 if (clip != null)
-                    PlayCue(clip, .54f);
+                    Stage02Audio.Active?.PlayImpactCue(clip, transform.position, .54f);
                 else
                     Stage02Audio.Active?.PlayHit(transform.position);
             }

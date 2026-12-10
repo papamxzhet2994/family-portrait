@@ -620,6 +620,7 @@ namespace FamilyPortrait.Floors
                         continue;
                     var picked = new List<MeshFilter>(6);
                     Bounds? model = null;
+                    bool exceedsReplicaBudget = false;
                     foreach (var filter in origin.GetComponentsInChildren<MeshFilter>(true))
                     {
                         var renderer = filter.GetComponent<MeshRenderer>();
@@ -627,15 +628,18 @@ namespace FamilyPortrait.Floors
                             !ArtActive(filter.transform) || renderer.sharedMaterials.Length == 0)
                             continue;
                         if (picked.Count == 6)
+                        {
+                            exceedsReplicaBudget = true;
                             break;
+                        }
                         var b = ToHost(filter.sharedMesh.bounds, filter.transform);
                         Bounds v = model ?? b;
                         v.Encapsulate(b);
                         model = v;
                         picked.Add(filter);
                     }
-                    if (!model.HasValue)
-                        continue;
+                    if (!model.HasValue || exceedsReplicaBudget)
+                        continue; // Do not display incomplete models with missing parts/materials.
 
                     var old = model.Value;
                     float big = Mathf.Max(old.size.x, Mathf.Max(old.size.y, old.size.z));

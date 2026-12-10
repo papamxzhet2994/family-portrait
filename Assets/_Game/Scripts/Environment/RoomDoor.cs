@@ -1,3 +1,4 @@
+using FamilyPortrait.Audio;
 using UnityEngine;
 
 namespace FamilyPortrait.Environment
@@ -17,6 +18,7 @@ namespace FamilyPortrait.Environment
         private readonly Collider[] sweep = new Collider[16];
         private float angle;
         private bool accessLocked;
+        private bool pendingStageCue;
 
         public DoorState State => state;
         private DoorState EffectiveState => accessLocked ? DoorState.Blocked : state;
@@ -26,6 +28,8 @@ namespace FamilyPortrait.Environment
         internal void SetAccessLocked(bool locked)
         {
             accessLocked = locked;
+            if (locked)
+                pendingStageCue = false;
             UpdateLock();
         }
 
@@ -38,6 +42,7 @@ namespace FamilyPortrait.Environment
             if (next == state)
                 return;
 
+            pendingStageCue = false;
             if (!accessLocked && playHingeSound && hingeSound != null && (state == DoorState.Open || next == DoorState.Open))
                 hingeSound.Play();
 
@@ -45,11 +50,25 @@ namespace FamilyPortrait.Environment
             UpdateLock();
         }
 
+        internal void SetStateWithRoomCue(DoorState next)
+        {
+            if (state == next)
+                return;
+            SetState(next, Stage02Audio.Active == null);
+            pendingStageCue = !accessLocked && isActiveAndEnabled && Stage02Audio.Active != null;
+        }
+
+        private void OnDisable() => pendingStageCue = false;
+
         private void Update()
         {
             float target = EffectiveState == DoorState.Open ? swingAngle : 0f;
             if (angle == target)
+            {
+                if (Time.deltaTime > 0f)
+                    pendingStageCue = false;
                 return;
+            }
 
             // Combat locks close after the player is already clear of the doorway.
             float speed = EffectiveState == DoorState.Blocked ? degreesPerSecond * 3.5f : degreesPerSecond;
@@ -61,6 +80,11 @@ namespace FamilyPortrait.Environment
                 if (OverlapsPlayer(test))
                     return;
                 SetPose(test);
+                if (pendingStageCue)
+                {
+                    pendingStageCue = false;
+                    Stage02Audio.Active?.PlayRoomHinge(transform.position, EffectiveState == DoorState.Blocked);
+                }
             }
         }
 

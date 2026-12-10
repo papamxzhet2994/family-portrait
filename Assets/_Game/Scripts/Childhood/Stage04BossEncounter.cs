@@ -7,6 +7,9 @@ namespace FamilyPortrait.Childhood
 {
     internal abstract class Stage04BossRig
     {
+        internal float GaitPhase { get; set; } = float.NaN;
+        protected float FootPhase(float authoredPhase) => float.IsNaN(GaitPhase) ? authoredPhase : GaitPhase;
+
         internal abstract void Pose(float time, int phase, int attack, float action, float stride, float hurt, float death);
     }
 
@@ -25,6 +28,14 @@ namespace FamilyPortrait.Childhood
         private ProjectilePool shots;
         private RoomCameraFrame cameraFeedback;
         private Bounds arena;
+        private struct LocalPose
+        {
+            public Transform Joint;
+            public Vector3 Position, Scale;
+            public Quaternion Rotation;
+        }
+        private LocalPose[] deathFrom;
+        private float gaitPhase, gaitWeight, visualHurt;
         private bool introducing, running, aborted, cleared, dying;
         private float clock, introEnd, nextAttack, hurtTime, hurtCue, deathAt, resumeMusicAt, slowedUntil;
         private int attack = -1, phase, sequence;
@@ -92,6 +103,10 @@ namespace FamilyPortrait.Childhood
             rig = variant switch { 0 => Stage04PuppetArt.Build(body),
                 1 => Stage04OtherMeArt.Build(body), _ => Stage04UninvitedArt.Build(body) };
             rig.Pose(0, 0, -1, 0, 0, 0, 0);
+            Transform[] joints = body.GetComponentsInChildren<Transform>(true);
+            deathFrom = new LocalPose[joints.Length - 1];
+            for (int i = 1; i < joints.Length; i++)
+                deathFrom[i - 1].Joint = joints[i];
         }
 
         internal override void Begin(Transform player, ProjectilePool projectiles, Bounds room, int seed)
@@ -181,6 +196,13 @@ namespace FamilyPortrait.Childhood
             dying = true;
             running = false;
             deathAt = Time.time;
+            for (int i = 0; i < deathFrom.Length; i++)
+            {
+                ref LocalPose pose = ref deathFrom[i];
+                pose.Position = pose.Joint.localPosition;
+                pose.Rotation = pose.Joint.localRotation;
+                pose.Scale = pose.Joint.localScale;
+            }
             ClearMechanics();
             shots?.Clear(hostileOnly: true);
             Stage04BossAudio.Play(variant, 5, 0, body.position);
@@ -195,6 +217,17 @@ namespace FamilyPortrait.Childhood
             {
                 float death = Mathf.Clamp01((Time.time - deathAt) / .72f);
                 rig.Pose(clock + death, phase, -1, 0, 0, 0, death);
+                // The lethal hit may arrive in the middle of any attack. Start the fall
+                // at that silhouette without dragging live colliders into the animation.
+                float settle = DeathPoseBlend(death);
+                if (settle < 1f)
+                    foreach (LocalPose pose in deathFrom)
+                    {
+                        Transform joint = pose.Joint;
+                        joint.localPosition = Vector3.LerpUnclamped(pose.Position, joint.localPosition, settle);
+                        joint.localRotation = Quaternion.SlerpUnclamped(pose.Rotation, joint.localRotation, settle);
+                        joint.localScale = Vector3.LerpUnclamped(pose.Scale, joint.localScale, settle);
+                    }
                 DrawBossArt();
                 if (death >= 1f && actorHealth != null && !actorHealth.IsDead)
                 {
@@ -220,10 +253,22 @@ namespace FamilyPortrait.Childhood
             float dt = Time.deltaTime * actorHealth.BossClockScale *
                 (Time.time < slowedUntil ? .82f : 1f);
             clock += dt;
-            float stride = TickFight(dt);
-            rig.Pose(clock, phase, attack, ActionProgress, stride, Mathf.Clamp01(1f - (Time.time - hurtTime) * 5.5f), 0);
+            Vector3 from = body.position;
+            TickFight(dt);
+            float travel = Vector3.ProjectOnPlane(body.position - from, Vector3.up).magnitude;
+            gaitPhase = Mathf.Repeat(gaitPhase + travel * (variant == 2 ? 3.9f : variant == 1 ? 5.2f : 4.7f), 2f * Mathf.PI);
+            float stride = Mathf.Clamp01(travel / Mathf.Max(.001f, 2.7f * dt));
+            gaitWeight = Mathf.Lerp(gaitWeight, stride, 1f - Mathf.Exp(-Time.deltaTime * 17f));
+            rig.GaitPhase = gaitPhase;
+            // Blend just the hurt contribution, not the action clock or locked tells.
+            float wantedHurt = Mathf.Clamp01(1f - (Time.time - hurtTime) * 5.5f);
+            visualHurt = Mathf.Lerp(visualHurt, wantedHurt, 1f - Mathf.Exp(-Time.deltaTime * 35f));
+            rig.Pose(clock, phase, attack, ActionProgress, gaitWeight, visualHurt, 0);
             DrawBossArt();
         }
+
+        internal static float DeathPoseBlend(float progress)
+            => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .29f, progress));
 
         private void OnDestroy()
         {

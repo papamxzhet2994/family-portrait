@@ -20,6 +20,47 @@ namespace FamilyPortrait.Characters
         private MaterialPropertyBlock skinBaseline, skinOverride;
         private SkinnedMeshRenderer tintedFace;
 
+        private readonly Dictionary<AdamMutationSlot, (Quaternion rotation, Vector3 scale)> restBasis = new();
+
+        private void Awake() => CacheRestBasis();
+
+        // Capture authored socket axes before locomotion samples the bones.
+        // Editor dossier previews can also acquire an inactive prefab.
+        private void CacheRestBasis()
+        {
+            if (hero == null)
+                hero = GetComponentInChildren<HeroRig>(true);
+            if (hero == null)
+                return;
+            for (int i = 0; i <= (int)AdamMutationSlot.Waist; i++)
+            {
+                var slot = (AdamMutationSlot)i;
+                if (restBasis.ContainsKey(slot) || !TryGetMount(slot, out var mount))
+                    continue;
+                Vector3 s = mount.lossyScale;
+                restBasis.Add(slot, (Quaternion.Inverse(mount.rotation) * hero.transform.rotation,
+                    new Vector3(InverseAxis(s.x), InverseAxis(s.y), InverseAxis(s.z))));
+            }
+        }
+
+        internal bool TryGetRestBasis(AdamMutationSlot slot, out Quaternion rotation, out Vector3 scale)
+        {
+            if (restBasis.Count == 0)
+                CacheRestBasis();
+            if (restBasis.TryGetValue(slot, out var basis))
+            {
+                rotation = basis.rotation;
+                scale = basis.scale;
+                return true;
+            }
+
+            rotation = Quaternion.identity;
+            scale = Vector3.one;
+            return false;
+        }
+
+        private static float InverseAxis(float value) => 1f / Mathf.Max(.001f, Mathf.Abs(value));
+
         // Change just this actor's old atlas. Material, skinned mesh and animation stay shared.
         internal void SetSkinAtlas(Texture2D expectedBase, Texture2D atlas)
         {

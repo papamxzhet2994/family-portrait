@@ -137,7 +137,15 @@ namespace FamilyPortrait.Floors
             if (fixture.Panel != null)
                 fixture.Panel.SetActive(hidden && (gate.Rule != RouteLock.Epilogue || EpilogueAvailable()));
             if (cue && fixture.Opening.gameObject.activeInHierarchy)
+            {
+                if (fixture.Panel != null && !hidden)
+                {
+                    Vector3 threshold = fixture.Opening.transform.TransformPoint(new Vector3(0f, .06f,
+                        fixture.Opening.WallFrontLocalZ() - .18f));
+                    RoomInteractionAccent.Emit(fixture.Opening.transform, threshold, RoomInteractionAccent.Kind.Threshold);
+                }
                 Stage02Audio.Active?.PlayDoor(fixture.Opening.transform.position, false);
+            }
         }
 
         private void RefreshRouteFixtures(bool cue = false, RouteGate only = null)

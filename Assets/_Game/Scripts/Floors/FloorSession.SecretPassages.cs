@@ -86,6 +86,13 @@ namespace FamilyPortrait.Floors
             gate.Opening.SetDoorEnabled(true);
             if (!notify)
                 return;
+            if (gate.WrongDoor)
+            {
+                Vector3 threshold = gate.Opening.transform.TransformPoint(new Vector3(0f, .06f,
+                    gate.Opening.WallFrontLocalZ() - .18f));
+                RoomInteractionAccent.Emit(gate.Opening.transform, threshold, RoomInteractionAccent.Kind.Threshold);
+                Stage02Audio.Active?.PlayWardrobeLatch(gate.Opening.transform.position);
+            }
             var kind = SpecialKind(gate.Destination);
             bool standard = kind == ChildhoodIISpecialRoomKind.None;
             string secret = standard ? gate.Destination.Template.Identifier : SpecialProfileId(kind);

@@ -11,6 +11,9 @@ namespace FamilyPortrait.Combat
         internal static bool PaletteActive => AccessibilitySettings.ColorMode != AccessibilityColorMode.Standard;
         internal static float DangerEdge => Mathf.Max(Contrast, PaletteActive ? .6f : 0f);
 
+        internal static float FriendlyDetail(int visibleWaves) =>
+            Mathf.Lerp(1f, .22f, Mathf.InverseLerp(4f, 16f, visibleWaves));
+
         internal static int Details(int full, int min = 0) => Mathf.RoundToInt(Mathf.Lerp(min, full, Density));
         internal static bool TryFlash(float now, ref float next)
         {

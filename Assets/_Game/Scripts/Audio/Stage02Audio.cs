@@ -437,10 +437,14 @@ namespace FamilyPortrait.Audio
                 throatResonance.Stop();
         }
 
-        public void PlayStep(Vector3 position) => Play(Pick(steps, ref lastStep), position, .59f, .96f, 1.05f);
+        public void PlayStep(Vector3 position) => PlayAccent(Pick(steps, ref lastStep), position, .59f, .96f, 1.05f);
         public void PlayDoor(Vector3 position, bool closed) => Play(closed ? doorClose : doorOpen, position, .72f, .96f, 1.05f);
+        internal void PlayRoomHinge(Vector3 position, bool closed) =>
+            PlayAccent(closed ? doorClose : doorOpen, position, .72f, .96f, 1.05f);
         internal void PlayWardrobeLatch(Vector3 position) => Play(doorOpen, position, .45f, 1.06f, 1.12f);
-        public void PlayHit(Vector3 position) => Play(hit, position, .62f, .95f, 1.07f);
+        public void PlayHit(Vector3 position) => PlayImpactCue(hit, position, .62f);
+        internal void PlayImpactCue(AudioClip clip, Vector3 position, float gain) =>
+            PlayAccent(clip, position, gain, .95f, 1.07f);
         public void PlayHurt(Vector3 position) => Play(playerHurt != null ? playerHurt : hit, position, .83f, .97f, 1.03f);
         public void PlayRoomClear(Vector3 position) => Play(roomClear, position, .69f, 1f, 1f);
         public void PlayEnemyTell(Vector3 position, int enemyKind = 0) => Play(Index(enemyTells, enemyKind), position, .74f, .96f, 1.05f);
@@ -450,7 +454,7 @@ namespace FamilyPortrait.Audio
             Play(clip, position, gain, minPitch, maxPitch);
         public void PlayPickup(Vector3 position) => Play(pickup, position, .85f, .99f, 1.01f);
         public void PlayDeath(Vector3 position) => Play(death, position, .82f, .99f, 1.01f);
-        public void PlayBreak(Vector3 position) => Play(breakable, position, .63f, .94f, 1.08f);
+        public void PlayBreak(Vector3 position) => PlayAccent(breakable, position, .63f, .94f, 1.08f);
         internal void PlaySpeakerBurst(Vector3 position)
         {
             double now = AudioSettings.dspTime;
@@ -614,34 +618,48 @@ namespace FamilyPortrait.Audio
                 blend <= 0f ? 0f : Mathf.Sin(angle));
         }
 
-        internal bool TryPlayItemAccent(AudioClip clip, Vector3 position, float gain)
+        internal bool TryPlayItemAccent(AudioClip clip, Vector3 position, float gain) =>
+            PlayAccent(clip, position, gain, 1f, 1f);
+
+        private bool PlayAccent(AudioClip clip, Vector3 position, float gain, float minPitch, float maxPitch)
         {
             if (!started || paused || fadingOut || AudioListener.pause || clip == null || voices == null)
                 return false;
 
-            // Decorative item cues never interrupt a voice, and leave at least two channels
-            // available to immediate enemy tells, telegraphs and critical player feedback.
-            int first = -1, available = 0;
+            // Feedback must land on the action, not trail it in a queue. When several pulses,
+            // companions and breakables land together, discard excess accents rather than
+            // interrupt an existing one-shot or crowd out the next hostile tell.
+            uint busy = 0u;
             for (int i = 0; i < voices.Length; i++)
-            {
                 if (voices[i].isPlaying)
-                    continue;
-                if (first < 0)
-                    first = i;
-                if (++available >= 3)
-                    break;
-            }
-            if (available < 3)
+                    busy |= 1u << i;
+            int first = FreeAccentVoice(voices.Length, busy);
+            if (first < 0)
                 return false;
 
             AudioSource source = voices[first];
             source.transform.position = position;
-            source.pitch = 1f;
+            source.pitch = minPitch == maxPitch ? minPitch : Random.Range(minPitch, maxPitch);
             source.clip = clip;
             source.volume = gain;
-            ends[first] = AudioSettings.dspTime + clip.length;
+            ends[first] = AudioSettings.dspTime + clip.length / source.pitch;
             source.Play();
             return true;
+        }
+
+        internal static int FreeAccentVoice(int voiceCount, uint busy)
+        {
+            int first = -1, available = 0;
+            for (int i = 0; i < voiceCount; i++)
+            {
+                if ((busy & (1u << i)) != 0u)
+                    continue;
+                if (first < 0)
+                    first = i;
+                if (++available == 3)
+                    return first; // Two channels remain free after the accent.
+            }
+            return -1;
         }
 
         private void Play(AudioClip clip, Vector3 position, float gain, float minPitch, float maxPitch)

@@ -27,14 +27,45 @@ namespace FamilyPortrait.Combat
         private readonly Collider[] impactColliders = new Collider[48];
         private readonly RaycastHit[] impactPathHits = new RaycastHit[32];
         private CombatProjectile[] projectiles, expansionProjectiles;
-        private Material temporaryMaterial;
+        private Material temporaryMaterial, friendlyRibbonMaterial;
         private Light pickupGlow;
         private int cursor, expansionCursor;
 
         internal CombatProjectile.DrawingBuffer Geometry { get; } = new();
-        internal Material ActiveItemRibbonMaterial => ribbonMaterial;
+        internal Material ActiveItemRibbonMaterial => friendlyRibbonMaterial != null ? friendlyRibbonMaterial : ribbonMaterial;
+        internal Material RibbonFor(bool hostile) => hostile ? ribbonMaterial : ActiveItemRibbonMaterial;
         internal float ActiveItemHostileClock { get; set; } = 1f;
         internal EnemyAttackEffects Effects { get; private set; }
+
+        // A single linear sample per frame, shared by every projectile. Short-lived
+        // hostile tells are not members of this budget and never lose geometry to it.
+        private int friendlySampleFrame = -1;
+        private float friendlyVisualDetail = 1f;
+
+        internal float FriendlyVisualDetail
+        {
+            get
+            {
+                if (friendlySampleFrame != Time.frameCount)
+                {
+                    friendlySampleFrame = Time.frameCount;
+                    int count = 0;
+                    Count(projectiles, ref count);
+                    Count(expansionProjectiles, ref count);
+                    friendlyVisualDetail = CombatVisuals.FriendlyDetail(count);
+                }
+                return friendlyVisualDetail;
+            }
+        }
+
+        private static void Count(CombatProjectile[] slots, ref int result)
+        {
+            if (slots == null)
+                return;
+            foreach (var projectile in slots)
+                if (projectile.gameObject.activeSelf && !projectile.IsHostile)
+                    result++;
+        }
 
         private void Awake()
         {
@@ -46,6 +77,18 @@ namespace FamilyPortrait.Combat
                     temporaryMaterial = new Material(shader) { name = "Pooled pressure ribbon" };
                     ribbonMaterial = temporaryMaterial;
                 }
+            }
+
+            if (ribbonMaterial != null)
+            {
+                // Refraction samples opaque geometry, not transparent bullets. Sort it
+                // behind hostile geometry so the lens can never repaint a threat.
+                friendlyRibbonMaterial = new Material(ribbonMaterial)
+                {
+                    name = "Friendly pressure · before hostile ribbons",
+                    hideFlags = HideFlags.DontSave,
+                    renderQueue = ribbonMaterial.renderQueue - 2
+                };
             }
 
             if (pickupGlowIntensity > 0f)
@@ -409,6 +452,8 @@ namespace FamilyPortrait.Combat
 
         private void OnDestroy()
         {
+            if (friendlyRibbonMaterial != null)
+                Destroy(friendlyRibbonMaterial);
             if (temporaryMaterial != null)
                 Destroy(temporaryMaterial);
         }

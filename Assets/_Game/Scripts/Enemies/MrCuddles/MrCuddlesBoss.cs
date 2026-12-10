@@ -25,7 +25,9 @@ namespace FamilyPortrait.Enemies
         private State state;
         private CuddlesAttack move;
         private Vector3 origin, locked, aim, leapPosition;
-        private Quaternion visualBind;
+        private Quaternion visualBind, deathRotation;
+        private Vector3 deathPosition;
+        private float shufflePhase, shuffleWeight;
         private float since, until, baseY, radius;
         private int index, seedOffset;
         private bool first, second;
@@ -121,8 +123,10 @@ namespace FamilyPortrait.Enemies
             {
                 case State.Ready:
                 case State.Rest:
+                    Vector3 from = transform.position;
                     if (state == State.Ready || !reboundQueued && age > .48f)
                         Shuffle(delta);
+                    PoseShuffle((Flat(transform.position) - Flat(from)).magnitude, delta);
                     if (next)
                     {
                         float ratio = health.Current / health.Max;
@@ -157,9 +161,14 @@ namespace FamilyPortrait.Enemies
                 case State.Dying:
                     if (visual != null)
                     {
-                        float fall = Mathf.SmoothStep(0f, 1f, age / 1.6f);
-                        visual.localPosition = Vector3.down * (.42f * fall);
-                        visual.localRotation = visualBind * Quaternion.Euler(0f, 0f, -23f * fall);
+                        float catchWeight = Mathf.SmoothStep(0f, 1f, age / .25f);
+                        float knees = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.10f, .71f, age));
+                        float fall = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.40f, 1.23f, age));
+                        float cloth = Mathf.Sin((age - 1.04f) * 17f) * Mathf.Exp(-5.4f * Mathf.Max(0f, age - 1.04f)) * fall;
+                        visual.localPosition = Vector3.Lerp(deathPosition,
+                            new Vector3(.055f * fall, -.18f * knees - .24f * fall, -.07f * fall), catchWeight);
+                        visual.localRotation = Quaternion.Slerp(deathRotation,
+                            visualBind * Quaternion.Euler(10f * knees - 7f * fall, 3f * fall, -34f * fall + 3f * cloth), catchWeight);
                     }
                     if (next)
                     {
@@ -347,6 +356,18 @@ namespace FamilyPortrait.Enemies
             body.Move(destination - transform.position);
         }
 
+        private void PoseShuffle(float travel, float delta)
+        {
+            if (visual == null)
+                return;
+            shufflePhase = Mathf.Repeat(shufflePhase + travel * 5.1f, Mathf.PI * 2f);
+            shuffleWeight = Mathf.Lerp(shuffleWeight, Mathf.Clamp01(travel / Mathf.Max(.001f, 1.38f * delta)),
+                1f - Mathf.Exp(-delta * 14f));
+            float step = Mathf.Sin(shufflePhase) * shuffleWeight;
+            visual.localPosition = new Vector3(.046f * step, .05f * Mathf.Abs(step), 0f);
+            visual.localRotation = visualBind * Quaternion.Euler(3f * shuffleWeight, 0f, -5f * step);
+        }
+
         private Vector3 Clamp(Vector3 point) => new(Mathf.Clamp(point.x, usable.xMin, usable.xMax), baseY,
             Mathf.Clamp(point.z, usable.yMin, usable.yMax));
 
@@ -381,6 +402,11 @@ namespace FamilyPortrait.Enemies
             body.enabled = false;
             cue?.Clear();
             shots?.ClearHostile(gameObject);
+            if (visual != null)
+            {
+                deathPosition = visual.localPosition;
+                deathRotation = visual.localRotation;
+            }
             PlayMotion("Stagger", .74f);
             Stage02Audio.Active?.PlayEnemyDeath(transform.position);
             Go(State.Dying, 1.9f);

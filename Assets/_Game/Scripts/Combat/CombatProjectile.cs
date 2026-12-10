@@ -36,6 +36,7 @@ namespace FamilyPortrait.Combat
         private List<int> triangles => drawBuffer.Triangles;
 
         private Mesh mesh;
+        private MeshRenderer meshView;
         private ProjectilePool pool;
         private Light surgeGlow;
         private Vector3 origin, castPosition, forward, curveAxis;
@@ -49,6 +50,7 @@ namespace FamilyPortrait.Combat
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
         private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, toothProc, hitBody, admitImpactFlash;
+        private bool secondaryEmitter;
         private bool expansionPrimary, expansionExtra, nextExpansionPrimary, nextExpansionExtra;
         internal bool BelongsToExpansionExtra(GameObject owner) => expansionExtra && source == owner;
 
@@ -75,6 +77,7 @@ namespace FamilyPortrait.Combat
             mesh = new Mesh { name = "Sound pressure bands" };
             mesh.MarkDynamic();
             GetComponent<MeshFilter>().sharedMesh = mesh;
+            meshView = GetComponent<MeshRenderer>();
         }
 
         public void Launch(Vector3 at, Vector3 direction, GameObject owner, float damage, float velocity,
@@ -91,6 +94,7 @@ namespace FamilyPortrait.Combat
                 return;
             source = owner;
             attribution = RunCombatTelemetry.Identify(owner);
+            secondaryEmitter = !enemy && owner.TryGetComponent<RunDamageOwner>(out _);
             power = damage;
             speed = Mathf.Max(.1f, velocity);
             range = Mathf.Max(.1f, distance);
@@ -103,6 +107,7 @@ namespace FamilyPortrait.Combat
             impulse = knockback;
             surfaces = mask;
             hostile = enemy;
+            SetRibbonMaterial();
             bouncesLeft = enemy ? 0 : Mathf.Clamp(wallBounces, 0, 3);
             hostileStyle = style;
             arcHeight = Mathf.Max(0f, arc);
@@ -167,6 +172,7 @@ namespace FamilyPortrait.Combat
             attribution = default;
             orbit = false;
             hostile = false;
+            SetRibbonMaterial();
             distorted = false;
             subPulse = false;
             resonates = false;
@@ -186,6 +192,12 @@ namespace FamilyPortrait.Combat
             }
             gameObject.SetActive(true);
             Draw();
+        }
+
+        private void SetRibbonMaterial()
+        {
+            if (pool != null && meshView != null)
+                meshView.sharedMaterial = pool.RibbonFor(hostile);
         }
 
         private void Update()
@@ -451,7 +463,7 @@ namespace FamilyPortrait.Combat
             {
                 DrawHostileShot();
             }
-            else if (subPulse)
+            else if (subPulse || secondaryEmitter || expansionExtra)
             {
                 DrawSubPulse();
             }
@@ -467,57 +479,62 @@ namespace FamilyPortrait.Combat
             mesh.SetTriangles(triangles, 0, true);
         }
 
+        private float FriendlyDetail => CombatVisuals.Density * (pool != null ? pool.FriendlyVisualDetail : 1f);
+
         private void DrawSubPulse()
         {
             float spread = Mathf.Clamp01(travel / 2.4f);
-            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.67f, 1f, travel / range));
-            float width = size * Mathf.Lerp(.92f, 2.34f, spread);
-            float visible = fade * .90f * CombatVisuals.Flash(.56f);
-            // A broad, soft double crescent rather than another standard flash.
-            Band(width, .43f, .05f, -2.63f, 3.19f, 20,
-                new Color(.56f, .65f, .81f, visible), width * .19f);
-            if (CombatVisuals.Density > .25f)
-                Band(width * .86f, .43f, -.28f, -2.68f, 3.21f, 18,
-                    new Color(.43f, .50f, .68f, visible * .62f), width * .13f);
+            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.58f, 1f, travel / range));
+            float width = Mathf.Min(.95f, size * Mathf.Lerp(.98f, 1.94f, spread));
+            float detail = FriendlyDetail;
+            float visible = fade * Mathf.Lerp(.47f, .71f, detail) * CombatVisuals.Flash(.64f);
+            // Satellites, split waves and bass never carry a full-screen refracting fold.
+            // Two opposing cuts identify split waves; a single crescent is the bass voice.
+            Color pigment = secondaryEmitter ? new Color(.68f, .71f, .81f, visible) :
+                expansionExtra ? new Color(.71f, .63f, .84f, visible) : new Color(.53f, .71f, .80f, visible);
+            Band(width, .51f, .06f, .24f, expansionExtra ? 2.10f : 2.86f, 12,
+                CombatVisuals.Safe(pigment), Mathf.Max(.025f, width * .092f));
+            if (expansionExtra || detail > .55f)
+                Band(width * .86f, .47f, -.16f, 3.58f, 5.41f, 8,
+                    CombatVisuals.Safe(new Color(pigment.r, pigment.g, pigment.b, visible * .51f)),
+                    Mathf.Max(.018f, width * .065f));
         }
 
         private void DrawWave()
         {
             float spread = Mathf.Clamp01(travel / 2.8f);
             float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.72f, 1f, travel / range));
-            float radius = size * Mathf.Lerp(.92f, 2.42f, spread);
-            float intensity = fade * CombatVisuals.Flash(.48f);
-            float pressure = (overloaded ? .72f : .52f) * (distorted ? 1.19f : 1f) *
-                CombatVisuals.Flash(.32f) * CombatVisuals.Density;
-            // The broad transparent fold bends the room; thin broken edges define the volume.
-            if (pressure > 0f)
-                AirFold(radius * 1.29f, .16f, -2.80f, 3.36f, 22, pressure, intensity);
-            if (pressure > .22f)
-                AirFold(radius * .84f, -.34f, -1.35f, 4.12f, 14, pressure * .57f, intensity * .70f);
-            Band(radius * 1.16f, .69f, .18f, -.63f, 2.64f, 15,
-                new Color(.90f, .89f, .82f, intensity * .81f), Mathf.Max(.023f, radius * .077f));
-            if (CombatVisuals.Density > .25f)
-                Band(radius * 1.11f, .69f, .105f, 2.82f, 4.51f, 10,
-                    new Color(.28f, .29f, .27f, intensity * .48f), Mathf.Max(.021f, radius * .10f));
-            if (!ReducedFlashes && CombatVisuals.Density > .55f)
-                Band(radius * .75f, .58f, -.23f, -.65f, 2.58f, 8,
-                    new Color(.77f, .77f, .70f, intensity * .38f), Mathf.Max(.018f, radius * .059f));
-            if (!overloaded || CombatVisuals.Density <= .2f)
+            float radius = Mathf.Min(1.13f, size * Mathf.Lerp(.92f, 2.20f, spread));
+            float detail = FriendlyDetail;
+            float intensity = fade * CombatVisuals.Flash(.61f) * Mathf.Lerp(.69f, 1f, detail);
+            float pressure = (overloaded ? .49f : .38f) * (distorted ? 1.13f : 1f) *
+                CombatVisuals.Flash(.40f) * detail;
+            // A narrow refracting fold underneath a chalk edge. Overdrive exaggerates
+            // the broken lip (not a large filled disc, light source or red hazard cue).
+            if (detail > .32f)
+                AirFold(radius * 1.12f, .12f, -.36f, 3.41f, 16, pressure, intensity * .54f);
+            Color edge = overloaded ? new Color(.98f, .73f, .51f, intensity * .86f) :
+                new Color(.90f, .89f, .82f, intensity * .83f);
+            Band(radius * 1.07f, .67f, .18f, -.26f, 2.97f, 14,
+                CombatVisuals.Safe(edge), Mathf.Max(.023f, radius * .067f));
+            Band(radius, .62f, -.01f, 3.22f, 4.77f, 7,
+                new Color(.30f, .34f, .34f, intensity * .49f), Mathf.Max(.021f, radius * .065f));
+            if ((overloaded || distorted) && detail > .38f)
+            {
+                edge.a *= .51f;
+                Band(radius * .72f, .58f, -.25f, overloaded ? .58f : -.21f, 2.56f, 9,
+                    CombatVisuals.Safe(edge), Mathf.Max(.019f, radius * .052f));
+            }
+
+            if (!overloaded || detail <= .57f || ReducedFlashes)
                 return;
 
-            Band(radius * 1.16f, .60f, .135f, -.96f, 1.46f, 8,
-                new Color(1f, .47f, .14f, .95f * intensity), .074f);
-            Band(radius * 1.15f, .56f, -.04f, 1.59f, 4.09f, 8,
-                new Color(.93f, .26f, .12f, .85f * intensity), .068f);
-
-            for (int i = 0; i < CombatVisuals.Details(7); i++)
+            for (int i = 0; i < 3; i++)
             {
-                float angle = i * 2.39996f + phase * .8f;
-                float width = radius * (.86f + .15f * Mathf.Sin(i * 12.7f + phase * 7f));
-                var point = new Vector3(Mathf.Cos(angle) * width, Mathf.Sin(angle) * width * .67f,
-                    -.29f - .12f * (i % 3));
-                Shard(point, new Vector3(point.x * .22f, .12f, 1f).normalized, .17f + .067f * (i % 3),
-                    .016f, new Color(1f, .63f, .37f, .67f * intensity));
+                float angle = .62f + i * .93f;
+                var point = new Vector3(Mathf.Cos(angle), .55f * Mathf.Sin(angle), -.13f - .09f * i) * radius;
+                Shard(point, new Vector3(point.x * .22f, .12f, 1f).normalized, .14f + .047f * i,
+                    .015f, new Color(.99f, .71f, .43f, .49f * intensity));
             }
         }
 
@@ -567,36 +584,37 @@ namespace FamilyPortrait.Combat
                 DrawHostileImpact();
                 return;
             }
-            float t = phase / ImpactTime;
-            float fade = 1f - t;
-            float expand = 1f - fade * fade;
-            Color color = subPulse ? new(.56f, .65f, .81f) : overloaded ? new(1f, .71f, .42f) : new(.84f, .83f, .77f);
-            float radius = size * Mathf.Lerp(.85f, hitBody ? 3.15f : 2.81f, expand);
-            float brightness = CombatVisuals.Flash(.33f) * Mathf.Lerp(.42f, 1f, CombatVisuals.Density);
+            float t = Mathf.Clamp01(phase / ImpactTime);
+            float fade = (1f - t) * (1f - t);
+            float expand = 1f - fade;
+            bool quiet = subPulse || secondaryEmitter || expansionExtra;
+            Color color = quiet ? new(.56f, .69f, .83f) : overloaded ? new(.98f, .72f, .49f) : new(.88f, .86f, .77f);
+            float radius = Mathf.Min(hitBody ? .80f : .96f, size * Mathf.Lerp(.52f, hitBody ? 1.59f : 1.87f, expand));
+            float detail = FriendlyDetail;
+            float brightness = CombatVisuals.Flash(.46f) * Mathf.Lerp(.53f, 1f, detail);
             if (!admitImpactFlash && drawnFlash < .999f)
                 brightness *= .46f;
-            color.a = .73f * fade * brightness;
-            if (CombatVisuals.Density > .2f)
-                Band(radius * 1.19f, .82f, .19f, -2.66f, 3.34f, 20, color,
-                    radius * .53f, (.7f + radius * .19f) * brightness * CombatVisuals.Density, floor: hitBody);
-            Band(radius, .82f, .16f, -2.31f, 3.55f, 19, color, .073f * fade, floor: hitBody);
-            color.a *= .56f;
-            if (CombatVisuals.Density > .35f)
-                Band(radius * .62f, .72f, .18f, -.97f, 4.54f, 14, color, .04f, floor: hitBody);
+            color.a = (quiet ? .50f : .86f) * fade * brightness;
+            color = CombatVisuals.Safe(color);
+            // Body contacts kick forward and split like a torn waveform. A wall hit
+            // stays parallel to that surface instead of putting a bright disc over a foe.
+            Band(radius, hitBody ? .68f : .88f, hitBody ? .21f + .27f * expand : .06f,
+                hitBody ? .14f : -.20f, hitBody ? 2.96f : 2.84f, 12, color, .061f * fade);
+            color.a *= .70f;
+            if (!quiet && detail > .24f)
+                Band(radius * .83f, .64f, hitBody ? .10f : .067f, 3.32f, 5.21f, 8, color, .049f * fade);
 
-            if (!overloaded || ReducedFlashes)
+            if (quiet || detail <= .43f || ReducedFlashes)
                 return;
-            for (int i = 0; i < CombatVisuals.Details(9); i++)
+            int fragments = overloaded ? 5 : 3;
+            for (int i = 0; i < fragments; i++)
             {
-                float angle = i * 2.39996f + .20f;
-                float reach = .65f + .16f * (i % 4);
-                Vector3 dir = hitBody
-                    ? new Vector3(Mathf.Cos(angle), .42f + .18f * (i % 3), Mathf.Sin(angle))
-                    : new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), .31f + .18f * (i % 3));
-                Vector3 point = Vector3.forward * .20f + dir * (radius * reach);
-                point += Vector3.up * (hitBody ? -.32f * t * t : -.17f * t * t);
-                color.a = fade * brightness * (.47f + .12f * (i % 3));
-                Shard(point, dir.normalized, size * fade * (.41f + .23f * (i % 3)), .024f * fade, color);
+                float angle = .41f + i * 1.31f;
+                Vector3 dir = new(Mathf.Cos(angle), Mathf.Sin(angle) * .78f, hitBody ? .67f : .22f);
+                Vector3 point = Vector3.forward * (hitBody ? .16f : .07f) + dir * (radius * (.65f + .16f * (i % 3)));
+                point.y -= .10f * t * t;
+                color.a = fade * brightness * (.47f + .09f * (i % 3));
+                Shard(point, dir.normalized, size * fade * (.31f + .19f * (i % 3)), .019f * fade, color);
             }
         }
 

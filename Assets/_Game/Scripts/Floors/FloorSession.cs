@@ -248,6 +248,8 @@ namespace FamilyPortrait.Floors
                 prop.Use(run.Player, out title, out body);
         }
 
+        internal bool IsRareRoomReward(CatalogPickup pickup) => catalog?.IsRarePassive(pickup) == true;
+
         internal void TookRoomReward(RunPickup pickup)
         {
             if (Current?.Kind == RoomKind.Choice && instances[Current.Id] is RoomInstance entry)

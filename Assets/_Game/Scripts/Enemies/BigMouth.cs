@@ -47,6 +47,7 @@ namespace FamilyPortrait.Enemies
         private MaterialPropertyBlock flash;
         private float nextHitFlash;
         private Renderer[] surfaces;
+        private float hurtPoseUntil, gaitRate = 1f;
         private CharacterController body;
         private Health target;
         private ProjectilePool shots;
@@ -102,6 +103,8 @@ namespace FamilyPortrait.Enemies
             Health.Died -= Die;
             if (cue != null)
                 cue.Hide();
+            if (flashing)
+                EndFlash();
         }
 
         public void BeginIntro(Transform actor, ProjectilePool projectiles, Bounds bounds, int seed = 0)
@@ -234,7 +237,22 @@ namespace FamilyPortrait.Enemies
                     lateral * .27f).normalized;
             }
             float step = Phase == 1 ? 1f : .72f + .78f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(time / limit));
-            MoveBody(desired * (moveSpeed * (1f + .23f * (Phase - 1)) * step * delta));
+            float wantedSpeed = moveSpeed * (1f + .23f * (Phase - 1)) * step;
+            Vector3 from = transform.position;
+            MoveBody(desired * (wantedSpeed * delta));
+            if (animator != null)
+            {
+                float actual = Flatten(transform.position - from).magnitude;
+                float travel = Mathf.Clamp01(actual / Mathf.Max(.001f, wantedSpeed * delta));
+                gaitRate = Mathf.Lerp(gaitRate, travel * (1f + .14f * (Phase - 1)), 1f - Mathf.Exp(-delta * 17f));
+                if (hurtPoseUntil > 0f && Time.time >= hurtPoseUntil)
+                {
+                    hurtPoseUntil = 0f;
+                    Play("Move", gaitRate);
+                }
+                else if (hurtPoseUntil <= 0f)
+                    animator.speed = gaitRate;
+            }
 
             if (Time.time >= nextBreath)
             {
@@ -257,7 +275,9 @@ namespace FamilyPortrait.Enemies
             Vector3 lateral = Vector3.Cross(Vector3.up, Aim()) * orbitSide;
             if (StepSpace(transform.position, lateral, 1.3f, body.radius, body.radius + .05f) < 1.3f)
                 orbitSide *= -1f;
-            Enter(State.Move, "Move", seconds, rate: 1f + .14f * (Phase - 1));
+            hurtPoseUntil = 0f;
+            gaitRate = 1f + .14f * (Phase - 1);
+            Enter(State.Move, "Move", seconds, rate: gaitRate);
         }
 
         private void BeginRecovery()
@@ -620,17 +640,25 @@ namespace FamilyPortrait.Enemies
                 nextHurtSound = Time.time + .32f;
                 Sound(hurt, .54f);
                 if (CurrentState == State.Move && limit - time >= .32f)
+                {
+                    hurtPoseUntil = Time.time + .23f;
                     Play("Hurt", 1f);
+                }
             }
         }
 
         private void PaintFlash()
         {
+            float remaining = Mathf.Clamp01((flashUntil - Time.time) / .085f);
+            float strength = .48f * remaining * remaining * AccessibilitySettings.FlashIntensity;
             foreach (Renderer surface in surfaces)
             {
-                Material material = surface.sharedMaterial;
-                Color baseline = material != null && material.HasProperty(BaseColor) ? material.GetColor(BaseColor) : Color.white;
-                flash.SetColor(BaseColor, Color.Lerp(baseline, new Color(1f, .77f, .68f), AccessibilitySettings.FlashIntensity));
+                Material material = surface != null ? surface.sharedMaterial : null;
+                if (material == null || !material.HasProperty(BaseColor))
+                    continue;
+                Color baseline = material.GetColor(BaseColor);
+                surface.GetPropertyBlock(flash);
+                flash.SetColor(BaseColor, Color.Lerp(baseline, new Color(1f, .77f, .68f, baseline.a), strength));
                 surface.SetPropertyBlock(flash);
             }
         }
@@ -644,8 +672,13 @@ namespace FamilyPortrait.Enemies
                 PaintFlash();
                 return;
             }
-            foreach (Renderer surface in surfaces)
-                surface.SetPropertyBlock(null);
+            EndFlash();
+        }
+
+        private void EndFlash()
+        {
+            flashUntil = Time.time;
+            PaintFlash();
             flashing = false;
         }
 
@@ -680,7 +713,7 @@ namespace FamilyPortrait.Enemies
             if (!animator.HasState(0, id))
                 return;
             animator.speed = speed;
-            animator.CrossFadeInFixedTime(id, .055f, 0, 0f);
+            animator.CrossFadeInFixedTime(id, animation == "Move" ? .105f : animation == "Death" ? .095f : .055f, 0, 0f);
         }
 
         private void Face(Vector3 aim, float turn)

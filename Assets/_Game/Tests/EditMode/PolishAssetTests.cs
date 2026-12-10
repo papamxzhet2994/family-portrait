@@ -13,6 +13,19 @@ namespace FamilyPortrait.Tests
         private const string Root = "Assets/_Game/";
 
         [Test]
+        public void BlockedEnemyStopsCyclingItsWalkAndFastMotionRetainsABoundedCadence()
+        {
+            var presentation = Type.GetType("FamilyPortrait.Enemies.EnemyPresentation, Assembly-CSharp", true);
+            var stride = presentation.GetMethod("StrideRate", System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Static);
+            float Rate(float walked) => (float)stride.Invoke(null, new object[] { walked, 2.45f });
+            Assert.That(Rate(0f), Is.Zero);
+            Assert.That(Rate(.01f), Is.Zero);
+            Assert.That(Rate(.32f), Is.GreaterThan(0f).And.LessThan(Rate(1f)));
+            Assert.That(Rate(4f), Is.LessThanOrEqualTo(1.72f));
+        }
+
+        [Test]
         public void IntroV4HasContinuousShotsAndVoicedSubtitles()
         {
             var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(Root + "Cinematics/Intro/Opening.playable");

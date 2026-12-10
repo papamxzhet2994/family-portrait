@@ -62,11 +62,15 @@ namespace FamilyPortrait.Combat
 
         internal void Trigger(ActiveItemKind kind, Vector3 at, float radius, Transform follow)
         {
-            var trace = pool[cursor++ % pool.Length];
+            var trace = pool[cursor];
+            cursor = (cursor + 1) % pool.Length;
             trace.Kind = kind;
             trace.Start = Time.time;
             trace.End = trace.Start + (kind == ActiveItemKind.PanicButton ? .53f : .65f);
             trace.Radius = Mathf.Clamp(radius, .5f, 7f);
+            // Protection/utility adornments frame the character; they are not target areas.
+            if (kind is ActiveItemKind.ComfortBlanket or ActiveItemKind.CassetteRewind or ActiveItemKind.OldPhotograph)
+                trace.Radius = Mathf.Min(trace.Radius, 1.65f);
             trace.Follow = follow;
             trace.Origin = at;
             trace.Node.SetPositionAndRotation(at, Quaternion.identity);
@@ -113,14 +117,15 @@ namespace FamilyPortrait.Combat
                 ActiveItemKind.OldPhotograph => new Color32(210, 170, 124, 255),
                 _ => new Color32(167, 146, 207, 255)
             };
+            Color32 safeTint = CombatVisuals.Safe(palette);
             for (int layer = 0; layer < Layers; ++layer)
             {
                 float t = Mathf.Clamp01((progress - layer * .07f) / .86f);
                 float rise = t * t * (3f - 2f * t);
                 float fade = 1f - t;
-                var color = palette;
+                var color = safeTint;
                 color.a = (byte)(255f * fade * (1f - layer * .17f) *
-                    (.74f * CombatVisuals.Flash(.45f)));
+                    (.61f * CombatVisuals.Flash(.45f)));
                 if (layer >= CombatVisuals.Details(Layers, 1))
                     color.a = 0;
                 for (int i = 0; i <= Segments; ++i)
@@ -129,13 +134,13 @@ namespace FamilyPortrait.Combat
                     float a = turn * Mathf.PI * 2f;
                     float r = trace.Radius * (.18f + .82f * rise);
                     float offset = .07f + layer * .16f;
-                    float width = .042f + .045f * fade;
+                    float width = .028f + .031f * fade;
                     switch (trace.Kind)
                     {
                         case ActiveItemKind.PanicButton: // Expanding pressure rings climb out of the floor.
                             r *= 1f - .13f * layer + .042f * Mathf.Cos(7f * a + layer);
-                            offset += rise * (.6f - layer * .10f) * (.8f + .2f * Mathf.Sin(7f * a));
-                            width += .095f * fade;
+                            offset += rise * (.23f - layer * .04f) * (.8f + .2f * Mathf.Sin(7f * a));
+                            width += .038f * fade;
                             break;
                         case ActiveItemKind.BrokenMegaphone:
                             r *= .88f + .25f * Mathf.Cos(3f * a + layer * .48f);
@@ -152,7 +157,8 @@ namespace FamilyPortrait.Combat
                             break;
                         case ActiveItemKind.ComfortBlanket:
                             r = trace.Radius * (.62f + .19f * rise - layer * .13f);
-                            offset += .30f + layer * .27f + .07f * Mathf.Sin(6f * a);
+                            // Protection curls around Adam's feet rather than covering the body.
+                            offset += .05f + layer * .10f + .06f * Mathf.Sin(6f * a);
                             break;
                         case ActiveItemKind.EmergencyBattery:
                             r *= i % 2 == 0 ? 1.08f : .64f;
@@ -173,8 +179,14 @@ namespace FamilyPortrait.Combat
                     int v = (layer * (Segments + 1) + i) * 2;
                     trace.Points[v] = axis * Mathf.Max(.015f, r - width) + Vector3.up * offset;
                     trace.Points[v + 1] = axis * (r + width) + Vector3.up * (offset + width * .50f);
-                    trace.Tints[v] = color;
-                    var edge = color;
+                    // A soft notch per quadrant leaves the floor visible even when
+                    // two effects touch. The outer reach is still drawn in four arcs.
+                    float notch = Mathf.SmoothStep(0f, 1f,
+                        Mathf.InverseLerp(.07f, .29f, Mathf.Abs(Mathf.Sin(turn * Mathf.PI * 4f + layer * .53f))));
+                    var lit = color;
+                    lit.a = (byte)(color.a * notch);
+                    trace.Tints[v] = lit;
+                    var edge = lit;
                     edge.a = (byte)(edge.a * .27f);
                     trace.Tints[v + 1] = edge;
                 }

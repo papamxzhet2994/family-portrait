@@ -1,5 +1,6 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Controls;
+using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Combat
@@ -50,6 +51,15 @@ namespace FamilyPortrait.Combat
             Stage02Audio.Active?.PlayBreak(transform.position);
             if (Stage02Audio.Active != null)
                 GameControls.Rumble(.16f, .33f, .088f);
+            // Use the physical prop's bounds rather than its authoring pivot, often
+            // on the floor or in a neighboring wall. Restore never plays live effects.
+            Bounds bounds = obstruction != null ? obstruction.bounds : default;
+            if (bounds.size.sqrMagnitude < .0001f)
+                bounds = new Bounds(transform.position + Vector3.up * .32f, Vector3.one * .55f);
+            var viewOrigin = new Vector3(bounds.center.x, Mathf.Max(bounds.min.y + .14f, bounds.center.y - .30f),
+                bounds.center.z);
+            RoomInteractionAccent.Emit(transform.parent, viewOrigin, RoomInteractionAccent.Kind.Debris,
+                Mathf.Clamp(Mathf.Max(bounds.size.x, bounds.size.z) * .68f, .34f, .98f));
             ApplyBrokenVisual();
             BrokenForCheckpoint?.Invoke();
         }

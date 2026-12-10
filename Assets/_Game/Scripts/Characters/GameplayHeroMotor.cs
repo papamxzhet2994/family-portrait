@@ -51,6 +51,8 @@ namespace FamilyPortrait.Characters
             combat = GetComponent<PlayerCombat>();
             if (hero == null)
                 hero = GetComponentInChildren<HeroRig>(true);
+            if (combat != null)
+                hero?.EnableGameplayPresentation();
             move = moveBinding != null && moveBinding.action != null
                 ? moveBinding.action.Clone() : new InputAction("Move", InputActionType.Value);
             if (move.bindings.Count == 0)
@@ -121,13 +123,25 @@ namespace FamilyPortrait.Characters
             Vector3 before = transform.position;
             CollisionFlags contacts = controller.Move((velocity + knockback + Vector3.up * fallSpeed) * delta);
             knockback = Vector3.MoveTowards(knockback, Vector3.zero, 18f * delta);
-            float travel = Vector3.ProjectOnPlane(transform.position - before, Vector3.up).magnitude;
+            Vector3 planarTravel = Vector3.ProjectOnPlane(transform.position - before, Vector3.up);
+            float travel = planarTravel.magnitude;
+            if (combat != null)
+            {
+                // Skids and impulses are not footsteps. Also stop stepping at walls
+                // instead of cycling the walk based on requested movement.
+                float intendedTravel = velocity.magnitude * delta;
+                travel = intendedTravel > .0001f
+                    ? Mathf.Clamp(Vector3.Dot(planarTravel, velocity.normalized), 0f, intendedTravel)
+                    : 0f;
+            }
             float groundSpeed = travel / delta;
             float targetGait = !control ? 0f : groundSpeed < walkSpeed
                 ? 0.5f * groundSpeed / walkSpeed
                 : 0.5f + 0.5f * Mathf.InverseLerp(walkSpeed, maximumSpeed, groundSpeed);
 
-            gait = Mathf.MoveTowards(gait, targetGait, 6f * delta);
+            gait = combat != null
+                ? Mathf.Lerp(gait, targetGait, 1f - Mathf.Exp(-delta * (targetGait > gait ? 18f : 23f)))
+                : Mathf.MoveTowards(gait, targetGait, 6f * delta);
             float authoredSpeed = gait > .5f
                 ? Mathf.Lerp(walkSpeed, runClipSpeed, (gait - .5f) * 2f)
                 : walkSpeed;

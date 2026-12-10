@@ -383,7 +383,11 @@ namespace FamilyPortrait.Childhood
             RunPickup item = CurrentPickup;
             if (CanTakeItem && item.Take(combat))
             {
-                projectiles?.PlayPickupSurge(player.transform.position);
+                if (item is CatalogPickup rare && Floor?.IsRareRoomReward(rare) == true)
+                    RoomInteractionAccent.Emit(item.transform.parent, item.transform.position + Vector3.up * .06f,
+                        RoomInteractionAccent.Kind.RarePickup);
+                else
+                    projectiles?.PlayPickupSurge(player.transform.position);
                 frame.Shake(.087f);
                 string body = item is CatalogPickup catalogItem
                     ? combat.PickupEffect(catalogItem.ItemId, item.Effect) : item.Effect;

@@ -401,7 +401,7 @@ namespace FamilyPortrait.Childhood
                 float fractured = final * (echo ? .56f : 1f) * (1f - .24f * ending);
                 float instability = phase == 0 ? 0f : .42f + .58f * final;
                 float glitch = Mathf.Sin(time * 15.9f + Mathf.Sin(time * 7.3f) * .81f) * instability;
-                float cadence = time * Mathf.Lerp(7.7f, 12.2f, final) - (echo ? .73f : 0f);
+                float cadence = FootPhase(time * Mathf.Lerp(7.7f, 12.2f, final)) - (echo ? .73f : 0f);
                 float step = Mathf.Sin(cadence) * movement;
                 float late = Mathf.Sin(cadence + .64f + final * .5f) * movement;
                 float rest = Mathf.Sin(time * 2.45f);
