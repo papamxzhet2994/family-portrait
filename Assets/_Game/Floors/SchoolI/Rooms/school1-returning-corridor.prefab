@@ -123,10 +123,13 @@ MeshRenderer:
   - {fileID: 2100000, guid: b3a14a4c4fa942d4548c1fc145ef1522, type: 2}
   - {fileID: 2100000, guid: 71f5bc166f3f2153aed7c9c994abda7f, type: 2}
   - {fileID: 2100000, guid: 6f4308435389c99b9a2dc5e829f6f352, type: 2}
+  - {fileID: 2100000, guid: e2251ff9ca1ccdd94523e34f3d84cc28, type: 2}
   - {fileID: 2100000, guid: 69afad64d979bab50c10ad8afb744d4c, type: 2}
-  - {fileID: 2100000, guid: 534c1bb3d23cb0a4abc1cab976f583f8, type: 2}
+  - {fileID: 2100000, guid: cb0f75f80b291e85048f6371cca9f2d9, type: 2}
   - {fileID: 2100000, guid: 22e34b359860c54cbbd6afa8e548e00b, type: 2}
+  - {fileID: 2100000, guid: 534c1bb3d23cb0a4abc1cab976f583f8, type: 2}
   - {fileID: 2100000, guid: 853aab87965863e175bb3020e29ec4d4, type: 2}
+  - {fileID: 2100000, guid: a32afe224741cadea838b3f8af27d7b0, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -193,8 +196,8 @@ Light:
   serializedVersion: 12
   m_Type: 2
   m_Color: {r: 0.72, g: 0.88, b: 0.83, a: 1}
-  m_Intensity: 1.65
-  m_Range: 4.65
+  m_Intensity: 2.25
+  m_Range: 5.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
@@ -290,8 +293,8 @@ Light:
   serializedVersion: 12
   m_Type: 2
   m_Color: {r: 0.72, g: 0.88, b: 0.83, a: 1}
-  m_Intensity: 1.65
-  m_Range: 4.65
+  m_Intensity: 2.25
+  m_Range: 5.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}

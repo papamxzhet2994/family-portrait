@@ -44,18 +44,24 @@ namespace FamilyPortrait.Childhood
             campaignConfiguration = Resources.Load<FloorConfiguration>(configurationPath);
             if (requestedCheckpoint.HasFloorHandoff)
                 floorHandoff = requestedCheckpoint;
-            else if (configurationPath == ChildhoodCampaign.SecondConfiguration &&
-                !MatchesSecondFloorLayout(campaignConfiguration, requestedCheckpoint))
+            else
             {
-                // Older runs may have reached II before the art catalogue was expanded.
-                // Match the exact layout, not just the boss or seed, before choosing that catalogue.
-                var previous = Resources.Load<FloorConfiguration>(ChildhoodCampaign.BeforeArtSecondConfiguration);
-                if (MatchesSecondFloorLayout(previous, requestedCheckpoint))
-                    campaignConfiguration = previous;
+                string earlierCatalog = configurationPath == ChildhoodCampaign.ThirdConfiguration
+                    ? ChildhoodCampaign.BeforeArtThirdConfiguration
+                    : configurationPath == ChildhoodCampaign.SecondConfiguration
+                        ? ChildhoodCampaign.BeforeArtSecondConfiguration : null;
+                string floorId = campaignFloor == 2 ? ChildhoodCampaign.ThirdFloorId : ChildhoodCampaign.SecondFloorId;
+                // Older runs keep their exact graph and rewards while using updated room artwork.
+                if (earlierCatalog != null && !MatchesSavedCampaignLayout(campaignConfiguration, requestedCheckpoint, floorId))
+                {
+                    var previous = Resources.Load<FloorConfiguration>(earlierCatalog);
+                    if (MatchesSavedCampaignLayout(previous, requestedCheckpoint, floorId))
+                        campaignConfiguration = previous;
+                }
             }
         }
 
-        private static bool MatchesSecondFloorLayout(FloorConfiguration configuration, RunSnapshot saved)
+        private static bool MatchesSavedCampaignLayout(FloorConfiguration configuration, RunSnapshot saved, string floorId)
         {
             if (configuration == null || saved.boss?.eligibleTemplateIds == null)
                 return false;
@@ -66,7 +72,7 @@ namespace FamilyPortrait.Childhood
                 var layout = FloorGenerator.Generate(configuration, saved.seed, room => allowed.Contains(room.Identifier),
                     modifiers, saved.routeVersion != 0);
                 return string.Equals(saved.layoutSignature,
-                    FloorSession.ComputeCheckpointSignature(layout, ChildhoodCampaign.SecondFloorId), StringComparison.Ordinal);
+                    FloorSession.ComputeCheckpointSignature(layout, floorId), StringComparison.Ordinal);
             }
             catch (FloorGenerationException)
             {

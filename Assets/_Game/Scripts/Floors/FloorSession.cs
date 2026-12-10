@@ -714,7 +714,7 @@ namespace FamilyPortrait.Floors
             fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);
             fill.type = LightType.Point;
             fill.range = 15f;
-            fill.intensity = IsThirdFloor ? 7.1f : IsSecondFloor ? 7.1f : dressing != null ? 8.25f * dressing.Fill : 6.4f;
+            fill.intensity = IsThirdFloor ? 11.8f : IsSecondFloor ? 7.1f : dressing != null ? 8.25f * dressing.Fill : 6.4f;
             fill.color = room.Kind == RoomKind.Secret && IsChildhoodStart
                 ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;

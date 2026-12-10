@@ -420,7 +420,7 @@ namespace FamilyPortrait.Tests
             var compute = Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp", true)
                 .GetMethod("ComputeCheckpointSignature", RuntimeStatic);
             var match = Type.GetType("FamilyPortrait.Childhood.Stage02Run, Assembly-CSharp", true)
-                .GetMethod("MatchesSecondFloorLayout", RuntimeStatic);
+                .GetMethod("MatchesSavedCampaignLayout", RuntimeStatic);
             var snapshotType = Type.GetType("FamilyPortrait.Saving.RunSnapshot, FamilyPortrait.RunSaving", true);
             var saved = Activator.CreateInstance(snapshotType);
             var savedBoss = Activator.CreateInstance(snapshotType.GetField("boss").FieldType);
@@ -435,8 +435,8 @@ namespace FamilyPortrait.Tests
                 var layout = FloorGenerator.Generate(old, seed, t => pool.Contains(t.Identifier), FloorModifier.None, true);
                 snapshotType.GetField("layoutSignature").SetValue(saved, compute.Invoke(null,
                     new object[] { layout, "childhood-ii" }));
-                Assert.That(match.Invoke(null, new[] { old, saved }), Is.True, $"old seed {seed}");
-                if (!(bool)match.Invoke(null, new[] { expanded, saved })) changed++;
+                Assert.That(match.Invoke(null, new[] { old, saved, "childhood-ii" }), Is.True, $"old seed {seed}");
+                if (!(bool)match.Invoke(null, new[] { expanded, saved, "childhood-ii" })) changed++;
             }
             Assert.That(changed, Is.GreaterThan(0));
         }

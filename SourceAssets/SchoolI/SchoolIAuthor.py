@@ -2,7 +2,7 @@
 
 The settled Childhood door/physics shell and Big Mouth encounter are reused without
 changes to their source assets. The school meshes, palette and texture tiles are original
-procedural blockout art for this technical milestone, not final school models.
+mesh and texture art, separate from gameplay and from the Childhood dressing.
 """
 from pathlib import Path
 import hashlib
@@ -11,7 +11,9 @@ import math
 import random
 import re
 import struct
-import zlib
+
+from SchoolILibrary import SurfaceMesh, export
+from SchoolITextures import SURFACES, pixels
 
 ROOT = Path(__file__).resolve().parents[2] / 'Assets/_Game/Floors/SchoolI'
 FLOORS = ROOT.parent
@@ -32,7 +34,7 @@ def write(path, data, kind, file_id=None):
     if isinstance(data, bytes):
         path.write_bytes(data)
     else:
-        path.write_text("\n".join(line.rstrip() for line in data.splitlines()) + "\n", encoding="utf-8")
+        path.write_text("\n".join(line.rstrip() for line in data.splitlines()) + "\n", encoding="utf-8", newline="\n")
     meta = f"fileFormatVersion: 2\nguid: {guid(path)}\n"
     if kind == "texture":
         source = (C2 / "Materials/Watermarked parquet.png.meta").read_text()
@@ -42,7 +44,7 @@ def write(path, data, kind, file_id=None):
         if file_id is not None:
             meta += f"  mainObjectFileID: {file_id}\n"
     path.with_name(path.name + ".meta").write_text(
-        "\n".join(line.rstrip() for line in meta.splitlines()) + "\n", encoding="utf-8")
+        "\n".join(line.rstrip() for line in meta.splitlines()) + "\n", encoding="utf-8", newline="\n")
 
 
 def folder_meta(path):
@@ -52,7 +54,7 @@ def folder_meta(path):
         g = guid(path)
     path.with_name(path.name + ".meta").write_text(
         f"fileFormatVersion: 2\nguid: {g}\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {{}}\n",
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",
     )
 
 
@@ -72,56 +74,7 @@ def fref(file_id, asset=None, kind=3):
     return f"{{fileID: {file_id}, guid: {asset}, type: {kind}}}" if asset else f"{{fileID: {file_id}}}"
 
 
-def palette_tile(name, base, mode):
-    """Warm UV wear without photographic sourcing. Smooth, low-contrast 128px repeats."""
-    rng = random.Random(name)
-    size = 128
-    coarse = [[rng.uniform(-1, 1) for _ in range(8)] for _ in range(8)]
-    def smooth(x, y):
-        X, Y, u, v = x // 16, y // 16, (x % 16)/16, (y % 16)/16
-        a, b = coarse[Y][X], coarse[Y][(X+1)%8]
-        c, d = coarse[(Y+1)%8][X], coarse[(Y+1)%8][(X+1)%8]
-        return (a + (b-a)*u)*(1-v) + (c+(d-c)*u)*v
-    pix = bytearray()
-    for y in range(size):
-        pix.append(0)
-        for x in range(size):
-            coarse_noise = smooth(x, y)
-            val = rng.uniform(-5, 5) + 10*coarse_noise
-            if mode == "lino":
-                val += (3 if (x//64 + y//64) % 2 == 0 else -3)
-                val += -18 if x % 64 == 0 or y % 64 == 0 else 0
-                val += -15 if rng.random() < .035 else 0
-            elif mode == "wood":
-                val += 7*math.sin(y*.34+coarse_noise*2) + 4*math.sin(y*1.25)
-            elif mode == "chalk":
-                val += (coarse_noise+.6)*7 if y % 11 < 3 else 0
-            elif mode == "plaster":
-                val += -8 if coarse_noise < -.52 else 0
-            pix.extend(max(0, min(255, round(t+val))) for t in base)
-    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind+data))
-    png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
-    png += chunk(b'IDAT', zlib.compress(bytes(pix), 9)) + chunk(b'IEND', b'')
-    path = f"Materials/{name}.png"
-    write(path, png, "texture")
-    return guid(path)
-
-
-MATERIALS = {
-    "lino": ((116, 128, 115), "lino", (1,1,1), (12,12)),
-    "wash": ((168, 177, 154), "plaster", (1,1,1), (1,1)),
-    "mint": ((90, 133, 116), "plaster", (1,1,1), (1,1)),
-    "blue": ((89, 121, 142), "plaster", (1,1,1), (1,1)),
-    "chalkboard": ((44, 75, 58), "chalk", (1,1,1), (3,1)),
-    "wood": ((149, 108, 73), "wood", (1,1,1), (2,1)),
-    "gym": ((142, 106, 75), "wood", (1,1,1), (7,7)),
-    "paper": (None, '', (.75,.69,.52), (1,1)),
-    "ink": (None, '', (.15,.19,.19), (1,1)),
-    "chalk": (None, '', (.66,.73,.60), (1,1)),
-    "metal": (None, '', (.28,.36,.33), (1,1)),
-    "brick": (None, '', (.44,.27,.25), (1,1)),
-    "lamp": (None, '', (.69,.82,.71), (1,1)),
-}
+MATERIALS = SURFACES
 MAT_GUIDS = {name: guid(f"Materials/{name}.mat") for name in MATERIALS}
 
 
@@ -131,7 +84,9 @@ def make_materials():
         doc = source.replace("m_Name: Faded enamel", "m_Name: "+name)
         doc = re.sub(r"(?m)(- _(?:BaseColor|Color): )[^\n]+",lambda m: m[1]+color(rgb),doc)
         if base:
-            tex = palette_tile(name,base,mode)
+            tex_path = f"Materials/{name}.png"
+            write(tex_path, pixels(name,base,mode), "texture")
+            tex = guid(tex_path)
             doc = re.sub(r"(- _(BaseMap|MainTex):\n        m_Texture: )[^\n]*\n        m_Scale: [^\n]*",
                          lambda m: m[1]+fref(2800000,tex)+f"\n        m_Scale: {vec(tile)}",doc)
         if name == "lamp":
@@ -278,7 +233,7 @@ BoxCollider:
 """
 
 
-class StageMesh:
+class StageMesh(SurfaceMesh):
     """Static school silhouettes grouped in one editable mesh per room.
 
     Collision is deliberately represented by separate small authoring colliders.
@@ -287,6 +242,7 @@ class StageMesh:
     def __init__(self):
         self.by_material = {}
         self.colliders = []
+        self.placements = []
 
     def box(self, material,x,y,z,w,h,d,yaw=0):
         self.beam(material,(x,y,z),(w,h,d),yaw)
@@ -371,37 +327,6 @@ def fluorescent(m, x,z,axis=0,h=2.62,length=1.5):
         m.box("lamp",x+math.cos(a)*shift,h-.077,z-math.sin(a)*shift,.046,.054,length*.92,axis)
 
 
-def bench(m,x,z,width=1.9,turn=0):
-    a=math.radians(turn)
-    m.box("wood",x,.46,z,width,.09,.43,turn)
-    for k in (-width*.38,width*.38):
-        X,Z=x+k*math.cos(a),z-k*math.sin(a)
-        m.box("metal",X,.23,Z,.085,.45,.32,turn)
-
-
-def desk(m,x,z,turn=0,width=1.42,tall=0):
-    a=math.radians(turn)
-    def element(kind,ox,y,oz,w,h,d):
-        m.box(kind,x+ox*math.cos(a)+oz*math.sin(a),y+tall,z+oz*math.cos(a)-ox*math.sin(a),w,h,d,turn)
-    element("wood",0,.77,0,width,.075,.72)
-    element("mint",0,.61,.29,width-.12,.19,.075)
-    for X in (-width*.40,width*.40):
-        for Z in (-.22,.22):
-            element("metal",X,.36-tall*.5,Z,.064,.70+tall,.061)
-    element("wood",.12,.43,-.86,.52,.06,.42)
-    element("wood",.12,.70,-1.03,.50,.30,.055)
-    for X in (-.06,.30):
-        for Z in (-.73,-1.00):
-            element("metal",X,.21-tall*.5,Z,.05,.40+tall,.055)
-    element("paper",.23,.818,-.12,.27,.014,.19)
-    element("brick",-.26,.82,.16,.17,.014,.017)
-    if not turn:
-        m.solid("Desk collision",x,.44,z,width-.08,.84,.68)
-        m.solid("Chair collision",x+.12,.29,z-.86,.49,.59,.42)
-    elif abs(turn)==90:
-        m.solid("Desk collision",x,.44,z,.69,.84,width-.08)
-
-
 def segmented(m, numbers, x, y, z, scale=.18):
     """Digit stencil, carved into the silhouette (not a font dependency)."""
     masks = (0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f)
@@ -416,47 +341,6 @@ def segmented(m, numbers, x, y, z, scale=.18):
 def plate(m, number, x,z=5.66, y=2.27):
     m.box("paper",x,y+.11,z,.58,.32,.045)
     segmented(m,number,x-.18,y,z-.03,.21)
-
-
-def chalkboard(m,x,z=5.55,width=3.45,height=.96,y=1.96):
-    m.box("wood",x,y,z,width,height,.137)
-    m.box("chalkboard",x,y,z-.076,width-.15,height-.14,.035)
-    m.box("wood",x,y-height*.49,z-.103,width,.06,.16)
-    for i in range(5):
-        m.box("chalk",x-.78+i*.33,y+.14,z-.097,.21,.017,.007)
-        m.box("chalk",x-.74+i*.33,y-.035,z-.098,.12 if i%2 else .21,.015,.007)
-    for i in range(4):
-        m.box("chalk",x+.42+i*.18,y-.17,z-.098,.06,.014,.007)
-    # One correctly placed tray stick, one suspended by memory above it.
-    m.box("chalk",x+.2,y-height*.43,z-.14,.13,.025,.02)
-    return y
-
-
-def locker(m,x,z, idx=0):
-    material=("blue","mint","metal")[idx%3]
-    m.box("metal",x,1.02,z,.80,2.0,.62)
-    m.box(material,x,1.03,z-.32,.74,1.92,.09)
-    m.box("ink",x+.225,1.01,z-.376,.082,.14,.054)
-    m.box("paper",x,1.72,z-.37,.23,.13,.015)
-    for i in range(4):
-        m.box("ink",x,1.47+i*.047,z-.368,.29,.014,.014)
-    m.solid("Locker collision",x,1.01,z,.78,2.01,.70)
-
-
-def glass_case(m,x,z,width=2.4):
-    m.box("wood",x,1.61,z,width,.98,.18)
-    m.box("blue",x,1.61,z-.106,width-.13,.84,.035)
-    for i in range(4):
-        X=x+(i-1.5)*width*.19
-        m.box("paper",X,1.68-(i%2)*.155,z-.131,.34,.44,.015)
-        for k in range(4):
-            m.box("ink",X-.02,1.78-(i%2)*.155-k*.053,z-.145,.21-(k==3)*.07,.009,.009)
-
-
-def door_face(m,x,z,w=.97,height=2.3):
-    m.box("wood",x,height*.5,z,w,height,.105)
-    m.box("mint",x,height*.53,z-.061,w-.20,height-.24,.024)
-    m.box("ink",x+.29,height*.41,z-.097,.12,.064,.056)
 
 
 def lane_inlay(m, x,z,w,d, material="blue"):
@@ -475,235 +359,118 @@ def wall_details(m, variant):
             material = "blue" if variant%2 else "mint"
             m.box(material,sign*7.79,.62,offset,.08,1.22,3.55)
             m.box("metal",sign*7.73,.064,offset,.07,.13,3.55)
-    for j in range(4):
-        # Florid tube fixtures sit over the side lane, not in the camera-to-player corridor.
-        if j != variant%4:
-            fluorescent(m,-5.7 if j<2 else 5.7,-2.76 if j%2 else 2.76, 0,
-                        h=2.49+variant%3*.13,length=1.50+(j%2)*.20)
+    # Visible open-sided cutaway: tubes attach to the walls and only narrow strips of
+    # ceiling remain at the outside, so the cover never crosses the gameplay camera.
+    for sign in (-1, 1):
+        m.prop("wall-tube-light", sign*7.58, sign*3.23, y=2.06, yaw=-90*sign, scale=1.30)
+        m.prop("ceiling-panel-strip", sign*7.56, -sign*3.35, y=2.77, yaw=90)
 
 
-def vestibule(m):
-    lane_inlay(m,0,0,2.1,10.6)
-    glass_case(m,3.45,5.64,2.7)
-    plate(m,"101",3.42,5.59)
-    for x in (-5.85,-4.96,-4.07,5.11,6.0):
-        locker(m,x,4.96,int(x)%3)
-    for z in (-2.72,2.55):
-        bench(m,6.35,z,1.45,90)
-    for x in (-4.5,-3.3,3.35,4.55):
-        lane_inlay(m,x,-4.36,1.08,.56,"metal")
-    # Visitor pass is neatly waiting; tiny shoes don't have a corresponding coat.
-    m.box("paper",3.31,.021,-2.96,.29,.018,.20)
-    for x in (4.72,5.01):
-        m.box("ink",x,.09,-4.02,.16,.17,.44)
 
-
-def hallway(m, skew=0):
-    for x in (-2.56,2.56):
-        lane_inlay(m,x,0,.09,10.7)
-        for j in range(5):
-            lane_inlay(m,x+(j%2)*.12,-4.52+j*2.15,.42,.12,"paper")
-    for x in (-6.36,-4.98,-3.56,3.35,4.76,6.20):
-        door_face(m,x,5.63,w=.97,height=2.15+.09*abs(x)+(.38 if skew and x>0 else 0))
-        plate(m, "204" if x<0 or skew else "203", x, 5.29, 2.21+.11*abs(x))
-    for z in (-3.7,-2.1,2.1,3.7):
-        x=-6.66 if z<0 else 6.66
-        m.box("paper",x,1.38,z,.43,.68,.028,90)
-        bench(m,x,z,1.10,90)
-    for z in (-4.52,-2.88,-1.30,1.30,2.88,4.52):
-        fluorescent(m,0,z,90,h=2.63+(z+4.52)*.062,length=1.12-.052*(z+4.52))
-    if skew:
-        glass_case(m,-4.63,-4.98, 3.14)
-        # Exit stripe folds *around* a locked painted door, not through an actual doorway.
-        lane_inlay(m,5.19,3.36,.71,2.57,"paper")
-        lane_inlay(m,4.65,4.71,1.79,.12,"paper")
-
-
-def classroom(m, reversed_=False):
-    if reversed_:
-        chalkboard(m,-3.7,5.43,4.7,1.31,1.89)
-        chalkboard(m,3.7,5.43,4.7,1.31,1.89)
+def architecture(m, kind, x, z, number=None, yaw=0, scale=1):
+    """False perspective and room-built fixtures; never install fake doors on door lanes."""
+    if kind == "door":
+        m.box("wood",x,1.06*scale,z,.91*scale,2.12*scale,.075,yaw)
+        for offset in (-.48,.48):
+            m.box("metal",x+offset*scale,1.10*scale,z,.071,2.2*scale,.13)
+        m.box("metal",x,2.20*scale,z,1.02*scale,.075,.13)
+        face_z = z+(.05 if yaw==180 else -.05)
+        # Signs at the left wall read from the side of play, not through the faux door.
+        if yaw==180:
+            m.box("enamel",x,2.31*scale,face_z,.35,.15,.035)
+        else:
+            plate(m,number,x,face_z,2.31*scale)
+        handle_x=x+(.32*scale if yaw==180 else -.32*scale)
+        m.box("chrome",handle_x,1.05*scale,face_z,.105,.032,.066)
+    elif kind == "steps":
+        for i in range(5):
+            m.box("floorTile",x,.055*(i+1),z+i*.29,1.60,.11*(i+1),.29)
+            m.box("metal",x,.111*(i+1),z+i*.29-.112,1.60,.018,.036)
+        for dx in (-.79,.79):
+            for dz in (0,1.13):
+                m.box("metal",x+dx,.51+dz*.23,z+dz,.052,.90,.056)
+        m.solid("False stair and rail",x,.55,z+.57,1.60,1.10,1.45)
+    elif kind == "coat":
+        a=math.radians(yaw)
+        c,s=math.cos(a),math.sin(a)
+        def panel(material, dx,y,dz,w,h,d):
+            m.box(material,x+(c*dx+s*dz)*scale,y*scale,z+(-s*dx+c*dz)*scale,
+                w*scale,h*scale,d*scale,yaw)
+        panel("varnish",0,.89,.145,1.02,1.78,.075)
+        panel("metal",0,1.38,.074,.93,.056,.061)
+        for i,dx in enumerate((-.34,0,.34)):
+            panel("chrome",dx,1.34,.005,.041,.11,.14)
+            if i!=1:
+                panel("fabric" if i==0 else "rustRed",dx,.97,-.058,.227,.54,.11)
+                panel("felt",dx,.78,-.079,.091,.18,.023)
+    elif kind == "toilet":
+        # Glazed ceramic bowl with an open, shaded ring and exposed cistern pipe.
+        m.box("ceramic",x,.68,z+.21,.38,.32,.165)
+        m.box("chrome",x,.37,z+.21,.048,.31,.043)
+        m.box("ceramic",x,.12,z,.215,.24,.25)
+        m.box("ceramic",x,.255,z,.32,.085,.38)
+        m.box("ink",x,.303,z-.015,.22,.021,.25)
+        for dx in (-.127,.127):
+            m.box("ceramic",x+dx,.319,z-.014,.055,.038,.34)
+        for dz in (-.155,.145):
+            m.box("ceramic",x,.319,z+dz,.24,.038,.053)
+    elif kind == "partition":
+        m.box("mint",x,1.04,z,1.15,1.94,.075)
+        for offset in (-.53,.53):
+            m.box("metal",x+offset,.93,z,.065,1.86,.09)
+    elif kind == "grille":
+        for i in range(8):
+            m.box("metal",x+.12*i,.99,z,.026,1.83,.026)
+        for h in (.18,1.76):
+            m.box("metal",x+.42,h,z,.91,.041,.039)
+    elif kind == "dais":
+        m.box("varnish",x,.12,z,2.14,.24,1.42)
+        m.box("rustRed",x,.105,z-.71,2.14,.21,.062)
+        m.solid("Side of assembly stage",x,.12,z,2.14,.24,1.42)
+    elif kind == "crate":
+        m.box("wood",x,.18,z,.83,.36,.51)
+        m.box("metal",x,.376,z,.86,.032,.54)
+        for dx in (-.24,.24):
+            m.box("metal",x+dx,.19,z-.266,.041,.34,.036)
+    elif kind == "mirror":
+        m.box("wood",x,1.04,z,1.02,1.79,.12)
+        m.box("glassGreen",x,.99,z-.068,.87,1.56,.027,-2)
+        m.box("ink",x+.14,1.58,z-.089,.113,.22,.025,11)
     else:
-        chalkboard(m,-4.62,5.49,4.76,1.37,1.91)
-        glass_case(m,4.32,5.46,2.6)
-        plate(m,"204",4.29,5.49,2.31)
-    for X in (-5.15,5.15):
-        for Z in (-2.83,2.61):
-            desk(m,X,Z,tall=.26 if reversed_ and X>0 else 0)
-    if not reversed_:
-        desk(m,4.92,4.46,width=1.87)
-    for j, X in enumerate((-5.1,-3.9,3.9,5.1)):
-        m.box("paper",X,.017,-4.55+(j%2)*.27,.25,.018,.30,15*j)
-        lane_inlay(m, X, 3.5,.90,.075, "chalk")
-    # Wrong silhouette at the teacher's station: every chair faces the blackboard save one.
-    if reversed_:
-        bench(m,0,-3.04,1.25, 180)
+        raise ValueError(f"Unknown architecture fixture {kind}")
 
 
-def cloakroom(m):
-    for x in (-6.6,-5.6,-4.6,-3.6,3.6,4.6,5.6,6.6):
-        locker(m,x,4.95,int(abs(x)))
-    for x in (-5.4,5.4):
-        m.box("metal",x,1.63,-4.48,2.78,.075,.22)
-        bench(m,x,-3.79,2.62)
-        m.solid("Long bench collision",x,.25,-3.79,2.62,.49,.42)
-        for i in range(6):
-            X=x-1.2+i*.48
-            m.box("ink",X,1.51,-4.37,.049,.26,.048)
-            if i%3 != 1:
-                h=.53+i*.018
-                m.box("brick" if i%2 else "blue",X,1.25,-4.34,.32,h,.08,3*i)
-                m.box("wood",X, .07,-4.18,.18,.13,.34, -6*i)
-    for x in (-4.47, 4.47):
-        lane_inlay(m,x,1.20,1.60,1.45,"metal")
-
-
-def canteen(m, quiet=False):
-    for x in (-4.67,4.67):
-        for z in (-2.1,2.34):
-            m.box("mint",x,.82,z,2.48,.085,1.12)
-            for shift in (-.93,.93):
-                m.box("metal",x+shift,.42,z,.115,.83,.80)
-            m.solid("Canteen table collision",x,.42,z,2.42,.84,1.08)
-            bench(m,x,z-.86,2.33)
-            bench(m,x,z+.86,2.33)
-            for seat in (-.86,.86):
-                m.solid("Canteen bench collision",x,.24,z+seat,2.30,.48,.41)
-            for j in range(3):
-                X=x+(j-1)*.65
-                m.box("metal",X,.873,z,.46,.017,.37)
-                m.cylinder("paper",X,.892,z,.126,.024)
-                if j==1:
-                    m.cylinder("brick",X+.12,.932,z+.11,.054,.10)
-    for x in (-4.80, 4.80):
-        m.box("blue", x,.49,5.10,3.60,.98,.68)
-        m.box("metal", x,1.02,5.10,3.67,.075,.79)
-        m.solid("Serving counter collision", x,.52,5.10,3.65,1.04,.77)
-    for x in (-2.24,2.24):
-        lane_inlay(m,x,0,.18,10.48,"paper")
-    if quiet:
-        glass_case(m,3.90,5.54,2.45)
-        for x in (-5.60,-5.05,-4.50):
-            m.cylinder("paper",x,1.23,5.11,.16,.09)
-
-
-def gym(m, late=False):
-    lane_inlay(m,0,0,15.1,10.95,"gym")
-    for z in (-4.23,4.23):
-        m.box("chalk",0,.061,z,12.05,.011,.072)
-    for x in (-6.02,6.02):
-        m.box("chalk",x,.061,0,.072,.011,8.52)
-    m.box("chalk",0,.061,0,12.08,.011,.075)
-    for j in range(24):
-        a=math.tau*j/24
-        m.box("chalk",1.24*math.sin(a),.061,1.24*math.cos(a),.34,.011,.064,
-              360*j/24)
-    for X in (-6.08,6.08):
-        for x in (X-.37,X+.37):
-            m.box("wood",x,1.38,4.86,.09,2.76,.154)
-        for i in range(11):
-            m.box("wood",X,.19+i*.231,4.82,.76,.063,.078)
-        bench(m,X,-3.73,2.43,90)
-        for z in (-.9,1):
-            m.box("brick",X,.078,z,.71,.13,1.42, 0)
-    for x in (-4.94,4.94):
-        m.box("paper",x,2.27,5.40,1.25,.78,.062)
-        m.box("brick",x,2.11,5.35,.49,.26,.024)
-    if late:
-        for x in (-3.62,3.62):
-            m.box("ink",x,.63,3.46,.81,1.24,.64)
-            m.box("wood",x,1.28,3.46,.89,.075,.75)
-            m.solid("Exercise plinth collision",x,.63,3.46,.83,1.27,.70)
-        for dz in (-.21,.21):
-            m.box("brick",0,.018,-2.35+dz,2.43,.011,.042)
-
-
-def service(m, records=False):
-    for x in (-5.55,5.55):
-        for z in (-2.91,2.61):
-            m.box("metal",x,1.02,z,2.34,2.04,.68)
-            m.solid("Shelving collision",x,1.02,z,2.31,2.04,.67)
-            for shelf in range(4):
-                y=shelf*.48+.19
-                m.box("wood",x,y,z-.34,2.24,.058,.14)
-                for slot in range(5):
-                    X=x+(.42*(slot-2))
-                    if (shelf+slot)%4==3:
-                        continue
-                    m.box("paper" if (shelf+slot)%3 else "blue",X,y+.17,z-.40,.30,.28,.11)
-                    if records:
-                        m.box("ink",X,y+.18,z-.458,.13,.032,.009)
-        for z in (-4.89,4.89):
-            m.box("metal",x,1.55,z,.075,.075,1.41)
-            m.box("metal",x-.18,.40,z,.075,.75,.075)
-    if records:
-        glass_case(m,-4.27,5.60,3.58)
-    else:
-        # Loose pipe presents the scale of a child's corridor rather than industrial horror.
-        for x in (-6.82,6.82):
-            m.box("mint",x,1.37,4.93,.16,2.74,.17)
-            m.box("metal",x,2.61,4.33,.16,.16,1.24)
-            for y in (.39,1.47,2.42):
-                m.box("metal",x,y,4.94,.27,.079,.26)
-
-
-def library(m, kind):
-    service(m,True)
-    if kind == "choice":
-        for x in (-1.12,1.12):
-            lane_inlay(m,x,.49,.70,.70,"mint")
-    if kind == "treasure":
-        lane_inlay(m,0,.30,2.58,1.19,"blue")
-        lane_inlay(m,1.70,.57,.70,.93,"chalk")
-    if kind == "secret":
-        m.box("wood",0,.44,2.78,1.16,.85,.66)
-        m.box("metal",0,.90,2.79,1.18,.07,.68)
-        lane_inlay(m,0,2.16,1.22,.16,"paper")
-    if kind == "mirror":
-        m.box("wood", -2.42,.93,2.28,1.07,1.85,.22)
-        m.box("blue", -2.42,1.06,2.14,.91,1.40,.065)
-        m.box("chalk", -2.53,1.20,2.090,.035,1.04,.006,0)
-        m.solid("Mirror backing", -2.42,.84,2.27,1.0,1.68,.22)
-
-
-def assembly(m):
-    # Seating bank compresses into the perimeter; the live boss/loot/exit remain unobstructed.
-    for x in (-5.47,5.47):
-        for z in (-3.32,2.62,3.77):
-            bench(m,x,z,1.85)
-    for i in range(4):
-        for sign in (-1,1):
-            x=sign*(3.52+i*.72)
-            m.box("brick",x,1.62,5.53,.65,2.45,.113)
-            m.box("ink",x-.28,1.62,5.46,.065,2.45,.055)
-    for x in (-6.54,6.54):
-        m.box("wood",x,.40,4.42,.91,.80,.83)
-        m.box("ink",x,.53,4.02,.72,.36,.065)
-    lane_inlay(m,0,3.74,6.25,1.41,"wood")
-    lane_inlay(m,0,2.98,6.25,.09,"chalk")
-    for shift in (-2.5,2.5):
-        lane_inlay(m,shift,-.22,.09,6.0,"brick")
-    glass_case(m,-3.26,5.38,2.72)
-
-# Identity, Russian minimap title, RoomKind flags, layout art, difficulty, weight
+# Identity, Russian minimap title, RoomKind flags, difficulty, weight
 ROOMS = [
-    ("vestibule", "Вестибюль после звонка", 1, vestibule, 0, 15),
-    ("long-corridor", "Коридор с одинаковыми дверями", 2, hallway, 1, 16),
-    ("returning-corridor", "Коридор, который возвращается", 2, lambda m:hallway(m,1), 2, 13),
-    ("classroom", "Класс 204", 2, classroom, 1, 16),
-    ("two-blackboards", "Класс с двумя досками", 2, lambda m:classroom(m,True), 2, 13),
-    ("cloakroom", "Раздевалка", 2, cloakroom, 1, 14),
-    ("canteen", "Столовая после перемены", 2, canteen, 2, 14),
-    ("gym", "Спортзал без свистка", 2, gym, 3, 14),
-    ("service-closet", "Подсобка", 2, service, 2, 15),
-    ("records-cage", "Архив за решёткой", 2, lambda m:service(m,True), 3, 14),
-    ("locked-library", "Школьная библиотека", 4, lambda m:library(m,"treasure"), 0, 12),
-    ("counter", "Буфет", 8, lambda m:canteen(m,True), 0, 12),
-    ("supply-trunk", "Кладовая с чемоданом", 16|2048, lambda m:library(m,"secret"), 0, 11),
-    ("yearbook", "Архив класса", 32|512, lambda m:library(m,"choice"), 0, 10),
-    ("gym-trial", "Малый спортивный зал", 128, lambda m:gym(m,True), 2, 11),
-    ("mirror", "Кривое зеркало у учительской", 256, lambda m:library(m,"mirror"), 0, 9),
-    ("assembly-hall", "Актовый зал", 64, assembly, 3, 10),
+    ("vestibule", "Вестибюль после звонка", 1, 0, 15),
+    ("long-corridor", "Коридор с одинаковыми дверями", 2, 1, 16),
+    ("returning-corridor", "Коридор, который возвращается", 2, 2, 13),
+    ("classroom", "Класс 204", 2, 1, 16),
+    ("two-blackboards", "Класс с двумя досками", 2, 2, 13),
+    ("cloakroom", "Раздевалка", 2, 1, 14),
+    ("canteen", "Столовая после перемены", 2, 2, 14),
+    ("gym", "Спортзал без свистка", 2, 3, 14),
+    ("service-closet", "Подсобка", 2, 2, 15),
+    ("records-cage", "Архив за решёткой", 2, 3, 14),
+    ("locked-library", "Школьная библиотека", 4, 0, 12),
+    ("counter", "Буфет", 8, 0, 12),
+    ("supply-trunk", "Кладовая с чемоданом", 16|2048, 0, 11),
+    ("yearbook", "Архив класса", 32|512, 0, 10),
+    ("gym-trial", "Малый спортивный зал", 128, 2, 11),
+    ("mirror", "Кривое зеркало у учительской", 256, 0, 9),
+    ("assembly-hall", "Актовый зал", 64, 3, 10),
+    ("computer-lab", "Кабинет информатики", 2, 2, 13),
+    ("chemistry", "Кабинет химии", 2, 3, 12),
+    ("biology", "Кабинет биологии", 2, 2, 13),
+    ("medical", "Медкабинет", 2, 2, 10),
+    ("principal", "Кабинет директора", 2, 3, 9),
+    ("staff-room", "Учительская", 2, 2, 10),
+    ("toilets", "Туалет у лестницы", 2, 1, 11),
+    ("workshop", "Кабинет труда", 2, 2, 13),
+    ("back-stairs", "Чёрная лестница", 2, 2, 10),
+    ("glass-corridor", "Галерея грамот", 2, 1, 12),
+    ("janitor-annex", "Хозяйственный блок", 2, 2, 11),
+    ("reading-room", "Читальный зал", 2, 1, 12),
 ]
 
 
@@ -723,10 +490,19 @@ MonoBehaviour:
 {fields}"""
 
 
-def art(id_, painter, serial, kind):
+def art(id_, serial, kind):
     stage=StageMesh()
     wall_details(stage,serial)
-    painter(stage)
+    # Room-specific finishes sit above the shared baked floor and below the lane paint.
+    if id_ in ("gym", "gym-trial", "assembly-hall"):
+        stage.box("gym",0,.023,0,15.48,.014,11.50)
+    elif id_ in ("canteen", "counter", "medical", "toilets", "chemistry"):
+        stage.box("floorTile",0,.023,0,15.48,.014,11.50)
+    import SchoolICompositions
+
+    SchoolICompositions.build(id_, stage.prop,
+        lambda *args: lane_inlay(stage, *args),
+        lambda *args: architecture(stage, *args))
     resources_anchor=None
     component=None
     if id_ == "counter":
@@ -742,9 +518,6 @@ def art(id_, painter, serial, kind):
     elif id_ == "mirror":
         resources_anchor=("Mirror offer area",(-2.42,0,1.82))
         component=("ca087b0abd8946f6ac0d69a689565739","CurseMirror","  interactionRadius: 1.65\n  price: 2\n  offerLight: {fileID: 0}\n")
-    elif id_ == "yearbook":
-        # Ordinary Event / choice room shares art but avoids bedroom-specific text and rewards.
-        glass_case(stage,3.8,5.49,3.5)
     path=f"Art/school1-{id_}.asset"
     stage.save(path)
     shell_mod=""
@@ -763,7 +536,7 @@ def art(id_, painter, serial, kind):
         light = RENDER_DOCS[4917660671222547892].replace("&4917660671222547892", f"&{go+2}",1)
         light = light.replace(fref(7956956046281097063),fref(go))
         light = re.sub(r"(?m)(m_Color: ).+",r"\g<1>{r: 0.72, g: 0.88, b: 0.83, a: 1}",light)
-        prefab += light.replace("m_Intensity: 2.2","m_Intensity: 1.65").replace("m_Range: 5.1","m_Range: 4.65")
+        prefab += light.replace("m_Intensity: 2.2","m_Intensity: 2.25").replace("m_Range: 5.1","m_Range: 5.2")
     for i,(name, pos, size) in enumerate(stage.colliders):
         go=20000+3*i
         prefab += node(name,go,go+1,10002,components=(go+2,),pos=pos,layer=8)
@@ -785,8 +558,8 @@ SPAWNS = [(-2.66,.03,2.54),(2.66,.03,2.54),(-2.66,.03,-2.54),(2.66,.03,-2.54),(0
 def templates():
     base=(C2 / "Layout/ch2-stretched-hall.asset").read_text()
     out=[]
-    for i,(id_,label,kind,painter,difficulty,weight) in enumerate(ROOMS):
-        art(id_, painter,i,kind)
+    for i,(id_,label,kind,difficulty,weight) in enumerate(ROOMS):
+        art(id_,i,kind)
         ident="school1-"+id_
         template=re.sub("(?m)^  m_Name: .+","  m_Name: "+ident,base)
         template=re.sub("(?m)^  identifier: .+","  identifier: "+ident,template)
@@ -830,6 +603,7 @@ def make_config(guids):
 if __name__ == "__main__":
     make_materials()
     make_shell()
+    export(StageMesh, mesh_renderer, node, write, HEADER)
     make_config(templates())
     for directory in (ROOT,*sorted(p for p in ROOT.rglob("*") if p.is_dir())):
         folder_meta(directory)

@@ -56,5 +56,17 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5d3f4e11646bfaa5005de2542dac53c1, type: 2}
   - {fileID: 11400000, guid: 3384b0397fbb5e87dc84dba651fe4a0d, type: 2}
   - {fileID: 11400000, guid: 69ab340dbf7a6c352292be18aeb0db5c, type: 2}
+  - {fileID: 11400000, guid: 761a42d736772eb8c1e2b6b6ca89d422, type: 2}
+  - {fileID: 11400000, guid: f998bd90f0c47dee669d3b7f27816e02, type: 2}
+  - {fileID: 11400000, guid: ad894725efc98afe4dc650a955e8ab33, type: 2}
+  - {fileID: 11400000, guid: cf72a83ade40b09c23b9afe0d39f315b, type: 2}
+  - {fileID: 11400000, guid: 5dd25342af3c3a8a2bf79ebdbe4be8b5, type: 2}
+  - {fileID: 11400000, guid: 6a7e1a72401473f651ba03dcd9ade137, type: 2}
+  - {fileID: 11400000, guid: c1eb2e51841a191849bf7313e1ade3d8, type: 2}
+  - {fileID: 11400000, guid: eaeae1602ca93ab99a2d826208c020dc, type: 2}
+  - {fileID: 11400000, guid: d6698f4c24d8ea7e0b949e429f901f67, type: 2}
+  - {fileID: 11400000, guid: e2f9248ebd5ac855a1647cb9bf776142, type: 2}
+  - {fileID: 11400000, guid: 6b21e1e602f304235859249ae2a0f008, type: 2}
+  - {fileID: 11400000, guid: 79c79b070c0f59df9e589924de44309d, type: 2}
   preferDistinctCombatTemplates: 1
   sonyaReplacementTemplates: []

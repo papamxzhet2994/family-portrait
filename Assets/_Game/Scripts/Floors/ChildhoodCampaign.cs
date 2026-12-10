@@ -6,6 +6,7 @@ namespace FamilyPortrait.Floors
         public const string FirstFloorId = "childhood-i", SecondFloorId = "childhood-ii", ThirdFloorId = "school-i";
         public const string SecondConfiguration = "ChildhoodII/ChildhoodIIFloor";
         public const string ThirdConfiguration = "SchoolI/SchoolIFloor";
+        public const string BeforeArtThirdConfiguration = "SchoolI/SchoolIFloorBeforeArt";
         public const string ThirdArena = "school1-assembly-hall";
         public const string ThirdTitle = "SCHOOL I";
         public static bool AllowsThirdBoss(RoomTemplate room) => room.Identifier == ThirdArena;
