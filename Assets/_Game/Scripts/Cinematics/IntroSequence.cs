@@ -89,9 +89,19 @@ namespace FamilyPortrait.Cinematics
                 RequestHandoff();
         }
 
-        private void OnDestroy() => timeline.stopped -= TimelineStopped;
+        private void OnDisable()
+        {
+            if (timeline != null)
+                timeline.stopped -= TimelineStopped;
+        }
 
-        private void TimelineStopped(PlayableDirector source) => RequestHandoff();
+        private void TimelineStopped(PlayableDirector source)
+        {
+            // Destroying the scene also stops Timeline. That is not a request to
+            // take over the additive destination (for example during a menu return).
+            if (isActiveAndEnabled && picture != null && gameObject.scene.isLoaded)
+                RequestHandoff();
+        }
 
         private void RequestHandoff()
         {

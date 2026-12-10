@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.Timeline;
 using UnityEngine.UI;
 
@@ -12,9 +13,16 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private Volume apartmentLook;
         [SerializeField] private GameObject photoMatte;
         [SerializeField] private Image flash;
+        [SerializeField] private CanvasGroup modernTitle;
+        [SerializeField] private GameObject modernLightRig;
+        [SerializeField] private Light[] cinematicShadowKeys;
 
         private Camera view;
         private bool showingChildhood;
+        private DepthOfField cinematicDepth;
+        private ColorAdjustments cinematicExposure;
+        private bool resolvedModernLook;
+        private int shadowRoom = -2;
 
         public void GatherPreview(IPropertyCollector properties)
         {
@@ -22,9 +30,11 @@ namespace FamilyPortrait.Cinematics
             properties.AddFromComponent(gameObject, GetComponent<Camera>());
             properties.AddFromName(photoMatte, "m_IsActive");
             properties.AddFromComponent(flash.gameObject, flash);
+            if (modernTitle != null)
+                properties.AddFromComponent(modernTitle.gameObject, modernTitle);
         }
 
-        public void Apply(IntroShotClip.Shot shot, float t, float flashStrength)
+        public void Apply(IntroShotClip.Shot shot, float t, float flashStrength, double timelineTime = -1)
         {
             if (view == null)
                 view = GetComponent<Camera>();
@@ -40,6 +50,10 @@ namespace FamilyPortrait.Cinematics
                 sequence.Destination.ShowForIntro(childhood);
                 apartmentLook.enabled = !childhood;
             }
+
+            if (modernLightRig != null && Application.isPlaying && modernLightRig.activeSelf == childhood)
+                modernLightRig.SetActive(!childhood);
+            ApplyModernLook(shot, t, timelineTime);
 
             view.ResetProjectionMatrix();
             float portraitAspect = Mathf.Min(1f, view.aspect / (16f / 9f));
@@ -80,6 +94,51 @@ namespace FamilyPortrait.Cinematics
             Color color = flash.color;
             color.a = flashStrength * (.43f * AccessibilitySettings.FlashIntensity);
             flash.color = color;
+        }
+
+        private void ApplyModernLook(IntroShotClip.Shot shot, float t, double time)
+        {
+            if (modernTitle == null)
+                return;
+            // Directly evaluate the title envelope, so seeks, restarts and the skip path
+            // don't depend on accumulating time or a coroutine.
+            float enter = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(91.08f, 91.59f, (float)time));
+            float leave = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(92.64f, 93.22f, (float)time));
+            modernTitle.alpha = enter * leave;
+            if (Application.isPlaying && cinematicShadowKeys != null && cinematicShadowKeys.Length == 3)
+            {
+                // Three rooms are loaded together, but only the key light of the
+                // current room may take a slot in the additional shadow atlas.
+                int target = shot.Childhood || shot.Gameplay ? -1 : time < 50.30 ? 0 : time < 56.24 ? 1 : 2;
+                if (target != shadowRoom)
+                {
+                    for (int i = 0; i < cinematicShadowKeys.Length; i++)
+                        if (cinematicShadowKeys[i] != null)
+                            cinematicShadowKeys[i].shadows = i == target ? LightShadows.Soft : LightShadows.None;
+                    shadowRoom = target;
+                }
+            }
+            if (!Application.isPlaying || shot.Childhood || shot.Gameplay || apartmentLook == null)
+                return;
+            if (!resolvedModernLook)
+            {
+                var look = apartmentLook.profile; // Scene-instance copy, not the shared asset.
+                look.TryGet(out cinematicDepth);
+                look.TryGet(out cinematicExposure);
+                resolvedModernLook = true;
+            }
+            if (cinematicExposure != null)
+                cinematicExposure.postExposure.value = Mathf.Lerp(shot.Exposure, shot.EndExposure, t);
+            if (cinematicDepth != null)
+            {
+                float focus = Mathf.Lerp(shot.FocusStart, shot.EndFocusStart, t);
+                cinematicDepth.active = focus > 0f && !shot.Photo;
+                if (cinematicDepth.active)
+                {
+                    cinematicDepth.gaussianStart.value = focus;
+                    cinematicDepth.gaussianEnd.value = focus + 1.65f;
+                }
+            }
         }
 
         private void OnDisable()

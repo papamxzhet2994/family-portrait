@@ -40,7 +40,8 @@ namespace FamilyPortrait.Cinematics
                     float travel = Mathf.Max(.05f, (float)input.GetDuration() - (shot.Gameplay ? .32f : 0f));
                     float progress = Mathf.SmoothStep(0f, 1f, elapsed / travel);
                     float flash = shot.Photo ? 1f - Mathf.SmoothStep(0f, 1f, elapsed / .42f) : 0f;
-                    picture.Apply(shot, progress, flash);
+                    double time = playable.GetGraph().GetResolver() is PlayableDirector director ? director.time : -1;
+                    picture.Apply(shot, progress, flash, time);
                     return;
                 }
             }
