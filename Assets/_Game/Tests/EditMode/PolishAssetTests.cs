@@ -55,6 +55,54 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [Serializable]
+        private sealed class IntroPublishedDialogue
+        {
+            public IntroPublishedLine[] lines;
+        }
+
+        [Serializable]
+        private sealed class IntroPublishedLine
+        {
+            public string id;
+            public string speaker;
+            public string words;
+            public double from;
+            public double duration;
+            public float gain;
+            public float lowPassHz;
+        }
+
+        [Test]
+        public void IntroDialogueMatchesThePublishedRussianVoiceMap()
+        {
+            const string opening = Root + "Cinematics/Intro/";
+            var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(opening + "Opening.playable");
+            var document = AssetDatabase.LoadAssetAtPath<TextAsset>(opening + "Dialogue.ru-RU.json");
+            Assert.That(timeline, Is.Not.Null);
+            Assert.That(document, Is.Not.Null);
+            var expected = JsonUtility.FromJson<IntroPublishedDialogue>(document.text).lines
+                .ToDictionary(line => line.id, StringComparer.Ordinal);
+            var clips = timeline.GetOutputTracks().Single(track => track.GetType().Name == "IntroDialogueTrack")
+                .GetClips().ToArray();
+            Assert.That(expected.Count, Is.EqualTo(clips.Length));
+            var observed = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            foreach (var clip in clips)
+            {
+                var asset = new SerializedObject(clip.asset);
+                string id = asset.FindProperty("id").stringValue;
+                Assert.That(observed.Add(id), Is.True, "Duplicate dialogue cue " + id);
+                Assert.That(expected.ContainsKey(id), Is.True, "Unscripted dialogue cue " + id);
+                IntroPublishedLine script = expected[id];
+                Assert.That(clip.start, Is.EqualTo(script.from).Within(.002), id);
+                Assert.That(clip.duration, Is.EqualTo(script.duration).Within(.002), id);
+                Assert.That(asset.FindProperty("speaker").stringValue, Is.EqualTo(script.speaker), id);
+                Assert.That(asset.FindProperty("russian").stringValue, Is.EqualTo(script.words), id);
+                Assert.That(asset.FindProperty("voiceGain").floatValue, Is.EqualTo(script.gain).Within(.002), id);
+                Assert.That(asset.FindProperty("lowPassHz").floatValue, Is.EqualTo(script.lowPassHz).Within(.02), id);
+            }
+        }
+
         [TestCase("Elena")]
         [TestCase("Sonya")]
         [TestCase("Viktor")]
