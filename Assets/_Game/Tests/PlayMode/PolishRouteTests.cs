@@ -139,8 +139,10 @@ namespace FamilyPortrait.Tests
             Assert.That(stitch.type, Is.EqualTo(Image.Type.Filled));
             var map = GameObject.Find("Floor map").GetComponent<Graphic>();
             Assert.That(map.raycastTarget, Is.False);
+            bool memoryLost = (bool)map.GetType().GetProperty("MemoryLost",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(map);
             Assert.That(map.transform.Find("Заголовок схемы").GetComponent<Text>().text,
-                Is.EqualTo("План квартиры"));
+                Is.EqualTo(memoryLost ? "План по памяти" : "План квартиры"));
         }
 
         [Test]

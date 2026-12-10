@@ -58,6 +58,14 @@ namespace FamilyPortrait.Tests
                 System.IO.Directory.Delete(testDirectory, recursive: true);
         }
 
+        private static string ExpectedReward(Component floor, FloorRoom room, bool treasure)
+        {
+            object reward = floor.GetType().GetMethod("PickModifiedReward", Hidden)
+                .Invoke(floor, new object[] { room, treasure });
+            Assert.That(reward, Is.Not.Null);
+            return (string)Read(reward, "ItemId");
+        }
+
         [UnityTest]
         public IEnumerator NewGameThroughRealDoorTriggersAwardsItemsAndShowsThemInPause()
         {
@@ -70,6 +78,7 @@ namespace FamilyPortrait.Tests
                 .OrderBy(room=>room.Depth).ThenBy(room=>room.Id).First();
             var treasure = layout.Rooms.Single(room=>room.Kind==RoomKind.Treasure);
             Assert.That(((FloorRoom)Read(floor,"Current")).Kind,Is.EqualTo(RoomKind.Start));
+            string expectedCombat = ExpectedReward(floor, combat, false);
             yield return Go(run,floor,player,layout,combat);
 
             Assert.That(Call(floor,"HasUnclaimedReward",combat),Is.EqualTo(false));
@@ -79,15 +88,14 @@ namespace FamilyPortrait.Tests
             yield return Take(run,floor,player,false,id=>combatItem=id);
             Assert.That(Call(floor,"HasUnclaimedReward",combat),Is.EqualTo(false),"The amber marker clears after pickup.");
 
+            string expectedTreasure = ExpectedReward(floor, treasure, true);
             yield return Go(run,floor,player,layout,treasure);
             Assert.That(Call(floor,"HasUnclaimedReward",treasure),Is.EqualTo(true));
             string treasureItem=null;
             yield return Take(run,floor,player,true,id=>treasureItem=id);
             Assert.That(Call(floor,"HasUnclaimedReward",treasure),Is.EqualTo(true),"The original microphone is still in the room.");
-#if UNITY_EDITOR
-            Assert.That(combatItem,Is.EqualTo("chorus"));
-            Assert.That(treasureItem,Is.EqualTo("distortion"));
-#endif
+            Assert.That(combatItem, Is.EqualTo(expectedCombat));
+            Assert.That(treasureItem, Is.EqualTo(expectedTreasure));
             Assert.That(combatItem,Is.Not.Null.And.Not.EqualTo(treasureItem));
             Queue(GamepadButton.Start);
             yield return Until(() => (bool)Read(run,"Paused"),"Start opens the normal pause menu.");

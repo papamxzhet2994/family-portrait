@@ -99,6 +99,8 @@ namespace FamilyPortrait.Tests
             controller.enabled = true;
             Physics.SyncTransforms();
 
+            var primarySerial = player.GetType().GetProperty("PrimaryShotSerial", BindingFlags.Instance | BindingFlags.NonPublic);
+            uint initialSerial = (uint)primarySerial.GetValue(player);
             pad = InputSystem.AddDevice<Gamepad>();
             yield return null;
             InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.right, rightTrigger = 1f });
@@ -106,7 +108,7 @@ namespace FamilyPortrait.Tests
             while (((Vector3)Read(player, "LastShotOrigin")).sqrMagnitude < 10f && Time.realtimeSinceStartup < end)
                 yield return null;
             Assert.That(((Vector3)Read(player, "LastShotOrigin")).x, Is.GreaterThan(290f), "Live input must fire one primary attack.");
-            InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.right });
+            InputSystem.QueueStateEvent(pad, default(GamepadState));
 
             float primary = 50f - basis * .82f;
             float combined = primary - basis * .82f * .48f;
@@ -116,6 +118,8 @@ namespace FamilyPortrait.Tests
             Assert.That((float)Read(health, "Current"), Is.EqualTo(combined).Within(.03f));
             yield return new WaitForSecondsRealtime(.55f);
             Assert.That((float)Read(health, "Current"), Is.EqualTo(combined).Within(.03f), "An echo cannot recursively repeat itself.");
+            Assert.That((uint)primarySerial.GetValue(player), Is.EqualTo(unchecked(initialSerial + 1u)),
+                "The stick and trigger were both released after exactly one primary attack.");
             UnityEngine.Object.Destroy(ground);
             UnityEngine.Object.Destroy(wall);
             UnityEngine.Object.Destroy(enemy);
@@ -149,7 +153,7 @@ namespace FamilyPortrait.Tests
             while (((Vector3)Read(player,"LastShotOrigin")).sqrMagnitude<10f && Time.realtimeSinceStartup<deadline)
                 yield return null;
             Assert.That(((Vector3)Read(player,"LastShotOrigin")).x,Is.GreaterThan(290f));
-            InputSystem.QueueStateEvent(pad,new GamepadState{rightStick=Vector2.right});
+            InputSystem.QueueStateEvent(pad,default(GamepadState));
 
             Type type=GameType("FamilyPortrait.Combat.CombatProjectile");
             var flags=BindingFlags.Instance|BindingFlags.NonPublic;
@@ -238,7 +242,7 @@ namespace FamilyPortrait.Tests
                 Assert.That(shots[index].distorted,Is.True);
                 yield return new WaitForSecondsRealtime(.18f);
                 Assert.That((float)Read(player,"OverdriveCharge"),Is.GreaterThan(0f));
-                InputSystem.QueueStateEvent(pad,new GamepadState{rightStick=Vector2.right});
+                InputSystem.QueueStateEvent(pad,default(GamepadState));
                 yield return null;
                 yield return null;
                 Assert.That((float)Read(player,"OverdriveCharge"),Is.Zero);

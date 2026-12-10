@@ -211,7 +211,8 @@ namespace FamilyPortrait.Tests
             var template = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "Watcher.prefab");
             var actor = Object.Instantiate(template, area.transform);
             actor.transform.localPosition = Vector3.up * .03f;
-            var enemy = actor.GetComponent(GameType("Enemies.Stage02Enemy"));
+            var enemy = actor.GetComponentInChildren(GameType("Enemies.Stage02Enemy"), true);
+            Assert.That(enemy, Is.Not.Null, "The Watcher prefab must contain its gameplay actor.");
             Assert.That(Property(enemy, "UsesFirstFloorPressure"), Is.False, "Default preview and tutorial keep their original pace.");
             Call(enemy, "EnableFirstFloorPressure");
             Physics.SyncTransforms();
@@ -224,9 +225,9 @@ namespace FamilyPortrait.Tests
                 yield return null;
             }
             Assert.That(area.GetComponentsInChildren(GameType("Combat.CombatProjectile")).Length, Is.GreaterThan(0));
-            Vector3 atRelease = actor.transform.position;
+            Vector3 atRelease = enemy.transform.position;
             yield return new WaitForSeconds(.16f);
-            Assert.That(Vector3.Distance(atRelease, actor.transform.position), Is.GreaterThan(.03f));
+            Assert.That(Vector3.Distance(atRelease, enemy.transform.position), Is.GreaterThan(.03f));
         }
 
         [UnityTest]
@@ -359,11 +360,11 @@ namespace FamilyPortrait.Tests
 
         private static string Phase(Component actor) => Property(actor, "CurrentState").ToString();
         private static Type GameType(string name) => Type.GetType("FamilyPortrait." + name + ", Assembly-CSharp", true);
-        private static object Property(Component target, string name) => target.GetType().GetProperty(name).GetValue(target);
+        private static object Property(Component target, string name) => target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(target);
         private static T Field<T>(Component target, string name) =>
             (T)target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(target);
         private static object Call(Component target, string name, params object[] args) =>
-            target.GetType().GetMethod(name).Invoke(target, args);
+            target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Invoke(target, args);
     }
 }
 #endif

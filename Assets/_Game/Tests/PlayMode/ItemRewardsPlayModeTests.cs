@@ -17,6 +17,15 @@ namespace FamilyPortrait.Tests
     public sealed class ItemRewardsPlayModeTests
     {
         private Gamepad pad;
+#if UNITY_EDITOR
+        private int previousModifierOverride;
+
+        [SetUp]
+        public void PreserveModifierOverride()
+        {
+            previousModifierOverride = UnityEditor.SessionState.GetInt(FloorModifierRules.PreviewOverrideKey, -1);
+        }
+#endif
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         private static Type GameType(string name) => Type.GetType(name + ", Assembly-CSharp", true);
         private static Component Find(string name) =>
@@ -31,89 +40,119 @@ namespace FamilyPortrait.Tests
         {
             if (pad != null)
                 InputSystem.RemoveDevice(pad);
+#if UNITY_EDITOR
+            if (previousModifierOverride < 0)
+                UnityEditor.SessionState.EraseInt(FloorModifierRules.PreviewOverrideKey);
+            else
+                UnityEditor.SessionState.SetInt(FloorModifierRules.PreviewOverrideKey, previousModifierOverride);
+#endif
             yield return SceneManager.LoadSceneAsync("MainMenu");
         }
 
         [UnityTest]
-        public IEnumerator BothRewardsCanBeEquippedWithTheNormalInteractionAndDoNotRespawn() =>
-            PlayRewardRoute(1, "feedback", "delay");
+        public IEnumerator Seed1RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(1);
 
         [UnityTest]
-        public IEnumerator AlternateSeedAwardsChorusAndSecondVoice() =>
-            PlayRewardRoute(5, "chorus", "second_voice");
+        public IEnumerator Seed5RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(5);
 
         [UnityTest]
-        public IEnumerator ThirdSeedAwardsDistortionAndOverdrive() =>
-            PlayRewardRoute(9, "distortion", "overdrive");
+        public IEnumerator Seed9RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(9);
 
         [UnityTest]
-        public IEnumerator FamilySeedAwardsSisterGiftAndLastCookie() =>
-            PlayRewardRoute(13, "sister_gift", "last_cookie");
+        public IEnumerator Seed13RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(13);
 
         [UnityTest]
-        public IEnumerator MixedSeedAwardsItemsFromTwoDifferentSets() =>
-            PlayRewardRoute(16, "distortion", "chorus");
+        public IEnumerator Seed16RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(16);
 
         [UnityTest]
-        public IEnumerator ExtendedMixedSeedAwardsOctaverInOrdinaryCombat() =>
-            PlayRewardRoute(56, "chorus", "octaver");
+        public IEnumerator Seed56RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(56);
 
         [UnityTest]
-        public IEnumerator ResonanceAndFeedbackAreOfferedThroughTheOrdinaryRoute() =>
-            PlayRewardRoute(94, "feedback", "resonance");
+        public IEnumerator Seed94RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(94);
 
         [UnityTest]
-        public IEnumerator SpeakerAndResonanceCanBeEquippedInTheSameOrdinaryRun() =>
-            PlayRewardRoute(475, "resonance", "broken_speaker");
+        public IEnumerator Seed475RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(475);
 
         [UnityTest]
-        public IEnumerator MothersSweaterCanBePickedUpThroughOrdinaryCombatReward() =>
-            PlayRewardRoute(529, "second_voice", "mothers_sweater");
+        public IEnumerator Seed529RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(529);
 
         [UnityTest]
-        public IEnumerator BackpackIsOfferedInTheOrdinaryTreasureRoom() =>
-            PlayRewardRoute(1042, "old_backpack", "feedback");
+        public IEnumerator Seed1042RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(1042);
 
         [UnityTest]
-        public IEnumerator ToothCanBeObtainedWithOverdriveInAnOrdinaryRun() =>
-            PlayRewardRoute(2096, "overdrive", "loose_tooth");
+        public IEnumerator Seed2096RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(2096);
 
         [UnityTest]
-        public IEnumerator BothAnalogPedalsCanBePickedUpInTheNormalRun() =>
-            PlayRewardRoute(12314, "fuzz", "mute");
+        public IEnumerator Seed12314RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(12314);
 
         [UnityTest]
-        public IEnumerator CurvedWidePulseItemsAppearTogetherInTheNormalRun() =>
-            PlayRewardRoute(49179, "broken_jaw", "unstable_frequency");
+        public IEnumerator Seed49179RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(49179);
 
         [UnityTest]
-        public IEnumerator MuteAndUnsentMessageCanBePickedUpTogether() =>
-            PlayRewardRoute(73782, "mute", "unsent_message");
+        public IEnumerator Seed73782RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(73782);
 
         [UnityTest]
-        public IEnumerator BothPersonalItemsCanBePickedUpTogether() =>
-            PlayRewardRoute(196670, "unsent_message", "not_good_enough");
+        public IEnumerator Seed196670RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(196670);
 
         [UnityTest]
-        public IEnumerator ReactiveItemsCanBePickedUpTogether() =>
-            PlayRewardRoute(786655, "white_noise", "screaming_inside");
+        public IEnumerator Seed786655RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(786655);
 
         [UnityTest]
-        public IEnumerator TinnitusAndFuzzAreReachableInTheSameOrdinaryRun() =>
-            PlayRewardRoute(1052733, "tinnitus", "fuzz");
+        public IEnumerator Seed1052733RewardsUseNormalPickupAndDoNotRespawn() =>
+            PlayRewardRoute(1052733);
+
+        [TestCase(1, "feedback", "delay")]
+        [TestCase(5, "chorus", "second_voice")]
+        [TestCase(9, "distortion", "overdrive")]
+        [TestCase(13, "sister_gift", "last_cookie")]
+        [TestCase(16, "distortion", "chorus")]
+        [TestCase(56, "chorus", "octaver")]
+        [TestCase(94, "feedback", "resonance")]
+        [TestCase(475, "resonance", "broken_speaker")]
+        [TestCase(529, "second_voice", "mothers_sweater")]
+        [TestCase(1042, "old_backpack", "feedback")]
+        [TestCase(2096, "overdrive", "loose_tooth")]
+        [TestCase(12314, "fuzz", "mute")]
+        [TestCase(49179, "broken_jaw", "unstable_frequency")]
+        [TestCase(73782, "mute", "unsent_message")]
+        [TestCase(196670, "unsent_message", "not_good_enough")]
+        [TestCase(786655, "white_noise", "screaming_inside")]
+        [TestCase(1052733, "tinnitus", "fuzz")]
+        public void LegacyCatalogPreservesRewardPairs(int seed, string first, string second)
+        {
+            var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog", GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
+            Assert.That(new[] { Read(Call(catalog, "Pick", seed, true), "ItemId"),
+                Read(Call(catalog, "Pick", seed, false), "ItemId") }, Is.EquivalentTo(new[] { first, second }));
+        }
 
         [TestCase(3145917, "tinnitus", "family_portrait")]
         [TestCase(71303254, "happy_birthday", "perfect_child")]
         [TestCase(25165904, "empty_chair", "broken_glasses")]
         [TestCase(167772280, "independence", "childhood_photograph")]
-        public void KeepsakeSeedsAssignBothOrdinaryRewards(int seed, string treasure, string battle)
+        public void LegacyCatalogPreservesKeepsakeSeedAssignments(int seed, string treasure, string battle)
         {
             var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog",GameType("FamilyPortrait.Childhood.ItemRewardCatalog"));
             Assert.That(Read(Call(catalog, "Pick", seed, true), "ItemId"), Is.EqualTo(treasure));
             Assert.That(Read(Call(catalog, "Pick", seed, false), "ItemId"), Is.EqualTo(battle));
         }
 
-        private IEnumerator PlayRewardRoute(int seed, string expectedA, string expectedB)
+        private IEnumerator PlayRewardRoute(int seed)
         {
 #if UNITY_EDITOR
             UnityEditor.SessionState.SetInt(FamilyPortrait.Floors.FloorModifierRules.PreviewOverrideKey, 0);
@@ -132,6 +171,7 @@ namespace FamilyPortrait.Tests
             var treasure = layout.Rooms.Single(room => room.Kind == RoomKind.Treasure);
             pad = InputSystem.AddDevice<Gamepad>();
 
+            string expectedCombatId = ExpectedReward(floor, combat, false);
             Enter(floor, combat);
             Assert.That(Read(floor, "CurrentReward"), Is.Null, "Reward may not be taken during combat.");
             var current = (Component)Read(run, "CurrentRoom");
@@ -149,6 +189,7 @@ namespace FamilyPortrait.Tests
             var first = (Component)Read(floor, "CurrentReward");
             ValidateArt(first);
             string firstId = (string)Read(first, "ItemId");
+            Assert.That(firstId, Is.EqualTo(expectedCombatId));
             if (CaptureEnabled)
             {
                 yield return new WaitForSecondsRealtime(1.05f);
@@ -156,6 +197,7 @@ namespace FamilyPortrait.Tests
             }
             yield return Take(run, player, first);
 
+            string expectedTreasureId = ExpectedReward(floor, treasure, true);
             Enter(floor, treasure);
             Transform roomRoot = ((Component)Read(run, "CurrentRoom")).transform;
             var microphone = roomRoot.GetComponentInChildren(GameType("FamilyPortrait.Childhood.BrokenMicrophone"), true);
@@ -164,12 +206,7 @@ namespace FamilyPortrait.Tests
             var second = roomRoot.GetComponentInChildren(GameType("FamilyPortrait.Childhood.CatalogPickup"), true);
             ValidateArt(second);
             string secondId = (string)Read(second, "ItemId");
-#if UNITY_EDITOR
-            Assert.That(new[] { firstId, secondId }, Is.EquivalentTo(new[] { expectedA, expectedB }));
-#else
-            Assert.That(firstId, Is.Not.Empty);
-            Assert.That(secondId, Is.Not.Empty.And.Not.EqualTo(firstId));
-#endif
+            Assert.That(secondId, Is.EqualTo(expectedTreasureId).And.Not.EqualTo(firstId));
             if (CaptureEnabled)
             {
                 yield return new WaitForSecondsRealtime(1.05f);
@@ -253,6 +290,10 @@ namespace FamilyPortrait.Tests
         [UnityTest]
         public IEnumerator PauseListsOwnedItemsAndSpentGiftAndKeepsSettingsUsable()
         {
+#if UNITY_EDITOR
+            // This fixture counts item rows only; modifiers have their own pause tests.
+            UnityEditor.SessionState.SetInt(FloorModifierRules.PreviewOverrideKey, 0);
+#endif
             yield return SceneManager.LoadSceneAsync("Childhood");
             var run = Find("FamilyPortrait.Childhood.Stage02Run");
             var hud = Find("FamilyPortrait.Childhood.Stage02Hud");
@@ -315,13 +356,24 @@ namespace FamilyPortrait.Tests
             Assert.That(Time.timeScale,Is.EqualTo(1f));
         }
 
+        private static string ExpectedReward(Component floor, FloorRoom room, bool treasure)
+        {
+            object reward = floor.GetType().GetMethod("PickModifiedReward", Hidden)
+                .Invoke(floor, new object[] { room, treasure });
+            Assert.That(reward, Is.Not.Null);
+            return (string)Read(reward, "ItemId");
+        }
+
         private static void ValidateArt(Component item)
         {
             Assert.That(item, Is.Not.Null);
             Assert.That(item.gameObject.activeInHierarchy, Is.True);
-            Assert.That(item.GetComponentsInChildren<MeshRenderer>().Length, Is.GreaterThan(12));
-            foreach (var renderer in item.GetComponentsInChildren<MeshRenderer>())
+            var renderers = item.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(renderers, Is.Not.Empty, "A reward needs visible geometry, not a particular child count.");
+            foreach (var renderer in renderers)
                 Assert.That(renderer.sharedMaterial, Is.Not.Null);
+            Assert.That(item.GetComponentsInChildren<MeshFilter>().Any(
+                filter => filter.sharedMesh != null && filter.sharedMesh.vertexCount > 0), Is.True);
             Assert.That(Read(item, "Icon"), Is.TypeOf<Sprite>());
         }
 

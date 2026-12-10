@@ -185,7 +185,12 @@ namespace FamilyPortrait.Childhood
             }
         }
 
-        internal static int PhaseFor(float hp, float max) => hp <= max * .30f ? 2 : hp <= max * .64f ? 1 : 0;
+        internal static int PhaseFor(float hp, float max)
+        {
+            // Compare whole percentages so the phase includes exact 30% and 64% health.
+            double scaled = (double)hp * 100;
+            return scaled <= (double)max * 30 ? 2 : scaled <= (double)max * 64 ? 1 : 0;
+        }
 
         private void Die(Health sender)
         {

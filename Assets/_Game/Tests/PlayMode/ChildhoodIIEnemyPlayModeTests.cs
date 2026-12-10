@@ -22,12 +22,13 @@ namespace FamilyPortrait.Tests
 
         private GameObject arena, target;
         private Component targetHealth, pool;
-        private float originalTimeScale;
+        private float originalTimeScale, originalCaptureDelta;
 
         [SetUp]
         public void SetUp()
         {
             originalTimeScale = Time.timeScale;
+            originalCaptureDelta = Time.captureDeltaTime;
             Time.timeScale = 1f;
         }
 
@@ -37,6 +38,7 @@ namespace FamilyPortrait.Tests
             if (arena != null)
                 Object.Destroy(arena);
             Time.timeScale = originalTimeScale;
+            Time.captureDeltaTime = originalCaptureDelta;
             yield return null;
         }
 
@@ -63,6 +65,8 @@ namespace FamilyPortrait.Tests
         [UnityTest]
         public IEnumerator EachArchetypeUsesItsNewAttackRhythmAndCompletesItsDeath()
         {
+            // Avoid sub-millisecond batch frames below the controller's minimum step.
+            Time.captureDeltaTime = 1f / 60f;
             CreateArena();
             foreach (string kind in Names)
             {
@@ -86,8 +90,12 @@ namespace FamilyPortrait.Tests
                         Assert.That(Time.realtimeSinceStartup - testStart, Is.LessThan(6f), kind + " did not attack");
                         yield return null;
                     }
+                    Assert.That(Phase(enemy), Is.EqualTo("Attack"), kind + " enters its firing movement");
                     var origin = actor.transform.position;
                     yield return Until(() => OwnedShots(actor) > 0, kind + " quick projectile release");
+                    for (int frame = 0; frame < 5 && Phase(enemy) == "Attack" &&
+                        Vector3.Distance(origin, actor.transform.position) <= .015f; frame++)
+                        yield return null;
                     Assert.That(Vector3.Distance(origin, actor.transform.position), Is.GreaterThan(.015f),
                         kind + " keeps moving while firing");
                 }

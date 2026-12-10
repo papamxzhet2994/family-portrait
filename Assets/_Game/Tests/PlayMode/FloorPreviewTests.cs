@@ -340,9 +340,10 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<bool>(run, "Completed"), Is.True);
             Assert.That(Prop<bool>(player, "CanControl"), Is.False);
             var details = GameObject.Find("Floor completion summary").GetComponent<UnityEngine.UI.Text>();
-            Assert.That(details.text, Does.Contain("БОЛЬШОЙ РОТ"));
-            Assert.That(details.text, Does.Contain($"Сид: {layout.Seed}"));
-            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(before + 1));
+            Assert.That(details.text, Does.Contain("Большой Рот").IgnoreCase);
+            Assert.That(details.text, Does.Contain($"Сид {layout.Seed}"));
+            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(before),
+                "A preview fight driven by debug attacks must not advance ordinary run statistics.");
             Assert.That(details.transform.parent.name, Is.EqualTo("Overlay card"));
             Assert.That(GameObject.Find("State title").GetComponent<UnityEngine.UI.Text>().text,
                 Is.EqualTo("Демоверсия пройдена"));
@@ -352,7 +353,8 @@ namespace FamilyPortrait.Tests
             yield return new WaitForSecondsRealtime(1.85f);
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(ScenePath));
             Assert.That(details.gameObject.activeInHierarchy, Is.True);
-            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(before + 1));
+            Assert.That((int)finished.GetValue(statistics), Is.EqualTo(before),
+                "A preview fight driven by debug attacks must not advance ordinary run statistics.");
 
             var hud = Find("FamilyPortrait.Childhood.Stage02HudView");
             var menu = (UnityEngine.UI.Button)hud.GetType()

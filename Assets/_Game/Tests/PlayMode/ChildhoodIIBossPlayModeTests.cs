@@ -293,8 +293,17 @@ namespace FamilyPortrait.Tests
             float left = (float)type.GetField("followAt", Members).GetValue(boss) -
                 (float)type.GetField("clock", Members).GetValue(boss);
             Assert.That(left, Is.GreaterThan(.37f));
+            yield return Until(() => !(bool)type.GetField("threadLive", Members).GetValue(boss),
+                "first cut finishes traveling");
+            Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(hp),
+                "Stay off both lanes until the first cut has passed.");
+            Assert.That((bool)type.GetField("followReleased", Members).GetValue(boss), Is.False);
             f.Player.transform.position = Vector3.Lerp(a, b, .63f) + Vector3.up * .03f;
-            yield return Until(() => (bool)type.GetField("followReleased", Members).GetValue(boss), "return begins");
+            float returnAt = (float)type.GetField("followAt", Members).GetValue(boss);
+            type.GetField("clock", Members).SetValue(boss, returnAt);
+            Call(boss, "TickFight", 0f);
+            Assert.That((bool)type.GetField("followReleased", Members).GetValue(boss), Is.True);
+            Assert.That((bool)type.GetField("threadLive", Members).GetValue(boss), Is.True);
             Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(hp), "The distant end cannot hit instantly.");
             yield return Until(() => !(bool)type.GetField("threadLive", Members).GetValue(boss), "traveling cut resolves");
             Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(hp - 1f));

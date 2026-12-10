@@ -100,7 +100,12 @@ namespace FamilyPortrait.Tests
         {
             garden = new GameObject("Expansion hit polish fixture");
             garden.transform.position = new Vector3(810f, 0f, 810f);
-            var room = Place("Room", garden.transform, Vector3.zero).AddComponent(Game("Childhood.Stage02Room"));
+            var roomObject = Place("Room", garden.transform, Vector3.zero);
+            roomObject.SetActive(false);
+            var room = roomObject.AddComponent(Game("Childhood.Stage02Room"));
+            SetRoster(room);
+            SetField(room, "doors", Array.CreateInstance(Game("Environment.RoomDoor"), 0));
+            roomObject.SetActive(true);
             SetProperty(room, "State", Enum.Parse(Property(room, "State").PropertyType, "Active"));
             SetProperty(room, "ChallengeWave", 1);
             return room;

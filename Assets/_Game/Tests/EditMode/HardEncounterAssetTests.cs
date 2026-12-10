@@ -78,7 +78,10 @@ namespace FamilyPortrait.Tests
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
             Assert.That(config, Is.Not.Null);
             var stageEnemy = RuntimeType("Enemies.Stage02Enemy");
-            var archetypes = Enum.GetNames(stageEnemy.GetNestedType("Archetype"));
+            // Match the six serialized CHILDHOOD I slots. The shared enum also contains
+            // CHILDHOOD II-only entries whose prefabs are not in the Stage02 folder.
+            var archetypeType = stageEnemy.GetNestedType("Archetype");
+            string[] archetypes = { "Whisper", "Watcher", "Toy", "Crawler", "Mockery", "Tantrum" };
             var roster = Array.CreateInstance(stageEnemy, archetypes.Length);
             for (int i = 0; i < archetypes.Length; i++)
             {
@@ -87,7 +90,7 @@ namespace FamilyPortrait.Tests
                 Assert.That(prefab, Is.Not.Null, archetypes[i]);
                 var enemy = prefab.GetComponentInChildren(stageEnemy, true);
                 Assert.That(enemy, Is.Not.Null, archetypes[i]);
-                roster.SetValue(enemy, i);
+                roster.SetValue(enemy, Convert.ToInt32(Enum.Parse(archetypeType, archetypes[i])));
             }
             var plan = RuntimeType("Floors.EnemyEncounter").GetMethod("PlanFloorForGeometry", PrivateStatic, null,
                 new[] { typeof(FloorLayout), stageEnemy.MakeArrayType(), typeof(EncounterTuning),
