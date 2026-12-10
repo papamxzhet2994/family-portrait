@@ -54,3 +54,27 @@ Windows, Unity 6000.3.19f1, D3D11: 4 Play Mode и 1 Edit Mode проверка �
 Проверка смены планов: DirectorCutStartsOnMovingCandlesAndOpensOutToTheFamily.
 
 Финальный нативный прогон: Unity 6000.3.19f1, Windows D3D11, 5 Play Mode и 1 Edit Mode проверка. Полное проигрывание без перемотки, повтор, удержание для пропуска, новый план свечей и захват кадров. Эффект крика использует преломление кадра на отдельном материале только в интро. Боевая волна неизменна. Производительность standalone не измерялась.
+
+## Dinner blocking: the conversation changes where people are
+
+At the comparison, Sonya pushes her chair back, gets up during her reply,
+goes around the table, and stops before offering Adam a way out. She holds
+at the side of the table, leaving Viktor a clear path to the portrait marks.
+Elena makes a separate rise and crosses towards Adam before the picture.
+Adam stays seated after his refusal; the widened shot then keeps his and
+Viktor's staggered rise in frame. The camera follows those actions rather
+than cutting to another seated speaker.
+
+`IntroFamilyBlockingCut.Apply` (Family Portrait → Cinematics → Author dinner
+blocking) is an authoring pass for the prior director's cut. It creates
+three external AnimationClips for the two actors and moved chairs. Body and
+chair curves share the same time map. The original IK contacts and portrait
+positions are retained; face and speech channels keep their original clock.
+The final film is still 100.20 s; no new dialogue, music, or gameplay camera.
+The nine new sound cues reuse the bundled wood and chair foley.
+
+Native Play Mode coverage includes the two rises, successive steps, chair
+travel, repeatable Timeline seeks, and the original full playback and skip
+routes into gameplay. Captured frames show the crossing and the room from
+the revised camera. See also `IntroCinematicSoundTests` for the unchanged
+music sources.

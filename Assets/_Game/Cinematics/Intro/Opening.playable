@@ -612061,6 +612061,23 @@ MonoBehaviour:
   voice: {fileID: 8300000, guid: 224a4a9c386547a7b846c7207b9b4cda, type: 3}
   voiceGain: 1
   lowPassHz: 0
+--- !u!114 &-3721321542384340191
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: fd194b1d6ff75459ad95f4c43dcb0d22, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.27
 --- !u!114 &-3719552149352166333
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -612584,9 +612601,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: AnimationPlayableAsset of Aunt
+  m_Name: AnimationPlayableAsset of Aunt Dinner Blocking
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: -4702635546129771233}
+  m_Clip: {fileID: 7400000, guid: 117f3df8a9d07eb4b9ac15e00f53e782, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
@@ -1585581,6 +1585598,23 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!114 &-2548927899359141861
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: 85b94ad10f9e59e98ef83380643e73b6, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.27
 --- !u!114 &-2343844078675071796
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1585621,9 +1585655,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: AnimationPlayableAsset of Mother
+  m_Name: AnimationPlayableAsset of Mother Dinner Blocking
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: 7008249623495725916}
+  m_Clip: {fileID: 7400000, guid: 0fcfc1af38c4d614097e7d5a889ff9a0, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
@@ -1589540,7 +1589574,8 @@ MonoBehaviour:
     m_PreExtrapolationMode: 0
     m_PostExtrapolationTime: 0
     m_PreExtrapolationTime: 0
-    m_DisplayName: "08 \xB7 \u0421\u043E\u043D\u044F \u0432\u043C\u0435\u0448\u0438\u0432\u0430\u0435\u0442\u0441\u044F"
+    m_DisplayName: "08 \xB7 \u0421\u043E\u043D\u044F \u043E\u0442\u043E\u0434\u0432\u0438\u0433\u0430\u0435\u0442
+      \u0441\u0442\u0443\u043B \u0438 \u0432\u0441\u0442\u0430\u0451\u0442"
   - m_Version: 1
     m_Start: 22.1
     m_ClipIn: 0
@@ -1589609,8 +1589644,8 @@ MonoBehaviour:
     m_PreExtrapolationMode: 0
     m_PostExtrapolationTime: 0
     m_PreExtrapolationTime: 0
-    m_DisplayName: "09 \xB7 \u0415\u043B\u0435\u043D\u0430 \u0441\u043E\u0431\u0438\u0440\u0430\u0435\u0442\u0441\u044F
-      \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C"
+    m_DisplayName: "09 \xB7 \u0421\u043E\u043D\u044F \u043E\u0431\u0445\u043E\u0434\u0438\u0442
+      \u0441\u0442\u043E\u043B, \u0415\u043B\u0435\u043D\u0430 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442"
   - m_Version: 1
     m_Start: 24.6
     m_ClipIn: 0
@@ -1589679,8 +1589714,9 @@ MonoBehaviour:
     m_PreExtrapolationMode: 0
     m_PostExtrapolationTime: 0
     m_PreExtrapolationTime: 0
-    m_DisplayName: "10 \xB7 \u0421\u043E\u043D\u044F \u0433\u043E\u0432\u043E\u0440\u0438\u0442
-      \u0442\u0438\u0448\u0435"
+    m_DisplayName: "10 \xB7 \u0421\u043E\u043D\u044F \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F
+      \u043F\u043E \u0434\u0440\u0443\u0433\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443
+      \u0441\u0442\u043E\u043B\u0430"
   - m_Version: 1
     m_Start: 27.68
     m_ClipIn: 0
@@ -1589819,13 +1589855,14 @@ MonoBehaviour:
     m_PreExtrapolationMode: 0
     m_PostExtrapolationTime: 0
     m_PreExtrapolationTime: 0
-    m_DisplayName: "13 \xB7 \u0421\u043D\u0438\u043C\u043E\u043A \u0432\u043C\u0435\u0441\u0442\u043E
-      \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430"
+    m_DisplayName: "13 \xB7 \u0415\u043B\u0435\u043D\u0430 \u0443\u0445\u043E\u0434\u0438\u0442
+      \u043E\u0442 \u0441\u0442\u043E\u043B\u0430, \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0435\u0442
+      \u0441\u043D\u0438\u043C\u043E\u043A"
   - m_Version: 1
     m_Start: 35.29565217391304
     m_ClipIn: 0
     m_Asset: {fileID: -1642256117969769926}
-    m_Duration: 4.852144436256452
+    m_Duration: 3.684347826086956
     m_TimeScale: 1
     m_ParentTrack: {fileID: -1202153578703367575}
     m_EaseInDuration: 0
@@ -1589891,10 +1589928,10 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: "14 \xB7 \u041F\u0440\u043E\u0441\u044C\u0431\u0430 \u0438 \u043E\u0442\u043A\u0430\u0437"
   - m_Version: 1
-    m_Start: 40.14779661016949
+    m_Start: 41.06
     m_ClipIn: 0
     m_Asset: {fileID: 1070195849862950156}
-    m_Duration: 3.0722033898305057
+    m_Duration: 2.1599999999999966
     m_TimeScale: 1
     m_ParentTrack: {fileID: -1202153578703367575}
     m_EaseInDuration: 0
@@ -1591489,7 +1591526,8 @@ MonoBehaviour:
     m_PreExtrapolationMode: 0
     m_PostExtrapolationTime: 0
     m_PreExtrapolationTime: 0
-    m_DisplayName: "12 \xB7 \u041D\u0435\u043A\u043E\u043C\u0443 \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C"
+    m_DisplayName: "12 \xB7 \u0415\u043B\u0435\u043D\u0430 \u043F\u0440\u0435\u0440\u044B\u0432\u0430\u0435\u0442
+      \u043F\u0430\u0443\u0437\u0443 \u0438 \u0432\u0441\u0442\u0430\u0451\u0442"
   - m_Version: 1
     m_Start: 0
     m_ClipIn: 0
@@ -1591630,6 +1591668,76 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: "07 \xB7 \u0421\u043B\u043E\u0432\u0430 \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F
       \u0437\u0430 \u043A\u0430\u0434\u0440\u043E\u043C"
+  - m_Version: 1
+    m_Start: 38.98
+    m_ClipIn: 0
+    m_Asset: {fileID: 7247746417127429914}
+    m_Duration: 2.0800000000000054
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: -1202153578703367575}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0
+    m_BlendInDuration: 0
+    m_BlendOutDuration: 0
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "14b \xB7 \u0414\u0432\u0430 \u0441\u0442\u0443\u043B\u0430, \u0434\u0432\u0430
+      \u0440\u0430\u0437\u043D\u044B\u0445 \u043F\u043E\u0434\u044A\u0451\u043C\u0430"
   m_Markers:
     m_Objects: []
 --- !u!114 &-1045075974403834132
@@ -1658521,6 +1658629,23 @@ MonoBehaviour:
   m_bufferingTime: 0.1
   m_ClipProperties:
     volume: 0.77599996
+--- !u!114 &-382063886496921769
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: fd194b1d6ff75459ad95f4c43dcb0d22, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.29
 --- !u!114 &-296035897309543124
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1672270,18 +1672395,20 @@ MonoBehaviour:
   m_Name: IntroShotClip
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroShotClip
   start:
-    exposedName: "12 \xB7 \u041D\u0435\u043A\u043E\u043C\u0443 \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C/\u041D\u0430\u0447\u0430\u043B\u043E"
+    exposedName: "12 \xB7 \u0415\u043B\u0435\u043D\u0430 \u043F\u0440\u0435\u0440\u044B\u0432\u0430\u0435\u0442
+      \u043F\u0430\u0443\u0437\u0443 \u0438 \u0432\u0441\u0442\u0430\u0451\u0442/Start"
     defaultValue: {fileID: 0}
   end:
-    exposedName: "12 \xB7 \u041D\u0435\u043A\u043E\u043C\u0443 \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C/\u041A\u043E\u043D\u0435\u0446"
+    exposedName: "12 \xB7 \u0415\u043B\u0435\u043D\u0430 \u043F\u0440\u0435\u0440\u044B\u0432\u0430\u0435\u0442
+      \u043F\u0430\u0443\u0437\u0443 \u0438 \u0432\u0441\u0442\u0430\u0451\u0442/End"
     defaultValue: {fileID: 0}
-  lens: 33
-  endLens: 32
-  pathBend: {x: 0.018, y: 0.006, z: 0.012}
-  focusStart: 1.44
-  endFocusStart: 1.44
-  exposure: 0.14
-  endExposure: 0.14
+  lens: 51
+  endLens: 52
+  pathBend: {x: 0, y: 0, z: 0}
+  focusStart: 0
+  endFocusStart: 0
+  exposure: 0.24
+  endExposure: 0.24
   photo: 0
   childhood: 0
   gameplay: 0
@@ -1672436,18 +1672563,22 @@ MonoBehaviour:
   m_Name: IntroShotClip
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroShotClip
   start:
-    exposedName: "II \xB7 \u0422\u0435\u043B\u0435\u0444\u043E\u043D \u0415\u043B\u0435\u043D\u044B/\u041D\u0430\u0447\u0430\u043B\u043E"
+    exposedName: "13 \xB7 \u0415\u043B\u0435\u043D\u0430 \u0443\u0445\u043E\u0434\u0438\u0442
+      \u043E\u0442 \u0441\u0442\u043E\u043B\u0430, \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0435\u0442
+      \u0441\u043D\u0438\u043C\u043E\u043A/Start"
     defaultValue: {fileID: 0}
   end:
-    exposedName: "II \xB7 \u0422\u0435\u043B\u0435\u0444\u043E\u043D \u0415\u043B\u0435\u043D\u044B/\u041A\u043E\u043D\u0435\u0446"
+    exposedName: "13 \xB7 \u0415\u043B\u0435\u043D\u0430 \u0443\u0445\u043E\u0434\u0438\u0442
+      \u043E\u0442 \u0441\u0442\u043E\u043B\u0430, \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0435\u0442
+      \u0441\u043D\u0438\u043C\u043E\u043A/End"
     defaultValue: {fileID: 0}
-  lens: 42
-  endLens: 0
+  lens: 53
+  endLens: 51
   pathBend: {x: 0, y: 0, z: 0}
   focusStart: 0
   endFocusStart: 0
-  exposure: 0.23
-  endExposure: 0.59
+  exposure: 0.24
+  endExposure: 0.24
   photo: 0
   childhood: 0
   gameplay: 0
@@ -1672683,6 +1672814,23 @@ MonoBehaviour:
   voice: {fileID: 8300000, guid: 273f3b0e379b4651a1e906f5a9192f8f, type: 3}
   voiceGain: 0.75
   lowPassHz: 1750
+--- !u!114 &1515666256388941077
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: 0a0fd446453054b9aeee5d2a188af8c5, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.57
 --- !u!114 &1583076905448855270
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1672941,29 +1673089,11 @@ MonoBehaviour:
     m_ParentTrack: {fileID: 1646611761540307426}
     m_EaseInDuration: 0
     m_EaseOutDuration: 0
-    m_BlendInDuration: -1
+    m_BlendInDuration: 0.14000000715255467
     m_BlendOutDuration: -1
     m_MixInCurve:
       serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 0
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 1
-        value: 1
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
+      m_Curve: []
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
@@ -1673492,6 +1673622,609 @@ MonoBehaviour:
     m_PreExtrapolationTime: 0
     m_DisplayName: "\u0421\u0438\u043D\u0435\u043C\u0430\u0442\u0438\u043A \xB7 Held
       breath"
+  - m_Version: 1
+    m_Start: 18.9
+    m_ClipIn: 0
+    m_Asset: {fileID: 1515666256388941077}
+    m_Duration: 0.4300000071525574
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: 0.14000000715255467
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Dinner chair"
+  - m_Version: 1
+    m_Start: 21.98
+    m_ClipIn: 0
+    m_Asset: {fileID: -3721321542384340191}
+    m_Duration: 0.1899999976158142
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: -1
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Wood heel 2"
+  - m_Version: 1
+    m_Start: 22.64
+    m_ClipIn: 0
+    m_Asset: {fileID: 2771328223406691721}
+    m_Duration: 0.1899999976158142
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: -1
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Wood heel 1"
+  - m_Version: 1
+    m_Start: 23.44
+    m_ClipIn: 0
+    m_Asset: {fileID: 7927779742732776604}
+    m_Duration: 0.1899999976158142
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: -1
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Wood heel 4"
+  - m_Version: 1
+    m_Start: 24.39
+    m_ClipIn: 0
+    m_Asset: {fileID: 8551760103561858175}
+    m_Duration: 0.1899999976158142
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: -1
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Wood heel 3"
+  - m_Version: 1
+    m_Start: 31.68
+    m_ClipIn: 0
+    m_Asset: {fileID: 7244776575115728006}
+    m_Duration: 0.49000000953674316
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: -1
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Dinner chair"
+  - m_Version: 1
+    m_Start: 34.18
+    m_ClipIn: 0
+    m_Asset: {fileID: -2548927899359141861}
+    m_Duration: 0.1899999976158142
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: -1
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Wood heel 1"
+  - m_Version: 1
+    m_Start: 34.97
+    m_ClipIn: 0
+    m_Asset: {fileID: -382063886496921769}
+    m_Duration: 0.1899999976158142
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: -1
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Wood heel 2"
+  - m_Version: 1
+    m_Start: 35.59
+    m_ClipIn: 0
+    m_Asset: {fileID: 8047801581389330714}
+    m_Duration: 0.1899999976158142
+    m_TimeScale: 1
+    m_ParentTrack: {fileID: 1646611761540307426}
+    m_EaseInDuration: 0
+    m_EaseOutDuration: 0.05
+    m_BlendInDuration: -1
+    m_BlendOutDuration: -1
+    m_MixInCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_MixOutCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    m_BlendInCurveMode: 0
+    m_BlendOutCurveMode: 0
+    m_ExposedParameterNames: []
+    m_AnimationCurves: {fileID: 0}
+    m_Recordable: 0
+    m_PostExtrapolationMode: 0
+    m_PreExtrapolationMode: 0
+    m_PostExtrapolationTime: 0
+    m_PreExtrapolationTime: 0
+    m_DisplayName: "Dinner blocking \xB7 Wood heel 3"
   m_Markers:
     m_Objects: []
   m_TrackProperties:
@@ -1674093,10 +1674826,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: "AnimationPlayableAsset of \u041E\u0442\u043E\u0434\u0432\u0438\u043D\u0443\u0442\u044B\u0435
-    \u0441\u0442\u0443\u043B\u044C\u044F"
+  m_Name: AnimationPlayableAsset of Dinner Moving Chairs
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: 8263141914345538974}
+  m_Clip: {fileID: 7400000, guid: 81fe67df0563c044da0ee6376d94c20a, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
@@ -1894308,6 +1895040,23 @@ MonoBehaviour:
   voice: {fileID: 8300000, guid: fba6520476fb4245b0fa8652765ee74e, type: 3}
   voiceGain: 0.94
   lowPassHz: 0
+--- !u!114 &2771328223406691721
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: 85b94ad10f9e59e98ef83380643e73b6, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.32
 --- !u!114 &2816768559962295650
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1894321,20 +1895070,22 @@ MonoBehaviour:
   m_Name: IntroShotClip
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroShotClip
   start:
-    exposedName: "10 \xB7 \u0421\u043E\u043D\u044F \u0433\u043E\u0432\u043E\u0440\u0438\u0442
-      \u0442\u0438\u0448\u0435/\u041D\u0430\u0447\u0430\u043B\u043E"
+    exposedName: "10 \xB7 \u0421\u043E\u043D\u044F \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F
+      \u043F\u043E \u0434\u0440\u0443\u0433\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443
+      \u0441\u0442\u043E\u043B\u0430/Start"
     defaultValue: {fileID: 0}
   end:
-    exposedName: "10 \xB7 \u0421\u043E\u043D\u044F \u0433\u043E\u0432\u043E\u0440\u0438\u0442
-      \u0442\u0438\u0448\u0435/\u041A\u043E\u043D\u0435\u0446"
+    exposedName: "10 \xB7 \u0421\u043E\u043D\u044F \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F
+      \u043F\u043E \u0434\u0440\u0443\u0433\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443
+      \u0441\u0442\u043E\u043B\u0430/End"
     defaultValue: {fileID: 0}
-  lens: 37
-  endLens: 34
-  pathBend: {x: 0.018, y: 0.006, z: 0.012}
-  focusStart: 1.47
-  endFocusStart: 1.47
-  exposure: 0.25
-  endExposure: 0.25
+  lens: 50
+  endLens: 50
+  pathBend: {x: 0, y: 0, z: 0}
+  focusStart: 0
+  endFocusStart: 0
+  exposure: 0.24
+  endExposure: 0.24
   photo: 0
   childhood: 0
   gameplay: 0
@@ -1910032,16 +1910783,18 @@ MonoBehaviour:
   m_Name: IntroShotClip
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroShotClip
   start:
-    exposedName: "08 \xB7 \u0421\u043E\u043D\u044F \u0432\u043C\u0435\u0448\u0438\u0432\u0430\u0435\u0442\u0441\u044F/\u041D\u0430\u0447\u0430\u043B\u043E"
+    exposedName: "08 \xB7 \u0421\u043E\u043D\u044F \u043E\u0442\u043E\u0434\u0432\u0438\u0433\u0430\u0435\u0442
+      \u0441\u0442\u0443\u043B \u0438 \u0432\u0441\u0442\u0430\u0451\u0442/Start"
     defaultValue: {fileID: 0}
   end:
-    exposedName: "08 \xB7 \u0421\u043E\u043D\u044F \u0432\u043C\u0435\u0448\u0438\u0432\u0430\u0435\u0442\u0441\u044F/\u041A\u043E\u043D\u0435\u0446"
+    exposedName: "08 \xB7 \u0421\u043E\u043D\u044F \u043E\u0442\u043E\u0434\u0432\u0438\u0433\u0430\u0435\u0442
+      \u0441\u0442\u0443\u043B \u0438 \u0432\u0441\u0442\u0430\u0451\u0442/End"
     defaultValue: {fileID: 0}
-  lens: 36
-  endLens: 34
-  pathBend: {x: 0.018, y: 0.006, z: 0.012}
-  focusStart: 1.63
-  endFocusStart: 1.63
+  lens: 50
+  endLens: 50
+  pathBend: {x: 0, y: 0, z: 0}
+  focusStart: 0
+  endFocusStart: 0
   exposure: 0.24
   endExposure: 0.24
   photo: 0
@@ -2376082,20 +2376835,20 @@ MonoBehaviour:
   m_Name: IntroShotClip
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroShotClip
   start:
-    exposedName: "09 \xB7 \u0415\u043B\u0435\u043D\u0430 \u0441\u043E\u0431\u0438\u0440\u0430\u0435\u0442\u0441\u044F
-      \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C/\u041D\u0430\u0447\u0430\u043B\u043E"
+    exposedName: "09 \xB7 \u0421\u043E\u043D\u044F \u043E\u0431\u0445\u043E\u0434\u0438\u0442
+      \u0441\u0442\u043E\u043B, \u0415\u043B\u0435\u043D\u0430 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442/Start"
     defaultValue: {fileID: 0}
   end:
-    exposedName: "09 \xB7 \u0415\u043B\u0435\u043D\u0430 \u0441\u043E\u0431\u0438\u0440\u0430\u0435\u0442\u0441\u044F
-      \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C/\u041A\u043E\u043D\u0435\u0446"
+    exposedName: "09 \xB7 \u0421\u043E\u043D\u044F \u043E\u0431\u0445\u043E\u0434\u0438\u0442
+      \u0441\u0442\u043E\u043B, \u0415\u043B\u0435\u043D\u0430 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442/End"
     defaultValue: {fileID: 0}
-  lens: 33
-  endLens: 34
-  pathBend: {x: 0.018, y: 0.006, z: 0.012}
-  focusStart: 1.83
-  endFocusStart: 1.83
-  exposure: 0.22
-  endExposure: 0.22
+  lens: 49
+  endLens: 53
+  pathBend: {x: 0, y: 0, z: 0}
+  focusStart: 0
+  endFocusStart: 0
+  exposure: 0.24
+  endExposure: 0.24
   photo: 0
   childhood: 0
   gameplay: 0
@@ -2376264,6 +2377017,53 @@ MonoBehaviour:
   m_Markers:
     m_Objects: []
   m_PostPlaybackState: 2
+--- !u!114 &7244776575115728006
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: 0a0fd446453054b9aeee5d2a188af8c5, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.56
+--- !u!114 &7247746417127429914
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f15a03192f2eaa348a7de7726a0b6ceb, type: 3}
+  m_Name: IntroShotClip
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroShotClip
+  start:
+    exposedName: "14b \xB7 \u0414\u0432\u0430 \u0441\u0442\u0443\u043B\u0430, \u0434\u0432\u0430
+      \u0440\u0430\u0437\u043D\u044B\u0445 \u043F\u043E\u0434\u044A\u0451\u043C\u0430/Start"
+    defaultValue: {fileID: 0}
+  end:
+    exposedName: "14b \xB7 \u0414\u0432\u0430 \u0441\u0442\u0443\u043B\u0430, \u0434\u0432\u0430
+      \u0440\u0430\u0437\u043D\u044B\u0445 \u043F\u043E\u0434\u044A\u0451\u043C\u0430/End"
+    defaultValue: {fileID: 0}
+  lens: 54
+  endLens: 55
+  pathBend: {x: 0, y: 0, z: 0}
+  focusStart: 0
+  endFocusStart: 0
+  exposure: 0.24
+  endExposure: 0.24
+  photo: 0
+  childhood: 0
+  gameplay: 0
 --- !u!114 &7319504951938644970
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -2376375,6 +2377175,23 @@ MonoBehaviour:
   m_bufferingTime: 0.1
   m_ClipProperties:
     volume: 0.814
+--- !u!114 &7927779742732776604
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: 299744db9fb0517e8fe0d7e5128c5479, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.27
 --- !u!114 &7941954785873432609
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -2493127,6 +2493944,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fde0d25a170598d46a0b9dc16b4527a5, type: 3}
   m_Name: ActivationPlayableAsset
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.ActivationPlayableAsset
+--- !u!114 &8047801581389330714
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: 058c60c9766b54388df797cc6ac43c23, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.23
 --- !u!114 &8057882433765732003
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -2503407,6 +2504241,23 @@ MonoBehaviour:
   m_Loop: 2
   m_Version: 1
   m_Rotation: {x: 0, y: 0, z: 0, w: 1}
+--- !u!114 &8551760103561858175
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f10dd60657c6004587f237a7e90f8e4, type: 3}
+  m_Name: AudioPlayableAsset
+  m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AudioPlayableAsset
+  m_Clip: {fileID: 8300000, guid: 058c60c9766b54388df797cc6ac43c23, type: 3}
+  m_Loop: 0
+  m_bufferingTime: 0.1
+  m_ClipProperties:
+    volume: 0.27
 --- !u!114 &8798042031057737919
 MonoBehaviour:
   m_ObjectHideFlags: 1

@@ -52,6 +52,65 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator DinnerBlockingMovesActorsAndChairsBeforeThePhotograph()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var nodes = director.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
+            Transform sonya = nodes.Single(t => t.name == "Соня · сестра").Find("Aunt");
+            Transform elena = nodes.Single(t => t.name == "Елена · мать").Find("Mother");
+            Transform chair = nodes.Single(t => t.name == "Walnut dining chair · 4");
+            Transform left = sonya.Find("Left hip/Left knee/Foot");
+            Transform right = sonya.Find("Right hip/Right knee/Foot");
+            director.time = 17.50;
+            director.Evaluate();
+            yield return null;
+            Vector3 seated = sonya.position;
+            Vector3 motherSeated = elena.position;
+            Vector3 chairStart = chair.position;
+            director.time = 21.67;
+            director.Evaluate();
+            yield return null;
+            Assert.That(sonya.position.y - seated.y, Is.GreaterThan(.26f), "Sonya stands, not just moves her arms.");
+            Assert.That(Vector3.Distance(chair.position, chairStart), Is.GreaterThan(.48f), "Her chair moves with the rise.");
+            float span = 0f, floor = float.MaxValue, travel = 0f;
+            Vector3 previous = sonya.position;
+            for (double t = 21.7; t < 26; t += 1.0 / 24)
+            {
+                director.time = t;
+                director.Evaluate();
+                yield return null;
+                span = Mathf.Max(span, Mathf.Abs(left.position.y - right.position.y));
+                floor = Mathf.Min(floor, left.position.y, right.position.y);
+                Assert.That(Vector3.Distance(sonya.position, previous), Is.LessThan(.15f), "No teleport during the crossing.");
+                travel += Vector3.Distance(sonya.position, previous);
+                previous = sonya.position;
+            }
+            Assert.That(span, Is.GreaterThan(.035f), "Feet lift separately during the actual steps.");
+            Assert.That(floor, Is.GreaterThan(-.06f), "Sole contacts must not sink through the floor.");
+            Assert.That(Vector3.Distance(sonya.position, seated), Is.GreaterThan(1.15f), "She has moved around the table.");
+            Assert.That(travel, Is.GreaterThan(1.0f), "After standing, Sonya walks at least a metre before the invitation.");
+            director.time = 36.68;
+            director.Evaluate();
+            yield return null;
+            Assert.That(elena.position.y - motherSeated.y, Is.GreaterThan(.27f));
+            Assert.That(Vector3.Distance(elena.position, motherSeated), Is.GreaterThan(1.4f));
+            Vector3 settled = elena.position;
+            director.time = 17.50;
+            director.Evaluate();
+            yield return null;
+            Assert.That(Vector3.Distance(sonya.position, seated), Is.LessThan(.005f));
+            director.time = 36.68;
+            director.Evaluate();
+            yield return null;
+            Assert.That(Vector3.Distance(elena.position, settled), Is.LessThan(.005f));
+        }
+
+
+        [UnityTest]
         public IEnumerator DirectorCutStartsOnMovingCandlesAndOpensOutToTheFamily()
         {
             yield return EnterThroughMainMenu();
@@ -206,7 +265,7 @@ namespace FamilyPortrait.Tests
             (double time, string key)[] beats =
             {
                 (.72, "candle-insert"), (2.27, "dinner"), (5.88, "elena"), (11.8, "viktor"), (15.1, "adam-table"), (20.60, "sonya"),
-                (17.31, "comparison"), (18.28, "comparison-adam"), (19.66, "sonya-interrupts"), (21.16, "after-interruption"), (23.12, "elena-answers"), (25.61, "invitation"), (30.65, "reaction"), (45.20, "family-photo"), (47.16, "photo-print"), (54.65, "hall"), (58.04, "door-latch"),
+                (17.31, "comparison"), (18.28, "comparison-adam"), (19.66, "sonya-interrupts"), (21.16, "after-interruption"), (23.12, "elena-answers"), (25.61, "invitation"), (30.65, "reaction"), (32.34, "elena-rises"), (34.70, "elena-crosses"), (40.82, "father-rises"), (45.20, "family-photo"), (47.16, "photo-print"), (54.65, "hall"), (58.04, "door-latch"),
                 (65.70, "phone"), (71.05, "headphones-voices"), (76.50, "bedroom"), (80.07, "first-knock"), (83.87, "hold-breath"), (89.48, "scream"),
                 (92.28, "doorway-title"), (96.50, "game-camera-transition")
             };
@@ -253,7 +312,7 @@ namespace FamilyPortrait.Tests
             float priorDistance = overlay.planeDistance;
             var target = RenderTexture.GetTemporary(Width, Height, 24);
             var image = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
-            var sections = new[] { (from: .12, length: 4.0), (from: 17.45, length: 4.2), (from: 74.95, length: 3.2) };
+            var sections = new[] { (from: 18.35, length: 9.40), (from: 31.52, length: 5.18) };
             try
             {
                 overlay.renderMode = RenderMode.ScreenSpaceCamera;
