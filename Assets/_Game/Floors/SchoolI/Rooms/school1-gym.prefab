@@ -126,18 +126,18 @@ MeshRenderer:
   - {fileID: 2100000, guid: 6f4308435389c99b9a2dc5e829f6f352, type: 2}
   - {fileID: 2100000, guid: b3a14a4c4fa942d4548c1fc145ef1522, type: 2}
   - {fileID: 2100000, guid: 71f5bc166f3f2153aed7c9c994abda7f, type: 2}
-  - {fileID: 2100000, guid: fd4c78529e02d2820528a27b47061b4d, type: 2}
   - {fileID: 2100000, guid: e2251ff9ca1ccdd94523e34f3d84cc28, type: 2}
   - {fileID: 2100000, guid: 69afad64d979bab50c10ad8afb744d4c, type: 2}
   - {fileID: 2100000, guid: cb0f75f80b291e85048f6371cca9f2d9, type: 2}
   - {fileID: 2100000, guid: 852dc18c18b91423cf922339791e2832, type: 2}
-  - {fileID: 2100000, guid: 316b06653924247707f7c4505de30798, type: 2}
+  - {fileID: 2100000, guid: 31766b11195abe62fbb01f0aa405c23f, type: 2}
   - {fileID: 2100000, guid: 0a532bca4b09dcab07bb2f0801431cb0, type: 2}
   - {fileID: 2100000, guid: 534c1bb3d23cb0a4abc1cab976f583f8, type: 2}
   - {fileID: 2100000, guid: 22e34b359860c54cbbd6afa8e548e00b, type: 2}
   - {fileID: 2100000, guid: a32afe224741cadea838b3f8af27d7b0, type: 2}
   - {fileID: 2100000, guid: 71722ce9629525793328911ba20ddc17, type: 2}
   - {fileID: 2100000, guid: 0f0da4337153eb65578541acc66449e5, type: 2}
+  - {fileID: 2100000, guid: fd4c78529e02d2820528a27b47061b4d, type: 2}
   - {fileID: 2100000, guid: 6d8f0624ed912df7370d25b6dda1a2f7, type: 2}
   - {fileID: 2100000, guid: 8037462cfebdfea92986af3b38a50fc8, type: 2}
   - {fileID: 2100000, guid: 853aab87965863e175bb3020e29ec4d4, type: 2}
@@ -206,8 +206,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 2
-  m_Color: {r: 0.72, g: 0.88, b: 0.83, a: 1}
-  m_Intensity: 2.25
+  m_Color: {r: 0.72, g: 0.87, b: 0.96, a: 1}
+  m_Intensity: 2.35
   m_Range: 5.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -303,8 +303,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 2
-  m_Color: {r: 0.72, g: 0.88, b: 0.83, a: 1}
-  m_Intensity: 2.25
+  m_Color: {r: 0.7, g: 0.87, b: 0.89, a: 1}
+  m_Intensity: 2.22
   m_Range: 5.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208

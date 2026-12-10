@@ -14,6 +14,7 @@ import struct
 
 from SchoolILibrary import SurfaceMesh, export
 from SchoolITextures import SURFACES, pixels
+from SchoolIFinishes import PROFILES, ROOM_PROFILE, finish
 
 ROOT = Path(__file__).resolve().parents[2] / 'Assets/_Game/Floors/SchoolI'
 FLOORS = ROOT.parent
@@ -347,16 +348,16 @@ def lane_inlay(m, x,z,w,d, material="blue"):
     m.box(material,x,.036,z,w,.018,d)
 
 
-def wall_details(m, variant):
+def wall_details(m, variant, panel):
     # Lower painted panel, against the perimeter, kept outside all four opening widths.
     for sign in (-1, 1):
         for offset in (-4.65,4.65):
-            material = "mint" if (variant+sign)%3 else "blue"
+            material = "blue" if panel == "mint" and (variant+sign)%3 == 0 else panel
             m.box(material,offset,.62,sign*5.81,5.75,1.22,.08)
             m.box("metal",offset,.067,sign*5.72,5.75,.13,.07)
             m.box("chalk",offset,1.23,sign*5.74,5.75,.054,.064)
         for offset in (-3.5, 3.5):
-            material = "blue" if variant%2 else "mint"
+            material = "blue" if panel == "mint" and variant%2 else panel
             m.box(material,sign*7.79,.62,offset,.08,1.22,3.55)
             m.box("metal",sign*7.73,.064,offset,.07,.13,3.55)
     # Visible open-sided cutaway: tubes attach to the walls and only narrow strips of
@@ -492,12 +493,9 @@ MonoBehaviour:
 
 def art(id_, serial, kind):
     stage=StageMesh()
-    wall_details(stage,serial)
-    # Room-specific finishes sit above the shared baked floor and below the lane paint.
-    if id_ in ("gym", "gym-trial", "assembly-hall"):
-        stage.box("gym",0,.023,0,15.48,.014,11.50)
-    elif id_ in ("canteen", "counter", "medical", "toilets", "chemistry"):
-        stage.box("floorTile",0,.023,0,15.48,.014,11.50)
+    panel,_,spill_colors,spill_strength = PROFILES[ROOM_PROFILE[id_]]
+    wall_details(stage,serial,panel)
+    finish(stage,id_)
     import SchoolICompositions
 
     SchoolICompositions.build(id_, stage.prop,
@@ -535,8 +533,8 @@ def art(id_, serial, kind):
         prefab += node("Fluorescent spill",go,go+1,10002,components=(go+2,),pos=pos)
         light = RENDER_DOCS[4917660671222547892].replace("&4917660671222547892", f"&{go+2}",1)
         light = light.replace(fref(7956956046281097063),fref(go))
-        light = re.sub(r"(?m)(m_Color: ).+",r"\g<1>{r: 0.72, g: 0.88, b: 0.83, a: 1}",light)
-        prefab += light.replace("m_Intensity: 2.2","m_Intensity: 2.25").replace("m_Range: 5.1","m_Range: 5.2")
+        light = re.sub(r"(?m)(m_Color: ).+",lambda m: m[1]+color(spill_colors[i]),light)
+        prefab += light.replace("m_Intensity: 2.2",f"m_Intensity: {spill_strength[i]}").replace("m_Range: 5.1","m_Range: 5.2")
     for i,(name, pos, size) in enumerate(stage.colliders):
         go=20000+3*i
         prefab += node(name,go,go+1,10002,components=(go+2,),pos=pos,layer=8)

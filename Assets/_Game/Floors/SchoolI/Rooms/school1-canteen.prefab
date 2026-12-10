@@ -129,7 +129,8 @@ MeshRenderer:
   - {fileID: 2100000, guid: e2251ff9ca1ccdd94523e34f3d84cc28, type: 2}
   - {fileID: 2100000, guid: 69afad64d979bab50c10ad8afb744d4c, type: 2}
   - {fileID: 2100000, guid: cb0f75f80b291e85048f6371cca9f2d9, type: 2}
-  - {fileID: 2100000, guid: 47dc18c194493392316476ab76613830, type: 2}
+  - {fileID: 2100000, guid: 2b1c9892bbede65139f1c85b980a887c, type: 2}
+  - {fileID: 2100000, guid: 31766b11195abe62fbb01f0aa405c23f, type: 2}
   - {fileID: 2100000, guid: 0a532bca4b09dcab07bb2f0801431cb0, type: 2}
   - {fileID: 2100000, guid: 853aab87965863e175bb3020e29ec4d4, type: 2}
   - {fileID: 2100000, guid: 22e34b359860c54cbbd6afa8e548e00b, type: 2}
@@ -203,8 +204,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 2
-  m_Color: {r: 0.72, g: 0.88, b: 0.83, a: 1}
-  m_Intensity: 2.25
+  m_Color: {r: 0.83, g: 0.93, b: 0.74, a: 1}
+  m_Intensity: 2.42
   m_Range: 5.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -300,8 +301,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 2
-  m_Color: {r: 0.72, g: 0.88, b: 0.83, a: 1}
-  m_Intensity: 2.25
+  m_Color: {r: 0.83, g: 0.9, b: 0.71, a: 1}
+  m_Intensity: 2.11
   m_Range: 5.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208

@@ -67,7 +67,7 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator CaptureEightGeneratedSchoolRoomsFromTheGameplayCamera()
+        public IEnumerator CaptureGeneratedSchoolRoomsFromTheGameplayCamera()
         {
             string target = System.Environment.GetEnvironmentVariable("FP_SCHOOL_ART_CAPTURE_DIR");
             if (string.IsNullOrWhiteSpace(target) || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
@@ -82,7 +82,8 @@ namespace FamilyPortrait.Tests
                 new[] { "computer-lab", "classroom", "two-blackboards", "workshop" },
                 new[] { "cloakroom", "locker" }, new[] { "canteen", "counter" },
                 new[] { "gym", "gym-trial" }, new[] { "reading-room", "chemistry", "medical", "locked-library", "records-cage" },
-                new[] { "assembly-hall" }
+                new[] { "assembly-hall" }, new[] { "medical", "toilets" },
+                new[] { "chemistry" }, new[] { "counter" }, new[] { "locked-library" }
             };
             var planned = Enumerable.Range(1, 512).Select(seed => (seed, layout: Layout(catalog, seed))).ToArray();
             var selected = new (int seed, FloorLayout layout, FloorRoom room)[families.Length];
@@ -245,11 +246,13 @@ namespace FamilyPortrait.Tests
 
         private static void WriteContactSheet(IReadOnlyList<Color32[]> frames, string output)
         {
-            var sheet = new Texture2D(4 * ThumbWidth, 2 * ThumbHeight, TextureFormat.RGB24, false);
+            const int columns = 4;
+            int rows = (frames.Count + columns - 1) / columns;
+            var sheet = new Texture2D(columns * ThumbWidth, rows * ThumbHeight, TextureFormat.RGB24, false);
             try
             {
                 for (int i = 0; i < frames.Count; ++i)
-                    sheet.SetPixels32((i % 4) * ThumbWidth, (1 - i / 4) * ThumbHeight, ThumbWidth, ThumbHeight, frames[i]);
+                    sheet.SetPixels32((i % columns) * ThumbWidth, (rows - 1 - i / columns) * ThumbHeight, ThumbWidth, ThumbHeight, frames[i]);
                 sheet.Apply();
                 File.WriteAllBytes(output, sheet.EncodeToPNG());
             }

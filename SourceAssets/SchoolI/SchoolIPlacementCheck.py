@@ -2,6 +2,8 @@
 from math import cos, radians, sin
 from SchoolIAuthor import StageMesh, ROOMS, ENTRIES, SPAWNS, architecture, lane_inlay, wall_details
 from SchoolICompositions import build
+from SchoolIFinishes import ROOM_PROFILE, PROFILES, finish
+from SchoolIValidate import stats
 from SchoolILibrary import dimensions
 
 
@@ -11,9 +13,17 @@ def check():
     vertices = {}
     assert 25 <= len(ROOMS) <= 30
     assert len(ROOMS) == len({row[0] for row in ROOMS})
+    assert set(ROOM_PROFILE) == {room for room, *_ in ROOMS}
+    assert set(ROOM_PROFILE.values()) == set(PROFILES)
     for i, (room, _, kind, _, _) in enumerate(ROOMS):
         mesh = StageMesh()
-        wall_details(mesh, i)
+        panel, _, colors, intensities = PROFILES[ROOM_PROFILE[room]]
+        assert len(colors) == len(intensities) == 2
+        assert all(max(g,b) > r for r,g,b in colors)
+        wall_details(mesh, i, panel)
+        finish(mesh, room)
+        _, triangles, _ = stats(mesh)
+        assert not mesh.colliders and triangles < 2000, room
 
         def prop(name, x, z, y=0, yaw=0, scale=1, solid=False):
             used.add(name)

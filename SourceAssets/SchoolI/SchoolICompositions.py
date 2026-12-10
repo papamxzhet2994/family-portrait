@@ -194,12 +194,6 @@ def build(room, prop, floor, architecture):
         return
 
     if room in ("gym","gym-trial","assembly-hall"):
-        for x in (-2.99,2.99):
-            floor(x,0,.068,8.63,"chalk")
-        for z in (-4.29,4.29):
-            floor(0,z,6.0,.068,"chalk")
-        for k in range(8):
-            floor(-2.51+.72*k,-.20,.42,.055,"brick")
         if room=="assembly-hall":
             for sign in (-1,1):
                 put("folded-curtain",sign*4.36,5.54,0,0,1.24)
@@ -207,10 +201,13 @@ def build(room, prop, floor, architecture):
                 for i,z in enumerate((-3.86,-2.35,2.60)):
                     put("pupil-chair",sign*(4.59+.42*i),z,0,-91*sign+i*7,1.01)
                 architecture("dais",sign*4.15,4.75)
-                floor(sign*3.59,.48,1.30,7.15,"rustRed")
             put("CassetteRecorder",-5.91,3.95,.36)
             put("lectern",3.88,3.59,0,-16,1.13,True)
         else:
+            for x in (-2.99,2.99):
+                floor(x,0,.068,8.51,"courtPaint")
+            for z in (-4.29,4.29):
+                floor(0,z,6.05,.068,"courtPaint")
             trial=room=="gym-trial"
             for sign in (-1,1):
                 put("gym-wall-bars",sign*7.05,3.61,0,-90*sign,1)
@@ -284,7 +281,12 @@ def build(room, prop, floor, architecture):
             station(4.83,4.18,(("stacked-books",-.17,.04,.86),),180)
             put("pupil-chair",4.36,3.11,0,157)
             put("library-cart",-6.43,4.90,0,103,1,True)
-        floor(0,-2.41,3.94,2.14,"wood")
+        if room in ("locked-library", "reading-room"):
+            floor(0,-2.41,3.94,2.14,"felt")
+        elif room == "yearbook":
+            floor(-4.52,3.76,2.40,1.28,"felt")
+        elif room == "supply-trunk":
+            floor(0,-2.41,3.94,2.14,"wood")
         return
 
     raise KeyError(f"No School I composition for {room}")

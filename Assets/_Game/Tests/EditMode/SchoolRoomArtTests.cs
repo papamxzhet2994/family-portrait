@@ -178,6 +178,28 @@ namespace FamilyPortrait.Tests
             Assert.That(meshes.Count, Is.GreaterThanOrEqualTo(25), "Do not ship the same interior mesh under new template IDs.");
         }
 
+        [TestCase("computer-lab", "labTile", "stageRunner")]
+        [TestCase("canteen", "mealTile", "labTile")]
+        [TestCase("medical", "floorTile", "mealTile")]
+        [TestCase("reading-room", "stageWood", "gym")]
+        [TestCase("gym", "courtPaint", "stageRunner")]
+        [TestCase("assembly-hall", "stageRunner", "courtPaint")]
+        public void RoomFamiliesHaveDistinctFinishesOnTheirBakedMesh(string id, string expected, string unrelated)
+        {
+            var prefab = LoadCatalog().Templates.Single(t => t.Identifier == "school1-" + id).Environment;
+            var baked = prefab.transform.Find("School architecture and furniture").GetComponent<MeshRenderer>();
+            var names = baked.sharedMaterials.Select(material => material.name).ToArray();
+            Assert.That(names, Does.Contain(expected), id);
+            Assert.That(names, Does.Not.Contain(unrelated), id);
+            var mesh = baked.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.GetSubMesh(Array.IndexOf(names, expected)).bounds.size.y,
+                Is.GreaterThan(.006f), id + " has a flat finish that can disappear in the game camera");
+            var spill = prefab.GetComponentsInChildren<Light>(true)
+                .Where(light => light.name == "Fluorescent spill").ToArray();
+            Assert.That(spill, Has.Length.EqualTo(2), id);
+            Assert.That(spill[0].color, Is.Not.EqualTo(spill[1].color), id);
+        }
+
         [Test]
         public void SolidFurnitureKeepsDoorAndEntryPathsClearAndAvoidsMeshColliders()
         {
