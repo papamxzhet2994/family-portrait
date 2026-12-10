@@ -21,7 +21,15 @@ namespace FamilyPortrait.Editor
             var scene = EditorSceneManager.OpenScene(Scene);
             var tv = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true))
                 .Single(t => t.name=="Woodgrain television");
-            if (tv.Find(CabinetName)) return;
+            var legacyTelevision = tv.parent.parent.GetComponentsInChildren<Transform>(true)
+                .SingleOrDefault(t => t.name == "Sideboard \u00B7 original beveled CRT");
+            if (legacyTelevision != null)
+            {
+                legacyTelevision.gameObject.SetActive(false);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(legacyTelevision.gameObject);
+            }
+            tv.gameObject.SetActive(true);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(tv.gameObject);
             var oldGlass = tv.Find("Phosphor glass");
             var oldFilter = oldGlass.GetComponent<MeshFilter>();
             var oldRenderer = oldGlass.GetComponent<MeshRenderer>();
@@ -29,7 +37,8 @@ namespace FamilyPortrait.Editor
 
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Prefab);
             if (!prefab) throw new IOException("Missing FamilyCRT prefab.");
-            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab, tv);
+            var existing = tv.Find(CabinetName);
+            var model = existing != null ? existing.gameObject : (GameObject)PrefabUtility.InstantiatePrefab(prefab, tv);
             model.name = CabinetName;
             var visual = model.transform;
             var sourceGlass = visual.Find("ScreenGlass");
@@ -53,9 +62,11 @@ namespace FamilyPortrait.Editor
             foreach (Transform previous in tv)
             {
                 if (previous == oldGlass || previous == visual) continue;
-                if (!previous.TryGetComponent(out Renderer renderer)) continue;
-                renderer.enabled = false;
-                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+                foreach (var renderer in previous.GetComponentsInChildren<Renderer>(true))
+                {
+                    renderer.enabled = false;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+                }
             }
 
             // Put the authored screen mesh on the existing animated renderer. No display track or light is re-bound.

@@ -36519,7 +36519,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: db773b657b3ee6149817a066a3abe02f, type: 2}
     - target: {fileID: 290356554581685903, guid: 3d1708bd37325ce46a801d0fd71ed2fe, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 304759633512542537, guid: 3d1708bd37325ce46a801d0fd71ed2fe, type: 3}
       propertyPath: m_Mesh
@@ -47424,7 +47424,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1733721195
 Transform:
   m_ObjectHideFlags: 0

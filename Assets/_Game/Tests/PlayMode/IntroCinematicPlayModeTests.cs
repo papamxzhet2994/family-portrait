@@ -292,6 +292,18 @@ namespace FamilyPortrait.Tests
                 bool titleBeat = time >= 92 && time < 93;
                 Assert.That(title, Is.Not.Null, "Intro title must be connected to the active camera pass.");
                 Assert.That(title.alpha, titleBeat ? Is.GreaterThan(.1f) : Is.LessThan(.01f), key);
+                if (key == "elena-answers")
+                {
+                    var model = GameObject.Find("Family CRT - fitted cabinet");
+                    Assert.That(model, Is.Not.Null);
+                    var cabinet = model.transform.Find("Cabinet").GetComponent<MeshRenderer>();
+                    var glass = model.transform.parent.Find("Phosphor glass").GetComponent<MeshRenderer>();
+                    Assert.That(cabinet.gameObject.activeInHierarchy && cabinet.enabled, Is.True);
+                    Assert.That(glass.gameObject.activeInHierarchy && glass.enabled, Is.True);
+                    Assert.That(GameObject.Find("Sideboard \u00B7 original beveled CRT"), Is.Null);
+                    Assert.That(GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(view), cabinet.bounds),
+                        Is.True, "The Model 21 cabinet must be in the actual intro camera shot.");
+                }
                 Capture(view, Path.Combine(target, name), title.GetComponentInParent<Canvas>());
                 index.AppendLine(name + "\t" + time.ToString("F2", CultureInfo.InvariantCulture));
             }

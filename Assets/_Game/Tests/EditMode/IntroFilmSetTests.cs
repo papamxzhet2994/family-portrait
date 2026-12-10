@@ -92,6 +92,15 @@ namespace FamilyPortrait.Tests
                 var television=screen.transform.parent;
                 var visual=television.Find("Family CRT - fitted cabinet");
                 Assert.That(visual,Is.Not.Null);
+                Assert.That(visual.gameObject.activeInHierarchy,Is.True);
+                Assert.That(screen.gameObject.activeInHierarchy,Is.True);
+                var legacy=nodes.Single(t=>t.name=="Sideboard \u00B7 original beveled CRT");
+                Assert.That(legacy.gameObject.activeInHierarchy,Is.False);
+                var visibleCrt=television.GetComponentsInChildren<MeshRenderer>()
+                    .Where(renderer=>renderer.enabled).Select(renderer=>renderer.name);
+                Assert.That(visibleCrt,Is.EquivalentTo(new[]{"Cabinet","Phosphor glass"}));
+                Assert.That(AssetDatabase.GetAssetPath(visual.Find("Cabinet").GetComponent<MeshFilter>().sharedMesh),
+                    Does.EndWith("/VintageCRT/FamilyCRT.fbx"));
                 Assert.That(visual.Find("ScreenGlass").GetComponent<Renderer>().enabled,Is.False);
                 Assert.That(visual.Find("Cabinet").GetComponent<Renderer>().enabled,Is.True);
                 Assert.That(screen.GetComponent<Renderer>().enabled,Is.True);
