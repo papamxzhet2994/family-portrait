@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using static FamilyPortrait.Editor.ApartmentSet;
@@ -9,6 +10,8 @@ namespace FamilyPortrait.Editor
 {
     internal sealed class CinematicApartment
     {
+        private const string OpeningClockAssets =
+            InitialPrototypeBuilder.Root + "/Art/Environment/OpeningWallClock/OpeningWallClock";
         private readonly PrototypeArt art;
         private readonly ApartmentSet apartment;
 
@@ -55,11 +58,14 @@ namespace FamilyPortrait.Editor
         private void FurnishDiningRoom()
         {
             Transform props = Dining.Find("Personal items and birthday preparations");
-            Prop("WallClock", props, new Vector3(-1.09f, 2.45f, 3.285f));
+            Prop("OpeningWallClock", props, new Vector3(-1.09f, 2.45f, 3.285f)).name = "WallClock";
             Transform clock = Group(props, "Clock mechanism", new Vector3(-1.09f, 2.45f, 3.218f));
             clock.localRotation = Quaternion.Euler(0, 0, 24f);
-            Box(clock, "Second hand", 0, .074f, -.012f, .008f, .165f, .006f, art.Burgundy);
-            Box(clock, "Pin", 0, 0, -.016f, .013f, .014f, .009f, art.Bakelite);
+            var clockMeshes = AssetDatabase.LoadAllAssetsAtPath(OpeningClockAssets + ".fbx")
+                .OfType<Mesh>().ToDictionary(mesh => mesh.name);
+            Material clockSurface = AssetDatabase.LoadAssetAtPath<Material>(OpeningClockAssets + "_Surface.mat");
+            Model(clock, "Second hand", clockMeshes["SecondHand"], clockSurface, new Vector3(0, 0, -.010f), Vector3.one);
+            Model(clock, "Pin", clockMeshes["Pin"], clockSurface, new Vector3(0, 0, -.016f), Vector3.one);
 
             Material brownGlass = IntroArtAssets.Material("Bottle glass", "#564F36", smoothness: .34f);
             Material greenGlass = IntroArtAssets.Material("Olive glass", "#424C36", smoothness: .38f);
