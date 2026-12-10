@@ -43,13 +43,13 @@ MonoBehaviour:
   active: 1
   shadows:
     m_OverrideState: 1
-    m_Value: {r: 0.44705883, g: 0.6, b: 0.6901961, a: 1}
+    m_Value: {r: 0.50980395, g: 0.58431375, b: 0.6745098, a: 1}
   highlights:
     m_OverrideState: 1
-    m_Value: {r: 0.7411765, g: 0.5921569, b: 0.42745098, a: 1}
+    m_Value: {r: 0.6784314, g: 0.58431375, b: 0.47843137, a: 1}
   balance:
     m_OverrideState: 1
-    m_Value: 2
+    m_Value: 4
 --- !u!114 &-2094023367612038364
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -74,7 +74,7 @@ MonoBehaviour:
     m_Value: 4
   gaussianMaxRadius:
     m_OverrideState: 1
-    m_Value: 1.1
+    m_Value: 1.26
   highQualitySampling:
     m_OverrideState: 1
     m_Value: 1
@@ -114,16 +114,16 @@ MonoBehaviour:
     m_Value: 0.18
   contrast:
     m_OverrideState: 1
-    m_Value: 13
+    m_Value: 5.5
   colorFilter:
     m_OverrideState: 1
-    m_Value: {r: 1, g: 1, b: 1, a: 1}
+    m_Value: {r: 1, g: 0.9764706, b: 0.9529412, a: 1}
   hueShift:
     m_OverrideState: 0
     m_Value: 0
   saturation:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 5
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -143,6 +143,29 @@ MonoBehaviour:
   - {fileID: 4844988511977398900}
   - {fileID: -2094023367612038364}
   - {fileID: -2434626532139676610}
+  - {fileID: 165448878106063601}
+--- !u!114 &165448878106063601
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5485954d14dfb9a4c8ead8edb0ded5b1, type: 3}
+  m_Name: LiftGammaGain
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.LiftGammaGain
+  active: 1
+  lift:
+    m_OverrideState: 0
+    m_Value: {x: 1, y: 1, z: 1, w: 0}
+  gamma:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 1, z: 1, w: 0.057}
+  gain:
+    m_OverrideState: 0
+    m_Value: {x: 1, y: 1, z: 1, w: 0}
 --- !u!114 &4844988511977398900
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -161,13 +184,13 @@ MonoBehaviour:
     m_Value: 1
   threshold:
     m_OverrideState: 1
-    m_Value: 1.1
+    m_Value: 1.05
   intensity:
     m_OverrideState: 1
-    m_Value: 0.16
+    m_Value: 0.23
   scatter:
     m_OverrideState: 1
-    m_Value: 0.59
+    m_Value: 0.52
   clamp:
     m_OverrideState: 0
     m_Value: 65472
@@ -208,7 +231,7 @@ MonoBehaviour:
   active: 1
   mode:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 2
   neutralHDRRangeReductionMode:
     m_OverrideState: 0
     m_Value: 2

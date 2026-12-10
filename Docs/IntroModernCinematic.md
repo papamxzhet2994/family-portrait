@@ -78,3 +78,29 @@ travel, repeatable Timeline seeks, and the original full playback and skip
 routes into gameplay. Captured frames show the crossing and the room from
 the revised camera. See also `IntroCinematicSoundTests` for the unchanged
 music sources.
+
+## Film finish: lighting and material geometry
+
+The opening camera uses a private URP renderer with more defined contact
+shadows. It occupies the second slot on both quality levels; existing
+gameplay cameras retain each quality level's original default renderer.
+Dining light now separates the warm practicals from cool evening fill;
+a small local light shapes faces near the sideboard without flooding the
+back wall. The opening profile uses ACES highlight rolloff. Bedroom and hall key shadows are refined independently. A final
+readability pass gives Sonya and Adam local facial fill and rounds door,
+latch, mirror and bed trim without moving contact points.
+
+`IntroFilmFinish.Apply` rounds the actual furniture geometry in place,
+including wood edges, chair pads, rails, picture frames, and the CRT
+housing. `IntroFilmSetDetail.Apply` adds a sewn lampshade, convex screen,
+folded party pennants on a cord, and pressed cutlery. Mesh replacements
+use the original prop transforms; acting and furniture animation are
+unchanged. Four original tileable materials have separate 768×768
+color/normal plates: satin walnut, woven cotton, botanical wallpaper,
+and aged linoleum. All material overrides are on the Intro set, not
+on the gameplay prefabs.
+
+`IntroFilmSetTests` checks the two default renderer slots, selected set
+meshes, and their imported PBR textures. The runtime camera capture test
+uses the ordinary New Game route and records matching cuts for visual
+comparison. There is no standalone performance benchmark in this pass.
