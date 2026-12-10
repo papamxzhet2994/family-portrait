@@ -105,7 +105,14 @@ namespace FamilyPortrait.Tests
                 Assert.That(visual.Find("Cabinet").GetComponent<Renderer>().enabled,Is.True);
                 Assert.That(screen.GetComponent<Renderer>().enabled,Is.True);
                 Assert.That(Vector3.Distance(visual.Find("ScreenGlass").position,screen.transform.position),Is.LessThan(.0001f));
-                Assert.That(screen.GetComponent<Renderer>().sharedMaterial.name,Does.Not.Contain("FamilyCRT"));
+                var glass=screen.GetComponent<Renderer>();
+                Assert.That(glass.sharedMaterial.name,Is.EqualTo("FamilyCRT_ScreenGlass"));
+                Assert.That(glass.reflectionProbeUsage,Is.EqualTo(UnityEngine.Rendering.ReflectionProbeUsage.Simple));
+                var reflection=nodes.Single(t=>t.name=="Dining CRT - glass reflection").GetComponent<ReflectionProbe>();
+                Assert.That(reflection.mode,Is.EqualTo(UnityEngine.Rendering.ReflectionProbeMode.Custom));
+                Assert.That(reflection.customBakedTexture,Is.Not.Null);
+                Assert.That(reflection.bounds.Contains(glass.bounds.center),Is.True);
+                Assert.That(glass.sharedMaterial.HasProperty("_SignalStrength"),Is.False);
                 Assert.That(nodes.Single(t=>t.name=="Television spill").GetComponent<Light>().enabled,Is.True);
                 Assert.That(Part("Amber fabric shade").sharedMesh.vertexCount,Is.GreaterThan(1800));
                 Assert.That(Part("Creased birthday pennant").sharedMesh.vertexCount,Is.GreaterThan(200));

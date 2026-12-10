@@ -28,6 +28,10 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private GameObject[] childhoodDressing;
         [SerializeField] private Transform deskTelevision;
         [SerializeField] private Vector3 deskTelevisionPosition;
+        [SerializeField] private Renderer tripTelevisionScreen;
+        [SerializeField] private Material tripTelevisionSignal;
+        private Material normalTelevisionScreen;
+        private Material activeTelevisionSignal;
         [SerializeField] private Transform door;
         [SerializeField] private Transform handle;
         [SerializeField] private Light lamp;
@@ -43,6 +47,15 @@ namespace FamilyPortrait.Cinematics
 
         public void Bind(PlayableDirector director)
         {
+            if (Application.isPlaying && tripTelevisionScreen != null && tripTelevisionSignal != null &&
+                activeTelevisionSignal == null)
+            {
+                normalTelevisionScreen = tripTelevisionScreen.sharedMaterial;
+                activeTelevisionSignal = new Material(tripTelevisionSignal);
+                activeTelevisionSignal.SetFloat("_SignalStrength", AccessibilitySettings.FlashIntensity);
+                tripTelevisionScreen.sharedMaterial = activeTelevisionSignal;
+            }
+
             foreach (Binding binding in timelineBindings)
             {
                 if (Application.isPlaying && binding.track is ActivationTrack activation &&
@@ -59,6 +72,7 @@ namespace FamilyPortrait.Cinematics
 
         public void DressForGameplay()
         {
+            RestoreTelevision();
             foreach (GameObject prop in ordinaryDressing)
                 prop.SetActive(false);
             foreach (GameObject prop in childhoodDressing)
@@ -91,8 +105,20 @@ namespace FamilyPortrait.Cinematics
                 surface.forceRenderingOff = outside;
         }
 
+        private void RestoreTelevision()
+        {
+            if (activeTelevisionSignal == null)
+                return;
+            if (tripTelevisionScreen != null)
+                tripTelevisionScreen.sharedMaterial = normalTelevisionScreen;
+            Destroy(activeTelevisionSignal);
+            activeTelevisionSignal = null;
+            normalTelevisionScreen = null;
+        }
+
         private void OnDisable()
         {
+            RestoreTelevision();
             if (ceiling != null)
                 ceiling.forceRenderingOff = false;
             if (passageCeiling != null)

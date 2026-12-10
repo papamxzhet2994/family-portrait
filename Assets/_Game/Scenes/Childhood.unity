@@ -5211,7 +5211,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 390172646}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -9737,6 +9737,7 @@ Transform:
   - {fileID: 1254762388}
   - {fileID: 790746914}
   - {fileID: 6413948}
+  - {fileID: 1568071135}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &744674593
@@ -9790,6 +9791,8 @@ MonoBehaviour:
   - {fileID: 6413947}
   deskTelevision: {fileID: 1623456792}
   deskTelevisionPosition: {x: 11.49, y: 0.859, z: 1.83}
+  tripTelevisionScreen: {fileID: 345735775}
+  tripTelevisionSignal: {fileID: 2100000, guid: f1e70340cd3680d45ab75bf13a79cb79, type: 2}
   door: {fileID: 811885089}
   handle: {fileID: 404524889}
   lamp: {fileID: 88006647}
@@ -14003,6 +14006,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3081796372220038389, guid: 09e5bc26842096145ba64b2d95f6501e, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5016978764762084504, guid: 09e5bc26842096145ba64b2d95f6501e, type: 3}
+      propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
@@ -24144,6 +24151,81 @@ MonoBehaviour:
     m_Bits: 1281
   allowControl: 1
   hero: {fileID: 0}
+--- !u!23 &345735775 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 6083815397214124520, guid: 1202c8165ac80ee4fae6dc4d2dea17d8, type: 3}
+  m_PrefabInstance: {fileID: 345735773}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1568071134
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 744674592}
+    m_Modifications:
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.97
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.0960057
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 11.6119995
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -1.37262
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6677250208646228700, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+      propertyPath: m_Name
+      value: Adam bedroom bed - authored visual
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+--- !u!4 &1568071135 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4641297354524567633, guid: e65981aeca381c9479db8c05ddd94536, type: 3}
+  m_PrefabInstance: {fileID: 1568071134}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

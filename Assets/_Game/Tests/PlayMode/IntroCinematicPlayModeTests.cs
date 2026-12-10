@@ -275,9 +275,23 @@ namespace FamilyPortrait.Tests
             {
                 (.72, "candle-insert"), (2.27, "dinner"), (5.88, "elena"), (11.8, "viktor"), (15.1, "adam-table"), (20.60, "sonya"),
                 (17.31, "comparison"), (18.28, "comparison-adam"), (19.66, "sonya-interrupts"), (21.16, "after-interruption"), (23.12, "elena-answers"), (25.61, "invitation"), (30.65, "reaction"), (32.34, "elena-rises"), (34.70, "elena-crosses"), (40.82, "father-rises"), (45.20, "family-photo"), (47.16, "photo-print"), (54.65, "hall"), (58.04, "door-latch"),
-                (65.70, "phone"), (71.05, "headphones-voices"), (76.50, "bedroom"), (80.07, "first-knock"), (83.87, "hold-breath"), (89.48, "scream"),
+                (65.70, "phone"), (71.05, "headphones-voices"), (73.55, "desk-tv-reveal"), (74.24, "desk-tv-signal"), (76.50, "bedroom"), (80.07, "first-knock"), (83.87, "hold-breath"), (89.48, "scream"),
                 (92.28, "doorway-title"), (96.50, "game-camera-transition")
             };
+            var bedroom = SceneManager.GetSceneByName("Childhood").GetRootGameObjects()
+                .Single(root => root.name == "Apartment \u00B7 adult bedroom").transform;
+            var bed = bedroom.Find("Adam bedroom bed - authored visual");
+            Assert.That(bed, Is.Not.Null);
+            Assert.That(bed.gameObject.activeInHierarchy, Is.True);
+            Assert.That(bed.GetComponentsInChildren<Renderer>().Length, Is.GreaterThanOrEqualTo(4));
+            var seat = bedroom.InverseTransformPoint(bed.Find("SitAnchor").position);
+            Assert.That(seat.x, Is.EqualTo(11.24f).Within(.002f));
+            Assert.That(seat.z, Is.EqualTo(-.94f).Within(.002f));
+
+            var television = bedroom.Find("Desk insert \u00B7 childhood television/TelevisionScreen")
+                .GetComponentInChildren<MeshRenderer>(true);
+            Assert.That(television.sharedMaterial.shader.name, Is.EqualTo("FamilyPortrait/Intro Bedroom CRT Signal"));
+            bool sawBedroomTelevision = false;
             var index = new StringBuilder("frame\tseconds\n");
             foreach (var (time, key) in beats)
             {
@@ -304,9 +318,13 @@ namespace FamilyPortrait.Tests
                     Assert.That(GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(view), cabinet.bounds),
                         Is.True, "The Model 21 cabinet must be in the actual intro camera shot.");
                 }
+                if (television.gameObject.activeInHierarchy && GeometryUtility.TestPlanesAABB(
+                    GeometryUtility.CalculateFrustumPlanes(view), television.bounds))
+                    sawBedroomTelevision = true;
                 Capture(view, Path.Combine(target, name), title.GetComponentInParent<Canvas>());
                 index.AppendLine(name + "\t" + time.ToString("F2", CultureInfo.InvariantCulture));
             }
+            Assert.That(sawBedroomTelevision, Is.True, "The bedroom CRT must be in at least one authored frame.");
             File.WriteAllText(Path.Combine(target, "intro-frames.tsv"), index.ToString());
 #if UNITY_EDITOR
             if (System.Environment.GetEnvironmentVariable("FP_INTRO_DIRECTOR_REEL") == "1")

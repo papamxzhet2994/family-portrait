@@ -69,8 +69,9 @@ namespace FamilyPortrait.Editor
                 }
             }
 
-            // Put the authored screen mesh on the existing animated renderer. No display track or light is re-bound.
+            // Keep the original screen renderer and its bindings, but use the authored glass finish.
             oldFilter.sharedMesh = glassMesh;
+            oldRenderer.sharedMaterial = sourceGlass.GetComponent<Renderer>().sharedMaterial;
             oldGlass.SetPositionAndRotation(sourceGlass.position, sourceGlass.rotation);
             oldGlass.localScale = visual.localScale;
             var inactiveCopy = sourceGlass.GetComponent<Renderer>();
@@ -78,12 +79,13 @@ namespace FamilyPortrait.Editor
             PrefabUtility.RecordPrefabInstancePropertyModifications(inactiveCopy);
             PrefabUtility.RecordPrefabInstancePropertyModifications(oldGlass);
             PrefabUtility.RecordPrefabInstancePropertyModifications(oldFilter);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(oldRenderer);
             PrefabUtility.RecordPrefabInstancePropertyModifications(visual);
             PrefabUtility.RecordPrefabInstancePropertyModifications(model);
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save the opening.");
-            Debug.Log($"FP_INTRO_FAMILY_CRT installed at {visual.localScale.ToString("F4")} with screen {glassMesh.vertexCount} vertices, original material {oldRenderer.sharedMaterial.name}.");
+            Debug.Log($"FP_INTRO_FAMILY_CRT installed at {visual.localScale.ToString("F4")} with screen {glassMesh.vertexCount} vertices, glass material {oldRenderer.sharedMaterial.name}.");
         }
     }
 }
