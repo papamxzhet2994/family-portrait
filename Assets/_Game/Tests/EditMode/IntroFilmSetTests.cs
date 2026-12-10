@@ -21,17 +21,29 @@ namespace FamilyPortrait.Tests
                     .Single(t=>t.name=="Birthday cake and candles");
                 var hero=cake.Find("Hand-decorated birthday cake");
                 Assert.That(hero,Is.Not.Null);
-                var geometry=hero.GetComponentsInChildren<MeshFilter>();
+                var model=hero.Find("Adam Birthday Cake - Blender");
+                Assert.That(model,Is.Not.Null);
+                var geometry=model.GetComponentsInChildren<MeshFilter>();
                 Assert.That(geometry.Length,Is.EqualTo(6));
-                foreach(var filter in geometry)
+                Assert.That(hero.childCount,Is.EqualTo(1));
+                var bounds=new Bounds();
+                for(int i=0;i<geometry.Length;i++)
                 {
-                    Assert.That(AssetDatabase.GetAssetPath(filter.sharedMesh),Does.EndWith("/Birthday Table Closeup.asset"));
+                    var filter=geometry[i];
+                    Assert.That(AssetDatabase.GetAssetPath(filter.sharedMesh),Does.EndWith("/BlenderBirthday/AdamBirthdayCake.fbx"));
                     Assert.That(filter.sharedMesh.vertexCount,Is.GreaterThan(500));
-                    Assert.That(filter.sharedMesh.bounds.max.x,Is.LessThan(.27f));
-                    Assert.That(filter.sharedMesh.bounds.max.y,Is.LessThan(.275f));
+                    var renderer=filter.GetComponent<MeshRenderer>();
+                    if(i==0) bounds=renderer.bounds; else bounds.Encapsulate(renderer.bounds);
+                    foreach(var property in new[]{"_BaseMap","_BumpMap"})
+                    {
+                        var tex=renderer.sharedMaterial.GetTexture(property);
+                        Assert.That(AssetDatabase.GetAssetPath(tex),Does.Contain("/BlenderBirthday/"),filter.name+property);
+                        var importer=(TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex));
+                        Assert.That(importer.mipmapEnabled,Is.True);
+                        if(property=="_BumpMap") Assert.That(importer.textureType,Is.EqualTo(TextureImporterType.NormalMap));
+                    }
                 }
-                var glaze=hero.Find("Hand-poured ganache with six gravity drips").GetComponent<MeshFilter>().sharedMesh;
-                Assert.That(glaze.bounds.size.y,Is.GreaterThan(.070f));
+                Assert.That(bounds.size.y/hero.lossyScale.y,Is.InRange(.17f,.27f));
                 Assert.That(cake.Find("Layer cake").gameObject.activeSelf,Is.False);
                 Assert.That(cake.Find("Icing top").gameObject.activeSelf,Is.False);
                 Assert.That(Enumerable.Range(1,5).All(i=>cake.Find("Candle flame \u00B7 film "+i)!=null),Is.True);
