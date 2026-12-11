@@ -115,3 +115,9 @@ comparison. There is no standalone performance benchmark in this pass.
 - Редактируемый источник: **SourceAssets/Environment/Intro/BirthdayCake/AdamBirthdayCake.blend**. В сцене Blender есть исходные слои, крошка, шоколад, ягоды и неразрушающие модификаторы. **adam_cake.py** воспроизводит модель, карты и студийный рендер в Blender 5.2.
 - Unity импортирует **AdamBirthdayCake.fbx** шестью группами материалов. Карты цвета и рельефа входят в проект; игровым эффектам и камерам материал не назначается. Модели посуды и салфеток из предыдущего прохода остаются.
 - **IntroBlenderBirthday.Apply** устанавливает обновлённый экспорт для сцены Intro. Старый торт удалён из кадра. Пять привязок свечей, их анимация, музыка, актёрские треки и монтаж сохраняются.
+
+## Dining-room and bedroom lighting review
+
+The opening now uses a softer dining key, a cool separation light by the window, and a warm, local bounce on the family photo wall. Foreground furniture is readable without bringing the whole room up to the brightness of the table. The bedside lamp gives Adam a warm edge against the window. The CRT glass keeps its baked room reflection; only its punctual-light specular is disabled. The bedroom trip signal is unchanged.
+
+This pass preserves the new Elena, Viktor and Sonya performance tracks. It does not change the cut, camera path, geometry, gameplay lighting or release tag. The opening camera was captured at 35 authored beats in Unity 6000.3.19f1 on Windows/D3D11, either side of the change. Four targeted PlayMode checks passed: camera capture, candle-to-family reveal, replay plus skip into Childhood, and visible actors' hand clearance.
