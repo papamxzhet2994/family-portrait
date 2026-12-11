@@ -121,3 +121,9 @@ comparison. There is no standalone performance benchmark in this pass.
 The opening now uses a softer dining key, a cool separation light by the window, and a warm, local bounce on the family photo wall. Foreground furniture is readable without bringing the whole room up to the brightness of the table. The bedside lamp gives Adam a warm edge against the window. The CRT glass keeps its baked room reflection; only its punctual-light specular is disabled. The bedroom trip signal is unchanged.
 
 This pass preserves the new Elena, Viktor and Sonya performance tracks. It does not change the cut, camera path, geometry, gameplay lighting or release tag. The opening camera was captured at 35 authored beats in Unity 6000.3.19f1 on Windows/D3D11, either side of the change. Four targeted PlayMode checks passed: camera capture, candle-to-family reveal, replay plus skip into Childhood, and visible actors' hand clearance.
+
+## Small personal props
+
+Three original Blender props are installed at real-world scale: an open matchbox and spent matches by the birthday cake, a bakelite corridor switch with slotted screws, and Adam's marked cassette with a loose leader on the bedroom notebook. The switch's old visual is hidden; the new meshes are decorative and add no colliders, interactions or Timeline tracks. Source and regeneration script are in SourceAssets/Environment/Intro/PersonalProps. The Unity menu item **Family Portrait → Cinematics → Place personal props** can reapply the placement.
+
+Unity 6000.3.19f1 on Windows: six EditMode checks cover asset placement, scale and existing art; three PlayMode checks cover authored camera beats, the candle reveal, and replay/skip into Childhood.
