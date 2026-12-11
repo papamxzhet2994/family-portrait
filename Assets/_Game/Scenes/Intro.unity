@@ -58545,6 +58545,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   relative: 0
+  director: {fileID: 1465556505}
+  performance: {fileID: -3723116152675898726, guid: def58eeb5c13084418d7c6efb7b1d48b, type: 2}
 --- !u!114 &785040610840320002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -58558,6 +58560,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   relative: 1
+  director: {fileID: 1465556505}
+  performance: {fileID: -2332216066996824885, guid: def58eeb5c13084418d7c6efb7b1d48b, type: 2}
 --- !u!114 &785040610840320003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -58571,6 +58575,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   relative: 2
+  director: {fileID: 1465556505}
+  performance: {fileID: -4675743629921453132, guid: def58eeb5c13084418d7c6efb7b1d48b, type: 2}
 --- !u!1 &1618039821
 GameObject:
   m_ObjectHideFlags: 0

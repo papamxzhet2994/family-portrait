@@ -2,16 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.Timeline;
 
 namespace FamilyPortrait.Characters
 {
-    /// <summary>Keeps the original Timeline skeleton as the source for the new visible relatives.</summary>
+    /// <summary>Plays the dining performance on the visible skeleton and transfers the recorded dialogue to the face.</summary>
     [DisallowMultipleComponent]
     public sealed class FamilyAppearance : MonoBehaviour
     {
         public enum Relative { Elena, Viktor, Sonya }
 
         [SerializeField] private Relative relative;
+        [SerializeField] private PlayableDirector director;
+        [SerializeField] private AnimationTrack performance;
 
         private GameObject visual;
         private Transform sourceHead, sourceJaw, targetHead, targetJaw;
@@ -20,17 +24,16 @@ namespace FamilyPortrait.Characters
             Array.Empty<(SkinnedMeshRenderer, int)>();
         private const float AuthoredSpeechPitch = 5.3f;
         private const float FullSpeechJawPitch = 9f;
-        private (Transform bone, Quaternion rotation)[] bind;
-        private (Transform from, Transform to, Transform bone, Transform end)[] links;
+        private Animator performer;
         private Renderer[] originals;
         private bool[] visibility;
 
         private void Start()
         {
             GameObject model = Resources.Load<GameObject>($"FamilyV42/{relative}");
-            if (model == null)
+            if (model == null || director == null || performance == null)
             {
-                Debug.LogWarning($"Family model is missing: {relative}.", this);
+                Debug.LogWarning($"Dining performance or model is missing for {relative}.", this);
                 return;
             }
 
@@ -50,14 +53,19 @@ namespace FamilyPortrait.Characters
                 return;
             }
 
-            foreach (Animator animator in visual.GetComponentsInChildren<Animator>(true))
-                animator.enabled = false;
+            performer = visual.GetComponent<Animator>();
+            if (performer == null)
+                performer = visual.AddComponent<Animator>();
+            performer.applyRootMotion = false;
+            performer.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            director.SetGenericBinding(performance, performer);
+            director.RebindPlayableGraphOutputs();
             foreach (SkinnedMeshRenderer item in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 item.updateWhenOffscreen = true;
             foreach (Renderer item in originals)
                 item.forceRenderingOff = true;
 
-            SyncPose();
+            SyncFace();
         }
 
         private bool TryBind(Dictionary<string, Transform> target)
@@ -87,27 +95,6 @@ namespace FamilyPortrait.Characters
             visual.transform.localScale *= scale;
             visual.transform.localPosition += new Vector3(-hip.x * scale, 0f, .015f - hip.z * scale);
 
-            var mapping = new List<(Transform from, Transform to, Transform bone, Transform end)>();
-            // Assign by place in the actor frame, not by whether the old rig names the left of the screen
-            // or the character's anatomical left.
-            string negative = transform.InverseTransformPoint(leftHip.position).x < 0f ? "Left" : "Right";
-            string positive = negative == "Left" ? "Right" : "Left";
-            foreach (var (source, side) in new[] { ("Left", negative), ("Right", positive) })
-            {
-                string upper = source + " shoulder";
-                string elbow = upper + "/" + source + " elbow";
-                string hand = elbow + "/" + source + " hand";
-                string thigh = source + " hip";
-                string knee = thigh + "/" + source + " knee";
-                if (!Link(upper, elbow, side + "Arm", side + "ForeArm") ||
-                    !Link(elbow, hand, side + "ForeArm", side + "Hand") ||
-                    !Link(thigh, knee, side + "UpLeg", side + "Leg") ||
-                    !Link(knee, knee + "/Foot", side + "Leg", side + "Foot"))
-                    return false;
-            }
-
-            links = mapping.ToArray();
-            bind = target.Values.Select(item => (item, item.localRotation)).ToArray();
             headBind = Quaternion.Inverse(transform.rotation) * targetHead.rotation;
             jawBind = targetJaw.localRotation;
 
@@ -127,36 +114,16 @@ namespace FamilyPortrait.Characters
             }
             mouthShapes = shapes.ToArray();
             return renderers.Length > 0;
-
-            bool Link(string from, string to, string bone, string end)
-            {
-                Transform start = transform.Find(from), finish = transform.Find(to);
-                if (start == null || finish == null || !target.TryGetValue(bone, out var a) ||
-                    !target.TryGetValue(end, out var b))
-                    return false;
-                mapping.Add((start, finish, a, b));
-                return true;
-            }
         }
 
         private void LateUpdate()
         {
-            if (visual != null && links != null)
-                SyncPose();
+            if (performer != null)
+                SyncFace();
         }
 
-        private void SyncPose()
+        private void SyncFace()
         {
-            foreach (var (bone, rotation) in bind)
-                bone.localRotation = rotation;
-            foreach (var (from, to, bone, end) in links)
-            {
-                Vector3 a = end.position - bone.position;
-                Vector3 b = to.position - from.position;
-                if (a.sqrMagnitude > .000001f && b.sqrMagnitude > .000001f)
-                    bone.rotation = Quaternion.FromToRotation(a, b) * bone.rotation;
-            }
-
             targetHead.rotation = sourceHead.rotation * headBind;
             if (sourceJaw != null)
             {
@@ -178,8 +145,10 @@ namespace FamilyPortrait.Characters
 
         private void OnDestroy()
         {
-            if (visual == null || links == null)
+            if (visual == null || performer == null)
                 return;
+            if (director != null && director.GetGenericBinding(performance) == performer)
+                director.ClearGenericBinding(performance);
             for (int i = 0; i < originals.Length; i++)
                 if (originals[i] != null)
                     originals[i].forceRenderingOff = visibility[i];
