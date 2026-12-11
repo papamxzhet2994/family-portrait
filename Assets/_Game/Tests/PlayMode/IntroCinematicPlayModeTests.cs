@@ -239,6 +239,45 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator VisibleFamilyHandsClearFacesAndClothesThroughoutDinner()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var nodes = director.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
+            var probes = new System.Collections.Generic.List<VisibleDiningActor>();
+            try
+            {
+                foreach (string name in new[] { "Elena", "Viktor", "Sonya" })
+                {
+                    Transform visual = nodes.Single(t => t.name == name + " · visual");
+                    Assert.That(visual.GetComponent<Animator>().enabled, Is.True, name);
+                    probes.Add(new VisibleDiningActor(visual, name));
+                }
+
+                for (int frame = 0; frame < 53 * 12; ++frame)
+                {
+                    double time = frame / 12d;
+                    director.time = time;
+                    director.Evaluate();
+                    yield return null;
+                    foreach (var actor in probes)
+                        actor.Check(time);
+                }
+
+                foreach (var actor in probes)
+                    Assert.That(actor.MaximumArmTravel, Is.GreaterThan(.07f), actor.Name);
+            }
+            finally
+            {
+                foreach (var actor in probes)
+                    actor.Dispose();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IntroLimbsMoveContinuouslyAndStayOutOfHeads()
         {
             yield return EnterThroughMainMenu();
