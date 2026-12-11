@@ -16,6 +16,7 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private CanvasGroup modernTitle;
         [SerializeField] private GameObject modernLightRig;
         [SerializeField] private Light[] cinematicShadowKeys;
+        [SerializeField] private IntroPhoneCamera phone;
 
         private Camera view;
         private bool showingChildhood;
@@ -91,6 +92,8 @@ namespace FamilyPortrait.Cinematics
             if (Application.isPlaying && sequence.Destination != null)
                 sequence.Destination.FrameBedroom(view);
             photoMatte.SetActive(print);
+            if (phone)
+                phone.Evaluate(timelineTime);
             Color color = flash.color;
             color.a = flashStrength * (.43f * AccessibilitySettings.FlashIntensity);
             flash.color = color;

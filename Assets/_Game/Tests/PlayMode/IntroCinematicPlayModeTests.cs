@@ -154,6 +154,196 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator PhotographComesFromThePhoneAndAdamLeavesHisChair()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+
+            var phone = Find("FamilyPortrait.Cinematics.IntroPhoneCamera");
+            Assert.That(phone, Is.Not.Null);
+            var camera = (Camera)phone.GetType().GetProperty("Sensor").GetValue(phone);
+            var capture = phone.GetType().GetProperty("Photograph");
+            var actors = director.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
+            Transform Bone(Transform actor, string name) =>
+                actor.GetComponentsInChildren<Transform>(true).Single(t => t.name == name);
+            Transform seated = actors.Single(t => t.name == "Герой · за столом");
+            Transform walking = actors.Single(t => t.name == "Герой · коридор");
+            Transform lens = actors.Single(t => t.name == "Elena's timer").Find("Camera lens");
+            Assert.That(camera.transform.IsChildOf(lens), Is.True);
+            Assert.That(Vector3.Distance(camera.transform.position, lens.position), Is.LessThan(.02f));
+
+            director.time = 45.4;
+            director.Evaluate();
+            yield return null;
+            Assert.That((RenderTexture)capture.GetValue(phone), Is.Null);
+            var viewfinder = lens.parent.GetComponentsInChildren<RawImage>(true).Single();
+            Assert.That(viewfinder.enabled && viewfinder.texture is RenderTexture, Is.True);
+            var hips = Bone(seated, "Pelvis");
+            Assert.That(hips.position.y, Is.InRange(.40f, .67f));
+            var family = actors.Where(t => t.name is "Mother" or "Father" or "Aunt").ToArray();
+            Assert.That(family.Length, Is.EqualTo(3));
+            Assert.That(family.All(t => t.position.z > hips.position.z + .20f), Is.True);
+
+            director.time = 46.32;
+            director.Evaluate();
+            yield return null;
+            yield return null;
+            var portrait = (RenderTexture)capture.GetValue(phone);
+            Assert.That(portrait, Is.Not.Null);
+            Assert.That(portrait.width, Is.EqualTo(960));
+            Assert.That(portrait.IsCreated(), Is.True);
+            foreach (var actor in family.Append(seated.Find("Motion/YoungMan")))
+            {
+                var head = actor.GetComponentsInChildren<Transform>(true).First(t => t.name == "Head");
+                Vector3 face = camera.WorldToViewportPoint(head.position + head.up * .10f);
+                Assert.That(face.z, Is.Positive, actor.name);
+                Assert.That(face.x, Is.InRange(.045f, .955f), actor.name);
+                Assert.That(face.y, Is.InRange(.14f, .91f), actor.name);
+            }
+            var father = family.Single(t => t.name == "Father");
+            var leftHand = Bone(father, "Left hand");
+            var rightHand = Bone(father, "Right hand");
+            Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.InRange(.23f, .40f));
+            var colors = new Texture2D(4,4,TextureFormat.RGB24,false);
+            var previous = RenderTexture.active;
+            RenderTexture.active = portrait;
+            try
+            {
+                colors.ReadPixels(new Rect(290,270,4,4),0,0,false);
+                Assert.That(colors.GetPixels().Any(c => c.maxColorComponent > .08f), Is.True);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                UnityEngine.Object.Destroy(colors);
+            }
+
+            director.time = 47.41;
+            director.Evaluate();
+            yield return null;
+            Assert.That(capture.GetValue(phone), Is.SameAs(portrait));
+            director.time = 49.50;
+            director.Evaluate();
+            yield return null;
+            Assert.That(seated.gameObject.activeInHierarchy, Is.True);
+            float seatedHeight = hips.position.y;
+
+            director.time = 51.13;
+            director.Evaluate();
+            yield return null;
+            Assert.That(walking.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Bone(walking,"Pelvis").position.y - seatedHeight, Is.GreaterThan(.24f));
+        }
+
+        [UnityTest]
+        public IEnumerator IntroLimbsMoveContinuouslyAndStayOutOfHeads()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var nodes = director.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
+            Transform Child(string parent, string path) => nodes.Single(t => t.name == parent).Find(path);
+            var family = new[]
+            {
+                Child("Елена · мать", "Mother"),
+                Child("Виктор · отец", "Father"),
+                Child("Соня · сестра", "Aunt")
+            };
+            var seated = Child("Герой · за столом", "Motion/YoungMan");
+            var walking = Child("Герой · коридор", "Motion/YoungMan");
+            var bedroom = Child("Герой · спальня", "Motion/YoungMan");
+            var actors = family.Concat(new[] { seated, walking, bedroom }).ToArray();
+            var skeletons = actors.ToDictionary(root => root, root => root.GetComponentsInChildren<Transform>(true));
+            var windows = new[] { (6.85, 9.40), (23.70, 24.62), (43.62, 46.65),
+                (49.22, 52.15), (59.01, 60.27), (70.65, 73.16) };
+
+            foreach (var (from, to) in windows)
+            {
+                var previous = new System.Collections.Generic.Dictionary<Transform, Quaternion>();
+                for (double t = from; t <= to; t += 1d / 24d)
+                {
+                    director.time = t;
+                    director.Evaluate();
+                    yield return null;
+                    var visible = (t < 50.30 ? family.Append(seated) :
+                        t < 53.1 ? family.Append(walking) : new[] { t < 56.24 ? walking : bedroom })
+                        .Where(root => root.gameObject.activeInHierarchy).ToArray();
+                    var heads = visible.Select(root => skeletons[root].First(bone => bone.name == "Head")).ToArray();
+                    var poses = new System.Collections.Generic.Dictionary<Transform, Quaternion>();
+                    foreach (var root in visible)
+                    {
+                        if (t >= 45.96 && t <= 46.65 && family.Contains(root))
+                        {
+                            var feet = skeletons[root].Where(bone => bone.name == "Foot").ToArray();
+                            Assert.That(feet.Length, Is.EqualTo(2));
+                            var leftShoulder = skeletons[root].Single(bone => bone.name == "Left shoulder");
+                            var rightShoulder = skeletons[root].Single(bone => bone.name == "Right shoulder");
+                            Vector3 forward = Vector3.Cross(Vector3.up, rightShoulder.position - leftShoulder.position).normalized;
+                            foreach (var foot in feet)
+                            {
+                                Assert.That(foot.position.y, Is.InRange(-.025f, .092f),
+                                    $"{root.parent.name}/{foot.name} is off the floor at {t:F3}s");
+                                var knee = foot.parent;
+                                var hip = knee.parent;
+                                Vector3 bow = Vector3.ProjectOnPlane(knee.position - hip.position, foot.position - hip.position);
+                                Assert.That(Vector3.Dot(bow, forward), Is.GreaterThan(.010f),
+                                    $"{root.parent.name}/{knee.name} bends backward at {t:F3}s");
+                            }
+                        }
+                        foreach (var bone in skeletons[root].Where(IsLimb))
+                        {
+                            var rotation = bone.localRotation;
+                            if (previous.TryGetValue(bone, out var earlier))
+                            {
+                                Assert.That(Quaternion.Angle(earlier, rotation), Is.LessThan(22f),
+                                    $"{root.parent.name}/{bone.name}, {t:F3}s");
+                            }
+                            poses[bone] = rotation;
+                            if (bone.name is not ("Left hand" or "Right hand" or "Hand_L" or "Hand_R"))
+                                continue;
+
+                            foreach (var head in heads)
+                            {
+                                Vector3 center = head.position + head.up * .108f;
+                                for (int sample = 1; sample <= 3; sample++)
+                                {
+                                    var point = Vector3.Lerp(bone.parent.position, bone.position, sample / 3f);
+                                    var p = Quaternion.Inverse(head.rotation) * (point - center);
+                                    float core = new Vector3(p.x / .066f, p.y / .096f, p.z / .076f).sqrMagnitude;
+                                    Assert.That(core, Is.GreaterThan(.82f),
+                                        $"{root.parent.name}/{bone.name} near {head.parent.name}, {t:F3}s");
+                                }
+                            }
+                        }
+                    }
+                    previous = poses;
+                }
+            }
+
+            var dust = nodes.Single(t => t.name == "Intro · light and dust");
+            var systems = dust.GetComponentsInChildren<ParticleSystem>(true);
+            Assert.That(systems.Length, Is.EqualTo(2));
+            Assert.That(systems.All(system => system.main.maxParticles <= 34), Is.True);
+
+            static bool IsLimb(Transform bone) =>
+                bone.name.Contains("shoulder", StringComparison.OrdinalIgnoreCase) ||
+                bone.name.Contains("elbow", StringComparison.OrdinalIgnoreCase) ||
+                bone.name.Contains("knee", StringComparison.OrdinalIgnoreCase) ||
+                bone.name is "Left hip" or "Right hip" or "Left hand" or "Right hand" or "Foot" ||
+                bone.name.StartsWith("UpperArm_", StringComparison.Ordinal) ||
+                bone.name.StartsWith("Forearm_", StringComparison.Ordinal) ||
+                bone.name.StartsWith("Hand_", StringComparison.Ordinal) ||
+                bone.name.StartsWith("Thigh_", StringComparison.Ordinal) ||
+                bone.name.StartsWith("Shin_", StringComparison.Ordinal) ||
+                bone.name.StartsWith("Foot_", StringComparison.Ordinal);
+        }
+
+        [UnityTest]
         public IEnumerator ListeningBeatsStayContinuousAndCanBeSought()
         {
             yield return EnterThroughMainMenu();
@@ -274,7 +464,7 @@ namespace FamilyPortrait.Tests
             (double time, string key)[] beats =
             {
                 (.72, "candle-insert"), (2.27, "dinner"), (5.88, "elena"), (11.8, "viktor"), (15.1, "adam-table"), (20.60, "sonya"),
-                (17.31, "comparison"), (18.28, "comparison-adam"), (19.66, "sonya-interrupts"), (21.16, "after-interruption"), (23.12, "elena-answers"), (25.61, "invitation"), (30.65, "reaction"), (32.34, "elena-rises"), (34.70, "elena-crosses"), (40.82, "father-rises"), (45.20, "family-photo"), (47.16, "photo-print"), (54.65, "hall"), (58.04, "door-latch"),
+                (17.31, "comparison"), (18.28, "comparison-adam"), (19.66, "sonya-interrupts"), (21.16, "after-interruption"), (23.12, "elena-answers"), (25.61, "invitation"), (30.65, "reaction"), (32.34, "elena-rises"), (34.70, "elena-crosses"), (40.82, "father-rises"), (43.55, "phone-camera"), (45.20, "family-photo"), (46.29, "photo-flash"), (47.16, "photo-print"), (49.51, "photo-line"), (50.19, "stand-up"), (51.34, "walk-away"), (54.65, "hall"), (58.04, "door-latch"),
                 (65.70, "phone"), (71.05, "headphones-voices"), (73.55, "desk-tv-reveal"), (74.24, "desk-tv-signal"), (76.50, "bedroom"), (80.07, "first-knock"), (83.87, "hold-breath"), (89.48, "scream"),
                 (92.28, "doorway-title"), (96.50, "game-camera-transition")
             };
@@ -306,7 +496,7 @@ namespace FamilyPortrait.Tests
                 bool titleBeat = time >= 92 && time < 93;
                 Assert.That(title, Is.Not.Null, "Intro title must be connected to the active camera pass.");
                 Assert.That(title.alpha, titleBeat ? Is.GreaterThan(.1f) : Is.LessThan(.01f), key);
-                if (key == "elena-answers")
+                if (key == "dinner")
                 {
                     var model = GameObject.Find("Family CRT - fitted cabinet");
                     Assert.That(model, Is.Not.Null);

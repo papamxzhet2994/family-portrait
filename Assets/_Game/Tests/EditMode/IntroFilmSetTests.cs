@@ -17,41 +17,50 @@ namespace FamilyPortrait.Tests
             var scene = EditorSceneManager.OpenPreviewScene(Game+"Scenes/Intro.unity");
             try
             {
-                var cake=scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true))
-                    .Single(t=>t.name=="Birthday cake and candles");
-                var hero=cake.Find("Hand-decorated birthday cake");
-                Assert.That(hero,Is.Not.Null);
-                var model=hero.Find("Adam Birthday Cake - Blender");
-                Assert.That(model,Is.Not.Null);
-                var geometry=model.GetComponentsInChildren<MeshFilter>();
-                Assert.That(geometry.Length,Is.EqualTo(6));
-                Assert.That(hero.childCount,Is.EqualTo(1));
-                var bounds=new Bounds();
-                for(int i=0;i<geometry.Length;i++)
+                var cake = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true))
+                    .Single(t => t.name == "Birthday cake and candles");
+                var hero = cake.Find("Hand-decorated birthday cake");
+                Assert.That(hero.childCount, Is.EqualTo(1));
+                var model = hero.Find("Home honey cake");
+                Assert.That(model, Is.Not.Null);
+                var geometry = model.GetComponent<MeshFilter>();
+                Assert.That(AssetDatabase.GetAssetPath(geometry.sharedMesh), Does.EndWith("/DiningCloseup/DiningCloseup.fbx"));
+                Assert.That(geometry.sharedMesh.bounds.size.y, Is.InRange(.17f, .27f));
+                Assert.That(cake.Find("Layer cake").gameObject.activeSelf, Is.False);
+                Assert.That(cake.Find("Icing top").gameObject.activeSelf, Is.False);
+
+                var candles = cake.Cast<Transform>().Where(child => child.name == "Birthday candle")
+                    .OrderBy(child => child.localPosition.x).ToArray();
+                Assert.That(candles.Length, Is.EqualTo(5));
+                for (int i = 0; i < candles.Length; i++)
                 {
-                    var filter=geometry[i];
-                    Assert.That(AssetDatabase.GetAssetPath(filter.sharedMesh),Does.EndWith("/BlenderBirthday/AdamBirthdayCake.fbx"));
-                    Assert.That(filter.sharedMesh.vertexCount,Is.GreaterThan(500));
-                    var renderer=filter.GetComponent<MeshRenderer>();
-                    if(i==0) bounds=renderer.bounds; else bounds.Encapsulate(renderer.bounds);
-                    foreach(var property in new[]{"_BaseMap","_BumpMap"})
-                    {
-                        var tex=renderer.sharedMaterial.GetTexture(property);
-                        Assert.That(AssetDatabase.GetAssetPath(tex),Does.Contain("/BlenderBirthday/"),filter.name+property);
-                        var importer=(TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex));
-                        Assert.That(importer.mipmapEnabled,Is.True);
-                        if(property=="_BumpMap") Assert.That(importer.textureType,Is.EqualTo(TextureImporterType.NormalMap));
-                    }
+                    var wax = candles[i];
+                    var flame = cake.Find("Candle flame \u00B7 film " + (i + 1));
+                    Assert.That(flame, Is.Not.Null);
+                    Assert.That(wax.GetComponent<MeshFilter>().sharedMesh.name, Is.EqualTo("CandleWax"));
+                    Assert.That(flame.GetComponent<MeshFilter>().sharedMesh.name, Is.EqualTo("CandleFlame"));
+                    Assert.That(flame.GetComponent<MeshRenderer>().sharedMaterial.shader.name,
+                        Is.EqualTo("FamilyPortrait/Intro/Candle Flame"));
+                    Assert.That(flame.localPosition.x, Is.EqualTo(wax.localPosition.x).Within(.0001f));
+                    Assert.That(flame.localPosition.z, Is.EqualTo(wax.localPosition.z).Within(.0001f));
+                    Assert.That(flame.localPosition.y - wax.localPosition.y - wax.localScale.y,
+                        Is.EqualTo(.021f).Within(.0001f));
                 }
-                Assert.That(bounds.size.y/hero.lossyScale.y,Is.InRange(.17f,.27f));
-                Assert.That(cake.Find("Layer cake").gameObject.activeSelf,Is.False);
-                Assert.That(cake.Find("Icing top").gameObject.activeSelf,Is.False);
-                Assert.That(Enumerable.Range(1,5).All(i=>cake.Find("Candle flame \u00B7 film "+i)!=null),Is.True);
-                var plate=cake.Find("Cake stand").GetComponent<MeshFilter>().sharedMesh;
-                Assert.That(plate.subMeshCount,Is.EqualTo(2));
-                Assert.That(cake.parent.Find("Chipped plate").GetComponent<MeshFilter>().sharedMesh.name,
-                    Is.EqualTo("Scalloped porcelain side plate"));
-                Assert.That(cake.parent.Find("Folded paper napkin").GetComponent<MeshFilter>().sharedMesh.name,
+                Assert.That(cake.Find("Candle light").GetComponent<Light>().enabled, Is.True);
+                Assert.That(cake.Find("Cake stand").GetComponent<MeshFilter>().sharedMesh.name, Is.EqualTo("CakeStand"));
+
+                var table = cake.parent;
+                var parts = table.Cast<Transform>().ToArray();
+                Assert.That(table.Find("Printed table runner").GetComponent<MeshFilter>().sharedMesh.name, Is.EqualTo("Runner"));
+                Assert.That(parts.Count(part => part.name == "Chipped plate" &&
+                    part.GetComponent<MeshFilter>().sharedMesh.name == "Plate"), Is.EqualTo(6));
+                Assert.That(parts.Count(part => part.name == "Faceted glass" &&
+                    part.GetComponent<MeshFilter>().sharedMesh.name == "Tumbler"), Is.EqualTo(6));
+                Assert.That(parts.Count(part => part.name == "Cutlery handle" &&
+                    part.GetComponent<MeshFilter>().sharedMesh.name == "Fork"), Is.EqualTo(6));
+                Assert.That(parts.Count(part => part.name == "Place setting \u00B7 dinner knife" &&
+                    part.GetComponent<MeshFilter>().sharedMesh.name == "Knife"), Is.EqualTo(6));
+                Assert.That(table.Find("Folded paper napkin").GetComponent<MeshFilter>().sharedMesh.name,
                     Is.EqualTo("Folded napkin sheets and ridges"));
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
@@ -114,7 +123,25 @@ namespace FamilyPortrait.Tests
                 Assert.That(reflection.bounds.Contains(glass.bounds.center),Is.True);
                 Assert.That(glass.sharedMaterial.HasProperty("_SignalStrength"),Is.False);
                 Assert.That(nodes.Single(t=>t.name=="Television spill").GetComponent<Light>().enabled,Is.True);
-                Assert.That(Part("Amber fabric shade").sharedMesh.vertexCount,Is.GreaterThan(1800));
+                Assert.That(AssetDatabase.GetAssetPath(Part("Amber fabric shade").sharedMesh),
+                    Does.EndWith("/DiningInterior/DiningInterior.fbx"));
+                var shade = Part("Amber fabric shade").GetComponent<MeshRenderer>();
+                Assert.That(shade.sharedMaterial.GetTexture("_EmissionMap"), Is.Not.Null);
+                Assert.That(shade.transform.parent.Find("Lamp key").GetComponent<Light>().enabled, Is.True);
+                Assert.That(shade.transform.parent.Find("Frosted bulb"), Is.Not.Null);
+
+                foreach (var name in new[] { "Sideboard carcass", "Window trim", "Curtain rod",
+                             "Gathered drape left", "Gathered drape right", "Radiator Mesh", "Door frame near jamb",
+                             "Birthday pennant cord", "Outlet Mesh", "PlasterPeel Mesh" })
+                {
+                    Assert.That(AssetDatabase.GetAssetPath(Part(name).sharedMesh),
+                        Does.EndWith("/DiningInterior/DiningInterior.fbx"), name);
+                }
+
+                var prints = nodes.Where(n => n.name == "Sepia print" && n.parent.name == "Family photograph").ToArray();
+                Assert.That(prints.Length, Is.EqualTo(5));
+                Assert.That(prints.All(n => n.GetComponent<MeshFilter>().sharedMesh.name == "PhotoPrint" &&
+                    n.GetComponent<MeshRenderer>().sharedMaterial.name.StartsWith("Family Photograph")), Is.True);
                 Assert.That(Part("Creased birthday pennant").sharedMesh.vertexCount,Is.GreaterThan(200));
                 Assert.That(nodes.Count(t=>t.name=="Creased birthday pennant"),Is.EqualTo(11));
                 foreach(var name in new[]{"Solid walnut tabletop","Table cloth","Far wallpaper","Worn linoleum"})
@@ -123,7 +150,8 @@ namespace FamilyPortrait.Tests
                     foreach(var property in new[]{"_BaseMap","_BumpMap"})
                     {
                         var tex=renderer.sharedMaterial.GetTexture(property);
-                        Assert.That(AssetDatabase.GetAssetPath(tex),Does.Contain("/Film Detail/"),name+property);
+                        var textureFolder = name is "Solid walnut tabletop" or "Table cloth" ? "/DiningCloseup/" : "/Film Detail/";
+                        Assert.That(AssetDatabase.GetAssetPath(tex),Does.Contain(textureFolder),name+property);
                         var importer=(TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex));
                         Assert.That(importer.mipmapEnabled,Is.True);
                         if(property=="_BumpMap") Assert.That(importer.textureType,Is.EqualTo(TextureImporterType.NormalMap));

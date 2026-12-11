@@ -21,10 +21,10 @@ MonoBehaviour:
     m_Value: {x: 0.5, y: 0.5}
   intensity:
     m_OverrideState: 1
-    m_Value: 0.11
+    m_Value: 0.085
   smoothness:
     m_OverrideState: 1
-    m_Value: 0.55
+    m_Value: 0.58
   rounded:
     m_OverrideState: 0
     m_Value: 0
@@ -43,13 +43,13 @@ MonoBehaviour:
   active: 1
   shadows:
     m_OverrideState: 1
-    m_Value: {r: 0.50980395, g: 0.58431375, b: 0.6745098, a: 1}
+    m_Value: {r: 0.39, g: 0.46, b: 0.58, a: 1}
   highlights:
     m_OverrideState: 1
-    m_Value: {r: 0.6784314, g: 0.58431375, b: 0.47843137, a: 1}
+    m_Value: {r: 0.58, g: 0.52, b: 0.45, a: 1}
   balance:
     m_OverrideState: 1
-    m_Value: 4
+    m_Value: 6
 --- !u!114 &-2094023367612038364
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -74,7 +74,7 @@ MonoBehaviour:
     m_Value: 4
   gaussianMaxRadius:
     m_OverrideState: 1
-    m_Value: 1.26
+    m_Value: 0.86
   highQualitySampling:
     m_OverrideState: 1
     m_Value: 1
@@ -114,16 +114,16 @@ MonoBehaviour:
     m_Value: 0.18
   contrast:
     m_OverrideState: 1
-    m_Value: 5.5
+    m_Value: 3.2
   colorFilter:
     m_OverrideState: 1
-    m_Value: {r: 1, g: 0.9764706, b: 0.9529412, a: 1}
+    m_Value: {r: 0.994, g: 0.989, b: 0.981, a: 1}
   hueShift:
     m_OverrideState: 0
     m_Value: 0
   saturation:
     m_OverrideState: 1
-    m_Value: 5
+    m_Value: -1.5
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -184,13 +184,13 @@ MonoBehaviour:
     m_Value: 1
   threshold:
     m_OverrideState: 1
-    m_Value: 1.05
+    m_Value: 1.13
   intensity:
     m_OverrideState: 1
-    m_Value: 0.23
+    m_Value: 0.29
   scatter:
     m_OverrideState: 1
-    m_Value: 0.52
+    m_Value: 0.59
   clamp:
     m_OverrideState: 0
     m_Value: 65472
