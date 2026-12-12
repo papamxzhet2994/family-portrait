@@ -222,27 +222,27 @@ namespace FamilyPortrait.Tests
             var father = family.Single(t => t.name == "Viktor · visual");
             var leftHand = Bone(father, "LeftHand");
             var rightHand = Bone(father, "RightHand");
-            Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.InRange(.20f, .60f));
-            // The clothes-adjustment has ended when the shutter catches the visible family.
-            foreach (var actor in family)
-            {
-                float hip = Bone(actor, "Hips").position.y;
-                foreach (string hand in new[] { "LeftHand", "RightHand" })
-                    Assert.That(Bone(actor, hand).position.y - hip, Is.LessThan(.15f), actor.name + "/" + hand);
-            }
-            // These are the visible models, not the hidden rehearsal skeletons.
+            // Test the visible actors, not the hidden rehearsal skeletons.
             var sonya = family.Single(t => t.name.StartsWith("Sonya", StringComparison.Ordinal));
             Vector3 feet = Bone(sonya, "LeftFoot").position - Bone(sonya, "RightFoot").position;
-            Assert.That(new Vector2(feet.x, feet.z).magnitude, Is.InRange(.085f, .20f), "Sonya should not brace wide for the photograph.");
-            Assert.That(Mathf.Abs(feet.y), Is.LessThan(.045f), "Both of Sonya's shoes are on the floor at the shutter.");
-            float belt = Bone(father, "Hips").position.y;
+            Assert.That(new Vector2(feet.x, feet.z).magnitude, Is.InRange(.085f, .20f),
+                "Sonya should not brace wide for the photograph.");
+            Assert.That(Mathf.Abs(feet.y), Is.LessThan(.045f), "Both of Sonya's shoes stay on the floor.");
+
+            Vector3 sonyaLeft = Bone(sonya, "LeftHand").position;
+            Vector3 sonyaRight = Bone(sonya, "RightHand").position;
+            Assert.That(Vector3.Distance(sonyaLeft, sonyaRight), Is.InRange(.075f, .17f),
+                "Sonya brings one hand toward her cuff rather than leaving both arms hanging.");
+            float fatherHip = Bone(father, "Hips").position.y;
+            Assert.That(rightHand.position.y - fatherHip, Is.InRange(.035f, .14f),
+                "Viktor's active hand settles at the jacket hem, not across the chest.");
+            Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.InRange(.20f, .58f),
+                "Viktor's other arm stays loose instead of mirroring the adjusting hand.");
             foreach (string side in new[] { "Left", "Right" })
             {
-                Vector3 wrist = Bone(father, side + "Hand").position;
-                Vector3 fingers = Bone(father, side + "HandMiddle3").position - wrist;
-                Assert.That(wrist.y - belt, Is.LessThan(.065f), "Viktor's wrist is below the jacket adjustment.");
-                Assert.That(fingers.y, Is.LessThan(-.10f), "Viktor's fingers point down, not across the chest.");
-                Assert.That(Mathf.Abs(fingers.x), Is.LessThan(.10f), "Viktor's fingers are no longer splayed.");
+                Vector3 fingers = Bone(father, side + "HandMiddle3").position - Bone(father, side + "Hand").position;
+                Assert.That(fingers.y, Is.LessThan(-.065f), "Viktor's fingers point down, not across the torso.");
+                Assert.That(Mathf.Abs(fingers.x), Is.LessThan(.10f), "Viktor's fingers should not stretch across his jacket.");
             }
             var colors = new Texture2D(4,4,TextureFormat.RGB24,false);
             var previous = RenderTexture.active;

@@ -145,3 +145,7 @@ Four Windows Unity PlayMode checks cover the camera frames, the portrait and low
 The correction focuses on Viktor and Sonya between 44.36 and 48.36 s. Viktor now lets both wrists settle by his sides, with the three phalanges of each long finger individually curled; bone lengths and mesh scale are unchanged. Sonya gathers her left foot inward with a short lift, keeps her right foot as the support, and tucks both elbows closer. Elena, Adam, the sensor and shutter timing are unchanged.
 
 Four Windows Unity PlayMode checks cover the camera frames, both actors' final wrist and shoe placement, the visible hands against face and clothing surfaces, and replay/skip into Childhood.
+
+## Family portrait: candid gestures
+
+Viktor's right hand settles near the bottom corner of his jacket while the left stays loose. Sonya leans toward Adam and glances at him while one hand finds the cuff of the other sleeve. Their gestures are asymmetric, with a small approach and release arc to avoid pulling the forearms or fingers through the clothing. The previously planted foot positions are carried over, and only the active clips' upper-body rotations are changed near the photograph. Adam, Elena, the real phone sensor, and the timing of the cut and shutter are unchanged.
