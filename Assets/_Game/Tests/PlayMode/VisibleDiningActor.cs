@@ -8,21 +8,43 @@ namespace FamilyPortrait.Tests
 {
     internal sealed class VisibleDiningActor : IDisposable
     {
-        private readonly Transform model;
+        // Same angular rate as the existing 22 degrees per 24 Hz sample check.
+        private const float MaximumDegreesPerSecond = 22f * 24f;
+        // The gross rise is on the actor root. The local pelvis adjustment for foot contact
+        // must not drop several centimetres and rebound within a single authored frame.
+        private const float MaximumLocalHipSpeed = .02f * 30f;
+        private readonly Transform model, hips, head, leftArm, rightArm;
         private readonly Transform[][] arms;
         private readonly Transform[] joints;
         private readonly Quaternion[] previous;
         private readonly Surface face, clothes;
+        private readonly SkinnedMeshRenderer skin;
+        private readonly int blink;
         private readonly int[][] palmVertices;
         private readonly Vector3 initialWrist;
+        private readonly Quaternion initialHead;
+        private readonly Vector3 initialShoulders;
+        private Vector3 previousHips;
+        private double previousTime;
         public float MaximumArmTravel { get; private set; }
+        public float MaximumHeadTurn { get; private set; }
+        public float MaximumShoulderTurn { get; private set; }
+        public float FlashReaction { get; private set; }
         public string Name { get; }
+        private Quaternion HeadPose => Quaternion.Inverse(model.rotation) * head.rotation;
+        private Vector3 ShoulderLine => model.InverseTransformDirection(leftArm.position - rightArm.position);
 
         public VisibleDiningActor(Transform model, string name)
         {
             this.model = model;
             Name = name;
             var bones = model.GetComponentsInChildren<Transform>(true).ToDictionary(b => b.name);
+            hips = bones["Hips"];
+            head = bones["Head"];
+            leftArm = bones["LeftArm"];
+            rightArm = bones["RightArm"];
+            initialHead = HeadPose;
+            initialShoulders = ShoulderLine;
             arms = new[] { "Left", "Right" }.Select(side => new[]
             {
                 bones[side + "ForeArm"], bones[side + "Hand"], bones[side + "HandIndex3"],
@@ -41,7 +63,12 @@ namespace FamilyPortrait.Tests
                 var skeleton = neutral.GetComponentsInChildren<Transform>(true).ToDictionary(b => b.name);
                 var renderers = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 var rest = neutral.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                var skin = renderers.Single(r => r.name.StartsWith("Anatomical head", StringComparison.Ordinal));
+                skin = renderers.Single(r => r.name.StartsWith("Anatomical head", StringComparison.Ordinal));
+                blink = Enumerable.Range(0, skin.sharedMesh.blendShapeCount).Single(index =>
+                {
+                    string shape = skin.sharedMesh.GetBlendShapeName(index);
+                    return shape == "Blink" || shape.EndsWith(".Blink", StringComparison.Ordinal);
+                });
                 var coat = renderers.Single(r => r.name.StartsWith("Field jacket") ||
                     r.name.StartsWith("Buttoned blouse") || r.name.StartsWith("Fisherman knit"));
                 var left = skeleton["LeftArm"].position;
@@ -61,18 +88,31 @@ namespace FamilyPortrait.Tests
             finally { UnityEngine.Object.Destroy(neutral); }
         }
 
-        public void Check(double time)
+        public void Check(double time, bool checkSurfaces)
         {
+            if (time is >= 46.15 and <= 46.32 or >= 46.65 and <= 46.8)
+                Assert.That(skin.GetBlendShapeWeight(blink), Is.LessThan(5f), $"{Name} eyes closed at {time:F3}s");
+            if (time is >= 46.3 and <= 46.5)
+                FlashReaction = Mathf.Max(FlashReaction, skin.GetBlendShapeWeight(blink));
+            float interval = (float)(time - previousTime);
+            if (interval > 0)
+                Assert.That(Vector3.Distance(previousHips, hips.localPosition), Is.LessThan(MaximumLocalHipSpeed * interval),
+                    $"{Name} local pelvis jumps at {time:F3}s");
+            previousHips = hips.localPosition;
+            previousTime = time;
+            MaximumHeadTurn = Mathf.Max(MaximumHeadTurn, Quaternion.Angle(initialHead, HeadPose));
+            MaximumShoulderTurn = Mathf.Max(MaximumShoulderTurn, Vector3.Angle(initialShoulders, ShoulderLine));
             MaximumArmTravel = Mathf.Max(MaximumArmTravel,
                 Vector3.Distance(initialWrist, model.InverseTransformPoint(arms[0][1].position)));
             for (int i = 0; i < joints.Length; ++i)
             {
                 Quaternion rotation = joints[i].localRotation;
-                if (time > 0)
-                    Assert.That(Quaternion.Angle(previous[i], rotation), Is.LessThan(49f),
+                if (interval > 0)
+                    Assert.That(Quaternion.Angle(previous[i], rotation), Is.LessThan(MaximumDegreesPerSecond * interval),
                         $"{Name} {joints[i].name} snaps at {time:F3}s");
                 previous[i] = rotation;
             }
+            if (!checkSurfaces) return;
             face.Update();
             clothes.Update();
             for (int side = 0; side < arms.Length; ++side)

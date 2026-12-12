@@ -1,5 +1,5 @@
-"""Add MouthOpen to three approved Family V4.2 assets from the original rigged Blender archive.
-CC0 mouth-open target and base topology from MakeHuman System Assets (data/).
+"""Add MouthOpen and Blink to the Family V4.2 characters from the rigged Blender archive.
+CC0 expression targets and base topology from MakeHuman System Assets (data/).
 """
 import sys
 import argparse
@@ -11,6 +11,9 @@ import numpy as np
 from mathutils import Vector, Quaternion
 
 NAMES=('Sonya','Elena','Viktor')
+SCALES=(.0967,.1010,.1050)
+# Lid seam height and front surface in each character's local Blender coordinates, in metres.
+LID_CONTACT={'Elena': (1.56155,-.136), 'Sonya': (1.5311,-.124)}
 WIDTHS=(.022,.023,.025)
 # MakeHuman's full open target is a physiologically wide pose. Use a moderate articulation in game.
 PART=.65
@@ -64,6 +67,41 @@ def target(path):
             data[int(p[0])]=np.array([float(i) for i in p[1:]])
     return data
 
+def blink_target(folder):
+    offsets=collections.defaultdict(lambda: np.zeros(3))
+    for side in ('left','right'):
+        for index,displacement in target(folder/f'eye-{side}-closure.target').items():
+            offsets[index]+=displacement
+    return offsets
+
+def add_expression(obj,name):
+    key=obj.shape_key_add(name=name,from_mix=False)
+    # Blender 5.2 initializes new shape keys at 1.0. Export every expression at rest.
+    key.value=0.
+    return key
+
+def create_blink(body,matches,offsets,k):
+    basis=body.data.shape_keys.key_blocks['Basis']
+    blink=add_expression(body,'Blink')
+    contact=LID_CONTACT.get(NAMES[k])
+    for index,vertex in enumerate(basis.data):
+        x,y,z=vertex.co
+        move=Vector((0.,0.,0.))
+        displacement=offsets.get(matches.get(index))
+        if displacement is not None:
+            dx,dy,dz=displacement
+            move=Vector((dx,-dz,dy))*SCALES[k]
+        if contact:
+            # Close the thin gap in front of the eyeball on the two narrower faces.
+            height,front=contact
+            weight=math.exp(-((abs(x)-.031)/.012)**4-((z-height)/.0038)**2)
+            weight*=max(0.,min(1.,(front-y)/.003))
+            if weight>=.03:
+                move.y-=.00154*weight
+                move.z+=.0002*weight
+        blink.data[index].co=vertex.co+move
+    return blink
+
 def rotation(pb, angle):
     q=pb.bone.matrix_local.to_quaternion()
     pb.rotation_mode='QUATERNION'
@@ -75,7 +113,7 @@ def arm_of(c):
 def mesh_of(c,prefix):
     return next(o for o in c.objects if o.type=='MESH' and o.name.startswith(prefix))
 
-def create_face(c,lookup,delta,k,strength):
+def create_face(c,lookup,delta,eyelids,k,strength):
     body=mesh_of(c,'Anatomical')
     matches=on_mesh(body.data,lookup)
     arm=arm_of(c)
@@ -87,11 +125,11 @@ def create_face(c,lookup,delta,k,strength):
     head=groups.get('Head')
     assert jaw and head
     basis=body.data.shape_keys.key_blocks[0] if body.data.shape_keys else body.shape_key_add(name='Basis',from_mix=False)
-    open_key=body.shape_key_add(name='MouthOpen',from_mix=False)
+    open_key=add_expression(body,'MouthOpen')
     open_key.slider_min=0;open_key.slider_max=1
     count=0;shift=0
     # Character units: original height ~16.8 dm, scaled in the previous rig pass.
-    scl=(.0967,.1010,.1050)[k]
+    scl=SCALES[k]
     jaw_pos=arm.data.bones['Jaw'].head_local
     for v in body.data.vertices:
         displacement=delta.get(matches.get(v.index,-1))
@@ -118,12 +156,13 @@ def create_face(c,lookup,delta,k,strength):
             jaw.remove([v.index])
             head.add([v.index],new,'REPLACE')
     assert count>350 and shift>.010
+    create_blink(body,matches,eyelids,k)
     assert any(g.name=='Jaw' for g in teeth.vertex_groups) and any(g.name=='Jaw' for g in tongue.vertex_groups)
     print(c.name,'MOUTH_OPEN',count,'vertex deltas, max',f'{shift*1000:.2f} mm',flush=True)
     # The unmodified tongue is tall enough to fill the whole aperture in some oblique shots.
     # Withdraw its tip as the lips part; keep the rear anchored and let Jaw carry the whole mesh.
     tongue.shape_key_add(name='Basis',from_mix=False)
-    tongue_key=tongue.shape_key_add(name='MouthOpen',from_mix=False)
+    tongue_key=add_expression(tongue,'MouthOpen')
     deep=max(v.co.y for v in tongue.data.vertices)
     shallow=min(v.co.y for v in tongue.data.vertices)
     for v in tongue.data.vertices:
@@ -134,7 +173,7 @@ def create_face(c,lookup,delta,k,strength):
     # A small reveal on the front of the upper arch keeps incisor edges legible under the lip.
     # It is all zero at rest; lower teeth still follow the jaw conventionally.
     teeth.shape_key_add(name='Basis',from_mix=False)
-    tooth_key=teeth.shape_key_add(name='MouthOpen',from_mix=False)
+    tooth_key=add_expression(teeth,'MouthOpen')
     head_group=teeth.vertex_groups['Head'].index
     anterior=min(v.co.y for v in teeth.data.vertices)
     for v in teeth.data.vertices:
@@ -157,7 +196,7 @@ def render(c, open_key, arm, where):
     y=arm.data.bones['Jaw'].head_local.y
     z=arm.data.bones['Head'].head_local.z
     offset=bpy.data.objects[c.name].location.x
-    sc.render.engine='BLENDER_EEVEE_NEXT'
+    sc.render.engine='BLENDER_EEVEE' if bpy.app.version >= (5,0,0) else 'BLENDER_EEVEE_NEXT'
     sc.eevee.taa_render_samples=16
     sc.render.resolution_x=560;sc.render.resolution_y=480
     sc.render.resolution_percentage=100
@@ -168,7 +207,9 @@ def render(c, open_key, arm, where):
         collection=bpy.data.collections[other]
         for o in collection.objects:
             o.hide_render=other!=c.name
-    for d,frame_mask in [(0,'Neutral'),(.62,'Speech'),(1,'Peak')]:
+    blink=mesh_of(c,'Anatomical').data.shape_keys.key_blocks['Blink']
+    for d,frame_mask in [(0,'Neutral'),(.62,'Speech'),(1,'Peak'),(0,'Blink')]:
+        blink.value=1. if frame_mask=='Blink' else 0.
         open_key.value=d
         for label in ('Teeth','Tongue'):
             internal=mesh_of(c,label)
@@ -189,11 +230,13 @@ def build(a):
     bpy.context.preferences.filepaths.save_version=0
     a.out.mkdir(parents=True,exist_ok=True)
     u=uv_lookup(a.makehuman_data/'3dobjs/base.obj')
-    d=target(a.makehuman_data/'targets/expression/units/caucasian/mouth-open.target')
+    expression_folder=a.makehuman_data/'targets/expression/units/caucasian'
+    d=target(expression_folder/'mouth-open.target')
+    eyelids=blink_target(expression_folder)
     data=[]
     for k,n in enumerate(NAMES):
         c=bpy.data.collections[n]
-        data.append((c,*create_face(c,u,d,k,a.strength)))
+        data.append((c,*create_face(c,u,d,eyelids,k,a.strength)))
         bpy.context.view_layer.update()
     for c,body,key,arm in data:
         root=bpy.data.objects[c.name]
@@ -203,7 +246,7 @@ def build(a):
         for o in c.objects:
             o.select_set(True)
         bpy.context.view_layer.objects.active=arm
-        assert key.value==0.
+        assert key.value==0. and body.data.shape_keys.key_blocks['Blink'].value==0.
         bpy.ops.export_scene.fbx(filepath=str((a.out/(c.name+'.fbx')).resolve()),
             use_selection=True,object_types={'EMPTY','MESH','ARMATURE'},add_leaf_bones=False,
             use_armature_deform_only=False,use_mesh_modifiers=False,mesh_smooth_type='FACE',

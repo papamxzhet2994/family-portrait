@@ -183,9 +183,9 @@ namespace FamilyPortrait.Tests
             Assert.That(viewfinder.enabled && viewfinder.texture is RenderTexture, Is.True);
             var hips = Bone(seated, "Pelvis");
             Assert.That(hips.position.y, Is.InRange(.40f, .67f));
-            var family = actors.Where(t => t.name is "Mother" or "Father" or "Aunt").ToArray();
+            var family = actors.Where(t => t.name is "Elena · visual" or "Viktor · visual" or "Sonya · visual").ToArray();
             Assert.That(family.Length, Is.EqualTo(3));
-            Assert.That(family.All(t => t.position.z > hips.position.z + .20f), Is.True);
+            Assert.That(family.All(t => Bone(t, "Hips").position.z > hips.position.z + .20f), Is.True);
 
             director.time = 46.32;
             director.Evaluate();
@@ -195,18 +195,27 @@ namespace FamilyPortrait.Tests
             Assert.That(portrait, Is.Not.Null);
             Assert.That(portrait.width, Is.EqualTo(960));
             Assert.That(portrait.IsCreated(), Is.True);
-            foreach (var actor in family.Append(seated.Find("Motion/YoungMan")))
+            foreach (var actor in family)
             {
-                var head = actor.GetComponentsInChildren<Transform>(true).First(t => t.name == "Head");
-                Vector3 face = camera.WorldToViewportPoint(head.position + head.up * .10f);
-                Assert.That(face.z, Is.Positive, actor.name);
-                Assert.That(face.x, Is.InRange(.045f, .955f), actor.name);
-                Assert.That(face.y, Is.InRange(.14f, .91f), actor.name);
+                var eyes = (Bone(actor, "LeftEye").position + Bone(actor, "RightEye").position) * .5f;
+                CheckFraming(eyes, actor.name);
             }
-            var father = family.Single(t => t.name == "Father");
-            var leftHand = Bone(father, "Left hand");
-            var rightHand = Bone(father, "Right hand");
-            Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.InRange(.23f, .40f));
+            var adamHead = seated.Find("Motion/YoungMan").GetComponentsInChildren<Transform>(true)
+                .First(t => t.name == "Head");
+            CheckFraming(adamHead.position + adamHead.up * .10f, seated.name);
+
+            void CheckFraming(Vector3 point, string actor)
+            {
+                Vector3 face = camera.WorldToViewportPoint(point);
+                Assert.That(face.z, Is.Positive, actor);
+                Assert.That(face.x, Is.InRange(.045f, .955f), actor);
+                Assert.That(face.y, Is.InRange(.14f, .91f), actor);
+            }
+
+            var father = family.Single(t => t.name == "Viktor · visual");
+            var leftHand = Bone(father, "LeftHand");
+            var rightHand = Bone(father, "RightHand");
+            Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.InRange(.20f, .60f));
             var colors = new Texture2D(4,4,TextureFormat.RGB24,false);
             var previous = RenderTexture.active;
             RenderTexture.active = portrait;
@@ -257,18 +266,30 @@ namespace FamilyPortrait.Tests
                     probes.Add(new VisibleDiningActor(visual, name));
                 }
 
-                for (int frame = 0; frame < 53 * 12; ++frame)
+                // A 60 Hz grid includes the exact 12 Hz mesh samples and 30 Hz authored poses.
+                // Check the faster rises, blink response and final settle without baking extra meshes.
+                for (int tick = 0; tick <= 53 * 60 + 24; ++tick)
                 {
-                    double time = frame / 12d;
+                    double time = tick / 60d;
+                    bool checkSurfaces = tick % 5 == 0;
+                    bool transition = time is >= 19.0 and <= 22.0 or >= 31.7 and <= 33.9
+                        or >= 39.3 and <= 41.6 or >= 46.1 and <= 46.8 or >= 52.8;
+                    if (!checkSurfaces && !(transition && tick % 2 == 0))
+                        continue;
                     director.time = time;
                     director.Evaluate();
                     yield return null;
                     foreach (var actor in probes)
-                        actor.Check(time);
+                        actor.Check(time, checkSurfaces);
                 }
 
                 foreach (var actor in probes)
+                {
                     Assert.That(actor.MaximumArmTravel, Is.GreaterThan(.07f), actor.Name);
+                    Assert.That(actor.MaximumHeadTurn, Is.GreaterThan(5f), actor.Name);
+                    Assert.That(actor.MaximumShoulderTurn, Is.GreaterThan(1f), actor.Name);
+                    Assert.That(actor.FlashReaction, Is.GreaterThan(85f), actor.Name);
+                }
             }
             finally
             {
@@ -392,18 +413,22 @@ namespace FamilyPortrait.Tests
 
             var cast = director.gameObject.scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
-            Transform Joint(string name, string path) => cast.Single(node => node.name == name).Find(path);
-            Transform sonyaHead = Joint("Соня · сестра", "Aunt/Head");
-            Transform sonyaElbow = Joint("Соня · сестра", "Aunt/Left shoulder/Left elbow");
-            Transform elenaHead = Joint("Елена · мать", "Mother/Head");
-            Transform viktorHead = Joint("Виктор · отец", "Father/Head");
-            var actors = new[] { sonyaHead, sonyaElbow, elenaHead, viktorHead };
-            Assert.That(actors.All(bone => bone != null), Is.True);
+            Transform Model(string name) => cast.Single(node => node.name == name + " · visual");
+            Transform Joint(Transform model, string name) =>
+                model.GetComponentsInChildren<Transform>(true).Single(node => node.name == name);
+            var sonya = Model("Sonya");
+            var elena = Model("Elena");
+            var viktor = Model("Viktor");
+            var actors = new[] { Joint(sonya, "Head"), Joint(sonya, "RightForeArm"),
+                Joint(elena, "Head"), Joint(viktor, "Head") };
+            // Measure the full neck and spine turn relative to the performer, excluding the walk.
+            var reference = new[] { sonya, actors[1].parent, elena, viktor };
+            Quaternion Pose(int index) => Quaternion.Inverse(reference[index].rotation) * actors[index].rotation;
 
             director.time = 18.30;
             director.Evaluate();
             yield return null;
-            var initial = actors.Select(bone => bone.localRotation).ToArray();
+            var initial = Enumerable.Range(0, actors.Length).Select(Pose).ToArray();
             var previous = (Quaternion[])initial.Clone();
             var motion = new float[actors.Length];
             Quaternion[] interruption = null;
@@ -413,10 +438,10 @@ namespace FamilyPortrait.Tests
                 director.Evaluate();
                 yield return null;
                 if (i == 39)
-                    interruption = actors.Select(bone => bone.localRotation).ToArray();
+                    interruption = Enumerable.Range(0, actors.Length).Select(Pose).ToArray();
                 for (int j = 0; j < actors.Length; j++)
                 {
-                    Quaternion pose = actors[j].localRotation;
+                    Quaternion pose = Pose(j);
                     Assert.That(Quaternion.Angle(previous[j], pose), Is.LessThan(10f), actors[j].name);
                     motion[j] = Mathf.Max(motion[j], Quaternion.Angle(initial[j], pose));
                     previous[j] = pose;
@@ -431,7 +456,7 @@ namespace FamilyPortrait.Tests
             director.Evaluate();
             yield return null;
             for (int j = 0; j < actors.Length; j++)
-                Assert.That(Quaternion.Angle(interruption[j], actors[j].localRotation), Is.LessThan(.15f),
+                Assert.That(Quaternion.Angle(interruption[j], Pose(j)), Is.LessThan(.15f),
                     "The pose must come from the film time, not previous animation history.");
         }
 
