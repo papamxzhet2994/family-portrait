@@ -13,6 +13,7 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private GameObject cameraControls;
         [SerializeField] private Text countdown;
         [SerializeField] private Light cameraFlash;
+        [SerializeField] private IntroStoryPerformance scriptPerformance;
         [SerializeField] private float opensAt = 33.25f;
         [SerializeField] private float shutterAt = 46.22f;
         [SerializeField] private float closesAt = 48.70f;
@@ -70,7 +71,10 @@ namespace FamilyPortrait.Cinematics
                 {
                     if (!photograph)
                         photograph = Frame(960, 540, "Elena's photograph");
-                    Render(photograph);
+                    if (scriptPerformance)
+                        scriptPerformance.WithPhotographSmile(() => Render(photograph));
+                    else
+                        Render(photograph);
                     print.texture = photograph;
                     hasPhotograph = true;
                 }

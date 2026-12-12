@@ -54,7 +54,8 @@ namespace FamilyPortrait.Cinematics
 
             if (modernLightRig != null && Application.isPlaying && modernLightRig.activeSelf == childhood)
                 modernLightRig.SetActive(!childhood);
-            ApplyModernLook(shot, t, timelineTime);
+            double oldClock = sequence.UsesStoryCut ? IntroStoryTime.ToOriginal(timelineTime) : timelineTime;
+            ApplyModernLook(shot, t, oldClock);
 
             view.ResetProjectionMatrix();
             float portraitAspect = Mathf.Min(1f, view.aspect / (16f / 9f));

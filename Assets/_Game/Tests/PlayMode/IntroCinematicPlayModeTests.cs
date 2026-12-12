@@ -66,14 +66,58 @@ namespace FamilyPortrait.Tests
             Assert.That(voice.clip.name, Is.EqualTo("table.plans"));
             Assert.That(voice.clip.frequency, Is.EqualTo(48000));
             if (caption.text.Length > 0)
-                Assert.That(caption.text, Does.Contain("Двадцать лет уже"));
+                Assert.That(caption.text, Does.Contain("двадцать лет"));
 
             yield return Until(() => director.time >= 14.2, 20f, "Adam's reply to Viktor");
             Assert.That(voice.isPlaying, Is.True);
             Assert.That(voice.clip.name, Is.EqualTo("table.try"));
             Assert.That(voice.clip.frequency, Is.EqualTo(48000));
             if (caption.text.Length > 0)
-                Assert.That(caption.text, Does.Contain("Я запись сделал"));
+                Assert.That(caption.text, Does.Contain("трек закончил"));
+        }
+
+
+        [UnityTest]
+        public IEnumerator ScriptCutShowsPutAwayPhoneFalseSmileAndFallingMirror()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var performance = Find("FamilyPortrait.Cinematics.IntroStoryPerformance");
+            Assert.That(performance, Is.Not.Null);
+            var prop = (Transform)performance.GetType().GetField("phone").GetValue(performance);
+            director.time = 44.9;
+            director.Evaluate();
+            yield return null;
+            Assert.That(prop.gameObject.activeInHierarchy, Is.True, "Phone in Adam's hand during argument.");
+            director.time = 48.05;
+            director.Evaluate();
+            yield return null;
+            Assert.That(prop.gameObject.activeInHierarchy, Is.False, "Adam put the phone away.");
+            var face = (SkinnedMeshRenderer)performance.GetType().GetField("adamFace").GetValue(performance);
+            int smile = face.sharedMesh.GetBlendShapeIndex("Photo Smile");
+            Assert.That(smile, Is.GreaterThanOrEqualTo(0));
+            director.time = 76.13;
+            director.Evaluate();
+            yield return null;
+            yield return null;
+            var photo = Find("FamilyPortrait.Cinematics.IntroPhoneCamera");
+            Assert.That(photo.GetType().GetProperty("HasPhotograph").GetValue(photo), Is.EqualTo(true));
+            Assert.That(face.GetBlendShapeWeight(smile), Is.Zero, "A false smile must not leak into the live actor.");
+
+            director.time = 137.9;
+            director.Evaluate();
+            yield return null;
+            var fragment = GameObject.Find("Cinematic mirror fragment");
+            Assert.That(fragment, Is.Not.Null);
+            var mirror = fragment.transform.parent;
+            Assert.That(mirror.Find("Silvered glass").GetComponent<Renderer>().enabled, Is.False);
+            director.time = 137.3;
+            director.Evaluate();
+            yield return null;
+            Assert.That(mirror.Find("Silvered glass").GetComponent<Renderer>().enabled, Is.True,
+                "Rewind restores the intact surface.");
         }
 
         [UnityTest]
@@ -90,7 +134,7 @@ namespace FamilyPortrait.Tests
             Transform chair = nodes.Single(t => t.name == "Walnut dining chair · 4");
             Transform left = sonya.Find("Left hip/Left knee/Foot");
             Transform right = sonya.Find("Right hip/Right knee/Foot");
-            director.time = 17.50;
+            director.time = StageTime(17.50);
             director.Evaluate();
             yield return null;
             Vector3 seated = sonya.position;
@@ -104,7 +148,7 @@ namespace FamilyPortrait.Tests
             Assert.That(chair.GetComponentsInChildren<Renderer>(true).Count(r => r.enabled), Is.EqualTo(1));
             Vector3 chairVisualStart = chairVisual.position;
             Vector3 chairStart = chair.position;
-            director.time = 21.67;
+            director.time = StageTime(21.67);
             director.Evaluate();
             yield return null;
             Assert.That(sonya.position.y - seated.y, Is.GreaterThan(.26f), "Sonya stands, not just moves her arms.");
@@ -114,7 +158,7 @@ namespace FamilyPortrait.Tests
             Vector3 previous = sonya.position;
             for (double t = 21.7; t < 26; t += 1.0 / 24)
             {
-                director.time = t;
+                director.time = StageTime(t);
                 director.Evaluate();
                 yield return null;
                 span = Mathf.Max(span, Mathf.Abs(left.position.y - right.position.y));
@@ -127,17 +171,17 @@ namespace FamilyPortrait.Tests
             Assert.That(floor, Is.GreaterThan(-.06f), "Sole contacts must not sink through the floor.");
             Assert.That(Vector3.Distance(sonya.position, seated), Is.GreaterThan(1.15f), "She has moved around the table.");
             Assert.That(travel, Is.GreaterThan(1.0f), "After standing, Sonya walks at least a metre before the invitation.");
-            director.time = 36.68;
+            director.time = StageTime(36.68);
             director.Evaluate();
             yield return null;
             Assert.That(elena.position.y - motherSeated.y, Is.GreaterThan(.27f));
             Assert.That(Vector3.Distance(elena.position, motherSeated), Is.GreaterThan(1.4f));
             Vector3 settled = elena.position;
-            director.time = 17.50;
+            director.time = StageTime(17.50);
             director.Evaluate();
             yield return null;
             Assert.That(Vector3.Distance(sonya.position, seated), Is.LessThan(.005f));
-            director.time = 36.68;
+            director.time = StageTime(36.68);
             director.Evaluate();
             yield return null;
             Assert.That(Vector3.Distance(elena.position, settled), Is.LessThan(.005f));
@@ -156,7 +200,7 @@ namespace FamilyPortrait.Tests
             var flame = cake.Find("Candle flame · film 1");
             Assert.That(flame, Is.Not.Null);
 
-            director.time = .61;
+            director.time = StageTime(.61);
             director.Evaluate();
             yield return null;
             float detail = Vector3.Distance(camera.transform.position, cake.position);
@@ -165,12 +209,12 @@ namespace FamilyPortrait.Tests
             Assert.That(flame.localScale.z, Is.InRange(.008f, .036f));
             var firstFlame = flame.localRotation;
 
-            director.time = 1.20;
+            director.time = StageTime(1.20);
             director.Evaluate();
             yield return null;
             Assert.That(Quaternion.Angle(firstFlame, flame.localRotation), Is.GreaterThan(.3f));
 
-            director.time = 1.88;
+            director.time = StageTime(1.88);
             director.Evaluate();
             yield return null;
             Assert.That(Vector3.Distance(camera.transform.position, cake.position), Is.GreaterThan(detail + 1.7f),
@@ -196,12 +240,12 @@ namespace FamilyPortrait.Tests
                 Transform model = actors.Single(t => t.name == name + " · visual");
                 Transform head = model.GetComponentsInChildren<Transform>(true).Single(t => t.name == "Head");
                 var spine = model.GetComponentsInChildren<Transform>(true).Single(t => t.name == "Spine1");
-                director.time = start;
+                director.time = StageTime(start);
                 director.Evaluate();
                 yield return null;
                 Quaternion previousHead = head.localRotation;
                 Quaternion previousSpine = spine.localRotation;
-                director.time = peak;
+                director.time = StageTime(peak);
                 director.Evaluate();
                 yield return null;
                 Assert.That(Quaternion.Angle(previousHead, head.localRotation), Is.GreaterThan(.8f), $"{name} head at {peak}");
@@ -214,7 +258,7 @@ namespace FamilyPortrait.Tests
                 Assert.That(acting, Is.Not.Null, name);
                 Transform actor = (Transform)acting.GetType().GetField("actor", Instance).GetValue(acting);
                 Transform head = (Transform)acting.GetType().GetField("head", Instance).GetValue(acting);
-                director.time = peak;
+                director.time = StageTime(peak);
                 director.Evaluate();
                 Assert.That(actor.gameObject.activeInHierarchy, Is.True, name);
                 Quaternion authored = head.localRotation;
@@ -250,7 +294,7 @@ namespace FamilyPortrait.Tests
             Assert.That(camera.transform.IsChildOf(lens), Is.True);
             Assert.That(Vector3.Distance(camera.transform.position, lens.position), Is.LessThan(.02f));
 
-            director.time = 45.4;
+            director.time = StageTime(45.4);
             director.Evaluate();
             yield return null;
             Assert.That((RenderTexture)capture.GetValue(phone), Is.Null);
@@ -267,7 +311,7 @@ namespace FamilyPortrait.Tests
             Assert.That(family.Length, Is.EqualTo(3));
             Assert.That(family.All(t => Bone(t, "Hips").position.z > hips.position.z + .20f), Is.True);
 
-            director.time = 46.32;
+            director.time = StageTime(46.32);
             director.Evaluate();
             yield return null;
             yield return null;
@@ -333,17 +377,17 @@ namespace FamilyPortrait.Tests
                 UnityEngine.Object.Destroy(colors);
             }
 
-            director.time = 47.41;
+            director.time = StageTime(47.41);
             director.Evaluate();
             yield return null;
             Assert.That(capture.GetValue(phone), Is.SameAs(portrait));
-            director.time = 49.50;
+            director.time = StageTime(49.50);
             director.Evaluate();
             yield return null;
             Assert.That(seated.gameObject.activeInHierarchy, Is.True);
             float seatedHeight = hips.position.y;
 
-            director.time = 51.13;
+            director.time = StageTime(51.13);
             director.Evaluate();
             yield return null;
             Assert.That(walking.gameObject.activeInHierarchy, Is.True);
@@ -379,7 +423,7 @@ namespace FamilyPortrait.Tests
                         or >= 39.3 and <= 41.6 or >= 46.1 and <= 46.8 or >= 52.8;
                     if (!checkSurfaces && !(transition && tick % 2 == 0))
                         continue;
-                    director.time = time;
+                    director.time = StageTime(time);
                     director.Evaluate();
                     yield return null;
                     foreach (var actor in probes)
@@ -430,7 +474,7 @@ namespace FamilyPortrait.Tests
                 var previous = new System.Collections.Generic.Dictionary<Transform, Quaternion>();
                 for (double t = from; t <= to; t += 1d / 24d)
                 {
-                    director.time = t;
+                    director.time = StageTime(t);
                     director.Evaluate();
                     yield return null;
                     var visible = (t < 50.30 ? family.Append(seated) :
@@ -528,7 +572,7 @@ namespace FamilyPortrait.Tests
             var reference = new[] { sonya, actors[1].parent, elena, viktor };
             Quaternion Pose(int index) => Quaternion.Inverse(reference[index].rotation) * actors[index].rotation;
 
-            director.time = 18.30;
+            director.time = StageTime(18.30);
             director.Evaluate();
             yield return null;
             var initial = Enumerable.Range(0, actors.Length).Select(Pose).ToArray();
@@ -537,7 +581,7 @@ namespace FamilyPortrait.Tests
             Quaternion[] interruption = null;
             for (int i = 1; i <= 105; i++)
             {
-                director.time = 18.30 + i / 30.0;
+                director.time = StageTime(18.30 + i / 30.0);
                 director.Evaluate();
                 yield return null;
                 if (i == 39)
@@ -555,7 +599,7 @@ namespace FamilyPortrait.Tests
             Assert.That(motion[1], Is.GreaterThan(12f), "Her interrupted gesture needs real elbow movement.");
             Assert.That(motion[2], Is.GreaterThan(10f), "Elena reacts while Sonya speaks.");
             Assert.That(motion[3], Is.GreaterThan(10f), "Viktor reacts even without a line.");
-            director.time = 19.60;
+            director.time = StageTime(19.60);
             director.Evaluate();
             yield return null;
             for (int j = 0; j < actors.Length; j++)
@@ -568,7 +612,7 @@ namespace FamilyPortrait.Tests
         {
             yield return EnterThroughMainMenu();
             PlayableDirector director = Director();
-            Assert.That(director.duration, Is.EqualTo(100.2).Within(.12),
+            Assert.That(director.duration, Is.EqualTo(147.94).Within(.12),
                 "Preserve the accepted duration and the dialogue/pulse timing.");
             Assert.That(Find("FamilyPortrait.Combat.PlayerCombat"), Is.Null,
                 "The additively loaded player must not activate during the film.");
@@ -653,10 +697,10 @@ namespace FamilyPortrait.Tests
             foreach (var (time, key) in beats)
             {
                 // Manual time keeps expensive renders from advancing the DSP clock after a seek.
-                director.time = time;
+                director.time = StageTime(time);
                 director.Evaluate();
                 yield return null; // late acting, lighting, and pose constraints evaluate before capture
-                Assert.That(director.time, Is.EqualTo(time).Within(.02), key);
+                Assert.That(director.time, Is.EqualTo(StageTime(time)).Within(.02), key);
                 Assert.That(view.isActiveAndEnabled, Is.True, key);
                 string name = (time * 100).ToString("00000", CultureInfo.InvariantCulture) + "-" + key + ".png";
                 CanvasGroup title = GameObject.Find("FAMILY PORTRAIT — title")?.GetComponent<CanvasGroup>();
@@ -719,7 +763,7 @@ namespace FamilyPortrait.Tests
                 foreach (var section in sections)
                 for (int i = 0; i < Mathf.RoundToInt((float)section.length * Rate); i++)
                 {
-                    director.time = section.from + i / (double)Rate;
+                    director.time = StageTime(section.from + i / (double)Rate);
                     director.Evaluate();
                     yield return null;
                     Canvas.ForceUpdateCanvases();
@@ -747,7 +791,7 @@ namespace FamilyPortrait.Tests
         private static IEnumerator ObserveContinuousPlayback(PlayableDirector director)
         {
             var samples = new System.Collections.Generic.List<float>(8192);
-            float deadline = Time.realtimeSinceStartup + 125f;
+            float deadline = Time.realtimeSinceStartup + 185f;
             while (!GameplayReady() && Time.realtimeSinceStartup < deadline)
             {
                 if (director != null && director.time > 2 && director.time < 99)
@@ -790,6 +834,10 @@ namespace FamilyPortrait.Tests
 
         private static Component Find(string name) =>
             UnityEngine.Object.FindFirstObjectByType(Type.GetType(name + ", Assembly-CSharp", true)) as Component;
+
+        private static double StageTime(double old) => (double)Type.GetType(
+            "FamilyPortrait.Cinematics.IntroStoryTime, Assembly-CSharp", true)
+            .GetMethod("ToCut", BindingFlags.Public | BindingFlags.Static).Invoke(null, new object[] { old });
 
         private static PlayableDirector Director() =>
             Find("FamilyPortrait.Cinematics.IntroSequence").GetComponent<PlayableDirector>();

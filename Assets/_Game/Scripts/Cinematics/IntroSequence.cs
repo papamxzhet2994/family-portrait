@@ -27,6 +27,7 @@ namespace FamilyPortrait.Cinematics
         private bool skipArmed;
         private Text skipLabel;
         private AdamStillness seatedAdam, bedroomAdam;
+        internal bool UsesStoryCut => timeline != null && timeline.duration > IntroStoryTime.OriginalDuration + .5;
 
         public ChildhoodArrival Destination => destination;
 
@@ -111,7 +112,7 @@ namespace FamilyPortrait.Cinematics
         {
             if (wantsToLeave)
                 return;
-            float time = (float)timeline.time;
+            float time = (float)(UsesStoryCut ? IntroStoryTime.ToOriginal(timeline.time) : timeline.time);
             // Small acting beats only in the held poses. Leave prop contacts, walking,
             // the shutter pose, the knock and the scream to their authored animation.
             if (seatedAdam != null)

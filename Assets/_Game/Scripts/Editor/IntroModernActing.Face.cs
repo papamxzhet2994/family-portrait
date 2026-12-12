@@ -45,7 +45,7 @@ namespace FamilyPortrait.Editor
         private static Speech[] ReadSpeech(Actor actor, IntroEdit.DialogueCue[] notes, bool refresh = false)
         {
             bool Included(IntroEdit.DialogueCue cue) => cue.speaker == actor.Name &&
-                (actor.Bed ? cue.id == "door.leave" : cue.id.StartsWith("table.", StringComparison.Ordinal) ||
+                (actor.Bed ? cue.id.StartsWith("door.", StringComparison.Ordinal) && cue.id != "door.scream" : cue.id.StartsWith("table.", StringComparison.Ordinal) ||
                     cue.id.StartsWith("photo.", StringComparison.Ordinal));
             return notes.Where(Included).Select(cue =>
             {
@@ -124,7 +124,7 @@ namespace FamilyPortrait.Editor
                 {
                     // Conserve intentionally authored emotion outside the speaking take, including Adam's scream.
                     if (line.Start > .03) keys.Add((line.Start - .03, previous.Evaluate((float)(line.Start - .03))));
-                    if (line.Stop < Duration - .03) keys.Add((line.Stop + .03, previous.Evaluate((float)(line.Stop + .03))));
+                    if (line.Stop < Math.Max(Duration, actor.Clip.length) - .03) keys.Add((line.Stop + .03, previous.Evaluate((float)(line.Stop + .03))));
                 }
             }
             Put(actor, binding, keys);

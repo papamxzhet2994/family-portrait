@@ -57,6 +57,9 @@ namespace FamilyPortrait.Editor
 
         public static AudioClip Voice(string id)
         {
+            var restaged = AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/VoiceRestage/{id}.wav");
+            if (restaged != null)
+                return restaged;
             if (id == "room.echo_stop")
                 id = "photo.stop";
             return AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/VoiceDialogue/{id}.wav") ??

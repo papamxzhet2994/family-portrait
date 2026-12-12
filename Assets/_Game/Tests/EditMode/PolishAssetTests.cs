@@ -30,7 +30,7 @@ namespace FamilyPortrait.Tests
         {
             var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(Root + "Cinematics/Intro/Opening.playable");
             Assert.That(timeline, Is.Not.Null);
-            Assert.That(timeline.duration, Is.EqualTo(100.20d).Within(.01d));
+            Assert.That(timeline.duration, Is.EqualTo(147.94d).Within(.01d));
             TrackAsset[] tracks = timeline.GetOutputTracks().ToArray();
             var shots = tracks.Single(track => track.GetType().Name == "IntroShotTrack")
                 .GetClips().OrderBy(clip => clip.start).ToArray();
@@ -86,7 +86,6 @@ namespace FamilyPortrait.Tests
             var clips = timeline.GetOutputTracks().Single(track => track.GetType().Name == "IntroDialogueTrack")
                 .GetClips().OrderBy(clip => clip.start).ToArray();
             double previousEnd = 0;
-            AudioClip portrait = null;
             Assert.That(expected.Count, Is.EqualTo(clips.Length));
             var observed = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             foreach (var clip in clips)
@@ -104,11 +103,9 @@ namespace FamilyPortrait.Tests
                 previousEnd = clip.end;
                 bool original = id == "door.scream" || id == "room.child";
                 Assert.That(AssetDatabase.GetAssetPath(voice),
-                    Does.Contain(original ? "/VoiceV4/" : "/VoiceDialogue/"), id);
-                if (id == "photo.stop")
-                    portrait = voice;
+                    Does.Contain(original ? "/VoiceV4/" : "/VoiceRestage/"), id);
                 if (id == "room.echo_stop")
-                    Assert.That(voice, Is.SameAs(portrait), "The echo must replay the actual line from the photo.");
+                    Assert.That(voice.name, Is.EqualTo(id), "Elena's remembered line has its own take.");
                 Assert.That(clip.start, Is.EqualTo(script.from).Within(.002), id);
                 Assert.That(clip.duration, Is.EqualTo(script.duration).Within(.002), id);
                 Assert.That(asset.FindProperty("speaker").stringValue, Is.EqualTo(script.speaker), id);

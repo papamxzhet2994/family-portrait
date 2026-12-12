@@ -12,9 +12,9 @@ namespace FamilyPortrait.Editor
         private static readonly Color ScreenInk = PrototypeArt.Hex("#E1D8C7");
         private static readonly Color ScreenBackground = PrototypeArt.Hex("#24262B");
 
-        internal const string SonyaText = "Скинь мне запись. В дороге послушаю.";
-        internal const string DraftStart = "Я хотел";
-        internal const string DraftText = "Я хотел вам…";
+        internal const string SonyaText = "Скинь трек. Мне правда интересно.";
+        internal const string DraftStart = "Почему ты";
+        internal const string DraftText = "Почему ты всегда…";
 
         internal static void Stage(IntroTimelineAuthoring edit, Transform apartment, Transform bedroomActor)
         {
