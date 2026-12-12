@@ -1,318 +1,345 @@
-using System;
-using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
-using Object = UnityEngine.Object;
+using UnityEngine.UI;
+using static UnityEngine.Vector3;
 
 namespace FamilyPortrait.Cinematics
 {
-    // Present-day performances. Timed independently of the inherited clips;
-    // all reaches preserve the imported shoulder/elbow/wrist lengths.
     internal sealed class IntroAlbumPresentActing
     {
-        private struct Pose
+        internal readonly AlbumRig Adam, Sonya, Elena, Viktor, Hall, Guest, Room;
+        internal readonly Transform Phone, Cup, Bag, Messages;
+        readonly Transform[] chairs;
+        readonly AlbumRig[] performers;
+        readonly Camera sensor;
+        readonly Light tableFill,hallFill,roomFill;
+        readonly Transform headset, neckSet, liftSet, lowerSet;
+        readonly Transform parent;
+        float t;
+        float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+        float Beat(float a,float b,float c,float d)=>E(a,b)-E(c,d);
+        static Vector3 Mix(Vector3 a,Vector3 b,float w)=>Lerp(a,b,w);
+
+        internal IntroAlbumPresentActing(Transform parent,Transform[] nodes,IntroAlbumHeroProps props,Transform messages)
         {
-            internal Transform Bone;
-            internal Quaternion Rotation;
-            internal Vector3 Position;
+            this.parent=parent;
+            Transform Node(string name)=>nodes.First(x=>x.name==name);
+            Adam=new AlbumRig(Node("Герой · за столом"));
+            Room=new AlbumRig(Node("Герой · спальня"));
+            Hall=new AlbumRig(Node("Герой · коридор"));
+            Sonya=new AlbumRig(Node("Sonya · visual"));
+            Elena=new AlbumRig(Node("Elena · visual"));
+            Viktor=new AlbumRig(Node("Viktor · visual"));
+            var guest=Object.Instantiate(Resources.Load<GameObject>("FamilyV42/Sonya"),parent,false);
+            guest.name="Sonya • hallway farewell";
+            Guest=new AlbumRig(guest.transform);
+            performers=new[]{Adam,Sonya,Elena,Viktor,Hall,Guest,Room};
+            chairs=Enumerable.Range(1,4).Select(i=>Node("Walnut dining chair · "+i)).ToArray();
+            Phone=props.Spawn("SonyaPhone");
+            Phone.name="Adam's recording";
+            Display(Phone);
+            Bag=props.Spawn("TravelBag");
+            Cup=props.Spawn("Tumbler");
+            sensor=Node("Rear camera optical centre").GetComponent<Camera>();
+            Node("Old table lamp").position=new Vector3(-.72f,.83f,.354f);
+            Messages=messages;
+            var shell=props.Spawn("SonyaPhone",messages);
+            shell.localRotation=Quaternion.Euler(0,180,0);
+            shell.localScale=new Vector3(171f,158f,67f);
+            messages.Find("Phone screen").localPosition=back*.0074f;
+            foreach(Transform piece in messages)
+                if(piece!=shell && piece.name!="Phone screen")piece.gameObject.SetActive(false);
+            headset=Find(Room,"Red wired headphones · worn");
+            liftSet=Find(Room,"Адам · поднимает наушники");
+            lowerSet=Find(Room,"Адам · снимает наушники в спальне");
+            neckSet=Find(Room,"Neck_Headphones");
+            tableFill=Fill("Window return",new Vector3(-.3f,1.92f,1.06f),new Color(1,.79f,.58f),1.25f,3.8f);
+            hallFill=Fill("Blue hall practical",new Vector3(8.47f,1.99f,-.58f),new Color(.57f,.76f,1),2.68f,3.4f);
+            roomFill=Fill("Desk bounce",new Vector3(10.49f,1.73f,.12f),new Color(.76f,.79f,1),1.76f,3.2f);
+            Transform Find(AlbumRig r,string n)=>r.Root.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name==n);
         }
 
-        private sealed class Rig
+        Light Fill(string label,Vector3 point,Color color,float power,float radius)
         {
-            internal readonly Transform Root, Head, Chest, Hips;
-            internal readonly Arm Left, Right;
-            internal Rig(Transform root)
-            {
-                Root = root;
-                if (!root) return;
-                var bones = root.GetComponentsInChildren<Transform>(true);
-                Head = Find(bones, "Head");
-                Chest = Find(bones, "Chest", "Torso", "Spine2", "Spine1", "Spine");
-                Hips = Find(bones, "Hips", "Pelvis");
-                Left = new Arm(bones, true);
-                Right = new Arm(bones, false);
-            }
-            internal bool Visible => Root && Root.gameObject.activeInHierarchy;
-            internal Vector3 Eyes => Head ? Head.position : Root.position + Vector3.up * 1.45f;
-            internal Vector3 Body => Chest ? Chest.position : Root.position + Vector3.up * 1.15f;
-            internal Arm Near(Vector3 at)
-            {
-                if (!Left.Ready) return Right;
-                if (!Right.Ready) return Left;
-                return (Left.Upper.position - at).sqrMagnitude <= (Right.Upper.position - at).sqrMagnitude ? Left : Right;
-            }
+            var l=new GameObject(label).AddComponent<Light>();
+            l.transform.SetParent(parent,false);l.transform.position=point;l.type=LightType.Point;
+            l.range=radius;l.intensity=power;l.color=color;
+            return l;
         }
 
-        private sealed class Arm
+        static void Display(Transform device)
         {
-            internal readonly Transform Upper, Elbow, Hand;
-            internal Arm(Transform[] bones, bool left)
+            var canvas=new GameObject("Recording player",typeof(RectTransform),typeof(Canvas)).GetComponent<Canvas>();
+            canvas.renderMode=RenderMode.WorldSpace;
+            var rect=(RectTransform)canvas.transform;
+            rect.SetParent(device,false);
+            rect.localPosition=forward*(.0094f/device.lossyScale.x);
+            rect.localRotation=Quaternion.Euler(0,180,0);
+            rect.localScale=one*(.00030f/device.lossyScale.x);
+            rect.sizeDelta=new Vector2(188,360);
+            var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            void Label(string str,int y,int size,Color tint)
             {
-                string s = left ? "L" : "R", name = left ? "Left" : "Right";
-                Hand = Find(bones, "Hand_" + s, name + " hand", name + "Hand", name + "_Hand", "Hand." + s, "hand_" + s);
-                Elbow = Find(bones, "Forearm_" + s, "LowerArm_" + s, name + " forearm", name + "ForeArm", name + "_ForeArm", "Forearm." + s);
-                Upper = Find(bones, "UpperArm_" + s, name + " upper arm", name + "Arm", name + "_Arm", "UpperArm." + s);
-                if (Hand && !Elbow) Elbow = Hand.parent;
-                if (Elbow && !Upper) Upper = Elbow.parent;
+                var text=new GameObject("Tape label",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
+                text.rectTransform.SetParent(rect,false);text.rectTransform.sizeDelta=new Vector2(186,47);
+                text.rectTransform.anchoredPosition=new Vector2(0,y);
+                text.text=str;text.font=font;text.fontSize=size;text.alignment=TextAnchor.MiddleCenter;text.color=tint;
             }
-            internal bool Ready => Upper && Elbow && Hand && Hand.IsChildOf(Elbow) && Elbow.IsChildOf(Upper);
-        }
-
-        private readonly Rig adam, sonya, mother, father, hallAdam, roomAdam;
-        private Rig hallwaySonya;
-        private readonly List<Pose> poses = new(48);
-        private readonly HashSet<Transform> touched = new();
-        private readonly Transform phone, tabletop;
-        private const float Photo = 65.18f;
-
-        internal IntroAlbumPresentActing(Transform parent, Transform adam, Transform sonya,
-            Transform mother, Transform father, Transform hallAdam, Transform roomAdam, Transform tabletop)
-        {
-            this.adam = new Rig(adam);
-            this.sonya = new Rig(sonya);
-            this.mother = new Rig(mother);
-            this.father = new Rig(father);
-            this.hallAdam = new Rig(hallAdam);
-            this.roomAdam = new Rig(roomAdam);
-            this.tabletop = tabletop;
-            var prefab = Resources.Load<GameObject>("FamilyAlbumCut/HeroProps/SonyaPhone");
-            if (prefab)
+            Label("МОИ ЗАПИСИ",117,18,Color.white);
+            Label("Дубль 07",72,30,Color.white);
+            Label("0:00     /     2:14",-65,18,Color.white);
+            Label("СЛУШАТЬ",-117,21,new Color(1,.37f,.29f));
+            for(int i=0;i<32;i++)
             {
-                phone = Object.Instantiate(prefab, parent, false).transform;
-                phone.name = "Sonya's first phone / held";
-                foreach (var collider in phone.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
-                phone.gameObject.SetActive(false);
+                var bar=new GameObject("Audio peak",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+                bar.rectTransform.SetParent(rect,false);
+                bar.rectTransform.anchoredPosition=new Vector2((i-15.5f)*5,3);
+                bar.rectTransform.sizeDelta=new Vector2(3,5+55*Mathf.PerlinNoise(i*.32f,2.1f)*Mathf.Abs(Mathf.Cos(i*.73f)));
+                bar.color=new Color(1,.32f,.22f);
             }
         }
-
-        internal Transform EarlyPhone => phone && phone.gameObject.activeSelf ? phone : null;
 
         internal void Restore()
         {
-            // Restore before the Timeline samples the next frame, including seeks.
-            // This also covers static FBX bones that no clip writes.
-            for (int i = poses.Count - 1; i >= 0; --i)
+            foreach(var r in performers)r.Restore();
+        }
+
+        internal void Apply(float time,int memory,string who,float level)
+        {
+            t=time;
+            tableFill.enabled=t<70 && memory==0;
+            hallFill.enabled=t>=70 && t<82;
+            float arrival=E(154.34f,157.9f);
+            roomFill.enabled=(t>=94 && t<146.4f && memory==0) || arrival>0;
+            roomFill.intensity=t<154 ? 1.76f : arrival*2.35f;
+            roomFill.color=Color.Lerp(new(.76f,.79f,1),new(1,.74f,.52f),arrival);
+            Guest.Root.gameObject.SetActive(hallFill.enabled);
+            Bag.gameObject.SetActive(hallFill.enabled);
+            Phone.gameObject.SetActive(t>=4.6f && t<19.97f);
+            Cup.gameObject.SetActive(t<70);
+            if(memory!=0)return;
+            float Voice(string role)=>who==role?level:0;
+            if(t<70)
             {
-                Pose item = poses[i];
-                if (!item.Bone) continue;
-                item.Bone.localRotation = item.Rotation;
-                item.Bone.localPosition = item.Position;
+                Adam.Face(t,2.6f,Voice("Адам"),65.39f);
+                Sonya.Face(t,.12f,Voice("Соня"),65.52f);
+                Elena.Face(t,1.42f,Voice("Елена"),65.31f);
+                Viktor.Face(t,3.21f,Voice("Виктор"),65.44f);
+                Dinner();
             }
-            poses.Clear();
-            touched.Clear();
-        }
-
-        internal void Apply(float t, int memory, Transform hallSonya, Transform camera)
-        {
-            bool showPhone = memory == 0 && t >= 5.84f && t < 10.91f && sonya.Visible && adam.Visible;
-            if (phone && phone.gameObject.activeSelf != showPhone) phone.gameObject.SetActive(showPhone);
-            if (memory != 0) return;
-
-            if (t < 11.4f) Table(t, showPhone);
-            else if (t >= 34f && t < 52f) Refusal(t);
-            else if (t >= 62.15f && t < 69.99f) Portrait(t, camera);
-            else if (t >= 70f && t < 82f) Hall(t, hallSonya);
-            else if (t >= 94f && t < 109.67f) Bedroom(t);
-        }
-
-        private void Table(float t, bool showPhone)
-        {
-            if (sonya.Visible && adam.Visible)
+            else if(t<82)
             {
-                float offer = Beat(t, 5.84f, 6.85f, 8.47f, 10.91f);
-                float needle = Beat(t, 6.41f, 7.03f, 7.84f, 8.52f);
-                Vector3 toAdam = Across(adam.Body - sonya.Body);
-                Lean(sonya, toAdam, 13f * offer, 8f * needle);
-                Arm arm = sonya.Near(adam.Body);
-                if (showPhone && phone)
+                Guest.Face(t,1.1f,Voice("Соня"),78.2f);
+                Hall.Face(t,.15f,0,74.8f);
+                Farewell();
+            }
+            else if(t<146.35f)
+            {
+                Room.Face(t,.4f,Voice("Адам"),112.6f);
+                Bedroom();
+            }
+        }
+
+        void Gather(AlbumRig r,int chair,Vector3 start,Vector3 finish,float from,float to,float yaw,float endYaw,float height)
+        {
+            float weight=E(from,from+.47f);
+            float stand=E(from+.27f,from+1.31f);
+            float step=E(from+1.3f,to);
+            float turn=E(from+1.1f,to-.15f);
+            Vector3 front=Quaternion.Euler(0,yaw,0)*forward;
+            float arc=Mathf.Sin(Mathf.PI*step);
+            Vector3 seat=start-up*start.y;
+            chairs[chair].SetPositionAndRotation(seat-front*(.026f+.62f*E(from+.15f,from+1.22f)),Quaternion.Euler(0,yaw+180,0));
+            Vector3 takeoff=seat+front*.09f;
+            Vector3 p=Mix(start,takeoff+up*height,stand)+front*(weight-stand)*.12f;
+            Vector3 end=finish+up*height;
+            float sign=chair==3?-1:1;
+            p=Mix(p,end,step)+new Vector3(.026f*Mathf.Sin(step*4*Mathf.PI),.016f*Mathf.Abs(Mathf.Sin(step*4*Mathf.PI)),.13f*arc);
+            r.Place(p,Mathf.Lerp(yaw,endYaw,turn));
+            r.Bend(17*(weight-E(from+.68f,from+1.55f))+2*arc,0,sign*4*arc);
+            if(stand<=0 && chair==0)return;
+            for(int i=0;i<2;i++)
+            {
+                float side=i==0?-1:1;
+                Vector3 planted=seat+front*Mathf.Lerp(.377f,.12f,weight)+Cross(up,front)*side*.118f;
+                bool first=(i==0)==(finish.x>start.x);
+                float phase=first?E(from+1.3f,Mathf.Lerp(from+1.3f,to,.60f)):E(Mathf.Lerp(from+1.3f,to,.4f),to);
+                Vector3 target=finish+r.Side*side*(chair==3?.089f:.114f)+r.Front*side*.029f;
+                Vector3 foot=Mix(planted,target,phase)+up*((chair==0?.132f:chair==2?.09f:.077f)+.078f*Mathf.Sin(phase*Mathf.PI));
+                (i==0?r.LeftLeg:r.RightLeg).Foot(foot,r.Front+side*r.Side*.086f);
+            }
+        }
+
+        void Dinner()
+        {
+            float share=Beat(4.65f,6.45f,17.92f,19.94f);
+            float offer=Beat(6.76f,8.64f,11.38f,13.28f);
+            float lean=Beat(6.06f,7.66f,11.76f,13.41f);
+            float family=E(59.3f,62.12f);
+            float collar=Beat(59.34f,60.09f,61.29f,62.2f);
+            float shelter=Beat(60.66f,62.5f,66.45f,68.9f);
+            float release=E(65.61f,67.48f);
+            float shift=E(67.37f,69.92f);
+            Gather(Sonya,3,new(-1.06f,.55f,1.648f),new(-.856f,0,1.815f),54.15f,57.29f,132,152,.823f);
+            Gather(Elena,1,new(.55f,.55f,1.808f),new(.014f,0,1.802f),52.76f,56.48f,177,200,.856f);
+            Gather(Viktor,2,new(1.51f,.568f,1.805f),new(.514f,0,1.967f),55.62f,60.24f,170,193,.909f);
+            Gather(Adam,0,new(-.43f,.552f,1.829f),new(-.436f,0,1.737f),57.31f,59.42f,180,167,.844f);
+            float twist=Beat(33.9f,35.85f,45.05f,46.6f);
+            Adam.Bend(.97f*Mathf.Sin(1.47f*t)+6*offer+7*twist+9*shift,-13*twist+12*offer+14*shift,2*offer);
+            Sonya.Bend(14*lean+9*shelter+1.5f*Mathf.Sin(t*1.63f),-7*lean,4*lean+9*shelter);
+            Elena.Bend(11*collar+3*release+1.3f*Mathf.Sin(t*1.82f),17*collar,-6*collar);
+            float avoid=Beat(36.4f,37.88f,48.91f,50.57f);
+            Viktor.Bend(11*avoid+4*family+Mathf.Sin(t*1.26f),-9*avoid,2*avoid);
+            var aim=new Vector3(-.254f,1.411f,1.804f);
+            sensor.transform.rotation=Quaternion.LookRotation(aim-sensor.transform.position);
+            sensor.fieldOfView=37;
+            var lens=sensor.transform.position+up*.175f;
+            Vector3 album=new(-.045f,.84f,1.018f);
+            Vector3 phoneGoal=new(-.631f,1.071f,1.327f);
+            float ask=Beat(33.47f,34.4f,46.22f,47.41f);
+            Vector3 gaze=Mix(Sonya.Eye,phoneGoal,Beat(4.03f,5.25f,12.41f,13.8f));
+            gaze=Mix(gaze,Viktor.Eye,Beat(1.1f,2.4f,3.8f,4.81f));
+            gaze=Mix(gaze,album,E(13.45f,15.3f));
+            gaze=Mix(gaze,Viktor.Eye,ask);
+            gaze=Mix(gaze,Elena.Eye,Beat(51.5f,52.73f,55.55f,56.6f));
+            gaze=Mix(gaze,lens,E(62.65f,64.68f)-release);
+            Adam.Look(gaze,3*share-5*twist+5*release,.93f);
+            Sonya.Look(Mix(Mix(Mix(Mix(Adam.Eye,Viktor.Eye,Beat(36.58f,37.58f,44.9f,45.55f)),phoneGoal,lean),album,Beat(11.25f,12.61f,20.06f,21.5f)),lens,family-release),6*shelter,.96f);
+            Elena.Look(Mix(Mix(Adam.Eye,album,Beat(9.3f,11.53f,44.53f,46.14f)),lens,E(61.21f,62.54f)-.6f*release),-5*collar);
+            Cup.position=new Vector3(1.272f+.089f*Beat(39.3f,41.05f,43.04f,44.94f),.812f,1.273f);
+            Cup.rotation=Quaternion.Euler(0,51*Beat(38.21f,40.5f,46.16f,48.26f),0);
+            Viktor.Look(Mix(Mix(Adam.Eye,Cup.position,avoid),lens,family-release),4*avoid);
+            if(t<52.6f)
+            {
+                Vector3 grip=Mix(new(-.64f,.71f,1.586f),phoneGoal,share)+new Vector3(-.071f*offer,.04f*offer,0);
+                Adam.Right.Hand(grip+new Vector3(.037f,-.086f,.056f),new(-.42f,.72f,-.64f),up,0,E(4.26f,5.4f)-E(19.31f,20.45f));
+                Phone.SetPositionAndRotation(Adam.Right.End.position+new Vector3(-.038f,.113f,-.056f),
+                    Quaternion.LookRotation(new Vector3(-.7f-.35f*offer,.56f,.67f-.54f*offer),up));
+                Sonya.Left.Hand(Phone.position+new Vector3(-.103f,-.049f,.052f),right+up*.22f-forward*.24f,down,.26f,lean);
+                Viktor.Left.Hand(Viktor.Left.A.position+new Vector3(.045f,-.371f,-.261f),back,down,.27f);
+                Adam.Left.Hand(Adam.Left.A.position+new Vector3(.061f,-.445f,-.171f),down+back,right,0);
+                float touch=Beat(36.68f,38.26f,47.42f,49.34f);
+                Viktor.Right.Hand(Cup.position+new Vector3(-.061f,.063f,.105f),new(.21f,-.12f,-1),right,.84f,touch);
+                float turn=Beat(11.64f,13.68f,16.75f,17.45f);
+                Elena.Right.Hand(new(.116f-.276f*E(15.27f,16.84f),.875f+.091f*Beat(15.27f,16.1f,16.18f,16.85f),1.293f),back+left*.54f,down,.22f,turn);
+                return;
+            }
+            Sonya.Right.Hand(Sonya.Right.A.position+Sonya.Side*.082f+Sonya.Front*.121f-up*.414f,down,-Sonya.Side,.29f,E(55,56.5f));
+            var seam=Adam.Left.A.position+new Vector3(-.055f,.017f,-.074f);
+            seam+=up*.047f*Beat(60.13f,60.61f,60.78f,61.25f);
+            Elena.Right.Hand(seam+new Vector3(.103f,-.045f,-.052f),left+up*.43f+forward*.28f,forward,.54f,collar);
+            Sonya.Left.Hand(Adam.Right.A.position+new Vector3(-.102f,-.037f,-.025f),right+up*.18f,down,.38f,shelter);
+            float jacket=Beat(60.47f,61.44f,62.21f,63.26f);
+            Viktor.Left.Hand(Viktor.Shoulder+Viktor.Front*.213f-up*(.16f+.15f*E(61.34f,62.28f))-Viktor.Side*.094f,
+                Viktor.Side+up*.36f,-Viktor.Front,.55f,jacket);
+            if(t>57)
+            {
+                float loose=E(57,58.4f);
+                Adam.Left.Hand(Adam.Left.A.position+Adam.Front*.09f-Adam.Side*.065f-up*.51f,down,Adam.Side,0,loose);
+                Adam.Right.Hand(Adam.Right.A.position+Adam.Front*.06f+Adam.Side*.08f-up*.51f,down,-Adam.Side,0,loose);
+            }
+        }
+
+        void Farewell()
+        {
+            float arrive=E(70,73.43f);
+            float stay=Beat(72.76f,74.62f,77.04f,78.03f);
+            float leave=E(80.57f,82.01f);
+            float check=Beat(77.29f,78.29f,78.86f,79.48f);
+            float turn=E(71.5f,73.42f);
+            Vector3 a=new(8.91f,.843f,-.062f);
+            Hall.Place(a,93-167*turn);
+            Hall.Bend(7*stay,12*turn,2*stay);
+            Vector3 s=new(6.34f+1.93f*arrive-.76f*leave,.846f,.113f);
+            Guest.Place(s,100-101*check-176*leave);
+            Guest.Bend(5*stay+Mathf.Sin(t*1.6f),-12*check,-4*stay);
+            Guest.Look(Mix(Hall.Eye,new Vector3(6,1.31f,.68f),check+leave),-6*stay);
+            Hall.Look(Mix(a+right,Guest.Eye,turn),-4*stay);
+            for(int i=0;i<2;i++)
+            {
+                float phase=E(70+i*.45f,70.54f+i*.45f)+E(71.08f+i*.46f,71.62f+i*.46f)+E(72.16f+i*.43f,72.88f+i*.43f);
+                float exit=E(80.59f+i*.45f,81.29f+i*.45f);
+                Vector3 step=new(6.37f+.635f*phase-.79f*exit,.08f+.065f*Mathf.Abs(Mathf.Sin(Mathf.PI*(phase+exit))),.237f-i*.215f);
+                (i==0?Guest.LeftLeg:Guest.RightLeg).Foot(step,Guest.Front);
+                (i==0?Hall.LeftLeg:Hall.RightLeg).Foot(a-up*.711f+Hall.Side*(i==0?-.148f:.148f),Hall.Front);
+            }
+            Guest.Right.Hand(Guest.Right.A.position+Guest.Side*.087f+Guest.Front*(.058f+.095f*Mathf.Sin(7*t)*(1-arrive))-
+                up*(.428f-.048f*check),down+Guest.Front*.34f,-Guest.Side,1);
+            Bag.SetPositionAndRotation(Guest.Right.End.position+down*.292f+Guest.Front*.03f,
+                Quaternion.LookRotation(Guest.Side)*Quaternion.Euler(0,0,9*(1-arrive)*Mathf.Sin(t*7)+11*leave));
+            float reach=Beat(74.04f,75.61f,76.52f,77.68f);
+            Guest.Left.Hand(Mix(Guest.Left.A.position+Guest.Front*.12f-Guest.Side*.055f-up*.42f,
+                Hall.Right.A.position+left*.158f-up*.092f,reach),Mix(down,right+up*.28f,reach),Guest.Side,.26f);
+            Hall.Right.Hand(Hall.Right.A.position+Hall.Side*.073f+Hall.Front*.17f-up*(.475f-.23f*stay),
+                Hall.Front*stay+down*(1-stay),-Hall.Side);
+        }
+
+        void Bedroom()
+        {
+            // Both legacy transfer props are parented to the right wrist and run on source time.
+            if(liftSet)liftSet.gameObject.SetActive(false);
+            if(lowerSet)lowerSet.gameObject.SetActive(false);
+            if(t<97.17f)return;
+            float take=Beat(97.24f,98.33f,104.37f,105.06f);
+            float fold=Beat(97.09f,98.06f,104.67f,106.09f);
+            if(t<105.09f)
+            {
+                Room.Bend(5*fold,0,-2*fold);
+                var hold=Mix(new(11.04f,.59f,-.802f),new(11.218f,.817f,-.444f),take);
+                Messages.SetPositionAndRotation(hold,Quaternion.LookRotation(new(.07f,-.78f,1),up));
+                Room.Left.Hand(hold-Messages.up*.095f-Messages.right*.096f+Messages.forward*.022f,Messages.up,Messages.right,0,take);
+                float tap=Beat(99.15f,99.48f,103.62f,104.11f);
+                Vector3 press=hold-Messages.up*(.059f+.008f*Mathf.Sin(11*t))-Messages.forward*(.025f+.009f*Mathf.Cos(24*t));
+                Room.Right.Hand(press+Messages.right*.141f-Messages.up*.047f,-Messages.right+Messages.up*.22f,Messages.forward,0,tap);
+                Room.Look(hold,-4*fold,.78f*take);
+            }
+            float putOn=Beat(104.39f,105.29f,105.84f,106.89f);
+            float off=Beat(110.85f,111.94f,113.32f,114.06f);
+            float lift=E(104.85f,105.68f)-E(112.04f,113.37f);
+            if(t<114.65f)
+            {
+                Vector3 ear=Room.Head.position+Room.Head.up*.054f+Room.Head.forward*.044f;
+                Vector3 neck=Room.Shoulder+Room.Front*.13f;
+                Vector3 center=Mix(neck,ear,lift)+Room.Front*(.095f*Mathf.Sin(Mathf.PI*lift));
+                if(headset)
                 {
-                    var tabletopMesh=tabletop?tabletop.GetComponentInChildren<Renderer>(true):null;
-                    Vector3 center=tabletopMesh?tabletopMesh.bounds.center:
-                        Vector3.Lerp(sonya.Body,adam.Body,.50f);
-                    if(tabletopMesh)center.y=tabletopMesh.bounds.max.y;
-                    if(center.y<.64f)center.y=Mathf.Max(.81f,sonya.Body.y-.18f);
-                    Vector3 phoneSpot=Vector3.Lerp(center,sonya.Body,.29f)+toAdam*.07f;
-                    phoneSpot.y=center.y+.021f;
-                    Vector3 grip = phoneSpot-toAdam*.09f+Vector3.up*.035f;
-                    if (arm != null && arm.Ready)
-                        Reach(arm, grip, Vector3.down, offer * .91f);
-                    // The phone is supported by the tabletop the entire time.
-                    // Sonya tips it toward Adam and withdraws her hand.
-                    Vector3 palm=phoneSpot;
-                    Vector3 screenNormal=(Vector3.up+toAdam*(.20f*offer)).normalized;
-                    phone.SetPositionAndRotation(palm,Quaternion.LookRotation(screenNormal,-toAdam));
-                    EyesAt(sonya, palm + toAdam * .09f, .29f * offer);
-                    EyesAt(adam, palm, .66f * Beat(t, 6.47f, 7.23f, 8.89f, 10.22f));
+                    headset.gameObject.SetActive(lift>.001f);
+                    Room.Keep(headset);
+                    headset.position=center;
+                    if(neckSet)neckSet.gameObject.SetActive(lift<=.001f);
                 }
-                float halfReach = Beat(t, 7.23f, 8.03f, 8.39f, 9.16f);
-                Lean(adam, -toAdam, 8f * halfReach, -4f * halfReach);
-                if (phone && showPhone && halfReach > 0f)
-                    Reach(adam.Near(phone.position), phone.position - toAdam * .12f - Vector3.up * .14f,
-                        Vector3.down, .51f * halfReach);
+                if(t>104.37f)
+                {
+                    float control=Beat(104.37f,104.95f,114.06f,114.63f);
+                    PlaceHand(Room.Left,-1,putOn+off);
+                    PlaceHand(Room.Right,1,Beat(104.48f,105.31f,105.93f,106.98f)+Beat(110.93f,111.97f,113.36f,114.13f));
+
+                    void PlaceHand(AlbumRig.Limb arm,int side,float contact)
+                    {
+                        Vector3 lateral=Room.Side*side;
+                        Vector3 lap=Room.Hips.position+lateral*.15f+up*.112f+Room.Front*.351f;
+                        Vector3 cup=center+lateral*.169f-up*.067f;
+                        float swing=Mathf.Sin(Mathf.PI*contact);
+                        Vector3 wrist=Mix(lap,cup,contact)+(Room.Front*.143f+lateral*.049f)*swing;
+                        Vector3 fingers=Mix(Room.Front-lateral*.41f-up*.19f,up,contact);
+                        arm.Hand(wrist,fingers,-lateral,0,control,true);
+                    }
+                }
             }
-            AvoidEyes(father, mother, .73f * Beat(t, 2.45f, 3.64f, 7.42f, 9.68f));
-        }
-
-        private void Refusal(float t)
-        {
-            AvoidEyes(father, mother, Beat(t, 36.82f, 39.83f, 46.08f, 49.46f));
-            if (!adam.Visible || !father.Visible) return;
-            Vector3 question = Across(father.Body - adam.Body);
-            float start = Beat(t, 38.05f, 39.39f, 43.72f, 45.23f);
-            float fold = Beat(t, 44.38f, 46.8f, 50.18f, 51.95f);
-            Lean(adam, question, 8f * start, 0f);
-            Lean(adam, Across(adam.Root.forward), 11f * fold, -6f * fold);
-            Reach(adam.Near(father.Body), adam.Body + question * .24f - Vector3.up * .29f, Vector3.down,
-                .52f * start * (1f - fold));
-            Vector3 down = adam.Body + Across(adam.Root.forward) * .17f - Vector3.up * .53f;
-            EyesAt(adam, down, .36f * fold);
-        }
-
-        private void Portrait(float t, Transform camera)
-        {
-            if (!adam.Visible || !camera) return;
-            Vector3 center = adam.Body;
-            if (sonya.Visible) center = (center + sonya.Body) * .5f;
-            float gather = Beat(t, 62.18f, 63.55f, 65.71f, 68.88f);
-            float still = Beat(t, 63.29f, 64.68f, 65.48f, 66.61f);
-            float delayed = Beat(t, Photo - .63f, Photo - .18f, Photo + .17f, Photo + .73f);
-            Gather(sonya, center, camera.position, gather, still, 1f);
-            Gather(mother, center, camera.position, gather, still, .68f);
-            Gather(father, center, camera.position, gather, still, .35f);
-            Lean(adam, Across(center - adam.Body), -7f * gather * (1f - delayed), -2f * delayed);
-            EyesAt(adam, camera.position, .63f * delayed);
-
-            if (!sonya.Visible || !adam.Chest || !sonya.Chest) return;
-            Vector3 near = Across(sonya.Body - adam.Body);
-            // Placement is tied to Adam's sleeve, not floating in a camera plane.
-            Vector3 sleeve = adam.Body + near * .142f + Vector3.up * .032f;
-            Arm hand = sonya.Near(sleeve);
-            if (hand != null && hand.Ready &&
-                Vector3.Distance(hand.Upper.position, sleeve) < (Vector3.Distance(hand.Upper.position, hand.Elbow.position) +
-                Vector3.Distance(hand.Elbow.position, hand.Hand.position)) * .96f)
+            if(t<115.5f)return;
+            float recoil=Beat(123.92f,124.5f,125.06f,126.6f)+E(138.39f,142.26f);
+            float cover=Beat(142.28f,144.28f,145.79f,146.34f);
+            Room.Bend(-6*recoil+13*cover,5*recoil,3*recoil);
+            Room.Look(new(9.73f,1.53f-.51f*Beat(124.34f,125.4f,136.2f,138.66f),-.45f),-5*recoil,.71f);
+            Vector3 ears=Room.Head.position+Room.Head.up*(-.04f)+Room.Front*.078f;
+            Room.Left.Hand(ears-Room.Side*.106f,up-Room.Front*.32f,Room.Side,0,cover,true);
+            Room.Right.Hand(ears+Room.Side*.106f,up-Room.Front*.32f,-Room.Side,0,cover,true);
+            if(t>=145.15f)
             {
-                float shoulder = Beat(t, 63.35f, 64.22f, 65.3f, 66.17f);
-                Reach(hand, sleeve, Vector3.down, shoulder * .94f);
+                var body=Room.Root.GetComponentsInChildren<SkinnedMeshRenderer>().First(x=>x.name=="Body");
+                int scream=body.sharedMesh.GetBlendShapeIndex("Scream");
+                if(scream>=0)body.SetBlendShapeWeight(scream,98*E(145.15f,145.34f));
             }
-        }
-
-        private void Hall(float t, Transform other)
-        {
-            if (!hallAdam.Visible || !other || !other.gameObject.activeInHierarchy) return;
-            if (hallwaySonya == null || hallwaySonya.Root != other) hallwaySonya = new Rig(other);
-            Rig a = hallAdam, s = hallwaySonya;
-            Vector3 direction = Across(s.Body - a.Body);
-            float talk = Beat(t, 71.15f, 72.62f, 78.26f, 80.04f);
-            float reach = Beat(t, 74.2f, 75.92f, 76.34f, 78.55f);
-            float close = Beat(t, 77.0f, 78.1f, 78.83f, 80.1f);
-            Lean(a, direction, 8f * talk, -6f * reach);
-            EyesAt(a, s.Eyes + Vector3.down * (.10f + .27f * close), .72f * talk);
-            Vector3 between = Vector3.Lerp(a.Body, s.Body, .51f) - Vector3.up * .22f;
-            Reach(a.Near(between), between, Vector3.down, reach * .86f);
-            Lean(s, -direction, (9f * close - 5f * reach), 4f * close);
-            EyesAt(s, a.Eyes, .46f * talk);
-            Reach(s.Near(between), between - direction * .045f - Vector3.up * .035f, Vector3.down, .74f * close);
-        }
-
-        private void Bedroom(float t)
-        {
-            if (!roomAdam.Visible) return;
-            Rig a = roomAdam;
-            Vector3 forward = Across(a.Root.forward), right = Vector3.Cross(Vector3.up, forward);
-            float drop = Beat(t, 94.12f, 95.26f, 96.12f, 96.83f);
-            float fold = Beat(t, 103.93f, 105.36f, 108.26f, 109.56f);
-            Lean(a, forward, drop * 9f + fold * 18f, -6f * fold);
-            Vector3 grip = a.Body + forward * .22f - Vector3.up * .43f;
-            Reach(a.Near(grip - right * .17f), grip - right * .17f, -right - Vector3.up, .74f * fold);
-            Reach(a.Near(grip + right * .17f), grip + right * .17f - Vector3.up * .04f, right - Vector3.up, .78f * fold);
-            EyesAt(a, grip, .55f * fold);
-        }
-
-        private void Gather(Rig r, Vector3 center, Vector3 camera, float gather, float still, float amount)
-        {
-            if (!r.Visible) return;
-            Lean(r, Across(center - r.Body), 12f * amount * gather, 3f * amount * gather);
-            EyesAt(r, camera, .59f * still);
-        }
-
-        private void AvoidEyes(Rig r, Rig near, float weight)
-        {
-            if (!r.Visible || weight <= .001f) return;
-            Vector3 toTable = Across(r.Root.forward);
-            if (near.Visible)
-                toTable = Across(toTable * .76f - Across(near.Body - r.Body) * .61f);
-            Lean(r, toTable, 8f * weight, -6f * weight);
-            Vector3 paper = r.Body + toTable * .34f - Vector3.up * .37f;
-            EyesAt(r, paper, .83f * weight);
-            Reach(r.Near(paper), paper - Vector3.up * .11f, Vector3.down, .57f * weight);
-        }
-
-        private void Keep(Transform bone)
-        {
-            if (bone && touched.Add(bone))
-                poses.Add(new Pose { Bone = bone, Rotation = bone.localRotation, Position = bone.localPosition });
-        }
-
-        private void Lean(Rig r, Vector3 worldDirection, float degrees, float twist)
-        {
-            if (!r.Chest || worldDirection.sqrMagnitude < .05f || Mathf.Abs(degrees) + Mathf.Abs(twist) <= .01f) return;
-            Keep(r.Chest);
-            r.Chest.rotation = Quaternion.AngleAxis(degrees, Vector3.Cross(Vector3.up, worldDirection)) *
-                Quaternion.AngleAxis(twist, Vector3.up) * r.Chest.rotation;
-            if (r.Hips && r.Chest.IsChildOf(r.Hips))
-            {
-                Keep(r.Hips);
-                r.Hips.position += worldDirection * (degrees * .0016f);
-            }
-        }
-
-        private void EyesAt(Rig r, Vector3 target, float weight)
-        {
-            if (!r.Head || weight <= .001f) return;
-            Vector3 wanted = target - r.Head.position, current = r.Head.forward;
-            if (wanted.sqrMagnitude < .004f || Vector3.Dot(Across(current), Across(wanted)) < -.45f) return;
-            Quaternion look = Quaternion.FromToRotation(current, wanted.normalized);
-            Keep(r.Head);
-            r.Head.rotation = Quaternion.RotateTowards(Quaternion.identity, look, 31f * Mathf.Clamp01(weight)) * r.Head.rotation;
-        }
-
-        private void Reach(Arm arm, Vector3 goal, Vector3 knee, float amount)
-        {
-            if (arm == null || !arm.Ready || amount <= .001f) return;
-            Transform upper = arm.Upper, elbow = arm.Elbow, hand = arm.Hand;
-            Vector3 a = upper.position, b = elbow.position, c = hand.position;
-            float first = Vector3.Distance(a,b), second = Vector3.Distance(b,c);
-            if (first < .025f || second < .025f) return;
-            Vector3 axis = Vector3.Lerp(c, goal, Mathf.Clamp01(amount)) - a;
-            float length = axis.magnitude;
-            if (length < .009f) return;
-            axis /= length;
-            float distance = Mathf.Clamp(length, Mathf.Abs(first-second) + .009f, first + second - .012f);
-            Vector3 pole = Vector3.ProjectOnPlane(b - a, axis).normalized;
-            Vector3 bend = Vector3.ProjectOnPlane(knee, axis).normalized;
-            if (bend.sqrMagnitude > .05f) pole = Vector3.Lerp(pole, bend, .46f * amount).normalized;
-            if (pole.sqrMagnitude < .05f) pole = Vector3.ProjectOnPlane(Vector3.forward, axis).normalized;
-            if (pole.sqrMagnitude < .05f) pole = Vector3.ProjectOnPlane(Vector3.right, axis).normalized;
-            float baseAlong = (first*first-second*second+distance*distance)/(2f*distance);
-            Vector3 newElbow = a + axis*baseAlong + pole*Mathf.Sqrt(Mathf.Max(0f, first*first-baseAlong*baseAlong));
-            Vector3 newHand = a + axis*distance;
-            Keep(upper); Keep(elbow);
-            upper.rotation = Quaternion.FromToRotation(b-a,newElbow-a)*upper.rotation;
-            elbow.rotation = Quaternion.FromToRotation(hand.position-elbow.position,newHand-elbow.position)*elbow.rotation;
-        }
-
-        private static Vector3 Across(Vector3 v) => Vector3.ProjectOnPlane(v, Vector3.up).normalized;
-        private static float Beat(float t, float a, float b, float c, float d) =>
-            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a,b,t)) *
-            (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(c,d,t)));
-
-        private static Transform Find(Transform[] nodes, params string[] aliases)
-        {
-            foreach (string alias in aliases)
-                foreach (Transform node in nodes)
-                    if (string.Equals(node.name, alias, StringComparison.OrdinalIgnoreCase) ||
-                        node.name.EndsWith(":" + alias, StringComparison.OrdinalIgnoreCase))
-                        return node;
-            return null;
         }
     }
 }

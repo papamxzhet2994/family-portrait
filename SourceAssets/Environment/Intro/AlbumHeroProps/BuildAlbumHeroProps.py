@@ -7,6 +7,7 @@ bpy.context.scene.unit_settings.system="METRIC"
 bpy.context.preferences.filepaths.save_version=0
 rng=random.Random(822)
 palette={
+ "Crystal":("B7CED0",.1,.1),"Tea":("9B4F1F",.18,.06),
  "Case":("313439",.62,0.03), "Rim":("565C61",.36,.44), "Glass":("203142",.19,.12),
  "Leather":("55372B",.82,.01), "Edge":("936643",.62,.02), "Paper":("C1AB7E",.85,0),
  "Brass":("9B7946",.39,.72), "BrassDark":("584532",.54,.6), "Steel":("797371",.27,.64),
@@ -139,18 +140,6 @@ def escutcheon():
         if abs(x)<.012 and -.058<y<-.022:continue
         wire("catchlight scratch","Brass",[(x,y,.0040),(x+.001,y+.0052,.0042)],.00014)
 
-def grasp():
-    # Coordinates are local to the key bow; the sleeve extends away from the lock.
-    tube("coat cuff and seam","Cloth",[(.018,.045,.009,.022,.021),(.020,.070,.013,.024,.024),(.023,.126,.015,.028,.029)])
-    tube("wrist and knuckle bridge","Skin",[(.013,-.009,.006,.009,.010),(.018,.012,.008,.021,.014),(.020,.035,.009,.020,.013),(.018,.051,.009,.018,.011)])
-    for i,x in enumerate([.003,.014,.025,.036]):
-        y=-.015-i*.0020
-        tube("curled finger "+str(i),"Skin",[(x,.015,.012,.0052,.0061),(x,y+.011,.017,.0054,.0059),(x,y,.010,.0053,.0054),(x-.002,y-.002,.002,.0049,.0049),(x-.003,y+.002,-.004,.0038,.0032)])
-        box("short nail "+str(i),"Nail",(x-.001,y-.002,.003),(.0062,.0041,.0020),.0006)
-    tube("opposed thumb","Skin",[(-.001,.013,.004,.0064,.0057),(-.012,.003,.004,.0064,.0057),(-.014,-.005,-.003,.0056,.0051),(-.007,-.009,-.008,.0049,.0035)])
-    for i in range(4):
-        wire("cuff stitch","Ink",[(.012+i*.004,.049,.027),(.0135+i*.004,.054,.028)],.00050)
-
 def album():
     solid("notched leather rear cover","Leather", [(-.272,-.183),(-.286,-.174),(-.287,.171),(-.270,.185),(.270,.185),(.289,.169),(.286,-.171),(.274,-.184)],-.010,.014,.005)
     tube("worn raised binding","Edge",[(0,-.185,.004,.022,.008),(0,-.16,.007,.026,.010),(0,.155,.006,.027,.009),(0,.185,.002,.022,.007)])
@@ -165,7 +154,8 @@ def album():
         x=rng.uniform(-.258,.257);y=rng.choice((-1,1))*rng.uniform(.173,.180)
         wire("cut leather nick","Edge",[(x,y,.0043),(x+.008,y-.002,.0045)],.0006)
 
-for i,(stem,fn) in enumerate((("SonyaPhone",phone),("DoorKey",key),("PatinaLock",escutcheon),("KeyHand",grasp),("AlbumBinding",album))):
+exec(open(os.path.join(source_dir,"Details.py"), encoding="utf-8").read())
+for i,(stem,fn) in enumerate((("SonyaPhone",phone),("DoorKey",key),("PatinaLock",escutcheon),("KeyHand",closed_hand),("TravelBag",bag),("MirrorTrim",mirror),("Tumbler",tumbler),("AlbumBinding",album))):
     group=bpy.data.collections.new(stem);bpy.context.scene.collection.children.link(group)
     fn()
     # Pivot all parts around a visible common origin. Apply orientation/scale
@@ -180,7 +170,8 @@ for i,(stem,fn) in enumerate((("SonyaPhone",phone),("DoorKey",key),("PatinaLock"
     tris=sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in group.objects if o.type=="MESH")
     assert 400<tris<30000,(stem,tris)
     print("FP_HERO_BLENDER",stem,len(group.objects),tris,flush=True)
-    bpy.ops.export_scene.fbx(filepath=os.path.join(asset_dir,stem+'.fbx'),use_selection=True,
+    if stem in {"KeyHand","TravelBag","MirrorTrim","Tumbler"}:
+        bpy.ops.export_scene.fbx(filepath=os.path.join(asset_dir,stem+'.fbx'),use_selection=True,
         axis_forward='-Z',axis_up='Y',object_types={'EMPTY','MESH'},apply_unit_scale=True,mesh_smooth_type='FACE',add_leaf_bones=False,bake_anim=False)
     basis.location.x=i*.34
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(source_dir,'AlbumHeroProps.blend'),compress=True)

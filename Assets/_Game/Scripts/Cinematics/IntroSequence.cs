@@ -208,11 +208,14 @@ namespace FamilyPortrait.Cinematics
             timeline.stopped -= TimelineStopped;
             seatedAdam?.Clear();
             bedroomAdam?.Clear();
+            var album=GetComponent<IntroAlbumFilm>();
+            if(album)album.Finish();
             timeline.Stop();
             picture.gameObject.SetActive(false);
             apartment.SetActive(false);
             cinematicUI.SetActive(false);
             cinematicInput.SetActive(false);
+            if(album)gameObject.SetActive(false);
             SceneManager.SetActiveScene(destination.gameObject.scene);
             destination.GiveControl();
             SceneManager.UnloadSceneAsync(gameObject.scene);

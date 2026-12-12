@@ -11,25 +11,23 @@ namespace FamilyPortrait.Cinematics
     public sealed class AlbumCutSet : MonoBehaviour
     {
         private readonly List<Object> owned = new();
-        private Transform album, turning, reveal, memory, adam, sonya, adamStand, backpack;
+        private Transform album, turning, reveal, memory, backpack;
         private Transform firstPhoto, secondPhoto;
         private Material leather, leatherEdge, pages, paper, ink, photoBorder, brass, paintedWood, doorWood,
             wallpaper, hallWall, plank, carpet, clothRed, clothWheat, denim, darkDenim, soles, skinA, skinS,
             hairA, hairS, eyeLight, iris, satchelCloth, lining, scarlet, ochre, dullBlue, pine, schoolWall, glass;
-        private int currentMemory;
-        private float rememberedTime;
 
         public Transform AlbumTransform => album;
         public Vector3 AlbumFocus => album ? album.TransformPoint(new Vector3(0,.026f,.018f)) : transform.position;
 
-        public static AlbumCutSet Create(Transform owner, Transform adamVisualRoot = null, Transform sonyaVisualRoot = null)
+        internal static AlbumCutSet Create(Transform owner, IntroAlbumHeroProps props, Transform adamVisualRoot = null, Transform sonyaVisualRoot = null)
         {
             var root = new GameObject("Album and childhood memory backlot");
             if (owner) root.transform.SetParent(owner, false);
             var set = root.AddComponent<AlbumCutSet>();
             set.BuildMaterials();
             set.BuildAlbum();
-            set.BuildMemory();
+            set.BuildMemory(props);
             set.MakeAlbumPhotos(adamVisualRoot, sonyaVisualRoot);
             return set;
         }
@@ -61,225 +59,24 @@ namespace FamilyPortrait.Cinematics
             lookAt=album.TransformPoint(Vector3.Lerp(new Vector3(.025f,.02f,.011f),new Vector3(.10f,.022f,.028f),t));
         }
 
-        private Transform sonyaWalk, thresholdShadow;
+        private AlbumMemory performance;
+        private Transform thresholdShadow;
         private Light hallSpot;
-        private ArmPose reaching, adamPalm, sonyaPalm;
-        private ArmPose[] stepArms;
-        private StrideLeg[] walkingLegs, doorLegs;
+        internal float MemoryLens=>performance.Lens;
 
-        private sealed class StrideLeg
+        public void ShowMemory(int kind,float seconds,float speech=0)
         {
-            private readonly Transform thigh,shin,shoe;
-            private readonly Vector3 hip,ankle,shoeOffset;
-            private readonly Quaternion bootRotation;
-            private readonly float upper,lower;
-            public StrideLeg(Transform actor,bool right)
-            {
-                Transform Part(string n)
-                {
-                    var all=actor.Cast<Transform>().Where(x=>x.name==n);
-                    return right?all.Last():all.First();
-                }
-                thigh=Part("Folded trouser thigh");shin=Part("Trouser shin");shoe=Part("Small rounded shoe toe");
-                hip=thigh.localPosition;
-                ankle=shin.localPosition+(shin.localRotation*Vector3.up)*.194f;
-                shoeOffset=shoe.localPosition-ankle;
-                bootRotation=shoe.localRotation;
-                upper=Vector3.Distance(hip,shin.localPosition);
-                lower=Vector3.Distance(shin.localPosition,ankle);
-            }
-            public void Pose(float forward,float lift,float roll,float bodyDrop=0)
-            {
-                Vector3 request=ankle+new Vector3(0,lift+bodyDrop,forward);
-                Vector3 direction=(request-hip).normalized;
-                float reach=Mathf.Clamp(Vector3.Distance(request,hip),.062f,upper+lower-.002f);
-                request=hip+direction*reach;
-                Vector3 fold=Vector3.ProjectOnPlane(Vector3.forward,direction).normalized;
-                float along=(upper*upper-lower*lower+reach*reach)/(2*reach);
-                Vector3 joint=hip+direction*along+fold*Mathf.Sqrt(Mathf.Max(0,upper*upper-along*along));
-                thigh.localRotation=Quaternion.FromToRotation(Vector3.up,joint-hip);
-                shin.localPosition=joint;
-                shin.localRotation=Quaternion.FromToRotation(Vector3.up,request-joint);
-                shoe.localPosition=request+shoeOffset;
-                shoe.localRotation=bootRotation*Quaternion.Euler(roll,0,0);
-            }
-        }
-
-        private void WalkFeet(float t)
-        {
-            float lockIn=Beat(t,0,.15f)*(1-Beat(t,1.30f,1.6f));
-            for(int i=0;i<walkingLegs.Length;i++)
-            {
-                float phase=Mathf.Repeat(t*2.7f+i*.5f+.18f,1);
-                float swing=Mathf.InverseLerp(.58f,1f,phase);
-                float z=phase<.58f?Mathf.Lerp(.153f,-.161f,phase/.58f):Mathf.Lerp(-.161f,.153f,Ease(swing));
-                float lift=Mathf.Sin(Mathf.PI*swing)*.098f;
-                float roll=phase<.58f?0:Mathf.Sin(Mathf.PI*swing*2)*22f;
-                walkingLegs[i].Pose(z*lockIn,lift*lockIn,roll*lockIn);
-            }
-        }
-
-        private static void SculptLook(Transform actor,float pitch,float yaw,float tilt)
-        {
-            foreach(Transform bone in actor)
-                if(bone.name.EndsWith("Blender sculpt",StringComparison.Ordinal))
-                { bone.localRotation=Quaternion.Euler(pitch,yaw,tilt); return; }
-        }
-
-        private sealed class ArmPose
-        {
-            internal Transform upper, lower, hand;
-            internal Vector3 shoulder, elbow, palm;
-            internal float upperLength, lowerLength;
-            internal void Set(Vector3 goal, Vector3 bend)
-            {
-                Vector3 axis = goal - shoulder;
-                float length = Mathf.Clamp(axis.magnitude,.035f,upperLength+lowerLength-.002f);
-                axis.Normalize();
-                goal = shoulder + axis*length;
-                bend = Vector3.ProjectOnPlane(bend, axis).normalized;
-                float along=(upperLength*upperLength-lowerLength*lowerLength+length*length)/(2*length);
-                Vector3 middle=shoulder+axis*along+bend*Mathf.Sqrt(Mathf.Max(0,upperLength*upperLength-along*along));
-                upper.localRotation=Quaternion.FromToRotation(Vector3.up,middle-shoulder);
-                lower.localPosition=middle;
-                lower.localRotation=Quaternion.FromToRotation(Vector3.up,goal-middle);
-                hand.localPosition=goal;
-                hand.localRotation=Quaternion.FromToRotation(Vector3.forward,goal-middle);
-            }
-        }
-
-        private static ArmPose Arm(Transform kid, bool right)
-        {
-            Transform Get(string name)
-            {
-                var pieces=kid.Cast<Transform>().Where(x=>x.name==name);
-                return right?pieces.Last():pieces.First();
-            }
-            var upper=Get("Knit shoulder to elbow");
-            var lower=Get("Ribbed sleeve");
-            var hand=Get("Small hand");
-            return new ArmPose { upper=upper, lower=lower, hand=hand, shoulder=upper.localPosition,
-                elbow=lower.localPosition, palm=hand.localPosition,
-                upperLength=Vector3.Distance(upper.localPosition,lower.localPosition),
-                lowerLength=Vector3.Distance(lower.localPosition,hand.localPosition) };
-        }
-
-        private static float Beat(float seconds,float begin,float end)
-            => Ease(Mathf.InverseLerp(begin,end,seconds));
-
-        private static void HandOn(Transform actor, ArmPose arm, Vector3 target, float weight, float side)
-        {
-            var goal=actor.InverseTransformPoint(actor.parent.TransformPoint(target));
-            arm.Set(Vector3.Lerp(arm.palm,goal,weight),new Vector3(side,-.75f,-.15f));
-        }
-
-        public void ShowMemory(int kind, float seconds)
-        {
-            if (!memory) return;
-            currentMemory = Mathf.Clamp(kind,0,2);
-            rememberedTime = seconds = Mathf.Max(0,seconds);
-            if (memory.gameObject.activeSelf != (currentMemory != 0)) memory.gameObject.SetActive(currentMemory != 0);
-            if (currentMemory == 0) return;
-            bool first=currentMemory==1, standing=first && seconds<10.77f;
-            adam.gameObject.SetActive(!standing);
-            adamStand.gameObject.SetActive(standing);
-            sonyaWalk.gameObject.SetActive(!first && seconds<1.6f);
-            sonya.gameObject.SetActive(!first && seconds>=1.6f);
-            if (standing)
-            {
-                float lean=Beat(seconds,.4f,1.3f)-.66f*Beat(seconds,3.8f,5.45f);
-                float settle=Beat(seconds,9.85f,10.77f);
-                adamStand.localPosition=new Vector3(-.55f,-.30f*settle,-.345f+.05f*lean-.06f*settle);
-                adamStand.localRotation=Quaternion.Euler(4f*lean+15f*settle,7f-16f*settle,-1.7f*lean);
-                float touch=Beat(seconds,.55f,1.65f)-Beat(seconds,3.9f,5.18f);
-                float tryHandle=Beat(seconds,2.1f,2.3f)-Beat(seconds,2.5f,3.05f);
-                HandOn(adamStand,reaching,new Vector3(-.396f,.89f-.033f*tryHandle,-.105f),touch,1);
-                float recoil=Beat(seconds,3.98f,4.35f)-Beat(seconds,4.55f,5.25f);
-                SculptLook(adamStand,8f*touch-9f*recoil+6f*settle,14f*touch-22f*recoil,3f*touch);
-                foreach(var leg in doorLegs) leg.Pose(.025f*lean,0,-13f*settle,.29f*settle);
-            }
-            else
-            {
-                float huddle=first?Beat(seconds,10.8f,11.8f):0f;
-                adam.localPosition=new Vector3(-.75f+(.14f-.045f*huddle)*(first?1:0),0,-.415f+.065f*huddle);
-                adam.localRotation=Quaternion.Euler(10f*huddle,14f-23f*huddle,.5f*Mathf.Sin(2*seconds));
-                float stay=first?0f:Beat(seconds,4.85f,6.42f);
-                HandOn(adam,adamPalm,new Vector3(-.60f,.50f,-.066f),stay,1);
-                SculptLook(adam,12f*huddle+6f*stay,-12f*stay,5f*huddle);
-            }
-            if (!first)
-            {
-                if (seconds<1.6f)
-                {
-                    float approach=Beat(seconds,0,1.6f);
-                    float step=Mathf.Sin(Mathf.PI*2f*seconds*1.35f)*(1-approach);
-                    sonyaWalk.localPosition=new Vector3(.87f-1.49f*approach,.024f*Mathf.Abs(step),.76f-.345f*approach);
-                    sonyaWalk.localRotation=Quaternion.Euler(5+11f*approach,-93+70f*approach,3.4f*step);
-                    WalkFeet(seconds);
-                    SculptLook(sonyaWalk,-5f+8f*approach,-18f*approach,-3f*step);
-                    for (int i=0;i<stepArms.Length;i++)
-                    {
-                        var arm=stepArms[i];
-                        arm.Set(arm.palm+Vector3.forward*.10f*step*(i==0?1:-1),new Vector3(i==0?-1:1,0,-1));
-                    }
-                }
-                else
-                {
-                    float settle=Beat(seconds,1.6f,2.14f);
-                    float stay=Beat(seconds,5.48f,6.6f);
-                    sonya.localPosition=new Vector3(-.58f+.09f*(1-settle),.09f*(1-settle),.416f+.05f*(1-settle));
-                    sonya.localRotation=Quaternion.Euler(6.5f*stay,177f+13f*(1-settle),.45f*Mathf.Sin(seconds*1.7f));
-                    HandOn(sonya,sonyaPalm,new Vector3(-.60f,.50f,.065f),stay,-1);
-                    SculptLook(sonya,10f*stay+4f*(1-settle),-12f*stay,3f*stay);
-                }
-            }
-
-            // The adult remains unseen. Moving occlusion tied to the footstep cue passes left to right.
-            float pass=Beat(seconds,7.18f,9.93f);
-            float atDoor=(Beat(seconds,7.16f,8.05f)-Beat(seconds,9.65f,10.23f))*(first?1:0);
-            thresholdShadow.localPosition=new Vector3(-1.11f+.93f*pass,.011f,-.108f);
-            thresholdShadow.localScale=new Vector3(.011f+.38f*atDoor,.002f,.112f);
-            hallSpot.intensity=6.7f-1.25f*atDoor;
-        }
-
-        public Vector3 MemoryActorFocus(int actor)
-        {
-            if (!memory) return transform.position;
-            if (actor==1) return sonya.TransformPoint(new Vector3(0,.64f,.056f));
-            var body=currentMemory==1&&rememberedTime<10.77f?adamStand:adam;
-            return body.TransformPoint(new Vector3(0,body==adamStand?.94f:.61f,.055f));
+            if(memory.gameObject.activeSelf!=(kind!=0))memory.gameObject.SetActive(kind!=0);
+            if(kind==0)return;
+            performance.Perform(kind,seconds,speech);
+            float shade=kind==1?Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.7f,7.48f,seconds))*
+                Mathf.SmoothStep(1,0,Mathf.InverseLerp(9.78f,10.48f,seconds)):0;
+            thresholdShadow.localScale=new Vector3(.43f*shade,.002f,.105f);
+            hallSpot.intensity=6.7f-1.6f*shade;
         }
 
         public void MemoryCamera(int kind,float seconds,out Vector3 position,out Vector3 lookAt)
-        {
-            Vector3 from,to,aim;
-            float drift;
-            if (kind==2)
-            {
-                if (seconds<1.6f)
-                { from=new Vector3(.51f,.57f,1.51f); to=new Vector3(.30f,.55f,1.34f); aim=new Vector3(-.38f,.51f,.42f); drift=Beat(seconds,0,1.6f); }
-                else if (seconds<3.12f)
-                { from=new Vector3(-1.37f,.61f,-.86f); to=new Vector3(-1.27f,.61f,-.81f); aim=new Vector3(-.75f,.56f,-.31f); drift=Beat(seconds,1.6f,3.12f); }
-                else if (seconds<5.96f)
-                { from=new Vector3(-1.28f,.61f,.23f); to=new Vector3(-1.16f,.60f,.21f); aim=new Vector3(-.58f,.59f,.39f); drift=Beat(seconds,3.12f,5.96f); }
-                else if (seconds<8.18f)
-                { from=new Vector3(-1.14f,.54f,.39f); to=new Vector3(-1.08f,.52f,.37f); aim=new Vector3(-.61f,.52f,.075f); drift=Beat(seconds,5.96f,8.18f); }
-                else
-                { from=new Vector3(-.08f,.63f,-.99f); to=new Vector3(-.16f,.61f,-.86f); aim=new Vector3(-.69f,.52f,-.20f); drift=Beat(seconds,8.18f,12f); }
-            }
-            else if (seconds<1.10f)
-            { from=new Vector3(.18f,.90f,-1.42f); to=new Vector3(.09f,.89f,-1.34f); aim=new Vector3(-.60f,.72f,-.20f); drift=Beat(seconds,0,1.1f); }
-            else if (seconds<3.79f)
-            { from=new Vector3(-.10f,.94f,-.56f); to=new Vector3(-.15f,.93f,-.53f); aim=new Vector3(-.41f,.865f,-.092f); drift=Beat(seconds,1.1f,3.79f); }
-            else if (seconds<7.22f)
-            { from=new Vector3(-1.23f,.94f,-.147f); to=new Vector3(-1.14f,.91f,-.169f); aim=new Vector3(-.54f,.91f,-.28f); drift=Beat(seconds,3.79f,7.22f); }
-            else if (seconds<10.5f)
-            { from=new Vector3(-.79f,.13f,-.73f); to=new Vector3(-.73f,.095f,-.63f); aim=new Vector3(-.63f,.057f,-.061f); drift=Beat(seconds,7.22f,10.5f); }
-            else
-            { from=new Vector3(.17f,.57f,-1.29f); to=new Vector3(.12f,.54f,-1.22f); aim=new Vector3(-.57f,.53f,-.25f); drift=Beat(seconds,10.5f,12.6f); }
-            position=memory.TransformPoint(Vector3.Lerp(from,to,drift));
-            lookAt=memory.TransformPoint(aim);
-        }
+            =>performance.Frame(kind,seconds,out position,out lookAt);
 
         private void BuildMaterials()
         {
@@ -410,11 +207,13 @@ namespace FamilyPortrait.Cinematics
         }
 
 
-        private void BuildMemory()
+        private void BuildMemory(IntroAlbumHeroProps props)
         {
             memory=Group(transform,"Memory 1 and 2, both sides of the locked door");
             memory.SetPositionAndRotation(new Vector3(118,1,-96),Quaternion.identity);
-            Roles(memory);
+            performance=new AlbumMemory(memory,props);
+            RoundBox(performance.Bolt,"Sliding tongue",Vector3.zero,new Vector3(.087f,.014f,.014f),.003f,brass);
+            RoundBox(memory,"Catch",new Vector3(-.311f,.99f,-.076f),new Vector3(.02f,.032f,.018f),.004f,paintedWood);
             // The camera is on the free edge of the set. Nothing from the live apartment is in its frustum.
             PanelWall(memory,new Vector3(-2.16f,1.10f,0),new Vector3(.10f,2.2f,4.2f),wallpaper);
             PanelWall(memory,new Vector3(-.2f,1.1f,-2.14f),new Vector3(4.1f,2.2f,.09f),wallpaper);
@@ -425,6 +224,7 @@ namespace FamilyPortrait.Cinematics
                 var floor=Box(memory,"Linoleum plank",new Vector3(x,-.036f,-.08f),new Vector3(.257f,.071f,4.16f),plank);
                 floor.localRotation=Quaternion.Euler(0,(i%3-1)*.025f,0);
             }
+            PanelWall(memory,new Vector3(1.74f,1.16f,0),new Vector3(.1f,2.38f,4.0f),hallWall);
             Box(memory,"Hall-to-bedroom partition",new Vector3(-1.59f,1.01f,0),new Vector3(1.13f,2.03f,.12f),hallWall);
             Box(memory,"Door right partition growing dark",new Vector3(.08f,1.01f,0),new Vector3(.76f,2.03f,.12f),hallWall);
             Box(memory,"Door header wall",new Vector3(-.65f,1.99f,0),new Vector3(.81f,.25f,.12f),hallWall);
@@ -434,7 +234,7 @@ namespace FamilyPortrait.Cinematics
                 new Vector3(.68f,.004f,.055f),Flat("Old fluorescent sliver",new Color(.82f,.47f,.20f)));
             thresholdShadow=Box(memory,"Shadow that stops at the threshold",new Vector3(-.62f,.010f,-.145f),new Vector3(.49f,.002f,.105f),carpet);
             Rug(memory,new Vector3(-.70f,.01f,-.88f),1.75f,1.19f);
-            backpack=Satchel(memory,new Vector3(-.15f,.015f,-.78f),-22f,true);
+            backpack=Satchel(memory,new Vector3(-1.28f,.015f,-.93f),-22f,true);
             Frame(memory,new Vector3(-.86f,1.37f,-.073f),.15f,.182f,dullBlue,9);
             Frame(memory,new Vector3(-1.45f,1.49f,-.073f),.19f,.17f,ochre,-4);
             Frame(memory,new Vector3(-1.19f,1.17f,-.073f),.16f,.12f,paper,4);
@@ -459,23 +259,6 @@ namespace FamilyPortrait.Cinematics
             memory.gameObject.SetActive(false);
         }
 
-        private void Roles(Transform root)
-        {
-            adam=Child(root,"Adam at the locked door",new Vector3(-.72f,0,-.31f),40f,false,true,false);
-            adamStand=Child(root,"Adam at the threshold, standing",new Vector3(-.72f,0,-.31f),55f,false,false,false);
-            adamStand.gameObject.SetActive(false);
-            sonya=Child(root,"Sonya on the other side",new Vector3(-.57f,0,.42f),145f,true,true,false);
-            sonya.gameObject.SetActive(false);
-            sonyaWalk=Child(root,"Sonya approaches the door",new Vector3(.87f,0,.76f),-93f,true,false,false);
-            sonyaWalk.gameObject.SetActive(false);
-            reaching=Arm(adamStand,true);
-            adamPalm=Arm(adam,true);
-            sonyaPalm=Arm(sonya,false);
-            stepArms=new[]{Arm(sonyaWalk,false),Arm(sonyaWalk,true)};
-            walkingLegs=new[]{new StrideLeg(sonyaWalk,false),new StrideLeg(sonyaWalk,true)};
-            doorLegs=new[]{new StrideLeg(adamStand,false),new StrideLeg(adamStand,true)};
-        }
-
         private void Door(Transform root,Vector3 position)
         {
             var frame=Group(root,"Closed bedroom door and jamb");
@@ -487,7 +270,7 @@ namespace FamilyPortrait.Cinematics
                     Box(frame,"Warm bevel strip",new Vector3(side*(.343f+step*.013f),.014f,-.083f),new Vector3(.008f,1.81f,.009f),doorWood);
             }
             RoundBox(frame,"Routed lintel",new Vector3(0,.934f,0),new Vector3(.83f,.073f,.181f),.009f,paintedWood);
-            RoundBox(frame,"Closed solid leaf",new Vector3(0,.006f,0),new Vector3(.699f,1.794f,.064f),.013f,doorWood);
+            RoundBox(frame,"Closed solid leaf",new Vector3(0,.019f,0),new Vector3(.699f,1.768f,.064f),.013f,doorWood);
             foreach (float z in new[]{-.034f,.034f})
             {
                 for (int i=0;i<2;i++)
@@ -501,129 +284,22 @@ namespace FamilyPortrait.Cinematics
                         Box(frame,"Short bevel highlight",new Vector3(0,y+side*(height*.5f-.012f),zz),new Vector3(.468f,.0072f,.003f),paintedWood);
                     }
                 }
+                if(z<0)continue;
                 RoundBox(frame,"Tarnished escutcheon",new Vector3(.255f,-.023f,z*1.41f),new Vector3(.052f,.172f,.012f),.011f,brass);
                 Ball(frame,"Porcelain door handle",new Vector3(.251f,.003f,z*2.35f),new Vector3(.041f,.029f,.054f),brass);
                 Ball(frame,"Recessed keyhole",new Vector3(.255f,-.078f,z*1.63f),new Vector3(.010f,.023f,.002f),soles);
             }
         }
 
-        private GameObject youngAdamSculpt, youngSonyaSculpt;
-        private Material amberHairRim, chestnutHairRim, lipMaterial;
-        private bool AttachChildHead(Transform kid, bool girl, float height, float forward)
+        private Transform Child(Transform root,string label,Vector3 position,float yaw,bool girl,bool sitting,bool assembling)
         {
-            var template=girl
-                ? (youngSonyaSculpt ? youngSonyaSculpt : youngSonyaSculpt=Resources.Load<GameObject>("FamilyAlbumCut/ChildActors/YoungSonya"))
-                : (youngAdamSculpt ? youngAdamSculpt : youngAdamSculpt=Resources.Load<GameObject>("FamilyAlbumCut/ChildActors/YoungAdam"));
-            if (!template || !template.GetComponentInChildren<MeshFilter>(true)) return false;
-            lipMaterial ??= Make("Childhood muted rose",new Color(.43f,.245f,.20f),.15f);
-            amberHairRim ??= Make("Trace of amber in Sonya's hair",new Color(.188f,.111f,.072f),.21f);
-            chestnutHairRim ??= Make("Trace of chestnut in Adam's hair",new Color(.149f,.102f,.073f),.22f);
-            var head=Instantiate(template,kid,false);
-            head.name=girl?"Sonya childhood head, Blender sculpt":"Adam childhood head, Blender sculpt";
-            head.transform.localPosition=new Vector3(0,height-0.002f,forward);
-            head.transform.localScale=Vector3.one*(girl?1.044f:1f);
-            foreach (var renderer in head.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                string part=renderer.name;
-                Material surface=part.StartsWith("HairTint",StringComparison.Ordinal) ? (girl?amberHairRim:chestnutHairRim)
-                    : part.StartsWith("Hair",StringComparison.Ordinal) ? (girl?hairS:hairA)
-                    : part.StartsWith("Warm",StringComparison.Ordinal) ? lipMaterial
-                    : part.StartsWith("Sclera",StringComparison.Ordinal) ? eyeLight
-                    : part.StartsWith("Iris",StringComparison.Ordinal) ? iris
-                    : part.StartsWith("Pupil",StringComparison.Ordinal) ? (girl?hairS:hairA)
-                    : (girl?skinS:skinA);
-                renderer.sharedMaterial=surface;
-            }
-            return true;
-        }
-
-        private void SculptChildHand(Transform kid, Vector3 center, int side, Material skin)
-        {
-            var hand=Group(kid,"Small hand");
-            hand.localPosition=center;
-            Ball(hand,"Tapered palm",new Vector3(0,0,-.011f),new Vector3(.055f,.029f,.055f),skin);
-            for (int finger=0;finger<4;finger++)
-            {
-                float x=(finger-1.5f)*.0125f;
-                float z=.046f-.005f*Mathf.Abs(finger-1.4f);
-                Limb(hand,"Hand-knit finger articulation "+finger,new Vector3(x,0,.007f),
-                    new Vector3(x*1.04f,-.008f,z),.008f,.0057f,skin);
-            }
-            Limb(hand,"Thumb pad",new Vector3(-side*.017f,-.001f,-.014f),
-                new Vector3(-side*.035f,-.007f,.018f),.0105f,.007f,skin);
-        }
-
-        private Transform Child(Transform root,string name,Vector3 pos,float yaw,bool girl,bool sitting,bool assembling)
-        {
-            var kid=Group(root,name);
-            kid.localPosition=pos;
-            kid.localRotation=Quaternion.Euler(0,yaw,0);
-            Material top=girl?clothWheat:clothRed, pants=girl?darkDenim:denim, skin=girl?skinS:skinA, hair=girl?hairS:hairA;
-            float tall=girl?1.085f:1f;
-            float hip=sitting?.155f:.47f;
-            float shoulder=hip+.33f*tall;
-            float eye=shoulder+.159f*tall;
-            float faceZ=(sitting?.048f:.010f);
-            var torso=Loft(kid,"Knit body, child proportions",new Vector3(0,hip-.01f,0),
-                new[]{new Vector3(.105f,0,.085f),new Vector3(.126f,.11f,.098f),new Vector3(.153f,.24f,.086f),new Vector3(.106f,shoulder-hip,.061f)},top,12);
-            torso.localRotation=Quaternion.Euler(sitting?8:0,0,0);
-            for (int i=0;i<6;i++)
-            {
-                float x=-.082f+i*.031f;
-                Box(kid,"Wool hem stitch",new Vector3(x,hip+.039f,.086f),new Vector3(.010f,.006f,.004f),girl?pages:doorWood);
-            }
-            Limb(kid,"Collar",new Vector3(0,shoulder-.019f,faceZ*.65f),new Vector3(0,shoulder+.056f,faceZ),.055f,.054f,skin);
-            bool sculpted=AttachChildHead(kid,girl,eye,faceZ);
-            if (!sculpted)
-            {
-            Ball(kid,"Child head",new Vector3(0,eye-.026f,faceZ),new Vector3(.233f*tall,.282f*tall,.202f),skin);
-            Ball(kid,"Upper hair silhouette",new Vector3(0,eye+.051f,faceZ-.025f),new Vector3(.244f*tall,.188f,.191f),hair);
-            Ball(kid,"Back of cropped hair",new Vector3(0,eye-.023f,faceZ-.069f),new Vector3(.225f*tall,.191f,.098f),hair);
-            }
-            for (int side=-1;side<=1;side+=2)
-            {
-                if (!sculpted)
-                {
-                Ball(kid,"Ear",new Vector3(side*.116f*tall,eye-.03f,faceZ-.003f),new Vector3(.033f,.052f,.031f),skin);
-                Ball(kid,"Brows",new Vector3(side*.043f,eye+.014f,faceZ+.092f),new Vector3(.051f,.008f,.010f),hair);
-                Ball(kid,"Eye",new Vector3(side*.043f,eye+.001f,faceZ+.098f),new Vector3(.040f,.016f,.011f),eyeLight);
-                Ball(kid,"Iris",new Vector3(side*.038f,eye+.002f,faceZ+.104f),new Vector3(.016f,.015f,.004f),iris);
-                }
-                Ball(kid,"Small rounded shoe toe",new Vector3(side*.074f,.045f,sitting?.29f:.081f),new Vector3(.090f,.072f,.159f),soles);
-                Vector3 hips=new(side*.063f,hip,0);
-                Vector3 knee=sitting?new Vector3(side*.08f,.242f,.186f):new Vector3(side*.078f,.252f,.018f);
-                Vector3 ankle=sitting?new Vector3(side*.075f,.065f,.29f):new Vector3(side*.075f,.065f,.032f);
-                Limb(kid,"Folded trouser thigh",hips,knee,.057f,.044f,pants);
-                Limb(kid,"Trouser shin",knee,ankle,.044f,.034f,pants);
-                Vector3 upper=new(side*.124f,shoulder-.059f,.006f);
-                Vector3 elbow=new(side*(sitting?.122f:.16f),shoulder-.184f,sitting?.082f:.004f);
-                Vector3 hand=sitting
-                    ? new Vector3(side*(assembling?.067f:.102f),assembling?.120f:.196f,assembling?.349f:.246f)
-                    : new Vector3(side*.161f,shoulder-.315f,.017f);
-                Limb(kid,"Knit shoulder to elbow",upper,elbow,.045f,.030f,top);
-                Vector3 cuff=Vector3.Lerp(elbow,hand,.84f);
-                Limb(kid,"Ribbed sleeve",elbow,cuff,.030f,.027f,top);
-                SculptChildHand(kid,hand,side,skin);
-            }
-            if (!sculpted)
-            {
-            Ball(kid,"Nose",new Vector3(0,eye-.025f,faceZ+.107f),new Vector3(.039f,.044f,.032f),skin);
-            Ball(kid,"Lips",new Vector3(0,eye-.063f,faceZ+.089f),new Vector3(.052f,.009f,.014f),girl?skinA:doorWood);
-            for(int i=0;i<7;i++)
-            {
-                float x=(i-3)*.030f;
-                var fringe=Ball(kid,"Individual cut in fringe",
-                    new Vector3(x,eye+.041f+Mathf.Sin((i+.1f)*.65f)*.024f,faceZ+.069f),
-                    new Vector3(.067f,.10f+(i%3)*.014f,.056f),hair);
-                fringe.localRotation=Quaternion.Euler((i%3)*8,0,(i-3)*(girl?12:-9));
-            }
-            if(girl)
-            {
-                Ball(kid,"Short side lock",new Vector3(-.107f,eye-.035f,faceZ-.019f),new Vector3(.052f,.155f,.106f),hair);
-                Ball(kid,"Other short side lock",new Vector3(.108f,eye-.039f,faceZ-.023f),new Vector3(.052f,.155f,.106f),hair);
-            }
-            }
-            return kid;
+            var kid=AlbumMemory.Child(root,girl);
+            kid.Root.name=label;
+            float height=sitting?.12f:.56f;
+            AlbumMemory.Ground(kid,root.position+position+Vector3.up*height,yaw,sitting?1:0,girl);
+            kid.Bend(sitting?18:0,0,0);
+            kid.Look(root.position+new Vector3(.06f,sitting?.06f:1.04f,sitting?.23f:-1.6f));
+            return kid.Root;
         }
 
         private Transform Satchel(Transform parent,Vector3 position,float angle,bool torn)
@@ -744,11 +420,11 @@ namespace FamilyPortrait.Cinematics
             for(int i=0;i<7;i++)
                 Box(school,"Weathered paving seam",new Vector3((i-3)*.51f,.001f,.14f),new Vector3(.012f,.002f,3.4f),pages);
             var pupil=Child(school,"Adam outside primary school",new Vector3(.125f,0,.27f),177f,false,false,false);
-            var rucksack=Satchel(pupil,new Vector3(.0f,.467f,-.134f),0,false);
+            var rucksack=Satchel(pupil,new Vector3(.0f,.59f,-.134f),0,false);
             rucksack.localScale=Vector3.one*1.17f;
             for (int side=-1;side<=1;side+=2)
-                Limb(pupil,"Worn red shoulder strap visible from front",new Vector3(side*.088f,.764f,-.019f),
-                    new Vector3(side*.112f,.553f,.077f),.015f,.012f,lining);
+                Limb(pupil,"Worn red shoulder strap visible from front",new Vector3(side*.088f,.916f,-.019f),
+                    new Vector3(side*.112f,.68f,.077f),.015f,.012f,lining);
             Spot(school,"Cloudy daylight",new Vector3(-1.85f,3.65f,-.55f),new Vector3(0,.74f,.57f),new Color(.75f,.84f,1f),23f,7f,91);
             Spot(school,"Rebound from pavement",new Vector3(.91f,1.22f,-1.8f),new Vector3(0,.42f,.51f),new Color(.89f,.83f,.72f),6f,5.2f,79);
             var imageB=Snapshot(school,new Vector3(1.26f,.97f,-2.14f),new Vector3(.07f,.65f,.56f),"Second-year school portrait",43);

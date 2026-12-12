@@ -62,7 +62,12 @@ namespace FamilyPortrait.Cinematics
                 string n=r.name;
                 int index=n.IndexOf("__",StringComparison.Ordinal);
                 if(index<0)continue;
-                r.sharedMaterial=MaterialFor(n.Substring(0,index));
+                if(n.StartsWith("Crystal__",StringComparison.Ordinal))
+                {
+                    var glass=GameObject.Find("Faceted glass");
+                    if(glass)r.sharedMaterial=glass.GetComponent<Renderer>().sharedMaterial;
+                }
+                else r.sharedMaterial=MaterialFor(n.Substring(0,index));
             }
         }
 
@@ -71,6 +76,7 @@ namespace FamilyPortrait.Cinematics
             if(materials.TryGetValue(key,out var existing)) return existing;
             var (color,roughness,metal,grain) = key switch
             {
+                "Tea"=>("#AD5927",.19f,.04f,"CellCaseGrain"),
                 "Case"=>("#34353B",.60f,.05f,"CellCaseGrain"),
                 "Rim"=>("#656C76",.33f,.49f,"MetalPatina"),
                 "Glass"=>("#20313E",.20f,.14f,"CellCaseGrain"),
