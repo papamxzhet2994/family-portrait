@@ -88,9 +88,6 @@ namespace FamilyPortrait.Cinematics
                 view.projectionMatrix = perspective;
             }
 
-            if (phone && !shot.Gameplay && !childhood)
-                ApplyShutterShake(timelineTime - phone.ShutterTime, ref position, ref rotation);
-
             transform.SetPositionAndRotation(position, rotation);
             if (Application.isPlaying && sequence.Destination != null)
                 sequence.Destination.FrameBedroom(view);
@@ -100,29 +97,6 @@ namespace FamilyPortrait.Cinematics
             Color color = flash.color;
             color.a = flashStrength * (.43f * AccessibilitySettings.FlashIntensity);
             flash.color = color;
-        }
-
-        private static void ApplyShutterShake(double elapsed, ref Vector3 position, ref Quaternion rotation)
-        {
-            // The authored click starts just ahead of the flash. Keep the impact short
-            // and evaluate against film time so scrubbing or replay never accumulates an offset.
-            const float anticipation = .035f;
-            const float duration = .32f;
-            float age = (float)elapsed + anticipation;
-            if (age <= 0f || age >= duration)
-                return;
-            float strength = AccessibilitySettings.CameraShake;
-            if (strength <= 0f)
-                return;
-
-            float attack = Mathf.SmoothStep(0f, 1f, age / .055f);
-            float decay = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.045f, duration, age));
-            float weight = attack * decay * strength;
-            float beat = age * (2f * Mathf.PI * 8f);
-            position += rotation * new Vector3(Mathf.Sin(beat) * .024f,
-                Mathf.Sin(beat * 1.23f + .8f) * .016f, 0f) * weight;
-            rotation *= Quaternion.Euler(Mathf.Sin(beat * 1.10f + .3f) * .50f * weight,
-                Mathf.Sin(beat + 1.1f) * .46f * weight, Mathf.Sin(beat * .84f) * .36f * weight);
         }
 
         private void ApplyModernLook(IntroShotClip.Shot shot, float t, double time)

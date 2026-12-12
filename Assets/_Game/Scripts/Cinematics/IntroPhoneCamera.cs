@@ -26,7 +26,6 @@ namespace FamilyPortrait.Cinematics
         public bool HasPhotograph => hasPhotograph;
         public RenderTexture Photograph => hasPhotograph ? photograph : null;
         public Camera Sensor => sensor;
-        internal double ShutterTime => shutterAt;
 
         public void Evaluate(double filmTime)
         {

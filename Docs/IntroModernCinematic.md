@@ -149,5 +149,3 @@ Four Windows Unity PlayMode checks cover the camera frames, both actors' final w
 ## Family portrait: candid gestures
 
 Viktor's right hand settles near the bottom corner of his jacket while the left stays loose. Sonya leans toward Adam and glances at him while one hand finds the cuff of the other sleeve. Their gestures are asymmetric, with a small approach and release arc to avoid pulling the forearms or fingers through the clothing. The previously planted foot positions are carried over, and only the active clips' upper-body rotations are changed near the photograph. Adam, Elena, the real phone sensor, and the timing of the cut and shutter are unchanged.
-
-The family shutter adds one short, damped camera jolt timed to the existing click. It uses the Camera Shake accessibility setting, affects the cinematic view only, and leaves the phone sensor and printed frame unchanged.
