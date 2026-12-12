@@ -230,6 +230,20 @@ namespace FamilyPortrait.Tests
                 foreach (string hand in new[] { "LeftHand", "RightHand" })
                     Assert.That(Bone(actor, hand).position.y - hip, Is.LessThan(.15f), actor.name + "/" + hand);
             }
+            // These are the visible models, not the hidden rehearsal skeletons.
+            var sonya = family.Single(t => t.name.StartsWith("Sonya", StringComparison.Ordinal));
+            Vector3 feet = Bone(sonya, "LeftFoot").position - Bone(sonya, "RightFoot").position;
+            Assert.That(new Vector2(feet.x, feet.z).magnitude, Is.InRange(.085f, .20f), "Sonya should not brace wide for the photograph.");
+            Assert.That(Mathf.Abs(feet.y), Is.LessThan(.045f), "Both of Sonya's shoes are on the floor at the shutter.");
+            float belt = Bone(father, "Hips").position.y;
+            foreach (string side in new[] { "Left", "Right" })
+            {
+                Vector3 wrist = Bone(father, side + "Hand").position;
+                Vector3 fingers = Bone(father, side + "HandMiddle3").position - wrist;
+                Assert.That(wrist.y - belt, Is.LessThan(.065f), "Viktor's wrist is below the jacket adjustment.");
+                Assert.That(fingers.y, Is.LessThan(-.10f), "Viktor's fingers point down, not across the chest.");
+                Assert.That(Mathf.Abs(fingers.x), Is.LessThan(.10f), "Viktor's fingers are no longer splayed.");
+            }
             var colors = new Texture2D(4,4,TextureFormat.RGB24,false);
             var previous = RenderTexture.active;
             RenderTexture.active = portrait;

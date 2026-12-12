@@ -139,3 +139,9 @@ This branch includes the family gaze, blink and weight-shift work from main comm
 The visible family now settles into the portrait during 44.66–48.16 s. Elena inclines toward Adam; Sonya leans in with her shoulders and elbow relaxed; Viktor finishes the jacket adjustment before the shutter and lowers his hand. Adam's posture remains deliberately guarded. The three baked clips change only upper-body rotations near the shutter, leaving their existing floor marks, facial reactions, the lens, timing, audio and later shots intact.
 
 Four Windows Unity PlayMode checks cover the camera frames, the portrait and lowered wrists, visible hands against face and clothing surfaces, and replay/skip into Childhood.
+
+## Family portrait: hands and foot placement
+
+The correction focuses on Viktor and Sonya between 44.36 and 48.36 s. Viktor now lets both wrists settle by his sides, with the three phalanges of each long finger individually curled; bone lengths and mesh scale are unchanged. Sonya gathers her left foot inward with a short lift, keeps her right foot as the support, and tucks both elbows closer. Elena, Adam, the sensor and shutter timing are unchanged.
+
+Four Windows Unity PlayMode checks cover the camera frames, both actors' final wrist and shoe placement, the visible hands against face and clothing surfaces, and replay/skip into Childhood.
