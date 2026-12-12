@@ -94,6 +94,9 @@ namespace FamilyPortrait.Cinematics
         private AlbumCutSet set;
         private Actor adam, sonya, mother, father, roomAdam, hallAdam;
         private IntroAlbumDinnerProps dinner;
+        private IntroAlbumPresentActing presentActing;
+        private IntroAlbumHeroProps hero;
+        public int RestagedPropCount => hero?.ModelCount ?? 0;
         private Transform hallSonya;
         private SkinnedMeshRenderer smileFace;
         private Transform albumMark, phone, albumCarrier;
@@ -107,7 +110,9 @@ namespace FamilyPortrait.Cinematics
         private float[] sourceTimes, filmTimes;
         private Action handoff;
         private int current = -1;
-        private Transform mirror, doorPlate, keyProp;
+        private Transform mirror, doorPlate;
+        private Renderer[] legacyHardware;
+        private bool[] restoreHardware; private bool hardwareHidden;
         private Camera reflection;
         private RenderTexture reflected;
         private GameObject reflectionPatch;
@@ -194,6 +199,9 @@ namespace FamilyPortrait.Cinematics
                 throw new InvalidOperationException("The album cut requires the accepted four character rigs.");
             smileFace=adam.face;
             set=AlbumCutSet.Create(transform,adam.root,sonya.root);
+            hero=new IntroAlbumHeroProps(transform);
+            hero.AddBinding(set.transform);
+            hero.AddDoorHardware();
             acceptedActing=GetComponent<IntroStoryPerformance>();
             if(acceptedActing && acceptedActing.phone)
             {
@@ -209,7 +217,17 @@ namespace FamilyPortrait.Cinematics
                     doorPlate=stage.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true))
                         .Where(n=>n.name=="Scratched latch plate").OrderBy(n=>Vector3.Distance(n.position,roomAdam.Eye)).FirstOrDefault();
             }
+            if(doorPlate)
+            {
+                var stage=SceneManager.GetSceneByName("Childhood");
+                var gameplay=stage.isLoaded?stage.GetRootGameObjects().SelectMany(n=>n.GetComponentsInChildren<Transform>(true)):Enumerable.Empty<Transform>();
+                legacyHardware=nodes.Concat(gameplay).Where(n=>n.name.StartsWith("Lever and latch height",StringComparison.Ordinal)
+                    && Vector3.Distance(n.position,doorPlate.position)<.46f)
+                    .SelectMany(n=>n.GetComponentsInChildren<Renderer>(true)).Distinct().ToArray();
+                restoreHardware=legacyHardware.Select(r=>r.enabled).ToArray();
+            }
             albumMark=Node("Printed table runner");
+            presentActing=new IntroAlbumPresentActing(transform,adam.root,sonya.root,mother.root,father.root,hallAdam?.root,roomAdam.root,albumMark);
             albumCarrier=mother.left?mother.left:mother.right;
             var bank=Resources.Load<IntroAlbumSoundRefs>("FamilyAlbumCut/SetAudio");
             sounds=bank?bank.bank:new SoundBank{names=Array.Empty<string>(),audio=Array.Empty<AudioClip>()};
@@ -324,6 +342,7 @@ namespace FamilyPortrait.Cinematics
 
         private void SelectPose()
         {
+            presentActing?.Restore();
             dinner?.Restore();
             foreach(var a in new[]{adam,roomAdam,hallAdam,sonya,mother,father}) a?.Reset();
             int i=Array.BinarySearch(filmTimes,time);
@@ -393,6 +412,8 @@ namespace FamilyPortrait.Cinematics
             dinner?.Set(time,8.35f,11.4f);
             SetPhone();
             StageHall(memory==0,cue,loud);
+            presentActing.Apply(time,memory,hallSonya,view.transform);
+            hero.Style(presentActing.EarlyPhone);
             CaptureComposition(memory,age);
             StageKey();
             Reflection(memory);
@@ -416,7 +437,14 @@ namespace FamilyPortrait.Cinematics
             // physical objects, not a subtitle's speaker, determine the cut.
             if(time<2.1f) { CurrentShot="table-establishing"; return; }
             if(time<6.14f) { TableShot("parents-across-table",father.Eye,mother.Eye,45f,.73f,.16f); return; }
-            if(time<8.22f) { PortraitBeat("sonya-teases-adam",sonya.Eye,42f,.31f); return; }
+            if(time<8.22f)
+            {
+                var device=presentActing.EarlyPhone;
+                Vector3 look=device&&Mathf.Abs(sonya.Eye.y-device.position.y)<.64f
+                    ? Vector3.Lerp(sonya.Eye,device.position,.11f) : sonya.Eye;
+                PortraitBeat("sonya-teases-adam",look,device?43f:42f,.69f);
+                return;
+            }
             if(time<11.38f) { PortraitBeat("adam-almost-smiles",adam.Eye,41f,-.27f); return; }
             if(time<21.4f)
             {
@@ -459,6 +487,12 @@ namespace FamilyPortrait.Cinematics
             if(time<Door)
             {
                 CurrentShot=time<109.7f?"adam-bedroom":"headphones-coming-off";
+                if(time>=104.44f && time<109.7f)
+                {
+                    Vector3 eyes=roomAdam.Eye;
+                    Vector3 viewAt=eyes+new Vector3(-1.32f,.11f,.40f);
+                    Aim(viewAt,eyes-Vector3.up*.29f,43f);
+                }
                 return;
             }
             if(time<Cry)
@@ -494,8 +528,9 @@ namespace FamilyPortrait.Cinematics
             Vector3 direction=Vector3.ProjectOnPlane(center-eye,Vector3.up).normalized;
             if(direction.sqrMagnitude<.1f) return;
             Vector3 side=Vector3.Cross(Vector3.up,direction);
-            Vector3 at=eye+direction*1.46f+side*shoulder+Vector3.up*.07f;
-            Aim(at,eye-Vector3.up*.17f,lens);
+            Vector3 at=eye+direction*1.46f+side*shoulder+Vector3.up*.11f;
+            if(albumMark) at.y=Mathf.Max(at.y,albumMark.position.y+.26f);
+            Aim(at,eye-Vector3.up*.15f,lens);
         }
 
         private void TableShot(string id,Vector3 a,Vector3 b,float lens,float distance,float shoulder)
@@ -588,58 +623,49 @@ namespace FamilyPortrait.Cinematics
             sent.gameObject.SetActive(show && age>=10.8f);
         }
 
+        private void ShowLegacyHardware(bool show)
+        {
+            if(legacyHardware==null || hardwareHidden==!show)return;
+            if(!show)for(int i=0;i<legacyHardware.Length;i++)restoreHardware[i]=legacyHardware[i]&&legacyHardware[i].enabled;
+            hardwareHidden=!show;
+            for(int i=0;i<legacyHardware.Length;i++)
+                if(legacyHardware[i])legacyHardware[i].enabled=show&&restoreHardware[i];
+        }
+
         private void StageKey()
         {
-            float begin=141.22f, end=143.5f;
-            bool show=doorPlate && time>=begin && time<end;
-            if(!show){if(keyProp)keyProp.gameObject.SetActive(false);return;}
-            if(!keyProp)
-            {
-                var o=new GameObject("Album • old brass bedroom key",typeof(MeshFilter),typeof(MeshRenderer));
-                keyProp=o.transform;
-                keyProp.SetParent(transform,false);
-                var mesh=new Mesh{name="Brass bow and milled key"};
-                var v=new List<Vector3>();var tri=new List<int>();
-                for(int i=0;i<24;i++)
-                {
-                    float a=2*Mathf.PI*i/24f, b=2*Mathf.PI*(i+1)/24f;
-                    Vector2 Pt(float angle,float r)=>new Vector2(Mathf.Sin(angle)*r,.042f+Mathf.Cos(angle)*r);
-                    Quad(Pt(a,.026f),Pt(b,.026f),Pt(b,.014f),Pt(a,.014f));
-                }
-                Quad(new(-.007f,.028f),new(.007f,.028f),new(.007f,-.069f),new(-.007f,-.069f));
-                Quad(new(.005f,-.052f),new(.023f,-.052f),new(.023f,-.064f),new(.005f,-.064f));
-                Quad(new(.005f,-.036f),new(.017f,-.036f),new(.017f,-.045f),new(.005f,-.045f));
-                mesh.SetVertices(v);mesh.SetTriangles(tri,0);mesh.RecalculateNormals();
-                o.GetComponent<MeshFilter>().sharedMesh=mesh;
-                var mat=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=new Color(.58f,.39f,.17f)};
-                mat.SetFloat("_Metallic",.73f);mat.SetFloat("_Smoothness",.68f);
-                o.GetComponent<MeshRenderer>().sharedMaterial=mat;
-                void Quad(Vector2 a,Vector2 b,Vector2 c,Vector2 d)
-                {
-                    int i=v.Count;
-                    for(int layer=0;layer<2;layer++)
-                    {
-                        float z=layer*.006f;
-                        v.Add(new Vector3(a.x,a.y,z));v.Add(new Vector3(b.x,b.y,z));
-                        v.Add(new Vector3(c.x,c.y,z));v.Add(new Vector3(d.x,d.y,z));
-                    }
-                    tri.AddRange(new[]{i,i+1,i+2,i,i+2,i+3,i+4,i+6,i+5,i+4,i+7,i+6});
-                    for(int j=0;j<4;j++)
-                    {
-                        int n=(j+1)%4;
-                        tri.AddRange(new[]{i+j,i+j+4,i+n,i+n,i+j+4,i+n+4});
-                    }
-                }
-            }
-            keyProp.gameObject.SetActive(true);
-            Vector3 face=Vector3.ProjectOnPlane(view.transform.position-doorPlate.position,Vector3.up).normalized;
-            if(face.sqrMagnitude<.05f)face=doorPlate.forward;
-            float thrust=Mathf.SmoothStep(0,1,Mathf.InverseLerp(begin,StartOf(96)+.46f,time));
-            var right=Vector3.Cross(Vector3.up,face);
-            Vector3 hole=doorPlate.position-Vector3.up*.053f;
-            keyProp.SetPositionAndRotation(hole+face*(.135f-thrust*.077f)+right*.014f,
-                Quaternion.LookRotation(Vector3.up,face)*Quaternion.Euler(0,0,thrust*23f));
-            Aim(hole+face*.72f+right*.29f+Vector3.up*.12f,hole+Vector3.up*.006f,38f);
+            bool toShow=doorPlate && time>=140.98f && time<143.7f;
+            hero.Lock.gameObject.SetActive(toShow);
+            hero.Key.gameObject.SetActive(toShow);
+            hero.Grip.gameObject.SetActive(toShow);
+            ShowLegacyHardware(!toShow);
+            if(!toShow) return;
+
+            Vector3 plate=doorPlate.position;
+            Vector3 direction=Vector3.ProjectOnPlane(view.transform.position-plate,Vector3.up).normalized;
+            Vector3 plateNormal=Vector3.ProjectOnPlane(doorPlate.forward,Vector3.up).normalized;
+            if(plateNormal.sqrMagnitude>.2f && Mathf.Abs(Vector3.Dot(direction,plateNormal))>.45f)
+                direction=plateNormal*(Vector3.Dot(direction,plateNormal)>=0?1:-1);
+            if(direction.sqrMagnitude<.1f) direction=Vector3.right;
+            Vector3 side=Vector3.Cross(Vector3.up,direction).normalized;
+            float approach=Mathf.SmoothStep(0,1,Mathf.InverseLerp(140.98f,141.55f,time));
+            float seat=Mathf.SmoothStep(0,1,Mathf.InverseLerp(141.51f,142.13f,time));
+            float turn=Mathf.SmoothStep(0,1,Mathf.InverseLerp(142.16f,142.69f,time));
+            float release=Mathf.SmoothStep(0,1,Mathf.InverseLerp(143.05f,143.68f,time));
+            Vector3 hole=plate-Vector3.up*.053f+direction*.108f;
+            Quaternion closeYaw=Quaternion.LookRotation(direction,Vector3.up);
+            hero.Lock.SetPositionAndRotation(hole+Vector3.up*.038f-direction*.005f,closeYaw);
+            var position=hole + direction*(.164f-.042f*approach-.053f*seat+.065f*release)
+                +side*(.14f*(1-approach)+.022f*release)
+                -Vector3.up*(.05f*(1-approach)+.028f*release);
+            Quaternion grip=Quaternion.LookRotation(Vector3.up,direction)*
+                Quaternion.AngleAxis(20f*(1-approach)-8f*release,Vector3.forward)*
+                Quaternion.AngleAxis(turn*62f,Vector3.up);
+            hero.Key.SetPositionAndRotation(position,grip);
+            hero.Grip.SetPositionAndRotation(position+grip*new Vector3(0,.045f,0),grip);
+            CurrentShot="hand-turns-key";
+            Aim(hole+direction*.40f+side*.30f+Vector3.up*.10f,
+                Vector3.Lerp(hole,hero.Grip.position,.34f)+Vector3.up*.017f,35f);
         }
 
         private void Reflection(int memory)
@@ -717,7 +743,8 @@ namespace FamilyPortrait.Cinematics
             CueEvent(20,136.43f,"step",.84f,footsteps);
             CueEvent(21,137.18f,"step2",.87f,footsteps);
             CueEvent(22,138.58f,"key",.66f);
-            CueEvent(23,141.65f,"key",.83f);
+            CueEvent(23,141.86f,"key",.67f);
+            CueEvent(26,142.66f,"latch",.68f);
             CueEvent(24,Cry+.51f,"break",.98f);
             if(time>=112.7f && score.isPlaying)score.Stop();
             if(time>Cry+1.24f){if(bed.isPlaying)bed.Stop();if(score.isPlaying)score.Stop();}
@@ -784,7 +811,10 @@ namespace FamilyPortrait.Cinematics
 
         private void OnDestroy()
         {
+            presentActing?.Restore();
             dinner?.Restore();
+            hero?.Dispose();
+            ShowLegacyHardware(true);
             StopSound();
             if(lines!=null)foreach(var c in lines)if(c)Destroy(c);
             if(reflectionPatch)Destroy(reflectionPatch);

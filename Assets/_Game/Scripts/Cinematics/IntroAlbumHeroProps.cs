@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+namespace FamilyPortrait.Cinematics
+{
+    // Film-only close-up assets. Neither the gameplay prefabs nor the existing
+    // Unity opening assets are overriden by these instances.
+    internal sealed class IntroAlbumHeroProps : IDisposable
+    {
+        private const string Path="FamilyAlbumCut/HeroProps/";
+        private readonly Transform stage;
+        private readonly Dictionary<string,Material> materials=new(StringComparer.Ordinal);
+        private readonly HashSet<Transform> styled=new();
+        public Transform Key {get; private set;}
+        public Transform Grip {get; private set;}
+        public Transform Lock {get; private set;}
+        public int ModelCount {get; private set;}
+
+        public IntroAlbumHeroProps(Transform stage) { this.stage=stage; }
+
+        public Transform Spawn(string title,Transform root=null)
+        {
+            var asset=Resources.Load<GameObject>(Path+title);
+            if(!asset) throw new InvalidOperationException("Missing Blender close-up asset: "+title);
+            var view=Object.Instantiate(asset,root?root:stage,false).transform;
+            view.name="Album hero / "+title;
+            Style(view);
+            ModelCount++;
+            return view;
+        }
+
+        public void AddBinding(Transform authoringTree)
+        {
+            Transform album=null;
+            foreach(var t in authoringTree.GetComponentsInChildren<Transform>(true))
+                if(t.name=="Old brown family album") {album=t;break;}
+            if(!album) throw new InvalidOperationException("The authored album holograph has no page rig.");
+            foreach(Transform t in album)
+                if(t.name=="Rear binding" || t.name=="Rounded spine" || t.name=="Spine stitch")
+                    t.gameObject.SetActive(false);
+            var binding=Spawn("AlbumBinding",album);
+            binding.localRotation=Quaternion.Euler(-90,0,0);
+        }
+
+        public void AddDoorHardware()
+        {
+            Lock=Spawn("PatinaLock");
+            Key=Spawn("DoorKey");
+            Grip=Spawn("KeyHand");
+            Lock.gameObject.SetActive(false);
+            Key.gameObject.SetActive(false);
+            Grip.gameObject.SetActive(false);
+        }
+
+        public void Style(Transform asset)
+        {
+            if(!asset || !styled.Add(asset))return;
+            foreach(var r in asset.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                string n=r.name;
+                int index=n.IndexOf("__",StringComparison.Ordinal);
+                if(index<0)continue;
+                r.sharedMaterial=MaterialFor(n.Substring(0,index));
+            }
+        }
+
+        private Material MaterialFor(string key)
+        {
+            if(materials.TryGetValue(key,out var existing)) return existing;
+            var (color,roughness,metal,grain) = key switch
+            {
+                "Case"=>("#34353B",.60f,.05f,"CellCaseGrain"),
+                "Rim"=>("#656C76",.33f,.49f,"MetalPatina"),
+                "Glass"=>("#20313E",.20f,.14f,"CellCaseGrain"),
+                "Leather"=>("#664638",.78f,.01f,"LeatherGrain"),
+                "Edge"=>("#775138",.65f,.03f,"LeatherGrain"),
+                "Paper"=>("#C3AB82",.90f,0f,"WoolGrain"),
+                "Brass"=>("#AE915D",.36f,.59f,"MetalPatina"),
+                "BrassDark"=>("#715941",.43f,.57f,"MetalPatina"),
+                "Steel"=>("#989293",.31f,.68f,"MetalPatina"),
+                "Skin"=>("#B08470",.63f,0f,"SkinGrain"),
+                "Nail"=>("#AB8175",.55f,0f,"SkinGrain"),
+                "Cloth"=>("#4E4651",.85f,0f,"WoolGrain"),
+                "Ink"=>("#494152",.84f,0f,"WoolGrain"),
+                "Diode"=>("#586064",.32f,.22f,"CellCaseGrain"),
+                _=>("#282322",.71f,0f,"MetalPatina"),
+            };
+            ColorUtility.TryParseHtmlString(color,out var tint);
+            var shader=Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard");
+            var m=new Material(shader){name="Album contact material / "+key,color=tint};
+            var tex=Resources.Load<Texture2D>(Path+grain);
+            if(tex)m.mainTexture=tex;
+            m.SetFloat("_Metallic",metal);
+            m.SetFloat("_Smoothness",1f-roughness);
+            materials.Add(key,m);
+            return m;
+        }
+
+        public void Dispose()
+        {
+            foreach(var m in materials.Values) if(m) Object.Destroy(m);
+            materials.Clear();
+        }
+    }
+}

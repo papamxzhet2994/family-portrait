@@ -164,16 +164,16 @@ namespace FamilyPortrait.Tests
             }
 
             var shots = new (float time,string shot,int memory)[] {
-                (3.3f,"parents-across-table",0),(7.7f,"sonya-teases-adam",0),
+                (3.3f,"parents-across-table",0),(7.46f,"sonya-teases-adam",0),(8.64f,"adam-almost-smiles",0),
                 (18.2f,"school-photo-in-album",0),(24.17f,"child-latch",1),
                 (26.8f,"child-latch",1),(30.43f,"child-latch",1),(33.01f,"child-latch",1),
                 (35.2f,"adam-reacts-in-silence",0),(43.65f,"father-wont-look-up",0),
-                (65.4f,"family-portrait",0),(75.2f,"hallway-over-shoulder",0),
+                (64.61f,"family-portrait",0),(65.4f,"family-portrait",0),(75.2f,"hallway-over-shoulder",0),(76.20f,"hallway-over-shoulder",0),
                 (83.2f,"sonya-beyond-door",2),(84.6f,"sonya-beyond-door",2),
                 (87.35f,"sonya-beyond-door",2),(89.1f,"sonya-beyond-door",2),
                 (92.2f,"sonya-beyond-door",2),(100.45f,"phone-unsent-request",0),
-                (116.9f,"door-same-height",0),(135.23f,"child-latch",1),
-                (137.25f,"sonya-beyond-door",2),(142.18f,"adam-hears-the-lock",0),
+                (106.15f,"adam-bedroom",0),(116.9f,"door-same-height",0),(135.23f,"child-latch",1),
+                (137.25f,"sonya-beyond-door",2),(141.51f,"hand-turns-key",0),(142.89f,"hand-turns-key",0),
                 (156.2f,"mirror-and-handoff",0)
             };
             var shot = t.GetProperty("CurrentShot"); var memory=t.GetProperty("CurrentMemory");
@@ -196,6 +196,37 @@ namespace FamilyPortrait.Tests
                 }
             }
             Assert.That(Vector3.Distance(firstMemoryCamera,farMemoryCamera),Is.GreaterThan(.3f),"the flashback uses different physical camera setups");
+
+            // The recut needs the imported, textured meshes, not a primitive
+            // fallback, and physical staging during actual playback.
+            Assert.That((int)t.GetProperty("RestagedPropCount").GetValue(film),Is.EqualTo(4));
+            foreach(string role in new[]{"YoungAdam","YoungSonya"})
+            {
+                var asset=Resources.Load<GameObject>("FamilyAlbumCut/ChildActors/"+role);
+                Assert.That(asset,Is.Not.Null,role);
+                Assert.That(asset.GetComponentsInChildren<MeshFilter>(true).Length,Is.GreaterThan(15),role);
+            }
+            seek.Invoke(film,new object[]{7.46f});
+            var phone=GameObject.Find("Sonya's first phone / held");
+            Assert.That(phone,Is.Not.Null);
+            Assert.That(phone.transform.position.y,Is.GreaterThan(.68f),"phone must stay on the raised tabletop");
+            var glass=phone.GetComponentsInChildren<MeshRenderer>().First(x=>x.name.StartsWith("Glass__"));
+            Assert.That(glass.sharedMaterial.name,Does.Contain("Album contact material"));
+            var meshBounds=glass.bounds;
+            Assert.That(meshBounds.size.magnitude,Is.InRange(.09f,.18f),"phone should be the size of a hand");
+            seek.Invoke(film,new object[]{24.17f});
+            Assert.That(GameObject.Find("Adam childhood head, Blender sculpt"),Is.Not.Null);
+            seek.Invoke(film,new object[]{87.35f});
+            Assert.That(GameObject.Find("Sonya childhood head, Blender sculpt"),Is.Not.Null);
+            seek.Invoke(film,new object[]{141.51f});
+            var key=GameObject.Find("Album hero / DoorKey");
+            var hand=GameObject.Find("Album hero / KeyHand");
+            Assert.That(key,Is.Not.Null); Assert.That(hand,Is.Not.Null);
+            var priorTurn=key.transform.rotation;
+            float priorGap=Vector3.Distance(key.transform.position,hand.transform.position);
+            seek.Invoke(film,new object[]{142.89f});
+            Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f));
+            Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.EqualTo(priorGap).Within(.0005f));
 
             // Start the corrected cut's first recorded voice through the runtime AudioSource.
             float first = (float)cueStart.Invoke(film,new object[]{1});
