@@ -12,6 +12,10 @@ namespace FamilyPortrait.Editor
         private static readonly Color ScreenInk = PrototypeArt.Hex("#E1D8C7");
         private static readonly Color ScreenBackground = PrototypeArt.Hex("#24262B");
 
+        internal const string SonyaText = "Скинь мне запись. В дороге послушаю.";
+        internal const string DraftStart = "Я хотел";
+        internal const string DraftText = "Я хотел вам…";
+
         internal static void Stage(IntroTimelineAuthoring edit, Transform apartment, Transform bedroomActor)
         {
             edit.Section("Телефон");
@@ -35,12 +39,12 @@ namespace FamilyPortrait.Editor
             Panel(chat, "Header border", new(0, 142), new(240, 2), PrototypeArt.Hex("#5F624F"));
             RectTransform message = Panel(chat, "Message from Sonya", new(-5, 65), new(225, 133),
                 PrototypeArt.Hex("#383B38"));
-            Label(message, "Body", "Я тоже не хотела здесь оставаться. Ты же знаешь",
+            Label(message, "Body", SonyaText,
                 24, Vector2.zero, new(201, 111), TextAnchor.MiddleLeft);
             RectTransform input = Panel(chat, "Input line", new(0, -50), new(224, 52), PrototypeArt.Hex("#353439"));
             var caret = Label(input, "Cursor", "│", 26, Vector2.zero, new(198, 37), TextAnchor.MiddleLeft);
-            var shortDraft = Label(input, "Draft begins", "А меня", 25, Vector2.zero, new(198, 37), TextAnchor.MiddleLeft);
-            var draft = Label(input, "Unsent draft", "А меня ты...", 25, Vector2.zero, new(198, 37), TextAnchor.MiddleLeft);
+            var shortDraft = Label(input, "Draft begins", DraftStart, 25, Vector2.zero, new(198, 37), TextAnchor.MiddleLeft);
+            var draft = Label(input, "Unsent draft", DraftText, 25, Vector2.zero, new(198, 37), TextAnchor.MiddleLeft);
             edit.Show(caret.gameObject, "Пустая строка", (49.0, 50.55), (52.25, 53.1));
             edit.Show(shortDraft.gameObject, "Адам начинает печатать", (50.55, 51.05), (52.05, 52.25));
             edit.Show(draft.gameObject, "Черновик", (51.05, 52.05));

@@ -84,7 +84,9 @@ namespace FamilyPortrait.Tests
             var expected = JsonUtility.FromJson<IntroPublishedDialogue>(document.text).lines
                 .ToDictionary(line => line.id, StringComparer.Ordinal);
             var clips = timeline.GetOutputTracks().Single(track => track.GetType().Name == "IntroDialogueTrack")
-                .GetClips().ToArray();
+                .GetClips().OrderBy(clip => clip.start).ToArray();
+            double previousEnd = 0;
+            AudioClip portrait = null;
             Assert.That(expected.Count, Is.EqualTo(clips.Length));
             var observed = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             foreach (var clip in clips)
@@ -94,6 +96,19 @@ namespace FamilyPortrait.Tests
                 Assert.That(observed.Add(id), Is.True, "Duplicate dialogue cue " + id);
                 Assert.That(expected.ContainsKey(id), Is.True, "Unscripted dialogue cue " + id);
                 IntroPublishedLine script = expected[id];
+                var voice = (AudioClip)asset.FindProperty("voice").objectReferenceValue;
+                Assert.That(voice, Is.Not.Null, id);
+                Assert.That(voice.channels, Is.EqualTo(1), id);
+                Assert.That(voice.length, Is.LessThanOrEqualTo(clip.duration + .001), id);
+                Assert.That(clip.start, Is.GreaterThanOrEqualTo(previousEnd - .001), id);
+                previousEnd = clip.end;
+                bool original = id == "door.scream" || id == "room.child";
+                Assert.That(AssetDatabase.GetAssetPath(voice),
+                    Does.Contain(original ? "/VoiceV4/" : "/VoiceDialogue/"), id);
+                if (id == "photo.stop")
+                    portrait = voice;
+                if (id == "room.echo_stop")
+                    Assert.That(voice, Is.SameAs(portrait), "The echo must replay the actual line from the photo.");
                 Assert.That(clip.start, Is.EqualTo(script.from).Within(.002), id);
                 Assert.That(clip.duration, Is.EqualTo(script.duration).Within(.002), id);
                 Assert.That(asset.FindProperty("speaker").stringValue, Is.EqualTo(script.speaker), id);

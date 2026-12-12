@@ -59,7 +59,8 @@ namespace FamilyPortrait.Editor
         {
             if (id == "room.echo_stop")
                 id = "photo.stop";
-            return AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/VoiceV4/{id}.wav");
+            return AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/VoiceDialogue/{id}.wav") ??
+                AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/VoiceV4/{id}.wav");
         }
 
         internal static void RebuildV4(TimelineAsset timeline, PrototypeSound sound)

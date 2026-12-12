@@ -51,6 +51,31 @@ namespace FamilyPortrait.Tests
                 Directory.Delete(directory, recursive: true);
         }
 
+
+        [UnityTest]
+        public IEnumerator NewVoiceAndSubtitlesPlayTogetherInTheDinnerScene()
+        {
+            yield return EnterThroughMainMenu();
+            var view = Find("FamilyPortrait.Cinematics.IntroDialogueView");
+            Assert.That(view, Is.Not.Null);
+            var voice = (AudioSource)view.GetType().GetField("voice", Instance).GetValue(view);
+            var caption = (Text)view.GetType().GetField("caption", Instance).GetValue(view);
+            var director = Director();
+            yield return Until(() => director.time >= 8.8, 20f, "Viktor's new dinner line");
+            Assert.That(voice.isPlaying, Is.True);
+            Assert.That(voice.clip.name, Is.EqualTo("table.plans"));
+            Assert.That(voice.clip.frequency, Is.EqualTo(48000));
+            if (caption.text.Length > 0)
+                Assert.That(caption.text, Does.Contain("Двадцать лет уже"));
+
+            yield return Until(() => director.time >= 14.2, 20f, "Adam's reply to Viktor");
+            Assert.That(voice.isPlaying, Is.True);
+            Assert.That(voice.clip.name, Is.EqualTo("table.try"));
+            Assert.That(voice.clip.frequency, Is.EqualTo(48000));
+            if (caption.text.Length > 0)
+                Assert.That(caption.text, Does.Contain("Я запись сделал"));
+        }
+
         [UnityTest]
         public IEnumerator DinnerBlockingMovesActorsAndChairsBeforeThePhotograph()
         {

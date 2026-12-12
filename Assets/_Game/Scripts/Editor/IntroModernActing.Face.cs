@@ -42,7 +42,7 @@ namespace FamilyPortrait.Editor
             public (double time, Mouth mouth)[] Samples;
         }
 
-        private static Speech[] ReadSpeech(Actor actor, IntroEdit.DialogueCue[] notes)
+        private static Speech[] ReadSpeech(Actor actor, IntroEdit.DialogueCue[] notes, bool refresh = false)
         {
             bool Included(IntroEdit.DialogueCue cue) => cue.speaker == actor.Name &&
                 (actor.Bed ? cue.id == "door.leave" : cue.id.StartsWith("table.", StringComparison.Ordinal) ||
@@ -90,7 +90,15 @@ namespace FamilyPortrait.Editor
                         Voice(core.Round, next.Round), Voice(core.Seal, next.Seal))));
                 }
                 keys.Add((stop, default));
-                return new Speech { Start = cue.from, Stop = stop, Samples = keys.ToArray() };
+                // Remove the previous take even where the replacement line has a shorter tail.
+                double start = refresh ? Math.Max(0, cue.from - .15) : cue.from;
+                double end = refresh ? cue.from + cue.duration + .06 : stop;
+                if (refresh)
+                {
+                    keys.Insert(0, (start, default));
+                    if (end > stop) keys.Add((end, default));
+                }
+                return new Speech { Start = start, Stop = end, Samples = keys.ToArray() };
             }).Where(line => line != null).ToArray();
         }
 
@@ -122,11 +130,11 @@ namespace FamilyPortrait.Editor
             Put(actor, binding, keys);
         }
 
-        private static void FamilyFace(Actor actor, IntroEdit.DialogueCue[] dialogue)
+        private static void FamilyMouth(Actor actor, IntroEdit.DialogueCue[] dialogue, bool refresh = false)
         {
             EditorCurveBinding Binding(Transform t, string p) =>
                 EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(t, actor.Root), typeof(Transform), p);
-            Speech[] lines = ReadSpeech(actor, dialogue);
+            Speech[] lines = ReadSpeech(actor, dialogue, refresh);
             var jaw = actor.Head.Find("Jaw");
             if (lines.Length > 0)
                 SpeechChannel(actor, Binding(jaw, "localEulerAnglesRaw.x"), lines, 0f, pose => -7.0f * pose.Open);
@@ -140,6 +148,14 @@ namespace FamilyPortrait.Editor
                 SpeechChannel(actor, Binding(lips, "m_LocalPosition.z"), lines, lips.localPosition.z,
                     pose => lips.localPosition.z - .0032f * pose.Round);
             }
+
+        }
+
+        private static void FamilyFace(Actor actor, IntroEdit.DialogueCue[] dialogue)
+        {
+            EditorCurveBinding Binding(Transform t, string p) =>
+                EditorCurveBinding.FloatCurve(AnimationUtility.CalculateTransformPath(t, actor.Root), typeof(Transform), p);
+            FamilyMouth(actor, dialogue);
 
             foreach (int side in new[] { -1, 1 })
             {
@@ -222,7 +238,16 @@ namespace FamilyPortrait.Editor
                 }
                 Put(actor, Shape("Blink"), blink);
             }
-            Speech[] lines = ReadSpeech(actor, dialogue);
+            HeroMouth(actor, body, dialogue);
+        }
+
+        private static void HeroMouth(Actor actor, SkinnedMeshRenderer body,
+            IntroEdit.DialogueCue[] dialogue, bool refresh = false)
+        {
+            string path = AnimationUtility.CalculateTransformPath(body.transform, actor.Root);
+            EditorCurveBinding Shape(string name) =>
+                EditorCurveBinding.FloatCurve(path, typeof(SkinnedMeshRenderer), "blendShape." + name);
+            Speech[] lines = ReadSpeech(actor, dialogue, refresh);
             if (lines.Length == 0 || body.sharedMesh.GetBlendShapeIndex("Scream") < 0)
                 return;
             SpeechChannel(actor, Shape("Scream"), lines, 0f, pose => 18f * pose.Open);
