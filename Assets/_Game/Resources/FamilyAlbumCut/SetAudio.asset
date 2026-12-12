@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f522b45429840a89d17e7ddc2d6c197, type: 3}
+  m_Name: SetAudio
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroAlbumSoundRefs
+  bank:
+    names:
+    - table
+    - room
+    - cup
+    - cloth
+    - paper
+    - step
+    - step2
+    - latch
+    - key
+    - tv
+    - shutter
+    - buzz
+    - headphones
+    - score
+    - breath
+    - knock
+    - break
+    - scream
+    audio:
+    - {fileID: 8300000, guid: 96a6aa7b3b8e14a4ca5fca3f43a0fa19, type: 3}
+    - {fileID: 8300000, guid: b1329b97c4ee5b22a921bfe1becced68, type: 3}
+    - {fileID: 8300000, guid: 49acd0a2d78f5f5983e42d90266a65be, type: 3}
+    - {fileID: 8300000, guid: b05ed47c403055bba04e0719c4909497, type: 3}
+    - {fileID: 8300000, guid: 3bb738a2d7ab517da96bbe6c763ca427, type: 3}
+    - {fileID: 8300000, guid: 85b94ad10f9e59e98ef83380643e73b6, type: 3}
+    - {fileID: 8300000, guid: 058c60c9766b54388df797cc6ac43c23, type: 3}
+    - {fileID: 8300000, guid: f882fbc849e95ef9a5c3087ae1403bdf, type: 3}
+    - {fileID: 8300000, guid: f882fbc849e95ef9a5c3087ae1403bdf, type: 3}
+    - {fileID: 8300000, guid: 6734d180f3fe11240b8c8cdbb15250c5, type: 3}
+    - {fileID: 8300000, guid: 50cf096cef263914ab40d11fd53c0fcd, type: 3}
+    - {fileID: 8300000, guid: 8f0a4ff79e654505b90017a77da44dc2, type: 3}
+    - {fileID: 8300000, guid: 3b69366bafe6583b9d632cbd55161c1c, type: 3}
+    - {fileID: 8300000, guid: f93b2dcdbc53ee7418b0c0cb60bca43e, type: 3}
+    - {fileID: 8300000, guid: 9fa7330e5b27c52499081101a1e44209, type: 3}
+    - {fileID: 8300000, guid: 0f9a6586b12b4841bbebf7c225018517, type: 3}
+    - {fileID: 8300000, guid: 698085a29f904508b2094829701c33e8, type: 3}
+    - {fileID: 8300000, guid: 39f155113f0141e28b0aa124a9949399, type: 3}

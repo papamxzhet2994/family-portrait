@@ -22,6 +22,7 @@ namespace FamilyPortrait.Cinematics
         private Transform mirror;
         private Renderer glass;
         private bool glassOriginal;
+        private Material shardSurface;
         private Transform[] pieces = Array.Empty<Transform>();
 
         private void Awake()
@@ -51,13 +52,55 @@ namespace FamilyPortrait.Cinematics
                     jaws[i]=adultJaws[i].localRotation;
                     adultJaws[i].localRotation=jaws[i]*Quaternion.Euler(-3.2f,0f,0f);
                 }
-                capture();
+                if(adamFace && GetComponent<IntroAlbumFilm>()) CapturePrint(capture);
+                else capture();
             }
             finally
             {
                 if (smile >= 0) adamFace.SetBlendShapeWeight(smile,prior);
                 for (int i=0;i<adultLips.Length;i++) if (adultLips[i]) adultLips[i].localScale=lips[i];
                 for (int i=0;i<adultJaws.Length;i++) if (adultJaws[i]) adultJaws[i].localRotation=jaws[i];
+            }
+        }
+
+        // The sensor renders inside LateUpdate, before Unity's usual skinning pass.
+        // Freeze one posed copy for that exposure and shape the corners in mouth space.
+        private void CapturePrint(Action capture)
+        {
+            var surface=new Mesh {name="Album exposure"};
+            adamFace.BakeMesh(surface);
+            var print=new GameObject("Album exposure",typeof(MeshFilter),typeof(MeshRenderer));
+            print.transform.SetParent(adamFace.transform,false);
+            var mouth=adamHead.Find("Socket_Mouth/Mouth Mount");
+            if(mouth)
+            {
+                var toMouth=mouth.worldToLocalMatrix*print.transform.localToWorldMatrix;
+                var toBody=toMouth.inverse;
+                Vector3[] points=surface.vertices;
+                for(int i=0;i<points.Length;i++)
+                {
+                    Vector3 p=toMouth.MultiplyPoint3x4(points[i]);
+                    if(Mathf.Abs(p.x)>.061f || Mathf.Abs(p.y)>.044f || Mathf.Abs(p.z)>.051f)continue;
+                    float wing=Mathf.Abs(p.x);
+                    float influence=Mathf.Exp(-Mathf.Pow((wing-.029f)/.019f,2)-Mathf.Pow(p.y/.025f,2));
+                    points[i]+=toBody.MultiplyVector(new Vector3(p.x*.14f,.0095f,.001f)*influence);
+                }
+                surface.vertices=points;
+            }
+            print.GetComponent<MeshFilter>().sharedMesh=surface;
+            print.GetComponent<Renderer>().sharedMaterials=adamFace.sharedMaterials;
+            bool live=adamFace.enabled;
+            try
+            {
+                adamFace.enabled=false;
+                capture();
+            }
+            finally
+            {
+                adamFace.enabled=live;
+                print.SetActive(false);
+                Destroy(surface);
+                Destroy(print);
             }
         }
 
@@ -98,6 +141,7 @@ namespace FamilyPortrait.Cinematics
                 if (!falling) continue;
                 float age=Mathf.Max(0,broken-.028f*(i%3));
                 Vector3 v=new((i%3-1)*.52f,.25f-(i/3)*.10f,-.34f-(i%4)*.06f);
+                if(shardSurface)v=new Vector3(Mathf.Sin(i*2.71f)*.96f,.55f-Mathf.Repeat(i*.181f,1.21f),-.44f-(i%6)*.115f);
                 pieces[i].localPosition=v*age+Vector3.down*(2.45f*age*age);
                 pieces[i].localRotation=Quaternion.Euler(age*(65+i*20),age*(19+i*11),age*(28-i*13));
             }
@@ -119,6 +163,34 @@ namespace FamilyPortrait.Cinematics
             if (!glass) return;
             glassOriginal=glass.enabled;
             var piecesList=new System.Collections.Generic.List<Transform>();
+            if(GetComponent<IntroAlbumFilm>())
+            {
+                shardSurface=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                shardSurface.color=new Color(.59f,.69f,.72f);
+                shardSurface.SetFloat("_Metallic",.61f);
+                shardSurface.SetFloat("_Smoothness",.89f);
+                shardSurface.EnableKeyword("_EMISSION");
+                shardSurface.SetColor("_EmissionColor",new Color(.045f,.058f,.074f));
+                // Uneven radial cracks. Every adjacent pair uses a common edge.
+                Vector3 impact=new(.067f,.053f,-.027f);
+                Vector3[] corner={new(-.294f,-.375f,-.027f),new(-.294f,.375f,-.027f),
+                    new(.294f,.375f,-.027f),new(.294f,-.375f,-.027f)};
+                var rand=new System.Random(812);
+                var edge=new System.Collections.Generic.List<Vector3>();
+                for(int k=0;k<4;k++)
+                    for(int j=0;j<5;j++)edge.Add(Vector3.Lerp(corner[k],corner[(k+1)%4],
+                        (j+(j==0?0:(float)rand.NextDouble()*.44f))/5));
+                var inner=edge.ConvertAll(v=>Vector3.Lerp(impact,v,.23f+(float)rand.NextDouble()*.32f));
+                for(int k=0;k<edge.Count;k++)
+                {
+                    int next=(k+1)%edge.Count;
+                    Make(impact,inner[k],inner[next]);
+                    Make(inner[k],edge[k],edge[next]);
+                    Make(inner[k],edge[next],inner[next]);
+                }
+                pieces=piecesList.ToArray();
+                return;
+            }
             for(int y=0;y<3;y++)
             for(int x=0;x<3;x++)
             {
@@ -137,7 +209,7 @@ namespace FamilyPortrait.Cinematics
                 mesh.triangles=new[]{0,1,2,2,1,0};
                 mesh.RecalculateNormals();
                 obj.GetComponent<MeshFilter>().sharedMesh=mesh;
-                obj.GetComponent<Renderer>().sharedMaterial=glass.sharedMaterial;
+                obj.GetComponent<Renderer>().sharedMaterial=shardSurface?shardSurface:glass.sharedMaterial;
                 obj.SetActive(false);
                 piecesList.Add(obj.transform);
             }
@@ -154,6 +226,7 @@ namespace FamilyPortrait.Cinematics
                 Destroy(piece.GetComponent<MeshFilter>().sharedMesh);
                 Destroy(piece.gameObject);
             }
+            if(shardSurface)Destroy(shardSurface);
             mirror=null; glass=null; pieces=Array.Empty<Transform>();
         }
 

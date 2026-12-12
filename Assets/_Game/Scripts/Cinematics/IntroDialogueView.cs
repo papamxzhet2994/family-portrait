@@ -16,6 +16,7 @@ namespace FamilyPortrait.Cinematics
         private float originalVolume;
         private SubtitlePresentation presentation;
 
+        internal AudioSource Source => voice;
         private void Awake()
         {
             originalVolume = voice.volume;

@@ -17,19 +17,219 @@ using UnityEngine.UI;
 
 namespace FamilyPortrait.Tests
 {
+#if UNITY_EDITOR
+    // UnityTest resumes between Update (source pose) and LateUpdate (final acting and framing).
+    // Only read the camera after both the album and the phone sensor have applied the shot.
+    [DefaultExecutionOrder(32000)]
+    internal sealed class AlbumFrameRecorder : MonoBehaviour
+    {
+        internal Action Capture;
+        private void LateUpdate()
+        {
+            var next = Capture;
+            Capture = null;
+            next?.Invoke();
+        }
+    }
+#endif
+
     public sealed class IntroCinematicPlayModeTests
     {
         private const string SaveOverride = "FP_TEST_RUN_CHECKPOINT_ROOT";
         private const string CaptureDirectory = "FP_INTRO_CAPTURE_DIR";
         private const string FullPlayback = "FP_INTRO_FULL_PLAYBACK";
         private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        private string directory, previous;
+        private string directory, previous, priorReleaseOpening;
         private InputSettings.BackgroundBehavior background;
         private Gamepad pad;
+
+
+#if UNITY_EDITOR
+        [UnityTest, Timeout(1800000)]
+        public IEnumerator AlbumReviewRecording()
+        {
+            const int Width = 1280, Height = 720, Rate = 24;
+            string output = System.Environment.GetEnvironmentVariable("FP_ALBUM_MP4");
+            if(string.IsNullOrEmpty(output))Assert.Ignore("Set FP_ALBUM_MP4 to capture the camera and audio mix.");
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            Assert.That(film, Is.Not.Null);
+            var filmType = film.GetType();
+            var getTime = filmType.GetProperty("FilmTime");
+            float duration = (float)filmType.GetProperty("FilmDuration").GetValue(film);
+            Assert.That(duration, Is.EqualTo(158f));
+            var pause = filmType.GetMethod("SetPaused");
+            pause.Invoke(film, new object[] { true });
+            filmType.GetMethod("Seek").Invoke(film, new object[] { 0f });
+
+            var camera = Camera.main;
+            Assert.That(camera, Is.Not.Null);
+            var picture = Find("FamilyPortrait.Cinematics.IntroPicture");
+            var title = (CanvasGroup)picture.GetType().GetField("modernTitle", Instance).GetValue(picture);
+            var dialogue = Find("FamilyPortrait.Cinematics.IntroDialogueView");
+            var caption = (Text)dialogue.GetType().GetField("caption", Instance).GetValue(dialogue);
+            var voice = (AudioSource)dialogue.GetType().GetField("voice", Instance).GetValue(dialogue);
+            var overlays = new[] { title.GetComponentInParent<Canvas>(true), caption.GetComponentInParent<Canvas>(true), UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(c => c.name.StartsWith("Album ") && c.name.EndsWith("film frame")) }
+                .Where(canvas => canvas != null).Select(canvas => canvas.rootCanvas).Distinct()
+                .Select(canvas => (canvas, mode: canvas.renderMode, view: canvas.worldCamera, plane: canvas.planeDistance)).ToArray();
+            Assert.That(overlays.Length, Is.GreaterThanOrEqualTo(1));
+            int priorCapture = Time.captureFramerate;
+            var priorTarget = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(Width, Height, 24);
+            var image = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
+            var seen = new System.Collections.Generic.HashSet<string>();
+            bool recording = false;
+            bool transferred = false;
+            var recorder = new GameObject("Album review").AddComponent<AlbumFrameRecorder>();
+            UnityEngine.Object.DontDestroyOnLoad(recorder.gameObject);
+            try
+            {
+                foreach (var o in overlays)
+                {
+                    if (o.mode == RenderMode.WorldSpace)
+                        continue;
+                    o.canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    o.canvas.worldCamera = camera;
+                    o.canvas.planeDistance = Mathf.Max(.12f, camera.nearClipPlane + .02f);
+                }
+                Time.captureFramerate = Rate;
+                yield return null;
+
+                var video = new UnityEditor.Media.VideoTrackAttributes
+                {
+                    width = Width, height = Height, frameRate = new UnityEditor.Media.MediaRational(Rate),
+                    bitRateMode = UnityEditor.VideoBitrateMode.High
+                };
+                int rate = AudioSettings.outputSampleRate;
+                int channels = AudioSettings.speakerMode == AudioSpeakerMode.Mono ? 1 : 2;
+                Assert.That(AudioSettings.speakerMode, Is.EqualTo(AudioSpeakerMode.Stereo).Or.EqualTo(AudioSpeakerMode.Mono));
+                var audio = new UnityEditor.Media.AudioTrackAttributes
+                {
+                    sampleRate = new UnityEditor.Media.MediaRational(rate), channelCount = (ushort)channels
+                };
+                var request = new RenderPipeline.StandardRequest { destination = target };
+                using var encoder = new UnityEditor.Media.MediaEncoder(output, video, audio);
+                Assert.That(UnityEngine.AudioRenderer.Start(), Is.True);
+                recording = true;
+                int frames = Mathf.FloorToInt(duration * Rate) + Rate*3;
+                int captures = 0;
+                float seconds = 0;
+                Vector3 position = default;
+                float lens = 0;
+                Vector3 marker = default;
+                Vector3? lastFilmMarker = null;
+                var arrival = Find("FamilyPortrait.Cinematics.ChildhoodArrival");
+                var spawn = (Vector3)arrival.GetType().GetProperty("SpawnPoint").GetValue(arrival);
+                void Capture()
+                {
+                    if (!camera || !camera.isActiveAndEnabled)
+                        camera = Camera.main;
+                    seconds = film ? (float)getTime.GetValue(film) : duration;
+                    position = camera.transform.position;
+                    lens = camera.fieldOfView;
+                    marker = camera.WorldToViewportPoint(spawn + Vector3.up);
+                    if (camera.orthographic && seconds > 157 && seconds < duration)
+                        lastFilmMarker = marker;
+                    // Batch Game view can be 4:3. Bind the 16:9 destination before layout
+                    // so Unity sizes the screen-space mattes and flash to the actual frame.
+                    var previousTarget = camera.targetTexture;
+                    try
+                    {
+                        camera.targetTexture = target;
+                        Canvas.ForceUpdateCanvases();
+                        RenderPipeline.SubmitRenderRequest(camera, request);
+                        RenderTexture.active = target;
+                        image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                        image.Apply(false, false);
+                        captures++;
+                    }
+                    finally
+                    {
+                        RenderTexture.active = priorTarget;
+                        camera.targetTexture = previousTarget;
+                    }
+                }
+                for (int i = 0; i < frames; i++)
+                {
+                    recorder.Capture = Capture;
+                    yield return null;
+                    Assert.That(captures, Is.EqualTo(i + 1), "missed late camera pass");
+                    if (!transferred && seconds >= duration)
+                    {
+                        Assert.That(lastFilmMarker.HasValue, Is.True, "missing orthographic lead-in");
+                        Assert.That(Vector2.Distance(lastFilmMarker.Value, marker), Is.LessThan(.035f),
+                            "spawn moved across the screen at handoff");
+                        transferred = true;
+                    }
+                    if (i == 0) pause.Invoke(film, new object[] { false });
+                    if (seconds >= 147.1f && seconds < 147.5f)
+                    {
+                        Assert.That(image.GetPixel(28, Height / 2).maxColorComponent, Is.LessThan(.05f), "left matte");
+                        Assert.That(image.GetPixel(Width - 28, Height / 2).maxColorComponent, Is.LessThan(.05f), "right matte");
+                    }
+                    if (seconds >= 21.4f && seconds < 34 || seconds >= 82 && seconds < 94)
+                        Assert.That(position.z, Is.LessThan(-90f), "camera left the memory stage");
+                    if (seconds >= 99 && seconds < 104)
+                        Assert.That(lens, Is.EqualTo(41).Within(.01f), "missing chat insert");
+                    if (seconds >= 141 && seconds < 143.7f)
+                        Assert.That(lens, Is.EqualTo(35).Within(.01f), "missing lock insert");
+                    Assert.That(encoder.AddFrame(image), Is.True, "video frame " + i);
+                    int frameSamples = UnityEngine.AudioRenderer.GetSampleCountForCaptureFrame();
+                    if (frameSamples != 0)
+                    {
+                        using var block = new Unity.Collections.NativeArray<float>(frameSamples * channels, Unity.Collections.Allocator.Temp);
+                        Assert.That(UnityEngine.AudioRenderer.Render(block), Is.True, "audio frame " + i);
+                        Assert.That(encoder.AddSamples(block), Is.True, "audio encoding frame " + i);
+                    }
+                    if (voice && voice.isPlaying && voice.clip != null)
+                        seen.Add(voice.clip.name);
+                    if (film && i % 240 == 0)
+                        Debug.Log($"FP_ALBUM_CAPTURE frame {i}/{frames} timeline {(float)getTime.GetValue(film):F2}");
+                }
+            }
+            finally
+            {
+                recorder.Capture = null;
+                UnityEngine.Object.Destroy(recorder.gameObject);
+                if (recording)
+                    UnityEngine.AudioRenderer.Stop();
+                Time.captureFramerate = priorCapture;
+                foreach (var o in overlays)
+                {
+                    if (o.canvas == null)
+                        continue;
+                    o.canvas.renderMode = o.mode;
+                    o.canvas.worldCamera = o.view;
+                    o.canvas.planeDistance = o.plane;
+                }
+                RenderTexture.active = priorTarget;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(image);
+            }
+
+            Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
+            yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
+            yield return null;
+            AssertAlbumUnloaded();
+            Assert.That(transferred, Is.True, "recording ended before gameplay");
+            Assert.That(seen, Does.Contain("album.01"));
+            Assert.That(seen, Does.Contain("album.29"));
+
+            Assert.That(seen.Count, Is.GreaterThanOrEqualTo(35));
+            Debug.Log("FP_ALBUM_CAPTURE voice cues: " + string.Join(", ", seen.OrderBy(x => x)));
+            yield return Until(GameplayReady, 20f, "actual handoff after final cinematic frame");
+            Assert.That(Camera.main.orthographic, Is.True);
+            Assert.That(GameObject.Find("Floor map"), Is.Not.Null);
+        }
+#endif
+
 
         [SetUp]
         public void SetUp()
         {
+            priorReleaseOpening = System.Environment.GetEnvironmentVariable("FP_TEST_RELEASE_OPENING");
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", "1");
             previous = System.Environment.GetEnvironmentVariable(SaveOverride);
             directory = Path.Combine(Path.GetTempPath(), "fp-intro-tests-" + Guid.NewGuid().ToString("N"));
             System.Environment.SetEnvironmentVariable(SaveOverride, directory);
@@ -46,6 +246,7 @@ namespace FamilyPortrait.Tests
             Time.timeScale = 1f;
             AudioListener.pause = false;
             yield return SceneManager.LoadSceneAsync("MainMenu");
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", priorReleaseOpening);
             System.Environment.SetEnvironmentVariable(SaveOverride, previous);
             if (Directory.Exists(directory))
                 Directory.Delete(directory, recursive: true);
@@ -118,6 +319,197 @@ namespace FamilyPortrait.Tests
             yield return null;
             Assert.That(mirror.Find("Silvered glass").GetComponent<Renderer>().enabled, Is.True,
                 "Rewind restores the intact surface.");
+        }
+
+
+        [UnityTest]
+        public IEnumerator AlbumCutCoversAllSevenChaptersAndReturnsControl()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            Assert.That(film, Is.Not.Null);
+            var t = film.GetType();
+            Assert.That((int)t.GetProperty("CueCount").GetValue(film), Is.EqualTo(41));
+            float duration = (float)t.GetProperty("FilmDuration").GetValue(film);
+            Assert.That(duration, Is.EqualTo(158f));
+            var seek = t.GetMethod("Seek");
+            var cueStart = t.GetMethod("CueStart");
+            var paused = t.GetMethod("SetPaused");
+            paused.Invoke(film,new object[]{true});
+
+            var cue = t.GetProperty("CurrentCue");
+            float previous=0;
+            var audible=t.GetMethod("IsCueAudible");
+            foreach (int i in Enumerable.Range(1,99))
+            {
+                if(!(bool)audible.Invoke(film,new object[]{i})) continue;
+                float at = (float)cueStart.Invoke(film,new object[]{i});
+                Assert.That(at, Is.GreaterThan(previous), "non-monotonic cue " + i);
+                previous=at;
+                seek.Invoke(film,new object[]{at+.06f});
+                Assert.That((int)cue.GetValue(film),Is.EqualTo(i),"cue "+i);
+                if (i%10==0) yield return null;
+                string proof = System.Environment.GetEnvironmentVariable("FP_ALBUM_PROOF");
+                if (!string.IsNullOrEmpty(proof) && new[]{5,10,13,20,29,46,50,55,64,69,82,94,98,99}.Contains(i))
+                {
+                    yield return null;
+                    Directory.CreateDirectory(proof);
+                    var panel = Find("FamilyPortrait.Cinematics.IntroDialogueView");
+                    var line = (Text)panel.GetType().GetField("caption", Instance).GetValue(panel);
+                    Capture(Camera.main, Path.Combine(proof, $"album-{i:00}.png"), line.canvas.rootCanvas);
+                }
+            }
+
+            var shots = new (float time,string shot,int memory)[] {
+                (3.3f,"parents-across-table",0),(7.46f,"sonya-teases-adam",0),(8.64f,"adam-almost-smiles",0),
+                (18.2f,"school-photo-in-album",0),(24.17f,"child-latch",1),
+                (26.8f,"child-latch",1),(30.43f,"child-latch",1),(33.01f,"child-latch",1),
+                (35.2f,"adam-reacts-in-silence",0),(43.65f,"father-wont-look-up",0),
+                (64.61f,"family-portrait",0),(65.4f,"family-portrait",0),(75.2f,"hallway-over-shoulder",0),(76.20f,"hallway-over-shoulder",0),
+                (83.2f,"sonya-beyond-door",2),(84.6f,"sonya-beyond-door",2),
+                (87.35f,"sonya-beyond-door",2),(89.1f,"sonya-beyond-door",2),
+                (92.2f,"sonya-beyond-door",2),(100.45f,"phone-unsent-request",0),
+                (106.15f,"adam-bedroom",0),(116.9f,"door-same-height",0),(135.23f,"child-latch",1),
+                (137.25f,"sonya-beyond-door",2),(141.51f,"hand-turns-key",0),(142.89f,"hand-turns-key",0),
+                (156.2f,"mirror-and-handoff",0)
+            };
+            var shot = t.GetProperty("CurrentShot"); var memory=t.GetProperty("CurrentMemory");
+            string evidence = System.Environment.GetEnvironmentVariable("FP_RECUT_FRAMES");
+            Vector3 firstMemoryCamera=Vector3.zero, farMemoryCamera=Vector3.zero;
+            foreach(var mark in shots)
+            {
+                seek.Invoke(film,new object[]{mark.time});
+                Assert.That((int)memory.GetValue(film),Is.EqualTo(mark.memory),"memory at "+mark.time);
+                Assert.That((string)shot.GetValue(film),Is.EqualTo(mark.shot),"shot at "+mark.time);
+                if(mark.time==24.17f)firstMemoryCamera=Camera.main.transform.position;
+                if(mark.time==30.43f)farMemoryCamera=Camera.main.transform.position;
+                if(!string.IsNullOrEmpty(evidence))
+                {
+                    yield return null;
+                    Directory.CreateDirectory(evidence);
+                    var panel=Find("FamilyPortrait.Cinematics.IntroDialogueView");
+                    var line=(Text)panel.GetType().GetField("caption",Instance).GetValue(panel);
+                    Capture(Camera.main, Path.Combine(evidence,$"recut-{mark.time:000.00}-{mark.shot}.png"),line.canvas.rootCanvas);
+                }
+            }
+            Assert.That(Vector3.Distance(firstMemoryCamera,farMemoryCamera),Is.GreaterThan(.3f),"the flashback uses different physical camera setups");
+
+            // Imported rigs, prop contacts and the two real sides of the door.
+            Assert.That((int)t.GetProperty("RestagedPropCount").GetValue(film),Is.EqualTo(10));
+            foreach(string role in new[]{"Schoolboy","BigSister"})
+            {
+                var asset=Resources.Load<GameObject>("FamilyAlbumCut/ChildActors/"+role);
+                Assert.That(asset,Is.Not.Null,role);
+                Assert.That(asset.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length,Is.GreaterThan(8),role);
+            }
+            seek.Invoke(film,new object[]{7.46f});
+            var phone=GameObject.Find("Adam's recording");
+            Assert.That(phone,Is.Not.Null);
+            Assert.That(phone.transform.position.y,Is.GreaterThan(.68f),"phone must stay on the raised tabletop");
+            var glass=phone.GetComponentsInChildren<MeshRenderer>().First(x=>x.name.StartsWith("Glass__"));
+            Assert.That(glass.sharedMaterial.name,Does.Contain("Album contact material"));
+            var meshBounds=glass.bounds;
+            Assert.That(meshBounds.size.magnitude,Is.InRange(.09f,.18f),"phone should be the size of a hand");
+            Assert.That(Vector3.Distance(phone.transform.position,GameObject.Find("Герой · за столом")
+                .GetComponentsInChildren<Transform>().First(b=>b.name=="Hand_R").position),Is.LessThan(.16f));
+            seek.Invoke(film,new object[]{24.17f});
+            Assert.That(GameObject.Find("Adam at the threshold"),Is.Not.Null);
+            var lever=GameObject.Find("Lever spindle").transform;
+            var upright=lever.rotation;
+            seek.Invoke(film,new object[]{23.53f});
+            Assert.That(Quaternion.Angle(lever.rotation,upright),Is.GreaterThan(9));
+            seek.Invoke(film,new object[]{64.9f});
+            var performance=Find("FamilyPortrait.Cinematics.IntroStoryPerformance");
+            var face=(SkinnedMeshRenderer)performance.GetType().GetField("adamFace").GetValue(performance);
+            Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.Zero);
+            seek.Invoke(film,new object[]{65.28f});
+            yield return null;
+            var sensor=Find("FamilyPortrait.Cinematics.IntroPhoneCamera");
+            Assert.That(sensor.GetType().GetProperty("HasPhotograph").GetValue(sensor),Is.EqualTo(true));
+            Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.Zero);
+            seek.Invoke(film,new object[]{87.35f});
+            Assert.That(GameObject.Find("Sonya at the threshold"),Is.Not.Null);
+            seek.Invoke(film,new object[]{90.7f});
+            Vector3 Wrist(string role,string bone)=>GameObject.Find(role).GetComponentsInChildren<Transform>()
+                .First(b=>b.name==bone).position;
+            var child=Wrist("Adam at the threshold","RightHand");
+            var sister=Wrist("Sonya at the threshold","LeftHand");
+            Assert.That(child.z,Is.LessThan(-96));
+            Assert.That(sister.z,Is.GreaterThan(-96));
+            Assert.That(Vector3.Distance(sister,child),Is.LessThan(.31f));
+            seek.Invoke(film,new object[]{100.54f});
+            Assert.That(GameObject.Find("Unsent draft").GetComponent<Text>().text,Is.EqualTo("Забери меня отсюда."));
+            seek.Invoke(film,new object[]{104.15f});
+            Assert.That(GameObject.Find("Sent reply").GetComponent<Text>().text,Is.EqualTo("Спасибо, что приехала."));
+            seek.Invoke(film,new object[]{141.51f});
+            var key=GameObject.Find("Album hero / DoorKey");
+            var hand=GameObject.Find("Album hero / KeyHand");
+            Assert.That(key,Is.Not.Null); Assert.That(hand,Is.Not.Null);
+            var priorTurn=key.transform.rotation;
+            float priorGap=Vector3.Distance(key.transform.position,hand.transform.position);
+            seek.Invoke(film,new object[]{142.89f});
+            Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f));
+            Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.EqualTo(priorGap).Within(.0005f));
+
+            // Start the first recorded voice through the runtime AudioSource.
+            float first = (float)cueStart.Invoke(film,new object[]{1});
+            seek.Invoke(film,new object[]{first-.02f});
+            paused.Invoke(film,new object[]{false});
+            var dialogue = Find("FamilyPortrait.Cinematics.IntroDialogueView");
+            var voice = (AudioSource)dialogue.GetType().GetField("voice", Instance).GetValue(dialogue);
+            yield return Until(() => voice.isPlaying, 6f, "first line in the family album cut");
+            Assert.That(voice.clip.name,Is.EqualTo("album.01"));
+
+            paused.Invoke(film,new object[]{true});
+            seek.Invoke(film,new object[]{duration-.62f});
+            paused.Invoke(film,new object[]{false});
+            yield return Until(GameplayReady,20f,"actual end of the family album cut");
+            Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
+            yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
+            yield return null;
+            AssertAlbumUnloaded();
+            Assert.That(Camera.main.orthographic,Is.True);
+            Assert.That(GameObject.Find("Floor map"),Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator AlbumCutRemainsSkippable() => SkipAlbumAt(.4f);
+
+        [UnityTest]
+        public IEnumerator AlbumCutSkipAtSecondMemory() => SkipAlbumAt(85.2f);
+
+        [UnityTest]
+        public IEnumerator AlbumCutSkipAtKey() => SkipAlbumAt(140.62f);
+
+        private IEnumerator SkipAlbumAt(float time)
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            Assert.That(film,Is.Not.Null);
+            film.GetType().GetMethod("Seek").Invoke(film,new object[]{time});
+            pad = UnityEngine.InputSystem.InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(pad,
+                new GamepadState().WithButton(UnityEngine.InputSystem.LowLevel.GamepadButton.Start));
+            yield return Until(GameplayReady, 20f, "held skip from family album cut");
+            Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
+            yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
+            yield return null;
+            AssertAlbumUnloaded();
+        }
+
+        private static void AssertAlbumUnloaded()
+        {
+            Assert.That(Camera.main.orthographic, Is.True);
+            Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null);
+            var remaining=UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+            Assert.That(remaining.Any(t=>t.name.StartsWith("Album hero /") ||
+                t.name=="Cinematic mirror fragment" || t.name=="Sonya • hallway farewell" ||
+                t.name=="Album and childhood memory backlot" || t.name=="Album • film frame"),Is.False);
+            Assert.That(UnityEngine.Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include,FindObjectsSortMode.None)
+                .Any(a=>a.name.StartsWith("Album •") || a.isPlaying && a.clip && a.clip.name.StartsWith("album.")),Is.False);
         }
 
         [UnityTest]
@@ -743,7 +1135,8 @@ namespace FamilyPortrait.Tests
             const int Width = 960, Height = 540, Rate = 24;
             var attributes = new UnityEditor.Media.VideoTrackAttributes
             {
-                width = Width, height = Height, frameRate = new UnityEditor.Media.MediaRational(Rate)
+                width = Width, height = Height, frameRate = new UnityEditor.Media.MediaRational(Rate),
+                    bitRateMode = UnityEditor.VideoBitrateMode.High
             };
             var previousActive = RenderTexture.active;
             var previousTarget = camera.targetTexture;
