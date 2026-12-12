@@ -23,13 +23,15 @@ namespace FamilyPortrait.Tests
         private const string CaptureDirectory = "FP_INTRO_CAPTURE_DIR";
         private const string FullPlayback = "FP_INTRO_FULL_PLAYBACK";
         private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        private string directory, previous;
+        private string directory, previous, priorReleaseOpening;
         private InputSettings.BackgroundBehavior background;
         private Gamepad pad;
 
         [SetUp]
         public void SetUp()
         {
+            priorReleaseOpening = System.Environment.GetEnvironmentVariable("FP_TEST_RELEASE_OPENING");
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", "1");
             previous = System.Environment.GetEnvironmentVariable(SaveOverride);
             directory = Path.Combine(Path.GetTempPath(), "fp-intro-tests-" + Guid.NewGuid().ToString("N"));
             System.Environment.SetEnvironmentVariable(SaveOverride, directory);
@@ -46,6 +48,7 @@ namespace FamilyPortrait.Tests
             Time.timeScale = 1f;
             AudioListener.pause = false;
             yield return SceneManager.LoadSceneAsync("MainMenu");
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", priorReleaseOpening);
             System.Environment.SetEnvironmentVariable(SaveOverride, previous);
             if (Directory.Exists(directory))
                 Directory.Delete(directory, recursive: true);
@@ -118,6 +121,75 @@ namespace FamilyPortrait.Tests
             yield return null;
             Assert.That(mirror.Find("Silvered glass").GetComponent<Renderer>().enabled, Is.True,
                 "Rewind restores the intact surface.");
+        }
+
+
+        [UnityTest]
+        public IEnumerator AlbumCutCoversAllSevenChaptersAndReturnsControl()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            Assert.That(film, Is.Not.Null);
+            var t = film.GetType();
+            Assert.That((int)t.GetProperty("CueCount").GetValue(film), Is.EqualTo(99));
+            float duration = (float)t.GetProperty("FilmDuration").GetValue(film);
+            Assert.That(duration, Is.InRange(300f, 420f));
+            var seek = t.GetMethod("Seek");
+            var cueStart = t.GetMethod("CueStart");
+            var paused = t.GetMethod("SetPaused");
+            paused.Invoke(film,new object[]{true});
+
+            var cue = t.GetProperty("CurrentCue");
+            float previous=0;
+            foreach (int i in Enumerable.Range(1,99))
+            {
+                float at = (float)cueStart.Invoke(film,new object[]{i});
+                Assert.That(at, Is.GreaterThan(previous), "non-monotonic cue " + i);
+                previous=at;
+                seek.Invoke(film,new object[]{at+.06f});
+                Assert.That((int)cue.GetValue(film),Is.EqualTo(i),"cue "+i);
+                if (i%10==0) yield return null;
+                string proof = System.Environment.GetEnvironmentVariable("FP_ALBUM_PROOF");
+                if (!string.IsNullOrEmpty(proof) && new[]{5,10,13,20,29,46,50,55,64,69,82,94,98,99}.Contains(i))
+                {
+                    yield return null;
+                    Directory.CreateDirectory(proof);
+                    var panel = Find("FamilyPortrait.Cinematics.IntroDialogueView");
+                    var line = (Text)panel.GetType().GetField("caption", Instance).GetValue(panel);
+                    Capture(Camera.main, Path.Combine(proof, $"album-{i:00}.png"), line.canvas.rootCanvas);
+                }
+            }
+
+            // Start the corrected cut's first recorded voice through the runtime AudioSource.
+            float first = (float)cueStart.Invoke(film,new object[]{1});
+            seek.Invoke(film,new object[]{first-.02f});
+            paused.Invoke(film,new object[]{false});
+            var dialogue = Find("FamilyPortrait.Cinematics.IntroDialogueView");
+            var voice = (AudioSource)dialogue.GetType().GetField("voice", Instance).GetValue(dialogue);
+            yield return Until(() => voice.isPlaying, 6f, "first line in the family album cut");
+            Assert.That(voice.clip.name,Is.EqualTo("album.01"));
+
+            paused.Invoke(film,new object[]{true});
+            seek.Invoke(film,new object[]{duration-.62f});
+            paused.Invoke(film,new object[]{false});
+            yield return Until(GameplayReady,20f,"actual end of the family album cut");
+            Assert.That(Camera.main.orthographic,Is.True);
+            Assert.That(GameObject.Find("Floor map"),Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator AlbumCutRemainsSkippable()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Not.Null);
+            pad = UnityEngine.InputSystem.InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(pad,
+                new GamepadState().WithButton(UnityEngine.InputSystem.LowLevel.GamepadButton.Start));
+            yield return Until(GameplayReady, 9f, "held skip from family album cut");
+            Assert.That(Camera.main.orthographic, Is.True);
         }
 
         [UnityTest]

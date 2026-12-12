@@ -67,7 +67,7 @@ namespace FamilyPortrait.Cinematics
             bedroomAdam = FindAdamStillness("Герой · спальня");
             if (wantsToLeave)
                 Handoff();
-            else
+            else if (!IntroAlbumFilm.TryStart(this, timeline, picture, RequestHandoff))
                 timeline.Play();
         }
 

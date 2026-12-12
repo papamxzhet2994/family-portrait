@@ -1,0 +1,23 @@
+fileFormatVersion: 2
+guid: 198db1cb0dba4aa1a4c5c925e5ecb6f6
+AudioImporter:
+  externalObjects: {}
+  serializedVersion: 8
+  defaultSettings:
+    serializedVersion: 2
+    loadType: 0
+    sampleRateSetting: 0
+    sampleRateOverride: 44100
+    compressionFormat: 0
+    quality: 1
+    conversionMode: 0
+    preloadAudioData: 1
+  platformSettingOverrides: {}
+  forceToMono: 0
+  normalize: 0
+  loadInBackground: 0
+  ambisonic: 0
+  3D: 1
+  userData: FAMILY PORTRAIT family album cut - Russian dialogue
+  assetBundleName:
+  assetBundleVariant:
