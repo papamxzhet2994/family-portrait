@@ -154,6 +154,69 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ShutterShakeMovesOnlyTheFilmCameraAndRespectsAccessibility()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var view = Find("FamilyPortrait.Cinematics.IntroPicture").transform;
+            var phone = Find("FamilyPortrait.Cinematics.IntroPhoneCamera");
+            var sensor = ((Camera)phone.GetType().GetProperty("Sensor").GetValue(phone)).transform;
+            var shake = Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp", true)
+                .GetProperty("CameraShake");
+            float previous = (float)shake.GetValue(null);
+
+            void Seek(double time)
+            {
+                director.time = time;
+                director.Evaluate();
+            }
+
+            try
+            {
+                shake.SetValue(null, 0f);
+                Seek(46.25);
+                Vector3 quietPosition = view.position;
+                Quaternion quietRotation = view.rotation;
+                Vector3 phonePosition = sensor.position;
+                Quaternion phoneRotation = sensor.rotation;
+
+                shake.SetValue(null, 1f);
+                Seek(46.25);
+                Vector3 fullOffset = view.position - quietPosition;
+                Quaternion fullRotation = view.rotation;
+                Assert.That(fullOffset.magnitude, Is.InRange(.005f, .035f));
+                Assert.That(Quaternion.Angle(quietRotation, fullRotation), Is.InRange(.10f, .85f));
+                Assert.That(Vector3.Distance(sensor.position, phonePosition), Is.LessThan(.0001f));
+                Assert.That(Quaternion.Angle(sensor.rotation, phoneRotation), Is.LessThan(.05f));
+
+                shake.SetValue(null, .5f);
+                Seek(46.25);
+                Assert.That(Vector3.Distance(view.position - quietPosition, fullOffset * .5f), Is.LessThan(.0001f));
+                foreach (double time in new[] { 46.10, 46.55, 47.16 })
+                {
+                    shake.SetValue(null, 0f);
+                    Seek(time);
+                    Vector3 rest = view.position;
+                    Quaternion orientation = view.rotation;
+                    shake.SetValue(null, 1f);
+                    Seek(time);
+                    Assert.That(Vector3.Distance(rest, view.position), Is.LessThan(.0001f), $"Position at {time}");
+                    Assert.That(Quaternion.Angle(orientation, view.rotation), Is.LessThan(.05f), $"Rotation at {time}");
+                }
+
+                Seek(46.25);
+                Assert.That(Vector3.Distance(view.position - quietPosition, fullOffset), Is.LessThan(.0001f));
+                Assert.That(Quaternion.Angle(view.rotation, fullRotation), Is.LessThan(.05f));
+            }
+            finally
+            {
+                shake.SetValue(null, previous);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PhotographComesFromThePhoneAndAdamLeavesHisChair()
         {
             yield return EnterThroughMainMenu();
