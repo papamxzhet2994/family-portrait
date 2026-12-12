@@ -18,8 +18,9 @@ namespace FamilyPortrait.Characters
         [SerializeField] private AnimationTrack performance;
 
         private GameObject visual;
-        private Transform sourceHead, sourceJaw, targetHead, targetJaw;
-        private Quaternion headBind, jawBind;
+        private Transform sourceJaw, targetHead, targetJaw;
+        private Vector3 jawAxisInHead;
+        private Quaternion jawBind;
         private (SkinnedMeshRenderer renderer, int shape)[] mouthShapes =
             Array.Empty<(SkinnedMeshRenderer, int)>();
         private const float AuthoredSpeechPitch = 5.3f;
@@ -70,9 +71,8 @@ namespace FamilyPortrait.Characters
 
         private bool TryBind(Dictionary<string, Transform> target)
         {
-            sourceHead = transform.Find("Head");
-            sourceJaw = sourceHead != null ? sourceHead.Find("Jaw") : null;
-            if (sourceHead == null || !target.TryGetValue("Head", out targetHead) ||
+            sourceJaw = transform.Find("Head/Jaw");
+            if (sourceJaw == null || !target.TryGetValue("Head", out targetHead) ||
                 !target.TryGetValue("Jaw", out targetJaw) ||
                 !target.TryGetValue("LeftUpLeg", out var leftHip) || !target.TryGetValue("RightUpLeg", out var rightHip) ||
                 !target.TryGetValue("LeftFoot", out var leftFoot) || !target.TryGetValue("LeftToeBase", out var leftToe) ||
@@ -95,7 +95,8 @@ namespace FamilyPortrait.Characters
             visual.transform.localScale *= scale;
             visual.transform.localPosition += new Vector3(-hip.x * scale, 0f, .015f - hip.z * scale);
 
-            headBind = Quaternion.Inverse(transform.rotation) * targetHead.rotation;
+            // The performance clip animates the neck, head and eyes. Only speech comes from the proxy.
+            jawAxisInHead = targetHead.InverseTransformDirection(transform.right);
             jawBind = targetJaw.localRotation;
 
             var renderers = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -124,7 +125,6 @@ namespace FamilyPortrait.Characters
 
         private void SyncFace()
         {
-            targetHead.rotation = sourceHead.rotation * headBind;
             if (sourceJaw != null)
             {
                 float pitch = Mathf.DeltaAngle(0f, sourceJaw.localEulerAngles.x);
@@ -138,7 +138,7 @@ namespace FamilyPortrait.Characters
                         renderer.SetBlendShapeWeight(shape, 100f * opening);
                     pitch = -FullSpeechJawPitch * opening;
                 }
-                targetJaw.rotation = Quaternion.AngleAxis(pitch, sourceHead.right) *
+                targetJaw.rotation = Quaternion.AngleAxis(pitch, targetHead.TransformDirection(jawAxisInHead)) *
                     (targetJaw.parent.rotation * jawBind);
             }
         }

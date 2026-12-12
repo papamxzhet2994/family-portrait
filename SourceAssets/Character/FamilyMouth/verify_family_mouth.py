@@ -1,13 +1,29 @@
-"""Compare the update with the previously imported FBX for neutral pose and bone parity."""
+"""Check neutral mesh and bone parity, mouth articulation and bilateral Blink on FBX reimport."""
 from pathlib import Path
-import math
 import sys
 import bpy
 import numpy as np
-from mathutils import Quaternion
 
 names=('Sonya','Elena','Viktor')
 base,generated=map(Path,sys.argv[sys.argv.index('--')+1:])
+
+def verify_blink(body,name,mouth_motion):
+    shapes=body.data.shape_keys.key_blocks
+    blink=shapes['Blink']
+    assert blink.value==0. and blink.relative_key==shapes['Basis'],(name,'Blink rest pose')
+    rest=np.array([v.co[:] for v in shapes['Basis'].data])
+    delta=np.array([v.co[:] for v in blink.data])-rest
+    lengths=np.linalg.norm(delta,axis=1)
+    active=lengths>1.e-6
+    expected={'Sonya':374,'Elena':360,'Viktor':230}[name]
+    assert active.sum()==expected,(name,'Blink vertex count',active.sum())
+    assert np.max(mouth_motion[active])<1.e-6,(name,'Blink overlaps mouth')
+    assert np.ptp(rest[active,2])<.035 and np.max(np.abs(rest[active,0]))<.055,(name,'lid extent')
+    for sign in (-1,1):
+        lid=active & (rest[:,0]*sign>0.)
+        assert lid.sum()==expected//2,(name,'asymmetric blink')
+        assert -.012 < delta[lid,2].min() < -.009,(name,'upper eyelid travel')
+    return lengths.max()
 
 def read(path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -47,6 +63,7 @@ for name in names:
     norms=np.sqrt((diffs**2).sum(axis=1))
     assert 1050 < np.count_nonzero(norms>.0002) < 1500,(name,np.count_nonzero(norms>.0002))
     assert .010 < norms.max() < .045
+    blink_peak=verify_blink(body,name,norms)
     assert all(not any(body.vertex_groups[g.group].name=='Jaw' for g in v.groups) for v in body.data.vertices)
     for prefix,lower,upper in [('Teeth',.003,.009),('Tongue',.009,.020)]:
         inner=next(o for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith(prefix))
@@ -54,4 +71,5 @@ for name in names:
         assert shape.value==0.
         amount=max((v.co-k.co).length for v,k in zip(shape.data,inner.data.shape_keys.key_blocks['Basis'].data))
         assert lower<=amount<=upper,(name,prefix,amount)
-    print('PASS',name,'neutral matches, rig preserved, opening peak %.2f mm'%(1000*norms.max()),flush=True)
+    print('PASS',name,'neutral matches, rig preserved, opening peak %.2f mm, blink peak %.2f mm'%
+          (1000*norms.max(),1000*blink_peak),flush=True)
