@@ -127,3 +127,9 @@ This pass preserves the new Elena, Viktor and Sonya performance tracks. It does 
 Three original Blender props are installed at real-world scale: an open matchbox and spent matches by the birthday cake, a bakelite corridor switch with slotted screws, and Adam's marked cassette with a loose leader on the bedroom notebook. The switch's old visual is hidden; the new meshes are decorative and add no colliders, interactions or Timeline tracks. Source and regeneration script are in SourceAssets/Environment/Intro/PersonalProps. The Unity menu item **Family Portrait → Cinematics → Place personal props** can reapply the placement.
 
 Unity 6000.3.19f1 on Windows: six EditMode checks cover asset placement, scale and existing art; three PlayMode checks cover authored camera beats, the candle reveal, and replay/skip into Childhood.
+
+## Family photograph finish
+
+The camera sensor still supplies both the live phone preview and the one captured 960×540 image. Only the cinematic replay of the captured image uses photographic paper: warm matte stock with fine stable grain, a slightly heavier bottom margin, and softly printed blacks. The shader insets both axes uniformly, so it does not distort or crop the actors. The outcome of the shutter, its timing, its accessibility control, and the original photo RenderTexture are unchanged. Rewinding behind the shutter hides the old print.
+
+This branch includes the family gaze, blink and weight-shift work from main commit 5629fad. Unity 6000.3.19f1 on Windows passed nine intro PlayMode checks (including continuous playback, the visible actors, and skip/restore) and six art and prop EditMode checks.

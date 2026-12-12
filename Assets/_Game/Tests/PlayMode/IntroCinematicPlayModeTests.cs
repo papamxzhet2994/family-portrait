@@ -180,7 +180,12 @@ namespace FamilyPortrait.Tests
             yield return null;
             Assert.That((RenderTexture)capture.GetValue(phone), Is.Null);
             var viewfinder = lens.parent.GetComponentsInChildren<RawImage>(true).Single();
+            var print = actors.Single(t => t.name == "Captured photograph").GetComponent<RawImage>();
             Assert.That(viewfinder.enabled && viewfinder.texture is RenderTexture, Is.True);
+            Assert.That(print.enabled, Is.False);
+            Assert.That(print.material.shader.name, Is.EqualTo("FamilyPortrait/Intro/Photographic Paper"));
+            Assert.That(print.material.shader.isSupported, Is.True);
+            Assert.That(viewfinder.material, Is.Not.SameAs(print.material));
             var hips = Bone(seated, "Pelvis");
             Assert.That(hips.position.y, Is.InRange(.40f, .67f));
             var family = actors.Where(t => t.name is "Elena · visual" or "Viktor · visual" or "Sonya · visual").ToArray();
@@ -195,6 +200,8 @@ namespace FamilyPortrait.Tests
             Assert.That(portrait, Is.Not.Null);
             Assert.That(portrait.width, Is.EqualTo(960));
             Assert.That(portrait.IsCreated(), Is.True);
+            Assert.That(print.enabled, Is.True);
+            Assert.That(print.texture, Is.SameAs(portrait));
             foreach (var actor in family)
             {
                 var eyes = (Bone(actor, "LeftEye").position + Bone(actor, "RightEye").position) * .5f;

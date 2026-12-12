@@ -33,7 +33,10 @@ namespace FamilyPortrait.Cinematics
                 return;
 
             if (filmTime < shutterAt)
+            {
                 hasPhotograph = false;
+                print.enabled = false;
+            }
             time = filmTime;
             bool cameraOpen = time >= opensAt && time < closesAt;
             bool reviewing = cameraOpen && time >= shutterAt;
@@ -71,6 +74,7 @@ namespace FamilyPortrait.Cinematics
                     print.texture = photograph;
                     hasPhotograph = true;
                 }
+                print.enabled = true;
                 viewfinder.texture = photograph;
                 return;
             }
@@ -117,6 +121,8 @@ namespace FamilyPortrait.Cinematics
             time = -1;
             hasPhotograph = false;
             lastPreviewTime = double.NegativeInfinity;
+            if (print)
+                print.enabled = false;
             if (cameraFlash)
                 cameraFlash.intensity = 0f;
         }
