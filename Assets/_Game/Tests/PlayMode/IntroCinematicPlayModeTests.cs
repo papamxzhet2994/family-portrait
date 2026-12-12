@@ -132,9 +132,9 @@ namespace FamilyPortrait.Tests
             var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
             Assert.That(film, Is.Not.Null);
             var t = film.GetType();
-            Assert.That((int)t.GetProperty("CueCount").GetValue(film), Is.EqualTo(99));
+            Assert.That((int)t.GetProperty("CueCount").GetValue(film), Is.EqualTo(41));
             float duration = (float)t.GetProperty("FilmDuration").GetValue(film);
-            Assert.That(duration, Is.InRange(300f, 420f));
+            Assert.That(duration, Is.EqualTo(158f));
             var seek = t.GetMethod("Seek");
             var cueStart = t.GetMethod("CueStart");
             var paused = t.GetMethod("SetPaused");
@@ -142,8 +142,10 @@ namespace FamilyPortrait.Tests
 
             var cue = t.GetProperty("CurrentCue");
             float previous=0;
+            var audible=t.GetMethod("IsCueAudible");
             foreach (int i in Enumerable.Range(1,99))
             {
+                if(!(bool)audible.Invoke(film,new object[]{i})) continue;
                 float at = (float)cueStart.Invoke(film,new object[]{i});
                 Assert.That(at, Is.GreaterThan(previous), "non-monotonic cue " + i);
                 previous=at;
@@ -160,6 +162,40 @@ namespace FamilyPortrait.Tests
                     Capture(Camera.main, Path.Combine(proof, $"album-{i:00}.png"), line.canvas.rootCanvas);
                 }
             }
+
+            var shots = new (float time,string shot,int memory)[] {
+                (3.3f,"parents-across-table",0),(7.7f,"sonya-teases-adam",0),
+                (18.2f,"school-photo-in-album",0),(24.17f,"child-latch",1),
+                (26.8f,"child-latch",1),(30.43f,"child-latch",1),(33.01f,"child-latch",1),
+                (35.2f,"adam-reacts-in-silence",0),(43.65f,"father-wont-look-up",0),
+                (65.4f,"family-portrait",0),(75.2f,"hallway-over-shoulder",0),
+                (83.2f,"sonya-beyond-door",2),(84.6f,"sonya-beyond-door",2),
+                (87.35f,"sonya-beyond-door",2),(89.1f,"sonya-beyond-door",2),
+                (92.2f,"sonya-beyond-door",2),(100.45f,"phone-unsent-request",0),
+                (116.9f,"door-same-height",0),(135.23f,"child-latch",1),
+                (137.25f,"sonya-beyond-door",2),(142.18f,"adam-hears-the-lock",0),
+                (156.2f,"mirror-and-handoff",0)
+            };
+            var shot = t.GetProperty("CurrentShot"); var memory=t.GetProperty("CurrentMemory");
+            string evidence = System.Environment.GetEnvironmentVariable("FP_RECUT_FRAMES");
+            Vector3 firstMemoryCamera=Vector3.zero, farMemoryCamera=Vector3.zero;
+            foreach(var mark in shots)
+            {
+                seek.Invoke(film,new object[]{mark.time});
+                Assert.That((int)memory.GetValue(film),Is.EqualTo(mark.memory),"memory at "+mark.time);
+                Assert.That((string)shot.GetValue(film),Is.EqualTo(mark.shot),"shot at "+mark.time);
+                if(mark.time==24.17f)firstMemoryCamera=Camera.main.transform.position;
+                if(mark.time==30.43f)farMemoryCamera=Camera.main.transform.position;
+                if(!string.IsNullOrEmpty(evidence))
+                {
+                    yield return null;
+                    Directory.CreateDirectory(evidence);
+                    var panel=Find("FamilyPortrait.Cinematics.IntroDialogueView");
+                    var line=(Text)panel.GetType().GetField("caption",Instance).GetValue(panel);
+                    Capture(Camera.main, Path.Combine(evidence,$"recut-{mark.time:000.00}-{mark.shot}.png"),line.canvas.rootCanvas);
+                }
+            }
+            Assert.That(Vector3.Distance(firstMemoryCamera,farMemoryCamera),Is.GreaterThan(.3f),"the flashback uses different physical camera setups");
 
             // Start the corrected cut's first recorded voice through the runtime AudioSource.
             float first = (float)cueStart.Invoke(film,new object[]{1});

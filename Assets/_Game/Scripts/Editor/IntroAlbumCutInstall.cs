@@ -17,7 +17,7 @@ namespace FamilyPortrait.Editor
             var script=AssetDatabase.LoadAssetAtPath<TextAsset>(Destination+"Cut.json");
             if(!script)throw new InvalidOperationException("Family Album cue manifest missing.");
             var cut=JsonUtility.FromJson<IntroAlbumFilm.Cut>(script.text);
-            if(cut.cues.Length!=99 || cut.duration<300 || cut.duration>420)throw new InvalidOperationException("Incomplete script.");
+            if(cut.cues.Length!=99 || cut.duration<140 || cut.duration>180)throw new InvalidOperationException("Incomplete script.");
             (string key,string file)[] map={
                 ("table","Apartment electrical room tone.wav"),("room","Cinematic Foley/Closed bedroom air.wav"),
                 ("cup","Cinematic Foley/Cup on saucer.wav"),("cloth","Cinematic Foley/Dining sleeve.wav"),
@@ -37,7 +37,7 @@ namespace FamilyPortrait.Editor
             };
             if(refs.bank.audio.Any(c=>!c))throw new InvalidOperationException("Missing original intro audio in the family album.");
             float end=0;
-            foreach(var c in cut.cues)
+            foreach(var c in cut.cues.Where(c=>c.duration>0))
             {
                 var clip=c.take=="legacy-scream"?refs.bank.Get("scream"):AssetDatabase.LoadAssetAtPath<AudioClip>(Destination+"Voice/"+c.take+".mp3");
                 if(!clip || clip.length>c.duration+.06f || c.start<end-.001f)
@@ -46,7 +46,7 @@ namespace FamilyPortrait.Editor
             }
             EditorUtility.SetDirty(refs);
             AssetDatabase.SaveAssets();
-            Debug.Log($"FP_ALBUM_VALIDATED {cut.cues.Length} lines between New Game and CHILDHOOD; {cut.duration:F2}s.");
+            Debug.Log($"FP_ALBUM_VALIDATED {cut.cues.Count(c=>c.duration>0)} lines between New Game and CHILDHOOD; {cut.duration:F2}s.");
         }
     }
 }

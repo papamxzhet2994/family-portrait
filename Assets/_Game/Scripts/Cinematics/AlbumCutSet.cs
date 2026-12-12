@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -60,54 +61,157 @@ namespace FamilyPortrait.Cinematics
             lookAt=album.TransformPoint(Vector3.Lerp(new Vector3(.025f,.02f,.011f),new Vector3(.10f,.022f,.028f),t));
         }
 
+        private Transform sonyaWalk, thresholdShadow;
+        private Light hallSpot;
+        private ArmPose reaching, adamPalm, sonyaPalm;
+        private ArmPose[] stepArms;
+
+        private sealed class ArmPose
+        {
+            internal Transform upper, lower, hand;
+            internal Vector3 shoulder, elbow, palm;
+            internal float upperLength, lowerLength;
+            internal void Set(Vector3 goal, Vector3 bend)
+            {
+                Vector3 axis = goal - shoulder;
+                float length = Mathf.Clamp(axis.magnitude,.035f,upperLength+lowerLength-.002f);
+                axis.Normalize();
+                goal = shoulder + axis*length;
+                bend = Vector3.ProjectOnPlane(bend, axis).normalized;
+                float along=(upperLength*upperLength-lowerLength*lowerLength+length*length)/(2*length);
+                Vector3 middle=shoulder+axis*along+bend*Mathf.Sqrt(Mathf.Max(0,upperLength*upperLength-along*along));
+                upper.localRotation=Quaternion.FromToRotation(Vector3.up,middle-shoulder);
+                lower.localPosition=middle;
+                lower.localRotation=Quaternion.FromToRotation(Vector3.up,goal-middle);
+                hand.localPosition=goal;
+                hand.localRotation=Quaternion.FromToRotation(Vector3.forward,goal-middle);
+            }
+        }
+
+        private static ArmPose Arm(Transform kid, bool right)
+        {
+            Transform Get(string name)
+            {
+                var pieces=kid.Cast<Transform>().Where(x=>x.name==name);
+                return right?pieces.Last():pieces.First();
+            }
+            var upper=Get("Knit shoulder to elbow");
+            var lower=Get("Ribbed sleeve");
+            var hand=Get("Small hand");
+            return new ArmPose { upper=upper, lower=lower, hand=hand, shoulder=upper.localPosition,
+                elbow=lower.localPosition, palm=hand.localPosition,
+                upperLength=Vector3.Distance(upper.localPosition,lower.localPosition),
+                lowerLength=Vector3.Distance(lower.localPosition,hand.localPosition) };
+        }
+
+        private static float Beat(float seconds,float begin,float end)
+            => Ease(Mathf.InverseLerp(begin,end,seconds));
+
+        private static void HandOn(Transform actor, ArmPose arm, Vector3 target, float weight, float side)
+        {
+            var goal=actor.InverseTransformPoint(actor.parent.TransformPoint(target));
+            arm.Set(Vector3.Lerp(arm.palm,goal,weight),new Vector3(side,-.75f,-.15f));
+        }
+
         public void ShowMemory(int kind, float seconds)
         {
             if (!memory) return;
             currentMemory = Mathf.Clamp(kind,0,2);
-            rememberedTime = Mathf.Max(0,seconds);
+            rememberedTime = seconds = Mathf.Max(0,seconds);
             if (memory.gameObject.activeSelf != (currentMemory != 0)) memory.gameObject.SetActive(currentMemory != 0);
             if (currentMemory == 0) return;
-            sonya.gameObject.SetActive(currentMemory == 2);
-            // Child rises when the footsteps stop. The pose changes at the point where the body has nearly uncurled.
-            float rise = currentMemory == 1 ? Ease(Mathf.InverseLerp(6.7f,9.3f,seconds)) : 0f;
-            adam.gameObject.SetActive(rise < .72f);
-            adamStand.gameObject.SetActive(rise >= .72f);
-            if (rise < .72f)
+            bool first=currentMemory==1, standing=first && seconds<10.77f;
+            adam.gameObject.SetActive(!standing);
+            adamStand.gameObject.SetActive(standing);
+            sonyaWalk.gameObject.SetActive(!first && seconds<1.6f);
+            sonya.gameObject.SetActive(!first && seconds>=1.6f);
+            if (standing)
             {
-                adam.localPosition = new Vector3(-.72f,.24f*rise,-.31f);
-                adam.localRotation = Quaternion.Euler(0, 40f + 15f*rise, Mathf.Sin(seconds*2)*.28f);
+                float lean=Beat(seconds,.4f,1.3f)-.66f*Beat(seconds,3.8f,5.45f);
+                float settle=Beat(seconds,9.85f,10.77f);
+                adamStand.localPosition=new Vector3(-.55f,-.30f*settle,-.345f+.05f*lean-.06f*settle);
+                adamStand.localRotation=Quaternion.Euler(4f*lean+15f*settle,7f-16f*settle,-1.7f*lean);
+                float touch=Beat(seconds,.55f,1.65f)-Beat(seconds,3.9f,5.18f);
+                float tryHandle=Beat(seconds,2.1f,2.3f)-Beat(seconds,2.5f,3.05f);
+                HandOn(adamStand,reaching,new Vector3(-.396f,.89f-.033f*tryHandle,-.105f),touch,1);
             }
             else
             {
-                adamStand.localPosition=new Vector3(-.72f,-.08f*(1-rise),-.31f);
-                adamStand.localRotation=Quaternion.Euler(0,55f,0);
+                float huddle=first?Beat(seconds,10.8f,11.8f):0f;
+                adam.localPosition=new Vector3(-.75f+(.14f-.045f*huddle)*(first?1:0),0,-.415f+.065f*huddle);
+                adam.localRotation=Quaternion.Euler(10f*huddle,14f-23f*huddle,.5f*Mathf.Sin(2*seconds));
+                float stay=first?0f:Beat(seconds,4.85f,6.42f);
+                HandOn(adam,adamPalm,new Vector3(-.60f,.50f,-.066f),stay,1);
             }
-            if (currentMemory==2)
-                sonya.localRotation=Quaternion.Euler(0,145f,.5f*Mathf.Sin(seconds*1.7f));
+            if (!first)
+            {
+                if (seconds<1.6f)
+                {
+                    float approach=Beat(seconds,0,1.6f);
+                    float step=Mathf.Sin(Mathf.PI*2f*seconds*1.35f)*(1-approach);
+                    sonyaWalk.localPosition=new Vector3(.87f-1.49f*approach,.024f*Mathf.Abs(step),.76f-.345f*approach);
+                    sonyaWalk.localRotation=Quaternion.Euler(5+11f*approach,-93+70f*approach,3.4f*step);
+                    for (int i=0;i<stepArms.Length;i++)
+                    {
+                        var arm=stepArms[i];
+                        arm.Set(arm.palm+Vector3.forward*.10f*step*(i==0?1:-1),new Vector3(i==0?-1:1,0,-1));
+                    }
+                }
+                else
+                {
+                    float settle=Beat(seconds,1.6f,2.14f);
+                    float stay=Beat(seconds,5.48f,6.6f);
+                    sonya.localPosition=new Vector3(-.58f+.09f*(1-settle),.09f*(1-settle),.416f+.05f*(1-settle));
+                    sonya.localRotation=Quaternion.Euler(6.5f*stay,177f+13f*(1-settle),.45f*Mathf.Sin(seconds*1.7f));
+                    HandOn(sonya,sonyaPalm,new Vector3(-.60f,.50f,.065f),stay,-1);
+                }
+            }
+
+            // The adult remains unseen. Moving occlusion tied to the footstep cue passes left to right.
+            float pass=Beat(seconds,7.18f,9.93f);
+            float atDoor=(Beat(seconds,7.16f,8.05f)-Beat(seconds,9.65f,10.23f))*(first?1:0);
+            thresholdShadow.localPosition=new Vector3(-1.11f+.93f*pass,.011f,-.108f);
+            thresholdShadow.localScale=new Vector3(.011f+.38f*atDoor,.002f,.112f);
+            hallSpot.intensity=6.7f-1.25f*atDoor;
         }
 
         public Vector3 MemoryActorFocus(int actor)
         {
             if (!memory) return transform.position;
-            if (actor == 1) return memory.TransformPoint(new Vector3(-.57f,.44f,.42f));
-            float height = currentMemory==1 ? Mathf.Lerp(.49f,.95f,Ease(Mathf.InverseLerp(6.7f,9.3f,rememberedTime))) : .49f;
-            return memory.TransformPoint(new Vector3(-.72f,height,-.29f));
+            if (actor==1) return sonya.TransformPoint(new Vector3(0,.64f,.056f));
+            var body=currentMemory==1&&rememberedTime<10.77f?adamStand:adam;
+            return body.TransformPoint(new Vector3(0,body==adamStand?.94f:.61f,.055f));
         }
 
         public void MemoryCamera(int kind,float seconds,out Vector3 position,out Vector3 lookAt)
         {
-            float t=Ease(Mathf.Clamp01(seconds/(kind==2?10f:12f)));
+            Vector3 from,to,aim;
+            float drift;
             if (kind==2)
             {
-                // A section view straight along the wall shows both children but does not open the locked door.
-                position=memory.TransformPoint(Vector3.Lerp(new Vector3(2.42f,1.035f,.055f),new Vector3(2.01f,.87f,.027f),t));
-                lookAt=memory.TransformPoint(new Vector3(-.82f,.46f,.016f));
+                if (seconds<1.6f)
+                { from=new Vector3(.51f,.57f,1.51f); to=new Vector3(.30f,.55f,1.34f); aim=new Vector3(-.38f,.51f,.42f); drift=Beat(seconds,0,1.6f); }
+                else if (seconds<3.12f)
+                { from=new Vector3(-1.37f,.61f,-.86f); to=new Vector3(-1.27f,.61f,-.81f); aim=new Vector3(-.75f,.56f,-.31f); drift=Beat(seconds,1.6f,3.12f); }
+                else if (seconds<5.96f)
+                { from=new Vector3(-1.26f,.63f,.83f); to=new Vector3(-1.18f,.61f,.79f); aim=new Vector3(-.58f,.57f,.36f); drift=Beat(seconds,3.12f,5.96f); }
+                else if (seconds<8.18f)
+                { from=new Vector3(-1.14f,.54f,.39f); to=new Vector3(-1.08f,.52f,.37f); aim=new Vector3(-.61f,.52f,.075f); drift=Beat(seconds,5.96f,8.18f); }
+                else
+                { from=new Vector3(-.08f,.63f,-.99f); to=new Vector3(-.16f,.61f,-.86f); aim=new Vector3(-.69f,.52f,-.20f); drift=Beat(seconds,8.18f,12f); }
             }
+            else if (seconds<1.10f)
+            { from=new Vector3(.18f,.90f,-1.42f); to=new Vector3(.09f,.89f,-1.34f); aim=new Vector3(-.60f,.72f,-.20f); drift=Beat(seconds,0,1.1f); }
+            else if (seconds<3.79f)
+            { from=new Vector3(-.10f,.94f,-.56f); to=new Vector3(-.15f,.93f,-.53f); aim=new Vector3(-.41f,.865f,-.092f); drift=Beat(seconds,1.1f,3.79f); }
+            else if (seconds<7.22f)
+            { from=new Vector3(-1.24f,.94f,-.73f); to=new Vector3(-1.17f,.91f,-.67f); aim=new Vector3(-.53f,.91f,-.25f); drift=Beat(seconds,3.79f,7.22f); }
+            else if (seconds<10.5f)
+            { from=new Vector3(-.79f,.13f,-.73f); to=new Vector3(-.73f,.095f,-.63f); aim=new Vector3(-.63f,.057f,-.061f); drift=Beat(seconds,7.22f,10.5f); }
             else
-            {
-                position=memory.TransformPoint(Vector3.Lerp(new Vector3(.64f,.96f,-1.69f),new Vector3(.31f,.81f,-1.42f),t));
-                lookAt=Vector3.Lerp(memory.TransformPoint(new Vector3(-.61f,.48f,-.21f)),MemoryActorFocus(0),.38f);
-            }
+            { from=new Vector3(.17f,.57f,-1.29f); to=new Vector3(.12f,.54f,-1.22f); aim=new Vector3(-.57f,.53f,-.25f); drift=Beat(seconds,10.5f,12.6f); }
+            position=memory.TransformPoint(Vector3.Lerp(from,to,drift));
+            lookAt=memory.TransformPoint(aim);
         }
 
         private void BuildMaterials()
@@ -261,7 +365,7 @@ namespace FamilyPortrait.Cinematics
             // The late-evening hallway catches light beneath the fixed leaf.
             Box(memory,"Line of hallway amber under the door",new Vector3(-.65f,.006f,-.070f),
                 new Vector3(.68f,.004f,.055f),Flat("Old fluorescent sliver",new Color(.82f,.47f,.20f)));
-            Box(memory,"Shadow that stops at the threshold",new Vector3(-.62f,.010f,-.145f),new Vector3(.49f,.002f,.105f),carpet);
+            thresholdShadow=Box(memory,"Shadow that stops at the threshold",new Vector3(-.62f,.010f,-.145f),new Vector3(.49f,.002f,.105f),carpet);
             Rug(memory,new Vector3(-.70f,.01f,-.88f),1.75f,1.19f);
             backpack=Satchel(memory,new Vector3(-.15f,.015f,-.78f),-22f,true);
             Frame(memory,new Vector3(-.86f,1.37f,-.073f),.15f,.182f,dullBlue,9);
@@ -281,7 +385,7 @@ namespace FamilyPortrait.Cinematics
             for(int j=-1;j<=1;j+=2)
                 Box(shelving,"Pine upright",new Vector3(0,.31f,j*.335f),new Vector3(.34f,.62f,.022f),pine);
             Spot(memory,"Window light in child's room",new Vector3(.40f,1.91f,-1.31f),new Vector3(-.68f,.32f,-.34f),new Color(.55f,.65f,.87f),6.2f,3.8f,83);
-            Spot(memory,"Hall light",new Vector3(.04f,1.91f,.92f),new Vector3(-.72f,.28f,.36f),new Color(1f,.70f,.41f),6.7f,3.6f,88);
+            Spot(memory,"Hall light",new Vector3(.04f,1.91f,.92f),new Vector3(-.72f,.28f,.36f),new Color(1f,.70f,.41f),6.7f,3.6f,88); hallSpot=memory.Find("Hall light").GetComponent<Light>();
             Spot(memory,"Dull return light in memory",new Vector3(-1.59f,1.19f,-.91f),new Vector3(-.67f,.46f,-.27f),new Color(.64f,.72f,.85f),2.6f,2.7f,72);
             memory.gameObject.SetActive(false);
         }
@@ -293,6 +397,12 @@ namespace FamilyPortrait.Cinematics
             adamStand.gameObject.SetActive(false);
             sonya=Child(root,"Sonya on the other side",new Vector3(-.57f,0,.42f),145f,true,true,false);
             sonya.gameObject.SetActive(false);
+            sonyaWalk=Child(root,"Sonya approaches the door",new Vector3(.87f,0,.76f),-93f,true,false,false);
+            sonyaWalk.gameObject.SetActive(false);
+            reaching=Arm(adamStand,true);
+            adamPalm=Arm(adam,true);
+            sonyaPalm=Arm(sonya,false);
+            stepArms=new[]{Arm(sonyaWalk,false),Arm(sonyaWalk,true)};
         }
 
         private void Door(Transform root,Vector3 position)

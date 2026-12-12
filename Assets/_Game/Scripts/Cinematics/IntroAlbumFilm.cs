@@ -132,7 +132,10 @@ namespace FamilyPortrait.Cinematics
         public float FilmTime => time;
         public float FilmDuration => script?.duration ?? 0;
         public int CurrentCue => current >= 0 ? script.cues[current].index : 0;
-        public int CueCount => script?.cues.Length ?? 0;
+        public int CueCount => script?.cues.Count(c => c.duration > 0) ?? 0;
+        public bool IsCueAudible(int index) => script != null && index >= 1 && index <= script.cues.Length && script.cues[index-1].duration > 0;
+        public int CurrentMemory { get; private set; }
+        public string CurrentShot { get; private set; }
         public void SetPaused(bool value) => paused=value;
         public float CueStart(int number) => StartOf(number);
         public void Seek(float seconds)
@@ -157,7 +160,7 @@ namespace FamilyPortrait.Cinematics
 
         private void Init(Cut cut,PlayableDirector d,IntroPicture picture,Action onEnd)
         {
-            if(cut==null || cut.cues==null || cut.cues.Length!=99 || cut.duration<300 || cut.duration>420)
+            if(cut==null || cut.cues==null || cut.cues.Length!=99 || cut.duration<140 || cut.duration>180)
                 throw new InvalidOperationException("Family-album cut is incomplete or out of range.");
             script=cut; director=d; view=picture.GetComponent<Camera>(); handoff=onEnd;
             var nodes=gameObject.scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true)).ToArray();
@@ -221,6 +224,7 @@ namespace FamilyPortrait.Cinematics
             lines=new IntroDialogueClip[script.cues.Length];
             foreach(var cue in script.cues)
             {
+                if(cue.duration <= 0) continue;
                 if(!clips.TryGetValue(cue.take,out var audio))
                 {
                     audio=cue.take=="legacy-scream"?sounds.Get("scream"):Resources.Load<AudioClip>(Voices+cue.take);
@@ -275,33 +279,28 @@ namespace FamilyPortrait.Cinematics
 
         private float StartOf(int n)=>script.cues[Mathf.Clamp(n-1,0,script.cues.Length-1)].start;
         private float EndOf(int n)=>StartOf(n)+script.cues[n-1].duration;
-        private float Shutter=>EndOf(49)+3.04f;
-        private float Cry=>StartOf(98);
-        private float Hall=>StartOf(52)-1.8f;
-        private float Bedroom=>EndOf(67)+3.3f;
-        private float Door=>StartOf(71)-1.1f;
+        // Deliberate edit points, independent of subtitle length or actor turns.
+        private const float FirstMemory=21.4f, FirstReturn=34f, Shutter=65.18f, Hall=70f,
+            SecondMemory=82f, Bedroom=94f, Buzz=96.15f, Door=115.35f, Cry=145.15f;
         private float FilmEnd=>script.duration;
 
         private void SetupTimes()
         {
+            // The old Timeline supplies short uninterrupted actions, not the pace
+            // of the new film. Poses skipped beneath editorial cuts never race.
             (float film,float pose)[] marks={
-                (0,0),(StartOf(1),5.0f),(EndOf(6),10.9f),(StartOf(7),14.9f),(StartOf(10),18.6f),
-                (StartOf(13),22.2f),(StartOf(20),25.7f),(StartOf(22),27.1f),(StartOf(36),39.4f),
-                (StartOf(41),54.05f),(StartOf(45),60.1f),(StartOf(46),64.3f),(StartOf(48),72f),
-                (Shutter,76f),(StartOf(50),77.5f),(StartOf(51),79.2f),
-                (Hall,82.65f),(StartOf(52)+1.2f,85.0f),(EndOf(63),85.8f),(Bedroom,87.6f),
-                (Bedroom+5.0f,93.1f),(StartOf(68)-9.8f,95.8f),(StartOf(68),98.65f),
-                (StartOf(70),104.4f),(Door,110.2f),(StartOf(71),111.2f),
-                (StartOf(81),117.8f),(StartOf(89),124.8f),(StartOf(90),125.5f),
-                (StartOf(94),130.9f),(StartOf(97),135.2f),(Cry,136.92f),
-                (Cry+1.23f,138.16f),(StartOf(99)-.8f,142.8f),(FilmEnd-.05f,147.85f)
+                (0,0),(2.1f,5f),(9f,10.9f),(12f,14.9f),(15.2f,18.6f),
+                (21.4f,22.2f),(34f,27.1f),(41.1f,32.9f),(49.3f,39.4f),(52f,54.05f),
+                (56.1f,60.1f),(58.75f,64.3f),(62.2f,72f),(65.18f,76f),
+                (66.15f,77.5f),(68f,79.2f),(70f,82.65f),(73f,85f),(82f,85.8f),
+                (94f,87.6f),(99.5f,93.1f),(104.9f,95.8f),(109.7f,98.65f),
+                (113.55f,104.4f),(115.35f,110.2f),(116.4f,111.2f),
+                (124.2f,117.8f),(132.1f,124.8f),(134.3f,125.5f),(139f,130.9f),
+                (144.1f,135.2f),(145.15f,136.92f),(146.38f,138.16f),
+                (152f,142.8f),(157.95f,147.85f)
             };
-            var ordered=marks.OrderBy(m=>m.film).ToArray();
-            filmTimes=ordered.Select(m=>m.film).ToArray();
-            sourceTimes=ordered.Select(m=>m.pose).ToArray();
-            for(int i=1;i<ordered.Length;i++)
-                if(!(filmTimes[i]>filmTimes[i-1]) || sourceTimes[i]<sourceTimes[i-1])
-                    throw new InvalidOperationException($"Album edit map overlaps at {ordered[i]}.");
+            filmTimes=marks.Select(m=>m.film).ToArray();
+            sourceTimes=marks.Select(m=>m.pose).ToArray();
         }
 
         private void Update()
@@ -330,7 +329,11 @@ namespace FamilyPortrait.Cinematics
             int i=Array.BinarySearch(filmTimes,time);
             if(i<0) i=~i-1;
             i=Mathf.Clamp(i,0,filmTimes.Length-2);
-            director.time=Mathf.Lerp(sourceTimes[i],sourceTimes[i+1],Mathf.InverseLerp(filmTimes[i],filmTimes[i+1],time));
+            float span=sourceTimes[i+1]-sourceTimes[i], age=time-filmTimes[i];
+            float rate=span/(filmTimes[i+1]-filmTimes[i]);
+            // Near-native velocity when there is motion, then a short hold.
+            // A large forward jump happens only across shot changes.
+            director.time=sourceTimes[i]+Mathf.Min(span,Mathf.Clamp(rate,.88f,1.42f)*age);
             director.Evaluate();
         }
 
@@ -348,25 +351,28 @@ namespace FamilyPortrait.Cinematics
             float offset=cue==null?0:time-cue.start;
             dialogue.Show(active<0?null:lines[active],offset,playback);
             float loud=cue==null?0:Energy(cue.take,offset);
-            bool m1=time>=StartOf(20)-1.1f && time<StartOf(22)-.48f;
-            bool m2=time>=StartOf(64)-.75f && time<Bedroom-.45f;
-            bool revisit=time>=StartOf(90)-.32f && time<StartOf(94)-.15f;
-            int memory=m1 || revisit && time<StartOf(92)?1:m2 || revisit?2:0;
-            float age=m1?time-(StartOf(20)-1.1f):m2?time-(StartOf(64)-.75f):time-StartOf(90);
+            int memory=time>=FirstMemory && time<FirstReturn?1:
+                time>=SecondMemory && time<Bedroom?2:
+                time>=134.35f && time<136.42f?1:
+                time>=136.42f && time<138.45f?2:0;
+            float age=time>=134.35f && memory!=0
+                ? (memory==1?7.2f+(time-134.35f):5f+(time-136.42f))
+                : memory==1?time-FirstMemory:time-SecondMemory;
+            CurrentMemory=memory;
             set.ShowMemory(memory,Mathf.Max(0,age));
-            bool album=time>=StartOf(10)-4.5f && time<StartOf(41)-1.0f;
+            bool album=time>=11.4f && time<FirstMemory;
             if(album)
             {
                 Vector3 table=albumMark?albumMark.position:new Vector3(0,1.02f,.35f);
                 Vector3 destination=new(table.x-.18f,table.y+.024f,table.z+.14f);
-                float carry=Mathf.SmoothStep(0,1,Mathf.InverseLerp(StartOf(10)-4.5f,StartOf(10)-1.0f,time));
+                float carry=Mathf.SmoothStep(0,1,Mathf.InverseLerp(11.4f,12.85f,time));
                 Vector3 from=albumCarrier?albumCarrier.position+Vector3.up*.03f:destination;
                 set.PlaceAlbum(Vector3.Lerp(from,destination,carry),Quaternion.Euler(0,18f,0));
             }
-            set.ShowAlbum(album && memory==0,Mathf.SmoothStep(0,1,Mathf.InverseLerp(StartOf(13)-1.65f,StartOf(13)-.2f,time)));
+            set.ShowAlbum(album && memory==0,Mathf.SmoothStep(0,1,Mathf.InverseLerp(15.15f,17.05f,time)));
 
             Actor speaker=(cue?.who) switch { "Адам"=>time<Hall?adam:time<Bedroom && hallAdam!=null?hallAdam:roomAdam,"Соня"=>sonya,"Елена"=>mother,"Виктор"=>father,_=>null };
-            if(!revisit && time<Cry-.3f)
+            if(memory==0 && time<Cry-.3f)
             {
                 int order=0;
                 foreach(var a in new[]{adam,sonya,mother,father,roomAdam,hallAdam})
@@ -384,42 +390,10 @@ namespace FamilyPortrait.Cinematics
                 if(smile>=0)smileFace.SetBlendShapeWeight(smile,grin*60);
             }
 
-            dinner?.Set(time,StartOf(5),EndOf(6));
+            dinner?.Set(time,8.35f,11.4f);
             SetPhone();
             StageHall(memory==0,cue,loud);
-            if(memory!=0)
-            {
-                set.MemoryCamera(memory,Mathf.Max(0,age),out var pos,out var aim);
-                Aim(pos,aim,38f);
-            }
-            else if(album && (time<StartOf(10)+1.35f || time>=StartOf(13)-1.8f && time<StartOf(14)))
-            {
-                set.AlbumCamera(time,out var pos,out var aim);
-                Aim(pos,aim,35f);
-            }
-            else if(time<Hall && cue!=null && cue.index>=7 && cue.index<=40 && speaker!=null)
-                Close(speaker.Eye-new Vector3(0,.14f,0),cue.index, speaker==adam?35f:39f);
-            else if(time<Hall && time>=StartOf(1) && time<=EndOf(6) && speaker!=null)
-                Close(speaker.Eye-new Vector3(0,.11f,0),cue.index,40f);
-            else if(time>=Hall && time<Bedroom && hallSonya && hallSonya.gameObject.activeInHierarchy)
-            {
-                var hero=hallAdam??roomAdam;
-                Vector3 pair=(hallSonya.position+hero.Eye)*.5f;
-                pair.y=hero.Eye.y-.17f;
-                Close(pair,cue?.index??54,43f);
-            }
-            else if(time>=Door && time<Cry-.05f && cue!=null && cue.index!=90)
-            {
-                if(cue.index>=94 || cue.who=="Елена" || cue.who=="Виктор")
-                    Close(doorPlate?doorPlate.position:new Vector3(10.73f,1.18f,-1.30f),cue.index,39f);
-                else Close(roomAdam.Eye-(Vector3.up*.12f),cue.index,35f);
-            }
-            if(phone && phone.gameObject.activeInHierarchy && time>=StartOf(68)-20.9f && time<StartOf(68)-7.6f)
-            {
-                view.ResetProjectionMatrix();
-                var pos=phone.position-phone.forward*.33f+Vector3.up*.14f;
-                Aim(pos,phone.position+phone.up*.026f,41f);
-            }
+            CaptureComposition(memory,age);
             StageKey();
             Reflection(memory);
             float black=Window(time,Cry+1.14f,Cry+1.50f,Cry+3.15f,Cry+4.0f);
@@ -428,15 +402,117 @@ namespace FamilyPortrait.Cinematics
             if(playback) Mix(memory);
         }
 
-        private void Close(Vector3 point,int beat,float lens)
+        private void CaptureComposition(int memory,float age)
         {
-            Vector3 at=view.transform.position;
-            Vector3 dir=point-at;
-            if(dir.sqrMagnitude<.1f || dir.sqrMagnitude>130f)return;
-            Vector3 side=Vector3.Cross(Vector3.up,dir).normalized;
-            at+=side*((beat%2==0?1:-1)*.18f);
-            at+=dir.normalized*Mathf.Clamp((dir.magnitude-2.65f)*.22f,0,.74f);
-            Aim(at,point,lens);
+            if(memory!=0)
+            {
+                CurrentShot=memory==1?"child-latch":"sonya-beyond-door";
+                set.MemoryCamera(memory,Mathf.Max(0,age),out var pos,out var aim);
+                Aim(pos,aim,38f);
+                return;
+            }
+
+            // Keep the staging axis and hold shots across lines; reactions and
+            // physical objects, not a subtitle's speaker, determine the cut.
+            if(time<2.1f) { CurrentShot="table-establishing"; return; }
+            if(time<6.14f) { TableShot("parents-across-table",father.Eye,mother.Eye,45f,.73f,.16f); return; }
+            if(time<8.22f) { PortraitBeat("sonya-teases-adam",sonya.Eye,42f,.31f); return; }
+            if(time<11.38f) { PortraitBeat("adam-almost-smiles",adam.Eye,41f,-.27f); return; }
+            if(time<21.4f)
+            {
+                CurrentShot="school-photo-in-album";
+                set.AlbumCamera(time,out var position,out var look);
+                Aim(position,look,37f);
+                return;
+            }
+            if(time<39.55f) { TableShot("adam-reacts-in-silence",adam.Eye,adam.Eye,36f,.56f,-.23f); return; }
+            if(time<45.4f) { TableShot("father-wont-look-up",father.Eye,father.Eye,35f,.57f,.24f); return; }
+            if(time<52f) { TableShot("adam-framed-alone",adam.Eye,adam.Eye,37f,.55f,-.32f); return; }
+            if(time<58.74f) { CurrentShot="getting-up-for-portrait"; return; }
+            if(time<62.15f) { CurrentShot="setting-the-phone"; return; }
+            if(time<69.99f) { CurrentShot="family-portrait"; return; }
+            if(time<SecondMemory)
+            {
+                CurrentShot="hallway-over-shoulder";
+                if(hallSonya && hallSonya.gameObject.activeInHierarchy)
+                {
+                    var hero=hallAdam??roomAdam;
+                    Vector3 eyes=hallSonya.position+Vector3.up*(hero.Eye.y-hallSonya.position.y);
+                    Vector3 pair=(hero.Eye+eyes)*.5f-Vector3.up*.18f;
+                    Vector3 from=view.transform.position;
+                    Vector3 ray=Vector3.ProjectOnPlane(from-pair,Vector3.up);
+                    if(ray.sqrMagnitude>.25f && ray.sqrMagnitude<35)
+                    {
+                        Vector3 screen=Vector3.Cross(Vector3.up,ray.normalized);
+                        Vector3 at=from-screen*.13f+Vector3.up*.10f;
+                        Aim(at,pair,43f);
+                    }
+                }
+                return;
+            }
+            if(time>=Buzz-.15f && time<Buzz+8.22f && phone && phone.gameObject.activeInHierarchy)
+            {
+                CurrentShot="phone-unsent-request";
+                Aim(phone.position-phone.forward*.33f+Vector3.up*.14f,phone.position+phone.up*.026f,41f);
+                return;
+            }
+            if(time<Door)
+            {
+                CurrentShot=time<109.7f?"adam-bedroom":"headphones-coming-off";
+                return;
+            }
+            if(time<Cry)
+            {
+                bool onDoor=time<117.35f || time>=124.25f && time<134.35f || time>=138.45f && time<141.35f;
+                CurrentShot=onDoor?"door-same-height":"adam-hears-the-lock";
+                if(onDoor && doorPlate)
+                {
+                    Vector3 latch=doorPlate.position;
+                    Vector3 normal=Vector3.ProjectOnPlane(view.transform.position-latch,Vector3.up).normalized;
+                    if(normal.sqrMagnitude<.1f) normal=doorPlate.forward;
+                    Vector3 side=Vector3.Cross(Vector3.up,normal).normalized;
+                    // Retain the illuminated hinge-side reveal rather than
+                    // shooting edge-on from Adam's exact standing position.
+                    Vector3 at=latch+normal*1.85f+side*.48f+Vector3.up*.16f;
+                    Aim(at,latch+Vector3.up*.30f,44f);
+                }
+                else
+                {
+                    Vector3 at=view.transform.position;
+                    Vector3 point=roomAdam.Eye-Vector3.up*.12f;
+                    if((at-point).sqrMagnitude<45) Aim(at,point,33f);
+                }
+                return;
+            }
+            CurrentShot="mirror-and-handoff";
+        }
+
+        private void PortraitBeat(string id,Vector3 eye,float lens,float shoulder)
+        {
+            CurrentShot=id;
+            Vector3 center=albumMark?albumMark.position:Vector3.zero;
+            Vector3 direction=Vector3.ProjectOnPlane(center-eye,Vector3.up).normalized;
+            if(direction.sqrMagnitude<.1f) return;
+            Vector3 side=Vector3.Cross(Vector3.up,direction);
+            Vector3 at=eye+direction*1.46f+side*shoulder+Vector3.up*.07f;
+            Aim(at,eye-Vector3.up*.17f,lens);
+        }
+
+        private void TableShot(string id,Vector3 a,Vector3 b,float lens,float distance,float shoulder)
+        {
+            CurrentShot=id;
+            Vector3 target=(a+b)*.5f-Vector3.up*.12f;
+            Vector3 center=albumMark?albumMark.position:target-Vector3.up*.45f;
+            Vector3 baseRay=Vector3.ProjectOnPlane(view.transform.position-center,Vector3.up);
+            if(baseRay.sqrMagnitude<.1f) return;
+            Vector3 n=baseRay.normalized;
+            Vector3 side=Vector3.Cross(Vector3.up,n);
+            // Stable shoulder direction; a slow four-centimetre dolly is enough.
+            float drift=Mathf.Sin(time*.33f)*.04f;
+            Vector3 at=Vector3.Lerp(view.transform.position,center+n*1.42f,distance)
+                +side*(shoulder+drift);
+            at.y=Mathf.Max(center.y+.16f,target.y+.11f);
+            Aim(at,target,lens);
         }
 
         private void Aim(Vector3 pos,Vector3 look,float lens)
@@ -463,12 +539,15 @@ namespace FamilyPortrait.Cinematics
             if(!inHall)return;
             var actor=hallAdam??roomAdam;
             Vector3 hero=actor.head.position;
-            Vector3 forward=Vector3.ProjectOnPlane(actor.head.forward,Vector3.up).normalized;
+            // The doorway is narrow: bring Sonya into the lit lane from
+            // camera-left rather than crossing into the dark side of the jamb.
+            Vector3 forward=Vector3.ProjectOnPlane(hero-view.transform.position,Vector3.up).normalized;
+            if(forward.sqrMagnitude<.1f) forward=Vector3.ProjectOnPlane(actor.root.forward,Vector3.up).normalized;
             Vector3 side=Vector3.Cross(Vector3.up,forward);
             float arrival=Mathf.SmoothStep(0,1,Mathf.InverseLerp(Hall+.25f,StartOf(52)+1.6f,time));
             float embrace=Window(time,EndOf(61),StartOf(62)+.2f,EndOf(62),EndOf(63)+.25f);
             float leaving=Mathf.SmoothStep(0,1,Mathf.InverseLerp(EndOf(63),EndOf(63)+1.8f,time));
-            Vector3 loc=hero+side*(1.17f-.53f*arrival-.23f*embrace+leaving*.83f)+forward*(.75f-.37f*arrival);
+            Vector3 loc=hero-side*(.84f-.26f*arrival-.12f*embrace+leaving*.39f)-forward*(.92f-.41f*arrival+leaving*.45f);
             loc.y=.02f;
             hallSonya.SetPositionAndRotation(loc,Quaternion.LookRotation(Vector3.ProjectOnPlane(hero-loc,Vector3.up)));
             var head=hallSonya.Find("Head");
@@ -481,9 +560,8 @@ namespace FamilyPortrait.Cinematics
         {
             if(!phone)return;
             letter.text="Если захочешь поговорить, я на связи.";
-            float msgStart=StartOf(68)-20.5f;
-            float age=time-msgStart;
-            bool show=time>=msgStart-.4f && time<msgStart+12.9f;
+            float age=(time-Buzz)*1.6f;
+            bool show=time>=Buzz-.15f && time<Buzz+8.22f;
             string draft="Забери меня отсюда.";
             string reply="Спасибо, что приехала.";
             phone.gameObject.SetActive(show);
@@ -512,7 +590,7 @@ namespace FamilyPortrait.Cinematics
 
         private void StageKey()
         {
-            float begin=StartOf(96)-.66f, end=EndOf(96)+.22f;
+            float begin=141.22f, end=143.5f;
             bool show=doorPlate && time>=begin && time<end;
             if(!show){if(keyProp)keyProp.gameObject.SetActive(false);return;}
             if(!keyProp)
@@ -566,8 +644,7 @@ namespace FamilyPortrait.Cinematics
 
         private void Reflection(int memory)
         {
-            bool glint=memory==0 && (time>=Door-2.05f && time<Door-1.42f ||
-                time>=StartOf(93)-.06f && time<StartOf(94)-.45f);
+            bool glint=memory==0 && time>=113.8f && time<114.98f;
             if(!glint)
             {
                 if(reflectionPatch)reflectionPatch.SetActive(false);
@@ -616,32 +693,33 @@ namespace FamilyPortrait.Cinematics
         {
             string layer=time<Hall && memory==0?"table":time<Cry+1.2f?"room":null;
             ChangeBed(layer,layer=="table"?.21f:.18f);
-            CueEvent(0,StartOf(5)-.55f,"cup",.58f);
-            CueEvent(1,StartOf(10)-.97f,"cloth",.55f);
-            CueEvent(2,StartOf(13)-.83f,"paper",.52f);
-            CueEvent(3,EndOf(21)+.41f,"step",.62f);
-            CueEvent(4,EndOf(21)+1.13f,"step2",.55f);
-            CueEvent(5,EndOf(21)+4.65f,"step",.39f);
-            CueEvent(6,EndOf(40)+.5f,"tv",.32f);
+            CueEvent(0,9.12f,"cup",.58f);
+            CueEvent(1,12.8f,"cloth",.55f);
+            CueEvent(2,15.25f,"paper",.52f);
+            CueEvent(3,28.7f,"step",.61f,footsteps);
+            CueEvent(4,29.52f,"step2",.74f,footsteps);
+            CueEvent(5,31.54f,"step",.44f,footsteps);
+            CueEvent(25,32.31f,"step2",.29f,footsteps);
+            CueEvent(6,50.75f,"tv",.32f);
             CueEvent(7,Shutter,"shutter",.79f);
-            CueEvent(8,EndOf(63)+1.21f,"latch",.68f);
-            CueEvent(9,Bedroom+1.6f,"latch",.47f);
-            CueEvent(10,StartOf(68)-20.5f,"buzz",.66f);
-            CueEvent(11,StartOf(68)-7.7f,"headphones",.61f);
-            CueEvent(12,StartOf(68)-7.2f,"score",.52f,score);
-            CueEvent(13,EndOf(70)+.95f,"headphones",.47f);
-            CueEvent(14,EndOf(70)+1.85f,"breath",.51f);
+            CueEvent(8,81.79f,"latch",.68f);
+            CueEvent(9,Bedroom+.44f,"latch",.47f);
+            CueEvent(10,Buzz,"buzz",.66f);
+            CueEvent(11,104.65f,"headphones",.61f);
+            CueEvent(12,105.05f,"score",.52f,score);
+            CueEvent(13,112.55f,"headphones",.47f);
+            CueEvent(14,113.05f,"breath",.51f);
             CueEvent(15,Door,"knock",.57f);
-            CueEvent(16,EndOf(75)+.2f,"latch",.49f);
-            CueEvent(17,EndOf(84)+.4f,"latch",.72f);
-            CueEvent(18,EndOf(89)+.62f,"step",.72f,footsteps);
-            CueEvent(19,EndOf(89)+1.18f,"step2",.73f,footsteps);
-            CueEvent(20,EndOf(89)+1.77f,"step",.79f,footsteps);
-            CueEvent(21,EndOf(89)+2.35f,"step2",.82f,footsteps);
-            CueEvent(22,StartOf(94)-.33f,"key",.66f);
-            CueEvent(23,StartOf(96)-.57f,"key",.85f);
+            CueEvent(16,123.98f,"latch",.49f);
+            CueEvent(17,134.24f,"latch",.72f);
+            CueEvent(18,134.89f,"step",.73f,footsteps);
+            CueEvent(19,135.71f,"step2",.79f,footsteps);
+            CueEvent(20,136.43f,"step",.84f,footsteps);
+            CueEvent(21,137.18f,"step2",.87f,footsteps);
+            CueEvent(22,138.58f,"key",.66f);
+            CueEvent(23,141.65f,"key",.83f);
             CueEvent(24,Cry+.51f,"break",.98f);
-            if(time>EndOf(70)+.75f && score.isPlaying)score.Stop();
+            if(time>=112.7f && score.isPlaying)score.Stop();
             if(time>Cry+1.24f){if(bed.isPlaying)bed.Stop();if(score.isPlaying)score.Stop();}
             if(time>Cry+1.66f && time<Cry+3.1f && foley.isPlaying)foley.Stop();
         }
