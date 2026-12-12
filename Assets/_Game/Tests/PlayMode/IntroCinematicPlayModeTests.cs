@@ -223,6 +223,13 @@ namespace FamilyPortrait.Tests
             var leftHand = Bone(father, "LeftHand");
             var rightHand = Bone(father, "RightHand");
             Assert.That(Vector3.Distance(leftHand.position, rightHand.position), Is.InRange(.20f, .60f));
+            // The clothes-adjustment has ended when the shutter catches the visible family.
+            foreach (var actor in family)
+            {
+                float hip = Bone(actor, "Hips").position.y;
+                foreach (string hand in new[] { "LeftHand", "RightHand" })
+                    Assert.That(Bone(actor, hand).position.y - hip, Is.LessThan(.15f), actor.name + "/" + hand);
+            }
             var colors = new Texture2D(4,4,TextureFormat.RGB24,false);
             var previous = RenderTexture.active;
             RenderTexture.active = portrait;
