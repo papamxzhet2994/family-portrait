@@ -154,6 +154,56 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator QuietActingContinuesThroughDinnerAndBedroom()
+        {
+            yield return EnterThroughMainMenu();
+            var director = Director();
+            director.timeUpdateMode = DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var sequence = Find("FamilyPortrait.Cinematics.IntroSequence");
+            var actors = director.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true)).ToArray();
+
+            foreach (var (name, start, peak) in new[] {
+                ("Elena", 3.56, 4.14), ("Viktor", 14.33, 15.20), ("Sonya", 27.98, 28.83),
+                ("Elena", 48.70, 49.60) })
+            {
+                Transform model = actors.Single(t => t.name == name + " · visual");
+                Transform head = model.GetComponentsInChildren<Transform>(true).Single(t => t.name == "Head");
+                var spine = model.GetComponentsInChildren<Transform>(true).Single(t => t.name == "Spine1");
+                director.time = start;
+                director.Evaluate();
+                yield return null;
+                Quaternion previousHead = head.localRotation;
+                Quaternion previousSpine = spine.localRotation;
+                director.time = peak;
+                director.Evaluate();
+                yield return null;
+                Assert.That(Quaternion.Angle(previousHead, head.localRotation), Is.GreaterThan(.8f), $"{name} head at {peak}");
+                Assert.That(Quaternion.Angle(previousSpine, spine.localRotation), Is.GreaterThan(.25f), $"{name} torso at {peak}");
+            }
+
+            foreach (var (name, peak) in new[] { ("seatedAdam", 10.83), ("bedroomAdam", 75.43) })
+            {
+                var acting = sequence.GetType().GetField(name, Instance).GetValue(sequence);
+                Assert.That(acting, Is.Not.Null, name);
+                Transform actor = (Transform)acting.GetType().GetField("actor", Instance).GetValue(acting);
+                Transform head = (Transform)acting.GetType().GetField("head", Instance).GetValue(acting);
+                director.time = peak;
+                director.Evaluate();
+                Assert.That(actor.gameObject.activeInHierarchy, Is.True, name);
+                Quaternion authored = head.localRotation;
+                yield return null;
+                Quaternion performed = head.localRotation;
+                Assert.That(Quaternion.Angle(authored, performed), Is.InRange(1f, 9f), name);
+                yield return null;
+                yield return null;
+                Assert.That(Quaternion.Angle(performed, head.localRotation), Is.LessThan(.06f),
+                    "A paused pose must not accumulate the acting offset.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PhotographComesFromThePhoneAndAdamLeavesHisChair()
         {
             yield return EnterThroughMainMenu();

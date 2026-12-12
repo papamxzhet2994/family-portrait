@@ -149,3 +149,7 @@ Four Windows Unity PlayMode checks cover the camera frames, both actors' final w
 ## Family portrait: candid gestures
 
 Viktor's right hand settles near the bottom corner of his jacket while the left stays loose. Sonya leans toward Adam and glances at him while one hand finds the cuff of the other sleeve. Their gestures are asymmetric, with a small approach and release arc to avoid pulling the forearms or fingers through the clothing. The previously planted foot positions are carried over, and only the active clips' upper-body rotations are changed near the photograph. Adam, Elena, the real phone sensor, and the timing of the cut and shutter are unchanged.
+
+## Quiet motion throughout the intro
+
+Elena, Viktor and Sonya have staggered breathing and attention shifts during dinner, the photo and the pauses after it. Adam has separate held-pose beats at the table and in the bedroom. Existing foot marks, prop contacts, dialogue timing, phone photograph and cinematography remain as authored. No camera shake is added.
