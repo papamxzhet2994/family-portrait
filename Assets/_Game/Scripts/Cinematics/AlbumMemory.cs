@@ -90,6 +90,12 @@ namespace FamilyPortrait.Cinematics
             r.Right.Hand(r.Right.A.position+r.Side*.045f-up*.375f+r.Front*.09f,down+r.Front*.6f,-r.Side,.21f);
         }
 
+        internal void FinishPose(int kind)
+        {
+            boy.FinishPose();
+            if(kind==2)sister.FinishPose();
+        }
+
         internal void Perform(int kind,float t,float speech)
         {
             bool first=kind==1;
@@ -120,20 +126,20 @@ namespace FamilyPortrait.Cinematics
             {
                 void Strike(AlbumRig.Limb arm,int side,float delay)
                 {
-                    float StrikeAt(float at)=>E(at-.26f,at)-E(at+.033f,at+.24f);
+                    float StrikeAt(float at)=>E(at-.28f,at)-E(at+.054f,at+.24f);
                     float contact=StrikeAt(.56f+delay)+StrikeAt(1.06f+delay)+StrikeAt(1.69f+delay);
-                    var point=origin+new Vector3(-.582f+side*.104f,.89f+.056f*side+.032f*Mathf.Sin(t*9),-.221f+.142f*contact);
-                    arm.Hand(point,up+right*(.19f*side),forward,.22f*(1-contact));
+                    var point=origin+new Vector3(-.582f+side*.104f,.89f+.056f*side+.032f*Mathf.Sin(t*9),-.182f+.065f*contact);
+                    arm.Hand(point,up+right*(.19f*side),forward,.22f*(1-contact),1,false,.78f);
                 }
                 Strike(boy.Right,1,0);Strike(boy.Left,-1,.088f);
                 return;
             }
             if(first)
             {
-                var grip=origin+new Vector3(-.551f,.936f-.039f*tryDoor,-.114f);
+                var grip=origin+new Vector3(-.531f,.922f-.039f*tryDoor,-.135f);
                 boy.Right.Hand(hip+new Vector3(.146f,.117f,.154f),right+up*.21f,down,.48f,sit);
-                boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.62f,pull);
-                Vector3 brace=Vector3.Lerp(hip+new Vector3(-.043f,.193f,.202f),origin+new Vector3(-.87f,.11f,-.284f),E(5.71f,6.22f));
+                boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.79f,pull,false,.18f);
+                Vector3 brace=Vector3.Lerp(hip+new Vector3(-.043f,.193f,.202f),origin+new Vector3(-.87f,.11f,-.284f),E(5.15f,6.35f));
                 boy.Left.Hand(brace,forward+right*.27f,down,.22f,sit);
                 float left=E(6.1f,7.3f)+E(10.35f,11.14f);
                 float rightStep=E(6.98f,8.12f)+E(10.92f,11.89f);
@@ -161,9 +167,9 @@ namespace FamilyPortrait.Cinematics
             sister.Look(origin+new Vector3(-.9f,.693f-.128f*lean,0),8*lean);
             sister.Face(t,1.75f,t>4.06f&&t<5.68f||t>7.48f?speech:0,2.45f,.48f-.23f*lean);
             Vector3 touch=origin+new Vector3(-.621f,.458f,0);
-            sister.Left.Hand(touch+new Vector3(.025f,-.067f,.078f),up-right*.22f,back,.08f,lean);
+            sister.Left.Hand(touch+new Vector3(.025f,-.067f,.069f),up-right*.22f,back,.08f,lean,false,.88f);
             sister.Right.Hand(s+new Vector3(-.21f,.134f,.076f),-right,down,.38f,settle);
-            boy.Right.Hand(touch+new Vector3(-.016f,-.06f,-.078f),up+right*.24f,forward,.07f,answer);
+            boy.Right.Hand(touch+new Vector3(-.016f,-.06f,-.121f),up+right*.24f,forward,.07f,answer,false,.87f);
             boy.Left.Hand(hip+new Vector3(.201f,.181f,.085f),right,down,.32f);
         }
 

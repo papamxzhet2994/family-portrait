@@ -45,6 +45,80 @@ namespace FamilyPortrait.Tests
 
 
 #if UNITY_EDITOR
+        // Sample the final actor poses, including the transitions between the old clips and IK.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator AlbumMotionStaysWithinJointLimits()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            var type=film.GetType();
+            type.GetMethod("SetPaused").Invoke(film,new object[]{true});
+            var seek=type.GetMethod("Seek");
+            object Field(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
+            var acting=Field(film,"presentActing");
+            var memory=Field(Field(film,"set"),"performance");
+            var layers=Field(film,"sounds");
+            var clips=(AudioClip[])Field(layers,"audio");
+            Assert.That(clips,Has.None.EqualTo(null));
+            foreach(string effect in new[]{"Brass keys","Lever return","Touch glass","Turning paper","Street through glass"})
+                Assert.That(clips.Any(c=>c.name==effect),Is.True,effect);
+            var actors=new[]{"Adam","Elena","Sonya","Viktor","Hall","Guest","Room","boy","sister"};
+            Transform Bone(object obj,string n)=>(Transform)Field(obj,n);
+            var rigs=actors.Select(role=>
+            {
+                object rig=Field(char.IsLower(role[0])?memory:acting,role);
+                var head=Bone(rig,"Head");
+                var left=Field(rig,"Left");
+                var right=Field(rig,"Right");
+                var joints=new[]{head,head.parent,Bone(left,"A"),Bone(left,"B"),Bone(left,"End"),
+                    Bone(right,"A"),Bone(right,"B"),Bone(right,"End")};
+                return (role,joints,leftFinger:Bone(left,"middle"),rightFinger:Bone(right,"middle"));
+            }).ToArray();
+            var previous=new Quaternion[actors.Length,8];
+            var priorFrame=Enumerable.Repeat(-2,actors.Length).ToArray();
+            float maxNeck=0,maxArm=0,maxWrist=0;
+            float Bend(Transform hand,Transform finger)=>Vector3.Angle(hand.position-hand.parent.position,finger.position-hand.position);
+            var getMemory=type.GetProperty("CurrentMemory");
+            for(int frame=0;frame<405*24;frame++)
+            {
+                float t=frame/24f;
+                seek.Invoke(film,new object[]{t});
+                int flashback=(int)getMemory.GetValue(film);
+                for(int actor=0;actor<rigs.Length;actor++)
+                {
+                    bool visible=flashback!=0 ? actor==7||actor==8&&flashback==2 :
+                        t<216.5f ? actor<4 : t<248.8f ? actor==4||actor==5 : actor==6;
+                    if(!visible)continue;
+                    var rig=rigs[actor];
+                    var joints=rig.joints;
+                    for(int i=0;i<joints.Length;i++)
+                    {
+                        var q=joints[i].localRotation;
+                        if(priorFrame[actor]==frame-1)
+                        {
+                            float delta=Quaternion.Angle(previous[actor,i],q);
+                            if(i<2)maxNeck=Mathf.Max(maxNeck,delta);
+                            else maxArm=Mathf.Max(maxArm,delta);
+                            if(!float.IsFinite(delta)||delta>(i<2?13:25))
+                                Assert.Fail($"{rig.role} {joints[i].name} changed by {delta:F2} degrees at {t:F3}s");
+                        }
+                        previous[actor,i]=q;
+                    }
+                    priorFrame[actor]=frame;
+                    float angle=Mathf.Max(Bend(joints[4],rig.leftFinger),Bend(joints[7],rig.rightFinger));
+                    maxWrist=Mathf.Max(angle,maxWrist);
+                    if(!float.IsFinite(angle)||angle>44)
+                        Assert.Fail($"{rig.role} wrist bend {angle:F2} degrees at {t:F3}s");
+                }
+                if(frame%480==0)yield return null;
+            }
+            Debug.Log(FormattableString.Invariant($"FP_MOTION peak joint change at 24 fps: head/neck {maxNeck:F2}, arms {maxArm:F2}, absolute wrist bend {maxWrist:F2}"));
+            seek.Invoke(film,new object[]{405.1f});
+            type.GetMethod("SetPaused").Invoke(film,new object[]{false});
+            yield return Until(GameplayReady,20f,"handoff after pose sampling");
+        }
+
         [UnityTest, Timeout(1800000)]
         public IEnumerator AlbumReviewRecording()
         {

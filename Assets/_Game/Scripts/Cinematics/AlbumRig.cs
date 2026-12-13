@@ -9,7 +9,22 @@ namespace FamilyPortrait.Cinematics
     {
         internal readonly Transform Root, Hips, Chest, Head, Eyes;
         internal readonly Limb Left, Right, LeftLeg, RightLeg;
-        readonly Transform leftEye, rightEye;
+        readonly Transform leftEye, rightEye, neck;
+        readonly Quaternion neckRest, headRest;
+
+        // Rest rotations come from the skin, even if Timeline is already posing the actor.
+        Quaternion Rest(Transform bone)
+        {
+            foreach(var renderer in Root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var bones=renderer.bones;
+                int a=System.Array.IndexOf(bones,bone.parent), b=System.Array.IndexOf(bones,bone);
+                if(a<0 || b<0)continue;
+                var bind=renderer.sharedMesh.bindposes;
+                return (bind[a]*bind[b].inverse).rotation;
+            }
+            return bone.localRotation;
+        }
         readonly List<(Transform joint, Vector3 position, Quaternion rotation)> saved = new();
         readonly HashSet<Transform> changed = new();
         readonly List<(SkinnedMeshRenderer mesh, int mouth, int blink, int brow, int lip, int round)> faces = new();
@@ -26,6 +41,9 @@ namespace FamilyPortrait.Cinematics
             Hips=Find("Hips") ?? Find("Pelvis");
             Chest=Find("Spine2") ?? Find("Chest");
             Head=Find("Head");
+            neck=Head.parent;
+            neckRest=Rest(neck);
+            headRest=Rest(Head);
             Eyes=Find("Eyes Mount");
             leftEye=Find("LeftEye");
             rightEye=Find("RightEye");
@@ -43,6 +61,35 @@ namespace FamilyPortrait.Cinematics
                 if(mouth>=0 || blink>=0 || brow>=0)
                     faces.Add((r,mouth,blink,brow,m.GetBlendShapeIndex("Tremble"),m.GetBlendShapeIndex("RoundVowel")));
             }
+        }
+
+        (Transform bone,Quaternion pose)[] seated;
+        internal void BlendFromSeat(float t)
+        {
+            if(t>=1)return;
+            seated??=new[]{Chest,neck,Head,Left.A.parent,Left.A,Left.B,Left.End,
+                            Right.A.parent,Right.A,Right.B,Right.End}
+                .Select(b=>(b,b.localRotation)).ToArray();
+            foreach(var (bone,pose) in seated)
+            {
+                Keep(bone);
+                bone.localRotation=Quaternion.Slerp(pose,bone.localRotation,t);
+            }
+        }
+
+        // Two gestures per phrase at most. Only the mouth follows individual syllables.
+        internal void Phrase(float seconds,float age,float duration,float offset,float emphasis)
+        {
+            float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,age));
+            float nod=duration<=0?0:Ease(-.03f,.25f)-Ease(.30f,.84f);
+            float second=duration<1.6f?0:Ease(duration-.84f,duration-.49f)-Ease(duration-.42f,duration+.03f);
+            float breath=Mathf.Sin(seconds*(1.34f+offset*.091f)+offset+.31f*Mathf.Sin(.84f*seconds+offset));
+            float stress=emphasis*(nod-.53f*second);
+            Bend(.78f*breath+1.86f*stress,1.35f*stress*Mathf.Cos(offset),.52f*breath);
+            accent=Quaternion.Euler(3.35f*stress-.66f*breath,1.93f*stress*Mathf.Sin(offset),-.83f*stress);
+            Keep(Left.A.parent);Keep(Right.A.parent);
+            Left.A.parent.rotation=Quaternion.AngleAxis(1.24f*breath-1.42f*stress,Front)*Left.A.parent.rotation;
+            Right.A.parent.rotation=Quaternion.AngleAxis(-.91f*breath+1.78f*stress,Front)*Right.A.parent.rotation;
         }
 
         internal void Keep(Transform joint)
@@ -91,18 +138,25 @@ namespace FamilyPortrait.Cinematics
 
         internal void Look(Vector3 target,float tilt=0,float strength=1)
         {
-            Vector3 local=Root.InverseTransformDirection(target-Eye);
-            float yaw=Mathf.Clamp(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,-67,67);
-            float pitch=Mathf.Clamp(-Mathf.Atan2(local.y,new Vector2(local.x,local.z).magnitude)*Mathf.Rad2Deg,-31,39);
-            Keep(Head);
-            Head.rotation=Quaternion.Slerp(Head.rotation, Root.rotation*Quaternion.Euler(pitch,yaw,tilt),strength);
+            if(strength<=0)return;
+            // Blend orientations, not a moving point passing through the actor's face.
+            var neutral=neck.parent.rotation*neckRest*headRest;
+            var local=Quaternion.Inverse(neutral)*(target-neck.position);
+            float horizontal=new Vector2(local.x,local.z).magnitude;
+            float yaw=Mathf.Clamp(Mathf.Atan2(local.x,Mathf.Max(.17f,local.z))*Mathf.Rad2Deg,-56,56);
+            float pitch=Mathf.Clamp(-Mathf.Atan2(local.y-.14f,Mathf.Max(.24f,horizontal))*Mathf.Rad2Deg,-24,31);
+            var turn=Quaternion.Euler(pitch,yaw,Mathf.Clamp(tilt,-11,11));
+            Keep(neck);Keep(Head);
+            var follow=Quaternion.Slerp(Quaternion.identity,turn,.41f);
+            neck.localRotation=Quaternion.Slerp(neck.localRotation,neckRest*headRest*follow*Quaternion.Inverse(headRest),strength);
+            Head.localRotation=Quaternion.Slerp(Head.localRotation,headRest*Quaternion.Inverse(follow)*turn,strength);
             if(!leftEye)return;
             Track(leftEye);Track(rightEye);
             void Track(Transform eye)
             {
                 Keep(eye);
-                var turn=Quaternion.FromToRotation(eye.up,(target-eye.position).normalized);
-                eye.rotation=Quaternion.RotateTowards(Quaternion.identity,turn,11*strength)*eye.rotation;
+                var gaze=Quaternion.FromToRotation(eye.up,(target-eye.position).normalized);
+                eye.rotation=Quaternion.RotateTowards(Quaternion.identity,gaze,10*strength)*eye.rotation;
             }
         }
 
@@ -113,6 +167,8 @@ namespace FamilyPortrait.Cinematics
             readonly Transform middle,index,pinky;
             readonly Transform[] fingers;
             readonly int side;
+            readonly Quaternion elbowRest, handRest;
+            readonly Vector3 armAxis, hinge, fingersAxis, palm;
             internal Limb(AlbumRig rig,Transform end,int side)
             {
                 this.rig=rig; this.side=side;
@@ -121,6 +177,12 @@ namespace FamilyPortrait.Cinematics
                 middle=end.Find(end.name+"Middle1") ?? end.Find(side<0?"Socket_LeftHand":"Socket_RightHand");
                 index=end.Find(end.name+"Index1");
                 pinky=end.Find(end.name+"Pinky1");
+                elbowRest=rig.Rest(B);
+                handRest=rig.Rest(End);
+                armAxis=B.localPosition.normalized;
+                hinge=Vector3.ProjectOnPlane(elbowRest*End.localPosition.normalized,armAxis).normalized;
+                fingersAxis=middle?middle.localPosition.normalized:Vector3.up;
+                palm=index?Vector3.Cross(fingersAxis,index.localPosition-pinky.localPosition).normalized*side:Vector3.back;
                 fingers=end.GetComponentsInChildren<Transform>(true)
                     .Where(f=>f!=end && f.name.StartsWith(end.name) && !f.name.Contains("Thumb")).ToArray();
             }
@@ -153,36 +215,88 @@ namespace FamilyPortrait.Cinematics
                 End.rotation=Quaternion.LookRotation(forward)*Quaternion.Euler(116+roll,0,0)*Quaternion.Euler(0,rig.Eyes?0:180,0);
             }
 
-            internal void Hand(Vector3 wrist,Vector3 direction,Vector3 normal,float curl=0,float weight=1,bool raised=false)
+            internal void Hand(Vector3 wrist,Vector3 direction,Vector3 normal,float curl=0,float weight=1,bool raised=false,float support=0,Vector3 elbowGuide=default)
             {
                 if(weight<=0)return;
-                Vector3 pole=rig.Side*(side*.85f)-Vector3.up-rig.Front*.38f;
-                if(raised)
+                var axis=wrist-A.position;
+                var upper=B.position-A.position;
+                var lower=End.position-B.position;
+                float a=upper.magnitude,b=lower.magnitude;
+                float d=Mathf.Clamp(axis.magnitude,Mathf.Max(.16f,Mathf.Abs(a-b)+.02f),a+b-.008f);
+                axis=axis.normalized;
+                float rise=raised?Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.39f,-.035f,wrist.y-A.position.y)):0;
+                var outwards=rig.Side*side;
+                // When the hand hangs straight down, the elbow trails the shoulder.
+                var bend=Vector3.ProjectOnPlane(outwards*.73f-Vector3.up*.89f+
+                    rig.Front*Mathf.Lerp(-.69f,1.24f,rise),axis);
+                if(support>0)
                 {
-                    float rise=Mathf.InverseLerp(-.36f,.063f,wrist.y-A.position.y);
-                    pole=Vector3.Lerp(pole,rig.Front*1.56f+rig.Side*(side*.59f)-Vector3.up*.71f,rise);
+                    var under=Vector3.ProjectOnPlane(-direction.normalized+outwards*.19f,axis);
+                    bend=Vector3.Lerp(bend,under,support);
                 }
-                var original=End.rotation;
-                Solve(wrist,pole,weight);
-                if(!middle)return;
-                rig.Keep(End);
-                Vector3 along=(middle.position-End.position).normalized;
-                Vector3 across=index?index.position-pinky.position:Vector3.zero;
-                Quaternion turn=Quaternion.FromToRotation(along,direction.normalized);
-                if(index)
-                {
-                    Vector3 palm=Vector3.Cross(along,across)*side;
-                    turn=Quaternion.LookRotation(direction,normal)*Quaternion.Inverse(Quaternion.LookRotation(along,palm));
-                }
-                End.rotation=Quaternion.Slerp(original,turn*End.rotation,weight);
+                if(elbowGuide.sqrMagnitude>.001f)bend=Vector3.ProjectOnPlane(elbowGuide,axis);
+                if(bend.sqrMagnitude<.015f)bend=Vector3.ProjectOnPlane(outwards,axis);
+                float along=(a*a-b*b+d*d)/(2*d);
+                var elbow=axis*along+bend.normalized*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
+                var forearm=(axis*d-elbow).normalized;
+                // Align the hinge plane as well as the reach, so the upper arm cannot
+                // keep twisting when a clip changes underneath a held pose.
+                var shoulder=Quaternion.LookRotation(elbow,forearm)*Quaternion.Inverse(Quaternion.LookRotation(armAxis,hinge));
+                var flex=Quaternion.FromToRotation(shoulder*elbowRest*End.localPosition.normalized,forearm)*shoulder*elbowRest;
+                rig.Keep(A);rig.Keep(B);rig.Keep(End);
+                var natural=flex*handRest;
+                var straight=Quaternion.FromToRotation(natural*fingersAxis,forearm)*natural;
+                // Pronation belongs to the forearm. A soft roll limit avoids choosing
+                // opposite solutions when the requested palm faces backwards.
+                var across=Vector3.ProjectOnPlane(normal,forearm);
+                var restPalm=straight*palm;
+                float x=Vector3.Dot(restPalm,across);
+                float y=Vector3.Dot(Vector3.Cross(restPalm,across),forearm);
+                float roll=Mathf.Atan2(y,Mathf.Max(.32f,x))*Mathf.Rad2Deg;
+                var twist=Quaternion.AngleAxis(roll,forearm);
+                flex=twist*flex;
+                straight=twist*straight;
+                var thumb=Vector3.Cross(forearm,straight*palm);
+                float forward=Mathf.Max(.31f,Vector3.Dot(direction.normalized,forearm));
+                float curlAngle=Mathf.Clamp(Mathf.Atan2(Vector3.Dot(direction.normalized,straight*palm),forward)*Mathf.Rad2Deg,-32,37);
+                float deviation=Mathf.Clamp(Mathf.Atan2(Vector3.Dot(direction.normalized,thumb),forward)*Mathf.Rad2Deg,-19,19);
+                var hand=Quaternion.AngleAxis(curlAngle,thumb)*Quaternion.AngleAxis(-deviation,straight*palm)*straight;
+                A.rotation=Quaternion.Slerp(A.rotation,shoulder,weight);
+                B.localRotation=Quaternion.Slerp(B.localRotation,Quaternion.Inverse(shoulder)*flex,weight);
+                End.localRotation=Quaternion.Slerp(End.localRotation,Quaternion.Inverse(flex)*hand,weight);
                 if(curl<=0)return;
+                var knuckleAxis=End.rotation*Vector3.Cross(fingersAxis,palm);
                 foreach(var f in fingers)
                 {
                     rig.Keep(f);
-                    f.rotation=Quaternion.AngleAxis((f.name.EndsWith("2")?47:27)*curl*weight,
-                        Vector3.Cross(direction,normal).normalized)*f.rotation;
+                    f.rotation=Quaternion.AngleAxis((f.name.EndsWith("2")?39:22)*curl*weight,knuckleAxis)*f.rotation;
                 }
             }
+
+            internal Vector3 Knuckles => middle?middle.position:End.position;
+
+            internal void RelaxWrist()
+            {
+                rig.Keep(End);
+                var axis=(End.position-B.position).normalized;
+                var pose=End.rotation;
+                var neutral=B.rotation*handRest;
+                var swing=Quaternion.FromToRotation(neutral*fingersAxis,pose*fingersAxis);
+                var relaxed=swing*neutral;
+                pose=Quaternion.RotateTowards(relaxed,pose,16f);
+                var limit=Vector3.RotateTowards(axis,pose*fingersAxis,41*Mathf.Deg2Rad,0);
+                End.rotation=Quaternion.FromToRotation(pose*fingersAxis,limit)*pose;
+            }
+        }
+
+        Quaternion accent=Quaternion.identity;
+        internal void FinishPose()
+        {
+            Keep(neck);
+            neck.localRotation*=accent;
+            accent=Quaternion.identity;
+            Left.RelaxWrist();
+            Right.RelaxWrist();
         }
     }
 }

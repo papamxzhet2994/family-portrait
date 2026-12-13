@@ -71,6 +71,7 @@ namespace FamilyPortrait.Cinematics
             if(memory.gameObject.activeSelf!=(kind!=0))memory.gameObject.SetActive(kind!=0);
             if(kind==0)return;
             performance.Perform(kind,seconds,speech);
+            performance.FinishPose(kind);
             float shade=kind==1?Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.62f,7.7f,seconds))*
                 Mathf.SmoothStep(1,0,Mathf.InverseLerp(10.49f,11.31f,seconds)):0;
             thresholdShadow.localScale=new Vector3(.43f*shade,.002f,.105f);
