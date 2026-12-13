@@ -114,7 +114,7 @@ namespace FamilyPortrait.Cinematics
             float vowel=energy*Mathf.SmoothStep(0,1,.5f+.5f*Mathf.Sin(21*t+.43f*Mathf.Sin(t*6)));
             foreach(var f in faces)
             {
-                if(f.mouth>=0)f.mesh.SetBlendShapeWeight(f.mouth,(Eyes?24:81)*energy);
+                if(f.mouth>=0)f.mesh.SetBlendShapeWeight(f.mouth,(Eyes?52:74)*energy);
                 if(f.brow>=0)f.mesh.SetBlendShapeWeight(f.brow,Mathf.Clamp01(worry+.077f*energy)*100);
                 if(f.lip>=0)f.mesh.SetBlendShapeWeight(f.lip,worry*(43+19*Mathf.Sin(21*t)));
                 if(f.round>=0)f.mesh.SetBlendShapeWeight(f.round,79*vowel);
@@ -252,12 +252,12 @@ namespace FamilyPortrait.Cinematics
                 var restPalm=straight*palm;
                 float x=Vector3.Dot(restPalm,across);
                 float y=Vector3.Dot(Vector3.Cross(restPalm,across),forearm);
-                float roll=Mathf.Atan2(y,Mathf.Max(.32f,x))*Mathf.Rad2Deg;
+                float roll=Mathf.Atan2(y,Mathf.Max(.49f,x))*Mathf.Rad2Deg;
                 var twist=Quaternion.AngleAxis(roll,forearm);
                 flex=twist*flex;
                 straight=twist*straight;
                 var thumb=Vector3.Cross(forearm,straight*palm);
-                float forward=Mathf.Max(.31f,Vector3.Dot(direction.normalized,forearm));
+                float forward=Mathf.Max(.49f,Vector3.Dot(direction.normalized,forearm));
                 float curlAngle=Mathf.Clamp(Mathf.Atan2(Vector3.Dot(direction.normalized,straight*palm),forward)*Mathf.Rad2Deg,-32,37);
                 float deviation=Mathf.Clamp(Mathf.Atan2(Vector3.Dot(direction.normalized,thumb),forward)*Mathf.Rad2Deg,-19,19);
                 var hand=Quaternion.AngleAxis(curlAngle,thumb)*Quaternion.AngleAxis(-deviation,straight*palm)*straight;
@@ -271,6 +271,22 @@ namespace FamilyPortrait.Cinematics
                     rig.Keep(f);
                     f.rotation=Quaternion.AngleAxis((f.name.EndsWith("2")?39:22)*curl*weight,knuckleAxis)*f.rotation;
                 }
+            }
+
+            // Fit the metacarpal to a moving edge without stretching the forearm.
+            internal void Contact(Vector3 target,Vector3 direction,Vector3 normal,Vector3 point,Vector3 guide,float influence,float weight)
+            {
+                var a=A.localRotation;
+                var b=B.localRotation;
+                var h=End.localRotation;
+                var wrist=target;
+                for(int i=0;i<3;i++)
+                {
+                    Hand(wrist,direction,normal,elbowGuide:guide);
+                    wrist+=Vector3.ClampMagnitude(point-Knuckles,.057f)*.84f;
+                    A.localRotation=a;B.localRotation=b;End.localRotation=h;
+                }
+                Hand(Vector3.Lerp(target,wrist,influence),direction,normal,.32f,weight,elbowGuide:guide);
             }
 
             internal Vector3 Knuckles => middle?middle.position:End.position;

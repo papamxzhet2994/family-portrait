@@ -30,3 +30,17 @@ python SourceAssets/Audio/render_intro_voices.py /path/to/v5_cis_base.pt --takes
 17 рабочих звуков в `Assets/_Game/Audio/Intro/Album` синтезированы специально для этой постановки. Скрипт `render_album_foley.py` использует генераторы шума, затухающие колебания и фильтры с фиксированным начальным значением генератора случайных чисел. Сторонних сэмплов в этих WAV нет. Скрипт не меняет музыку и реплики.
 
 Из корня проекта команда `python SourceAssets/Audio/render_album_foley.py` заново запишет эти файлы в моно при 24 кГц. Для неё нужен Python с NumPy. Панораму и громкость при воспроизведении задаёт `AlbumApartmentSound`. Ссылки хранятся в `Resources/FamilyAlbumCut/SetAudio.asset`, их сборка описана в `IntroAlbumCutInstall`.
+
+## Рабочие реплики у двери и голос маленького Адама
+
+Файлы `threshold.*.mp3` в `Assets/_Game/Resources/FamilyAlbumCut/Voice` используются только во вступлении. Исходные записи остаются в проекте.
+
+- Для фраз 20, 64 и 66 использованы прежние дубли `album.*` с изменением тембра, высоты и темпа. Вдохи и паузы сохранены.
+- Возгласы 21, 90 и 99 синтезированы локально с помощью Silero `v5_cis_base`, голос `ru_bogdan`. У каждого своя интонация и длительность.
+- Реплики 84 и 98 взяты из проектных записей `VoiceRestage/door.i_asked.wav` и `VoiceRestage/door.leave.wav`. Для финала оставлен фрагмент «Оставь меня!». Уровень и ранние отражения подогнаны к комнате.
+
+Для повторного рендера из корня проекта нужны Python, NumPy, PyTorch с поддержкой CPU, локальная модель Silero и FFmpeg с фильтром rubberband. Они не требуются для запуска игры. Команда перезапишет восемь рабочих дублей.
+
+```powershell
+python SourceAssets/Audio/render_threshold_lines.py PATH_TO/v5_cis_base.pt --ffmpeg PATH_TO/ffmpeg.exe
+```

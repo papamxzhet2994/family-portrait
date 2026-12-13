@@ -153,6 +153,9 @@ namespace FamilyPortrait.Tests
             var target = RenderTexture.GetTemporary(Width, Height, 24);
             var image = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
             var seen = new System.Collections.Generic.HashSet<string>();
+            var vocal = dialogue.GetType().GetField("voice", Instance);
+            var otherVocal = dialogue.GetType().GetField("alternate", Instance);
+            bool heardOverlap=false;
             bool recording = false;
             bool transferred = false;
             var recorder = new GameObject("Album review").AddComponent<AlbumFrameRecorder>();
@@ -256,8 +259,17 @@ namespace FamilyPortrait.Tests
                         Assert.That(UnityEngine.AudioRenderer.Render(block), Is.True, "audio frame " + i);
                         Assert.That(encoder.AddSamples(block), Is.True, "audio encoding frame " + i);
                     }
-                    if (voice && voice.isPlaying && voice.clip != null)
-                        seen.Add(voice.clip.name);
+                    if(dialogue)
+                    {
+                        voice=(AudioSource)vocal.GetValue(dialogue);
+                        var answer=(AudioSource)otherVocal.GetValue(dialogue);
+                        if(voice && voice.isPlaying && voice.clip)seen.Add(voice.clip.name);
+                        if(answer && answer.isPlaying && answer.clip)
+                        {
+                            seen.Add(answer.clip.name);
+                            heardOverlap|=voice && voice.isPlaying && voice.clip!=answer.clip;
+                        }
+                    }
                     if (film && i % 240 == 0)
                         Debug.Log($"FP_ALBUM_CAPTURE frame {i}/{frames} timeline {(float)getTime.GetValue(film):F2}");
                 }
@@ -290,7 +302,10 @@ namespace FamilyPortrait.Tests
             Assert.That(seen, Does.Contain("album.01"));
             Assert.That(seen, Does.Contain("album.29"));
 
-            Assert.That(seen.Count, Is.EqualTo(96));
+            Assert.That(heardOverlap,Is.True,"the end of the interrupted line must play through the answer");
+            Assert.That(seen,Does.Contain("threshold.98"));
+            Assert.That(seen,Does.Contain("threshold.20"));
+            Assert.That(seen.Count, Is.EqualTo(97));
             Debug.Log("FP_ALBUM_CAPTURE voice cues: " + string.Join(", ", seen.OrderBy(x => x)));
             yield return Until(GameplayReady, 20f, "actual handoff after final cinematic frame");
             Assert.That(Camera.main.orthographic, Is.True);
@@ -439,12 +454,12 @@ namespace FamilyPortrait.Tests
                 (4.8f,"parents-across-table",0),(8.2f,"parents-across-table",0),(11.3f,"mother",0),
                 (13.7f,"sonya-teases-adam",0),(15.6f,"adam-almost-smiles",0),(18.25f,"siblings",0),
                 (21.5f,"father-wont-look-up",0),(24.4f,"parents-across-table",0),(26.92f,"siblings",0),
-                (46.54f,"album-arrives",0),(50.27f,"school-photo-in-album",0),(57.4f,"school-photo-in-album",0),
+                (40.8f,"mother-at-sideboard",0),(41.53f,"mother-at-sideboard",0),(42.61f,"bringing-album",0),(44.48f,"bringing-album",0),(45.51f,"album-arrives",0),(46.54f,"album-arrives",0),(47.65f,"album-arrives",0),(50.27f,"school-photo-in-album",0),(57.4f,"school-photo-in-album",0),
                 (75.42f,"siblings",0),(90f,"school-photo-in-album",0),
                 (92.41f,"child-latch",1),(94.1f,"child-latch",1),(97.9f,"child-latch",1),
                 (98.74f,"child-latch",1),(100.28f,"child-latch",1),(101.79f,"child-latch",1),(104.02f,"child-latch",1),
                 (105.47f,"adam-reacts-in-silence",0),(112.7f,"glass",0),(125.41f,"father-wont-look-up",0),
-                (152.8f,"album-shut",0),(178.12f,"mother-waits",0),(186.1f,"father-rises",0),
+                (152.1f,"album-shut",0),(152.8f,"album-shut",0),(153.83f,"album-shut",0),(178.12f,"mother-waits",0),(186.1f,"father-rises",0),
                 (189.7f,"stand",0),(193.4f,"collar",0),(197.34f,"closer",0),
                 (207.77f,"family-portrait",0),(208.52f,"family-portrait",0),(213f,"picture-verdict",0),
                 (225.6f,"hallway-over-shoulder",0),(229.21f,"adam-in-hall",0),(243.7f,"birthday-embrace",0),
@@ -479,6 +494,47 @@ namespace FamilyPortrait.Tests
             }
             Assert.That(Vector3.Distance(firstMemoryCamera,farMemoryCamera),Is.GreaterThan(.3f),"the flashback uses different physical camera setups");
 
+            // A single book travels from the cabinet to the dining table. The right
+            // leather board, pages and photo share the hinge on both passes.
+            object FieldOf(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
+            var set=FieldOf(film,"set");
+            var album=(Transform)FieldOf(set,"album");
+            var board=(Transform)FieldOf(set,"board");
+            var cast=FieldOf(film,"presentActing");
+            var bookHand=FieldOf(FieldOf(cast,"Elena"),"Right");
+            var middle=(Transform)FieldOf(bookHand,"middle");
+            seek.Invoke(film,new object[]{40.75f});
+            var shelf=album.position;
+            Assert.That(album.gameObject.activeInHierarchy,Is.True);
+            Assert.That(shelf.z,Is.GreaterThan(2.2f));
+            Assert.That(board.right.x,Is.GreaterThan(.94f));
+            seek.Invoke(film,new object[]{44.2f});
+            Assert.That(album.position.y,Is.GreaterThan(shelf.y+.08f));
+            Assert.That(Vector3.Distance(album.position,shelf),Is.GreaterThan(.4f));
+            seek.Invoke(film,new object[]{52f});
+            Assert.That(album.position.y,Is.LessThan(.85f));
+            Assert.That(board.right.x,Is.GreaterThan(.94f));
+            Assert.That(board.Find("School album page"),Is.Not.Null);
+            foreach(float mark in new[]{47.55f,152.8f,153.51f})
+            {
+                seek.Invoke(film,new object[]{mark});
+                var edge=board.TransformPoint(new Vector3(.247f,.015f,.134f));
+                Assert.That(Vector3.Distance(middle.position,edge),Is.LessThan(.055f),"hand on binding at "+mark);
+            }
+            Assert.That(board.right.x,Is.LessThan(-.98f));
+            Assert.That(board.Find("Right board").position.y,Is.GreaterThan(album.Find("Left board").position.y+.05f));
+            seek.Invoke(film,new object[]{193.2f});
+            var chest=(Transform)FieldOf(FieldOf(cast,"Elena"),"Chest");
+            var elbow=(Transform)FieldOf(bookHand,"B");
+            Assert.That(Vector3.Distance(elbow.position,chest.position),Is.GreaterThan(.19f));
+            var lead=FieldOf(cast,"Adam");
+            var shoulder=(Transform)FieldOf(FieldOf(lead,"Left"),"A");
+            Assert.That(Vector3.Distance(shoulder.position,middle.position),Is.LessThan(.145f),"mother reaches the shoulder");
+            var grip=(Transform)FieldOf(FieldOf(lead,"Right"),"middle");
+            var headphones=(Transform)FieldOf(cast,"dinnerPhones");
+            Assert.That(headphones.GetComponentsInChildren<MeshRenderer>().Length,Is.GreaterThanOrEqualTo(4));
+            Assert.That(grip.name,Is.EqualTo("Hand_RMiddle1"));
+
             // Imported rigs, prop contacts and the two real sides of the door.
             Assert.That((int)t.GetProperty("RestagedPropCount").GetValue(film),Is.EqualTo(10));
             foreach(string role in new[]{"Schoolboy","BigSister"})
@@ -490,6 +546,7 @@ namespace FamilyPortrait.Tests
             seek.Invoke(film,new object[]{13.7f});
             var phone=GameObject.Find("Adam's recording");
             Assert.That(phone,Is.Not.Null);
+            Assert.That(Vector3.Distance(phone.transform.position,grip.position),Is.LessThan(.052f));
             Assert.That(phone.transform.position.y,Is.GreaterThan(.68f),"phone must stay on the raised tabletop");
             var glass=phone.GetComponentsInChildren<MeshRenderer>().First(x=>x.name.StartsWith("Glass__"));
             Assert.That(glass.sharedMaterial.name,Does.Contain("Album contact material"));

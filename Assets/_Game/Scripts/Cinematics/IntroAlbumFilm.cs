@@ -152,7 +152,7 @@ namespace FamilyPortrait.Cinematics
             filmTitle=Node("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();
             mirrorTrim=hero.Spawn("MirrorTrim");
             mirrorTrim.SetPositionAndRotation(new Vector3(12.789f,1.56f,.84f),Quaternion.Euler(0,-90,0));
-            presentActing=new IntroAlbumPresentActing(transform,nodes,hero,phone);
+            presentActing=new IntroAlbumPresentActing(transform,nodes,hero,phone,set);
             acceptedActing=GetComponent<IntroStoryPerformance>();
             if(acceptedActing && acceptedActing.phone)
             {
@@ -316,6 +316,9 @@ namespace FamilyPortrait.Cinematics
                 if(clock<c.start)break;
                 if(clock<c.start+c.duration)active=i;
             }
+            var tail=active>0?script.cues[active-1]:null;
+            if(tail!=null && clock>=tail.start+tail.duration)tail=null;
+            if(playback && tail!=null && current==active-1)dialogue.Overlap();
             current=active;
             Cue cue=active<0?null:script.cues[active];
             float offset=cue==null?0:clock-cue.start;
@@ -329,15 +332,11 @@ namespace FamilyPortrait.Cinematics
                 clock>365?4.1f+clock-370.44f:clock-AlbumStory.Promise;
             CurrentMemory=memory;
             set.ShowMemory(memory,Mathf.Max(0,age),loud);
-            bool album=clock>=44 && clock<169.9f;
-            float bring=Ease(44,48.5f), close=Ease(151.95f,153.4f);
-            set.PlaceAlbum(new Vector3(.003f+.38f*(1-bring)+.16f*close,
-                .843f+.093f*Mathf.Sin(Mathf.PI*bring),1.031f+.24f*(1-bring)+.051f*close),
-                Quaternion.Euler(0,8f+16*(1-bring)-11*close,0));
-            set.ShowAlbum(album && memory==0,Ease(56.56f,58.4f),close);
+            set.StageAlbum(clock,memory);
             dinner.Set(clock);
             SetPhone();
-            presentActing.Apply(time,memory,cue?.who,loud,clock,offset,cue?.duration??0);
+            presentActing.Apply(time,memory,cue?.who,loud,clock,offset,cue?.duration??0,
+                tail?.who,tail==null?0:Energy(tail.take,clock-tail.start));
             mirrorTrim.gameObject.SetActive(time>=94 && time<146.88f);
             CaptureComposition(memory,age);
             StoryInserts(memory);
@@ -481,10 +480,13 @@ namespace FamilyPortrait.Cinematics
             else if(s<22.04f)Father();
             else if(s<26.7f)Table();
             else if(s<30.7f)Pair();
-            else if(s<33.9f)Shot("birthday",new(.94f,1.224f,-.03f),new(.86f,1.111f,.76f),27);
-            else if(s<39.57f)Elena();
-            else if(s<42.87f)Pair();
-            else if(s<47.57f)Shot("album-arrives",new(-.43f,1.56f,.31f),new(.249f,1.02f,1.394f),44);
+            else if(s<31.32f)Shot("birthday",new(.94f,1.224f,-.03f),new(.86f,1.111f,.76f),27);
+            else if(s<37.13f)Elena();
+            else if(s<38.81f)Pair();
+            else if(s<39.57f)Table();
+            else if(s<41.79f)Shot("mother-at-sideboard",new(-.49f,1.69f,.931f),new(.843f,1.203f,2.225f),39);
+            else if(s<44.67f)Shot("bringing-album",new(-.31f,1.48f,.683f),a.Elena.Shoulder+Vector3.down*.14f,43);
+            else if(s<48.62f)Shot("album-arrives",new(-.43f,1.56f,.31f),new(.334f,1.018f,1.397f),45);
             else if(s<52.22f)Album(.18f*(s-47.57f));
             else if(s<56.45f)Pair();
             else if(s<61.22f)Album(.4f+s-56.45f);
@@ -509,7 +511,7 @@ namespace FamilyPortrait.Cinematics
             else if(s<147.47f)Pair();
             else if(s<149.9f)Table();
             else if(s<152.06f)Pair();
-            else if(s<154.12f)Shot("album-shut",new(.072f,1.55f,.471f),new(.14f,.854f,1.11f),38);
+            else if(s<154.12f)Shot("album-shut",new(-.426f,1.635f,.831f),new(.162f,.926f,1.207f),42);
             else if(s<157.72f)Elena();
             else if(s<162.74f)Father();
             else if(s<166.72f)Brother();
@@ -520,7 +522,7 @@ namespace FamilyPortrait.Cinematics
             else if(s>=185.2f && s<188.16f)Shot("father-rises",new(-.596f,1.31f,.387f),a.Viktor.Eye-Vector3.up*.128f,34);
             else if(s>=188.16f && s<191.07f)Shot("stand",new(-2.11f,1.31f,.856f),new(-.362f,1.128f,1.78f),47);
             else if(s>=191.07f && s<196.32f)Shot("collar",new(.229f,1.62f,.835f),new(-.246f,1.369f,1.669f),34);
-            else if(s>=196.32f && s<199.7f)Shot("closer",new(-.962f,1.47f,.621f),a.Sonya.Eye+Vector3.right*.227f-Vector3.up*.13f,37);
+            else if(s>=196.32f && s<199.7f)Shot("closer",new(-.762f,1.53f,.703f),a.Sonya.Eye+Vector3.right*.169f-Vector3.up*.105f,29);
             else if(s>=199.7f && s<AlbumStory.Photo)Shot("family-portrait",new(.12f,1.403f,-.285f),new(-.264f,1.351f,1.778f),32);
             else if(s>=210.42f && s<214.15f)Shot("picture-verdict",new(-.762f,1.618f,.492f),new(.22f,1.421f,1.839f),37);
             else if(s>=222.43f && s<224.18f || s>=227.55f && s<230.46f || s>=239.9f && s<241.26f)
@@ -743,7 +745,7 @@ namespace FamilyPortrait.Cinematics
             CueEvent(38,249.86f,"step2",.24f);
             CueEvent(39,251.11f,"cloth",.32f);
             CueEvent(40,265.51f,"cloth",.43f);
-            CueEvent(41,300.49f,"album.21",.31f,echo);
+            CueEvent(41,300.49f,"threshold.21",.32f,echo);
             CueEvent(44,23.72f,"cup",.43f);
             CueEvent(45,24.07f,"cup",.32f);
             CueEvent(46,27.05f,"cup",.27f);

@@ -12,6 +12,29 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private AudioSource voice;
         [SerializeField] private AudioLowPassFilter voiceFilter;
         private IntroDialogueClip current;
+        private AudioSource alternate;
+        private AudioLowPassFilter alternateFilter;
+
+        // Leave the previous take playing on its own channel when someone cuts in.
+        // Each channel retains its own mixer, volume and door filter.
+        internal void Overlap()
+        {
+            if(!voice || !voice.isPlaying)return;
+            if(!alternate)
+            {
+                var second=new GameObject("Album • answering voice");
+                second.transform.SetParent(transform,false);
+                alternate=second.AddComponent<AudioSource>();
+                alternate.playOnAwake=false;
+                alternate.outputAudioMixerGroup=voice.outputAudioMixerGroup;
+                alternate.spatialBlend=voice.spatialBlend;
+                alternateFilter=second.AddComponent<AudioLowPassFilter>();
+                alternateFilter.enabled=false;
+            }
+            (voice,alternate)=(alternate,voice);
+            (voiceFilter,alternateFilter)=(alternateFilter,voiceFilter);
+        }
+
         private bool speaking;
         private float originalVolume;
         private SubtitlePresentation presentation;
@@ -30,6 +53,7 @@ namespace FamilyPortrait.Cinematics
 
         public void Show(IntroDialogueClip line, float elapsed, bool playback)
         {
+            if(!playback && alternate)alternate.Stop();
             bool playVoice = Application.isPlaying && playback && line != null && line.voice != null &&
                 elapsed < line.voice.length;
             if (line != current || playVoice != speaking)

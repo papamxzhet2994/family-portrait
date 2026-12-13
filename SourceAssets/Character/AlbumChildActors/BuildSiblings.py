@@ -13,7 +13,7 @@ def ease(t):
     return x*x*(3-2*x)
 
 for girl, title in enumerate(("Schoolboy", "BigSister")):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.wm.read_homefile(use_empty=True)
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.import_scene.fbx(filepath=str(assets/"FamilyV42/Sonya.fbx"),use_anim=False)
     rig = next(o for o in bpy.context.scene.objects if o.type=="ARMATURE")
@@ -29,13 +29,13 @@ for girl, title in enumerate(("Schoolboy", "BigSister")):
         y += chest*(.030 if girl else .035)*ease((-y-.052)/.10)
         head_x = x*(.97 if girl else 1.02)
         head_y = y*.94
-        head_z = leg*.845+body*.55+(z-1.395)*(.90 if girl else .88) - (.019 if girl else .014)*ease((z-1.385)/.07)
+        head_z = leg*.845+body*.55+(z-1.395)*(.92 if girl else .91) - (.019 if girl else .014)*ease((z-1.385)/.07)
         if w>0:
             cheeks=math.exp(-((abs(x)-.049)/.026)**2-((z-1.498)/.036)**2)
-            head_x *= 1+.092*cheeks
-            head_y -= .008*cheeks*ease((-y-.04)/.065)
-            head_y += (.008 if girl else .011)*math.exp(-(x/.021)**2-((z-1.508)/.019)**2)*ease((-y-.115)/.025)
-            head_z += (.013 if girl else .017)*ease((1.525-z)/.105)
+            head_x *= 1+.025*cheeks
+            head_y -= .004*cheeks*ease((-y-.04)/.065)
+            head_y += (.008 if girl else .010)*math.exp(-(x/.021)**2-((z-1.508)/.019)**2)*ease((-y-.115)/.025)
+            head_z += (.008 if girl else .009)*ease((1.525-z)/.105)
             head_z += .016*ease((z-1.555)/.092)
             if hair:
                 # Sweep the parting clear of the eyelids. Keep a longer bob on Sonya.

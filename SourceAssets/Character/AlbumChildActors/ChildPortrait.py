@@ -47,12 +47,12 @@ def sculpt(scene, objects, girl):
         cheek = fall(abs(x)-.046,.026)*fall(d+.026,.026)
         lids = front*fall(abs(x)-.031,.020)*fall(d,.019)
         nose = front*fall(x,.015)*fall(d+.021,.019)
-        a = 1 if girl else 1.16
-        q = Vector((x*(1+(.038 if girl else .06)*jaw+.015*cheek+.038*fall(d-.057,.08)),
-                    y-.005*cheek*front+.0025*nose+.002*front*jaw-.0035*lids,
-                    z+(.002 if girl else .003)*jaw+(.008 if girl else .012)*smooth((d-.027)/.087)))
-        q.z += (.16*a)*d*lids
-        q.x += .07*x*lids
+        a = 1 if girl else 1.04
+        q = Vector((x*(1+(.022 if girl else .041)*jaw+.009*cheek+.038*fall(d-.057,.08)),
+                    y-.002*cheek*front+.0025*nose+.002*front*jaw-.001*lids,
+                    z+.001*jaw+(.008 if girl else .012)*smooth((d-.027)/.087)))
+        q.z += (.087*a)*d*lids
+        q.x += .034*x*lids
         q.x *= 1-.08*fall(d+.079,.015)*smooth((abs(x)-.038)/.028)
         return p.lerp(q,limit)
     skin, brows = find("Anatomical"),find("Eyebrows")
@@ -71,12 +71,12 @@ def sculpt(scene, objects, girl):
     def worry(x,y,d):
         inner = fall(abs(x)-.014,.024)*fall(d-.014,.019)
         outer = fall(abs(x)-.058,.014)*fall(d-.012,.019)
-        return (0,-.002*inner,.0095*inner-.002*outer+.0022*fall(d+.009,.008))
+        return (0,-.002*inner,.0058*inner-.002*outer+.0022*fall(d+.009,.008))
     for o in (skin,brows):
         expression(o,"Concern",worry)
     def lip(x,y,d):
         w=fall(abs(x)-.022,.014)*fall(d+.052,.015)
-        return (0,-.001*w,-.0048*w)
+        return (0,-.001*w,-.0029*w)
     expression(skin,"Tremble",lip)
     expression(skin,"RoundVowel",lambda x,y,d:(-.21*x*fall(x,.028)*fall(d+.05,.022),-.004*fall(x,.026)*fall(d+.05,.022),0))
 
@@ -132,7 +132,7 @@ def sculpt(scene, objects, girl):
     root="Head"
     # Crown with a cut back, a high temple and a widow's peak.
     n=48; vs=[]; fs=[]
-    h=.142 if girl else .138
+    h=.133 if girl else .128
     for k in range(14):
         for j in range(n):
             angle=2*pi*j/n
@@ -146,27 +146,29 @@ def sculpt(scene, objects, girl):
     fs.append(tuple(range(n)))
     surface("Hair base",root,vs,fs)
     # Uneven bangs. Sonya wears a swept fringe, Adam has loose pieces over the brow.
-    for i in range(-5,6):
-        x=.0145*i
-        part=.038 if girl else -.025
-        end=eye+.036+.009*cos(i*2.31)+.009*abs(i/5)
-        if girl:end+=.011+.023*sin(i*.58+.7)
-        drift=.016 if girl else .013*sin(i*1.41)
-        pts=[(part*.83+x*.22,-.064,eye+h+.006),
-             (x*.62+part*.41,-.119,eye+.12-.017*abs(i/5)),
-             (x-.7*drift,-.159+.027*(i/5)**2,eye+.081),
-             (x,-.161+.030*(i/5)**2,eye+.053),
-             (x+drift,-.15+.018*(i/5)**2,min(eye+.055,end))]
-        sweep("Hair copper" if i in (-4,1,4) else "Hair lock",root,pts,
-              [.009,.019,.016,.010,.0008],.49,(0,-1,0))
+    for i in range(-10,11):
+        u=i/10
+        x=.081*u
+        part=.042 if girl else -.028
+        f=sin(3.76*i)
+        end=eye+.029+.011*cos(2.1*i)+.009*f-.016*abs(u)**3
+        if girl:end=eye+.042+.026*sin(u*3.1+.65)-.019*abs(u)**3
+        drift=.016*sin(u*3.2-.8) if girl else .010*f
+        pts=[(part*.81+x*.25,-.064,eye+h-.003),
+             (x*.59+part*.5,-.116,eye+.109-.019*u*u+.005*f),
+             (x+.009-drift,-.15+.032*u*u,eye+.076+.009*f),
+             (x,-.157+.034*u*u,end+.019),
+             (x+drift,-.151+.035*u*u,end)]
+        sweep("Hair copper" if i%5==1 else "Hair lock",root,pts,
+              [.009,.014,.012,.008,.0005],.39,(0,-1,0))
     for side in (-1,1):
         for j in range(11):
             a=(.98+j*.206)*side
             sn=sin(a); cs=cos(a)
-            hem=eye-(.056 if not girl else .092)-.013*sin(j*2.67)
+            hem=eye-(.049 if not girl else .079)-.013*sin(j*2.67)
             if j<3:hem+=.059
-            pts=[(sn*.016,-.037-cs*.036,eye+h+.002),
-                 (sn*.067,-.039-cs*.092,eye+.117),
+            pts=[(sn*.016,-.037-cs*.036,eye+h-.003),
+                 (sn*.067,-.039-cs*.092,eye+.106),
                  (sn*.092,-.041-cs*.119,eye+.066),
                  (sn*.096,-.038-cs*.122,eye+.009),
                  (sn*.091+side*.009*sin(j*2),-.031-cs*.118,hem)]
@@ -178,12 +180,12 @@ def sculpt(scene, objects, girl):
                 for k in range(29):
                     u=k/28
                     a=2*pi*(j/3+u*1.9)
-                    pts.append((side*(.086+.014*cos(a)+.03*u),.023+.013*sin(a)+.016*u,eye-.017-u*.177))
+                    pts.append((side*(.086+.011*cos(a)+.03*u),-.032+.010*sin(a)-.031*u,eye-.017-u*.177))
                 tube("Hair lock" if j else "Hair copper",root,pts,[.013-.005*k/28 for k in range(29)],.95,(0,-1,0))
             x=side*.116
-            line("Ribbon",root,[(x-.02,.041,eye-.184),(x+.02,.041,eye-.184)],.008)
+            line("Ribbon",root,[(x-.02,-.062,eye-.184),(x+.02,-.062,eye-.184)],.008)
             for dx in (-1,1):
-                line("Ribbon",root,[(x,.031,eye-.185),(x+dx*.028,.026,eye-.175),(x+dx*.028,.018,eye-.193),(x,.031,eye-.185)],.0045)
+                line("Ribbon",root,[(x,-.062,eye-.185),(x+dx*.028,-.067,eye-.175),(x+dx*.028,-.066,eye-.193),(x,-.062,eye-.185)],.0045)
         else:
             for k in range(3):
                 sweep("Hair lock",root,[(.008*side,-.06,eye+.129),(.023*side,-.022,eye+.146),
@@ -196,18 +198,12 @@ def sculpt(scene, objects, girl):
         path=[]
         for j in range(41):
             a=j*pi/20
-            path.append((.061*sin(a),-.012-.061*cos(a),neck-.011-.022*cos(a)+k*.004))
+            path.append((.052*sin(a),-.008-.049*cos(a),neck-.017-.021*cos(a)+k*.004))
         tube("Cream piping" if k in (0,3) else "Collar rib","Neck",path,[.004]*len(path),1,(0,0,1))
-    for side in (-1,1):
-        path=[(side*x,y,neck+z) for x,y,z in [(.012,-.074,-.031),(.049,-.068,-.049),(.081,-.059,-.047),(.108,-.05,-.043)]]
-        line("Cream piping","Spine2",path,.0032)
-        if girl:
-            tube("Cream piping","Spine2",path,[.005,.028,.021,.004],.24,(0,-1,0))
-    if not girl:
-        # A mended seam at the left shoulder.
-        for i in range(4):
-            x=.065+.008*i
-            line("Collar rib","Spine2",[(x,-.082+i*.003,neck-.087),(x+.004,-.084+i*.003,neck-.075)],.0018)
+    # Fine rib at the collar follows the clavicles rather than projecting over the chest.
+    for k in (0,1):
+        path=[(.058*sin(j*pi/20),-.008-.056*cos(j*pi/20),neck-.023-.025*cos(j*pi/20)+.005*k) for j in range(41)]
+        tube("Cream piping" if girl else "Collar rib","Spine2",path,[.003]*41,1,(0,0,1))
     colors={"Hair base":(.017,.007,.004),"Hair lock":(.066,.022,.009),"Hair copper":(.093,.037,.018),
             "Ribbon":(.52,.037,.021),"Cream piping":(.79,.62,.39),"Collar rib":(.23,.05,.024)}
     for (name,joint),(vs,fs) in groups.items():

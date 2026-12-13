@@ -59,7 +59,7 @@ namespace FamilyPortrait.Editor
             foreach(var c in cut.cues.Where(c=>c.duration>0))
             {
                 var clip=c.take=="legacy-scream"?refs.bank.Get("scream"):AssetDatabase.LoadAssetAtPath<AudioClip>(Destination+"Voice/"+c.take+".mp3");
-                if(!clip || clip.length>c.duration+.06f || c.start<end-.001f)
+                if(!clip || clip.length>c.duration+.06f || c.start<end-.31f)
                     throw new InvalidOperationException($"Cue {c.id} fails length, existence or overlap check.");
                 end=c.start+c.duration;
             }

@@ -53,7 +53,12 @@ namespace FamilyPortrait.Cinematics
                 r.updateWhenOffscreen=true;
                 var block=new MaterialPropertyBlock();
                 if(r.name.StartsWith("Fisherman"))
-                    block.SetColor("_BaseColor",girl?new Color(3.9f,3.0f,1.35f):new Color(3.6f,1.28f,1.25f));
+                    block.SetColor("_BaseColor",girl?new Color(3.37f,2.44f,1.45f):new Color(3.21f,1.13f,1.23f));
+                if(r.name.StartsWith("Irises"))
+                {
+                    block.SetColor("_BaseColor",new Color(.76f,.73f,.70f));
+                    block.SetFloat("_Smoothness",.23f);
+                }
                 bool hair=r.name.StartsWith("Hair ");
                 if(hair || r.name.StartsWith("Collar rib") || r.name.StartsWith("Ribbon") || r.name.StartsWith("Cream piping"))
                 {
@@ -115,10 +120,10 @@ namespace FamilyPortrait.Cinematics
             Vector3 hip=origin+new Vector3(-.656f-.045f*sit,.557f-.451f*sit+.018f*hope,-.396f+.097f*sit+.032f*pull+.048f*heave);
             Ground(boy,hip,21+sit*53-5*answer,sit,false);
             float slump=first?1-E(4.3f,5.59f)+E(11.13f,12.54f):0;
-            boy.Bend(4+10*pull+13*sit-9*listen+18*heave+.8f*Mathf.Sin(t*2.7f),-5*pull,2*hope+slump*4);
-            Vector3 focus=origin+new Vector3(-.38f,.94f+.30f*hope-.51f*sit+.125f*listen-.19f*answer-.105f*slump,-.025f);
+            boy.Bend(4+10*pull+9*sit-9*listen+18*heave+.8f*Mathf.Sin(t*2.7f),-5*pull,2*hope+slump*4);
+            Vector3 focus=origin+new Vector3(-.38f,.94f+.30f*hope-.51f*sit+.125f*listen-.19f*answer+.061f*slump,-.025f);
             boy.Look(focus,-5*hope+10*answer);
-            boy.Face(t,.3f,first || knocking || (t>2.54f&&t<3.86f || t>6f&&t<7.43f)?speech:0,
+            boy.Face(t,.3f,first || knocking || (t>2.54f&&t<3.86f || t>5.87f&&t<7.04f)?speech:0,
                 first?5.39f:6.42f,knocking?.97f:first?.47f+.37f*slump:.79f-.48f*answer);
             lever.localRotation=Quaternion.Euler(0,0,first?-21*tryDoor:0);
             bolt.localPosition=new Vector3(-.34f+(first?.026f*tryDoor:0),.99f,-.072f);
@@ -165,7 +170,7 @@ namespace FamilyPortrait.Cinematics
             }
             sister.Bend(5+22*Mathf.Sin(Mathf.PI*settle)+lean*9,-13*lean,-6*settle);
             sister.Look(origin+new Vector3(-.9f,.693f-.128f*lean,0),8*lean);
-            sister.Face(t,1.75f,t>4.06f&&t<5.68f||t>7.48f?speech:0,2.45f,.48f-.23f*lean);
+            sister.Face(t,1.75f,t>4.01f&&t<5.41f||t>7.08f?speech:0,2.45f,.48f-.23f*lean);
             Vector3 touch=origin+new Vector3(-.621f,.458f,0);
             sister.Left.Hand(touch+new Vector3(.025f,-.067f,.069f),up-right*.22f,back,.08f,lean,false,.88f);
             sister.Right.Hand(s+new Vector3(-.21f,.134f,.076f),-right,down,.38f,settle);
@@ -185,7 +190,7 @@ namespace FamilyPortrait.Cinematics
             else if(kind==1)
             {
                 if(t<1.46f) (from,at,lens)=(new(-.59f,.304f,-1.23f),new(-1.017f,.184f,-.673f),37);
-                else if(t<5.68f) (from,at,lens)=(new(.064f,.596f,-.142f),a+down*.07f,34);
+                else if(t<5.68f) (from,at,lens)=(new(.064f,.508f,-.12f),a+down*.047f,31);
                 else if(t<7.68f) (from,at,lens)=(new(.208f,.784f,-1.17f),new(-.57f,.55f+.191f*Ease(6,7.4f,t),-.24f),54);
                 else if(t<9.21f) (from,at,lens)=(new(-.08f,1.044f,-.51f),new(-.372f,.951f,-.088f),32);
                 else if(t<11.38f) (from,at,lens)=(new(-.524f,.03f,-.235f),new(-.645f,.021f,.206f),25);
@@ -194,7 +199,7 @@ namespace FamilyPortrait.Cinematics
             else
             {
                 if(t<3.18f) (from,at,lens)=(new(-1.79f,.95f,1.71f),new(-.33f,.75f-.27f*Ease(1,3,t),.39f),49);
-                else if(t<5.68f || t>=10.21f) (from,at,lens)=(new(-1.365f,.726f,.151f),b+down*.06f,35);
+                else if(t<5.68f || t>=10.21f) (from,at,lens)=(new(-1.365f,.726f,.151f),b+down*.043f,32);
                 else if(t<7.41f) (from,at,lens)=(new(.068f,.71f,-.161f),a+down*.056f,33);
                 else if(t<8.93f) (from,at,lens)=(new(-1.305f,.47f,.52f),new(-.63f,.504f,.15f),37);
                 else (from,at,lens)=(new(.19f,.56f,-.44f),new(-.626f,.489f,-.239f),39);

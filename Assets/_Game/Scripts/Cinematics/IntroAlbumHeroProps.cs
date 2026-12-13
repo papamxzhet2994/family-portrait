@@ -42,6 +42,13 @@ namespace FamilyPortrait.Cinematics
                     t.gameObject.SetActive(false);
             var binding=Spawn("AlbumBinding",album);
             binding.localRotation=Quaternion.Euler(-90,0,0);
+            var cover=album.Find("Hinged cover and leaves");
+            foreach(var r in binding.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if(r.name.StartsWith("Leather__"))r.enabled=false;
+                else if(album.InverseTransformPoint(r.bounds.center).x>.006f)
+                    r.transform.SetParent(cover,true);
+            }
         }
 
         internal static Transform ArticulateLever(Transform plate,string name)
@@ -87,6 +94,10 @@ namespace FamilyPortrait.Cinematics
             if(materials.TryGetValue(key,out var existing)) return existing;
             var (color,roughness,metal,grain) = key switch
             {
+                "Garnet"=>("#D6232C",.37f,.13f,"CellCaseGrain"),
+                "Enamel"=>("#FF6348",.29f,.22f,"CellCaseGrain"),
+                "Cushion"=>("#241C24",.77f,0f,"LeatherGrain"),
+                "Hinge"=>("#B5A69B",.34f,.67f,"MetalPatina"),
                 "Tea"=>("#AD5927",.19f,.04f,"CellCaseGrain"),
                 "Case"=>("#34353B",.60f,.05f,"CellCaseGrain"),
                 "Rim"=>("#656C76",.33f,.49f,"MetalPatina"),
