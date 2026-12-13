@@ -44,6 +44,17 @@ namespace FamilyPortrait.Cinematics
             binding.localRotation=Quaternion.Euler(-90,0,0);
         }
 
+        internal static Transform ArticulateLever(Transform plate,string name)
+        {
+            var pivot=new GameObject(name).transform;
+            pivot.SetParent(plate,false);
+            pivot.position=plate.position+Vector3.up*.03f;
+            foreach(var r in plate.GetComponentsInChildren<Renderer>(true))
+                if(r.name.Contains("arcing") || r.name.Contains("ribbing"))
+                    r.transform.SetParent(pivot,true);
+            return pivot;
+        }
+
         public void AddDoorHardware()
         {
             Lock=Spawn("PatinaLock");

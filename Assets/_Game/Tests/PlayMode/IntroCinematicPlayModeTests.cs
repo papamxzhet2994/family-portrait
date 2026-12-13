@@ -58,7 +58,7 @@ namespace FamilyPortrait.Tests
             var filmType = film.GetType();
             var getTime = filmType.GetProperty("FilmTime");
             float duration = (float)filmType.GetProperty("FilmDuration").GetValue(film);
-            Assert.That(duration, Is.EqualTo(158f));
+            Assert.That(duration, Is.EqualTo(405.464f));
             var pause = filmType.GetMethod("SetPaused");
             pause.Invoke(film, new object[] { true });
             filmType.GetMethod("Seek").Invoke(film, new object[] { 0f });
@@ -129,7 +129,7 @@ namespace FamilyPortrait.Tests
                     position = camera.transform.position;
                     lens = camera.fieldOfView;
                     marker = camera.WorldToViewportPoint(spawn + Vector3.up);
-                    if (camera.orthographic && seconds > 157 && seconds < duration)
+                    if (camera.orthographic && seconds > 404 && seconds < duration)
                         lastFilmMarker = marker;
                     // Batch Game view can be 4:3. Bind the 16:9 destination before layout
                     // so Unity sizes the screen-space mattes and flash to the actual frame.
@@ -163,16 +163,16 @@ namespace FamilyPortrait.Tests
                         transferred = true;
                     }
                     if (i == 0) pause.Invoke(film, new object[] { false });
-                    if (seconds >= 147.1f && seconds < 147.5f)
+                    if (seconds >= 387.15f && seconds < 387.48f)
                     {
                         Assert.That(image.GetPixel(28, Height / 2).maxColorComponent, Is.LessThan(.05f), "left matte");
                         Assert.That(image.GetPixel(Width - 28, Height / 2).maxColorComponent, Is.LessThan(.05f), "right matte");
                     }
-                    if (seconds >= 21.4f && seconds < 34 || seconds >= 82 && seconds < 94)
+                    if (seconds >= 91.8f && seconds < 104.4f || seconds >= 248.8f && seconds < 260.8f)
                         Assert.That(position.z, Is.LessThan(-90f), "camera left the memory stage");
-                    if (seconds >= 99 && seconds < 104)
+                    if (seconds >= 271.1f && seconds < 283.15f)
                         Assert.That(lens, Is.EqualTo(41).Within(.01f), "missing chat insert");
-                    if (seconds >= 141 && seconds < 143.7f)
+                    if (seconds >= 380.14f && seconds < 382.83f)
                         Assert.That(lens, Is.EqualTo(35).Within(.01f), "missing lock insert");
                     Assert.That(encoder.AddFrame(image), Is.True, "video frame " + i);
                     int frameSamples = UnityEngine.AudioRenderer.GetSampleCountForCaptureFrame();
@@ -216,7 +216,7 @@ namespace FamilyPortrait.Tests
             Assert.That(seen, Does.Contain("album.01"));
             Assert.That(seen, Does.Contain("album.29"));
 
-            Assert.That(seen.Count, Is.GreaterThanOrEqualTo(35));
+            Assert.That(seen.Count, Is.EqualTo(96));
             Debug.Log("FP_ALBUM_CAPTURE voice cues: " + string.Join(", ", seen.OrderBy(x => x)));
             yield return Until(GameplayReady, 20f, "actual handoff after final cinematic frame");
             Assert.That(Camera.main.orthographic, Is.True);
@@ -330,9 +330,9 @@ namespace FamilyPortrait.Tests
             var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
             Assert.That(film, Is.Not.Null);
             var t = film.GetType();
-            Assert.That((int)t.GetProperty("CueCount").GetValue(film), Is.EqualTo(41));
+            Assert.That((int)t.GetProperty("CueCount").GetValue(film), Is.EqualTo(99));
             float duration = (float)t.GetProperty("FilmDuration").GetValue(film);
-            Assert.That(duration, Is.EqualTo(158f));
+            Assert.That(duration, Is.EqualTo(405.464f));
             var seek = t.GetMethod("Seek");
             var cueStart = t.GetMethod("CueStart");
             var paused = t.GetMethod("SetPaused");
@@ -362,17 +362,27 @@ namespace FamilyPortrait.Tests
             }
 
             var shots = new (float time,string shot,int memory)[] {
-                (3.3f,"parents-across-table",0),(7.46f,"sonya-teases-adam",0),(8.64f,"adam-almost-smiles",0),
-                (18.2f,"school-photo-in-album",0),(24.17f,"child-latch",1),
-                (26.8f,"child-latch",1),(30.43f,"child-latch",1),(33.01f,"child-latch",1),
-                (35.2f,"adam-reacts-in-silence",0),(43.65f,"father-wont-look-up",0),
-                (64.61f,"family-portrait",0),(65.4f,"family-portrait",0),(75.2f,"hallway-over-shoulder",0),(76.20f,"hallway-over-shoulder",0),
-                (83.2f,"sonya-beyond-door",2),(84.6f,"sonya-beyond-door",2),
-                (87.35f,"sonya-beyond-door",2),(89.1f,"sonya-beyond-door",2),
-                (92.2f,"sonya-beyond-door",2),(100.45f,"phone-unsent-request",0),
-                (106.15f,"adam-bedroom",0),(116.9f,"door-same-height",0),(135.23f,"child-latch",1),
-                (137.25f,"sonya-beyond-door",2),(141.51f,"hand-turns-key",0),(142.89f,"hand-turns-key",0),
-                (156.2f,"mirror-and-handoff",0)
+                (4.8f,"parents-across-table",0),(8.2f,"parents-across-table",0),(11.3f,"mother",0),
+                (13.7f,"sonya-teases-adam",0),(15.6f,"adam-almost-smiles",0),(18.25f,"siblings",0),
+                (21.5f,"father-wont-look-up",0),(24.4f,"parents-across-table",0),(26.92f,"siblings",0),
+                (46.54f,"album-arrives",0),(50.27f,"school-photo-in-album",0),(57.4f,"school-photo-in-album",0),
+                (75.42f,"siblings",0),(90f,"school-photo-in-album",0),
+                (92.41f,"child-latch",1),(94.1f,"child-latch",1),(97.9f,"child-latch",1),
+                (98.74f,"child-latch",1),(100.28f,"child-latch",1),(101.79f,"child-latch",1),(104.02f,"child-latch",1),
+                (105.47f,"adam-reacts-in-silence",0),(112.7f,"glass",0),(125.41f,"father-wont-look-up",0),
+                (152.8f,"album-shut",0),(178.12f,"mother-waits",0),(186.1f,"father-rises",0),
+                (189.7f,"stand",0),(193.4f,"collar",0),(197.34f,"closer",0),
+                (207.77f,"family-portrait",0),(208.52f,"family-portrait",0),(213f,"picture-verdict",0),
+                (225.6f,"hallway-over-shoulder",0),(229.21f,"adam-in-hall",0),(243.7f,"birthday-embrace",0),
+                (249.9f,"sonya-beyond-door",2),(251.82f,"sonya-beyond-door",2),(253.76f,"sonya-beyond-door",2),
+                (255.33f,"sonya-beyond-door",2),(257.54f,"sonya-beyond-door",2),(258.67f,"sonya-beyond-door",2),
+                (266.1f,"quiet",0),(275.2f,"phone-unsent-request",0),(282.66f,"phone-unsent-request",0),
+                (285.71f,"adam-bedroom",0),(295.98f,"inside-the-music",0),(300.63f,"headphones-coming-off",0),
+                (302.7f,"mirror-child",0),(307.5f,"door-same-height",0),(313.68f,"behind-door",0),
+                (317.36f,"bedroom-latch",0),(333.88f,"behind-door",0),(340.2f,"adam-hears-the-lock",0),(348.47f,"bedroom-latch",0),(363.18f,"behind-door",0),
+                (366.55f,"pounding",3),(371.41f,"sonya-beyond-door",2),(374.12f,"mirror-child",0),
+                (380.63f,"hand-turns-key",0),(381.99f,"hand-turns-key",0),(385.28f,"adam-hears-the-lock",0),
+                (386.2f,"mirror-and-handoff",0),(401.45f,"mirror-and-handoff",0),(403.76f,"mirror-and-handoff",0)
             };
             var shot = t.GetProperty("CurrentShot"); var memory=t.GetProperty("CurrentMemory");
             string evidence = System.Environment.GetEnvironmentVariable("FP_RECUT_FRAMES");
@@ -382,8 +392,8 @@ namespace FamilyPortrait.Tests
                 seek.Invoke(film,new object[]{mark.time});
                 Assert.That((int)memory.GetValue(film),Is.EqualTo(mark.memory),"memory at "+mark.time);
                 Assert.That((string)shot.GetValue(film),Is.EqualTo(mark.shot),"shot at "+mark.time);
-                if(mark.time==24.17f)firstMemoryCamera=Camera.main.transform.position;
-                if(mark.time==30.43f)farMemoryCamera=Camera.main.transform.position;
+                if(mark.time==100.28f)firstMemoryCamera=Camera.main.transform.position;
+                if(mark.time==101.79f)farMemoryCamera=Camera.main.transform.position;
                 if(!string.IsNullOrEmpty(evidence))
                 {
                     yield return null;
@@ -403,7 +413,7 @@ namespace FamilyPortrait.Tests
                 Assert.That(asset,Is.Not.Null,role);
                 Assert.That(asset.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length,Is.GreaterThan(8),role);
             }
-            seek.Invoke(film,new object[]{7.46f});
+            seek.Invoke(film,new object[]{13.7f});
             var phone=GameObject.Find("Adam's recording");
             Assert.That(phone,Is.Not.Null);
             Assert.That(phone.transform.position.y,Is.GreaterThan(.68f),"phone must stay on the raised tabletop");
@@ -413,24 +423,26 @@ namespace FamilyPortrait.Tests
             Assert.That(meshBounds.size.magnitude,Is.InRange(.09f,.18f),"phone should be the size of a hand");
             Assert.That(Vector3.Distance(phone.transform.position,GameObject.Find("Герой · за столом")
                 .GetComponentsInChildren<Transform>().First(b=>b.name=="Hand_R").position),Is.LessThan(.16f));
-            seek.Invoke(film,new object[]{24.17f});
+            seek.Invoke(film,new object[]{101.15f});
             Assert.That(GameObject.Find("Adam at the threshold"),Is.Not.Null);
             var lever=GameObject.Find("Lever spindle").transform;
             var upright=lever.rotation;
-            seek.Invoke(film,new object[]{23.53f});
+            seek.Invoke(film,new object[]{100.28f});
             Assert.That(Quaternion.Angle(lever.rotation,upright),Is.GreaterThan(9));
-            seek.Invoke(film,new object[]{64.9f});
+            seek.Invoke(film,new object[]{207.76f});
             var performance=Find("FamilyPortrait.Cinematics.IntroStoryPerformance");
             var face=(SkinnedMeshRenderer)performance.GetType().GetField("adamFace").GetValue(performance);
             Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.Zero);
-            seek.Invoke(film,new object[]{65.28f});
+            seek.Invoke(film,new object[]{208.03f});
+            Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.GreaterThan(30));
+            seek.Invoke(film,new object[]{208.18f});
             yield return null;
             var sensor=Find("FamilyPortrait.Cinematics.IntroPhoneCamera");
             Assert.That(sensor.GetType().GetProperty("HasPhotograph").GetValue(sensor),Is.EqualTo(true));
             Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.Zero);
-            seek.Invoke(film,new object[]{87.35f});
+            seek.Invoke(film,new object[]{255.35f});
             Assert.That(GameObject.Find("Sonya at the threshold"),Is.Not.Null);
-            seek.Invoke(film,new object[]{90.7f});
+            seek.Invoke(film,new object[]{258.4f});
             Vector3 Wrist(string role,string bone)=>GameObject.Find(role).GetComponentsInChildren<Transform>()
                 .First(b=>b.name==bone).position;
             var child=Wrist("Adam at the threshold","RightHand");
@@ -438,17 +450,28 @@ namespace FamilyPortrait.Tests
             Assert.That(child.z,Is.LessThan(-96));
             Assert.That(sister.z,Is.GreaterThan(-96));
             Assert.That(Vector3.Distance(sister,child),Is.LessThan(.31f));
-            seek.Invoke(film,new object[]{100.54f});
+            seek.Invoke(film,new object[]{275.76f});
             Assert.That(GameObject.Find("Unsent draft").GetComponent<Text>().text,Is.EqualTo("Забери меня отсюда."));
-            seek.Invoke(film,new object[]{104.15f});
+            seek.Invoke(film,new object[]{282.94f});
             Assert.That(GameObject.Find("Sent reply").GetComponent<Text>().text,Is.EqualTo("Спасибо, что приехала."));
-            seek.Invoke(film,new object[]{141.51f});
+            seek.Invoke(film,new object[]{317.36f});
+            var leverInRoom=GameObject.Find("Bedroom lever spindle").transform;
+            var depressed=leverInRoom.localRotation;
+            seek.Invoke(film,new object[]{317.96f});
+            Assert.That(Quaternion.Angle(leverInRoom.localRotation,depressed), Is.GreaterThan(18));
+            Assert.That(GameObject.Find("Album hero / DoorKey"),Is.Null);
+            var title=GameObject.Find("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();
+            seek.Invoke(film,new object[]{390.5f});
+            Assert.That(title.alpha,Is.Zero);
+            seek.Invoke(film,new object[]{401.45f});
+            Assert.That(title.alpha,Is.GreaterThan(.98f));
+            seek.Invoke(film,new object[]{380.66f});
             var key=GameObject.Find("Album hero / DoorKey");
             var hand=GameObject.Find("Album hero / KeyHand");
             Assert.That(key,Is.Not.Null); Assert.That(hand,Is.Not.Null);
             var priorTurn=key.transform.rotation;
             float priorGap=Vector3.Distance(key.transform.position,hand.transform.position);
-            seek.Invoke(film,new object[]{142.89f});
+            seek.Invoke(film,new object[]{382.11f});
             Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f));
             Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.EqualTo(priorGap).Within(.0005f));
 
@@ -477,10 +500,10 @@ namespace FamilyPortrait.Tests
         public IEnumerator AlbumCutRemainsSkippable() => SkipAlbumAt(.4f);
 
         [UnityTest]
-        public IEnumerator AlbumCutSkipAtSecondMemory() => SkipAlbumAt(85.2f);
+        public IEnumerator AlbumCutSkipAtSecondMemory() => SkipAlbumAt(253.7f);
 
         [UnityTest]
-        public IEnumerator AlbumCutSkipAtKey() => SkipAlbumAt(140.62f);
+        public IEnumerator AlbumCutSkipAtKey() => SkipAlbumAt(379.82f);
 
         private IEnumerator SkipAlbumAt(float time)
         {

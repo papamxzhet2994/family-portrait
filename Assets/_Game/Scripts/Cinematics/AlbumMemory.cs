@@ -22,6 +22,11 @@ namespace FamilyPortrait.Cinematics
             glow.transform.localPosition=new Vector3(-.25f,.245f,.09f);
             glow.type=LightType.Point;glow.range=1.12f;glow.intensity=.68f;
             glow.color=new Color(1,.66f,.4f);
+            var spill=new GameObject("Light on the torn satchel").AddComponent<Light>();
+            spill.transform.SetParent(stage,false);
+            spill.transform.localPosition=new Vector3(-1.28f,.42f,-1.02f);
+            spill.type=LightType.Point;spill.range=1.15f;spill.intensity=.45f;
+            spill.color=new Color(.64f,.78f,1);
             var adult=Object.Instantiate(Resources.Load<GameObject>("FamilyV42/Viktor"),stage,false);
             adult.name="Viktor outside the room";
             father=new AlbumRig(adult.transform);
@@ -30,11 +35,7 @@ namespace FamilyPortrait.Cinematics
             var lockset=props.Spawn("PatinaLock",stage);
             lockset.localPosition=new Vector3(-.406f,.891f,-.044f);
             lockset.localRotation=Quaternion.Euler(0,180,0);
-            lever=new GameObject("Lever spindle").transform;
-            lever.SetParent(lockset,false);
-            lever.position=lockset.position+up*.03f;
-            foreach(var r in lockset.GetComponentsInChildren<Renderer>())
-                if(r.name.Contains("arcing") || r.name.Contains("ribbing")) r.transform.SetParent(lever,true);
+            lever=IntroAlbumHeroProps.ArticulateLever(lockset,"Lever spindle");
             bolt=new GameObject("Slide bolt").transform;
             bolt.SetParent(stage,false);
             bolt.localPosition=new Vector3(-.334f,.99f,-.072f);
@@ -53,16 +54,19 @@ namespace FamilyPortrait.Cinematics
                 var block=new MaterialPropertyBlock();
                 if(r.name.StartsWith("Fisherman"))
                     block.SetColor("_BaseColor",girl?new Color(3.9f,3.0f,1.35f):new Color(3.6f,1.28f,1.25f));
-                if(r.name.StartsWith("Neck rib"))r.enabled=false;
-                if(r.name.StartsWith("Chestnut"))
+                bool hair=r.name.StartsWith("Hair ");
+                if(hair || r.name.StartsWith("Collar rib") || r.name.StartsWith("Ribbon") || r.name.StartsWith("Cream piping"))
                 {
-                    r.sharedMaterial=model.transform.Find("Fisherman knit").GetComponent<Renderer>().sharedMaterial;
-                    block.SetColor("_BaseColor",new Color(.44f,.24f,.2f));
-                }
-                if(r.name.StartsWith("Enamel"))
-                {
-                    r.sharedMaterial=model.transform.Find("Fisherman knit").GetComponent<Renderer>().sharedMaterial;
-                    block.SetColor("_BaseColor",new Color(6,4,2));
+                    Color tint=r.name.StartsWith("Ribbon")?new(.68f,.093f,.034f):
+                        r.name.StartsWith("Cream")?new(.78f,.62f,.34f):
+                        r.name.StartsWith("Collar")?new(.22f,.042f,.012f):
+                        r.name.StartsWith("Hair base")?new(.016f,.007f,.004f):
+                        r.name.StartsWith("Hair lock")?new(.049f,.019f,.009f):new(.075f,.032f,.012f);
+                    if(hair && girl)tint*=1.44f;
+                    r.sharedMaterial=model.transform.Find("Teeth").GetComponent<Renderer>().sharedMaterial;
+                    block.SetColor("_BaseColor",tint);
+                    block.SetTexture("_BaseMap",Texture2D.whiteTexture);
+                    block.SetFloat("_Smoothness",hair?.27f:.13f);
                 }
                 r.SetPropertyBlock(block);
             }
@@ -89,33 +93,52 @@ namespace FamilyPortrait.Cinematics
         internal void Perform(int kind,float t,float speech)
         {
             bool first=kind==1;
-            sister.Root.gameObject.SetActive(!first);
+            bool knocking=kind==3;
+            sister.Root.gameObject.SetActive(kind==2);
             father.Root.gameObject.SetActive(first);
             boy.Restore();sister.Restore();father.Restore();
             float E(float a,float b)=>Ease(a,b,t);
-            float tryDoor=E(1.71f,2.08f)-E(2.38f,2.8f)+.67f*(E(3.02f,3.28f)-E(3.37f,3.73f));
-            float hope=E(6.52f,7.56f)-E(9.98f,11.44f);
-            float sit=first?E(10.03f,11.76f):1;
+            float rise=E(5.96f,7.53f);
+            float tryDoor=E(7.85f,8.35f)-E(8.65f,9.12f);
+            float hope=E(5.35f,6.11f)-E(10.35f,11.45f);
+            float sit=first?1-rise:knocking?0:1;
             float listen=first?0:E(.16f,1.49f);
             float answer=first?0:E(6.78f,8.35f);
-            float pull=first?E(.27f,1.28f)-E(4.28f,5.17f)+hope:0;
-            Vector3 hip=origin+new Vector3(-.656f-.045f*sit,.557f-.451f*sit+.018f*hope,-.396f+.097f*sit+.032f*pull);
+            float pull=first?E(6.42f,7.79f)-E(10.82f,12.24f):0;
+            float heave=Mathf.Sin(Mathf.PI*rise);
+            Vector3 hip=origin+new Vector3(-.656f-.045f*sit,.557f-.451f*sit+.018f*hope,-.396f+.097f*sit+.032f*pull+.048f*heave);
             Ground(boy,hip,21+sit*53-5*answer,sit,false);
-            boy.Bend(4+10*pull+13*sit-9*listen+12*Mathf.Sin(sit*Mathf.PI)+.8f*Mathf.Sin(t*2.7f),-5*pull,2*hope);
-            Vector3 focus=origin+new Vector3(-.38f,.94f+.40f*hope-.51f*sit+.27f*listen-.19f*answer,-.025f);
+            float slump=first?1-E(4.3f,5.59f)+E(11.13f,12.54f):0;
+            boy.Bend(4+10*pull+13*sit-9*listen+18*heave+.8f*Mathf.Sin(t*2.7f),-5*pull,2*hope+slump*4);
+            Vector3 focus=origin+new Vector3(-.38f,.94f+.30f*hope-.51f*sit+.125f*listen-.19f*answer-.105f*slump,-.025f);
             boy.Look(focus,-5*hope+10*answer);
-            boy.Face(t,.3f,first || (t>1.92f&&t<3.19f || t>4.75f&&t<5.94f)?speech:0,first?10.33f:6.42f);
-            lever.localRotation=Quaternion.Euler(0,0,first?-16*tryDoor:0);
-            bolt.localPosition=new Vector3(-.34f+(first?.026f*(E(1.83f,2.04f)-E(2.38f,2.65f)):0),.99f,-.072f);
+            boy.Face(t,.3f,first || knocking || (t>2.54f&&t<3.86f || t>6f&&t<7.43f)?speech:0,
+                first?5.39f:6.42f,knocking?.97f:first?.47f+.37f*slump:.79f-.48f*answer);
+            lever.localRotation=Quaternion.Euler(0,0,first?-21*tryDoor:0);
+            bolt.localPosition=new Vector3(-.34f+(first?.026f*tryDoor:0),.99f,-.072f);
+            if(knocking)
+            {
+                void Strike(AlbumRig.Limb arm,int side,float delay)
+                {
+                    float StrikeAt(float at)=>E(at-.26f,at)-E(at+.033f,at+.24f);
+                    float contact=StrikeAt(.56f+delay)+StrikeAt(1.06f+delay)+StrikeAt(1.69f+delay);
+                    var point=origin+new Vector3(-.582f+side*.104f,.89f+.056f*side+.032f*Mathf.Sin(t*9),-.221f+.142f*contact);
+                    arm.Hand(point,up+right*(.19f*side),forward,.22f*(1-contact));
+                }
+                Strike(boy.Right,1,0);Strike(boy.Left,-1,.088f);
+                return;
+            }
             if(first)
             {
-                var grip=origin+new Vector3(-.551f,.936f-.018f*tryDoor,-.114f);
-                boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.65f,pull);
-                boy.Left.Hand(hip+new Vector3(-.043f,.193f,.202f),right+up*.15f,down,.28f,sit);
-                float left=E(6.1f,7.3f)+E(9.69f,10.48f);
-                float rightStep=E(6.98f,8.12f)+E(10.26f,11.23f);
+                var grip=origin+new Vector3(-.551f,.936f-.039f*tryDoor,-.114f);
+                boy.Right.Hand(hip+new Vector3(.146f,.117f,.154f),right+up*.21f,down,.48f,sit);
+                boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.62f,pull);
+                Vector3 brace=Vector3.Lerp(hip+new Vector3(-.043f,.193f,.202f),origin+new Vector3(-.87f,.11f,-.284f),E(5.71f,6.22f));
+                boy.Left.Hand(brace,forward+right*.27f,down,.22f,sit);
+                float left=E(6.1f,7.3f)+E(10.35f,11.14f);
+                float rightStep=E(6.98f,8.12f)+E(10.92f,11.89f);
                 float x=-1.52f+.42f*(left+rightStep);
-                father.Place(origin+new Vector3(x,.956f,.315f),90+70*(E(7.1f,8.18f)-E(9.65f,10.4f)));
+                father.Place(origin+new Vector3(x,.956f,.315f),90+70*(E(7.1f,8.18f)-E(10.25f,11.04f)));
                 father.LeftLeg.Foot(origin+new Vector3(-1.63f+.91f*left,.094f+.08f*Mathf.Abs(Mathf.Sin(left*Mathf.PI)),.382f),father.Front);
                 father.RightLeg.Foot(origin+new Vector3(-1.31f+.75f*rightStep,.094f+.08f*Mathf.Abs(Mathf.Sin(rightStep*Mathf.PI)),.204f),father.Front);
                 return;
@@ -136,7 +159,7 @@ namespace FamilyPortrait.Cinematics
             }
             sister.Bend(5+22*Mathf.Sin(Mathf.PI*settle)+lean*9,-13*lean,-6*settle);
             sister.Look(origin+new Vector3(-.9f,.693f-.128f*lean,0),8*lean);
-            sister.Face(t,1.75f,t>3.18f&&t<4.64f||t>5.99f?speech:0,2.45f);
+            sister.Face(t,1.75f,t>4.06f&&t<5.68f||t>7.48f?speech:0,2.45f,.48f-.23f*lean);
             Vector3 touch=origin+new Vector3(-.621f,.458f,0);
             sister.Left.Hand(touch+new Vector3(.025f,-.067f,.078f),up-right*.22f,back,.08f,lean);
             sister.Right.Hand(s+new Vector3(-.21f,.134f,.076f),-right,down,.38f,settle);
@@ -149,20 +172,25 @@ namespace FamilyPortrait.Cinematics
             Vector3 a=boy.Eye-origin, b=sister.Eye-origin;
             Vector3 from,at;
             float lens;
-            if(kind==1)
+            if(kind==3)
             {
-                if(t<1.28f) (from,at,lens)=(new(.18f,1.08f,-1.34f),new(-.56f,.91f,-.24f),38);
-                else if(t<3.86f) (from,at,lens)=(new(-.08f,1.03f,-.484f),new(-.372f,.928f,-.088f),29);
-                else if(t<7.21f) (from,at,lens)=(new(.064f,1.146f,-.122f),a+down*.052f,34);
-                else if(t<9.46f) (from,at,lens)=(new(-.524f,.03f,-.235f),new(-.645f,.021f,.206f),25);
-                else (from,at,lens)=(new(.13f,.911f,-.263f),a+down*.123f,43);
+                (from,at,lens)=(new(.27f,1.109f,-.934f),new(-.53f,.91f,-.21f),37);
+            }
+            else if(kind==1)
+            {
+                if(t<1.46f) (from,at,lens)=(new(-.59f,.304f,-1.23f),new(-1.017f,.184f,-.673f),37);
+                else if(t<5.68f) (from,at,lens)=(new(.064f,.596f,-.142f),a+down*.07f,34);
+                else if(t<7.68f) (from,at,lens)=(new(.208f,.784f,-1.17f),new(-.57f,.55f+.191f*Ease(6,7.4f,t),-.24f),54);
+                else if(t<9.21f) (from,at,lens)=(new(-.08f,1.044f,-.51f),new(-.372f,.951f,-.088f),32);
+                else if(t<11.38f) (from,at,lens)=(new(-.524f,.03f,-.235f),new(-.645f,.021f,.206f),25);
+                else (from,at,lens)=(new(.13f,.997f,-.208f),a+down*.083f,37);
             }
             else
             {
                 if(t<3.18f) (from,at,lens)=(new(-1.79f,.95f,1.71f),new(-.33f,.75f-.27f*Ease(1,3,t),.39f),49);
-                else if(t<4.67f || t>=9.6f) (from,at,lens)=(new(-1.365f,.726f,.151f),b+down*.06f,35);
-                else if(t<5.97f) (from,at,lens)=(new(.068f,.71f,-.161f),a+down*.056f,33);
-                else if(t<7.54f) (from,at,lens)=(new(-1.305f,.47f,.52f),new(-.63f,.504f,.15f),37);
+                else if(t<5.68f || t>=10.21f) (from,at,lens)=(new(-1.365f,.726f,.151f),b+down*.06f,35);
+                else if(t<7.41f) (from,at,lens)=(new(.068f,.71f,-.161f),a+down*.056f,33);
+                else if(t<8.93f) (from,at,lens)=(new(-1.305f,.47f,.52f),new(-.63f,.504f,.15f),37);
                 else (from,at,lens)=(new(.19f,.56f,-.44f),new(-.626f,.489f,-.239f),39);
             }
             Lens=lens;position=origin+from;aim=origin+at;

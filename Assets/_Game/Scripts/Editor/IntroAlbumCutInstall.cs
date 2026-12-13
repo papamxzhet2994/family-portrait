@@ -27,7 +27,8 @@ namespace FamilyPortrait.Editor
                 ("shutter","Shutter and capacitor.wav"),("buzz","Phone vibration.wav"),
                 ("headphones","Cinematic Foley/Headphones grip.wav"),("score","Headphones - four passes of the same memory.wav"),
                 ("breath","Held breath and lost words.wav"),("knock","Bedroom knock.wav"),
-                ("break","Mirror crack and door impact.wav"),("scream","VoiceV4/door.scream.wav")
+                ("break","Mirror crack and door impact.wav"),("scream","VoiceV4/door.scream.wav"),
+                ("chair","Cinematic Foley/Dinner chair.wav")
             };
             var refs=AssetDatabase.LoadAssetAtPath<IntroAlbumSoundRefs>(Destination+"SetAudio.asset");
             if(!refs){refs=ScriptableObject.CreateInstance<IntroAlbumSoundRefs>();AssetDatabase.CreateAsset(refs,Destination+"SetAudio.asset");}

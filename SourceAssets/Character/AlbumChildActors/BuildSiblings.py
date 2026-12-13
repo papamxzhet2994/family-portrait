@@ -29,7 +29,7 @@ for girl, title in enumerate(("Schoolboy", "BigSister")):
         y += chest*(.030 if girl else .035)*ease((-y-.052)/.10)
         head_x = x*(.97 if girl else 1.02)
         head_y = y*.94
-        head_z = leg*.845+body*.55+(z-1.395)*(.90 if girl else .84)
+        head_z = leg*.845+body*.55+(z-1.395)*(.90 if girl else .88) - (.019 if girl else .014)*ease((z-1.385)/.07)
         if w>0:
             cheeks=math.exp(-((abs(x)-.049)/.026)**2-((z-1.498)/.036)**2)
             head_x *= 1+.092*cheeks
@@ -76,40 +76,10 @@ for girl, title in enumerate(("Schoolboy", "BigSister")):
     ends={b.name:(local@fit(world@b.head),local@fit(world@b.tail)) for b in bones}
     for b in bones: b.head,b.tail=ends[b.name]
     bpy.ops.object.mode_set(mode='OBJECT')
-    # Ribbed contrast edging on the neckline, stitched hair slides for the older child.
-    def trim(name,points,radius,joint):
-        c=bpy.data.curves.new(name,"CURVE")
-        c.dimensions='3D'
-        c.bevel_depth=radius
-        c.bevel_resolution=2
-        spline=c.splines.new('POLY')
-        spline.points.add(len(points)-1)
-        for v,p in zip(spline.points,points):v.co=(*fit(Vector(p)),1)
-        o=bpy.data.objects.new(name,c)
-        bpy.context.scene.collection.objects.link(o)
-        bpy.ops.object.select_all(action="DESELECT")
-        o.select_set(True)
-        bpy.context.view_layer.objects.active=o
-        bpy.ops.object.convert(target='MESH')
-        o=bpy.context.object
-        g=o.vertex_groups.new(name=joint)
-        g.add(range(len(o.data.vertices)),1,'REPLACE')
-        o.parent=rig
-        o.modifiers.new('Skin','ARMATURE').object=rig
-    if girl:
-        for i in range(2):
-            trim("Enamel clip",[(.056,-.133,1.595-i*.009),(.079,-.111,1.60-i*.009),(.09,-.08,1.602-i*.009)],.003,"Head")
-    if not girl:
-        # Individual forelocks with tapered ends and different parting angles.
-        for i in range(-6,7):
-            x=i*.011
-            z=1.585+.011*math.cos(i*1.72)
-            path=[(x*.62,-.057,1.656),(x*.84,-.114,1.636-.003*abs(i)),
-                  (x,-.145+.00055*i*i,1.609-.003*abs(i)),(x+.016,-.143+.00047*i*i,z)]
-            trim("Chestnut lock",path,.009 if i%2 else .011,"Head")
-    for j in range(2):
-        pts=[(.088*math.sin(t),-.009-.076*math.cos(t),1.376-.023*math.cos(t)-.006*j) for t in (i*math.pi/20 for i in range(41))]
-        trim("Neck rib",pts,.003,"Neck")
+    features = {"__name__":"portrait"}
+    exec((source/"ChildPortrait.py").read_text(encoding="utf-8"),features)
+    features["sculpt"](bpy.context.scene,list(bpy.context.scene.objects),girl)
+    bpy.context.view_layer.update()
     bpy.ops.object.select_all(action='SELECT')
     bpy.context.view_layer.objects.active=rig
     bpy.ops.export_scene.fbx(filepath=str(out/(title+'.fbx')),object_types={'ARMATURE','MESH'},

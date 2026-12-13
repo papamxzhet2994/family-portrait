@@ -12,7 +12,7 @@ namespace FamilyPortrait.Cinematics
         readonly Transform leftEye, rightEye;
         readonly List<(Transform joint, Vector3 position, Quaternion rotation)> saved = new();
         readonly HashSet<Transform> changed = new();
-        readonly List<(SkinnedMeshRenderer mesh, int mouth, int blink)> faces = new();
+        readonly List<(SkinnedMeshRenderer mesh, int mouth, int blink, int brow, int lip, int round)> faces = new();
         internal Vector3 Eye => Eyes ? Eyes.position : (leftEye.position + rightEye.position) * .5f;
         internal Vector3 Front => Vector3.ProjectOnPlane(Root.forward, Vector3.up).normalized;
         internal Vector3 Side => Vector3.Cross(Vector3.up, Front);
@@ -39,7 +39,9 @@ namespace FamilyPortrait.Cinematics
                 if(!m || m.blendShapeCount==0)continue;
                 int mouth=m.GetBlendShapeIndex(Eyes?"Scream":"MouthOpen");
                 int blink=m.GetBlendShapeIndex("Blink");
-                if(mouth>=0 || blink>=0)faces.Add((r,mouth,blink));
+                int brow=m.GetBlendShapeIndex("Concern");
+                if(mouth>=0 || blink>=0 || brow>=0)
+                    faces.Add((r,mouth,blink,brow,m.GetBlendShapeIndex("Tremble"),m.GetBlendShapeIndex("RoundVowel")));
             }
         }
 
@@ -56,14 +58,19 @@ namespace FamilyPortrait.Cinematics
             changed.Clear();
         }
 
-        internal void Face(float t,float phase,float energy,float blinkAt = -1)
+        internal void Face(float t,float phase,float energy,float blinkAt = -1,float worry=0,float shut=0)
         {
             float cycle=Mathf.Repeat(t+phase,3.8f+phase*.47f);
             float blink=Mathf.Max(1f-Mathf.Abs(cycle-.08f)/.08f,1f-Mathf.Abs(t-blinkAt)/.10f);
-            if(t>64.7f && t<65.24f)blink=0;
+            if(t>207.61f && t<208.12f)blink=0;
+            blink=Mathf.Max(shut,blink);
+            float vowel=energy*Mathf.SmoothStep(0,1,.5f+.5f*Mathf.Sin(21*t+.43f*Mathf.Sin(t*6)));
             foreach(var f in faces)
             {
-                if(f.mouth>=0)f.mesh.SetBlendShapeWeight(f.mouth,(Eyes?24:93)*energy);
+                if(f.mouth>=0)f.mesh.SetBlendShapeWeight(f.mouth,(Eyes?24:81)*energy);
+                if(f.brow>=0)f.mesh.SetBlendShapeWeight(f.brow,Mathf.Clamp01(worry+.077f*energy)*100);
+                if(f.lip>=0)f.mesh.SetBlendShapeWeight(f.lip,worry*(43+19*Mathf.Sin(21*t)));
+                if(f.round>=0)f.mesh.SetBlendShapeWeight(f.round,79*vowel);
                 if(f.blink>=0)f.mesh.SetBlendShapeWeight(f.blink,Mathf.Clamp01(blink)*100);
             }
         }

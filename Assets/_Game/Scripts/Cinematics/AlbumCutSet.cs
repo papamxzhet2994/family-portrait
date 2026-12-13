@@ -37,7 +37,7 @@ namespace FamilyPortrait.Cinematics
             if (album) album.SetPositionAndRotation(worldPosition, worldRotation);
         }
 
-        public void ShowAlbum(bool visible, float pageTurn)
+        public void ShowAlbum(bool visible, float pageTurn, float close=0)
         {
             if (!album) return;
             if (album.gameObject.activeSelf != visible) album.gameObject.SetActive(visible);
@@ -47,6 +47,8 @@ namespace FamilyPortrait.Cinematics
             turning.localRotation = Quaternion.Euler(0,0,180*turn);
             turning.localPosition = new Vector3(0,.018f + .010f*Mathf.Sin(Mathf.PI*turn),0);
             turning.gameObject.SetActive(visible && pageTurn < .998f);
+            reveal.localRotation=Quaternion.Euler(0,0,close*177f);
+            reveal.localPosition=new Vector3(0,.062f*close,0);
             reveal.gameObject.SetActive(visible);
             firstPhoto.gameObject.SetActive(pageTurn < .81f);
             secondPhoto.gameObject.SetActive(true);
@@ -69,8 +71,8 @@ namespace FamilyPortrait.Cinematics
             if(memory.gameObject.activeSelf!=(kind!=0))memory.gameObject.SetActive(kind!=0);
             if(kind==0)return;
             performance.Perform(kind,seconds,speech);
-            float shade=kind==1?Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.7f,7.48f,seconds))*
-                Mathf.SmoothStep(1,0,Mathf.InverseLerp(9.78f,10.48f,seconds)):0;
+            float shade=kind==1?Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.62f,7.7f,seconds))*
+                Mathf.SmoothStep(1,0,Mathf.InverseLerp(10.49f,11.31f,seconds)):0;
             thresholdShadow.localScale=new Vector3(.43f*shade,.002f,.105f);
             hallSpot.intensity=6.7f-1.6f*shade;
         }
@@ -143,6 +145,7 @@ namespace FamilyPortrait.Cinematics
                 Box(left,"Archival tissue",new Vector3(-.237f+i*.019f,.027f,.127f),new Vector3(.014f,.001f,.014f),photoBorder);
             reveal=Group(album,"School album page");
             Page(reveal,1,paper);
+            RoundBox(reveal,"Inside back cover",new Vector3(.144f,.017f,0),new Vector3(.265f,.009f,.35f),.004f,leather);
             secondPhoto=PhotoMount(reveal,new Vector3(.147f,.034f,.009f),.215f,.153f,4f,"School portrait");
             Mark(reveal,"Two pencil lines",new Vector3(.056f,.032f,-.115f),.144f,ink);
             turning=Group(album,"One leaf, correct paper hinge");
@@ -234,7 +237,7 @@ namespace FamilyPortrait.Cinematics
                 new Vector3(.68f,.004f,.055f),Flat("Old fluorescent sliver",new Color(.82f,.47f,.20f)));
             thresholdShadow=Box(memory,"Shadow that stops at the threshold",new Vector3(-.62f,.010f,-.145f),new Vector3(.49f,.002f,.105f),carpet);
             Rug(memory,new Vector3(-.70f,.01f,-.88f),1.75f,1.19f);
-            backpack=Satchel(memory,new Vector3(-1.28f,.015f,-.93f),-22f,true);
+            backpack=Satchel(memory,new Vector3(-1.11f,.039f,-.72f),157f,true);
             Frame(memory,new Vector3(-.86f,1.37f,-.073f),.15f,.182f,dullBlue,9);
             Frame(memory,new Vector3(-1.45f,1.49f,-.073f),.19f,.17f,ochre,-4);
             Frame(memory,new Vector3(-1.19f,1.17f,-.073f),.16f,.12f,paper,4);
@@ -299,6 +302,11 @@ namespace FamilyPortrait.Cinematics
             AlbumMemory.Ground(kid,root.position+position+Vector3.up*height,yaw,sitting?1:0,girl);
             kid.Bend(sitting?18:0,0,0);
             kid.Look(root.position+new Vector3(.06f,sitting?.06f:1.04f,sitting?.23f:-1.6f));
+            if(assembling)
+            {
+                var block=root.position+new Vector3(girl?.091f:-.191f,.124f,.261f);
+                (girl?kid.Left:kid.Right).Hand(block,kid.Front-Vector3.up*.39f,Vector3.down,.38f);
+            }
             return kid.Root;
         }
 
@@ -393,6 +401,7 @@ namespace FamilyPortrait.Cinematics
                 Ball(blocks,"Toy truck wood wheel",new Vector3(x,.038f,z),new Vector3(.066f,.065f,.025f),soles);
             Spot(first,"Window throw",new Vector3(.41f,2.72f,.55f),new Vector3(-.26f,.34f,.13f),new Color(.85f,.85f,.89f),10f,5.6f,92);
             Spot(first,"Room light",new Vector3(-1.12f,1.61f,-1.23f),new Vector3(-.14f,.22f,.33f),new Color(1f,.77f,.54f),7f,4.8f,84);
+            var earlier=Snapshot(first,new Vector3(-.77f,.708f,-.591f),new Vector3(.372f,.496f,.302f),"Sonya and the truck",11,false);
             var imageA=Snapshot(first,new Vector3(1.13f,1.25f,-1.46f),new Vector3(0,.34f,.28f),"Builders in the family room",20);
 
             var school=Group(transform,"Photo backlot: outside school");
@@ -431,7 +440,7 @@ namespace FamilyPortrait.Cinematics
             firstPhoto.GetComponent<Renderer>().sharedMaterial=Flat("Old sibling print emulsion",Color.white,imageA);
             secondPhoto.GetComponent<Renderer>().sharedMaterial=Flat("Old school print emulsion",Color.white,imageB);
             var left=album.Find("Left page/Old print left/Printed emulsion");
-            if(left) left.GetComponent<Renderer>().sharedMaterial=Flat("Earlier family print residue",new Color(.82f,.83f,.74f),imageA);
+            if(left) left.GetComponent<Renderer>().sharedMaterial=Flat("Earlier family print residue",new Color(.92f,.93f,.84f),earlier);
         }
 
         private void CopyHairTint(Transform reference,Material target)
@@ -464,7 +473,7 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
-        private Texture2D Snapshot(Transform stage,Vector3 camera,Vector3 aim,string title,int seed)
+        private Texture2D Snapshot(Transform stage,Vector3 camera,Vector3 aim,string title,int seed,bool last=true)
         {
             const int w=480,h=330;
             var rig=Group(stage,"Still photograph view");
@@ -542,8 +551,12 @@ namespace FamilyPortrait.Cinematics
                 view.targetTexture=null;
                 RenderTexture.active=prior;
                 RenderTexture.ReleaseTemporary(target);
-                stage.gameObject.SetActive(false);
-                Destroy(stage.gameObject);
+                if(last)
+                {
+                    stage.gameObject.SetActive(false);
+                    Destroy(stage.gameObject);
+                }
+                else Destroy(rig.gameObject);
             }
             tex.filterMode=FilterMode.Bilinear;
             tex.wrapMode=TextureWrapMode.Clamp;
