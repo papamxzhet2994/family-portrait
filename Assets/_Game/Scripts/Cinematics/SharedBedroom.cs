@@ -48,12 +48,15 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private BedroomDressing.Furniture[] furniture = Array.Empty<BedroomDressing.Furniture>();
         [SerializeField] private BedroomDressing.Finish[] surfaces = Array.Empty<BedroomDressing.Finish>();
         private BedroomDressing dressing;
+        private BedroomWindowView viewBeyondWindow;
         internal BedroomDoorDressing DoorPresentation { get; private set; }
 
         private void EnsureDressing()
         {
             if (!Application.isPlaying || (furniture.Length == 0 && surfaces.Length == 0)) return;
             dressing ??= new BedroomDressing(furniture, surfaces);
+            viewBeyondWindow ??= BedroomWindowView.TryCreate(transform,
+                Array.Find(furniture, piece => piece.model == "WindowCasement").anchor);
             DoorPresentation ??= BedroomDoorDressing.TryCreate(transform, door, handle);
         }
 
@@ -112,6 +115,7 @@ namespace FamilyPortrait.Cinematics
         {
             Vector3 eye = transform.InverseTransformPoint(view.transform.position);
             bool above = eye.y >= ceilingHeight - .08f;
+            viewBeyondWindow?.Frame(above);
             ceiling.forceRenderingOff = above;
             if (passageCeiling != null)
                 passageCeiling.forceRenderingOff = above;
@@ -137,6 +141,7 @@ namespace FamilyPortrait.Cinematics
 
         private void OnDestroy()
         {
+            viewBeyondWindow?.Dispose();
             DoorPresentation?.Dispose();
             dressing?.Dispose();
         }

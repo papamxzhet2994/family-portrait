@@ -96,77 +96,166 @@ def rod(name,a,b,r,mat):
     bpy.ops.mesh.primitive_cylinder_add(vertices=18,radius=r,depth=d.length,location=(a+b)/2)
     o=bpy.context.object;o.rotation_euler=d.to_track_quat('Z','Y').to_euler()
     take(o,name,mat);bevel(o,.002,2);uv(o);return o
-def drawer(name,x,z,w,h,face):
-    box(name+' oak drawer',(x,face,z),(w,.024,h),'Beech',.007)
-    box(name+' recessed face',(x,face+.012,z),(w-.034,.009,h-.025),'Edge',.004)
-    uhandle(name+' aged bail',x,face+.017,z,w*.41)
 def book(name,x,y,z,w,h,th,angle,col):
     box(name+' board bottom',(x,y,z+.003),(w,h,.006),col,.003,angle)
     box(name+' writing block',(x,y,z+th*.5),(w-.009,h-.007,th-.010),'Paper',.004,angle)
     box(name+' board top',(x,y,z+th-.003),(w,h,.006),col,.003,angle)
     box(name+' rounded spine',(x-w*.44*cos(angle),y-w*.44*sin(angle),z+th*.5),(.019,h,th),col,.005,angle)
+def contour(points, count=4):
+    """Centripetal-looking closed curve, clamped within the authored envelope."""
+    def sample(k,t):
+        a,b,c,d=[Vector(points[(k+i)%len(points)]) for i in (-1,0,1,2)]
+        q=(b*2+(c-a)*t+(a*2-b*5+c*4-d)*t*t+(-a+b*3-c*3+d)*t*t*t)*.5
+        return tuple(max(min(b[j],c[j])-.007,min(max(b[j],c[j])+.007,q[j])) for j in range(2))
+    return [sample(k,i/count) for k in range(len(points)) for i in range(count)]
+
+def shaped(name, outline, layers, mat, place, smooth=True):
+    """Multi-ring solid. place maps (plan x, plan y, depth, ring scale) to xyz."""
+    import bmesh
+    from mathutils.geometry import tessellate_polygon
+    n=len(outline)
+    vs=[place(x,y,depth,scale) for depth,scale in layers for x,y in outline]
+    # The cap tessellation preserves the scallops and crown silhouette.
+    poly=[Vector((x,y,0)) for x,y in outline]
+    ids={tuple(v):i for i,v in enumerate(poly)}
+    tris=[tuple(v if isinstance(v,int) else ids[tuple(v)] for v in tri) for tri in tessellate_polygon([poly])]
+    fs=[(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i) for j in range(len(layers)-1) for i in range(n)]
+    offset=n*(len(layers)-1)
+    fs+= [tuple(reversed(t)) for t in tris]+[tuple(x+offset for x in t) for t in tris]
+    o=mesh(name,vs,fs,mat,smooth)
+    bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(o.data);bm.free()
+    # Hard cap, rounded perimeter. Parallel strips between rings catch the highlight.
+    for p in list(o.data.polygons)[(len(layers)-1)*n:]:p.use_smooth=False
+    uv(o)
+    return o
+
+def top(name,outline,x,y,layers,mat):
+    return shaped(name,contour(outline),layers,mat,lambda a,b,z,k:(x+a*k,y+b*k,z))
+
+def panel(name,outline,x,y,z,layers,mat,bow=0):
+    return shaped(name,contour(outline),layers,mat,
+                  lambda a,b,d,k:(x+a*k,y+d+bow*max(0,1-(2*a/(max(w[0] for w in outline)-min(w[0] for w in outline)))**2),z+b*k))
+
+def fascia(w,h,arch=.038):
+    return [(-w*.5,-h*.32),(-w*.46,-h*.47),(-w*.28,-h*.48),(0,-h*.5),
+            (w*.28,-h*.48),(w*.46,-h*.47),(w*.5,-h*.32),
+            (w*.5,h*.31),(w*.43,h*.43),(w*.28,h*.43),(0,h*.5+arch),
+            (-w*.28,h*.43),(-w*.43,h*.43),(-w*.5,h*.31)]
+
+def bent_leg(name, profile, mat):
+    """Swept tapered legs with flared ankles and wider knees in both planes."""
+    n=12;rings=[]
+    for x,y,z,rx,ry in profile:
+        for i in range(n):
+            angle=2*pi*i/n
+            # Rounded square rather than a pipe.
+            a=cos(angle);b=sin(angle)
+            rings.append((x+math.copysign(abs(a)**.72,a)*rx,y+math.copysign(abs(b)**.72,b)*ry,z))
+    f=[tuple(reversed(range(n)))]+[(k*n+j,k*n+(j+1)%n,(k+1)*n+(j+1)%n,(k+1)*n+j)
+      for k in range(len(profile)-1) for j in range(n)]+[tuple((len(profile)-1)*n+i for i in range(n))]
+    return mesh(name,rings,f,mat)
+
 def desk():
-    # 1.56 x .87 m top at .858 m: existing CRT and keyboard remain on its surface.
-    box('walnut top', (0,0,.831),(1.57,.86,.054),'Beech',.024)
-    box('rolled edge and lipping', (0,0,.805),(1.558,.85,.036),'Edge',.014)
-    for y in (-.351,.35):
-        box('tapered end foot',(-.688,y,.39),(.083,.068,.78),'Walnut',.010)
-        box('brass foot ferrule',(-.688,y,.038),(.089,.075,.05),'Bronze',.004)
-    box('rear knee stretcher',(-.21,-.347,.30),(.94,.052,.066),'Walnut',.009)
-    box('front shaped apron',(-.27,.367,.757),(.91,.033,.062),'Walnut',.012)
-    for x in (.189,.718):
-        box('drawer bank raised side',(x,.014,.446),(.043,.686,.68),'Walnut',.012)
-        box('short inset pedestal foot',(x,.014,.052),(.056,.673,.078),'Edge',.008)
-    box('pedestal shadow back',(.451,.013,.454),(.53,.673,.643),'Dark',.006)
-    for z,h in ((.678,.132),(.51,.168),(.303,.211)):
-        drawer('different depth',.453,z,.472,h,.363)
-    box('veneered kneehole liner',(.147,-.014,.444),(.028,.60,.59),'Beech',.007)
+    # Keep deepest dimension .86 and highest point .858. Curve the visitor edge
+    # and taper the left return; there is still a full writing surface at the keyboard.
+    plan=[(-.751,-.400),(-.39,-.428),(.44,-.428),(.711,-.402),(.785,-.309),
+          (.781,.218),(.706,.358),(.533,.422),(.344,.417),(.071,.386),
+          (-.168,.384),(-.395,.426),(-.605,.406),(-.741,.324),(-.781,.212),(-.778,-.263)]
+    top('asymmetric writing top',plan,0,0,[(.792,.978),(.806,.995),(.831,1),(.848,.998),(.858,.981)],'Beech')
+    top('dark lamination on lip',plan,0,0,[(.782,.937),(.789,.969),(.802,.976),(.808,.952)],'Edge')
+    for s in (-1,1):
+        bent_leg('swept oak trestle',[
+            (-.732,s*.340,0,.033,.036),(-.735,s*.344,.031,.040,.038),(-.707,s*.328,.087,.033,.031),
+            (-.672,s*.298,.198,.031,.034),(-.663,s*.283,.340,.036,.038),(-.681,s*.297,.493,.043,.041),
+            (-.686,s*.318,.615,.054,.047),(-.657,s*.329,.734,.060,.053),(-.640,s*.327,.801,.048,.045)],'Walnut')
+    sweep('bowed knee stretcher',[(-.67,-.29,.306),(-.55,-.33,.327),(-.27,-.32,.361),(.133,-.301,.330)],.022,'Walnut')
+    panel('scalloped front apron',[(-.424,.033),(.408,.033),(.421,-.024),(.30,-.045),(.10,-.025),
+          (-.07,-.009),(-.24,-.019),(-.391,-.079),(-.429,-.049)],-.24,.318,.743,
+          [(-.011,.976),(.002,1),(.026,.967)],'Walnut',.025)
+    bank=[(-.254,-.33),(.233,-.33),(.274,-.27),(.263,.228),(.218,.30),(0,.32),(-.201,.287),(-.271,.22)]
+    top('rounded cabinet flank',bank,.439,.009,[(.081,.94),(.116,1),(.715,.99),(.782,1)],'Walnut')
+    for z,h in ((.675,.137),(.503,.158),(.307,.198)):
+        outline=fascia(.448,h,.003)
+        panel('bookmatched convex drawer face',outline,.444,.324,z,[(-.013,.92),(0,1),(.022,.99),(.035,.932)],'Beech',.041)
+        panel('bowed central cartridge',fascia(.389,h-.024,.003),.444,.359,z,[(-.012,1),(.008,.96)],'Edge',.038)
+        uhandle('tarnished drop pull',.444,.401,z,.161)
+    top('setback drawer base',bank,.439,.009,[(0,.79),(.033,.86),(.080,.98),(.104,.98)],'Edge')
+
 def nightstand():
-    for x in (-.239,.239):
-        for y in (-.218,.218):
-            lathe('turned foot',(x,y,0),[(0,0),(.032,0),(.038,.013),(.045,.044),(.049,.079),(0,.08)],'Walnut',24)
-    box('table top',(0,0,.69),(.64,.613,.056),'Beech',.021)
-    for x in (-.276,.276):
-        box('grain matched side',(x,0,.37),(.045,.565,.62),'Walnut',.012)
-        box('bookmatched veneer inlay',(x*1.086,0,.364),(.012,.43,.517),'Beech',.004)
-    box('recess cabinet shadow',(0,0,.386),(.555,.544,.58),'Dark',.009)
-    drawer('morning drawer',0,.563,.50,.153,.279)
-    box('lower beveled door',(0,.282,.299),(.502,.036,.345),'Beech',.009)
-    box('raised lower panel',(0,.306,.299),(.42,.023,.264),'Edge',.018)
-    uhandle('fingertip pull',-.14,.324,.334,.082)
-    box('skirt under cupboard',(0,.254,.114),(.57,.064,.043),'Walnut',.008)
+    plan=[(-.30,-.265),(-.209,-.299),(.221,-.296),(.313,-.251),(.321,.123),
+          (.256,.245),(.132,.285),(-.014,.306),(-.164,.286),(-.269,.229),(-.325,.108)]
+    for s in (-1,1):
+        for dir in (-1,1):
+            bent_leg('cabriole foot',[(s*.261,dir*.238,0,.031,.033),(s*.261,dir*.24,.038,.033,.034),
+             (s*.223,dir*.211,.118,.036,.037),(s*.238,dir*.220,.173,.044,.038),
+             (s*.262,dir*.225,.236,.05,.044),(s*.262,dir*.226,.28,.044,.044)],'Walnut')
+    top('waisted bowed case',plan,0,0,[(.152,.864),(.196,.895),(.298,.915),(.475,.88),(.587,.928),(.667,.965)],'Walnut')
+    top('contoured table top',plan,0,0,[(.653,.944),(.67,1),(.704,1),(.718,.943)],'Beech')
+    top('turned lower rail',plan,0,0,[(.155,.85),(.173,.971),(.196,.965),(.207,.89)],'Edge')
+    for z,h,w,y,bow in ((.556,.168,.477,.254,.067),(.319,.262,.499,.261,.064)):
+        panel('bow-front cabinet face',fascia(w,h,.012),0,y,z,[(-.021,.975),(0,1),(.022,.98),(.04,.914)],'Beech',bow)
+        panel('toned bookmatch inset',fascia(w-.052,h-.043,.011),0,y+.045,z,[(-.011,1),(.009,.98)],'Edge',bow)
+        uhandle('small brass bail',0,y+.103,z,.129)
+
 def wardrobe():
-    box('shadow carcass',(0,0,1.016),(1.405,.712,1.979),'Walnut',.021)
-    box('moulded plinth',(0,0,.063),(1.419,.737,.126),'Edge',.019)
-    box('tiered top crown',(0,0,1.975),(1.431,.754,.115),'Edge',.016)
-    box('bevel cap',(0,0,2.025),(1.438,.759,.057),'Beech',.014)
-    for i,x in enumerate((-.344,.344)):
-        box('separate door slab',(x,.375,1.083),(.667,.043,1.746),'Beech',.016)
-        for z,h in ((.482,.461),(1.327,1.084)):
-            box('raised panel outer rail',(x,.401,z),(.574,.018,h),'Walnut',.019)
-            box('raised panel field',(x,.416,z),(.524,.024,h-.058),'Edge',.018)
-        hx=x+(.235 if i==0 else -.235)
-        uhandle('aged brass pull',hx,.422,1.03,.092)
-        for z in (.414,1.658):
-            rod('butt hinge pin',(x+(-.314 if i==0 else .314),.41,z-.028),(x+(-.314 if i==0 else .314),.41,z+.028),.008,'Bronze')
+    plan=[(-.69,-.334),(-.61,-.368),(.61,-.368),(.687,-.325),(.707,.226),(.664,.313),
+          (.548,.349),(.333,.352),(0,.349),(-.333,.352),(-.548,.349),(-.664,.313),(-.707,.226)]
+    top('rounded shoulder veneer case',plan,0,0,[(.116,.953),(.182,.953),(1.682,1),(1.807,.981),(1.887,.94)],'Walnut')
+    top('swept moulding and plinth',plan,0,0,[(.018,.989),(.049,1.008),(.1,.989),(.157,.96)],'Edge')
+    curved=[(-.699,-.059),(-.505,-.067),(-.292,-.073),(0,-.076),(.292,-.073),(.505,-.067),(.699,-.059),
+            (.708,.012),(.574,.018),(.429,.040),(.229,.101),(0,.127),(-.229,.101),(-.429,.04),(-.574,.018),(-.708,.012)]
+    panel('camelback crown',curved,0,.335,1.923,[(-.102,.967),(-.038,1),(.014,1),(.039,.961)],'Edge',.024)
+    sweep('shaped crown bead',[(-.65,.366,1.926),(-.51,.374,1.938),(-.27,.383,2.008),(0,.39,2.045),
+                              (.27,.383,2.008),(.51,.374,1.938),(.65,.366,1.926)],.008,'Beech')
+    for side in (-1,1):
+        x=side*.324
+        panel('curved solid door with integral mullion',fascia(.625,1.68,.016),x,.355,.999,
+              [(-.015,.968),(0,1),(.018,.995),(.033,.961)],'Beech',.020)
+        for z,h,arch in ((.482,.453,.008),(1.281,1.023,.047)):
+            inset=fascia(.506,h,arch)
+            panel('routed arch edge',inset,x,.394,z,[(-.006,.994),(.009,1),(.019,.968)],'Walnut',.017)
+            panel('figured raised heartwood',fascia(.457,h-.047,arch),x,.416,z,[(-.01,.983),(.006,1),(.017,.954)],'Edge',.015)
+        hx=x-side*.235
+        uhandle('turned cabinet pull',hx,.413,1.021,.074)
+        for z in (.393,1.60):
+            rod('butt hinge pin',(x+side*.30,.404,z-.031),(x+side*.30,.404,z+.031),.007,'Bronze')
+
 def chair():
-    for x in (-.207,.207):
-        for y in (-.176,.176):
-            rod('beech leg',(x*1.21,y*1.25,.017),(x,y,.447),.028,'Walnut')
-        sweep('laminated side rail',[(x,.188,.407),(x,0,.394),(x,-.185,.41)],.027,'Edge')
-        sweep('rear bentwood upright',[(x,-.197,.34),(x,-.214,.532),(x,-.237,.72),(x*.95,-.217,.846)],.028,'Walnut')
-    box('curved plywood seat',(0,0,.444),(.491,.439,.061),'Beech',.029)
-    box('lined cushion',(0,.005,.483),(.447,.382,.063),'Blue',.024)
-    box('laminated lumbar back',(0,-.214,.728),(.464,.061,.215),'Edge',.026)
-    box('linen upholstery back',(0,-.175,.725),(.408,.040,.161),'Blue',.017)
+    for s in (-1,1):
+        for front in (-1,1):
+            bent_leg('sculpted chair leg',[(s*.244,front*.208,0,.026,.026),(s*.247,front*.214,.039,.028,.03),
+                (s*.219,front*.196,.134,.023,.025),(s*.195,front*.18,.268,.027,.028),
+                (s*.199,front*.181,.39,.033,.037),(s*.211,front*.175,.46,.046,.039)],'Walnut')
+        sweep('laminated side rail',[(s*.204,.187,.404),(s*.182,0,.374),(s*.202,-.184,.405)],.022,'Edge')
+        sweep('steamed back arm',[(s*.199,-.177,.338),(s*.213,-.206,.521),(s*.211,-.246,.706),
+                                (s*.198,-.222,.810),(s*.166,-.191,.85)],.023,'Walnut')
+    seat=[(-.224,-.124),(-.153,-.211),(0,-.225),(.155,-.207),(.229,-.119),(.247,.062),
+          (.213,.170),(.112,.209),(0,.187),(-.119,.207),(-.214,.172),(-.245,.063)]
+    top('sculpted laminate seat',seat,0,0,[(.405,.862),(.419,.963),(.441,1),(.454,.97)],'Beech')
+    # A saddle rather than a rounded box: raised corners and slightly dipped front.
+    shaped('stitched saddle upholstery',contour(seat),[(.448,.93),(.467,.942),(.49,.923),(.505,.812)],'Blue',
+           lambda a,b,z,k:(a*k,b*k,z-.024*cos(pi*a/.49)*max(0,.35+b*3)))
+    crest=[(-.22,-.064),(-.203,-.121),(-.095,-.131),(0,-.099),(.094,-.126),(.197,-.119),
+           (.228,-.061),(.219,.044),(.176,.079),(.102,.121),(0,.136),(-.110,.113),(-.172,.081),(-.218,.04)]
+    panel('arched plywood backrest',crest,0,-.201,.731,[(-.040,.94),(-.027,1),(.012,.99),(.027,.91)],'Beech',.039)
+    panel('upholstered shaped lumbar pad',[(x*.79,z*.71) for x,z in crest],0,-.173,.727,
+          [(-.004,.86),(.016,1),(.040,.916)],'Blue',.033)
+
 def lamp():
-    lathe('weighted lamp foot',(0,0,0),[(0,.002),(.077,.002),(.093,.008),(.093,.022),(.08,.035),(.028,.042),(0,.042)],'Sage')
-    sweep('goose neck stem',[(0,0,.035),(0,-.015,.15),(.011,-.051,.34),(.02,.015,.42),(.017,.036,.414)],.014,'Bronze')
-    lathe('spun enamel shade',(.017,.039,0),[(.112,.329),(.116,.335),(.112,.345),(.093,.374),(.068,.405),(.045,.423),(.030,.427),(.027,.414)],'Sage')
-    lathe('rolled inner rim',(.017,.039,0),[(.071,.358),(.101,.331),(.108,.332),(.112,.338)],'Ivory')
-    lathe('frosted lamp bulb',(.017,.039,0),[(0,.326),(.023,.333),(.034,.352),(.032,.369),(.015,.39),(0,.399)],'Lamp')
-    box('toggle in base',(-.039,.042,.046),(.029,.023,.011),'Bronze',.004)
+    # Pressed shade curves outward on the room side and curls down over the bulb.
+    base=[(-.086,-.039),(-.063,-.077),(.019,-.088),(.083,-.049),(.094,.007),(.057,.066),(-.001,.091),(-.060,.065),(-.093,.022)]
+    top('teardrop cast lamp shoe',base,0,0,[(.002,.86),(.007,1),(.025,.997),(.039,.825)],'Sage')
+    sweep('curved gooseneck tube',[(0,0,.037),(0,-.028,.137),(.026,-.074,.301),(.059,-.049,.397),(.049,.022,.42)],.012,'Bronze')
+    shade=[(-.104,-.041),(-.084,-.085),(-.028,-.106),(.046,-.093),(.114,-.065),
+           (.138,.003),(.120,.069),(.068,.107),(-.008,.109),(-.075,.083),(-.112,.034)]
+    o=shaped('tilted petal shade',contour(shade,5),[(.314,1),(.326,1.013),(.353,.883),(.394,.61),(.425,.30),(.43,.227)],'Sage',
+             lambda a,b,z,k:(a*k+.028,b*k+.052,z+.19*b*k-.07*a*k+.004*sin(40*a)*k**3))
+    # The shade's lip is a separate inner enamel ring, bulb below/inside it.
+    sweep('rolled rim',[ (a+.028,b+.052,.316+.19*b-.07*a+.004*sin(40*a)) for a,b in shade+[shade[0]] ],.004,'Ivory')
+    lathe('frosted lamp bulb',(.023,.043,0),[(0,.310),(.021,.312),(.033,.330),(.028,.35),(.015,.373),(0,.379)],'Lamp')
+    box('toggle in base',(-.035,.04,.043),(.022,.017,.009),'Bronze',.004)
     sweep('cloth covered cable',[(.052,-.049,.011),(.124,-.086,.008),(.17,-.168,.007),(.148,-.238,.01)],.003,'Dark')
+
 def work():
     box('angled monitor foot',(0,-.027,.023),(.295,.22,.047),'Dark',.029)
     sweep('tapered hinge neck',[(0,-.024,.047),(0,-.058,.107),(0,-.051,.193)],.042,'Dark')

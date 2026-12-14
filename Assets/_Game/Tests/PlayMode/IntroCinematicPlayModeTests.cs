@@ -619,6 +619,15 @@ namespace FamilyPortrait.Tests
             Assert.That(desktop.sharedMaterial.GetTexture("_BumpMap"),Is.Not.Null);
             Assert.That(desk.GetComponentsInChildren<Collider>(),Is.Empty, "retain only the authored scene collision");
             Assert.That(desk.transform.parent.GetComponent<BoxCollider>(),Is.Not.Null);
+            var bedroom = desk.transform.parent.parent;
+            var courtyard = bedroom.Find("Bedroom window / blue-hour courtyard");
+            var glazing = bedroom.Find("Bedroom window / glass");
+            Assert.That(courtyard,Is.Not.Null);
+            Assert.That(glazing,Is.Not.Null);
+            Assert.That(courtyard.gameObject.activeInHierarchy && glazing.gameObject.activeInHierarchy,Is.True);
+            Assert.That(courtyard.GetComponentsInChildren<Collider>(), Is.Empty);
+            Assert.That(courtyard.GetComponentsInChildren<MeshRenderer>().Length,Is.GreaterThan(8));
+            Assert.That(bedroom.Find("Wall beside bed").GetComponent<Renderer>().enabled,Is.False);
             seek.Invoke(film,new object[]{381.1f});
             Assert.That(GameObject.Find("Bedroom authored / WritingDesk"),Is.SameAs(desk));
             Assert.That(GameObject.Find("Bedroom authored / NightCabinet"),Is.SameAs(cabinet));
@@ -769,6 +778,8 @@ namespace FamilyPortrait.Tests
             Assert.That(GameObject.Find("Bedroom authored / NightCabinet"),Is.SameAs(cabinet));
             Assert.That(leaf.GetComponentsInChildren<MeshRenderer>().All(r=>r.sharedMaterial),Is.True);
             Assert.That(Quaternion.Angle(leverInRoom.localRotation,Quaternion.identity),Is.LessThan(.5f));
+            Assert.That(courtyard.gameObject.activeSelf,Is.False,"The exterior must not show on the gameplay cutaway");
+            Assert.That(glazing.gameObject.activeSelf,Is.False);
         }
 
         [UnityTest]
