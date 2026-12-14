@@ -10,6 +10,7 @@ namespace FamilyPortrait.Cinematics
         internal readonly Transform Root, Hips, Chest, Head, Eyes;
         internal readonly Limb Left, Right, LeftLeg, RightLeg;
         readonly Transform leftEye, rightEye, neck;
+        readonly Quaternion leftEyeRest,rightEyeRest;
         readonly Quaternion neckRest, headRest;
 
         // Rest rotations come from the skin, even if Timeline is already posing the actor.
@@ -47,6 +48,11 @@ namespace FamilyPortrait.Cinematics
             Eyes=Find("Eyes Mount");
             leftEye=Find("LeftEye");
             rightEye=Find("RightEye");
+            if(leftEye && rightEye)
+            {
+                leftEyeRest=leftEye.localRotation;
+                rightEyeRest=rightEye.localRotation;
+            }
             Left=new Limb(this,Find("LeftHand") ?? Find("Hand_L"),-1);
             Right=new Limb(this,Find("RightHand") ?? Find("Hand_R"),1);
             LeftLeg=new Limb(this,Find("LeftFoot") ?? Find("Foot_L"),0);
@@ -155,8 +161,21 @@ namespace FamilyPortrait.Cinematics
             void Track(Transform eye)
             {
                 Keep(eye);
-                var gaze=Quaternion.FromToRotation(eye.up,(target-eye.position).normalized);
-                eye.rotation=Quaternion.RotateTowards(Quaternion.identity,gaze,10*strength)*eye.rotation;
+                // Multiple gaze cues may blend on the same frame. Adam's two new
+                // eye joints always aim from their neutral orientation.
+                var goal=(target-eye.position).normalized;
+                if(Eyes)
+                {
+                    var rest=eye.parent.rotation*(eye==leftEye?leftEyeRest:rightEyeRest);
+                    var focus=Quaternion.FromToRotation(rest*Vector3.up,goal);
+                    var aim=Quaternion.RotateTowards(Quaternion.identity,focus,9f)*rest;
+                    eye.rotation=Quaternion.Slerp(eye.rotation,aim,strength);
+                }
+                else
+                {
+                    var gaze=Quaternion.FromToRotation(eye.up,goal);
+                    eye.rotation=Quaternion.RotateTowards(Quaternion.identity,gaze,10*strength)*eye.rotation;
+                }
             }
         }
 

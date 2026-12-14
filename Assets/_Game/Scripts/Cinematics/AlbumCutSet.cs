@@ -54,16 +54,16 @@ namespace FamilyPortrait.Cinematics
             float down=E(44.51f,46.21f);
             float place=E(46.35f,48.62f);
             float pull=E(150.47f,152.05f);
-            Vector3 side=mother.Side;
-            Vector3 carry=mother.Shoulder+mother.Front*.306f-Vector3.up*.235f;
+            // Keep the near edge in front of her blouse until both hands clear the table.
+            Vector3 carry=mother.Shoulder+mother.Front*.361f-Vector3.up*.21f;
             Vector3 start=new(.977f,.959f,2.411f);
-            Vector3 table=new(.277f,.822f,1.254f);
+            Vector3 table=new(.342f,.822f,1.269f);
             Vector3 centre=Vector3.Lerp(Vector3.Lerp(start,carry,pickup),table,down);
-            var position=centre-Vector3.right*(.124f*place-.017f*pull)-Vector3.forward*(.055f*place-.031f*pull);
+            var position=centre-Vector3.right*(.189f*place-.017f*pull)-Vector3.forward*(.070f*place-.031f*pull);
             var angle=Quaternion.Euler(0,Mathf.Lerp(-2,6,place)-8*pull,0);
             var grip=Quaternion.LookRotation(-mother.Front,Vector3.up);
             var rot=Quaternion.Slerp(Quaternion.Slerp(Quaternion.Euler(0,180,0),grip,pickup),angle,down);
-            album.SetPositionAndRotation(position+rot*Vector3.right*(.143f*(1-E(44.51f,45.68f))),rot);
+            album.SetPositionAndRotation(position+rot*Vector3.right*(.143f*(1-E(44.51f,46.20f))),rot);
         }
 
         void Sideboard()

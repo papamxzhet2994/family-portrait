@@ -54,9 +54,18 @@ namespace FamilyPortrait.Cinematics
                 var block=new MaterialPropertyBlock();
                 if(r.name.StartsWith("Fisherman"))
                     block.SetColor("_BaseColor",girl?new Color(3.37f,2.44f,1.45f):new Color(3.21f,1.13f,1.23f));
+                if(r.name.StartsWith("Tongue"))
+                    block.SetColor("_BaseColor",new Color(.38f,.16f,.14f));
+                if(r.name.StartsWith("Brow arcs"))
+                {
+                    block.SetColor("_BaseColor",new Color(.23f,.128f,.067f));
+                    block.SetTexture("_BaseMap",Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/HairStrand"));
+                    block.SetFloat("_Smoothness",.07f);
+                }
                 if(r.name.StartsWith("Irises"))
                 {
-                    block.SetColor("_BaseColor",new Color(.76f,.73f,.70f));
+                    block.SetColor("_BaseColor",new Color(.87f,.82f,.8f));
+                    block.SetTexture("_BaseMap",Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/AmberIris"));
                     block.SetFloat("_Smoothness",.23f);
                 }
                 bool hair=r.name.StartsWith("Hair ");
@@ -64,13 +73,13 @@ namespace FamilyPortrait.Cinematics
                 {
                     Color tint=r.name.StartsWith("Ribbon")?new(.68f,.093f,.034f):
                         r.name.StartsWith("Cream")?new(.78f,.62f,.34f):
-                        r.name.StartsWith("Collar")?new(.22f,.042f,.012f):
+                        r.name.StartsWith("Collar")?(girl?new(.72f,.435f,.12f):new(.605f,.108f,.093f)):
                         r.name.StartsWith("Hair base")?new(.016f,.007f,.004f):
                         r.name.StartsWith("Hair lock")?new(.049f,.019f,.009f):new(.075f,.032f,.012f);
-                    if(hair && girl)tint*=1.44f;
+                    if(hair)tint*=girl?1.95f:1.42f;
                     r.sharedMaterial=model.transform.Find("Teeth").GetComponent<Renderer>().sharedMaterial;
                     block.SetColor("_BaseColor",tint);
-                    block.SetTexture("_BaseMap",Texture2D.whiteTexture);
+                    block.SetTexture("_BaseMap",hair || r.name.StartsWith("Collar")?Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/HairStrand"):Texture2D.whiteTexture);
                     block.SetFloat("_Smoothness",hair?.27f:.13f);
                 }
                 r.SetPropertyBlock(block);

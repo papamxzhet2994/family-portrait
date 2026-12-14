@@ -132,35 +132,36 @@ def sculpt(scene, objects, girl):
     root="Head"
     # Crown with a cut back, a high temple and a widow's peak.
     n=48; vs=[]; fs=[]
-    h=.133 if girl else .128
+    h=.126 if girl else .121
     for k in range(14):
         for j in range(n):
             angle=2*pi*j/n
             f=cos(angle)
             edge=1.79-.58*f-.06*cos(angle*3)+.033*sin(5*angle)
             theta=.007+(edge-.007)*k/13
-            vs.append((.094*sin(angle)*sin(theta),-.041-.115*f*sin(theta),eye+.006+h*cos(theta)))
+            vs.append((.087*sin(angle)*sin(theta),-.037-.106*f*sin(theta),eye+.006+h*cos(theta)))
             if k:
                 a=(k-1)*n+j;b=(k-1)*n+(j+1)%n
                 fs.append((a,a+n,b+n,b))
     fs.append(tuple(range(n)))
     surface("Hair base",root,vs,fs)
-    # Uneven bangs. Sonya wears a swept fringe, Adam has loose pieces over the brow.
-    for i in range(-10,11):
-        u=i/10
-        x=.081*u
-        part=.042 if girl else -.028
-        f=sin(3.76*i)
-        end=eye+.029+.011*cos(2.1*i)+.009*f-.016*abs(u)**3
-        if girl:end=eye+.042+.026*sin(u*3.1+.65)-.019*abs(u)**3
-        drift=.016*sin(u*3.2-.8) if girl else .010*f
-        pts=[(part*.81+x*.25,-.064,eye+h-.003),
-             (x*.59+part*.5,-.116,eye+.109-.019*u*u+.005*f),
-             (x+.009-drift,-.15+.032*u*u,eye+.076+.009*f),
-             (x,-.157+.034*u*u,end+.019),
-             (x+drift,-.151+.035*u*u,end)]
-        sweep("Hair copper" if i%5==1 else "Hair lock",root,pts,
-              [.009,.014,.012,.008,.0005],.39,(0,-1,0))
+    # Sweep forward from a broken part. Individual tips sit above the eyebrows.
+    for i in range(37):
+        u=(i-18)/18
+        side=1 if u>(.57 if girl else -.4) else -1
+        part=.041 if girl else -.023
+        x=.078*u
+        jitter=sin(9.78*i)
+        end=eye+.037+.009*sin(2.49*i)+.009*jitter-.018*abs(u)**3
+        if girl:end=eye+.039+.031*sin(2.79*u+.64)-.017*abs(u)**4
+        curve=(.023 if girl else .013)*side
+        pts=[(part*.75+x*.24,-.059,eye+h-.005+.005*jitter),
+             (x*.48+.48*part,-.102,eye+.109-.018*u*u+.005*jitter),
+             (x-curve*.8,-.135+.029*u*u,eye+.077+.004*jitter),
+             (x+curve*.21,-.151+.034*u*u,end+.019),
+             (x+curve*.63+.005*jitter,-.145+.034*u*u,end)]
+        sweep("Hair copper" if i%7 in (1,5) else "Hair lock",root,pts,
+              [.009,.013,.011,.006,.0003],.29,(0,-1,0))
     for side in (-1,1):
         for j in range(11):
             a=(.98+j*.206)*side
@@ -169,10 +170,10 @@ def sculpt(scene, objects, girl):
             if j<3:hem+=.059
             pts=[(sn*.016,-.037-cs*.036,eye+h-.003),
                  (sn*.067,-.039-cs*.092,eye+.106),
-                 (sn*.092,-.041-cs*.119,eye+.066),
-                 (sn*.096,-.038-cs*.122,eye+.009),
-                 (sn*.091+side*.009*sin(j*2),-.031-cs*.118,hem)]
-            sweep("Hair lock" if j%3 else "Hair copper",root,pts,[.009,.022,.021,.015,.001],.55,(sn,-cs,0))
+                 (sn*.085,-.037-cs*.111,eye+.066),
+                 (sn*.089,-.038-cs*.111,eye+.009),
+                 (sn*.083+side*.009*sin(j*2),-.031-cs*.118,hem)]
+            sweep("Hair lock" if j%3 else "Hair copper",root,pts,[.009,.020,.020,.014,.0008],.39,(sn,-cs,0))
         if girl:
             # Braids are interleaved ribbons with an enamel bow at each end.
             for j in range(3):
@@ -193,23 +194,29 @@ def sculpt(scene, objects, girl):
     if girl:
         for i in range(2):
             line("Ribbon",root,[(.048,-.143,eye+.056+i*.011),(.073,-.121,eye+.075+i*.011),(.085,-.084,eye+.084+i*.011)],.003)
-    # Rolled ribbed collar and a contrasting edge stitched along the yoke.
-    for k in range(4):
-        path=[]
-        for j in range(41):
-            a=j*pi/20
-            path.append((.052*sin(a),-.008-.049*cos(a),neck-.017-.021*cos(a)+k*.004))
-        tube("Cream piping" if k in (0,3) else "Collar rib","Neck",path,[.004]*len(path),1,(0,0,1))
-    # Fine rib at the collar follows the clavicles rather than projecting over the chest.
-    for k in (0,1):
-        path=[(.058*sin(j*pi/20),-.008-.056*cos(j*pi/20),neck-.023-.025*cos(j*pi/20)+.005*k) for j in range(41)]
-        tube("Cream piping" if girl else "Collar rib","Spine2",path,[.003]*41,1,(0,0,1))
+    # Rolled neck with a continuous return edge, following the lower neck.
+    vs=[];fs=[];n=80
+    for j,(r,z) in enumerate(((.074,-.039),(.069,-.024),(.065,-.006),(.064,.013),
+                               (.062,.020),(.059,.021),(.052,.018),(.049,-.004))):
+        for i in range(n):
+            a=2*pi*i/n
+            d=r+.00095*cos(a*40)
+            vs.append((d*sin(a),-.013-d*.95*cos(a),neck+.75*z-.022*cos(a)-.003))
+            if j:
+                k=j*n+i;l=j*n+(i+1)%n
+                fs.append((k-n,l-n,l,k))
+    surface("Collar rib","Neck",vs,fs)
     colors={"Hair base":(.017,.007,.004),"Hair lock":(.066,.022,.009),"Hair copper":(.093,.037,.018),
             "Ribbon":(.52,.037,.021),"Cream piping":(.79,.62,.39),"Collar rib":(.23,.05,.024)}
     for (name,joint),(vs,fs) in groups.items():
         mesh=bpy.data.meshes.new(name)
         mesh.from_pydata(vs,[],fs)
         mesh.update()
+        uv=mesh.uv_layers.new(name='Weave')
+        for loop in mesh.loops:
+            i=loop.vertex_index
+            p=vs[i]
+            uv.data[loop.index].uv=((i%80)/80,(i//80)/8) if name=='Collar rib' else ((i%8)*.04,(p[2]-eye)*2.65+.54)
         for poly in mesh.polygons:poly.use_smooth=True
         obj=bpy.data.objects.new(name,mesh)
         scene.collection.objects.link(obj)

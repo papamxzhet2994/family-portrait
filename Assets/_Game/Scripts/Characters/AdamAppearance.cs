@@ -10,6 +10,9 @@ namespace FamilyPortrait.Characters
     {
         [SerializeField] private GameObject wornHeadphones;
 
+        // The album can fit its articulated set before Timeline wakes this actor.
+        internal void RetireHeadphones() => wornHeadphones = null;
+
         private void Awake()
         {
             if (wornHeadphones == null)

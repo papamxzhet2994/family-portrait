@@ -1,4 +1,4 @@
-"""Blender 5.2, from repository root. Both children use FamilyV42's UVs and expression topology."""
+"""Blender 5.2, from repository root. MPFB anatomy with the project's weighted UV topology."""
 from pathlib import Path
 import math
 import bpy
@@ -79,11 +79,17 @@ for girl, title in enumerate(("Schoolboy", "BigSister")):
     features = {"__name__":"portrait"}
     exec((source/"ChildPortrait.py").read_text(encoding="utf-8"),features)
     features["sculpt"](bpy.context.scene,list(bpy.context.scene.objects),girl)
+    import runpy
+    get=lambda prefix: next(o for o in bpy.context.scene.objects if o.name.startswith(prefix))
+    rebuild=runpy.run_path(str(source.parent/'AlbumPortrait/MakeHumanFaces.py'))
+    rebuild['generate'](title,get("Anatomical"),get("Eyebrows"),get("Irises"),get("Teeth"),get("Tongue"),
+                        rig.matrix_world@rig.data.bones['LeftEye'].head_local)
     bpy.context.view_layer.update()
     bpy.ops.object.select_all(action='SELECT')
     bpy.context.view_layer.objects.active=rig
     bpy.ops.export_scene.fbx(filepath=str(out/(title+'.fbx')),object_types={'ARMATURE','MESH'},
         add_leaf_bones=False, bake_anim=False, use_mesh_modifiers=False, axis_forward='-Z',axis_up='Y',path_mode='STRIP')
+    rebuild['preview'](bpy.context.scene.objects,out.parent/'Portrait')
     for img in bpy.data.images:
         if img.source!='FILE': continue
         candidate=assets/"FamilyV42/Textures"/Path(img.filepath).name

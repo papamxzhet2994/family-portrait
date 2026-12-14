@@ -75,6 +75,7 @@ namespace FamilyPortrait.Tests
                     Bone(right,"A"),Bone(right,"B"),Bone(right,"End")};
                 return (role,joints,leftFinger:Bone(left,"middle"),rightFinger:Bone(right,"middle"));
             }).ToArray();
+            var elenaHips=Bone(Field(acting,"Elena"),"Hips");
             var previous=new Quaternion[actors.Length,8];
             var priorFrame=Enumerable.Repeat(-2,actors.Length).ToArray();
             float maxNeck=0,maxArm=0,maxWrist=0;
@@ -92,6 +93,21 @@ namespace FamilyPortrait.Tests
                     if(!visible)continue;
                     var rig=rigs[actor];
                     var joints=rig.joints;
+                    // Approximate the torso by a capsule and check along both forearms every frame.
+                    if(rig.role=="Elena" && ((t>=38f&&t<=50f) || (t>=55f&&t<=60f) || (t>=150f&&t<=155f)))
+                    {
+                        var shoulders=(joints[2].position+joints[5].position)*.5f;
+                        var spine=shoulders-elenaHips.position;
+                        for(int arm=3;arm<=6;arm+=3)
+                        for(int j=0;j<=4;j++)
+                        {
+                            var at=Vector3.Lerp(joints[arm].position,joints[arm+1].position,j*.25f);
+                            var u=Mathf.Clamp01(Vector3.Dot(at-elenaHips.position,spine)/spine.sqrMagnitude);
+                            var gap=Vector3.Distance(at,elenaHips.position+u*spine);
+                            if(gap<.175f)
+                                Assert.Fail($"Elena's {joints[arm].name} cuts through her torso at {t:F3}s (distance {gap:F3}m)");
+                        }
+                    }
                     for(int i=0;i<joints.Length;i++)
                     {
                         var q=joints[i].localRotation;
@@ -304,7 +320,8 @@ namespace FamilyPortrait.Tests
 
             Assert.That(heardOverlap,Is.True,"the end of the interrupted line must play through the answer");
             Assert.That(seen,Does.Contain("threshold.98"));
-            Assert.That(seen,Does.Contain("threshold.20"));
+            foreach(int lineIndex in new[]{20,21,64,66,90,99})
+                Assert.That(seen,Does.Contain("threshold."+lineIndex));
             Assert.That(seen.Count, Is.EqualTo(97));
             Debug.Log("FP_ALBUM_CAPTURE voice cues: " + string.Join(", ", seen.OrderBy(x => x)));
             yield return Until(GameplayReady, 20f, "actual handoff after final cinematic frame");
@@ -466,7 +483,7 @@ namespace FamilyPortrait.Tests
                 (249.9f,"sonya-beyond-door",2),(251.82f,"sonya-beyond-door",2),(253.76f,"sonya-beyond-door",2),
                 (255.33f,"sonya-beyond-door",2),(257.54f,"sonya-beyond-door",2),(258.67f,"sonya-beyond-door",2),
                 (266.1f,"quiet",0),(275.2f,"phone-unsent-request",0),(282.66f,"phone-unsent-request",0),
-                (285.71f,"adam-bedroom",0),(295.98f,"inside-the-music",0),(300.63f,"headphones-coming-off",0),
+                (284.35f,"adam-bedroom",0),(284.84f,"adam-bedroom",0),(285.71f,"adam-bedroom",0),(295.98f,"inside-the-music",0),(299.68f,"headphones-coming-off",0),(300.63f,"headphones-coming-off",0),(301.86f,"headphones-coming-off",0),
                 (302.7f,"mirror-child",0),(307.5f,"door-same-height",0),(313.68f,"behind-door",0),
                 (317.36f,"bedroom-latch",0),(333.88f,"behind-door",0),(340.2f,"adam-hears-the-lock",0),(348.47f,"bedroom-latch",0),(363.18f,"behind-door",0),
                 (366.55f,"pounding",3),(371.41f,"sonya-beyond-door",2),(374.12f,"mirror-child",0),
@@ -534,15 +551,59 @@ namespace FamilyPortrait.Tests
             var headphones=(Transform)FieldOf(cast,"dinnerPhones");
             Assert.That(headphones.GetComponentsInChildren<MeshRenderer>().Length,Is.GreaterThanOrEqualTo(4));
             Assert.That(grip.name,Is.EqualTo("Hand_RMiddle1"));
+            // Timeline wakes the bedroom character long after the table shot.
+            // There must never be a second pair hidden behind the new headset.
+            var roomSet=(Transform)FieldOf(cast,"roomPhones");
+            var bedroomRig=FieldOf(cast,"Room");
+            var skull=(Transform)FieldOf(bedroomRig,"Head");
+            foreach(float mark in new[]{284.35f,285.71f,295.98f,300.63f,333.88f})
+            {
+                seek.Invoke(film,new object[]{mark});
+                Assert.That(roomSet.gameObject.activeInHierarchy,Is.True);
+                Assert.That(roomSet.GetComponentsInChildren<MeshRenderer>().Length,Is.GreaterThanOrEqualTo(18));
+                foreach(var old in roomSet.parent.GetComponentsInChildren<Transform>().Where(x=>x.name=="Adam · fitted headphones"))
+                    Assert.That(old.GetComponentsInChildren<Renderer>().Any(x=>x.enabled && !x.forceRenderingOff),Is.False);
+                var lc=roomSet.Find("Left fork/Cup");
+                var rc=roomSet.Find("Right fork/Cup");
+                if(mark==285.71f || mark==295.98f)
+                {
+                    Assert.That(Vector3.Distance(roomSet.position,skull.position+skull.up*.095f+skull.forward*.025f),
+                        Is.LessThan(.018f),"pads follow ear line");
+                    Assert.That(Vector3.Angle(roomSet.right,skull.right),Is.LessThan(5f));
+                }
+                if(mark==284.35f || mark==300.63f)
+                {
+                    foreach(var gripSide in new[]{"Left","Right"})
+                    {
+                        var palm=(Transform)FieldOf(FieldOf(bedroomRig,gripSide),"middle");
+                        var target=gripSide=="Left"?lc:rc;
+                        Assert.That(Vector3.Distance(palm.position,target.position),Is.LessThan(.078f),gripSide+" grip at "+mark);
+                    }
+                }
+                if(mark==333.88f)
+                {
+                    Assert.That(Vector3.Dot(rc.right,roomSet.forward),Is.GreaterThan(.71f),"cups swivel out");
+                    Assert.That(Vector3.Dot(-lc.right,roomSet.forward),Is.GreaterThan(.71f));
+                    Assert.That(Vector3.Distance(roomSet.position,skull.parent.position),Is.LessThan(.115f),"on collar");
+                }
+            }
 
             // Imported rigs, prop contacts and the two real sides of the door.
             Assert.That((int)t.GetProperty("RestagedPropCount").GetValue(film),Is.EqualTo(10));
-            foreach(string role in new[]{"Schoolboy","BigSister"})
+            foreach(string role in new[]{"ChildActors/Schoolboy","ChildActors/BigSister","Portrait/AdamPortrait"})
             {
-                var asset=Resources.Load<GameObject>("FamilyAlbumCut/ChildActors/"+role);
+                var asset=Resources.Load<GameObject>("FamilyAlbumCut/"+role);
                 Assert.That(asset,Is.Not.Null,role);
-                Assert.That(asset.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length,Is.GreaterThan(8),role);
+                var parts=asset.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                Assert.That(parts.Length,Is.GreaterThan(8),role);
+                var eyeBones=parts.First(r=>r.name.StartsWith("Irises")).bones.Select(b=>b.name).ToArray();
+                Assert.That(eyeBones,Does.Contain("LeftEye"),role);
+                Assert.That(eyeBones,Does.Contain("RightEye"),role);
+                var brows=parts.First(r=>r.name=="Brow arcs");
+                Assert.That(brows.sharedMesh.GetBlendShapeIndex("Concern"),Is.GreaterThanOrEqualTo(0),role);
             }
+            Assert.That(Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/AmberIris"),Is.Not.Null);
+            Assert.That(Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/HairStrand"),Is.Not.Null);
             seek.Invoke(film,new object[]{13.7f});
             var phone=GameObject.Find("Adam's recording");
             Assert.That(phone,Is.Not.Null);

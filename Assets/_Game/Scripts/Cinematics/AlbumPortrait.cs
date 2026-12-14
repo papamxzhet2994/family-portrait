@@ -11,6 +11,8 @@ namespace FamilyPortrait.Cinematics
 
         internal static void Fit(Transform actor)
         {
+            var legacy=actor.GetComponentInChildren<FamilyPortrait.Characters.AdamAppearance>(true);
+            if(legacy)legacy.RetireHeadphones();
             var body=actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r=>r.name=="Body");
             var fabric=body.sharedMaterial;
             var joints=body.bones.ToDictionary(b=>b.name);
@@ -37,6 +39,12 @@ namespace FamilyPortrait.Cinematics
                 r.rootBone=joints["Pelvis"];
                 r.updateWhenOffscreen=true;
                 r.sharedMaterial=part.name.StartsWith("Worn tour")?fabric:part.sharedMaterial;
+                if(part.name.StartsWith("Tongue"))
+                    Tint(r,new(.26f,.11f,.115f),Texture2D.whiteTexture,.1f);
+                if(part.name.StartsWith("Brow arcs"))
+                    Tint(r,new(.16f,.095f,.061f),Resources.Load<Texture2D>(Path+"HairStrand"),.06f);
+                if(part.name.StartsWith("Irises"))
+                    Tint(r,new(.86f,.83f,.80f),Resources.Load<Texture2D>(Path+"AmberIris"),.32f);
                 if(part.name=="Body"||part.name.StartsWith("Adam articulated"))
                     Tint(r,new Color(.84f,.79f,.79f));
             }
@@ -69,36 +77,84 @@ namespace FamilyPortrait.Cinematics
                         "Chestnut light"=>new(.248f,.152f,.111f),
                         _=>new(.169f,.099f,.068f)
                     };
-                    Tint(r,tint,Resources.Load<Texture2D>("FamilyAlbumCut/HeroProps/WoolGrain"),.16f);
+                    Tint(r,tint*1.32f,Resources.Load<Texture2D>(Path+"HairStrand"),.23f);
                 }
                 if(r.name.StartsWith("Wrist knit") || r.name=="Ribbed neckline")
                     Tint(r,new(.108f,.091f,.091f),Texture2D.whiteTexture,.1f);
                 if(r.name.StartsWith("Wrist thread"))Tint(r,new(.48f,.093f,.053f),Texture2D.whiteTexture,.14f);
-                if(r.name.StartsWith("Irises"))Tint(r,new(.81f,.79f,.76f),null,.35f);
-                if(r.name.StartsWith("Teeth"))Tint(r,new(.62f,.60f,.53f));
+                if(r.name.StartsWith("Teeth"))Tint(r,new(.31f,.29f,.244f),Texture2D.whiteTexture,.1f);
                 if(r.name.StartsWith("Antique gold"))Tint(r,new(.82f,.47f,.17f),Texture2D.whiteTexture,.52f);
                 if(r.name.StartsWith("Fisherman"))Tint(r,new(.73f,1.36f,1.59f));
                 if(r.name.StartsWith("Buttoned blouse"))Tint(r,new(.46f,.19f,.24f),Resources.Load<Texture2D>("FamilyAlbumCut/HeroProps/WoolGrain"));
             }
         }
 
+        const float CupOffset=.117f;
+        const string LeftFork="Left fork", RightFork="Right fork";
+
         internal static Transform Headset(AlbumRig actor,IntroAlbumHeroProps props)
         {
             var t=Object.Instantiate(Resources.Load<GameObject>(Path+"RedHeadset"),actor.Root,false).transform;
             t.name="Adam • red studio headphones";
             props.Style(t);
+            // These joints are shared between shots. Keep each mesh in its exported
+            // pose until all parts are parented to the hinges in StudioHeadset.py.
+            Transform Pivot(Transform parent,string name,Vector3 position)
+            {
+                var p=new GameObject(name).transform;
+                p.SetParent(parent,false);
+                p.localPosition=position;
+                return p;
+            }
+            var band=Pivot(t,"Band",Vector3.zero);
+            var slides=Pivot(t,"Slides",Vector3.up*.063f);
+            var left=Pivot(t,LeftFork,Vector3.left*CupOffset);
+            var right=Pivot(t,RightFork,Vector3.right*CupOffset);
+            var leftCapsule=Pivot(left,"Cup",Vector3.zero);
+            var rightCapsule=Pivot(right,"Cup",Vector3.zero);
+            foreach(var r in t.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var centre=t.InverseTransformPoint(r.transform.TransformPoint(r.localBounds.center));
+                bool negative=centre.x<0;
+                Transform joint=r.name.EndsWith("__Band") ? band :
+                    r.name.EndsWith("__Slides") ? slides :
+                    r.name.Contains("__Fork") ? (negative?left:right) :
+                    (negative?leftCapsule:rightCapsule);
+                r.transform.SetParent(joint,true);
+            }
             return t;
         }
 
-        internal static Vector3 Wear(Transform phones,AlbumRig a,float lift)
+        internal static Transform Cup(Transform phones,int side)
+            => phones.Find(side<0?LeftFork:RightFork).Find("Cup");
+
+        internal static void Wear(Transform phones,AlbumRig a,float lift)
         {
-            var rest=Quaternion.LookRotation(a.Front,Vector3.up)*Quaternion.Euler(-90,0,0);
-            var ear=a.Head.position+a.Head.up*.054f+a.Head.forward*.044f;
-            var neck=a.Shoulder+Vector3.up*.014f+a.Front*.123f;
-            var centre=Vector3.Lerp(neck,ear,lift)+a.Front*(.071f*Mathf.Sin(Mathf.PI*lift));
-            var face=Quaternion.LookRotation(a.Front,Vector3.up);
-            phones.SetPositionAndRotation(centre,Quaternion.Slerp(rest,face,lift));
-            return centre;
+            // Remove the small bone roll of this rig. The collar moves with the
+            // chest, while the ear line follows the full pitch, yaw and roll.
+            var chest=a.Chest.rotation*Quaternion.Euler(-1.86f,-.96f,-.96f);
+            var face=a.Head.rotation*Quaternion.Euler(-3.59f,.59f,.59f);
+            var neck=a.Head.parent.position+chest*new Vector3(0,-.024f,.089f);
+            var ear=a.Head.position+face*new Vector3(.002f,.095f,.025f);
+            float transit=Mathf.Sin(Mathf.PI*lift);
+            var rotation=Quaternion.Slerp(chest,face,lift)*Quaternion.Euler(-65*(1-lift*lift),0,0);
+            phones.SetPositionAndRotation(Vector3.Lerp(neck,ear,lift),rotation);
+
+            // The rails extend over the nape, then retract as the pads seal.
+            float travel=.049f*(1-lift)+.034f*transit;
+            float spread=1+.14f*transit;
+            var band=phones.Find("Band");
+            band.localPosition=Vector3.up*travel;
+            band.localScale=new Vector3(spread,1,1);
+            phones.Find("Slides").localScale=new Vector3(spread,1+travel/.017f,1);
+            float swivel=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.05f,.72f,lift));
+            for(int side=-1;side<=1;side+=2)
+            {
+                var pivot=phones.Find(side<0?LeftFork:RightFork);
+                pivot.localPosition=Vector3.right*(side*CupOffset*spread);
+                pivot.localRotation=Quaternion.Euler(0,-side*68*swivel,0);
+                pivot.Find("Cup").localRotation=Quaternion.Euler(0,0,-side*21*swivel);
+            }
         }
     }
 }

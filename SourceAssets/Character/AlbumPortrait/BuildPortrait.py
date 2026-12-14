@@ -86,6 +86,9 @@ def export(name,rig=None):
     bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),object_types={'ARMATURE','MESH'},
         apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',add_leaf_bones=False,bake_anim=False,use_mesh_modifiers=False,axis_forward='-Z',axis_up='Y',path_mode='STRIP')
     preview_materials()
+    if name=="AdamPortrait":
+        import runpy
+        runpy.run_path(str(folder/'MakeHumanFaces.py'))['preview'](bpy.context.scene.objects,out)
     for img in bpy.data.images:
         if img.source!='FILE':continue
         tex=assets/'FamilyV42/Textures'/Path(img.filepath).name
@@ -116,6 +119,9 @@ def build_adam():
         w=ease((.984-z)/.110)*ease((abs(x)-.228)/.048)*ease((z-.53)/.22)
         x-=(x-math.copysign(.315,x))*.16*w
         y-=(y+.005)*.28*w
+        # Flatten the truncated rim beneath the sewn neckline.
+        radius=math.hypot(x-.012,y-.031)
+        z-=ease((z-1.42)/.065)*.033*ease((.103-radius)/.042)
         return Vector((x,y,z))
     fit(original,fabric)
     cast=family("Sonya")
@@ -203,6 +209,10 @@ def build_adam():
         o.data.update()
     for o in cast:
         if o not in (skin,brow,iris,teeth,tongue): remove(o)
+    import runpy
+    cast_face=runpy.run_path(str(folder/'MakeHumanFaces.py'))
+    cast_face['textures'](out)
+    cast_face['generate']('Adam',skin,brow,iris,teeth,tongue,(.014+.0303,-.084,1.647))
     # A closed-lip half smile. Keep the centre line and teeth in place.
     for name in ['Photo Smile','Concern','RoundVowel']:
         key=skin.shape_key_add(name=name,from_mix=False)
@@ -220,8 +230,6 @@ def build_adam():
                 p.x-=w*.19*x*bell(x,.029)*bell(z+.067,.017)
                 p.y-=w*.003*bell(x,.022)*bell(z+.067,.015)
             v.co=skin.matrix_world.inverted()@p
-    # Slightly heavier brows at the bridge.
-    fit(brow,lambda p:Vector((p.x,p.y-.001,p.z-.001+.003*ease((abs(p.x-.014)-.015)/.035))))
     # Reinforce the seam where the two different wrist topologies meet.
     for sign,side in [(-1,'R'),(1,'L')]:
         # Both cuffs follow the same gradual change of weights as the wrist.
@@ -242,25 +250,17 @@ def build_adam():
                 w=.15+.85*ease((v.co.z-.846)/.06)
                 group.add([v.index],w,'REPLACE')
                 o.vertex_groups[0].add([v.index],1-w,'REPLACE')
-    vs=[];fs=[]
-    for j in range(7):
-        for i in range(48):
-            t=i*pi/24
-            r=.086-.005*j
-            vs.append((.012+r*sin(t),.037-(r+.005)*cos(t),1.451-.021*cos(t)+j*.0051))
+    # Close the cut boundary left by the old integrated throat geometry.
+    vs=[]; fs=[]; n=64
+    for j,(r,z) in enumerate(((.095,-.011),(.086,.004),(.079,.012),(.073,.017),
+                              (.072,.020),(.064,.025),(.058,.024),(.046,.016),(.04,.001))):
+        for i in range(n):
+            t=2*pi*i/n
+            vs.append((.012+r*sin(t),.031-(r+.008)*cos(t),1.451-.020*cos(t)+z))
             if j:
-                a=j*48+i;b=j*48+(i+1)%48
-                fs.append((a-48,b-48,b,a))
+                a=j*n+i;b=j*n+(i+1)%n
+                fs.append((a-n,b-n,b,a))
     collar=mesh('Ribbed neckline',vs,fs,'Neck',rig,iris.data.materials[0])
-    # Lower teeth track the mandible throughout the open vowel.
-    for o in (teeth,tongue):
-        opened=o.data.shape_keys.key_blocks['Scream']
-        for v,p in zip(opened.data,o.data.vertices):
-            q=o.matrix_world@v.co
-            amount=ease((1.584-(o.matrix_world@p.co).z)/.008) if o==teeth else 1
-            q.z-=.011*amount
-            q.y+=.004
-            v.co=o.matrix_world.inverted()@q
     hair(rig,iris.data.materials[0],False)
     export("AdamPortrait",rig)
 
@@ -276,11 +276,21 @@ def sweep(groups,name,controls,radii,depth=.46,axis=(0,-1,0),sides=7,res=3):
             rr.append(radii[j]*(1-t)+radii[j+1]*t)
     path.append(points[-1]);rr.append(radii[-1])
     start=len(vs)
+    # Parallel transport from tip to root avoids flips where a lock bends
+    # towards the forehead and the tangent becomes parallel to the guide.
+    directions=[(path[min(i+1,len(path)-1)]-path[max(i-1,0)]).normalized() for i in range(len(path))]
+    basis=[None]*len(path)
+    for i in reversed(range(len(path))):
+        along=directions[i]
+        if i==len(path)-1:
+            across=Vector(axis).cross(along)
+            if across.length<.05:across=Vector((1,0,0)).cross(along)
+        else:
+            across=directions[i+1].rotation_difference(along)@basis[i+1]
+        basis[i]=across.normalized()
     for i,p in enumerate(path):
-        along=(path[min(i+1,len(path)-1)]-path[max(0,i-1)]).normalized()
-        across=Vector(axis).cross(along)
-        if across.length<.05:across=Vector((1,0,0)).cross(along)
-        across.normalize()
+        along=directions[i]
+        across=basis[i]
         normal=along.cross(across)
         for k in range(sides):
             ang=k*2*pi/sides
@@ -343,32 +353,49 @@ def hair(rig,mat,girl):
             sweep(groups,('Chestnut sienna','Chestnut shadow','Chestnut light','Chestnut roots')[j%4],path,
                   [.008,.015,.013,.008,.0003],.29,(sign*.4,-1,0))
         else:
-            s=-.97+1.94*j/33
-            x=.093*s
+            s=-.96+1.92*j/33
+            x=.090*s
             sign=1 if j>11 else -1
-            bend=.011*sin(j*.91)
-            z=.027+.019*sin(2.41*j)+.008*r-.025*abs(s)**4
-            if j in (20,21,5):z=-.009
-            path=[(-.036+.038*s,-.018,.142+.009*r),(.72*x-.027,-.085,.121-.025*s*s+.011*r),
-                  (x-.012*sign,-.114+.041*s*s-.009*r,.088+.014*r),
-                  (x+bend,-.129+.045*s*s-.004*r,z+.027+.015*abs(r)),
-                  (x+.012*sign+.006*r,-.118+.033*s*s-.009*r,z)]
+            bend=.0045*sin(j*.91)
+            z=.039+.013*sin(2.41*j)+.007*r-.027*abs(s)**4
+            if j in (18,19,4,27):z-=.029
+            path=[(-.023+.032*s,-.018,.145+.004*r),(.49*x-.022,-.065,.134-.014*s*s+.003*r),
+                  (.81*x-.013,-.106+.022*s*s,.104-.005*s*s+.003*r),
+                  (x+bend,-.124+.039*s*s-.003*r,.048+.53*z),
+                  (x+.010*sign+.006*r,-.12+.034*s*s-.004*r,z)]
             sweep(groups,('Chestnut sienna','Chestnut shadow','Chestnut light','Chestnut roots')[j%4],path,
-                   [.006,.015,.011,.007,.0004],.41)
+                   [.008,.014,.011,.006,.0004],.27,res=6)
     if not girl:
-        for i in range(29):
-            x=rng.uniform(-.087,.087)
-            z=rng.uniform(.134,.164)-.39*abs(x)
+        for i in range(15):
+            x=rng.uniform(-.063,.063)
+            z=rng.uniform(.126,.15)-.39*abs(x)
             sign=1 if x>-.015 else -1
-            sweep(groups,'Chestnut light' if i%4==0 else 'Chestnut shadow',[(x*.48,.029,.125),
-                (x,-.007,z-.013),(x+.017*sign,-.037,z),(x+.041*sign,-.046,z-.02)],
-                [.007,.013,.009,.0004],.53,(0,0,1))
+            sweep(groups,'Chestnut light' if i%4==0 else 'Chestnut shadow',[(x*.56,.037,.120),
+                (x,-.007,z-.013),(x+.017*sign,-.037,z),(x+.035*sign,-.058,z-.032)],
+                [.007,.011,.008,.0004],.44,(0,0,1),res=5)
+        # Secondary wisps follow the parting without adding volume under the band.
+        for j in range(32):
+            a=j/31*2-1
+            x=a*.086
+            s=-1 if x<-.029 else 1
+            z=.024+.008*sin(8*j)+.01*cos(1.7*j)
+            sweep(groups,'Chestnut light' if j%4 else 'Chestnut sienna',
+                [(-.02+.32*x,-.052,.137),(.63*x-.02,-.10+.022*a*a,.115),
+                 (x-.009*s,-.125+.039*a*a,.073),(x+.008*s,-.127+.036*a*a,z)],
+                [.003,.005,.003,.0001],.32,res=5)
     for name,(vs,fs) in groups.items():
+        if not girl:
+            for v in vs:
+                # The band rests on the crown. Taper hair clear of the ear cushions.
+                v.z*=.98
+                v.x*=.946-.15*ease((.057-abs(v.z))/.048)*ease((v.y+.057)/.042)
+                v.y*=.952
         hairpiece=mesh(name,[origin+v for v in vs],fs,'Head',rig,mat)
         uv=hairpiece.data.uv_layers.new(name='Strands')
         for loop in hairpiece.data.loops:
             v=vs[loop.vertex_index]
-            uv.data[loop.index].uv=(v.x*6+v.y*3+.4,v.z*2+.5)
+            uv.data[loop.index].uv=((v.x*5+v.y*2+.4,v.z*2+.5) if girl else
+                ((loop.vertex_index%7)/14+.05,v.z*2.7+.51))
 
 def build_sonya():
     bpy.ops.wm.read_homefile(use_empty=True)
@@ -399,37 +426,8 @@ def build_sonya():
     export("SonyaPortrait",rig)
 
 def build_headset():
-    bpy.ops.wm.read_homefile(use_empty=True)
-    groups={}
-    for r,finish,w in [(.134,'Garnet',.019),(.127,'Cushion',.016),(.14,'Enamel',.003)]:
-        path=[(r*sin(t),0,r*cos(t)*1.214) for t in [(j-12)*.115 for j in range(25)]]
-        sweep(groups,finish,path,[w]*25,.29 if w>.01 else .8,(0,0,1),10,1)
-    def cup(s,name,profile):
-        vs,fs=groups.setdefault(name,([],[]))
-        n=32
-        for j,(x,r) in enumerate(profile):
-            start=len(vs)
-            for i in range(n):
-                t=i*2*pi/n
-                vs.append(Vector((s*x,r*cos(t),1.115*r*sin(t))))
-                if j:
-                    a=start+i;b=start+(i+1)%n
-                    face=(a-n,b-n,b,a)
-                    fs.append(face if s==1 else face[::-1])
-    for s in (1,-1):
-        cup(s,'Cushion',[(.113,.029),(.096,.028),(.092,.034),(.092,.047),(.099,.055),(.107,.055),(.114,.05)])
-        cup(s,'Garnet',[(.112,0),(.112,.051),(.117,.056),(.128,.055),(.136,.05),(.142,.036),(.143,0)])
-        cup(s,'Enamel',[(.126,.0555),(.129,.0555),(.13,.054)])
-        cup(s,'Cushion',[(.141,.03),(.144,.029),(.145,0)])
-        cup(s,'Garnet',[(.145,.021),(.146,.020),(.147,0)])
-        sweep(groups,'Hinge',[(s*.129,0,.059),(s*.14,0,.045),(s*.145,0,.021),(s*.145,0,.002)],
-             [.008,.011,.007,.006],.65)
-    for name,(vs,fs) in groups.items():
-        obj=mesh(name+'__studio set',vs,fs)
-        mat=bpy.data.materials.new(name)
-        mat.diffuse_color={'Garnet':(.61,.015,.022,1),'Enamel':(.98,.067,.028,1),'Cushion':(.016,.01,.018,1),'Hinge':(.18,.17,.16,1)}[name]
-        obj.data.materials.append(mat)
-    export('RedHeadset')
+    import runpy
+    runpy.run_path(str(folder/'StudioHeadset.py'))['build'](mesh, export)
 
 if __name__=="__main__":
     build_adam()

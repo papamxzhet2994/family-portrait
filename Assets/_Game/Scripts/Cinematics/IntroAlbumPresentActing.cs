@@ -192,6 +192,7 @@ namespace FamilyPortrait.Cinematics
                 Room.Face(seconds,.4f,Voice("Адам"),300.6f,Pulse(289,292,302,304),Pulse(286.6f,287.3f,290.14f,290.57f));
                 Bedroom();
                 Room.FinishPose();
+                AlbumPortrait.Wear(roomPhones,Room,HeadsetLift());
             }
         }
 
@@ -332,54 +333,61 @@ namespace FamilyPortrait.Cinematics
         void AlbumHands()
         {
             float page=Pulse(55.01f,56.59f,58.4f,59.42f);
-            float open=Pulse(44.9f,46.43f,48.46f,49.34f);
+            float open=Pulse(45.12f,46.43f,48.46f,49.34f);
             float shut=Pulse(150.31f,151.86f,153.55f,154.69f);
             float reach=open+page+shut;
             float fetch=Pulse(37.89f,39.23f,45.78f,46.94f);
             float hold=Pulse(40.54f,41.52f,45.68f,47.02f);
-            float action=Pulse(37.93f,39.35f,48.47f,49.36f)+page+shut;
+            // Retain wrist control through the approach and withdrawal. Blending straight
+            // from the cover to the seated pose would pull both hands through the table.
+            float action=Pulse(37.93f,39.35f,48.91f,49.58f)
+                        +Pulse(54.81f,55.8f,58.83f,59.61f)
+                        +Pulse(150.1f,151.02f,154f,154.72f);
             if(reach>0)
             {
                 Elena.Keep(Elena.Root);
-                Elena.Root.position+=(left*.087f+back*.059f)*reach;
+                Elena.Root.position+=(left*.118f+back*.053f)*reach;
             }
-            Elena.Bend(22*reach,9*reach,-3*reach);
+            Elena.Bend(16*reach,7*reach,-3*reach);
             book.Carry(seconds,Elena);
             if(action<=0)return;
             var album=book.AlbumTransform;
             Elena.Look(album.position,-3,Mathf.Max(reach,fetch));
+            var edge=page>0?book.PageEdge:book.Edge(.247f,.134f);
+            float release=Pulse(44.73f,45.46f,45.77f,46.34f);
+            float seated=F(46.43f,47.51f);
+            float setDown=Mathf.Max(reach,Pulse(44.2f,45.55f,47.76f,48.48f));
             for(int i=0;i<2;i++)
             {
                 var arm=i==0?Elena.Left:Elena.Right;
                 float side=i==0?-1:1;
-                var rest=arm.A.position+Elena.Side*side*.081f+Elena.Front*.145f-up*.414f;
-                var under=album.TransformPoint(new Vector3(-.143f-side*.173f,.017f,.074f));
-                var target=Mix(rest,under,hold);
-                var facing=Mix(down,album.right*side-album.forward,hold);
-                var palm=-Elena.Side*side*.78f+down*.45f;
+                var outside=Elena.Side*side;
+                var rest=arm.A.position+outside*.081f+Elena.Front*.145f-up*.414f;
+                var under=album.TransformPoint(new Vector3(-.143f-side*.18f,.012f+.063f*release,.088f));
+                var raised=arm.A.position+outside*.121f+Elena.Front*.023f-up*.139f;
+                var target=Mix(Mix(rest,under,hold),raised,seated);
+                if(seconds>46.43f)target+=up*(.145f*Mathf.Sin(reach*Mathf.PI));
+                var facing=Mix(Mix(down,album.right*side-album.forward,hold),Elena.Front+down*.19f,seated);
+                var palm=Mix(-outside*.78f+down*.45f,down*.53f+right*.63f+forward*.13f,reach);
                 if(i==1)
                 {
-                    var edge=page>0?book.PageEdge:book.Edge(.247f,.134f);
-                    var path=edge+new Vector3(.067f,.043f,.072f);
-                    target=Mix(target,path,reach);
-                    facing=Mix(facing,back*.72f+left*.68f+down*.16f,reach);
-                    palm=Mix(palm,down*.53f+right*.63f+forward*.13f,reach);
+                    target=Mix(target,edge+new Vector3(.009f,.038f,.083f),reach);
+                    facing=Mix(facing,back+left*.12f+down*.16f,reach);
                 }
                 else
                 {
-                    target=Mix(target,new(.597f,.892f,1.388f),reach);
+                    target=Mix(target,new(.638f,.856f,1.422f),reach);
                     facing=Mix(facing,back+left*.24f,reach);
-                    palm=Mix(palm,down*.53f+right*.63f+forward*.13f,reach);
                 }
-                var pole=Mix(Elena.Side*side*.72f+down-Elena.Front*.21f,right*.9f+down*.74f+forward*.13f,
-                    Mathf.Max(reach,Pulse(44.2f,45.55f,47.76f,48.48f)));
+                // Follow each shoulder independently through the turn. Even when the
+                // right hand crosses the spine of the book its elbow stays outside.
+                var pole=Mix(outside*.72f+down-Elena.Front*.21f,outside*.93f+down*.24f+forward*.16f,setDown);
                 if(i==1 && reach>0)
                 {
-                    var edge=page>0?book.PageEdge:book.Edge(.247f,.134f);
-                    var point=edge+up*.012f+forward*.018f;
-                    arm.Contact(target,facing,palm,point,pole,reach,Mathf.Clamp01(action));
+                    var point=edge+up*.027f+forward*.019f;
+                    arm.Contact(target,facing,palm,point,pole,reach*reach,action);
                 }
-                else arm.Hand(target,facing,palm,.19f+.26f*hold,Mathf.Clamp01(action),elbowGuide:pole);
+                else arm.Hand(target,facing,palm,.19f+.26f*hold,action,elbowGuide:pole);
             }
         }
 
@@ -514,9 +522,10 @@ namespace FamilyPortrait.Cinematics
             Hall.Right.Hand(Guest.Shoulder+left*.061f+forward*.155f+down*.216f,back,right,.12f,answer);
         }
 
+        float HeadsetLift()=>E(105.08f,105.77f)-E(112.04f,113.32f);
+
         void Bedroom()
         {
-            AlbumPortrait.Wear(roomPhones,Room,0);
             if(t<97.17f)return;
             float take=Pulse(268.7f,270.55f,283.1f,284.04f);
             float fold=Pulse(268.3f,270.61f,283.77f,285.03f);
@@ -533,28 +542,26 @@ namespace FamilyPortrait.Cinematics
                 Room.Right.Hand(press+Messages.right*.141f-Messages.up*.047f,-Messages.right+Messages.up*.22f,Messages.forward,0,tap);
                 Room.Look(hold,-4*fold,.78f*take);
             }
-            float putOn=Beat(104.39f,105.29f,105.84f,106.89f);
-            float off=Beat(110.85f,111.94f,113.24f,114.32f);
-            float lift=E(104.85f,105.68f)-E(112.04f,113.37f);
-            if(t<114.65f)
+            if(t>104.37f && t<114.65f)
             {
-                Vector3 center=AlbumPortrait.Wear(roomPhones,Room,lift);
-                if(t>104.37f)
-                {
-                    float control=E(104.37f,104.95f);
-                    PlaceHand(Room.Left,-1,putOn+off);
-                    PlaceHand(Room.Right,1,Pulse(294.79f,295.78f,296.43f,297.35f)+Beat(104.48f,105.31f,105.93f,106.98f)+Beat(110.93f,111.97f,113.36f,114.13f));
+                float lift=HeadsetLift();
+                AlbumPortrait.Wear(roomPhones,Room,lift);
+                float control=E(104.37f,104.95f);
+                PlaceHand(Room.Left,-1,Beat(104.39f,105.06f,105.87f,106.89f)+Beat(110.85f,111.94f,113.36f,114.32f));
+                PlaceHand(Room.Right,1,Pulse(294.79f,295.78f,296.43f,297.35f)+Beat(104.48f,105.1f,105.93f,106.98f)+Beat(110.93f,111.97f,113.39f,114.18f));
 
-                    void PlaceHand(AlbumRig.Limb arm,int side,float contact)
-                    {
-                        Vector3 lateral=Room.Side*side;
-                        Vector3 lap=Room.Hips.position+lateral*.15f+up*.112f+Room.Front*.351f;
-                        Vector3 cup=center+lateral*.169f-up*.067f;
-                        float swing=Mathf.Sin(Mathf.PI*contact);
-                        Vector3 wrist=Mix(lap,cup,contact)+(Room.Front*.143f+lateral*.049f)*swing;
-                        Vector3 fingers=Mix(Room.Front-lateral*.41f-up*.19f,up,contact);
-                        arm.Hand(wrist,fingers,-lateral,0,control,true);
-                    }
+                void PlaceHand(AlbumRig.Limb arm,int side,float contact)
+                {
+                    var capsule=AlbumPortrait.Cup(roomPhones,side);
+                    Vector3 lateral=Room.Side*side;
+                    Vector3 lap=Room.Hips.position+lateral*.15f+up*.112f+Room.Front*.351f;
+                    Vector3 outside=capsule.right*side;
+                    Vector3 grip=capsule.position+outside*.041f+capsule.forward*.012f+lateral*(.025f*(1-lift));
+                    float swing=Mathf.Sin(Mathf.PI*contact);
+                    Vector3 wrist=Mix(lap,grip-up*.074f+Room.Front*.03f,contact)+(Room.Front*.143f+lateral*.049f)*swing;
+                    Vector3 fingers=Mix(Room.Front-lateral*.41f-up*.19f,up-Room.Front*.35f,contact);
+                    Vector3 guide=lateral*.73f-up*.89f+Room.Front*Mathf.Lerp(-.69f,1.24f,contact);
+                    arm.Contact(wrist,fingers,-Mix(lateral,outside,contact*.6f),grip,guide,contact*contact,control);
                 }
             }
             if(t<114.65f)return;
