@@ -15,7 +15,7 @@ namespace FamilyPortrait.Cinematics
         private readonly HashSet<Transform> styled=new();
         public Transform Key {get; private set;}
         public Transform Grip {get; private set;}
-        private SkinnedMeshRenderer[] gripDigits = Array.Empty<SkinnedMeshRenderer>();
+        private readonly List<(SkinnedMeshRenderer part,int reach,int pressure,int thumb,int index)> gripDigits=new();
         public int ModelCount {get; private set;}
 
         public IntroAlbumHeroProps(Transform stage) { this.stage=stage; }
@@ -66,21 +66,24 @@ namespace FamilyPortrait.Cinematics
         {
             Key=Spawn("DoorKey");
             Grip=Spawn("KeyHand");
-            gripDigits=Grip.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach(var part in Grip.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Mesh mesh=part.sharedMesh;
+                gripDigits.Add((part,mesh.GetBlendShapeIndex("Reach"),mesh.GetBlendShapeIndex("Pressure"),
+                    mesh.GetBlendShapeIndex("ThumbOff"),mesh.GetBlendShapeIndex("IndexOff")));
+            }
             Key.gameObject.SetActive(false);
             Grip.gameObject.SetActive(false);
         }
 
-        public void PoseGrip(float reach,float pressure)
+        public void PoseGrip(float reach,float pressure,float thumb,float index)
         {
-            foreach (var digit in gripDigits)
+            foreach(var digit in gripDigits)
             {
-                Mesh mesh=digit.sharedMesh;
-                if(!mesh)continue;
-                int extend=mesh.GetBlendShapeIndex("Reach");
-                int grip=mesh.GetBlendShapeIndex("Pressure");
-                if(extend>=0)digit.SetBlendShapeWeight(extend,100f*Mathf.Clamp01(reach));
-                if(grip>=0)digit.SetBlendShapeWeight(grip,100f*Mathf.Clamp01(pressure));
+                if(digit.reach>=0)digit.part.SetBlendShapeWeight(digit.reach,100f*reach);
+                if(digit.pressure>=0)digit.part.SetBlendShapeWeight(digit.pressure,100f*pressure);
+                if(digit.thumb>=0)digit.part.SetBlendShapeWeight(digit.thumb,100f*thumb);
+                if(digit.index>=0)digit.part.SetBlendShapeWeight(digit.index,100f*index);
             }
         }
 
@@ -122,8 +125,11 @@ namespace FamilyPortrait.Cinematics
                 "Brass"=>("#AE915D",.36f,.59f,"MetalPatina"),
                 "BrassDark"=>("#715941",.43f,.57f,"MetalPatina"),
                 "Steel"=>("#989293",.31f,.68f,"MetalPatina"),
-                "Skin"=>("#B08470",.63f,0f,"SkinGrain"),
-                "Nail"=>("#AB8175",.55f,0f,"SkinGrain"),
+                "Skin"=>("#FFFAF8",.61f,0f,"ElenaHand"),
+                "Nail"=>("#DB9C91",.33f,0f,"SkinGrain"),
+                "Bordeaux"=>("#762F3D",.84f,0f,"WoolGrain"),
+                "Seam"=>("#A85461",.74f,0f,"WoolGrain"),
+                "Horn"=>("#4C2020",.33f,.12f,"MetalPatina"),
                 "Cloth"=>("#4E4651",.85f,0f,"WoolGrain"),
                 "Ink"=>("#494152",.84f,0f,"WoolGrain"),
                 "Diode"=>("#586064",.32f,.22f,"CellCaseGrain"),

@@ -818,14 +818,48 @@ namespace FamilyPortrait.Tests
             var pinch = unitedSkin[0];
             int reachShape = pinch.sharedMesh.GetBlendShapeIndex("Reach");
             int pressureShape = pinch.sharedMesh.GetBlendShapeIndex("Pressure");
+            int liftShape=pinch.sharedMesh.GetBlendShapeIndex("ThumbOff");
+            int unfoldShape=pinch.sharedMesh.GetBlendShapeIndex("IndexOff");
+            Assert.That(liftShape,Is.GreaterThanOrEqualTo(0));
+            Assert.That(unfoldShape,Is.GreaterThanOrEqualTo(0));
+            Assert.That(pinch.sharedMaterial.mainTexture.name,Is.EqualTo("ElenaHand"));
+            Assert.That(hand.GetComponentsInChildren<Renderer>().Any(r=>r.name.StartsWith("Bordeaux__")),Is.True);
+            // Check the rendered skin against both sides of the brass wire.
+            // FBX scale lives above the mesh, so measure in world metres.
+            void AssertPinch()
+            {
+                var baked=new Mesh();
+                try
+                {
+                    pinch.BakeMesh(baked);
+                    float above=float.PositiveInfinity, below=float.PositiveInfinity;
+                    var axes=Quaternion.Inverse(key.transform.rotation);
+                    foreach(var vertex in baked.vertices)
+                    {
+                        var v=axes*(pinch.transform.TransformPoint(vertex)-key.transform.position);
+                        if(v.x<.006f || v.y<.046f)continue;
+                        float x=v.x/.024f, y=(v.y-.044f)/.028f;
+                        float r=Mathf.Sqrt(x*x+y*y);
+                        float separation=new Vector3(v.x*(1-1/r),(v.y-.044f)*(1-1/r),v.z).magnitude;
+                        if(v.z>.002f)above=Mathf.Min(above,separation);
+                        if(v.z<-.002f)below=Mathf.Min(below,separation);
+                    }
+                    Assert.That(above,Is.InRange(.0038f,.0062f),"thumb on the top of the bow");
+                    Assert.That(below,Is.InRange(.0038f,.0062f),"index under the bow");
+                }
+                finally { UnityEngine.Object.Destroy(baked); }
+            }
             seek.Invoke(film,new object[]{380.24f});
-            Assert.That(pinch.GetBlendShapeWeight(reachShape), Is.GreaterThan(35f), "the fingers reach open for the bow");
+            Assert.That(pinch.GetBlendShapeWeight(reachShape), Is.GreaterThan(35f), "the free fingers reach forward");
+            AssertPinch();
             seek.Invoke(film,new object[]{380.66f});
             var priorTurn=key.transform.rotation;
             float priorGap=Vector3.Distance(key.transform.position,hand.transform.position);
             seek.Invoke(film,new object[]{381.1f});
             var seatedPosition=key.transform.position;
+            AssertPinch();
             seek.Invoke(film,new object[]{381.46f});
+            AssertPinch();
             Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f),
                 "The lock sound must land after the wrist visibly turns");
             Assert.That(Vector3.Distance(seatedPosition,key.transform.position),Is.LessThan(.001f),
@@ -834,7 +868,10 @@ namespace FamilyPortrait.Tests
             Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f));
             Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.EqualTo(priorGap).Within(.0005f));
             Assert.That(pinch.GetBlendShapeWeight(pressureShape), Is.GreaterThan(35f), "fingers squeeze during torque");
+            seek.Invoke(film,new object[]{382.24f});
+            Assert.That(pinch.GetBlendShapeWeight(liftShape),Is.GreaterThan(pinch.GetBlendShapeWeight(unfoldShape)+20f));
             seek.Invoke(film,new object[]{382.73f});
+            Assert.That(pinch.GetBlendShapeWeight(unfoldShape),Is.GreaterThan(95f));
             Assert.That(pinch.GetBlendShapeWeight(reachShape), Is.GreaterThan(60f), "fingers let go separately");
             Assert.That(Vector3.Distance(key.transform.position,seatedPosition),Is.LessThan(.001f));
             Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.GreaterThan(priorGap+.04f));

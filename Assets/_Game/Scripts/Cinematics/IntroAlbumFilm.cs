@@ -47,7 +47,7 @@ namespace FamilyPortrait.Cinematics
         private CanvasGroup filmTitle;
         private BedroomDoorDressing bedroomDoor;
         private bool stagedThreshold, stagedCorridor;
-        private Light thresholdLight;
+        private Light thresholdLight, keyBounce;
         private AlbumApartmentSound apartment;
         private AudioSource score, foley, footsteps, echo, television, shutter;
         private float clock, time;
@@ -628,6 +628,7 @@ namespace FamilyPortrait.Cinematics
             bool toShow=bedroomDoor!=null && clock>=AlbumStory.KeyShot && clock<AlbumStory.KeyReturn;
             hero.Key.gameObject.SetActive(toShow);
             hero.Grip.gameObject.SetActive(toShow);
+            if(keyBounce)keyBounce.enabled=toShow;
             if(bedroomDoor==null) return;
 
             float press=Window(clock,317.08f,317.32f,317.54f,317.84f)
@@ -645,8 +646,9 @@ namespace FamilyPortrait.Cinematics
             float approach=Ease(AlbumStory.KeyShot,AlbumStory.KeyShot+.43f);
             float seat=Ease(AlbumStory.KeyShot+.44f,AlbumStory.KeySeats);
             // The audible click lands near the end of the turn, not after a frozen pose.
-            float turn=.9f*Ease(AlbumStory.KeySeats+.11f,AlbumStory.KeyTurns)
-                +.1f*Ease(AlbumStory.KeyTurns,AlbumStory.KeySettles);
+            float turn=.91f*Ease(AlbumStory.KeySeats+.06f,AlbumStory.KeyTurns)
+                +.14f*Ease(AlbumStory.KeyTurns,AlbumStory.KeyTurns+.14f)
+                -.05f*Ease(AlbumStory.KeyTurns+.14f,AlbumStory.KeySettles);
             float relax=Ease(AlbumStory.KeySettles,AlbumStory.KeyReturn-.14f);
 
             if(latch)
@@ -657,27 +659,43 @@ namespace FamilyPortrait.Cinematics
                 return;
             }
             var position=hole + direction*(.134f-.052f*approach-.042f*seat)
-                +side*(.14f*(1-approach))
-                -Vector3.up*(.05f*(1-approach));
+                +side*(.081f*(1-approach))
+                -Vector3.up*(.026f*(1-approach));
             Quaternion grip=Quaternion.LookRotation(Vector3.up,direction)*
                 Quaternion.AngleAxis(20f*(1-approach),Vector3.forward)*
-                Quaternion.AngleAxis(turn*62f,Vector3.up);
+                Quaternion.AngleAxis(25f-turn*55f,Vector3.up);
             // The blade and wrist are two different actions: once seated the blade
             // pivots on the lock's axis; the thumb and index take pressure before
             // opening independently and leaving the key in the door.
             hero.Key.SetPositionAndRotation(position,grip);
-            Vector3 heldWrist=position+grip*new Vector3(0,.045f,0);
-            float release=Ease(382.12f,AlbumStory.KeyReturn-.09f);
-            float reach=Mathf.Clamp01(1-approach+.82f*release);
-            float pressure=seat*(1-release)*(.24f+.76f*Mathf.Sin(Mathf.PI*.85f*turn));
-            hero.PoseGrip(reach,pressure);
-            hero.Grip.SetPositionAndRotation(heldWrist+direction*(.069f*release)-Vector3.up*(.031f*release),
-                grip*Quaternion.Euler(12f*release,0,9f*(1-approach)-8f*release));
+            // The hand mesh is authored around the bow. Its wrist is offset
+            // inside the mesh so that it travels through an arc with the key.
+            Vector3 bow=position+grip*new Vector3(0,.045f,0);
+            float release=Ease(382.23f,AlbumStory.KeyReturn-.065f);
+            float thumb=Ease(382.08f,382.39f);
+            float index=Ease(382.16f,382.52f);
+            float reach=.55f*(1-approach)+.82f*Ease(382.17f,382.65f);
+            float pressure=seat*(1-thumb)*(.24f+.76f*Mathf.Sin(Mathf.PI*.85f*Mathf.Clamp01(turn)));
+            hero.PoseGrip(reach,pressure,thumb,index);
+            hero.Grip.SetPositionAndRotation(bow+direction*(.093f*release)-Vector3.up*(.042f*release),
+                grip*Quaternion.Euler(9f*release,24f*release,-6f*release));
             CurrentShot="hand-turns-key";
+            if(!keyBounce)
+            {
+                keyBounce=new GameObject("Hall sconce bounce").AddComponent<Light>();
+                keyBounce.transform.SetParent(transform,false);
+                keyBounce.type=LightType.Point;
+                keyBounce.color=new Color(1f,.823f,.717f);
+                keyBounce.range=.68f;
+                keyBounce.intensity=.134f;
+            }
+            keyBounce.transform.position=hole+direction*.235f-side*.142f+Vector3.up*.287f;
             // Lead in on the moving hand, then hold the lock in frame as the wrist turns.
-            float lockFocus=Mathf.Max(seat*.43f,turn);
-            Aim(hole+direction*(.246f-.023f*lockFocus)-side*(.286f+.025f*relax)+Vector3.up*.10f,
-                Vector3.Lerp(heldWrist,hole,.47f+.25f*lockFocus)+Vector3.up*.017f,35f);
+            float lockFocus=Ease(AlbumStory.KeyShot+.24f,AlbumStory.KeySettles);
+            var focus=Vector3.Lerp(bow,hole,.09f+.12f*lockFocus)
+                -side*(.046f-.014f*relax)+Vector3.up*(-.029f+.034f*lockFocus);
+            Aim(hole+direction*(.20f-.012f*lockFocus)-side*(.317f+.016f*relax)+Vector3.up*.107f,
+                focus,35f);
         }
 
         private void Reflection(int memory)
@@ -857,6 +875,7 @@ namespace FamilyPortrait.Cinematics
             bedroomDoor?.Press(0);
             if(hero?.Key)hero.Key.gameObject.SetActive(false);
             if(hero?.Grip)hero.Grip.gameObject.SetActive(false);
+            if(keyBounce)keyBounce.enabled=false;
             if(reflectionPatch)reflectionPatch.SetActive(false);
             presentActing?.Restore();
             if(acceptedActing)acceptedActing.enabled=false;
