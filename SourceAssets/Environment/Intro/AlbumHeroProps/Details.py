@@ -73,15 +73,46 @@ def closed_hand():
         mod=o.modifiers.new("Smoothed folds","SUBSURF")
         mod.levels=1
         bpy.ops.object.modifier_apply(modifier=mod.name)
-    sweep("knuckles and wrist","Skin",[(.015,-.009,.015,.029,.012),(.021,.006,.018,.041,.018),(.021,.028,.015,.037,.021),(.021,.057,.007,.026,.016),(.025,.093,.003,.029,.019)])
-    sweep("wool cuff","Cloth",[(.021,.049,.008,.031,.023),(.022,.050,.007,.035,.026),(.024,.062,.007,.032,.026),(.025,.075,.005,.033,.025),(.024,.078,.006,.041,.034),(.028,.086,.004,.046,.039),(.031,.094,.003,.040,.032),(.043,.22,0,.060,.055),(.056,.41,0,.067,.071)])
+        return o
+
+    from mathutils import Matrix
+
+    def sculpt(mesh, reach, pressure):
+        mesh.shape_key_add(name="Basis")
+        for label, fn in (("Reach", reach), ("Pressure", pressure)):
+            shape=mesh.shape_key_add(name=label)
+            for i,v in enumerate(mesh.data.vertices):
+                local=v.co.copy()
+                shape.data[i].co=mesh.matrix_world.inverted() @ fn(mesh.matrix_world @ local)
+
+    # Narrow wrist, curved knuckle edge, and distinct thenar pad. Slight
+    # asymmetry keeps the resting grip from reading as a manufactured fist.
+    sweep("knuckles and wrist","Skin",[(.012,-.011,.016,.027,.009),(.020,.002,.018,.036,.014),(.021,.017,.015,.037,.018),(.021,.035,.012,.032,.019),(.021,.059,.006,.023,.014),(.024,.092,.003,.026,.016)])
+    sweep("wool cuff","Cloth",[(.021,.052,.007,.026,.019),(.022,.058,.007,.029,.021),(.023,.077,.006,.027,.022),(.025,.081,.005,.033,.027),(.028,.094,.003,.035,.029),(.043,.22,0,.052,.047),(.056,.41,0,.063,.058)])
     for i in range(3):
-        sweep("rib knit","Ink",[(.021,h,.007,.035,.028) for h in (.051+i*.006,.053+i*.006,.054+i*.006)])
-    for i in range(4):
-        x=-.009+i*.018
-        r=.010-i*.00066
-        y=-.03+.003*i
-        sweep("bent digit","Skin",[(x,.021,.021,r,r),(x,-.004,.022,r*1.12,r),(x,y+.01,.015,r,r),(x,y,.010,r,r),(x-.002,y-.002,-.004,r*.94,r),(x-.005,y+.009,-.013,r*.84,r*.85),(x-.006,y+.016,-.016,r*.76,r*.6),(x-.006,y+.018,-.015,.002,.001)])
-        box("fingernail","Nail",(x-.005,y+.011,-.021),(.010,.009,.0015),.00065)
-    sweep("thumb pad","Skin",[(.002,.039,.014,.017,.013),(-.014,.024,.016,.015,.014),(-.023,.009,.013,.012,.012),(-.021,-.004,.008,.011,.010),(-.011,-.009,.006,.009,.007),(-.004,-.009,.006,.004,.003)])
-    box("thumb nail","Nail",(-.013,-.009,.014),(.011,.011,.0015),.0006,-.25)
+        sweep("rib knit","Ink",[(.022,h,.007,.030,.023) for h in (.057+i*.006,.059+i*.006,.060+i*.006)])
+
+    for i,(name,x,y) in enumerate((("index",-.006,-.031),("middle",.013,-.035),("ring",.031,-.023),("little",.047,-.013))):
+        r=.0092-i*.00081
+        digit=sweep(name,"Skin",[(x,.015,.022,r*.94,r*.82),(x,-.004,.022,r*1.08,r*.98),(x,y+.010,.017,r*.92,r*.92),(x-.001,y,.010,r*.89,r*.91),(x-.002,y-.001,-.004,r*.81,r*.84),(x-.005,y+.008,-.013,r*.79,r*.78),(x-.006,y+.016,-.016,r*.72,r*.57),(x-.006,y+.020,-.015,.002,.001)])
+        nail=box(name+" nail","Nail",(x-.005,y+.011,-.0196),(.0095-i*.0007,.009,.0012),.00055)
+        # Rotation bands exclude the parts buried in the palm. A second
+        # joint rotation unfolds only the outer length, not the knuckle.
+        def curve(p, weight):
+            root=Vector((x,.001,.019))
+            w=max(0,min(1,(.015-p.y)/.022))
+            q=root+Matrix.Rotation(math.radians(-18*weight*w),3,'X')@(p-root)
+            knuckle=Vector((x,y+.005,.013))
+            u=max(0,min(1,(.018-p.z)/.031))
+            knuckle=root+Matrix.Rotation(math.radians(-18*weight),3,'X')@(knuckle-root)
+            return knuckle+Matrix.Rotation(math.radians(-33*weight*u),3,'X')@(q-knuckle)
+        for part in (digit,nail):
+            sculpt(part, lambda p:curve(p,.88-i*.10), lambda p:curve(p,-.13 if i==0 else -.24))
+
+    thumb=sweep("thumb pad","Skin",[(.003,.039,.013,.016,.014),(-.012,.025,.016,.015,.013),(-.023,.011,.014,.013,.012),(-.021,-.003,.008,.010,.009),(-.012,-.010,.008,.008,.007),(-.004,-.010,.007,.003,.003)])
+    nail=box("thumb nail","Nail",(-.013,-.009,.014),(.010,.010,.00135),.00055,-.25)
+    for part in (thumb,nail):
+        def move(p,amount):
+            w=max(0,min(1,(.035-p.y)/.04))
+            return p+Vector((-.014,-.001,.014))*w*amount
+        sculpt(part,lambda p:move(p,1),lambda p:move(p,-.15))

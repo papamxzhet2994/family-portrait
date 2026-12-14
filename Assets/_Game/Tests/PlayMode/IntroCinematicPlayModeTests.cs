@@ -149,9 +149,11 @@ namespace FamilyPortrait.Tests
             var getTime = filmType.GetProperty("FilmTime");
             float duration = (float)filmType.GetProperty("FilmDuration").GetValue(film);
             Assert.That(duration, Is.EqualTo(405.464f));
+            bool tailOnly=System.Environment.GetEnvironmentVariable("FP_ALBUM_TAIL_ONLY")=="1";
+            float startAt=tailOnly ? 378.2f : 0f;
             var pause = filmType.GetMethod("SetPaused");
             pause.Invoke(film, new object[] { true });
-            filmType.GetMethod("Seek").Invoke(film, new object[] { 0f });
+            filmType.GetMethod("Seek").Invoke(film, new object[] { startAt });
 
             var camera = Camera.main;
             Assert.That(camera, Is.Not.Null);
@@ -174,6 +176,10 @@ namespace FamilyPortrait.Tests
             bool heardOverlap=false;
             bool recording = false;
             bool transferred = false;
+            int playableSince = -1;
+            Vector3 firstPlayablePosition = default;
+            var arrival = Find("FamilyPortrait.Cinematics.ChildhoodArrival");
+            Vector3 PlayerPosition() => (Vector3)arrival.GetType().GetProperty("SpawnPoint").GetValue(arrival);
             var recorder = new GameObject("Album review").AddComponent<AlbumFrameRecorder>();
             UnityEngine.Object.DontDestroyOnLoad(recorder.gameObject);
             try
@@ -205,15 +211,14 @@ namespace FamilyPortrait.Tests
                 using var encoder = new UnityEditor.Media.MediaEncoder(output, video, audio);
                 Assert.That(UnityEngine.AudioRenderer.Start(), Is.True);
                 recording = true;
-                int frames = Mathf.FloorToInt(duration * Rate) + Rate*3;
+                int frames = Mathf.CeilToInt((duration-startAt) * Rate) + Rate*3;
                 int captures = 0;
                 float seconds = 0;
                 Vector3 position = default;
                 float lens = 0;
                 Vector3 marker = default;
                 Vector3? lastFilmMarker = null;
-                var arrival = Find("FamilyPortrait.Cinematics.ChildhoodArrival");
-                var spawn = (Vector3)arrival.GetType().GetProperty("SpawnPoint").GetValue(arrival);
+                var spawn = PlayerPosition();
                 void Capture()
                 {
                     if (!camera || !camera.isActiveAndEnabled)
@@ -227,6 +232,13 @@ namespace FamilyPortrait.Tests
                     // Batch Game view can be 4:3. Bind the 16:9 destination before layout
                     // so Unity sizes the screen-space mattes and flash to the actual frame.
                     var previousTarget = camera.targetTexture;
+                    var reveal = GameObject.Find("Album arrival dissolve")?.GetComponent<Canvas>();
+                    if(reveal)
+                    {
+                        reveal.renderMode = RenderMode.ScreenSpaceCamera;
+                        reveal.worldCamera = camera;
+                        reveal.planeDistance = Mathf.Max(.12f,camera.nearClipPlane+.02f);
+                    }
                     try
                     {
                         camera.targetTexture = target;
@@ -241,6 +253,7 @@ namespace FamilyPortrait.Tests
                     {
                         RenderTexture.active = priorTarget;
                         camera.targetTexture = previousTarget;
+                        if(reveal) reveal.renderMode = RenderMode.ScreenSpaceOverlay;
                     }
                 }
                 for (int i = 0; i < frames; i++)
@@ -256,6 +269,22 @@ namespace FamilyPortrait.Tests
                         transferred = true;
                     }
                     if (i == 0) pause.Invoke(film, new object[] { false });
+                    if (playableSince<0 && transferred && GameplayReady())
+                    {
+                        playableSince=i;
+                        firstPlayablePosition=PlayerPosition();
+                        pad=InputSystem.AddDevice<Gamepad>();
+                    }
+                    if(playableSince>=0 && i==playableSince+14)
+                        InputSystem.QueueStateEvent(pad,new GamepadState{leftStick=new Vector2(-.86f,0)});
+                    if(playableSince>=0 && i==playableSince+36)
+                    {
+                        if(Vector3.Distance(PlayerPosition(),firstPlayablePosition)<.07f)
+                            InputSystem.QueueStateEvent(pad,new GamepadState{leftStick=new Vector2(.86f,0)});
+                        else InputSystem.QueueStateEvent(pad,new GamepadState());
+                    }
+                    if(playableSince>=0 && i==playableSince+52)
+                        InputSystem.QueueStateEvent(pad,new GamepadState());
                     if (seconds >= 387.15f && seconds < 387.48f)
                     {
                         Assert.That(image.GetPixel(28, Height / 2).maxColorComponent, Is.LessThan(.05f), "left matte");
@@ -315,14 +344,19 @@ namespace FamilyPortrait.Tests
             yield return null;
             AssertAlbumUnloaded();
             Assert.That(transferred, Is.True, "recording ended before gameplay");
-            Assert.That(seen, Does.Contain("album.01"));
-            Assert.That(seen, Does.Contain("album.29"));
-
-            Assert.That(heardOverlap,Is.True,"the end of the interrupted line must play through the answer");
+            Assert.That(playableSince, Is.GreaterThanOrEqualTo(0), "capture the actual control handoff");
+            Assert.That(Vector3.Distance(PlayerPosition(), firstPlayablePosition), Is.GreaterThan(.07f), "first gameplay movement responds to input");
             Assert.That(seen,Does.Contain("threshold.98"));
-            foreach(int lineIndex in new[]{20,21,64,66,90,99})
-                Assert.That(seen,Does.Contain("threshold."+lineIndex));
-            Assert.That(seen.Count, Is.EqualTo(97));
+            Assert.That(seen,Does.Contain("threshold.99"));
+            if(!tailOnly)
+            {
+                Assert.That(seen,Does.Contain("album.01"));
+                Assert.That(seen,Does.Contain("album.29"));
+                Assert.That(heardOverlap,Is.True,"the end of the interrupted line must play through the answer");
+                foreach(int lineIndex in new[]{20,21,64,66,90})
+                    Assert.That(seen,Does.Contain("threshold."+lineIndex));
+                Assert.That(seen.Count, Is.EqualTo(97));
+            }
             Debug.Log("FP_ALBUM_CAPTURE voice cues: " + string.Join(", ", seen.OrderBy(x => x)));
             yield return Until(GameplayReady, 20f, "actual handoff after final cinematic frame");
             Assert.That(Camera.main.orthographic, Is.True);
@@ -769,6 +803,16 @@ namespace FamilyPortrait.Tests
             var key=GameObject.Find("Album hero / DoorKey");
             var hand=GameObject.Find("Album hero / KeyHand");
             Assert.That(key,Is.Not.Null); Assert.That(hand,Is.Not.Null);
+            var articulated = hand.GetComponentsInChildren<SkinnedMeshRenderer>()
+                .Where(r => r.sharedMesh && r.sharedMesh.GetBlendShapeIndex("Reach") >= 0
+                    && r.sharedMesh.GetBlendShapeIndex("Pressure") >= 0).ToArray();
+            Assert.That(articulated.Length, Is.GreaterThanOrEqualTo(5), "separate animated digits and nails");
+            var pinch = articulated[0];
+            int reachShape = pinch.sharedMesh.GetBlendShapeIndex("Reach");
+            int pressureShape = pinch.sharedMesh.GetBlendShapeIndex("Pressure");
+            seek.Invoke(film,new object[]{380.24f});
+            Assert.That(pinch.GetBlendShapeWeight(reachShape), Is.GreaterThan(35f), "the fingers reach open for the bow");
+            seek.Invoke(film,new object[]{380.66f});
             var priorTurn=key.transform.rotation;
             float priorGap=Vector3.Distance(key.transform.position,hand.transform.position);
             seek.Invoke(film,new object[]{381.1f});
@@ -781,6 +825,11 @@ namespace FamilyPortrait.Tests
             seek.Invoke(film,new object[]{382.11f});
             Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f));
             Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.EqualTo(priorGap).Within(.0005f));
+            Assert.That(pinch.GetBlendShapeWeight(pressureShape), Is.GreaterThan(35f), "fingers squeeze during torque");
+            seek.Invoke(film,new object[]{382.73f});
+            Assert.That(pinch.GetBlendShapeWeight(reachShape), Is.GreaterThan(60f), "fingers let go separately");
+            Assert.That(Vector3.Distance(key.transform.position,seatedPosition),Is.LessThan(.001f));
+            Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.GreaterThan(priorGap+.04f));
 
             // Start the first recorded voice through the runtime AudioSource.
             float first = (float)cueStart.Invoke(film,new object[]{1});
@@ -796,6 +845,15 @@ namespace FamilyPortrait.Tests
             paused.Invoke(film,new object[]{false});
             yield return Until(GameplayReady,20f,"actual end of the family album cut");
             Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
+            var cover = GameObject.Find("Album arrival dissolve")?.GetComponent<CanvasGroup>();
+            Assert.That(cover, Is.Not.Null, "the natural handoff has a continuous reveal");
+            Assert.That(cover.alpha, Is.InRange(.25f,.93f));
+            Assert.That(cover.blocksRaycasts, Is.False);
+            Assert.That(cover.gameObject.scene.name, Is.EqualTo("Childhood"));
+            float mid = Time.realtimeSinceStartup;
+            yield return Until(() => !cover || cover.alpha < .18f, 4f, "the reveal dims with no input to resume");
+            Assert.That(Time.realtimeSinceStartup - mid, Is.LessThan(3f));
+            yield return Until(() => !cover, 4f, "dispose the intro overlay after the playable reveal");
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();
@@ -837,6 +895,7 @@ namespace FamilyPortrait.Tests
                 new GamepadState().WithButton(UnityEngine.InputSystem.LowLevel.GamepadButton.Start));
             yield return Until(GameplayReady, 20f, "held skip from family album cut");
             Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
+            Assert.That(GameObject.Find("Album arrival dissolve"), Is.Null, "skip does not wait for the natural reveal");
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();

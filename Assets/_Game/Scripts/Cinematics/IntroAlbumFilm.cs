@@ -81,6 +81,7 @@ namespace FamilyPortrait.Cinematics
 
         public float FilmTime => clock;
         public float FilmDuration => script?.duration ?? 0;
+        internal bool ArrivedNaturally => clock >= FilmDuration;
         public int CurrentCue => current >= 0 ? script.cues[current].index : 0;
         public int CueCount => script?.cues.Count(c => c.duration > 0) ?? 0;
         public bool IsCueAudible(int index) => script != null && index >= 1 && index <= script.cues.Length && script.cues[index-1].duration > 0;
@@ -321,16 +322,17 @@ namespace FamilyPortrait.Cinematics
             Reflection(memory);
             AlbumCameraMoves.Apply(view.transform,clock);
             if(time<146.4f)sequence.Destination.FrameBedroom(view);
-            if(time>=FilmEnd-2.45f) MatchArrival();
+            if(clock>=402.95f) MatchArrival();
             float black=Window(time,Shatter+.48f,Shatter+.8f,Cry+3.15f,Cry+4.0f);
             // Let the room sound lead the cut into each memory.
             float bridge=.49f*Window(clock,91.47f,91.8f,91.84f,92.21f)
                 +.62f*Window(clock,216.14f,216.5f,216.58f,217.04f)
                 +.64f*Window(clock,248.46f,248.8f,248.86f,249.35f)
                 +.71f*Window(clock,260.42f,260.8f,260.93f,261.44f);
-            blackout.color=new Color(0,0,0,Mathf.Max(black,bridge));
+            float handoffCover=ChildhoodArrival.AlbumCover * Ease(404.80f,405.29f);
+            blackout.color=new Color(0,0,0,Mathf.Max(Mathf.Max(black,bridge),handoffCover));
             filmTitle.alpha=Window(clock,399.32f,400.31f,402.51f,403.29f);
-            floor.color=new Color(.9f,.83f,.72f,Ease(403.31f,404.26f));
+            floor.color=new Color(.9f,.83f,.72f,Ease(403.31f,404.12f)*(1-Ease(404.58f,405.20f)));
             if(playback) Mix();
         }
 
@@ -341,20 +343,25 @@ namespace FamilyPortrait.Cinematics
             var arrival=sequence.Destination;
             arrival.MatchCamera(view.aspect);
             var target=arrival.GameplayCamera;
-            float w=Mathf.SmoothStep(0,1,Mathf.InverseLerp(FilmEnd-2.45f,FilmEnd-1.96f,time));
+            float w=Ease(402.95f,404.55f);
+            Matrix4x4 cinematic=view.projectionMatrix;
             view.transform.SetPositionAndRotation(
                 Vector3.Lerp(view.transform.position,target.transform.position,w),
                 Quaternion.Slerp(view.transform.rotation,target.transform.rotation,w));
-            Matrix4x4 projection=view.projectionMatrix;
             view.ResetProjectionMatrix();
-            view.orthographic=true;
+            view.orthographic=w>=.999f;
             view.orthographicSize=target.orthographicSize;
-            if(w<1)
+            if(w<.999f)
             {
-                Matrix4x4 finish=view.projectionMatrix;
-                for(int i=0;i<16;i++)projection[i]=Mathf.Lerp(projection[i],finish[i],w);
-                view.projectionMatrix=projection;
+                // Both projections agree on homogeneous depth near Adam. Without
+                // this normalization the lens produces a noticeable zoom at the join.
+                Vector3 focus=view.transform.InverseTransformPoint(arrival.SpawnPoint+Vector3.up);
+                float depth=Mathf.Max(.20f,Mathf.Abs(cinematic.m32*-focus.z+cinematic.m33));
+                Matrix4x4 finish=target.projectionMatrix;
+                for(int i=0;i<16;i++)cinematic[i]=Mathf.Lerp(cinematic[i]/depth,finish[i],w);
+                view.projectionMatrix=cinematic;
             }
+            else view.projectionMatrix=target.projectionMatrix;
             arrival.FrameBedroom(view);
         }
 
@@ -598,13 +605,22 @@ namespace FamilyPortrait.Cinematics
             Quaternion grip=Quaternion.LookRotation(Vector3.up,direction)*
                 Quaternion.AngleAxis(20f*(1-approach),Vector3.forward)*
                 Quaternion.AngleAxis(turn*62f,Vector3.up);
+            // The blade and wrist are two different actions: once seated the blade
+            // pivots on the lock's axis; the thumb and index take pressure before
+            // opening independently and leaving the key in the door.
             hero.Key.SetPositionAndRotation(position,grip);
-            hero.Grip.SetPositionAndRotation(position+grip*new Vector3(0,.045f,0),grip);
+            Vector3 heldWrist=position+grip*new Vector3(0,.045f,0);
+            float release=Ease(382.12f,AlbumStory.KeyReturn-.09f);
+            float reach=Mathf.Clamp01(1-approach+.82f*release);
+            float pressure=seat*(1-release)*(.24f+.76f*Mathf.Sin(Mathf.PI*.85f*turn));
+            hero.PoseGrip(reach,pressure);
+            hero.Grip.SetPositionAndRotation(heldWrist+direction*(.069f*release)-Vector3.up*(.031f*release),
+                grip*Quaternion.Euler(12f*release,0,9f*(1-approach)-8f*release));
             CurrentShot="hand-turns-key";
             // Lead in on the moving hand, then hold the lock in frame as the wrist turns.
             float lockFocus=Mathf.Max(seat*.43f,turn);
             Aim(hole+direction*(.246f-.023f*lockFocus)-side*(.286f+.025f*relax)+Vector3.up*.10f,
-                Vector3.Lerp(hero.Grip.position,hole,.47f+.25f*lockFocus)+Vector3.up*.017f,35f);
+                Vector3.Lerp(heldWrist,hole,.47f+.25f*lockFocus)+Vector3.up*.017f,35f);
         }
 
         private void Reflection(int memory)

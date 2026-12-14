@@ -15,6 +15,7 @@ namespace FamilyPortrait.Cinematics
         private readonly HashSet<Transform> styled=new();
         public Transform Key {get; private set;}
         public Transform Grip {get; private set;}
+        private SkinnedMeshRenderer[] gripDigits = Array.Empty<SkinnedMeshRenderer>();
         public int ModelCount {get; private set;}
 
         public IntroAlbumHeroProps(Transform stage) { this.stage=stage; }
@@ -65,14 +66,28 @@ namespace FamilyPortrait.Cinematics
         {
             Key=Spawn("DoorKey");
             Grip=Spawn("KeyHand");
+            gripDigits=Grip.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             Key.gameObject.SetActive(false);
             Grip.gameObject.SetActive(false);
+        }
+
+        public void PoseGrip(float reach,float pressure)
+        {
+            foreach (var digit in gripDigits)
+            {
+                Mesh mesh=digit.sharedMesh;
+                if(!mesh)continue;
+                int extend=mesh.GetBlendShapeIndex("Reach");
+                int grip=mesh.GetBlendShapeIndex("Pressure");
+                if(extend>=0)digit.SetBlendShapeWeight(extend,100f*Mathf.Clamp01(reach));
+                if(grip>=0)digit.SetBlendShapeWeight(grip,100f*Mathf.Clamp01(pressure));
+            }
         }
 
         public void Style(Transform asset)
         {
             if(!asset || !styled.Add(asset))return;
-            foreach(var r in asset.GetComponentsInChildren<MeshRenderer>(true))
+            foreach(var r in asset.GetComponentsInChildren<Renderer>(true))
             {
                 string n=r.name;
                 int index=n.IndexOf("__",StringComparison.Ordinal);

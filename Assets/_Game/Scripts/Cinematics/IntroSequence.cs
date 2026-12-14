@@ -209,6 +209,7 @@ namespace FamilyPortrait.Cinematics
             seatedAdam?.Clear();
             bedroomAdam?.Clear();
             var album=GetComponent<IntroAlbumFilm>();
+            bool dissolve = album && album.ArrivedNaturally;
             if(album)album.Finish();
             timeline.Stop();
             picture.gameObject.SetActive(false);
@@ -217,7 +218,7 @@ namespace FamilyPortrait.Cinematics
             cinematicInput.SetActive(false);
             if(album)gameObject.SetActive(false);
             SceneManager.SetActiveScene(destination.gameObject.scene);
-            destination.GiveControl();
+            destination.BeginGameplay(dissolve);
             SceneManager.UnloadSceneAsync(gameObject.scene);
         }
     }
