@@ -83,8 +83,8 @@ namespace FamilyPortrait.Cinematics
             (334.03f,"creak",.21f,-.21f,.9f),(342.72f,"cloth",.44f,-.18f,.89f),
             (351.59f,"step2",.23f,.39f,.88f),(358.42f,"inhale",.47f,-.14f,1),
             (361.84f,"creak",.35f,-.21f,.88f),(364.13f,"cloth",.58f,-.26f,.81f),
-            (366.07f,"palm",.64f,.08f,1),(366.58f,"palm",.72f,-.12f,1.11f),
-            (367.2f,"palm",.78f,.11f,.92f),(372.55f,"chime",.19f,0,.67f),
+            (AlbumStory.FirstKnock,"palm",.64f,.08f,1),(AlbumStory.SecondKnock,"palm",.72f,-.12f,1.11f),
+            (AlbumStory.LastKnock,"palm",.78f,.11f,.92f),(372.55f,"chime",.19f,0,.67f),
             (374.79f,"keys",.41f,.29f,.86f),(378.84f,"keys",.33f,.22f,1.04f),
             (380.61f,"slide",.73f,.12f,.92f),(382.46f,"cloth",.52f,0,1.07f),
             (384.21f,"inhale",.76f,0,1.45f),(385.92f,"fall",.76f,.14f,1.04f),
@@ -120,8 +120,14 @@ namespace FamilyPortrait.Cinematics
             float table=(1-hall)*(1-memory)*(1-Fade(215.2f,217.15f));
             Set(dining,.48f*table);
             Set(tick,table*(.56f+.38f*Window(72,88,164,170)));
-            Set(room,(.65f*memory+.47f*hall+.63f*bedroom)*(1-.91f*isolation));
-            Set(wall,.46f*memory+.54f*hall+.24f*bedroom*(1-isolation)*(1-Fade(311,316)));
+            // The final memories briefly narrow the apartment to the door.
+            // Keep the pressure bed continuous so the cut back doesn't sound like a restart.
+            float recall=Window(AlbumStory.KnockbackMemory-.09f,AlbumStory.KnockbackMemory+.14f,
+                    AlbumStory.KnockbackReturn-.1f,AlbumStory.KnockbackReturn+.15f)
+                +Window(370.32f,370.57f,372.23f,372.48f);
+            float bedroomDetail=bedroom*(1-.79f*recall);
+            Set(room,(.65f*memory+.47f*hall+.63f*bedroomDetail)*(1-.91f*isolation));
+            Set(wall,.46f*memory+.54f*hall+.27f*recall+.24f*bedroomDetail*(1-isolation)*(1-Fade(311,316)));
             float pressure=.21f*Window(61,89,101,109)+.15f*Window(116,139,157,169)
                 +.18f*Window(243,252,268,277)+.23f*Window(297,314,343,358)+.34f*Window(361,382,385.47f,386.22f);
             Set(tension,pressure);

@@ -124,6 +124,10 @@ namespace FamilyPortrait.Cinematics
             boy.Restore();sister.Restore();father.Restore();
             float E(float a,float b)=>Ease(a,b,t);
             float rise=E(5.96f,7.53f);
+            float waiting=first?E(AlbumStory.FootStops-AlbumStory.Memory,8.64f)
+                -E(AlbumStory.FootLeaves-AlbumStory.Memory,11.38f):0;
+            float hearsRetreat=first?E(AlbumStory.FootLeaves-AlbumStory.Memory,10.94f)
+                -E(11.45f,12.41f):0;
             float tryDoor=E(7.85f,8.35f)-E(8.65f,9.12f);
             float hope=E(5.35f,6.11f)-E(10.35f,11.45f);
             float sit=first?1-rise:knocking?0:1;
@@ -134,23 +138,37 @@ namespace FamilyPortrait.Cinematics
             Vector3 hip=origin+new Vector3(-.656f-.045f*sit,.557f-.451f*sit+.018f*hope,-.396f+.097f*sit+.032f*pull+.048f*heave);
             Ground(boy,hip,21+sit*53-5*answer,sit,false);
             float slump=first?1-E(4.3f,5.59f)+E(11.13f,12.54f):0;
-            boy.Bend(4+10*pull+9*sit-9*listen+18*heave+.8f*Mathf.Sin(t*2.7f),-5*pull,2*hope+slump*4);
-            Vector3 focus=origin+new Vector3(-.38f,.94f+.30f*hope-.51f*sit+.125f*listen-.19f*answer+.061f*slump,-.025f);
-            boy.Look(focus,-5*hope+10*answer);
+            boy.Bend(4+10*pull+9*sit-9*listen+18*heave
+                +(.8f-.48f*waiting)*Mathf.Sin(t*2.7f)+6*hearsRetreat,
+                -5*pull+4*waiting,2*hope+slump*4-3*waiting);
+            Vector3 focus=origin+new Vector3(-.38f-.29f*waiting+.14f*hearsRetreat,
+                .94f+.30f*hope-.51f*sit+.125f*listen-.19f*answer+.061f*slump-.27f*hearsRetreat,-.025f);
+            boy.Look(focus,-5*hope+10*answer+4*waiting-7*hearsRetreat);
             boy.Face(t,.3f,first || knocking || (t>2.54f&&t<3.86f || t>5.87f&&t<7.04f)?speech:0,
                 first?5.39f:6.42f,knocking?.97f:first?.47f+.37f*slump:.79f-.48f*answer);
             lever.localRotation=Quaternion.Euler(0,0,first?-21*tryDoor:0);
             bolt.localPosition=new Vector3(-.34f+(first?.026f*tryDoor:0),.99f,-.072f);
             if(knocking)
             {
-                void Strike(AlbumRig.Limb arm,int side,float delay)
+                float firstHit=AlbumStory.FirstKnock-AlbumStory.KnockbackMemory;
+                float secondHit=AlbumStory.SecondKnock-AlbumStory.KnockbackMemory;
+                float lastHit=AlbumStory.LastKnock-AlbumStory.KnockbackMemory;
+                float StrikeAt(float at,float draw)=>E(at-draw,at)-E(at+.042f,at+.23f);
+                float rightHit=StrikeAt(firstHit,.25f)+StrikeAt(lastHit,.36f);
+                float leftHit=StrikeAt(secondHit,.23f);
+                float sag=E(lastHit+.06f,2.29f);
+                boy.Bend(10+5*(rightHit+leftHit)+8*sag,5*(rightHit-leftHit),2-7*sag);
+                boy.Look(origin+new Vector3(-.58f,.96f-.29f*sag,-.033f),-2-5*sag);
+
+                void Strike(AlbumRig.Limb arm,int side,float contact,float fall)
                 {
-                    float StrikeAt(float at)=>E(at-.28f,at)-E(at+.054f,at+.24f);
-                    float contact=StrikeAt(.56f+delay)+StrikeAt(1.06f+delay)+StrikeAt(1.69f+delay);
-                    var point=origin+new Vector3(-.582f+side*.104f,.89f+.056f*side+.032f*Mathf.Sin(t*9),-.182f+.065f*contact);
-                    arm.Hand(point,up+right*(.19f*side),forward,.22f*(1-contact),1,false,.78f);
+                    var point=origin+new Vector3(-.582f+side*.104f,
+                        .89f+.056f*side-fall*sag,-.182f+.065f*contact+.024f*sag);
+                    arm.Hand(point,up+right*(.19f*side)-up*(.18f*sag),forward,
+                        Mathf.Lerp(.64f,.88f,contact)*(1-.72f*sag),1,false,.78f);
                 }
-                Strike(boy.Right,1,0);Strike(boy.Left,-1,.088f);
+                Strike(boy.Right,1,rightHit,.13f);
+                Strike(boy.Left,-1,leftHit,.18f);
                 return;
             }
             if(first)
@@ -161,8 +179,12 @@ namespace FamilyPortrait.Cinematics
                 boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.79f,pull,false,.18f);
                 Vector3 brace=Vector3.Lerp(hip+new Vector3(-.043f,.193f,.202f),origin+new Vector3(-.87f,.11f,-.284f),E(5.15f,6.35f));
                 boy.Left.Hand(brace,forward+right*.27f,down,.22f,sit);
-                float left=E(6.1f,7.3f)+E(10.35f,11.14f);
-                float rightStep=E(6.98f,8.12f)+E(10.92f,11.89f);
+                // Stop both boots at the door until the departure step. IK targets
+                // stay still through the pause rather than following the root.
+                float arrival=AlbumStory.FootStops-AlbumStory.Memory;
+                float departure=AlbumStory.FootLeaves-AlbumStory.Memory;
+                float left=E(arrival-1.42f,arrival-.47f)+E(departure-.42f,departure);
+                float rightStep=E(arrival-.83f,arrival)+E(departure+.22f,departure+.84f);
                 float x=-1.52f+.42f*(left+rightStep);
                 father.Place(origin+new Vector3(x,.956f,.315f),90+70*(E(7.1f,8.18f)-E(10.25f,11.04f)));
                 father.LeftLeg.Foot(origin+new Vector3(-1.63f+.91f*left,.094f+.08f*Mathf.Abs(Mathf.Sin(left*Mathf.PI)),.382f),father.Front);
@@ -207,7 +229,11 @@ namespace FamilyPortrait.Cinematics
             float lens;
             if(kind==3)
             {
-                (from,at,lens)=(new(.27f,1.109f,-.934f),new(-.53f,.91f,-.21f),37);
+                // Let the first two knocks read in profile; the last is a closer
+                // reaction with the arm and Adam's face still on the same side of the door.
+                if(t<1.38f) (from,at,lens)=(new(.27f,1.109f,-.934f),new(-.53f,.91f,-.21f),37);
+                else (from,at,lens)=(new(-.07f,1.14f,-.65f),
+                    Vector3.Lerp(a,new Vector3(-.57f,.89f,-.16f),.48f)+down*.052f,34);
             }
             else if(kind==1)
             {

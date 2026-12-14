@@ -486,7 +486,8 @@ namespace FamilyPortrait.Tests
                 (284.35f,"adam-bedroom",0),(284.84f,"adam-bedroom",0),(285.71f,"adam-bedroom",0),(295.98f,"inside-the-music",0),(299.68f,"headphones-coming-off",0),(300.63f,"headphones-coming-off",0),(301.86f,"headphones-coming-off",0),
                 (302.7f,"mirror-child",0),(307.5f,"door-same-height",0),(313.68f,"behind-door",0),
                 (317.36f,"bedroom-latch",0),(333.88f,"behind-door",0),(340.2f,"adam-hears-the-lock",0),(348.47f,"bedroom-latch",0),(363.18f,"behind-door",0),
-                (366.55f,"pounding",3),(371.41f,"sonya-beyond-door",2),(374.12f,"mirror-child",0),
+                (366.55f,"pounding",3),(367.24f,"pounding",3),
+                (371.41f,"sonya-beyond-door",2),(374.12f,"mirror-child",0),
                 (380.63f,"hand-turns-key",0),(381.99f,"hand-turns-key",0),(385.28f,"adam-hears-the-lock",0),
                 (386.2f,"mirror-and-handoff",0),(401.45f,"mirror-and-handoff",0),(403.76f,"mirror-and-handoff",0)
             };
@@ -703,6 +704,13 @@ namespace FamilyPortrait.Tests
             Assert.That(key,Is.Not.Null); Assert.That(hand,Is.Not.Null);
             var priorTurn=key.transform.rotation;
             float priorGap=Vector3.Distance(key.transform.position,hand.transform.position);
+            seek.Invoke(film,new object[]{381.1f});
+            var seatedPosition=key.transform.position;
+            seek.Invoke(film,new object[]{381.46f});
+            Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f),
+                "The lock sound must land after the wrist visibly turns");
+            Assert.That(Vector3.Distance(seatedPosition,key.transform.position),Is.LessThan(.001f),
+                "The blade must stay seated in the lock while the wrist turns");
             seek.Invoke(film,new object[]{382.11f});
             Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f));
             Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.EqualTo(priorGap).Within(.0005f));

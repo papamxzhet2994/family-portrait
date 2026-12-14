@@ -9,6 +9,13 @@ namespace FamilyPortrait.Cinematics
         internal const float Length = 405.464f;
         internal const float Memory = 91.8f, Return = 104.4f, Photo = 208.04f,
             Hall = 216.5f, Promise = 248.8f, Room = 260.8f, Scream = 384.951f;
+        // These are contact frames, on the same clock as the recorded audio.
+        internal const float KnockbackMemory = 365.5f, KnockbackReturn = 367.82f;
+        internal const float FirstKnock = 366.07f, SecondKnock = 366.58f, LastKnock = 367.20f;
+        internal const float FootStops = 99.48f, FootLeaves = 102.27f;
+        internal const float KeyShot = 380.13f, KeySeats = 381.10f, KeyTurns = 381.46f,
+            KeySettles = 381.84f, KeyReturn = 382.85f;
+
         private static readonly (float seconds, float pose)[] Poses =
         {
             (0,0),(3.4f,1.92f),(9.8f,4.6f),(12.4f,6.45f),(14.6f,8.19f),

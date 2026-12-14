@@ -326,9 +326,9 @@ namespace FamilyPortrait.Cinematics
             float loud=cue==null?0:Energy(cue.take,offset);
             int memory=time>=FirstMemory && time<FirstReturn?1:
                 time>=SecondMemory && time<Bedroom?2:
-                clock>=365.5f && clock<367.82f?3:
+                clock>=AlbumStory.KnockbackMemory && clock<AlbumStory.KnockbackReturn?3:
                 clock>=370.44f && clock<372.38f?2:0;
-            float age=memory==3?clock-365.5f:memory==1?clock-AlbumStory.Memory:
+            float age=memory==3?clock-AlbumStory.KnockbackMemory:memory==1?clock-AlbumStory.Memory:
                 clock>365?4.1f+clock-370.44f:clock-AlbumStory.Promise;
             CurrentMemory=memory;
             set.ShowMemory(memory,Mathf.Max(0,age),loud);
@@ -593,7 +593,7 @@ namespace FamilyPortrait.Cinematics
         private void StageKey()
         {
             bool latch=doorPlate && (clock>=316.92f && clock<318.56f || clock>=347.74f && clock<349.32f);
-            bool toShow=doorPlate && time>=140.98f && time<143.7f;
+            bool toShow=doorPlate && clock>=AlbumStory.KeyShot && clock<AlbumStory.KeyReturn;
             hero.Lock.gameObject.SetActive(latch || toShow);
             hero.Key.gameObject.SetActive(toShow);
             hero.Grip.gameObject.SetActive(toShow);
@@ -607,9 +607,12 @@ namespace FamilyPortrait.Cinematics
                 direction=plateNormal*(Vector3.Dot(direction,plateNormal)>=0?1:-1);
             if(direction.sqrMagnitude<.1f) direction=Vector3.right;
             Vector3 side=Vector3.Cross(Vector3.up,direction).normalized;
-            float approach=Mathf.SmoothStep(0,1,Mathf.InverseLerp(140.98f,141.55f,time));
-            float seat=Mathf.SmoothStep(0,1,Mathf.InverseLerp(141.51f,142.13f,time));
-            float turn=Mathf.SmoothStep(0,1,Mathf.InverseLerp(142.16f,142.69f,time));
+            float approach=Ease(AlbumStory.KeyShot,AlbumStory.KeyShot+.43f);
+            float seat=Ease(AlbumStory.KeyShot+.44f,AlbumStory.KeySeats);
+            // The audible click lands near the end of the turn, not after a frozen pose.
+            float turn=.9f*Ease(AlbumStory.KeySeats+.11f,AlbumStory.KeyTurns)
+                +.1f*Ease(AlbumStory.KeyTurns,AlbumStory.KeySettles);
+            float relax=Ease(AlbumStory.KeySettles,AlbumStory.KeyReturn-.14f);
 
             Vector3 hole=plate-Vector3.up*.053f+direction*.108f;
             Quaternion closeYaw=Quaternion.LookRotation(direction,Vector3.up);
@@ -633,8 +636,10 @@ namespace FamilyPortrait.Cinematics
             hero.Key.SetPositionAndRotation(position,grip);
             hero.Grip.SetPositionAndRotation(position+grip*new Vector3(0,.045f,0),grip);
             CurrentShot="hand-turns-key";
-            Aim(hole+direction*.246f+side*.328f+Vector3.up*.10f,
-                Vector3.Lerp(hole,hero.Grip.position,.53f)+Vector3.up*.017f,35f);
+            // Lead in on the moving hand, then hold the lock in frame as the wrist turns.
+            float lockFocus=Mathf.Max(seat*.43f,turn);
+            Aim(hole+direction*(.246f-.023f*lockFocus)+side*(.328f+.025f*relax)+Vector3.up*.10f,
+                Vector3.Lerp(hero.Grip.position,hole,.47f+.25f*lockFocus)+Vector3.up*.017f,35f);
         }
 
         private void Reflection(int memory)
@@ -691,8 +696,8 @@ namespace FamilyPortrait.Cinematics
             CueEvent(0,20.44f,"cloth",.29f);
             CueEvent(1,44.82f,"cloth",.5f);
             CueEvent(3,98.61f,"step",.56f,footsteps);
-            CueEvent(4,99.48f,"step2",.74f,footsteps);
-            CueEvent(5,102.27f,"step",.41f,footsteps);
+            CueEvent(4,AlbumStory.FootStops,"step2",.74f,footsteps);
+            CueEvent(5,AlbumStory.FootLeaves,"step",.41f,footsteps);
             CueEvent(25,103.11f,"step2",.25f,footsteps);
             CueEvent(6,164.52f,"tv",.21f,television);
             CueEvent(42,91.87f,"tv",.13f,television);
@@ -727,7 +732,7 @@ namespace FamilyPortrait.Cinematics
             CueEvent(19,362.42f,"step2",.79f,footsteps);
             CueEvent(20,363.18f,"step",.84f,footsteps);
             CueEvent(21,363.98f,"step2",.87f,footsteps);
-            CueEvent(26,381.46f,"latch",.68f);
+            CueEvent(26,AlbumStory.KeyTurns,"latch",.68f);
             CueEvent(24,385.84f,"break",.89f);
             score.volume=(1+.29f*Ease(295.73f,296.42f))*(1-Ease(299.94f,300.41f));
             score.pitch=1-.052f*Ease(288.73f,299.6f);

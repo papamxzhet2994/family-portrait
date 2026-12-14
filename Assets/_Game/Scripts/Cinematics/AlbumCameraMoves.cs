@@ -63,7 +63,8 @@ namespace FamilyPortrait.Cinematics
             new(338.2f,342.45f,-.052f,-.043f,.104f,2.52f,-2),
             new(352.28f,356,.088f,.031f,-.11f,-2.55f,1.33f),
             new(361.62f,365.5f,.136f,.31f,.088f,-2.85f,5.71f),
-            new(365.5f,367.82f,.069f,.032f,.037f,-3.48f,1.37f),
+            new(AlbumStory.KnockbackMemory,AlbumStory.KnockbackMemory+1.38f,.052f,.025f,.032f,-2.8f,1.1f),
+            new(AlbumStory.KnockbackMemory+1.38f,AlbumStory.KnockbackReturn,.024f,-.012f,.026f,-1.2f,.4f),
             new(375.32f,380.13f,-.083f,.017f,.088f,4,.93f),
             new(382.85f,385.52f,.033f,.016f,.103f,-1.62f,.8f)
         };
