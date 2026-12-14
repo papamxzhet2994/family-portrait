@@ -91,6 +91,21 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
+        internal void AddAlbumProp(string modelName,Transform parent,Vector3 at,float yaw)
+        {
+            var asset=Resources.Load<GameObject>(Path+modelName);
+            if(!asset)return;
+            var prop=Object.Instantiate(asset,parent,false);
+            prop.transform.SetLocalPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
+            foreach(var renderer in prop.GetComponentsInChildren<MeshRenderer>())
+            {
+                int split=renderer.name.IndexOf("__",StringComparison.Ordinal);
+                if(split<0)continue;
+                var material=Surface(renderer.name.Substring(0,split));
+                if(material)renderer.sharedMaterial=material;
+            }
+        }
+
         internal void Frame(Renderer source, bool hidden)
         {
             if (!source || !cutaways.TryGetValue(source, out var matching)) return;

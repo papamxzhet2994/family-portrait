@@ -104,6 +104,18 @@ namespace FamilyPortrait.Environment
             CalculateRoomTarget();
         }
 
+        internal void ContinueFromCinematic(Vector3 position,Quaternion rotation,float halfHeight)
+        {
+            if(!view || !fixedRoom.HasValue)return;
+            // Keep the last film frame as the starting point of the existing
+            // room dampers. Procedural room framing still supplies the target.
+            roomPosition=position;
+            roomVelocity=Vector3.zero;
+            zoomVelocity=0f;
+            view.orthographicSize=halfHeight;
+            transform.SetPositionAndRotation(position,rotation);
+        }
+
         public void Shake(float strength)
         {
             shake = Mathf.Clamp(Mathf.Max(shake, strength), 0f, maxShake);

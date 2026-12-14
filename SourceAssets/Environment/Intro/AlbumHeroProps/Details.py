@@ -116,3 +116,82 @@ def closed_hand():
             w=max(0,min(1,(.035-p.y)/.04))
             return p+Vector((-.014,-.001,.014))*w*amount
         sculpt(part,lambda p:move(p,1),lambda p:move(p,-.15))
+
+    # Weld the sculpt in the open pose: remeshing a clenched hand would
+    # weld the fingertips to the palm and prevent the thumb from releasing.
+    # Preserve the three sculpt poses by transferring local surface motion
+    # from the temporary anatomical volumes to the welded skin.
+    from mathutils.kdtree import KDTree
+    import bmesh
+
+    volumes=[o for o in bpy.data.objects if o.type=="MESH" and o.name.startswith("Skin__")]
+    assert len(volumes)==6, [o.name for o in volumes]
+    displacements=[]
+    vertices=[]; polys=[]; source_group=[]
+    for group,o in enumerate(volumes):
+        matrix=o.matrix_world
+        keys=o.data.shape_keys.key_blocks if o.data.shape_keys else None
+        offset=len(vertices)
+        for i,v in enumerate(o.data.vertices):
+            neutral=matrix@v.co
+            open_=matrix@keys["Reach"].data[i].co if keys else neutral
+            pressure=matrix@keys["Pressure"].data[i].co if keys else neutral
+            vertices.append(open_)
+            displacements.append((neutral-open_,pressure-open_))
+            source_group.append(group)
+        polys.extend(tuple(offset+i for i in f.vertices) for f in o.data.polygons)
+    mesh=bpy.data.meshes.new("Continuous hand skin")
+    mesh.from_pydata(vertices,[],polys);mesh.update()
+    skin=bpy.data.objects.new("Continuous hand skin",mesh)
+    bpy.context.collection.objects.link(skin);rename(skin,"continuous hand skin","Skin")
+    select(skin)
+    bm=bmesh.new();bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    bm.to_mesh(mesh);bm.free()
+    mesh.remesh_voxel_size=.00135
+    mesh.use_remesh_preserve_volume=True
+    bpy.ops.object.voxel_remesh()
+    sm=skin.modifiers.new("Thumb web and knuckle smoothing","SMOOTH");sm.factor=.68;sm.iterations=5
+    bpy.ops.object.modifier_apply(modifier=sm.name)
+    dec=skin.modifiers.new("Cinematic skin triangle budget","DECIMATE");dec.ratio=.49
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    mesh=skin.data
+    components={v.index:[] for v in mesh.vertices}
+    for ed in mesh.edges:
+        a,b=ed.vertices
+        components[a].append(b);components[b].append(a)
+    visited={0};pending=[0]
+    while pending:
+        for j in components[pending.pop()]:
+            if j not in visited: visited.add(j);pending.append(j)
+    assert len(visited)==len(mesh.vertices), "hand must be exactly one continuous skin surface"
+
+    uv=mesh.uv_layers.new(name="Skin weave")
+    for f in mesh.polygons:
+        f.use_smooth=True
+        for li in f.loop_indices:
+            p=mesh.vertices[mesh.loops[li].vertex_index].co
+            uv.data[li].uv=((p.x+.05)/.12,(p.y+.06)/.16)
+
+    # Blend closely competing regions at the metacarpals and thumb web,
+    # but use a narrow influence kernel so the relaxed tips stay distinct.
+    candidates=KDTree(len(vertices))
+    for i,v in enumerate(vertices): candidates.insert(v,i)
+    candidates.balance()
+    open_pose=[v.co.copy() for v in mesh.vertices]
+    neutral_pose=[];pressure_pose=[]
+    for p in open_pose:
+        n=Vector((0,0,0));s=Vector((0,0,0));total=0
+        for co,i,d in candidates.find_n(p,8):
+            w=1/(.0009+d)**3
+            k,l=displacements[i]
+            n+=w*k;s+=w*l;total+=w
+        neutral_pose.append(p+n/total)
+        pressure_pose.append(p+s/total)
+    for i,v in enumerate(mesh.vertices):v.co=neutral_pose[i]
+    mesh.update()
+    skin.shape_key_add(name="Basis")
+    for name,pose in (("Reach",open_pose),("Pressure",pressure_pose)):
+        key=skin.shape_key_add(name=name)
+        for i,p in enumerate(pose):key.data[i].co=p
+    for o in volumes:bpy.data.objects.remove(o,do_unlink=True)

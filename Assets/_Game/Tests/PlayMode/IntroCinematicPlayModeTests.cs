@@ -157,6 +157,7 @@ namespace FamilyPortrait.Tests
 
             var camera = Camera.main;
             Assert.That(camera, Is.Not.Null);
+            camera.aspect=Width/(float)Height;
             var picture = Find("FamilyPortrait.Cinematics.IntroPicture");
             var title = (CanvasGroup)picture.GetType().GetField("modernTitle", Instance).GetValue(picture);
             var dialogue = Find("FamilyPortrait.Cinematics.IntroDialogueView");
@@ -218,27 +219,27 @@ namespace FamilyPortrait.Tests
                 float lens = 0;
                 Vector3 marker = default;
                 Vector3? lastFilmMarker = null;
+                float lastFilmHeight = 0f;
                 var spawn = PlayerPosition();
                 void Capture()
                 {
                     if (!camera || !camera.isActiveAndEnabled)
+                    {
                         camera = Camera.main;
+                        camera.aspect=Width/(float)Height;
+                    }
                     seconds = film ? (float)getTime.GetValue(film) : duration;
                     position = camera.transform.position;
                     lens = camera.fieldOfView;
                     marker = camera.WorldToViewportPoint(spawn + Vector3.up);
                     if (camera.orthographic && seconds > 404 && seconds < duration)
+                    {
                         lastFilmMarker = marker;
+                        lastFilmHeight = camera.orthographicSize;
+                    }
                     // Batch Game view can be 4:3. Bind the 16:9 destination before layout
                     // so Unity sizes the screen-space mattes and flash to the actual frame.
                     var previousTarget = camera.targetTexture;
-                    var reveal = GameObject.Find("Album arrival dissolve")?.GetComponent<Canvas>();
-                    if(reveal)
-                    {
-                        reveal.renderMode = RenderMode.ScreenSpaceCamera;
-                        reveal.worldCamera = camera;
-                        reveal.planeDistance = Mathf.Max(.12f,camera.nearClipPlane+.02f);
-                    }
                     try
                     {
                         camera.targetTexture = target;
@@ -253,7 +254,6 @@ namespace FamilyPortrait.Tests
                     {
                         RenderTexture.active = priorTarget;
                         camera.targetTexture = previousTarget;
-                        if(reveal) reveal.renderMode = RenderMode.ScreenSpaceOverlay;
                     }
                 }
                 for (int i = 0; i < frames; i++)
@@ -266,6 +266,8 @@ namespace FamilyPortrait.Tests
                         Assert.That(lastFilmMarker.HasValue, Is.True, "missing orthographic lead-in");
                         Assert.That(Vector2.Distance(lastFilmMarker.Value, marker), Is.LessThan(.035f),
                             "spawn moved across the screen at handoff");
+                        Assert.That(Mathf.Abs(camera.orthographicSize-lastFilmHeight),Is.LessThan(.15f),
+                            "procedural room zoom must not snap on the first gameplay frame");
                         transferred = true;
                     }
                     if (i == 0) pause.Invoke(film, new object[] { false });
@@ -285,10 +287,13 @@ namespace FamilyPortrait.Tests
                     }
                     if(playableSince>=0 && i==playableSince+52)
                         InputSystem.QueueStateEvent(pad,new GamepadState());
-                    if (seconds >= 387.15f && seconds < 387.48f)
+                    if (seconds >= 395.15f)
                     {
-                        Assert.That(image.GetPixel(28, Height / 2).maxColorComponent, Is.LessThan(.05f), "left matte");
-                        Assert.That(image.GetPixel(Width - 28, Height / 2).maxColorComponent, Is.LessThan(.05f), "right matte");
+                        float sceneLight=0f;
+                        for(int row=1;row<=4;row++)
+                        for(int col=1;col<=7;col++)
+                            sceneLight=Mathf.Max(sceneLight,image.GetPixel(Width*col/8,Height*row/5).maxColorComponent);
+                        Assert.That(sceneLight,Is.GreaterThan(.075f),"the world stays visible across the handoff at "+seconds);
                     }
                     if (seconds >= 91.8f && seconds < 104.4f || seconds >= 248.8f && seconds < 260.8f)
                         Assert.That(position.z, Is.LessThan(-90f), "camera left the memory stage");
@@ -523,7 +528,8 @@ namespace FamilyPortrait.Tests
                 (366.55f,"pounding",3),(367.24f,"pounding",3),
                 (371.41f,"sonya-beyond-door",2),(374.12f,"mirror-child",0),
                 (380.63f,"hand-turns-key",0),(381.99f,"hand-turns-key",0),(385.28f,"adam-hears-the-lock",0),
-                (386.2f,"mirror-and-handoff",0),(401.45f,"mirror-and-handoff",0),(403.76f,"mirror-and-handoff",0)
+                (386.2f,"mirror-and-handoff",0),(396.58f,"mirror-and-handoff",0),(398.3f,"mirror-and-handoff",0),
+                (401.45f,"mirror-and-handoff",0),(402.5f,"mirror-and-handoff",0),(403.76f,"mirror-and-handoff",0),(405.1f,"mirror-and-handoff",0)
             };
             var shot = t.GetProperty("CurrentShot"); var memory=t.GetProperty("CurrentMemory");
             string evidence = System.Environment.GetEnvironmentVariable("FP_RECUT_FRAMES");
@@ -544,7 +550,7 @@ namespace FamilyPortrait.Tests
                 }
                 if(mark.time==100.28f)firstMemoryCamera=Camera.main.transform.position;
                 if(mark.time==101.79f)farMemoryCamera=Camera.main.transform.position;
-                if(!string.IsNullOrEmpty(evidence))
+                if(!string.IsNullOrEmpty(evidence) && (System.Environment.GetEnvironmentVariable("FP_ALBUM_TAIL_ONLY")!="1" || mark.time>=375f))
                 {
                     yield return null;
                     Directory.CreateDirectory(evidence);
@@ -806,8 +812,10 @@ namespace FamilyPortrait.Tests
             var articulated = hand.GetComponentsInChildren<SkinnedMeshRenderer>()
                 .Where(r => r.sharedMesh && r.sharedMesh.GetBlendShapeIndex("Reach") >= 0
                     && r.sharedMesh.GetBlendShapeIndex("Pressure") >= 0).ToArray();
-            Assert.That(articulated.Length, Is.GreaterThanOrEqualTo(5), "separate animated digits and nails");
-            var pinch = articulated[0];
+            var unitedSkin = articulated.Where(r => r.name.StartsWith("Skin__",StringComparison.Ordinal)).ToArray();
+            Assert.That(unitedSkin.Length, Is.EqualTo(1), "one continuous hand, not separate finger meshes");
+            Assert.That(articulated.Count(r => r.name.StartsWith("Nail__",StringComparison.Ordinal)), Is.EqualTo(5));
+            var pinch = unitedSkin[0];
             int reachShape = pinch.sharedMesh.GetBlendShapeIndex("Reach");
             int pressureShape = pinch.sharedMesh.GetBlendShapeIndex("Pressure");
             seek.Invoke(film,new object[]{380.24f});
@@ -841,19 +849,25 @@ namespace FamilyPortrait.Tests
             Assert.That(voice.clip.name,Is.EqualTo("album.01"));
 
             paused.Invoke(film,new object[]{true});
+            seek.Invoke(film,new object[]{399.18f});
+            var peek = GameObject.Find("Album glimpse / room at the end of the hall");
+            Assert.That(peek, Is.Not.Null, "the hall opens onto authored room dressing");
+            Assert.That(peek.GetComponentsInChildren<Collider>(), Is.Empty, "the glimpse does not add a gameplay room");
+            var playAdam = GameObject.Find("YoungManGameplay");
+            Assert.That(playAdam, Is.Not.Null, "the threshold features the actual gameplay actor");
+            var motorControl=Find("FamilyPortrait.Combat.PlayerCombat");
+            var canControl=motorControl.GetType().GetProperty("CanControl");
+            Assert.That((bool)canControl.GetValue(motorControl), Is.False, "no input before the cut ends");
+            Assert.That(Vector3.Dot(playAdam.transform.forward, Vector3.left), Is.GreaterThan(.85f),
+                "Adam is looking into the corridor");
             seek.Invoke(film,new object[]{duration-.62f});
             paused.Invoke(film,new object[]{false});
             yield return Until(GameplayReady,20f,"actual end of the family album cut");
             Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
-            var cover = GameObject.Find("Album arrival dissolve")?.GetComponent<CanvasGroup>();
-            Assert.That(cover, Is.Not.Null, "the natural handoff has a continuous reveal");
-            Assert.That(cover.alpha, Is.InRange(.25f,.93f));
-            Assert.That(cover.blocksRaycasts, Is.False);
-            Assert.That(cover.gameObject.scene.name, Is.EqualTo("Childhood"));
-            float mid = Time.realtimeSinceStartup;
-            yield return Until(() => !cover || cover.alpha < .18f, 4f, "the reveal dims with no input to resume");
-            Assert.That(Time.realtimeSinceStartup - mid, Is.LessThan(3f));
-            yield return Until(() => !cover, 4f, "dispose the intro overlay after the playable reveal");
+            Assert.That(GameObject.Find("Album arrival dissolve"), Is.Null, "no black curtain during the handoff");
+            Assert.That(GameObject.Find("YoungManGameplay"), Is.SameAs(playAdam), "no actor swap on the first input frame");
+            Assert.That(GameObject.Find("Album glimpse / room at the end of the hall"),Is.Null);
+            Assert.That((bool)canControl.GetValue(motorControl), Is.True);
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();

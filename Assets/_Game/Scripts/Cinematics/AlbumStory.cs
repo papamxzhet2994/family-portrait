@@ -7,6 +7,7 @@ namespace FamilyPortrait.Cinematics
     internal static class AlbumStory
     {
         internal const float Length = 405.464f;
+        internal const float CorridorReveal = 387.14f, Threshold = 395.02f;
         internal const float Memory = 91.8f, Return = 104.4f, Photo = 208.04f,
             Hall = 216.5f, Promise = 248.8f, Room = 260.8f, Scream = 384.951f;
         // These are contact frames, on the same clock as the recorded audio.

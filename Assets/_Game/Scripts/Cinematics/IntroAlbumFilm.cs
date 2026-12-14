@@ -46,6 +46,8 @@ namespace FamilyPortrait.Cinematics
         private Text floor;
         private CanvasGroup filmTitle;
         private BedroomDoorDressing bedroomDoor;
+        private bool stagedThreshold, stagedCorridor;
+        private Light thresholdLight;
         private AlbumApartmentSound apartment;
         private AudioSource score, foley, footsteps, echo, television, shutter;
         private float clock, time;
@@ -269,6 +271,19 @@ namespace FamilyPortrait.Cinematics
         private void SelectPose()
         {
             time=AlbumStory.Pose(clock);
+            if(clock<AlbumStory.CorridorReveal && stagedCorridor)
+            {
+                stagedCorridor=false;
+                sequence.Destination.ShowAlbumCorridor(false);
+            }
+            if(clock<AlbumStory.Threshold && stagedThreshold)
+            {
+                stagedThreshold=false;
+                sequence.Destination.EndAlbumPreview(false);
+                sequence.Destination.BindBedroom(director);
+                if(thresholdLight)thresholdLight.enabled=false;
+                presentActing.Room.Root.gameObject.SetActive(true);
+            }
             presentActing?.Restore();
             int i=Array.BinarySearch(filmTimes,time);
             if(i<0) i=~i-1;
@@ -321,19 +336,53 @@ namespace FamilyPortrait.Cinematics
             StageKey();
             Reflection(memory);
             AlbumCameraMoves.Apply(view.transform,clock);
-            if(time<146.4f)sequence.Destination.FrameBedroom(view);
-            if(clock>=402.95f) MatchArrival();
-            float black=Window(time,Shatter+.48f,Shatter+.8f,Cry+3.15f,Cry+4.0f);
+            if(clock>=AlbumStory.Threshold) StageThreshold();
+            else
+            {
+                if(clock>=AlbumStory.CorridorReveal)
+                {
+                    stagedCorridor=true;
+                    sequence.Destination.ShowAlbumCorridor(true);
+                }
+                sequence.Destination.FrameBedroom(view);
+            }
             // Let the room sound lead the cut into each memory.
             float bridge=.49f*Window(clock,91.47f,91.8f,91.84f,92.21f)
                 +.62f*Window(clock,216.14f,216.5f,216.58f,217.04f)
                 +.64f*Window(clock,248.46f,248.8f,248.86f,249.35f)
                 +.71f*Window(clock,260.42f,260.8f,260.93f,261.44f);
-            float handoffCover=ChildhoodArrival.AlbumCover * Ease(404.80f,405.29f);
-            blackout.color=new Color(0,0,0,Mathf.Max(Mathf.Max(black,bridge),handoffCover));
+            blackout.color=new Color(0,0,0,bridge);
             filmTitle.alpha=Window(clock,399.32f,400.31f,402.51f,403.29f);
             floor.color=new Color(.9f,.83f,.72f,Ease(403.31f,404.12f)*(1-Ease(404.58f,405.20f)));
             if(playback) Mix();
+        }
+
+        private void StageThreshold()
+        {
+            var arrival=sequence.Destination;
+            stagedThreshold=true;
+            stagedCorridor=true;
+            // Keep the actual playable Adam and bedroom visible through the lift.
+            // There is no model swap or room-colour cut on the first input frame.
+            presentActing.Room.Root.gameObject.SetActive(false);
+            float open=Mathf.Lerp(.66f,1f,Ease(AlbumStory.Threshold+.08f,AlbumStory.Threshold+1.62f));
+            arrival.PreviewAlbumThreshold(open, Ease(AlbumStory.Threshold,AlbumStory.Threshold+1.15f),clock<403.08f);
+            if (!thresholdLight)
+            {
+                thresholdLight=new GameObject("Album – light from the corridor room").AddComponent<Light>();
+                thresholdLight.transform.SetParent(transform,false);
+                thresholdLight.transform.position=new Vector3(6.02f,1.58f,.17f);
+                thresholdLight.type=LightType.Point;
+                thresholdLight.range=3.45f;
+                thresholdLight.color=new Color(1f,.69f,.40f);
+            }
+            thresholdLight.enabled=clock<403.15f;
+            thresholdLight.intensity=Mathf.Lerp(1.05f,2.4f,open)*(1-Ease(401.30f,403.15f));
+            var from=arrival.SpawnPoint+new Vector3(1.22f,1.65f,.48f);
+            float notice=Ease(AlbumStory.Threshold+.10f,401.10f);
+            Aim(from+new Vector3(.06f,.022f,.075f)*notice,new Vector3(5.57f,1.07f,.05f),38f);
+            if(clock>=401.62f) MatchArrival();
+            arrival.FrameBedroom(view);
         }
 
         private void MatchArrival()
@@ -343,26 +392,34 @@ namespace FamilyPortrait.Cinematics
             var arrival=sequence.Destination;
             arrival.MatchCamera(view.aspect);
             var target=arrival.GameplayCamera;
-            float w=Ease(402.95f,404.55f);
-            Matrix4x4 cinematic=view.projectionMatrix;
-            view.transform.SetPositionAndRotation(
-                Vector3.Lerp(view.transform.position,target.transform.position,w),
-                Quaternion.Slerp(view.transform.rotation,target.transform.rotation,w));
+            float w=Ease(401.62f,404.63f);
+            Vector3 actor=arrival.SpawnPoint+Vector3.up*1.1f;
+            Vector3 start=view.transform.position;
+            float near=Mathf.Max(.50f,Vector3.Dot(actor-start,view.transform.forward));
+            float far=Mathf.Max(1f,Vector3.Dot(actor-target.transform.position,target.transform.forward));
+            Vector3 focus=Vector3.Lerp(start+view.transform.forward*near,target.transform.position+target.transform.forward*far,w);
+            Vector3 cameraPosition=Vector3.Lerp(start,target.transform.position,w);
+            Quaternion cameraRotation=w>=.999f?target.transform.rotation:Quaternion.LookRotation(focus-cameraPosition);
+            float depth=Mathf.Max(.30f,Vector3.Distance(focus,cameraPosition));
+            float height=Mathf.Lerp(near*Mathf.Tan(19f*Mathf.Deg2Rad),target.orthographicSize,w);
+            view.transform.SetPositionAndRotation(cameraPosition,cameraRotation);
             view.ResetProjectionMatrix();
             view.orthographic=w>=.999f;
             view.orthographicSize=target.orthographicSize;
             if(w<.999f)
             {
-                // Both projections agree on homogeneous depth near Adam. Without
-                // this normalization the lens produces a noticeable zoom at the join.
-                Vector3 focus=view.transform.InverseTransformPoint(arrival.SpawnPoint+Vector3.up);
-                float depth=Mathf.Max(.20f,Mathf.Abs(cinematic.m32*-focus.z+cinematic.m33));
+                view.fieldOfView=Mathf.Clamp(2f*Mathf.Atan(height/depth)*Mathf.Rad2Deg,1f,75f);
+                Matrix4x4 projection=view.projectionMatrix;
                 Matrix4x4 finish=target.projectionMatrix;
-                for(int i=0;i<16;i++)cinematic[i]=Mathf.Lerp(cinematic[i]/depth,finish[i],w);
-                view.projectionMatrix=cinematic;
+                float mix=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.30f,1f,w));
+                for(int i=0;i<16;i++)projection[i]=Mathf.Lerp(projection[i]/depth,finish[i],mix);
+                view.projectionMatrix=projection;
             }
-            else view.projectionMatrix=target.projectionMatrix;
-            arrival.FrameBedroom(view);
+            else
+            {
+                // Leave projection automatic once the orthographic lens matches, including on viewport resize.
+                arrival.RememberAlbumFrame(view);
+            }
         }
 
         private void CaptureComposition(int memory,float age)
