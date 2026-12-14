@@ -20,7 +20,7 @@ for girl, title in enumerate(("Schoolboy", "BigSister")):
     rig.name = title+"_Rig"
     # Proportion field evaluated identically on every expression, rest joint and seam.
     leg, body = (.783,.835) if girl else (.665,.750)
-    def fit(p, hair=False):
+    def fit(p):
         x,y,z = p
         w = ease((z-1.355)/.085) * (1-ease((abs(x)-.10)/.05))
         z0 = leg*.845 + body*(z-.845) if z>.845 else z*leg
@@ -37,20 +37,6 @@ for girl, title in enumerate(("Schoolboy", "BigSister")):
             head_y += (.008 if girl else .010)*math.exp(-(x/.021)**2-((z-1.508)/.019)**2)*ease((-y-.115)/.025)
             head_z += (.008 if girl else .009)*ease((1.525-z)/.105)
             head_z += .016*ease((z-1.555)/.092)
-            if hair:
-                # Sweep the parting clear of the eyelids. Keep a longer bob on Sonya.
-                bang=ease((-y-.044)/.066)*(1-ease((abs(x)-.067)/.029))
-                zline=1.583+(.008 if girl else .018)+.009*math.sin(70*x)
-                head_z+=bang*max(0,zline-z)*.88
-                front=ease((-y-.057)/.055)
-                fringe=ease((1.626-z)/.094)
-                head_z += front*fringe*(.007+.005*math.sin(48*x))
-                if not girl:
-                    head_z += (1-front)*fringe*.059
-                    head_x *= .945
-                    head_y += .010*ease((y+.05)/.10)
-                else:
-                    head_z -= (1-front)*fringe*.072
         waist = (1-ease((z-.77)/.15))*ease((z-.46)/.28)* (1-ease((abs(x)-.17)/.09))
         sx = body - .086*waist
         return Vector((x*sx*(1-w)+head_x*w, y*body*(1-w)+head_y*w,z0*(1-w)+head_z*w))
@@ -61,7 +47,7 @@ for girl, title in enumerate(("Schoolboy", "BigSister")):
         data=obj.data
         keys=list(data.shape_keys.key_blocks) if data.shape_keys else []
         for verts in [k.data for k in keys] or [data.vertices]:
-            for v in verts: v.co=local@fit(world@v.co,"hair" in obj.name)
+            for v in verts: v.co=local@fit(world@v.co)
         if keys:
             for v,k in zip(data.vertices,keys[0].data):v.co=k.co
         if data.has_custom_normals:
@@ -85,6 +71,9 @@ for girl, title in enumerate(("Schoolboy", "BigSister")):
     rebuild['generate'](title,get("Anatomical"),get("Eyebrows"),get("Irises"),get("Teeth"),get("Tongue"),
                         rig.matrix_world@rig.data.bones['LeftEye'].head_local)
     bpy.context.view_layer.update()
+    runpy.run_path(str(source/'ChildKnits.py'))['build'](rig,get('Fisherman'),girl)
+    groom=runpy.run_path(str(source.parent/'AlbumPortrait/FamilyHair.py'))
+    groom['dress'](rig,title,out.parent/'Portrait')
     bpy.ops.object.select_all(action='SELECT')
     bpy.context.view_layer.objects.active=rig
     bpy.ops.export_scene.fbx(filepath=str(out/(title+'.fbx')),object_types={'ARMATURE','MESH'},

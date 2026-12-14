@@ -52,6 +52,12 @@ namespace FamilyPortrait.Cinematics
             {
                 r.updateWhenOffscreen=true;
                 var block=new MaterialPropertyBlock();
+                if(r.name.StartsWith("Anatomical"))
+                {
+                    block.SetColor("_BaseColor",girl?new Color(.83f,.836f,.82f):new Color(.91f,.925f,.9f));
+                    block.SetTexture("_BaseMap",Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/"+(girl?"SisterSkin":"SchoolboySkin")));
+                    block.SetFloat("_Smoothness",.13f);
+                }
                 if(r.name.StartsWith("Fisherman"))
                     block.SetColor("_BaseColor",girl?new Color(3.37f,2.44f,1.45f):new Color(3.21f,1.13f,1.23f));
                 if(r.name.StartsWith("Tongue"))
@@ -68,20 +74,19 @@ namespace FamilyPortrait.Cinematics
                     block.SetTexture("_BaseMap",Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/AmberIris"));
                     block.SetFloat("_Smoothness",.23f);
                 }
-                bool hair=r.name.StartsWith("Hair ");
-                if(hair || r.name.StartsWith("Collar rib") || r.name.StartsWith("Ribbon") || r.name.StartsWith("Cream piping"))
+                if(r.name.StartsWith("Groom "))
                 {
-                    Color tint=r.name.StartsWith("Ribbon")?new(.68f,.093f,.034f):
-                        r.name.StartsWith("Cream")?new(.78f,.62f,.34f):
-                        r.name.StartsWith("Collar")?(girl?new(.72f,.435f,.12f):new(.605f,.108f,.093f)):
-                        r.name.StartsWith("Hair base")?new(.016f,.007f,.004f):
-                        r.name.StartsWith("Hair lock")?new(.049f,.019f,.009f):new(.075f,.032f,.012f);
-                    if(hair)tint*=girl?1.95f:1.42f;
-                    r.sharedMaterial=model.transform.Find("Teeth").GetComponent<Renderer>().sharedMaterial;
-                    block.SetColor("_BaseColor",tint);
-                    block.SetTexture("_BaseMap",hair || r.name.StartsWith("Collar")?Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/HairStrand"):Texture2D.whiteTexture);
-                    block.SetFloat("_Smoothness",hair?.27f:.13f);
+                    block.SetColor("_BaseColor",AlbumPortrait.Hair(r,girl));
+                    block.SetFloat("_Smoothness",.19f);
                 }
+                if(r.name.StartsWith("Ribbon"))
+                {
+                    r.sharedMaterial=model.transform.Find("Teeth").GetComponent<Renderer>().sharedMaterial;
+                    block.SetColor("_BaseColor",new Color(.72f,.043f,.026f));
+                    block.SetTexture("_BaseMap",Texture2D.whiteTexture);
+                    block.SetFloat("_Smoothness",.15f);
+                }
+                AlbumKnit.Style(r,block,girl);
                 r.SetPropertyBlock(block);
             }
             return new AlbumRig(model.transform);
@@ -151,7 +156,8 @@ namespace FamilyPortrait.Cinematics
             if(first)
             {
                 var grip=origin+new Vector3(-.531f,.922f-.039f*tryDoor,-.135f);
-                boy.Right.Hand(hip+new Vector3(.146f,.117f,.154f),right+up*.21f,down,.48f,sit);
+                boy.Right.Hand(hip+new Vector3(.212f,.128f,-.044f),right+forward*.25f,down,.41f,sit,
+                    elbowGuide:boy.Side*.70f+down*.9f-boy.Front*.38f);
                 boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.79f,pull,false,.18f);
                 Vector3 brace=Vector3.Lerp(hip+new Vector3(-.043f,.193f,.202f),origin+new Vector3(-.87f,.11f,-.284f),E(5.15f,6.35f));
                 boy.Left.Hand(brace,forward+right*.27f,down,.22f,sit);
@@ -183,8 +189,15 @@ namespace FamilyPortrait.Cinematics
             Vector3 touch=origin+new Vector3(-.621f,.458f,0);
             sister.Left.Hand(touch+new Vector3(.025f,-.067f,.069f),up-right*.22f,back,.08f,lean,false,.88f);
             sister.Right.Hand(s+new Vector3(-.21f,.134f,.076f),-right,down,.38f,settle);
-            boy.Right.Hand(touch+new Vector3(-.016f,-.06f,-.121f),up+right*.24f,forward,.07f,answer,false,.87f);
-            boy.Left.Hand(hip+new Vector3(.201f,.181f,.085f),right,down,.32f);
+            // The left shoulder is already at the door. The near forearm
+            // stays on the raised knee instead of reaching through the ribs.
+            var knee=hip+new Vector3(.227f,.157f,-.038f);
+            boy.Right.Hand(knee,right+forward*.33f,down,.28f,elbowGuide:boy.Side+down*.6f);
+            var rest=hip+new Vector3(.209f,.169f,.156f);
+            var window=Vector3.Lerp(rest,touch+new Vector3(-.013f,-.06f,-.103f),answer);
+            window+=right*(.061f*Mathf.Sin(Mathf.PI*answer));
+            boy.Left.Hand(window,Vector3.Lerp(right,up+right*.19f,answer),Vector3.Lerp(down,forward,answer),
+                .28f-.2f*answer,elbowGuide:down+boy.Front*.8f-boy.Side*.18f);
         }
 
         internal void Frame(int kind,float t,out Vector3 position,out Vector3 aim)

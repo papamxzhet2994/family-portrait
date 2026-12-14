@@ -486,7 +486,8 @@ namespace FamilyPortrait.Cinematics
             else if(s<39.57f)Table();
             else if(s<41.79f)Shot("mother-at-sideboard",new(-.49f,1.69f,.931f),new(.843f,1.203f,2.225f),39);
             else if(s<44.67f)Shot("bringing-album",new(-.31f,1.48f,.683f),a.Elena.Shoulder+Vector3.down*.14f,43);
-            else if(s<48.62f)Shot("album-arrives",new(-.43f,1.56f,.31f),new(.334f,1.018f,1.397f),45);
+            else if(s<46.43f)Shot("album-arrives",new(-.43f,1.56f,.31f),new(.334f,1.018f,1.397f),45);
+            else if(s<48.62f)Shot("album-arrives",new(-.276f,1.589f,1.744f),new(.233f,.997f,1.237f),46);
             else if(s<52.22f)Album(.18f*(s-47.57f));
             else if(s<56.45f)Pair();
             else if(s<61.22f)Album(.4f+s-56.45f);
@@ -511,7 +512,7 @@ namespace FamilyPortrait.Cinematics
             else if(s<147.47f)Pair();
             else if(s<149.9f)Table();
             else if(s<152.06f)Pair();
-            else if(s<154.12f)Shot("album-shut",new(-.426f,1.635f,.831f),new(.162f,.926f,1.207f),42);
+            else if(s<154.12f)Shot("album-shut",new(-.287f,1.571f,1.715f),new(.162f,.926f,1.207f),42);
             else if(s<157.72f)Elena();
             else if(s<162.74f)Father();
             else if(s<166.72f)Brother();

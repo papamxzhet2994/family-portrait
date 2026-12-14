@@ -34,15 +34,17 @@ CAST = {
         "nose/nose-scale-depth-incr":.16, "mouth/mouth-scale-horiz-incr":.18,
         "mouth/mouth-upperlip-volume-decr":.16, "cheek/*-cheek-bones-incr":.27,
         "cheek/*-cheek-volume-decr":.23 }),
-    "Schoolboy": (.146,.94,.46,.54,{
-        "chin/chin-width-incr":.20, "chin/chin-prominent-incr":.16,
-        "eyes/*-eye-height2-decr":.07, "nose/nose-width1-decr":.13,
+    "Schoolboy": (.144,.90,.44,.495,{
+        "chin/chin-width-decr":.08, "chin/chin-prominent-decr":.15,
+        "eyes/*-eye-height2-incr":.14, "nose/nose-width1-decr":.13,
         "nose/nose-hump-incr":.06, "mouth/mouth-upperlip-volume-decr":.12,
-        "head/head-scale-horiz-incr":.07, "cheek/*-cheek-volume-incr":.11 }),
-    "BigSister": (.212,.037,.39,.495,{
-        "chin/chin-height-decr":.12, "chin/chin-width-decr":.15,
+        "head/head-scale-horiz-incr":.052, "cheek/*-cheek-volume-incr":.135,
+        "nose/nose-scale-depth-decr":.16, "mouth/mouth-scale-horiz-decr":.085 }),
+    "BigSister": (.193,.021,.42,.49,{
+        "chin/chin-height-decr":.12, "chin/chin-width-decr":.21,
         "nose/nose-width1-decr":.10, "nose/nose-scale-depth-decr":.11,
-        "mouth/mouth-scale-horiz-incr":.1, "mouth/mouth-lowerlip-volume-incr":.11,
+        "mouth/mouth-scale-horiz-incr":.13, "mouth/mouth-lowerlip-volume-incr":.13,
+        "eyes/*-eye-height2-incr":.095, "nose/nose-scale-vert-decr":.12,
         "cheek/*-cheek-bones-incr":.22, "cheek/*-cheek-volume-incr":.14 })
 }
 
@@ -79,7 +81,7 @@ def generate(title,skin,brows,eyes,teeth,tongue,eye):
     socket=centre('joint-l-eye')
     adult=title=="Adam"
     boy=title=="Schoolboy"
-    scale=(1.054,1.055,1.068) if adult else ((1.105,1.115,1.10) if boy else (1.087,1.084,1.08))
+    scale=(1.054,1.055,1.068) if adult else ((1.108,1.075,1.08) if boy else (1.071,1.04,1.055))
     face=uv_index(human_object)
     links={i:face[k] for k,i in uv_index(skin).items() if k in face}
     if len(links)!=len(skin.data.vertices):
@@ -99,7 +101,7 @@ def generate(title,skin,brows,eyes,teeth,tongue,eye):
             for k in keys.key_blocks:
                 for i,v in enumerate(k.data):
                     delta=world@v.co-base[i]
-                    if k.name in ("MouthOpen","Scream") and not adult:delta*=.87
+                    if k.name in ("MouthOpen","Scream") and not adult:delta*=.665 if boy else .71
                     v.co=local@(moved[i]+delta)
         for v,p in zip(o.data.vertices,moved):v.co=local@p
         if o.data.has_custom_normals:
@@ -118,8 +120,16 @@ def generate(title,skin,brows,eyes,teeth,tongue,eye):
             new.x=pivot.x+(new.x-pivot.x)*(1-.035*u)
         if not adult:
             u=smooth((.013-(new.z-eye.z))/.080)*smooth((new.z-eye.z+.13)/.048)
-            new.z+=u*(.005 if boy else .003)
-            new.x*=1+(.043 if boy else .016)*u
+            new.z+=u*(.0056 if boy else .0045)
+            d=new.z-eye.z
+            front=smooth((-.071-new.y)/.047)
+            cheek=math.exp(-((abs(new.x)-.043)/.023)**2-((d+.029)/.023)**2)
+            lids=math.exp(-((abs(new.x)-.028)/.018)**2-(d/.015)**2)
+            new.y-=front*cheek*(.0018 if boy else .0027)
+            new.y+=front*math.exp(-(new.x/.013)**2-((d+.028)/.013)**2)*(.0016 if boy else .002)
+            new.z+=front*(.135 if boy else .095)*lids*(d+.001)
+            new.x*=1+(.018 if boy else .028)*cheek-.016*math.exp(-((d+.071)/.019)**2)
+            new.z+=front*.0016*math.exp(-((abs(new.x)-.019)/.01)**2-((d+.051)/.008)**2)
             # Keep the seam fully underneath the roll neck. At the jaw we use
             # the full anatomical width and blend below the mandibular angle.
             inset=smooth((eye.z-.089-p.z)/.028)
@@ -152,6 +162,8 @@ def generate(title,skin,brows,eyes,teeth,tongue,eye):
             k.co=v.co+transform@Vector((0,.010,-.027)) if low else v.co
     new=pose(socket)
     corneas(eyes,new,pivot,adult)
+    if not adult:
+        child_diffuse(skin,Path(__file__).resolve().parents[3]/'Assets/_Game/Resources/FamilyAlbumCut/Portrait',boy)
     skin["MakeHuman"]=title
     skin["MPFB_age"]=age
     skin["MPFB_gender"]=gender
@@ -177,7 +189,7 @@ def corneas(eyes,centre,pivot,adult):
                 verts.append(eyes.matrix_world.inverted()@Vector((
                     cx+.01575*dx,centre.y+.00042-.01345*math.cos(t),
                     centre.z-.0005+.013*dz)))
-                coords.append((.5+.478*dx+(-.042 if adult else .002)*side,.5+.397*dz+(-.018 if adult else -.016)))
+                coords.append((.5+(.478 if adult else .445)*dx+(-.042 if adult else -.021)*side,.5+.397*dz+(-.018 if adult else -.016)))
                 if j:
                     v=first+(j-1)*n+i
                     w=first+(j-1)*n+(i+1)%n
@@ -251,9 +263,9 @@ def eyebrows(o,skin,pivot,adult,girl):
     for side in (-1,1):
         for j in range(n):
             t=j/(n-1)
-            w=(.0031 if adult else (.00188 if girl else .00222))*(1-t**1.65)*min(1,(t+.05)*9)
+            w=(.0031 if adult else (.00184 if girl else .0023))*(1-t**1.65)*min(1,(t+.05)*9)
             x=pivot.x+side*(.011+.045*t)
-            z=pivot.z+(.010 if adult else .014)+(.007 if girl else .0055)*math.sin(t*2.85)-.003*t**6
+            z=pivot.z+(.010 if adult else .012)+(.0072 if girl else .0055)*math.sin(t*2.85)-.003*t**6
             for k in range(5):
                 h=(k-2)*.5
                 q=Vector((x,-.3,z+w*h))
@@ -319,3 +331,52 @@ def preview(objects,out):
         links.new(tex.outputs["Color"],multiply.inputs[1])
         links.new(multiply.outputs[0],base)
         p.inputs["Roughness"].default_value=.31 if eyes else .62
+
+def child_diffuse(skin,folder,boy):
+    # UV landmarks on the MakeHuman atlas. Maintain the continuous project
+    # diffuse at the neck and hands, shade the eyelid crease and cheek planes.
+    import numpy as np
+    old=bpy.data.images.load(str(folder.parent.parent/'FamilyV42/Textures/Sonya_Skin.jpg'),check_existing=True)
+    pixels=np.empty(1024*1024*4,dtype=np.float32)
+    old.pixels.foreach_get(pixels)
+    rgba=pixels.reshape(1024,1024,4)
+    c=np.power(np.maximum(rgba[:,:,:3],0),1/2.2)
+    u,v=np.indices((1024,1024),dtype=np.float32)
+    x=np.abs(u-495)
+    def tone(rgb,amount):
+        c[:]+=np.array(rgb,dtype=np.float32)*amount[:,:,None]
+    def fall(y,r,s,t):
+        return np.exp(-((v-y)/r)**2-((x-s)/t)**2)
+    # Compression of blue and green in flush, colour retained in the fill light.
+    tone((.047,-.075,-.046),fall(890,22,51,21))
+    tone((.044,-.068,-.035),fall(894,11,0,13))
+    tone((.051,-.044,-.023),fall(871,20,127,23))
+    tone((-.127,-.119,-.096),fall(838,32,89,13))
+    tone((-.129,-.134,-.114),fall(852,8,33,19))
+    tone((-.086,-.111,-.085),fall(862,10,34,19))
+    tone((-.046,-.074,-.028),fall(870,9,38,12))
+    tone((.04,.024,.021),fall(878,11,36,19))
+    tone((.026,-.058,-.043),fall(930,10,1,16))
+    tone((-.11,-.115,-.082),fall(947,6,0,21))
+    tone((-.085,-.077,-.071),fall(805,24,0,76))
+    tone((.038,.017,.007),fall(824,17,0,39))
+    # A scatter of tiny asymmetrical freckles instead of mirrored noise.
+    rng=np.random.default_rng(4118 if boy else 2110)
+    for i in range(72 if boy else 27):
+        offset=rng.uniform(-59,59)
+        at=882+.003*offset**2+rng.normal(0,5)
+        radius=rng.uniform(.36,1.08)
+        y=int(495+offset)
+        window=np.s_[y-4:y+5,int(at)-4:int(at)+5]
+        spot=np.exp(-((u[window]-495-offset)**2+(v[window]-at)**2)/radius**2)
+        c[window]-=spot[:,:,None]*np.array([.14,.167,.136])*rng.uniform(.24,1)
+    rgba[:,:,:3]=np.clip(c,0,1)
+    name="SchoolboySkin" if boy else "SisterSkin"
+    tex=bpy.data.images.new(name,width=1024,height=1024)
+    tex.pixels.foreach_set(rgba.ravel())
+    tex.file_format='JPEG'
+    tex.filepath_raw=str(folder/(name+'.jpg'))
+    tex.save()
+    mat=skin.data.materials[0]
+    for n in mat.node_tree.nodes:
+        if n.type=="TEX_IMAGE":n.image=tex

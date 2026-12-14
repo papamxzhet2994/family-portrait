@@ -64,20 +64,29 @@ namespace FamilyPortrait.Cinematics
             r.SetPropertyBlock(block);
         }
 
+        internal static Color Hair(Renderer part,bool sonya)
+        {
+            part.sharedMaterial=Resources.Load<Material>(Path+"CombedHair");
+            float value=part.name switch
+            {
+                "Groom Roots"=>.74f,
+                "Groom Shade"=>.8f,
+                "Groom Sun"=>1.52f,
+                _=>1f
+            };
+            var tint=sonya ? new Color(.173f,.086f,.056f) : new Color(.124f,.076f,.054f);
+            return new Color(tint.r*value,tint.g*value,tint.b*value);
+        }
+
         internal static void Style(Transform actor)
         {
+            bool sonya=!actor.GetComponentsInChildren<Transform>(true).Any(t=>t.name=="Eyes Mount");
             foreach(var r in actor.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                if(r.name.StartsWith("Chestnut"))
+                if(r.name.StartsWith("Groom "))
                 {
-                    Color tint=r.name switch
-                    {
-                        "Chestnut roots"=>new(.072f,.042f,.037f),
-                        "Chestnut shadow"=>new(.112f,.065f,.052f),
-                        "Chestnut light"=>new(.248f,.152f,.111f),
-                        _=>new(.169f,.099f,.068f)
-                    };
-                    Tint(r,tint*1.32f,Resources.Load<Texture2D>(Path+"HairStrand"),.23f);
+                    var color=Hair(r,sonya);
+                    Tint(r,color,null,.18f);
                 }
                 if(r.name.StartsWith("Wrist knit") || r.name=="Ribbed neckline")
                     Tint(r,new(.108f,.091f,.091f),Texture2D.whiteTexture,.1f);

@@ -1,6 +1,6 @@
 """FAMILY PORTRAIT. Rebuild the opening cast in Blender 5.2, leaving combat assets intact."""
 from pathlib import Path
-import math, bpy, bmesh, random
+import math, bpy, bmesh
 from math import sin, cos, pi, exp
 from mathutils import Vector, Matrix
 folder=Path(__file__).resolve().parent
@@ -52,9 +52,7 @@ def mesh(name,vs,fs,joint=None,rig=None,mat=None):
 def preview_materials():
     # Unity uses per-renderer tints via AlbumPortrait. Preserve the same swatches
     # for direct editing in Blender without editing the shared eye texture.
-    palette={'Chestnut roots':(.027,.011,.008),'Chestnut shadow':(.041,.019,.012),
-             'Chestnut sienna':(.064,.029,.017),'Chestnut light':(.103,.058,.033),
-             'Wrist knit':(.022,.016,.018),'Wrist thread':(.39,.021,.014),
+    palette={'Wrist knit':(.022,.016,.018),'Wrist thread':(.39,.021,.014),
              'Ribbed neckline':(.026,.019,.018),'Antique gold':(.64,.36,.076)}
     for obj in bpy.context.scene.objects:
         if obj.type!='MESH':continue
@@ -261,7 +259,7 @@ def build_adam():
                 a=j*n+i;b=j*n+(i+1)%n
                 fs.append((a-n,b-n,b,a))
     collar=mesh('Ribbed neckline',vs,fs,'Neck',rig,iris.data.materials[0])
-    hair(rig,iris.data.materials[0],False)
+    hair(rig,"Adam")
     export("AdamPortrait",rig)
 
 def sweep(groups,name,controls,radii,depth=.46,axis=(0,-1,0),sides=7,res=3):
@@ -300,102 +298,9 @@ def sweep(groups,name,controls,radii,depth=.46,axis=(0,-1,0),sides=7,res=3):
                 fs.append((a,b,b+sides,a+sides))
     fs.extend([tuple(reversed(range(start,start+sides))),tuple(range(len(vs)-sides,len(vs)))])
 
-def hair(rig,mat,girl):
-    groups={}
-    rng=random.Random(826 if girl else 424)
-    origin=Vector((0,-.045,1.5385) if girl else (.014,-.003,1.647))
-    # Solid cap with a higher forehead and longer hair at the nape.
-    vs,fs=groups.setdefault('Chestnut roots',([],[]))
-    n=48
-    for j in range(16):
-        for i in range(n):
-            a=2*pi*i/n
-            f=cos(a)
-            t=(1.79-.70*f-.057*cos(3*a)+.035*sin(5*a))*(j+.01)/15.01
-            vs.append(Vector((.104*sin(t)*sin(a),-.126*sin(t)*f,.148*cos(t)+.001)))
-            if j:
-                k=(j-1)*n+i;l=(j-1)*n+(i+1)%n
-                fs.append((k,k+n,l+n,l))
-    fs.append(tuple(range(n)))
-    # Alternating ribbons break the silhouette without obscuring both pupils.
-    for j in range(38):
-        a=(j+.75)*2*pi/38
-        side=1 if sin(a)>0 else -1
-        f=cos(a)
-        end=1.87-.78*f+.14*sin(3*a)
-        if f>.61:continue
-        path=[]
-        for i in range(5):
-            u=i/4
-            t=.23+(end-.23)*u
-            b=a+.19*sin(3*u)*side
-            extra=rng.uniform(-.003,.003)
-            r=.102+(.005 if girl else .013)*sin(pi*u)+extra
-            z=.145*cos(t)-(.082 if girl else .028)*u**4+rng.uniform(-.005,.005)
-            path.append((r*sin(b)*sin(t)+(.005 if girl else .018)*u**4*side,-.13*cos(b)*sin(t)+.015*u**4,z))
-        sweep(groups,['Chestnut shadow','Chestnut sienna','Chestnut shadow','Chestnut light'][j%4],path,
-              [.01,.024,.021,.012,.0006],.38,(sin(a),-cos(a),.2))
-    # Forehead locks have separate root, sweep and tip lines. Leave the eye line clear.
-    for j in range(34):
-        left=j<20
-        s=(j%20)/19 if left else (j-20)/13
-        s=.06+.9*s
-        r=rng.uniform(-1,1)
-        if girl:
-            sign=-1 if left else 1
-            x=sign*(.078+.029*s)
-            path=[(.029,-.015+.045*s,.135),(.029+sign*.046,-.074+.023*s,.126),
-                  (x*.74,-.108+.037*s,.081+.032*s),(x,-.099+.061*s,.034+.046*s),
-                  (x+.006*sign,-.077+.056*s,-.062+.092*s+.012*r)]
-            if left:
-                path[2]=(-.042-.029*s,-.122+.045*s,.055+.047*s)
-                path[3]=(-.081-.014*s,-.092+.048*s,.006+.065*s)
-            sweep(groups,('Chestnut sienna','Chestnut shadow','Chestnut light','Chestnut roots')[j%4],path,
-                  [.008,.015,.013,.008,.0003],.29,(sign*.4,-1,0))
-        else:
-            s=-.96+1.92*j/33
-            x=.090*s
-            sign=1 if j>11 else -1
-            bend=.0045*sin(j*.91)
-            z=.039+.013*sin(2.41*j)+.007*r-.027*abs(s)**4
-            if j in (18,19,4,27):z-=.029
-            path=[(-.023+.032*s,-.018,.145+.004*r),(.49*x-.022,-.065,.134-.014*s*s+.003*r),
-                  (.81*x-.013,-.106+.022*s*s,.104-.005*s*s+.003*r),
-                  (x+bend,-.124+.039*s*s-.003*r,.048+.53*z),
-                  (x+.010*sign+.006*r,-.12+.034*s*s-.004*r,z)]
-            sweep(groups,('Chestnut sienna','Chestnut shadow','Chestnut light','Chestnut roots')[j%4],path,
-                   [.008,.014,.011,.006,.0004],.27,res=6)
-    if not girl:
-        for i in range(15):
-            x=rng.uniform(-.063,.063)
-            z=rng.uniform(.126,.15)-.39*abs(x)
-            sign=1 if x>-.015 else -1
-            sweep(groups,'Chestnut light' if i%4==0 else 'Chestnut shadow',[(x*.56,.037,.120),
-                (x,-.007,z-.013),(x+.017*sign,-.037,z),(x+.035*sign,-.058,z-.032)],
-                [.007,.011,.008,.0004],.44,(0,0,1),res=5)
-        # Secondary wisps follow the parting without adding volume under the band.
-        for j in range(32):
-            a=j/31*2-1
-            x=a*.086
-            s=-1 if x<-.029 else 1
-            z=.024+.008*sin(8*j)+.01*cos(1.7*j)
-            sweep(groups,'Chestnut light' if j%4 else 'Chestnut sienna',
-                [(-.02+.32*x,-.052,.137),(.63*x-.02,-.10+.022*a*a,.115),
-                 (x-.009*s,-.125+.039*a*a,.073),(x+.008*s,-.127+.036*a*a,z)],
-                [.003,.005,.003,.0001],.32,res=5)
-    for name,(vs,fs) in groups.items():
-        if not girl:
-            for v in vs:
-                # The band rests on the crown. Taper hair clear of the ear cushions.
-                v.z*=.98
-                v.x*=.946-.15*ease((.057-abs(v.z))/.048)*ease((v.y+.057)/.042)
-                v.y*=.952
-        hairpiece=mesh(name,[origin+v for v in vs],fs,'Head',rig,mat)
-        uv=hairpiece.data.uv_layers.new(name='Strands')
-        for loop in hairpiece.data.loops:
-            v=vs[loop.vertex_index]
-            uv.data[loop.index].uv=((v.x*5+v.y*2+.4,v.z*2+.5) if girl else
-                ((loop.vertex_index%7)/14+.05,v.z*2.7+.51))
+def hair(rig,style):
+    import runpy
+    runpy.run_path(str(folder/'FamilyHair.py'))['dress'](rig,style,out)
 
 def build_sonya():
     bpy.ops.wm.read_homefile(use_empty=True)
@@ -416,8 +321,8 @@ def build_sonya():
             fit(item,soften)
         if item.name.startswith('Fisherman'):
             fit(item,lambda p:Vector((p.x*(1+.045*bell(p.z-1.09,.075)),p.y-.006*bell(p.z-1.08,.058),p.z)))
-    mat=next(o for o in cast if o.type=='MESH' and o.name.startswith('Irises')).data.materials[0]
-    hair(rig,mat,True)
+    mat=next(o for o in bpy.context.scene.objects if o.type=='MESH' and o.name.startswith('Irises')).data.materials[0]
+    hair(rig,"Sonya")
     groups={}
     for s in (-1,1):
         path=[(s*(.084+.009*sin(2*pi*i/18)),-.035,1.479+.011*cos(2*pi*i/18)) for i in range(19)]

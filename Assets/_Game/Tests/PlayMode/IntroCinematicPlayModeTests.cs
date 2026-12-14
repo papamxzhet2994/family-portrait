@@ -511,7 +511,7 @@ namespace FamilyPortrait.Tests
             }
             Assert.That(Vector3.Distance(firstMemoryCamera,farMemoryCamera),Is.GreaterThan(.3f),"the flashback uses different physical camera setups");
 
-            // A single book travels from the cabinet to the dining table. The right
+            // A single book travels from the cabinet to the dining table. The front
             // leather board, pages and photo share the hinge on both passes.
             object FieldOf(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
             var set=FieldOf(film,"set");
@@ -531,7 +531,23 @@ namespace FamilyPortrait.Tests
             seek.Invoke(film,new object[]{52f});
             Assert.That(album.position.y,Is.LessThan(.85f));
             Assert.That(board.right.x,Is.GreaterThan(.94f));
-            Assert.That(board.Find("School album page"),Is.Not.Null);
+            var mother=(Transform)FieldOf(FieldOf(cast,"Elena"),"Chest");
+            var print=(Transform)FieldOf(set,"firstPhoto");
+            void Upright(Transform image)
+            {
+                var away=(album.position-mother.position).normalized;
+                Assert.That(Vector3.Dot(image.forward,away),Is.GreaterThan(.6f),"top of the print must point away from Elena");
+                var top=Camera.main.WorldToViewportPoint(image.position+image.forward*.04f);
+                var bottom=Camera.main.WorldToViewportPoint(image.position-image.forward*.04f);
+                Assert.That(top.y,Is.GreaterThan(bottom.y),"print must read upright in the insert");
+            }
+            Upright(print);
+            Upright(board.Find("School album page/Old print left/Printed emulsion"));
+            Assert.That(album.InverseTransformPoint(print.position).x,Is.LessThan(-.10f),"leaf starts on Elena's right");
+            seek.Invoke(film,new object[]{58.1f});
+            Assert.That(album.InverseTransformPoint(print.position).x,Is.GreaterThan(.10f),"leaf lands on Elena's left");
+            seek.Invoke(film,new object[]{90f});
+            Upright((Transform)FieldOf(set,"secondPhoto"));
             foreach(float mark in new[]{47.55f,152.8f,153.51f})
             {
                 seek.Invoke(film,new object[]{mark});
@@ -602,6 +618,19 @@ namespace FamilyPortrait.Tests
                 var brows=parts.First(r=>r.name=="Brow arcs");
                 Assert.That(brows.sharedMesh.GetBlendShapeIndex("Concern"),Is.GreaterThanOrEqualTo(0),role);
             }
+            var hairMaterial=Resources.Load<Material>("FamilyAlbumCut/Portrait/CombedHair");
+            Assert.That(hairMaterial,Is.Not.Null);
+            Assert.That(hairMaterial.GetTexture("_BaseMap"),Is.EqualTo(Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/CombedHair")));
+            Assert.That(hairMaterial.IsKeywordEnabled("_ALPHATEST_ON"),Is.True);
+            foreach(string role in new[]{"ChildActors/Schoolboy","ChildActors/BigSister","Portrait/AdamPortrait","Portrait/SonyaPortrait"})
+            {
+                var parts=Resources.Load<GameObject>("FamilyAlbumCut/"+role).GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                foreach(string layer in new[]{"Groom Roots","Groom Drift","Groom Shade","Groom Sun"})
+                {
+                    var hair=parts.First(r=>r.name==layer);
+                    Assert.That(hair.bones.Any(b=>b && b.name=="Head"),Is.True,role+" "+layer);
+                }
+            }
             Assert.That(Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/AmberIris"),Is.Not.Null);
             Assert.That(Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/HairStrand"),Is.Not.Null);
             seek.Invoke(film,new object[]{13.7f});
@@ -634,10 +663,21 @@ namespace FamilyPortrait.Tests
             Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.Zero);
             seek.Invoke(film,new object[]{255.35f});
             Assert.That(GameObject.Find("Sonya at the threshold"),Is.Not.Null);
+            void CheckChild(string role,string skin,string detail)
+            {
+                var parts=GameObject.Find(role).GetComponentsInChildren<SkinnedMeshRenderer>();
+                Assert.That(parts.First(r=>r.name=="Groom Drift").sharedMaterial,Is.EqualTo(hairMaterial));
+                Assert.That(parts.Any(r=>r.name==detail && r.enabled),Is.True,role+" "+detail);
+                var props=new MaterialPropertyBlock();
+                parts.First(r=>r.name.StartsWith("Anatomical")).GetPropertyBlock(props);
+                Assert.That(props.GetTexture("_BaseMap").name,Is.EqualTo(skin));
+            }
+            CheckChild("Sonya at the threshold","SisterSkin","Knit Buttons");
+            CheckChild("Adam at the threshold","SchoolboySkin","Knit Brick");
             seek.Invoke(film,new object[]{258.4f});
             Vector3 Wrist(string role,string bone)=>GameObject.Find(role).GetComponentsInChildren<Transform>()
                 .First(b=>b.name==bone).position;
-            var child=Wrist("Adam at the threshold","RightHand");
+            var child=Wrist("Adam at the threshold","LeftHand");
             var sister=Wrist("Sonya at the threshold","LeftHand");
             Assert.That(child.z,Is.LessThan(-96));
             Assert.That(sister.z,Is.GreaterThan(-96));
