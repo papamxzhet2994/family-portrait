@@ -98,16 +98,20 @@ for row in range(-1,4):
     cy=row*256+64
     for column in range(-1,5):
         cx=column*256+128*(row%2)+68
-        for radius,weight in ((51,94),(40,47)):
-            brush.line([(cx,cy-radius),(cx+int(radius*.61),cy),(cx,cy+radius),
-                        (cx-int(radius*.61),cy),(cx,cy-radius)],fill=weight,width=2)
-        brush.polygon([(cx,cy-11),(cx+7,cy),(cx,cy+11),(cx-7,cy)],fill=100)
+        # A long woven-stencil outline and a small palmette at its centre.
+        # Thicker than pencil lines so the print survives the medium shot.
+        for radius,weight,width in ((87,206,5),(67,124,3)):
+            brush.line([(cx,cy-radius),(cx+int(radius*.46),cy),(cx,cy+radius),
+                        (cx-int(radius*.46),cy),(cx,cy-radius)],fill=weight,width=width)
+        brush.polygon([(cx,cy-27),(cx+5,cy-13),(cx+13,cy-8),(cx+5,cy),
+                       (cx+12,cy+12),(cx,cy+24),(cx-12,cy+12),(cx-5,cy),
+                       (cx-13,cy-8),(cx-5,cy-13)],fill=178)
         for side in (-1,1):
-            brush.ellipse((cx-3,cy+side*64-3,cx+3,cy+side*64+3),fill=63)
+            brush.ellipse((cx-3,cy+side*103-3,cx+3,cy+side*103+3),fill=132)
 pulp=noise(175,190)*.105+noise(44,59)*.045
 pattern=np.asarray(stamp.filter(ImageFilter.GaussianBlur(.52)),dtype=float)/255
-ink=(pattern*(.47+.40*noise(13,15)+1.2*noise(187,188))).clip(0,1)
-color=(shade+pulp)[:,:,None]*paper[None,None,:]-ink[:,:,None]*np.array([57,60,55])
+ink=(pattern*(.72+.58*noise(13,15)+.85*noise(187,188))).clip(0,1)
+color=(shade+pulp)[:,:,None]*paper[None,None,:]-ink[:,:,None]*np.array([76,77,65])
 Image.fromarray(np.uint8(color.clip(0,255))).save(out/'Wallpaper.png',optimize=True)
 height=.62+noise(180,235)*.10+noise(38,42)*.12-pattern*.019
 gy,gx=np.gradient(height)
