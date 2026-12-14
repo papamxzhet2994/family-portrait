@@ -41,6 +41,7 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private Pose[] gameplayPoses = Array.Empty<Pose>();
         [SerializeField] private Renderer ceiling;
         [SerializeField] private Renderer passageCeiling;
+        [SerializeField] private Material courtyardBackdrop;
         [SerializeField] private Renderer[] nearWall;
         [SerializeField] private float ceilingHeight = 2.815f;
         [SerializeField] private float nearWallPosition = -2.255f;
@@ -56,7 +57,7 @@ namespace FamilyPortrait.Cinematics
             if (!Application.isPlaying || (furniture.Length == 0 && surfaces.Length == 0)) return;
             dressing ??= new BedroomDressing(furniture, surfaces);
             viewBeyondWindow ??= BedroomWindowView.TryCreate(transform,
-                Array.Find(furniture, piece => piece.model == "WindowCasement").anchor);
+                Array.Find(furniture, piece => piece.model == "WindowCasement").anchor, courtyardBackdrop);
             DoorPresentation ??= BedroomDoorDressing.TryCreate(transform, door, handle);
         }
 

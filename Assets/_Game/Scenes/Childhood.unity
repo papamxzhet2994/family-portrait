@@ -9808,6 +9808,7 @@ MonoBehaviour:
     rotation: {x: 0, y: 0, z: 0.70710677, w: 0.70710677}
   ceiling: {fileID: 492975406}
   passageCeiling: {fileID: 252886367}
+  courtyardBackdrop: {fileID: 2100000, guid: 0a684987ec7d375448f9436b715a6004, type: 2}
   nearWall:
   - {fileID: 1306911876}
   - {fileID: 1861916601}

@@ -15,19 +15,19 @@ namespace FamilyPortrait.Cinematics
         private readonly List<Mesh> meshes = new();
         private readonly List<Material> materials = new();
 
-        internal static BedroomWindowView TryCreate(Transform bedroom, Transform opening)
+        internal static BedroomWindowView TryCreate(Transform bedroom, Transform opening, Material backdrop)
         {
             if (!opening) return null;
-            var model = opening.Find("Bedroom authored / WindowCasement");
+            var model = opening.Cast<Transform>().FirstOrDefault(t => t.name == "Bedroom authored / WindowCasement");
             var wall = bedroom.Find("Wall beside bed");
             if (!model || !wall || !wall.TryGetComponent<Renderer>(out var surface)) return null;
             var panes = model.GetComponentsInChildren<Renderer>(true)
                 .Where(r => r.name.StartsWith("Glass__") && r.enabled).ToArray();
             if (panes.Length == 0) return null;
-            return new BedroomWindowView(bedroom, opening, surface, panes);
+            return new BedroomWindowView(bedroom, opening, surface, panes, backdrop);
         }
 
-        private BedroomWindowView(Transform bedroom, Transform opening, Renderer surface, Renderer[] panes)
+        private BedroomWindowView(Transform bedroom, Transform opening, Renderer surface, Renderer[] panes, Material backdrop)
         {
             wall = surface;
             opaquePanes = panes;
@@ -63,13 +63,13 @@ namespace FamilyPortrait.Cinematics
             Add(aperture, masonry, wall.sharedMaterial);
             wall.enabled = false;
             foreach (var pane in panes) pane.enabled = false;
-            BuildCourtyard();
+            BuildCourtyard(backdrop);
             glazing = Group("Bedroom window / glass", bedroom);
             glazing.transform.SetPositionAndRotation(p, Quaternion.identity);
             BuildGlazing();
         }
 
-        private void BuildCourtyard()
+        private void BuildCourtyard(Material backdrop)
         {
             var forms = new Dictionary<string, Batch>();
             Batch Tone(string hex)
@@ -80,52 +80,70 @@ namespace FamilyPortrait.Cinematics
             void Box(string rgb, float x, float y, float z, float d, float h, float w) =>
                 Tone(rgb).Box(new Vector3(x,y,z),new Vector3(x+d,y+h,z+w));
 
-            // Three actual depths. The viewing direction from the bedroom is +X.
-            Box("#435879",24,-11,-64,.10f,40,128);
-            Box("#4A6080",23.9f,-2,-60,.08f,1.3f,120);
-            for (int i=0; i<10; i++)
+            // Share the distant street from the dining-room window. The
+            // sill, moving viewpoint and foreground branches are still 3D.
+            if (backdrop)
             {
-                float z=-35+i*7.1f, h=4.2f+(i*7%5)*.81f;
-                Box(i%2==0?"#364968":"#3B4D6B",16,-5,z,4,h,5.75f);
-                Box("#354562",15.95f,-5+h-.11f,z-.10f,4.2f,.21f,5.95f);
+                var night = new Material(backdrop) { name = "Night street / bedroom" };
+                night.color = new Color(1.05f, 1.08f, 1.15f);
+                materials.Add(night);
+                var skyline = new Batch();
+                skyline.Quad(new Vector3(14,-15,-24), new Vector3(14,-15,24),
+                    new Vector3(14,17,24), new Vector3(14,17,-24));
+                for (int i = 0; i < skyline.uv.Count; i++)
+                    skyline.uv[i] = new Vector2(skyline.uv[i].x / 48, skyline.uv[i].y / 32);
+                Add(exterior, skyline, night);
             }
-
-            // Opposite Khrushchev-era apartment block: stucco, exposed brick
-            // bands, varied windows and inset balconies. No lights or colliders.
-            void Block(float x, float z, int bays, float roof, bool near)
+            else
             {
-                float w=bays*1.14f;
-                Box(near?"#4A4D62":"#46536A",x,-4.8f,z,3.8f,roof+4.8f,w);
-                Box("#313A52",x-.13f,roof-.11f,z-.12f,4.06f,.18f,w+.24f);
-                for(int floor=0;floor<5;floor++)
-                for(int bay=0;bay<bays;bay++)
+                // Complete 3D fallback for preview scenes without a shared background.
+                Box("#435879",24,-11,-64,.10f,40,128);
+                Box("#4A6080",23.9f,-2,-60,.08f,1.3f,120);
+                for (int i=0; i<10; i++)
                 {
-                    float y=roof-.84f-floor*1.02f, a=z+.25f+bay*1.14f;
-                    int pattern=(bay*11+floor*7+(near?0:4))%17;
-                    Box("#343B52",x-.035f,y-.07f,a-.04f,.05f,.69f,.70f);
-                    Box(pattern is 1 or 5 or 9 ? "#C59864" : pattern==4 ? "#8192A6" : "#374257",
-                        x-.045f,y,a,.022f,.55f,.61f);
-                    Box("#707487",x-.081f,y-.015f,a+.28f,.035f,.58f,.035f);
-                    Box("#565B70",x-.18f,y-.07f,a-.06f,.17f,.051f,.72f);
-                    if (bay%3==2 && floor%2==0 && near)
+                    float z=-35+i*7.1f, h=4.2f+(i*7%5)*.81f;
+                    Box(i%2==0?"#364968":"#3B4D6B",16,-5,z,4,h,5.75f);
+                    Box("#354562",15.95f,-5+h-.11f,z-.10f,4.2f,.21f,5.95f);
+                }
+
+                // Opposite Khrushchev-era apartment block: stucco, exposed brick
+                // bands, varied windows and inset balconies. No lights or colliders.
+                void Block(float x, float z, int bays, float roof, bool near)
+                {
+                    float w=bays*1.14f;
+                    Box(near?"#4A4D62":"#46536A",x,-4.8f,z,3.8f,roof+4.8f,w);
+                    Box("#313A52",x-.13f,roof-.11f,z-.12f,4.06f,.18f,w+.24f);
+                    for(int floor=0;floor<5;floor++)
+                    for(int bay=0;bay<bays;bay++)
                     {
-                        Box("#333B50",x-.50f,y-.11f,a-.08f,.48f,.09f,.78f);
-                        Box("#59566B",x-.50f,y-.025f,a-.08f,.06f,.24f,.78f);
-                        Box("#515268",x-.47f,y-.025f,a-.08f,.35f,.24f,.05f);
+                        float y=roof-.84f-floor*1.02f, a=z+.25f+bay*1.14f;
+                        int pattern=(bay*11+floor*7+(near?0:4))%17;
+                        Box("#343B52",x-.035f,y-.07f,a-.04f,.05f,.69f,.70f);
+                        Box(pattern is 1 or 5 or 9 ? "#C59864" : pattern==4 ? "#8192A6" : "#374257",
+                            x-.045f,y,a,.022f,.55f,.61f);
+                        Box("#707487",x-.081f,y-.015f,a+.28f,.035f,.58f,.035f);
+                        Box("#565B70",x-.18f,y-.07f,a-.06f,.17f,.051f,.72f);
+                        if (bay%3==2 && floor%2==0 && near)
+                        {
+                            Box("#333B50",x-.50f,y-.11f,a-.08f,.48f,.09f,.78f);
+                            Box("#59566B",x-.50f,y-.025f,a-.08f,.06f,.24f,.78f);
+                            Box("#515268",x-.47f,y-.025f,a-.08f,.35f,.24f,.05f);
+                        }
                     }
                 }
-            }
-            Block(7.5f,-17f,9,1.79f,true);
-            Block(9.2f,-5.7f,9,2.38f,true);
-            Block(11.9f,5.6f,11,3.11f,false);
-            Box("#303A48",2.4f,-4.8f,-26,19,.14f,54);
-            Box("#535664",3.9f,-4.62f,-21,1.2f,.035f,46);
-            for(int i=0;i<5;i++)
-            {
-                float z=i*3.9f-7.3f;
-                Box("#394150",5.2f,-4.65f,z,.055f,2.41f,.06f);
-                Box("#454959",5.0f,-2.27f,z-.02f,.26f,.045f,.095f);
-                Box("#BA9468",5.0f,-2.232f,z-.02f,.15f,.035f,.093f);
+                Block(7.5f,-17f,9,1.79f,true);
+                Block(9.2f,-5.7f,9,2.38f,true);
+                Block(11.9f,5.6f,11,3.11f,false);
+                Box("#303A48",2.4f,-4.8f,-26,19,.14f,54);
+                Box("#535664",3.9f,-4.62f,-21,1.2f,.035f,46);
+                for(int i=0;i<5;i++)
+                {
+                    float z=i*3.9f-7.3f;
+                    Box("#394150",5.2f,-4.65f,z,.055f,2.41f,.06f);
+                    Box("#454959",5.0f,-2.27f,z-.02f,.26f,.045f,.095f);
+                    Box("#BA9468",5.0f,-2.232f,z-.02f,.15f,.035f,.093f);
+                }
+
             }
 
             // Dark, asymmetric boughs in the near field make the parallax legible.

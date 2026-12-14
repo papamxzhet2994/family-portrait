@@ -499,6 +499,15 @@ namespace FamilyPortrait.Tests
                 seek.Invoke(film,new object[]{mark.time});
                 Assert.That((int)memory.GetValue(film),Is.EqualTo(mark.memory),"memory at "+mark.time);
                 Assert.That((string)shot.GetValue(film),Is.EqualTo(mark.shot),"shot at "+mark.time);
+                if (mark.shot is "bedroom-latch" or "hand-turns-key")
+                {
+                    var lockFace = mark.shot == "bedroom-latch" ? "Room escutcheon" : "Hall escutcheon";
+                    var escutcheon = GameObject.Find("Bedroom authored / " + lockFace).transform;
+                    var viewport = Camera.main.WorldToViewportPoint(escutcheon.position - escutcheon.up*.038f);
+                    Assert.That(viewport.z, Is.InRange(.20f,.75f), "lock distance at " + mark.time);
+                    Assert.That(viewport.x, Is.InRange(.15f,.85f), "lock must stay in the shot horizontally");
+                    Assert.That(viewport.y, Is.InRange(.10f,.85f), "lock must stay in the shot vertically");
+                }
                 if(mark.time==100.28f)firstMemoryCamera=Camera.main.transform.position;
                 if(mark.time==101.79f)farMemoryCamera=Camera.main.transform.position;
                 if(!string.IsNullOrEmpty(evidence))
@@ -629,7 +638,7 @@ namespace FamilyPortrait.Tests
                 .GetComponentsInChildren<MeshRenderer>().First(r => r.name.StartsWith("PleatedShade__"));
             Assert.That(lampShade.sharedMaterial.mainTexture.name, Is.EqualTo("Cloth"));
             Assert.That(lampShade.bounds.size.y, Is.GreaterThan(.13f));
-            var masonry = bedroom.Find("Bedroom window / masonry and jambs").GetComponentInChildren<MeshRenderer>();
+            var masonry = bedroom.Cast<Transform>().Single(x => x.name == "Bedroom window / masonry and jambs").GetComponentInChildren<MeshRenderer>();
             Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
             Assert.That(masonry.sharedMaterial.GetTexture("_BumpMap").name, Is.EqualTo("WallpaperNormal"));
             var entrance = bedroom.Find("Entrance wall north").GetComponent<Renderer>();
@@ -638,13 +647,15 @@ namespace FamilyPortrait.Tests
                 "the design should not stretch on the walls around the door");
             var boards = bedroom.Find("Linoleum continuous from the corridor").GetComponent<Renderer>();
             Assert.That(boards.sharedMaterial.name, Does.Contain("Oak strip floor"));
-            var courtyard = bedroom.Find("Bedroom window / blue-hour courtyard");
-            var glazing = bedroom.Find("Bedroom window / glass");
+            var courtyard = bedroom.Cast<Transform>().Single(x => x.name == "Bedroom window / blue-hour courtyard");
+            var glazing = bedroom.Cast<Transform>().Single(x => x.name == "Bedroom window / glass");
             Assert.That(courtyard,Is.Not.Null);
             Assert.That(glazing,Is.Not.Null);
             Assert.That(courtyard.gameObject.activeInHierarchy && glazing.gameObject.activeInHierarchy,Is.True);
             Assert.That(courtyard.GetComponentsInChildren<Collider>(), Is.Empty);
-            Assert.That(courtyard.GetComponentsInChildren<MeshRenderer>().Length,Is.GreaterThan(8));
+            var viewLayers = courtyard.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(viewLayers.Length, Is.GreaterThanOrEqualTo(2), "distant street and foreground branches");
+            Assert.That(viewLayers.Any(r => r.sharedMaterial.name == "Night street / bedroom"));
             Assert.That(bedroom.Find("Wall beside bed").GetComponent<Renderer>().enabled,Is.False);
             seek.Invoke(film,new object[]{381.1f});
             Assert.That(GameObject.Find("Bedroom authored / WritingDesk"),Is.SameAs(desk));

@@ -575,7 +575,9 @@ namespace FamilyPortrait.Cinematics
             Transform plate=latch?bedroomDoor.RoomPlate:bedroomDoor.HallPlate;
             Vector3 direction=plate.forward;
             Vector3 side=plate.right;
-            Vector3 hole=plate.TransformPoint(new Vector3(0,-.038f,.008f));
+            // The FBX root has an importer unit scale. These offsets are room
+            // metres along the escutcheon's world axes, not FBX local units.
+            Vector3 hole=plate.position-plate.up*.038f+direction*.008f;
             float approach=Ease(AlbumStory.KeyShot,AlbumStory.KeyShot+.43f);
             float seat=Ease(AlbumStory.KeyShot+.44f,AlbumStory.KeySeats);
             // The audible click lands near the end of the turn, not after a frozen pose.
@@ -601,7 +603,7 @@ namespace FamilyPortrait.Cinematics
             CurrentShot="hand-turns-key";
             // Lead in on the moving hand, then hold the lock in frame as the wrist turns.
             float lockFocus=Mathf.Max(seat*.43f,turn);
-            Aim(hole+direction*(.246f-.023f*lockFocus)+side*(.328f+.025f*relax)+Vector3.up*.10f,
+            Aim(hole+direction*(.246f-.023f*lockFocus)-side*(.286f+.025f*relax)+Vector3.up*.10f,
                 Vector3.Lerp(hero.Grip.position,hole,.47f+.25f*lockFocus)+Vector3.up*.017f,35f);
         }
 
