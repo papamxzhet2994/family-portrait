@@ -51,7 +51,7 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
-        internal static Transform ArticulateLever(Transform plate,string name)
+        internal static Transform ArticulateLever(Transform plate,string name,bool mirrored=false)
         {
             var pivot=new GameObject(name).transform;
             pivot.SetParent(plate,false);
@@ -59,6 +59,8 @@ namespace FamilyPortrait.Cinematics
             foreach(var r in plate.GetComponentsInChildren<Renderer>(true))
                 if(r.name.Contains("arcing") || r.name.Contains("ribbing"))
                     r.transform.SetParent(pivot,true);
+            // Mirror just the lever and grip detail, not the escutcheon or keyhole.
+            if(mirrored)pivot.localScale=new Vector3(-1,1,1);
             return pivot;
         }
 

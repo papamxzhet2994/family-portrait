@@ -254,7 +254,7 @@ namespace FamilyPortrait.Cinematics
             RoomPlate.localRotation = Quaternion.Euler(0,90,0);
             HallPlate.localRotation = Quaternion.Euler(0,-90,0);
             roomLever = IntroAlbumHeroProps.ArticulateLever(RoomPlate,"Bedroom lever spindle");
-            hallLever = IntroAlbumHeroProps.ArticulateLever(HallPlate,"Hall lever spindle");
+            hallLever = IntroAlbumHeroProps.ArticulateLever(HallPlate,"Hall lever spindle",mirrored:true);
             models = new[]{leaf,surround,RoomPlate,HallPlate};
             foreach (var (renderer, _) in old)
                 renderer.enabled = false;
@@ -273,7 +273,7 @@ namespace FamilyPortrait.Cinematics
             PlacePlates();
             var pose = Quaternion.AngleAxis(23 * fraction, Vector3.forward);
             if (roomLever) roomLever.localRotation = pose;
-            if (hallLever) hallLever.localRotation = pose;
+            if (hallLever) hallLever.localRotation = Quaternion.Inverse(pose);
         }
 
         public void Dispose()

@@ -806,6 +806,12 @@ namespace FamilyPortrait.Tests
             seek.Invoke(film,new object[]{380.66f});
             Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
             Assert.That(roomPlate.activeInHierarchy && hallPlate.activeInHierarchy,Is.True);
+            var corridorSpindle = hallPlate.transform.Find("Hall lever spindle");
+            Assert.That(corridorSpindle, Is.Not.Null);
+            var corridorHandle = corridorSpindle.GetComponentsInChildren<MeshRenderer>()
+                .Single(r => r.name.Contains("arcing"));
+            Assert.That(Vector3.Dot(corridorHandle.bounds.center-corridorSpindle.position,hallPlate.transform.right),
+                Is.LessThan(-.02f), "the corridor lever points to the right in the key shot without moving the keyhole");
             var key=GameObject.Find("Album hero / DoorKey");
             var hand=GameObject.Find("Album hero / KeyHand");
             Assert.That(key,Is.Not.Null); Assert.That(hand,Is.Not.Null);
