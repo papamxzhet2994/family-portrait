@@ -84,3 +84,53 @@ for colx in (29,279):
 q.line([(288,376),(337,376),(355,369),(373,383),(418,373),(468,373)],fill='#675748',width=2)
 arr=np.asarray(paper).astype(float)*(1+.065*noise(165,138)+.12*noise(10,9))[:,:,None]
 Image.fromarray(np.uint8(np.clip(arr,0,255))).save(out/'ScorePaper.png',optimize=True)
+
+# Dining has a large faded lozenge pattern, not a featureless wall. In Adam's
+# room the same period motif is smaller, muted and half worn off. Two full
+# staggered rows make both axes repeat without half-medallions at the join.
+rng=np.random.default_rng(2161998)
+repeat=2*np.pi
+paper=np.array([170,153,119])
+shade=(.94+.08*np.cos(repeat*(x*2-.07))+.031*np.cos(repeat*x*4+1.5)
+       +.023*np.cos(repeat*(x*7+y*3))+.026*np.cos(repeat*(x*3-y*2)))
+stamp=Image.new('L',(n,n)); brush=ImageDraw.Draw(stamp)
+for row in range(-1,4):
+    cy=row*256+64
+    for column in range(-1,5):
+        cx=column*256+128*(row%2)+68
+        for radius,weight in ((51,94),(40,47)):
+            brush.line([(cx,cy-radius),(cx+int(radius*.61),cy),(cx,cy+radius),
+                        (cx-int(radius*.61),cy),(cx,cy-radius)],fill=weight,width=2)
+        brush.polygon([(cx,cy-11),(cx+7,cy),(cx,cy+11),(cx-7,cy)],fill=100)
+        for side in (-1,1):
+            brush.ellipse((cx-3,cy+side*64-3,cx+3,cy+side*64+3),fill=63)
+pulp=noise(175,190)*.105+noise(44,59)*.045
+pattern=np.asarray(stamp.filter(ImageFilter.GaussianBlur(.52)),dtype=float)/255
+ink=(pattern*(.47+.40*noise(13,15)+1.2*noise(187,188))).clip(0,1)
+color=(shade+pulp)[:,:,None]*paper[None,None,:]-ink[:,:,None]*np.array([57,60,55])
+Image.fromarray(np.uint8(color.clip(0,255))).save(out/'Wallpaper.png',optimize=True)
+height=.62+noise(180,235)*.10+noise(38,42)*.12-pattern*.019
+gy,gx=np.gradient(height)
+dz=np.sqrt(1+(2.2*gx)**2+(2.2*gy)**2)
+normal=np.stack([.5-1.1*gx/dz,.5+1.1*gy/dz,.5+.5/dz],axis=2)
+Image.fromarray(np.uint8(normal*255)).save(out/'WallpaperNormal.png',optimize=True)
+
+# The wine red wool is picked up from the dining runner rather than competing
+# with the bed's cold blue. A border small enough not to dominate the top view.
+rug=Image.new('RGB',(n,n),'#613C38'); q=ImageDraw.Draw(rug)
+for inset, color, width in ((7,'#523A33',5),(16,'#A18159',3),(24,'#8C6450',12),
+                           (35,'#513C33',3),(43,'#927957',2),(53,'#754B41',1)):
+    q.rounded_rectangle((inset,inset,n-1-inset,n-1-inset),radius=8,outline=color,width=width)
+for y0 in range(26,495,13):
+    for x0 in (24,487):
+        q.line(((x0-4,y0-4),(x0,y0),(x0+4,y0-4)),fill='#BA9769',width=1)
+for x0 in range(26,495,13):
+    for y0 in (24,487):
+        q.line(((x0-4,y0-4),(x0,y0),(x0-4,y0+4)),fill='#BA9769',width=1)
+for cy in (120,256,392):
+    for cx in (147,256,365):
+        q.polygon(((cx,cy-25),(cx+18,cy),(cx,cy+25),(cx-18,cy)),
+                  fill='#714738',outline='#916852')
+        q.polygon(((cx,cy-11),(cx+8,cy),(cx,cy+11),(cx-8,cy)),fill='#9B7B56')
+fade=(.96+.12*noise(7,9)+.15*noise(145,163)+.03*np.cos(2*np.pi*x*163))
+Image.fromarray(np.uint8((np.asarray(rug)*fade[:,:,None]).clip(0,255))).save(out/'Runner.png',optimize=True)

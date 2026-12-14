@@ -48,6 +48,18 @@ namespace FamilyPortrait.Cinematics
             Wall(b.min.y,b.max.y,zr,b.max.z);
             Wall(b.min.y,yl,zl,zr);
             Wall(yr,b.max.y,zl,zr);
+            // Project the whole prepared wall's UVs onto the cut pieces,
+            // not a separate print beginning at every edge of the opening.
+            for (int face = 0; face < masonry.points.Count; face += 4)
+            {
+                Vector3 a = masonry.points[face], c = masonry.points[face + 2];
+                if (Mathf.Abs(a.x - c.x) > .001f) continue;
+                for (int j = face; j < face + 4; j++)
+                {
+                    Vector3 v = masonry.points[j];
+                    masonry.uv[j] = new Vector2((v.z - b.min.z) / b.size.z, (v.y - b.min.y) / b.size.y);
+                }
+            }
             Add(aperture, masonry, wall.sharedMaterial);
             wall.enabled = false;
             foreach (var pane in panes) pane.enabled = false;

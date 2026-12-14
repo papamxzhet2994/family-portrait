@@ -41,7 +41,9 @@ namespace FamilyPortrait.Cinematics
             foreach (var finish in surfaces)
             {
                 if (!finish.surface) continue;
-                var material = Surface(finish.material);
+                var material = finish.material == "Wall"
+                    ? WallpaperFor(finish.surface.bounds)
+                    : Surface(finish.material);
                 if (!material) continue;
                 finishes.Add((finish.surface, finish.surface.sharedMaterial));
                 finish.surface.sharedMaterial = material;
@@ -96,6 +98,28 @@ namespace FamilyPortrait.Cinematics
                 if (renderer) renderer.forceRenderingOff = hidden;
         }
 
+        private Material WallpaperFor(Bounds wall)
+        {
+            var template = Surface("Wall");
+            if (!template) return null;
+            // Keep the print in room metres, including the narrow wall strips
+            // beside/above the door. A single UV repeat would stretch those.
+            Vector2 size = new(Mathf.Max(wall.size.x, wall.size.z), wall.size.y);
+            var key = FormattableString.Invariant($"Wallpaper {size.x:F3} x {size.y:F3} at {wall.min.y:F3}");
+            if (palette.TryGetValue(key, out var cached)) return cached;
+            var material = new Material(template) {name = "Bedroom / " + key};
+            Vector2 scale = new(size.x / 1.48f, size.y / 1.30f);
+            material.mainTextureScale = scale;
+            material.SetTextureScale("_BumpMap", scale);
+            // Old lining paper was hung starting at the floor, not the top
+            // of each wall segment (notably the panel above the door).
+            Vector2 offset = new(0, wall.min.y / 1.30f);
+            material.mainTextureOffset = offset;
+            material.SetTextureOffset("_BumpMap", offset);
+            palette.Add(key, material);
+            return material;
+        }
+
         private Material Surface(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
@@ -117,6 +141,8 @@ namespace FamilyPortrait.Cinematics
                 "Paper" => ("#CFC0A0","Cloth","Cloth",.16f,0f,1f),
                 "DeskPaint" => ("#FFFFFF","DeskOilPaint","Enamel",.38f,0f,1f),
                 "CabinetPaint" => ("#FFFFFF","CabinetOilPaint","Enamel",.33f,0f,1f),
+                "PleatedShade" => ("#D4B385","Cloth","Cloth",.18f,0f,1f),
+                "ShadeBinding" => ("#92664C","Cloth","Cloth",.15f,0f,1f),
                 "Maroon" => ("#FFFFFF","LampMaroon","Enamel",.55f,.08f,1f),
                 "Score" => ("#FFFFFF","ScorePaper","Cloth",.12f,0f,1f),
                 "WornRed" => ("#946560","Cloth","Cloth",.14f,0f,1f),
@@ -126,7 +152,7 @@ namespace FamilyPortrait.Cinematics
                 "Runner" => ("#FFFFFF","Runner","Cloth",.07f,0f,1f),
                 "Glass" => ("#35434D","Enamel","Enamel",.76f,.19f,1f),
                 "Lamp" => ("#EAC58D","Enamel","Enamel",.45f,0f,1f),
-                "Wall" => ("#B0A59A","Plaster","Plaster",.26f,0f,2.4f),
+                "Wall" => ("#FFFFFF","Wallpaper","Wallpaper",.19f,0f,1f),
                 "Ceiling" => ("#B9B2A4","Plaster","Plaster",.18f,0f,1.7f),
                 "Linoleum" => ("#999287","Lino","Lino",.41f,0f,3.8f),
                 _ => ("#FFFFFF","Enamel","Enamel",.38f,0f,1f),
@@ -148,10 +174,10 @@ namespace FamilyPortrait.Cinematics
                 surface.SetFloat("_BumpScale", .55f);
                 surface.EnableKeyword("_NORMALMAP");
             }
-            if (name == "Lamp")
+            if (name is "Lamp" or "PleatedShade")
             {
                 surface.EnableKeyword("_EMISSION");
-                surface.SetColor("_EmissionColor", tint * .24f);
+                surface.SetColor("_EmissionColor", tint * (name == "Lamp" ? .24f : .07f));
             }
             palette.Add(name, surface);
             return surface;

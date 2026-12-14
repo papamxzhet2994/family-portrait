@@ -625,6 +625,19 @@ namespace FamilyPortrait.Tests
             Assert.That(desk.GetComponentsInChildren<Collider>(),Is.Empty, "retain only the authored scene collision");
             Assert.That(desk.transform.parent.GetComponent<BoxCollider>(),Is.Not.Null);
             var bedroom = desk.transform.parent.parent;
+            var lampShade = GameObject.Find("Bedroom authored / DeskLamp")
+                .GetComponentsInChildren<MeshRenderer>().First(r => r.name.StartsWith("PleatedShade__"));
+            Assert.That(lampShade.sharedMaterial.mainTexture.name, Is.EqualTo("Cloth"));
+            Assert.That(lampShade.bounds.size.y, Is.GreaterThan(.13f));
+            var masonry = bedroom.Find("Bedroom window / masonry and jambs").GetComponentInChildren<MeshRenderer>();
+            Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
+            Assert.That(masonry.sharedMaterial.GetTexture("_BumpMap").name, Is.EqualTo("WallpaperNormal"));
+            var entrance = bedroom.Find("Entrance wall north").GetComponent<Renderer>();
+            Assert.That(masonry.sharedMaterial.mainTextureScale.x,
+                Is.GreaterThan(2 * entrance.sharedMaterial.mainTextureScale.x),
+                "the design should not stretch on the walls around the door");
+            var boards = bedroom.Find("Linoleum continuous from the corridor").GetComponent<Renderer>();
+            Assert.That(boards.sharedMaterial.name, Does.Contain("Oak strip floor"));
             var courtyard = bedroom.Find("Bedroom window / blue-hour courtyard");
             var glazing = bedroom.Find("Bedroom window / glass");
             Assert.That(courtyard,Is.Not.Null);
@@ -785,6 +798,8 @@ namespace FamilyPortrait.Tests
             Assert.That(Quaternion.Angle(leverInRoom.localRotation,Quaternion.identity),Is.LessThan(.5f));
             Assert.That(courtyard.gameObject.activeSelf,Is.False,"The exterior must not show on the gameplay cutaway");
             Assert.That(glazing.gameObject.activeSelf,Is.False);
+            Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
+            Assert.That(lampShade.gameObject.scene.name, Is.EqualTo("Childhood"));
         }
 
         [UnityTest]

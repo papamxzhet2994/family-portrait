@@ -33,6 +33,8 @@ config={
  'Lamp':((.94,.72,.4),'Enamel',.56,0),
  'DeskPaint':((1,1,1),'DeskOilPaint',.54,0),
  'CabinetPaint':((1,1,1),'CabinetOilPaint',.61,0),
+ 'PleatedShade':((.66,.47,.29),'Cloth',.83,0),
+ 'ShadeBinding':((.29,.15,.087),'Cloth',.88,0),
  'Maroon':((1,1,1),'LampMaroon',.44,0),
  'Score':((1,1,1),'ScorePaper',.89,0),
  'WornRed':((.30,.105,.093),'Cloth',.83,0),
@@ -270,18 +272,53 @@ def chair():
     sweep('turned sweatshirt hem',verts[-cols::4],.003,'WoolSeam')
 
 def lamp():
-    # Pressed shade curves outward on the room side and curls down over the bulb.
-    base=[(-.086,-.039),(-.063,-.077),(.019,-.088),(.083,-.049),(.094,.007),(.057,.066),(-.001,.091),(-.060,.065),(-.093,.022)]
-    top('teardrop cast lamp shoe',base,0,0,[(.002,.86),(.007,1),(.025,.997),(.039,.825)],'Maroon')
-    sweep('curved gooseneck tube',[(0,0,.037),(0,-.028,.137),(.026,-.074,.301),(.059,-.049,.397),(.049,.022,.42)],.012,'Bronze')
-    shade=[(-.104,-.041),(-.084,-.085),(-.028,-.106),(.046,-.093),(.114,-.065),
-           (.138,.003),(.120,.069),(.068,.107),(-.008,.109),(-.075,.083),(-.112,.034)]
-    o=shaped('tilted petal shade',contour(shade,5),[(.314,1),(.326,1.013),(.353,.883),(.394,.61),(.425,.30),(.43,.227)],'Maroon',
-             lambda a,b,z,k:(a*k+.028,b*k+.052,z+.19*b*k-.07*a*k+.004*sin(40*a)*k**3))
-    # The shade's lip is a separate inner enamel ring, bulb below/inside it.
-    sweep('rolled rim',[ (a+.028,b+.052,.316+.19*b-.07*a+.004*sin(40*a)) for a,b in shade+[shade[0]] ],.004,'Ivory')
-    lathe('frosted lamp bulb',(.023,.043,0),[(0,.310),(.021,.312),(.033,.330),(.028,.35),(.015,.373),(0,.379)],'Lamp')
-    box('toggle in base',(-.035,.04,.043),(.022,.017,.009),'Bronze',.004)
+    # A smaller relative of the lamp from the dining room: sewn cloth,
+    # an oblong scalloped hem, and a turned brass column. Preserve the old
+    # height and desktop footprint so the existing light and framing still fit.
+    lathe('weighted lacquer shoe',(0,0,0),[(0,.001),(.085,.001),(.097,.006),
+          (.099,.013),(.093,.024),(.074,.032),(.040,.034),(0,.034)],'Maroon',64)
+    lathe('turned brass stem',(0,0,0),[(.038,.033),(.035,.044),(.023,.055),
+          (.020,.081),(.024,.102),(.021,.124),(.013,.161),(.012,.288),
+          (.026,.309),(.017,.331),(.012,.364)],'Bronze',40)
+    v=[]; f=[]; sides=120
+    def hem(a,t):
+        folds=.5+.5*cos(a*20)
+        ring=(1-t)*.141+t*.066
+        ring+=((1-t)*.007+t*.002)*folds+.005*sin(pi*t)
+        bottom=.267-.008*cos(5*a)+.002*cos(20*a)
+        z=bottom*(1-t)+.429*t
+        return (ring*cos(a),.83*ring*sin(a)+.025-.023*t,z)
+    for k in range(9):
+        for j in range(sides):
+            v.append(hem(j*2*pi/sides,k/8))
+    for k in range(8):
+        for j in range(sides):
+            a=k*sides+j; b=k*sides+(j+1)%sides
+            f.append((a,b,b+sides,a+sides))
+    shade=mesh('twenty sewn pleats',v,f,'PleatedShade')
+    layer=shade.data.uv_layers.active
+    for p in shade.data.polygons:
+        for i,k in enumerate(p.loop_indices):
+            segment=p.index%sides
+            layer.data[k].uv=((segment + (i in (1,2)))/sides, (p.index//sides+(i in (2,3)))/8)
+    bpy.context.view_layer.objects.active=shade
+    solid=shade.modifiers.new('Backed linen thickness','SOLIDIFY');solid.thickness=.002
+    bpy.ops.object.modifier_apply(modifier=solid.name)
+    for t,name in ((0,'Bias tape along the scallops'),(1,'Top binding')):
+        rail=[]; faces=[]; section=6
+        for j in range(sides):
+            a=j*2*pi/sides; x,y,z=hem(a,t)
+            for k in range(section):
+                b=k*2*pi/section
+                rail.append((x+.0032*cos(a)*cos(b),y+.0032*sin(a)*cos(b),z+.0032*sin(b)))
+        for j in range(sides):
+            for k in range(section):
+                a=j*section+k; b=((j+1)%sides)*section+k
+                c=((j+1)%sides)*section+(k+1)%section; d=j*section+(k+1)%section
+                faces.append((a,b,c,d))
+        mesh(name,rail,faces,'ShadeBinding')
+    lathe('frosted lamp bulb',(0,.023,0),[(0,.288),(.018,.293),(.027,.311),(.026,.335),
+          (.015,.352),(0,.358)],'Lamp')
     sweep('cloth covered cable',[(.052,-.049,.011),(.124,-.086,.008),(.17,-.168,.007),(.148,-.238,.01)],.003,'Dark')
 
 def work():

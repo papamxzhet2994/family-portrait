@@ -8828,7 +8828,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a8209d994474b69418128f2770d732be, type: 2}
+  - {fileID: 2100000, guid: 2dc2b2928097cf54f8bedc7b8cd0ae74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9912,8 +9912,6 @@ MonoBehaviour:
     - {fileID: 1833013005}
     - {fileID: 927980106}
   surfaces:
-  - surface: {fileID: 656367130}
-    material: Linoleum
   - surface: {fileID: 492975406}
     material: Ceiling
   - surface: {fileID: 1306911876}
@@ -11994,7 +11992,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 04b145f59d4863c4c9782ec7807bd9a6, type: 2}
+  - {fileID: 2100000, guid: 2dc2b2928097cf54f8bedc7b8cd0ae74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -21455,7 +21453,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a8209d994474b69418128f2770d732be, type: 2}
+  - {fileID: 2100000, guid: 2dc2b2928097cf54f8bedc7b8cd0ae74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -23839,7 +23837,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 04b145f59d4863c4c9782ec7807bd9a6, type: 2}
+  - {fileID: 2100000, guid: 2dc2b2928097cf54f8bedc7b8cd0ae74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
