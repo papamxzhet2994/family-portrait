@@ -20,8 +20,12 @@ namespace FamilyPortrait.Cinematics
             };
             bool button = part.name == "Knit Buttons";
             block.SetColor("_BaseColor", tint);
+            // The authored UVs follow the weighted garments. Distinct tiled
+            // weave reads on the cardigan trim and the red raglan in close shots.
+            var yarn = Resources.Load<Texture2D>("FamilyAlbumCut/ChildActors/" +
+                (girl ? "ChildCardiganYarn" : "ChildRaglanYarn"));
             block.SetTexture("_BaseMap", button ? Texture2D.whiteTexture :
-                Resources.Load<Texture2D>("FamilyAlbumCut/HeroProps/WoolGrain"));
+                yarn ? yarn : Resources.Load<Texture2D>("FamilyAlbumCut/HeroProps/WoolGrain"));
             block.SetFloat("_Smoothness", button ? .44f : .103f);
         }
     }

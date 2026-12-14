@@ -606,7 +606,22 @@ namespace FamilyPortrait.Tests
             }
 
             // Imported rigs, prop contacts and the two real sides of the door.
-            Assert.That((int)t.GetProperty("RestagedPropCount").GetValue(film),Is.EqualTo(10));
+            Assert.That((int)t.GetProperty("RestagedPropCount").GetValue(film),Is.GreaterThanOrEqualTo(12));
+            seek.Invoke(film,new object[]{264.9f});
+            var desk = GameObject.Find("Bedroom authored / WritingDesk");
+            var cabinet = GameObject.Find("Bedroom authored / NightCabinet");
+            var wardrobe = GameObject.Find("Bedroom authored / VeneerWardrobe");
+            Assert.That(desk,Is.Not.Null);
+            Assert.That(cabinet,Is.Not.Null);
+            Assert.That(wardrobe,Is.Not.Null);
+            var desktop = desk.GetComponentsInChildren<MeshRenderer>().First(r=>r.name.StartsWith("Beech__"));
+            Assert.That(desktop.bounds.max.y,Is.EqualTo(.858f).Within(.025f), "desk top must support the TV and keyboard");
+            Assert.That(desktop.sharedMaterial.GetTexture("_BumpMap"),Is.Not.Null);
+            Assert.That(desk.GetComponentsInChildren<Collider>(),Is.Empty, "retain only the authored scene collision");
+            Assert.That(desk.transform.parent.GetComponent<BoxCollider>(),Is.Not.Null);
+            seek.Invoke(film,new object[]{381.1f});
+            Assert.That(GameObject.Find("Bedroom authored / WritingDesk"),Is.SameAs(desk));
+            Assert.That(GameObject.Find("Bedroom authored / NightCabinet"),Is.SameAs(cabinet));
             foreach(string role in new[]{"ChildActors/Schoolboy","ChildActors/BigSister","Portrait/AdamPortrait"})
             {
                 var asset=Resources.Load<GameObject>("FamilyAlbumCut/"+role);
@@ -687,7 +702,19 @@ namespace FamilyPortrait.Tests
             Assert.That(GameObject.Find("Unsent draft").GetComponent<Text>().text,Is.EqualTo("Забери меня отсюда."));
             seek.Invoke(film,new object[]{282.94f});
             Assert.That(GameObject.Find("Sent reply").GetComponent<Text>().text,Is.EqualTo("Спасибо, что приехала."));
+            seek.Invoke(film,new object[]{315.35f});
+            var leaf=GameObject.Find("Bedroom authored / Door leaf");
+            var roomPlate=GameObject.Find("Bedroom authored / Room escutcheon");
+            var hallPlate=GameObject.Find("Bedroom authored / Hall escutcheon");
+            Assert.That(leaf,Is.Not.Null);
+            Assert.That(roomPlate,Is.Not.Null);
+            Assert.That(hallPlate,Is.Not.Null);
+            Assert.That(hallPlate.transform.IsChildOf(leaf.transform.parent),Is.True);
+            Assert.That(roomPlate.transform.parent,Is.EqualTo(hallPlate.transform.parent));
+            Assert.That(Vector3.Dot(roomPlate.transform.forward,hallPlate.transform.forward),Is.LessThan(-.99f));
             seek.Invoke(film,new object[]{317.36f});
+            Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(roomPlate.activeInHierarchy && hallPlate.activeInHierarchy,Is.True);
             var leverInRoom=GameObject.Find("Bedroom lever spindle").transform;
             var depressed=leverInRoom.localRotation;
             seek.Invoke(film,new object[]{317.96f});
@@ -699,6 +726,8 @@ namespace FamilyPortrait.Tests
             seek.Invoke(film,new object[]{401.45f});
             Assert.That(title.alpha,Is.GreaterThan(.98f));
             seek.Invoke(film,new object[]{380.66f});
+            Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(roomPlate.activeInHierarchy && hallPlate.activeInHierarchy,Is.True);
             var key=GameObject.Find("Album hero / DoorKey");
             var hand=GameObject.Find("Album hero / KeyHand");
             Assert.That(key,Is.Not.Null); Assert.That(hand,Is.Not.Null);
@@ -734,6 +763,12 @@ namespace FamilyPortrait.Tests
             AssertAlbumUnloaded();
             Assert.That(Camera.main.orthographic,Is.True);
             Assert.That(GameObject.Find("Floor map"),Is.Not.Null);
+            Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(GameObject.Find("Bedroom authored / Room escutcheon"),Is.SameAs(roomPlate));
+            Assert.That(GameObject.Find("Bedroom authored / WritingDesk"),Is.SameAs(desk));
+            Assert.That(GameObject.Find("Bedroom authored / NightCabinet"),Is.SameAs(cabinet));
+            Assert.That(leaf.GetComponentsInChildren<MeshRenderer>().All(r=>r.sharedMaterial),Is.True);
+            Assert.That(Quaternion.Angle(leverInRoom.localRotation,Quaternion.identity),Is.LessThan(.5f));
         }
 
         [UnityTest]
@@ -752,6 +787,8 @@ namespace FamilyPortrait.Tests
             var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
             Assert.That(film,Is.Not.Null);
             film.GetType().GetMethod("Seek").Invoke(film,new object[]{time});
+            var leaf=GameObject.Find("Bedroom authored / Door leaf");
+            Assert.That(leaf,Is.Not.Null);
             pad = UnityEngine.InputSystem.InputSystem.AddDevice<Gamepad>();
             yield return null;
             UnityEngine.InputSystem.InputSystem.QueueStateEvent(pad,
@@ -761,6 +798,7 @@ namespace FamilyPortrait.Tests
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();
+            Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
         }
 
         private static void AssertAlbumUnloaded()

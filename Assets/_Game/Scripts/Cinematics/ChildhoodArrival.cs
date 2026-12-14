@@ -19,6 +19,8 @@ namespace FamilyPortrait.Cinematics
 
         private AudioSource[] ambience;
 
+        internal BedroomDoorDressing BedroomDoor => bedroom ? bedroom.DoorPresentation : null;
+
         public Camera GameplayCamera => gameplayCamera;
         public Vector3 SpawnPoint => player.transform.position;
 

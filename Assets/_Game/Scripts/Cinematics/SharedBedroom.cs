@@ -45,8 +45,21 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private float ceilingHeight = 2.815f;
         [SerializeField] private float nearWallPosition = -2.255f;
 
+        [SerializeField] private BedroomDressing.Furniture[] furniture = Array.Empty<BedroomDressing.Furniture>();
+        [SerializeField] private BedroomDressing.Finish[] surfaces = Array.Empty<BedroomDressing.Finish>();
+        private BedroomDressing dressing;
+        internal BedroomDoorDressing DoorPresentation { get; private set; }
+
+        private void EnsureDressing()
+        {
+            if (!Application.isPlaying || (furniture.Length == 0 && surfaces.Length == 0)) return;
+            dressing ??= new BedroomDressing(furniture, surfaces);
+            DoorPresentation ??= BedroomDoorDressing.TryCreate(transform, door, handle);
+        }
+
         public void Bind(PlayableDirector director)
         {
+            EnsureDressing();
             if (Application.isPlaying && tripTelevisionScreen != null && tripTelevisionSignal != null &&
                 activeTelevisionSignal == null)
             {
@@ -72,6 +85,7 @@ namespace FamilyPortrait.Cinematics
 
         public void DressForGameplay()
         {
+            EnsureDressing();
             RestoreTelevision();
             foreach (GameObject prop in ordinaryDressing)
                 prop.SetActive(false);
@@ -88,6 +102,7 @@ namespace FamilyPortrait.Cinematics
             Vector3 position = handle.localPosition;
             position.y = gameplayHandleHeight;
             handle.SetLocalPositionAndRotation(position, Quaternion.identity);
+            DoorPresentation?.Press(0);
             lamp.intensity = gameplayLampIntensity;
             foreach (Pose pose in gameplayPoses)
                 pose.target.SetLocalPositionAndRotation(pose.position, pose.rotation);
@@ -102,7 +117,11 @@ namespace FamilyPortrait.Cinematics
                 passageCeiling.forceRenderingOff = above;
             bool outside = above && eye.z <= nearWallPosition + .08f;
             foreach (Renderer surface in nearWall)
+            {
+                if (!surface) continue;
                 surface.forceRenderingOff = outside;
+                dressing?.Frame(surface, outside);
+            }
         }
 
         private void RestoreTelevision()
@@ -114,6 +133,12 @@ namespace FamilyPortrait.Cinematics
             Destroy(activeTelevisionSignal);
             activeTelevisionSignal = null;
             normalTelevisionScreen = null;
+        }
+
+        private void OnDestroy()
+        {
+            DoorPresentation?.Dispose();
+            dressing?.Dispose();
         }
 
         private void OnDisable()

@@ -9837,6 +9837,96 @@ MonoBehaviour:
   - {fileID: 1480578981}
   ceilingHeight: 2.815
   nearWallPosition: -2.255
+  furniture:
+  - anchor: {fileID: 466777542}
+    model: WritingDesk
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1259428807}
+    model: NightCabinet
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1377492881}
+    model: VeneerWardrobe
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1577628636}
+    model: PlywoodChair
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1999549772}
+    model: DeskLamp
+    offset: {x: 0, y: 0, z: 0.03}
+    replaceOnly: []
+  - anchor: {fileID: 465274654}
+    model: Workstation
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1254762388}
+    model: KeyboardAndMouse
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 2079309379}
+    model: ClockRadio
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1344056438}
+    model: Books
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 416000670}
+    model: Books
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1196019489}
+    model: Books
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1166114840}
+    model: Stationery
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 433878762}
+    model: Radiator
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 378937621}
+    model: WindowCasement
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 4546152}
+    model: CurtainPair
+    offset: {x: -0.57, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1698597388}
+    model: WovenRunner
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 790746914}
+    model: MirrorFrame
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly:
+    - {fileID: 120403735}
+    - {fileID: 42551548}
+    - {fileID: 1833013005}
+    - {fileID: 927980106}
+  surfaces:
+  - surface: {fileID: 656367130}
+    material: Linoleum
+  - surface: {fileID: 492975406}
+    material: Ceiling
+  - surface: {fileID: 1306911876}
+    material: Wall
+  - surface: {fileID: 804251423}
+    material: Wall
+  - surface: {fileID: 425398776}
+    material: Wall
+  - surface: {fileID: 2042389293}
+    material: Wall
+  - surface: {fileID: 749202502}
+    material: Wall
+  - surface: {fileID: 66552482}
+    material: Wall
 --- !u!95 &744674594
 Animator:
   serializedVersion: 7

@@ -177,8 +177,8 @@ namespace FamilyPortrait.Cinematics
                 boy.Right.Hand(hip+new Vector3(.212f,.128f,-.044f),right+forward*.25f,down,.41f,sit,
                     elbowGuide:boy.Side*.70f+down*.9f-boy.Front*.38f);
                 boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.79f,pull,false,.18f);
-                Vector3 brace=Vector3.Lerp(hip+new Vector3(-.043f,.193f,.202f),origin+new Vector3(-.87f,.11f,-.284f),E(5.15f,6.35f));
-                boy.Left.Hand(brace,forward+right*.27f,down,.22f,sit);
+                Vector3 boyBrace=Vector3.Lerp(hip+new Vector3(-.043f,.193f,.202f),origin+new Vector3(-.87f,.11f,-.284f),E(5.15f,6.35f));
+                boy.Left.Hand(boyBrace,forward+right*.27f,down,.22f,sit);
                 // Stop both boots at the door until the departure step. IK targets
                 // stay still through the pause rather than following the root.
                 float arrival=AlbumStory.FootStops-AlbumStory.Memory;
@@ -192,32 +192,51 @@ namespace FamilyPortrait.Cinematics
                 return;
             }
 
-            // She folds down in one continuous pose. The last foot stays at the jamb.
-            float settle=E(1.15f,3.08f), travel=E(-.37f,1.43f);
+            // The feet finish their steps separately. During the sit-down a hand
+            // takes her weight and the torso rotates without twisting planted shoes.
+            float settle=E(1.48f,3.10f), travel=E(-.37f,1.58f);
             float lean=E(4.4f,6.12f);
             Vector3 s=origin+new Vector3(.637f-1.205f*travel,.658f-.56f*settle,.689f-.354f*travel);
-            float walk=1-E(.95f,1.44f);
-            Ground(sister,s,-97-15*travel-9*lean,settle,true);
+            Ground(sister,s,-97-15*travel,settle,true);
+            Vector3 seatedForward=Quaternion.Euler(0,-112,0)*forward;
+            Vector3 seatedSide=Vector3.Cross(up,seatedForward);
+            Vector3 seatedBase=origin+new Vector3(-.568f,.066f,.335f);
+            seatedBase.y=Mathf.Floor(origin.y)+.066f;
             for(int i=0;i<2;i++)
             {
                 float phase=E(.1f+i*.41f,.59f+i*.41f)+E(.99f+i*.41f,1.46f+i*.41f);
                 Vector3 p=origin+new Vector3(.442f+.20f*i-.633f*phase,.067f+.073f*Mathf.Abs(Mathf.Sin(phase*Mathf.PI)),.53f-.11f*phase+.20f*i);
+                Vector3 planted=seatedBase+seatedForward*(i==0?.44f:.5148f)+seatedSide*(i==0?-.119f:.113f);
+                float tuck=E(1.46f+i*.41f,2.38f+i*.35f);
+                Vector3 ankle=Vector3.Lerp(p,planted,tuck)+up*(.035f*Mathf.Sin(Mathf.PI*tuck));
                 var leg=i==0?sister.LeftLeg:sister.RightLeg;
-                if(walk>0)leg.Foot(Vector3.Lerp(leg.End.position,p,walk),sister.Front);
+                float alignment=i==0?-.07f:.12f;
+                leg.Foot(ankle,sister.Front+sister.Side*alignment);
             }
+            float listenDoor=E(3.24f,4.14f);
+            float replyFocus=E(5.58f,6.62f);
             sister.Bend(5+22*Mathf.Sin(Mathf.PI*settle)+lean*9,-13*lean,-6*settle);
-            sister.Look(origin+new Vector3(-.9f,.693f-.128f*lean,0),8*lean);
+            Vector3 attention=origin+new Vector3(-.9f,.693f-.128f*lean,0);
+            sister.Look(attention+right*(.17f*(1-listenDoor))+up*(.074f*replyFocus),8*lean);
             sister.Face(t,1.75f,t>4.01f&&t<5.41f||t>7.08f?speech:0,2.45f,.48f-.23f*lean);
             Vector3 touch=origin+new Vector3(-.621f,.458f,0);
             sister.Left.Hand(touch+new Vector3(.025f,-.067f,.069f),up-right*.22f,back,.08f,lean,false,.88f);
-            sister.Right.Hand(s+new Vector3(-.21f,.134f,.076f),-right,down,.38f,settle);
+            float brace=E(1.69f,2.43f)-E(2.94f,3.57f);
+            Vector3 kneeRest=s+new Vector3(-.21f,.134f,.076f);
+            Vector3 floorBrace=origin+new Vector3(-.68f,.105f,.418f);
+            sister.Right.Hand(Vector3.Lerp(kneeRest,floorBrace,brace),-right,down,
+                Mathf.Lerp(.38f,.135f,brace),Mathf.Max(settle,brace),elbowGuide:sister.Side+down*.55f);
             // The left shoulder is already at the door. The near forearm
             // stays on the raised knee instead of reaching through the ribs.
             var knee=hip+new Vector3(.227f,.157f,-.038f);
             boy.Right.Hand(knee,right+forward*.33f,down,.28f,elbowGuide:boy.Side+down*.6f);
             var rest=hip+new Vector3(.209f,.169f,.156f);
             var window=Vector3.Lerp(rest,touch+new Vector3(-.013f,-.06f,-.103f),answer);
+            // Fingers hover briefly before meeting the door; the wrist finishes
+            // the reach without sending the elbow through the ribs.
             window+=right*(.061f*Mathf.Sin(Mathf.PI*answer));
+            float hesitation=E(7.23f,7.53f)-E(7.61f,8.35f);
+            window+=back*(.034f*hesitation)+down*(.018f*hesitation);
             boy.Left.Hand(window,Vector3.Lerp(right,up+right*.19f,answer),Vector3.Lerp(down,forward,answer),
                 .28f-.2f*answer,elbowGuide:down+boy.Front*.8f-boy.Side*.18f);
         }

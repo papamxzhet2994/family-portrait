@@ -15,7 +15,6 @@ namespace FamilyPortrait.Cinematics
         private readonly HashSet<Transform> styled=new();
         public Transform Key {get; private set;}
         public Transform Grip {get; private set;}
-        public Transform Lock {get; private set;}
         public int ModelCount {get; private set;}
 
         public IntroAlbumHeroProps(Transform stage) { this.stage=stage; }
@@ -62,12 +61,10 @@ namespace FamilyPortrait.Cinematics
             return pivot;
         }
 
-        public void AddDoorHardware()
+        public void AddDoorInsert()
         {
-            Lock=Spawn("PatinaLock");
             Key=Spawn("DoorKey");
             Grip=Spawn("KeyHand");
-            Lock.gameObject.SetActive(false);
             Key.gameObject.SetActive(false);
             Grip.gameObject.SetActive(false);
         }
@@ -94,6 +91,8 @@ namespace FamilyPortrait.Cinematics
             if(materials.TryGetValue(key,out var existing)) return existing;
             var (color,roughness,metal,grain) = key switch
             {
+                "Oak"=>("#A0724D",.56f,.0f,"DoorOak"),
+                "Blackened"=>("#46362F",.44f,.56f,"MetalPatina"),
                 "Garnet"=>("#D6232C",.37f,.13f,"CellCaseGrain"),
                 "Enamel"=>("#FF6348",.29f,.22f,"CellCaseGrain"),
                 "Cushion"=>("#241C24",.77f,0f,"LeatherGrain"),

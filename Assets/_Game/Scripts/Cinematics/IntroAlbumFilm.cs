@@ -38,14 +38,14 @@ namespace FamilyPortrait.Cinematics
         private IntroAlbumDinnerProps dinner;
         private IntroAlbumPresentActing presentActing;
         private IntroAlbumHeroProps hero;
-        public int RestagedPropCount => hero?.ModelCount ?? 0;
-        private Transform phone, mirrorTrim;
+        public int RestagedPropCount => (hero?.ModelCount ?? 0) + (bedroomDoor?.ModelCount ?? 0);
+        private Transform phone;
         private IntroSequence sequence;
         private Text letter, typing, sent;
         private Image blackout;
         private Text floor;
         private CanvasGroup filmTitle;
-        private Transform bedroomLever;
+        private BedroomDoorDressing bedroomDoor;
         private AlbumApartmentSound apartment;
         private AudioSource score, foley, footsteps, echo, television, shutter;
         private float clock, time;
@@ -57,9 +57,7 @@ namespace FamilyPortrait.Cinematics
         private float[] sourceTimes, filmTimes;
         private Action handoff;
         private int current = -1;
-        private Transform mirror, doorPlate;
-        private Renderer[] legacyHardware;
-        private bool[] restoreHardware; private bool hardwareHidden;
+        private Transform mirror;
         private Camera reflection;
         private RenderTexture reflected;
         private GameObject reflectionPatch;
@@ -147,11 +145,8 @@ namespace FamilyPortrait.Cinematics
             hero=new IntroAlbumHeroProps(transform);
             set=AlbumCutSet.Create(transform,hero,Node("Герой · за столом"),Node("Sonya · visual"));
             hero.AddBinding(set.transform);
-            hero.AddDoorHardware();
-            bedroomLever=IntroAlbumHeroProps.ArticulateLever(hero.Lock,"Bedroom lever spindle");
+            hero.AddDoorInsert();
             filmTitle=Node("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();
-            mirrorTrim=hero.Spawn("MirrorTrim");
-            mirrorTrim.SetPositionAndRotation(new Vector3(12.789f,1.56f,.84f),Quaternion.Euler(0,-90,0));
             presentActing=new IntroAlbumPresentActing(transform,nodes,hero,phone,set);
             acceptedActing=GetComponent<IntroStoryPerformance>();
             if(acceptedActing && acceptedActing.phone)
@@ -159,24 +154,7 @@ namespace FamilyPortrait.Cinematics
                 acceptedActing.phone.gameObject.SetActive(false);
                 acceptedActing.phone=null;
             }
-            doorPlate=nodes.Where(n=>n.name=="Scratched latch plate")
-                .OrderBy(n=>Vector3.Distance(n.position,new Vector3(11.24f,1.5f,-.5f))).FirstOrDefault();
-            if(!doorPlate)
-            {
-                var stage=SceneManager.GetSceneByName("Childhood");
-                if(stage.isLoaded)
-                    doorPlate=stage.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true))
-                        .Where(n=>n.name=="Scratched latch plate").OrderBy(n=>Vector3.Distance(n.position,new Vector3(11.24f,1.5f,-.5f))).FirstOrDefault();
-            }
-            if(doorPlate)
-            {
-                var stage=SceneManager.GetSceneByName("Childhood");
-                var gameplay=stage.isLoaded?stage.GetRootGameObjects().SelectMany(n=>n.GetComponentsInChildren<Transform>(true)):Enumerable.Empty<Transform>();
-                legacyHardware=nodes.Concat(gameplay).Where(n=>n.name.StartsWith("Lever and latch height",StringComparison.Ordinal)
-                    && Vector3.Distance(n.position,doorPlate.position)<.46f)
-                    .SelectMany(n=>n.GetComponentsInChildren<Renderer>(true)).Distinct().ToArray();
-                restoreHardware=legacyHardware.Select(r=>r.enabled).ToArray();
-            }
+            bedroomDoor=sequence.Destination.BedroomDoor;
             var bank=Resources.Load<IntroAlbumSoundRefs>("FamilyAlbumCut/SetAudio");
             sounds=bank?bank.bank:new SoundBank{names=Array.Empty<string>(),audio=Array.Empty<AudioClip>()};
             dinner=new IntroAlbumDinnerProps(Node("Birthday cake and candles"));
@@ -337,7 +315,6 @@ namespace FamilyPortrait.Cinematics
             SetPhone();
             presentActing.Apply(time,memory,cue?.who,loud,clock,offset,cue?.duration??0,
                 tail?.who,tail==null?0:Energy(tail.take,clock-tail.start));
-            mirrorTrim.gameObject.SetActive(time>=94 && time<146.88f);
             CaptureComposition(memory,age);
             StoryInserts(memory);
             StageKey();
@@ -581,32 +558,24 @@ namespace FamilyPortrait.Cinematics
             sent.gameObject.SetActive(show && age>=9.93f);
         }
 
-        private void ShowLegacyHardware(bool show)
-        {
-            if(legacyHardware==null || hardwareHidden==!show)return;
-            if(!show)for(int i=0;i<legacyHardware.Length;i++)restoreHardware[i]=legacyHardware[i]&&legacyHardware[i].enabled;
-            hardwareHidden=!show;
-            for(int i=0;i<legacyHardware.Length;i++)
-                if(legacyHardware[i])legacyHardware[i].enabled=show&&restoreHardware[i];
-        }
-
         private void StageKey()
         {
-            bool latch=doorPlate && (clock>=316.92f && clock<318.56f || clock>=347.74f && clock<349.32f);
-            bool toShow=doorPlate && clock>=AlbumStory.KeyShot && clock<AlbumStory.KeyReturn;
-            hero.Lock.gameObject.SetActive(latch || toShow);
+            bool latch=bedroomDoor!=null && (clock>=316.92f && clock<318.56f || clock>=347.74f && clock<349.32f);
+            bool toShow=bedroomDoor!=null && clock>=AlbumStory.KeyShot && clock<AlbumStory.KeyReturn;
             hero.Key.gameObject.SetActive(toShow);
             hero.Grip.gameObject.SetActive(toShow);
-            ShowLegacyHardware(!toShow && !latch);
-            if(!toShow && !latch) return;
+            if(bedroomDoor==null) return;
 
-            Vector3 plate=doorPlate.position;
-            Vector3 direction=Vector3.ProjectOnPlane(view.transform.position-plate,Vector3.up).normalized;
-            Vector3 plateNormal=Vector3.ProjectOnPlane(doorPlate.forward,Vector3.up).normalized;
-            if(plateNormal.sqrMagnitude>.2f && Mathf.Abs(Vector3.Dot(direction,plateNormal))>.45f)
-                direction=plateNormal*(Vector3.Dot(direction,plateNormal)>=0?1:-1);
-            if(direction.sqrMagnitude<.1f) direction=Vector3.right;
-            Vector3 side=Vector3.Cross(Vector3.up,direction).normalized;
+            float press=Window(clock,317.08f,317.32f,317.54f,317.84f)
+                +Window(clock,347.86f,348.06f,348.13f,348.27f)+Window(clock,348.33f,348.48f,348.62f,348.87f);
+            bedroomDoor.Press(press);
+            if(!toShow && !latch) return;
+            // Each face exists continuously. Pick the side to photograph explicitly:
+            // Adam sees the moving handle; the key enters from the corridor.
+            Transform plate=latch?bedroomDoor.RoomPlate:bedroomDoor.HallPlate;
+            Vector3 direction=plate.forward;
+            Vector3 side=plate.right;
+            Vector3 hole=plate.TransformPoint(new Vector3(0,-.038f,.008f));
             float approach=Ease(AlbumStory.KeyShot,AlbumStory.KeyShot+.43f);
             float seat=Ease(AlbumStory.KeyShot+.44f,AlbumStory.KeySeats);
             // The audible click lands near the end of the turn, not after a frozen pose.
@@ -614,12 +583,6 @@ namespace FamilyPortrait.Cinematics
                 +.1f*Ease(AlbumStory.KeyTurns,AlbumStory.KeySettles);
             float relax=Ease(AlbumStory.KeySettles,AlbumStory.KeyReturn-.14f);
 
-            Vector3 hole=plate-Vector3.up*.053f+direction*.108f;
-            Quaternion closeYaw=Quaternion.LookRotation(direction,Vector3.up);
-            hero.Lock.SetPositionAndRotation(hole+Vector3.up*.038f-direction*.005f,closeYaw);
-            float press=Window(clock,317.08f,317.32f,317.54f,317.84f)
-                +Window(clock,347.86f,348.06f,348.13f,348.27f)+Window(clock,348.33f,348.48f,348.62f,348.87f);
-            bedroomLever.localRotation=Quaternion.AngleAxis(-23*press,Vector3.forward);
             if(latch)
             {
                 CurrentShot="bedroom-latch";
@@ -816,7 +779,9 @@ namespace FamilyPortrait.Cinematics
         {
             ready=false;
             StopSound();
-            ShowLegacyHardware(true);
+            bedroomDoor?.Press(0);
+            if(hero?.Key)hero.Key.gameObject.SetActive(false);
+            if(hero?.Grip)hero.Grip.gameObject.SetActive(false);
             if(reflectionPatch)reflectionPatch.SetActive(false);
             presentActing?.Restore();
             if(acceptedActing)acceptedActing.enabled=false;
@@ -827,7 +792,6 @@ namespace FamilyPortrait.Cinematics
             presentActing?.Restore();
             dinner?.Dispose();
             hero?.Dispose();
-            ShowLegacyHardware(true);
             StopSound();
             if(lines!=null)foreach(var c in lines)if(c)Destroy(c);
             if(reflectionPatch)Destroy(reflectionPatch);
