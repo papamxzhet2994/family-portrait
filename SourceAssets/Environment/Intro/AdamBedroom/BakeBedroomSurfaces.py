@@ -39,3 +39,48 @@ for j in range(5):
         q.polygon([(cx,cy-17),(cx+24,cy),(cx,cy+17),(cx-24,cy)],fill='#614638')
 base=np.asarray(rug).astype(float); base*=((.8+.16*noise(89,96)+.19*noise(6,8)+.12*np.cos(x*160*math.pi)*np.cos(y*230*math.pi)))[:,:,None]
 Image.fromarray(np.uint8(np.clip(base,0,255))).save(out/'Runner.png',optimize=True)
+
+# Furniture photographed in close-up needs quieter grain and use concentrated at
+# edges and handles, not the same high-contrast procedural stripe on every part.
+distort=x+.019*noise(7,5)+.003*np.sin(y*12)
+grain=.84+.039*noise(112,8)+.052*noise(36,8)+.023*np.cos(distort*207*math.pi)+.039*noise(16,3)
+col('Veneer',grain-.11*np.asarray(scr.filter(ImageFilter.GaussianBlur(.35)))/255,.029)
+
+rng=np.random.default_rng(1281999)
+chips=Image.new('L',(n,n));q=ImageDraw.Draw(chips)
+for i in range(320):
+    u=int(rng.integers(0,n)); v=int(rng.integers(0,n))
+    if min(u,v,n-u,n-v) > 31 and rng.random()>.19:continue
+    q.ellipse([u,v,u+int(rng.integers(1,9)),v+int(rng.integers(1,6))],fill=int(rng.integers(53,255)))
+def lacquer(name,color,under):
+    wear=np.asarray(chips).astype(float)/255
+    alpha=(wear**1.7)[:,:,None]
+    shade=(.91+.084*noise(27,24)+.05*noise(148,130)+.07*noise(4,4))[:,:,None]
+    arr=(np.array(color)[None,None,:]*(1-alpha)+np.array(under)[None,None,:]*alpha)*shade
+    Image.fromarray(np.uint8(np.clip(arr,0,255))).save(out/(name+'.png'),optimize=True)
+lacquer('DeskOilPaint',(75,88,84),(143,113,80))
+lacquer('CabinetOilPaint',(103,110,75),(174,137,93))
+lacquer('LampMaroon',(113,57,51),(131,105,87))
+
+paper=Image.new('RGB',(512,512),'#C1AF8E'); q=ImageDraw.Draw(paper)
+rng=np.random.default_rng(278199)
+for i in range(22):
+    yy=30+i*20
+    q.line([(18,yy),(237,yy)],fill='#858B81',width=1)
+    q.line([(274,yy),(495,yy)],fill='#858B81',width=1)
+q.line([(245,5),(248,506)],fill='#817656',width=4)
+q.line([(265,5),(261,506)],fill='#B49D75',width=4)
+for colx in (29,279):
+    for line in range(2,20):
+        if line in (6,13,14,18):continue
+        pos=colx; y0=31+line*20
+        for word in range(int(rng.integers(2,7))):
+            for j in range(int(rng.integers(2,9))):
+                w=int(rng.integers(3,8));h=int(rng.integers(2,11))
+                q.line([(pos,y0-2),(pos+1,y0-h),(pos+w-1,y0-3),(pos+w,y0-5)],fill='#514940',width=1)
+                pos+=w+1
+            pos+=int(rng.integers(3,12))
+            if pos>colx+182:break
+q.line([(288,376),(337,376),(355,369),(373,383),(418,373),(468,373)],fill='#675748',width=2)
+arr=np.asarray(paper).astype(float)*(1+.065*noise(165,138)+.12*noise(10,9))[:,:,None]
+Image.fromarray(np.uint8(np.clip(arr,0,255))).save(out/'ScorePaper.png',optimize=True)

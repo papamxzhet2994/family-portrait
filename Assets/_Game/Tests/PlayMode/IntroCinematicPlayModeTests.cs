@@ -617,6 +617,11 @@ namespace FamilyPortrait.Tests
             var desktop = desk.GetComponentsInChildren<MeshRenderer>().First(r=>r.name.StartsWith("Beech__"));
             Assert.That(desktop.bounds.max.y,Is.EqualTo(.858f).Within(.025f), "desk top must support the TV and keyboard");
             Assert.That(desktop.sharedMaterial.GetTexture("_BumpMap"),Is.Not.Null);
+            var paintedDrawers = desk.GetComponentsInChildren<MeshRenderer>().First(r=>r.name.StartsWith("DeskPaint__"));
+            var paintedCabinet = cabinet.GetComponentsInChildren<MeshRenderer>().First(r=>r.name.StartsWith("CabinetPaint__"));
+            Assert.That(paintedDrawers.sharedMaterial.mainTexture.name,Is.EqualTo("DeskOilPaint"));
+            Assert.That(paintedCabinet.sharedMaterial.mainTexture.name,Is.EqualTo("CabinetOilPaint"));
+            Assert.That(paintedDrawers.sharedMaterial,Is.Not.SameAs(paintedCabinet.sharedMaterial));
             Assert.That(desk.GetComponentsInChildren<Collider>(),Is.Empty, "retain only the authored scene collision");
             Assert.That(desk.transform.parent.GetComponent<BoxCollider>(),Is.Not.Null);
             var bedroom = desk.transform.parent.parent;

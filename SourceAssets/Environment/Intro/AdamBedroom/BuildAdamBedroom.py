@@ -31,6 +31,14 @@ config={
  'Runner':((1,1,1),'Runner',.97,0),
  'Glass':((.10,.17,.19),'Enamel',.26,.15),
  'Lamp':((.94,.72,.4),'Enamel',.56,0),
+ 'DeskPaint':((1,1,1),'DeskOilPaint',.54,0),
+ 'CabinetPaint':((1,1,1),'CabinetOilPaint',.61,0),
+ 'Maroon':((1,1,1),'LampMaroon',.44,0),
+ 'Score':((1,1,1),'ScorePaper',.89,0),
+ 'WornRed':((.30,.105,.093),'Cloth',.83,0),
+ 'Wool':((.20,.26,.23),'Cloth',.89,0),
+ 'WoolSeam':((.31,.35,.29),'Cloth',.89,0),
+ 'Formica':((.43,.30,.15),'Veneer',.38,0),
 }
 for name,(tint,tex,rough,metal) in config.items():
     material=bpy.data.materials.new(name);material.diffuse_color=(*tint,1);material.use_nodes=True
@@ -39,7 +47,7 @@ for name,(tint,tex,rough,metal) in config.items():
     albedo=nd.new('ShaderNodeTexImage');albedo.image=bpy.data.images.load(str(out/(tex+'.png')),check_existing=True)
     mul=nd.new('ShaderNodeMixRGB');mul.blend_type='MULTIPLY';mul.inputs[0].default_value=1;mul.inputs[2].default_value=(*tint,1)
     links.new(albedo.outputs['Color'],mul.inputs[1]);links.new(mul.outputs[0],p.inputs['Base Color'])
-    normal=nd.new('ShaderNodeTexImage'); normal.image=bpy.data.images.load(str(out/(('Cloth' if tex=='Runner' else tex)+'Normal.png')),check_existing=True)
+    normal=nd.new('ShaderNodeTexImage'); normal.image=bpy.data.images.load(str(out/(({'Runner':'Cloth','ScorePaper':'Cloth','DeskOilPaint':'Enamel','CabinetOilPaint':'Enamel','LampMaroon':'Enamel'}.get(tex,tex))+'Normal.png')),check_existing=True)
     normal.image.colorspace_settings.name='Non-Color'
     normalmap=nd.new('ShaderNodeNormalMap');normalmap.inputs['Strength'].default_value=.5
     links.new(normal.outputs['Color'],normalmap.inputs['Color']);links.new(normalmap.outputs['Normal'],p.inputs['Normal'])
@@ -59,7 +67,7 @@ def uv(o,reorient=False):
     lo=[min(v.co[j] for v in m.vertices) for j in range(3)]
     for p in m.polygons:
         axes=sorted(range(3),key=lambda j:abs(p.normal[j]))[:2]
-        if (dims[axes[0]] > dims[axes[1]]) == reorient: axes.reverse()
+        if (dims[axes[0]] < dims[axes[1]]) == reorient: axes.reverse()
         for li in p.loop_indices:
             v=m.vertices[m.loops[li].vertex_index].co
             u.data[li].uv=((v[axes[0]]-lo[axes[0]])/dims[axes[0]],(v[axes[1]]-lo[axes[1]])/dims[axes[1]])
@@ -173,11 +181,11 @@ def desk():
           (-.07,-.009),(-.24,-.019),(-.391,-.079),(-.429,-.049)],-.24,.318,.743,
           [(-.011,.976),(.002,1),(.026,.967)],'Walnut',.025)
     bank=[(-.254,-.33),(.233,-.33),(.274,-.27),(.263,.228),(.218,.30),(0,.32),(-.201,.287),(-.271,.22)]
-    top('rounded cabinet flank',bank,.439,.009,[(.081,.94),(.116,1),(.715,.99),(.782,1)],'Walnut')
+    top('rounded cabinet flank',bank,.439,.009,[(.081,.94),(.116,1),(.715,.99),(.782,1)],'DeskPaint')
     for z,h in ((.675,.137),(.503,.158),(.307,.198)):
         outline=fascia(.448,h,.003)
-        panel('bookmatched convex drawer face',outline,.444,.324,z,[(-.013,.92),(0,1),(.022,.99),(.035,.932)],'Beech',.041)
-        panel('bowed central cartridge',fascia(.389,h-.024,.003),.444,.359,z,[(-.012,1),(.008,.96)],'Edge',.038)
+        panel('bookmatched convex drawer face',outline,.444,.324,z,[(-.013,.92),(0,1),(.022,.99),(.035,.932)],'DeskPaint',.041)
+        panel('bowed central cartridge',fascia(.389,h-.024,.003),.444,.359,z,[(-.012,1),(.008,.96)],'DeskPaint',.038)
         uhandle('tarnished drop pull',.444,.401,z,.161)
     top('setback drawer base',bank,.439,.009,[(0,.79),(.033,.86),(.080,.98),(.104,.98)],'Edge')
 
@@ -189,12 +197,12 @@ def nightstand():
             bent_leg('cabriole foot',[(s*.261,dir*.238,0,.031,.033),(s*.261,dir*.24,.038,.033,.034),
              (s*.223,dir*.211,.118,.036,.037),(s*.238,dir*.220,.173,.044,.038),
              (s*.262,dir*.225,.236,.05,.044),(s*.262,dir*.226,.28,.044,.044)],'Walnut')
-    top('waisted bowed case',plan,0,0,[(.152,.864),(.196,.895),(.298,.915),(.475,.88),(.587,.928),(.667,.965)],'Walnut')
-    top('contoured table top',plan,0,0,[(.653,.944),(.67,1),(.704,1),(.718,.943)],'Beech')
+    top('waisted bowed case',plan,0,0,[(.152,.864),(.196,.895),(.298,.915),(.475,.88),(.587,.928),(.667,.965)],'CabinetPaint')
+    top('contoured table top',plan,0,0,[(.653,.944),(.67,1),(.704,1),(.718,.943)],'Walnut')
     top('turned lower rail',plan,0,0,[(.155,.85),(.173,.971),(.196,.965),(.207,.89)],'Edge')
     for z,h,w,y,bow in ((.556,.168,.477,.254,.067),(.319,.262,.499,.261,.064)):
-        panel('bow-front cabinet face',fascia(w,h,.012),0,y,z,[(-.021,.975),(0,1),(.022,.98),(.04,.914)],'Beech',bow)
-        panel('toned bookmatch inset',fascia(w-.052,h-.043,.011),0,y+.045,z,[(-.011,1),(.009,.98)],'Edge',bow)
+        panel('bow-front cabinet face',fascia(w,h,.012),0,y,z,[(-.021,.975),(0,1),(.022,.98),(.04,.914)],'CabinetPaint',bow)
+        panel('toned bookmatch inset',fascia(w-.052,h-.043,.011),0,y+.045,z,[(-.011,1),(.009,.98)],'CabinetPaint',bow)
         uhandle('small brass bail',0,y+.103,z,.129)
 
 def wardrobe():
@@ -210,11 +218,11 @@ def wardrobe():
     for side in (-1,1):
         x=side*.324
         panel('curved solid door with integral mullion',fascia(.625,1.68,.016),x,.355,.999,
-              [(-.015,.968),(0,1),(.018,.995),(.033,.961)],'Beech',.020)
+              [(-.015,.968),(0,1),(.018,.995),(.033,.961)],'Formica',.020)
         for z,h,arch in ((.482,.453,.008),(1.281,1.023,.047)):
             inset=fascia(.506,h,arch)
             panel('routed arch edge',inset,x,.394,z,[(-.006,.994),(.009,1),(.019,.968)],'Walnut',.017)
-            panel('figured raised heartwood',fascia(.457,h-.047,arch),x,.416,z,[(-.01,.983),(.006,1),(.017,.954)],'Edge',.015)
+            panel('figured raised heartwood',fascia(.457,h-.047,arch),x,.416,z,[(-.01,.983),(.006,1),(.017,.954)],'Formica',.015)
         hx=x-side*.235
         uhandle('turned cabinet pull',hx,.413,1.021,.074)
         for z in (.393,1.60):
@@ -233,22 +241,42 @@ def chair():
           (.213,.170),(.112,.209),(0,.187),(-.119,.207),(-.214,.172),(-.245,.063)]
     top('sculpted laminate seat',seat,0,0,[(.405,.862),(.419,.963),(.441,1),(.454,.97)],'Beech')
     # A saddle rather than a rounded box: raised corners and slightly dipped front.
-    shaped('stitched saddle upholstery',contour(seat),[(.448,.93),(.467,.942),(.49,.923),(.505,.812)],'Blue',
+    shaped('stitched saddle upholstery',contour(seat),[(.448,.93),(.467,.942),(.49,.923),(.505,.812)],'WornRed',
            lambda a,b,z,k:(a*k,b*k,z-.024*cos(pi*a/.49)*max(0,.35+b*3)))
     crest=[(-.22,-.064),(-.203,-.121),(-.095,-.131),(0,-.099),(.094,-.126),(.197,-.119),
            (.228,-.061),(.219,.044),(.176,.079),(.102,.121),(0,.136),(-.110,.113),(-.172,.081),(-.218,.04)]
     panel('arched plywood backrest',crest,0,-.201,.731,[(-.040,.94),(-.027,1),(.012,.99),(.027,.91)],'Beech',.039)
     panel('upholstered shaped lumbar pad',[(x*.79,z*.71) for x,z in crest],0,-.173,.727,
-          [(-.004,.86),(.016,1),(.040,.916)],'Blue',.033)
+          [(-.004,.86),(.016,1),(.040,.916)],'WornRed',.033)
+    # Adam's old sweatshirt hangs over the back. A tailored gridded cloth has
+    # a taper, overhang, drape ridges, irregular hem and visible seam.
+    verts=[];f=[]; rows,cols=28,31
+    for j in range(rows):
+        t=j/(rows-1)
+        for i in range(cols):
+            u=i/(cols-1)
+            w=.190+.099*sin(pi*t*.68)+.047*sin(pi*t)
+            x=-.048+(u-.5)*w+.078*t*t
+            zz=.865-.379*t+.018*sin(u*3*pi)*t**3
+            yy=-.226-.105*sin(min(1,t*3.1)*pi/2)+.018*sin(u*6*pi+t*.42)*(1-.24*t)
+            verts.append((x,yy,zz))
+    for j in range(rows-1):
+        for i in range(cols-1):
+            k=j*cols+i;f.append((k,k+1,k+cols+1,k+cols))
+    drape=mesh('sweatshirt folds over top rail',verts,f,'Wool')
+    bpy.context.view_layer.objects.active=drape
+    mod=drape.modifiers.new('Backed cloth thickness','SOLIDIFY');mod.thickness=.003
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    sweep('turned sweatshirt hem',verts[-cols::4],.003,'WoolSeam')
 
 def lamp():
     # Pressed shade curves outward on the room side and curls down over the bulb.
     base=[(-.086,-.039),(-.063,-.077),(.019,-.088),(.083,-.049),(.094,.007),(.057,.066),(-.001,.091),(-.060,.065),(-.093,.022)]
-    top('teardrop cast lamp shoe',base,0,0,[(.002,.86),(.007,1),(.025,.997),(.039,.825)],'Sage')
+    top('teardrop cast lamp shoe',base,0,0,[(.002,.86),(.007,1),(.025,.997),(.039,.825)],'Maroon')
     sweep('curved gooseneck tube',[(0,0,.037),(0,-.028,.137),(.026,-.074,.301),(.059,-.049,.397),(.049,.022,.42)],.012,'Bronze')
     shade=[(-.104,-.041),(-.084,-.085),(-.028,-.106),(.046,-.093),(.114,-.065),
            (.138,.003),(.120,.069),(.068,.107),(-.008,.109),(-.075,.083),(-.112,.034)]
-    o=shaped('tilted petal shade',contour(shade,5),[(.314,1),(.326,1.013),(.353,.883),(.394,.61),(.425,.30),(.43,.227)],'Sage',
+    o=shaped('tilted petal shade',contour(shade,5),[(.314,1),(.326,1.013),(.353,.883),(.394,.61),(.425,.30),(.43,.227)],'Maroon',
              lambda a,b,z,k:(a*k+.028,b*k+.052,z+.19*b*k-.07*a*k+.004*sin(40*a)*k**3))
     # The shade's lip is a separate inner enamel ring, bulb below/inside it.
     sweep('rolled rim',[ (a+.028,b+.052,.316+.19*b-.07*a+.004*sin(40*a)) for a,b in shade+[shade[0]] ],.004,'Ivory')
@@ -306,14 +334,28 @@ def books():
     book('former school atlas',.007,-.009,.042,.191,.144,.034,.17,'Rust')
     book('dog-eared personal notes',-.031,.021,.076,.155,.112,.021,-.08,'Walnut')
 def stationery():
-    book('lined pocket scorebook',-.036,.028,.001,.155,.221,.019,.17,'Sage')
-    for i in range(11):
-        x=-.121+sin(i*.18)*.012
-        y=-.052+.015*i
-        sweep('spiral binding',[(x+.009,y,.023),(x-.004,y,.024),(x-.011,y,.015),(x-.001,y,.009)],.0019,'Steel')
-    rod('yellow pencil',(0.026,-.074,.008),(.108,.04,.008),.0043,'Edge')
-    rod('pencil graphite',(.108,.04,.008),(.117,.052,.008),.0025,'Dark')
-    box('eraser',(-.12,-.055,.009),(.029,.014,.016),'Rust',.003,-.3)
+    # Bent pages are a shallow mesh, not a closed book painted grey.
+    box('scorebook faded cover',(-.025,.025,.004),(.236,.176,.008),'Dark',.006,-.12)
+    verts=[];f=[]; uvs=[]; cols,rows=22,16; angle=-.12
+    for row in range(rows):
+        v=row/(rows-1)
+        for col in range(cols):
+            u=col/(cols-1);x=(u-.5)*.229;y=(v-.5)*.168
+            z=.014+.009*sin(u*2*pi)**2+.003*cos(v*3*pi)+.010*(u**11+ (1-u)**11)
+            verts.append((-.025+x*cos(angle)-y*sin(angle),.025+x*sin(angle)+y*cos(angle),z))
+            uvs.append((u,v))
+    for row in range(rows-1):
+        for col in range(cols-1):
+            i=row*cols+col;f.append((i,i+1,i+cols+1,i+cols))
+    page=mesh('open bent paper with notes',verts,f,'Score')
+    for loop in page.data.loops: page.data.uv_layers.active.data[loop.index].uv=uvs[loop.vertex_index]
+    for j in range(8):
+        x=-.033+sin(j*.5)*.003
+        y=-.043+.018*j
+        sweep('scorebook wire',[(x-.005,y,.018),(x,y,.024),(x+.005,y,.018)],.00155,'Steel')
+    rod('unsharpened end',(.098,-.066,.007),(.164,.038,.007),.0042,'Edge')
+    rod('pencil graphite',(.164,.038,.007),(.173,.052,.007),.0025,'Dark')
+    box('rubber eraser',(-.15,-.061,.009),(.028,.014,.016),'Rust',.003,-.3)
 def radiator():
     for i in range(10):
         x=(i-4.5)*.084
