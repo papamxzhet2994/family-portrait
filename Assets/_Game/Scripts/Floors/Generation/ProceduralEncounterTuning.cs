@@ -12,6 +12,7 @@ namespace FamilyPortrait.Floors
             // FloorGeneration has no dependency on the gameplay assembly. IDs are stable
             // Archetype enum names (e.g. Whisper), not localized names or enum ordinals.
             public string id;
+            [Min(0)] public int sinceVersion;
             [Range(1, 16)] public int threat = 1;
             [Range(0, 100)] public int weight = 10;
             [Range(0, 100)] public int invasionWeight;

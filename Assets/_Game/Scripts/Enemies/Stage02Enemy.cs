@@ -8,7 +8,7 @@ namespace FamilyPortrait.Enemies
     [DisallowMultipleComponent, RequireComponent(typeof(CharacterController), typeof(Health))]
     public sealed partial class Stage02Enemy : MonoBehaviour
     {
-        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll }
+        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll, Mite, Fly, Dustling, WindUp }
         public enum State { Idle, Chase, Telegraph, Attack, Recovery, Hurt, Death, Spawn, Reposition, Frenzy }
 
         [Serializable]
@@ -189,6 +189,7 @@ namespace FamilyPortrait.Enemies
                 Archetype.Mockery => Mockery,
                 Archetype.Tantrum => Tantrum,
                 _ when IsChildhoodII => SecondFloorProfile(archetype),
+                _ when IsMinorEnemy => MinorProfile(archetype),
                 _ => Whisper
             };
             profile.reach = Mathf.Max(.2f, profile.reach);
@@ -205,6 +206,7 @@ namespace FamilyPortrait.Enemies
             hurtCue = AddCue("Impact flecks");
             BuildVariant();
             if (IsChildhoodII) InitializeSecondFloorCombat();
+            if (IsMinorEnemy) InitializeMinorCues();
             presentation.Enter(State.Idle, 0f, Speed);
         }
 
@@ -231,6 +233,7 @@ namespace FamilyPortrait.Enemies
             }
             cue?.Hide();
             hurtCue?.Hide();
+            ClearMinorCue();
             CleanupVariant();
             if (IsChildhoodII) EndSecondFloorCombat();
         }
@@ -315,6 +318,11 @@ namespace FamilyPortrait.Enemies
             float distance = offset.magnitude;
             Vector3 toward = distance > .005f ? offset / distance : transform.forward;
             trackedDirection = toward;
+            if (IsMinorEnemy)
+            {
+                UpdateMinorEnemy(dt, toward, distance);
+                return;
+            }
             if (IsChildhoodII)
             {
                 UpdateSecondFloorCombat(dt, toward, distance);
@@ -814,6 +822,7 @@ namespace FamilyPortrait.Enemies
             ObserveVariantHit(hit);
             if (IsChildhoodII) ObserveSecondFloorHit(hit);
             presentation.Impact();
+            if (IsMinorEnemy) ReleaseMinorSparks(transform.position, transform.forward, false);
             hurtCue.PlayHurt(body.Center, transform.forward);
             if (Time.time >= hitSoundAt)
             {
@@ -850,7 +859,8 @@ namespace FamilyPortrait.Enemies
             CleanupVariant();
             ChangeState(State.Death, VariantDeathTime);
             body.Disable();
-            EnemyDeathBurst.Spawn(transform, body.Center, deathImpulse);
+            if (IsMinorEnemy) ReleaseMinorDeathEffect();
+            else EnemyDeathBurst.Spawn(transform, body.Center, deathImpulse);
         }
 
         private void FinishDeath()
@@ -866,6 +876,8 @@ namespace FamilyPortrait.Enemies
             if (next != State.Telegraph && Faster)
                 variantCue?.Hide();
             CurrentState = next;
+            if (IsMinorEnemy && next != State.Telegraph) ClearMinorCue();
+            if (IsMinorEnemy && next is State.Hurt or State.Death) flyTime = 0f;
             if (IsChildhoodII && next != State.Telegraph) HideSecondFloorTell();
             stateAge = 0f;
             timeLeft = duration;
@@ -877,6 +889,7 @@ namespace FamilyPortrait.Enemies
                 else
                     Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
                 if (IsChildhoodII) DrawSecondFloorTell(0f);
+                else if (IsMinorEnemy) DrawMinorTell(0f);
                 else DrawWarning();
             }
             else if (!Ranged || next != State.Recovery)

@@ -9,7 +9,7 @@ namespace FamilyPortrait.Floors
 {
     internal static partial class EnemyEncounter
     {
-        internal const int CurrentProceduralVersion = 1;
+        internal const int CurrentProceduralVersion = 2;
         private const int VariantPrice = 1;
         private const int ElitePrice = 2;
 
@@ -25,7 +25,12 @@ namespace FamilyPortrait.Floors
         // roster inside ordinary combat nodes is regenerated; routes and hazard IDs stay stable.
         internal static Plan[] PlanProcedural(FloorLayout floor, Plan[] legacy, EncounterTuning tuning,
             ProceduralEncounterTuning rules, FloorModifier modifiers, Func<FloorRoom, Vector2> size,
-            DifficultyDefinition difficulty, bool second, Func<Kind, bool> available)
+            DifficultyDefinition difficulty, bool second, Func<Kind, bool> available) =>
+            PlanProceduralWithVersion(floor, legacy, tuning, rules, modifiers, size, difficulty, second, available, 1);
+
+        internal static Plan[] PlanProceduralWithVersion(FloorLayout floor, Plan[] legacy, EncounterTuning tuning,
+            ProceduralEncounterTuning rules, FloorModifier modifiers, Func<FloorRoom, Vector2> size,
+            DifficultyDefinition difficulty, bool second, Func<Kind, bool> available, int version)
         {
             if (rules?.actors == null)
                 return legacy;
@@ -33,7 +38,7 @@ namespace FamilyPortrait.Floors
             var registered = new HashSet<Kind>();
             foreach (var actor in rules.actors)
                 if (actor != null && Enum.TryParse(actor.id, out Kind kind) && Enum.IsDefined(typeof(Kind), kind) &&
-                    kind != Kind.Twins && available(kind) && registered.Add(kind))
+                    kind != Kind.Twins && actor.sinceVersion <= version && available(kind) && registered.Add(kind))
                     pool.Add(new Pick(kind, actor));
             if (pool.Count == 0)
                 return legacy;
@@ -120,6 +125,8 @@ namespace FamilyPortrait.Floors
             if (style == EncounterStyle.Elite)
                 cap = 1;
             int reserve = style == EncounterStyle.Elite ? ElitePrice : 0;
+            if (style == EncounterStyle.Elite)
+                pool = pool.FindAll(p => p.Rule.sinceVersion <= 1); // No buffed one-hit pests pretending to be elites.
             int rangedLimit = Mathf.Clamp(rules.rangedLimit, 0, 3);
             // Draw several independent weighted samples, preferring diversity without
             // dropping the selected room size merely to avoid a repeated combination.
@@ -152,7 +159,8 @@ namespace FamilyPortrait.Floors
                         Mix(salt ^ 0x4E7u) % 100 < (strange ? 35 : 16))
                     {
                         int slot = (int)(Mix(salt ^ 0x81au) % (uint)target);
-                        variants[slot] = roster[slot] == Kind.Grudge ? EnemyVariant.Armored : EnemyVariant.Aggressive;
+                        if (roster[slot] < Kind.Mite)
+                            variants[slot] = roster[slot] == Kind.Grudge ? EnemyVariant.Armored : EnemyVariant.Aggressive;
                     }
                     best = new Plan { Budget = budget, Style = style, Roster = roster, Variants = variants };
                 }

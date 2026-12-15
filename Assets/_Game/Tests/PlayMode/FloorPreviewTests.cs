@@ -167,7 +167,7 @@ namespace FamilyPortrait.Tests
             {
                 yield return OpenPreview(seed, false);
                 var state = session.GetType();
-                Assert.That(state.GetField("encounterVersion", flags).GetValue(session), Is.EqualTo(1));
+                Assert.That(state.GetField("encounterVersion", flags).GetValue(session), Is.EqualTo(2));
                 var original = (FloorConfiguration)state.GetField("configuration", flags).GetValue(session);
                 var preview = Object.Instantiate(original);
                 try
@@ -234,7 +234,111 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<int>(live, "ChallengeWave"), Is.EqualTo(2));
             Assert.That(DoorStates(), Has.None.EqualTo("Blocked"));
             var checkpoint = CallPrivate(session, "CaptureCheckpoint", 15f, false);
-            Assert.That(checkpoint.GetType().GetField("encounterVersion").GetValue(checkpoint), Is.EqualTo(1));
+            Assert.That(checkpoint.GetType().GetField("encounterVersion").GetValue(checkpoint), Is.EqualTo(2));
+        }
+
+        [UnityTest]
+        public IEnumerator NewMinorEnemiesAppearThroughTheLiveFloorPlanner()
+        {
+            var wanted = new HashSet<string> { "Mite", "Fly", "Dustling", "WindUp" };
+            var seen = new HashSet<string>();
+            var seedCount = new HashSet<int>();
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            foreach (int seed in new[] { 41, 63, 23, 97, 125, 176, 12, 118 })
+            {
+                yield return OpenPreview(seed, false);
+                var state = session.GetType();
+                Assert.That(state.GetField("encounterVersion", f).GetValue(session), Is.EqualTo(2));
+                var plans = (Array)state.GetField("encounterPlans", f).GetValue(session);
+                foreach(var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Depth > 1))
+                {
+                    var plan = plans.GetValue(room.Id);
+                    var roster = ((Array)plan.GetType().GetField("Roster", f).GetValue(plan))
+                        .Cast<object>().Select(type=>type.ToString()).ToArray();
+                    if (roster.Length == 0 || !roster.Any(k => wanted.Contains(k) && !seen.Contains(k)) ||
+                        plan.GetType().GetField("Style", f).GetValue(plan).ToString() != "Group")
+                        continue;
+                    int at = Enumerable.Range(0,4).First(i => (room.Exits & FloorGrid.Direction(i)) != 0);
+                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(FloorGrid.Direction(at)));
+                    var combat = Prop<Component>(run,"CurrentRoom");
+                    bool found = false;
+                    foreach(var enemy in combat.GetComponentsInChildren<MonoBehaviour>()
+                        .Where(e=>e.GetType().Name=="Stage02Enemy"))
+                    {
+                        string kind=Prop<object>(enemy,"EnemyType").ToString();
+                        if (!wanted.Contains(kind)) continue;
+                        var coll=enemy.GetComponent<CharacterController>();
+                        Assert.That(coll.radius,Is.InRange(.20f,.30f),kind);
+                        Assert.That(coll.height,Is.LessThan(.82f),kind);
+                        var model=enemy.GetComponentsInChildren<MeshRenderer>().Where(r=>r.sharedMaterial!=null&&
+                            r.sharedMaterial.name.StartsWith(kind+"-",StringComparison.Ordinal)).ToArray();
+                        Assert.That(model.Length,Is.GreaterThanOrEqualTo(8),kind+" authored geometry");
+                        Assert.That(model.All(r=>r.sharedMaterial.GetTexture("_BaseMap")!=null),Is.True);
+                        var rig=enemy.GetComponentInChildren<Animation>();
+                        Assert.That(new[]{ "Idle","Chase","Reposition","Spawn","Telegraph","Attack","Recovery","Hurt","Death" }
+                            .All(stateName=>rig.GetClip(stateName)!=null),Is.True,kind);
+                        Assert.That(Vector3.Distance(enemy.transform.position,player.transform.position),Is.GreaterThan(3.75f));
+                        var record=enemy.GetType().GetProperty("BaseBestiaryId").GetValue(enemy);
+                        Assert.That(record,Is.Not.Empty);
+                        seen.Add(kind);
+                        found=true;
+                    }
+                    if(found)
+                    {
+                        seedCount.Add(seed);
+                        TestContext.WriteLine($"Natural roster seed {seed}, {room.Template.Identifier}: {string.Join(",",roster)}.");
+                        string capture=System.Environment.GetEnvironmentVariable("FP_TEST_MINOR_CAPTURE");
+                        if(!string.IsNullOrEmpty(capture))
+                        {
+                            CallPrivate(player,"SetControlEnabled",false);
+                            var focus = combat.GetComponentsInChildren<MonoBehaviour>()
+                                .First(e=>e.GetType().Name=="Stage02Enemy" &&
+                                    wanted.Contains(Prop<object>(e,"EnemyType").ToString()));
+                            Vector3 toward=focus.transform.position-player.transform.position;
+                            toward.y=0f;
+                            Place(player.transform.position + toward.normalized * Mathf.Max(0f,toward.magnitude-2.8f));
+                            yield return new WaitForSeconds(1.15f);
+                            CaptureMinorRoom(capture,$"{seed}-{room.Template.Identifier}");
+                            CallPrivate(player,"SetControlEnabled",true);
+                        }
+                    }
+                    yield return ClearCombat();
+                    if(seen.SetEquals(wanted))
+                        break;
+                }
+                if(seen.SetEquals(wanted)) break;
+                InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+            Assert.That(seen, Is.EquivalentTo(wanted));
+            Assert.That(seedCount.Count, Is.GreaterThanOrEqualTo(2));
+        }
+
+        private static void CaptureMinorRoom(string directory,string name)
+        {
+            System.IO.Directory.CreateDirectory(directory);
+            var view=Camera.main;
+            Assert.That(view,Is.Not.Null);
+            var target=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32);
+            var pixels=new Texture2D(960,540,TextureFormat.RGB24,false);
+            var old=RenderTexture.active;
+            try
+            {
+                UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(view,
+                    new UnityEngine.Rendering.RenderPipeline.StandardRequest{destination=target});
+                RenderTexture.active=target;
+                pixels.ReadPixels(new Rect(0,0,960,540),0,0);
+                pixels.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(directory,name+".jpg"),pixels.EncodeToJPG(90));
+            }
+            finally
+            {
+                RenderTexture.active=old;
+                Object.DestroyImmediate(pixels);
+                target.Release();
+                Object.DestroyImmediate(target);
+            }
         }
 
         [UnityTest]

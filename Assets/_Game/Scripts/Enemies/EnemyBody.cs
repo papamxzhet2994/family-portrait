@@ -102,6 +102,38 @@ namespace FamilyPortrait.Enemies
             return clear;
         }
 
+        internal bool FindFlyCrossing(Vector3 direction, float length, float lift)
+        {
+            Vector3 from = root.position;
+            Vector3 raised = from + Vector3.up * lift;
+            float radius = Mathf.Max(.12f, controller.radius - controller.skinWidth);
+            Vector3 center = root.TransformPoint(controller.center);
+            Vector3 axis = Vector3.up * Mathf.Max(0f, controller.height * .5f - controller.radius);
+            int count = Physics.CapsuleCastNonAlloc(center - axis, center + axis, radius,
+                Vector3.up, hits, lift, mask, QueryTriggerInteraction.Ignore);
+            if (Nearest(count, lift, true) < lift - .025f ||
+                Clearance(raised, direction, length, radius, true) < length - .025f)
+                return false;
+            Vector3 landing = from + direction * length;
+            // Do not fly over room borders or land inside the far end of a long prop.
+            if (!HasGround(landing))
+                return false;
+            center += direction * length + Vector3.up * .12f;
+            return !Physics.CheckCapsule(center - axis, center + axis, radius, mask, QueryTriggerInteraction.Ignore);
+        }
+
+        internal void MoveFly(Vector3 delta, float desiredY, float dt)
+        {
+            float lift = desiredY - root.position.y;
+            if (lift > .001f)
+                controller.Move(Vector3.up * lift);
+            controller.Move(delta + push * dt);
+            if (lift < -.001f)
+                controller.Move(Vector3.up * lift);
+            gravity = 0f;
+            push = Vector3.MoveTowards(push, Vector3.zero, 18f * dt);
+        }
+
         internal void Shove(Vector3 force, float limit)
         {
             push = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(force, Vector3.up), limit);

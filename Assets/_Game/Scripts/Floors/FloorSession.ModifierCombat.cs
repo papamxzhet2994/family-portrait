@@ -24,9 +24,9 @@ namespace FamilyPortrait.Floors
             else
                 baseline = EnemyEncounter.PlanSecondFloorWithEnvironment(Layout, configuration.Encounters, modifiers,
                 pressure, size, difficulty, hazardVersion != 0);
-            return encounterVersion == 0 ? baseline : EnemyEncounter.PlanProcedural(Layout, baseline,
+            return encounterVersion == 0 ? baseline : EnemyEncounter.PlanProceduralWithVersion(Layout, baseline,
                 configuration.Encounters, configuration.ProceduralEncounters, modifiers, RoomDimensions,
-                difficulty, IsSecondFloor, kind => FindEncounterEnemy(kind) != null);
+                difficulty, IsSecondFloor, kind => FindEncounterEnemy(kind) != null, encounterVersion);
         }
 
         // Only new encounters use new rules. Cleared rooms, recalled checkpoints and staged waves

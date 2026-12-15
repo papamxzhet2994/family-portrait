@@ -123,6 +123,10 @@ namespace FamilyPortrait.Progression
 
         internal static readonly Entry[] Enemies =
         {
+            new("mite", "THE MITE · Клещ", "Тёмный блеск на полу. Один слаб, но несколько быстро сближаются с разных сторон.", imageResource: "ChildhoodIMinor/Bestiary/Mite"),
+            new("fly", "THE FLY · Муха", "Срывается вбок и перелетает через низкую мебель. Перед выпадом опускается.", imageResource: "ChildhoodIMinor/Bestiary/Fly"),
+            new("dustling", "THE DUSTLING · Пыльник", "Комок пыли с глазами-бусинами. Медленный, но нельзя просто пройти сквозь него.", imageResource: "ChildhoodIMinor/Bestiary/Dustling"),
+            new("wind_up", "THE WIND-UP · Заводная игрушка", "Ключ трещит перед каждым рывком. Пока игрушка едет, она не может свернуть.", imageResource: "ChildhoodIMinor/Bestiary/WindUp"),
             new("whisper", "Шептун", "Подкрадывается по дуге. Янтарные насечки отмечают линию выпада."),
             new("watcher", "Наблюдатель", "Держит дистанцию, затем фиксирует направление выстрела."),
             new("toy", "Игрушка", "Заводится и прыгает. Розовая метка выдаёт точку приземления."),

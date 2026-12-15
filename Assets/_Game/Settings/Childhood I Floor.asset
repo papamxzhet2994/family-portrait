@@ -81,6 +81,38 @@ MonoBehaviour:
       firstDepth: 2
       minArea: 130
       maxCopies: 2
+    - id: Mite
+      sinceVersion: 2
+      threat: 1
+      weight: 22
+      invasionWeight: 25
+      firstDepth: 2
+      minArea: 0
+      maxCopies: 3
+    - id: Fly
+      sinceVersion: 2
+      threat: 2
+      weight: 13
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 130
+      maxCopies: 2
+    - id: Dustling
+      sinceVersion: 2
+      threat: 1
+      weight: 15
+      invasionWeight: 12
+      firstDepth: 2
+      minArea: 0
+      maxCopies: 2
+    - id: WindUp
+      sinceVersion: 2
+      threat: 2
+      weight: 13
+      invasionWeight: 0
+      firstDepth: 3
+      minArea: 140
+      maxCopies: 2
     sizeWeights: 1a0000001b000000180000000e00000009000000
     earlyCount: 3
     confinedCount: 3

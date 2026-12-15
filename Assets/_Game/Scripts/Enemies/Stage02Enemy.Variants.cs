@@ -47,6 +47,10 @@ namespace FamilyPortrait.Enemies
             Archetype.Grudge => "grudge",
             Archetype.Reflection => "reflection",
             Archetype.BrokenDoll => "broken_doll",
+            Archetype.Mite => "mite",
+            Archetype.Fly => "fly",
+            Archetype.Dustling => "dustling",
+            Archetype.WindUp => "wind_up",
             _ => string.Empty
         };
 

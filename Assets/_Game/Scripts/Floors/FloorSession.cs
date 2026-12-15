@@ -433,7 +433,11 @@ namespace FamilyPortrait.Floors
             hazardVersion = IsSecondFloor ? pendingCheckpoint?.hazardVersion ?? CurrentHazardVersion : 0;
             encounterVersion = IsThirdFloor || challenge != null || roomFormatVersion == 0 ? 0 :
                 replayRecipe?.encounterVersion ?? pendingCheckpoint?.encounterVersion ?? handoff?.encounterVersion ??
-                EnemyEncounter.CurrentProceduralVersion;
+                (IsSecondFloor ? 1 : EnemyEncounter.CurrentProceduralVersion);
+            if (IsSecondFloor && encounterVersion > 1)
+                encounterVersion = 1; // The new additions are exclusively a CHILDHOOD I recipe.
+            if (IsChildhoodStart && encounterVersion >= 2)
+                LoadMinorEnemies();
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
             PrepareStableHazardLayout();
             OriginalSeed = handoff?.RootSeed ?? pendingCheckpoint?.RootSeed ?? seed;
@@ -1088,6 +1092,15 @@ namespace FamilyPortrait.Floors
             result.Bonus = Instantiate(prize, root);
             result.Bonus.transform.localPosition = room.Template.RewardPoint;
             result.Bonus.gameObject.SetActive(false);
+        }
+
+        private void LoadMinorEnemies()
+        {
+            var added = Resources.LoadAll<GameObject>("ChildhoodIMinor/Actors");
+            if (added.Length == 0)
+                return;
+            enemyPrefabs = enemyPrefabs.Concat(added.Select(prefab => prefab.GetComponent<Stage02Enemy>())
+                .Where(enemy => enemy != null && enemy.IsMinorEnemy)).ToArray();
         }
 
         private Stage02Enemy FindEncounterEnemy(Stage02Enemy.Archetype kind)

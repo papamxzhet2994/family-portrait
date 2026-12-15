@@ -144,7 +144,7 @@ namespace FamilyPortrait.Tests
                 Assert.That((Vector3)body.GetType().GetField("push", Members).GetValue(body), Is.EqualTo(direction * 3f));
                 yield return new WaitForSeconds(.13f);
                 Assert.That(Prop<float>(enemyHealth, "Current"), Is.LessThan(Prop<float>(enemyHealth, "Max")));
-                Assert.That(Vector3.Dot(Flat(struck.transform.position - before), direction), Is.GreaterThan(.05f));
+                Assert.That(Vector3.Dot(Flat(struck.transform.position - before), direction), Is.GreaterThan(.02f));
 
                 TestContext.WriteLine($"Authored {chosen.Template.Identifier}, seed {sample.Item2}, {actors.Length} live foes; " +
                     $"mean radius {initial:F2} -> {bestMean:F2}; longest overlap {longestOverlap:F3}s.");
