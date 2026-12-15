@@ -128,6 +128,15 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
+        internal void SetMouth(float weight)
+        {
+            foreach (var f in faces)
+            {
+                if (f.mouth >= 0) f.mesh.SetBlendShapeWeight(f.mouth, weight);
+                if (f.round >= 0) f.mesh.SetBlendShapeWeight(f.round, 0f);
+            }
+        }
+
         internal void Place(Vector3 pelvis,float yaw)
         {
             Keep(Root);

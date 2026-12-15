@@ -13,6 +13,14 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private ScreamWavePreview pulse;
         [SerializeField] private float startTime;
 
+        internal void SuppressForAlbum()
+        {
+            // The final cut already sells the impact with sound and broken glass.
+            // Keep the old preview arcs only for the legacy Timeline opening.
+            pulse.Stop();
+            enabled = false;
+        }
+
         private void LateUpdate()
         {
             if (!director.playableGraph.IsValid())

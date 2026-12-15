@@ -118,6 +118,9 @@ namespace FamilyPortrait.Cinematics
                 throw new InvalidOperationException("Family-album cut is incomplete or out of range.");
             script=cut; director=d; view=picture.GetComponent<Camera>(); handoff=onEnd;
             arrivalPicture=picture;
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+                foreach (var pulse in root.GetComponentsInChildren<IntroPulseCue>(true))
+                    pulse.SuppressForAlbum();
             var nodes=gameObject.scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true)).ToArray();
             Transform Node(string name)=>nodes.FirstOrDefault(n=>n.name==name);
             var active=(TimelineAsset)director.playableAsset;
@@ -346,6 +349,7 @@ namespace FamilyPortrait.Cinematics
                 {
                     stagedCorridor=true;
                     sequence.Destination.ShowAlbumCorridor(true);
+                    FrameAlbumCorridor(sequence.Destination);
                 }
                 sequence.Destination.FrameBedroom(view);
             }
@@ -386,11 +390,19 @@ namespace FamilyPortrait.Cinematics
             }
             thresholdLight.enabled=clock<403.15f;
             thresholdLight.intensity=Mathf.Lerp(1.05f,2.4f,open)*(1-Ease(401.30f,403.15f));
-            var from=arrival.SpawnPoint+new Vector3(1.22f,1.65f,.48f);
-            float notice=Ease(AlbumStory.Threshold+.10f,401.10f);
-            Aim(from+new Vector3(.06f,.022f,.075f)*notice,new Vector3(5.57f,1.07f,.05f),38f);
+            FrameAlbumCorridor(arrival);
             if(clock>=401.62f) MatchArrival();
             arrival.FrameBedroom(view);
+        }
+
+        private void FrameAlbumCorridor(ChildhoodArrival arrival)
+        {
+            // Stay on the same side of Adam from the corridor reveal to the lift.
+            // Just ease forward, with the original hallway direction locked.
+            var from=arrival.SpawnPoint+new Vector3(1.22f,1.65f,.48f);
+            var focus=new Vector3(5.57f,1.07f,.05f);
+            Vector3 creep=(focus-from).normalized*(.09f*Ease(AlbumStory.CorridorReveal,401.62f));
+            Aim(from+creep,focus+creep,38f);
         }
 
         private void MatchArrival()
@@ -429,9 +441,8 @@ namespace FamilyPortrait.Cinematics
             view.fieldOfView=Mathf.Clamp(2f*Mathf.Atan(height/depth)*Mathf.Rad2Deg,1f,75f);
             view.ResetProjectionMatrix();
             Matrix4x4 projection=view.projectionMatrix;
-            Matrix4x4 orthographic=target.projectionMatrix;
-            float mix=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.30f,1f,w));
-            for(int i=0;i<16;i++)projection[i]=Mathf.Lerp(projection[i]/depth,orthographic[i],mix);
+            // Keep a valid perspective projection during the lift. Mixing two
+            // projection types here also mixed their depth reconstruction in URP.
 
             // Move the composition off the corridor and back to Adam without letting
             // the change in lens throw him across the screen. A lens shift preserves
@@ -443,8 +454,8 @@ namespace FamilyPortrait.Cinematics
                 Vector4 clip=projection*new Vector4(eye.x,eye.y,eye.z,1f);
                 if(eye.z<-.30f && clip.w>.001f)
                 {
-                    float x=Mathf.Clamp(2f*marker.x-1f-clip.x/clip.w,-.5f,.5f);
-                    float y=Mathf.Clamp(2f*marker.y-1f-clip.y/clip.w,-.5f,.5f);
+                    float x=2f*marker.x-1f-clip.x/clip.w;
+                    float y=2f*marker.y-1f-clip.y/clip.w;
                     Vector4 homogeneous=projection.GetRow(3);
                     projection.SetRow(0,projection.GetRow(0)+x*homogeneous);
                     projection.SetRow(1,projection.GetRow(1)+y*homogeneous);
@@ -505,7 +516,7 @@ namespace FamilyPortrait.Cinematics
                 Shot("door-same-height",new(11.128f,1.423f,.204f),new(9.69f,1.201f,-.278f),41);
             else if(t<120 || t>=125.73f && t<132.08f)
                 Shot("behind-door",new(11.997f,1.62f,.621f),new(10.742f,1.24f,-.443f),48);
-            else if(t<145.72f)
+            else if(clock<385.62f)
                 Shot("adam-hears-the-lock",new(10.29f,1.62f,-.085f),cast.Room.Eye-Vector3.up*.089f,t<143.7f?33:29);
             else CurrentShot="mirror-and-handoff";
         }

@@ -189,11 +189,19 @@ namespace FamilyPortrait.Cinematics
             else if(t<147.4f)
             {
                 if(seconds<384.75f)Act(Room,"Адам",1.14f,.79f);
-                Room.Face(seconds,.4f,Voice("Адам"),300.6f,Pulse(289,292,302,304),Pulse(286.6f,287.3f,290.14f,290.57f));
+                float impact=F(AlbumStory.Scream,385.17f)*(1-F(385.27f,386.34f));
+                float recover=F(385.32f,385.54f)*(1-F(386.2f,387.12f));
+                Room.Face(seconds,.4f,Voice("Адам")*(1-F(384.86f,384.98f)),300.6f,
+                    Pulse(289,292,302,304)+.47f*impact+.20f*recover,
+                    Mathf.Max(Pulse(286.6f,287.3f,290.14f,290.57f),.78f*impact+.12f*recover));
+                // One jaw envelope instead of a max-strength face held until a hard reset.
+                if(seconds>=AlbumStory.Scream)
+                    Room.SetMouth(68f*impact+6f*recover);
                 Bedroom();
                 Room.FinishPose();
                 AlbumPortrait.Wear(roomPhones,Room,HeadsetLift());
             }
+            else Room.SetMouth(0f);
         }
 
         void Gather(AlbumRig r,int chair,Vector3 start,Vector3 finish,float from,float to,float yaw,float endYaw,float height)
@@ -599,12 +607,6 @@ namespace FamilyPortrait.Cinematics
                 var point=Mix(start,ears+lateral*.125f,reach)
                     +Mathf.Sin(reach*Mathf.PI)*(Room.Front*.23f+lateral*.09f);
                 arm.Hand(point,Mix(Room.Front-up*.62f,up-Room.Front*.25f,reach),-lateral,.12f,brace,true);
-            }
-            if(t>=145.15f && t<146.35f)
-            {
-                var body=Room.Root.GetComponentsInChildren<SkinnedMeshRenderer>().First(x=>x.name=="Body");
-                int scream=body.sharedMesh.GetBlendShapeIndex("Scream");
-                if(scream>=0)body.SetBlendShapeWeight(scream,98*E(145.15f,145.34f));
             }
         }
     }

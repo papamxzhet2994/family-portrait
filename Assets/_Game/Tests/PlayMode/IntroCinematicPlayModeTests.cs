@@ -1057,6 +1057,14 @@ namespace FamilyPortrait.Tests
             foreach(float aspect in new[]{4f/3f,16f/9f,21f/9f})
             {
                 cut.aspect=aspect;
+                seek.Invoke(film,new object[]{387.28f});
+                Quaternion hallwayHeading=cut.transform.rotation;
+                for(int i=1;i<=16;i++)
+                {
+                    seek.Invoke(film,new object[]{Mathf.Lerp(387.28f,401.60f,i/16f)});
+                    Assert.That(Quaternion.Angle(hallwayHeading,cut.transform.rotation),Is.LessThan(.05f),
+                        "corridor reveal holds a single heading until the lift");
+                }
                 seek.Invoke(film,new object[]{401.62f});
                 Vector3 first=cut.WorldToViewportPoint(mark);
                 Vector3 last=live.WorldToViewportPoint(mark);
