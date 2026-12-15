@@ -46,6 +46,25 @@ run **FloorPreviewTests.LiveSecondWaveShowsAllFourAttacksAndSharesTheItemPipelin
 with graphics enabled. The fixture enters naturally generated rooms and chooses a
 clear starting position; movement and attacks in the takes are real game input.
 
+## Silhouette and surface pass
+
+- Tick now has a chipped slate arrowhead, layered pale saddle plates, high
+  leg joints and forked mandibles. It separates visually from the round,
+  rusty Mite when they share a room.
+- Spitter has a wider, crooked mouth, recessed palate, separate tongue,
+  uneven teeth and cheek pouches. Both jaws still keep their authored sockets.
+- Popper uses uneven pressure lobes, forked raised veins and recessed valves;
+  the new parts remain attached to the animated sack, not the hit collider.
+- Splitter's different caps and the exposed pink fibres mark the split seam.
+  The whelp still uses a single lobe and omits the connecting fibres.
+
+Models were reimported into Blender for UV, material and ground alignment
+checks. The final FBXs have 3,940 / 7,488 / 9,024 / 5,804 triangles respectively.
+Unity prefabs and bestiary plates were rebuilt. Enemy AI, hitboxes, timing,
+audio and encounter recipes were not changed by this pass. All 11 targeted
+Windows Unity PlayMode checks passed; the four models were recorded again
+on the original four gameplay seeds.
+
 ## Verification
 
 - Windows Unity: **34 EditMode** and **15 PlayMode** checks passed. Recipe 4 was
