@@ -281,7 +281,7 @@ namespace FamilyPortrait.Cinematics
                 stagedCorridor=false;
                 sequence.Destination.ShowAlbumCorridor(false);
             }
-            if(clock<AlbumStory.Threshold && stagedThreshold)
+            if(clock<AlbumStory.CorridorReveal && stagedThreshold)
             {
                 stagedThreshold=false;
                 sequence.Destination.EndAlbumPreview(false);
@@ -342,17 +342,8 @@ namespace FamilyPortrait.Cinematics
             Reflection(memory);
             AlbumCameraMoves.Apply(view.transform,clock);
             arrivalPicture.MatchAlbumArrivalLook(Ease(401.62f,404.63f));
-            if(clock>=AlbumStory.Threshold) StageThreshold();
-            else
-            {
-                if(clock>=AlbumStory.CorridorReveal)
-                {
-                    stagedCorridor=true;
-                    sequence.Destination.ShowAlbumCorridor(true);
-                    FrameAlbumCorridor(sequence.Destination);
-                }
-                sequence.Destination.FrameBedroom(view);
-            }
+            if(clock>=AlbumStory.CorridorReveal) StageThreshold();
+            else sequence.Destination.FrameBedroom(view);
             // Let the room sound lead the cut into each memory.
             float bridge=.49f*Window(clock,91.47f,91.8f,91.84f,92.21f)
                 +.62f*Window(clock,216.14f,216.5f,216.58f,217.04f)
@@ -372,12 +363,12 @@ namespace FamilyPortrait.Cinematics
             // Keep the actual playable Adam and bedroom visible through the lift.
             // There is no model swap or room-colour cut on the first input frame.
             presentActing.Room.Root.gameObject.SetActive(false);
-            float open=Mathf.Lerp(.66f,1f,Ease(AlbumStory.Threshold+.08f,AlbumStory.Threshold+1.62f));
+            float open=Mathf.Lerp(.66f,1f,Ease(AlbumStory.CorridorReveal+.11f,AlbumStory.CorridorReveal+1.82f));
             // Let the lamp recede with the camera lift before removing the preview set.
             // The bedroom and its practical light remain visible throughout.
             const float hallCutaway = 403.08f;
             float hallLight = 1f-Ease(401.82f,hallCutaway);
-            arrival.PreviewAlbumThreshold(open, Ease(AlbumStory.Threshold,AlbumStory.Threshold+1.15f),
+            arrival.PreviewAlbumThreshold(open, Ease(AlbumStory.CorridorReveal+.25f,AlbumStory.CorridorReveal+1.4f),
                 clock<hallCutaway,hallLight);
             if (!thresholdLight)
             {
@@ -389,7 +380,7 @@ namespace FamilyPortrait.Cinematics
                 thresholdLight.color=new Color(1f,.69f,.40f);
             }
             thresholdLight.enabled=clock<403.15f;
-            thresholdLight.intensity=Mathf.Lerp(1.05f,2.4f,open)*(1-Ease(401.30f,403.15f));
+            thresholdLight.intensity=Mathf.Lerp(1.05f,2.4f,open)*Ease(AlbumStory.CorridorReveal-.02f,AlbumStory.CorridorReveal+.85f)*(1-Ease(401.30f,403.15f));
             FrameAlbumCorridor(arrival);
             if(clock>=401.62f) MatchArrival();
             arrival.FrameBedroom(view);
