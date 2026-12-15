@@ -307,45 +307,96 @@ def wardrobe():
 
 
 def chair():
-    for s in (-1,1):
+    # Keep both the floor and seat contact marks. A simple repaired wood
+    # frame, with square rails and a thin upholstered pad.
+    for side in (-1,1):
         for front in (-1,1):
-            bent_leg('sculpted chair leg',[(s*.244,front*.208,0,.026,.026),(s*.247,front*.214,.039,.028,.03),
-                (s*.219,front*.196,.134,.023,.025),(s*.195,front*.18,.268,.027,.028),
-                (s*.199,front*.181,.39,.033,.037),(s*.211,front*.175,.46,.046,.039)],'Walnut')
-        sweep('laminated side rail',[(s*.204,.187,.404),(s*.182,0,.374),(s*.202,-.184,.405)],.022,'Edge')
-        sweep('steamed back arm',[(s*.199,-.177,.338),(s*.213,-.206,.521),(s*.211,-.246,.706),
-                                (s*.198,-.222,.810),(s*.166,-.191,.85)],.023,'Walnut')
-    seat=[(-.224,-.124),(-.153,-.211),(0,-.225),(.155,-.207),(.229,-.119),(.247,.062),
-          (.213,.170),(.112,.209),(0,.187),(-.119,.207),(-.214,.172),(-.245,.063)]
-    top('sculpted laminate seat',seat,0,0,[(.405,.862),(.419,.963),(.441,1),(.454,.97)],'Beech')
-    # A saddle rather than a rounded box: raised corners and slightly dipped front.
-    shaped('stitched saddle upholstery',contour(seat),[(.448,.93),(.467,.942),(.49,.923),(.505,.812)],'WornRed',
-           lambda a,b,z,k:(a*k,b*k,z-.024*cos(pi*a/.49)*max(0,.35+b*3)))
-    crest=[(-.22,-.064),(-.203,-.121),(-.095,-.131),(0,-.099),(.094,-.126),(.197,-.119),
-           (.228,-.061),(.219,.044),(.176,.079),(.102,.121),(0,.136),(-.110,.113),(-.172,.081),(-.218,.04)]
-    panel('arched plywood backrest',crest,0,-.201,.731,[(-.040,.94),(-.027,1),(.012,.99),(.027,.91)],'Beech',.039)
-    panel('upholstered shaped lumbar pad',[(x*.79,z*.71) for x,z in crest],0,-.173,.727,
-          [(-.004,.86),(.016,1),(.040,.916)],'WornRed',.033)
-    # Adam's old sweatshirt hangs over the back. A tailored gridded cloth has
-    # a taper, overhang, drape ridges, irregular hem and visible seam.
-    verts=[];f=[]; rows,cols=28,31
+            foot=cliprect(.047,.054,.007)
+            def leg(a,b,z,k):
+                t=z/.440
+                return (side*(.222-.026*t)+a*k,front*(.199-.028*t)+b*k,z)
+            shaped('straight tapered hardwood leg',foot,
+                   [(0,.75),(.013,.80),(.400,1),(.440,1)],'Walnut',leg,False)
+            box('felt grip under the feet',(side*.222,front*.199,.002),
+                (.036,.041,.004),'Dark',.001,segments=1)
+        box('flat side stretcher',(side*.198,0,.389),(.041,.363,.050),'Edge',.004,segments=1)
+        def rear(a,b,z,k):
+            t=(z-.371)/.476
+            return (side*(.198-.021*t)+a*k,-.183-.065*t+b*k,z)
+        shaped('slightly raked rear upright',cliprect(.043,.051,.007),
+               [(.371,1),(.559,.96),(.822,.89),(.847,.84)],'Walnut',rear,False)
+    for t in (-1,1):
+        box('straight front and rear cross rail',(0,t*.169,.398),(.389,.042,.053),'Walnut',.004,segments=1)
+    seat=[(-.220,-.195),(0,-.214),(.207,-.196),(.233,-.164),(.237,.145),
+          (.207,.192),(-.206,.192),(-.237,.148),(-.235,-.157)]
+    sharp_prism('thin beveled beech seat',seat,[(.415,.943),(.420,1),(.445,1),(.453,.984)],'Beech')
+    pad=[(-.205,-.164),(-.180,-.185),(.176,-.185),(.205,-.163),(.210,.134),
+         (.175,.171),(-.177,.171),(-.210,.135)]
+    shaped('low wine cloth seat pad',pad,[(.453,.952),(.459,1),(.479,.985),(.487,.925)],'WornRed',
+           lambda a,b,z,k:(a*k,b*k,z-.007*max(0,1-(a/.211)**2)*max(0,1-(b/.186)**2)),False)
+    line=[(x*.975,y*.975,.461) for x,y in pad]
+    for i in range(len(line)):
+        rod('upholstery edge binding',line[i],line[(i+1)%len(line)],.0018,'WoolSeam')
+    crest=[(-.207,-.080),(-.187,-.102),(.183,-.102),(.205,-.081),(.189,.078),
+           (.164,.099),(-.166,.099),(-.189,.079)]
+    shaped('flat plywood back with cut corners',crest,[(0,.987),(.004,1),(.017,1),(.023,.982)],
+           'Beech',lambda a,b,d,k:(a*k,-.232-.122*b+d,.724+b*k),False)
+    shaped('thin lumbar upholstery',cliprect(.332,.141,.010),[(0,1),(.010,.979),(.017,.935)],
+           'WornRed',lambda a,b,d,k:(a*k,-.211-.122*b+d,.721+b*k),False)
+    for x in (-.174,.174):
+        box('flush brass back rivet',(x,-.203,.711),(.009,.005,.009),'Bronze',.0015,segments=1)
+
+    # A sweatshirt slung over one upright, not a second cushion. It runs from
+    # the front shoulder, over the back rail to a long, uneven hem.
+    verts=[];faces=[];rows,cols=32,25
     for j in range(rows):
         t=j/(rows-1)
         for i in range(cols):
             u=i/(cols-1)
-            w=.190+.099*sin(pi*t*.68)+.047*sin(pi*t)
-            x=-.048+(u-.5)*w+.078*t*t
-            zz=.865-.379*t+.018*sin(u*3*pi)*t**3
-            yy=-.226-.105*sin(min(1,t*3.1)*pi/2)+.018*sin(u*6*pi+t*.42)*(1-.24*t)
-            verts.append((x,yy,zz))
+            width=.167+.056*sin(t*pi)+.027*t
+            x=.093+(u-.5)*width-.025*t
+            if t<=.23:
+                q=t/.23
+                y=-.189-.004*q
+                z=.758+.110*sin(q*pi/2)
+            elif t<=.42:
+                q=(t-.23)/.19
+                y=-.193-.104*q
+                z=.868-.005*q
+            else:
+                q=(t-.42)/.58
+                y=-.297-.032*q
+                z=.863-.346*q**1.21
+            y+=.007*sin(u*6*pi+1.5*t)*sin(t*pi*.82)
+            z+=.011*sin(u*3*pi)*t**3
+            verts.append((x,y,z))
     for j in range(rows-1):
         for i in range(cols-1):
-            k=j*cols+i;f.append((k,k+1,k+cols+1,k+cols))
-    drape=mesh('sweatshirt folds over top rail',verts,f,'Wool')
-    bpy.context.view_layer.objects.active=drape
-    mod=drape.modifiers.new('Backed cloth thickness','SOLIDIFY');mod.thickness=.003
+            k=j*cols+i;faces.append((k,k+1,k+cols+1,k+cols))
+    cloth=mesh('draped sweatshirt torso',verts,faces,'Wool')
+    bpy.context.view_layer.objects.active=cloth
+    mod=cloth.modifiers.new('Thin cloth lining','SOLIDIFY');mod.thickness=.0025
     bpy.ops.object.modifier_apply(modifier=mod.name)
-    sweep('turned sweatshirt hem',verts[-cols::4],.003,'WoolSeam')
+    sweep('turned sweatshirt hem',verts[-cols::4],.0025,'WoolSeam',res=5,sides=1)
+    tube=[];faces=[];steps=17;sides=14
+    for j in range(steps):
+        t=j/(steps-1)
+        for i in range(sides):
+            a=2*pi*i/sides
+            radius=(.041-.014*t)*(1+.12*cos(t*17)*sin(t*pi))
+            tube.append((.153+.038*t+radius*cos(a),-.310-.018*t+radius*.62*sin(a),
+                         .805-.358*t+.017*t*t))
+    for j in range(steps-1):
+        for i in range(sides):
+            a=j*sides+i;b=j*sides+(i+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    sleeve=mesh('one loosely hanging sweatshirt sleeve',tube,faces,'Wool')
+    bpy.context.view_layer.objects.active=sleeve
+    mod=sleeve.modifiers.new('Folded sleeve lining','SOLIDIFY');mod.thickness=.002
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    cuff=[tube[-sides+i] for i in range(sides)]
+    sweep('ribbed sleeve cuff',cuff+[cuff[0]],.0033,'WoolSeam',res=3,sides=1)
+
 
 def lamp():
     # A smaller relative of the lamp from the dining room: sewn cloth,
@@ -747,7 +798,7 @@ for name,fn in funcs.items():
     for o in created:
         for old in list(o.users_collection):old.objects.unlink(o)
         c.objects.link(o)
-        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe'}:
+        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe','PlywoodChair'}:
             # Remove coincident cap vertices before the merged FBX is triangulated.
             weld=bmesh.new()
             weld.from_mesh(o.data)
@@ -761,6 +812,7 @@ for name,fn in funcs.items():
 source_file=('AdamBedroomSet.blend' if not model_names else
              'AdamBedroomBedside.blend' if model_names <= {'NightCabinet','ClockRadio'} else
              'AdamBedroomWardrobe.blend' if model_names == {'VeneerWardrobe'} else
+             'AdamBedroomChair.blend' if model_names == {'PlywoodChair'} else
              'AdamBedroomDesk.blend')
 if not model_names:
     bpy.ops.file.pack_all()
