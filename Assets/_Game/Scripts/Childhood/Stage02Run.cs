@@ -205,6 +205,9 @@ namespace FamilyPortrait.Childhood
             RoomDoor westGate = west != null ? west.GetComponent<RoomDoor>() : null;
             if (eastGate == null || westGate == null)
                 Debug.LogError("CHILDHOOD I: could not resolve the corridor doors.", extension);
+            var controller = player.GetComponent<CharacterController>();
+            eastGate?.ProtectActor(controller);
+            westGate?.ProtectActor(controller);
             rooms[1].SetDoors(eastGate, westGate);
             rooms[2].SetDoors(westGate);
             foreach (var room in rooms)

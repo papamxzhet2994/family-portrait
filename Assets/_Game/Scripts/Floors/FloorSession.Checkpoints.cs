@@ -255,11 +255,7 @@ namespace FamilyPortrait.Floors
             current.CheckpointEntry = entryIndex;
             if (entryIndex >= 0)
             {
-                Vector3 anchor = (destination.Kind == RoomKind.Start ? current.Combat.transform :
-                    current.Root.transform).position;
-                anchor.y = 0f;
-                Vector3 position = anchor + (current.SpawnSpace?.PlayerEntry(entryIndex) ??
-                    EntryPointsFor(destination)[entryIndex]);
+                Vector3 position = ArrivalPosition(destination, current, entryIndex);
                 Vector2Int face = FloorGrid.Offset(FloorGrid.Opposite(FloorGrid.Direction(entryIndex)));
                 motor.PlaceInRoom(position, Quaternion.LookRotation(new Vector3(face.x, 0, face.y)));
             }

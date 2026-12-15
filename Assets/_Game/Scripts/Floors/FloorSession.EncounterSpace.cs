@@ -19,6 +19,8 @@ namespace FamilyPortrait.Floors
             private readonly Vector3[] doorEntries;
             private readonly bool seededVariation;
             private bool[] enemyEntranceCells;
+            private RoomOpening[] arrivalOpenings;
+            private readonly Vector3?[] resolvedArrivals = new Vector3?[4];
 
             internal EncounterSpace(Transform root, FloorRoom room, Vector2? roomSize = null, Vector3[] entryPoints = null, bool seededVariation = true)
             {
@@ -108,9 +110,37 @@ namespace FamilyPortrait.Floors
                 int index = NearestFree(authored);
                 if (index < 0)
                     return authored;
+                if (resolvedArrivals[side] is Vector3 cached)
+                    return cached;
+
                 Vector3 p = Point(index);
                 p.y = authored.y;
+                RoomDoor door = arrivalOpenings?[side]?.Door;
+                if (door != null && !door.ClearsArrival(root.TransformPoint(p)))
+                {
+                    var connected = ReachableFrom(p);
+                    float best = 2.25f * 2.25f;
+                    for (int i = 0; i < connected.Length; i++)
+                    {
+                        if (!connected[i])
+                            continue;
+                        Vector3 candidate = Point(i);
+                        candidate.y = authored.y;
+                        float distance = (candidate - authored).sqrMagnitude;
+                        if (distance >= best || !door.ClearsArrival(root.TransformPoint(candidate)))
+                            continue;
+                        p = candidate;
+                        best = distance;
+                    }
+                }
+                resolvedArrivals[side] = p;
                 return p;
+            }
+
+            internal void SetArrivalOpenings(RoomOpening[] openings)
+            {
+                arrivalOpenings = openings;
+                System.Array.Clear(resolvedArrivals, 0, resolvedArrivals.Length);
             }
 
             private bool[] ReachableFrom(Vector3 origin)
@@ -337,6 +367,7 @@ namespace FamilyPortrait.Floors
 
             internal void ProtectEnemyEntrances(RoomOpening[] openings)
             {
+                SetArrivalOpenings(openings);
                 // All exits count, not just the door Adam used. Take the actual threshold
                 // after room-format scaling and also protect the nav-adjusted arrival point.
                 var lanes = new List<EnemyEntranceLane>(4);

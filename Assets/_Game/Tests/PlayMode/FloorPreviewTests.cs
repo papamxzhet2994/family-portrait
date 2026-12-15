@@ -155,6 +155,35 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator GeneratedDoorEntryLandsClearAndCanWalkIntoCombat()
+        {
+            yield return OpenPreview(41, false);
+            var start = Current;
+            Assert.That(layout.TryGetNeighbor(start, RoomExits.West, out var first), Is.True);
+            yield return WalkTo(new Vector3(7.23f, 0f, -.38f));
+            yield return WalkTo(new Vector3(5.8f, 0f, -.13f), () => Current != start);
+            Assert.That(Current, Is.SameAs(first));
+            var room = Prop<Component>(run, "CurrentRoom");
+            Component entrance = room.GetComponentsInChildren<MonoBehaviour>()
+                .Single(c => c.GetType().Name == "RoomOpening" && c.name == "East");
+            Component door = Prop<Component>(entrance, "Door");
+            Assert.That(CallPrivate(door, "ClearsArrival", player.transform.position), Is.EqualTo(true),
+                "Arrival must clear the actual resized door sweep, not just the wall plane.");
+            Vector3 arrival = player.transform.position;
+            yield return WalkTo(arrival + Vector3.left * .72f);
+            Assert.That(player.transform.position.x, Is.LessThan(arrival.x - .50f));
+            Assert.That(Current, Is.SameAs(first));
+
+            // A frame-rate spike or knockback can already have carried the
+            // capsule past a yielding leaf. Recover without restarting the battle.
+            Place(entrance.transform.TransformPoint(new Vector3(0f, .02f, .23f)));
+            CallPrivate(session, "Tick");
+            Assert.That(Current, Is.SameAs(first));
+            Assert.That(Progress(first), Is.EqualTo("Active"));
+            Assert.That(CallPrivate(door, "ClearsArrival", player.transform.position), Is.EqualTo(true));
+        }
+
+        [UnityTest]
         public IEnumerator BedroomDoorBattleRevisitRewardAndRestart()
         {
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);

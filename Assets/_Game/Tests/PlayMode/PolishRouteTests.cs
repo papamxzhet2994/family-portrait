@@ -346,6 +346,71 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator MovingDoorYieldsToAStopAndAReversalWithoutUnlockingCombat()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Prefabs/Environment/Modules/Door.prefab");
+            Assert.That(prefab, Is.Not.Null);
+            var host = new GameObject("Door safety QA");
+            host.SetActive(false);
+            host.transform.position = new Vector3(90f, 4f, 90f);
+            host.transform.rotation = Quaternion.Euler(0, 90f, 0);
+            host.transform.localScale = new Vector3(1.13f, 1f, 1.22f);
+            var instance = UnityEngine.Object.Instantiate(prefab, host.transform, false);
+            var door = instance.GetComponents<Component>().Single(component => component.GetType().Name == "RoomDoor");
+            const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            var type = door.GetType();
+            var state = type.GetProperty("State").PropertyType;
+            var leaf = (BoxCollider)type.GetField("leaf", members).GetValue(door);
+            var actor = new GameObject("Door safety capsule");
+            var controller = actor.AddComponent<CharacterController>();
+            controller.center = new Vector3(0f, .9f, 0f);
+            controller.height = 1.8f;
+            controller.radius = .32f;
+            var set = type.GetMethod("SetState", new[] { state, typeof(bool) });
+            var angle = type.GetField("angle", members);
+            var passable = type.GetProperty("Passable", members);
+            void PlaceActor(float z)
+            {
+                controller.enabled = false;
+                actor.transform.position = instance.transform.TransformPoint(new Vector3(.04f, .02f, z));
+                controller.enabled = true;
+            }
+
+            try
+            {
+                set.Invoke(door, new object[] { Enum.Parse(state, "Open"), false });
+                type.GetMethod("ProtectActor", members).Invoke(door, new object[] { controller });
+                PlaceActor(-.64f);
+                host.SetActive(true);
+                float open = (float)angle.GetValue(door);
+                Assert.That(open, Is.GreaterThan(90f));
+                set.Invoke(door, new object[] { Enum.Parse(state, "Blocked"), false });
+                yield return new WaitForSecondsRealtime(.18f);
+                Assert.That((float)angle.GetValue(door), Is.EqualTo(open).Within(.01f), "wait for the entire capsule");
+                Assert.That(passable.GetValue(door), Is.EqualTo(false), "physical clearance doesn't reopen the combat route");
+                Assert.That(leaf.enabled, Is.True);
+
+                PlaceActor(-2.8f);
+                yield return WaitUntil(() => (float)angle.GetValue(door) < open - 9f, "door starts closing");
+                PlaceActor(-.64f);
+                yield return WaitUntil(() => !leaf.enabled, "door yields to the returning actor");
+                yield return WaitUntil(() => (float)angle.GetValue(door) > open - .05f, "safety reopening");
+                Assert.That(passable.GetValue(door), Is.EqualTo(false));
+                Vector3 before = actor.transform.position;
+                controller.Move(instance.transform.TransformVector(new Vector3(0f, 0f, -2.2f)));
+                Assert.That(Vector3.Distance(before, actor.transform.position), Is.GreaterThan(1.5f),
+                    "The capsule can actually move away without an invisible door collision.");
+                yield return WaitUntil(() => leaf.enabled && (float)angle.GetValue(door) < .05f, "clean closure after Adam clears the sweep");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(host);
+                UnityEngine.Object.Destroy(actor);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RestartResetsMicrophoneAndPlayerHealth()
         {
             yield return SceneManager.LoadSceneAsync("Childhood");

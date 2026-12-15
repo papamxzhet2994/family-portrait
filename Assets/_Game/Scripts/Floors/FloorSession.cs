@@ -502,7 +502,12 @@ namespace FamilyPortrait.Floors
             RefreshHazards(current);
             if (current.ToyChest?.TickActive() == true)
                 run.MarkCheckpointDirty();
-            if (current.State == Visit.Active || Time.time < enterAfter)
+            if (current.State == Visit.Active)
+            {
+                KeepPlayerInsideCombat(current);
+                return;
+            }
+            if (Time.time < enterAfter)
                 return;
 
             TickRouteCue();
@@ -595,11 +600,8 @@ namespace FamilyPortrait.Floors
             RefreshModifierCombat();
             next.CheckpointEntry = sideIndex;
             run.MarkCheckpointDirty();
-            Vector3 anchor = destination.Kind == RoomKind.Start ? next.Combat.transform.position : next.Root.transform.position;
-            anchor.y = 0f;
             Vector2Int side = FloorGrid.Offset(heading);
-            Vector3 position = anchor + (next.SpawnSpace?.PlayerEntry(sideIndex) ??
-                EntryPointsFor(destination)[sideIndex]);
+            Vector3 position = ArrivalPosition(destination, next, sideIndex);
             run.Player.CancelPendingShot();
             shots?.Clear();
             next.Root.SetActive(true);
@@ -619,6 +621,45 @@ namespace FamilyPortrait.Floors
             if (returningCleared)
                 TryPlayParanoia(destination, next, position);
             Changed?.Invoke();
+        }
+
+        private void KeepPlayerInsideCombat(RoomInstance entry)
+        {
+            // A yielding leaf is non-solid but the active room still owns Adam.
+            // If knockback or a full reversal already took him past the frame,
+            // use the same safe entry point rather than let him fall out of the floor.
+            for (int i = 0; i < entry.Openings.Length; i++)
+            {
+                RoomOpening opening = entry.Openings[i];
+                if (opening == null || !opening.HasDoor || opening.Door.Passable)
+                    continue;
+                Vector3 local = opening.transform.InverseTransformPoint(motor.transform.position);
+                if (local.z <= .18f || Mathf.Abs(local.x) > .84f)
+                    continue;
+                Vector3 inward = -opening.transform.forward;
+                motor.PlaceInRoom(ArrivalPosition(Current, entry, i), Quaternion.LookRotation(inward));
+                return;
+            }
+        }
+
+        private Vector3 ArrivalPosition(FloorRoom room, RoomInstance entry, int side)
+        {
+            Vector3 anchor = (room.Kind == RoomKind.Start ? entry.Combat.transform :
+                entry.Root.transform).position;
+            anchor.y = 0f;
+            if (entry.SpawnSpace != null)
+                return anchor + entry.SpawnSpace.PlayerEntry(side);
+            Vector3[] authored = EntryPointsFor(room);
+            Vector3 position = anchor + authored[side];
+            RoomDoor door = entry.Openings?[side]?.Door;
+            if (door == null || door.ClearsArrival(position))
+                return position;
+
+            // Calm and shop rooms don't need an enemy grid. Build one only for an
+            // authored arrival that is inside the actual moving leaf's footprint.
+            var clearSpace = new EncounterSpace(entry.Root.transform, room, RoomDimensions(room), authored);
+            clearSpace.SetArrivalOpenings(entry.Openings);
+            return anchor + clearSpace.PlayerEntry(side);
         }
 
         private int SelectStashRoom()
@@ -690,6 +731,7 @@ namespace FamilyPortrait.Floors
                 if (!Enum.TryParse(opening.name, out RoomExits direction))
                     continue;
                 result.Openings[IndexOf(direction)] = opening;
+                opening.Door?.ProtectActor(motor.GetComponent<CharacterController>());
                 bool connected = Layout.TryGetNeighbor(room, direction, out var neighbor);
                 bool hiddenSecret = connected && IsHiddenWing(neighbor);
                 RouteGate routeGate = connected ? GateBetween(room, neighbor) : null;
