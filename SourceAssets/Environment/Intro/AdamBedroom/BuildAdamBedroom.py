@@ -251,27 +251,60 @@ def nightstand():
 
 
 def wardrobe():
-    plan=[(-.69,-.334),(-.61,-.368),(.61,-.368),(.687,-.325),(.707,.226),(.664,.313),
-          (.548,.349),(.333,.352),(0,.349),(-.333,.352),(-.548,.349),(-.664,.313),(-.707,.226)]
-    top('rounded shoulder veneer case',plan,0,0,[(.116,.953),(.182,.953),(1.682,1),(1.807,.981),(1.887,.94)],'Walnut')
-    top('swept moulding and plinth',plan,0,0,[(.018,.989),(.049,1.008),(.1,.989),(.157,.96)],'Edge')
-    curved=[(-.699,-.059),(-.505,-.067),(-.292,-.073),(0,-.076),(.292,-.073),(.505,-.067),(.699,-.059),
-            (.708,.012),(.574,.018),(.429,.040),(.229,.101),(0,.127),(-.229,.101),(-.429,.04),(-.574,.018),(-.708,.012)]
-    panel('camelback crown',curved,0,.335,1.923,[(-.102,.967),(-.038,1),(.014,1),(.039,.961)],'Edge',.024)
-    sweep('shaped crown bead',[(-.65,.366,1.926),(-.51,.374,1.938),(-.27,.383,2.008),(0,.39,2.045),
-                              (.27,.383,2.008),(.51,.374,1.938),(.65,.366,1.926)],.008,'Beech')
+    # Straight veneered carcass in the old collision envelope. Doors and rails
+    # are separate meshes; only thin bevels catch the doorway light.
+    plan=cliprect(1.402,.706,.019)
+    sharp_prism('recessed dark cabinet plinth',cliprect(1.334,.645,.016),
+                [(.020,.982),(.045,1),(.120,1),(.145,.988)],'Edge')
+    for s in (-1,1):
+        for t in (-1,1):
+            box('short oak levelling foot',(s*.600,t*.280,.034),(.082,.070,.068),'Walnut',.004,segments=1)
+        box('solid walnut outer gable',(s*.667,-.010,1.005),(.066,.672,1.756),'Walnut',.006,segments=1)
+        box('dark front edge band',(s*.667,.329,1.003),(.067,.029,1.754),'Edge',.004,segments=1)
+    box('recessed pine back',(0,-.331,1.004),(1.282,.031,1.749),'Formica',.004,segments=1)
+    box('lower shelf and drawer support',(0,-.001,.143),(1.296,.651,.044),'Walnut',.004,segments=1)
+    box('drawer rail',(0,.331,.442),(1.285,.045,.034),'Edge',.003,segments=1)
+
+    # Stepped horizontal cornice rather than a curved crest.
+    for name,layers,finish in [
+            ('deep top frame',[(1.861,.980),(1.876,1),(1.944,1),(1.952,.985)],'Walnut'),
+            ('fine honey veneer line',[(1.951,.965),(1.957,.994),(1.970,.994)],'Beech'),
+            ('shadow beneath the crown',[(1.968,.962),(1.982,.965),(1.987,.978)],'Edge'),
+            ('flat cornice cap',[(1.985,.973),(1.992,1),(2.024,1),(2.034,.982)],'Walnut')]:
+        sharp_prism(name,plan,layers,finish)
+
+    def facing(name,x,z,w,h,y,depth,finish,chamfer=.008,flip_grain=False):
+        o=shaped(name,cliprect(w,h,chamfer),[(0,.990),(.004,1),(depth-.004,1),(depth,.976)],finish,
+            lambda a,b,d,k:(x+a*k,y+d,z+b*k),False)
+        if flip_grain:
+            uv(o,True)
+        return o
+
     for side in (-1,1):
         x=side*.324
-        panel('curved solid door with integral mullion',fascia(.625,1.68,.016),x,.355,.999,
-              [(-.015,.968),(0,1),(.018,.995),(.033,.961)],'Formica',.020)
-        for z,h,arch in ((.482,.453,.008),(1.281,1.023,.047)):
-            inset=fascia(.506,h,arch)
-            panel('routed arch edge',inset,x,.394,z,[(-.006,.994),(.009,1),(.019,.968)],'Walnut',.017)
-            panel('figured raised heartwood',fascia(.457,h-.047,arch),x,.416,z,[(-.01,.983),(.006,1),(.017,.954)],'Formica',.015)
-        hx=x-side*.235
-        uhandle('turned cabinet pull',hx,.413,1.021,.074)
-        for z in (.393,1.60):
-            rod('butt hinge pin',(x+side*.30,.404,z-.031),(x+side*.30,.404,z+.031),.007,'Bronze')
+        # Flat doors sit just ahead of the front trim, with 11 mm at the centre.
+        facing('flat slab door',x,1.154,.632,1.401,.333,.032,'Walnut')
+        for z,h in ((.723,.414),(1.371,.816)):
+            facing('thin routed frame',x,z,.535,h,.362,.014,'Edge',.012)
+            facing('inset amber veneer between stiles',x,z,.491,h-.042,.372,.012,'Formica',.006)
+        for dx in (-.288,.288):
+            box('straight oak door stile',(x+dx,.369,1.153),(.048,.019,1.356),'Beech',.003,segments=1)
+        hx=x-side*.225
+        for z in (1.004,1.118):
+            box('brass pull mount',(hx,.390,z),(.031,.017,.024),'Bronze',.002,segments=1)
+        box('slim brass door handle',(hx,.413,1.061),(.013,.029,.138),'Bronze',.003,segments=1)
+        for z in (.601,1.684):
+            box('aged square hinge leaf',(x+side*.304,.372,z),(.023,.011,.041),'Bronze',.0016,segments=1)
+        facing('flat bottom drawer',x,.294,.632,.280,.337,.033,'CabinetPaint',.007,True)
+        for dx in (-.054,.054):
+            box('drawer pull spacer',(x+dx,.379,.297),(.020,.018,.024),'Bronze',.002,segments=1)
+        box('low brass drawer pull',(x,.397,.297),(.129,.017,.013),'Bronze',.002,segments=1)
+
+    # One swapped latch plate and the filled hole below it suggest years of use.
+    box('old rectangular key plate',(.082,.386,.933),(.031,.008,.040),'Steel',.002,segments=1)
+    box('shadow in the lock slot',(.082,.391,.934),(.006,.002,.013),'Dark',.001,segments=1)
+    box('filled old mounting scar',(.085,.386,.889),(.0048,.0015,.009),'Edge',.0006,segments=1)
+
 
 def chair():
     for s in (-1,1):
@@ -714,7 +747,7 @@ for name,fn in funcs.items():
     for o in created:
         for old in list(o.users_collection):old.objects.unlink(o)
         c.objects.link(o)
-        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio'}:
+        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe'}:
             # Remove coincident cap vertices before the merged FBX is triangulated.
             weld=bmesh.new()
             weld.from_mesh(o.data)
@@ -727,6 +760,7 @@ for name,fn in funcs.items():
     groups[name]=created
 source_file=('AdamBedroomSet.blend' if not model_names else
              'AdamBedroomBedside.blend' if model_names <= {'NightCabinet','ClockRadio'} else
+             'AdamBedroomWardrobe.blend' if model_names == {'VeneerWardrobe'} else
              'AdamBedroomDesk.blend')
 if not model_names:
     bpy.ops.file.pack_all()
