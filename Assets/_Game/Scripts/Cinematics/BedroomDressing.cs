@@ -151,6 +151,7 @@ namespace FamilyPortrait.Cinematics
                 "PcFabric" => ("#303944","Cloth","Cloth",.08f,0f,1f),
                 "PcKeys" => ("#444A54","Enamel","Enamel",.17f,0f,1f),
                 "PcMark" => ("#A9AAA2","Enamel","Enamel",.20f,0f,1f),
+                "ClockDigits" => ("#D7674C","Enamel","Enamel",.45f,0f,1f),
                 "Cream" => ("#C0B8A0","Enamel","Enamel",.44f,0f,1f),
                 "Ivory" => ("#D6C9A3","Enamel","Enamel",.43f,0f,1f),
                 "Sage" => ("#798B7F","Enamel","Enamel",.53f,0f,1f),
@@ -195,10 +196,10 @@ namespace FamilyPortrait.Cinematics
                 surface.SetFloat("_BumpScale", .55f);
                 surface.EnableKeyword("_NORMALMAP");
             }
-            if (name is "Lamp" or "PleatedShade")
+            if (name is "Lamp" or "PleatedShade" or "ClockDigits")
             {
                 surface.EnableKeyword("_EMISSION");
-                surface.SetColor("_EmissionColor", tint * (name == "Lamp" ? .24f : .07f));
+                surface.SetColor("_EmissionColor", tint * (name == "PleatedShade" ? .07f : .24f));
             }
             palette.Add(name, surface);
             return surface;

@@ -30,6 +30,7 @@ config={
  'PcFabric':((.061,.071,.081),'Cloth',.94,0),
  'PcKeys':((.120,.132,.146),'Enamel',.77,0),
  'PcMark':((.53,.54,.52),'Enamel',.76,0),
+ 'ClockDigits':((.57,.14,.08),'Enamel',.47,0),
  'Cream':((.58,.53,.42),'Enamel',.45,0),
  'Ivory':((.75,.71,.51),'Enamel',.5,0),
  'Sage':((.27,.35,.32),'Enamel',.38,0),
@@ -57,6 +58,9 @@ for name,(tint,tex,rough,metal) in config.items():
     material=bpy.data.materials.new(name);material.diffuse_color=(*tint,1);material.use_nodes=True
     nd=material.node_tree.nodes;links=material.node_tree.links; p=nd.get('Principled BSDF')
     p.inputs['Roughness'].default_value=rough;p.inputs['Metallic'].default_value=metal
+    if name=='ClockDigits':
+        p.inputs['Emission Color'].default_value=(*tint,1)
+        p.inputs['Emission Strength'].default_value=.21
     albedo=nd.new('ShaderNodeTexImage');albedo.image=bpy.data.images.load(str(out/(tex+'.png')),check_existing=True)
     mul=nd.new('ShaderNodeMixRGB');mul.blend_type='MULTIPLY';mul.inputs[0].default_value=1;mul.inputs[2].default_value=(*tint,1)
     links.new(albedo.outputs['Color'],mul.inputs[1]);links.new(mul.outputs[0],p.inputs['Base Color'])
@@ -208,20 +212,43 @@ def desk():
         box('flat brass pull bar',(.441,.390,z),(.159,.019,.013),'Bronze',.003,segments=1)
 
 def nightstand():
-    plan=[(-.30,-.265),(-.209,-.299),(.221,-.296),(.313,-.251),(.321,.123),
-          (.256,.245),(.132,.285),(-.014,.306),(-.164,.286),(-.269,.229),(-.325,.108)]
+    # Keep the room's authored envelope and 718 mm clock support.
+    # A hand-fitted top, one flat drawer and a recessed open shelf.
+    top_plan=[(-.321,-.254),(-.300,-.282),(.290,-.282),(.317,-.255),
+              (.317,.248),(.294,.278),(-.294,.278),(-.321,.249)]
+    sharp_prism('square walnut top with short corner cuts',top_plan,
+                [(.680,.988),(.685,1),(.712,1),(.718,.983)],'Walnut')
+    sharp_prism('beveled fine-grain lower edge',top_plan,
+                [(.667,.941),(.671,.978),(.685,.978)],'Edge')
     for s in (-1,1):
-        for dir in (-1,1):
-            bent_leg('cabriole foot',[(s*.261,dir*.238,0,.031,.033),(s*.261,dir*.24,.038,.033,.034),
-             (s*.223,dir*.211,.118,.036,.037),(s*.238,dir*.220,.173,.044,.038),
-             (s*.262,dir*.225,.236,.05,.044),(s*.262,dir*.226,.28,.044,.044)],'Walnut')
-    top('waisted bowed case',plan,0,0,[(.152,.864),(.196,.895),(.298,.915),(.475,.88),(.587,.928),(.667,.965)],'CabinetPaint')
-    top('contoured table top',plan,0,0,[(.653,.944),(.67,1),(.704,1),(.718,.943)],'Walnut')
-    top('turned lower rail',plan,0,0,[(.155,.85),(.173,.971),(.196,.965),(.207,.89)],'Edge')
-    for z,h,w,y,bow in ((.556,.168,.477,.254,.067),(.319,.262,.499,.261,.064)):
-        panel('bow-front cabinet face',fascia(w,h,.012),0,y,z,[(-.021,.975),(0,1),(.022,.98),(.04,.914)],'CabinetPaint',bow)
-        panel('toned bookmatch inset',fascia(w-.052,h-.043,.011),0,y+.045,z,[(-.011,1),(.009,.98)],'CabinetPaint',bow)
-        uhandle('small brass bail',0,y+.103,z,.129)
+        for t in (-1,1):
+            sharp_prism('straight splayed block leg',cliprect(.062,.065,.006),
+                        [(0,.75),(.013,.80),(.176,1),(.217,1)],'Walnut',(s*.252,t*.212))
+        box('flat dusty-olive side',(s*.271,-.012,.439),(.059,.501,.490),'CabinetPaint',.005,segments=1)
+        for t in (-1,1):
+            box('inset exposed walnut stile',(s*.267,t*.228,.435),(.064,.032,.492),'Walnut',.003,segments=1)
+    box('recessed board at rear',(0,-.249,.435),(.490,.033,.485),'Walnut',.003,segments=1)
+    box('low veneered shelf',(0,-.010,.216),(.520,.493,.033),'Beech',.004,segments=1)
+    box('dark contrast at shelf edge',(0,.238,.215),(.511,.019,.027),'Edge',.003,segments=1)
+    box('drawer support panel',(0,-.008,.492),(.515,.479,.022),'Walnut',.002,segments=1)
+    box('drawer shadow line',(0,.241,.578),(.493,.018,.155),'Walnut',.002,segments=1)
+    shaped('one flat inset bedside drawer',cliprect(.488,.152,.008),
+           [(0,.975),(.004,1),(.023,1),(.026,.982)],'CabinetPaint',
+           lambda a,b,y,k:(a*k,.247+y,.582+b*k),False)
+    for s in (-1,1):
+        box('brass pull foot',(s*.052,.281,.576),(.018,.021,.022),'Bronze',.002,segments=1)
+    box('short satin brass handle',(0,.296,.576),(.128,.017,.013),'Bronze',.002,segments=1)
+
+    # A little personal clutter, safely recessed so the edge of the bed
+    # and room sight lines are unchanged.
+    book('worn bedside paperback',-.090,.035,.233,.178,.116,.032,-.10,'Rust')
+    book('music notebook on shelf',-.080,.039,.266,.150,.109,.024,.10,'Blue')
+    box('paper bookmark',(-.088,.095,.291),(.017,.046,.0016),'Paper',.0004,rot=.09,segments=1)
+    box('cassette sleeve',(.096,.090,.238),(.102,.063,.010),'Dark',.002,rot=-.12,segments=1)
+    box('scuffed cassette paper label',(.096,.092,.2433),(.069,.034,.001),'Paper',.001,rot=-.12,segments=1)
+    for x in (.078,.111):
+        box('printed tape hub',(x,.093,.244),(.006,.010,.001),'Dark',0)
+
 
 def wardrobe():
     plan=[(-.69,-.334),(-.61,-.368),(.61,-.368),(.687,-.325),(.707,.226),(.664,.313),
@@ -539,16 +566,35 @@ def keyboard():
 
 
 def dresser_detail():
-    # Bowled radio cabinet and alarm setting wheel; this sits on the existing clock anchor.
-    box('rounded clock radio housing',(0,0,.046),(.235,.15,.091),'Cream',.022)
-    box('black lens on radio',(-.044,.074,.052),(.12,.012,.044),'Glass',.008)
-    for n in range(7):
-        box('radio grille',(.068,.077,.028+n*.007),(.045,.004,.003),'Dark',.001)
-    for dx in (-.065,-.047,-.019,.001):
-        for zz in (.045,.056):
-            box('dim LED clock segment',(dx,.081,zz),(.012,.002,.0028),'Rust',.001)
-    box('snooze bar',(-.036,-.006,.095),(.064,.034,.012),'Sage',.006)
-    sweep('cloth radio wire',[(.091,-.042,.024),(.127,-.078,.013),(.122,-.132,.008)],.0024,'Dark')
+    # Slim rectangular alarm on the same authored clock anchor.
+    sharp_prism('matte angular clock case',cliprect(.234,.150,.010),
+                [(.004,.965),(.011,1),(.087,1),(.094,.954)],'PcCase')
+    for s in (-1,1):
+        for t in (-1,1):
+            box('non-slip clock foot',(s*.082,t*.052,.003),(.023,.026,.006),'Dark',.001,segments=1)
+    box('recessed clock lens',(-.028,.075,.052),(.146,.008,.047),'PcScreen',.004,segments=1)
+    box('speaker grille inset',(.079,.075,.052),(.044,.007,.047),'Dark',.003,segments=1)
+    for i in range(7):
+        box('engraved radio slot',(.079,.079,.036+i*.0054),(.032,.002,.0016),'PcTrim',0)
+    # Segment positions relative to each digit: upper/lower verticals and
+    # three horizontals. Drawn with mesh strips so the clock does not need UI.
+    segments={'a':(0,.0137,.010,.0019),'g':(0,0,.010,.0019),'d':(0,-.0137,.010,.0019),
+              'f':(-.006,.0074,.0019,.010),'b':(.006,.0074,.0019,.010),
+              'e':(-.006,-.0074,.0019,.010),'c':(.006,-.0074,.0019,.010)}
+    glyphs={'2':'abged','4':'fgbc','7':'abc'}
+    for x,digit in zip((.008,-.014,-.052,-.074),'2247'):
+        for code in glyphs[digit]:
+            ox,oz,w,h=segments[code]
+            box('red seven-segment digit '+digit+' '+code,(x-ox,.0792,.052+oz),(w,.0012,h),'ClockDigits',.00035,segments=1)
+    for z in (.047,.056):
+        box('clock colon',(-.033,.0792,z),(.0024,.0012,.0024),'ClockDigits',.00035,segments=1)
+    box('snooze rocker',(-.009,.008,.095),(.086,.033,.006),'PcTrim',.0014,segments=1)
+    for i in range(3):
+        box('clock top setting key',(-.057+i*.029,-.035,.095),(.017,.012,.005),'PcKeys',.0012,segments=1)
+    sweep('clock lead tucked behind the bedside',[(.070,-.075,.027),(.084,-.093,.011),
+          (.079,-.123,.006),(.126,-.142,.006)],.0024,'PcCase',res=5,sides=1)
+
+
 def books():
     book('cloth bound songbook',0,0,0,.221,.162,.042,-.13,'Blue')
     book('former school atlas',.007,-.009,.042,.191,.144,.034,.17,'Rust')
@@ -668,7 +714,7 @@ for name,fn in funcs.items():
     for o in created:
         for old in list(o.users_collection):old.objects.unlink(o)
         c.objects.link(o)
-        if name in {'Workstation','KeyboardAndMouse'}:
+        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio'}:
             # Remove coincident cap vertices before the merged FBX is triangulated.
             weld=bmesh.new()
             weld.from_mesh(o.data)
@@ -679,7 +725,9 @@ for name,fn in funcs.items():
             weld.to_mesh(o.data)
             weld.free()
     groups[name]=created
-source_file='AdamBedroomSet.blend' if not model_names else 'AdamBedroomDesk.blend'
+source_file=('AdamBedroomSet.blend' if not model_names else
+             'AdamBedroomBedside.blend' if model_names <= {'NightCabinet','ClockRadio'} else
+             'AdamBedroomDesk.blend')
 if not model_names:
     bpy.ops.file.pack_all()
 else:
