@@ -45,6 +45,8 @@ MonoBehaviour:
     - pressure
     - step3
     - insertion
+    - diningScore
+    - corridorScore
     audio:
     - {fileID: 8300000, guid: ffe18d05884e41a2b103d10f33106ba2, type: 3}
     - {fileID: 8300000, guid: b1329b97c4ee5b22a921bfe1becced68, type: 3}
@@ -77,3 +79,5 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 197159428985dfb428c2a1253aa14b33, type: 3}
     - {fileID: 8300000, guid: 330a404f7c804c99b53aa5ed89486fdc, type: 3}
     - {fileID: 8300000, guid: 9fc3313523e44a4bb3c83e3f39ec450d, type: 3}
+    - {fileID: 8300000, guid: ce7c2f475f4f4ae4b1b26f4c3ec86df9, type: 3}
+    - {fileID: 8300000, guid: 8f74d29b917e4e498344965dfbbdc498, type: 3}

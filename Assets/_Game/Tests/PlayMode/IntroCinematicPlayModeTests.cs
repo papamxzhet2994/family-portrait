@@ -494,6 +494,108 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator AlbumCutUnderscoreSupportsDialogueAndStopsBeforeGameplay()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            Assert.That(film, Is.Not.Null);
+            var type = film.GetType();
+            var pause = type.GetMethod("SetPaused");
+            var seek = type.GetMethod("Seek");
+            var mix = type.GetMethod("MixUnderscore", Instance);
+            var source = film.GetComponentsInChildren<AudioSource>()
+                .Single(audio => audio.name == "Album underscore");
+            Assert.That(source.outputAudioMixerGroup.name, Is.EqualTo("Music"));
+            Assert.That(source.loop, Is.False);
+
+            pause.Invoke(film, new object[] { true });
+            seek.Invoke(film, new object[] { 7f });
+            mix.Invoke(film, new object[] { 0f });
+            Assert.That(source.isPlaying, Is.True);
+            Assert.That(source.clip.name, Is.EqualTo("Light over the table"));
+            float clear = source.volume;
+            Assert.That(clear, Is.GreaterThan(.20f));
+            for(int i=0;i<24;i++)
+            {
+                yield return null;
+                mix.Invoke(film, new object[] { 1f });
+            }
+            Assert.That(source.volume, Is.InRange(.07f, clear-.01f));
+            foreach(float mark in new[] { 210f, 290f, 385.84f })
+            {
+                seek.Invoke(film,new object[]{mark});
+                mix.Invoke(film,new object[]{0f});
+                Assert.That(source.isPlaying, Is.False, "no score on this beat: " + mark);
+            }
+
+            seek.Invoke(film, new object[] { 394f });
+            mix.Invoke(film, new object[] { 0f });
+            Assert.That(source.isPlaying, Is.True);
+            Assert.That(source.clip.name, Is.EqualTo("After the mirror"));
+            Assert.That(source.volume, Is.GreaterThan(.24f));
+            seek.Invoke(film, new object[] { 405.27f });
+            mix.Invoke(film, new object[] { 0f });
+            Assert.That(source.volume, Is.LessThan(.01f));
+
+#if UNITY_EDITOR
+            string excerpt = System.Environment.GetEnvironmentVariable("FP_ALBUM_MUSIC_WAV");
+            if(!string.IsNullOrEmpty(excerpt))
+            {
+                int previousRate=Time.captureFramerate;
+                Time.captureFramerate=24;
+                var writer=new BinaryWriter(File.Create(excerpt));
+                int rate=AudioSettings.outputSampleRate;
+                int channels=AudioSettings.speakerMode==AudioSpeakerMode.Mono?1:2;
+                void Text(string s)=>writer.Write(System.Text.Encoding.ASCII.GetBytes(s));
+                Text("RIFF"); writer.Write(0); Text("WAVE"); Text("fmt "); writer.Write(16);
+                writer.Write((short)1); writer.Write((short)channels); writer.Write(rate);
+                writer.Write(rate*channels*2); writer.Write((short)(channels*2)); writer.Write((short)16);
+                Text("data"); writer.Write(0);
+
+                bool recording=false;
+                try
+                {
+                    Assert.That(UnityEngine.AudioRenderer.Start(),Is.True);
+                    recording=true;
+                    foreach(var (start,seconds) in new[]{(.06f,12),(385.45f,15)})
+                    {
+                        pause.Invoke(film,new object[]{true});
+                        seek.Invoke(film,new object[]{start});
+                        pause.Invoke(film,new object[]{false});
+                        for(int i=0;i<seconds*24;i++)
+                        {
+                            yield return null;
+                            int count=UnityEngine.AudioRenderer.GetSampleCountForCaptureFrame();
+                            if(count==0)continue;
+                            using var samples=new Unity.Collections.NativeArray<float>(count*channels,Unity.Collections.Allocator.Temp);
+                            Assert.That(UnityEngine.AudioRenderer.Render(samples),Is.True);
+                            foreach(var sample in samples)
+                                writer.Write((short)Mathf.RoundToInt(Mathf.Clamp(sample,-1f,1f)*32767f));
+                        }
+                        if(start<1f)
+                            for(int i=0;i<rate*channels/2;i++)writer.Write((short)0);
+                    }
+                }
+                finally
+                {
+                    if(recording)UnityEngine.AudioRenderer.Stop();
+                    long size=writer.BaseStream.Position;
+                    writer.BaseStream.Position=4; writer.Write((int)size-8);
+                    writer.BaseStream.Position=40; writer.Write((int)size-44);
+                    writer.Dispose();
+                    Time.captureFramerate=previousRate;
+                }
+            }
+#endif
+
+            seek.Invoke(film, new object[] { 405.31f });
+            pause.Invoke(film, new object[] { false });
+            yield return Until(GameplayReady,20f,"gameplay after music fade");
+            Assert.That(!source || !source.isPlaying,Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator AlbumCutKeepsRoomToneAcrossPausesAndMirror()
         {
             System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);

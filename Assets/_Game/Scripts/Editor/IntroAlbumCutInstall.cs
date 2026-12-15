@@ -39,7 +39,8 @@ namespace FamilyPortrait.Editor
                 ("wall","Cinematic Foley/Dining behind the wall.wav"),
                 ("inhale","Album/Catch of breath.wav"),
                 ("pressure","Pressure behind the table.wav"),
-                ("step3","Album/Parquet 3.wav"),("insertion","Recorded Foley/Key seats.wav")
+                ("step3","Album/Parquet 3.wav"),("insertion","Recorded Foley/Key seats.wav"),
+                ("diningScore","Album/Light over the table.mp3"),("corridorScore","Album/After the mirror.mp3")
             };
             var refs=AssetDatabase.LoadAssetAtPath<IntroAlbumSoundRefs>(Destination+"SetAudio.asset");
             if(!refs){refs=ScriptableObject.CreateInstance<IntroAlbumSoundRefs>();AssetDatabase.CreateAsset(refs,Destination+"SetAudio.asset");}

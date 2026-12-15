@@ -50,7 +50,9 @@ namespace FamilyPortrait.Cinematics
         private Light thresholdLight, keyBounce;
         private IntroPicture arrivalPicture;
         private AlbumApartmentSound apartment;
-        private AudioSource score, foley, footsteps, echo, television, shutter;
+        private AudioSource score, underscore, foley, footsteps, echo, television, shutter;
+        private AudioClip diningScore, corridorScore;
+        private float underscoreDuck;
         private float clock, time;
         private IntroPhoneCamera cameraPhone;
         private RawImage recollection;
@@ -90,12 +92,23 @@ namespace FamilyPortrait.Cinematics
         public bool IsCueAudible(int index) => script != null && index >= 1 && index <= script.cues.Length && script.cues[index-1].duration > 0;
         public int CurrentMemory { get; private set; }
         public string CurrentShot { get; private set; }
-        public void SetPaused(bool value) => paused=value;
+        public void SetPaused(bool value)
+        {
+            if(paused==value)return;
+            paused=value;
+            if(underscore)
+            {
+                if(value)underscore.Pause();
+                else underscore.UnPause();
+            }
+        }
         public float CueStart(int number) => StartOf(number);
         public void Seek(float seconds)
         {
             clock=Mathf.Clamp(seconds,0,FilmDuration-.04f);
             playedEvents=0;
+            if(underscore)underscore.Stop();
+            underscoreDuck=0f;
             SelectPose();
             DressAndShoot(false);
         }
@@ -175,6 +188,10 @@ namespace FamilyPortrait.Cinematics
             television=CreateAudio("Album • dining television",reference,false);
             shutter=CreateAudio("Album • phone shutter",reference,false,"SFX");
             echo.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=1720f;
+
+            underscore=CreateAudio("Album underscore",reference,false,"Music");
+            diningScore=sounds.Get("diningScore");
+            corridorScore=sounds.Get("corridorScore");
 
             lines=new IntroDialogueClip[script.cues.Length];
             foreach(var cue in script.cues)
@@ -784,6 +801,7 @@ namespace FamilyPortrait.Cinematics
         private void Mix(float speech)
         {
             apartment.Mix(clock,typing.gameObject.activeInHierarchy?typing.text:null,speech);
+            MixUnderscore(speech);
             CueEvent(0,20.44f,"cloth",.29f);
             CueEvent(1,44.82f,"cloth",.5f);
             CueEvent(3,98.61f,"step",.56f,footsteps);
@@ -850,6 +868,47 @@ namespace FamilyPortrait.Cinematics
             if(clock>386.45f && foley.isPlaying)foley.Stop();
         }
 
+        private void MixUnderscore(float speech)
+        {
+            // Leave the shutter, headphones song and mirror impact in their own space.
+            const float diningStart=.06f, corridorStart=AlbumStory.CorridorReveal+.10f;
+            float target=Mathf.Clamp01(speech*2.7f);
+            underscoreDuck=Mathf.MoveTowards(underscoreDuck,target,Time.unscaledDeltaTime*
+                (target>underscoreDuck ? 7f : 2.45f));
+            AudioClip clip=null;
+            float start=0f, gain=0f;
+            if(clock>=diningStart && clock<AlbumStory.Photo+.96f)
+            {
+                clip=diningScore;
+                start=diningStart;
+                float memory=Window(clock,90.68f,92.12f,103.21f,105.44f);
+                gain=.26f*Ease(diningStart,1.52f)*(1-.68f*memory)
+                    *(1-Ease(AlbumStory.Photo-1.6f,AlbumStory.Photo+.96f));
+            }
+            else if(clock>=corridorStart && clock<AlbumStory.Length-.10f)
+            {
+                clip=corridorScore;
+                start=corridorStart;
+                gain=.305f*Ease(corridorStart,corridorStart+2.35f)
+                    *(1-Ease(AlbumStory.Length-3.1f,AlbumStory.Length-.10f));
+            }
+            if(!clip)
+            {
+                if(underscore.isPlaying)underscore.Stop();
+                return;
+            }
+
+            underscore.volume=gain*(1-.58f*underscoreDuck);
+            if(underscore.clip!=clip || !underscore.isPlaying)
+            {
+                underscore.Stop();
+                underscore.clip=clip;
+                // Editor previews and skipped seek windows use the matching part of the music.
+                underscore.timeSamples=Mathf.Clamp(Mathf.RoundToInt((clock-start)*clip.frequency),0,clip.samples-1);
+                underscore.Play();
+            }
+        }
+
         private void CueEvent(int bit,float at,string name,float gain,AudioSource source=null)
         {
             if((playedEvents&(1L<<bit))!=0 || clock<at)return;
@@ -904,7 +963,7 @@ namespace FamilyPortrait.Cinematics
         {
             if(dialogue)dialogue.Show(null,0,false);
             apartment?.Silence();
-            foreach(var source in new[]{score,foley,footsteps,echo,television,shutter})if(source)source.Stop();
+            foreach(var source in new[]{score,underscore,foley,footsteps,echo,television,shutter})if(source)source.Stop();
         }
 
         internal void Finish()
