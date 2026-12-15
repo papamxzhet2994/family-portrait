@@ -684,6 +684,7 @@ def books():
     book('former school atlas',.007,-.009,.042,.191,.144,.034,.17,'Rust')
     book('dog-eared personal notes',-.031,.021,.076,.155,.112,.021,-.08,'Walnut')
 def stationery():
+    before=set(bpy.data.objects)
     # Bent pages are a shallow mesh, not a closed book painted grey.
     box('scorebook faded cover',(-.025,.025,.004),(.236,.176,.008),'Dark',.006,-.12)
     verts=[];f=[]; uvs=[]; cols,rows=22,16; angle=-.12
@@ -706,6 +707,47 @@ def stationery():
     rod('unsharpened end',(.098,-.066,.007),(.164,.038,.007),.0042,'Edge')
     rod('pencil graphite',(.164,.038,.007),(.173,.052,.007),.0025,'Dark')
     box('rubber eraser',(-.15,-.061,.009),(.028,.014,.016),'Rust',.003,-.3)
+    # A5 rather than a full folio; keep the keyboard and mouse clear.
+    for prop in set(bpy.data.objects)-before:
+        prop.location *= .76
+        prop.scale *= .76
+
+def desk_archive():
+    # A mix CD with a real center hole, sitting in an open, hinged jewel case.
+    # Kept smaller than a notebook so it can sit at the edge of the work zone.
+    w,d=.133,.139
+    shell=cliprect(w,d,.004)
+    sharp_prism('graphite jewel-case shell',shell,[(.001,.97),(.004,1),(.010,1),(.013,.98)],'Dark')
+    box('spine hinge',(0,-.066,.014),(.126,.009,.012),'PcTrim',.0014,segments=1)
+    for x in (-.052,.052):
+        box('lid hinge knuckle',(x,-.065,.017),(.016,.006,.010),'PcCase',.0015,segments=1)
+    for x in (-.059,.059):
+        box('recessed tray lip',(x,.004,.014),(.006,.111,.007),'PcCase',.001,segments=1)
+    # Hinged lid propped at 105 degrees from the closed position.
+    tilt=105*pi/180
+    def lid(x,y,z):
+        o=box('lid molding',(x,-.065+y*cos(tilt)-z*sin(tilt),.017+y*sin(tilt)+z*cos(tilt)),
+              (.007,.122,.004) if abs(x)>.01 else (.125,.007,.004),'PcTrim',.001,segments=1)
+        o.rotation_euler.x=tilt
+    for x in (-.062,.062): lid(x,.060,0)
+    lid(0,.121,0)
+    lid(0,.009,0)
+    # A paper insert inside the lid with a loose red stripe, not branded art.
+    for y,h,material,z in ((.054,.083,'Paper',-.0011),(.080,.011,'WornRed',-.0024),(.057,.003,'Dark',-.0024),(.047,.003,'Dark',-.0024)):
+        o=box('home-burned CD liner',(0,-.065+y*cos(tilt)-z*sin(tilt),.017+y*sin(tilt)+z*cos(tilt)),
+              (.100 if material=='Paper' else .073,h,.0015 if material=='Paper' else .0007),material,.0004,segments=1)
+        o.rotation_euler.x=tilt
+    lathe('polycarbonate disc with center opening',(0,.006,.013),
+          [(.008,0),(.059,0),(.059,.002),(.008,.002),(.008,0)],'Steel',64)
+    lathe('matte writable disc label',(0,.006,.0152),
+          [(.017,0),(.053,0),(.053,.0005),(.017,.0005)],'Ivory',64)
+    # Thin marker lines on the printable label are geometry.
+    for i,ln in enumerate((.036,.025,.018)):
+        box('marker on CD',(-.006,.032+i*.003,.0159),(ln,.0012,.00035),'Dark',0,rot=-.13)
+    for j in range(6):
+        a=2*pi*j/6
+        box('flexible hub finger',(.009*cos(a),.006+.009*sin(a),.016),(.006,.0035,.005),'PcCase',.0006,a,1)
+
 def radiator():
     # Ten double-column cast sections, with daylight between the columns.
     # The valve and pipe ends stay inside the existing radiator envelope.
@@ -867,7 +909,7 @@ def mirror():
             box('dark peg in mitre',(x,.042,z),(.009,.004,.009),'Bronze',.002)
 funcs={'WritingDesk':desk,'NightCabinet':nightstand,'VeneerWardrobe':wardrobe,'PlywoodChair':chair,'DeskLamp':lamp,
        'Workstation':work,'KeyboardAndMouse':keyboard,'ClockRadio':dresser_detail,'Books':books,'Stationery':stationery,
-       'Radiator':radiator,'WindowCasement':window_frame,'CurtainPair':curtains,'WovenRunner':runner,'MirrorFrame':mirror}
+       'DeskArchive':desk_archive,'Radiator':radiator,'WindowCasement':window_frame,'CurtainPair':curtains,'WovenRunner':runner,'MirrorFrame':mirror}
 # Build sources in separate collections; native file deliberately keeps parts editable.
 groups={}
 if model_names-funcs.keys():
@@ -880,7 +922,7 @@ for name,fn in funcs.items():
     for o in created:
         for old in list(o.users_collection):old.objects.unlink(o)
         c.objects.link(o)
-        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe','PlywoodChair','WindowCasement','CurtainPair','Radiator'}:
+        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe','PlywoodChair','WindowCasement','CurtainPair','Radiator','DeskArchive','Stationery'}:
             # Remove coincident cap vertices before the merged FBX is triangulated.
             weld=bmesh.new()
             weld.from_mesh(o.data)
@@ -897,6 +939,7 @@ source_file=('AdamBedroomSet.blend' if not model_names else
              'AdamBedroomChair.blend' if model_names == {'PlywoodChair'} else
              'AdamBedroomWindow.blend' if model_names <= {'WindowCasement','CurtainPair'} else
              'AdamBedroomRadiator.blend' if model_names == {'Radiator'} else
+             'AdamBedroomDeskProps.blend' if model_names <= {'DeskArchive','Stationery'} else
              'AdamBedroomDesk.blend')
 if not model_names:
     bpy.ops.file.pack_all()

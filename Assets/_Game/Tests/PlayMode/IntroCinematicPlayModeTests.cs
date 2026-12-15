@@ -585,6 +585,30 @@ namespace FamilyPortrait.Tests
                 Assert.That(inFrame.x,Is.InRange(.12f,.88f),"desk prop framed horizontally");
                 Assert.That(inFrame.y,Is.InRange(.10f,.90f),"desk prop framed vertically");
             }
+            var archive = GameObject.Find("Bedroom authored / DeskArchive");
+            var scorebook = GameObject.Find("Bedroom authored / Stationery");
+            var mixtape = GameObject.Find("Adam's handwritten mixtape");
+            Assert.That(mixtape, Is.Not.Null);
+            Assert.That(mixtape.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.True);
+            Assert.That(archive, Is.Not.Null);
+            Assert.That(scorebook, Is.Not.Null);
+            Assert.That(archive.GetComponentsInChildren<Collider>(true), Is.Empty);
+            Bounds Footprint(GameObject model)
+            {
+                var meshes = model.GetComponentsInChildren<MeshRenderer>();
+                Assert.That(meshes, Is.Not.Empty);
+                Bounds footprint = meshes[0].bounds;
+                foreach (var mesh in meshes) footprint.Encapsulate(mesh.bounds);
+                return footprint;
+            }
+            var controlBounds = keyboard.GetComponentsInChildren<MeshRenderer>()
+                .Single(r => r.name.StartsWith("PcKeys__", StringComparison.Ordinal)).bounds;
+            var archiveBounds = Footprint(archive);
+            var paperBounds = Footprint(scorebook);
+            Assert.That(controlBounds.min.x - archiveBounds.max.x, Is.GreaterThan(.025f), "CD case clears the keyboard");
+            Assert.That(paperBounds.min.x - controlBounds.max.x, Is.GreaterThan(.01f), "notebook clears the mouse");
+            Assert.That(archiveBounds.min.y, Is.InRange(.857f, .866f), "CD case rests on the desktop");
+            Assert.That(paperBounds.min.y, Is.InRange(.857f, .866f), "notebook rests on the desktop");
             string deskProof=System.Environment.GetEnvironmentVariable("FP_ALBUM_DESK_PROOF");
             if(!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null)
             {
@@ -988,6 +1012,9 @@ namespace FamilyPortrait.Tests
             Assert.That(GameObject.Find("Desk insert · childhood television"),Is.Null);
             if(!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null)
                 Capture(Camera.main, Path.Combine(deskProof,"02-bedroom-gameplay.png"), null);
+            Assert.That(GameObject.Find("Bedroom authored / DeskArchive"), Is.SameAs(archive));
+            Assert.That(GameObject.Find("Bedroom authored / Stationery"), Is.SameAs(scorebook));
+            Assert.That(GameObject.Find("Adam's handwritten mixtape"), Is.SameAs(mixtape));
             Assert.That(leaf.GetComponentsInChildren<MeshRenderer>().All(r=>r.sharedMaterial),Is.True);
             Assert.That(Quaternion.Angle(leverInRoom.localRotation,Quaternion.identity),Is.LessThan(.5f));
             Assert.That(courtyard.gameObject.activeSelf,Is.False,"The exterior must not show on the gameplay cutaway");

@@ -9724,6 +9724,7 @@ Transform:
   - {fileID: 1623456792}
   - {fileID: 1480944506}
   - {fileID: 823990060}
+  - {fileID: 1692592740}
   - {fileID: 415313486}
   - {fileID: 996915931}
   - {fileID: 1213799771}
@@ -9884,6 +9885,10 @@ MonoBehaviour:
     replaceOnly: []
   - anchor: {fileID: 1166114840}
     model: Stationery
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 823990060}
+    model: DeskArchive
     offset: {x: 0, y: 0, z: 0}
     replaceOnly: []
   - anchor: {fileID: 433878762}
@@ -11337,7 +11342,7 @@ Transform:
   m_GameObject: {fileID: 823990059}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 11.43, y: 0.863, z: 1.425}
+  m_LocalPosition: {x: 11.04, y: 0.858, z: 1.505}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -11346,7 +11351,6 @@ Transform:
   - {fileID: 674924884}
   - {fileID: 1071319674}
   - {fileID: 2115693286}
-  - {fileID: 1692592740}
   m_Father: {fileID: 744674592}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &828883225
@@ -14137,15 +14141,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7228916407556775719, guid: 7fd2d81fcbe07e34abd096d8df0c354b, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 11.97
+      value: 12.127
       objectReference: {fileID: 0}
     - target: {fileID: 7228916407556775719, guid: 7fd2d81fcbe07e34abd096d8df0c354b, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.862
+      value: 0.859
       objectReference: {fileID: 0}
     - target: {fileID: 7228916407556775719, guid: 7fd2d81fcbe07e34abd096d8df0c354b, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 1.57
+      value: 1.58
       objectReference: {fileID: 0}
     - target: {fileID: 7228916407556775719, guid: 7fd2d81fcbe07e34abd096d8df0c354b, type: 3}
       propertyPath: m_LocalRotation.w
@@ -24321,19 +24325,19 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 823990060}
+    m_TransformParent: {fileID: 744674592}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 9e692363d2c09b844a973744938a823e, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.292
+      value: 11.022
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 9e692363d2c09b844a973744938a823e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.03
+      value: 0.957
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 9e692363d2c09b844a973744938a823e, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.052
+      value: 1.76
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 9e692363d2c09b844a973744938a823e, type: 3}
       propertyPath: m_LocalRotation.w
