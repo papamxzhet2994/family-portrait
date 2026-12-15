@@ -21,8 +21,8 @@ namespace FamilyPortrait.Editor
             (string key,string file)[] map={
                 ("apartment","Recorded Foley/Apartment air.wav"),("room","Cinematic Foley/Closed bedroom air.wav"),
                 ("cup","Cinematic Foley/Cup on saucer.wav"),("cloth","Recorded Foley/Cotton sleeve.wav"),
-                ("paper","Cinematic Foley/Mattress and fabric.wav"),("step","Album/Parquet 1.wav"),
-                ("step2","Album/Parquet 2.wav"),("latch","Album/Lever return.wav"),
+                ("paper","Cinematic Foley/Mattress and fabric.wav"),("step","Assets/_Game/Audio/Stage02/Step1.wav"),
+                ("step2","Assets/_Game/Audio/Stage02/Step2.wav"),("latch","Album/Lever return.wav"),
                 ("key","Recorded Foley/Key turns in lock.wav"),("tv","Table talk beyond the lines.wav"),
                 ("shutter","Recorded Foley/Camera shutter.wav"),("buzz","Recorded Foley/Phone on wood buzz.wav"),
                 ("headphones","Cinematic Foley/Headphones grip.wav"),("score","Headphones - four passes of the same memory.wav"),
@@ -39,14 +39,14 @@ namespace FamilyPortrait.Editor
                 ("wall","Cinematic Foley/Dining behind the wall.wav"),
                 ("inhale","Album/Catch of breath.wav"),
                 ("pressure","Pressure behind the table.wav"),
-                ("step3","Album/Parquet 3.wav"),("insertion","Recorded Foley/Key seats.wav"),
+                ("step3","Assets/_Game/Audio/Stage02/Step3.wav"),("insertion","Recorded Foley/Key seats.wav"),
                 ("diningScore","Album/Light over the table.mp3"),("corridorScore","Album/After the mirror.mp3")
             };
             var refs=AssetDatabase.LoadAssetAtPath<IntroAlbumSoundRefs>(Destination+"SetAudio.asset");
             if(!refs){refs=ScriptableObject.CreateInstance<IntroAlbumSoundRefs>();AssetDatabase.CreateAsset(refs,Destination+"SetAudio.asset");}
             refs.bank=new IntroAlbumFilm.SoundBank {
                 names=map.Select(t=>t.key).ToArray(),
-                audio=map.Select(t=>AssetDatabase.LoadAssetAtPath<AudioClip>(Root+t.file)).ToArray()
+                audio=map.Select(t=>AssetDatabase.LoadAssetAtPath<AudioClip>(t.file.StartsWith("Assets/",StringComparison.Ordinal) ? t.file : Root+t.file)).ToArray()
             };
             if(refs.bank.audio.Any(c=>!c))throw new InvalidOperationException("Missing original intro audio in the family album.");
             float end=0;

@@ -280,6 +280,72 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator LiveRunUsesDifferentRewardsAndDoesNotStackDoorSlams()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            yield return WaitUntil(() => GameObject.Find("Gameplay SFX 1") != null, "gameplay audio");
+            var audio = Find("FamilyPortrait.Audio.Stage02Audio");
+            var voices = audio.GetComponentsInChildren<AudioSource>()
+                .Where(source => source.name.StartsWith("Gameplay SFX ", StringComparison.Ordinal)).ToArray();
+            var player = Find("FamilyPortrait.Combat.PlayerCombat");
+            var addCoins = player.GetType().GetMethod("AddCoins", BindingFlags.Instance | BindingFlags.NonPublic);
+            var health = (Component)player.GetType().GetProperty("Health").GetValue(player);
+            bool Heard(string clip) => voices.Any(source => source.isPlaying && source.clip.name == clip);
+            void Clear() { foreach(var source in voices) source.Stop(); }
+
+            Clear();
+            Assert.That(addCoins.Invoke(player, new object[] { 2 }), Is.EqualTo(2));
+            Assert.That(Heard("Coin on wood"), Is.True);
+            Assert.That(Heard("Pickup"), Is.False);
+            Clear();
+            Assert.That(addCoins.Invoke(player, new object[] { -1 }), Is.EqualTo(-1));
+            Assert.That(Heard("Coin on wood"), Is.False);
+            Invoke(health, "Heal", 1f);
+            Assert.That(Heard("Bandage fabric"), Is.False, "A full health bar makes no recovery sound.");
+            Invoke(health, "ApplyDamage", 1f, Vector3.zero, null);
+            Clear();
+            Invoke(health, "Heal", 1f);
+            Assert.That(Heard("Bandage fabric"), Is.True);
+            Assert.That(Heard("Coin on wood"), Is.False);
+
+            var host = new GameObject("Test door");
+            host.SetActive(false);
+            host.transform.position = new Vector3(24f, 4f, 24f);
+            var hinge = new GameObject("Test leaf");
+            hinge.transform.SetParent(host.transform, false);
+            var leaf = hinge.AddComponent<BoxCollider>();
+            var indicator = new GameObject("Test lock");
+            indicator.transform.SetParent(host.transform, false);
+            const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            var type = Type.GetType("FamilyPortrait.Environment.RoomDoor, Assembly-CSharp", true);
+            var door = host.AddComponent(type);
+            var state = type.GetField("state", instance);
+            type.GetField("leaf", instance).SetValue(door, leaf);
+            type.GetField("lockIndicator", instance).SetValue(door, indicator);
+            state.SetValue(door, Enum.Parse(state.FieldType, "Open"));
+            host.SetActive(true);
+            try
+            {
+                Clear();
+                type.GetMethod("SetStateWithRoomCue", instance).Invoke(door, new[] { Enum.Parse(state.FieldType, "Closed") });
+                yield return new WaitForSecondsRealtime(.06f);
+                Assert.That(Quaternion.Angle(hinge.transform.localRotation, Quaternion.identity), Is.GreaterThan(.1f));
+                Assert.That(Heard("DoorClose"), Is.False, "Don't slam before the leaf touches its frame.");
+                yield return WaitUntil(() => Heard("DoorClose"), "door closes");
+                Assert.That(Quaternion.Angle(hinge.transform.localRotation, Quaternion.identity), Is.LessThan(.1f));
+                Assert.That(Heard("DoorOpen"), Is.False, "A normally closed door is still a closing sound.");
+                var play = audio.GetType().GetMethod("PlayRoomHinge", instance);
+                Assert.That(play.Invoke(audio, new object[] { host.transform.position, true }), Is.EqualTo(false));
+                Assert.That(play.Invoke(audio, new object[] { host.transform.position, false }), Is.EqualTo(true));
+                Assert.That(play.Invoke(audio, new object[] { host.transform.position, false }), Is.EqualTo(false));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(host);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RestartResetsMicrophoneAndPlayerHealth()
         {
             yield return SceneManager.LoadSceneAsync("Childhood");

@@ -468,6 +468,31 @@ namespace FamilyPortrait.Tests
 
 
         [Test]
+        public void AlbumCutParquetSharesRecordedGameStepsOnOneCueTrack()
+        {
+            var asset = Resources.Load("FamilyAlbumCut/SetAudio");
+            var bank = asset.GetType().GetField("bank", Instance).GetValue(asset);
+            var get = bank.GetType().GetMethod("Get");
+            for(int i=1;i<=3;i++)
+            {
+                var clip=(AudioClip)get.Invoke(bank,new object[]{i==1?"step":"step"+i});
+                Assert.That(clip.name, Is.EqualTo("Step"+i));
+                Assert.That(clip.channels, Is.EqualTo(1));
+                Assert.That(clip.length, Is.InRange(.17f,.27f));
+            }
+
+            var sound=Type.GetType("FamilyPortrait.Cinematics.AlbumApartmentSound, Assembly-CSharp",true);
+            var cues=(System.Array)sound.GetField("Cues",BindingFlags.Static|BindingFlags.NonPublic).GetValue(null);
+            float last=0f;
+            foreach(object cue in cues)
+            {
+                float at=(float)cue.GetType().GetField("Item1").GetValue(cue);
+                Assert.That(at, Is.GreaterThanOrEqualTo(last), "contact cues must stay chronological");
+                last=at;
+            }
+        }
+
+        [Test]
         public void AlbumCutUsesRecordedFoleyInsteadOfTones()
         {
             var asset = Resources.Load("FamilyAlbumCut/SetAudio");

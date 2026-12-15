@@ -1,3 +1,4 @@
+using FamilyPortrait.Audio;
 using FamilyPortrait.Saving;
 using UnityEngine;
 
@@ -25,7 +26,10 @@ namespace FamilyPortrait.Combat
                 return 0;
             int before = Coins;
             Coins = Mathf.Clamp(Coins + amount, 0, PlayerSnapshot.CoinLimit);
-            return Coins - before;
+            int change = Coins - before;
+            if (change > 0)
+                Stage02Audio.Active?.PlayCoin(transform.position);
+            return change;
         }
 
         internal float BuyBandage()

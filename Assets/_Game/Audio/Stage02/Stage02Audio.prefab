@@ -94,6 +94,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 20c9a8e485e052819e5eb87fd65a83ca, type: 3}
   enemyDeath: {fileID: 8300000, guid: a382bfc843a25161b64f7c6478c01fef, type: 3}
   pickup: {fileID: 8300000, guid: 4b7b0a89951b555a8fea2d9be6f4262f, type: 3}
+  coinPickup: {fileID: 8300000, guid: 52f573508b8243a58c1510c713108c4d, type: 3}
+  healPickup: {fileID: 8300000, guid: a402e20c9b8a4a06a57b57f446c960aa, type: 3}
   death: {fileID: 8300000, guid: 4bab19896fa45e1aabd1e7db205681d7, type: 3}
   breakable: {fileID: 8300000, guid: 5d6f5dba7fb45984b63d892a0209c620, type: 3}
   uiContact: {fileID: 8300000, guid: 11d271579bc45f5f8c35eb342ca36c65, type: 3}

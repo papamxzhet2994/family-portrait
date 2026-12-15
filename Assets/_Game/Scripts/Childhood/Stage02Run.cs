@@ -124,6 +124,7 @@ namespace FamilyPortrait.Childhood
             passageEnd.SetActive(false);
             health.Died += Die;
             health.Hit += Hit;
+            health.Healed += Healed;
             health.SavedFromDeath += SavedFromDeath;
             combat.Fired += Fired;
             combat.Echoed += Echoed;
@@ -585,8 +586,6 @@ namespace FamilyPortrait.Childhood
         internal void OnPiggyBankBroken(int reward, Vector3 position)
         {
             int added = combat.AddCoins(reward);
-            if (added > 0)
-                Stage02Audio.Active?.PlayPickup(position);
             hud.Announce("Копилка", added > 0 ? $"+{added} мон. · всего {combat.Coins}" :
                 reward > 0 ? "Карман уже полон" : "Пусто", 2f);
             MarkCheckpointDirty();
@@ -801,6 +800,8 @@ namespace FamilyPortrait.Childhood
                 EndFailedChallenge("Адам получил урон");
         }
 
+        private void Healed(Health sender) => Stage02Audio.Active?.PlayHeal(sender.transform.position);
+
         private void Step() => Stage02Audio.Active?.PlayStep(player.transform.position);
         internal void OnFloorRoomCleared(Stage02Room room)
         {
@@ -935,6 +936,7 @@ namespace FamilyPortrait.Childhood
             {
                 health.Died -= Die;
                 health.Hit -= Hit;
+                health.Healed -= Healed;
                 health.SavedFromDeath -= SavedFromDeath;
             }
             if (combat != null)

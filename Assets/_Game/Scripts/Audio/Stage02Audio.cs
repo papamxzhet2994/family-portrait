@@ -52,7 +52,7 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip[] enemyTells;
         [SerializeField] private AudioClip[] enemyAttacks;
         [SerializeField] private AudioClip enemyDeath;
-        [SerializeField] private AudioClip pickup;
+        [SerializeField] private AudioClip pickup, coinPickup, healPickup;
         [SerializeField] private AudioClip death;
         [SerializeField] private AudioClip breakable;
         [SerializeField] private AudioClip uiContact;
@@ -67,6 +67,7 @@ namespace FamilyPortrait.Audio
         private AudioLowPassFilter throatLowPass;
         private bool screamPhrase, screamOverloaded;
         private double lastScreamPulse, screamUntil, nextSpeakerCue;
+        private double nextDoorOpenCue, nextDoorCloseCue;
         private AudioClip telephoneLine, cassetteLatch, whiteNoiseBurst, toyChestWindup, toyChestSnap;
         private AudioSource[] voices;
         private double[] ends;
@@ -157,7 +158,7 @@ namespace FamilyPortrait.Audio
             requestedBossScore = null;
             fightMix = startMix = bossMix = bossIntensity = silenceMix = introDuck = 0f;
             exitMix = 1f;
-            nextSpeakerCue = 0d;
+            nextSpeakerCue = nextDoorOpenCue = nextDoorCloseCue = 0d;
         }
 
         public void Begin(float musicDelay = 0f)
@@ -461,8 +462,18 @@ namespace FamilyPortrait.Audio
 
         public void PlayStep(Vector3 position) => PlayAccent(Pick(steps, ref lastStep), position, .59f, .96f, 1.05f);
         public void PlayDoor(Vector3 position, bool closed) => Play(closed ? doorClose : doorOpen, position, .72f, .96f, 1.05f);
-        internal void PlayRoomHinge(Vector3 position, bool closed) =>
-            PlayAccent(closed ? doorClose : doorOpen, position, .72f, .96f, 1.05f);
+        internal bool PlayRoomHinge(Vector3 position, bool closed)
+        {
+            // A room can move several leaves together. Keep one cue per direction
+            // rather than adding the same transient at every doorway.
+            double now = AudioSettings.dspTime;
+            if (now < (closed ? nextDoorCloseCue : nextDoorOpenCue) ||
+                !PlayAccent(closed ? doorClose : doorOpen, position, .71f, .96f, 1.04f))
+                return false;
+            if (closed) nextDoorCloseCue = now + .13d;
+            else nextDoorOpenCue = now + .13d;
+            return true;
+        }
         internal void PlayWardrobeLatch(Vector3 position) => Play(doorOpen, position, .45f, 1.06f, 1.12f);
         public void PlayHit(Vector3 position) => PlayImpactCue(hit, position, .62f);
         internal void PlayImpactCue(AudioClip clip, Vector3 position, float gain) =>
@@ -475,6 +486,8 @@ namespace FamilyPortrait.Audio
         public void PlayEnemyCue(AudioClip clip, Vector3 position, float gain, float minPitch = .96f, float maxPitch = 1.05f) =>
             Play(clip, position, gain, minPitch, maxPitch);
         public void PlayPickup(Vector3 position) => Play(pickup, position, .85f, .99f, 1.01f);
+        internal void PlayCoin(Vector3 position) => Play(coinPickup ?? pickup, position, .67f, .96f, 1.04f);
+        internal void PlayHeal(Vector3 position) => PlayAccent(healPickup ?? pickup, position, .65f, .97f, 1.04f);
         public void PlayDeath(Vector3 position) => Play(death, position, .82f, .99f, 1.01f);
         public void PlayBreak(Vector3 position) => PlayAccent(breakable, position, .63f, .94f, 1.08f);
         internal void PlaySpeakerBurst(Vector3 position)

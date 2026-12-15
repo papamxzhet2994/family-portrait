@@ -78,7 +78,6 @@ namespace FamilyPortrait.Childhood
             if (restored <= 0f)
                 return Outcome.Medicine;
             state = State.Spent;
-            Stage02Audio.Active?.PlayPickup(transform.position);
             return Outcome.Healed;
         }
 

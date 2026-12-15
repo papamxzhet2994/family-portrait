@@ -50,7 +50,7 @@ namespace FamilyPortrait.Cinematics
         private Light thresholdLight, keyBounce;
         private IntroPicture arrivalPicture;
         private AlbumApartmentSound apartment;
-        private AudioSource score, underscore, foley, footsteps, echo, television, shutter;
+        private AudioSource score, underscore, foley, echo, television, shutter;
         private AudioClip diningScore, corridorScore;
         private float underscoreDuck;
         private float clock, time;
@@ -183,7 +183,6 @@ namespace FamilyPortrait.Cinematics
             apartment=new AlbumApartmentSound(sounds,(label,loop,group)=>CreateAudio("Album • "+label,reference,loop,group));
             score=CreateAudio("Album • headphones score",reference,false);
             foley=CreateAudio("Album • practical sounds",reference,false,"SFX");
-            footsteps=CreateAudio("Album • recalled footsteps",reference,false,"SFX");
             echo=CreateAudio("Album • memory after headphones",reference,false);
             television=CreateAudio("Album • dining television",reference,false);
             shutter=CreateAudio("Album • phone shutter",reference,false,"SFX");
@@ -804,10 +803,6 @@ namespace FamilyPortrait.Cinematics
             MixUnderscore(speech);
             CueEvent(0,20.44f,"cloth",.29f);
             CueEvent(1,44.82f,"cloth",.5f);
-            CueEvent(3,98.61f,"step",.56f,footsteps);
-            CueEvent(4,AlbumStory.FootStops,"step2",.74f,footsteps);
-            CueEvent(5,AlbumStory.FootLeaves,"step",.41f,footsteps);
-            CueEvent(25,103.11f,"step2",.25f,footsteps);
             CueEvent(6,164.52f,"tv",.21f,television);
             CueEvent(42,91.87f,"tv",.13f,television);
             CueEvent(43,.65f,"tv",.086f,television);
@@ -837,10 +832,6 @@ namespace FamilyPortrait.Cinematics
             CueEvent(15,305.37f,"knock",.57f);
             CueEvent(16,317.15f,"latch",.49f);
             CueEvent(17,347.94f,"latch",.72f);
-            CueEvent(18,361.58f,"step",.73f,footsteps);
-            CueEvent(19,362.42f,"step2",.79f,footsteps);
-            CueEvent(20,363.18f,"step",.84f,footsteps);
-            CueEvent(21,363.98f,"step2",.87f,footsteps);
             CueEvent(22,AlbumStory.KeySeats-.035f,"insertion",.43f);
             CueEvent(26,AlbumStory.KeyTurns-.025f,"key",.55f);
             CueEvent(24,385.84f,"break",.89f);
@@ -851,14 +842,8 @@ namespace FamilyPortrait.Cinematics
             CueEvent(28,112.38f,"cup",.39f);
             CueEvent(29,173.64f,"chair",.52f);
             CueEvent(30,175.18f,"cloth",.36f);
-            CueEvent(31,179.1f,"step",.27f);
             CueEvent(32,188.58f,"chair",.41f);
             CueEvent(33,192.21f,"cloth",.36f);
-            CueEvent(34,217.84f,"step2",.31f);
-            CueEvent(35,218.7f,"step",.32f);
-            CueEvent(36,219.54f,"step2",.29f);
-            CueEvent(37,249.32f,"step",.31f);
-            CueEvent(38,249.86f,"step2",.24f);
             CueEvent(39,251.11f,"cloth",.32f);
             CueEvent(40,265.51f,"cloth",.43f);
             CueEvent(41,300.49f,"threshold.21",.32f,echo);
@@ -963,7 +948,7 @@ namespace FamilyPortrait.Cinematics
         {
             if(dialogue)dialogue.Show(null,0,false);
             apartment?.Silence();
-            foreach(var source in new[]{score,underscore,foley,footsteps,echo,television,shutter})if(source)source.Stop();
+            foreach(var source in new[]{score,underscore,foley,echo,television,shutter})if(source)source.Stop();
         }
 
         internal void Finish()

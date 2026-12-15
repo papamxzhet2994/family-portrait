@@ -8,13 +8,13 @@ namespace FamilyPortrait.Cinematics
     internal sealed class AlbumApartmentSound
     {
         readonly IntroAlbumFilm.SoundBank bank;
-        readonly AudioSource air,outside,room,wall,tension;
+        readonly AudioSource air,outside,room,wall,tension,shoe;
         float voiceDuck;
         readonly AudioSource[] spots=new AudioSource[10];
         int next,output;
         float previous=-1;
         string lastDraft;
-        float lastTap=-1;
+        float lastTap=-1, lastShoe=-1;
 
         internal AlbumApartmentSound(IntroAlbumFilm.SoundBank bank,Func<string,bool,string,AudioSource> make)
         {
@@ -31,6 +31,7 @@ namespace FamilyPortrait.Cinematics
             roomToneFilter.cutoffFrequency=1300f;
             roomToneFilter.lowpassResonanceQ=1f;
             outside=make("window",false,"Ambience");
+            shoe=make("parquet",false,"SFX");
             room=Layer("room",.08f);
             wall=Layer("wall",-.39f);
             tension=Layer("pressure",0);
@@ -57,22 +58,28 @@ namespace FamilyPortrait.Cinematics
             (78.6f,"creak",.19f,-.24f,.94f),(85.67f,"inhale",.48f,.11f,.92f),
             (92.71f,"inhale",.56f,-.11f,1.22f),(97.57f,"cloth",.51f,-.34f,.8f),
             (98.4f,"creak",.28f,.22f,1.14f),
-            (102.95f,"inhale",.57f,-.12f,1.18f),(108.44f,"cloth",.32f,.38f,.9f),
+            (98.61f,"step",.56f,-.15f,.94f),(AlbumStory.FootStops,"step2",.74f,-.05f,.90f),
+            (AlbumStory.FootLeaves,"step3",.41f,-.10f,.92f),
+            (102.95f,"inhale",.57f,-.12f,1.18f),(103.11f,"step2",.25f,-.13f,.91f),
+            (108.44f,"cloth",.32f,.38f,.9f),
             (118.29f,"street",.22f,-.32f,.99f),
             (127.2f,"inhale",.46f,-.21f,.95f),(135.97f,"cloth",.51f,-.17f,1.06f),
             (143.62f,"chair",.26f,-.33f,.76f),(151.89f,"page",.54f,.22f,.7f),
             (153.39f,"palm",.39f,.14f,.68f),(161.5f,"ceramics",.27f,.29f,.92f),
             (165.81f,"street",.34f,-.34f,.92f),(174.37f,"step3",.32f,.15f,.97f),
-            (176.57f,"chair",.47f,-.31f,1.05f),(182.77f,"cloth",.34f,-.26f,.95f),
+            (176.57f,"chair",.47f,-.31f,1.05f),(179.1f,"step2",.27f,.10f,.98f),(182.77f,"cloth",.34f,-.26f,.95f),
             (186.32f,"step3",.51f,.31f,.85f),(189.36f,"step2",.42f,-.13f,.94f),
             (194.49f,"cloth",.42f,-.06f,1.15f),(198.16f,"step",.34f,-.32f,.92f),
             (203.04f,"inhale",.52f,-.13f,1),
             (210.59f,"cloth",.42f,.16f,.92f),(214.3f,"creak",.22f,.31f,.93f),
-            (218.25f,"cloth",.42f,-.4f,.78f),(225.14f,"cloth",.37f,-.22f,.89f),
+            (217.84f,"step",.31f,-.17f,.98f),(218.25f,"cloth",.42f,-.4f,.78f),
+            (218.7f,"step2",.32f,-.10f,1.01f),(219.54f,"step3",.29f,-.04f,.94f),
+            (225.14f,"cloth",.37f,-.22f,.89f),
             (228.71f,"inhale",.45f,.13f,.94f),(230.68f,"street",.41f,.33f,.84f),
             (241.57f,"step2",.28f,-.25f,1),
             (243.55f,"inhale",.41f,.12f,1.14f),(245.92f,"cloth",.49f,-.14f,.86f),
             (246.77f,"step3",.42f,-.26f,1),(247.31f,"step",.37f,-.43f,.93f),
+            (249.32f,"step2",.36f,.08f,.96f),(249.86f,"step3",.24f,.13f,.93f),
             (251.36f,"creak",.28f,.2f,1.26f),(254.69f,"palm",.11f,.25f,.69f),
             (256.96f,"palm",.12f,-.19f,.8f),(258.62f,"inhale",.55f,-.12f,1.17f),
             (262.3f,"step",.44f,.14f,1),(262.94f,"step2",.37f,-.13f,.98f),
@@ -85,7 +92,9 @@ namespace FamilyPortrait.Cinematics
             (326.15f,"cloth",.42f,-.14f,.97f),(330.86f,"inhale",.47f,-.19f,.96f),
             (334.03f,"creak",.21f,-.21f,.9f),(342.72f,"cloth",.44f,-.18f,.89f),
             (351.59f,"step2",.23f,.39f,.88f),(358.42f,"inhale",.47f,-.14f,1),
-            (361.84f,"creak",.35f,-.21f,.88f),(364.13f,"cloth",.58f,-.26f,.81f),
+            (361.58f,"step",.63f,-.22f,.94f),(361.84f,"creak",.35f,-.21f,.88f),
+            (362.42f,"step2",.68f,-.17f,.97f),(363.18f,"step3",.73f,-.12f,.98f),
+            (363.98f,"step2",.75f,-.08f,.94f),(364.13f,"cloth",.58f,-.26f,.81f),
             (AlbumStory.FirstKnock,"knock",.64f,.08f,1),(AlbumStory.SecondKnock,"knock",.72f,-.12f,1.11f),
             (AlbumStory.LastKnock,"knock",.78f,.11f,.92f),
             (382.46f,"cloth",.52f,0,1.07f),
@@ -101,9 +110,15 @@ namespace FamilyPortrait.Cinematics
             else if(!a.isPlaying && a.clip)a.Play();
         }
 
-        void Play(string label,float volume,float pan,float pitch)
+        void Play(string label,float volume,float pan,float pitch,float at)
         {
-            var a=label=="street" ? outside : spots[output++%spots.Length];
+            bool foot=label is "step" or "step2" or "step3";
+            if(foot)
+            {
+                if(lastShoe>=0f && at-lastShoe<.155f)return;
+                lastShoe=at;
+            }
+            var a=foot ? shoe : label=="street" ? outside : spots[output++%spots.Length];
             a.clip=bank.Get(label);
             a.pitch=pitch;
             a.volume=label=="street" ? volume*.56f : volume;
@@ -145,16 +160,16 @@ namespace FamilyPortrait.Cinematics
             float pressure=.21f*Window(61,89,101,109)+.15f*Window(116,139,157,169)
                 +.18f*Window(243,252,268,277)+.23f*Window(297,314,343,358)+.34f*Window(361,382,385.47f,386.22f);
             Set(tension,pressure);
-            if(t<previous) {next=0;lastTap=-1;lastDraft=null;}
+            if(t<previous) {next=0;lastTap=lastShoe=-1;lastDraft=null;shoe.Stop();}
             while(next<Cues.Length && Cues[next].time<=t)
             {
                 var cue=Cues[next++];
-                if(t-cue.time<.14f)Play(cue.sound,cue.volume,cue.pan,cue.pitch);
+                if(t-cue.time<.14f)Play(cue.sound,cue.volume,cue.pan,cue.pitch,cue.time);
             }
             if(t>=271 && t<282.5f && draft!=lastDraft && !string.IsNullOrEmpty(draft)
                 && t-lastTap>.097f+.023f*(draft.Length%4))
             {
-                Play("tap",.040f,.13f,.77f+.055f*(draft.Length%6));
+                Play("tap",.040f,.13f,.77f+.055f*(draft.Length%6),t);
                 lastTap=t;
             }
             lastDraft=draft;
@@ -170,7 +185,7 @@ namespace FamilyPortrait.Cinematics
 
         void SilenceDetails()
         {
-            outside.Stop();room.Stop();wall.Stop();tension.Stop();
+            outside.Stop();shoe.Stop();room.Stop();wall.Stop();tension.Stop();
             foreach(var a in spots)a.Stop();
         }
     }

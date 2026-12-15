@@ -43,6 +43,7 @@ namespace FamilyPortrait.Combat
 
         public event Action<Health> Changed;
         public event Action<Health> Died;
+        internal event Action<Health> Healed;
         public event Action<DamageHit> Hit;
         public event Action<Health> SavedFromDeath;
         // A reserve is evaluated only for otherwise lethal damage, before any observer sees zero HP.
@@ -154,6 +155,7 @@ namespace FamilyPortrait.Combat
                 return;
             current = next;
             Changed?.Invoke(this);
+            Healed?.Invoke(this);
         }
     }
 }

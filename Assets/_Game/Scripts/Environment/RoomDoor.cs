@@ -80,10 +80,13 @@ namespace FamilyPortrait.Environment
                 if (OverlapsPlayer(test))
                     return;
                 SetPose(test);
-                if (pendingStageCue)
+                bool closing = EffectiveState != DoorState.Open;
+                // The opening clip starts with the latch release; the closing clip
+                // starts with contact, so wait until the moving leaf reaches its frame.
+                if (pendingStageCue && (!closing || Mathf.Approximately(angle, target)))
                 {
                     pendingStageCue = false;
-                    Stage02Audio.Active?.PlayRoomHinge(transform.position, EffectiveState == DoorState.Blocked);
+                    Stage02Audio.Active?.PlayRoomHinge(transform.position, closing);
                 }
             }
         }
