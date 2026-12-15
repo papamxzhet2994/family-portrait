@@ -315,6 +315,196 @@ namespace FamilyPortrait.Tests
             Assert.That(seedCount.Count, Is.GreaterThanOrEqualTo(2));
         }
 
+        [UnityTest]
+        public IEnumerator RecordPolishedMinorEnemiesInNaturalRooms()
+        {
+            string directory=System.Environment.GetEnvironmentVariable("FP_TEST_MINOR_GAMEPLAY");
+            if(string.IsNullOrEmpty(directory)) Assert.Ignore("Gameplay capture is opt-in.");
+            System.IO.Directory.CreateDirectory(directory);
+            var watched=new HashSet<string>();
+            foreach(var take in new[] {
+                (41,"televisions-single","Mite",6), (23,"storage-paper","Fly",7), (41,"sonya-stacks","WindUp",8) })
+            {
+                yield return OpenPreview(take.Item1,false);
+                const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                var plans=(Array)session.GetType().GetField("encounterPlans",f).GetValue(session);
+                bool GroupHasTarget(FloorRoom r)
+                {
+                    if(r.Kind!=RoomKind.Combat)return false;
+                    var plan=plans.GetValue(r.Id);
+                    return plan.GetType().GetField("Style",f).GetValue(plan).ToString()=="Group" &&
+                        ((Array)plan.GetType().GetField("Roster",f).GetValue(plan)).Cast<object>()
+                            .Any(t=>t.ToString()==take.Item3);
+                }
+                Component combat=null;
+                Component[] Actors()=>combat.GetComponentsInChildren<MonoBehaviour>()
+                    .Where(e=>e.GetType().Name=="Stage02Enemy" &&
+                        !Prop<bool>(e,"IsDefeated")).Cast<Component>().ToArray();
+                string Kind(Component c)=>Prop<object>(c,"EnemyType").ToString();
+                Component target=null;
+                foreach(var room in layout.Rooms.Where(GroupHasTarget)
+                    .OrderByDescending(r=>r.Template.Identifier==take.Item2))
+                {
+                    int side=Enumerable.Range(0,4).First(s=>(room.Exits & FloorGrid.Direction(s))!=0);
+                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(FloorGrid.Direction(side)));
+                    combat=Prop<Component>(run,"CurrentRoom");
+                    target=Actors().FirstOrDefault(e=>Kind(e)==take.Item3);
+                    if(target!=null) break;
+                    yield return ClearCombat();
+                }
+                Assert.That(target,Is.Not.Null,$"No live {take.Item3} in candidate rooms on seed {take.Item1}.");
+                string actualRoom=Current.Template.Identifier;
+                // Establish a useful game-camera composition before recording. From the
+                // first captured frame onward all character movement and attacks use input.
+                Vector3 toEnemy=target.transform.position-player.transform.position;
+                toEnemy.y=0f;
+                Vector3 at=player.transform.position + toEnemy.normalized*Mathf.Max(0f,toEnemy.magnitude-2.95f);
+                int solid=1<<LayerMask.NameToLayer("EnvironmentSolid");
+                if(!Physics.CheckSphere(at+Vector3.up*.62f,.32f,solid,QueryTriggerInteraction.Ignore))
+                    Place(at);
+                var camera=Camera.main;
+                Assert.That(camera,Is.Not.Null);
+                var shotCount=0;
+                Action<bool> shot=_=>shotCount++;
+                var fired=player.GetType().GetEvent("Fired");
+                fired.AddEventHandler(player,shot);
+                var firstPosition=player.transform.position;
+                yield return CaptureMinorFight(System.IO.Path.Combine(directory,take.Item2+".mp4"),
+                    camera,take.Item4,frame=>
+                {
+                    var live=Actors();
+                    var hero=player.transform.position;
+                    foreach(var enemy in live)
+                    {
+                        var xy=camera.WorldToViewportPoint(enemy.transform.position+Vector3.up*.37f);
+                        if(xy.x is > .06f and < .94f && xy.y is > .06f and < .94f && xy.z>0)
+                            watched.Add(Kind(enemy));
+                    }
+                    var closest=live.OrderBy(e=>Vector3.Distance(e.transform.position,hero)).FirstOrDefault();
+                    var aimTarget=frame<100 && target!=null && target.gameObject.activeInHierarchy &&
+                        !Prop<bool>(target,"IsDefeated") ? target : closest;
+                    var aim=aimTarget==null?Vector3.zero:aimTarget.transform.position-hero;
+                    aim.y=0f;
+                    var heading=aim.normalized;
+                    var tangent=Vector3.Cross(Vector3.up,heading);
+                    var retreat=closest==null?Vector3.zero:hero-closest.transform.position;
+                    retreat.y=0f;
+                    float travel=frame<13?0f:frame<46?.50f:frame<95?.70f:frame<143?.38f:.18f;
+                    float sideBias=frame<83?1f:-1f;
+                    Vector3 stride=(tangent*sideBias+retreat.normalized*(retreat.magnitude<1.38f?.84f:.15f))*travel;
+                    if(hero.x < combat.transform.position.x-4.1f || hero.x>combat.transform.position.x+4.1f ||
+                        hero.z < combat.transform.position.z-3.5f || hero.z>combat.transform.position.z+3.5f)
+                        stride=Vector3.ProjectOnPlane(combat.transform.position-hero,Vector3.up).normalized*.46f;
+                    var right=Vector3.ProjectOnPlane(camera.transform.right,Vector3.up).normalized;
+                    var forward=Vector3.Cross(right,Vector3.up);
+                    if(frame>=62 && aimTarget!=null)
+                        Send(new GamepadState{leftStick=new Vector2(Vector3.Dot(stride,right),Vector3.Dot(stride,forward)),
+                            rightStick=new Vector2(Vector3.Dot(heading,right),Vector3.Dot(heading,forward)),rightTrigger=.96f});
+                    else
+                        Send(new GamepadState{leftStick=new Vector2(Vector3.Dot(stride,right),Vector3.Dot(stride,forward))});
+                });
+                fired.RemoveEventHandler(player,shot);
+                Assert.That(Vector3.Distance(firstPosition,player.transform.position),Is.GreaterThan(.28f),take.Item2);
+                Assert.That(shotCount,Is.Positive,"Adam must fire using the normal gamepad binding.");
+                TestContext.WriteLine($"Captured {actualRoom}, seed {take.Item1}; shots {shotCount}.");
+                Send(default);
+                InputSystem.RemoveDevice(pad);
+                pad=null;
+                yield return null;
+            }
+            Assert.That(new[]{"Mite","Fly","Dustling","WindUp"}.All(watched.Contains),Is.True,
+                "All four must be in the actual game-camera frames.");
+        }
+
+        private static IEnumerator CaptureMinorFight(string path,Camera camera,int duration,Action<int> input)
+        {
+            const int width=960,height=540,rate=24;
+            int oldRate=Time.captureFramerate;
+            float oldAspect=camera.aspect;
+            var target=RenderTexture.GetTemporary(width,height,24);
+            var pixels=new Texture2D(width,height,TextureFormat.RGBA32,false);
+            var request=new UnityEngine.Rendering.RenderPipeline.StandardRequest{destination=target};
+            var recorder=new GameObject("Enemy gameplay capture").AddComponent<AlbumFrameRecorder>();
+            var overlays=Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)
+                .Where(c=>c.isRootCanvas && c.renderMode==RenderMode.ScreenSpaceOverlay)
+                .Select(c=>(canvas:c,mode:c.renderMode,cam:c.worldCamera,dist:c.planeDistance)).ToArray();
+            bool recording=false;
+            try
+            {
+                camera.aspect=width/(float)height;
+                foreach(var c in overlays)
+                {
+                    c.canvas.renderMode=RenderMode.ScreenSpaceCamera;
+                    c.canvas.worldCamera=camera;
+                    c.canvas.planeDistance=Mathf.Max(.12f,camera.nearClipPlane+.02f);
+                }
+                Time.captureFramerate=rate;
+                var format=new UnityEditor.Media.VideoTrackAttributes
+                {
+                    width=width,height=height,frameRate=new UnityEditor.Media.MediaRational(rate),
+                    bitRateMode=UnityEditor.VideoBitrateMode.High
+                };
+                int channels=AudioSettings.speakerMode==AudioSpeakerMode.Mono?1:2;
+                var audio=new UnityEditor.Media.AudioTrackAttributes
+                {
+                    sampleRate=new UnityEditor.Media.MediaRational(AudioSettings.outputSampleRate),channelCount=(ushort)channels
+                };
+                using var encoder=new UnityEditor.Media.MediaEncoder(path,format,audio);
+                Assert.That(UnityEngine.AudioRenderer.Start(),Is.True);
+                recording=true;
+                for(int frame=0;frame<duration*rate;frame++)
+                {
+                    input(frame);
+                    bool captured=false;
+                    recorder.Capture=()=>
+                    {
+                        var oldTarget=camera.targetTexture;
+                        var old=RenderTexture.active;
+                        try
+                        {
+                            camera.targetTexture=target;
+                            Canvas.ForceUpdateCanvases();
+                            UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera,request);
+                            RenderTexture.active=target;
+                            pixels.ReadPixels(new Rect(0,0,width,height),0,0);
+                            pixels.Apply(false,false);
+                            captured=encoder.AddFrame(pixels);
+                        }
+                        finally
+                        {
+                            RenderTexture.active=old;
+                            camera.targetTexture=oldTarget;
+                        }
+                    };
+                    yield return null;
+                    Assert.That(captured,Is.True,"Expected a frame from the real room camera.");
+                    int samples=UnityEngine.AudioRenderer.GetSampleCountForCaptureFrame();
+                    if(samples>0)
+                    {
+                        using var data=new Unity.Collections.NativeArray<float>(samples*channels,Unity.Collections.Allocator.Temp);
+                        Assert.That(UnityEngine.AudioRenderer.Render(data)&&encoder.AddSamples(data),Is.True);
+                    }
+                }
+            }
+            finally
+            {
+                if(recording)UnityEngine.AudioRenderer.Stop();
+                foreach(var c in overlays)
+                    if(c.canvas!=null)
+                    {
+                        c.canvas.renderMode=c.mode;
+                        c.canvas.worldCamera=c.cam;
+                        c.canvas.planeDistance=c.dist;
+                    }
+                camera.aspect=oldAspect;
+                Time.captureFramerate=oldRate;
+                Object.DestroyImmediate(recorder.gameObject);
+                Object.DestroyImmediate(pixels);
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+
         private static void CaptureMinorRoom(string directory,string name)
         {
             System.IO.Directory.CreateDirectory(directory);

@@ -100,6 +100,19 @@ namespace FamilyPortrait.Editor
                         mat.SetColor("_BaseColor",Color.white);
                         mat.SetFloat("_Smoothness",surface is "Wing" or "Enamel" or "Chitin" or "Tin" ? .36f : .16f);
                         mat.SetFloat("_Metallic",surface is "Tin" or "Patina" ? .22f : .0f);
+                        string surfacePath=art+surface+"-Surface.png";
+                        if(AssetImporter.GetAtPath(surfacePath) is TextureImporter importer)
+                        {
+                            if(importer.sRGBTexture)
+                            {
+                                importer.sRGBTexture=false;
+                                importer.alphaIsTransparency=false;
+                                importer.SaveAndReimport();
+                            }
+                            mat.SetTexture("_MetallicGlossMap",AssetDatabase.LoadAssetAtPath<Texture2D>(surfacePath));
+                            mat.SetFloat("_Smoothness",1f);
+                            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                        }
                         if (surface=="Wing") mat.SetFloat("_Cull",0f);
                         if(surface is "Eye" or "Ivory")
                         {

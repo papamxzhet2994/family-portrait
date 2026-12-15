@@ -13,6 +13,12 @@ Their standard damage is one point, with existing player invulnerability and kno
 
 The cold insect shell and hook-jaws, veined fly wings, matted lint tufts, and scratched enamel toy with a cut-out key use separate authored meshes and mapped textures. The game prefabs have articulated parts and nine animation states per actor, six synthetic Foley clips per actor, and individual effect colors. Bestiary plates are rendered from the shipped meshes. No marketplace models or audio samples are used.
 
+## Model detail pass
+
+The Mite now has overlapping chitin plates and a split face seam. The Fly has a torn, asymmetric wing, additional branching veins and thorax bristles. The Dustling carries a torn scrap with exposed stitches. The Wind-Up has stamped panels, rivets, a spring collar and worn enamel. The 19 mapped surfaces now use 192 px color maps plus packed metallic/smoothness maps. Room lighting, spawn balance and the existing hitboxes are unchanged.
+
+For repeatable camera review, set `FP_TEST_MINOR_GAMEPLAY` to an output folder and run `FloorPreviewTests.RecordPolishedMinorEnemiesInNaturalRooms` in PlayMode with graphics enabled. It captures the actual gameplay camera and PCM mix through Unity's encoder in seeded rooms 41 and 23. The preview enters each generated room directly and positions Adam before each take; actions on camera use the normal gamepad bindings.
+
 ## Verification
 
 - 384 seeds on each of Normal and Hard, 5,600 planned fights. Each of the four appeared solo and in mixed groups in both modes. Normal had 20 planned invasions in 2,800 fights; Hard had 16 in 2,800.
