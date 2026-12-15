@@ -344,7 +344,7 @@ def desk_speaker(x, active):
     box('small speaker badge',(x,-.028,.034),(.022,.002,.006),'PcTrim',.001,segments=1)
     if active:
         box('recessed speaker volume rocker',(x,-.028,.022),(.028,.003,.006),'PcTrim',.001,segments=1)
-    sweep('speaker lead',[(x,-.118,.029),(x,-.144,.007),(x*.67,-.177,.006)],.0024,'PcCase',res=5,sides=1)
+
 
 def studio_corner():
     # An interface close to the right speaker, with two inputs and a monitor dial.
@@ -371,8 +371,14 @@ def studio_corner():
     box('interface label on top',(x+.042,.146,.0484),(.033,.010,.001),'PcMark',.0003,segments=1)
     for i in range(3):
         box('etched interface mark',(x+.031+i*.010,.146,.0492),(.006,.004,.00035),'PcTrim',0)
-    sweep('interface lead to monitor stand',[(x+.028,.098,.025),(x+.027,.073,.012),
-          (-.179,.063,.006),(-.113,.040,.007)],.0026,'PcCase',res=4,sides=1)
+    sweep('right monitor audio cable',[(x-.044,.097,.025),(-.313,.064,.008),
+          (-.315,-.013,.007),(-.292,-.114,.008),(-.331,-.151,.008),(-.346,-.120,.031)],
+          .0026,'PcCase',res=4,sides=1)
+    sweep('left monitor audio cable',[(x+.011,.097,.025),(-.202,.042,.008),
+          (-.198,-.095,.008),(-.119,-.140,.006),(.094,-.158,.006),(.297,-.165,.008),
+          (.346,-.120,.031)],.0026,'PcCase',res=4,sides=1)
+    sweep('interface USB lead',[(x+.035,.097,.018),(-.193,.071,.008),
+          (-.169,-.103,.006),(-.091,-.141,.007),(.169,-.185,.007)],.0021,'PcCase',res=4,sides=1)
 
     # A compact 4 x 4 pad surface. These are tinted rubber, not emissive LEDs.
     x,y=.241,.166
@@ -399,8 +405,9 @@ def studio_corner():
     for a in (-1,1):
         for b in (-1,1):
             box('sampler anti-slip foot',(x+a*.062,y+b*.040,.005),(.015,.018,.010),'PcCase',.001,segments=1)
-    sweep('sampler USB cable',[(x+.026,.108,.024),(x+.033,.095,.011),
-          (x+.008,.075,.007),(x+.030,.053,.007)],.0024,'PcCase',res=4,sides=1)
+    sweep('sampler USB cable',[(x+.026,.108,.024),(x+.030,.082,.009),
+          (x+.016,-.024,.007),(x+.018,-.133,.008),(.168,-.185,.007)],
+          .0024,'PcCase',res=4,sides=1)
 
 
 def work():
@@ -418,7 +425,13 @@ def work():
     box('warm standby indicator',(-.246,.0198,.178),(.006,.0016,.0023),'Bronze',.0006,segments=1)
     for i in range(13):
         box('back heat slot',(-.096+.016*i,-.053,.348),(.008,.002,.012),'PcTrim',.001,segments=1)
-    sweep('display cable',[(.052,-.057,.234),(.058,-.118,.130),(.151,-.123,.013),(.238,-.172,.006)],.0028,'PcCase',res=5,sides=1)
+    sweep('display cable',[(.052,-.057,.234),(.058,-.118,.130),
+          (.115,-.135,.013),(.169,-.187,.007)],.0028,'PcCase',res=4,sides=1)
+    sweep('sleeved common harness',[(.168,-.183,.008),(.174,-.215,.008),
+          (.217,-.265,.008),(.222,-.320,.008),(.247,-.360,.008)],
+          .006,'PcCase',res=4,sides=2)
+    for x,y in ((.172,-.204),(.221,-.296)):
+        box('low cable management clip',(x,y,.006),(.027,.013,.012),'PcTrim',.001,segments=1)
     desk_speaker(-.346,True)
     desk_speaker(.346,False)
     studio_corner()
@@ -449,22 +462,63 @@ def keyboard():
     sharp_prism('flat anodized keyboard chassis',cliprect(.403,.157,.005),
                 [(.001,.98),(.005,1),(.018,1),(.022,.988)],'PcCase',(-.026,.317))
     box('keyboard inset plate',(-.026,.317,.022),(.390,.144,.003),'PcTrim',.002,segments=1)
-    def key(name,x,y,width=.022,mat='PcKeys',legend=True):
-        box(name,(x,y,.032),(width,.020,.013),mat,.0018,segments=1)
-        if legend:
-            box('subtle key legend',(x+.003,y+.002,.039),(.004,.0035,.001),'PcMark',0)
-    # The sitter's right is -X: keep the arrows and navigation on that side.
-    for r in range(3):
-        for i in range(12):
-            key('low profile key',.153-i*.024-r*.001,.290+r*.024)
-    for i in range(10):
-        key('function row',.122-i*.029,.369,width=.021)
-    key('wine escape',.158,.369,mat='WornRed')
-    for x,w in ((.148,.032),(.108,.033),(.011,.142),(-.085,.029),(-.121,.030)):
-        key('lower modifier or space bar',x,.264,w,legend=w<.04)
-    for x,y in ((-.202,.264),(-.178,.264),(-.154,.264),(-.178,.288),(-.178,.322),(-.202,.322)):
-        key('separate navigation key',x,y,width=.020,mat='PcTrim')
-    sweep('desk tucked keyboard lead',[(.075,.239,.010),(.092,.205,.007),(.113,.184,.006),(.126,.133,.006)],.0023,'PcCase',res=5,sides=1)
+    # +Y is the chair edge, -Y is the monitor. From the chair screen-right is -X.
+    # Model actual key families instead of rotating the whole board (arrows must stay right).
+    key_top=.0385
+    def mark(label,x,y,w):
+        data=bpy.data.curves.new('screenprint '+label,'FONT')
+        data.body=label; data.align_x='CENTER'; data.align_y='CENTER'
+        data.size=min(.0072,(w-.004)/max(1.,.62*len(label)))
+        data.resolution_u=3
+        glyph=bpy.data.objects.new('legend '+label,data)
+        scene.collection.objects.link(glyph)
+        glyph.location=(x,y-.0018,key_top+.00023)
+        glyph.rotation_euler.z=pi
+        bpy.ops.object.select_all(action='DESELECT')
+        glyph.select_set(True);bpy.context.view_layer.objects.active=glyph
+        bpy.ops.object.convert(target='MESH')
+        take(glyph,'legend '+label,'PcMark');uv(glyph)
+
+    def key(name,x,y,width,mat='PcKeys',label=None):
+        box('key '+name,(x,y,.032),(width,.018,.013),mat,.0018,segments=1)
+        if label:
+            mark(label,x,y,width)
+
+    unit=.02055
+    def row(y, layout):
+        edge=.172
+        for name,slots in layout:
+            width=unit*slots
+            if name is not None:
+                key(name,edge-width*.5,y,width-.0021,
+                    mat='WornRed' if name=='ESC' else 'PcKeys',label=None if name=='SPACE' else name)
+            edge-=width
+
+    row(.249,[('ESC',1),(None,.38)]+[(f'F{i}',1) for i in range(1,5)]+
+        [(None,.30)]+[(f'F{i}',1) for i in range(5,9)]+
+        [(None,.30)]+[(f'F{i}',1) for i in range(9,13)])
+    row(.273,[(c,1) for c in '`1234567890-=']+[('BKSP',2)])
+    row(.297,[('TAB',1.5)]+[(c,1) for c in 'QWERTYUIOP[]']+[('\\',1.5)])
+    row(.321,[('CAPS',1.75)]+[(c,1) for c in "ASDFGHJKL;'"]+[('ENTER',2.25)])
+    row(.345,[('SHIFT',2.25)]+[(c,1) for c in 'ZXCVBNM,./']+[('SHIFT',2.75)])
+    row(.370,[('CTRL',1.25),('WIN',1.25),('ALT',1.25),('SPACE',6.25),('ALT',1.25),
+        ('FN',1.25),('MENU',1.25),('CTRL',1.25)])
+
+    # Proper inverted-T arrow cluster. A triangle printed on each cap points
+    # to the matching direction as seen from the seated side.
+    for name,x,y,dx,dy in (('UP',-.182,.346,0,-1),('LEFT',-.160,.370,1,0),
+                            ('DOWN',-.182,.370,0,1),('RIGHT',-.204,.370,-1,0)):
+        key(name,x,y,.019,mat='PcTrim')
+        v=(dx*.0033,dy*.0033)
+        p=(-dy*.0027,dx*.0027)
+        z=key_top+.00023
+        marks=[(x+v[0],y+v[1],z),(x-v[0]+p[0],y-v[1]+p[1],z),(x-v[0]-p[0],y-v[1]-p[1],z)]
+        mesh('arrow '+name,marks,[(0,1,2)],'PcMark',False)
+    for name,x,y in (('DEL',-.182,.273),('PGUP',-.204,.297),('PGDN',-.204,.321)):
+        key(name,x,y,.019,mat='PcTrim',label=name)
+    sweep('keyboard lead gathered behind the screen',[(.076,.238,.012),(.087,.205,.007),
+          (.109,.143,.006),(.123,.091,.005),(.197,.006,.007),(.195,-.113,.006),
+          (.169,-.186,.007)],.0023,'PcCase',res=4,sides=1)
     sharp_prism('thin square mouse mat',cliprect(.152,.163,.006),
                 [(.001,1),(.005,1),(.007,.980)],'PcFabric',(-.400,.287))
     # Faceted ergonomic shape with two separate button surfaces, not a ball.
@@ -477,8 +531,10 @@ def keyboard():
         shaped('split mouse button',cliprect(.025,.034,.004),[(.027,1),(.031,.99)],'PcKeys',
             lambda a,b,z,k:(-.397+side*.015+a*k,.266+b*k,z+.10*b),False)
     rod('rubber scroll wheel',(-.404,.281,.035),(-.390,.281,.035),.006,'PcTrim')
-    sweep('mouse cable', [(-.397,.243,.023),(-.386,.217,.008),(-.360,.182,.005),(-.377,.149,.006)],
-          .0023,'PcCase',res=5,sides=1)
+    sweep('mouse lead around the right speaker',[(-.397,.243,.023),(-.396,.214,.008),
+          (-.409,.119,.005),(-.410,-.013,.006),(-.407,-.148,.005),
+          (-.292,-.176,.007),(-.108,-.188,.005),(.169,-.185,.007)],
+          .0023,'PcCase',res=4,sides=1)
 
 
 
@@ -617,6 +673,9 @@ for name,fn in funcs.items():
             weld=bmesh.new()
             weld.from_mesh(o.data)
             bmesh.ops.dissolve_degenerate(weld,dist=2e-7,edges=list(weld.edges))
+            empty=[f for f in weld.faces if f.calc_area()<1e-12]
+            if empty:
+                bmesh.ops.delete(weld,geom=empty,context='FACES_ONLY')
             weld.to_mesh(o.data)
             weld.free()
     groups[name]=created
