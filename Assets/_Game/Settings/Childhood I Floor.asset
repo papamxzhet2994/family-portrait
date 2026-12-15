@@ -120,6 +120,8 @@ MonoBehaviour:
     confinedArea: 145
     confinedWidth: 9.5
     lateBudgetBonus: 1
+    packChance: 38
+    packsPerFloor: 1
     invasionChance: 3
     invasionsPerFloor: 1
     invasionDepth: 4

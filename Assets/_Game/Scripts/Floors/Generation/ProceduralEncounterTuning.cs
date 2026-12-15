@@ -30,6 +30,8 @@ namespace FamilyPortrait.Floors
         [Min(0)] public float confinedArea = 145f;
         [Min(0)] public float confinedWidth = 9.5f;
         [Range(0, 3)] public int lateBudgetBonus = 1;
+        [Range(0, 100)] public int packChance;
+        [Range(0, 2)] public int packsPerFloor = 1;
         [Range(0, 100)] public int invasionChance;
         [Range(0, 2)] public int invasionsPerFloor = 1;
         [Range(2, 10)] public int invasionDepth = 4;

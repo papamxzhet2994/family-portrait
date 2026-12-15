@@ -226,6 +226,8 @@ namespace FamilyPortrait.Floors
                             authored = Mathf.Min(authored, (anchor - point).magnitude);
                         candidates[i] = new SpawnCell(point, distance, authored);
                     }
+                    if (plan.IsMinorPack)
+                        return SelectPack(plan.Roster.Length, entryIndex, clearance, entry, candidates, connected.Length);
                     var preferred = ScoreSpawns(plan, entryIndex, clearance, entry, candidates, connected.Length, variationSalt);
                     if (preferred.Count == plan.Roster.Length || fallback >= clearance)
                         return preferred;
@@ -239,6 +241,66 @@ namespace FamilyPortrait.Floors
                 {
                     ArrayPool<SpawnCell>.Shared.Return(candidates);
                 }
+            }
+
+            private List<Vector3> SelectPack(int size, int side, float clearance, Vector3 entry,
+                SpawnCell[] cells, int count)
+            {
+                uint seed = Mix(unchecked((uint)room.ContentSeed ^ ((uint)side + 1u) * 0x69E2C415u));
+                var towardRoom = new Vector3(-entry.x, 0f, -entry.z).normalized;
+                var across = Vector3.Cross(Vector3.up, towardRoom);
+                var cluster = new List<Vector3>(size);
+                // Vary the anchor, while keeping the group in one open patch rather than
+                // merely on close points separated by a sofa or wall.
+                for (int trial = 0; trial < 8; trial++)
+                {
+                    var focus = Focus(entry, 5.85f, Mix(unchecked(seed + (uint)trial * 0x85EBCA6Bu)));
+                    cluster.Clear();
+                    for (int slot = 0; slot < size; slot++)
+                    {
+                        int pick = -1;
+                        float high = float.NegativeInfinity;
+                        float mirror = (seed & 1u) != 0 ? 1f : -1f;
+                        Vector3 want = slot == 0 ? focus : cluster[0] +
+                            across * (slot == 1 ? 1.28f : slot == 2 ? -1.18f : .07f) * mirror +
+                            towardRoom * (slot == 1 ? .35f : slot == 2 ? .72f : 1.42f);
+                        for (int i = 0; i < count; i++)
+                        {
+                            ref readonly var cell = ref cells[i];
+                            if (!cell.Available || cell.Distance < clearance) continue;
+                            float score = -(cell.Point - want).sqrMagnitude;
+                            if (score <= high) continue;
+                            bool clear = true;
+                            foreach (var prior in cluster)
+                            {
+                                float gap = (cell.Point - prior).sqrMagnitude;
+                                if (gap < 1f || gap > 2.45f * 2.45f || !OpenPackSegment(prior, cell.Point))
+                                { clear = false; break; }
+                            }
+                            if (!clear) continue;
+                            high = score;
+                            pick = i;
+                        }
+                        if (pick < 0) break;
+                        cluster.Add(cells[pick].Point);
+                    }
+                    if (cluster.Count == size) return cluster;
+                }
+                cluster.Clear();
+                return cluster;
+            }
+
+            private bool OpenPackSegment(Vector3 a, Vector3 b)
+            {
+                int samples = Mathf.CeilToInt((a - b).magnitude / (Step * .5f));
+                for (int i = 1; i < samples; i++)
+                {
+                    Vector3 p = Vector3.Lerp(a, b, (float)i / samples);
+                    int x = Mathf.Clamp(Mathf.RoundToInt((p.x - min.x) / Step), 0, width - 1);
+                    int z = Mathf.Clamp(Mathf.RoundToInt((p.z - min.y) / Step), 0, height - 1);
+                    if (!free[z * width + x]) return false;
+                }
+                return true;
             }
 
             private List<Vector3> ScoreSpawns(EnemyEncounter.Plan plan, int entryIndex, float clearance,

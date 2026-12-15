@@ -17,6 +17,7 @@ namespace FamilyPortrait.Floors
             internal Kind[] Roster;
             internal EnemyVariant[] Variants;
             internal int FirstWaveSize;
+            internal bool IsMinorPack;
             internal float HealthScale = 1f;
             internal Plan SpaceFallback;
 

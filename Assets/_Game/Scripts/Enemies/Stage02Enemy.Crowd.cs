@@ -7,6 +7,7 @@ namespace FamilyPortrait.Enemies
     {
         private Stage02Enemy[] crowdPeers;
         private int crowdSlot;
+        private bool minorPack;
         private float paceVariation = 1f, restVariation = 1f, shoulder;
         private Func<Vector3, Vector3, Vector3> crowdRoute;
         private Func<bool> crowdActionsReady;
@@ -29,6 +30,8 @@ namespace FamilyPortrait.Enemies
             shoulder = slot == 0 ? 0f : ((slot & 1) == 0 ? -1f : 1f) *
                 Mathf.Lerp(.15f, .32f, CrowdNoise(key ^ 0x942FBE31u));
         }
+
+        internal void EnableMinorPackApproach() => minorPack = true;
 
         private Vector3 SteerCrowd(Vector3 intent, Vector3 toward, float distance)
         {
@@ -75,7 +78,12 @@ namespace FamilyPortrait.Enemies
             }
 
             if (!CombatBackline && !routed && distance > 1.55f && distance < 8f)
-                wanted += side * (shoulder * Mathf.Clamp01((distance - 1.55f) / 1.45f));
+            {
+                // Keep the long approach of a pack readable as one loose group;
+                // fan out near Adam rather than steering every member into the same spot.
+                float shape = minorPack ? Mathf.Lerp(.32f, 1.24f, Mathf.InverseLerp(6f, 2.85f, distance)) : 1f;
+                wanted += side * (shoulder * shape * Mathf.Clamp01((distance - 1.55f) / 1.45f));
+            }
             // Don't turn every follower into a third body filling the player's escape lane.
             // Close actors can still commit their original attacks; extra followers peel aside.
             if (!CombatBackline && distance < 2.65f && nearAdam >= 2 && Vector3.Dot(wanted, toward) > 0f)

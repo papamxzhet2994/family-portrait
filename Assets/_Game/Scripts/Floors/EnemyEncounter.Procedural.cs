@@ -9,7 +9,7 @@ namespace FamilyPortrait.Floors
 {
     internal static partial class EnemyEncounter
     {
-        internal const int CurrentProceduralVersion = 2;
+        internal const int CurrentProceduralVersion = 3;
         private const int VariantPrice = 1;
         private const int ElitePrice = 2;
 
@@ -51,7 +51,7 @@ namespace FamilyPortrait.Floors
             ordered.Sort((a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth) : a.Id.CompareTo(b.Id));
             var used = new Dictionary<string, int>(StringComparer.Ordinal);
             var committed = new Dictionary<int, string>();
-            int invasions = 0;
+            int invasions = 0, packs = 0;
             bool quiet = (modifiers & FloorModifier.QuietDay) != 0;
             bool strange = (modifiers & FloorModifier.BrokenReality) != 0;
             foreach (var room in ordered)
@@ -105,6 +105,21 @@ namespace FamilyPortrait.Floors
                         {
                             plan = invasion;
                             invasions++;
+                        }
+                    }
+
+                    // A distinct encounter, not several independent low-weight rolls.
+                    // Keep the normal roster as the fallback if a cluster cannot fit.
+                    if (version >= 3 && !second && !quiet && !danger && !confined &&
+                        style == EncounterStyle.Group && plan.Style == EncounterStyle.Group &&
+                        packs < Mathf.Clamp(rules.packsPerFloor, 0, 2) &&
+                        Mix(seed ^ 0xD175E28Bu) % 100u < Mathf.Clamp(rules.packChance, 0, 100))
+                    {
+                        var pack = ComposeMinorPack(pool, room, area, seed, plan, adjacent);
+                        if (pack != null)
+                        {
+                            plan = pack;
+                            packs++;
                         }
                     }
                 }
@@ -166,6 +181,49 @@ namespace FamilyPortrait.Floors
                 }
                 if (best != null)
                     return best;
+            }
+            return null;
+        }
+
+        private static readonly Kind[][] MinorPacks =
+        {
+            new[] { Kind.Mite, Kind.Mite, Kind.Mite },
+            new[] { Kind.Mite, Kind.Mite, Kind.Dustling },
+            new[] { Kind.Mite, Kind.Mite, Kind.Fly },
+            new[] { Kind.Dustling, Kind.Dustling, Kind.Mite },
+            new[] { Kind.Mite, Kind.Mite, Kind.Fly, Kind.Dustling },
+            new[] { Kind.Fly, Kind.Fly, Kind.Mite }
+        };
+
+        private static Plan ComposeMinorPack(List<Pick> pool, FloorRoom room, float area, uint seed,
+            Plan fallback, HashSet<string> adjacent)
+        {
+            // Mites lead; a slow Dustling can trail or a Fly approach from the flank.
+            // A fourth body is reserved for later rooms that already rolled a large fight.
+            int offset = (int)(Mix(seed ^ 0x12BF10D5u) % (uint)MinorPacks.Length);
+            for (int i = 0; i < MinorPacks.Length; i++)
+            {
+                var group = MinorPacks[(i + offset) % MinorPacks.Length];
+                if (group.Length == 4 && (room.Depth < 3 || fallback.Roster.Length < 4))
+                    continue;
+                int total = 0;
+                foreach (var kind in group)
+                {
+                    int actor = pool.FindIndex(p => p.Kind == kind);
+                    if (actor < 0) { total = int.MaxValue; break; }
+                    var pick = pool[actor];
+                    int copies = 0;
+                    foreach (var member in group)
+                        if (member == kind) copies++;
+                    if (pick.Rule.weight <= 0 || pick.Rule.firstDepth > room.Depth ||
+                        pick.Rule.minArea > area || copies > Mathf.Clamp(pick.Rule.maxCopies, 1, 5))
+                    { total = int.MaxValue; break; }
+                    total += pick.Cost;
+                }
+                if (total <= fallback.Budget && !adjacent.Contains(Signature(group)))
+                    return new Plan { Budget = fallback.Budget, Style = EncounterStyle.Group,
+                        Roster = group, Variants = new EnemyVariant[group.Length], IsMinorPack = true,
+                        SpaceFallback = fallback };
             }
             return null;
         }

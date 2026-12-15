@@ -249,7 +249,7 @@ namespace FamilyPortrait.Tests
             {
                 yield return OpenPreview(seed, false);
                 var state = session.GetType();
-                Assert.That(state.GetField("encounterVersion", f).GetValue(session), Is.EqualTo(2));
+                Assert.That(state.GetField("encounterVersion", f).GetValue(session), Is.EqualTo(3));
                 var plans = (Array)state.GetField("encounterPlans", f).GetValue(session);
                 foreach(var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Depth > 1))
                 {
@@ -415,6 +415,111 @@ namespace FamilyPortrait.Tests
             }
             Assert.That(new[]{"Mite","Fly","Dustling","WindUp"}.All(watched.Contains),Is.True,
                 "All four must be in the actual game-camera frames.");
+        }
+
+        [UnityTest]
+        public IEnumerator LiveMinorPacksSpawnTogetherAndPursueAfterEntry()
+        {
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            string directory = System.Environment.GetEnvironmentVariable("FP_TEST_PACK_GAMEPLAY");
+            if (!string.IsNullOrEmpty(directory)) System.IO.Directory.CreateDirectory(directory);
+            int tested = 0;
+            foreach (int seed in new[] { 41, 23, 63, 97, 125, 13, 51, 72, 81, 3, 5, 6, 8, 10, 14, 17 })
+            {
+                yield return OpenPreview(seed, false);
+                var plans = (Array)session.GetType().GetField("encounterPlans", f).GetValue(session);
+                foreach (var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat))
+                {
+                    var plan = plans.GetValue(room.Id);
+                    if (!(bool)plan.GetType().GetField("IsMinorPack", f).GetValue(plan)) continue;
+                    int side = Enumerable.Range(0, 4).First(s => (room.Exits & FloorGrid.Direction(s)) != 0);
+                    CallPrivate(session, "Enter", room, FloorGrid.Opposite(FloorGrid.Direction(side)));
+                    var combat = Prop<Component>(run, "CurrentRoom");
+                    var actors = combat.GetComponentsInChildren<MonoBehaviour>()
+                        .Where(e => e.GetType().Name == "Stage02Enemy").ToArray();
+                    bool IsPack(MonoBehaviour e) => (bool)e.GetType().GetField("minorPack", f).GetValue(e);
+                    if (actors.Length == 0 || !actors.Any(IsPack)) break; // Valid geometry fallback.
+                    Assert.That(actors.All(IsPack), Is.True);
+                    Assert.That(actors.Length, Is.EqualTo(((Array)plan.GetType().GetField("Roster", f).GetValue(plan)).Length));
+                    var start = actors.Select(e => e.transform.position).ToArray();
+                    Assert.That(start.All(p => Vector3.Distance(p, player.transform.position) >= 4.49f), Is.True);
+                    for (int i = 0; i < start.Length; i++)
+                    for (int j = i + 1; j < start.Length; j++)
+                        Assert.That(Vector3.Distance(start[i], start[j]), Is.InRange(.99f, 2.46f));
+                    string State(MonoBehaviour e) => Prop<object>(e, "CurrentState").ToString();
+                    Assert.That(actors.All(e => State(e) is not ("Attack" or "Telegraph")), Is.True);
+                    var camera = Camera.main;
+                    var distances = new float[actors.Length];
+                    bool moved = false, attacked = false, together = false;
+                    Vector3 groupCenter = start.Aggregate(Vector3.zero, (sum, p) => sum + p) / start.Length;
+                    Vector3 towardPack = Vector3.ProjectOnPlane(groupCenter - player.transform.position, Vector3.up).normalized;
+                    Vector3 playerEntry = player.transform.position;
+                    Vector2 Stick(Vector3 direction)
+                    {
+                        Vector3 right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
+                        Vector3 forward = Vector3.Cross(right, Vector3.up);
+                        return new Vector2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward));
+                    }
+                    void Observe()
+                    {
+                        for (int i = 0; i < actors.Length; i++)
+                            distances[i] = Mathf.Max(distances[i], Vector3.Distance(start[i], actors[i].transform.position));
+                        moved |= distances.All(distance => distance > .62f);
+                        attacked |= actors.Any(a => State(a) is "Attack" or "Telegraph");
+                        together |= actors.All(e =>
+                        {
+                            var v = camera.WorldToViewportPoint(e.transform.position + Vector3.up * .32f);
+                            return v.z > 0f && v.x is > .04f and < .96f && v.y is > .04f and < .96f;
+                        });
+                    }
+                    if (!string.IsNullOrEmpty(directory) && tested < 2)
+                    {
+                        yield return CaptureMinorFight(System.IO.Path.Combine(directory, $"{seed}-{room.Template.Identifier}.mp4"),
+                            camera, 8, frame =>
+                        {
+                            Observe();
+                            Vector3 hero = player.transform.position;
+                            var enemy = actors.Where(e => e.gameObject.activeInHierarchy && !Prop<bool>(e, "IsDefeated"))
+                                .OrderBy(e => Vector3.Distance(e.transform.position, hero)).FirstOrDefault();
+                            if (enemy == null) { Send(default); return; }
+                            Vector3 aim = Vector3.ProjectOnPlane(enemy.transform.position - hero, Vector3.up).normalized;
+                            Vector3 tangent = Vector3.Cross(Vector3.up, aim);
+                            Vector3 stride = frame < 30 ? Vector3.zero : frame < 64 ? towardPack * .75f :
+                                frame < 103 ? tangent * .55f : (tangent * -.43f - aim * .23f);
+                            Send(new GamepadState
+                            {
+                                leftStick = Stick(stride),
+                                rightStick = frame >= 125 ? Stick(aim) : Vector2.zero,
+                                rightTrigger = frame >= 125 ? .96f : 0f
+                            });
+                        });
+                    }
+                    else
+                    {
+                        float began = Time.time;
+                        while (Time.time < began + 7f && !(moved && attacked && together))
+                        {
+                            Observe();
+                            Send(new GamepadState { leftStick = Time.time - began is > 1.25f and < 2.67f ?
+                                Stick(towardPack * .75f) : Vector2.zero });
+                            yield return null;
+                        }
+                    }
+                    Assert.That(moved && together && attacked, Is.True,
+                        $"{seed} {room.Template.Identifier}: moved={moved}, on-camera={together}, attacked={attacked}; " +
+                        $"travel=[{string.Join(",", distances.Select(d => d.ToString("F2")))}], " +
+                        $"states=[{string.Join(",", actors.Select(State))}], Adam moved {Vector3.Distance(playerEntry, player.transform.position):F2} m.");
+                    TestContext.WriteLine($"Live pack: seed {seed}, {room.Template.Identifier}, {actors.Length} enemies.");
+                    tested++;
+                    break;
+                }
+                Send(default);
+                InputSystem.RemoveDevice(pad);
+                pad = null;
+                if (tested >= 3) break;
+            }
+            Assert.That(tested, Is.EqualTo(3), "Three naturally generated packs must survive physical spawn validation.");
         }
 
         private static IEnumerator CaptureMinorFight(string path,Camera camera,int duration,Action<int> input)

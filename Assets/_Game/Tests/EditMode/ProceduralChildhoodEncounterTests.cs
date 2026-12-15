@@ -226,6 +226,70 @@ namespace FamilyPortrait.Tests
             TestContext.WriteLine($"{total} first-floor fights; {hordes} planned invasions.");
         }
 
+        [TestCase("Normal")]
+        [TestCase("Hard")]
+        public void VersionThreeAddsControlledMinorPacksOver384Seeds(string mode)
+        {
+            var cfg = Configuration(false);
+            var rules = cfg.ProceduralEncounters;
+            var costs = rules.actors.ToDictionary(a => a.id, a => a.threat);
+            var actors = FirstFloorPrefabs();
+            var difficulty = Resources.Load("Difficulties/" + mode);
+            var available = Expression.Lambda(Expression.Constant(true),
+                Expression.Parameter(Enemy.GetNestedType("Archetype"), "actor")).Compile();
+            var method = Planner.GetMethod("PlanProceduralWithVersion", Methods);
+            var packSeeds = new List<int>();
+            var combinations = new HashSet<string>();
+            int raids = 0, soloRooms = 0, total = 0;
+            for (int seed = -192; seed < 192; seed++)
+            {
+                var layout = FloorGenerator.Generate(cfg, seed, null, FloorModifier.None, true);
+                var formats = RoomFormatPlan.Select(layout, RoomFormatPlan.CurrentVersion);
+                Vector2 Size(FloorRoom room) => RoomFormatPlan.Size(formats[room.Id], room.Template.RoomSize);
+                var legacy = Baseline(layout, cfg, actors, difficulty, Size, false, FloorModifier.None);
+                var args = new object[] { layout, legacy, cfg.Encounters, rules, FloorModifier.None,
+                    (Func<FloorRoom, Vector2>)Size, difficulty, false, available, 3 };
+                var plans = (Array)method.Invoke(null, args);
+                var repeated = (Array)method.Invoke(null, args);
+                args[9] = 2;
+                var old = (Array)method.Invoke(null, args);
+                int packs = 0;
+                foreach (var room in layout.Rooms.Where(room => room.Kind == RoomKind.Combat))
+                {
+                    var plan = plans.GetValue(room.Id);
+                    string[] roster = Names(plan, "Roster");
+                    total++;
+                    if (roster.Length == 1) soloRooms++;
+                    if (Field<int>(plan, "FirstWaveSize") != 0) raids++;
+                    Assert.That(roster, Is.EqualTo(Names(repeated.GetValue(room.Id), "Roster")));
+                    Assert.That(Field<bool>(old.GetValue(room.Id), "IsMinorPack"), Is.False);
+                    bool pack = Field<bool>(plan, "IsMinorPack");
+                    Assert.That(pack, Is.EqualTo(Field<bool>(repeated.GetValue(room.Id), "IsMinorPack")));
+                    if (!pack) continue;
+                    packs++;
+                    Vector2 size = Size(room);
+                    Assert.That(size.x * size.y, Is.GreaterThanOrEqualTo(rules.confinedArea));
+                    Assert.That(Mathf.Min(size.x, size.y), Is.GreaterThanOrEqualTo(rules.confinedWidth));
+                    Assert.That(room.Depth, Is.GreaterThan(1));
+                    Assert.That(room.Id, Is.Not.EqualTo(layout.Routes.DangerRoomId));
+                    Assert.That(Field<int>(plan, "FirstWaveSize"), Is.Zero);
+                    Assert.That(roster.Length, Is.InRange(3, 4));
+                    Assert.That(roster, Is.All.Matches<string>(x => x is "Mite" or "Fly" or "Dustling"));
+                    Assert.That(roster.Sum(x => costs[x]), Is.LessThanOrEqualTo(Field<int>(plan, "Budget")));
+                    Assert.That(Field<object>(plan, "SpaceFallback"), Is.Not.Null);
+                    combinations.Add(string.Join(",", roster));
+                }
+                Assert.That(packs, Is.LessThanOrEqualTo(1));
+                if (packs != 0) packSeeds.Add(seed);
+            }
+            Assert.That(packSeeds.Count, Is.InRange(192, 369));
+            Assert.That(combinations.Count, Is.GreaterThanOrEqualTo(4));
+            Assert.That(soloRooms, Is.GreaterThan(total / 4));
+            Assert.That(raids, Is.InRange(1, total / 40));
+            TestContext.WriteLine($"{mode}: {packSeeds.Count}/384 seeds with a planned pack; {combinations.Count} recipes; " +
+                $"{soloRooms}/{total} solo rooms; {raids} invasions. Examples {string.Join(",", packSeeds.Where(s => s >= 0).Take(20))}.");
+        }
+
         private static FloorConfiguration Configuration(bool second) => second
             ? Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor")
             : AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");

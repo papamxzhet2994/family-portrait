@@ -1181,8 +1181,22 @@ namespace FamilyPortrait.Floors
                 if (positions == null)
                     plan = plan.SpaceFallback;
             }
+            if (plan.IsMinorPack)
+            {
+                // Commit the pack only if every entrance supports the same full roster.
+                positions = space.Select(plan, entryIndex, clearance);
+                bool fits = positions.Count == plan.Roster.Length;
+                for (int side = 0; side < 4 && fits; side++)
+                    if (side != entryIndex && (room.Exits & FloorGrid.Direction(side)) != 0)
+                        fits = space.Select(plan, side, clearance).Count == plan.Roster.Length;
+                if (!fits)
+                {
+                    plan = plan.SpaceFallback;
+                    positions = null;
+                }
+            }
             positions ??= space.Select(plan, entryIndex, clearance);
-            if (encounterVersion != 0 && plan.FirstWaveSize == 0 && plan.Roster.Length > 1)
+            if (encounterVersion != 0 && !plan.IsMinorPack && plan.FirstWaveSize == 0 && plan.Roster.Length > 1)
             {
                 int count = positions.Count;
                 for (int side = 0; side < 4 && count > 0; side++)
@@ -1211,10 +1225,13 @@ namespace FamilyPortrait.Floors
                 ScaleChallengeEnemy(enemy);
                 if (plan.HealthScale < 1f)
                     enemy.SetChallengeHealthMultiplier(plan.HealthScale);
+                if (plan.IsMinorPack)
+                    enemy.EnableMinorPackApproach();
                 enemy.transform.localPosition = positions[i];
                 enemy.SetProjectilePool(shots);
                 int waveIndex = plan.FirstWaveSize > 0 && i >= plan.FirstWaveSize ? i - plan.FirstWaveSize : i;
-                enemy.SetOpeningAttackDelay(waveIndex == 0 ? .08f : .52f + .30f * waveIndex);
+                enemy.SetOpeningAttackDelay(plan.IsMinorPack ? .12f + .26f * waveIndex :
+                    waveIndex == 0 ? .08f : .52f + .30f * waveIndex);
                 result[i] = enemy;
             }
             if (result.Length == 2 && result[0].EnemyType == Stage02Enemy.Archetype.Twins &&

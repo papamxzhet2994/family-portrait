@@ -1,6 +1,6 @@
 # CHILDHOOD I: minor enemies
 
-Four small actors are selected by the weighted version-2 room planner. The tutorial is unchanged; the first small enemies may appear from depth 2. CHILDHOOD II still uses its existing roster and recipe. Existing version-0/1 saves and replays keep their original selection.
+Four small actors were introduced in version 2 of the weighted room planner. New CHILDHOOD I runs use version 3. The tutorial is unchanged; the first small enemies may appear from depth 2. CHILDHOOD II still uses its existing roster and recipe. Existing version-0/1/2 saves and replays keep their original selection.
 
 | Actor | HP | Walk speed | Threat | Readable action |
 | --- | ---: | ---: | ---: | --- |
@@ -19,9 +19,19 @@ The Mite now has overlapping chitin plates and a split face seam. The Fly has a 
 
 For repeatable camera review, set `FP_TEST_MINOR_GAMEPLAY` to an output folder and run `FloorPreviewTests.RecordPolishedMinorEnemiesInNaturalRooms` in PlayMode with graphics enabled. It captures the actual gameplay camera and PCM mix through Unity's encoder in seeded rooms 41 and 23. The preview enters each generated room directly and positions Adam before each take; actions on camera use the normal gamepad bindings.
 
+## Room packs (encounter recipe 3)
+
+Ordinary rooms can roll one compact pack of 3-4 small foes per floor. The pack roll is 38% per eligible room, not 38% of all rooms. Tutorial, danger, narrow, Quiet Day, and non-group encounters are excluded; the pack respects the original room's threat budget and the per-actor caps. The separate rare two-wave invasion rule remains in place. Wind-Up keeps its normal independent/mixed-group role.
+
+Pack members start in the same patch of navigable floor, 1-2.45 metres apart and at least 4.5 metres from Adam's entry. Every actual entrance must support the full pack; otherwise the ordinary roster is used regardless of which door the player took. They approach loosely and fan out near Adam; existing collision avoidance, room-entry protection and attack-lane arbitration still apply. The lighter stagger does not lift the transition gate or shorten attack tells.
+
+Configuration: **Childhood I Floor / Procedural Encounters / Pack Chance, Packs Per Floor**. Start a new run to use recipe 3. For live proof, run PlayMode test `FloorPreviewTests.LiveMinorPacksSpawnTogetherAndPursueAfterEntry`; set `FP_TEST_PACK_GAMEPLAY` to an output folder to also record two rooms from the normal gameplay camera.
+
 ## Verification
 
-- 384 seeds on each of Normal and Hard, 5,600 planned fights. Each of the four appeared solo and in mixed groups in both modes. Normal had 20 planned invasions in 2,800 fights; Hard had 16 in 2,800.
+- Recipe 3, 384 seeds per difficulty: pack plans on 220 Normal / 233 Hard seeds, six pack compositions. Normal retained 917/2,800 solo rooms and 20 planned invasions; Hard retained 1,049/2,800 solo rooms and 16 planned invasions. Counts are before physical placement fallback.
+- Recipe 3 PlayMode: full live packs of three in seeds 23 (Storage Paper), 125 (Playroom Rabbit), and 13 (Hall Shoes); each started separated from Adam, advanced and attacked. The first two were recorded with ordinary gamepad movement and fire. Nine EditMode and ten targeted PlayMode tests passed.
+- Recipe 2: 384 seeds on each of Normal and Hard, 5,600 planned fights. Each of the four appeared solo and in mixed groups in both modes. Normal had 20 planned invasions in 2,800 fights; Hard had 16 in 2,800.
 - Native room-entry checks found Dustling in Hall Clock, Mite in Televisions, and Dustling and Wind-Up together in Sonya's Stacks on seed 41. Fly appeared with Whisper in Storage Paper on seed 23.
 - Unity tests also exercised low and tall obstacles, Dustling contact damage, the unchanged Wind-Up dash heading, directional knockback, bestiary entries, and the previous room-entry and save rules.
 
