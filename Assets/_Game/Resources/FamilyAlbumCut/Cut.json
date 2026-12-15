@@ -1,5 +1,5 @@
 {
-  "duration": 158.0,
+  "duration": 405.464,
   "cues": [
     {
       "index": 1,
@@ -8,7 +8,7 @@
       "take": "album.01",
       "who": "Виктор",
       "words": "Ну что, двадцать лет. Даже не верится.",
-      "start": 2.1,
+      "start": 6.62,
       "duration": 3.825
     },
     {
@@ -18,8 +18,8 @@
       "take": "album.02",
       "who": "Елена",
       "words": "Вроде только вчера в первый класс собирали.",
-      "start": 5.925000000000001,
-      "duration": 0
+      "start": 10.58,
+      "duration": 2.769
     },
     {
       "index": 3,
@@ -28,7 +28,7 @@
       "take": "album.03",
       "who": "Соня",
       "words": "Стареешь, Адам.",
-      "start": 6.25,
+      "start": 13.63,
       "duration": 1.833
     },
     {
@@ -38,7 +38,7 @@
       "take": "album.04",
       "who": "Адам",
       "words": "На себя посмотри.",
-      "start": 8.36,
+      "start": 15.62,
       "duration": 1.425
     },
     {
@@ -48,8 +48,8 @@
       "take": "album.05",
       "who": "Виктор",
       "words": "Давайте, за именинника. Чтобы всё у тебя получилось.",
-      "start": 9.785,
-      "duration": 0
+      "start": 18.96,
+      "duration": 4.281
     },
     {
       "index": 6,
@@ -58,8 +58,8 @@
       "take": "album.06",
       "who": "Адам",
       "words": "Спасибо.",
-      "start": 9.785,
-      "duration": 0
+      "start": 24.11,
+      "duration": 0.945
     },
     {
       "index": 7,
@@ -68,8 +68,8 @@
       "take": "album.07",
       "who": "Елена",
       "words": "Сонь, ты фотографии старые видела? Я тут шкаф разбирала, нашла целый альбом.",
-      "start": 9.785,
-      "duration": 0
+      "start": 31.32,
+      "duration": 5.817
     },
     {
       "index": 8,
@@ -78,8 +78,8 @@
       "take": "album.08",
       "who": "Соня",
       "words": "Какой? Коричневый?",
-      "start": 9.785,
-      "duration": 0
+      "start": 37.2,
+      "duration": 1.809
     },
     {
       "index": 9,
@@ -88,8 +88,8 @@
       "take": "album.09",
       "who": "Елена",
       "words": "Сейчас принесу.",
-      "start": 9.785,
-      "duration": 0
+      "start": 39.08,
+      "duration": 1.257
     },
     {
       "index": 10,
@@ -98,7 +98,7 @@
       "take": "album.10",
       "who": "Соня",
       "words": "Ой, помнишь это?",
-      "start": 13.45,
+      "start": 49.18,
       "duration": 1.737
     },
     {
@@ -108,8 +108,8 @@
       "take": "album.11",
       "who": "Адам",
       "words": "Ты потом половину деталей потеряла.",
-      "start": 15.187,
-      "duration": 0
+      "start": 51.13,
+      "duration": 2.361
     },
     {
       "index": 12,
@@ -118,8 +118,8 @@
       "take": "album.12",
       "who": "Соня",
       "words": "Ничего я не потеряла.",
-      "start": 15.187,
-      "duration": 0
+      "start": 53.36,
+      "duration": 1.977
     },
     {
       "index": 13,
@@ -128,8 +128,8 @@
       "take": "album.13",
       "who": "Елена",
       "words": "А вот это, наверное, второй класс. Помнишь, как он в школу ходить не хотел?",
-      "start": 15.187,
-      "duration": 0
+      "start": 58.3,
+      "duration": 5.481
     },
     {
       "index": 14,
@@ -138,7 +138,7 @@
       "take": "album.14",
       "who": "Виктор",
       "words": "Это когда он дверь чуть не вынес?",
-      "start": 17.65,
+      "start": 64.13,
       "duration": 2.313
     },
     {
@@ -148,8 +148,8 @@
       "take": "album.15",
       "who": "Елена",
       "words": "Господи, да. Как же он тогда орал. Я думала, соседи придут.",
-      "start": 19.962999999999997,
-      "duration": 0
+      "start": 66.36,
+      "duration": 5.193
     },
     {
       "index": 16,
@@ -158,8 +158,8 @@
       "take": "album.16",
       "who": "Соня",
       "words": "Мам, ему тогда действительно плохо было.",
-      "start": 19.962999999999997,
-      "duration": 0
+      "start": 74.15,
+      "duration": 3.105
     },
     {
       "index": 17,
@@ -168,8 +168,8 @@
       "take": "album.17",
       "who": "Елена",
       "words": "Да всем детям в школу не хочется. Что теперь, дома сидеть?",
-      "start": 19.962999999999997,
-      "duration": 0
+      "start": 77.21,
+      "duration": 4.209
     },
     {
       "index": 18,
@@ -178,8 +178,8 @@
       "take": "album.18",
       "who": "Адам",
       "words": "Я не поэтому туда идти не хотел.",
-      "start": 19.962999999999997,
-      "duration": 0
+      "start": 82.93,
+      "duration": 2.289
     },
     {
       "index": 19,
@@ -188,28 +188,28 @@
       "take": "album.19",
       "who": "Елена",
       "words": "Адам, это было двенадцать лет назад.",
-      "start": 19.962999999999997,
-      "duration": 0
+      "start": 85.41,
+      "duration": 3.177
     },
     {
       "index": 20,
       "scene": 2,
       "id": "album.20",
-      "take": "album.20",
+      "take": "threshold.20",
       "who": "Маленький Адам",
       "words": "Мам, я больше не буду. Открой, пожалуйста.",
-      "start": 23.2,
-      "duration": 3.393
+      "start": 92.863,
+      "duration": 3.37
     },
     {
       "index": 21,
       "scene": 2,
       "id": "album.21",
-      "take": "album.21",
+      "take": "threshold.21",
       "who": "Маленький Адам",
       "words": "Пап!",
-      "start": 28.1,
-      "duration": 0.705
+      "start": 97.57,
+      "duration": 0.58
     },
     {
       "index": 22,
@@ -218,7 +218,7 @@
       "take": "album.22",
       "who": "Адам",
       "words": "Пап, ты тогда слышал меня?",
-      "start": 34.3,
+      "start": 105.34,
       "duration": 2.121
     },
     {
@@ -228,8 +228,8 @@
       "take": "album.23",
       "who": "Виктор",
       "words": "Что?",
-      "start": 36.421,
-      "duration": 0
+      "start": 107.7,
+      "duration": 0.777
     },
     {
       "index": 24,
@@ -238,8 +238,8 @@
       "take": "album.24",
       "who": "Адам",
       "words": "Когда я тебя звал.",
-      "start": 36.421,
-      "duration": 0
+      "start": 109.09,
+      "duration": 1.497
     },
     {
       "index": 25,
@@ -248,7 +248,7 @@
       "take": "album.25",
       "who": "Виктор",
       "words": "Адам, я уже не помню.",
-      "start": 36.84,
+      "start": 111.57,
       "duration": 2.241
     },
     {
@@ -258,8 +258,8 @@
       "take": "album.26",
       "who": "Соня",
       "words": "Ты дома был. Я помню.",
-      "start": 39.081,
-      "duration": 0
+      "start": 113.54,
+      "duration": 2.121
     },
     {
       "index": 27,
@@ -268,8 +268,8 @@
       "take": "album.27",
       "who": "Виктор",
       "words": "Ну, значит, был.",
-      "start": 39.081,
-      "duration": 0
+      "start": 115.94,
+      "duration": 1.881
     },
     {
       "index": 28,
@@ -278,7 +278,7 @@
       "take": "album.28",
       "who": "Адам",
       "words": "Ты подходил к двери. Я слышал.",
-      "start": 39.55,
+      "start": 119.42,
       "duration": 2.529
     },
     {
@@ -288,7 +288,7 @@
       "take": "album.29",
       "who": "Виктор",
       "words": "Мама сказала тебя не выпускать.",
-      "start": 42.58,
+      "start": 124.77,
       "duration": 2.337
     },
     {
@@ -298,8 +298,8 @@
       "take": "album.30",
       "who": "Елена",
       "words": "Потому что ты устроил истерику. Выпусти я тебя тогда, ты бы потом каждый раз так делал.",
-      "start": 44.917,
-      "duration": 0
+      "start": 129.19,
+      "duration": 6.081
     },
     {
       "index": 31,
@@ -308,7 +308,7 @@
       "take": "album.31",
       "who": "Адам",
       "words": "Мне восемь лет было.",
-      "start": 45.4,
+      "start": 135.17,
       "duration": 1.857
     },
     {
@@ -318,8 +318,8 @@
       "take": "album.32",
       "who": "Елена",
       "words": "И что? Тебя никто не бил. Посидел в своей комнате, успокоился.",
-      "start": 47.257,
-      "duration": 0
+      "start": 138.67,
+      "duration": 4.929
     },
     {
       "index": 33,
@@ -328,8 +328,8 @@
       "take": "album.33",
       "who": "Соня",
       "words": "Он до ночи там просидел.",
-      "start": 47.257,
-      "duration": 0
+      "start": 144.44,
+      "duration": 1.929
     },
     {
       "index": 34,
@@ -338,8 +338,8 @@
       "take": "album.34",
       "who": "Елена",
       "words": "Соня, не выдумывай.",
-      "start": 47.257,
-      "duration": 0
+      "start": 146.12,
+      "duration": 1.953
     },
     {
       "index": 35,
@@ -348,8 +348,8 @@
       "take": "album.35",
       "who": "Соня",
       "words": "Я с ним возле двери сидела.",
-      "start": 47.257,
-      "duration": 0
+      "start": 149.61,
+      "duration": 2.001
     },
     {
       "index": 36,
@@ -358,8 +358,8 @@
       "take": "album.36",
       "who": "Елена",
       "words": "Ну извините, что я вас неправильно воспитала.",
-      "start": 47.257,
-      "duration": 0
+      "start": 153.78,
+      "duration": 3.033
     },
     {
       "index": 37,
@@ -368,8 +368,8 @@
       "take": "album.37",
       "who": "Виктор",
       "words": "Лен, хватит.",
-      "start": 47.257,
-      "duration": 0
+      "start": 157.23,
+      "duration": 1.617
     },
     {
       "index": 38,
@@ -378,7 +378,7 @@
       "take": "album.38",
       "who": "Виктор",
       "words": "Давай не будем сегодня, хорошо?",
-      "start": 49.3,
+      "start": 159.23,
       "duration": 2.409
     },
     {
@@ -388,8 +388,8 @@
       "take": "album.39",
       "who": "Адам",
       "words": "Я просто спросил.",
-      "start": 51.708999999999996,
-      "duration": 0
+      "start": 163.05,
+      "duration": 1.521
     },
     {
       "index": 40,
@@ -398,8 +398,8 @@
       "take": "album.40",
       "who": "Виктор",
       "words": "Ну вот и всё.",
-      "start": 51.708999999999996,
-      "duration": 0
+      "start": 164.41,
+      "duration": 1.377
     },
     {
       "index": 41,
@@ -408,7 +408,7 @@
       "take": "album.41",
       "who": "Елена",
       "words": "Ладно. Давайте фотографироваться, пока Соня не уехала.",
-      "start": 52.02,
+      "start": 170.82,
       "duration": 3.753
     },
     {
@@ -418,7 +418,7 @@
       "take": "album.42",
       "who": "Адам",
       "words": "Я не хочу.",
-      "start": 56.15,
+      "start": 174.97,
       "duration": 1.209
     },
     {
@@ -428,8 +428,8 @@
       "take": "album.43",
       "who": "Елена",
       "words": "Адам, пожалуйста. Один раз в год собираемся все вместе.",
-      "start": 57.359,
-      "duration": 0
+      "start": 176.81,
+      "duration": 4.641
     },
     {
       "index": 44,
@@ -438,8 +438,8 @@
       "take": "album.44",
       "who": "Адам",
       "words": "Сфотографируйтесь без меня.",
-      "start": 57.359,
-      "duration": 0
+      "start": 181.32,
+      "duration": 1.977
     },
     {
       "index": 45,
@@ -448,8 +448,8 @@
       "take": "album.45",
       "who": "Виктор",
       "words": "Ну какой смысл без тебя? День рождения твой.",
-      "start": 57.359,
-      "duration": 0
+      "start": 184.78,
+      "duration": 3.753
     },
     {
       "index": 46,
@@ -458,8 +458,8 @@
       "take": "album.46",
       "who": "Елена",
       "words": "Встань нормально. Не сутулься.",
-      "start": 57.359,
-      "duration": 0
+      "start": 192.37,
+      "duration": 2.529
     },
     {
       "index": 47,
@@ -468,8 +468,8 @@
       "take": "album.47",
       "who": "Елена",
       "words": "Сонь, поближе к брату.",
-      "start": 57.359,
-      "duration": 0
+      "start": 195.33,
+      "duration": 1.785
     },
     {
       "index": 48,
@@ -478,7 +478,7 @@
       "take": "album.48",
       "who": "Елена",
       "words": "Адам, улыбнись.",
-      "start": 62.32,
+      "start": 200.12,
       "duration": 1.713
     },
     {
@@ -488,8 +488,8 @@
       "take": "album.49",
       "who": "Елена",
       "words": "Ну хоть немножко.",
-      "start": 64.033,
-      "duration": 0
+      "start": 202.76,
+      "duration": 1.617
     },
     {
       "index": 50,
@@ -498,7 +498,7 @@
       "take": "album.50",
       "who": "Елена",
       "words": "Вот. Какая хорошая.",
-      "start": 66.05,
+      "start": 209.319,
       "duration": 2.553
     },
     {
@@ -508,8 +508,8 @@
       "take": "album.51",
       "who": "Виктор",
       "words": "Семейство.",
-      "start": 68.603,
-      "duration": 0
+      "start": 213.172,
+      "duration": 1.161
     },
     {
       "index": 52,
@@ -518,7 +518,7 @@
       "take": "album.52",
       "who": "Соня",
       "words": "Адам, подожди.",
-      "start": 72.1,
+      "start": 218.26,
       "duration": 1.545
     },
     {
@@ -528,8 +528,8 @@
       "take": "album.53",
       "who": "Соня",
       "words": "Ты как?",
-      "start": 73.645,
-      "duration": 0
+      "start": 220.34,
+      "duration": 0.849
     },
     {
       "index": 54,
@@ -538,8 +538,8 @@
       "take": "album.54",
       "who": "Адам",
       "words": "Нормально.",
-      "start": 73.645,
-      "duration": 0
+      "start": 222.26,
+      "duration": 0.945
     },
     {
       "index": 55,
@@ -548,7 +548,7 @@
       "take": "album.55",
       "who": "Соня",
       "words": "Я помню, как всё было.",
-      "start": 74.46,
+      "start": 223.53,
       "duration": 2.025
     },
     {
@@ -558,8 +558,8 @@
       "take": "album.56",
       "who": "Адам",
       "words": "Почему они не помнят?",
-      "start": 76.485,
-      "duration": 0
+      "start": 227.25,
+      "duration": 1.665
     },
     {
       "index": 57,
@@ -568,8 +568,8 @@
       "take": "album.57",
       "who": "Соня",
       "words": "Не знаю.",
-      "start": 76.485,
-      "duration": 0
+      "start": 230.48,
+      "duration": 1.161
     },
     {
       "index": 58,
@@ -578,7 +578,7 @@
       "take": "album.58",
       "who": "Елена",
       "words": "Соня, такси подъехало!",
-      "start": 77.2,
+      "start": 233.313,
       "duration": 2.025
     },
     {
@@ -588,8 +588,8 @@
       "take": "album.59",
       "who": "Соня",
       "words": "Сейчас!",
-      "start": 79.22500000000001,
-      "duration": 0
+      "start": 235.4,
+      "duration": 0.945
     },
     {
       "index": 60,
@@ -598,7 +598,7 @@
       "take": "album.60",
       "who": "Соня",
       "words": "Напиши мне вечером, ладно?",
-      "start": 79.53,
+      "start": 236.91,
       "duration": 1.953
     },
     {
@@ -608,8 +608,8 @@
       "take": "album.61",
       "who": "Адам",
       "words": "Угу.",
-      "start": 81.483,
-      "duration": 0
+      "start": 239.37,
+      "duration": 0.825
     },
     {
       "index": 62,
@@ -618,8 +618,8 @@
       "take": "album.62",
       "who": "Соня",
       "words": "С днём рождения.",
-      "start": 81.483,
-      "duration": 0
+      "start": 242.08,
+      "duration": 1.401
     },
     {
       "index": 63,
@@ -628,18 +628,18 @@
       "take": "album.63",
       "who": "Адам",
       "words": "Спасибо.",
-      "start": 81.483,
-      "duration": 0
+      "start": 244.61,
+      "duration": 0.993
     },
     {
       "index": 64,
       "scene": 4,
       "id": "album.64",
-      "take": "album.64",
+      "take": "threshold.64",
       "who": "Маленький Адам",
       "words": "Ты уйдёшь?",
-      "start": 84.0,
-      "duration": 1.089
+      "start": 251.415,
+      "duration": 0.96
     },
     {
       "index": 65,
@@ -648,18 +648,18 @@
       "take": "album.65",
       "who": "Маленькая Соня",
       "words": "Нет.",
-      "start": 85.25,
+      "start": 252.91,
       "duration": 0.897
     },
     {
       "index": 66,
       "scene": 4,
       "id": "album.66",
-      "take": "album.66",
+      "take": "threshold.66",
       "who": "Маленький Адам",
       "words": "Обещаешь?",
-      "start": 86.8,
-      "duration": 0.993
+      "start": 254.67,
+      "duration": 0.99
     },
     {
       "index": 67,
@@ -668,7 +668,7 @@
       "take": "album.67",
       "who": "Маленькая Соня",
       "words": "Обещаю.",
-      "start": 88.25,
+      "start": 255.95,
       "duration": 1.161
     },
     {
@@ -678,8 +678,8 @@
       "take": "album.68",
       "who": "Эхо Елены",
       "words": "Тебя никто не бил.",
-      "start": 89.411,
-      "duration": 0
+      "start": 289.845,
+      "duration": 1.617
     },
     {
       "index": 69,
@@ -688,7 +688,7 @@
       "take": "album.69",
       "who": "Эхо Виктора",
       "words": "Мама сказала тебя не выпускать.",
-      "start": 109.7,
+      "start": 293.612,
       "duration": 2.265
     },
     {
@@ -698,8 +698,8 @@
       "take": "album.70",
       "who": "Эхо Елены",
       "words": "И что?",
-      "start": 111.965,
-      "duration": 0
+      "start": 297.427,
+      "duration": 0.849
     },
     {
       "index": 71,
@@ -708,7 +708,7 @@
       "take": "album.71",
       "who": "Елена",
       "words": "Адам?",
-      "start": 116,
+      "start": 306.076,
       "duration": 0.945
     },
     {
@@ -718,8 +718,8 @@
       "take": "album.72",
       "who": "Елена",
       "words": "Ты чего ушёл?",
-      "start": 116.945,
-      "duration": 0
+      "start": 307.54,
+      "duration": 1.329
     },
     {
       "index": 73,
@@ -728,7 +728,7 @@
       "take": "album.73",
       "who": "Адам",
       "words": "Мам, я устал.",
-      "start": 117.38,
+      "start": 309.08,
       "duration": 2.001
     },
     {
@@ -738,7 +738,7 @@
       "take": "album.74",
       "who": "Елена",
       "words": "Открой, пожалуйста.",
-      "start": 120.02,
+      "start": 311.37,
       "duration": 1.449
     },
     {
@@ -748,8 +748,8 @@
       "take": "album.75",
       "who": "Адам",
       "words": "Не хочу сейчас разговаривать.",
-      "start": 121.469,
-      "duration": 0
+      "start": 314.52,
+      "duration": 2.001
     },
     {
       "index": 76,
@@ -758,8 +758,8 @@
       "take": "album.76",
       "who": "Елена",
       "words": "Ты опять закрылся?",
-      "start": 121.469,
-      "duration": 0
+      "start": 318.04,
+      "duration": 1.569
     },
     {
       "index": 77,
@@ -768,8 +768,8 @@
       "take": "album.77",
       "who": "Адам",
       "words": "Да.",
-      "start": 121.469,
-      "duration": 0
+      "start": 319.92,
+      "duration": 0.657
     },
     {
       "index": 78,
@@ -778,8 +778,8 @@
       "take": "album.78",
       "who": "Елена",
       "words": "Зачем?",
-      "start": 121.469,
-      "duration": 0
+      "start": 320.78,
+      "duration": 1.017
     },
     {
       "index": 79,
@@ -788,7 +788,7 @@
       "take": "album.79",
       "who": "Адам",
       "words": "Я хочу побыть один.",
-      "start": 122.0,
+      "start": 322.05,
       "duration": 1.737
     },
     {
@@ -798,8 +798,8 @@
       "take": "album.80",
       "who": "Елена",
       "words": "Ты правда до сих пор на нас за это обижаешься?",
-      "start": 123.737,
-      "duration": 0
+      "start": 326.61,
+      "duration": 3.105
     },
     {
       "index": 81,
@@ -808,8 +808,8 @@
       "take": "album.81",
       "who": "Елена",
       "words": "Мы тебя растили, старались. А ты сидишь и вспоминаешь, как тебя один раз наказали.",
-      "start": 123.737,
-      "duration": 0
+      "start": 331.75,
+      "duration": 6.129
     },
     {
       "index": 82,
@@ -818,8 +818,8 @@
       "take": "album.82",
       "who": "Адам",
       "words": "Мам, пожалуйста, уйди.",
-      "start": 123.737,
-      "duration": 0
+      "start": 338.15,
+      "duration": 2.385
     },
     {
       "index": 83,
@@ -828,18 +828,18 @@
       "take": "album.83",
       "who": "Елена",
       "words": "Я тебе ничего плохого не сделала.",
-      "start": 123.737,
-      "duration": 0
+      "start": 340.31,
+      "duration": 2.649
     },
     {
       "index": 84,
       "scene": 6,
       "id": "album.84",
-      "take": "album.84",
+      "take": "threshold.84",
       "who": "Адам",
-      "words": "Уйди.",
-      "start": 123.737,
-      "duration": 0
+      "words": "Я попросил оставить меня.",
+      "start": 344.91,
+      "duration": 1.88
     },
     {
       "index": 85,
@@ -848,7 +848,7 @@
       "take": "album.85",
       "who": "Елена",
       "words": "Виктор!",
-      "start": 124.31,
+      "start": 349.33,
       "duration": 0.897
     },
     {
@@ -858,8 +858,8 @@
       "take": "album.86",
       "who": "Виктор",
       "words": "Что?",
-      "start": 125.20700000000001,
-      "duration": 0
+      "start": 350.55,
+      "duration": 0.777
     },
     {
       "index": 87,
@@ -868,7 +868,7 @@
       "take": "album.87",
       "who": "Елена",
       "words": "Ключ принеси. Он закрылся опять.",
-      "start": 126.48,
+      "start": 351.56,
       "duration": 3.081
     },
     {
@@ -878,7 +878,7 @@
       "take": "album.88",
       "who": "Виктор",
       "words": "Лен, оставь его.",
-      "start": 129.94,
+      "start": 355.19,
       "duration": 1.689
     },
     {
@@ -888,18 +888,18 @@
       "take": "album.89",
       "who": "Елена",
       "words": "Виктор, принеси ключ.",
-      "start": 132.03,
+      "start": 356.65,
       "duration": 1.761
     },
     {
       "index": 90,
       "scene": 6,
       "id": "album.90",
-      "take": "album.21",
+      "take": "threshold.90",
       "who": "Маленький Адам",
       "words": "Пап!",
-      "start": 135.2,
-      "duration": 0.705
+      "start": 366.403,
+      "duration": 0.61
     },
     {
       "index": 91,
@@ -908,8 +908,8 @@
       "take": "album.69",
       "who": "Эхо Виктора",
       "words": "Мама сказала тебя не выпускать.",
-      "start": 135.905,
-      "duration": 0
+      "start": 367.738,
+      "duration": 2.265
     },
     {
       "index": 92,
@@ -918,7 +918,7 @@
       "take": "album.92",
       "who": "Маленькая Соня",
       "words": "Я не уйду.",
-      "start": 137.0,
+      "start": 370.653,
       "duration": 1.161
     },
     {
@@ -928,8 +928,8 @@
       "take": "album.68",
       "who": "Эхо Елены",
       "words": "Тебя никто не бил.",
-      "start": 138.161,
-      "duration": 0
+      "start": 372.724,
+      "duration": 1.617
     },
     {
       "index": 94,
@@ -938,7 +938,7 @@
       "take": "album.94",
       "who": "Елена",
       "words": "Адам, отойди от двери.",
-      "start": 139.01,
+      "start": 375.601,
       "duration": 1.929
     },
     {
@@ -948,8 +948,8 @@
       "take": "album.95",
       "who": "Адам",
       "words": "Не надо.",
-      "start": 140.939,
-      "duration": 0
+      "start": 377.69,
+      "duration": 0.945
     },
     {
       "index": 96,
@@ -958,7 +958,7 @@
       "take": "album.96",
       "who": "Адам",
       "words": "Мам, не надо.",
-      "start": 141.72,
+      "start": 379.96,
       "duration": 1.641
     },
     {
@@ -968,28 +968,28 @@
       "take": "album.97",
       "who": "Елена",
       "words": "Адам!",
-      "start": 144.0,
+      "start": 383.49,
       "duration": 0.825
     },
     {
       "index": 98,
       "scene": 6,
       "id": "album.98",
-      "take": "legacy-scream",
+      "take": "threshold.98",
       "who": "Адам",
-      "words": "ЗАТКНИСЬ!",
-      "start": 145.15,
-      "duration": 1.38
+      "words": "Оставь меня!",
+      "start": 384.89,
+      "duration": 1.1
     },
     {
       "index": 99,
       "scene": 7,
       "id": "album.99",
-      "take": "album.99",
+      "take": "threshold.99",
       "who": "Маленький Адам",
       "words": "Пап?",
-      "start": 152.8,
-      "duration": 0.633
+      "start": 395.431,
+      "duration": 0.63
     }
   ]
 }

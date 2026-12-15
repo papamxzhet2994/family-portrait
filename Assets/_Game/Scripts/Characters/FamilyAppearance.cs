@@ -31,7 +31,9 @@ namespace FamilyPortrait.Characters
 
         private void Start()
         {
-            GameObject model = Resources.Load<GameObject>($"FamilyV42/{relative}");
+            GameObject model = relative == Relative.Sonya && gameObject.scene.name == "Intro"
+                ? Resources.Load<GameObject>("FamilyAlbumCut/Portrait/SonyaPortrait") : null;
+            if (!model) model = Resources.Load<GameObject>($"FamilyV42/{relative}");
             if (model == null || director == null || performance == null)
             {
                 Debug.LogWarning($"Dining performance or model is missing for {relative}.", this);

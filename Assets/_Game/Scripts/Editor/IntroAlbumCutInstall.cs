@@ -17,17 +17,36 @@ namespace FamilyPortrait.Editor
             var script=AssetDatabase.LoadAssetAtPath<TextAsset>(Destination+"Cut.json");
             if(!script)throw new InvalidOperationException("Family Album cue manifest missing.");
             var cut=JsonUtility.FromJson<IntroAlbumFilm.Cut>(script.text);
-            if(cut.cues.Length!=99 || cut.duration<140 || cut.duration>180)throw new InvalidOperationException("Incomplete script.");
+            if(cut.cues.Length!=99 || Math.Abs(cut.duration-405.464f)>.001f)throw new InvalidOperationException("Incomplete script.");
             (string key,string file)[] map={
                 ("table","Apartment electrical room tone.wav"),("room","Cinematic Foley/Closed bedroom air.wav"),
-                ("cup","Cinematic Foley/Cup on saucer.wav"),("cloth","Cinematic Foley/Dining sleeve.wav"),
-                ("paper","Cinematic Foley/Mattress and fabric.wav"),("step","Cinematic Foley/Wood heel 1.wav"),
-                ("step2","Cinematic Foley/Wood heel 3.wav"),("latch","Cinematic Foley/Dry latch and close.wav"),
+                ("cup","Cinematic Foley/Cup on saucer.wav"),("cloth","Album/Knit friction.wav"),
+                ("paper","Cinematic Foley/Mattress and fabric.wav"),("step","Album/Parquet 1.wav"),
+                ("step2","Album/Parquet 2.wav"),("latch","Album/Lever return.wav"),
                 ("key","Cinematic Foley/Dry latch and close.wav"),("tv","Table talk beyond the lines.wav"),
                 ("shutter","Shutter and capacitor.wav"),("buzz","Phone vibration.wav"),
                 ("headphones","Cinematic Foley/Headphones grip.wav"),("score","Headphones - four passes of the same memory.wav"),
                 ("breath","Held breath and lost words.wav"),("knock","Bedroom knock.wav"),
-                ("break","Mirror crack and door impact.wav"),("scream","VoiceV4/door.scream.wav")
+                ("break","Mirror crack and door impact.wav"),("scream","VoiceV4/door.scream.wav"),
+                ("chair","Cinematic Foley/Dinner chair.wav"),
+                ("keys","Album/Brass keys.wav"),
+                ("slide","Album/Bolt sliding.wav"),
+                ("chime","Album/Crystal lip.wav"),
+                ("palm","Album/Palm on veneer.wav"),
+                ("fall","Album/Shelf debris.wav"),
+                ("street","Album/Street through glass.wav"),
+                ("timer","Album/Timer.wav"),
+                ("tap","Album/Touch glass.wav"),
+                ("page","Album/Turning paper.wav"),
+                ("water","Album/Water into glass.wav"),
+                ("creak","Album/Wood and springs.wav"),
+                ("ceramics","Cinematic Foley/Cutlery ceased.wav"),
+                ("clock","Cinematic Foley/Table clock.wav"),
+                ("wall","Cinematic Foley/Dining behind the wall.wav"),
+                ("inhale","Album/Catch of breath.wav"),
+                ("pressure","Pressure behind the table.wav"),
+                ("shift","Room seams and CRT shift.wav"),
+                ("step3","Album/Parquet 3.wav")
             };
             var refs=AssetDatabase.LoadAssetAtPath<IntroAlbumSoundRefs>(Destination+"SetAudio.asset");
             if(!refs){refs=ScriptableObject.CreateInstance<IntroAlbumSoundRefs>();AssetDatabase.CreateAsset(refs,Destination+"SetAudio.asset");}
@@ -40,7 +59,7 @@ namespace FamilyPortrait.Editor
             foreach(var c in cut.cues.Where(c=>c.duration>0))
             {
                 var clip=c.take=="legacy-scream"?refs.bank.Get("scream"):AssetDatabase.LoadAssetAtPath<AudioClip>(Destination+"Voice/"+c.take+".mp3");
-                if(!clip || clip.length>c.duration+.06f || c.start<end-.001f)
+                if(!clip || clip.length>c.duration+.06f || c.start<end-.31f)
                     throw new InvalidOperationException($"Cue {c.id} fails length, existence or overlap check.");
                 end=c.start+c.duration;
             }

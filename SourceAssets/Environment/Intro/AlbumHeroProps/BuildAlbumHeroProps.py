@@ -2,7 +2,7 @@ import bpy, math, os, random, sys
 from mathutils import Vector
 from math import sin,cos,pi
 asset_dir,source_dir=sys.argv[sys.argv.index("--")+1:]
-bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.read_homefile(use_empty=True)
 bpy.context.scene.unit_settings.system="METRIC"
 bpy.context.preferences.filepaths.save_version=0
 rng=random.Random(822)
@@ -11,7 +11,8 @@ palette={
  "Case":("313439",.62,0.03), "Rim":("565C61",.36,.44), "Glass":("203142",.19,.12),
  "Leather":("55372B",.82,.01), "Edge":("936643",.62,.02), "Paper":("C1AB7E",.85,0),
  "Brass":("9B7946",.39,.72), "BrassDark":("584532",.54,.6), "Steel":("797371",.27,.64),
- "Dark":("2C241E",.82,0), "Skin":("A77863",.68,0), "Nail":("AF8779",.56,0), "Cloth":("4A4954",.93,0),
+ "Dark":("2C241E",.82,0), "Skin":("E9BDA6",.61,0), "Nail":("D5978D",.33,0), "Cloth":("4A4954",.93,0),
+ "Bordeaux":("762F3D",.84,0), "Seam":("A85461",.74,0), "Horn":("4C2020",.33,.12),
  "Ink":("57402F",.82,0), "Diode":("4C5457",.35,.2),
 }
 maps={}
@@ -19,7 +20,7 @@ for n,(v,rr,mm) in palette.items():
     m=bpy.data.materials.new(n)
     m.diffuse_color=tuple((int(v[i:i+2],16)/255)**2.2 for i in [0,2,4])+(1,)
     m.use_nodes=True
-    v=m.node_tree.nodes.get("Principled BSDF")
+    v=next(n for n in m.node_tree.nodes if n.type=="BSDF_PRINCIPLED")
     v.inputs["Base Color"].default_value=m.diffuse_color
     v.inputs["Roughness"].default_value=rr
     v.inputs["Metallic"].default_value=mm
@@ -168,10 +169,12 @@ for i,(stem,fn) in enumerate((("SonyaPhone",phone),("DoorKey",key),("PatinaLock"
     for o in group.objects:o.select_set(True)
     bpy.context.view_layer.objects.active=basis
     tris=sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in group.objects if o.type=="MESH")
-    assert 400<tris<30000,(stem,tris)
+    assert 400<tris<(75000 if stem=="KeyHand" else 30000),(stem,tris)
     print("FP_HERO_BLENDER",stem,len(group.objects),tris,flush=True)
-    if stem in {"KeyHand","TravelBag","MirrorTrim","Tumbler"}:
+    if stem=="KeyHand" or (stem in {"TravelBag","MirrorTrim","Tumbler"} and not os.getenv("FP_HAND_ONLY")):
         bpy.ops.export_scene.fbx(filepath=os.path.join(asset_dir,stem+'.fbx'),use_selection=True,
         axis_forward='-Z',axis_up='Y',object_types={'EMPTY','MESH'},apply_unit_scale=True,mesh_smooth_type='FACE',add_leaf_bones=False,bake_anim=False)
     basis.location.x=i*.34
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(source_dir,'AlbumHeroProps.blend'),compress=True)
+# Do not ship the temporary import of the entire actress with the props.
+bpy.data.orphans_purge(do_recursive=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(source_dir,'AlbumHeroProps.blend'),compress=True,relative_remap=False)

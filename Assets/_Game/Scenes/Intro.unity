@@ -5254,10 +5254,10 @@ Light:
   m_Enabled: 0
   serializedVersion: 12
   m_Type: 0
-  m_Color: {r: 0.62, g: 0.76, b: 1, a: 1}
-  m_Intensity: 2.45
+  m_Color: {r: 0.67, g: 0.77, b: 0.91, a: 1}
+  m_Intensity: 1.65
   m_Range: 4.65
-  m_SpotAngle: 81
+  m_SpotAngle: 77
   m_InnerSpotAngle: 44.55
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
@@ -8226,11 +8226,11 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 0
-  m_Color: {r: 1, g: 0.86, b: 0.71, a: 1}
-  m_Intensity: 2.08
+  m_Color: {r: 1, g: 0.79, b: 0.62, a: 1}
+  m_Intensity: 2.38
   m_Range: 4.4
-  m_SpotAngle: 72
-  m_InnerSpotAngle: 41
+  m_SpotAngle: 65
+  m_InnerSpotAngle: 31
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0

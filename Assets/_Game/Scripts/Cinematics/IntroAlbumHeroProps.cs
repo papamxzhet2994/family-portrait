@@ -15,7 +15,7 @@ namespace FamilyPortrait.Cinematics
         private readonly HashSet<Transform> styled=new();
         public Transform Key {get; private set;}
         public Transform Grip {get; private set;}
-        public Transform Lock {get; private set;}
+        private readonly List<(SkinnedMeshRenderer part,int reach,int pressure,int thumb,int index)> gripDigits=new();
         public int ModelCount {get; private set;}
 
         public IntroAlbumHeroProps(Transform stage) { this.stage=stage; }
@@ -42,22 +42,57 @@ namespace FamilyPortrait.Cinematics
                     t.gameObject.SetActive(false);
             var binding=Spawn("AlbumBinding",album);
             binding.localRotation=Quaternion.Euler(-90,0,0);
+            var cover=album.Find("Hinged cover and leaves");
+            foreach(var r in binding.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if(r.name.StartsWith("Leather__"))r.enabled=false;
+                else if(album.InverseTransformPoint(r.bounds.center).x>.006f)
+                    r.transform.SetParent(cover,true);
+            }
         }
 
-        public void AddDoorHardware()
+        internal static Transform ArticulateLever(Transform plate,string name,bool mirrored=false)
         {
-            Lock=Spawn("PatinaLock");
+            var pivot=new GameObject(name).transform;
+            pivot.SetParent(plate,false);
+            pivot.position=plate.position+Vector3.up*.03f;
+            foreach(var r in plate.GetComponentsInChildren<Renderer>(true))
+                if(r.name.Contains("arcing") || r.name.Contains("ribbing"))
+                    r.transform.SetParent(pivot,true);
+            // Mirror just the lever and grip detail, not the escutcheon or keyhole.
+            if(mirrored)pivot.localScale=new Vector3(-1,1,1);
+            return pivot;
+        }
+
+        public void AddDoorInsert()
+        {
             Key=Spawn("DoorKey");
             Grip=Spawn("KeyHand");
-            Lock.gameObject.SetActive(false);
+            foreach(var part in Grip.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Mesh mesh=part.sharedMesh;
+                gripDigits.Add((part,mesh.GetBlendShapeIndex("Reach"),mesh.GetBlendShapeIndex("Pressure"),
+                    mesh.GetBlendShapeIndex("ThumbOff"),mesh.GetBlendShapeIndex("IndexOff")));
+            }
             Key.gameObject.SetActive(false);
             Grip.gameObject.SetActive(false);
+        }
+
+        public void PoseGrip(float reach,float pressure,float thumb,float index)
+        {
+            foreach(var digit in gripDigits)
+            {
+                if(digit.reach>=0)digit.part.SetBlendShapeWeight(digit.reach,100f*reach);
+                if(digit.pressure>=0)digit.part.SetBlendShapeWeight(digit.pressure,100f*pressure);
+                if(digit.thumb>=0)digit.part.SetBlendShapeWeight(digit.thumb,100f*thumb);
+                if(digit.index>=0)digit.part.SetBlendShapeWeight(digit.index,100f*index);
+            }
         }
 
         public void Style(Transform asset)
         {
             if(!asset || !styled.Add(asset))return;
-            foreach(var r in asset.GetComponentsInChildren<MeshRenderer>(true))
+            foreach(var r in asset.GetComponentsInChildren<Renderer>(true))
             {
                 string n=r.name;
                 int index=n.IndexOf("__",StringComparison.Ordinal);
@@ -76,6 +111,12 @@ namespace FamilyPortrait.Cinematics
             if(materials.TryGetValue(key,out var existing)) return existing;
             var (color,roughness,metal,grain) = key switch
             {
+                "Oak"=>("#A0724D",.56f,.0f,"DoorOak"),
+                "Blackened"=>("#46362F",.44f,.56f,"MetalPatina"),
+                "Garnet"=>("#D6232C",.37f,.13f,"CellCaseGrain"),
+                "Enamel"=>("#FF6348",.29f,.22f,"CellCaseGrain"),
+                "Cushion"=>("#241C24",.77f,0f,"LeatherGrain"),
+                "Hinge"=>("#B5A69B",.34f,.67f,"MetalPatina"),
                 "Tea"=>("#AD5927",.19f,.04f,"CellCaseGrain"),
                 "Case"=>("#34353B",.60f,.05f,"CellCaseGrain"),
                 "Rim"=>("#656C76",.33f,.49f,"MetalPatina"),
@@ -86,8 +127,11 @@ namespace FamilyPortrait.Cinematics
                 "Brass"=>("#AE915D",.36f,.59f,"MetalPatina"),
                 "BrassDark"=>("#715941",.43f,.57f,"MetalPatina"),
                 "Steel"=>("#989293",.31f,.68f,"MetalPatina"),
-                "Skin"=>("#B08470",.63f,0f,"SkinGrain"),
-                "Nail"=>("#AB8175",.55f,0f,"SkinGrain"),
+                "Skin"=>("#FFFAF8",.61f,0f,"ElenaHand"),
+                "Nail"=>("#DB9C91",.33f,0f,"SkinGrain"),
+                "Bordeaux"=>("#762F3D",.84f,0f,"WoolGrain"),
+                "Seam"=>("#A85461",.74f,0f,"WoolGrain"),
+                "Horn"=>("#4C2020",.33f,.12f,"MetalPatina"),
                 "Cloth"=>("#4E4651",.85f,0f,"WoolGrain"),
                 "Ink"=>("#494152",.84f,0f,"WoolGrain"),
                 "Diode"=>("#586064",.32f,.22f,"CellCaseGrain"),

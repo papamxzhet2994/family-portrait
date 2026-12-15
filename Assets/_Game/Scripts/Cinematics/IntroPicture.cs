@@ -25,6 +25,48 @@ namespace FamilyPortrait.Cinematics
         private bool resolvedModernLook;
         private int shadowRoom = -2;
 
+        private bool matchingArrivalLook;
+        private Color arrivalSky, arrivalEquator, arrivalGround;
+        private float arrivalIntensity, arrivalLookWeight;
+
+        internal void MatchAlbumArrivalLook(float progress)
+        {
+            if (progress <= 0f)
+            {
+                RestoreAlbumArrivalLook();
+                return;
+            }
+
+            if (!matchingArrivalLook)
+            {
+                matchingArrivalLook = true;
+                arrivalSky = RenderSettings.ambientSkyColor;
+                arrivalEquator = RenderSettings.ambientEquatorColor;
+                arrivalGround = RenderSettings.ambientGroundColor;
+                arrivalIntensity = RenderSettings.ambientIntensity;
+                arrivalLookWeight = apartmentLook ? apartmentLook.weight : 0f;
+            }
+
+            // The Childhood volume is already loaded. Fade the higher priority
+            // film grade off while the camera rises so it cannot disappear on a cut.
+            if (apartmentLook) apartmentLook.weight = Mathf.Lerp(arrivalLookWeight, 0f, progress);
+            RenderSettings.ambientSkyColor = Color.Lerp(arrivalSky, (Color)new Color32(140, 121, 112, 255), progress);
+            RenderSettings.ambientEquatorColor = Color.Lerp(arrivalEquator, (Color)new Color32(103, 91, 81, 255), progress);
+            RenderSettings.ambientGroundColor = Color.Lerp(arrivalGround, (Color)new Color32(82, 66, 57, 255), progress);
+            RenderSettings.ambientIntensity = Mathf.Lerp(arrivalIntensity, 1f, progress);
+        }
+
+        internal void RestoreAlbumArrivalLook()
+        {
+            if (!matchingArrivalLook) return;
+            matchingArrivalLook = false;
+            if (apartmentLook) apartmentLook.weight = arrivalLookWeight;
+            RenderSettings.ambientSkyColor = arrivalSky;
+            RenderSettings.ambientEquatorColor = arrivalEquator;
+            RenderSettings.ambientGroundColor = arrivalGround;
+            RenderSettings.ambientIntensity = arrivalIntensity;
+        }
+
         public void GatherPreview(IPropertyCollector properties)
         {
             properties.AddFromComponent(gameObject, transform);

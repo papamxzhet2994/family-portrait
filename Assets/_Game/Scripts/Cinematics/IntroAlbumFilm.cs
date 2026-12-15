@@ -38,22 +38,29 @@ namespace FamilyPortrait.Cinematics
         private IntroAlbumDinnerProps dinner;
         private IntroAlbumPresentActing presentActing;
         private IntroAlbumHeroProps hero;
-        public int RestagedPropCount => hero?.ModelCount ?? 0;
-        private Transform phone, mirrorTrim;
+        public int RestagedPropCount => (hero?.ModelCount ?? 0) + (bedroomDoor?.ModelCount ?? 0);
+        private Transform phone;
         private IntroSequence sequence;
         private Text letter, typing, sent;
         private Image blackout;
         private Text floor;
-        private AudioSource bed, score, foley, footsteps, echo, television, shutter;
-        private float time;
+        private CanvasGroup filmTitle;
+        private BedroomDoorDressing bedroomDoor;
+        private bool stagedThreshold, stagedCorridor;
+        private Light thresholdLight, keyBounce;
+        private IntroPicture arrivalPicture;
+        private AlbumApartmentSound apartment;
+        private AudioSource score, foley, footsteps, echo, television, shutter;
+        private float clock, time;
+        private IntroPhoneCamera cameraPhone;
+        private RawImage recollection;
+        private Text countdown;
         private bool ready, paused;
         private long playedEvents;
         private float[] sourceTimes, filmTimes;
         private Action handoff;
         private int current = -1;
-        private Transform mirror, doorPlate;
-        private Renderer[] legacyHardware;
-        private bool[] restoreHardware; private bool hardwareHidden;
+        private Transform mirror;
         private Camera reflection;
         private RenderTexture reflected;
         private GameObject reflectionPatch;
@@ -75,8 +82,9 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
-        public float FilmTime => time;
+        public float FilmTime => clock;
         public float FilmDuration => script?.duration ?? 0;
+        internal bool ArrivedNaturally => clock >= FilmDuration;
         public int CurrentCue => current >= 0 ? script.cues[current].index : 0;
         public int CueCount => script?.cues.Count(c => c.duration > 0) ?? 0;
         public bool IsCueAudible(int index) => script != null && index >= 1 && index <= script.cues.Length && script.cues[index-1].duration > 0;
@@ -86,7 +94,7 @@ namespace FamilyPortrait.Cinematics
         public float CueStart(int number) => StartOf(number);
         public void Seek(float seconds)
         {
-            time=Mathf.Clamp(seconds,0,FilmDuration-.04f);
+            clock=Mathf.Clamp(seconds,0,FilmDuration-.04f);
             playedEvents=0;
             SelectPose();
             DressAndShoot(false);
@@ -106,9 +114,10 @@ namespace FamilyPortrait.Cinematics
 
         private void Init(Cut cut,PlayableDirector d,IntroPicture picture,Action onEnd)
         {
-            if(cut==null || cut.cues==null || cut.cues.Length!=99 || cut.duration<140 || cut.duration>180)
+            if(cut==null || cut.cues==null || cut.cues.Length!=99 || !Mathf.Approximately(cut.duration,AlbumStory.Length))
                 throw new InvalidOperationException("Family-album cut is incomplete or out of range.");
             script=cut; director=d; view=picture.GetComponent<Camera>(); handoff=onEnd;
+            arrivalPicture=picture;
             var nodes=gameObject.scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true)).ToArray();
             Transform Node(string name)=>nodes.FirstOrDefault(n=>n.name==name);
             var active=(TimelineAsset)director.playableAsset;
@@ -141,39 +150,21 @@ namespace FamilyPortrait.Cinematics
             hero=new IntroAlbumHeroProps(transform);
             set=AlbumCutSet.Create(transform,hero,Node("Герой · за столом"),Node("Sonya · visual"));
             hero.AddBinding(set.transform);
-            hero.AddDoorHardware();
-            mirrorTrim=hero.Spawn("MirrorTrim");
-            mirrorTrim.SetPositionAndRotation(new Vector3(12.789f,1.56f,.84f),Quaternion.Euler(0,-90,0));
-            presentActing=new IntroAlbumPresentActing(transform,nodes,hero,phone);
+            hero.AddDoorInsert();
+            filmTitle=Node("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();
+            presentActing=new IntroAlbumPresentActing(transform,nodes,hero,phone,set);
             acceptedActing=GetComponent<IntroStoryPerformance>();
             if(acceptedActing && acceptedActing.phone)
             {
                 acceptedActing.phone.gameObject.SetActive(false);
                 acceptedActing.phone=null;
             }
-            doorPlate=nodes.Where(n=>n.name=="Scratched latch plate")
-                .OrderBy(n=>Vector3.Distance(n.position,new Vector3(11.24f,1.5f,-.5f))).FirstOrDefault();
-            if(!doorPlate)
-            {
-                var stage=SceneManager.GetSceneByName("Childhood");
-                if(stage.isLoaded)
-                    doorPlate=stage.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true))
-                        .Where(n=>n.name=="Scratched latch plate").OrderBy(n=>Vector3.Distance(n.position,new Vector3(11.24f,1.5f,-.5f))).FirstOrDefault();
-            }
-            if(doorPlate)
-            {
-                var stage=SceneManager.GetSceneByName("Childhood");
-                var gameplay=stage.isLoaded?stage.GetRootGameObjects().SelectMany(n=>n.GetComponentsInChildren<Transform>(true)):Enumerable.Empty<Transform>();
-                legacyHardware=nodes.Concat(gameplay).Where(n=>n.name.StartsWith("Lever and latch height",StringComparison.Ordinal)
-                    && Vector3.Distance(n.position,doorPlate.position)<.46f)
-                    .SelectMany(n=>n.GetComponentsInChildren<Renderer>(true)).Distinct().ToArray();
-                restoreHardware=legacyHardware.Select(r=>r.enabled).ToArray();
-            }
+            bedroomDoor=sequence.Destination.BedroomDoor;
             var bank=Resources.Load<IntroAlbumSoundRefs>("FamilyAlbumCut/SetAudio");
             sounds=bank?bank.bank:new SoundBank{names=Array.Empty<string>(),audio=Array.Empty<AudioClip>()};
             dinner=new IntroAlbumDinnerProps(Node("Birthday cake and candles"));
             var reference=dialogue.Source;
-            bed=CreateAudio("Album • apartment",reference,true);
+            apartment=new AlbumApartmentSound(sounds,(label,loop)=>CreateAudio("Album • "+label,reference,loop));
             score=CreateAudio("Album • headphones score",reference,false);
             foley=CreateAudio("Album • practical sounds",reference,false);
             footsteps=CreateAudio("Album • recalled footsteps",reference,false);
@@ -181,7 +172,6 @@ namespace FamilyPortrait.Cinematics
             television=CreateAudio("Album • dining television",reference,false);
             shutter=CreateAudio("Album • phone shutter",reference,false);
             echo.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=1720f;
-            ChangeBed("table",.21f);
 
             lines=new IntroDialogueClip[script.cues.Length];
             foreach(var cue in script.cues)
@@ -215,6 +205,19 @@ namespace FamilyPortrait.Cinematics
             label.offsetMin=label.offsetMax=Vector2.zero;
             floor=suffix.GetComponent<Text>();floor.alignment=TextAnchor.MiddleCenter;floor.fontSize=32;
             floor.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");floor.text="CHILDHOOD I";floor.color=Color.clear;floor.raycastTarget=false;
+            cameraPhone=nodes.Select(n=>n.GetComponent<IntroPhoneCamera>()).FirstOrDefault(c=>c);
+            recollection=new GameObject("Afterimage of the print",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();
+            recollection.rectTransform.SetParent(hud.transform,false);
+            recollection.rectTransform.anchorMin=Vector2.zero;
+            recollection.rectTransform.anchorMax=Vector2.one;
+            recollection.rectTransform.sizeDelta=Vector2.zero;
+            recollection.raycastTarget=false;
+            countdown=Instantiate(floor,hud.transform);
+            countdown.name="Camera timer";
+            countdown.fontSize=44;
+            countdown.rectTransform.anchorMin=new Vector2(.42f,.037f);
+            countdown.rectTransform.anchorMax=new Vector2(.58f,.16f);
+            countdown.gameObject.AddComponent<Shadow>().effectDistance=new Vector2(1,-2);
             SetupTimes();
             director.timeUpdateMode=DirectorUpdateMode.Manual;
             director.extrapolationMode=DirectorWrapMode.Hold;
@@ -228,7 +231,7 @@ namespace FamilyPortrait.Cinematics
         // Deliberate edit points, independent of subtitle length or actor turns.
         private const float FirstMemory=21.4f, FirstReturn=34f, Shutter=65.18f, Hall=70f,
             SecondMemory=82f, Bedroom=94f, Buzz=96.15f, Door=115.35f, Cry=145.15f, Shatter=146.04f;
-        private float FilmEnd=>script.duration;
+        private const float FilmEnd=158f;
 
         private void SetupTimes()
         {
@@ -251,8 +254,8 @@ namespace FamilyPortrait.Cinematics
         private void Update()
         {
             if(!ready || paused) return;
-            time+=Mathf.Min(.115f,Time.deltaTime);
-            if(time>=FilmEnd)
+            clock+=Mathf.Min(.115f,Time.deltaTime);
+            if(clock>=FilmDuration)
             {
                 ready=false;
                 StopSound();
@@ -269,6 +272,20 @@ namespace FamilyPortrait.Cinematics
 
         private void SelectPose()
         {
+            time=AlbumStory.Pose(clock);
+            if(clock<AlbumStory.CorridorReveal && stagedCorridor)
+            {
+                stagedCorridor=false;
+                sequence.Destination.ShowAlbumCorridor(false);
+            }
+            if(clock<AlbumStory.Threshold && stagedThreshold)
+            {
+                stagedThreshold=false;
+                sequence.Destination.EndAlbumPreview(false);
+                sequence.Destination.BindBedroom(director);
+                if(thresholdLight)thresholdLight.enabled=false;
+                presentActing.Room.Root.gameObject.SetActive(true);
+            }
             presentActing?.Restore();
             int i=Array.BinarySearch(filmTimes,time);
             if(i<0) i=~i-1;
@@ -277,6 +294,12 @@ namespace FamilyPortrait.Cinematics
             float rate=span/(filmTimes[i+1]-filmTimes[i]);
             // Stay on a seated base pose during dinner. Blocking uses its own film-time keys.
             director.time=time<52f ? 10.9f : sourceTimes[i]+rate*age;
+            // Remain on the edge of the mattress until the remembered footsteps.
+            if(clock>=302.24f && clock<365.5f)
+            {
+                float seated=Mathf.Lerp(106.8f,125.5f,Ease(360.82f,365.5f));
+                director.time=Mathf.Lerp((float)director.time,seated,Ease(302.24f,303.41f));
+            }
             director.Evaluate();
         }
 
@@ -286,70 +309,155 @@ namespace FamilyPortrait.Cinematics
             for(int i=0;i<script.cues.Length;i++)
             {
                 var c=script.cues[i];
-                if(time<c.start)break;
-                if(time<c.start+c.duration)active=i;
+                if(clock<c.start)break;
+                if(clock<c.start+c.duration)active=i;
             }
+            var tail=active>0?script.cues[active-1]:null;
+            if(tail!=null && clock>=tail.start+tail.duration)tail=null;
+            if(playback && tail!=null && current==active-1)dialogue.Overlap();
             current=active;
             Cue cue=active<0?null:script.cues[active];
-            float offset=cue==null?0:time-cue.start;
+            float offset=cue==null?0:clock-cue.start;
             dialogue.Show(active<0?null:lines[active],offset,playback);
             float loud=cue==null?0:Energy(cue.take,offset);
             int memory=time>=FirstMemory && time<FirstReturn?1:
                 time>=SecondMemory && time<Bedroom?2:
-                time>=134.35f && time<136.42f?1:
-                time>=136.42f && time<138.45f?2:0;
-            float age=time>=134.35f && memory!=0
-                ? (memory==1?6.42f+(time-134.35f):3.51f+(time-136.42f))
-                : memory==1?time-FirstMemory:time-SecondMemory;
+                clock>=AlbumStory.KnockbackMemory && clock<AlbumStory.KnockbackReturn?3:
+                clock>=370.44f && clock<372.38f?2:0;
+            float age=memory==3?clock-AlbumStory.KnockbackMemory:memory==1?clock-AlbumStory.Memory:
+                clock>365?4.1f+clock-370.44f:clock-AlbumStory.Promise;
             CurrentMemory=memory;
             set.ShowMemory(memory,Mathf.Max(0,age),loud);
-            bool album=time>=11.4f && time<52.6f;
-            set.PlaceAlbum(new Vector3(.003f,.843f,1.031f),Quaternion.Euler(0,8,0));
-            set.ShowAlbum(album && memory==0,Mathf.SmoothStep(0,1,Mathf.InverseLerp(15.15f,17.05f,time)));
-            dinner.Set(time);
+            set.StageAlbum(clock,memory);
+            dinner.Set(clock);
             SetPhone();
-            presentActing.Apply(time,memory,cue?.who,loud);
-            mirrorTrim.gameObject.SetActive(time>=94 && time<146.88f);
+            presentActing.Apply(time,memory,cue?.who,loud,clock,offset,cue?.duration??0,
+                tail?.who,tail==null?0:Energy(tail.take,clock-tail.start));
             CaptureComposition(memory,age);
+            StoryInserts(memory);
             StageKey();
             Reflection(memory);
-            if(time<146.4f)sequence.Destination.FrameBedroom(view);
-            if(time>=FilmEnd-2.45f) MatchArrival();
-            float black=Window(time,Shatter+.48f,Shatter+.8f,Cry+3.15f,Cry+4.0f);
-            blackout.color=new Color(0,0,0,black);
-            floor.color=new Color(.9f,.83f,.72f,Mathf.SmoothStep(0,1,Mathf.InverseLerp(FilmEnd-2.0f,FilmEnd-.6f,time)));
-            if(playback) Mix(memory);
+            AlbumCameraMoves.Apply(view.transform,clock);
+            arrivalPicture.MatchAlbumArrivalLook(Ease(401.62f,404.63f));
+            if(clock>=AlbumStory.Threshold) StageThreshold();
+            else
+            {
+                if(clock>=AlbumStory.CorridorReveal)
+                {
+                    stagedCorridor=true;
+                    sequence.Destination.ShowAlbumCorridor(true);
+                }
+                sequence.Destination.FrameBedroom(view);
+            }
+            // Let the room sound lead the cut into each memory.
+            float bridge=.49f*Window(clock,91.47f,91.8f,91.84f,92.21f)
+                +.62f*Window(clock,216.14f,216.5f,216.58f,217.04f)
+                +.64f*Window(clock,248.46f,248.8f,248.86f,249.35f)
+                +.71f*Window(clock,260.42f,260.8f,260.93f,261.44f);
+            blackout.color=new Color(0,0,0,bridge);
+            filmTitle.alpha=Window(clock,399.32f,400.31f,402.51f,403.29f);
+            floor.color=new Color(.9f,.83f,.72f,Ease(403.31f,404.12f)*(1-Ease(404.58f,405.20f)));
+            if(playback) Mix();
+        }
+
+        private void StageThreshold()
+        {
+            var arrival=sequence.Destination;
+            stagedThreshold=true;
+            stagedCorridor=true;
+            // Keep the actual playable Adam and bedroom visible through the lift.
+            // There is no model swap or room-colour cut on the first input frame.
+            presentActing.Room.Root.gameObject.SetActive(false);
+            float open=Mathf.Lerp(.66f,1f,Ease(AlbumStory.Threshold+.08f,AlbumStory.Threshold+1.62f));
+            // Let the lamp recede with the camera lift before removing the preview set.
+            // The bedroom and its practical light remain visible throughout.
+            const float hallCutaway = 403.08f;
+            float hallLight = 1f-Ease(401.82f,hallCutaway);
+            arrival.PreviewAlbumThreshold(open, Ease(AlbumStory.Threshold,AlbumStory.Threshold+1.15f),
+                clock<hallCutaway,hallLight);
+            if (!thresholdLight)
+            {
+                thresholdLight=new GameObject("Album – light from the corridor room").AddComponent<Light>();
+                thresholdLight.transform.SetParent(transform,false);
+                thresholdLight.transform.position=new Vector3(6.02f,1.58f,.17f);
+                thresholdLight.type=LightType.Point;
+                thresholdLight.range=3.45f;
+                thresholdLight.color=new Color(1f,.69f,.40f);
+            }
+            thresholdLight.enabled=clock<403.15f;
+            thresholdLight.intensity=Mathf.Lerp(1.05f,2.4f,open)*(1-Ease(401.30f,403.15f));
+            var from=arrival.SpawnPoint+new Vector3(1.22f,1.65f,.48f);
+            float notice=Ease(AlbumStory.Threshold+.10f,401.10f);
+            Aim(from+new Vector3(.06f,.022f,.075f)*notice,new Vector3(5.57f,1.07f,.05f),38f);
+            if(clock>=401.62f) MatchArrival();
+            arrival.FrameBedroom(view);
         }
 
         private void MatchArrival()
         {
-            // Complete the Timeline's projection blend on the cinematic camera. The gameplay
-            // camera retains its own room framing, follow behaviour and initial easing.
+            // Complete the lift on the film camera. Gameplay keeps its existing room camera.
             var arrival=sequence.Destination;
             arrival.MatchCamera(view.aspect);
             var target=arrival.GameplayCamera;
-            float w=Mathf.SmoothStep(0,1,Mathf.InverseLerp(FilmEnd-2.45f,FilmEnd-1.96f,time));
-            view.transform.SetPositionAndRotation(
-                Vector3.Lerp(view.transform.position,target.transform.position,w),
-                Quaternion.Slerp(view.transform.rotation,target.transform.rotation,w));
-            Matrix4x4 projection=view.projectionMatrix;
-            view.ResetProjectionMatrix();
-            view.orthographic=true;
+            float w=Ease(401.62f,404.63f);
+            if(w<=0f)return;
             view.orthographicSize=target.orthographicSize;
-            if(w<1)
+            if(w>=1f)
             {
-                Matrix4x4 finish=view.projectionMatrix;
-                for(int i=0;i<16;i++)projection[i]=Mathf.Lerp(projection[i],finish[i],w);
-                view.projectionMatrix=projection;
+                view.transform.SetPositionAndRotation(target.transform.position,target.transform.rotation);
+                view.orthographic=true;
+                view.ResetProjectionMatrix();
+                arrival.RememberAlbumFrame(view);
+                return;
             }
-            arrival.FrameBedroom(view);
+
+            // The camera clears the doorway as it rises, then settles into the top-down frame.
+            Vector3 start=view.transform.position;
+            Vector3 finish=target.transform.position;
+            Vector3 position=Vector3.Lerp(start,finish,w);
+            position.y=Mathf.Lerp(start.y,finish.y,w+.22f*w*(1f-w));
+            Vector3 actor=arrival.SpawnPoint+Vector3.up*1.1f;
+            Vector3 startMarker=view.WorldToViewportPoint(actor);
+            Vector3 endMarker=target.WorldToViewportPoint(actor);
+            float near=Mathf.Max(.50f,startMarker.z);
+            float far=Mathf.Max(1f,endMarker.z);
+            Vector3 gaze=Vector3.Lerp(start+view.transform.forward*near,finish+target.transform.forward*far,w);
+            Quaternion rotation=Quaternion.LookRotation(gaze-position,Vector3.up);
+            float height=Mathf.Lerp(near*Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad),target.orthographicSize,w);
+            view.transform.SetPositionAndRotation(position,rotation);
+            float depth=Mathf.Max(.30f,Vector3.Dot(actor-position,view.transform.forward));
+            view.fieldOfView=Mathf.Clamp(2f*Mathf.Atan(height/depth)*Mathf.Rad2Deg,1f,75f);
+            view.ResetProjectionMatrix();
+            Matrix4x4 projection=view.projectionMatrix;
+            Matrix4x4 orthographic=target.projectionMatrix;
+            float mix=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.30f,1f,w));
+            for(int i=0;i<16;i++)projection[i]=Mathf.Lerp(projection[i]/depth,orthographic[i],mix);
+
+            // Move the composition off the corridor and back to Adam without letting
+            // the change in lens throw him across the screen. A lens shift preserves
+            // the authored horizon and vanishes at both ends of the shot.
+            if(startMarker.z>view.nearClipPlane && endMarker.z>target.nearClipPlane)
+            {
+                Vector3 marker=Vector3.Lerp(startMarker,endMarker,w+.38f*w*(1f-w));
+                Vector3 eye=view.worldToCameraMatrix.MultiplyPoint3x4(actor);
+                Vector4 clip=projection*new Vector4(eye.x,eye.y,eye.z,1f);
+                if(eye.z<-.30f && clip.w>.001f)
+                {
+                    float x=Mathf.Clamp(2f*marker.x-1f-clip.x/clip.w,-.5f,.5f);
+                    float y=Mathf.Clamp(2f*marker.y-1f-clip.y/clip.w,-.5f,.5f);
+                    Vector4 homogeneous=projection.GetRow(3);
+                    projection.SetRow(0,projection.GetRow(0)+x*homogeneous);
+                    projection.SetRow(1,projection.GetRow(1)+y*homogeneous);
+                }
+            }
+            view.projectionMatrix=projection;
         }
 
         private void CaptureComposition(int memory,float age)
         {
             if(memory!=0)
             {
-                CurrentShot=memory==1?"child-latch":"sonya-beyond-door";
+                CurrentShot=memory==3?"pounding":memory==1?"child-latch":"sonya-beyond-door";
                 set.MemoryCamera(memory,Mathf.Max(0,age),out var pos,out var aim);
                 Aim(pos,aim,set.MemoryLens);
                 return;
@@ -402,6 +510,110 @@ namespace FamilyPortrait.Cinematics
             else CurrentShot="mirror-and-handoff";
         }
 
+        private float Ease(float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,clock));
+
+        private void StoryInserts(int memory)
+        {
+            float s=clock;
+            countdown.enabled=s>=AlbumStory.Photo-3f && s<AlbumStory.Photo;
+            if(countdown.enabled)
+            {
+                countdown.text=Mathf.CeilToInt(AlbumStory.Photo-s).ToString();
+                countdown.color=new Color(.97f,.88f,.72f,.91f);
+            }
+            recollection.enabled=s>=372.38f && s<373.43f && cameraPhone && cameraPhone.Photograph;
+            if(recollection.enabled)
+            {
+                recollection.texture=cameraPhone.Photograph;
+                recollection.color=new Color(1,.93f,.81f,.94f);
+            }
+            if(memory!=0)return;
+            var a=presentActing;
+            void Shot(string name,Vector3 from,Vector3 look,float lens)
+            {
+                CurrentShot=name;
+                Aim(from,look,lens);
+            }
+            void Table()=>Shot("parents-across-table",new(.25f,1.65f,-1.34f),new(.16f,1.055f,1.57f),38);
+            void Pair()=>Shot("siblings",new(-.13f,1.38f,.46f),new(-.703f,1.115f,1.59f),34);
+            void Elena()=>Shot("mother",new(-.42f,1.3f,.675f),a.Elena.Eye-Vector3.up*.095f,30);
+            void Father()=>Shot("father-wont-look-up",new(.064f,1.271f,.721f),new(1.106f,1.04f,1.595f),33);
+            void Brother()=>Shot("eight",new(.182f,1.234f,.916f),new(-.573f,1.161f,1.65f),30);
+            void Album(float age)
+            {
+                set.AlbumCamera(age,out var position,out var look);
+                Shot("school-photo-in-album",position,look,38);
+            }
+            if(s<3.4f)return;
+            if(s<9.8f)Table();
+            else if(s<12.36f)Elena();
+            else if(s<16.6f)return;
+            else if(s<19.52f)Pair();
+            else if(s<22.04f)Father();
+            else if(s<26.7f)Table();
+            else if(s<30.7f)Pair();
+            else if(s<31.32f)Shot("birthday",new(.94f,1.224f,-.03f),new(.86f,1.111f,.76f),27);
+            else if(s<37.13f)Elena();
+            else if(s<38.81f)Pair();
+            else if(s<39.57f)Table();
+            else if(s<41.79f)Shot("mother-at-sideboard",new(-.49f,1.69f,.931f),new(.843f,1.203f,2.225f),39);
+            else if(s<44.67f)Shot("bringing-album",new(-.31f,1.48f,.683f),a.Elena.Shoulder+Vector3.down*.14f,43);
+            else if(s<46.43f)Shot("album-arrives",new(-.43f,1.56f,.31f),new(.334f,1.018f,1.397f),45);
+            else if(s<48.62f)Shot("album-arrives",new(-.276f,1.589f,1.744f),new(.233f,.997f,1.237f),46);
+            else if(s<52.22f)Album(.18f*(s-47.57f));
+            else if(s<56.45f)Pair();
+            else if(s<61.22f)Album(.4f+s-56.45f);
+            else if(s<64.62f)Elena();
+            else if(s<67.67f)Father();
+            else if(s<71.12f)Elena();
+            else if(s<74.54f)Brother();
+            else if(s<78.32f)Pair();
+            else if(s<82.93f)Elena();
+            else if(s<86.2f)Brother();
+            else if(s<AlbumStory.Memory)Album(2.6f+s-86.2f);
+            else if(s<108.15f)Shot("adam-reacts-in-silence",new(.376f,1.306f,1.205f),new(-.485f,1.158f,1.713f),31);
+            else if(s<111.48f)Father();
+            else if(s<114.5f)Shot("glass",new(.799f,1.123f,.85f),new(1.335f,.949f,1.331f),32);
+            else if(s<117.04f)Pair();
+            else if(s<120.42f)Father();
+            else if(s<124.4f)Brother();
+            else if(s<128.9f)Father();
+            else if(s<133.22f)Elena();
+            else if(s<139.28f)Brother();
+            else if(s<144.84f)Elena();
+            else if(s<147.47f)Pair();
+            else if(s<149.9f)Table();
+            else if(s<152.06f)Pair();
+            else if(s<154.12f)Shot("album-shut",new(-.287f,1.571f,1.715f),new(.162f,.926f,1.207f),42);
+            else if(s<157.72f)Elena();
+            else if(s<162.74f)Father();
+            else if(s<166.72f)Brother();
+            else if(s<172.68f)Table();
+            else if(s<177.1f)Shot("chairs",new(-2.405f,1.614f,-1.27f),new(.15f,.989f,1.73f),41);
+            else if(s>=177.1f && s<181.8f)Shot("mother-waits",new(-.39f,1.48f,.65f),a.Elena.Eye-Vector3.up*.12f,39);
+            else if(s>=181.8f && s<185.2f)Brother();
+            else if(s>=185.2f && s<188.16f)Shot("father-rises",new(-.596f,1.31f,.387f),a.Viktor.Eye-Vector3.up*.128f,34);
+            else if(s>=188.16f && s<191.07f)Shot("stand",new(-2.11f,1.31f,.856f),new(-.362f,1.128f,1.78f),47);
+            else if(s>=191.07f && s<196.32f)Shot("collar",new(.229f,1.62f,.835f),new(-.246f,1.369f,1.669f),34);
+            else if(s>=196.32f && s<199.7f)Shot("closer",new(-.762f,1.53f,.703f),a.Sonya.Eye+Vector3.right*.169f-Vector3.up*.105f,29);
+            else if(s>=199.7f && s<AlbumStory.Photo)Shot("family-portrait",new(.12f,1.403f,-.285f),new(-.264f,1.351f,1.778f),32);
+            else if(s>=210.42f && s<214.15f)Shot("picture-verdict",new(-.762f,1.618f,.492f),new(.22f,1.421f,1.839f),37);
+            else if(s>=222.43f && s<224.18f || s>=227.55f && s<230.46f || s>=239.9f && s<241.26f)
+                Shot("adam-in-hall",new(8.087f,1.619f,-.49f),new(8.83f,1.493f,-.033f),35);
+            else if(s>=241.26f && s<246.85f)Shot("birthday-embrace",new(8.43f,1.523f,-.572f),new(8.57f,1.369f,.055f),66);
+            else if(s>=264.75f && s<270.99f)Shot("quiet",new(10.49f,1.26f,.321f),a.Room.Eye-Vector3.up*.134f,43);
+            else if(s>=AlbumStory.DeskInsert && s<AlbumStory.DeskReturn)
+                Shot("adam-workstation",new(10.84f,1.66f,.55f),new(11.53f,1.04f,1.70f),45);
+            else if(s>=305.37f && s<365.5f)
+            {
+                if(s<309.82f || s>=347.74f && s<352.28f || s>=358.3f && s<361.62f)
+                    Shot("door-same-height",new(11.128f,1.423f,.204f),new(9.69f,1.201f,-.278f),41);
+                else if(s<316.92f || s>=323.3f && s<327.6f || s>=333.02f && s<338.2f || s>=342.45f && s<347.74f || s>=352.28f && s<356f || s>=361.62f)
+                    Shot("behind-door",new(11.92f,1.53f,.988f),new(10.468f,1.10f,-.433f),54);
+                else Shot("adam-hears-the-lock",new(10.244f,1.372f,.195f),a.Room.Eye-Vector3.up*.089f,32);
+            }
+        }
+
         private void Aim(Vector3 pos,Vector3 look,float lens)
         {
             if((pos-look).sqrMagnitude<.04f)return;
@@ -416,7 +628,7 @@ namespace FamilyPortrait.Cinematics
             if(!phone)return;
             letter.text="Если захочешь поговорить, я на связи.";
             float age=Mathf.Max(0,(time-98.26f)*1.8f);
-            bool show=time>=97.42f && time<105.02f;
+            bool show=clock>=268.82f && time<105.02f;
             string draft="Забери меня отсюда.";
             string reply="Спасибо, что приехала.";
             phone.gameObject.SetActive(show);
@@ -443,54 +655,85 @@ namespace FamilyPortrait.Cinematics
             sent.gameObject.SetActive(show && age>=9.93f);
         }
 
-        private void ShowLegacyHardware(bool show)
-        {
-            if(legacyHardware==null || hardwareHidden==!show)return;
-            if(!show)for(int i=0;i<legacyHardware.Length;i++)restoreHardware[i]=legacyHardware[i]&&legacyHardware[i].enabled;
-            hardwareHidden=!show;
-            for(int i=0;i<legacyHardware.Length;i++)
-                if(legacyHardware[i])legacyHardware[i].enabled=show&&restoreHardware[i];
-        }
-
         private void StageKey()
         {
-            bool toShow=doorPlate && time>=140.98f && time<143.7f;
-            hero.Lock.gameObject.SetActive(toShow);
+            bool latch=bedroomDoor!=null && (clock>=316.92f && clock<318.56f || clock>=347.74f && clock<349.32f);
+            bool toShow=bedroomDoor!=null && clock>=AlbumStory.KeyShot && clock<AlbumStory.KeyReturn;
             hero.Key.gameObject.SetActive(toShow);
             hero.Grip.gameObject.SetActive(toShow);
-            ShowLegacyHardware(!toShow);
-            if(!toShow) return;
+            if(keyBounce)keyBounce.enabled=toShow;
+            if(bedroomDoor==null) return;
 
-            Vector3 plate=doorPlate.position;
-            Vector3 direction=Vector3.ProjectOnPlane(view.transform.position-plate,Vector3.up).normalized;
-            Vector3 plateNormal=Vector3.ProjectOnPlane(doorPlate.forward,Vector3.up).normalized;
-            if(plateNormal.sqrMagnitude>.2f && Mathf.Abs(Vector3.Dot(direction,plateNormal))>.45f)
-                direction=plateNormal*(Vector3.Dot(direction,plateNormal)>=0?1:-1);
-            if(direction.sqrMagnitude<.1f) direction=Vector3.right;
-            Vector3 side=Vector3.Cross(Vector3.up,direction).normalized;
-            float approach=Mathf.SmoothStep(0,1,Mathf.InverseLerp(140.98f,141.55f,time));
-            float seat=Mathf.SmoothStep(0,1,Mathf.InverseLerp(141.51f,142.13f,time));
-            float turn=Mathf.SmoothStep(0,1,Mathf.InverseLerp(142.16f,142.69f,time));
+            float press=Window(clock,317.08f,317.32f,317.54f,317.84f)
+                +Window(clock,347.86f,348.06f,348.13f,348.27f)+Window(clock,348.33f,348.48f,348.62f,348.87f);
+            bedroomDoor.Press(press);
+            if(!toShow && !latch) return;
+            // Each face exists continuously. Pick the side to photograph explicitly:
+            // Adam sees the moving handle; the key enters from the corridor.
+            Transform plate=latch?bedroomDoor.RoomPlate:bedroomDoor.HallPlate;
+            Vector3 direction=plate.forward;
+            Vector3 side=plate.right;
+            // The FBX root has an importer unit scale. These offsets are room
+            // metres along the escutcheon's world axes, not FBX local units.
+            Vector3 hole=plate.position-plate.up*.038f+direction*.008f;
+            float approach=Ease(AlbumStory.KeyShot,AlbumStory.KeyShot+.43f);
+            float seat=Ease(AlbumStory.KeyShot+.44f,AlbumStory.KeySeats);
+            // The audible click lands near the end of the turn, not after a frozen pose.
+            float turn=.91f*Ease(AlbumStory.KeySeats+.06f,AlbumStory.KeyTurns)
+                +.14f*Ease(AlbumStory.KeyTurns,AlbumStory.KeyTurns+.14f)
+                -.05f*Ease(AlbumStory.KeyTurns+.14f,AlbumStory.KeySettles);
+            float relax=Ease(AlbumStory.KeySettles,AlbumStory.KeyReturn-.14f);
 
-            Vector3 hole=plate-Vector3.up*.053f+direction*.108f;
-            Quaternion closeYaw=Quaternion.LookRotation(direction,Vector3.up);
-            hero.Lock.SetPositionAndRotation(hole+Vector3.up*.038f-direction*.005f,closeYaw);
+            if(latch)
+            {
+                CurrentShot="bedroom-latch";
+                Aim(hole+direction*.266f+side*.275f+Vector3.up*.093f,
+                    hole+Vector3.up*.047f+direction*.033f-side*.032f,32f);
+                return;
+            }
             var position=hole + direction*(.134f-.052f*approach-.042f*seat)
-                +side*(.14f*(1-approach))
-                -Vector3.up*(.05f*(1-approach));
+                +side*(.081f*(1-approach))
+                -Vector3.up*(.026f*(1-approach));
             Quaternion grip=Quaternion.LookRotation(Vector3.up,direction)*
                 Quaternion.AngleAxis(20f*(1-approach),Vector3.forward)*
-                Quaternion.AngleAxis(turn*62f,Vector3.up);
+                Quaternion.AngleAxis(25f-turn*55f,Vector3.up);
+            // The blade and wrist are two different actions: once seated the blade
+            // pivots on the lock's axis; the thumb and index take pressure before
+            // opening independently and leaving the key in the door.
             hero.Key.SetPositionAndRotation(position,grip);
-            hero.Grip.SetPositionAndRotation(position+grip*new Vector3(0,.045f,0),grip);
+            // The hand mesh is authored around the bow. Its wrist is offset
+            // inside the mesh so that it travels through an arc with the key.
+            Vector3 bow=position+grip*new Vector3(0,.045f,0);
+            float release=Ease(382.23f,AlbumStory.KeyReturn-.065f);
+            float thumb=Ease(382.08f,382.39f);
+            float index=Ease(382.16f,382.52f);
+            float reach=.55f*(1-approach)+.82f*Ease(382.17f,382.65f);
+            float pressure=seat*(1-thumb)*(.24f+.76f*Mathf.Sin(Mathf.PI*.85f*Mathf.Clamp01(turn)));
+            hero.PoseGrip(reach,pressure,thumb,index);
+            hero.Grip.SetPositionAndRotation(bow+direction*(.093f*release)-Vector3.up*(.042f*release),
+                grip*Quaternion.Euler(9f*release,24f*release,-6f*release));
             CurrentShot="hand-turns-key";
-            Aim(hole+direction*.246f+side*.328f+Vector3.up*.10f,
-                Vector3.Lerp(hole,hero.Grip.position,.53f)+Vector3.up*.017f,35f);
+            if(!keyBounce)
+            {
+                keyBounce=new GameObject("Hall sconce bounce").AddComponent<Light>();
+                keyBounce.transform.SetParent(transform,false);
+                keyBounce.type=LightType.Point;
+                keyBounce.color=new Color(1f,.823f,.717f);
+                keyBounce.range=.68f;
+                keyBounce.intensity=.134f;
+            }
+            keyBounce.transform.position=hole+direction*.235f-side*.142f+Vector3.up*.287f;
+            // Lead in on the moving hand, then hold the lock in frame as the wrist turns.
+            float lockFocus=Ease(AlbumStory.KeyShot+.24f,AlbumStory.KeySettles);
+            var focus=Vector3.Lerp(bow,hole,.09f+.12f*lockFocus)
+                -side*(.046f-.014f*relax)+Vector3.up*(-.029f+.034f*lockFocus);
+            Aim(hole+direction*(.20f-.012f*lockFocus)-side*(.317f+.016f*relax)+Vector3.up*.107f,
+                focus,35f);
         }
 
         private void Reflection(int memory)
         {
-            bool glint=memory==0 && time>=113.8f && time<114.98f;
+            bool glint=memory==0 && (time>=113.8f && time<114.98f || clock>=373.43f && clock<375.32f);
             if(!glint)
             {
                 if(reflectionPatch)reflectionPatch.SetActive(false);
@@ -524,91 +767,94 @@ namespace FamilyPortrait.Cinematics
             }
             if(Mathf.Abs(time-lastReflection)>.17f || !reflectionPatch.activeSelf)
             {
-                set.ShowMemory(1,5.92f);
-                set.MemoryCamera(1,5.92f,out var pos,out var aim);
+                set.ShowMemory(1,11.84f);
+                set.MemoryCamera(1,11.84f,out var pos,out var aim);
                 reflection.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(aim-pos));
                 reflection.Render();
                 set.ShowMemory(0,0);
                 lastReflection=time;
             }
             reflectionPatch.SetActive(true);
+            CurrentShot="mirror-child";
             Aim(new Vector3(11.53f,1.63f,.44f),mirror.position,37);
         }
 
-        private void Mix(int memory)
+        private void Mix()
         {
-            string layer=time<Hall && memory==0?"table":time<Cry+1.2f?"room":null;
-            ChangeBed(layer,layer=="table"?.21f:.18f);
-            CueEvent(0,19.65f,"cloth",.51f);
-            CueEvent(1,12.8f,"cloth",.55f);
-            CueEvent(2,15.25f,"paper",.52f);
-            CueEvent(3,28.7f,"step",.61f,footsteps);
-            CueEvent(4,29.52f,"step2",.74f,footsteps);
-            CueEvent(5,31.54f,"step",.44f,footsteps);
-            CueEvent(25,32.31f,"step2",.29f,footsteps);
-            // The TV bed is 89 s long. Fade it out with the dining room.
-            CueEvent(6,50.75f,"tv",.16f,television);
-            television.volume=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(Hall-1.6f,Hall,time));
-            if(time>=Hall && television.isPlaying)television.Stop();
+            apartment.Mix(clock,typing.gameObject.activeInHierarchy?typing.text:null);
+            CueEvent(0,20.44f,"cloth",.29f);
+            CueEvent(1,44.82f,"cloth",.5f);
+            CueEvent(3,98.61f,"step",.56f,footsteps);
+            CueEvent(4,AlbumStory.FootStops,"step2",.74f,footsteps);
+            CueEvent(5,AlbumStory.FootLeaves,"step",.41f,footsteps);
+            CueEvent(25,103.11f,"step2",.25f,footsteps);
+            CueEvent(6,164.52f,"tv",.21f,television);
+            CueEvent(42,91.87f,"tv",.13f,television);
+            CueEvent(43,.65f,"tv",.086f,television);
+            television.volume=clock<AlbumStory.Memory?1-Ease(32,34):clock<164.52f?
+                1-Ease(103,104.4f):1-Ease(214.9f,216.5f);
+            if(television.volume<=0 && television.isPlaying)television.Stop();
 
-            // The original reel contains multiple effects. Use just the first exposure,
-            // which starts after one second of leader.
-            if(time>=Shutter && time<Shutter+.48f)
+            // The original reel contains multiple effects. Use just the first exposure.
+            if(clock>=AlbumStory.Photo && clock<AlbumStory.Photo+.48f)
             {
                 if((playedEvents&(1L<<7))==0)
                 {
                     playedEvents|=1L<<7;
                     shutter.clip=sounds.Get("shutter");
-                    shutter.time=1f+(time-Shutter);
+                    shutter.time=1f+(clock-AlbumStory.Photo);
                     shutter.volume=.76f;
                     shutter.Play();
                 }
             }
             else if(shutter.isPlaying)shutter.Stop();
-            CueEvent(8,81.79f,"latch",.68f);
-            CueEvent(9,Bedroom+.44f,"latch",.47f);
-            CueEvent(10,Buzz,"buzz",.66f);
-            CueEvent(11,105.34f,"headphones",.61f);
-            CueEvent(12,105.61f,"score",.52f,score);
-            CueEvent(13,112.55f,"headphones",.47f);
-            CueEvent(14,113.05f,"breath",.51f);
-            CueEvent(15,Door,"knock",.57f);
-            CueEvent(16,123.98f,"latch",.49f);
-            CueEvent(17,134.24f,"latch",.72f);
-            CueEvent(18,134.89f,"step",.73f,footsteps);
-            CueEvent(19,135.71f,"step2",.79f,footsteps);
-            CueEvent(20,136.43f,"step",.84f,footsteps);
-            CueEvent(21,137.18f,"step2",.87f,footsteps);
-            CueEvent(22,138.58f,"key",.66f);
-            // The latch recording's metal contact lands 350 ms into the clip.
-            CueEvent(23,141.51f,"key",.67f);
-            CueEvent(26,142.31f,"latch",.68f);
-            CueEvent(24,Shatter,"break",.98f);
-            if(time>=112.42f && score.isPlaying)score.Stop();
-            CueEvent(27,24.32f,"latch",.36f);
-            CueEvent(28,38.38f,"cup",.39f);
-            CueEvent(29,53.35f,"cloth",.55f);
-            CueEvent(30,54.86f,"cloth",.45f);
-            CueEvent(31,56.21f,"step",.27f);
-            CueEvent(32,57.8f,"cloth",.58f);
-            CueEvent(33,59.86f,"cloth",.42f);
-            CueEvent(34,71.34f,"step2",.31f);
-            CueEvent(35,72.2f,"step",.32f);
-            CueEvent(36,73.04f,"step2",.29f);
-            CueEvent(37,82.52f,"step",.31f);
-            CueEvent(38,83.06f,"step2",.24f);
-            CueEvent(39,84.31f,"cloth",.32f);
-            CueEvent(40,97.58f,"cloth",.43f);
-            CueEvent(41,112.56f,"album.29",.27f,echo);
-            if(time>Cry+1.24f){if(bed.isPlaying)bed.Stop();if(score.isPlaying)score.Stop();}
-            if(time>Shatter+.48f && time<Cry+3.1f && foley.isPlaying)foley.Stop();
+            CueEvent(8,248.39f,"latch",.68f);
+            CueEvent(9,261.19f,"latch",.47f);
+            CueEvent(10,268.35f,"buzz",.66f);
+            CueEvent(11,284.3f,"headphones",.61f);
+            CueEvent(12,284.66f,"score",.52f,score);
+            CueEvent(13,300.28f,"headphones",.47f);
+            CueEvent(15,305.37f,"knock",.57f);
+            CueEvent(16,317.15f,"latch",.49f);
+            CueEvent(17,347.94f,"latch",.72f);
+            CueEvent(18,361.58f,"step",.73f,footsteps);
+            CueEvent(19,362.42f,"step2",.79f,footsteps);
+            CueEvent(20,363.18f,"step",.84f,footsteps);
+            CueEvent(21,363.98f,"step2",.87f,footsteps);
+            CueEvent(26,AlbumStory.KeyTurns,"latch",.68f);
+            CueEvent(24,385.84f,"break",.89f);
+            score.volume=(1+.29f*Ease(295.73f,296.42f))*(1-Ease(299.94f,300.41f));
+            score.pitch=1-.052f*Ease(288.73f,299.6f);
+            if(clock>=300.42f && score.isPlaying)score.Stop();
+            CueEvent(27,99.87f,"latch",.32f);
+            CueEvent(28,112.38f,"cup",.39f);
+            CueEvent(29,173.64f,"chair",.52f);
+            CueEvent(30,175.18f,"cloth",.36f);
+            CueEvent(31,179.1f,"step",.27f);
+            CueEvent(32,188.58f,"chair",.41f);
+            CueEvent(33,192.21f,"cloth",.36f);
+            CueEvent(34,217.84f,"step2",.31f);
+            CueEvent(35,218.7f,"step",.32f);
+            CueEvent(36,219.54f,"step2",.29f);
+            CueEvent(37,249.32f,"step",.31f);
+            CueEvent(38,249.86f,"step2",.24f);
+            CueEvent(39,251.11f,"cloth",.32f);
+            CueEvent(40,265.51f,"cloth",.43f);
+            CueEvent(41,300.49f,"threshold.21",.32f,echo);
+            CueEvent(44,23.72f,"cup",.43f);
+            CueEvent(45,24.07f,"cup",.32f);
+            CueEvent(46,27.05f,"cup",.27f);
+            CueEvent(48,242.29f,"cloth",.28f);
+            CueEvent(52,372.51f,"latch",.37f);
+            CueEvent(53,348.4f,"latch",.41f);
+            if(clock>386.45f && foley.isPlaying)foley.Stop();
         }
 
         private void CueEvent(int bit,float at,string name,float gain,AudioSource source=null)
         {
-            if((playedEvents&(1L<<bit))!=0 || time<at)return;
+            if((playedEvents&(1L<<bit))!=0 || clock<at)return;
             playedEvents|=1L<<bit;
-            if(time-at>.21f)return;
+            if(clock-at>.21f)return;
             var audio=clips.TryGetValue(name,out var voice)?voice:sounds.Get(name);
             if(audio)(source?source:foley).PlayOneShot(audio,gain);
         }
@@ -619,14 +865,6 @@ namespace FamilyPortrait.Cinematics
             var a=obj.AddComponent<AudioSource>();a.playOnAwake=false;a.spatialBlend=0;a.loop=loop;
             if(sample)a.outputAudioMixerGroup=sample.outputAudioMixerGroup;
             return a;
-        }
-
-        private void ChangeBed(string key,float level)
-        {
-            AudioClip next=key==null?null:sounds.Get(key);
-            if(bed.clip==next)return;
-            bed.Stop();bed.clip=next;bed.volume=level;
-            if(next)bed.Play();
         }
 
         private static float[] Envelope(AudioClip clip)
@@ -659,14 +897,19 @@ namespace FamilyPortrait.Cinematics
         private void StopSound()
         {
             if(dialogue)dialogue.Show(null,0,false);
-            foreach(var source in new[]{bed,score,foley,footsteps,echo,television,shutter})if(source)source.Stop();
+            apartment?.Silence();
+            foreach(var source in new[]{score,foley,footsteps,echo,television,shutter})if(source)source.Stop();
         }
 
         internal void Finish()
         {
+            arrivalPicture?.RestoreAlbumArrivalLook();
             ready=false;
             StopSound();
-            ShowLegacyHardware(true);
+            bedroomDoor?.Press(0);
+            if(hero?.Key)hero.Key.gameObject.SetActive(false);
+            if(hero?.Grip)hero.Grip.gameObject.SetActive(false);
+            if(keyBounce)keyBounce.enabled=false;
             if(reflectionPatch)reflectionPatch.SetActive(false);
             presentActing?.Restore();
             if(acceptedActing)acceptedActing.enabled=false;
@@ -677,7 +920,6 @@ namespace FamilyPortrait.Cinematics
             presentActing?.Restore();
             dinner?.Dispose();
             hero?.Dispose();
-            ShowLegacyHardware(true);
             StopSound();
             if(lines!=null)foreach(var c in lines)if(c)Destroy(c);
             if(reflectionPatch)Destroy(reflectionPatch);

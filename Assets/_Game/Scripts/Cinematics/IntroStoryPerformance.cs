@@ -39,7 +39,7 @@ namespace FamilyPortrait.Cinematics
             var jaws = new Quaternion[adultJaws.Length];
             try
             {
-                if (smile >= 0) adamFace.SetBlendShapeWeight(smile, 100);
+                if (smile >= 0) adamFace.SetBlendShapeWeight(smile, GetComponent<IntroAlbumFilm>() ? 90 : 100);
                 for (int i=0;i<adultLips.Length;i++)
                 {
                     if (!adultLips[i]) continue;
@@ -52,8 +52,7 @@ namespace FamilyPortrait.Cinematics
                     jaws[i]=adultJaws[i].localRotation;
                     adultJaws[i].localRotation=jaws[i]*Quaternion.Euler(-3.2f,0f,0f);
                 }
-                if(adamFace && GetComponent<IntroAlbumFilm>()) CapturePrint(capture);
-                else capture();
+                capture();
             }
             finally
             {
@@ -65,45 +64,6 @@ namespace FamilyPortrait.Cinematics
 
         // The sensor renders inside LateUpdate, before Unity's usual skinning pass.
         // Freeze one posed copy for that exposure and shape the corners in mouth space.
-        private void CapturePrint(Action capture)
-        {
-            var surface=new Mesh {name="Album exposure"};
-            adamFace.BakeMesh(surface);
-            var print=new GameObject("Album exposure",typeof(MeshFilter),typeof(MeshRenderer));
-            print.transform.SetParent(adamFace.transform,false);
-            var mouth=adamHead.Find("Socket_Mouth/Mouth Mount");
-            if(mouth)
-            {
-                var toMouth=mouth.worldToLocalMatrix*print.transform.localToWorldMatrix;
-                var toBody=toMouth.inverse;
-                Vector3[] points=surface.vertices;
-                for(int i=0;i<points.Length;i++)
-                {
-                    Vector3 p=toMouth.MultiplyPoint3x4(points[i]);
-                    if(Mathf.Abs(p.x)>.061f || Mathf.Abs(p.y)>.044f || Mathf.Abs(p.z)>.051f)continue;
-                    float wing=Mathf.Abs(p.x);
-                    float influence=Mathf.Exp(-Mathf.Pow((wing-.029f)/.019f,2)-Mathf.Pow(p.y/.025f,2));
-                    points[i]+=toBody.MultiplyVector(new Vector3(p.x*.14f,.0095f,.001f)*influence);
-                }
-                surface.vertices=points;
-            }
-            print.GetComponent<MeshFilter>().sharedMesh=surface;
-            print.GetComponent<Renderer>().sharedMaterials=adamFace.sharedMaterials;
-            bool live=adamFace.enabled;
-            try
-            {
-                adamFace.enabled=false;
-                capture();
-            }
-            finally
-            {
-                adamFace.enabled=live;
-                print.SetActive(false);
-                Destroy(surface);
-                Destroy(print);
-            }
-        }
-
         private void LateUpdate()
         {
             if (!director || !director.playableGraph.IsValid()) return;

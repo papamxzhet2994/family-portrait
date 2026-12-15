@@ -45,6 +45,96 @@ namespace FamilyPortrait.Tests
 
 
 #if UNITY_EDITOR
+        // Sample the final actor poses, including the transitions between the old clips and IK.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator AlbumMotionStaysWithinJointLimits()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            var type=film.GetType();
+            type.GetMethod("SetPaused").Invoke(film,new object[]{true});
+            var seek=type.GetMethod("Seek");
+            object Field(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
+            var acting=Field(film,"presentActing");
+            var memory=Field(Field(film,"set"),"performance");
+            var layers=Field(film,"sounds");
+            var clips=(AudioClip[])Field(layers,"audio");
+            Assert.That(clips,Has.None.EqualTo(null));
+            foreach(string effect in new[]{"Brass keys","Lever return","Touch glass","Turning paper","Street through glass"})
+                Assert.That(clips.Any(c=>c.name==effect),Is.True,effect);
+            var actors=new[]{"Adam","Elena","Sonya","Viktor","Hall","Guest","Room","boy","sister"};
+            Transform Bone(object obj,string n)=>(Transform)Field(obj,n);
+            var rigs=actors.Select(role=>
+            {
+                object rig=Field(char.IsLower(role[0])?memory:acting,role);
+                var head=Bone(rig,"Head");
+                var left=Field(rig,"Left");
+                var right=Field(rig,"Right");
+                var joints=new[]{head,head.parent,Bone(left,"A"),Bone(left,"B"),Bone(left,"End"),
+                    Bone(right,"A"),Bone(right,"B"),Bone(right,"End")};
+                return (role,joints,leftFinger:Bone(left,"middle"),rightFinger:Bone(right,"middle"));
+            }).ToArray();
+            var elenaHips=Bone(Field(acting,"Elena"),"Hips");
+            var previous=new Quaternion[actors.Length,8];
+            var priorFrame=Enumerable.Repeat(-2,actors.Length).ToArray();
+            float maxNeck=0,maxArm=0,maxWrist=0;
+            float Bend(Transform hand,Transform finger)=>Vector3.Angle(hand.position-hand.parent.position,finger.position-hand.position);
+            var getMemory=type.GetProperty("CurrentMemory");
+            for(int frame=0;frame<405*24;frame++)
+            {
+                float t=frame/24f;
+                seek.Invoke(film,new object[]{t});
+                int flashback=(int)getMemory.GetValue(film);
+                for(int actor=0;actor<rigs.Length;actor++)
+                {
+                    bool visible=flashback!=0 ? actor==7||actor==8&&flashback==2 :
+                        t<216.5f ? actor<4 : t<248.8f ? actor==4||actor==5 : actor==6;
+                    if(!visible)continue;
+                    var rig=rigs[actor];
+                    var joints=rig.joints;
+                    // Approximate the torso by a capsule and check along both forearms every frame.
+                    if(rig.role=="Elena" && ((t>=38f&&t<=50f) || (t>=55f&&t<=60f) || (t>=150f&&t<=155f)))
+                    {
+                        var shoulders=(joints[2].position+joints[5].position)*.5f;
+                        var spine=shoulders-elenaHips.position;
+                        for(int arm=3;arm<=6;arm+=3)
+                        for(int j=0;j<=4;j++)
+                        {
+                            var at=Vector3.Lerp(joints[arm].position,joints[arm+1].position,j*.25f);
+                            var u=Mathf.Clamp01(Vector3.Dot(at-elenaHips.position,spine)/spine.sqrMagnitude);
+                            var gap=Vector3.Distance(at,elenaHips.position+u*spine);
+                            if(gap<.175f)
+                                Assert.Fail($"Elena's {joints[arm].name} cuts through her torso at {t:F3}s (distance {gap:F3}m)");
+                        }
+                    }
+                    for(int i=0;i<joints.Length;i++)
+                    {
+                        var q=joints[i].localRotation;
+                        if(priorFrame[actor]==frame-1)
+                        {
+                            float delta=Quaternion.Angle(previous[actor,i],q);
+                            if(i<2)maxNeck=Mathf.Max(maxNeck,delta);
+                            else maxArm=Mathf.Max(maxArm,delta);
+                            if(!float.IsFinite(delta)||delta>(i<2?13:25))
+                                Assert.Fail($"{rig.role} {joints[i].name} changed by {delta:F2} degrees at {t:F3}s");
+                        }
+                        previous[actor,i]=q;
+                    }
+                    priorFrame[actor]=frame;
+                    float angle=Mathf.Max(Bend(joints[4],rig.leftFinger),Bend(joints[7],rig.rightFinger));
+                    maxWrist=Mathf.Max(angle,maxWrist);
+                    if(!float.IsFinite(angle)||angle>44)
+                        Assert.Fail($"{rig.role} wrist bend {angle:F2} degrees at {t:F3}s");
+                }
+                if(frame%480==0)yield return null;
+            }
+            Debug.Log(FormattableString.Invariant($"FP_MOTION peak joint change at 24 fps: head/neck {maxNeck:F2}, arms {maxArm:F2}, absolute wrist bend {maxWrist:F2}"));
+            seek.Invoke(film,new object[]{405.1f});
+            type.GetMethod("SetPaused").Invoke(film,new object[]{false});
+            yield return Until(GameplayReady,20f,"handoff after pose sampling");
+        }
+
         [UnityTest, Timeout(1800000)]
         public IEnumerator AlbumReviewRecording()
         {
@@ -58,13 +148,16 @@ namespace FamilyPortrait.Tests
             var filmType = film.GetType();
             var getTime = filmType.GetProperty("FilmTime");
             float duration = (float)filmType.GetProperty("FilmDuration").GetValue(film);
-            Assert.That(duration, Is.EqualTo(158f));
+            Assert.That(duration, Is.EqualTo(405.464f));
+            bool tailOnly=System.Environment.GetEnvironmentVariable("FP_ALBUM_TAIL_ONLY")=="1";
+            float startAt=tailOnly ? 378.2f : 0f;
             var pause = filmType.GetMethod("SetPaused");
             pause.Invoke(film, new object[] { true });
-            filmType.GetMethod("Seek").Invoke(film, new object[] { 0f });
+            filmType.GetMethod("Seek").Invoke(film, new object[] { startAt });
 
             var camera = Camera.main;
             Assert.That(camera, Is.Not.Null);
+            camera.aspect=Width/(float)Height;
             var picture = Find("FamilyPortrait.Cinematics.IntroPicture");
             var title = (CanvasGroup)picture.GetType().GetField("modernTitle", Instance).GetValue(picture);
             var dialogue = Find("FamilyPortrait.Cinematics.IntroDialogueView");
@@ -79,8 +172,15 @@ namespace FamilyPortrait.Tests
             var target = RenderTexture.GetTemporary(Width, Height, 24);
             var image = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
             var seen = new System.Collections.Generic.HashSet<string>();
+            var vocal = dialogue.GetType().GetField("voice", Instance);
+            var otherVocal = dialogue.GetType().GetField("alternate", Instance);
+            bool heardOverlap=false;
             bool recording = false;
             bool transferred = false;
+            int playableSince = -1;
+            Vector3 firstPlayablePosition = default;
+            var arrival = Find("FamilyPortrait.Cinematics.ChildhoodArrival");
+            Vector3 PlayerPosition() => (Vector3)arrival.GetType().GetProperty("SpawnPoint").GetValue(arrival);
             var recorder = new GameObject("Album review").AddComponent<AlbumFrameRecorder>();
             UnityEngine.Object.DontDestroyOnLoad(recorder.gameObject);
             try
@@ -112,25 +212,31 @@ namespace FamilyPortrait.Tests
                 using var encoder = new UnityEditor.Media.MediaEncoder(output, video, audio);
                 Assert.That(UnityEngine.AudioRenderer.Start(), Is.True);
                 recording = true;
-                int frames = Mathf.FloorToInt(duration * Rate) + Rate*3;
+                int frames = Mathf.CeilToInt((duration-startAt) * Rate) + Rate*3;
                 int captures = 0;
                 float seconds = 0;
                 Vector3 position = default;
                 float lens = 0;
                 Vector3 marker = default;
                 Vector3? lastFilmMarker = null;
-                var arrival = Find("FamilyPortrait.Cinematics.ChildhoodArrival");
-                var spawn = (Vector3)arrival.GetType().GetProperty("SpawnPoint").GetValue(arrival);
+                float lastFilmHeight = 0f;
+                var spawn = PlayerPosition();
                 void Capture()
                 {
                     if (!camera || !camera.isActiveAndEnabled)
+                    {
                         camera = Camera.main;
+                        camera.aspect=Width/(float)Height;
+                    }
                     seconds = film ? (float)getTime.GetValue(film) : duration;
                     position = camera.transform.position;
                     lens = camera.fieldOfView;
                     marker = camera.WorldToViewportPoint(spawn + Vector3.up);
-                    if (camera.orthographic && seconds > 157 && seconds < duration)
+                    if (camera.orthographic && seconds > 404 && seconds < duration)
+                    {
                         lastFilmMarker = marker;
+                        lastFilmHeight = camera.orthographicSize;
+                    }
                     // Batch Game view can be 4:3. Bind the 16:9 destination before layout
                     // so Unity sizes the screen-space mattes and flash to the actual frame.
                     var previousTarget = camera.targetTexture;
@@ -160,19 +266,40 @@ namespace FamilyPortrait.Tests
                         Assert.That(lastFilmMarker.HasValue, Is.True, "missing orthographic lead-in");
                         Assert.That(Vector2.Distance(lastFilmMarker.Value, marker), Is.LessThan(.035f),
                             "spawn moved across the screen at handoff");
+                        Assert.That(Mathf.Abs(camera.orthographicSize-lastFilmHeight),Is.LessThan(.15f),
+                            "procedural room zoom must not snap on the first gameplay frame");
                         transferred = true;
                     }
                     if (i == 0) pause.Invoke(film, new object[] { false });
-                    if (seconds >= 147.1f && seconds < 147.5f)
+                    if (playableSince<0 && transferred && GameplayReady())
                     {
-                        Assert.That(image.GetPixel(28, Height / 2).maxColorComponent, Is.LessThan(.05f), "left matte");
-                        Assert.That(image.GetPixel(Width - 28, Height / 2).maxColorComponent, Is.LessThan(.05f), "right matte");
+                        playableSince=i;
+                        firstPlayablePosition=PlayerPosition();
+                        pad=InputSystem.AddDevice<Gamepad>();
                     }
-                    if (seconds >= 21.4f && seconds < 34 || seconds >= 82 && seconds < 94)
+                    if(playableSince>=0 && i==playableSince+14)
+                        InputSystem.QueueStateEvent(pad,new GamepadState{leftStick=new Vector2(-.86f,0)});
+                    if(playableSince>=0 && i==playableSince+36)
+                    {
+                        if(Vector3.Distance(PlayerPosition(),firstPlayablePosition)<.07f)
+                            InputSystem.QueueStateEvent(pad,new GamepadState{leftStick=new Vector2(.86f,0)});
+                        else InputSystem.QueueStateEvent(pad,new GamepadState());
+                    }
+                    if(playableSince>=0 && i==playableSince+52)
+                        InputSystem.QueueStateEvent(pad,new GamepadState());
+                    if (seconds >= 395.15f)
+                    {
+                        float sceneLight=0f;
+                        for(int row=1;row<=4;row++)
+                        for(int col=1;col<=7;col++)
+                            sceneLight=Mathf.Max(sceneLight,image.GetPixel(Width*col/8,Height*row/5).maxColorComponent);
+                        Assert.That(sceneLight,Is.GreaterThan(.075f),"the world stays visible across the handoff at "+seconds);
+                    }
+                    if (seconds >= 91.8f && seconds < 104.4f || seconds >= 248.8f && seconds < 260.8f)
                         Assert.That(position.z, Is.LessThan(-90f), "camera left the memory stage");
-                    if (seconds >= 99 && seconds < 104)
+                    if (seconds >= 271.1f && seconds < 283.15f)
                         Assert.That(lens, Is.EqualTo(41).Within(.01f), "missing chat insert");
-                    if (seconds >= 141 && seconds < 143.7f)
+                    if (seconds >= 380.14f && seconds < 382.83f)
                         Assert.That(lens, Is.EqualTo(35).Within(.01f), "missing lock insert");
                     Assert.That(encoder.AddFrame(image), Is.True, "video frame " + i);
                     int frameSamples = UnityEngine.AudioRenderer.GetSampleCountForCaptureFrame();
@@ -182,8 +309,17 @@ namespace FamilyPortrait.Tests
                         Assert.That(UnityEngine.AudioRenderer.Render(block), Is.True, "audio frame " + i);
                         Assert.That(encoder.AddSamples(block), Is.True, "audio encoding frame " + i);
                     }
-                    if (voice && voice.isPlaying && voice.clip != null)
-                        seen.Add(voice.clip.name);
+                    if(dialogue)
+                    {
+                        voice=(AudioSource)vocal.GetValue(dialogue);
+                        var answer=(AudioSource)otherVocal.GetValue(dialogue);
+                        if(voice && voice.isPlaying && voice.clip)seen.Add(voice.clip.name);
+                        if(answer && answer.isPlaying && answer.clip)
+                        {
+                            seen.Add(answer.clip.name);
+                            heardOverlap|=voice && voice.isPlaying && voice.clip!=answer.clip;
+                        }
+                    }
                     if (film && i % 240 == 0)
                         Debug.Log($"FP_ALBUM_CAPTURE frame {i}/{frames} timeline {(float)getTime.GetValue(film):F2}");
                 }
@@ -213,10 +349,19 @@ namespace FamilyPortrait.Tests
             yield return null;
             AssertAlbumUnloaded();
             Assert.That(transferred, Is.True, "recording ended before gameplay");
-            Assert.That(seen, Does.Contain("album.01"));
-            Assert.That(seen, Does.Contain("album.29"));
-
-            Assert.That(seen.Count, Is.GreaterThanOrEqualTo(35));
+            Assert.That(playableSince, Is.GreaterThanOrEqualTo(0), "capture the actual control handoff");
+            Assert.That(Vector3.Distance(PlayerPosition(), firstPlayablePosition), Is.GreaterThan(.07f), "first gameplay movement responds to input");
+            Assert.That(seen,Does.Contain("threshold.98"));
+            Assert.That(seen,Does.Contain("threshold.99"));
+            if(!tailOnly)
+            {
+                Assert.That(seen,Does.Contain("album.01"));
+                Assert.That(seen,Does.Contain("album.29"));
+                Assert.That(heardOverlap,Is.True,"the end of the interrupted line must play through the answer");
+                foreach(int lineIndex in new[]{20,21,64,66,90})
+                    Assert.That(seen,Does.Contain("threshold."+lineIndex));
+                Assert.That(seen.Count, Is.EqualTo(97));
+            }
             Debug.Log("FP_ALBUM_CAPTURE voice cues: " + string.Join(", ", seen.OrderBy(x => x)));
             yield return Until(GameplayReady, 20f, "actual handoff after final cinematic frame");
             Assert.That(Camera.main.orthographic, Is.True);
@@ -330,9 +475,9 @@ namespace FamilyPortrait.Tests
             var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
             Assert.That(film, Is.Not.Null);
             var t = film.GetType();
-            Assert.That((int)t.GetProperty("CueCount").GetValue(film), Is.EqualTo(41));
+            Assert.That((int)t.GetProperty("CueCount").GetValue(film), Is.EqualTo(99));
             float duration = (float)t.GetProperty("FilmDuration").GetValue(film);
-            Assert.That(duration, Is.EqualTo(158f));
+            Assert.That(duration, Is.EqualTo(405.464f));
             var seek = t.GetMethod("Seek");
             var cueStart = t.GetMethod("CueStart");
             var paused = t.GetMethod("SetPaused");
@@ -362,17 +507,29 @@ namespace FamilyPortrait.Tests
             }
 
             var shots = new (float time,string shot,int memory)[] {
-                (3.3f,"parents-across-table",0),(7.46f,"sonya-teases-adam",0),(8.64f,"adam-almost-smiles",0),
-                (18.2f,"school-photo-in-album",0),(24.17f,"child-latch",1),
-                (26.8f,"child-latch",1),(30.43f,"child-latch",1),(33.01f,"child-latch",1),
-                (35.2f,"adam-reacts-in-silence",0),(43.65f,"father-wont-look-up",0),
-                (64.61f,"family-portrait",0),(65.4f,"family-portrait",0),(75.2f,"hallway-over-shoulder",0),(76.20f,"hallway-over-shoulder",0),
-                (83.2f,"sonya-beyond-door",2),(84.6f,"sonya-beyond-door",2),
-                (87.35f,"sonya-beyond-door",2),(89.1f,"sonya-beyond-door",2),
-                (92.2f,"sonya-beyond-door",2),(100.45f,"phone-unsent-request",0),
-                (106.15f,"adam-bedroom",0),(116.9f,"door-same-height",0),(135.23f,"child-latch",1),
-                (137.25f,"sonya-beyond-door",2),(141.51f,"hand-turns-key",0),(142.89f,"hand-turns-key",0),
-                (156.2f,"mirror-and-handoff",0)
+                (4.8f,"parents-across-table",0),(8.2f,"parents-across-table",0),(11.3f,"mother",0),
+                (13.7f,"sonya-teases-adam",0),(15.6f,"adam-almost-smiles",0),(18.25f,"siblings",0),
+                (21.5f,"father-wont-look-up",0),(24.4f,"parents-across-table",0),(26.92f,"siblings",0),
+                (40.8f,"mother-at-sideboard",0),(41.53f,"mother-at-sideboard",0),(42.61f,"bringing-album",0),(44.48f,"bringing-album",0),(45.51f,"album-arrives",0),(46.54f,"album-arrives",0),(47.65f,"album-arrives",0),(50.27f,"school-photo-in-album",0),(57.4f,"school-photo-in-album",0),
+                (75.42f,"siblings",0),(90f,"school-photo-in-album",0),
+                (92.41f,"child-latch",1),(94.1f,"child-latch",1),(97.9f,"child-latch",1),
+                (98.74f,"child-latch",1),(100.28f,"child-latch",1),(101.79f,"child-latch",1),(104.02f,"child-latch",1),
+                (105.47f,"adam-reacts-in-silence",0),(112.7f,"glass",0),(125.41f,"father-wont-look-up",0),
+                (152.1f,"album-shut",0),(152.8f,"album-shut",0),(153.83f,"album-shut",0),(178.12f,"mother-waits",0),(186.1f,"father-rises",0),
+                (189.7f,"stand",0),(193.4f,"collar",0),(197.34f,"closer",0),
+                (207.77f,"family-portrait",0),(208.52f,"family-portrait",0),(213f,"picture-verdict",0),
+                (225.6f,"hallway-over-shoulder",0),(229.21f,"adam-in-hall",0),(243.7f,"birthday-embrace",0),
+                (249.9f,"sonya-beyond-door",2),(251.82f,"sonya-beyond-door",2),(253.76f,"sonya-beyond-door",2),
+                (255.33f,"sonya-beyond-door",2),(257.54f,"sonya-beyond-door",2),(258.67f,"sonya-beyond-door",2),
+                (266.1f,"quiet",0),(275.2f,"phone-unsent-request",0),(282.66f,"phone-unsent-request",0),
+                (284.35f,"adam-bedroom",0),(284.84f,"adam-bedroom",0),(285.71f,"adam-workstation",0),(287.95f,"adam-bedroom",0),(295.98f,"inside-the-music",0),(299.68f,"headphones-coming-off",0),(300.63f,"headphones-coming-off",0),(301.86f,"headphones-coming-off",0),
+                (302.7f,"mirror-child",0),(307.5f,"door-same-height",0),(313.68f,"behind-door",0),
+                (317.36f,"bedroom-latch",0),(333.88f,"behind-door",0),(340.2f,"adam-hears-the-lock",0),(348.47f,"bedroom-latch",0),(363.18f,"behind-door",0),
+                (366.55f,"pounding",3),(367.24f,"pounding",3),
+                (371.41f,"sonya-beyond-door",2),(374.12f,"mirror-child",0),
+                (380.63f,"hand-turns-key",0),(381.99f,"hand-turns-key",0),(385.28f,"adam-hears-the-lock",0),
+                (386.2f,"mirror-and-handoff",0),(396.58f,"mirror-and-handoff",0),(398.3f,"mirror-and-handoff",0),
+                (401.45f,"mirror-and-handoff",0),(402.5f,"mirror-and-handoff",0),(403.76f,"mirror-and-handoff",0),(405.1f,"mirror-and-handoff",0)
             };
             var shot = t.GetProperty("CurrentShot"); var memory=t.GetProperty("CurrentMemory");
             string evidence = System.Environment.GetEnvironmentVariable("FP_RECUT_FRAMES");
@@ -382,9 +539,18 @@ namespace FamilyPortrait.Tests
                 seek.Invoke(film,new object[]{mark.time});
                 Assert.That((int)memory.GetValue(film),Is.EqualTo(mark.memory),"memory at "+mark.time);
                 Assert.That((string)shot.GetValue(film),Is.EqualTo(mark.shot),"shot at "+mark.time);
-                if(mark.time==24.17f)firstMemoryCamera=Camera.main.transform.position;
-                if(mark.time==30.43f)farMemoryCamera=Camera.main.transform.position;
-                if(!string.IsNullOrEmpty(evidence))
+                if (mark.shot is "bedroom-latch" or "hand-turns-key")
+                {
+                    var lockFace = mark.shot == "bedroom-latch" ? "Room escutcheon" : "Hall escutcheon";
+                    var escutcheon = GameObject.Find("Bedroom authored / " + lockFace).transform;
+                    var viewport = Camera.main.WorldToViewportPoint(escutcheon.position - escutcheon.up*.038f);
+                    Assert.That(viewport.z, Is.InRange(.20f,.75f), "lock distance at " + mark.time);
+                    Assert.That(viewport.x, Is.InRange(.15f,.85f), "lock must stay in the shot horizontally");
+                    Assert.That(viewport.y, Is.InRange(.10f,.85f), "lock must stay in the shot vertically");
+                }
+                if(mark.time==100.28f)firstMemoryCamera=Camera.main.transform.position;
+                if(mark.time==101.79f)farMemoryCamera=Camera.main.transform.position;
+                if(!string.IsNullOrEmpty(evidence) && (System.Environment.GetEnvironmentVariable("FP_ALBUM_TAIL_ONLY")!="1" || mark.time>=375f))
                 {
                     yield return null;
                     Directory.CreateDirectory(evidence);
@@ -395,17 +561,248 @@ namespace FamilyPortrait.Tests
             }
             Assert.That(Vector3.Distance(firstMemoryCamera,farMemoryCamera),Is.GreaterThan(.3f),"the flashback uses different physical camera setups");
 
-            // Imported rigs, prop contacts and the two real sides of the door.
-            Assert.That((int)t.GetProperty("RestagedPropCount").GetValue(film),Is.EqualTo(10));
-            foreach(string role in new[]{"Schoolboy","BigSister"})
+            seek.Invoke(film,new object[]{286.40f});
+            var workstation = GameObject.Find("Bedroom authored / Workstation");
+            var keyboard = GameObject.Find("Bedroom authored / KeyboardAndMouse");
+            Assert.That(workstation,Is.Not.Null);
+            Assert.That(keyboard,Is.Not.Null);
+            Assert.That(workstation.scene.name,Is.EqualTo("Childhood"));
+            Assert.That(keyboard.scene,Is.EqualTo(workstation.scene));
+            foreach(var model in new[]{workstation,keyboard})
             {
-                var asset=Resources.Load<GameObject>("FamilyAlbumCut/ChildActors/"+role);
-                Assert.That(asset,Is.Not.Null,role);
-                Assert.That(asset.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length,Is.GreaterThan(8),role);
+                Assert.That(model.GetComponentsInChildren<Collider>(true),Is.Empty,
+                    "desk visuals must not create collision");
+                Assert.That(model.GetComponentsInChildren<MeshRenderer>().All(r=>r.enabled && r.sharedMaterial),Is.True);
             }
-            seek.Invoke(film,new object[]{7.46f});
+            var panelSurface = workstation.GetComponentsInChildren<MeshRenderer>()
+                .Single(r=>r.name.StartsWith("PcScreen__",StringComparison.Ordinal));
+            var keyLegends = keyboard.GetComponentsInChildren<MeshRenderer>()
+                .Single(r=>r.name.StartsWith("PcMark__",StringComparison.Ordinal));
+            foreach(var renderer in new[]{panelSurface,keyLegends})
+            {
+                var inFrame = Camera.main.WorldToViewportPoint(renderer.bounds.center);
+                Assert.That(inFrame.z,Is.GreaterThan(Camera.main.nearClipPlane));
+                Assert.That(inFrame.x,Is.InRange(.12f,.88f),"desk prop framed horizontally");
+                Assert.That(inFrame.y,Is.InRange(.10f,.90f),"desk prop framed vertically");
+            }
+            var archive = GameObject.Find("Bedroom authored / DeskArchive");
+            var scorebook = GameObject.Find("Bedroom authored / Stationery");
+            var mixtape = GameObject.Find("Adam's handwritten mixtape");
+            Assert.That(mixtape, Is.Not.Null);
+            Assert.That(mixtape.GetComponentsInChildren<Renderer>().Any(r => r.enabled), Is.True);
+            Assert.That(archive, Is.Not.Null);
+            Assert.That(scorebook, Is.Not.Null);
+            Assert.That(archive.GetComponentsInChildren<Collider>(true), Is.Empty);
+            Bounds Footprint(GameObject model)
+            {
+                var meshes = model.GetComponentsInChildren<MeshRenderer>();
+                Assert.That(meshes, Is.Not.Empty);
+                Bounds footprint = meshes[0].bounds;
+                foreach (var mesh in meshes) footprint.Encapsulate(mesh.bounds);
+                return footprint;
+            }
+            var controlBounds = keyboard.GetComponentsInChildren<MeshRenderer>()
+                .Single(r => r.name.StartsWith("PcKeys__", StringComparison.Ordinal)).bounds;
+            var archiveBounds = Footprint(archive);
+            var paperBounds = Footprint(scorebook);
+            Assert.That(controlBounds.min.x - archiveBounds.max.x, Is.GreaterThan(.025f), "CD case clears the keyboard");
+            Assert.That(paperBounds.min.x - controlBounds.max.x, Is.GreaterThan(.01f), "notebook clears the mouse");
+            Assert.That(archiveBounds.min.y, Is.InRange(.857f, .866f), "CD case rests on the desktop");
+            Assert.That(paperBounds.min.y, Is.InRange(.857f, .866f), "notebook rests on the desktop");
+            string deskProof=System.Environment.GetEnvironmentVariable("FP_ALBUM_DESK_PROOF");
+            if(!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null)
+            {
+                Directory.CreateDirectory(deskProof);
+                Capture(Camera.main, Path.Combine(deskProof,"01-bedroom-intro.png"), null);
+            }
+
+            // A single book travels from the cabinet to the dining table. The front
+            // leather board, pages and photo share the hinge on both passes.
+            object FieldOf(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
+            var set=FieldOf(film,"set");
+            var album=(Transform)FieldOf(set,"album");
+            var board=(Transform)FieldOf(set,"board");
+            var cast=FieldOf(film,"presentActing");
+            var bookHand=FieldOf(FieldOf(cast,"Elena"),"Right");
+            var middle=(Transform)FieldOf(bookHand,"middle");
+            seek.Invoke(film,new object[]{40.75f});
+            var shelf=album.position;
+            Assert.That(album.gameObject.activeInHierarchy,Is.True);
+            Assert.That(shelf.z,Is.GreaterThan(2.2f));
+            Assert.That(board.right.x,Is.GreaterThan(.94f));
+            seek.Invoke(film,new object[]{44.2f});
+            Assert.That(album.position.y,Is.GreaterThan(shelf.y+.08f));
+            Assert.That(Vector3.Distance(album.position,shelf),Is.GreaterThan(.4f));
+            seek.Invoke(film,new object[]{52f});
+            Assert.That(album.position.y,Is.LessThan(.85f));
+            Assert.That(board.right.x,Is.GreaterThan(.94f));
+            var mother=(Transform)FieldOf(FieldOf(cast,"Elena"),"Chest");
+            var print=(Transform)FieldOf(set,"firstPhoto");
+            void Upright(Transform image)
+            {
+                var away=(album.position-mother.position).normalized;
+                Assert.That(Vector3.Dot(image.forward,away),Is.GreaterThan(.6f),"top of the print must point away from Elena");
+                var top=Camera.main.WorldToViewportPoint(image.position+image.forward*.04f);
+                var bottom=Camera.main.WorldToViewportPoint(image.position-image.forward*.04f);
+                Assert.That(top.y,Is.GreaterThan(bottom.y),"print must read upright in the insert");
+            }
+            Upright(print);
+            Upright(board.Find("School album page/Old print left/Printed emulsion"));
+            Assert.That(album.InverseTransformPoint(print.position).x,Is.LessThan(-.10f),"leaf starts on Elena's right");
+            seek.Invoke(film,new object[]{58.1f});
+            Assert.That(album.InverseTransformPoint(print.position).x,Is.GreaterThan(.10f),"leaf lands on Elena's left");
+            seek.Invoke(film,new object[]{90f});
+            Upright((Transform)FieldOf(set,"secondPhoto"));
+            foreach(float mark in new[]{47.55f,152.8f,153.51f})
+            {
+                seek.Invoke(film,new object[]{mark});
+                var edge=board.TransformPoint(new Vector3(.247f,.015f,.134f));
+                Assert.That(Vector3.Distance(middle.position,edge),Is.LessThan(.055f),"hand on binding at "+mark);
+            }
+            Assert.That(board.right.x,Is.LessThan(-.98f));
+            Assert.That(board.Find("Right board").position.y,Is.GreaterThan(album.Find("Left board").position.y+.05f));
+            seek.Invoke(film,new object[]{193.2f});
+            var chest=(Transform)FieldOf(FieldOf(cast,"Elena"),"Chest");
+            var elbow=(Transform)FieldOf(bookHand,"B");
+            Assert.That(Vector3.Distance(elbow.position,chest.position),Is.GreaterThan(.19f));
+            var lead=FieldOf(cast,"Adam");
+            var shoulder=(Transform)FieldOf(FieldOf(lead,"Left"),"A");
+            Assert.That(Vector3.Distance(shoulder.position,middle.position),Is.LessThan(.145f),"mother reaches the shoulder");
+            var grip=(Transform)FieldOf(FieldOf(lead,"Right"),"middle");
+            var headphones=(Transform)FieldOf(cast,"dinnerPhones");
+            Assert.That(headphones.GetComponentsInChildren<MeshRenderer>().Length,Is.GreaterThanOrEqualTo(4));
+            Assert.That(grip.name,Is.EqualTo("Hand_RMiddle1"));
+            // Timeline wakes the bedroom character long after the table shot.
+            // There must never be a second pair hidden behind the new headset.
+            var roomSet=(Transform)FieldOf(cast,"roomPhones");
+            var bedroomRig=FieldOf(cast,"Room");
+            var skull=(Transform)FieldOf(bedroomRig,"Head");
+            foreach(float mark in new[]{284.35f,285.71f,295.98f,300.63f,333.88f})
+            {
+                seek.Invoke(film,new object[]{mark});
+                Assert.That(roomSet.gameObject.activeInHierarchy,Is.True);
+                Assert.That(roomSet.GetComponentsInChildren<MeshRenderer>().Length,Is.GreaterThanOrEqualTo(18));
+                foreach(var old in roomSet.parent.GetComponentsInChildren<Transform>().Where(x=>x.name=="Adam · fitted headphones"))
+                    Assert.That(old.GetComponentsInChildren<Renderer>().Any(x=>x.enabled && !x.forceRenderingOff),Is.False);
+                var lc=roomSet.Find("Left fork/Cup");
+                var rc=roomSet.Find("Right fork/Cup");
+                if(mark==285.71f || mark==295.98f)
+                {
+                    Assert.That(Vector3.Distance(roomSet.position,skull.position+skull.up*.095f+skull.forward*.025f),
+                        Is.LessThan(.018f),"pads follow ear line");
+                    Assert.That(Vector3.Angle(roomSet.right,skull.right),Is.LessThan(5f));
+                }
+                if(mark==284.35f || mark==300.63f)
+                {
+                    foreach(var gripSide in new[]{"Left","Right"})
+                    {
+                        var palm=(Transform)FieldOf(FieldOf(bedroomRig,gripSide),"middle");
+                        var target=gripSide=="Left"?lc:rc;
+                        Assert.That(Vector3.Distance(palm.position,target.position),Is.LessThan(.078f),gripSide+" grip at "+mark);
+                    }
+                }
+                if(mark==333.88f)
+                {
+                    Assert.That(Vector3.Dot(rc.right,roomSet.forward),Is.GreaterThan(.71f),"cups swivel out");
+                    Assert.That(Vector3.Dot(-lc.right,roomSet.forward),Is.GreaterThan(.71f));
+                    Assert.That(Vector3.Distance(roomSet.position,skull.parent.position),Is.LessThan(.115f),"on collar");
+                }
+            }
+
+            // Imported rigs, prop contacts and the two real sides of the door.
+            Assert.That((int)t.GetProperty("RestagedPropCount").GetValue(film),Is.GreaterThanOrEqualTo(12));
+            seek.Invoke(film,new object[]{264.9f});
+            var desk = GameObject.Find("Bedroom authored / WritingDesk");
+            var cabinet = GameObject.Find("Bedroom authored / NightCabinet");
+            var wardrobe = GameObject.Find("Bedroom authored / VeneerWardrobe");
+            Assert.That(desk,Is.Not.Null);
+            Assert.That(cabinet,Is.Not.Null);
+            Assert.That(wardrobe,Is.Not.Null);
+            var desktop = desk.GetComponentsInChildren<MeshRenderer>().First(r=>r.name.StartsWith("Beech__"));
+            Assert.That(desktop.bounds.max.y,Is.EqualTo(.858f).Within(.025f), "desk top must support the TV and keyboard");
+            Assert.That(desktop.sharedMaterial.GetTexture("_BumpMap"),Is.Not.Null);
+            var paintedDrawers = desk.GetComponentsInChildren<MeshRenderer>().First(r=>r.name.StartsWith("DeskPaint__"));
+            var paintedCabinet = cabinet.GetComponentsInChildren<MeshRenderer>().First(r=>r.name.StartsWith("CabinetPaint__"));
+            Assert.That(paintedDrawers.sharedMaterial.mainTexture.name,Is.EqualTo("DeskOilPaint"));
+            Assert.That(paintedCabinet.sharedMaterial.mainTexture.name,Is.EqualTo("CabinetOilPaint"));
+            Assert.That(paintedDrawers.sharedMaterial,Is.Not.SameAs(paintedCabinet.sharedMaterial));
+            Assert.That(desk.GetComponentsInChildren<Collider>(),Is.Empty, "retain only the authored scene collision");
+            Assert.That(desk.transform.parent.GetComponent<BoxCollider>(),Is.Not.Null);
+            var bedroom = desk.transform.parent.parent;
+            var lampShade = GameObject.Find("Bedroom authored / DeskLamp")
+                .GetComponentsInChildren<MeshRenderer>().First(r => r.name.StartsWith("PleatedShade__"));
+            Assert.That(lampShade.sharedMaterial.mainTexture.name, Is.EqualTo("Cloth"));
+            Assert.That(lampShade.bounds.size.y, Is.GreaterThan(.13f));
+            Assert.That(lampShade.sharedMaterial.IsKeywordEnabled("_NORMALMAP"), Is.False);
+            Assert.That(lampShade.sharedMaterial.IsKeywordEnabled("_SPECULARHIGHLIGHTS_OFF"), Is.True);
+            Assert.That(panelSurface.sharedMaterial.GetFloat("_Smoothness"), Is.LessThan(.35f));
+            Assert.That(panelSurface.sharedMaterial.IsKeywordEnabled("_SPECULARHIGHLIGHTS_OFF"), Is.True);
+            var radiator = GameObject.Find("Bedroom authored / Radiator");
+            Assert.That(radiator, Is.Not.Null);
+            Assert.That(radiator.scene, Is.EqualTo(workstation.scene));
+            Assert.That(radiator.GetComponentsInChildren<Collider>(true), Is.Empty);
+            var radiatorMeshes = radiator.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(radiatorMeshes.Any(r => r.name.StartsWith("Bronze__") && r.sharedMaterial), Is.True);
+            Assert.That(radiatorMeshes.Any(r => r.name.StartsWith("Ivory__") && r.bounds.size.y > .48f), Is.True);
+            var masonry = bedroom.Cast<Transform>().Single(x => x.name == "Bedroom window / masonry and jambs").GetComponentInChildren<MeshRenderer>();
+            Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
+            Assert.That(masonry.sharedMaterial.GetTexture("_BumpMap").name, Is.EqualTo("WallpaperNormal"));
+            var entrance = bedroom.Find("Entrance wall north").GetComponent<Renderer>();
+            Assert.That(masonry.sharedMaterial.mainTextureScale.x,
+                Is.GreaterThan(2 * entrance.sharedMaterial.mainTextureScale.x),
+                "the design should not stretch on the walls around the door");
+            var boards = bedroom.Find("Linoleum continuous from the corridor").GetComponent<Renderer>();
+            Assert.That(boards.sharedMaterial.name, Does.Contain("Oak strip floor"));
+            var courtyard = bedroom.Cast<Transform>().Single(x => x.name == "Bedroom window / blue-hour courtyard");
+            var glazing = bedroom.Cast<Transform>().Single(x => x.name == "Bedroom window / glass");
+            Assert.That(courtyard,Is.Not.Null);
+            Assert.That(glazing,Is.Not.Null);
+            Assert.That(courtyard.gameObject.activeInHierarchy && glazing.gameObject.activeInHierarchy,Is.True);
+            Assert.That(courtyard.GetComponentsInChildren<Collider>(), Is.Empty);
+            var viewLayers = courtyard.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(viewLayers.Length, Is.GreaterThanOrEqualTo(2), "distant street and foreground branches");
+            Assert.That(viewLayers.Any(r => r.sharedMaterial.name == "Night street / bedroom"));
+            if (!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                foreach (float at in new[] { 284.84f, 287.95f, 295.98f, 299.68f, 302.7f, 340.2f, 396.58f })
+                {
+                    seek.Invoke(film, new object[] { at });
+                    Capture(Camera.main, Path.Combine(deskProof, FormattableString.Invariant($"03-bedroom-{at:000.00}.png")), null);
+                }
+            Assert.That(bedroom.Find("Wall beside bed").GetComponent<Renderer>().enabled,Is.False);
+            seek.Invoke(film,new object[]{381.1f});
+            Assert.That(GameObject.Find("Bedroom authored / WritingDesk"),Is.SameAs(desk));
+            Assert.That(GameObject.Find("Bedroom authored / NightCabinet"),Is.SameAs(cabinet));
+            foreach(string role in new[]{"ChildActors/Schoolboy","ChildActors/BigSister","Portrait/AdamPortrait"})
+            {
+                var asset=Resources.Load<GameObject>("FamilyAlbumCut/"+role);
+                Assert.That(asset,Is.Not.Null,role);
+                var parts=asset.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                Assert.That(parts.Length,Is.GreaterThan(8),role);
+                var eyeBones=parts.First(r=>r.name.StartsWith("Irises")).bones.Select(b=>b.name).ToArray();
+                Assert.That(eyeBones,Does.Contain("LeftEye"),role);
+                Assert.That(eyeBones,Does.Contain("RightEye"),role);
+                var brows=parts.First(r=>r.name=="Brow arcs");
+                Assert.That(brows.sharedMesh.GetBlendShapeIndex("Concern"),Is.GreaterThanOrEqualTo(0),role);
+            }
+            var hairMaterial=Resources.Load<Material>("FamilyAlbumCut/Portrait/CombedHair");
+            Assert.That(hairMaterial,Is.Not.Null);
+            Assert.That(hairMaterial.GetTexture("_BaseMap"),Is.EqualTo(Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/CombedHair")));
+            Assert.That(hairMaterial.IsKeywordEnabled("_ALPHATEST_ON"),Is.True);
+            foreach(string role in new[]{"ChildActors/Schoolboy","ChildActors/BigSister","Portrait/AdamPortrait","Portrait/SonyaPortrait"})
+            {
+                var parts=Resources.Load<GameObject>("FamilyAlbumCut/"+role).GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                foreach(string layer in new[]{"Groom Roots","Groom Drift","Groom Shade","Groom Sun"})
+                {
+                    var hair=parts.First(r=>r.name==layer);
+                    Assert.That(hair.bones.Any(b=>b && b.name=="Head"),Is.True,role+" "+layer);
+                }
+            }
+            Assert.That(Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/AmberIris"),Is.Not.Null);
+            Assert.That(Resources.Load<Texture2D>("FamilyAlbumCut/Portrait/HairStrand"),Is.Not.Null);
+            seek.Invoke(film,new object[]{13.7f});
             var phone=GameObject.Find("Adam's recording");
             Assert.That(phone,Is.Not.Null);
+            Assert.That(Vector3.Distance(phone.transform.position,grip.position),Is.LessThan(.052f));
             Assert.That(phone.transform.position.y,Is.GreaterThan(.68f),"phone must stay on the raised tabletop");
             var glass=phone.GetComponentsInChildren<MeshRenderer>().First(x=>x.name.StartsWith("Glass__"));
             Assert.That(glass.sharedMaterial.name,Does.Contain("Album contact material"));
@@ -413,44 +810,149 @@ namespace FamilyPortrait.Tests
             Assert.That(meshBounds.size.magnitude,Is.InRange(.09f,.18f),"phone should be the size of a hand");
             Assert.That(Vector3.Distance(phone.transform.position,GameObject.Find("Герой · за столом")
                 .GetComponentsInChildren<Transform>().First(b=>b.name=="Hand_R").position),Is.LessThan(.16f));
-            seek.Invoke(film,new object[]{24.17f});
+            seek.Invoke(film,new object[]{101.15f});
             Assert.That(GameObject.Find("Adam at the threshold"),Is.Not.Null);
             var lever=GameObject.Find("Lever spindle").transform;
             var upright=lever.rotation;
-            seek.Invoke(film,new object[]{23.53f});
+            seek.Invoke(film,new object[]{100.28f});
             Assert.That(Quaternion.Angle(lever.rotation,upright),Is.GreaterThan(9));
-            seek.Invoke(film,new object[]{64.9f});
+            seek.Invoke(film,new object[]{207.76f});
             var performance=Find("FamilyPortrait.Cinematics.IntroStoryPerformance");
             var face=(SkinnedMeshRenderer)performance.GetType().GetField("adamFace").GetValue(performance);
             Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.Zero);
-            seek.Invoke(film,new object[]{65.28f});
+            seek.Invoke(film,new object[]{208.03f});
+            Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.GreaterThan(30));
+            seek.Invoke(film,new object[]{208.18f});
             yield return null;
             var sensor=Find("FamilyPortrait.Cinematics.IntroPhoneCamera");
             Assert.That(sensor.GetType().GetProperty("HasPhotograph").GetValue(sensor),Is.EqualTo(true));
             Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Photo Smile")),Is.Zero);
-            seek.Invoke(film,new object[]{87.35f});
+            seek.Invoke(film,new object[]{255.35f});
             Assert.That(GameObject.Find("Sonya at the threshold"),Is.Not.Null);
-            seek.Invoke(film,new object[]{90.7f});
+            void CheckChild(string role,string skin,string detail)
+            {
+                var parts=GameObject.Find(role).GetComponentsInChildren<SkinnedMeshRenderer>();
+                Assert.That(parts.First(r=>r.name=="Groom Drift").sharedMaterial,Is.EqualTo(hairMaterial));
+                Assert.That(parts.Any(r=>r.name==detail && r.enabled),Is.True,role+" "+detail);
+                var props=new MaterialPropertyBlock();
+                parts.First(r=>r.name.StartsWith("Anatomical")).GetPropertyBlock(props);
+                Assert.That(props.GetTexture("_BaseMap").name,Is.EqualTo(skin));
+            }
+            CheckChild("Sonya at the threshold","SisterSkin","Knit Buttons");
+            CheckChild("Adam at the threshold","SchoolboySkin","Knit Brick");
+            seek.Invoke(film,new object[]{258.4f});
             Vector3 Wrist(string role,string bone)=>GameObject.Find(role).GetComponentsInChildren<Transform>()
                 .First(b=>b.name==bone).position;
-            var child=Wrist("Adam at the threshold","RightHand");
+            var child=Wrist("Adam at the threshold","LeftHand");
             var sister=Wrist("Sonya at the threshold","LeftHand");
             Assert.That(child.z,Is.LessThan(-96));
             Assert.That(sister.z,Is.GreaterThan(-96));
             Assert.That(Vector3.Distance(sister,child),Is.LessThan(.31f));
-            seek.Invoke(film,new object[]{100.54f});
+            seek.Invoke(film,new object[]{275.76f});
             Assert.That(GameObject.Find("Unsent draft").GetComponent<Text>().text,Is.EqualTo("Забери меня отсюда."));
-            seek.Invoke(film,new object[]{104.15f});
+            seek.Invoke(film,new object[]{282.94f});
             Assert.That(GameObject.Find("Sent reply").GetComponent<Text>().text,Is.EqualTo("Спасибо, что приехала."));
-            seek.Invoke(film,new object[]{141.51f});
+            seek.Invoke(film,new object[]{315.35f});
+            var leaf=GameObject.Find("Bedroom authored / Door leaf");
+            var roomPlate=GameObject.Find("Bedroom authored / Room escutcheon");
+            var hallPlate=GameObject.Find("Bedroom authored / Hall escutcheon");
+            Assert.That(leaf,Is.Not.Null);
+            Assert.That(roomPlate,Is.Not.Null);
+            Assert.That(hallPlate,Is.Not.Null);
+            Assert.That(hallPlate.transform.IsChildOf(leaf.transform.parent),Is.True);
+            Assert.That(roomPlate.transform.parent,Is.EqualTo(hallPlate.transform.parent));
+            Assert.That(Vector3.Dot(roomPlate.transform.forward,hallPlate.transform.forward),Is.LessThan(-.99f));
+            seek.Invoke(film,new object[]{317.36f});
+            Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(roomPlate.activeInHierarchy && hallPlate.activeInHierarchy,Is.True);
+            var leverInRoom=GameObject.Find("Bedroom lever spindle").transform;
+            var depressed=leverInRoom.localRotation;
+            seek.Invoke(film,new object[]{317.96f});
+            Assert.That(Quaternion.Angle(leverInRoom.localRotation,depressed), Is.GreaterThan(18));
+            Assert.That(GameObject.Find("Album hero / DoorKey"),Is.Null);
+            var title=GameObject.Find("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();
+            seek.Invoke(film,new object[]{390.5f});
+            Assert.That(title.alpha,Is.Zero);
+            seek.Invoke(film,new object[]{401.45f});
+            Assert.That(title.alpha,Is.GreaterThan(.98f));
+            seek.Invoke(film,new object[]{380.66f});
+            Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(roomPlate.activeInHierarchy && hallPlate.activeInHierarchy,Is.True);
+            var corridorSpindle = hallPlate.transform.Find("Hall lever spindle");
+            Assert.That(corridorSpindle, Is.Not.Null);
+            var corridorHandle = corridorSpindle.GetComponentsInChildren<MeshRenderer>()
+                .Single(r => r.name.Contains("arcing"));
+            Assert.That(Vector3.Dot(corridorHandle.bounds.center-corridorSpindle.position,hallPlate.transform.right),
+                Is.LessThan(-.02f), "the corridor lever points to the right in the key shot without moving the keyhole");
             var key=GameObject.Find("Album hero / DoorKey");
             var hand=GameObject.Find("Album hero / KeyHand");
             Assert.That(key,Is.Not.Null); Assert.That(hand,Is.Not.Null);
+            var articulated = hand.GetComponentsInChildren<SkinnedMeshRenderer>()
+                .Where(r => r.sharedMesh && r.sharedMesh.GetBlendShapeIndex("Reach") >= 0
+                    && r.sharedMesh.GetBlendShapeIndex("Pressure") >= 0).ToArray();
+            var unitedSkin = articulated.Where(r => r.name.StartsWith("Skin__",StringComparison.Ordinal)).ToArray();
+            Assert.That(unitedSkin.Length, Is.EqualTo(1), "one continuous hand, not separate finger meshes");
+            Assert.That(articulated.Count(r => r.name.StartsWith("Nail__",StringComparison.Ordinal)), Is.EqualTo(5));
+            var pinch = unitedSkin[0];
+            int reachShape = pinch.sharedMesh.GetBlendShapeIndex("Reach");
+            int pressureShape = pinch.sharedMesh.GetBlendShapeIndex("Pressure");
+            int liftShape=pinch.sharedMesh.GetBlendShapeIndex("ThumbOff");
+            int unfoldShape=pinch.sharedMesh.GetBlendShapeIndex("IndexOff");
+            Assert.That(liftShape,Is.GreaterThanOrEqualTo(0));
+            Assert.That(unfoldShape,Is.GreaterThanOrEqualTo(0));
+            Assert.That(pinch.sharedMaterial.mainTexture.name,Is.EqualTo("ElenaHand"));
+            Assert.That(hand.GetComponentsInChildren<Renderer>().Any(r=>r.name.StartsWith("Bordeaux__")),Is.True);
+            // Check the rendered skin against both sides of the brass wire.
+            // FBX scale lives above the mesh, so measure in world metres.
+            void AssertPinch()
+            {
+                var baked=new Mesh();
+                try
+                {
+                    pinch.BakeMesh(baked);
+                    float above=float.PositiveInfinity, below=float.PositiveInfinity;
+                    var axes=Quaternion.Inverse(key.transform.rotation);
+                    foreach(var vertex in baked.vertices)
+                    {
+                        var v=axes*(pinch.transform.TransformPoint(vertex)-key.transform.position);
+                        if(v.x<.006f || v.y<.046f)continue;
+                        float x=v.x/.024f, y=(v.y-.044f)/.028f;
+                        float r=Mathf.Sqrt(x*x+y*y);
+                        float separation=new Vector3(v.x*(1-1/r),(v.y-.044f)*(1-1/r),v.z).magnitude;
+                        if(v.z>.002f)above=Mathf.Min(above,separation);
+                        if(v.z<-.002f)below=Mathf.Min(below,separation);
+                    }
+                    Assert.That(above,Is.InRange(.0038f,.0062f),"thumb on the top of the bow");
+                    Assert.That(below,Is.InRange(.0038f,.0062f),"index under the bow");
+                }
+                finally { UnityEngine.Object.Destroy(baked); }
+            }
+            seek.Invoke(film,new object[]{380.24f});
+            Assert.That(pinch.GetBlendShapeWeight(reachShape), Is.GreaterThan(35f), "the free fingers reach forward");
+            AssertPinch();
+            seek.Invoke(film,new object[]{380.66f});
             var priorTurn=key.transform.rotation;
             float priorGap=Vector3.Distance(key.transform.position,hand.transform.position);
-            seek.Invoke(film,new object[]{142.89f});
+            seek.Invoke(film,new object[]{381.1f});
+            var seatedPosition=key.transform.position;
+            AssertPinch();
+            seek.Invoke(film,new object[]{381.46f});
+            AssertPinch();
+            Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f),
+                "The lock sound must land after the wrist visibly turns");
+            Assert.That(Vector3.Distance(seatedPosition,key.transform.position),Is.LessThan(.001f),
+                "The blade must stay seated in the lock while the wrist turns");
+            seek.Invoke(film,new object[]{382.11f});
             Assert.That(Quaternion.Angle(priorTurn,key.transform.rotation),Is.GreaterThan(40f));
             Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.EqualTo(priorGap).Within(.0005f));
+            Assert.That(pinch.GetBlendShapeWeight(pressureShape), Is.GreaterThan(35f), "fingers squeeze during torque");
+            seek.Invoke(film,new object[]{382.24f});
+            Assert.That(pinch.GetBlendShapeWeight(liftShape),Is.GreaterThan(pinch.GetBlendShapeWeight(unfoldShape)+20f));
+            seek.Invoke(film,new object[]{382.73f});
+            Assert.That(pinch.GetBlendShapeWeight(unfoldShape),Is.GreaterThan(95f));
+            Assert.That(pinch.GetBlendShapeWeight(reachShape), Is.GreaterThan(60f), "fingers let go separately");
+            Assert.That(Vector3.Distance(key.transform.position,seatedPosition),Is.LessThan(.001f));
+            Assert.That(Vector3.Distance(key.transform.position,hand.transform.position),Is.GreaterThan(priorGap+.04f));
 
             // Start the first recorded voice through the runtime AudioSource.
             float first = (float)cueStart.Invoke(film,new object[]{1});
@@ -462,42 +964,175 @@ namespace FamilyPortrait.Tests
             Assert.That(voice.clip.name,Is.EqualTo("album.01"));
 
             paused.Invoke(film,new object[]{true});
+            seek.Invoke(film,new object[]{399.18f});
+            var peek = GameObject.Find("Album glimpse / room at the end of the hall");
+            Assert.That(peek, Is.Not.Null, "the hall opens onto authored room dressing");
+            Assert.That(peek.GetComponentsInChildren<Collider>(), Is.Empty, "the glimpse does not add a gameplay room");
+            var hallLamp = peek.transform.Find("Lamp from the next room").GetComponent<Light>();
+            float fullLight = hallLamp.intensity;
+            Assert.That(fullLight, Is.GreaterThan(0f));
+            seek.Invoke(film,new object[]{402.52f});
+            Assert.That(peek.activeInHierarchy, Is.True, "the room stays visible while its lamp recedes");
+            Assert.That(hallLamp.intensity, Is.GreaterThan(0f).And.LessThan(fullLight*.75f));
+            seek.Invoke(film,new object[]{403.15f});
+            Assert.That(peek.activeSelf, Is.False, "only the cinematic room is hidden for the cutaway");
+            seek.Invoke(film,new object[]{399.18f});
+            Assert.That(hallLamp.intensity, Is.EqualTo(fullLight).Within(.001f),
+                "seeking back restores the authored light");
+            var playAdam = GameObject.Find("YoungManGameplay");
+            Assert.That(playAdam, Is.Not.Null, "the threshold features the actual gameplay actor");
+            Assert.That(GameObject.Find("Bedroom authored / Workstation"),Is.SameAs(workstation));
+            Assert.That(GameObject.Find("Bedroom authored / KeyboardAndMouse"),Is.SameAs(keyboard));
+            Assert.That(GameObject.Find("Desk insert · childhood television"),Is.Null,
+                "the distortion CRT must not occupy the monitor's spot at the reveal");
+            var motorControl=Find("FamilyPortrait.Combat.PlayerCombat");
+            var canControl=motorControl.GetType().GetProperty("CanControl");
+            Assert.That((bool)canControl.GetValue(motorControl), Is.False, "no input before the cut ends");
+            Assert.That(Vector3.Dot(playAdam.transform.forward, Vector3.left), Is.GreaterThan(.85f),
+                "Adam is looking into the corridor");
+            seek.Invoke(film,new object[]{405.29f});
+            var outgoingPicture = Camera.main;
+            var filmPicture = (Component)t.GetField("arrivalPicture", Instance).GetValue(film);
+            var filmVolume = filmPicture.GetType().GetField("apartmentLook", Instance).GetValue(filmPicture);
+            var volumeWeight = filmVolume.GetType().GetField("weight");
+            Assert.That((float)volumeWeight.GetValue(filmVolume), Is.EqualTo(0f).Within(.0001f), "film-only grade is gone before control");
+            var matchedAmbient = RenderSettings.ambientSkyColor;
+            var matchedEquator = RenderSettings.ambientEquatorColor;
+            var matchedGround = RenderSettings.ambientGroundColor;
+            var matchedIntensity = RenderSettings.ambientIntensity;
+            if (!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null)
+                Capture(outgoingPicture, Path.Combine(deskProof, "00-last-intro-frame.png"), null);
             seek.Invoke(film,new object[]{duration-.62f});
             paused.Invoke(film,new object[]{false});
             yield return Until(GameplayReady,20f,"actual end of the family album cut");
             Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
+            Assert.That(GameObject.Find("Album arrival dissolve"), Is.Null, "no black curtain during the handoff");
+            Assert.That(GameObject.Find("YoungManGameplay"), Is.SameAs(playAdam), "no actor swap on the first input frame");
+            Assert.That(GameObject.Find("Album glimpse / room at the end of the hall"),Is.Null);
+            Assert.That((bool)canControl.GetValue(motorControl), Is.True);
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();
             Assert.That(Camera.main.orthographic,Is.True);
+            Assert.That(Vector4.Distance(RenderSettings.ambientSkyColor, matchedAmbient), Is.LessThan(.002f));
+            Assert.That(Vector4.Distance(RenderSettings.ambientEquatorColor, matchedEquator), Is.LessThan(.002f));
+            Assert.That(Vector4.Distance(RenderSettings.ambientGroundColor, matchedGround), Is.LessThan(.002f));
+            Assert.That(RenderSettings.ambientIntensity, Is.EqualTo(matchedIntensity).Within(.001f));
             Assert.That(GameObject.Find("Floor map"),Is.Not.Null);
+            Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(GameObject.Find("Bedroom authored / Room escutcheon"),Is.SameAs(roomPlate));
+            Assert.That(GameObject.Find("Bedroom authored / WritingDesk"),Is.SameAs(desk));
+            Assert.That(GameObject.Find("Bedroom authored / NightCabinet"),Is.SameAs(cabinet));
+            Assert.That(GameObject.Find("Bedroom authored / Workstation"),Is.SameAs(workstation));
+            Assert.That(GameObject.Find("Bedroom authored / KeyboardAndMouse"),Is.SameAs(keyboard));
+            Assert.That(GameObject.Find("Desk insert · childhood television"),Is.Null);
+            if(!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null)
+                Capture(Camera.main, Path.Combine(deskProof,"02-bedroom-gameplay.png"), null);
+            Assert.That(GameObject.Find("Bedroom authored / DeskArchive"), Is.SameAs(archive));
+            Assert.That(GameObject.Find("Bedroom authored / Stationery"), Is.SameAs(scorebook));
+            Assert.That(GameObject.Find("Adam's handwritten mixtape"), Is.SameAs(mixtape));
+            Assert.That(leaf.GetComponentsInChildren<MeshRenderer>().All(r=>r.sharedMaterial),Is.True);
+            Assert.That(Quaternion.Angle(leverInRoom.localRotation,Quaternion.identity),Is.LessThan(.5f));
+            Assert.That(courtyard.gameObject.activeSelf,Is.False,"The exterior must not show on the gameplay cutaway");
+            Assert.That(glazing.gameObject.activeSelf,Is.False);
+            Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
+            Assert.That(lampShade.gameObject.scene.name, Is.EqualTo("Childhood"));
+            Assert.That(GameObject.Find("Bedroom authored / Radiator"), Is.SameAs(radiator));
+        }
+
+        [UnityTest]
+        public IEnumerator AlbumCutCameraLiftKeepsCompositionAcrossAspectRatios()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            Assert.That(film, Is.Not.Null);
+            var arrival=Find("FamilyPortrait.Cinematics.ChildhoodArrival");
+            Transform actor=((GameObject)arrival.GetType().GetField("player",Instance).GetValue(arrival)).transform;
+            Camera live=(Camera)arrival.GetType().GetProperty("GameplayCamera").GetValue(arrival);
+            Camera cut=Camera.main;
+            var seek=film.GetType().GetMethod("Seek");
+            film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
+            Vector3 mark=actor.position+Vector3.up*1.1f;
+            foreach(float aspect in new[]{4f/3f,16f/9f,21f/9f})
+            {
+                cut.aspect=aspect;
+                seek.Invoke(film,new object[]{401.62f});
+                Vector3 first=cut.WorldToViewportPoint(mark);
+                Vector3 last=live.WorldToViewportPoint(mark);
+                Vector3 before=first;
+                float elevation=cut.transform.position.y;
+                for(int i=1;i<=32;i++)
+                {
+                    seek.Invoke(film,new object[]{Mathf.Lerp(401.62f,404.63f,i/32f)});
+                    Vector3 now=cut.WorldToViewportPoint(mark);
+                    Assert.That(now.z, Is.GreaterThan(cut.nearClipPlane));
+                    Assert.That(now.x, Is.InRange(Mathf.Min(before.x,last.x)-.003f,Mathf.Max(before.x,last.x)+.003f));
+                    Assert.That(now.y, Is.InRange(Mathf.Min(before.y,last.y)-.003f,Mathf.Max(before.y,last.y)+.003f));
+                    Assert.That(cut.transform.position.y, Is.GreaterThanOrEqualTo(elevation-.001f));
+                    Assert.That(Mathf.Abs(Vector3.Dot(cut.transform.right,Vector3.up)),Is.LessThan(.001f));
+                    before=now;
+                    elevation=cut.transform.position.y;
+                }
+                Assert.That(cut.orthographic, Is.True);
+                Assert.That(cut.orthographicSize,Is.EqualTo(live.orthographicSize).Within(.0001f));
+                Assert.That(Vector3.Distance(cut.transform.position,live.transform.position),Is.LessThan(.001f));
+                Assert.That(Quaternion.Angle(cut.transform.rotation,live.transform.rotation),Is.LessThan(.01f));
+            }
         }
 
         [UnityTest]
         public IEnumerator AlbumCutRemainsSkippable() => SkipAlbumAt(.4f);
 
         [UnityTest]
-        public IEnumerator AlbumCutSkipAtSecondMemory() => SkipAlbumAt(85.2f);
+        public IEnumerator AlbumCutSkipAtSecondMemory() => SkipAlbumAt(253.7f);
 
         [UnityTest]
-        public IEnumerator AlbumCutSkipAtKey() => SkipAlbumAt(140.62f);
+        public IEnumerator AlbumCutSkipAtKey() => SkipAlbumAt(379.82f);
 
-        private IEnumerator SkipAlbumAt(float time)
+        [UnityTest]
+        public IEnumerator AlbumCutSkipDuringCameraLift() => SkipAlbumAt(404.80f, true);
+
+        private IEnumerator SkipAlbumAt(float time, bool duringCameraLift = false)
         {
             System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
             yield return EnterThroughMainMenu();
             var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
             Assert.That(film,Is.Not.Null);
+            Transform preludeActor = null;
+            Quaternion startFacing = Quaternion.identity;
+            if (duringCameraLift)
+            {
+                var arrival = Find("FamilyPortrait.Cinematics.ChildhoodArrival");
+                preludeActor = ((GameObject)arrival.GetType().GetField("player", Instance).GetValue(arrival)).transform;
+                startFacing = preludeActor.rotation;
+                // Exercise the held-button skip, not the nearby natural Timeline end.
+                film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
+            }
             film.GetType().GetMethod("Seek").Invoke(film,new object[]{time});
+            if (duringCameraLift)
+                Assert.That(Quaternion.Angle(preludeActor.rotation,startFacing), Is.GreaterThan(15f),
+                    "the shot must actually turn Adam away from the default spawn facing");
+            var leaf=GameObject.Find("Bedroom authored / Door leaf");
+            Assert.That(leaf,Is.Not.Null);
             pad = UnityEngine.InputSystem.InputSystem.AddDevice<Gamepad>();
             yield return null;
             UnityEngine.InputSystem.InputSystem.QueueStateEvent(pad,
                 new GamepadState().WithButton(UnityEngine.InputSystem.LowLevel.GamepadButton.Start));
             yield return Until(GameplayReady, 20f, "held skip from family album cut");
             Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
+            Assert.That(GameObject.Find("Album arrival dissolve"), Is.Null, "skip does not wait for the natural reveal");
+            if (duringCameraLift)
+                Assert.That(Quaternion.Angle(preludeActor.rotation,startFacing), Is.LessThan(.5f),
+                    "skip must restore the default facing, not keep the look into the corridor");
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();
+            Assert.That(GameObject.Find("Album glimpse / room at the end of the hall"),Is.Null);
+            Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(GameObject.Find("Bedroom authored / Workstation"),Is.Not.Null);
+            Assert.That(GameObject.Find("Bedroom authored / KeyboardAndMouse"),Is.Not.Null);
+            Assert.That(GameObject.Find("Desk insert · childhood television"),Is.Null);
         }
 
         private static void AssertAlbumUnloaded()
@@ -1258,14 +1893,17 @@ namespace FamilyPortrait.Tests
             RenderTexture previousActive = RenderTexture.active;
             RenderTexture previousTarget = camera.targetTexture;
             var image = new Texture2D(Width, Height, TextureFormat.RGB24, false);
-            var priorMode = overlay.renderMode;
-            var priorCamera = overlay.worldCamera;
-            float priorDistance = overlay.planeDistance;
+            var priorMode = overlay ? overlay.renderMode : default;
+            var priorCamera = overlay ? overlay.worldCamera : null;
+            float priorDistance = overlay ? overlay.planeDistance : 0f;
             try
             {
-                overlay.renderMode = RenderMode.ScreenSpaceCamera;
-                overlay.worldCamera = camera;
-                overlay.planeDistance = Mathf.Max(.12f, camera.nearClipPlane + .02f);
+                if(overlay)
+                {
+                    overlay.renderMode = RenderMode.ScreenSpaceCamera;
+                    overlay.worldCamera = camera;
+                    overlay.planeDistance = Mathf.Max(.12f, camera.nearClipPlane + .02f);
+                }
                 Canvas.ForceUpdateCanvases();
                 var request = new RenderPipeline.StandardRequest { destination = target };
                 if (RenderPipeline.SupportsRenderRequest(camera, request))
@@ -1285,9 +1923,12 @@ namespace FamilyPortrait.Tests
             }
             finally
             {
-                overlay.renderMode = priorMode;
-                overlay.worldCamera = priorCamera;
-                overlay.planeDistance = priorDistance;
+                if(overlay)
+                {
+                    overlay.renderMode = priorMode;
+                    overlay.worldCamera = priorCamera;
+                    overlay.planeDistance = priorDistance;
+                }
                 camera.targetTexture = previousTarget;
                 RenderTexture.active = previousActive;
                 RenderTexture.ReleaseTemporary(target);

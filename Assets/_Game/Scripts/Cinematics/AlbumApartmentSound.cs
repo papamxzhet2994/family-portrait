@@ -1,0 +1,157 @@
+using System;
+using UnityEngine;
+
+namespace FamilyPortrait.Cinematics
+{
+    // All tracks share the film clock. Occasional sounds use their own sources so a
+    // leftward key rattle can't change the pan or playback rate of an earlier footstep.
+    internal sealed class AlbumApartmentSound
+    {
+        readonly IntroAlbumFilm.SoundBank bank;
+        readonly AudioSource dining,room,tick,wall,tension;
+        readonly AudioSource[] spots=new AudioSource[10];
+        int next,output;
+        float previous=-1;
+        string lastDraft;
+        float lastTap=-1;
+
+        internal AlbumApartmentSound(IntroAlbumFilm.SoundBank bank,Func<string,bool,AudioSource> make)
+        {
+            this.bank=bank;
+            AudioSource Layer(string name,float pan)
+            {
+                var a=make(name,true);
+                a.clip=bank.Get(name);
+                a.panStereo=pan;
+                return a;
+            }
+            dining=Layer("table",-.08f);
+            room=Layer("room",.08f);
+            tick=Layer("clock",.34f);
+            wall=Layer("wall",-.39f);
+            tension=Layer("pressure",0);
+            for(int i=0;i<spots.Length;i++)spots[i]=make("Detail "+i,false);
+        }
+
+        static readonly (float time,string sound,float volume,float pan,float pitch)[] Cues=
+        {
+            (.1f,"street",.35f,-.35f,.97f),(1.2f,"ceramics",.55f,-.28f,1),
+            (3.99f,"water",.35f,.46f,.98f),(7.22f,"cup",.57f,.36f,.84f),
+            (9.67f,"cloth",.29f,-.26f,.94f),(12.48f,"tap",.18f,-.23f,1),
+            (17.85f,"cloth",.47f,-.31f,1.08f),(20.54f,"chime",.19f,.32f,.92f),
+            (22.17f,"ceramics",.42f,-.17f,1.08f),(24.05f,"chime",.25f,.24f,1.11f),
+            (26.87f,"cup",.65f,.34f,.93f),(28.26f,"cup",.42f,-.36f,1.08f),
+            (29.12f,"street",.37f,-.4f,1.13f),(33.57f,"ceramics",.33f,.2f,.74f),
+            (38.33f,"chair",.38f,.16f,.92f),(39.51f,"step2",.22f,.13f,.91f),
+            (40.24f,"step3",.26f,.18f,.98f),(41.53f,"palm",.25f,.19f,.89f),
+            (42.12f,"page",.18f,.22f,.65f),(43.32f,"step",.22f,.18f,1.05f),
+            (44.24f,"step2",.23f,.16f,.94f),(45.56f,"chair",.21f,.09f,.84f),
+            (46.11f,"palm",.38f,.075f,.81f),(46.74f,"page",.3f,.11f,.86f),
+            (48.19f,"palm",.25f,.13f,.72f),(51.21f,"cloth",.32f,-.25f,.88f),
+            (56.61f,"page",.48f,.08f,.75f),(62.41f,"ceramics",.41f,.16f,1.06f),
+            (66.7f,"street",.25f,-.36f,.84f),(72.46f,"inhale",.42f,-.26f,1.13f),
+            (78.6f,"creak",.19f,-.24f,.94f),(85.67f,"inhale",.48f,.11f,.92f),
+            (92.71f,"inhale",.56f,-.11f,1.22f),(97.57f,"cloth",.51f,-.34f,.8f),
+            (98.4f,"creak",.28f,.22f,1.14f),(100.01f,"slide",.41f,.13f,1.2f),
+            (102.95f,"inhale",.57f,-.12f,1.18f),(108.44f,"cloth",.32f,.38f,.9f),
+            (113.37f,"chime",.12f,.32f,.83f),(118.29f,"street",.22f,-.32f,.99f),
+            (127.2f,"inhale",.46f,-.21f,.95f),(135.97f,"cloth",.51f,-.17f,1.06f),
+            (143.62f,"chair",.26f,-.33f,.76f),(151.89f,"page",.54f,.22f,.7f),
+            (153.39f,"palm",.39f,.14f,.68f),(161.5f,"ceramics",.27f,.29f,.92f),
+            (165.81f,"street",.34f,-.34f,.92f),(174.37f,"step3",.32f,.15f,.97f),
+            (176.57f,"chair",.47f,-.31f,1.05f),(182.77f,"cloth",.34f,-.26f,.95f),
+            (186.32f,"step3",.51f,.31f,.85f),(189.36f,"step2",.42f,-.13f,.94f),
+            (194.49f,"cloth",.42f,-.06f,1.15f),(198.16f,"step",.34f,-.32f,.92f),
+            (203.04f,"inhale",.52f,-.13f,1),(205.04f,"timer",.18f,0,1),
+            (206.04f,"timer",.18f,0,1),(207.04f,"timer",.22f,0,1.24f),
+            (210.59f,"cloth",.42f,.16f,.92f),(214.3f,"creak",.22f,.31f,.93f),
+            (218.25f,"cloth",.42f,-.4f,.78f),(225.14f,"cloth",.37f,-.22f,.89f),
+            (228.71f,"inhale",.45f,.13f,.94f),(230.68f,"street",.41f,.33f,.84f),
+            (236.85f,"keys",.14f,-.44f,1.19f),(241.57f,"step2",.28f,-.25f,1),
+            (243.55f,"inhale",.41f,.12f,1.14f),(245.92f,"cloth",.49f,-.14f,.86f),
+            (246.77f,"step3",.42f,-.26f,1),(247.31f,"step",.37f,-.43f,.93f),
+            (251.36f,"creak",.28f,.2f,1.26f),(254.69f,"palm",.11f,.25f,.69f),
+            (256.96f,"palm",.12f,-.19f,.8f),(258.62f,"inhale",.55f,-.12f,1.17f),
+            (262.3f,"step",.44f,.14f,1),(262.94f,"step2",.37f,-.13f,.98f),
+            (264.42f,"creak",.39f,-.21f,.91f),(265.42f,"street",.39f,.45f,.95f),
+            (269.34f,"cloth",.35f,.06f,1),(275.12f,"inhale",.43f,-.12f,.88f),
+            (282.15f,"tap",.26f,.15f,1.09f),(283.85f,"cloth",.36f,-.23f,.84f),
+            (295.61f,"headphones",.25f,.34f,1.08f),(302.37f,"inhale",.6f,0,.92f),
+            (304.68f,"palm",.49f,.31f,.7f),(305.03f,"palm",.63f,.31f,.75f),
+            (309.84f,"creak",.22f,-.32f,.86f),(315.6f,"street",.31f,-.28f,.9f),
+            (326.15f,"cloth",.42f,-.14f,.97f),(330.86f,"inhale",.47f,-.19f,.96f),
+            (334.03f,"creak",.21f,-.21f,.9f),(342.72f,"cloth",.44f,-.18f,.89f),
+            (351.59f,"step2",.23f,.39f,.88f),(358.42f,"inhale",.47f,-.14f,1),
+            (361.84f,"creak",.35f,-.21f,.88f),(364.13f,"cloth",.58f,-.26f,.81f),
+            (AlbumStory.FirstKnock,"palm",.64f,.08f,1),(AlbumStory.SecondKnock,"palm",.72f,-.12f,1.11f),
+            (AlbumStory.LastKnock,"palm",.78f,.11f,.92f),(372.55f,"chime",.19f,0,.67f),
+            (374.79f,"keys",.41f,.29f,.86f),(378.84f,"keys",.33f,.22f,1.04f),
+            (380.61f,"slide",.73f,.12f,.92f),(382.46f,"cloth",.52f,0,1.07f),
+            (384.21f,"inhale",.76f,0,1.45f),(385.92f,"fall",.76f,.14f,1.04f),
+            (391.07f,"shift",.19f,0,.88f),(393.05f,"creak",.21f,-.3f,.64f),
+            (399.26f,"step",.35f,-.11f,.77f),(400.31f,"step2",.29f,.12f,.87f)
+        };
+
+        static void Set(AudioSource a,float gain)
+        {
+            a.volume=gain;
+            if(gain<.0001f) { if(a.isPlaying)a.Stop(); }
+            else if(!a.isPlaying && a.clip)a.Play();
+        }
+
+        void Play(string label,float volume,float pan,float pitch)
+        {
+            var a=spots[output++%spots.Length];
+            a.clip=bank.Get(label);
+            a.pitch=pitch;
+            a.volume=volume;
+            a.panStereo=pan;
+            if(a.clip)a.Play();
+        }
+
+        internal void Mix(float t,string draft)
+        {
+            float Fade(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            float Window(float a,float b,float c,float d)=>Fade(a,b)-Fade(c,d);
+            float memory=Window(90.17f,91.85f,103.11f,104.89f)+Window(247.45f,249,259.96f,261.34f);
+            float hall=Window(215.12f,216.98f,247.5f,249.29f);
+            float bedroom=Window(259.7f,261.22f,385.74f,386.45f);
+            float isolation=Window(283.95f,285.2f,300,301.48f);
+            float table=(1-hall)*(1-memory)*(1-Fade(215.2f,217.15f));
+            Set(dining,.48f*table);
+            Set(tick,table*(.56f+.38f*Window(72,88,164,170)));
+            // The final memories briefly narrow the apartment to the door.
+            // Keep the pressure bed continuous so the cut back doesn't sound like a restart.
+            float recall=Window(AlbumStory.KnockbackMemory-.09f,AlbumStory.KnockbackMemory+.14f,
+                    AlbumStory.KnockbackReturn-.1f,AlbumStory.KnockbackReturn+.15f)
+                +Window(370.32f,370.57f,372.23f,372.48f);
+            float bedroomDetail=bedroom*(1-.79f*recall);
+            Set(room,(.65f*memory+.47f*hall+.63f*bedroomDetail)*(1-.91f*isolation));
+            Set(wall,.46f*memory+.54f*hall+.27f*recall+.24f*bedroomDetail*(1-isolation)*(1-Fade(311,316)));
+            float pressure=.21f*Window(61,89,101,109)+.15f*Window(116,139,157,169)
+                +.18f*Window(243,252,268,277)+.23f*Window(297,314,343,358)+.34f*Window(361,382,385.47f,386.22f);
+            Set(tension,pressure);
+            if(t<previous) {next=0;lastTap=-1;lastDraft=null;}
+            while(next<Cues.Length && Cues[next].time<=t)
+            {
+                var cue=Cues[next++];
+                if(t-cue.time<.14f)Play(cue.sound,cue.volume,cue.pan,cue.pitch);
+            }
+            if(t>=271 && t<282.5f && draft!=lastDraft && !string.IsNullOrEmpty(draft)
+                && t-lastTap>.097f+.023f*(draft.Length%4))
+            {
+                Play("tap",.076f,.13f,.77f+.055f*(draft.Length%6));
+                lastTap=t;
+            }
+            lastDraft=draft;
+            if(previous<386.45f && t>=386.45f)Silence();
+            previous=t;
+        }
+
+        internal void Silence()
+        {
+            dining.Stop();room.Stop();wall.Stop();tension.Stop();tick.Stop();
+            foreach(var a in spots)a.Stop();
+        }
+    }
+}

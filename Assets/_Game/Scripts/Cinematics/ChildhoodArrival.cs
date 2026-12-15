@@ -1,5 +1,7 @@
 using FamilyPortrait.Environment;
 using FamilyPortrait.Childhood;
+using FamilyPortrait.Characters;
+using FamilyPortrait.Combat;
 using UnityEngine;
 
 namespace FamilyPortrait.Cinematics
@@ -18,6 +20,23 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private Stage02Run childhoodRun;
 
         private AudioSource[] ambience;
+        private float[] arrivalVolumes;
+        private CanvasGroup arrivalHud;
+        private bool addedHudGroup, risingIntoPlay;
+        private float arrivalAge, arrivalHudAlpha;
+        private const float AlbumRevealSeconds = .62f;
+        private bool stagingActor, listenerWasEnabled, motorWasEnabled, hasMatch;
+        private Vector3 filmPosition;
+        private Quaternion filmRotation;
+        private float filmHeight;
+        private Vector3 preludePosition;
+        private Quaternion preludeRotation;
+        private PlayerCombat combat;
+        private GameplayHeroMotor motor;
+        private AudioListener playerListener;
+
+
+        internal BedroomDoorDressing BedroomDoor => bedroom ? bedroom.DoorPresentation : null;
 
         public Camera GameplayCamera => gameplayCamera;
         public Vector3 SpawnPoint => player.transform.position;
@@ -65,15 +84,86 @@ namespace FamilyPortrait.Cinematics
             frame.Fit();
         }
 
-        public void GiveControl()
+        internal void ShowAlbumCorridor(bool visible)
         {
+            if (bedroom) bedroom.ShowAlbumCorridor(visible);
+        }
+
+        internal void RememberAlbumFrame(Camera view)
+        {
+            hasMatch=true;
+            filmPosition=view.transform.position;
+            filmRotation=view.transform.rotation;
+            filmHeight=view.orthographicSize;
+        }
+
+        public void GiveControl() => BeginGameplay(false);
+
+        internal void PreviewAlbumThreshold(float doorOpening, float turn, bool seeHall, float hallLight)
+        {
+            if (!stagingActor)
+            {
+                stagingActor = true;
+                preludePosition = player.transform.position;
+                preludeRotation = player.transform.rotation;
+                combat = player.GetComponent<PlayerCombat>();
+                motor = player.GetComponent<GameplayHeroMotor>();
+                playerListener = player.GetComponentInChildren<AudioListener>(true);
+                listenerWasEnabled = playerListener && playerListener.enabled;
+                motorWasEnabled = motor && motor.enabled;
+                if (playerListener) playerListener.enabled = false;
+                if (motor) motor.enabled = false;
+                player.SetActive(true);
+                if (combat) combat.SetControlEnabled(false);
+            }
+            ShowForIntro(true);
+            if (bedroom) bedroom.PreviewAlbumThreshold(doorOpening, seeHall, hallLight);
+            Vector3 gaze = new Vector3(6.6f, player.transform.position.y, .04f) - player.transform.position;
+            player.transform.rotation = Quaternion.Slerp(preludeRotation, Quaternion.LookRotation(gaze), turn);
+        }
+
+        internal bool EndAlbumPreview(bool keepActor)
+        {
+            if (!stagingActor) return false;
+            stagingActor = false;
+            if (!keepActor) hasMatch = false;
+            if (bedroom) bedroom.RestoreAlbumThreshold();
+            if (!keepActor)
+            {
+                player.SetActive(false);
+                player.transform.SetPositionAndRotation(preludePosition, preludeRotation);
+            }
+            if (motor) motor.enabled = motorWasEnabled;
+            if (playerListener) playerListener.enabled = listenerWasEnabled;
+            if (combat) combat.SetControlEnabled(true);
+            return true;
+        }
+
+        internal void BeginGameplay(bool cinematicArrival)
+        {
+            Quaternion facing = player.transform.rotation;
+            Vector3 enteringAt = player.transform.position;
+            // Skipping during the corridor shot must not keep its staged facing.
+            bool matchedActor = EndAlbumPreview(cinematicArrival) && cinematicArrival;
+            if (bedroom) bedroom.ReleaseAlbumThreshold();
             ShowForIntro(true);
             if (bedroom != null)
                 bedroom.DressForGameplay();
+            if (cinematicArrival)
+                BeginAlbumHud();
             if (ambience != null)
             {
-                foreach (AudioSource source in ambience)
+                for (int i = 0; i < ambience.Length; i++)
+                {
+                    var source = ambience[i];
+                    if (!source) continue;
+                    if (cinematicArrival)
+                    {
+                        arrivalVolumes[i] = source.volume;
+                        source.volume = 0f;
+                    }
                     source.mute = false;
+                }
             }
 
             player.SetActive(true);
@@ -83,12 +173,57 @@ namespace FamilyPortrait.Cinematics
             controls.SetActive(true);
             inputUI.SetActive(true);
             childhoodRun?.Begin();
+            if (cinematicArrival && hasMatch)
+            {
+                frame.ContinueFromCinematic(filmPosition,filmRotation,filmHeight);
+                FrameBedroom(gameplayCamera);
+            }
+            hasMatch = false;
+            if (matchedActor && Vector3.ProjectOnPlane(player.transform.position-enteringAt,Vector3.up).sqrMagnitude<.02f)
+                player.transform.rotation=facing;
+        }
+
+        private void BeginAlbumHud()
+        {
+            // Fade only interface and ambience; never cover the rendered room.
+            foreach (var sceneRoot in gameObject.scene.GetRootGameObjects())
+            {
+                var hud = sceneRoot.GetComponentInChildren<Stage02Hud>(true);
+                if (!hud) continue;
+                arrivalHud = hud.GetComponent<CanvasGroup>();
+                addedHudGroup = !arrivalHud;
+                if (addedHudGroup) arrivalHud = hud.gameObject.AddComponent<CanvasGroup>();
+                arrivalHudAlpha = arrivalHud.alpha;
+                arrivalHud.alpha = 0f;
+                break;
+            }
+            arrivalVolumes = ambience != null ? new float[ambience.Length] : null;
+            risingIntoPlay = true;
+            arrivalAge = 0f;
         }
 
         private void LateUpdate()
         {
             if (gameplayCamera.isActiveAndEnabled)
                 FrameBedroom(gameplayCamera);
+            if (!risingIntoPlay) return;
+            float reveal = Mathf.SmoothStep(0f,1f,Mathf.Clamp01(arrivalAge/AlbumRevealSeconds));
+            if (arrivalHud) arrivalHud.alpha = arrivalHudAlpha * reveal;
+            if (arrivalVolumes != null)
+                for (int i = 0; i < arrivalVolumes.Length; i++)
+                    if (ambience[i]) ambience[i].volume = arrivalVolumes[i] * reveal;
+            if (arrivalAge >= AlbumRevealSeconds)
+            {
+                if (arrivalHud)
+                {
+                    arrivalHud.alpha = arrivalHudAlpha;
+                    if (addedHudGroup) Destroy(arrivalHud);
+                }
+                risingIntoPlay = false;
+                arrivalHud = null;
+                arrivalVolumes = null;
+            }
+            else arrivalAge += Mathf.Min(.06f, Time.unscaledDeltaTime);
         }
     }
 }

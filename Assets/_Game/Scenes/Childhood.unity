@@ -8824,7 +8824,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a8209d994474b69418128f2770d732be, type: 2}
+  - {fileID: 2100000, guid: 2dc2b2928097cf54f8bedc7b8cd0ae74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9724,6 +9724,7 @@ Transform:
   - {fileID: 1623456792}
   - {fileID: 1480944506}
   - {fileID: 823990060}
+  - {fileID: 1692592740}
   - {fileID: 415313486}
   - {fileID: 996915931}
   - {fileID: 1213799771}
@@ -9780,11 +9781,10 @@ MonoBehaviour:
   - track: {fileID: -9078542516451842866, guid: def58eeb5c13084418d7c6efb7b1d48b, type: 2}
     target: {fileID: 181458805}
   ordinaryDressing:
-  - {fileID: 465274653}
   - {fileID: 1640182769}
-  - {fileID: 1254762387}
   childhoodDressing:
-  - {fileID: 1623456791}
+  - {fileID: 465274653}
+  - {fileID: 1254762387}
   - {fileID: 470968880}
   - {fileID: 1480944505}
   - {fileID: 436425545}
@@ -9798,7 +9798,7 @@ MonoBehaviour:
   lamp: {fileID: 88006647}
   gameplayDoorAngle: 83
   gameplayHandleHeight: 1.081
-  gameplayLampIntensity: 0.92
+  gameplayLampIntensity: 1.16
   gameplayPoses:
   - target: {fileID: 1933819586}
     position: {x: 10.64, y: 0.15, z: 1.16}
@@ -9808,6 +9808,7 @@ MonoBehaviour:
     rotation: {x: 0, y: 0, z: 0.70710677, w: 0.70710677}
   ceiling: {fileID: 492975406}
   passageCeiling: {fileID: 252886367}
+  courtyardBackdrop: {fileID: 2100000, guid: 0a684987ec7d375448f9436b715a6004, type: 2}
   nearWall:
   - {fileID: 1306911876}
   - {fileID: 1861916601}
@@ -9837,6 +9838,98 @@ MonoBehaviour:
   - {fileID: 1480578981}
   ceilingHeight: 2.815
   nearWallPosition: -2.255
+  furniture:
+  - anchor: {fileID: 466777542}
+    model: WritingDesk
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1259428807}
+    model: NightCabinet
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1377492881}
+    model: VeneerWardrobe
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1577628636}
+    model: PlywoodChair
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1999549772}
+    model: DeskLamp
+    offset: {x: 0, y: 0, z: 0.03}
+    replaceOnly: []
+  - anchor: {fileID: 465274654}
+    model: Workstation
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1254762388}
+    model: KeyboardAndMouse
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 2079309379}
+    model: ClockRadio
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1344056438}
+    model: Books
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 416000670}
+    model: Books
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1196019489}
+    model: Books
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1166114840}
+    model: Stationery
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 823990060}
+    model: DeskArchive
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 433878762}
+    model: Radiator
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 378937621}
+    model: WindowCasement
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 4546152}
+    model: CurtainPair
+    offset: {x: -0.57, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 1698597388}
+    model: WovenRunner
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly: []
+  - anchor: {fileID: 790746914}
+    model: MirrorFrame
+    offset: {x: 0, y: 0, z: 0}
+    replaceOnly:
+    - {fileID: 120403735}
+    - {fileID: 42551548}
+    - {fileID: 1833013005}
+    - {fileID: 927980106}
+  surfaces:
+  - surface: {fileID: 492975406}
+    material: Ceiling
+  - surface: {fileID: 1306911876}
+    material: Wall
+  - surface: {fileID: 804251423}
+    material: Wall
+  - surface: {fileID: 425398776}
+    material: Wall
+  - surface: {fileID: 2042389293}
+    material: Wall
+  - surface: {fileID: 749202502}
+    material: Wall
+  - surface: {fileID: 66552482}
+    material: Wall
 --- !u!95 &744674594
 Animator:
   serializedVersion: 7
@@ -11249,7 +11342,7 @@ Transform:
   m_GameObject: {fileID: 823990059}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 11.43, y: 0.863, z: 1.425}
+  m_LocalPosition: {x: 11.04, y: 0.858, z: 1.505}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -11258,7 +11351,6 @@ Transform:
   - {fileID: 674924884}
   - {fileID: 1071319674}
   - {fileID: 2115693286}
-  - {fileID: 1692592740}
   m_Father: {fileID: 744674592}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &828883225
@@ -11904,7 +11996,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 04b145f59d4863c4c9782ec7807bd9a6, type: 2}
+  - {fileID: 2100000, guid: 2dc2b2928097cf54f8bedc7b8cd0ae74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -14049,15 +14141,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7228916407556775719, guid: 7fd2d81fcbe07e34abd096d8df0c354b, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 11.97
+      value: 12.127
       objectReference: {fileID: 0}
     - target: {fileID: 7228916407556775719, guid: 7fd2d81fcbe07e34abd096d8df0c354b, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.862
+      value: 0.859
       objectReference: {fileID: 0}
     - target: {fileID: 7228916407556775719, guid: 7fd2d81fcbe07e34abd096d8df0c354b, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 1.57
+      value: 1.58
       objectReference: {fileID: 0}
     - target: {fileID: 7228916407556775719, guid: 7fd2d81fcbe07e34abd096d8df0c354b, type: 3}
       propertyPath: m_LocalRotation.w
@@ -15300,7 +15392,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3596772670637899574, guid: 001588f0336cbdc41b03520ae5bcee00, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.46
+      value: -0.34
       objectReference: {fileID: 0}
     - target: {fileID: 3596772670637899574, guid: 001588f0336cbdc41b03520ae5bcee00, type: 3}
       propertyPath: m_LocalRotation.w
@@ -16329,7 +16421,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2289262637439074007, guid: ac0ce323dad9e9843940f3e5418f39c6, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 12.41
+      value: 12.5315
       objectReference: {fileID: 0}
     - target: {fileID: 2289262637439074007, guid: ac0ce323dad9e9843940f3e5418f39c6, type: 3}
       propertyPath: m_LocalPosition.y
@@ -16337,7 +16429,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2289262637439074007, guid: ac0ce323dad9e9843940f3e5418f39c6, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.46
+      value: -0.4341
       objectReference: {fileID: 0}
     - target: {fileID: 2289262637439074007, guid: ac0ce323dad9e9843940f3e5418f39c6, type: 3}
       propertyPath: m_LocalRotation.w
@@ -16538,7 +16630,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4122312276049910302, guid: fa7ee5401bc73b54b8518a081b61bc65, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 1.68
+      value: 1.51
       objectReference: {fileID: 0}
     - target: {fileID: 4122312276049910302, guid: fa7ee5401bc73b54b8518a081b61bc65, type: 3}
       propertyPath: m_LocalRotation.w
@@ -19413,7 +19505,7 @@ Light:
   serializedVersion: 12
   m_Type: 2
   m_Color: {r: 0.74509805, g: 0.6117647, b: 0.46666667, a: 1}
-  m_Intensity: 0.59
+  m_Intensity: 0.74
   m_Range: 3.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -20526,7 +20618,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a8209d994474b69418128f2770d732be, type: 2}
+  - {fileID: 2100000, guid: 2dc2b2928097cf54f8bedc7b8cd0ae74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -21684,7 +21776,7 @@ Light:
   serializedVersion: 12
   m_Type: 2
   m_Color: {r: 0.7882353, g: 0.7137255, b: 0.6392157, a: 1}
-  m_Intensity: 0.61
+  m_Intensity: 0.85
   m_Range: 3.1
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -22838,7 +22930,7 @@ Transform:
   m_GameObject: {fileID: 2079309378}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.5150381, z: 0, w: 0.8571673}
-  m_LocalPosition: {x: 12.54, y: 0.718, z: -0.34}
+  m_LocalPosition: {x: 12.2554, y: 0.718, z: -0.2423}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -22910,7 +23002,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 04b145f59d4863c4c9782ec7807bd9a6, type: 2}
+  - {fileID: 2100000, guid: 2dc2b2928097cf54f8bedc7b8cd0ae74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -24233,19 +24325,19 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 823990060}
+    m_TransformParent: {fileID: 744674592}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 9e692363d2c09b844a973744938a823e, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.292
+      value: 11.022
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 9e692363d2c09b844a973744938a823e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.03
+      value: 0.957
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 9e692363d2c09b844a973744938a823e, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.052
+      value: 1.76
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 9e692363d2c09b844a973744938a823e, type: 3}
       propertyPath: m_LocalRotation.w

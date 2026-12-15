@@ -47,41 +47,5 @@ def tumbler():
     revolve("meniscus","Tea",[(.010,0,0),(.011,.030,0),(.057,.033,0),(.056,.031,0),(.056,0,0)])
 
 def closed_hand():
-    # Key axis runs through the grip. Rings follow the tangent of each curled finger.
-    def sweep(label,material,path):
-        points=[Vector(p[:3]) for p in path]
-        side=Vector((1,0,0))
-        v=[]; f=[]; sides=12
-        for j,(p,(_,_,_,a,b)) in enumerate(zip(points,path)):
-            tangent=(points[min(j+1,len(path)-1)]-points[max(0,j-1)]).normalized()
-            across=tangent.cross(side).normalized()
-            side=across.cross(tangent).normalized()
-            for k in range(sides):
-                v.append(p+a*side*cos(k*pi/6)+b*across*sin(k*pi/6))
-                if j:
-                    i=(j-1)*sides+k; n=(j-1)*sides+(k+1)%sides
-                    f.append((i,n,n+sides,i+sides))
-        f.extend([tuple(reversed(range(sides))),tuple(range(len(v)-sides,len(v)))])
-        mesh=bpy.data.meshes.new(label)
-        mesh.from_pydata(v,[],f)
-        mesh.update()
-        o=bpy.data.objects.new(label,mesh)
-        bpy.context.collection.objects.link(o)
-        rename(o,label,material)
-        for poly in mesh.polygons:poly.use_smooth=True
-        select(o)
-        mod=o.modifiers.new("Smoothed folds","SUBSURF")
-        mod.levels=1
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    sweep("knuckles and wrist","Skin",[(.015,-.009,.015,.029,.012),(.021,.006,.018,.041,.018),(.021,.028,.015,.037,.021),(.021,.057,.007,.026,.016),(.025,.093,.003,.029,.019)])
-    sweep("wool cuff","Cloth",[(.021,.049,.008,.031,.023),(.022,.050,.007,.035,.026),(.024,.062,.007,.032,.026),(.025,.075,.005,.033,.025),(.024,.078,.006,.041,.034),(.028,.086,.004,.046,.039),(.031,.094,.003,.040,.032),(.043,.22,0,.060,.055),(.056,.41,0,.067,.071)])
-    for i in range(3):
-        sweep("rib knit","Ink",[(.021,h,.007,.035,.028) for h in (.051+i*.006,.053+i*.006,.054+i*.006)])
-    for i in range(4):
-        x=-.009+i*.018
-        r=.010-i*.00066
-        y=-.03+.003*i
-        sweep("bent digit","Skin",[(x,.021,.021,r,r),(x,-.004,.022,r*1.12,r),(x,y+.01,.015,r,r),(x,y,.010,r,r),(x-.002,y-.002,-.004,r*.94,r),(x-.005,y+.009,-.013,r*.84,r*.85),(x-.006,y+.016,-.016,r*.76,r*.6),(x-.006,y+.018,-.015,.002,.001)])
-        box("fingernail","Nail",(x-.005,y+.011,-.021),(.010,.009,.0015),.00065)
-    sweep("thumb pad","Skin",[(.002,.039,.014,.017,.013),(-.014,.024,.016,.015,.014),(-.023,.009,.013,.012,.012),(-.021,-.004,.008,.011,.010),(-.011,-.009,.006,.009,.007),(-.004,-.009,.006,.004,.003)])
-    box("thumb nail","Nail",(-.013,-.009,.014),(.011,.011,.0015),.0006,-.25)
+    import runpy
+    runpy.run_path(os.path.join(source_dir,"ElenaHand.py"))["build"](globals())

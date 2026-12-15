@@ -11,8 +11,10 @@ namespace FamilyPortrait.Cinematics
     public sealed class AlbumCutSet : MonoBehaviour
     {
         private readonly List<Object> owned = new();
-        private Transform album, turning, reveal, memory, backpack;
-        private Transform firstPhoto, secondPhoto;
+        private Transform board, album, turning, reveal, memory, backpack;
+        private Transform firstPhoto, secondPhoto, reversePhoto;
+        private Renderer leftPrint;
+        private Material firstLeftPrint, turnedLeftPrint;
         private Material leather, leatherEdge, pages, paper, ink, photoBorder, brass, paintedWood, doorWood,
             wallpaper, hallWall, plank, carpet, clothRed, clothWheat, denim, darkDenim, soles, skinA, skinS,
             hairA, hairS, eyeLight, iris, satchelCloth, lining, scarlet, ochre, dullBlue, pine, schoolWall, glass;
@@ -27,17 +29,61 @@ namespace FamilyPortrait.Cinematics
             var set = root.AddComponent<AlbumCutSet>();
             set.BuildMaterials();
             set.BuildAlbum();
+            set.Sideboard();
             set.BuildMemory(props);
             set.MakeAlbumPhotos(adamVisualRoot, sonyaVisualRoot);
             return set;
         }
 
-        public void PlaceAlbum(Vector3 worldPosition, Quaternion worldRotation)
+        // The left cover (positive local X from Elena’s side) folds about the spine.
+        // Its origin stays on the table when the time cursor is dragged backwards.
+        internal float Closed { get; private set; }
+        internal Vector3 Edge(float width,float depth) =>
+            board.TransformPoint(new Vector3(width,.015f,depth));
+        internal Vector3 PageEdge => turning.TransformPoint(new Vector3(.238f,.025f,-.129f));
+
+        internal void StageAlbum(float clock,int memory)
         {
-            if (album) album.SetPositionAndRotation(worldPosition, worldRotation);
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,clock));
+            Closed=1-E(46.43f,48.47f)+E(151.95f,153.51f);
+            ShowAlbum(clock<216.5f && memory==0,E(56.56f,58.4f),Closed);
         }
 
-        public void ShowAlbum(bool visible, float pageTurn)
+        internal void Carry(float clock,AlbumRig mother)
+        {
+            float E(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,clock));
+            float pickup=E(41.55f,42.23f);
+            float down=E(44.51f,46.21f);
+            float place=E(46.35f,48.62f);
+            float pull=E(150.47f,152.05f);
+            // Keep the near edge in front of her blouse until both hands clear the table.
+            Vector3 carry=mother.Shoulder+mother.Front*.361f-Vector3.up*.21f;
+            Vector3 start=new(.977f,.959f,2.411f);
+            Vector3 table=new(.342f,.822f,1.269f);
+            Vector3 centre=Vector3.Lerp(Vector3.Lerp(start,carry,pickup),table,down);
+            var position=centre-Vector3.right*(.189f*place-.017f*pull)-Vector3.forward*(.070f*place-.031f*pull);
+            var angle=Quaternion.Euler(0,Mathf.Lerp(-2,6,place)-8*pull,0);
+            var grip=Quaternion.LookRotation(-mother.Front,Vector3.up);
+            var rot=Quaternion.Slerp(Quaternion.Slerp(Quaternion.Euler(0,180,0),grip,pickup),angle,down);
+            album.SetPositionAndRotation(position+rot*Vector3.right*(.143f*(1-E(44.51f,46.20f))),rot);
+        }
+
+        void Sideboard()
+        {
+            var shelf=Group(transform,"Sideboard behind Elena");
+            shelf.position=new Vector3(.98f,0,2.45f);
+            RoundBox(shelf,"Veneer top",new(0,.928f,0),new(.68f,.048f,.45f),.012f,doorWood);
+            Box(shelf,"Carcass",new(0,.516f,.009f),new(.634f,.816f,.382f),paintedWood);
+            for (int i=0;i<3;i++)
+            {
+                float y=.25f+.266f*i;
+                RoundBox(shelf,"Drawer",new(0,y,-.197f),new(.62f,.257f,.027f),.007f,doorWood);
+                RoundBox(shelf,"Pull",new(0,y,-.225f),new(.13f,.024f,.035f),.005f,brass);
+            }
+            for(int i=0;i<4;i++)Box(shelf,"Foot",new(i%2==0?-.265f:.265f,.064f,i<2?-.147f:.147f),new(.043f,.132f,.05f),doorWood);
+        }
+
+        public void ShowAlbum(bool visible, float pageTurn, float close=0)
         {
             if (!album) return;
             if (album.gameObject.activeSelf != visible) album.gameObject.SetActive(visible);
@@ -45,8 +91,13 @@ namespace FamilyPortrait.Cinematics
             float turn = Ease(pageTurn);
             // The right leaf lifts around the binding, like a turned sheet rather than a floating dissolve.
             turning.localRotation = Quaternion.Euler(0,0,180*turn);
-            turning.localPosition = new Vector3(0,.018f + .010f*Mathf.Sin(Mathf.PI*turn),0);
+            turning.localPosition = new Vector3(0,.018f + .026f*turn + .010f*Mathf.Sin(Mathf.PI*turn),0);
             turning.gameObject.SetActive(visible && pageTurn < .998f);
+            // At rest the print joins the cover stack, preserving its position through the close.
+            leftPrint.sharedMaterial=pageTurn<.998f ? firstLeftPrint : turnedLeftPrint;
+            var fold=Quaternion.Euler(0,0,180*close);
+            board.localRotation=fold;
+            board.localPosition=Vector3.up*.039f-fold*(Vector3.up*.039f);
             reveal.gameObject.SetActive(visible);
             firstPhoto.gameObject.SetActive(pageTurn < .81f);
             secondPhoto.gameObject.SetActive(true);
@@ -55,8 +106,8 @@ namespace FamilyPortrait.Cinematics
         public void AlbumCamera(float seconds, out Vector3 position, out Vector3 lookAt)
         {
             float t = Mathf.SmoothStep(0f,1f,Mathf.Clamp01(seconds/7f));
-            position=album.TransformPoint(Vector3.Lerp(new Vector3(.01f,.52f,-.21f),new Vector3(.11f,.405f,-.12f),t));
-            lookAt=album.TransformPoint(Vector3.Lerp(new Vector3(.025f,.02f,.011f),new Vector3(.10f,.022f,.028f),t));
+            position=album.TransformPoint(Vector3.Lerp(new Vector3(-.01f,.52f,.21f),new Vector3(-.11f,.405f,.12f),t));
+            lookAt=album.TransformPoint(Vector3.Lerp(new Vector3(-.025f,.02f,-.011f),new Vector3(-.10f,.022f,-.028f),t));
         }
 
         private AlbumMemory performance;
@@ -69,8 +120,9 @@ namespace FamilyPortrait.Cinematics
             if(memory.gameObject.activeSelf!=(kind!=0))memory.gameObject.SetActive(kind!=0);
             if(kind==0)return;
             performance.Perform(kind,seconds,speech);
-            float shade=kind==1?Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.7f,7.48f,seconds))*
-                Mathf.SmoothStep(1,0,Mathf.InverseLerp(9.78f,10.48f,seconds)):0;
+            performance.FinishPose(kind);
+            float shade=kind==1?Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.62f,7.7f,seconds))*
+                Mathf.SmoothStep(1,0,Mathf.InverseLerp(10.49f,11.31f,seconds)):0;
             thresholdShadow.localScale=new Vector3(.43f*shade,.002f,.105f);
             hallSpot.intensity=6.7f-1.6f*shade;
         }
@@ -118,14 +170,19 @@ namespace FamilyPortrait.Cinematics
         {
             album = Group(transform,"Old brown family album");
             album.gameObject.SetActive(false);
-            RoundBox(album,"Rear binding",new Vector3(0,.003f,0),new Vector3(.575f,.014f,.377f),.017f,leather);
+            board=Group(album,"Hinged cover and leaves");
+            RoundBox(album,"Left board",new(-.146f,.003f,0),new(.285f,.014f,.371f),.009f,leather);
+            RoundBox(board,"Right board",new(.146f,.003f,0),new(.285f,.014f,.371f),.009f,leather);
+            RoundBox(board,"Embossed inset",new(.146f,-.0046f,0),new(.236f,.002f,.318f),.008f,leatherEdge);
+            RoundBox(board,"Inset leather",new(.146f,-.006f,0),new(.23f,.002f,.312f),.008f,leather);
+            for(int i=0;i<3;i++)RoundBox(board,"Gilt rule",new(.146f,-.0076f,-.078f+i*.013f),new(.125f-i*.033f,.0015f,.0035f),.001f,brass);
             RoundBox(album,"Rounded spine",new Vector3(0,.012f,0),new Vector3(.055f,.025f,.378f),.014f,leatherEdge);
             for (int side=-1;side<=1;side+=2)
             {
                 for (int i=0;i<5;i++)
                 {
                     float lift=i*.0018f;
-                    var edge=RoundBox(album,"Showing leaf "+i,new Vector3(side*(.142f-i*.0014f),.012f+lift,i*.0005f),
+                    var edge=RoundBox(side==1?board:album,"Showing leaf "+i,new Vector3(side*(.142f-i*.0014f),.012f+lift,i*.0005f),
                         new Vector3(.263f-i*.0013f,.0028f,.344f-i*.0011f),.009f,(i%2==0)?pages:paper);
                     edge.localRotation=Quaternion.Euler(0,side*(i-.7f)*.24f,0);
                 }
@@ -135,22 +192,31 @@ namespace FamilyPortrait.Cinematics
                     Box(album,"Spine stitch",new Vector3(side*.0224f,.025f,z),new Vector3(.0051f,.0009f,.0047f),brass);
                 }
             }
-            var left=Group(album,"Left page");
+            // The cover and stand-in use table axes. All printed details use the
+            // reader's axes, with local +Z running away from Elena towards the cake.
+            var left=Group(board,"School album page");
+            var right=Group(album,"Right page stack");
+            left.localRotation=right.localRotation=Quaternion.Euler(0,180,0);
             Page(left,-1,paper);
             Mark(left,"Year mark",new Vector3(-.240f,.026f,-.139f),.096f,ink);
             Mark(left,"Second ink mark",new Vector3(-.236f,.026f,-.152f),.061f,ink);
             for (int i=0;i<3;i++)
                 Box(left,"Archival tissue",new Vector3(-.237f+i*.019f,.027f,.127f),new Vector3(.014f,.001f,.014f),photoBorder);
-            reveal=Group(album,"School album page");
+            reveal=Group(right,"School portrait page");
             Page(reveal,1,paper);
-            secondPhoto=PhotoMount(reveal,new Vector3(.147f,.034f,.009f),.215f,.153f,4f,"School portrait");
+            RoundBox(reveal,"Inside back cover",new Vector3(.144f,.017f,0),new Vector3(.265f,.005f,.35f),.004f,pages);
+            secondPhoto=PhotoMount(reveal,new Vector3(.141f,.034f,.009f),.215f,.153f,4f,"School portrait");
             Mark(reveal,"Two pencil lines",new Vector3(.056f,.032f,-.115f),.144f,ink);
-            turning=Group(album,"One leaf, correct paper hinge");
+            turning=Group(right,"Turning leaf");
             Page(turning,1,paper);
-            firstPhoto=PhotoMount(turning,new Vector3(.147f,.033f,.025f),.217f,.153f,-5f,"Siblings assembling the toy");
+            firstPhoto=PhotoMount(turning,new Vector3(.138f,.033f,.025f),.217f,.153f,-5f,"Siblings assembling the toy");
             Mark(turning,"A name written below the print",new Vector3(.069f,.031f,-.105f),.124f,ink);
-            var thumbnail=PhotoMount(left,new Vector3(-.151f,.032f,.037f),.187f,.117f,6f,"Old print left");
-            thumbnail.localScale=Vector3.one;
+            var reverse=Group(turning,"Reverse of leaf");
+            reverse.localRotation=Quaternion.Euler(0,0,180);
+            reverse.localPosition=Vector3.up*.044f;
+            var mount=new Vector3(-.151f,.032f,.037f);
+            reversePhoto=PhotoMount(reverse,mount,.187f,.117f,6f,"Truck detail");
+            leftPrint=PhotoMount(left,mount,.187f,.117f,6f,"Old print left").GetComponent<Renderer>();
         }
 
         private void Page(Transform root,int side,Material mat)
@@ -234,7 +300,7 @@ namespace FamilyPortrait.Cinematics
                 new Vector3(.68f,.004f,.055f),Flat("Old fluorescent sliver",new Color(.82f,.47f,.20f)));
             thresholdShadow=Box(memory,"Shadow that stops at the threshold",new Vector3(-.62f,.010f,-.145f),new Vector3(.49f,.002f,.105f),carpet);
             Rug(memory,new Vector3(-.70f,.01f,-.88f),1.75f,1.19f);
-            backpack=Satchel(memory,new Vector3(-1.28f,.015f,-.93f),-22f,true);
+            backpack=Satchel(memory,new Vector3(-1.11f,.039f,-.72f),157f,true);
             Frame(memory,new Vector3(-.86f,1.37f,-.073f),.15f,.182f,dullBlue,9);
             Frame(memory,new Vector3(-1.45f,1.49f,-.073f),.19f,.17f,ochre,-4);
             Frame(memory,new Vector3(-1.19f,1.17f,-.073f),.16f,.12f,paper,4);
@@ -299,6 +365,11 @@ namespace FamilyPortrait.Cinematics
             AlbumMemory.Ground(kid,root.position+position+Vector3.up*height,yaw,sitting?1:0,girl);
             kid.Bend(sitting?18:0,0,0);
             kid.Look(root.position+new Vector3(.06f,sitting?.06f:1.04f,sitting?.23f:-1.6f));
+            if(assembling)
+            {
+                var block=root.position+new Vector3(girl?.091f:-.191f,.124f,.261f);
+                (girl?kid.Left:kid.Right).Hand(block,kid.Front-Vector3.up*.39f,Vector3.down,.38f);
+            }
             return kid.Root;
         }
 
@@ -393,6 +464,8 @@ namespace FamilyPortrait.Cinematics
                 Ball(blocks,"Toy truck wood wheel",new Vector3(x,.038f,z),new Vector3(.066f,.065f,.025f),soles);
             Spot(first,"Window throw",new Vector3(.41f,2.72f,.55f),new Vector3(-.26f,.34f,.13f),new Color(.85f,.85f,.89f),10f,5.6f,92);
             Spot(first,"Room light",new Vector3(-1.12f,1.61f,-1.23f),new Vector3(-.14f,.22f,.33f),new Color(1f,.77f,.54f),7f,4.8f,84);
+            var earlier=Snapshot(first,new Vector3(-.77f,.708f,-.591f),new Vector3(.372f,.496f,.302f),"Sonya and the truck",11,false);
+            var detail=Snapshot(first,new Vector3(.11f,1.30f,-.34f),new Vector3(.068f,.107f,.314f),"Wooden truck",16,false);
             var imageA=Snapshot(first,new Vector3(1.13f,1.25f,-1.46f),new Vector3(0,.34f,.28f),"Builders in the family room",20);
 
             var school=Group(transform,"Photo backlot: outside school");
@@ -430,8 +503,10 @@ namespace FamilyPortrait.Cinematics
             var imageB=Snapshot(school,new Vector3(1.26f,.97f,-2.14f),new Vector3(.07f,.65f,.56f),"Second-year school portrait",43);
             firstPhoto.GetComponent<Renderer>().sharedMaterial=Flat("Old sibling print emulsion",Color.white,imageA);
             secondPhoto.GetComponent<Renderer>().sharedMaterial=Flat("Old school print emulsion",Color.white,imageB);
-            var left=album.Find("Left page/Old print left/Printed emulsion");
-            if(left) left.GetComponent<Renderer>().sharedMaterial=Flat("Earlier family print residue",new Color(.82f,.83f,.74f),imageA);
+            firstLeftPrint=Flat("Earlier family print residue",new Color(.92f,.93f,.84f),earlier);
+            turnedLeftPrint=Flat("Truck detail print",Color.white,detail);
+            reversePhoto.GetComponent<Renderer>().sharedMaterial=turnedLeftPrint;
+            leftPrint.sharedMaterial=firstLeftPrint;
         }
 
         private void CopyHairTint(Transform reference,Material target)
@@ -464,7 +539,7 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
-        private Texture2D Snapshot(Transform stage,Vector3 camera,Vector3 aim,string title,int seed)
+        private Texture2D Snapshot(Transform stage,Vector3 camera,Vector3 aim,string title,int seed,bool last=true)
         {
             const int w=480,h=330;
             var rig=Group(stage,"Still photograph view");
@@ -542,8 +617,12 @@ namespace FamilyPortrait.Cinematics
                 view.targetTexture=null;
                 RenderTexture.active=prior;
                 RenderTexture.ReleaseTemporary(target);
-                stage.gameObject.SetActive(false);
-                Destroy(stage.gameObject);
+                if(last)
+                {
+                    stage.gameObject.SetActive(false);
+                    Destroy(stage.gameObject);
+                }
+                else Destroy(rig.gameObject);
             }
             tex.filterMode=FilterMode.Bilinear;
             tex.wrapMode=TextureWrapMode.Clamp;
