@@ -392,39 +392,62 @@ namespace FamilyPortrait.Cinematics
 
         private void MatchArrival()
         {
-            // Complete the Timeline's projection blend on the cinematic camera. The gameplay
-            // camera retains its own room framing, follow behaviour and initial easing.
+            // Complete the lift on the film camera. Gameplay keeps its existing room camera.
             var arrival=sequence.Destination;
             arrival.MatchCamera(view.aspect);
             var target=arrival.GameplayCamera;
             float w=Ease(401.62f,404.63f);
-            Vector3 actor=arrival.SpawnPoint+Vector3.up*1.1f;
-            Vector3 start=view.transform.position;
-            float near=Mathf.Max(.50f,Vector3.Dot(actor-start,view.transform.forward));
-            float far=Mathf.Max(1f,Vector3.Dot(actor-target.transform.position,target.transform.forward));
-            Vector3 focus=Vector3.Lerp(start+view.transform.forward*near,target.transform.position+target.transform.forward*far,w);
-            Vector3 cameraPosition=Vector3.Lerp(start,target.transform.position,w);
-            Quaternion cameraRotation=w>=.999f?target.transform.rotation:Quaternion.LookRotation(focus-cameraPosition);
-            float depth=Mathf.Max(.30f,Vector3.Distance(focus,cameraPosition));
-            float height=Mathf.Lerp(near*Mathf.Tan(19f*Mathf.Deg2Rad),target.orthographicSize,w);
-            view.transform.SetPositionAndRotation(cameraPosition,cameraRotation);
-            view.ResetProjectionMatrix();
-            view.orthographic=w>=.999f;
+            if(w<=0f)return;
             view.orthographicSize=target.orthographicSize;
-            if(w<.999f)
+            if(w>=1f)
             {
-                view.fieldOfView=Mathf.Clamp(2f*Mathf.Atan(height/depth)*Mathf.Rad2Deg,1f,75f);
-                Matrix4x4 projection=view.projectionMatrix;
-                Matrix4x4 finish=target.projectionMatrix;
-                float mix=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.30f,1f,w));
-                for(int i=0;i<16;i++)projection[i]=Mathf.Lerp(projection[i]/depth,finish[i],mix);
-                view.projectionMatrix=projection;
-            }
-            else
-            {
-                // Leave projection automatic once the orthographic lens matches, including on viewport resize.
+                view.transform.SetPositionAndRotation(target.transform.position,target.transform.rotation);
+                view.orthographic=true;
+                view.ResetProjectionMatrix();
                 arrival.RememberAlbumFrame(view);
+                return;
             }
+
+            // The camera clears the doorway as it rises, then settles into the top-down frame.
+            Vector3 start=view.transform.position;
+            Vector3 finish=target.transform.position;
+            Vector3 position=Vector3.Lerp(start,finish,w);
+            position.y=Mathf.Lerp(start.y,finish.y,w+.22f*w*(1f-w));
+            Vector3 actor=arrival.SpawnPoint+Vector3.up*1.1f;
+            Vector3 startMarker=view.WorldToViewportPoint(actor);
+            Vector3 endMarker=target.WorldToViewportPoint(actor);
+            float near=Mathf.Max(.50f,startMarker.z);
+            float far=Mathf.Max(1f,endMarker.z);
+            Vector3 gaze=Vector3.Lerp(start+view.transform.forward*near,finish+target.transform.forward*far,w);
+            Quaternion rotation=Quaternion.LookRotation(gaze-position,Vector3.up);
+            float height=Mathf.Lerp(near*Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad),target.orthographicSize,w);
+            view.transform.SetPositionAndRotation(position,rotation);
+            float depth=Mathf.Max(.30f,Vector3.Dot(actor-position,view.transform.forward));
+            view.fieldOfView=Mathf.Clamp(2f*Mathf.Atan(height/depth)*Mathf.Rad2Deg,1f,75f);
+            view.ResetProjectionMatrix();
+            Matrix4x4 projection=view.projectionMatrix;
+            Matrix4x4 orthographic=target.projectionMatrix;
+            float mix=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.30f,1f,w));
+            for(int i=0;i<16;i++)projection[i]=Mathf.Lerp(projection[i]/depth,orthographic[i],mix);
+
+            // Move the composition off the corridor and back to Adam without letting
+            // the change in lens throw him across the screen. A lens shift preserves
+            // the authored horizon and vanishes at both ends of the shot.
+            if(startMarker.z>view.nearClipPlane && endMarker.z>target.nearClipPlane)
+            {
+                Vector3 marker=Vector3.Lerp(startMarker,endMarker,w+.38f*w*(1f-w));
+                Vector3 eye=view.worldToCameraMatrix.MultiplyPoint3x4(actor);
+                Vector4 clip=projection*new Vector4(eye.x,eye.y,eye.z,1f);
+                if(eye.z<-.30f && clip.w>.001f)
+                {
+                    float x=Mathf.Clamp(2f*marker.x-1f-clip.x/clip.w,-.5f,.5f);
+                    float y=Mathf.Clamp(2f*marker.y-1f-clip.y/clip.w,-.5f,.5f);
+                    Vector4 homogeneous=projection.GetRow(3);
+                    projection.SetRow(0,projection.GetRow(0)+x*homogeneous);
+                    projection.SetRow(1,projection.GetRow(1)+y*homogeneous);
+                }
+            }
+            view.projectionMatrix=projection;
         }
 
         private void CaptureComposition(int memory,float age)

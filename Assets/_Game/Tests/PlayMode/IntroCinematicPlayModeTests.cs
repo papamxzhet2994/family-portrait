@@ -940,6 +940,47 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator AlbumCutCameraLiftKeepsCompositionAcrossAspectRatios()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            Assert.That(film, Is.Not.Null);
+            var arrival=Find("FamilyPortrait.Cinematics.ChildhoodArrival");
+            Transform actor=((GameObject)arrival.GetType().GetField("player",Instance).GetValue(arrival)).transform;
+            Camera live=(Camera)arrival.GetType().GetProperty("GameplayCamera").GetValue(arrival);
+            Camera cut=Camera.main;
+            var seek=film.GetType().GetMethod("Seek");
+            film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
+            Vector3 mark=actor.position+Vector3.up*1.1f;
+            foreach(float aspect in new[]{4f/3f,16f/9f,21f/9f})
+            {
+                cut.aspect=aspect;
+                seek.Invoke(film,new object[]{401.62f});
+                Vector3 first=cut.WorldToViewportPoint(mark);
+                Vector3 last=live.WorldToViewportPoint(mark);
+                Vector3 before=first;
+                float elevation=cut.transform.position.y;
+                for(int i=1;i<=32;i++)
+                {
+                    seek.Invoke(film,new object[]{Mathf.Lerp(401.62f,404.63f,i/32f)});
+                    Vector3 now=cut.WorldToViewportPoint(mark);
+                    Assert.That(now.z, Is.GreaterThan(cut.nearClipPlane));
+                    Assert.That(now.x, Is.InRange(Mathf.Min(before.x,last.x)-.003f,Mathf.Max(before.x,last.x)+.003f));
+                    Assert.That(now.y, Is.InRange(Mathf.Min(before.y,last.y)-.003f,Mathf.Max(before.y,last.y)+.003f));
+                    Assert.That(cut.transform.position.y, Is.GreaterThanOrEqualTo(elevation-.001f));
+                    Assert.That(Mathf.Abs(Vector3.Dot(cut.transform.right,Vector3.up)),Is.LessThan(.001f));
+                    before=now;
+                    elevation=cut.transform.position.y;
+                }
+                Assert.That(cut.orthographic, Is.True);
+                Assert.That(cut.orthographicSize,Is.EqualTo(live.orthographicSize).Within(.0001f));
+                Assert.That(Vector3.Distance(cut.transform.position,live.transform.position),Is.LessThan(.001f));
+                Assert.That(Quaternion.Angle(cut.transform.rotation,live.transform.rotation),Is.LessThan(.01f));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AlbumCutRemainsSkippable() => SkipAlbumAt(.4f);
 
         [UnityTest]
