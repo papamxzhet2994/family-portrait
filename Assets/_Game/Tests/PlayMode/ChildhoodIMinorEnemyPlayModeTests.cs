@@ -220,6 +220,86 @@ namespace FamilyPortrait.Tests
             Assert.That((float)Prop(health,"Current"),Is.EqualTo(30f));
         }
 
+        [UnityTest]
+        public IEnumerator TickCommitsToItsLandingAndCanBeDodged()
+        {
+            Create(Vector3.zero);
+            var actor = Spawn("Tick", new Vector3(-2.85f, 0, 0));
+            yield return Until(() => Prop(actor, "CurrentState").ToString() == "Telegraph");
+            var before = actor.transform.position;
+            Vector3 direction = (Vector3)Enemy.GetField("lockedAim", Members).GetValue(actor);
+            float committedTravel = (float)Enemy.GetField("plannedTravel", Members).GetValue(actor);
+            yield return new WaitForSeconds(.14f);
+            Assert.That(Vector3.Distance(before, actor.transform.position), Is.LessThan(.05f));
+            adam.transform.position = new Vector3(0, 0, 2.45f);
+            Physics.SyncTransforms();
+            yield return Until(() => Prop(actor, "CurrentState").ToString() == "Attack");
+            float peak = actor.transform.position.y;
+            while (Prop(actor, "CurrentState").ToString() == "Attack")
+            {
+                peak = Mathf.Max(peak, actor.transform.position.y);
+                yield return null;
+            }
+            Vector3 step = Vector3.ProjectOnPlane(actor.transform.position - before, Vector3.up);
+            Assert.That(peak - before.y, Is.GreaterThan(.33f));
+            Assert.That(Vector3.Dot(step, direction), Is.EqualTo(committedTravel).Within(.22f));
+            Assert.That(Vector3.ProjectOnPlane(step, direction).magnitude, Is.LessThan(.20f));
+            Assert.That((float)Prop(health, "Current"), Is.EqualTo(30f));
+        }
+
+        [UnityTest]
+        public IEnumerator PopperWarnsThenBurstsOnlyWithinItsAudibleRadiusAndLineOfSight()
+        {
+            for (int variation = 0; variation < 3; variation++)
+            {
+                Create(Vector3.zero);
+                var actor = Spawn("Popper", new Vector3(-1.93f, 0, 0));
+                var flesh = (Component)Prop(actor, "EnemyHealth");
+                yield return Until(() => Prop(actor, "CurrentState").ToString() == "Telegraph");
+                yield return new WaitForSeconds(.28f);
+                Assert.That((float)Prop(health, "Current"), Is.EqualTo(30f));
+                if (variation == 1) adam.transform.position = new Vector3(0, 0, 3f);
+                if (variation == 2)
+                {
+                    Vector3 between = Vector3.Lerp(adam.transform.position, actor.transform.position, .5f) + Vector3.up * .5f;
+                    Solid("Cover introduced during fuse", between, new Vector3(.12f, 1f, 1.4f));
+                }
+                Physics.SyncTransforms();
+                yield return Until(() => (bool)Prop(flesh, "IsDead"));
+                Assert.That((float)Prop(health, "Current"), Is.EqualTo(variation == 0 ? 29f : 30f), $"Fuse variation {variation}");
+                Object.DestroyImmediate(world);
+                world = null;
+                yield return null;
+            }
+        }
+
+        [Test]
+        public void SecondWaveHasDistinctArtMotionFoleyAndBestiary()
+        {
+            string root = "ChildhoodIMinor/";
+            foreach (string name in new[] { "Tick", "Spitter", "Popper", "Splitter" })
+            {
+                var prefab = Load(name);
+                var actor = prefab.GetComponent(Enemy);
+                Assert.That(Resources.Load<Texture2D>(root + "Bestiary/" + name), Is.Not.Null);
+                Assert.That(Prop(actor, "BaseBestiaryId"), Is.EqualTo(name.ToLowerInvariant()));
+                var art = prefab.transform.Find("Visual/ActingRoot/Art");
+                var meshes = art.GetComponentsInChildren<MeshFilter>(true);
+                Assert.That(meshes.Length, Is.GreaterThan(9));
+                Assert.That(meshes.Sum(m => m.sharedMesh.vertexCount), Is.InRange(500, 30000));
+                Assert.That(art.GetComponentsInChildren<MeshRenderer>().SelectMany(r => r.sharedMaterials)
+                    .All(m => m.GetTexture("_BaseMap") != null), Is.True);
+                var animation = prefab.GetComponentInChildren<Animation>();
+                foreach (string state in new[] { "Idle", "Chase", "Reposition", "Spawn", "Telegraph", "Attack", "Recovery", "Hurt", "Death" })
+                    Assert.That(animation.GetClip(state)?.length ?? 0f, Is.GreaterThan(.15f), name + " " + state);
+                var sound = Enemy.GetField("sound", Members).GetValue(actor);
+                var clips = new[] { "spawn", "movement", "tell", "strike", "hurt", "death" }
+                    .Select(k => (AudioClip)sound.GetType().GetField(k, Members).GetValue(sound)).ToArray();
+                Assert.That(clips.All(c => c != null && c.channels == 1 && c.length >= .14f), Is.True);
+                Assert.That(clips.Distinct().Count(), Is.EqualTo(6));
+            }
+        }
+
         private void Create(Vector3 target)
         {
             world=new GameObject("Small enemy playback fixture");

@@ -23,6 +23,21 @@ namespace FamilyPortrait.Tests
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
 
+        [TestCase(3)]
+        [TestCase(4)]
+        public void FirstFloorPackRecipesRoundTripWithoutLeakingIntoFloorTwo(int recipe)
+        {
+            RunSnapshot first = Example(9514);
+            first.encounterVersion = recipe;
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(first).Status);
+            Assert.AreEqual(recipe, store.Load().Snapshot.encounterVersion);
+            RunSnapshot second = SecondFloor(first.seed, 7219);
+            second.encounterVersion = recipe;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+            first.encounterVersion = 5;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(first).Status);
+        }
+
         [Test]
         public void OptionalHistoryRemainsAbsentAfterUnityRoundTrip()
         {

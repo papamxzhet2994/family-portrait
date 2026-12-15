@@ -9,7 +9,7 @@ namespace FamilyPortrait.Floors
 {
     internal static partial class EnemyEncounter
     {
-        internal const int CurrentProceduralVersion = 3;
+        internal const int CurrentProceduralVersion = 4;
         private const int VariantPrice = 1;
         private const int ElitePrice = 2;
 
@@ -38,7 +38,7 @@ namespace FamilyPortrait.Floors
             var registered = new HashSet<Kind>();
             foreach (var actor in rules.actors)
                 if (actor != null && Enum.TryParse(actor.id, out Kind kind) && Enum.IsDefined(typeof(Kind), kind) &&
-                    kind != Kind.Twins && actor.sinceVersion <= version && available(kind) && registered.Add(kind))
+                    kind is not (Kind.Twins or Kind.SplitterWhelp) && actor.sinceVersion <= version && available(kind) && registered.Add(kind))
                     pool.Add(new Pick(kind, actor));
             if (pool.Count == 0)
                 return legacy;
@@ -51,7 +51,7 @@ namespace FamilyPortrait.Floors
             ordered.Sort((a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth) : a.Id.CompareTo(b.Id));
             var used = new Dictionary<string, int>(StringComparer.Ordinal);
             var committed = new Dictionary<int, string>();
-            int invasions = 0, packs = 0;
+            int invasions = 0, packs = 0, pairs = 0;
             bool quiet = (modifiers & FloorModifier.QuietDay) != 0;
             bool strange = (modifiers & FloorModifier.BrokenReality) != 0;
             foreach (var room in ordered)
@@ -122,6 +122,18 @@ namespace FamilyPortrait.Floors
                             packs++;
                         }
                     }
+
+                    if (version >= 4 && !second && !quiet && !danger && !confined && room.Depth >= 3 &&
+                        style == EncounterStyle.Group && plan.Style == EncounterStyle.Group && !plan.IsMinorPack &&
+                        pairs == 0 && Mix(seed ^ 0x918E75D3u) % 100u < Mathf.Clamp(rules.sameSpeciesPairChance, 0, 100))
+                    {
+                        var pair = ComposeSecondWavePair(pool, plan, room, area, seed, adjacent);
+                        if (pair != null)
+                        {
+                            plan = pair;
+                            pairs++;
+                        }
+                    }
                 }
                 string key = Signature(plan.Roster);
                 used.TryGetValue(key, out int times);
@@ -155,8 +167,17 @@ namespace FamilyPortrait.Floors
                     var roster = Draw(pool, room, area, target, budget - reserve, rangedLimit, salt, second, 1f, false);
                     if (roster == null)
                         continue;
-                    int cost = 0;
-                    foreach (var kind in roster) cost += Threat(pool, kind);
+                    int cost = 0, offspring = 0, pressure = 0;
+                    foreach (var kind in roster)
+                    {
+                        cost += Threat(pool, kind);
+                        if (kind == Kind.Splitter) offspring++;
+                        if (kind is Kind.Spitter or Kind.Popper or Kind.Tick) pressure++;
+                    }
+                    // Low count still matters after a split; don't stack three simultaneous
+                    // high-pressure tools in a mixed group, even on Hard.
+                    if (roster.Length + offspring > 5 || pressure > 2)
+                        continue;
                     string key = Signature(roster);
                     used.TryGetValue(key, out int repeats);
                     bool mixedRoles = false;
@@ -224,6 +245,28 @@ namespace FamilyPortrait.Floors
                     return new Plan { Budget = fallback.Budget, Style = EncounterStyle.Group,
                         Roster = group, Variants = new EnemyVariant[group.Length], IsMinorPack = true,
                         SpaceFallback = fallback };
+            }
+            return null;
+        }
+
+        private static Plan ComposeSecondWavePair(List<Pick> pool, Plan fallback, FloorRoom room, float area, uint seed,
+            HashSet<string> adjacent)
+        {
+            int offset = (int)(Mix(seed ^ 0xC5168097u) % 4u);
+            for (int i = 0; i < 4; i++)
+            {
+                var wanted = (Kind)((int)Kind.Tick + (offset + i) % 4);
+                int at = pool.FindIndex(p => p.Kind == wanted);
+                if (at < 0)
+                    continue;
+                var pick = pool[at];
+                if (pick.Rule.weight == 0 || room.Depth < pick.Rule.firstDepth || area < pick.Rule.minArea ||
+                    pick.Cost * 2 > fallback.Budget)
+                    continue;
+                var pair = new[] { wanted, wanted };
+                if (!adjacent.Contains(Signature(pair)))
+                    return new Plan { Budget = fallback.Budget, Roster = pair, Style = EncounterStyle.Group,
+                        Variants = new EnemyVariant[2] };
             }
             return null;
         }

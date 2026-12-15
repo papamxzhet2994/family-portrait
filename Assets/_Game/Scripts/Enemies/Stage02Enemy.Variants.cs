@@ -51,6 +51,10 @@ namespace FamilyPortrait.Enemies
             Archetype.Fly => "fly",
             Archetype.Dustling => "dustling",
             Archetype.WindUp => "wind_up",
+            Archetype.Tick => "tick",
+            Archetype.Spitter => "spitter",
+            Archetype.Popper => "popper",
+            Archetype.Splitter or Archetype.SplitterWhelp => "splitter",
             _ => string.Empty
         };
 

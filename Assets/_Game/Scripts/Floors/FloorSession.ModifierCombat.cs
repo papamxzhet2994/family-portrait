@@ -26,7 +26,9 @@ namespace FamilyPortrait.Floors
                 pressure, size, difficulty, hazardVersion != 0);
             return encounterVersion == 0 ? baseline : EnemyEncounter.PlanProceduralWithVersion(Layout, baseline,
                 configuration.Encounters, configuration.ProceduralEncounters, modifiers, RoomDimensions,
-                difficulty, IsSecondFloor, kind => FindEncounterEnemy(kind) != null, encounterVersion);
+                difficulty, IsSecondFloor, kind => FindEncounterEnemy(kind) != null &&
+                    (kind != Enemies.Stage02Enemy.Archetype.Splitter ||
+                     FindEncounterEnemy(Enemies.Stage02Enemy.Archetype.SplitterWhelp) != null), encounterVersion);
         }
 
         // Only new encounters use new rules. Cleared rooms, recalled checkpoints and staged waves

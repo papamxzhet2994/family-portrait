@@ -1,6 +1,6 @@
 # CHILDHOOD I: minor enemies
 
-Four small actors were introduced in version 2 of the weighted room planner. New CHILDHOOD I runs use version 3. The tutorial is unchanged; the first small enemies may appear from depth 2. CHILDHOOD II still uses its existing roster and recipe. Existing version-0/1/2 saves and replays keep their original selection.
+Four small actors were introduced in version 2 of the weighted room planner. New CHILDHOOD I runs use [recipe 4](ChildhoodISecondWave.md); recipe 3 introduced packs. The tutorial is unchanged; the first small enemies may appear from depth 2. CHILDHOOD II still uses its existing roster and recipe. Existing version-0/1/2 saves and replays keep their original selection.
 
 | Actor | HP | Walk speed | Threat | Readable action |
 | --- | ---: | ---: | ---: | --- |

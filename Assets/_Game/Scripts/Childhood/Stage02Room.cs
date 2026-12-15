@@ -38,6 +38,17 @@ namespace FamilyPortrait.Childhood
         internal EncounterStyle StyleOfEncounter { get; private set; }
         internal int WaveCount => waves?.Length ?? 0;
         internal event System.Action<int> ChallengeWaveStarted;
+        private System.Func<Stage02Enemy, Stage02Enemy[], Stage02Enemy[]> splitChildren;
+        private System.Action<Stage02Enemy[]> refreshCrowd;
+        private Transform combatTarget;
+
+        internal void ConfigureSplitter(System.Func<Stage02Enemy, Stage02Enemy[], Stage02Enemy[]> spawn,
+            System.Action<Stage02Enemy[]> crowd)
+        {
+            splitChildren = spawn;
+            refreshCrowd = crowd;
+        }
+
         private ChallengeBell bell;
         private Stage02Enemy[][] waves;
         private Health challenger;
@@ -104,6 +115,7 @@ namespace FamilyPortrait.Childhood
         {
             if (State != Progress.Unvisited || ChallengePending)
                 return false;
+            combatTarget = actor;
             if (!IsChallenge && waves != null)
             {
                 challenger = actor.GetComponentInParent<Health>() ?? actor.GetComponentInChildren<Health>();
@@ -346,6 +358,27 @@ namespace FamilyPortrait.Childhood
             if (State != Progress.Active)
                 return;
             RecordEnemy(enemy, true);
+            if (enemy.EnemyType == Stage02Enemy.Archetype.Splitter && splitChildren != null && combatTarget != null)
+            {
+                var spawned = splitChildren(enemy, enemies);
+                if (spawned.Length > 0)
+                {
+                    int oldCount = enemies.Length;
+                    System.Array.Resize(ref enemies, oldCount + spawned.Length);
+                    spawned.CopyTo(enemies, oldCount);
+                    Remaining += spawned.Length; // Claim the room before the parent releases its slot.
+                    refreshCrowd?.Invoke(enemies);
+                    for (int i = 0; i < spawned.Length; i++)
+                    {
+                        var child = spawned[i];
+                        child.Defeated += EnemyDefeated;
+                        child.SetAttackPermission(TryCommitAttack);
+                        child.EnableFirstFloorPressure();
+                        child.StageEntryApproach(combatTarget.position, i);
+                        child.Activate(combatTarget);
+                    }
+                }
+            }
             Remaining = Mathf.Max(0, Remaining - 1);
             if (Remaining != 0)
                 return;
@@ -360,6 +393,8 @@ namespace FamilyPortrait.Childhood
 
         private static void RecordEnemy(Stage02Enemy enemy, bool defeated)
         {
+            if (enemy.IsSplitterWhelp)
+                return; // Children count for clearing the room, not as extra bestiary entries.
             if (defeated)
                 ProfileProgress.Defeated(enemy.BaseBestiaryId);
             else

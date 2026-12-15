@@ -8,7 +8,7 @@ namespace FamilyPortrait.Enemies
     [DisallowMultipleComponent, RequireComponent(typeof(CharacterController), typeof(Health))]
     public sealed partial class Stage02Enemy : MonoBehaviour
     {
-        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll, Mite, Fly, Dustling, WindUp }
+        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll, Mite, Fly, Dustling, WindUp, Tick, Spitter, Popper, Splitter, SplitterWhelp }
         public enum State { Idle, Chase, Telegraph, Attack, Recovery, Hurt, Death, Spawn, Reposition, Frenzy }
 
         [Serializable]
@@ -84,7 +84,7 @@ namespace FamilyPortrait.Enemies
         private bool forkedWatcherShot, firstAttackAccentPlayed;
         private Vector3 firstMoveBlend, firstStrikeOrigin;
         internal bool UsesFirstFloorPressure { get; private set; }
-        internal bool CombatBackline => Ranged || SecondFloorBackline;
+        internal bool CombatBackline => Ranged || SecondFloorBackline || archetype == Archetype.Spitter;
 
         internal void EnableFirstFloorPressure() => UsesFirstFloorPressure = !IsChildhoodII;
         private bool attackSpent, activated, deathSignalled, aimLocked, frenzy, frenzyPending, alternate, splitFan, followupPending;
@@ -911,8 +911,12 @@ namespace FamilyPortrait.Enemies
             }
             else if (next == State.Death)
             {
-                if (sound.death != null)
-                    PlayCue(sound.death, .66f);
+                if (archetype == Archetype.Popper && SelfDetonated)
+                {
+                    // Its burst already used the attack clip, do not double the transient.
+                }
+                else if (sound.death != null)
+                    PlayCue(sound.death, IsSplitterWhelp ? .42f : .66f);
                 else
                     Stage02Audio.Active?.PlayEnemyDeath(transform.position);
             }
@@ -1002,6 +1006,10 @@ namespace FamilyPortrait.Enemies
                     Archetype.Mite => .36f,
                     Archetype.Fly => .62f,
                     Archetype.Dustling => .78f,
+                    Archetype.Tick => .46f,
+                    Archetype.Spitter => .63f,
+                    Archetype.Popper => .58f,
+                    Archetype.Splitter or Archetype.SplitterWhelp => .52f,
                     _ => .48f
                 };
                 footfallAt = Time.time + interval * AttackRestVariation;

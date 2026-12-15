@@ -27,7 +27,7 @@ namespace FamilyPortrait.Combat
         {
             if (!roomFight || !CanControl || projectilePool == null || !OwnsItem(InnerDemonsId) ||
                 target == null || !target.IsDead ||
-                target.GetComponentInParent<Stage02Enemy>() is not Stage02Enemy enemy ||
+                target.GetComponentInParent<Stage02Enemy>() is not Stage02Enemy enemy || enemy.IsSplitterWhelp ||
                 enemy.GetComponentInParent<Stage02Room>() is not Stage02Room room ||
                 room.State != Stage02Room.Progress.Active || (!room.BetweenWaves && !HasAnotherDemonTarget(room, enemy)))
                 return;

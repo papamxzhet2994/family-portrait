@@ -290,6 +290,75 @@ namespace FamilyPortrait.Tests
                 $"{soloRooms}/{total} solo rooms; {raids} invasions. Examples {string.Join(",", packSeeds.Where(s => s >= 0).Take(20))}.");
         }
 
+        [TestCase("Normal")]
+        [TestCase("Hard")]
+        public void VersionFourRunsBudgetedSolosPairsAndMixedRoomsAcrossSeeds(string mode)
+        {
+            var cfg = Configuration(false);
+            var rules = cfg.ProceduralEncounters;
+            var costs = rules.actors.ToDictionary(a => a.id, a => a.threat);
+            var names = new[] { "Tick", "Spitter", "Popper", "Splitter" };
+            var counts = names.ToDictionary(x => x, _ => new int[3]);
+            var difficulty = Resources.Load("Difficulties/" + mode);
+            var actors = FirstFloorPrefabs();
+            var allowed = Expression.Lambda(Expression.Constant(true),
+                Expression.Parameter(Enemy.GetNestedType("Archetype"), "actor")).Compile();
+            var method = Planner.GetMethod("PlanProceduralWithVersion", Methods);
+            int total = 0, invasion = 0, solo = 0;
+            for (int seed = -192; seed < 192; seed++)
+            {
+                var layout = FloorGenerator.Generate(cfg, seed, null, FloorModifier.None, true);
+                var formats = RoomFormatPlan.Select(layout, RoomFormatPlan.CurrentVersion);
+                Vector2 Size(FloorRoom room) => RoomFormatPlan.Size(formats[room.Id], room.Template.RoomSize);
+                var legacy = Baseline(layout, cfg, actors, difficulty, Size, false, FloorModifier.None);
+                var args = new object[] { layout, legacy, cfg.Encounters, rules, FloorModifier.None,
+                    (Func<FloorRoom, Vector2>)Size, difficulty, false, allowed, 4 };
+                var plans = (Array)method.Invoke(null, args);
+                var again = (Array)method.Invoke(null, args);
+                args[9] = 3;
+                var old = (Array)method.Invoke(null, args);
+                foreach (var room in layout.Rooms.Where(room => room.Kind == RoomKind.Combat))
+                {
+                    var plan = plans.GetValue(room.Id);
+                    string[] group = Names(plan, "Roster");
+                    Assert.That(group, Is.EqualTo(Names(again.GetValue(room.Id), "Roster")));
+                    Assert.That(Names(old.GetValue(room.Id), "Roster").Intersect(names), Is.Empty);
+                    Assert.That(group, Does.Not.Contain("SplitterWhelp"));
+                    float scale = Field<float>(plan, "HealthScale");
+                    int cost = group.Sum(id => Mathf.CeilToInt(costs[id] * scale)) +
+                        Names(plan, "Variants").Sum(v => v == "Elite" ? 2 : v == "None" ? 0 : 1);
+                    Assert.That(cost, Is.LessThanOrEqualTo(Field<int>(plan, "Budget")));
+                    bool raid = Field<int>(plan, "FirstWaveSize") > 0;
+                    if (raid)
+                    {
+                        invasion++;
+                        Assert.That(group.Intersect(names), Is.Empty);
+                    }
+                    else
+                    {
+                        Assert.That(group.Length + group.Count(v => v == "Splitter"), Is.LessThanOrEqualTo(5));
+                        Assert.That(group.Count(v => v is "Tick" or "Spitter" or "Popper"), Is.LessThanOrEqualTo(2));
+                    }
+                    if (group.Length == 1) solo++;
+                    foreach (string kind in group.Intersect(names))
+                    {
+                        Assert.That(room.Depth, Is.GreaterThan(1));
+                        int category = group.Length == 1 ? 0 : group.All(v => v == kind) ? 1 : 2;
+                        counts[kind][category]++;
+                    }
+                    total++;
+                }
+            }
+            Assert.That(invasion, Is.InRange(1, total / 40));
+            Assert.That(solo, Is.GreaterThan(total / 4));
+            foreach (var pair in counts)
+            {
+                Assert.That(pair.Value, Is.All.Positive, pair.Key);
+                TestContext.WriteLine($"{mode} {pair.Key}: {string.Join("/", pair.Value)} solo/pure/mixed rooms");
+            }
+            TestContext.WriteLine($"{mode}: {total} fights; {solo} solos; {invasion} invasions.");
+        }
+
         private static FloorConfiguration Configuration(bool second) => second
             ? Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor")
             : AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");

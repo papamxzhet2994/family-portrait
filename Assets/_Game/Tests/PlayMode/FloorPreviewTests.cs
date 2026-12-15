@@ -245,11 +245,11 @@ namespace FamilyPortrait.Tests
             var seedCount = new HashSet<int>();
             const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance |
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
-            foreach (int seed in new[] { 41, 63, 23, 97, 125, 176, 12, 118 })
+            foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17 })
             {
                 yield return OpenPreview(seed, false);
                 var state = session.GetType();
-                Assert.That(state.GetField("encounterVersion", f).GetValue(session), Is.EqualTo(3));
+                Assert.That(state.GetField("encounterVersion", f).GetValue(session), Is.EqualTo(4));
                 var plans = (Array)state.GetField("encounterPlans", f).GetValue(session);
                 foreach(var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Depth > 1))
                 {
@@ -535,6 +535,183 @@ namespace FamilyPortrait.Tests
                 if (tested >= 3) break;
             }
             Assert.That(tested, Is.EqualTo(3), "Three naturally generated packs must survive physical spawn validation.");
+        }
+
+        [UnityTest]
+        public IEnumerator LiveSecondWaveShowsAllFourAttacksAndSharesTheItemPipeline()
+        {
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            string directory = System.Environment.GetEnvironmentVariable("FP_TEST_SECOND_WAVE");
+            if (!string.IsNullOrEmpty(directory)) System.IO.Directory.CreateDirectory(directory);
+            var seeds = new HashSet<int>();
+            foreach (var spec in new (string name, int preferred, float range)[] { ("Tick",41,2.68f), ("Spitter",23,4.35f),
+                ("Popper",63,1.66f), ("Splitter",97,2.52f) })
+            {
+                Component combat = null;
+                MonoBehaviour subject = null;
+                Vector3 start = default;
+                int actualSeed = 0;
+                int solid = 1 << LayerMask.NameToLayer("EnvironmentSolid");
+                MonoBehaviour[] Enemies() => combat.GetComponentsInChildren<MonoBehaviour>()
+                    .Where(e => e.GetType().Name == "Stage02Enemy" && !Prop<bool>(e, "IsDefeated")).ToArray();
+                string Kind(MonoBehaviour enemy) => Prop<object>(enemy, "EnemyType").ToString();
+                bool FindStart(MonoBehaviour enemy, out Vector3 position)
+                {
+                    Bounds bounds = Prop<Bounds>(combat, "CameraBounds");
+                    var origin = enemy.transform.position;
+                    Vector3 entry = Vector3.ProjectOnPlane(player.transform.position - origin, Vector3.up).normalized;
+                    foreach (float yaw in new[] { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f })
+                    {
+                        Vector3 ray = Quaternion.AngleAxis(yaw, Vector3.up) * entry;
+                        var p = origin + ray * spec.range;
+                        if (Mathf.Abs(p.x - bounds.center.x) > bounds.extents.x - .90f ||
+                            Mathf.Abs(p.z - bounds.center.z) > bounds.extents.z - .90f ||
+                            Physics.CheckSphere(p + Vector3.up * .42f, .34f, solid, QueryTriggerInteraction.Ignore) ||
+                            Physics.Linecast(origin + Vector3.up * .41f, p + Vector3.up * .41f,
+                                solid, QueryTriggerInteraction.Ignore) ||
+                            Enemies().Any(e => e != enemy && Vector3.Distance(e.transform.position, p) < 1.28f))
+                            continue;
+                        position = p;
+                        return true;
+                    }
+                    position = default;
+                    return false;
+                }
+
+                foreach (int seed in new[] { spec.preferred, 41, 23, 63, 97, 125, 13, 51, 72, 81, 3, 5, 6, 8, 10, 14, 17 }.Distinct())
+                {
+                    if (seeds.Contains(seed)) continue;
+                    yield return OpenPreview(seed, false);
+                    var plans = (Array)session.GetType().GetField("encounterPlans", f).GetValue(session);
+                    int Count(FloorRoom room)
+                    {
+                        if (room.Kind != RoomKind.Combat) return 0;
+                        var plan = plans.GetValue(room.Id);
+                        if (plan.GetType().GetField("Style", f).GetValue(plan).ToString() != "Group") return 0;
+                        var roster = ((Array)plan.GetType().GetField("Roster", f).GetValue(plan)).Cast<object>()
+                            .Select(x => x.ToString()).ToArray();
+                        return roster.Count(x => x == spec.name) == 1 ? roster.Length : 0;
+                    }
+                    foreach (var room in layout.Rooms.Where(r => Count(r) > 0).OrderBy(Count))
+                    {
+                        int side = Enumerable.Range(0, 4).First(s => (room.Exits & FloorGrid.Direction(s)) != 0);
+                        CallPrivate(session, "Enter", room, FloorGrid.Opposite(FloorGrid.Direction(side)));
+                        combat = Prop<Component>(run, "CurrentRoom");
+                        Physics.SyncTransforms();
+                        subject = Enemies().FirstOrDefault(e => Kind(e) == spec.name);
+                        if (subject != null && FindStart(subject, out start)) break;
+                        subject = null;
+                        yield return ClearCombat();
+                    }
+                    if (subject != null) { actualSeed = seed; break; }
+                    InputSystem.RemoveDevice(pad);
+                    pad = null;
+                }
+                Assert.That(subject, Is.Not.Null, "No live room for " + spec.name);
+                seeds.Add(actualSeed);
+                string roomName = Current.Template.Identifier;
+                Assert.That((bool)Call(player, "EquipItem", "broken_microphone"), Is.True);
+                Assert.That(((string[])player.GetType().GetMethod("VisibleRunMutations", f).Invoke(player, null)).Contains("broken_microphone"), Is.True);
+                if (spec.name == "Splitter")
+                    Assert.That((bool)Call(player, "EquipItem", "inner_demons"), Is.True);
+                var pool = (Component)run.GetType().GetField("projectiles", f).GetValue(run);
+                var entries = ((IEnumerable)pool.GetType().GetField("projectiles", f).GetValue(pool)).Cast<Component>().ToArray();
+                bool pendingDeadPixels = spec.name == "Spitter";
+                if (pendingDeadPixels)
+                {
+                    var itemCatalog = session.GetType().GetField("catalog", f).GetValue(session);
+                    var item = itemCatalog.GetType().GetMethod("FindActive", f).Invoke(itemCatalog, new object[] { "dead_pixels" });
+                    player.GetType().GetMethod("EquipActiveItem", f).Invoke(player, new object[] { item, 6 });
+                }
+                Place(start);
+                var camera = Camera.main;
+                int fired = 0;
+                Action<bool> firedCallback = _ => fired++;
+                var firedEvent = player.GetType().GetEvent("Fired");
+                firedEvent.AddEventHandler(player, firedCallback);
+                bool onCamera = false, tell = false, slash = false, pixels = false, drained = false;
+                int tellFrame = -1, splitAt = -1, children = 0;
+                float initial = Prop<float>(Prop<Component>(subject, "EnemyHealth"), "Current");
+                void Drive(int frame)
+                {
+                    var hero = player.transform.position;
+                    var state = Prop<object>(subject, "CurrentState").ToString();
+                    if (state == "Telegraph" && tellFrame < 0) { tell = true; tellFrame = frame; }
+                    slash |= state == "Attack";
+                    if (spec.name == "Popper")
+                        slash |= (bool)subject.GetType().GetProperty("SelfDetonated", f).GetValue(subject);
+                    drained |= Prop<float>(Prop<Component>(subject, "EnemyHealth"), "Current") < initial - .1f;
+                    var view = camera.WorldToViewportPoint(subject.transform.position + Vector3.up * .32f);
+                    onCamera |= view.z > 0 && view.x is > .06f and < .94f && view.y is > .06f and < .94f;
+                    int count = Enemies().Count(e => Kind(e) == "SplitterWhelp");
+                    if (count > 0 && splitAt < 0)
+                    {
+                        splitAt = frame;
+                        Assert.That(Prop<int>(combat, "Remaining"), Is.GreaterThanOrEqualTo(count));
+                    }
+                    children = Mathf.Max(children, count);
+                    if (pendingDeadPixels && entries.Any(shot => shot.gameObject.activeSelf &&
+                        (bool)shot.GetType().GetProperty("IsHostileFlight", f).GetValue(shot) &&
+                        (bool)Call(shot, "BelongsToHostile", subject.gameObject)))
+                    {
+                        Assert.That(entries.Count(shot => shot.gameObject.activeSelf &&
+                            (bool)Call(shot, "BelongsToHostile", subject.gameObject)), Is.EqualTo(1));
+                        pendingDeadPixels = false;
+                        pixels = (bool)run.GetType().GetMethod("TryActivateEquippedItem", f).Invoke(run, null);
+                    }
+                    var target = !Prop<bool>(subject, "IsDefeated") ? subject :
+                        Enemies().OrderBy(e => Vector3.Distance(e.transform.position, hero)).FirstOrDefault();
+                    if (target == null) { Send(default); return; }
+                    Vector3 heading = Vector3.ProjectOnPlane(target.transform.position - hero, Vector3.up).normalized;
+                    Vector3 side = Vector3.Cross(Vector3.up, heading);
+                    Vector3 steer = Vector3.zero;
+                    int since = tellFrame < 0 ? 0 : frame - tellFrame;
+                    if (spec.name == "Popper" && tell && since < 27)
+                        steer = (-heading + side * .25f).normalized * .80f;
+                    else if (spec.name == "Tick" && tell && since is > 5 and < 26)
+                        steer = side * .76f;
+                    else if (frame > 119 && target != subject && frame % 68 < 35)
+                        steer = side * .38f - heading * .10f;
+                    bool shoot = spec.name == "Splitter" ? frame > 28 && (splitAt < 0 || frame - splitAt > 28) :
+                        spec.name == "Popper" ? frame > 115 && target != subject :
+                        frame > 82 && (slash || frame > 142);
+                    Vector3 right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
+                    Vector3 forward = Vector3.Cross(right, Vector3.up);
+                    Vector2 Axes(Vector3 v) => new(Vector3.Dot(v, right), Vector3.Dot(v, forward));
+                    Send(new GamepadState { leftStick = Axes(steer), rightStick = shoot ? Axes(heading) : Vector2.zero,
+                        rightTrigger = shoot ? .96f : 0f });
+                }
+                if (!string.IsNullOrEmpty(directory))
+                    yield return CaptureMinorFight(System.IO.Path.Combine(directory, $"{spec.name}-{actualSeed}.mp4"),
+                        camera, 9, Drive);
+                else
+                {
+                    float began = Time.time;
+                    while (Time.time - began < 9f)
+                    {
+                        Drive(Mathf.FloorToInt((Time.time - began) * 24f));
+                        yield return null;
+                    }
+                }
+                firedEvent.RemoveEventHandler(player, firedCallback);
+                Assert.That(onCamera, Is.True, spec.name);
+                if (spec.name != "Splitter")
+                    Assert.That(tell && slash, Is.True, $"{spec.name} seed {actualSeed} {roomName}: tell={tell}, release={slash}");
+                if (spec.name == "Spitter") Assert.That(pixels, Is.True, "Dead Pixels must catch a real Spitter projectile.");
+                if (spec.name == "Splitter")
+                {
+                    Assert.That(fired, Is.Positive);
+                    Assert.That(drained, Is.True);
+                    Assert.That(children, Is.EqualTo(2), $"A real altered scream must expose two non-splitting children; seed {actualSeed} {roomName}.");
+                }
+                TestContext.WriteLine($"{spec.name} seed {actualSeed}, {roomName}; attack {slash}; fired {fired}; children {children}; Dead Pixels {pixels}");
+                Send(default);
+                yield return ClearCombat();
+                Assert.That(Enemies().Any(e => Kind(e) == "SplitterWhelp"), Is.False);
+                InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
         }
 
         private static IEnumerator CaptureMinorFight(string path,Camera camera,int duration,Action<int> input)

@@ -113,6 +113,38 @@ MonoBehaviour:
       firstDepth: 3
       minArea: 140
       maxCopies: 2
+    - id: Tick
+      sinceVersion: 4
+      threat: 2
+      weight: 18
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 126
+      maxCopies: 2
+    - id: Spitter
+      sinceVersion: 4
+      threat: 2
+      weight: 16
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 138
+      maxCopies: 1
+    - id: Popper
+      sinceVersion: 4
+      threat: 2
+      weight: 17
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 123
+      maxCopies: 2
+    - id: Splitter
+      sinceVersion: 4
+      threat: 3
+      weight: 19
+      invasionWeight: 0
+      firstDepth: 3
+      minArea: 138
+      maxCopies: 1
     sizeWeights: 1a0000001b000000180000000e00000009000000
     earlyCount: 3
     confinedCount: 3
@@ -120,6 +152,7 @@ MonoBehaviour:
     confinedArea: 145
     confinedWidth: 9.5
     lateBudgetBonus: 1
+    sameSpeciesPairChance: 21
     packChance: 38
     packsPerFloor: 1
     invasionChance: 3

@@ -846,6 +846,14 @@ namespace FamilyPortrait.Floors
             if (plan != null)
             {
                 ConfigureEnemyApproach(room, result, enemies);
+                if (enemies.Any(enemy => enemy.EnemyType == Stage02Enemy.Archetype.Splitter))
+                {
+                    var child = FindEncounterEnemy(Stage02Enemy.Archetype.SplitterWhelp);
+                    if (child != null)
+                        result.Combat.ConfigureSplitter((parent, live) =>
+                            SpawnSplitChildren(room, result, child, parent, live),
+                            live => ConfigureEnemyApproach(room, result, live));
+                }
                 if (IsSecondFloor)
                 {
                     foreach (var enemy in enemies)
@@ -1130,6 +1138,19 @@ namespace FamilyPortrait.Floors
             ScaleChallengeEnemy(actor);
             actor.gameObject.SetActive(false);
             return actor;
+        }
+
+        private Stage02Enemy[] SpawnSplitChildren(FloorRoom room, RoomInstance entry, Stage02Enemy prefab,
+            Stage02Enemy parent, Stage02Enemy[] live)
+        {
+            var positions = entry.SpawnSpace.SplitChildren(parent.transform.position, run.Player.transform.position, live,
+                hazardVersion == 0 ? null : point => SafeHazardReinforcement(entry, point));
+            var children = new Stage02Enemy[positions.Count];
+            for (int i = 0; i < children.Length; i++)
+            {
+                children[i] = MakeDormant(prefab, entry.Root.transform, positions[i], .17f + .27f * i);
+            }
+            return children;
         }
 
         private static Vector3 CombatRewardPoint(RoomTemplate template)

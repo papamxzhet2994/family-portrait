@@ -144,6 +144,17 @@ namespace FamilyPortrait.Combat
             return true;
         }
 
+        // A self-spent combatant is not a player kill and does not send on-hit procs.
+        internal void ExpireFromOwnAbility()
+        {
+            if (IsDead)
+                return;
+            initialized = true;
+            current = 0f;
+            Changed?.Invoke(this);
+            Died?.Invoke(this);
+        }
+
         public void Heal(float amount)
         {
             if (IsDead || !(amount > 0f))

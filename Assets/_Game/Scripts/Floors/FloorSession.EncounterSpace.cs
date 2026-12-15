@@ -477,6 +477,51 @@ namespace FamilyPortrait.Floors
                 }
             }
 
+            internal List<Vector3> SplitChildren(Vector3 death, Vector3 target, Stage02Enemy[] live,
+                System.Func<Vector3, bool> allowed)
+            {
+                Vector3 centre = root.InverseTransformPoint(death);
+                Vector3 player = root.InverseTransformPoint(target);
+                centre.y = player.y = 0f;
+                Vector3 tangent = Vector3.Cross(Vector3.up, (centre - player).normalized);
+                if (tangent.sqrMagnitude < .01f) tangent = Vector3.right;
+                var reachable = ReachableFrom(player);
+                var reserved = EnemyEntranceCells;
+                int solid = 1 << LayerMask.NameToLayer("EnvironmentSolid");
+                var positions = new List<Vector3>(2);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    int best = -1;
+                    float score = float.PositiveInfinity;
+                    Vector3 desired = centre + tangent * (.67f * side);
+                    for (int i = 0; i < reachable.Length; i++)
+                    {
+                        if (!reachable[i] || reserved[i] || movingPropSpawns != null && movingPropSpawns[i]) continue;
+                        Vector3 p = Point(i);
+                        float rank = (p - desired).sqrMagnitude;
+                        if (rank >= score || (p - player).sqrMagnitude < 1.36f * 1.36f ||
+                            positions.Count != 0 && (p - positions[0]).sqrMagnitude < .82f * .82f ||
+                            allowed != null && !allowed(p))
+                            continue;
+                        var world = root.TransformPoint(p);
+                        bool occupied = false;
+                        foreach (var other in live)
+                            if (other != null && !other.IsDefeated && other.isActiveAndEnabled &&
+                                (world - other.transform.position).sqrMagnitude < .78f * .78f)
+                            {
+                                occupied = true;
+                                break;
+                            }
+                        if (occupied || Physics.CheckSphere(world + Vector3.up * .25f, .20f, solid, QueryTriggerInteraction.Ignore))
+                            continue;
+                        best = i;
+                        score = rank;
+                    }
+                    if (best >= 0) positions.Add(Point(best));
+                }
+                return positions;
+            }
+
             internal Stage02Enemy[] PlaceReinforcements(Stage02Enemy[] enemies, Transform player, float clearance,
                 System.Func<Vector3, bool> allowed = null)
             {

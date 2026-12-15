@@ -11,7 +11,22 @@ namespace FamilyPortrait.Editor
     internal static class ChildhoodIMinorActorsAuthor
     {
         private const string Root = "Assets/_Game/Floors/ChildhoodI/MinorEnemies/";
-        private static readonly string[] Names = { "Mite", "Fly", "Dustling", "WindUp" };
+        private static readonly string[] Names = { "Mite", "Fly", "Dustling", "WindUp",
+            "Tick", "Spitter", "Popper", "Splitter", "SplitterWhelp" };
+
+        [MenuItem("Family Portrait/CHILDHOOD I/Bake second-wave minor enemies")]
+        public static void BuildSecondWave()
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            var particle = AssetDatabase.LoadAssetAtPath<Material>(Root + "Materials/Crumble flecks.mat");
+            if (particle == null)
+                throw new InvalidOperationException("Bake the first group before the second wave.");
+            for (int i = 4; i < Names.Length; i++)
+                Bake(i, particle);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            Debug.Log("CHILDHOOD I baked second-wave models, materials, movement and Foley.");
+        }
 
         [MenuItem("Family Portrait/CHILDHOOD I/Bake minor enemies")]
         public static void Build()
@@ -72,8 +87,10 @@ namespace FamilyPortrait.Editor
         private static void Bake(int index, Material particle)
         {
             string name=Names[index];
-            string art=Root+"Art/"+name+"/";
-            var model=AssetDatabase.LoadAssetAtPath<GameObject>(art+name+".fbx");
+            bool whelp = name == "SplitterWhelp";
+            string source = whelp ? "Splitter" : name;
+            string art=Root+"Art/"+source+"/";
+            var model=AssetDatabase.LoadAssetAtPath<GameObject>(art+source+".fbx");
             if (model==null) throw new InvalidOperationException("Missing authored mesh "+name);
             var root=new GameObject(name);
             try
@@ -85,7 +102,15 @@ namespace FamilyPortrait.Editor
                 // The FBX root carries Blender's unit/basis conversion. Keep it
                 // below the Unity-local acting root; clearing it shrinks and tips the art.
                 mounted.transform.SetLocalPositionAndRotation(Vector3.zero,model.transform.localRotation);
-                mounted.transform.localScale=model.transform.localScale;
+                mounted.transform.localScale=model.transform.localScale * (whelp ? .61f : 1f);
+                if (whelp)
+                {
+                    mounted.transform.localPosition = Vector3.right * .065f;
+                    foreach (var joint in mounted.GetComponentsInChildren<Transform>(true))
+                        if (joint.name is "BudR" or "LegR0" or "LegR1" ||
+                            joint.name.StartsWith("Pulled split seam fiber", StringComparison.Ordinal))
+                            joint.gameObject.SetActive(false);
+                }
                 Debug.Log($"{name} imported art basis {model.transform.localRotation.eulerAngles}; scale {model.transform.localScale}.");
                 foreach (var renderer in mounted.GetComponentsInChildren<Renderer>(true))
                 {
@@ -95,7 +120,7 @@ namespace FamilyPortrait.Editor
                         string surface=mats[m]?.name ?? throw new InvalidOperationException(name+" mesh has an empty material slot");
                         var texture=AssetDatabase.LoadAssetAtPath<Texture2D>(art+surface+".png");
                         if(texture==null) throw new InvalidOperationException(name+" has no mapped surface for "+surface);
-                        var mat=LoadMaterial(Root+"Materials/"+name+"-"+surface+".mat",Shader.Find("Universal Render Pipeline/Lit"));
+                        var mat=LoadMaterial(Root+"Materials/"+source+"-"+surface+".mat",Shader.Find("Universal Render Pipeline/Lit"));
                         mat.SetTexture("_BaseMap",texture);
                         mat.SetColor("_BaseColor",Color.white);
                         mat.SetFloat("_Smoothness",surface is "Wing" or "Enamel" or "Chitin" or "Tin" ? .36f : .16f);
@@ -144,14 +169,21 @@ namespace FamilyPortrait.Editor
                 animatorRecord.ApplyModifiedPropertiesWithoutUndo();
 
                 var controller=root.AddComponent<CharacterController>();
-                controller.height=new[] { .66f,.78f,.70f,.69f }[index];
-                controller.radius=new[] { .23f,.23f,.27f,.26f }[index];
+                controller.height=new[] { .66f,.78f,.70f,.69f,.54f,.84f,.90f,.65f,.38f }[index];
+                controller.radius=new[] { .23f,.23f,.27f,.26f,.29f,.30f,.32f,.28f,.17f }[index];
                 controller.center=Vector3.up*(controller.height*.5f);
                 controller.skinWidth=.025f;
                 controller.stepOffset=.075f;
                 controller.minMoveDistance=0f;
                 var behavior=root.AddComponent<Stage02Enemy>();
-                behavior.Configure((Stage02Enemy.Archetype)((int)Stage02Enemy.Archetype.Mite+index),chart,null,null);
+                Transform mouth = null;
+                if (name == "Spitter")
+                {
+                    mouth = new GameObject("Spit socket").transform;
+                    mouth.SetParent(root.transform, false);
+                    mouth.localPosition = new Vector3(0f, .43f, .39f);
+                }
+                behavior.Configure((Stage02Enemy.Archetype)((int)Stage02Enemy.Archetype.Mite+index),chart,null,null,mouth);
                 var so=new SerializedObject(behavior);
                 so.FindProperty("legacyAnimation").objectReferenceValue=anim;
                 so.FindProperty("minorParticleMaterial").objectReferenceValue=particle;
@@ -159,7 +191,7 @@ namespace FamilyPortrait.Editor
                 var sound=so.FindProperty("sound");
                 foreach (var cue in new[] { ("spawn","Spawn"), ("movement","Move"), ("tell","Tell"), ("strike","Attack"), ("hurt","Hurt"),("death","Death") })
                 {
-                    var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(Root+"Sound/"+name+"-"+cue.Item2+".wav");
+                    var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(Root+"Sound/"+source+"-"+cue.Item2+".wav");
                     if(clip==null) throw new InvalidOperationException("Missing Foley: "+name+" "+cue.Item2);
                     sound.FindPropertyRelative(cue.Item1).objectReferenceValue=clip;
                 }
@@ -171,6 +203,8 @@ namespace FamilyPortrait.Editor
 
         private static AnimationClip BakeClip(string name, int kind, string state, Transform rig, Transform pose)
         {
+            if (kind >= 4)
+                return SaveClip(name, state, ChildhoodISecondWaveClips.Bake(name, state, rig, pose));
             bool gait=state is "Chase" or "Reposition";
             float time=state switch
             {
@@ -282,6 +316,11 @@ namespace FamilyPortrait.Editor
                 }
             }
             clip.EnsureQuaternionContinuity();
+            return SaveClip(name, state, clip);
+        }
+
+        private static AnimationClip SaveClip(string name, string state, AnimationClip clip)
+        {
             string asset=Root+"Motion/"+name+"-"+state+".anim";
             var previousClip=AssetDatabase.LoadAssetAtPath<AnimationClip>(asset);
             if(previousClip==null)
