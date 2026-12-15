@@ -990,6 +990,18 @@ namespace FamilyPortrait.Tests
             Assert.That((bool)canControl.GetValue(motorControl), Is.False, "no input before the cut ends");
             Assert.That(Vector3.Dot(playAdam.transform.forward, Vector3.left), Is.GreaterThan(.85f),
                 "Adam is looking into the corridor");
+            seek.Invoke(film,new object[]{405.29f});
+            var outgoingPicture = Camera.main;
+            var filmPicture = (Component)t.GetField("arrivalPicture", Instance).GetValue(film);
+            var filmVolume = filmPicture.GetType().GetField("apartmentLook", Instance).GetValue(filmPicture);
+            var volumeWeight = filmVolume.GetType().GetField("weight");
+            Assert.That((float)volumeWeight.GetValue(filmVolume), Is.EqualTo(0f).Within(.0001f), "film-only grade is gone before control");
+            var matchedAmbient = RenderSettings.ambientSkyColor;
+            var matchedEquator = RenderSettings.ambientEquatorColor;
+            var matchedGround = RenderSettings.ambientGroundColor;
+            var matchedIntensity = RenderSettings.ambientIntensity;
+            if (!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null)
+                Capture(outgoingPicture, Path.Combine(deskProof, "00-last-intro-frame.png"), null);
             seek.Invoke(film,new object[]{duration-.62f});
             paused.Invoke(film,new object[]{false});
             yield return Until(GameplayReady,20f,"actual end of the family album cut");
@@ -1002,6 +1014,10 @@ namespace FamilyPortrait.Tests
             yield return null;
             AssertAlbumUnloaded();
             Assert.That(Camera.main.orthographic,Is.True);
+            Assert.That(Vector4.Distance(RenderSettings.ambientSkyColor, matchedAmbient), Is.LessThan(.002f));
+            Assert.That(Vector4.Distance(RenderSettings.ambientEquatorColor, matchedEquator), Is.LessThan(.002f));
+            Assert.That(Vector4.Distance(RenderSettings.ambientGroundColor, matchedGround), Is.LessThan(.002f));
+            Assert.That(RenderSettings.ambientIntensity, Is.EqualTo(matchedIntensity).Within(.001f));
             Assert.That(GameObject.Find("Floor map"),Is.Not.Null);
             Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
             Assert.That(GameObject.Find("Bedroom authored / Room escutcheon"),Is.SameAs(roomPlate));

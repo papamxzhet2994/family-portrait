@@ -9798,7 +9798,7 @@ MonoBehaviour:
   lamp: {fileID: 88006647}
   gameplayDoorAngle: 83
   gameplayHandleHeight: 1.081
-  gameplayLampIntensity: 0.92
+  gameplayLampIntensity: 1.16
   gameplayPoses:
   - target: {fileID: 1933819586}
     position: {x: 10.64, y: 0.15, z: 1.16}
@@ -19505,7 +19505,7 @@ Light:
   serializedVersion: 12
   m_Type: 2
   m_Color: {r: 0.74509805, g: 0.6117647, b: 0.46666667, a: 1}
-  m_Intensity: 0.59
+  m_Intensity: 0.74
   m_Range: 3.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -21776,7 +21776,7 @@ Light:
   serializedVersion: 12
   m_Type: 2
   m_Color: {r: 0.7882353, g: 0.7137255, b: 0.6392157, a: 1}
-  m_Intensity: 0.61
+  m_Intensity: 0.85
   m_Range: 3.1
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208

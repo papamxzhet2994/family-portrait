@@ -48,6 +48,7 @@ namespace FamilyPortrait.Cinematics
         private BedroomDoorDressing bedroomDoor;
         private bool stagedThreshold, stagedCorridor;
         private Light thresholdLight, keyBounce;
+        private IntroPicture arrivalPicture;
         private AlbumApartmentSound apartment;
         private AudioSource score, foley, footsteps, echo, television, shutter;
         private float clock, time;
@@ -116,6 +117,7 @@ namespace FamilyPortrait.Cinematics
             if(cut==null || cut.cues==null || cut.cues.Length!=99 || !Mathf.Approximately(cut.duration,AlbumStory.Length))
                 throw new InvalidOperationException("Family-album cut is incomplete or out of range.");
             script=cut; director=d; view=picture.GetComponent<Camera>(); handoff=onEnd;
+            arrivalPicture=picture;
             var nodes=gameObject.scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true)).ToArray();
             Transform Node(string name)=>nodes.FirstOrDefault(n=>n.name==name);
             var active=(TimelineAsset)director.playableAsset;
@@ -336,6 +338,7 @@ namespace FamilyPortrait.Cinematics
             StageKey();
             Reflection(memory);
             AlbumCameraMoves.Apply(view.transform,clock);
+            arrivalPicture.MatchAlbumArrivalLook(Ease(401.62f,404.63f));
             if(clock>=AlbumStory.Threshold) StageThreshold();
             else
             {
@@ -900,6 +903,7 @@ namespace FamilyPortrait.Cinematics
 
         internal void Finish()
         {
+            arrivalPicture?.RestoreAlbumArrivalLook();
             ready=false;
             StopSound();
             bedroomDoor?.Press(0);
