@@ -55,6 +55,8 @@ namespace FamilyPortrait.Cinematics
         private Renderer passageEnd;
         private readonly List<Mesh> peekMeshes = new();
         private IntroAlbumHeroProps peekProps;
+        private Light peekLamp;
+        private const float PeekLampIntensity = 3.9f;
         internal BedroomDoorDressing DoorPresentation { get; private set; }
 
         private void EnsureDressing()
@@ -117,14 +119,14 @@ namespace FamilyPortrait.Cinematics
                 pose.target.SetLocalPositionAndRotation(pose.position, pose.rotation);
         }
 
-        internal void PreviewAlbumThreshold(float opening, bool seeHall)
+        internal void PreviewAlbumThreshold(float opening, bool seeHall, float hallLight)
         {
             DressForGameplay();
             door.localRotation = Quaternion.Euler(0,gameplayDoorAngle*opening,0);
-            ShowAlbumCorridor(seeHall);
+            ShowAlbumCorridor(seeHall, hallLight);
         }
 
-        internal void ShowAlbumCorridor(bool seeHall)
+        internal void ShowAlbumCorridor(bool seeHall, float hallLight = 1f)
         {
             if (seeHall)
             {
@@ -132,6 +134,7 @@ namespace FamilyPortrait.Cinematics
                 if(hall) hall.gameObject.SetActive(true);
                 if(!albumPeek) BuildAlbumPeek();
             }
+            if (peekLamp) peekLamp.intensity = PeekLampIntensity * Mathf.Clamp01(hallLight);
             if (passageEnd) passageEnd.forceRenderingOff=seeHall;
             if (albumPeek && albumPeek.activeSelf!=seeHall) albumPeek.SetActive(seeHall);
         }
@@ -147,6 +150,7 @@ namespace FamilyPortrait.Cinematics
             RestoreAlbumThreshold();
             if (albumPeek) Destroy(albumPeek);
             albumPeek=null;
+            peekLamp=null;
             peekProps?.Dispose();
             peekProps=null;
             foreach(var mesh in peekMeshes) if(mesh) Destroy(mesh);
@@ -195,13 +199,13 @@ namespace FamilyPortrait.Cinematics
             dressing?.AddAlbumProp("PlywoodChair",root,new Vector3(4.39f,0,.29f),112f);
             dressing?.AddAlbumProp("NightCabinet",root,new Vector3(4.08f,0,-.58f),74f);
             dressing?.AddAlbumProp("DeskLamp",root,new Vector3(4.12f,.60f,-.55f),75f);
-            var lampLight=new GameObject("Lamp from the next room").AddComponent<Light>();
-            lampLight.transform.SetParent(root,false);
-            lampLight.transform.localPosition=new Vector3(4.47f,1.36f,-.22f);
-            lampLight.type=LightType.Point;
-            lampLight.range=3.45f;
-            lampLight.color=new Color(1f,.77f,.49f);
-            lampLight.intensity=3.9f;
+            peekLamp=new GameObject("Lamp from the next room").AddComponent<Light>();
+            peekLamp.transform.SetParent(root,false);
+            peekLamp.transform.localPosition=new Vector3(4.47f,1.36f,-.22f);
+            peekLamp.type=LightType.Point;
+            peekLamp.range=3.45f;
+            peekLamp.color=new Color(1f,.77f,.49f);
+            peekLamp.intensity=PeekLampIntensity;
         }
 
         public void Frame(Camera view)

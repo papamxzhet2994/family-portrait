@@ -366,7 +366,12 @@ namespace FamilyPortrait.Cinematics
             // There is no model swap or room-colour cut on the first input frame.
             presentActing.Room.Root.gameObject.SetActive(false);
             float open=Mathf.Lerp(.66f,1f,Ease(AlbumStory.Threshold+.08f,AlbumStory.Threshold+1.62f));
-            arrival.PreviewAlbumThreshold(open, Ease(AlbumStory.Threshold,AlbumStory.Threshold+1.15f),clock<403.08f);
+            // Let the lamp recede with the camera lift before removing the preview set.
+            // The bedroom and its practical light remain visible throughout.
+            const float hallCutaway = 403.08f;
+            float hallLight = 1f-Ease(401.82f,hallCutaway);
+            arrival.PreviewAlbumThreshold(open, Ease(AlbumStory.Threshold,AlbumStory.Threshold+1.15f),
+                clock<hallCutaway,hallLight);
             if (!thresholdLight)
             {
                 thresholdLight=new GameObject("Album – light from the corridor room").AddComponent<Light>();

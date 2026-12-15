@@ -896,6 +896,17 @@ namespace FamilyPortrait.Tests
             var peek = GameObject.Find("Album glimpse / room at the end of the hall");
             Assert.That(peek, Is.Not.Null, "the hall opens onto authored room dressing");
             Assert.That(peek.GetComponentsInChildren<Collider>(), Is.Empty, "the glimpse does not add a gameplay room");
+            var hallLamp = peek.transform.Find("Lamp from the next room").GetComponent<Light>();
+            float fullLight = hallLamp.intensity;
+            Assert.That(fullLight, Is.GreaterThan(0f));
+            seek.Invoke(film,new object[]{402.52f});
+            Assert.That(peek.activeInHierarchy, Is.True, "the room stays visible while its lamp recedes");
+            Assert.That(hallLamp.intensity, Is.GreaterThan(0f).And.LessThan(fullLight*.75f));
+            seek.Invoke(film,new object[]{403.15f});
+            Assert.That(peek.activeSelf, Is.False, "only the cinematic room is hidden for the cutaway");
+            seek.Invoke(film,new object[]{399.18f});
+            Assert.That(hallLamp.intensity, Is.EqualTo(fullLight).Within(.001f),
+                "seeking back restores the authored light");
             var playAdam = GameObject.Find("YoungManGameplay");
             Assert.That(playAdam, Is.Not.Null, "the threshold features the actual gameplay actor");
             var motorControl=Find("FamilyPortrait.Combat.PlayerCombat");
@@ -937,13 +948,29 @@ namespace FamilyPortrait.Tests
         [UnityTest]
         public IEnumerator AlbumCutSkipAtKey() => SkipAlbumAt(379.82f);
 
-        private IEnumerator SkipAlbumAt(float time)
+        [UnityTest]
+        public IEnumerator AlbumCutSkipDuringCameraLift() => SkipAlbumAt(404.80f, true);
+
+        private IEnumerator SkipAlbumAt(float time, bool duringCameraLift = false)
         {
             System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
             yield return EnterThroughMainMenu();
             var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
             Assert.That(film,Is.Not.Null);
+            Transform preludeActor = null;
+            Quaternion startFacing = Quaternion.identity;
+            if (duringCameraLift)
+            {
+                var arrival = Find("FamilyPortrait.Cinematics.ChildhoodArrival");
+                preludeActor = ((GameObject)arrival.GetType().GetField("player", Instance).GetValue(arrival)).transform;
+                startFacing = preludeActor.rotation;
+                // Exercise the held-button skip, not the nearby natural Timeline end.
+                film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
+            }
             film.GetType().GetMethod("Seek").Invoke(film,new object[]{time});
+            if (duringCameraLift)
+                Assert.That(Quaternion.Angle(preludeActor.rotation,startFacing), Is.GreaterThan(15f),
+                    "the shot must actually turn Adam away from the default spawn facing");
             var leaf=GameObject.Find("Bedroom authored / Door leaf");
             Assert.That(leaf,Is.Not.Null);
             pad = UnityEngine.InputSystem.InputSystem.AddDevice<Gamepad>();
@@ -953,9 +980,13 @@ namespace FamilyPortrait.Tests
             yield return Until(GameplayReady, 20f, "held skip from family album cut");
             Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
             Assert.That(GameObject.Find("Album arrival dissolve"), Is.Null, "skip does not wait for the natural reveal");
+            if (duringCameraLift)
+                Assert.That(Quaternion.Angle(preludeActor.rotation,startFacing), Is.LessThan(.5f),
+                    "skip must restore the default facing, not keep the look into the corridor");
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();
+            Assert.That(GameObject.Find("Album glimpse / room at the end of the hall"),Is.Null);
             Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
         }
 

@@ -99,7 +99,7 @@ namespace FamilyPortrait.Cinematics
 
         public void GiveControl() => BeginGameplay(false);
 
-        internal void PreviewAlbumThreshold(float doorOpening, float turn, bool seeHall)
+        internal void PreviewAlbumThreshold(float doorOpening, float turn, bool seeHall, float hallLight)
         {
             if (!stagingActor)
             {
@@ -117,7 +117,7 @@ namespace FamilyPortrait.Cinematics
                 if (combat) combat.SetControlEnabled(false);
             }
             ShowForIntro(true);
-            if (bedroom) bedroom.PreviewAlbumThreshold(doorOpening, seeHall);
+            if (bedroom) bedroom.PreviewAlbumThreshold(doorOpening, seeHall, hallLight);
             Vector3 gaze = new Vector3(6.6f, player.transform.position.y, .04f) - player.transform.position;
             player.transform.rotation = Quaternion.Slerp(preludeRotation, Quaternion.LookRotation(gaze), turn);
         }
@@ -126,6 +126,7 @@ namespace FamilyPortrait.Cinematics
         {
             if (!stagingActor) return false;
             stagingActor = false;
+            if (!keepActor) hasMatch = false;
             if (bedroom) bedroom.RestoreAlbumThreshold();
             if (!keepActor)
             {
@@ -142,7 +143,8 @@ namespace FamilyPortrait.Cinematics
         {
             Quaternion facing = player.transform.rotation;
             Vector3 enteringAt = player.transform.position;
-            bool matchedActor = EndAlbumPreview(true);
+            // Skipping during the corridor shot must not keep its staged facing.
+            bool matchedActor = EndAlbumPreview(cinematicArrival) && cinematicArrival;
             if (bedroom) bedroom.ReleaseAlbumThreshold();
             ShowForIntro(true);
             if (bedroom != null)
@@ -176,6 +178,7 @@ namespace FamilyPortrait.Cinematics
                 frame.ContinueFromCinematic(filmPosition,filmRotation,filmHeight);
                 FrameBedroom(gameplayCamera);
             }
+            hasMatch = false;
             if (matchedActor && Vector3.ProjectOnPlane(player.transform.position-enteringAt,Vector3.up).sqrMagnitude<.02f)
                 player.transform.rotation=facing;
         }
