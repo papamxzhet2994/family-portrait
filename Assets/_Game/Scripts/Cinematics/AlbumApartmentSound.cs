@@ -27,6 +27,9 @@ namespace FamilyPortrait.Cinematics
                 return a;
             }
             air=Layer("apartment",0f);
+            var roomToneFilter=air.gameObject.AddComponent<AudioLowPassFilter>();
+            roomToneFilter.cutoffFrequency=1300f;
+            roomToneFilter.lowpassResonanceQ=1f;
             outside=make("window",false,"Ambience");
             room=Layer("room",.08f);
             wall=Layer("wall",-.39f);
@@ -103,7 +106,7 @@ namespace FamilyPortrait.Cinematics
             var a=label=="street" ? outside : spots[output++%spots.Length];
             a.clip=bank.Get(label);
             a.pitch=pitch;
-            a.volume=volume;
+            a.volume=label=="street" ? volume*.56f : volume;
             a.panStereo=pan;
             if(a.clip)a.Play();
         }
@@ -119,12 +122,12 @@ namespace FamilyPortrait.Cinematics
             // Bridge picture cuts with the same running room tone, not a fresh loop.
             // Let the headphones and the post-mirror pause narrow the room, not mute it.
             float afterMirror=Fade(385.79f,385.91f)*(1-Fade(387.33f,389.41f));
-            float roomGain=(.48f+.075f*hall-.065f*bedroom)*(1-.53f*isolation)
+            float roomGain=(.27f+.044f*hall-.035f*bedroom)*(1-.53f*isolation)
                 *(1-.69f*afterMirror)*(1-.47f*Fade(403.25f,405.44f));
             float targetDuck=Mathf.Clamp01(speech*2.35f);
             voiceDuck=Mathf.MoveTowards(voiceDuck,targetDuck,Time.unscaledDeltaTime*
                 (targetDuck>voiceDuck ? 7f : 2.8f));
-            Set(air,roomGain*(1-.39f*voiceDuck));
+            Set(air,roomGain*(1-.50f*voiceDuck));
             if(t>=386.45f)
             {
                 if(previous<386.45f)SilenceDetails();

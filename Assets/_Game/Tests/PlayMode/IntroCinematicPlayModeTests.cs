@@ -622,6 +622,9 @@ namespace FamilyPortrait.Tests
             mix.Invoke(sound, new object[] { .12f, null, 0f });
             Assert.That(outside.clip.name, Is.EqualTo("Passing car behind glass"));
             Assert.That(outside.isPlaying, Is.True);
+            Assert.That(outside.volume, Is.InRange(.17f, .22f), "the car should stay outside the dialogue");
+            Assert.That(bed.volume, Is.InRange(.16f, .30f), "room tone must sit behind the score");
+            Assert.That(bed.GetComponent<AudioLowPassFilter>().cutoffFrequency, Is.EqualTo(1300f));
             yield return new WaitForSecondsRealtime(.18f);
             int beforeCut = bed.timeSamples;
             Assert.That(beforeCut, Is.GreaterThan(0));
@@ -631,7 +634,7 @@ namespace FamilyPortrait.Tests
             {
                 mix.Invoke(sound, new object[] { time, null, 0f });
                 Assert.That(bed.isPlaying, Is.True, "film time " + time);
-                Assert.That(bed.volume, Is.InRange(.09f, .56f), "film time " + time);
+                Assert.That(bed.volume, Is.InRange(.06f, .32f), "film time " + time);
             }
             Assert.That(outside.isPlaying, Is.False, "Stop the apartment details after the mirror.");
             filmType.GetMethod("Seek").Invoke(film, new object[] { 405.19f });
