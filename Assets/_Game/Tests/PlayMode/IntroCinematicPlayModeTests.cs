@@ -709,6 +709,17 @@ namespace FamilyPortrait.Tests
                 .GetComponentsInChildren<MeshRenderer>().First(r => r.name.StartsWith("PleatedShade__"));
             Assert.That(lampShade.sharedMaterial.mainTexture.name, Is.EqualTo("Cloth"));
             Assert.That(lampShade.bounds.size.y, Is.GreaterThan(.13f));
+            Assert.That(lampShade.sharedMaterial.IsKeywordEnabled("_NORMALMAP"), Is.False);
+            Assert.That(lampShade.sharedMaterial.IsKeywordEnabled("_SPECULARHIGHLIGHTS_OFF"), Is.True);
+            Assert.That(panelSurface.sharedMaterial.GetFloat("_Smoothness"), Is.LessThan(.35f));
+            Assert.That(panelSurface.sharedMaterial.IsKeywordEnabled("_SPECULARHIGHLIGHTS_OFF"), Is.True);
+            var radiator = GameObject.Find("Bedroom authored / Radiator");
+            Assert.That(radiator, Is.Not.Null);
+            Assert.That(radiator.scene, Is.EqualTo(workstation.scene));
+            Assert.That(radiator.GetComponentsInChildren<Collider>(true), Is.Empty);
+            var radiatorMeshes = radiator.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(radiatorMeshes.Any(r => r.name.StartsWith("Bronze__") && r.sharedMaterial), Is.True);
+            Assert.That(radiatorMeshes.Any(r => r.name.StartsWith("Ivory__") && r.bounds.size.y > .48f), Is.True);
             var masonry = bedroom.Cast<Transform>().Single(x => x.name == "Bedroom window / masonry and jambs").GetComponentInChildren<MeshRenderer>();
             Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
             Assert.That(masonry.sharedMaterial.GetTexture("_BumpMap").name, Is.EqualTo("WallpaperNormal"));
@@ -727,6 +738,12 @@ namespace FamilyPortrait.Tests
             var viewLayers = courtyard.GetComponentsInChildren<MeshRenderer>();
             Assert.That(viewLayers.Length, Is.GreaterThanOrEqualTo(2), "distant street and foreground branches");
             Assert.That(viewLayers.Any(r => r.sharedMaterial.name == "Night street / bedroom"));
+            if (!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                foreach (float at in new[] { 284.84f, 287.95f, 295.98f, 299.68f, 302.7f, 340.2f, 396.58f })
+                {
+                    seek.Invoke(film, new object[] { at });
+                    Capture(Camera.main, Path.Combine(deskProof, FormattableString.Invariant($"03-bedroom-{at:000.00}.png")), null);
+                }
             Assert.That(bedroom.Find("Wall beside bed").GetComponent<Renderer>().enabled,Is.False);
             seek.Invoke(film,new object[]{381.1f});
             Assert.That(GameObject.Find("Bedroom authored / WritingDesk"),Is.SameAs(desk));
@@ -977,6 +994,7 @@ namespace FamilyPortrait.Tests
             Assert.That(glazing.gameObject.activeSelf,Is.False);
             Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
             Assert.That(lampShade.gameObject.scene.name, Is.EqualTo("Childhood"));
+            Assert.That(GameObject.Find("Bedroom authored / Radiator"), Is.SameAs(radiator));
         }
 
         [UnityTest]

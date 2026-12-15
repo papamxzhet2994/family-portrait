@@ -147,7 +147,7 @@ namespace FamilyPortrait.Cinematics
                 "Dark" => ("#53575A","Enamel","Enamel",.34f,0f,1f),
                 "PcCase" => ("#343A41","Enamel","Enamel",.40f,.12f,1f),
                 "PcTrim" => ("#515A64","Enamel","Enamel",.51f,.28f,1f),
-                "PcScreen" => ("#202830","Enamel","Enamel",.56f,0f,1f),
+                "PcScreen" => ("#202830","Enamel","",.27f,0f,1f),
                 "PcFabric" => ("#303944","Cloth","Cloth",.08f,0f,1f),
                 "PcKeys" => ("#444A54","Enamel","Enamel",.17f,0f,1f),
                 "PcMark" => ("#A9AAA2","Enamel","Enamel",.20f,0f,1f),
@@ -163,7 +163,7 @@ namespace FamilyPortrait.Cinematics
                 "Paper" => ("#CFC0A0","Cloth","Cloth",.16f,0f,1f),
                 "DeskPaint" => ("#FFFFFF","DeskOilPaint","Enamel",.38f,0f,1f),
                 "CabinetPaint" => ("#FFFFFF","CabinetOilPaint","Enamel",.33f,0f,1f),
-                "PleatedShade" => ("#D4B385","Cloth","Cloth",.18f,0f,1f),
+                "PleatedShade" => ("#D4B385","Cloth","",.10f,0f,1f),
                 "ShadeBinding" => ("#92664C","Cloth","Cloth",.15f,0f,1f),
                 "Maroon" => ("#FFFFFF","LampMaroon","Enamel",.55f,.08f,1f),
                 "Score" => ("#FFFFFF","ScorePaper","Cloth",.12f,0f,1f),
@@ -188,13 +188,21 @@ namespace FamilyPortrait.Cinematics
             surface.mainTextureScale = Vector2.one * tile;
             surface.SetFloat("_Smoothness", smooth);
             surface.SetFloat("_Metallic", metal);
-            var bump = Resources.Load<Texture2D>(Path + normal + "Normal");
+            var bump = string.IsNullOrEmpty(normal) ? null : Resources.Load<Texture2D>(Path + normal + "Normal");
             if (bump)
             {
                 surface.SetTexture("_BumpMap", bump);
                 surface.SetTextureScale("_BumpMap", Vector2.one * tile);
                 surface.SetFloat("_BumpScale", .55f);
                 surface.EnableKeyword("_NORMALMAP");
+            }
+            if (name is "PleatedShade" or "PcScreen")
+            {
+                // Linen and the anti-glare display keep broad light, not a sharp point glint.
+                surface.SetFloat("_SpecularHighlights", 0);
+                surface.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+                surface.SetFloat("_EnvironmentReflections", 0);
+                surface.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             }
             if (name is "Lamp" or "PleatedShade" or "ClockDigits")
             {

@@ -707,17 +707,46 @@ def stationery():
     rod('pencil graphite',(.164,.038,.007),(.173,.052,.007),.0025,'Dark')
     box('rubber eraser',(-.15,-.061,.009),(.028,.014,.016),'Rust',.003,-.3)
 def radiator():
+    # Ten double-column cast sections, with daylight between the columns.
+    # The valve and pipe ends stay inside the existing radiator envelope.
     for i in range(10):
         x=(i-4.5)*.084
-        box('cast iron tall rib',(x,0,.354),(.060,.191,.509),'Cream',.026)
-        box('front rib', (x,.104,.354),(.046,.037,.461),'Ivory',.019)
-    for z in (.139,.566):
-        rod('cast manifold',(-.449,0,z),(.45,0,z),.032,'Cream')
-    for x in (-.28,.28):
-        rod('radiator support',(x,-.008,.01),(x,-.008,.175),.021,'Steel')
-    sweep('return pipe',[(.447,0,.142),(.494,.012,.138),(.51,.003,.097),(.502,.003,.021)],.014,'Cream')
-    sweep('supply and fitting',[(-.445,0,.571),(-.494,.002,.575),(-.507,.011,.64)],.013,'Cream')
-    lathe('valve handwheel',(-.506,.013,.642),[(0,0),(.029,0),(.032,.011),(.026,.023),(0,.023)],'Bronze',24)
+        for y,material in ((-.058,'Cream'),(.059,'Ivory')):
+            v=[]; f=[]; sides=12
+            rings=[(.108,.025,.035),(.138,.035,.050),(.178,.033,.055),
+                   (.232,.027,.039),(.306,.025,.034),(.396,.025,.034),
+                   (.475,.028,.041),(.523,.034,.054),(.563,.035,.050),(.608,.025,.032)]
+            for z,rx,ry in rings:
+                for j in range(sides):
+                    a=2*pi*j/sides
+                    v.append((x+rx*cos(a),y+ry*sin(a),z))
+            f.append(tuple(reversed(range(sides))))
+            for k in range(len(rings)-1):
+                for j in range(sides):
+                    a=k*sides+j; b=k*sides+(j+1)%sides
+                    f.append((a,b,b+sides,a+sides))
+            f.append(tuple(range(len(v)-sides,len(v))))
+            mesh('cast section %02d'%i,v,f,material)
+        for z in (.148,.564):
+            rod('section waterway',(x,-.058,z),(x,.059,z),.039,'Cream')
+    for z in (.146,.561):
+        rod('cast manifold',(-.438,-.058,z),(.439,-.058,z),.028,'Cream')
+        rod('right union',(.400,-.058,z),(.445,-.058,z),.034,'Steel')
+        rod('left union',(-.446,-.058,z),(-.401,-.058,z),.034,'Steel')
+    for x in (-.248,.248):
+        sweep('wall bracket',[(x,-.134,.233),(x,-.101,.233),(x,-.077,.205),(x,-.019,.202)],.012,'Steel')
+        box('wall fixing plate',(x,-.133,.239),(.074,.012,.071),'Cream',.003,segments=1)
+    sweep('painted return',[(.432,-.058,.146),(.473,-.058,.146),(.502,-.058,.118),(.502,-.058,.018)],.014,'Cream')
+    sweep('painted supply',[(-.433,-.058,.561),(-.484,-.058,.561),(-.497,-.058,.581),(-.497,-.058,.600)],.014,'Cream')
+    lathe('valve body',(-.496,-.058,.562),[(.023,0),(.026,.013),(.023,.026),(.017,.041),(.017,.056)],'Bronze',8)
+    rod('valve spindle',(-.496,-.058,.600),(-.496,-.058,.639),.009,'Steel')
+    # Cast handwheel, not a solid round button.
+    coords=[(-.496+.023*cos(2*pi*j/20),-.058+.023*sin(2*pi*j/20),.638) for j in range(20)]
+    for j in range(20):
+        rod('handwheel rim',coords[j],coords[(j+1)%20],.0045,'Bronze')
+    for j in (0,5,10,15):
+        rod('handwheel spoke',(-.496,-.058,.638),coords[j],.004,'Bronze')
+    lathe('small spindle boss',(-.496,-.058,.634),[(0,0),(.008,0),(.008,.010),(0,.010)],'Steel',12)
 def curtains():
     # Keep the original anchor and the hem near the sill. Pull the curtains
     # towards opposite jambs, leaving the central courtyard view unbroken.
@@ -851,7 +880,7 @@ for name,fn in funcs.items():
     for o in created:
         for old in list(o.users_collection):old.objects.unlink(o)
         c.objects.link(o)
-        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe','PlywoodChair','WindowCasement','CurtainPair'}:
+        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe','PlywoodChair','WindowCasement','CurtainPair','Radiator'}:
             # Remove coincident cap vertices before the merged FBX is triangulated.
             weld=bmesh.new()
             weld.from_mesh(o.data)
@@ -867,6 +896,7 @@ source_file=('AdamBedroomSet.blend' if not model_names else
              'AdamBedroomWardrobe.blend' if model_names == {'VeneerWardrobe'} else
              'AdamBedroomChair.blend' if model_names == {'PlywoodChair'} else
              'AdamBedroomWindow.blend' if model_names <= {'WindowCasement','CurtainPair'} else
+             'AdamBedroomRadiator.blend' if model_names == {'Radiator'} else
              'AdamBedroomDesk.blend')
 if not model_names:
     bpy.ops.file.pack_all()
