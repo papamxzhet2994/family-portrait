@@ -24,6 +24,12 @@ config={
  'Walnut':((.30,.17,.10),'Veneer',.52,0),
  'Edge':((.38,.22,.11),'Veneer',.34,0),
  'Dark':((.085,.102,.107),'Enamel',.68,0),
+ 'PcCase':((.090,.103,.119),'Enamel',.52,.14),
+ 'PcTrim':((.176,.199,.221),'Enamel',.38,.36),
+ 'PcScreen':((.044,.059,.073),'Enamel',.34,0),
+ 'PcFabric':((.061,.071,.081),'Cloth',.94,0),
+ 'PcKeys':((.120,.132,.146),'Enamel',.77,0),
+ 'PcMark':((.53,.54,.52),'Enamel',.76,0),
  'Cream':((.58,.53,.42),'Enamel',.45,0),
  'Ivory':((.75,.71,.51),'Enamel',.5,0),
  'Sage':((.27,.35,.32),'Enamel',.38,0),
@@ -170,31 +176,36 @@ def bent_leg(name, profile, mat):
       for k in range(len(profile)-1) for j in range(n)]+[tuple((len(profile)-1)*n+i for i in range(n))]
     return mesh(name,rings,f,mat)
 
+def sharp_prism(name, outline, layers, mat, origin=(0,0)):
+    x,y=origin
+    return shaped(name,outline,layers,mat,lambda a,b,z,k:(x+a*k,y+b*k,z),False)
+
+def cliprect(w,d,c):
+    x,y=w/2,d/2
+    return [(-x+c,-y),(x-c,-y),(x,-y+c),(x,y-c),(x-c,y),(-x+c,y),(-x,y-c),(-x,-y+c)]
+
 def desk():
-    # Keep deepest dimension .86 and highest point .858. Curve the visitor edge
-    # and taper the left return; there is still a full writing surface at the keyboard.
-    plan=[(-.751,-.400),(-.39,-.428),(.44,-.428),(.711,-.402),(.785,-.309),
-          (.781,.218),(.706,.358),(.533,.422),(.344,.417),(.071,.386),
-          (-.168,.384),(-.395,.426),(-.605,.406),(-.741,.324),(-.781,.212),(-.778,-.263)]
-    top('asymmetric writing top',plan,0,0,[(.792,.978),(.806,.995),(.831,1),(.848,.998),(.858,.981)],'Beech')
-    top('dark lamination on lip',plan,0,0,[(.782,.937),(.789,.969),(.802,.976),(.808,.952)],'Edge')
+    # Keep the original desktop height and reach. Straight edges and a real
+    # chamfer, with a deeper writing ledge on the window side, not a round lid.
+    plan=[(-.776,-.397),(-.744,-.428),(.724,-.428),(.780,-.379),
+          (.780,.303),(.657,.415),(.233,.415),(.157,.382),(-.727,.382),(-.776,.338)]
+    sharp_prism('oak writing top with cut corners',plan,[(.819,.990),(.825,1),(.851,1),(.858,.991)],'Beech')
+    sharp_prism('inset dark edge band',plan,[(.798,.968),(.803,.989),(.825,.989)],'Edge')
     for s in (-1,1):
-        bent_leg('swept oak trestle',[
-            (-.732,s*.340,0,.033,.036),(-.735,s*.344,.031,.040,.038),(-.707,s*.328,.087,.033,.031),
-            (-.672,s*.298,.198,.031,.034),(-.663,s*.283,.340,.036,.038),(-.681,s*.297,.493,.043,.041),
-            (-.686,s*.318,.615,.054,.047),(-.657,s*.329,.734,.060,.053),(-.640,s*.327,.801,.048,.045)],'Walnut')
-    sweep('bowed knee stretcher',[(-.67,-.29,.306),(-.55,-.33,.327),(-.27,-.32,.361),(.133,-.301,.330)],.022,'Walnut')
-    panel('scalloped front apron',[(-.424,.033),(.408,.033),(.421,-.024),(.30,-.045),(.10,-.025),
-          (-.07,-.009),(-.24,-.019),(-.391,-.079),(-.429,-.049)],-.24,.318,.743,
-          [(-.011,.976),(.002,1),(.026,.967)],'Walnut',.025)
-    bank=[(-.254,-.33),(.233,-.33),(.274,-.27),(.263,.228),(.218,.30),(0,.32),(-.201,.287),(-.271,.22)]
-    top('rounded cabinet flank',bank,.439,.009,[(.081,.94),(.116,1),(.715,.99),(.782,1)],'DeskPaint')
+        sharp_prism('straight tapered leg',cliprect(.085,.079,.010),
+            [(0,.75),(.035,.78),(.743,1),(.811,1)],'Walnut',(-.687,s*.329))
+    box('braced rear stretcher',(-.256,-.318,.223),(.86,.060,.096),'Walnut',.005,segments=1)
+    box('straight oak front rail',(-.234,.313,.765),(.972,.058,.068),'Walnut',.003,segments=1)
+    bank=cliprect(.516,.624,.026)
+    sharp_prism('straight painted drawer pedestal',bank,[(.083,.98),(.096,1),(.790,1)],'DeskPaint',(.438,.006))
+    sharp_prism('recessed pedestal plinth',bank,[(0,.8),(.076,.8),(.094,.93)],'Edge',(.438,.006))
     for z,h in ((.675,.137),(.503,.158),(.307,.198)):
-        outline=fascia(.448,h,.003)
-        panel('bookmatched convex drawer face',outline,.444,.324,z,[(-.013,.92),(0,1),(.022,.99),(.035,.932)],'DeskPaint',.041)
-        panel('bowed central cartridge',fascia(.389,h-.024,.003),.444,.359,z,[(-.012,1),(.008,.96)],'DeskPaint',.038)
-        uhandle('tarnished drop pull',.444,.401,z,.161)
-    top('setback drawer base',bank,.439,.009,[(0,.79),(.033,.86),(.080,.98),(.104,.98)],'Edge')
+        outline=cliprect(.448,h,.008)
+        shaped('inset painted drawer',outline,[(-.010,.982),(.001,1),(.022,1),(.028,.972)],'DeskPaint',
+               lambda x,z0,y,k:(.441+x*k,.336+y,z+z0*k),False)
+        for side in (-1,1):
+            box('brass pull mounting shoe',(.441+side*.069,.373,z),(.023,.021,.022),'Bronze',.002,segments=1)
+        box('flat brass pull bar',(.441,.390,z),(.159,.019,.013),'Bronze',.003,segments=1)
 
 def nightstand():
     plan=[(-.30,-.265),(-.209,-.299),(.221,-.296),(.313,-.251),(.321,.123),
@@ -326,137 +337,92 @@ def lamp():
           (.015,.352),(0,.358)],'Lamp')
     sweep('cloth covered cable',[(.052,-.049,.011),(.124,-.086,.008),(.17,-.168,.007),(.148,-.238,.01)],.003,'Dark')
 
-def case_rings(name, x, z, rings, mat, *, n=48, power=.46, cap=True):
-    """Rounded-rectangle sections in the X/Z plane, from rear to front.
-    Rings are (depth, half-width, half-height, centre crown in metres).
-    """
-    v=[]; f=[]
-    for y, rx, rz, crown in rings:
-        for i in range(n):
-            angle=2*pi*i/n
-            u=math.copysign(abs(cos(angle))**power,cos(angle))
-            w=math.copysign(abs(sin(angle))**power,sin(angle))
-            v.append((x+u*rx,y+crown*(1-.5*(u*u+w*w)),z+w*rz))
-    for k in range(len(rings)-1):
-        for i in range(n):
-            j=(i+1)%n; f.append((k*n+i,(k+1)*n+i,(k+1)*n+j,k*n+j))
-    if cap:
-        f.insert(0,tuple(range(n)))
-        f.append(tuple(range(len(v)-1,len(v)-n-1,-1)))
-    return mesh(name,v,f,mat)
-
 def desk_speaker(x, active):
-    case_rings('slanted speaker cabinet',x,.105,
-        [(-.139,.043,.091,0),(-.129,.048,.095,0),(-.056,.060,.101,0),(-.008,.057,.096,0)],'Cream',n=32)
-    case_rings('recessed cloth grille',x,.127,
-        [(-.014,.047,.070,0),(.002,.047,.070,0),(.008,.039,.061,0)],'Blue',n=32)
-    for dx in (-.033,.033):
-        for dy in (-.102,-.017):
-            box('speaker rubber foot',(x+dx,dy,.006),(.021,.026,.012),'Dark',.004)
+    sharp_prism('straight speaker cabinet',cliprect(.082,.086,.005),
+        [(.003,.96),(.009,1),(.137,1),(.143,.97)],'PcCase',(x,-.078))
+    box('inset fabric speaker grille',(x,-.032,.087),(.061,.007,.084),'PcFabric',.004,segments=1)
+    box('small speaker badge',(x,-.028,.034),(.022,.002,.006),'PcTrim',.001,segments=1)
     if active:
-        dial=lathe('speaker volume and notch',(0,0,0),
-            [(0,0),(.014,0),(.016,.006),(.014,.011),(0,.011)],'Dark',24)
-        dial.location=(x,.006,.034); dial.rotation_euler.x=-pi/2
-        box('tarnished indicator lens',(x-.034,.009,.038),(.008,.005,.006),'Bronze',.0018)
-    sweep('speaker lead',[(x,-.135,.026),(x,-.16,.009),(x*.83,-.181,.006),(x*.58,-.16,.006)],.0026,'Dark')
+        box('recessed speaker volume rocker',(x,-.028,.022),(.028,.003,.006),'PcTrim',.001,segments=1)
+    sweep('speaker lead',[(x,-.118,.029),(x,-.144,.007),(x*.67,-.177,.006)],.0024,'PcCase',res=5,sides=1)
 
 def work():
-    # The humped tube and two-part shell catch the same warm edge light as the
-    # dining-room CRT, but this is an off-white computer monitor, not another TV.
-    top('swivel pad',[(-.143,-.132),(-.070,-.162),(.07,-.162),(.143,-.132),(.166,-.05),
-        (.135,.093),(.078,.132),(-.078,.132),(-.135,.093),(-.166,-.05)],0,-.045,
-        [(.001,.88),(.008,1),(.027,.98),(.043,.83)],'Dark')
-    lathe('tilt mount',(0,-.052,0),[(.084,.034),(.091,.046),(.076,.070),(.067,.101),
-        (.074,.137),(.095,.164),(.089,.174)],'Sage',36)
-    case_rings('rounded picture tube housing',0,.322,
-        [(-.355,.100,.086,0),(-.340,.131,.108,0),(-.275,.182,.128,0),(-.185,.225,.151,0),
-         (-.084,.257,.178,0),(-.058,.260,.180,0),(-.047,.260,.179,0)],'Cream')
-    # Open nested rings: the recess is modeled, not painted into a cube.
-    case_rings('split line and front bezel',0,.321,
-        [(-.057,.254,.175,0),(-.047,.262,.180,0),(.017,.266,.181,0),(.046,.258,.174,0),
-         (.068,.246,.160,0),(.069,.214,.143,0),(.052,.203,.135,0)],'Ivory',cap=False)
-    case_rings('shadow gasket around the tube',0,.321,
-        [(.052,.205,.135,0),(.065,.205,.136,0),(.068,.197,.129,0),(.061,.191,.124,0)],'Dark',cap=False)
-    case_rings('convex CRT glass',0,.321,
-        [(.061,.195,.127,0),(.076,.192,.125,.005),(.091,.159,.103,.005),
-         (.103,.109,.074,.003),(.109,.055,.038,.001),(.112,.001,.001,0)],'Glass',power=.57)
+    # Modern 16:9 panel on a metal fork. The display is off, with only a tiny
+    # standby marker. None of the animated story-television resources are used.
     for side in (-1,1):
-        for n in range(10):
-            y=-.188+.011*n; x=side*(.207+(y+.188)*.44); z=.387+(y+.188)*.20
-            u=box('mould cooling louvre',(x,y,z),(.009,.005,.065),'Sage',.0018,segments=1)
-            u.rotation_euler.y=side*.34
-    box('inset controls bed',(.127,.065,.187),(.167,.007,.036),'Sage',.010)
-    for i in range(3):
-        box('recessed control',(.076+i*.022,.069,.189),(.013,.007,.010),'Cream',.003)
-    box('standby key',(.181,.070,.189),(.021,.009,.021),'Dark',.006)
-    box('standby jewel',(.157,.071,.187),(.006,.004,.005),'Bronze',.0016)
-    box('maker plate',(-.140,.069,.190),(.069,.004,.015),'Steel',.003)
-    for i in range(3):
-        box('engraved maker mark',(-.155+i*.011,.072,.190),(.007,.001,.0035),'Dark',0)
-    desk_speaker(-.358,False)
-    desk_speaker(.358,True)
-    case_rings('curved tower shell',.75,-.575,
-        [(-.269,.090,.273,0),(-.247,.101,.281,0),(.133,.101,.281,0),(.159,.096,.276,0)],'Dark',n=32)
-    case_rings('swept front plastic',.75,-.574,
-        [(.148,.098,.276,0),(.175,.097,.275,0),(.203,.089,.261,.008),
-         (.212,.079,.249,.007)],'Cream',n=32)
-    for j in range(2):
-        box('recessed drive tray',(.75,.225,-.405-j*.051),(.142,.013,.030),'Dark',.005)
-        box('eject button',(.796,.233,-.412-j*.051),(.019,.003,.008),'Sage',.002)
-    for j in range(9):
-        x=.689+.015*j
-        sweep('lower tower intake',[(x,.224,-.616),(x-.004,.224,-.674),(x+.003,.223,-.734)],.0022,'Dark',res=4,sides=1)
-    box('tower power recess',(.726,.228,-.524),(.057,.014,.036),'Sage',.009)
-    box('tower power',(.723,.239,-.524),(.024,.012,.023),'Dark',.005)
+        o=box('splayed metal stand foot',(side*.086,-.035,.010),(.206,.032,.019),'PcTrim',.003,rot=side*.51,segments=1)
+        box('rubber foot pad',(side*.151,.010,.003),(.031,.024,.004),'PcCase',.001,segments=1)
+    box('square riser',(0,-.071,.103),(.048,.051,.172),'PcTrim',.003,segments=1)
+    box('flat hinge plate',(0,-.043,.239),(.115,.033,.108),'PcCase',.004,segments=1)
+    box('faceted rear electronics bay',(0,-.030,.291),(.294,.042,.163),'PcCase',.008,segments=1)
+    box('thin display chassis',(0,-.003,.329),(.542,.032,.315),'PcCase',.004,segments=1)
+    box('flat anti-glare display',(0,.0145,.332),(.530,.004,.297),'PcScreen',.0015,segments=1)
+    box('thin brushed lower bezel',(0,.016,.178),(.537,.006,.010),'PcTrim',.001,segments=1)
+    box('warm standby indicator',(-.246,.0198,.178),(.006,.0016,.0023),'Bronze',.0006,segments=1)
+    for i in range(13):
+        box('back heat slot',(-.096+.016*i,-.053,.348),(.008,.002,.012),'PcTrim',.001,segments=1)
+    sweep('display cable',[(.052,-.057,.234),(.058,-.118,.130),(.151,-.123,.013),(.238,-.172,.006)],.0028,'PcCase',res=5,sides=1)
+    desk_speaker(-.346,True)
+    desk_speaker(.346,False)
+    # Matte steel mesh-front case. Quiet hardware, without RGB or a glass box.
+    before_tower=set(bpy.data.objects)
+    box('powder-coated tower shell',(.750,-.030,-.572),(.203,.430,.535),'PcCase',.005,segments=1)
+    box('pressed removable side panel',(.853,-.032,-.572),(.004,.386,.470),'PcTrim',.003,segments=1)
+    box('inset side accent',(.855,.121,-.573),(.0018,.005,.435),'PcCase',.001,segments=1)
+    box('front intake backing',(.750,.190,-.584),(.171,.012,.444),'PcFabric',.003,segments=1)
+    for i in range(26):
+        box('metal intake slat',(.750,.199,-.788+i*.0158),(.167,.005,.006),'PcTrim',.0008,segments=1)
+    for side in (-1,1):
+        box('angular front rails',(.750+side*.092,.199,-.578),(.014,.028,.496),'PcCase',.003,segments=1)
+        for y in (-.166,.126):
+            box('tower vibration foot',(.750+side*.063,y,-.849),(.045,.054,.022),'PcCase',.004,segments=1)
+    box('front I O ledge',(.750,.199,-.337),(.184,.027,.039),'PcCase',.003,segments=1)
     for i in range(2):
-        box('USB recess',(.777+i*.020,.230,-.564),(.014,.006,.009),'Dark',.0018)
-    sweep('signal cable',[(.052,-.332,.235),(.068,-.366,.155),(.13,-.348,.046),(.237,-.269,.008)],.0037,'Dark')
+        box('flush USB socket',(.780+.022*i,.215,-.337),(.015,.003,.006),'PcFabric',.001,segments=1)
+    box('square power key',(.692,.215,-.336),(.018,.006,.014),'PcTrim',.002,segments=1)
+    box('small power indicator',(.712,.215,-.337),(.005,.003,.003),'Bronze',.0007,segments=1)
+    # Beside the drawer cabinet, not intersecting its outer side.
+    for obj in bpy.data.objects:
+        if obj not in before_tower:
+            obj.location.x+=.086
 
 def keyboard():
-    # Low woven mat and a curved, split-line case on the same anchor.
-    top('curved keyboard shell',[(-.245,-.068),(-.193,-.094),(.141,-.093),(.208,-.081),
-        (.239,-.043),(.243,.056),(.221,.087),(-.210,.091),(-.240,.065)],-.036,.317,
-        [(.001,.93),(.007,1),(.021,1),(.031,.965)],'Cream')
-    top('recessed key well',[(-.227,-.066),(.223,-.066),(.234,-.048),(.230,.072),
-        (-.225,.074),(-.238,.058)],-.036,.317,[(.028,.98),(.034,1)],'Sage')
-    # Front is +Y, so a seated user's right is model-space -X.
-    key_x=lambda x: -.072-x
-    for row in range(4):
-        for column in range(11):
-            if row==0 and 2<=column<=7:continue
-            x=key_x(-.238+column*.027+(row%2)*.003)
-            y=.263+row*.032
-            z=.043+row*.0021
-            color='Ivory' if column<9 and row>0 else 'Cream'
-            box('sculpted keycap',(x,y,z),(.023,.024,.016),color,.0036,segments=2)
-            if row>0 and column<9:
-                box('quiet key legend',(x-.002,y-.003,z+.008),(.004,.004,.001),'Dark',0)
-    box('dished spacebar',(key_x(-.116),.263,.043),(.149,.024,.016),'Ivory',.0048)
-    for row in range(4):
-        for column in range(3):
-            box('separate number block',(key_x(.107+column*.025),.263+row*.031,.043+row*.0021),(.021,.025,.016),
-                'Cream' if column==2 else 'Ivory',.0038,segments=2)
-    for i in range(3):
-        box('lock light window',(key_x(.112+i*.022),.404,.031),(.009,.005,.0035),'Bronze',.0011)
-    sweep('coiled keyboard lead',[(-.104,.227,.018),(-.114,.190,.015),(-.104,.154,.007),(-.134,.129,.006),(-.162,.109,.006)],.0029,'Dark')
-    # Keep the mouse on the player's right and clear of the scorebook anchor.
-    before_mouse=set(bpy.data.objects)
-    top('stitched cloth mouse mat',[(-.086,-.073),(-.056,-.091),(.052,-.091),(.084,-.070),(.083,.067),
-        (.052,.088),(-.061,.088),(-.088,.064)],.312,.308,[(.001,.97),(.004,1),(.006,.98)],'Blue')
-    mouse=lathe('sculpted two-button mouse',(.312,.313,.006),
-        [(0,0),(.031,0),(.034,.009),(.034,.016),(.031,.026),(.024,.034),(.013,.039),(0,.041)],'Cream',32)
-    for v in mouse.data.vertices:
-        x,y,z=v.co
-        w=(y-.313)/.034
-        v.co.x=.312+(x-.312)*(1-.11*w)
-        v.co.y=.313+(y-.313)*1.58
-    sweep('split at the mouse nose',[(.281,.306,.030),(.298,.308,.042),(.321,.307,.045),(.343,.304,.031)],.00125,'Dark')
-    sweep('separation between buttons',[(.312,.271,.029),(.312,.279,.037),(.312,.308,.045)],.00118,'Dark')
-    rod('rubber wheel',(.304,.285,.042),(.320,.285,.042),.006,'Sage')
-    sweep('mouse cable',[(.312,.259,.023),(.341,.23,.010),(.344,.186,.007),(.389,.165,.005)],.0028,'Dark')
-    for o in bpy.data.objects:
-        if o not in before_mouse:
-            o.location.x-=.718
+    # A quiet, low-profile compact board with dark PBT caps and one wine escape key.
+    sharp_prism('flat anodized keyboard chassis',cliprect(.403,.157,.005),
+                [(.001,.98),(.005,1),(.018,1),(.022,.988)],'PcCase',(-.026,.317))
+    box('keyboard inset plate',(-.026,.317,.022),(.390,.144,.003),'PcTrim',.002,segments=1)
+    def key(name,x,y,width=.022,mat='PcKeys',legend=True):
+        box(name,(x,y,.032),(width,.020,.013),mat,.0018,segments=1)
+        if legend:
+            box('subtle key legend',(x+.003,y+.002,.039),(.004,.0035,.001),'PcMark',0)
+    # The sitter's right is -X: keep the arrows and navigation on that side.
+    for r in range(3):
+        for i in range(12):
+            key('low profile key',.153-i*.024-r*.001,.290+r*.024)
+    for i in range(10):
+        key('function row',.122-i*.029,.369,width=.021)
+    key('wine escape',.158,.369,mat='WornRed')
+    for x,w in ((.148,.032),(.108,.033),(.011,.142),(-.085,.029),(-.121,.030)):
+        key('lower modifier or space bar',x,.264,w,legend=w<.04)
+    for x,y in ((-.202,.264),(-.178,.264),(-.154,.264),(-.178,.288),(-.178,.322),(-.202,.322)):
+        key('separate navigation key',x,y,width=.020,mat='PcTrim')
+    sweep('desk tucked keyboard lead',[(.075,.239,.010),(.092,.205,.007),(.113,.184,.006),(.126,.133,.006)],.0023,'PcCase',res=5,sides=1)
+    sharp_prism('thin square mouse mat',cliprect(.152,.163,.006),
+                [(.001,1),(.005,1),(.007,.980)],'PcFabric',(-.400,.287))
+    # Faceted ergonomic shape with two separate button surfaces, not a ball.
+    outline=[(-.033,-.048),(.022,-.050),(.033,-.025),(.032,.025),(.020,.050),
+             (-.020,.052),(-.032,.031),(-.035,-.005)]
+    sharp_prism('sculpted mouse sidewall',outline,[(.007,.87),(.011,1),(.022,1)],'PcTrim',(-.397,.294))
+    shaped('sloped mouse top',outline,[(.018,1),(.027,.98),(.036,.83),(.041,.61)],'PcCase',
+           lambda a,b,z,k:(-.397+a*k,.294+b*k,z+.006*b/.052),False)
+    for side in (-1,1):
+        shaped('split mouse button',cliprect(.025,.034,.004),[(.027,1),(.031,.99)],'PcKeys',
+            lambda a,b,z,k:(-.397+side*.015+a*k,.266+b*k,z+.10*b),False)
+    rod('rubber scroll wheel',(-.404,.281,.035),(-.390,.281,.035),.006,'PcTrim')
+    sweep('mouse cable', [(-.397,.243,.023),(-.386,.217,.008),(-.360,.182,.005),(-.377,.149,.006)],
+          .0023,'PcCase',res=5,sides=1)
+
+
 
 def dresser_detail():
     # Bowled radio cabinet and alarm setting wheel; this sits on the existing clock anchor.
