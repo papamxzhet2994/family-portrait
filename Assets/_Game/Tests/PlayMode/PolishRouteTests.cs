@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -219,6 +220,63 @@ namespace FamilyPortrait.Tests
             Assert.That(accent.isPlaying, Is.False);
             Assert.That(echo.isPlaying, Is.False);
             Assert.That(throat.GetComponent<AudioSource>().volume, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator RecordedFoleyPlaysFromTheLiveRunAndHonorsPause()
+        {
+            yield return SceneManager.LoadSceneAsync("Childhood");
+            yield return WaitUntil(() => GameObject.Find("Gameplay SFX 1") != null, "gameplay audio");
+            var audio = Find("FamilyPortrait.Audio.Stage02Audio");
+            var voices = audio.GetComponentsInChildren<AudioSource>()
+                .Where(source => source.name.StartsWith("Gameplay SFX ", StringComparison.Ordinal)).ToArray();
+            Assert.That(voices.Length, Is.GreaterThanOrEqualTo(4));
+            var position = new Vector3(1f, 0f, 1f);
+            string lastStep = null;
+            for (int i = 0; i < 6; i++)
+            {
+                foreach (var voice in voices) voice.Stop();
+                Invoke(audio, "PlayStep", position);
+                var step = voices.Single(voice => voice.isPlaying);
+                Assert.That(step.clip.name, Does.StartWith("Step").And.Not.EqualTo(lastStep));
+                Assert.That(step.outputAudioMixerGroup.name, Is.EqualTo("SFX"));
+                lastStep = step.clip.name;
+            }
+
+            foreach (var (method, name, args) in new[] {
+                ("PlayDoor", "DoorOpen", new object[] { position, false }),
+                ("PlayDoor", "DoorClose", new object[] { position, true }),
+                ("PlayHit", "Hit", new object[] { position }),
+                ("PlayHurt", "Adam Hurt", new object[] { position }),
+                ("PlayPickup", "Pickup", new object[] { position }),
+                ("PlayRoomClear", "Room Clear", new object[] { position }),
+                ("PlayBreak", "Break", new object[] { position })
+            })
+            {
+                foreach (var voice in voices) voice.Stop();
+                Invoke(audio, method, args);
+                var played = voices.Single(voice => voice.isPlaying);
+                Assert.That(played.clip.name, Is.EqualTo(name));
+                Assert.That(played.outputAudioMixerGroup.name, Is.EqualTo("SFX"));
+            }
+
+            Invoke(audio, "SetPaused", true);
+            Assert.That(voices.Any(voice => voice.isPlaying), Is.False);
+            Invoke(audio, "PlayHit", position);
+            Assert.That(voices.Any(voice => voice.isPlaying), Is.False);
+            var ui = GameObject.Find("Interface").GetComponent<AudioSource>();
+            AudioListener.pause = true;
+            try
+            {
+                Invoke(audio, "PlayUi");
+                Assert.That(ui.isPlaying, Is.True);
+                Assert.That(ui.outputAudioMixerGroup.name, Is.EqualTo("UI"));
+            }
+            finally
+            {
+                AudioListener.pause = false;
+                Invoke(audio, "SetPaused", false);
+            }
         }
 
         [UnityTest]

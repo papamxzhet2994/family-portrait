@@ -228,6 +228,45 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void GameplayFoleyClipsUseRecordedPcmAndKeepTheirBindings()
+        {
+            const string folder = Root + "Audio/Stage02/";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "Stage02Audio.prefab");
+            var provider = prefab.GetComponents<Component>().Single(component => component.GetType().Name == "Stage02Audio");
+            var fields = new SerializedObject(provider);
+            var steps = fields.FindProperty("steps");
+            Assert.That(steps.arraySize, Is.EqualTo(4));
+            for (int i = 0; i < steps.arraySize; i++)
+                CheckRecordedFoley(steps.GetArrayElementAtIndex(i).objectReferenceValue as AudioClip, "Step" + (i + 1));
+            foreach (var (field, name) in new[] {
+                ("doorOpen", "DoorOpen"), ("doorClose", "DoorClose"), ("hit", "Hit"),
+                ("playerHurt", "Adam Hurt"), ("roomClear", "Room Clear"), ("pickup", "Pickup"),
+                ("breakable", "Break"), ("uiContact", "UI Confirm")
+            })
+                CheckRecordedFoley(fields.FindProperty(field).objectReferenceValue as AudioClip, name);
+
+            void CheckRecordedFoley(AudioClip clip, string name)
+            {
+                Assert.That(clip, Is.Not.Null, name);
+                string path = AssetDatabase.GetAssetPath(clip);
+                Assert.That(path, Is.EqualTo(folder + name + ".wav"));
+                Assert.That(clip.channels, Is.EqualTo(1), name);
+                Assert.That(clip.frequency, Is.EqualTo(32000), name);
+                Assert.That(clip.length, Is.InRange(.14f, .52f), name);
+                var importer = (AudioImporter)AssetImporter.GetAtPath(path);
+                Assert.That(importer.userData, Does.StartWith("Recorded CC0 gameplay Foley"), name);
+                Assert.That(importer.defaultSampleSettings.compressionFormat, Is.EqualTo(AudioCompressionFormat.PCM));
+                var pcm = new float[clip.samples];
+                Assert.That(clip.GetData(pcm, 0), Is.True, name);
+                Assert.That(pcm.Max(sample => Mathf.Abs(sample)), Is.InRange(.23f, .52f), name);
+                Assert.That(Array.FindIndex(pcm, sample => Mathf.Abs(sample) > .015f),
+                    Is.InRange(0, 1759), name);
+                Assert.That(pcm[0], Is.Zero, name);
+                Assert.That(pcm[pcm.Length - 1], Is.Zero, name);
+            }
+        }
+
+        [Test]
         public void ChildhoodActionCuesAreImportedAndRouted()
         {
             var audio = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Audio/Stage02/Stage02Audio.prefab");

@@ -69,3 +69,20 @@ python SourceAssets/Audio/render_threshold_lines.py PATH_TO/v5_cis_base.pt --ffm
 | Mirror and chips | [Breaking_Mirror.wav — LazyLids](https://freesound.org/people/LazyLids/sounds/369070/) |
 
 `import_album_recorded_foley.py INPUTS OUTPUTS` использует PyAV. Имена входов `*-cc0.mp3` указаны в скрипте вместе с границами нарезки. Короткие записи используются в сцене напрямую, без скачивания при запуске. Ранее созданные синтетические версии оставлены для старых сцен.
+
+## Игровые предметные звуки (Childhood / School)
+
+Общая звуковая система забега использует записанные CC0-эффекты вместо синтетических сигналов: четыре разных шага, открытие и закрытие двери, попадание, урон Адаму, зачистка, подбор, треск мебели и подтверждение в игровом интерфейсе. При зачистке слышен приглушённый щелчок механизма, а не мелодия. Звуки остаются на существующих шинах SFX и UI. Музыка, голоса, атаки и предупреждения противников не менялись.
+
+| Клип | Публичное превью CC0 |
+| --- | --- |
+| Step1–Step4 | [Кеды по дереву / sturmankin](https://freesound.org/people/sturmankin/sounds/273374/) |
+| DoorOpen, DoorClose | [Деревянная дверь / musicandsoundyay](https://freesound.org/people/musicandsoundyay/sounds/452754/) |
+| Hit | [Удар по подушке / saturdaysoundguy](https://freesound.org/people/saturdaysoundguy/sounds/388031/) |
+| Adam Hurt | [Тяжёлый удар по подушке / saturdaysoundguy](https://freesound.org/people/saturdaysoundguy/sounds/388035/) |
+| Room Clear | [Щеколда / kyles](https://freesound.org/people/kyles/sounds/452602/) |
+| Pickup | [Мягкий мешочек / tomf_](https://freesound.org/people/tomf_/sounds/121990/) |
+| Break | [Треск дерева / CheatinSloth](https://freesound.org/people/CheatinSloth/sounds/738787/) |
+| UI Confirm | [Механический щелчок / golakersri23](https://freesound.org/people/golakersri23/sounds/793444/) |
+
+`python SourceAssets/Audio/import_gameplay_foley.py INPUTS STAGING` готовит моно WAV 32 кГц, PCM16. Входы — публичные превью, имена указаны в словаре CUTS. После прослушивания заменяйте только WAV в `Assets/_Game/Audio/Stage02`; не меняйте их GUID и не перезаписывайте готовые записи старым синтетическим генератором Stage02.
