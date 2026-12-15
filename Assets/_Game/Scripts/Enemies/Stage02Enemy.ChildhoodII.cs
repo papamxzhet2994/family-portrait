@@ -159,7 +159,7 @@ namespace FamilyPortrait.Enemies
 
         private void UpdateSecondFloorCombat(float dt, Vector3 toward, float distance)
         {
-            TickDollMarks(dt);
+            if (HostileActionsReady) TickDollMarks(dt);
             if (archetype == Archetype.Twins) UpdateTwinCord();
             Vector3 start = transform.position;
             Vector3 velocity = Vector3.zero;
@@ -232,7 +232,7 @@ namespace FamilyPortrait.Enemies
             bool blocked = body.Move(velocity, dt);
             if (CurrentState == State.Attack)
                 ResolveSecondFloorAttack(start, blocked);
-            else if (velocity.sqrMagnitude > .32f)
+            else if (velocity.sqrMagnitude > .32f && Flatten(transform.position - start).sqrMagnitude > .00001f)
                 Footfall();
 
             presentation.Pose(CurrentState, stateAge, secondDuration, dt,
@@ -245,7 +245,8 @@ namespace FamilyPortrait.Enemies
 
         private Vector3 SecondAdvance(Vector3 toward, float distance, float dt, float factor)
         {
-            Vector3 steer = body.Steer(SecondIntent(toward, distance).normalized);
+            Vector3 intent = SecondIntent(toward, distance).normalized;
+            Vector3 steer = CurrentState == State.Attack ? body.Steer(intent) : SteerCrowd(intent, toward, distance);
             float pace = archetype switch
             {
                 Archetype.Puppet => .43f + 1.12f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(stateAge * 11.6f)), 2f),
@@ -257,7 +258,7 @@ namespace FamilyPortrait.Enemies
             Vector3 facing = archetype is Archetype.Hollow or Archetype.Reflection ? toward : steer;
             if (CurrentState != State.Attack)
                 Face(facing, dt);
-            return steer * (Speed * pace * factor);
+            return steer * (Speed * pace * factor * LocomotionPace);
         }
 
         private Vector3 SecondIntent(Vector3 toward, float distance)
@@ -585,7 +586,7 @@ namespace FamilyPortrait.Enemies
 
         private void FinishSecondAttack()
         {
-            attackDelay = profile.releaseDelay * .88f * VariantRest * (TwinEnraged ? .80f : 1f);
+            attackDelay = profile.releaseDelay * .88f * VariantRest * (TwinEnraged ? .80f : 1f) * AttackRestVariation;
             ChangeState(State.Recovery, profile.recovery * (SecondRanged ? .52f : .68f) *
                 VariantRest * (TwinEnraged ? .78f : 1f));
         }

@@ -272,6 +272,15 @@ namespace FamilyPortrait.Tests
             }
             Assert.That(enemies.Where((e, i) => Vector3.Distance(e.transform.position, original[i]) > .12f).Any(),
                 Is.True, "Keep actors moving instead of freezing the room.");
+            CallPrivate(player, "SetControlEnabled", false);
+            float lockedUntil = Time.time + 1.65f;
+            while (Time.time < lockedUntil)
+            {
+                Assert.That(enemies.Any(e => Phase(e) is "Telegraph" or "Attack"), Is.False);
+                Assert.That(Prop<float>(health, "Current"), Is.EqualTo(before));
+                yield return null;
+            }
+            CallPrivate(player, "SetControlEnabled", true);
             yield return WaitFor(() => enemies.Any(e => Phase(e) is "Telegraph" or "Attack"));
         }
 

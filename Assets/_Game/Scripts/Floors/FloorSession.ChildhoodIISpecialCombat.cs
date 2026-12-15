@@ -43,6 +43,7 @@ namespace FamilyPortrait.Floors
                     actors[i].SetVariant(i == 0 ? EnemyVariant.Aggressive : EnemyVariant.Armored);
             }
 
+            ConfigureEnemyApproach(room, result, actors);
             if (trial)
             {
                 var bellHost = new GameObject("Double Trouble · challenge");

@@ -156,11 +156,12 @@ namespace FamilyPortrait.Enemies
                 return false;
             if (counterFiresAt <= 0f)
             {
-                if (counterQueuedUntil <= Time.time || CurrentState is not (State.Chase or State.Idle or State.Recovery or State.Reposition))
+                if (!EntryAttackReady || counterQueuedUntil <= Time.time || CurrentState is not (State.Chase or State.Idle or State.Recovery or State.Reposition))
                     return false;
                 Vector3 path = Flatten(player.position - transform.position);
                 if (path.magnitude > CounterRange || path.sqrMagnitude < .04f ||
-                    !body.Sight(transform.position, path.normalized, path.magnitude))
+                    !body.Sight(transform.position, path.normalized, path.magnitude) ||
+                    attackPermission != null && !attackPermission(this))
                     return false;
                 counterAim = path.normalized;
                 counterStartedAt = Time.time;
@@ -254,7 +255,7 @@ namespace FamilyPortrait.Enemies
 
         private bool TryAreaHit(Vector3 center, float radius, float damage)
         {
-            if (player == null || playerHealth == null || playerHealth.IsDead)
+            if (player == null || playerHealth == null || playerHealth.IsDead || !HostileActionsReady)
                 return false;
             Vector3 delta = Flatten(player.position - center);
             float distance = delta.magnitude;

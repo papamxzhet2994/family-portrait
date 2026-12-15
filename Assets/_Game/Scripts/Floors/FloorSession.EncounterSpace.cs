@@ -45,6 +45,12 @@ namespace FamilyPortrait.Floors
                         local = new Bounds(box.center, box.size);
                     else if (collider is MeshCollider mesh && mesh.sharedMesh != null)
                         local = mesh.sharedMesh.bounds;
+                    else if (collider is CapsuleCollider capsule)
+                    {
+                        Vector3 size = Vector3.one * (capsule.radius * 2f);
+                        size[capsule.direction] = Mathf.Max(capsule.height, size[capsule.direction]);
+                        local = new Bounds(capsule.center, size);
+                    }
                     else if (collider is SphereCollider sphere)
                         local = new Bounds(sphere.center, Vector3.one * (sphere.radius * 2f));
                     else
@@ -213,7 +219,7 @@ namespace FamilyPortrait.Floors
                             continue;
                         Vector3 point = Point(i);
                         float distance = (point - entry).magnitude;
-                        if (distance < fallback || reserved[i])
+                        if (distance < fallback || reserved[i] || movingPropSpawns != null && movingPropSpawns[i])
                             continue;
                         float authored = 10f;
                         foreach (var anchor in room.Template.EnemySpawns)

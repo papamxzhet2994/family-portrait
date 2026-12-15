@@ -26,10 +26,10 @@ namespace FamilyPortrait.Floors
                 FloorModifier.None, 0, size, difficulty, true);
         }
 
-        private void ConfigureRoomHazards(FloorRoom room, RoomInstance entry, Transform environment, int enemyCount)
+        private List<HazardSite> PlanRoomHazardSites(FloorRoom room, RoomInstance entry, Transform environment)
         {
             if (hazardVersion == 0 || room.Kind != RoomKind.Combat)
-                return;
+                return new List<HazardSite>(0);
 
             // Placement is independent of entry, temporary modifiers and visit history.
             // Those may affect the live roster, but never change checkpoint object IDs.
@@ -37,11 +37,16 @@ namespace FamilyPortrait.Floors
             uint layout = RouteRoll(room, 0xBF1703CFu);
             bool triggerSite = baseStyle == EncounterStyle.Ambush || room.Depth >= 2 && layout % 7u == 0u;
             bool shifting = !triggerSite && room.Depth >= 2 && (baseStyle == EncounterStyle.Waves || layout % 5u == 1u);
-            List<HazardSite> sites = BuildHazardSites(room, entry, environment, triggerSite, shifting);
+            entry.ShiftingHazards = shifting;
+            return BuildHazardSites(room, entry, environment, triggerSite, shifting);
+        }
+
+        private void ConfigureRoomHazards(FloorRoom room, RoomInstance entry, Transform environment, int enemyCount)
+        {
+            var sites = entry.PreparedHazardSites ?? PlanRoomHazardSites(room, entry, environment);
+            entry.PreparedHazardSites = null;
             if (sites.Count == 0)
                 return;
-
-            entry.ShiftingHazards = shifting;
             entry.HazardEnemies = () => entry.Combat.ActiveCombatEnemies;
             entry.HazardStartEnemyCount = enemyCount;
             var hazards = new List<ChildhoodIIHazard>(sites.Count);
@@ -99,6 +104,7 @@ namespace FamilyPortrait.Floors
             var combat = entry.Combat;
             bool fighting = entry.State == Visit.Active && combat.State == Childhood.Stage02Room.Progress.Active &&
                 run.Health != null && !run.Health.IsDead;
+            fighting = fighting && combat.EnemyActionsReady();
             bool attackWindow = fighting && !combat.BetweenWaves;
             bool changedRoom = combat.WaveCount > 1 ? combat.ChallengeWave >= 2 :
                 combat.Remaining < Mathf.Max(1, entry.HazardStartEnemyCount);

@@ -87,6 +87,11 @@ namespace FamilyPortrait.Environment
             ApplyPose();
         }
 
+        internal bool CombatViewReady => !fixedRoom.HasValue || view == null ||
+            (roomPosition - RoomTarget()).sqrMagnitude <= 1.55f * 1.55f &&
+            Mathf.Abs(view.orthographicSize - destinationZoom) <= .22f &&
+            Quaternion.Angle(transform.rotation, orientation) <= 4f;
+
         public Bounds EntryBounds => new((boundsMinimum + boundsMaximum) * .5f, boundsMaximum - boundsMinimum);
 
         public void FrameRoom(Bounds room, float cameraPadding, bool trackPlayer, bool useArenaAngle = false,

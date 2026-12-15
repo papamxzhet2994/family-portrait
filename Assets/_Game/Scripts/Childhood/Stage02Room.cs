@@ -50,6 +50,9 @@ namespace FamilyPortrait.Childhood
         private System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocateWave;
         private System.Predicate<Transform> singleChallengePlacement;
         private bool mirroredCrossfire;
+        private System.Func<bool> enemyOpeningGate;
+        internal void SetEnemyOpeningGate(System.Func<bool> ready) => enemyOpeningGate = ready;
+        internal bool EnemyActionsReady() => enemyOpeningGate == null || enemyOpeningGate();
         private Stage02Enemy currentAttacker, closeAttacker, rangedAttacker;
         private float closeAttackAt, rangedAttackAt, nextMixedAttackAt;
 
@@ -196,13 +199,15 @@ namespace FamilyPortrait.Childhood
 
         private bool TryCommitAttack(Stage02Enemy attacker)
         {
+            if (!EnemyActionsReady())
+                return false;
             if (attacker.UsesSecondFloorCombat || attacker.UsesFirstFloorPressure)
                 return attacker.CombatBackline
                     ? TryCommitSecondFloorAttack(attacker, ref rangedAttacker, ref rangedAttackAt)
                     : TryCommitSecondFloorAttack(attacker, ref closeAttacker, ref closeAttackAt);
 
             if (currentAttacker != null && currentAttacker.isActiveAndEnabled &&
-                currentAttacker.CurrentState is Stage02Enemy.State.Telegraph or Stage02Enemy.State.Attack)
+                currentAttacker.OccupiesAttackLane)
                 return false;
             if (currentAttacker != null)
             {
@@ -218,7 +223,7 @@ namespace FamilyPortrait.Childhood
         private bool TryCommitSecondFloorAttack(Stage02Enemy attacker, ref Stage02Enemy owner, ref float readyAt)
         {
             if (owner != null && owner.isActiveAndEnabled &&
-                owner.CurrentState is Stage02Enemy.State.Telegraph or Stage02Enemy.State.Attack)
+                owner.OccupiesAttackLane)
                 return false;
 
             float now = Time.time;

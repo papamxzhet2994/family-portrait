@@ -132,7 +132,7 @@ namespace FamilyPortrait.Enemies
             hasEntryApproach = true;
         }
 
-        private bool EntryAttackReady => !hasEntryApproach || Time.time >= entryActivatedAt + EntryReadyTime;
+        private bool EntryAttackReady => HostileActionsReady && (!hasEntryApproach || Time.time >= entryActivatedAt + EntryReadyTime);
 
         private Vector3 EaseIntoEntryCombat(Vector3 velocity, Vector3 toward, float distance, float dt)
         {
@@ -282,9 +282,22 @@ namespace FamilyPortrait.Enemies
                     ChangeState(State.Idle);
                 return;
             }
-            TraceTick();
-            if (CounterTick(dt))
-                return;
+            if (HostileActionsReady)
+            {
+                TraceTick();
+                if (CounterTick(dt))
+                    return;
+            }
+            else
+            {
+                InterruptCounter();
+                if (CurrentState is State.Telegraph or State.Attack)
+                {
+                    firstMoveBlend = Vector3.zero;
+                    cue.Hide();
+                    ChangeState(State.Recovery, .25f);
+                }
+            }
             if (frenzyPending && !Committed)
             {
                 frenzyPending = false;
@@ -426,7 +439,7 @@ namespace FamilyPortrait.Enemies
                     if (UsesFirstFloorPressure)
                     {
                         if (archetype == Archetype.Watcher && !forkedWatcherShot && distance >= 2.4f &&
-                            (!hasEntryApproach || attackCount > 0))
+                            crowdPeers == null && (!hasEntryApproach || attackCount > 0))
                         {
                             attackSpent = false;
                             aimLocked = true;
@@ -438,7 +451,9 @@ namespace FamilyPortrait.Enemies
                         {
                             Archetype.Toy => .48f,
                             Archetype.Mockery => .34f,
-                            Archetype.Watcher => forkedWatcherShot || hasEntryApproach && attackCount == 0 ? .39f : .18f,
+                            Archetype.Watcher => crowdPeers != null
+                                ? (forkedWatcherShot ? .47f : .39f)
+                                : forkedWatcherShot || hasEntryApproach && attackCount == 0 ? .39f : .18f,
                             Archetype.Tantrum when frenzy => .24f,
                             _ => .18f
                         };
@@ -484,12 +499,12 @@ namespace FamilyPortrait.Enemies
                 else if (TrySecondFloorFlank(toward, distance, out Vector3 flank))
                     intent = flank;
             }
-            Vector3 direction = body.Steer(intent);
+            Vector3 direction = SteerCrowd(intent, toward, distance);
             Vector3 look = Ranged || direction.sqrMagnitude < .01f ? toward : direction;
             if (relocating && archetype == Archetype.Toy)
                 look = Vector3.Slerp(direction, toward, .59f);
             Face(look, dt);
-            return direction * Speed * EnemyTactics.Pace(archetype, stateAge, relocating, frenzy);
+            return direction * Speed * LocomotionPace * EnemyTactics.Pace(archetype, stateAge, relocating, frenzy);
         }
 
         private Vector3 WindupStep(Vector3 toward, float distance)
@@ -680,7 +695,7 @@ namespace FamilyPortrait.Enemies
             if (CurrentState == State.Attack && !Ranged && plannedTravel > .45f)
                 PlantTrace();
             attackDelay = profile.releaseDelay * (frenzy ? .74f : 1f) * VariantRest *
-                (UsesFirstFloorPressure ? .84f : 1f);
+                (UsesFirstFloorPressure ? .84f : 1f) * AttackRestVariation;
             ChangeState(State.Recovery, profile.recovery * (frenzy ? .80f : 1f) * VariantRest *
                 (UsesFirstFloorPressure ? (Ranged ? .58f : .72f) : 1f));
             if (landed)
@@ -696,7 +711,7 @@ namespace FamilyPortrait.Enemies
 
         private void TryImpact(Vector3 from, Vector3 to, bool landing = false)
         {
-            if (attackSpent || playerHealth == null)
+            if (attackSpent || playerHealth == null || !HostileActionsReady)
                 return;
             Vector3 displacement = Flatten(to - from);
             Vector3 originToPlayer = Flatten(player.position - from);

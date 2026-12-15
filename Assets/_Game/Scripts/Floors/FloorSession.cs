@@ -23,6 +23,7 @@ namespace FamilyPortrait.Floors
             public GameObject Root;
             public Stage02Room Combat;
             public EncounterSpace SpawnSpace;
+            public List<HazardSite> PreparedHazardSites;
             public RunPickup Reward, Bonus;
             public ActiveItemPickup ActivePickup;
             public bool ParanoiaSeen;
@@ -797,6 +798,11 @@ namespace FamilyPortrait.Floors
                 result.SpawnSpace = new EncounterSpace(root.transform, room, RoomDimensions(room), EntryPointsFor(room), roomFormatVersion != 0);
                 result.SpawnSpace.ProtectEnemyEntrances(result.Openings);
             }
+            if (plan != null && encounterVersion != 0 && hazardVersion != 0)
+            {
+                result.PreparedHazardSites = PlanRoomHazardSites(room, result, environment.transform);
+                result.SpawnSpace.ReserveMovingProps(result.PreparedHazardSites);
+            }
             Stage02Enemy[] enemies = SpawnEnemies(room, result, ref plan, entryIndex);
             if (enemies.Length > 0)
                 AddDemandingCombatReward(room, result, plan);
@@ -831,8 +837,11 @@ namespace FamilyPortrait.Floors
                 Debug.LogError($"{CheckpointFloorId}: boss encounter is missing from {room.Template.Identifier}.", environment);
             result.Combat.ConfigureFloorRoom(title, RoomDimensions(room), activeDoors.ToArray(), enemies,
                 boss, shots, room.ContentSeed);
+            if (encounterVersion != 0)
+                result.Combat.SetEnemyOpeningGate(() => run.RoomEnemiesMayAttack(result.Combat));
             if (plan != null)
             {
+                ConfigureEnemyApproach(room, result, enemies);
                 if (IsSecondFloor)
                 {
                     foreach (var enemy in enemies)
@@ -1042,6 +1051,16 @@ namespace FamilyPortrait.Floors
             return false;
         }
 
+        private void ConfigureEnemyApproach(FloorRoom room, RoomInstance entry, Stage02Enemy[] actors)
+        {
+            if (encounterVersion == 0 || actors.Length == 0)
+                return;
+            var route = (Func<Vector3, Vector3, Vector3>)entry.SpawnSpace.NextPursuitDirection;
+            var gate = (Func<bool>)entry.Combat.EnemyActionsReady;
+            for (int i = 0; i < actors.Length; i++)
+                actors[i].SetCrowdContext(actors, i, room.ContentSeed, route, gate);
+        }
+
         private void ConfigureChallenge(FloorRoom room, RoomInstance result, Transform root, GameObject environment)
         {
             var bell = environment.GetComponentInChildren<ChallengeBell>(true);
@@ -1060,11 +1079,9 @@ namespace FamilyPortrait.Floors
             Stage02Enemy opener = MakeDormant(first, root, points[0], .25f);
             var firstWave = pressure != null
                 ? new[] { opener, MakeDormant(pressure, root, points[2], 1.3f) } : new[] { opener };
-            result.Combat.ConfigureChallenge(bell, new[]
-            {
-                firstWave,
-                new[] { MakeDormant(toy, root, points[1], .1f), MakeDormant(watcher, root, points[2], .84f) }
-            });
+            var secondWave = new[] { MakeDormant(toy, root, points[1], .1f), MakeDormant(watcher, root, points[2], .84f) };
+            ConfigureEnemyApproach(room, result, firstWave.Concat(secondWave).ToArray());
+            result.Combat.ConfigureChallenge(bell, new[] { firstWave, secondWave });
             result.Combat.SetChallengeWavePlacement((actors, target) =>
                 result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance));
             result.Combat.ChallengeWaveStarted += run.OnChallengeWaveStarted;

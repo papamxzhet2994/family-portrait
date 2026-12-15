@@ -138,6 +138,7 @@ namespace FamilyPortrait.Enemies
             ignoresPlayer = enabled;
         }
 
+        internal float Radius => controller.radius * Mathf.Max(Mathf.Abs(root.lossyScale.x), Mathf.Abs(root.lossyScale.z));
         internal Vector3 Center => root.TransformPoint(controller.center);
 
         internal void Disable()

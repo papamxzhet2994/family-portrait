@@ -216,6 +216,17 @@ namespace FamilyPortrait.Childhood
 
         private bool tookDamage, roomTookDamage;
 
+        private bool roomCombatViewReady;
+        internal bool RoomEnemiesMayAttack(Stage02Room room)
+        {
+            if (current != room || leaving || Paused || Dead || Completed || !combat.CanControl ||
+                transition != null && !transition.GameplayRevealed)
+                return false;
+            if (!roomCombatViewReady)
+                roomCombatViewReady = frame == null || frame.CombatViewReady;
+            return roomCombatViewReady;
+        }
+
         internal void EnterRoom(Stage02Room room)
         {
             hud?.ClearActiveItemNotice();
@@ -224,6 +235,7 @@ namespace FamilyPortrait.Childhood
             roomTookDamage = false;
             combat.SetIndependentClears(WholeRunCombatClears);
             current = room;
+            roomCombatViewReady = false;
             RecordEncounteredBoss(room.Boss);
             bossProfileSeconds = 0f;
             if (Floor?.Current != null)

@@ -20,6 +20,7 @@ namespace FamilyPortrait.Core
         private Text chapterStamp;
         private AsyncOperation heldChapterLoad;
 
+        internal bool GameplayRevealed => !leaving && (curtain == null || curtain.alpha <= .02f);
         public float ExitProgress => leaving ? curtain.alpha : 0f;
 
         private void Awake()
