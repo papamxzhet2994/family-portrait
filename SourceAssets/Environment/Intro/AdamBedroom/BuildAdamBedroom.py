@@ -3,13 +3,18 @@
 Model coordinates are metres; Z is up and +Y is the front of furniture.
 """
 import bpy
+import bmesh
 import math
 import random
 import sys
 from pathlib import Path
 from mathutils import Vector
 from math import sin,cos,pi
-out,src=map(Path,sys.argv[sys.argv.index('--')+1:]);out.mkdir(parents=True,exist_ok=True)
+args=sys.argv[sys.argv.index('--')+1:]
+out,src=map(Path,args[:2])
+out.mkdir(parents=True,exist_ok=True)
+src.mkdir(parents=True,exist_ok=True)
+model_names=set(args[2:])
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
 scene.unit_settings.system='METRIC'
@@ -73,11 +78,11 @@ def uv(o,reorient=False):
         for li in p.loop_indices:
             v=m.vertices[m.loops[li].vertex_index].co
             u.data[li].uv=((v[axes[0]]-lo[axes[0]])/dims[axes[0]],(v[axes[1]]-lo[axes[1]])/dims[axes[1]])
-def box(name,loc,dim,mat,r=.008,rot=0):
+def box(name,loc,dim,mat,r=.008,rot=0,segments=3):
     bpy.ops.mesh.primitive_cube_add(size=1,location=loc,rotation=(0,0,rot));o=bpy.context.object;o.scale=dim
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     take(o,name,mat)
-    if r: bevel(o,r)
+    if r: bevel(o,r,segments)
     uv(o)
     return o
 def mesh(name,v,f,mat,smooth=True):
@@ -86,8 +91,8 @@ def mesh(name,v,f,mat,smooth=True):
     if smooth:
         for p in m.polygons:p.use_smooth=True
     uv(o);return o
-def sweep(name,points,r,mat):
-    cr=bpy.data.curves.new(name,'CURVE');cr.dimensions='3D';cr.resolution_u=8;cr.bevel_depth=r;cr.bevel_resolution=3;cr.use_fill_caps=True
+def sweep(name,points,r,mat,res=8,sides=3):
+    cr=bpy.data.curves.new(name,'CURVE');cr.dimensions='3D';cr.resolution_u=res;cr.bevel_depth=r;cr.bevel_resolution=sides;cr.use_fill_caps=True
     sp=cr.splines.new('BEZIER');sp.bezier_points.add(len(points)-1)
     for bp,p in zip(sp.bezier_points,points):bp.co=p;bp.handle_left_type=bp.handle_right_type='AUTO'
     ob=bpy.data.objects.new(name,cr);scene.collection.objects.link(ob)
@@ -321,40 +326,138 @@ def lamp():
           (.015,.352),(0,.358)],'Lamp')
     sweep('cloth covered cable',[(.052,-.049,.011),(.124,-.086,.008),(.17,-.168,.007),(.148,-.238,.01)],.003,'Dark')
 
+def case_rings(name, x, z, rings, mat, *, n=48, power=.46, cap=True):
+    """Rounded-rectangle sections in the X/Z plane, from rear to front.
+    Rings are (depth, half-width, half-height, centre crown in metres).
+    """
+    v=[]; f=[]
+    for y, rx, rz, crown in rings:
+        for i in range(n):
+            angle=2*pi*i/n
+            u=math.copysign(abs(cos(angle))**power,cos(angle))
+            w=math.copysign(abs(sin(angle))**power,sin(angle))
+            v.append((x+u*rx,y+crown*(1-.5*(u*u+w*w)),z+w*rz))
+    for k in range(len(rings)-1):
+        for i in range(n):
+            j=(i+1)%n; f.append((k*n+i,(k+1)*n+i,(k+1)*n+j,k*n+j))
+    if cap:
+        f.insert(0,tuple(range(n)))
+        f.append(tuple(range(len(v)-1,len(v)-n-1,-1)))
+    return mesh(name,v,f,mat)
+
+def desk_speaker(x, active):
+    case_rings('slanted speaker cabinet',x,.105,
+        [(-.139,.043,.091,0),(-.129,.048,.095,0),(-.056,.060,.101,0),(-.008,.057,.096,0)],'Cream',n=32)
+    case_rings('recessed cloth grille',x,.127,
+        [(-.014,.047,.070,0),(.002,.047,.070,0),(.008,.039,.061,0)],'Blue',n=32)
+    for dx in (-.033,.033):
+        for dy in (-.102,-.017):
+            box('speaker rubber foot',(x+dx,dy,.006),(.021,.026,.012),'Dark',.004)
+    if active:
+        dial=lathe('speaker volume and notch',(0,0,0),
+            [(0,0),(.014,0),(.016,.006),(.014,.011),(0,.011)],'Dark',24)
+        dial.location=(x,.006,.034); dial.rotation_euler.x=-pi/2
+        box('tarnished indicator lens',(x-.034,.009,.038),(.008,.005,.006),'Bronze',.0018)
+    sweep('speaker lead',[(x,-.135,.026),(x,-.16,.009),(x*.83,-.181,.006),(x*.58,-.16,.006)],.0026,'Dark')
+
 def work():
-    box('angled monitor foot',(0,-.027,.023),(.295,.22,.047),'Dark',.029)
-    sweep('tapered hinge neck',[(0,-.024,.047),(0,-.058,.107),(0,-.051,.193)],.042,'Dark')
-    box('monitor vented shell',(0,-.028,.324),(.531,.091,.337),'Dark',.031)
-    box('edge of bevelled bezel',(0,.014,.327),(.515,.028,.318),'Cream',.017)
-    box('recess under screen',(0,.031,.341),(.473,.01,.272),'Dark',.013)
-    box('smoked panel',(0,.037,.341),(.451,.012,.253),'Glass',.009)
-    for i in range(19):
-        x=-.213+i*.023
-        box('rear vent',(x,-.074,.44),(.011,.002,.031),'Steel',.001)
-    for i in range(5):
-        box('OSD button',(.125+i*.019,.035,.186),(.012,.004,.009),'Dark',.0015)
-    box('tower side sheet',(.75,-.049,-.575),(.203,.435,.566),'Dark',.019)
-    box('inset tower face',(.75,.169,-.574),(.18,.046,.541),'Cream',.012)
+    # The humped tube and two-part shell catch the same warm edge light as the
+    # dining-room CRT, but this is an off-white computer monitor, not another TV.
+    top('swivel pad',[(-.143,-.132),(-.070,-.162),(.07,-.162),(.143,-.132),(.166,-.05),
+        (.135,.093),(.078,.132),(-.078,.132),(-.135,.093),(-.166,-.05)],0,-.045,
+        [(.001,.88),(.008,1),(.027,.98),(.043,.83)],'Dark')
+    lathe('tilt mount',(0,-.052,0),[(.084,.034),(.091,.046),(.076,.070),(.067,.101),
+        (.074,.137),(.095,.164),(.089,.174)],'Sage',36)
+    case_rings('rounded picture tube housing',0,.322,
+        [(-.355,.100,.086,0),(-.340,.131,.108,0),(-.275,.182,.128,0),(-.185,.225,.151,0),
+         (-.084,.257,.178,0),(-.058,.260,.180,0),(-.047,.260,.179,0)],'Cream')
+    # Open nested rings: the recess is modeled, not painted into a cube.
+    case_rings('split line and front bezel',0,.321,
+        [(-.057,.254,.175,0),(-.047,.262,.180,0),(.017,.266,.181,0),(.046,.258,.174,0),
+         (.068,.246,.160,0),(.069,.214,.143,0),(.052,.203,.135,0)],'Ivory',cap=False)
+    case_rings('shadow gasket around the tube',0,.321,
+        [(.052,.205,.135,0),(.065,.205,.136,0),(.068,.197,.129,0),(.061,.191,.124,0)],'Dark',cap=False)
+    case_rings('convex CRT glass',0,.321,
+        [(.061,.195,.127,0),(.076,.192,.125,.005),(.091,.159,.103,.005),
+         (.103,.109,.074,.003),(.109,.055,.038,.001),(.112,.001,.001,0)],'Glass',power=.57)
+    for side in (-1,1):
+        for n in range(10):
+            y=-.188+.011*n; x=side*(.207+(y+.188)*.44); z=.387+(y+.188)*.20
+            u=box('mould cooling louvre',(x,y,z),(.009,.005,.065),'Sage',.0018,segments=1)
+            u.rotation_euler.y=side*.34
+    box('inset controls bed',(.127,.065,.187),(.167,.007,.036),'Sage',.010)
+    for i in range(3):
+        box('recessed control',(.076+i*.022,.069,.189),(.013,.007,.010),'Cream',.003)
+    box('standby key',(.181,.070,.189),(.021,.009,.021),'Dark',.006)
+    box('standby jewel',(.157,.071,.187),(.006,.004,.005),'Bronze',.0016)
+    box('maker plate',(-.140,.069,.190),(.069,.004,.015),'Steel',.003)
+    for i in range(3):
+        box('engraved maker mark',(-.155+i*.011,.072,.190),(.007,.001,.0035),'Dark',0)
+    desk_speaker(-.358,False)
+    desk_speaker(.358,True)
+    case_rings('curved tower shell',.75,-.575,
+        [(-.269,.090,.273,0),(-.247,.101,.281,0),(.133,.101,.281,0),(.159,.096,.276,0)],'Dark',n=32)
+    case_rings('swept front plastic',.75,-.574,
+        [(.148,.098,.276,0),(.175,.097,.275,0),(.203,.089,.261,.008),
+         (.212,.079,.249,.007)],'Cream',n=32)
     for j in range(2):
-        box('optical disc tray',(.75,.196,-.405-j*.051),(.143,.009,.033),'Dark',.004)
-    for j in range(10):
-        box('tower ventilation groove',(.75,.195,-.628-j*.010),(.127,.004,.006),'Dark',.0018)
-    box('power button',(.715,.199,-.521),(.028,.007,.028),'Sage',.004)
-    box('USB recess',(.786,.2,-.514),(.034,.005,.011),'Dark',.002)
-    sweep('signal cable',[(.055,-.065,.169),(.11,-.139,.117),(.157,-.171,.028),(.28,-.163,.006)],.0034,'Dark')
+        box('recessed drive tray',(.75,.225,-.405-j*.051),(.142,.013,.030),'Dark',.005)
+        box('eject button',(.796,.233,-.412-j*.051),(.019,.003,.008),'Sage',.002)
+    for j in range(9):
+        x=.689+.015*j
+        sweep('lower tower intake',[(x,.224,-.616),(x-.004,.224,-.674),(x+.003,.223,-.734)],.0022,'Dark',res=4,sides=1)
+    box('tower power recess',(.726,.228,-.524),(.057,.014,.036),'Sage',.009)
+    box('tower power',(.723,.239,-.524),(.024,.012,.023),'Dark',.005)
+    for i in range(2):
+        box('USB recess',(.777+i*.020,.230,-.564),(.014,.006,.009),'Dark',.0018)
+    sweep('signal cable',[(.052,-.332,.235),(.068,-.366,.155),(.13,-.348,.046),(.237,-.269,.008)],.0037,'Dark')
+
 def keyboard():
-    box('dished keyboard body',(-.02,.329,.017),(.423,.158,.035),'Cream',.013)
-    for iy in range(4):
-        for ix in range(12):
-            if iy==0 and 4<=ix<=7:continue
-            k=box('dished key cap',(-.204+ix*.033,.272+iy*.033,.042),(.029,.025,.014),'Ivory' if ix<10 else 'Sage',.0035)
-            if iy in (1,2,3) and ix<10:
-                box('worn legend',(-.2088+ix*.033,.275+iy*.033,.049),(.004,.006,.0009),'Dark',.0002)
-    box('long space bar',(-.022,.272,.042),(.128,.026,.014),'Ivory',.004)
-    mouse=lathe('molded mouse top',(.271,.341,.007),[(.005,0),(.031,.002),(.034,.014),(.029,.024),(.02,.031),(.0001,.033)],'Cream',32)
-    for v in mouse.data.vertices:v.co.y=.341+(v.co.y-.341)*1.48
-    sweep('mouse split',[(.271,.351,.039),(.271,.371,.038),(.271,.39,.031)],.001,'Dark')
-    sweep('mouse cable',[(.275,.30,.02),(.31,.24,.014),(.29,.176,.007),(.33,.145,.01)],.0024,'Dark')
+    # Low woven mat and a curved, split-line case on the same anchor.
+    top('curved keyboard shell',[(-.245,-.068),(-.193,-.094),(.141,-.093),(.208,-.081),
+        (.239,-.043),(.243,.056),(.221,.087),(-.210,.091),(-.240,.065)],-.036,.317,
+        [(.001,.93),(.007,1),(.021,1),(.031,.965)],'Cream')
+    top('recessed key well',[(-.227,-.066),(.223,-.066),(.234,-.048),(.230,.072),
+        (-.225,.074),(-.238,.058)],-.036,.317,[(.028,.98),(.034,1)],'Sage')
+    # Front is +Y, so a seated user's right is model-space -X.
+    key_x=lambda x: -.072-x
+    for row in range(4):
+        for column in range(11):
+            if row==0 and 2<=column<=7:continue
+            x=key_x(-.238+column*.027+(row%2)*.003)
+            y=.263+row*.032
+            z=.043+row*.0021
+            color='Ivory' if column<9 and row>0 else 'Cream'
+            box('sculpted keycap',(x,y,z),(.023,.024,.016),color,.0036,segments=2)
+            if row>0 and column<9:
+                box('quiet key legend',(x-.002,y-.003,z+.008),(.004,.004,.001),'Dark',0)
+    box('dished spacebar',(key_x(-.116),.263,.043),(.149,.024,.016),'Ivory',.0048)
+    for row in range(4):
+        for column in range(3):
+            box('separate number block',(key_x(.107+column*.025),.263+row*.031,.043+row*.0021),(.021,.025,.016),
+                'Cream' if column==2 else 'Ivory',.0038,segments=2)
+    for i in range(3):
+        box('lock light window',(key_x(.112+i*.022),.404,.031),(.009,.005,.0035),'Bronze',.0011)
+    sweep('coiled keyboard lead',[(-.104,.227,.018),(-.114,.190,.015),(-.104,.154,.007),(-.134,.129,.006),(-.162,.109,.006)],.0029,'Dark')
+    # Keep the mouse on the player's right and clear of the scorebook anchor.
+    before_mouse=set(bpy.data.objects)
+    top('stitched cloth mouse mat',[(-.086,-.073),(-.056,-.091),(.052,-.091),(.084,-.070),(.083,.067),
+        (.052,.088),(-.061,.088),(-.088,.064)],.312,.308,[(.001,.97),(.004,1),(.006,.98)],'Blue')
+    mouse=lathe('sculpted two-button mouse',(.312,.313,.006),
+        [(0,0),(.031,0),(.034,.009),(.034,.016),(.031,.026),(.024,.034),(.013,.039),(0,.041)],'Cream',32)
+    for v in mouse.data.vertices:
+        x,y,z=v.co
+        w=(y-.313)/.034
+        v.co.x=.312+(x-.312)*(1-.11*w)
+        v.co.y=.313+(y-.313)*1.58
+    sweep('split at the mouse nose',[(.281,.306,.030),(.298,.308,.042),(.321,.307,.045),(.343,.304,.031)],.00125,'Dark')
+    sweep('separation between buttons',[(.312,.271,.029),(.312,.279,.037),(.312,.308,.045)],.00118,'Dark')
+    rod('rubber wheel',(.304,.285,.042),(.320,.285,.042),.006,'Sage')
+    sweep('mouse cable',[(.312,.259,.023),(.341,.23,.010),(.344,.186,.007),(.389,.165,.005)],.0028,'Dark')
+    for o in bpy.data.objects:
+        if o not in before_mouse:
+            o.location.x-=.718
+
 def dresser_detail():
     # Bowled radio cabinet and alarm setting wheel; this sits on the existing clock anchor.
     box('rounded clock radio housing',(0,0,.046),(.235,.15,.091),'Cream',.022)
@@ -475,15 +578,33 @@ funcs={'WritingDesk':desk,'NightCabinet':nightstand,'VeneerWardrobe':wardrobe,'P
        'Radiator':radiator,'WindowCasement':window_frame,'CurtainPair':curtains,'WovenRunner':runner,'MirrorFrame':mirror}
 # Build sources in separate collections; native file deliberately keeps parts editable.
 groups={}
+if model_names-funcs.keys():
+    raise ValueError(f'Unrecognized bedroom props: {model_names-funcs.keys()}')
 for name,fn in funcs.items():
+    if model_names and name not in model_names:
+        continue
     before=set(bpy.data.objects);fn();created=[o for o in bpy.data.objects if o not in before]
     c=bpy.data.collections.new(name);scene.collection.children.link(c)
     for o in created:
         for old in list(o.users_collection):old.objects.unlink(o)
         c.objects.link(o)
+        if name in {'Workstation','KeyboardAndMouse'}:
+            # Remove coincident cap vertices before the merged FBX is triangulated.
+            weld=bmesh.new()
+            weld.from_mesh(o.data)
+            bmesh.ops.dissolve_degenerate(weld,dist=2e-7,edges=list(weld.edges))
+            weld.to_mesh(o.data)
+            weld.free()
     groups[name]=created
-bpy.ops.file.pack_all()
-bpy.ops.wm.save_as_mainfile(filepath=str(src/'AdamBedroomSet.blend'),compress=True)
+source_file='AdamBedroomSet.blend' if not model_names else 'AdamBedroomDesk.blend'
+if not model_names:
+    bpy.ops.file.pack_all()
+else:
+    # Use the textures already tracked by Unity instead of duplicating them.
+    for image in bpy.data.images:
+        if image.source=='FILE' and image.filepath:
+            image.filepath=bpy.path.relpath(str(Path(image.filepath).resolve()),start=str(src.resolve()))
+bpy.ops.wm.save_as_mainfile(filepath=str(src/source_file),compress=True,relative_remap=False)
 for name,items in groups.items():
     # Join only the exported copy, so there is one draw group per surface on each prop.
     bpy.ops.object.select_all(action='DESELECT');ob=[]
