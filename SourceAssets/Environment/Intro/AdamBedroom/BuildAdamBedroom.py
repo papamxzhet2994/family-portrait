@@ -346,6 +346,63 @@ def desk_speaker(x, active):
         box('recessed speaker volume rocker',(x,-.028,.022),(.028,.003,.006),'PcTrim',.001,segments=1)
     sweep('speaker lead',[(x,-.118,.029),(x,-.144,.007),(x*.67,-.177,.006)],.0024,'PcCase',res=5,sides=1)
 
+def studio_corner():
+    # An interface close to the right speaker, with two inputs and a monitor dial.
+    # x is reversed for the seated player; visible cabling stays behind the gear.
+    x,y=-.254,.147
+    for s in (-1,1):
+        for t in (-1,1):
+            box('interface isolation foot',(x+s*.057,y+t*.032,.004),(.015,.016,.008),'PcCase',.001,segments=1)
+    sharp_prism('wine anodized recording interface',cliprect(.155,.099,.006),
+                [(.007,.97),(.013,1),(.043,1),(.048,.96)],'Maroon',(x,y))
+    box('inset audio face',(x,.197,.028),(.144,.006,.034),'PcCase',.002,segments=1)
+    for dx in (.015,.049):
+        shell=lathe('input collar',(0,0,0),[(.0062,0),(.0095,0),(.0095,.003),(.0062,.003),(.0062,0)],'PcTrim',20)
+        shell.location=(x+dx,.2005,.028);shell.rotation_euler.x=-pi/2
+        socket=lathe('deep input well',(0,0,0),[(.0001,0),(.0063,0),(.0063,.001),(.0001,.001)],'Dark',20)
+        socket.location=(x+dx,.2000,.028);socket.rotation_euler.x=-pi/2
+        box('input channel tick',(x+dx,.2009,.040),(.009,.0015,.0018),'PcMark',0)
+    dial=lathe('ridged monitor level knob',(0,0,0),[(.001,0),(.012,0),(.013,.003),(.013,.008),
+        (.0118,.011),(.0001,.011)],'PcTrim',24)
+    dial.location=(x-.049,.201,.028);dial.rotation_euler.x=-pi/2
+    box('dial white position line',(x-.049,.2123,.034),(.003,.001,.005),'PcMark',0)
+    for i,mat in enumerate(('Sage','Sage','Rust')):
+        box('signal meter window',(x-.019,.201,.035-i*.006),(.008,.002,.003),mat,.0007,segments=1)
+    box('interface label on top',(x+.042,.146,.0484),(.033,.010,.001),'PcMark',.0003,segments=1)
+    for i in range(3):
+        box('etched interface mark',(x+.031+i*.010,.146,.0492),(.006,.004,.00035),'PcTrim',0)
+    sweep('interface lead to monitor stand',[(x+.028,.098,.025),(x+.027,.073,.012),
+          (-.179,.063,.006),(-.113,.040,.007)],.0026,'PcCase',res=4,sides=1)
+
+    # A compact 4 x 4 pad surface. These are tinted rubber, not emissive LEDs.
+    x,y=.241,.166
+    outline=cliprect(.169,.117,.007)
+    def slope(a,b,z,k): return (x+a*k,y+b*k,z-.060*b*k)
+    shaped('beveled sampler chassis',outline,[(.007,.970),(.012,1),(.030,1),(.035,.973)],
+           'PcCase',slope,False)
+    box('inset pad deck',(x+.023,y,.033),(.111,.087,.003),'PcTrim',.002,segments=1).rotation_euler.x=-.060
+    swatches=('PcFabric','Sage','WornRed','PcKeys')
+    for row in range(4):
+        for col in range(4):
+            px=x-.016+col*.024
+            py=y-.031+row*.020
+            # One subdued strip of rose and olive pads makes the instrument read
+            # from above without competing with the hero or the lamp.
+            mat=swatches[(col//2+2*(row//2))%4]
+            pad=box('pressure pad',(px,py,.043-.060*(py-y)),(.020,.016,.013),mat,.002,segments=1)
+            pad.rotation_euler.x=-.060
+    for row in range(4):
+        py=y-.031+row*.019
+        box('transport button',(x-.052,py,.038-.060*(py-y)),(.017,.011,.008),
+            'WornRed' if row==3 else 'PcKeys',.0014,segments=1).rotation_euler.x=-.060
+    box('small unlit tempo display',(x-.053,y+.042,.0325),(.035,.010,.004),'PcScreen',.001,segments=1)
+    for a in (-1,1):
+        for b in (-1,1):
+            box('sampler anti-slip foot',(x+a*.062,y+b*.040,.005),(.015,.018,.010),'PcCase',.001,segments=1)
+    sweep('sampler USB cable',[(x+.026,.108,.024),(x+.033,.095,.011),
+          (x+.008,.075,.007),(x+.030,.053,.007)],.0024,'PcCase',res=4,sides=1)
+
+
 def work():
     # Modern 16:9 panel on a metal fork. The display is off, with only a tiny
     # standby marker. None of the animated story-television resources are used.
@@ -364,6 +421,7 @@ def work():
     sweep('display cable',[(.052,-.057,.234),(.058,-.118,.130),(.151,-.123,.013),(.238,-.172,.006)],.0028,'PcCase',res=5,sides=1)
     desk_speaker(-.346,True)
     desk_speaker(.346,False)
+    studio_corner()
     # Matte steel mesh-front case. Quiet hardware, without RGB or a glass box.
     before_tower=set(bpy.data.objects)
     box('powder-coated tower shell',(.750,-.030,-.572),(.203,.430,.535),'PcCase',.005,segments=1)
