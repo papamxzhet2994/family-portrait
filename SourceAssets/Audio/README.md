@@ -48,3 +48,24 @@ python SourceAssets/Audio/render_intro_voices.py /path/to/v5_cis_base.pt --takes
 ```powershell
 python SourceAssets/Audio/render_threshold_lines.py PATH_TO/v5_cis_base.pt --ffmpeg PATH_TO/ffmpeg.exe --boy-only
 ```
+
+## Натурные звуки «Семейного альбома»
+
+В актуальном монтаже отключены звуковой отсчёт перед фотографией, периодическое тиканье и декоративный звон. Щелчок затвора совпадает со вспышкой; ключ отдельно садится в замок и поворачивается. Три удара в дверь играют на контактах рук, а разбитое зеркало не дублируется звоном падающего реквизита. У телефона остаются короткие приглушённые касания и вибрация предмета о дерево. Голоса, музыка, анимации и тайминг вступления не заменены.
+
+В `Assets/_Game/Audio/Intro/Recorded Foley` хранятся десять обработанных фрагментов публичных превью CC0. Авторы и исходные страницы:
+
+| Файл в проекте | Источник |
+| --- | --- |
+| Camera shutter | [Camera Shutter Click — Kodack](https://freesound.org/people/Kodack/sounds/271010/) |
+| Phone on wood buzz | [Phone Vibrate — HogantheLogan](https://freesound.org/people/HogantheLogan/sounds/466787/) |
+| Chair on floor | [Chair or Wood — Vrymaa](https://freesound.org/people/Vrymaa/sounds/802694/) |
+| Phone muted touch | [Item Dropped Onto Wooden Table — DustyWind](https://freesound.org/people/DustyWind/sounds/700987/) |
+| Album leaf | [Page turned — Beussa](https://freesound.org/people/Beussa/sounds/749880/) |
+| Key seats | [Key insertion — KieranKeegan](https://freesound.org/people/KieranKeegan/sounds/418848/) |
+| Key turns in lock | [Key Twist in lock — KieranKeegan](https://freesound.org/people/KieranKeegan/sounds/418846/) |
+| Cotton sleeve | [Cotton clothes rustling — khenshom](https://freesound.org/people/khenshom/sounds/481075/) |
+| Knock on wood | [knock.wav — UberBosser](https://freesound.org/people/UberBosser/sounds/421585/) |
+| Mirror and chips | [Breaking_Mirror.wav — LazyLids](https://freesound.org/people/LazyLids/sounds/369070/) |
+
+`import_album_recorded_foley.py INPUTS OUTPUTS` использует PyAV. Имена входов `*-cc0.mp3` указаны в скрипте вместе с границами нарезки. Короткие записи используются в сцене напрямую, без скачивания при запуске. Ранее созданные синтетические версии оставлены для старых сцен.

@@ -467,6 +467,32 @@ namespace FamilyPortrait.Tests
         }
 
 
+        [Test]
+        public void AlbumCutUsesRecordedFoleyInsteadOfTones()
+        {
+            var asset = Resources.Load("FamilyAlbumCut/SetAudio");
+            Assert.That(asset, Is.Not.Null);
+            var bank = asset.GetType().GetField("bank", Instance).GetValue(asset);
+            var get = bank.GetType().GetMethod("Get");
+            AudioClip Clip(string key) => (AudioClip)get.Invoke(bank, new object[] { key });
+            foreach (var removed in new[] {"chime", "timer", "clock", "keys", "slide", "fall", "shift"})
+                Assert.That(Clip(removed), Is.Null, removed);
+            var expected = new[] {
+                ("shutter", "Camera shutter"), ("buzz", "Phone on wood buzz"),
+                ("chair", "Chair on floor"), ("tap", "Phone muted touch"), ("page", "Album leaf"),
+                ("insertion", "Key seats"), ("key", "Key turns in lock"), ("cloth", "Cotton sleeve"),
+                ("knock", "Knock on wood"), ("break", "Mirror and chips")
+            };
+            foreach (var (key, name) in expected)
+            {
+                var clip = Clip(key);
+                Assert.That(clip, Is.Not.Null, key);
+                Assert.That(clip.name, Is.EqualTo(name));
+                Assert.That(clip.channels, Is.EqualTo(1));
+                Assert.That(clip.length, Is.InRange(.12f, 1.5f));
+            }
+        }
+
         [UnityTest]
         public IEnumerator AlbumCutCoversAllSevenChaptersAndReturnsControl()
         {

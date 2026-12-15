@@ -8,7 +8,7 @@ namespace FamilyPortrait.Cinematics
     internal sealed class AlbumApartmentSound
     {
         readonly IntroAlbumFilm.SoundBank bank;
-        readonly AudioSource dining,room,tick,wall,tension;
+        readonly AudioSource dining,room,wall,tension;
         readonly AudioSource[] spots=new AudioSource[10];
         int next,output;
         float previous=-1;
@@ -27,7 +27,6 @@ namespace FamilyPortrait.Cinematics
             }
             dining=Layer("table",-.08f);
             room=Layer("room",.08f);
-            tick=Layer("clock",.34f);
             wall=Layer("wall",-.39f);
             tension=Layer("pressure",0);
             for(int i=0;i<spots.Length;i++)spots[i]=make("Detail "+i,false);
@@ -38,8 +37,8 @@ namespace FamilyPortrait.Cinematics
             (.1f,"street",.35f,-.35f,.97f),(1.2f,"ceramics",.55f,-.28f,1),
             (3.99f,"water",.35f,.46f,.98f),(7.22f,"cup",.57f,.36f,.84f),
             (9.67f,"cloth",.29f,-.26f,.94f),(12.48f,"tap",.18f,-.23f,1),
-            (17.85f,"cloth",.47f,-.31f,1.08f),(20.54f,"chime",.19f,.32f,.92f),
-            (22.17f,"ceramics",.42f,-.17f,1.08f),(24.05f,"chime",.25f,.24f,1.11f),
+            (17.85f,"cloth",.47f,-.31f,1.08f),
+            (22.17f,"ceramics",.42f,-.17f,1.08f),
             (26.87f,"cup",.65f,.34f,.93f),(28.26f,"cup",.42f,-.36f,1.08f),
             (29.12f,"street",.37f,-.4f,1.13f),(33.57f,"ceramics",.33f,.2f,.74f),
             (38.33f,"chair",.38f,.16f,.92f),(39.51f,"step2",.22f,.13f,.91f),
@@ -52,9 +51,9 @@ namespace FamilyPortrait.Cinematics
             (66.7f,"street",.25f,-.36f,.84f),(72.46f,"inhale",.42f,-.26f,1.13f),
             (78.6f,"creak",.19f,-.24f,.94f),(85.67f,"inhale",.48f,.11f,.92f),
             (92.71f,"inhale",.56f,-.11f,1.22f),(97.57f,"cloth",.51f,-.34f,.8f),
-            (98.4f,"creak",.28f,.22f,1.14f),(100.01f,"slide",.41f,.13f,1.2f),
+            (98.4f,"creak",.28f,.22f,1.14f),
             (102.95f,"inhale",.57f,-.12f,1.18f),(108.44f,"cloth",.32f,.38f,.9f),
-            (113.37f,"chime",.12f,.32f,.83f),(118.29f,"street",.22f,-.32f,.99f),
+            (118.29f,"street",.22f,-.32f,.99f),
             (127.2f,"inhale",.46f,-.21f,.95f),(135.97f,"cloth",.51f,-.17f,1.06f),
             (143.62f,"chair",.26f,-.33f,.76f),(151.89f,"page",.54f,.22f,.7f),
             (153.39f,"palm",.39f,.14f,.68f),(161.5f,"ceramics",.27f,.29f,.92f),
@@ -62,12 +61,11 @@ namespace FamilyPortrait.Cinematics
             (176.57f,"chair",.47f,-.31f,1.05f),(182.77f,"cloth",.34f,-.26f,.95f),
             (186.32f,"step3",.51f,.31f,.85f),(189.36f,"step2",.42f,-.13f,.94f),
             (194.49f,"cloth",.42f,-.06f,1.15f),(198.16f,"step",.34f,-.32f,.92f),
-            (203.04f,"inhale",.52f,-.13f,1),(205.04f,"timer",.18f,0,1),
-            (206.04f,"timer",.18f,0,1),(207.04f,"timer",.22f,0,1.24f),
+            (203.04f,"inhale",.52f,-.13f,1),
             (210.59f,"cloth",.42f,.16f,.92f),(214.3f,"creak",.22f,.31f,.93f),
             (218.25f,"cloth",.42f,-.4f,.78f),(225.14f,"cloth",.37f,-.22f,.89f),
             (228.71f,"inhale",.45f,.13f,.94f),(230.68f,"street",.41f,.33f,.84f),
-            (236.85f,"keys",.14f,-.44f,1.19f),(241.57f,"step2",.28f,-.25f,1),
+            (241.57f,"step2",.28f,-.25f,1),
             (243.55f,"inhale",.41f,.12f,1.14f),(245.92f,"cloth",.49f,-.14f,.86f),
             (246.77f,"step3",.42f,-.26f,1),(247.31f,"step",.37f,-.43f,.93f),
             (251.36f,"creak",.28f,.2f,1.26f),(254.69f,"palm",.11f,.25f,.69f),
@@ -83,12 +81,11 @@ namespace FamilyPortrait.Cinematics
             (334.03f,"creak",.21f,-.21f,.9f),(342.72f,"cloth",.44f,-.18f,.89f),
             (351.59f,"step2",.23f,.39f,.88f),(358.42f,"inhale",.47f,-.14f,1),
             (361.84f,"creak",.35f,-.21f,.88f),(364.13f,"cloth",.58f,-.26f,.81f),
-            (AlbumStory.FirstKnock,"palm",.64f,.08f,1),(AlbumStory.SecondKnock,"palm",.72f,-.12f,1.11f),
-            (AlbumStory.LastKnock,"palm",.78f,.11f,.92f),(372.55f,"chime",.19f,0,.67f),
-            (374.79f,"keys",.41f,.29f,.86f),(378.84f,"keys",.33f,.22f,1.04f),
-            (380.61f,"slide",.73f,.12f,.92f),(382.46f,"cloth",.52f,0,1.07f),
-            (384.21f,"inhale",.76f,0,1.45f),(385.92f,"fall",.76f,.14f,1.04f),
-            (391.07f,"shift",.19f,0,.88f),(393.05f,"creak",.21f,-.3f,.64f),
+            (AlbumStory.FirstKnock,"knock",.64f,.08f,1),(AlbumStory.SecondKnock,"knock",.72f,-.12f,1.11f),
+            (AlbumStory.LastKnock,"knock",.78f,.11f,.92f),
+            (382.46f,"cloth",.52f,0,1.07f),
+            (384.21f,"inhale",.76f,0,1.45f),
+            (393.05f,"creak",.21f,-.3f,.64f),
             (399.26f,"step",.35f,-.11f,.77f),(400.31f,"step2",.29f,.12f,.87f)
         };
 
@@ -119,7 +116,6 @@ namespace FamilyPortrait.Cinematics
             float isolation=Window(283.95f,285.2f,300,301.48f);
             float table=(1-hall)*(1-memory)*(1-Fade(215.2f,217.15f));
             Set(dining,.48f*table);
-            Set(tick,table*(.56f+.38f*Window(72,88,164,170)));
             // The final memories briefly narrow the apartment to the door.
             // Keep the pressure bed continuous so the cut back doesn't sound like a restart.
             float recall=Window(AlbumStory.KnockbackMemory-.09f,AlbumStory.KnockbackMemory+.14f,
@@ -140,7 +136,7 @@ namespace FamilyPortrait.Cinematics
             if(t>=271 && t<282.5f && draft!=lastDraft && !string.IsNullOrEmpty(draft)
                 && t-lastTap>.097f+.023f*(draft.Length%4))
             {
-                Play("tap",.076f,.13f,.77f+.055f*(draft.Length%6));
+                Play("tap",.040f,.13f,.77f+.055f*(draft.Length%6));
                 lastTap=t;
             }
             lastDraft=draft;
@@ -150,7 +146,7 @@ namespace FamilyPortrait.Cinematics
 
         internal void Silence()
         {
-            dining.Stop();room.Stop();wall.Stop();tension.Stop();tick.Stop();
+            dining.Stop();room.Stop();wall.Stop();tension.Stop();
             foreach(var a in spots)a.Stop();
         }
     }

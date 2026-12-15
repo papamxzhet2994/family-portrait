@@ -20,33 +20,26 @@ namespace FamilyPortrait.Editor
             if(cut.cues.Length!=99 || Math.Abs(cut.duration-405.464f)>.001f)throw new InvalidOperationException("Incomplete script.");
             (string key,string file)[] map={
                 ("table","Apartment electrical room tone.wav"),("room","Cinematic Foley/Closed bedroom air.wav"),
-                ("cup","Cinematic Foley/Cup on saucer.wav"),("cloth","Album/Knit friction.wav"),
+                ("cup","Cinematic Foley/Cup on saucer.wav"),("cloth","Recorded Foley/Cotton sleeve.wav"),
                 ("paper","Cinematic Foley/Mattress and fabric.wav"),("step","Album/Parquet 1.wav"),
                 ("step2","Album/Parquet 2.wav"),("latch","Album/Lever return.wav"),
-                ("key","Cinematic Foley/Dry latch and close.wav"),("tv","Table talk beyond the lines.wav"),
-                ("shutter","Shutter and capacitor.wav"),("buzz","Phone vibration.wav"),
+                ("key","Recorded Foley/Key turns in lock.wav"),("tv","Table talk beyond the lines.wav"),
+                ("shutter","Recorded Foley/Camera shutter.wav"),("buzz","Recorded Foley/Phone on wood buzz.wav"),
                 ("headphones","Cinematic Foley/Headphones grip.wav"),("score","Headphones - four passes of the same memory.wav"),
-                ("breath","Held breath and lost words.wav"),("knock","Bedroom knock.wav"),
-                ("break","Mirror crack and door impact.wav"),("scream","VoiceV4/door.scream.wav"),
-                ("chair","Cinematic Foley/Dinner chair.wav"),
-                ("keys","Album/Brass keys.wav"),
-                ("slide","Album/Bolt sliding.wav"),
-                ("chime","Album/Crystal lip.wav"),
+                ("breath","Held breath and lost words.wav"),("knock","Recorded Foley/Knock on wood.wav"),
+                ("break","Recorded Foley/Mirror and chips.wav"),("scream","VoiceV4/door.scream.wav"),
+                ("chair","Recorded Foley/Chair on floor.wav"),
                 ("palm","Album/Palm on veneer.wav"),
-                ("fall","Album/Shelf debris.wav"),
                 ("street","Album/Street through glass.wav"),
-                ("timer","Album/Timer.wav"),
-                ("tap","Album/Touch glass.wav"),
-                ("page","Album/Turning paper.wav"),
+                ("tap","Recorded Foley/Phone muted touch.wav"),
+                ("page","Recorded Foley/Album leaf.wav"),
                 ("water","Album/Water into glass.wav"),
                 ("creak","Album/Wood and springs.wav"),
                 ("ceramics","Cinematic Foley/Cutlery ceased.wav"),
-                ("clock","Cinematic Foley/Table clock.wav"),
                 ("wall","Cinematic Foley/Dining behind the wall.wav"),
                 ("inhale","Album/Catch of breath.wav"),
                 ("pressure","Pressure behind the table.wav"),
-                ("shift","Room seams and CRT shift.wav"),
-                ("step3","Album/Parquet 3.wav")
+                ("step3","Album/Parquet 3.wav"),("insertion","Recorded Foley/Key seats.wav")
             };
             var refs=AssetDatabase.LoadAssetAtPath<IntroAlbumSoundRefs>(Destination+"SetAudio.asset");
             if(!refs){refs=ScriptableObject.CreateInstance<IntroAlbumSoundRefs>();AssetDatabase.CreateAsset(refs,Destination+"SetAudio.asset");}

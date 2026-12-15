@@ -167,13 +167,13 @@ namespace FamilyPortrait.Cinematics
             sounds=bank?bank.bank:new SoundBank{names=Array.Empty<string>(),audio=Array.Empty<AudioClip>()};
             dinner=new IntroAlbumDinnerProps(Node("Birthday cake and candles"));
             var reference=dialogue.Source;
-            apartment=new AlbumApartmentSound(sounds,(label,loop)=>CreateAudio("Album • "+label,reference,loop));
+            apartment=new AlbumApartmentSound(sounds,(label,loop)=>CreateAudio("Album • "+label,reference,loop,loop?"Ambience":"SFX"));
             score=CreateAudio("Album • headphones score",reference,false);
-            foley=CreateAudio("Album • practical sounds",reference,false);
-            footsteps=CreateAudio("Album • recalled footsteps",reference,false);
+            foley=CreateAudio("Album • practical sounds",reference,false,"SFX");
+            footsteps=CreateAudio("Album • recalled footsteps",reference,false,"SFX");
             echo=CreateAudio("Album • memory after headphones",reference,false);
             television=CreateAudio("Album • dining television",reference,false);
-            shutter=CreateAudio("Album • phone shutter",reference,false);
+            shutter=CreateAudio("Album • phone shutter",reference,false,"SFX");
             echo.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=1720f;
 
             lines=new IntroDialogueClip[script.cues.Length];
@@ -797,22 +797,22 @@ namespace FamilyPortrait.Cinematics
                 1-Ease(103,104.4f):1-Ease(214.9f,216.5f);
             if(television.volume<=0 && television.isPlaying)television.Stop();
 
-            // The original reel contains multiple effects. Use just the first exposure.
+            // One dry shutter click at the instant of the photo; no countdown tones.
             if(clock>=AlbumStory.Photo && clock<AlbumStory.Photo+.48f)
             {
                 if((playedEvents&(1L<<7))==0)
                 {
                     playedEvents|=1L<<7;
                     shutter.clip=sounds.Get("shutter");
-                    shutter.time=1f+(clock-AlbumStory.Photo);
-                    shutter.volume=.76f;
+                    shutter.time=0f;
+                    shutter.volume=.56f;
                     shutter.Play();
                 }
             }
             else if(shutter.isPlaying)shutter.Stop();
             CueEvent(8,248.39f,"latch",.68f);
             CueEvent(9,261.19f,"latch",.47f);
-            CueEvent(10,268.35f,"buzz",.66f);
+            CueEvent(10,268.35f,"buzz",.41f);
             CueEvent(11,284.3f,"headphones",.61f);
             CueEvent(12,284.66f,"score",.52f,score);
             CueEvent(13,300.28f,"headphones",.47f);
@@ -823,7 +823,8 @@ namespace FamilyPortrait.Cinematics
             CueEvent(19,362.42f,"step2",.79f,footsteps);
             CueEvent(20,363.18f,"step",.84f,footsteps);
             CueEvent(21,363.98f,"step2",.87f,footsteps);
-            CueEvent(26,AlbumStory.KeyTurns,"latch",.68f);
+            CueEvent(22,AlbumStory.KeySeats-.035f,"insertion",.43f);
+            CueEvent(26,AlbumStory.KeyTurns-.025f,"key",.55f);
             CueEvent(24,385.84f,"break",.89f);
             score.volume=(1+.29f*Ease(295.73f,296.42f))*(1-Ease(299.94f,300.41f));
             score.pitch=1-.052f*Ease(288.73f,299.6f);
@@ -843,9 +844,6 @@ namespace FamilyPortrait.Cinematics
             CueEvent(39,251.11f,"cloth",.32f);
             CueEvent(40,265.51f,"cloth",.43f);
             CueEvent(41,300.49f,"threshold.21",.32f,echo);
-            CueEvent(44,23.72f,"cup",.43f);
-            CueEvent(45,24.07f,"cup",.32f);
-            CueEvent(46,27.05f,"cup",.27f);
             CueEvent(48,242.29f,"cloth",.28f);
             CueEvent(52,372.51f,"latch",.37f);
             CueEvent(53,348.4f,"latch",.41f);
@@ -861,11 +859,17 @@ namespace FamilyPortrait.Cinematics
             if(audio)(source?source:foley).PlayOneShot(audio,gain);
         }
 
-        private AudioSource CreateAudio(string label,AudioSource sample,bool loop)
+        private AudioSource CreateAudio(string label,AudioSource sample,bool loop,string group=null)
         {
             var obj=new GameObject(label);obj.transform.SetParent(transform,false);
             var a=obj.AddComponent<AudioSource>();a.playOnAwake=false;a.spatialBlend=0;a.loop=loop;
-            if(sample)a.outputAudioMixerGroup=sample.outputAudioMixerGroup;
+            if(sample)
+            {
+                var source=sample.outputAudioMixerGroup;
+                a.outputAudioMixerGroup=group!=null && source!=null
+                    ? source.audioMixer.FindMatchingGroups(group).FirstOrDefault(g=>g.name==group) ?? source
+                    : source;
+            }
             return a;
         }
 
