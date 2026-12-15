@@ -599,6 +599,8 @@ namespace FamilyPortrait.Cinematics
                 Shot("adam-in-hall",new(8.087f,1.619f,-.49f),new(8.83f,1.493f,-.033f),35);
             else if(s>=241.26f && s<246.85f)Shot("birthday-embrace",new(8.43f,1.523f,-.572f),new(8.57f,1.369f,.055f),66);
             else if(s>=264.75f && s<270.99f)Shot("quiet",new(10.49f,1.26f,.321f),a.Room.Eye-Vector3.up*.134f,43);
+            else if(s>=AlbumStory.DeskInsert && s<AlbumStory.DeskReturn)
+                Shot("adam-workstation",new(10.84f,1.66f,.55f),new(11.53f,1.04f,1.70f),45);
             else if(s>=305.37f && s<365.5f)
             {
                 if(s<309.82f || s>=347.74f && s<352.28f || s>=358.3f && s<361.62f)

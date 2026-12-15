@@ -522,7 +522,7 @@ namespace FamilyPortrait.Tests
                 (249.9f,"sonya-beyond-door",2),(251.82f,"sonya-beyond-door",2),(253.76f,"sonya-beyond-door",2),
                 (255.33f,"sonya-beyond-door",2),(257.54f,"sonya-beyond-door",2),(258.67f,"sonya-beyond-door",2),
                 (266.1f,"quiet",0),(275.2f,"phone-unsent-request",0),(282.66f,"phone-unsent-request",0),
-                (284.35f,"adam-bedroom",0),(284.84f,"adam-bedroom",0),(285.71f,"adam-bedroom",0),(295.98f,"inside-the-music",0),(299.68f,"headphones-coming-off",0),(300.63f,"headphones-coming-off",0),(301.86f,"headphones-coming-off",0),
+                (284.35f,"adam-bedroom",0),(284.84f,"adam-bedroom",0),(285.71f,"adam-workstation",0),(287.95f,"adam-bedroom",0),(295.98f,"inside-the-music",0),(299.68f,"headphones-coming-off",0),(300.63f,"headphones-coming-off",0),(301.86f,"headphones-coming-off",0),
                 (302.7f,"mirror-child",0),(307.5f,"door-same-height",0),(313.68f,"behind-door",0),
                 (317.36f,"bedroom-latch",0),(333.88f,"behind-door",0),(340.2f,"adam-hears-the-lock",0),(348.47f,"bedroom-latch",0),(363.18f,"behind-door",0),
                 (366.55f,"pounding",3),(367.24f,"pounding",3),
@@ -560,6 +560,37 @@ namespace FamilyPortrait.Tests
                 }
             }
             Assert.That(Vector3.Distance(firstMemoryCamera,farMemoryCamera),Is.GreaterThan(.3f),"the flashback uses different physical camera setups");
+
+            seek.Invoke(film,new object[]{286.40f});
+            var workstation = GameObject.Find("Bedroom authored / Workstation");
+            var keyboard = GameObject.Find("Bedroom authored / KeyboardAndMouse");
+            Assert.That(workstation,Is.Not.Null);
+            Assert.That(keyboard,Is.Not.Null);
+            Assert.That(workstation.scene.name,Is.EqualTo("Childhood"));
+            Assert.That(keyboard.scene,Is.EqualTo(workstation.scene));
+            foreach(var model in new[]{workstation,keyboard})
+            {
+                Assert.That(model.GetComponentsInChildren<Collider>(true),Is.Empty,
+                    "desk visuals must not create collision");
+                Assert.That(model.GetComponentsInChildren<MeshRenderer>().All(r=>r.enabled && r.sharedMaterial),Is.True);
+            }
+            var panelSurface = workstation.GetComponentsInChildren<MeshRenderer>()
+                .Single(r=>r.name.StartsWith("PcScreen__",StringComparison.Ordinal));
+            var keyLegends = keyboard.GetComponentsInChildren<MeshRenderer>()
+                .Single(r=>r.name.StartsWith("PcMark__",StringComparison.Ordinal));
+            foreach(var renderer in new[]{panelSurface,keyLegends})
+            {
+                var inFrame = Camera.main.WorldToViewportPoint(renderer.bounds.center);
+                Assert.That(inFrame.z,Is.GreaterThan(Camera.main.nearClipPlane));
+                Assert.That(inFrame.x,Is.InRange(.12f,.88f),"desk prop framed horizontally");
+                Assert.That(inFrame.y,Is.InRange(.10f,.90f),"desk prop framed vertically");
+            }
+            string deskProof=System.Environment.GetEnvironmentVariable("FP_ALBUM_DESK_PROOF");
+            if(!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null)
+            {
+                Directory.CreateDirectory(deskProof);
+                Capture(Camera.main, Path.Combine(deskProof,"01-bedroom-intro.png"), null);
+            }
 
             // A single book travels from the cabinet to the dining table. The front
             // leather board, pages and photo share the hinge on both passes.
@@ -909,6 +940,10 @@ namespace FamilyPortrait.Tests
                 "seeking back restores the authored light");
             var playAdam = GameObject.Find("YoungManGameplay");
             Assert.That(playAdam, Is.Not.Null, "the threshold features the actual gameplay actor");
+            Assert.That(GameObject.Find("Bedroom authored / Workstation"),Is.SameAs(workstation));
+            Assert.That(GameObject.Find("Bedroom authored / KeyboardAndMouse"),Is.SameAs(keyboard));
+            Assert.That(GameObject.Find("Desk insert · childhood television"),Is.Null,
+                "the distortion CRT must not occupy the monitor's spot at the reveal");
             var motorControl=Find("FamilyPortrait.Combat.PlayerCombat");
             var canControl=motorControl.GetType().GetProperty("CanControl");
             Assert.That((bool)canControl.GetValue(motorControl), Is.False, "no input before the cut ends");
@@ -931,6 +966,11 @@ namespace FamilyPortrait.Tests
             Assert.That(GameObject.Find("Bedroom authored / Room escutcheon"),Is.SameAs(roomPlate));
             Assert.That(GameObject.Find("Bedroom authored / WritingDesk"),Is.SameAs(desk));
             Assert.That(GameObject.Find("Bedroom authored / NightCabinet"),Is.SameAs(cabinet));
+            Assert.That(GameObject.Find("Bedroom authored / Workstation"),Is.SameAs(workstation));
+            Assert.That(GameObject.Find("Bedroom authored / KeyboardAndMouse"),Is.SameAs(keyboard));
+            Assert.That(GameObject.Find("Desk insert · childhood television"),Is.Null);
+            if(!string.IsNullOrEmpty(deskProof) && SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null)
+                Capture(Camera.main, Path.Combine(deskProof,"02-bedroom-gameplay.png"), null);
             Assert.That(leaf.GetComponentsInChildren<MeshRenderer>().All(r=>r.sharedMaterial),Is.True);
             Assert.That(Quaternion.Angle(leverInRoom.localRotation,Quaternion.identity),Is.LessThan(.5f));
             Assert.That(courtyard.gameObject.activeSelf,Is.False,"The exterior must not show on the gameplay cutaway");
@@ -1029,6 +1069,9 @@ namespace FamilyPortrait.Tests
             AssertAlbumUnloaded();
             Assert.That(GameObject.Find("Album glimpse / room at the end of the hall"),Is.Null);
             Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(GameObject.Find("Bedroom authored / Workstation"),Is.Not.Null);
+            Assert.That(GameObject.Find("Bedroom authored / KeyboardAndMouse"),Is.Not.Null);
+            Assert.That(GameObject.Find("Desk insert · childhood television"),Is.Null);
         }
 
         private static void AssertAlbumUnloaded()
@@ -1789,14 +1832,17 @@ namespace FamilyPortrait.Tests
             RenderTexture previousActive = RenderTexture.active;
             RenderTexture previousTarget = camera.targetTexture;
             var image = new Texture2D(Width, Height, TextureFormat.RGB24, false);
-            var priorMode = overlay.renderMode;
-            var priorCamera = overlay.worldCamera;
-            float priorDistance = overlay.planeDistance;
+            var priorMode = overlay ? overlay.renderMode : default;
+            var priorCamera = overlay ? overlay.worldCamera : null;
+            float priorDistance = overlay ? overlay.planeDistance : 0f;
             try
             {
-                overlay.renderMode = RenderMode.ScreenSpaceCamera;
-                overlay.worldCamera = camera;
-                overlay.planeDistance = Mathf.Max(.12f, camera.nearClipPlane + .02f);
+                if(overlay)
+                {
+                    overlay.renderMode = RenderMode.ScreenSpaceCamera;
+                    overlay.worldCamera = camera;
+                    overlay.planeDistance = Mathf.Max(.12f, camera.nearClipPlane + .02f);
+                }
                 Canvas.ForceUpdateCanvases();
                 var request = new RenderPipeline.StandardRequest { destination = target };
                 if (RenderPipeline.SupportsRenderRequest(camera, request))
@@ -1816,9 +1862,12 @@ namespace FamilyPortrait.Tests
             }
             finally
             {
-                overlay.renderMode = priorMode;
-                overlay.worldCamera = priorCamera;
-                overlay.planeDistance = priorDistance;
+                if(overlay)
+                {
+                    overlay.renderMode = priorMode;
+                    overlay.worldCamera = priorCamera;
+                    overlay.planeDistance = priorDistance;
+                }
                 camera.targetTexture = previousTarget;
                 RenderTexture.active = previousActive;
                 RenderTexture.ReleaseTemporary(target);

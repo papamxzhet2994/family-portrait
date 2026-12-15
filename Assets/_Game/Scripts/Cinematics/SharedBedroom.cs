@@ -105,6 +105,9 @@ namespace FamilyPortrait.Cinematics
 
             if (deskTelevision != null)
             {
+                // It occupies the monitor's spot only during the intro distortion.
+                // Keep the Timeline prop intact for seeks, but never stack both at the game start.
+                deskTelevision.gameObject.SetActive(false);
                 deskTelevision.localPosition = deskTelevisionPosition;
                 deskTelevision.localScale = Vector3.one;
             }

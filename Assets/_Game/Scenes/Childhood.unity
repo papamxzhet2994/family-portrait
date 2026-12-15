@@ -9780,11 +9780,10 @@ MonoBehaviour:
   - track: {fileID: -9078542516451842866, guid: def58eeb5c13084418d7c6efb7b1d48b, type: 2}
     target: {fileID: 181458805}
   ordinaryDressing:
-  - {fileID: 465274653}
   - {fileID: 1640182769}
-  - {fileID: 1254762387}
   childhoodDressing:
-  - {fileID: 1623456791}
+  - {fileID: 465274653}
+  - {fileID: 1254762387}
   - {fileID: 470968880}
   - {fileID: 1480944505}
   - {fileID: 436425545}

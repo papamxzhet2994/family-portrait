@@ -10,6 +10,7 @@ namespace FamilyPortrait.Cinematics
         internal const float CorridorReveal = 387.14f, Threshold = 395.02f;
         internal const float Memory = 91.8f, Return = 104.4f, Photo = 208.04f,
             Hall = 216.5f, Promise = 248.8f, Room = 260.8f, Scream = 384.951f;
+        internal const float DeskInsert = 285.20f, DeskReturn = 287.65f;
         // These are contact frames, on the same clock as the recorded audio.
         internal const float KnockbackMemory = 365.5f, KnockbackReturn = 367.82f;
         internal const float FirstKnock = 366.07f, SecondKnock = 366.58f, LastKnock = 367.20f;
