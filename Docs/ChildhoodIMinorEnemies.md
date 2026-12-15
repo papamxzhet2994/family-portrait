@@ -11,13 +11,28 @@ Four small actors were introduced in version 2 of the weighted room planner. New
 
 Their standard damage is one point, with existing player invulnerability and knockback. The standard mix supports solos and mixed groups. The Mite and Dustling can fill the weak slots of the existing rare two-wave invasions; Fly and Wind-Up do not enter that pool. Ordinary actor duplicate caps, the one-invasion-per-floor limit, protected door lanes and the existing warning window on room entry all remain in force. Small actors never roll an elite form.
 
-The cold insect shell and hook-jaws, veined fly wings, matted lint tufts, and scratched enamel toy with a cut-out key use separate authored meshes and mapped textures. The game prefabs have articulated parts and nine animation states per actor, six synthetic Foley clips per actor, and individual effect colors. Bestiary plates are rendered from the shipped meshes. No marketplace models or audio samples are used.
+The cold insect shell and hook-jaws, veined fly wings, matted lint tufts, and scratched enamel toy with a cut-out key use separate authored meshes and mapped textures. The game prefabs have articulated parts and nine animation states per actor, six authored Foley clips per actor, and individual effect colors. Bestiary plates are rendered from the shipped meshes. No marketplace models are used. The recorded Foley sources and credits are in [Foley/README.md](../SourceAssets/Enemies/ChildhoodI/Foley/README.md).
 
 ## Model detail pass
 
 The Mite now has overlapping chitin plates and a split face seam. The Fly has a torn, asymmetric wing, additional branching veins and thorax bristles. The Dustling carries a torn scrap with exposed stitches. The Wind-Up has stamped panels, rivets, a spring collar and worn enamel. The 19 mapped surfaces now use 192 px color maps plus packed metallic/smoothness maps. Room lighting, spawn balance and the existing hitboxes are unchanged.
 
-For repeatable camera review, set `FP_TEST_MINOR_GAMEPLAY` to an output folder and run `FloorPreviewTests.RecordPolishedMinorEnemiesInNaturalRooms` in PlayMode with graphics enabled. It captures the actual gameplay camera and PCM mix through Unity's encoder in seeded rooms 41 and 23. The preview enters each generated room directly and positions Adam before each take; actions on camera use the normal gamepad bindings.
+For repeatable camera review, set `FP_TEST_MINOR_GAMEPLAY` to an output folder and run `FloorPreviewTests.RecordPolishedMinorEnemiesInNaturalRooms` in PlayMode with graphics enabled. It captures the actual gameplay camera and PCM mix through Unity's encoder in naturally generated rooms. It prefers the original seeds 41 and 23, then searches alternate seeds if the current recipe has a different roster. The preview enters each generated room directly and positions Adam before each take; actions on camera use the normal gamepad bindings.
+
+## Recorded creature Foley
+
+- **Mite:** short dry scuttles and shell cracks, edited from twig snaps; a double click precedes its bite.
+- **Fly:** a recorded housefly, shaped into brief passes and a distinct rise before the attack. No looping buzz.
+- **Dustling:** cotton, paper and a muted wooden impact instead of a low synthetic beep.
+- **Wind-Up:** real toy winding and spring run. The ratchet winds before the dash, followed by a short release.
+
+Six cues per actor (24 WAVs) replace the oscillator-derived pass while retaining
+the prefab links. Quiet movement is distance-weighted, globally spaced and uses
+only spare effects channels. During a minor enemy warning, the quiet movement
+and spawn layer yields instead of masking the tell. Attack timings, player
+effects and music are unchanged.
+
+Validated with 12 Unity PlayMode tests: imported mono PCM levels and tell lengths, mixer headroom, movement suppression, and playback in generated rooms. All four enemies and two live packs were recorded with Unity audio.
 
 ## Room packs (encounter recipe 3)
 

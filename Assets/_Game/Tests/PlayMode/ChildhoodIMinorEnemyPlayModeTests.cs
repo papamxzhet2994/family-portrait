@@ -75,6 +75,68 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [Test]
+        public void RecordedFoleyHasCleanEdgesAndTellsFitTheirWindups()
+        {
+            float[] warning = { .22f, .29f, .21f, .54f };
+            string[] names = { "Mite", "Fly", "Dustling", "WindUp" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                var actor = Load(names[i]).GetComponent(Enemy);
+                var sound = Enemy.GetField("sound", Members).GetValue(actor);
+                AudioClip Clip(string key) => (AudioClip)sound.GetType().GetField(key, Members).GetValue(sound);
+                float Analyze(AudioClip clip)
+                {
+                    Assert.That(clip.channels, Is.EqualTo(1), clip.name);
+                    if (clip.loadState == AudioDataLoadState.Unloaded)
+                        clip.LoadAudioData();
+                    var pcm = new float[clip.samples];
+                    Assert.That(clip.GetData(pcm, 0), Is.True, clip.name);
+                    float maximum = pcm.Max(x => Mathf.Abs(x));
+                    Assert.That(maximum, Is.InRange(.12f, .92f), clip.name);
+                    Assert.That(Mathf.Abs(pcm[0]), Is.LessThan(.04f), clip.name);
+                    Assert.That(Mathf.Abs(pcm[pcm.Length - 1]), Is.LessThan(.04f), clip.name);
+                    int onset = Array.FindIndex(pcm, x => Mathf.Abs(x) >= .06f * maximum);
+                    Assert.That(onset / (float)clip.frequency, Is.InRange(0, .075f), clip.name);
+                    return Mathf.Sqrt(pcm.Sum(x => x*x) / pcm.Length);
+                }
+                var tell = Clip("tell");
+                Assert.That(tell.length, Is.LessThanOrEqualTo(warning[i] + .003f));
+                Assert.That(Analyze(tell) * .79f, Is.GreaterThan(Analyze(Clip("movement")) * .45f));
+                foreach (string cue in new[] { "spawn", "strike", "hurt", "death" }) Analyze(Clip(cue));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MinorMovementDoesNotStackOrStealTheAttackTell()
+        {
+            Create(new Vector3(3.35f, 0f, 0f));
+            var audioPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Audio/Stage02/Stage02Audio.prefab");
+            var audio = Object.Instantiate(audioPrefab, world.transform).GetComponent(Game("Audio.Stage02Audio"));
+            Invoke(audio, "Begin", 0f);
+            var actor = Load("Mite").GetComponent(Enemy);
+            var sound = Enemy.GetField("sound", Members).GetValue(actor);
+            AudioClip Clip(string key) => (AudioClip)sound.GetType().GetField(key, Members).GetValue(sound);
+            var move = Clip("movement");
+            var tell = Clip("tell");
+            yield return null;
+            var at = new Vector3(.3f, 0f, 1.1f);
+            Assert.That((bool)Invoke(audio, "PlayMinorTexture", move, at, .3f, false), Is.True);
+            for (int i = 0; i < 6; i++)
+                Assert.That((bool)Invoke(audio, "PlayMinorTexture", move, at, .3f, false), Is.False);
+            Invoke(audio, "PlayMinorAttackTell", tell, at);
+            var voices = (AudioSource[])audio.GetType().GetField("voices", Members).GetValue(audio);
+            var warning = voices.Single(source => source.clip == tell);
+            Assert.That(warning.transform.position, Is.EqualTo(at));
+            Assert.That(warning.volume, Is.EqualTo(.79f));
+            Assert.That(warning.pitch, Is.EqualTo(1f));
+            // Expire the general cadence test without expiring the warning's quiet window.
+            audio.GetType().GetField("nextMinorTextureCue", Members).SetValue(audio, 0d);
+            Assert.That((bool)Invoke(audio, "PlayMinorTexture", move, at, .3f, false), Is.False);
+            Assert.That(warning.clip, Is.SameAs(tell));
+        }
+
         [UnityTest]
         public IEnumerator FlyClearsALowBlockerAndReturnsToScreamHeight()
         {
@@ -200,6 +262,9 @@ namespace FamilyPortrait.Tests
             Assert.That(asset,Is.Not.Null,name);
             return asset;
         }
+        private static object Invoke(Component component, string method, params object[] args) =>
+            component.GetType().GetMethod(method, Members).Invoke(component, args);
+
         private static object Prop(object o,string name)=>o.GetType().GetProperty(name,Members).GetValue(o);
         private static Type Game(string name)=>Type.GetType("FamilyPortrait."+name+", Assembly-CSharp",true);
     }

@@ -68,6 +68,7 @@ namespace FamilyPortrait.Audio
         private bool screamPhrase, screamOverloaded;
         private double lastScreamPulse, screamUntil, nextSpeakerCue;
         private double nextDoorOpenCue, nextDoorCloseCue;
+        private double nextMinorTextureCue, minorTellUntil;
         private AudioClip telephoneLine, cassetteLatch, whiteNoiseBurst, toyChestWindup, toyChestSnap;
         private AudioSource[] voices;
         private double[] ends;
@@ -159,6 +160,7 @@ namespace FamilyPortrait.Audio
             fightMix = startMix = bossMix = bossIntensity = silenceMix = introDuck = 0f;
             exitMix = 1f;
             nextSpeakerCue = nextDoorOpenCue = nextDoorCloseCue = 0d;
+            nextMinorTextureCue = minorTellUntil = 0d;
         }
 
         public void Begin(float musicDelay = 0f)
@@ -485,6 +487,26 @@ namespace FamilyPortrait.Audio
         public void PlayEnemyDeath(Vector3 position) => Play(enemyDeath, position, .71f, .88f, 1.11f);
         public void PlayEnemyCue(AudioClip clip, Vector3 position, float gain, float minPitch = .96f, float maxPitch = 1.05f) =>
             Play(clip, position, gain, minPitch, maxPitch);
+        internal void PlayMinorAttackTell(AudioClip clip, Vector3 position)
+        {
+            if (!started || paused || fadingOut || AudioListener.pause || clip == null)
+                return;
+            // Do not queue or thin out a committed attack warning. Low-priority
+            // scuttles and rustle use spare channels and yield during its onset.
+            Play(clip, position, .79f, 1f, 1f);
+            minorTellUntil = AudioSettings.dspTime + Mathf.Min(.24f, clip.length);
+        }
+
+        internal bool PlayMinorTexture(AudioClip clip, Vector3 position, float gain, bool spawn = false)
+        {
+            double now = AudioSettings.dspTime;
+            if (now < nextMinorTextureCue || now < minorTellUntil ||
+                !PlayAccent(clip, position, gain, .94f, 1.07f))
+                return false;
+            nextMinorTextureCue = now + (spawn ? .095d : .14d);
+            return true;
+        }
+
         public void PlayPickup(Vector3 position) => Play(pickup, position, .85f, .99f, 1.01f);
         internal void PlayCoin(Vector3 position) => Play(coinPickup ?? pickup, position, .67f, .96f, 1.04f);
         internal void PlayHeal(Vector3 position) => PlayAccent(healPickup ?? pickup, position, .65f, .97f, 1.04f);

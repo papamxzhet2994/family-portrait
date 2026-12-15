@@ -885,7 +885,10 @@ namespace FamilyPortrait.Enemies
             {
                 attackSpent = false;
                 if (sound.tell != null)
-                    PlayCue(sound.tell, .69f);
+                {
+                    if (IsMinorEnemy) Stage02Audio.Active?.PlayMinorAttackTell(sound.tell, transform.position);
+                    else PlayCue(sound.tell, .69f);
+                }
                 else
                     Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
                 if (IsChildhoodII) DrawSecondFloorTell(0f);
@@ -895,7 +898,10 @@ namespace FamilyPortrait.Enemies
             else if (!Ranged || next != State.Recovery)
                 cue.Hide();
             if (next == State.Spawn)
-                PlayCue(sound.spawn, .44f);
+            {
+                if (IsMinorEnemy) Stage02Audio.Active?.PlayMinorTexture(sound.spawn, transform.position, .34f, true);
+                else PlayCue(sound.spawn, .44f);
+            }
             else if (next == State.Attack && archetype != Archetype.Toy)
                 PlayStrike();
             else if (next == State.Frenzy)
@@ -989,6 +995,21 @@ namespace FamilyPortrait.Enemies
         {
             if (Time.time < footfallAt)
                 return;
+            if (IsMinorEnemy)
+            {
+                float interval = archetype switch
+                {
+                    Archetype.Mite => .36f,
+                    Archetype.Fly => .62f,
+                    Archetype.Dustling => .78f,
+                    _ => .48f
+                };
+                footfallAt = Time.time + interval * AttackRestVariation;
+                float distance = player != null ? Flatten(player.position - transform.position).magnitude : 8f;
+                float proximity = 1f - .82f * Mathf.InverseLerp(2.2f, 6.8f, distance);
+                Stage02Audio.Active?.PlayMinorTexture(sound.movement, transform.position, .39f * proximity);
+                return;
+            }
             footfallAt = Time.time + Mathf.Lerp(.64f, .33f, Mathf.InverseLerp(.85f, 2.8f, Speed));
             alternate = !alternate;
             PlayCue(alternate && sound.movementAlternate != null ? sound.movementAlternate : sound.movement,

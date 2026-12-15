@@ -323,37 +323,52 @@ namespace FamilyPortrait.Tests
             System.IO.Directory.CreateDirectory(directory);
             var watched=new HashSet<string>();
             foreach(var take in new[] {
-                (41,"televisions-single","Mite",6), (23,"storage-paper","Fly",7), (41,"sonya-stacks","WindUp",8) })
+                (41,"televisions-single","Mite",6), (23,"storage-paper","Fly",7),
+                (41,"sonya-stacks","WindUp",8), (41,"dustling","Dustling",7) })
             {
-                yield return OpenPreview(take.Item1,false);
                 const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Public |
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-                var plans=(Array)session.GetType().GetField("encounterPlans",f).GetValue(session);
-                bool GroupHasTarget(FloorRoom r)
-                {
-                    if(r.Kind!=RoomKind.Combat)return false;
-                    var plan=plans.GetValue(r.Id);
-                    return plan.GetType().GetField("Style",f).GetValue(plan).ToString()=="Group" &&
-                        ((Array)plan.GetType().GetField("Roster",f).GetValue(plan)).Cast<object>()
-                            .Any(t=>t.ToString()==take.Item3);
-                }
                 Component combat=null;
+                Component target=null;
                 Component[] Actors()=>combat.GetComponentsInChildren<MonoBehaviour>()
                     .Where(e=>e.GetType().Name=="Stage02Enemy" &&
                         !Prop<bool>(e,"IsDefeated")).Cast<Component>().ToArray();
                 string Kind(Component c)=>Prop<object>(c,"EnemyType").ToString();
-                Component target=null;
-                foreach(var room in layout.Rooms.Where(GroupHasTarget)
-                    .OrderByDescending(r=>r.Template.Identifier==take.Item2))
+                int actualSeed=take.Item1;
+                // Encounter recipes change. Prefer the original take, but search seeded
+                // live rooms instead of assuming that a specific old roster still exists.
+                foreach(int seed in new[]{take.Item1,41,23,63,97,125,13,51,72,81}.Distinct())
                 {
-                    int side=Enumerable.Range(0,4).First(s=>(room.Exits & FloorGrid.Direction(s))!=0);
-                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(FloorGrid.Direction(side)));
-                    combat=Prop<Component>(run,"CurrentRoom");
-                    target=Actors().FirstOrDefault(e=>Kind(e)==take.Item3);
-                    if(target!=null) break;
-                    yield return ClearCombat();
+                    yield return OpenPreview(seed,false);
+                    var plans=(Array)session.GetType().GetField("encounterPlans",f).GetValue(session);
+                    bool GroupHasTarget(FloorRoom r)
+                    {
+                        if(r.Kind!=RoomKind.Combat)return false;
+                        var plan=plans.GetValue(r.Id);
+                        return plan.GetType().GetField("Style",f).GetValue(plan).ToString()=="Group" &&
+                            ((Array)plan.GetType().GetField("Roster",f).GetValue(plan)).Cast<object>()
+                                .Any(t=>t.ToString()==take.Item3);
+                    }
+                    foreach(var room in layout.Rooms.Where(GroupHasTarget)
+                        .OrderByDescending(r=>r.Template.Identifier==take.Item2))
+                    {
+                        int side=Enumerable.Range(0,4).First(s=>(room.Exits & FloorGrid.Direction(s))!=0);
+                        CallPrivate(session,"Enter",room,FloorGrid.Opposite(FloorGrid.Direction(side)));
+                        combat=Prop<Component>(run,"CurrentRoom");
+                        target=Actors().FirstOrDefault(e=>Kind(e)==take.Item3);
+                        if(target!=null) break;
+                        yield return ClearCombat();
+                    }
+                    if(target!=null)
+                    {
+                        actualSeed=seed;
+                        break;
+                    }
+                    Send(default);
+                    InputSystem.RemoveDevice(pad);
+                    pad=null;
                 }
-                Assert.That(target,Is.Not.Null,$"No live {take.Item3} in candidate rooms on seed {take.Item1}.");
+                Assert.That(target,Is.Not.Null,$"No live {take.Item3} in candidate rooms.");
                 string actualRoom=Current.Template.Identifier;
                 // Establish a useful game-camera composition before recording. From the
                 // first captured frame onward all character movement and attacks use input.
@@ -407,7 +422,7 @@ namespace FamilyPortrait.Tests
                 fired.RemoveEventHandler(player,shot);
                 Assert.That(Vector3.Distance(firstPosition,player.transform.position),Is.GreaterThan(.28f),take.Item2);
                 Assert.That(shotCount,Is.Positive,"Adam must fire using the normal gamepad binding.");
-                TestContext.WriteLine($"Captured {actualRoom}, seed {take.Item1}; shots {shotCount}.");
+                TestContext.WriteLine($"Captured {actualRoom}, seed {actualSeed}; shots {shotCount}.");
                 Send(default);
                 InputSystem.RemoveDevice(pad);
                 pad=null;
