@@ -65,6 +65,25 @@ audio and encounter recipes were not changed by this pass. All 11 targeted
 Windows Unity PlayMode checks passed; the four models were recorded again
 on the original four gameplay seeds.
 
+## Creature animation pass
+
+The same meshes now have distinct motion signatures in the top-down camera:
+
+- Tick uses a low, braced crouch, pulls its legs up in the air and reaches
+  into the landing before settling. Its world-space jump still drives height
+  and impact; the rig does not apply additional root motion.
+- Spitter draws back, opens its upper and lower jaws around the existing
+  mouth socket and visibly recoils. Its throat compresses as the shot leaves.
+- Popper rocks on its pads. The pressure sac and inset valves expand in
+  broader, faster beats as the warning completes, without extra flashes.
+- Splitter's halves move out of phase. They part as the parent collapses;
+  a single whelp crumples without mimicking a second split.
+
+Socket rotation and translation are authored in the creature's upright axes
+and converted to the imported FBX basis. This preserves orientation and
+distance despite the FBX root transform. Timing, physics, hitboxes, room
+recipes and audio are unchanged.
+
 ## Verification
 
 - Windows Unity: **34 EditMode** and **15 PlayMode** checks passed. Recipe 4 was

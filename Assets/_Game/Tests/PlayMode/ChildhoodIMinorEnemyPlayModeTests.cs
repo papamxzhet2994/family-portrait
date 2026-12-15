@@ -76,6 +76,88 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void SecondWaveAnticipationReadsOnTheImportedRig()
+        {
+            void Check(string name, Action<Transform, Animation> assertions)
+            {
+                GameObject actor = Object.Instantiate(Load(name));
+                try
+                {
+                    var rig = actor.GetComponentInChildren<Animation>();
+                    rig.Stop();
+                    assertions(rig.transform.Find("ActingRoot"), rig);
+                }
+                finally { Object.DestroyImmediate(actor); }
+            }
+
+            void Sample(Animation rig, string state, float fraction)
+            {
+                var clip = rig.GetClip(state);
+                // Don't sample exactly at Loop clip length; Unity wraps it.
+                clip.SampleAnimation(rig.gameObject, clip.length * fraction);
+            }
+
+            Check("Tick", (pose, rig) =>
+            {
+                Sample(rig, "Telegraph", .97f);
+                Assert.That(pose.localScale.y, Is.LessThan(.82f));
+                Assert.That(pose.localPosition.y, Is.LessThan(-.045f));
+                Sample(rig, "Attack", .86f);
+                Assert.That(Vector3.Dot(pose.forward, Vector3.up), Is.LessThan(-.33f),
+                    "The body must point down on the damage-capable part of the jump.");
+            });
+            Check("Spitter", (pose, rig) =>
+            {
+                var upper = pose.Find("Art/JawUpper");
+                var lower = pose.Find("Art/JawLower");
+                Sample(rig, "Telegraph", 0f);
+                var upperProbe = upper.InverseTransformPoint(upper.position + pose.forward * .15f);
+                var lowerProbe = lower.InverseTransformPoint(lower.position + pose.forward * .15f);
+                float Gap() => Vector3.Dot(upper.TransformPoint(upperProbe) - lower.TransformPoint(lowerProbe), pose.up);
+                float closed = Gap();
+                Sample(rig, "Telegraph", .97f);
+                Assert.That(Gap()-closed, Is.GreaterThan(.13f), "Upper and lower jaw must open apart in upright space.");
+                Sample(rig, "Attack", .98f);
+                Assert.That(Gap(), Is.EqualTo(closed).Within(.02f));
+            });
+            Check("Popper", (pose, rig) =>
+            {
+                var sack = pose.Find("Art/Sack");
+                Sample(rig, "Telegraph", 0f);
+                float rest = sack.lossyScale.magnitude;
+                float MaxIn(float start, float end)
+                {
+                    float best = 0f;
+                    for (int i = 0; i <= 16; ++i)
+                    {
+                        Sample(rig, "Telegraph", Mathf.Lerp(start, end, i/16f));
+                        best = Mathf.Max(best, sack.lossyScale.magnitude / rest);
+                    }
+                    return best;
+                }
+                Assert.That(MaxIn(.70f, .98f), Is.GreaterThan(MaxIn(0f, .40f) + .11f));
+            });
+            Check("Splitter", (pose, rig) =>
+            {
+                var left = pose.Find("Art/BudL");
+                var right = pose.Find("Art/BudR");
+                Sample(rig, "Death", 0f);
+                float joined = Vector3.Distance(left.position, right.position);
+                Sample(rig, "Death", .94f);
+                Assert.That(Vector3.Distance(left.position, right.position), Is.GreaterThan(joined + .15f));
+            });
+            Check("SplitterWhelp", (pose, rig) =>
+            {
+                var left = pose.Find("Art/BudL");
+                Sample(rig, "Death", 0f);
+                Vector3 rest = left.localPosition;
+                Sample(rig, "Death", .94f);
+                Assert.That(left.localPosition, Is.EqualTo(rest), "A whelp collapses without a second parting gesture.");
+                Assert.That(pose.Find("Art/BudR").gameObject.activeSelf, Is.False);
+            });
+        }
+
+        [Test]
         public void RecordedFoleyHasCleanEdgesAndTellsFitTheirWindups()
         {
             float[] warning = { .22f, .29f, .21f, .54f };
