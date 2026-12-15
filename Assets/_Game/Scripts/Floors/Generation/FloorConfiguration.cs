@@ -22,6 +22,7 @@ namespace FamilyPortrait.Floors
         [Tooltip("Combined rare odds in the standard campaign. Zero keeps the legacy reward recipe.")]
         [SerializeField, Range(0, 65)] private int campaignRareRewardChance;
         [SerializeField] private EncounterTuning encounters = new();
+        [SerializeField] private ProceduralEncounterTuning proceduralEncounters = new();
         [SerializeField] private RoomTemplate[] templates = System.Array.Empty<RoomTemplate>();
         [SerializeField] private bool preferDistinctCombatTemplates;
         [Tooltip("Combat templates that can become a memory of Sonya on this floor.")]
@@ -42,6 +43,7 @@ namespace FamilyPortrait.Floors
         public int RareRewardChance => Mathf.Clamp(rareRewardChance, 0, 65);
         public int CampaignRareRewardChance => Mathf.Clamp(campaignRareRewardChance, 0, 65);
         public EncounterTuning Encounters => encounters ??= new EncounterTuning();
+        public ProceduralEncounterTuning ProceduralEncounters => proceduralEncounters;
         public IReadOnlyList<RoomTemplate> Templates => templates;
         internal System.ReadOnlySpan<RoomTemplate> TemplateSpan => templates;
         internal bool PreferDistinctCombatTemplates => preferDistinctCombatTemplates;

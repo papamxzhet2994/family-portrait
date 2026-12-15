@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Reflection;
+using FamilyPortrait.Floors;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class ProceduralChildhoodEncounterTests
+    {
+        private const BindingFlags Methods = BindingFlags.Static | BindingFlags.NonPublic;
+        private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private static readonly Type Planner = Type.GetType("FamilyPortrait.Floors.EnemyEncounter, Assembly-CSharp", true);
+        private static readonly Type Enemy = Type.GetType("FamilyPortrait.Enemies.Stage02Enemy, Assembly-CSharp", true);
+
+        [TestCase(false, "Normal")]
+        [TestCase(false, "Hard")]
+        [TestCase(true, "Normal")]
+        [TestCase(true, "Hard")]
+        public void SeedSweepIsDeterministicVariedBudgetedAndRare(bool second, string mode)
+        {
+            var configuration = Configuration(second);
+            var rules = configuration.ProceduralEncounters;
+            var costs = rules.actors.ToDictionary(a => a.id, a => a.threat, StringComparer.Ordinal);
+            var roster = FirstFloorPrefabs();
+            var difficulty = Resources.Load("Difficulties/" + mode);
+            Assert.That(difficulty, Is.Not.Null);
+            var counts = new int[13];
+            var signatures = new HashSet<string>();
+            var topologies = new HashSet<string>();
+            var formatRecipes = new HashSet<string>();
+            var rosterRecipes = new HashSet<string>();
+            var raidSeeds = new List<int>();
+            int neighborPairs = 0, repeatedNeighbors = 0, total = 0, combatBudget = 0;
+            for (int seed = -384; seed < 384; seed++)
+            {
+                var layout = FloorGenerator.Generate(configuration, seed, null, FloorModifier.None, true);
+                var formats = RoomFormatPlan.Select(layout, RoomFormatPlan.CurrentVersion);
+                Vector2 Size(FloorRoom r) => RoomFormatPlan.Size(formats[r.Id], r.Template.RoomSize);
+                var legacy = Baseline(layout, configuration, roster, difficulty, Size, second, FloorModifier.None);
+                var current = Generate(layout, configuration, legacy, difficulty, Size, second, FloorModifier.None);
+                var repeat = Generate(layout, configuration, legacy, difficulty, Size, second, FloorModifier.None);
+                topologies.Add(string.Join(";", layout.Rooms.Select(r => $"{r.Cell}:{r.Kind}")));
+                formatRecipes.Add(string.Join(";", layout.Rooms.Select(r => $"{r.Template.Identifier}:{formats[r.Id]}")));
+                var seen = new Dictionary<int, string>();
+                int raids = 0;
+                foreach (var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat))
+                {
+                    var plan = current.GetValue(room.Id);
+                    var other = repeat.GetValue(room.Id);
+                    string[] actors = Names(plan, "Roster");
+                    string[] variants = Names(plan, "Variants");
+                    int size = actors.Length;
+                    int firstWave = Field<int>(plan, "FirstWaveSize");
+                    string style = Field<object>(plan, "Style").ToString();
+                    float health = Field<float>(plan, "HealthScale");
+                    int budget = Field<int>(plan, "Budget");
+                    string where = $"{mode} floor {(second ? 2 : 1)} seed {seed}, room {room.Id}";
+                    Assert.That(size, Is.InRange(1, 12), where);
+                    Assert.That(variants, Has.Length.EqualTo(size), where);
+                    Assert.That(Names(other, "Roster"), Is.EqualTo(actors), where);
+                    Assert.That(Names(other, "Variants"), Is.EqualTo(variants), where);
+                    Assert.That(Field<int>(other, "FirstWaveSize"), Is.EqualTo(firstWave), where);
+                    Assert.That(Field<int>(other, "Budget"), Is.EqualTo(budget), where);
+                    Assert.That(Field<object>(other, "Style").ToString(), Is.EqualTo(style), where);
+                    // The linked twins and first-room tutorial use the unchanged authored/legacy costs.
+                    int Cost(string id) => id == "Twins" ? 2 : costs[id];
+                    int spent = actors.Sum(id => firstWave > 0 ? Mathf.CeilToInt(Cost(id) * health) : Cost(id));
+                    spent += variants.Sum(v => v == "Elite" ? 2 : v == "None" ? 0 : 1);
+                    Assert.That(spent, Is.LessThanOrEqualTo(budget), where);
+                    if (room.Depth == 1)
+                        Assert.That(Names(legacy.GetValue(room.Id), "Roster"), Is.EqualTo(actors), where);
+                    if (firstWave > 0)
+                    {
+                        raids++;
+                        Assert.That(size, Is.InRange(10, 12), where);
+                        Assert.That(firstWave, Is.InRange(5, 6), where);
+                        Assert.That(size - firstWave, Is.InRange(5, 6), where);
+                        Assert.That(room.Depth, Is.GreaterThanOrEqualTo(rules.invasionDepth), where);
+                        Vector2 dimensions = Size(room);
+                        Assert.That(dimensions.x * dimensions.y, Is.GreaterThanOrEqualTo(rules.invasionArea), where);
+                        Assert.That(Mathf.Min(dimensions.x, dimensions.y), Is.GreaterThanOrEqualTo(rules.invasionWidth), where);
+                        Assert.That(room.Id, Is.Not.EqualTo(layout.Routes.DangerRoomId), where);
+                        Assert.That(Field<object>(plan, "SpaceFallback"), Is.Not.Null);
+                        Assert.That(style, Is.EqualTo("Waves"), where);
+                        if (raidSeeds.Count < 8) raidSeeds.Add(seed);
+                    }
+                    else
+                    {
+                        Vector2 dimensions = Size(room);
+                        if (dimensions.x * dimensions.y < rules.confinedArea ||
+                            Mathf.Min(dimensions.x, dimensions.y) < rules.confinedWidth)
+                            Assert.That(size, Is.LessThanOrEqualTo(rules.confinedCount), where);
+                        Assert.That(actors.Count(a => a is "Hollow" or "Reflection" or "Mockery" or "Watcher"),
+                            Is.LessThanOrEqualTo(rules.rangedLimit), where);
+                    }
+                    counts[size]++;
+                    total++;
+                    combatBudget += budget;
+                    string signature = string.Join(",", actors.OrderBy(a => a, StringComparer.Ordinal));
+                    signatures.Add(signature);
+                    for (int side = 0; side < 4; side++)
+                        if (layout.TryGetNeighbor(room, FloorGrid.Direction(side), out var neighbor) &&
+                            seen.TryGetValue(neighbor.Id, out string previous))
+                        {
+                            neighborPairs++;
+                            if (previous == signature) repeatedNeighbors++;
+                        }
+                    seen.Add(room.Id, signature);
+                }
+                Assert.That(raids, Is.LessThanOrEqualTo(1));
+                rosterRecipes.Add(string.Join(";", seen.OrderBy(pair => pair.Key).Select(pair => pair.Value)));
+            }
+
+            Assert.That(topologies.Count, Is.GreaterThan(350));
+            Assert.That(formatRecipes.Count, Is.GreaterThan(350));
+            Assert.That(rosterRecipes.Count, Is.GreaterThan(200));
+            Assert.That(signatures.Count, Is.GreaterThan(20));
+            Assert.That(counts[1], Is.GreaterThan(total / 4));
+            Assert.That(counts[3], Is.GreaterThan(total / 35));
+            Assert.That(counts[5], Is.Positive);
+            Assert.That(counts.Skip(10).Sum(), Is.InRange(1, total / 25));
+            Assert.That(repeatedNeighbors, Is.LessThan(neighborPairs / 10));
+            TestContext.WriteLine($"F{(second ? 2 : 1)} {mode}: {total} fights; sizes [{string.Join(",", counts)}]; " +
+                $"{topologies.Count} layouts, {formatRecipes.Count} template/format recipes, {rosterRecipes.Count} roster recipes, " +
+                $"{signatures.Count} compositions; {repeatedNeighbors}/{neighborPairs} adjacent repeats; " +
+                $"mean budget {(float)combatBudget / total:F2}; raid example seeds {string.Join(",", raidSeeds)}.");
+        }
+
+        [Test]
+        public void ZeroWeightsAndQuietModifierKeepDisabledActorsAndInvasionsOut()
+        {
+            var cfg = Object.Instantiate(Configuration(false));
+            try
+            {
+                var rules = cfg.ProceduralEncounters;
+                rules.invasionChance = 100;
+                foreach (var actor in rules.actors)
+                    if (actor.id != "Whisper") actor.weight = 0;
+                var roster = FirstFloorPrefabs();
+                var mode = Resources.Load("Difficulties/Normal");
+                for (int seed = 0; seed < 64; seed++)
+                {
+                    var layout = FloorGenerator.Generate(cfg, seed, null, FloorModifier.QuietDay, true);
+                    Vector2 Size(FloorRoom r) => r.Template.RoomSize;
+                    var baseline = Baseline(layout, cfg, roster, mode, Size, false, FloorModifier.QuietDay);
+                    var plans = Generate(layout, cfg, baseline, mode, Size, false, FloorModifier.QuietDay);
+                    foreach (var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat))
+                    {
+                        var plan = plans.GetValue(room.Id);
+                        Assert.That(Field<int>(plan, "FirstWaveSize"), Is.Zero);
+                        Assert.That(Names(plan, "Roster"), Is.All.EqualTo("Whisper"));
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(cfg); }
+        }
+
+        private static FloorConfiguration Configuration(bool second) => second
+            ? Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor")
+            : AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+
+        private static Array FirstFloorPrefabs()
+        {
+            var kinds = new[] { "Whisper", "Watcher", "Toy", "Crawler", "Mockery", "Tantrum" };
+            var roster = Array.CreateInstance(Enemy, kinds.Length);
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/_Game/Prefabs/Characters/Stage02/" + kinds[i] + ".prefab");
+                roster.SetValue(prefab.GetComponent(Enemy), i);
+            }
+            return roster;
+        }
+
+        private static Array Baseline(FloorLayout floor, FloorConfiguration cfg, Array roster, Object difficulty,
+            Func<FloorRoom, Vector2> size, bool second, FloorModifier modifier) =>
+            (Array)Planner.GetMethod(second ? "PlanSecondFloorWithEnvironment" : "PlanFloorForGeometry", Methods)
+                .Invoke(null, second ? new object[] { floor, cfg.Encounters, modifier, 0, size, difficulty, true } :
+                    new object[] { floor, roster, cfg.Encounters, modifier, 0, size, difficulty });
+
+        private static Array Generate(FloorLayout floor, FloorConfiguration cfg, Array baseline, Object difficulty,
+            Func<FloorRoom, Vector2> size, bool second, FloorModifier modifier)
+        {
+            var available = Expression.Lambda(Expression.Constant(true),
+                Expression.Parameter(Enemy.GetNestedType("Archetype"), "actor")).Compile();
+            return (Array)Planner.GetMethod("PlanProcedural", Methods).Invoke(null,
+                new object[] { floor, baseline, cfg.Encounters, cfg.ProceduralEncounters, modifier, size, difficulty, second, available });
+        }
+
+        private static T Field<T>(object target, string field) => (T)target.GetType().GetField(field, Fields).GetValue(target);
+        private static string[] Names(object target, string field) =>
+            Field<Array>(target, field).Cast<object>().Select(item => item.ToString()).ToArray();
+    }
+}

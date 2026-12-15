@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using FamilyPortrait.Difficulty;
+using FamilyPortrait.Enemies;
+using UnityEngine;
+using Kind = FamilyPortrait.Enemies.Stage02Enemy.Archetype;
+
+namespace FamilyPortrait.Floors
+{
+    internal static partial class EnemyEncounter
+    {
+        internal const int CurrentProceduralVersion = 1;
+        private const int VariantPrice = 1;
+        private const int ElitePrice = 2;
+
+        private readonly struct Pick
+        {
+            internal readonly Kind Kind;
+            internal readonly ProceduralEncounterTuning.Actor Rule;
+            internal Pick(Kind kind, ProceduralEncounterTuning.Actor rule) { Kind = kind; Rule = rule; }
+            internal int Cost => Mathf.Clamp(Rule.threat, 1, 16);
+        }
+
+        // Preserve authored scenarios and tutorial fights from the existing recipe. Only the
+        // roster inside ordinary combat nodes is regenerated; routes and hazard IDs stay stable.
+        internal static Plan[] PlanProcedural(FloorLayout floor, Plan[] legacy, EncounterTuning tuning,
+            ProceduralEncounterTuning rules, FloorModifier modifiers, Func<FloorRoom, Vector2> size,
+            DifficultyDefinition difficulty, bool second, Func<Kind, bool> available)
+        {
+            if (rules?.actors == null)
+                return legacy;
+            var pool = new List<Pick>(rules.actors.Length);
+            var registered = new HashSet<Kind>();
+            foreach (var actor in rules.actors)
+                if (actor != null && Enum.TryParse(actor.id, out Kind kind) && Enum.IsDefined(typeof(Kind), kind) &&
+                    kind != Kind.Twins && available(kind) && registered.Add(kind))
+                    pool.Add(new Pick(kind, actor));
+            if (pool.Count == 0)
+                return legacy;
+
+            var result = (Plan[])legacy.Clone();
+            var ordered = new List<FloorRoom>();
+            foreach (var room in floor.Rooms)
+                if (room.Kind == RoomKind.Combat && legacy[room.Id] != null)
+                    ordered.Add(room);
+            ordered.Sort((a, b) => a.Depth != b.Depth ? a.Depth.CompareTo(b.Depth) : a.Id.CompareTo(b.Id));
+            var used = new Dictionary<string, int>(StringComparer.Ordinal);
+            var committed = new Dictionary<int, string>();
+            int invasions = 0;
+            bool quiet = (modifiers & FloorModifier.QuietDay) != 0;
+            bool strange = (modifiers & FloorModifier.BrokenReality) != 0;
+            foreach (var room in ordered)
+            {
+                Plan old = legacy[room.Id];
+                var dimensions = size(room);
+                float area = dimensions.x * dimensions.y;
+                float width = Mathf.Min(dimensions.x, dimensions.y);
+                bool confined = area < rules.confinedArea || width < rules.confinedWidth;
+                bool danger = room.Id == floor.Routes.DangerRoomId;
+                uint seed = Mix(unchecked((uint)floor.Seed * 0x9E3779B9u ^ (uint)room.ContentSeed *
+                    0x85EBCA6Bu ^ (second ? 0x4ab7195fu : 0x27B61291u)));
+                var adjacent = new HashSet<string>(StringComparer.Ordinal);
+                for (int side = 0; side < 4; side++)
+                    if (floor.TryGetNeighbor(room, FloorGrid.Direction(side), out var neighbor) &&
+                        committed.TryGetValue(neighbor.Id, out string signature))
+                        adjacent.Add(signature);
+
+                Plan plan = old;
+                bool linkedTwins = old.Roster.Length == 2 && old.Roster[0] == Kind.Twins && old.Roster[1] == Kind.Twins;
+                if (room.Depth > 1 && !linkedTwins)
+                {
+                    int budget = old.Budget + (!quiet && !confined && room.Depth >= 3
+                        ? Mathf.Clamp(rules.lateBudgetBonus, 0, 3) : 0);
+                    if (confined && !danger)
+                        budget = Mathf.Min(budget, tuning.CrampedBudget);
+                    var style = old.Style;
+                    int cap = room.Depth == 2 ? Mathf.Clamp(rules.earlyCount +
+                        (difficulty?.EarlierMixedGroups == true && !confined ? 1 : 0), 1, 5) : 5;
+                    if (confined)
+                        cap = Mathf.Min(cap, Mathf.Clamp(rules.confinedCount, 1, 5));
+                    if (quiet)
+                        cap = Mathf.Min(cap, 2);
+                    if (style is EncounterStyle.Waves or EncounterStyle.Ambush)
+                        cap = Mathf.Clamp(cap, 2, 3);
+
+                    plan = Compose(pool, room, area, rules, style, cap, budget, seed, second,
+                        strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true);
+                    if (plan == null && style != EncounterStyle.Group)
+                        plan = Compose(pool, room, area, rules, EncounterStyle.Group, cap, budget, seed ^ 331u, second,
+                            strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true);
+                    plan ??= old;
+
+                    if (!quiet && !danger && !confined && style == EncounterStyle.Group &&
+                        room.Depth >= rules.invasionDepth && area >= rules.invasionArea && width >= rules.invasionWidth &&
+                        invasions < Mathf.Clamp(rules.invasionsPerFloor, 0, 2) &&
+                        Mix(seed ^ 0xE34881BCu) % 100u < Mathf.Clamp(rules.invasionChance, 0, 100))
+                    {
+                        Plan invasion = ComposeInvasion(pool, room, area, rules, seed, plan);
+                        if (invasion != null)
+                        {
+                            plan = invasion;
+                            invasions++;
+                        }
+                    }
+                }
+                string key = Signature(plan.Roster);
+                used.TryGetValue(key, out int times);
+                used[key] = times + 1;
+                committed.Add(room.Id, key);
+                result[room.Id] = plan;
+            }
+            return result;
+        }
+
+        private static Plan Compose(List<Pick> pool, FloorRoom room, float area, ProceduralEncounterTuning rules,
+            EncounterStyle style, int cap, int budget, uint seed, bool second, bool strange, bool quiet,
+            Dictionary<string, int> used, HashSet<string> adjacent, bool preferMixed)
+        {
+            int minCount = style is EncounterStyle.Waves or EncounterStyle.Ambush ? 2 : 1;
+            if (style == EncounterStyle.Elite)
+                cap = 1;
+            int reserve = style == EncounterStyle.Elite ? ElitePrice : 0;
+            int rangedLimit = Mathf.Clamp(rules.rangedLimit, 0, 3);
+            // Draw several independent weighted samples, preferring diversity without
+            // dropping the selected room size merely to avoid a repeated combination.
+            for (int target = ChooseSize(rules, minCount, cap, seed); target >= minCount; target--)
+            {
+                Plan best = null;
+                int score = int.MinValue;
+                for (int sample = 0; sample < 16; sample++)
+                {
+                    uint salt = Mix(unchecked(seed + 0x9e3779b9u * (uint)(sample + 1)));
+                    var roster = Draw(pool, room, area, target, budget - reserve, rangedLimit, salt, second, 1f, false);
+                    if (roster == null)
+                        continue;
+                    int cost = 0;
+                    foreach (var kind in roster) cost += Threat(pool, kind);
+                    string key = Signature(roster);
+                    used.TryGetValue(key, out int repeats);
+                    bool mixedRoles = false;
+                    foreach (var kind in roster) mixedRoles |= Ranged(kind) != Ranged(roster[0]);
+                    int ranking = (int)(Mix(salt ^ 911u) % 45) - repeats * 20 -
+                        (adjacent.Contains(key) ? 96 : 0) + (preferMixed && mixedRoles ? 13 : 0) +
+                        (target == 1 && room.Depth >= 3 ? cost * 6 : 0);
+                    if (ranking <= score)
+                        continue;
+                    score = ranking;
+                    var variants = new EnemyVariant[target];
+                    if (style == EncounterStyle.Elite)
+                        variants[0] = EnemyVariant.Elite;
+                    else if (!quiet && style == EncounterStyle.Group && room.Depth >= 3 && budget >= cost + VariantPrice &&
+                        Mix(salt ^ 0x4E7u) % 100 < (strange ? 35 : 16))
+                    {
+                        int slot = (int)(Mix(salt ^ 0x81au) % (uint)target);
+                        variants[slot] = roster[slot] == Kind.Grudge ? EnemyVariant.Armored : EnemyVariant.Aggressive;
+                    }
+                    best = new Plan { Budget = budget, Style = style, Roster = roster, Variants = variants };
+                }
+                if (best != null)
+                    return best;
+            }
+            return null;
+        }
+
+        private static int ChooseSize(ProceduralEncounterTuning rules, int min, int max, uint seed)
+        {
+            int Weight(int n) => rules.sizeWeights != null && n <= rules.sizeWeights.Length
+                ? Mathf.Clamp(rules.sizeWeights[n - 1], 0, 1000) : 1;
+            int total = 0;
+            for (int n = min; n <= max; n++) total += Weight(n);
+            if (total == 0) return min;
+            int roll = (int)(Mix(seed ^ 0x967ac3u) % (uint)total);
+            for (int n = min; n <= max; n++)
+                if ((roll -= Weight(n)) < 0) return n;
+            return min;
+        }
+
+        private static Plan ComposeInvasion(List<Pick> pool, FloorRoom room, float area,
+            ProceduralEncounterTuning rules, uint seed, Plan fallback)
+        {
+            int min = Mathf.Clamp(rules.invasionMin, 10, 12);
+            int max = Mathf.Clamp(rules.invasionMax, min, 12);
+            int desired = min + (int)(Mix(seed ^ 0x1aba245cu) % (uint)(max - min + 1));
+            int budget = Mathf.Clamp(rules.invasionBudget, 10, 24);
+            float health = Mathf.Clamp(rules.invasionHealth, .25f, .8f);
+            for (int count = desired; count >= min; count--)
+            {
+                int firstCount = count / 2;
+                uint salt = Mix(seed ^ (uint)count);
+                var first = Draw(pool, room, area, firstCount, budget * firstCount / count, 0, salt, false, health, true);
+                if (first == null)
+                    continue;
+                int spent = 0;
+                foreach (var kind in first) spent += RaidCost(Threat(pool, kind), health);
+                var second = Draw(pool, room, area, count - firstCount, budget - spent, 0,
+                    salt ^ 0x52BA1u, false, health, true);
+                if (second == null)
+                    continue;
+                var all = new Kind[count];
+                first.CopyTo(all, 0);
+                second.CopyTo(all, firstCount);
+                return new Plan { Budget = budget, Style = EncounterStyle.Waves, Roster = all,
+                    Variants = new EnemyVariant[count], FirstWaveSize = firstCount, HealthScale = health,
+                    SpaceFallback = fallback };
+            }
+            return null;
+        }
+
+        private static Kind[] Draw(List<Pick> pool, FloorRoom room, float area, int count, int budget,
+            int rangedLimit, uint seed, bool second, float health, bool invasion)
+        {
+            bool Eligible(Pick p) => (invasion ? p.Rule.invasionWeight : p.Rule.weight) > 0 &&
+                p.Rule.firstDepth <= room.Depth && p.Rule.minArea <= area;
+            int Price(Pick p) => invasion ? RaidCost(p.Cost, health) : p.Cost;
+            int minCost = int.MaxValue;
+            foreach (var p in pool)
+                if (Eligible(p) && (rangedLimit > 0 || !Ranged(p.Kind)))
+                    minCost = Mathf.Min(minCost, Price(p));
+            if (minCost == int.MaxValue || minCost * count > budget)
+                return null;
+            var result = new Kind[count];
+            int backline = 0;
+            for (int slot = 0; slot < count; slot++)
+            {
+                int limit = budget - minCost * (count - slot - 1);
+                int Weight(Pick p)
+                {
+                    if (!Eligible(p) || Price(p) > limit || Ranged(p.Kind) && backline >= rangedLimit)
+                        return 0;
+                    int copies = 0;
+                    for (int i = 0; i < slot; i++)
+                        if (result[i] == p.Kind) copies++;
+                    if (copies >= (invasion ? count : Mathf.Clamp(p.Rule.maxCopies, 1, 5)))
+                        return 0;
+                    int weight = Mathf.Clamp(invasion ? p.Rule.invasionWeight : p.Rule.weight, 0, 100) * 4;
+                    if (!invasion && Favored(room.Template.Identifier, p.Kind, second))
+                        weight += weight / 2;
+                    return weight / (copies + 1);
+                }
+                int total = 0;
+                foreach (var p in pool) total += Weight(p);
+                if (total == 0) return null;
+                int roll = (int)(Mix(unchecked(seed + 0x85ebca6bu * (uint)(slot + 1))) % (uint)total);
+                foreach (var p in pool)
+                {
+                    if ((roll -= Weight(p)) >= 0)
+                        continue;
+                    result[slot] = p.Kind;
+                    budget -= Price(p);
+                    if (Ranged(p.Kind)) backline++;
+                    break;
+                }
+            }
+            return result;
+        }
+
+        private static int RaidCost(int cost, float health) => Mathf.Max(1, Mathf.CeilToInt(cost * health));
+        private static int Threat(List<Pick> pool, Kind kind)
+        {
+            foreach (var p in pool)
+                if (p.Kind == kind) return p.Cost;
+            return 16;
+        }
+
+        private static string Signature(Kind[] actors)
+        {
+            var sorted = (Kind[])actors.Clone();
+            Array.Sort(sorted);
+            return string.Join(",", sorted);
+        }
+
+        private static bool Favored(string id, Kind kind, bool second) => second ? Featured(id) == kind :
+            id.StartsWith("televisions-", StringComparison.Ordinal) ? kind is Kind.Watcher or Kind.Mockery :
+            id.StartsWith("storage-", StringComparison.Ordinal) || id == "wardrobes" ? kind is Kind.Crawler or Kind.Toy :
+            id.StartsWith("playroom-", StringComparison.Ordinal) || id.StartsWith("toys-", StringComparison.Ordinal) ?
+                kind is Kind.Toy or Kind.Tantrum :
+            id.StartsWith("hall-", StringComparison.Ordinal) && kind is Kind.Whisper or Kind.Crawler;
+    }
+}

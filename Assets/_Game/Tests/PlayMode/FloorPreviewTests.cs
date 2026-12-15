@@ -155,6 +155,89 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator AuthoredRoomRunsProceduralInvasionAsTwoDoorSafeWaves()
+        {
+            // Search a few real preview layouts (boss gating/route version are the same as
+            // gameplay). Force the rare roll so this integration test does not depend on odds.
+            FloorRoom candidate = null;
+            int side = -1;
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            foreach (int seed in new[] { 41, 12, 63, 117, 200 })
+            {
+                yield return OpenPreview(seed, false);
+                var state = session.GetType();
+                Assert.That(state.GetField("encounterVersion", flags).GetValue(session), Is.EqualTo(1));
+                var original = (FloorConfiguration)state.GetField("configuration", flags).GetValue(session);
+                var preview = Object.Instantiate(original);
+                try
+                {
+                    preview.ProceduralEncounters.invasionChance = 100;
+                    preview.ProceduralEncounters.invasionDepth = 3;
+                    state.GetField("configuration", flags).SetValue(session, preview);
+                    var plans = (Array)CallPrivate(session, "MakeEncounterPlans", FloorModifier.None, 0);
+                    state.GetField("encounterPlans", flags).SetValue(session, plans);
+                    foreach (var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat))
+                    {
+                        var plan = plans.GetValue(room.Id);
+                        if ((int)plan.GetType().GetField("FirstWaveSize", flags).GetValue(plan) == 0)
+                            continue;
+                        side = Enumerable.Range(0, 4).First(i => (room.Exits & FloorGrid.Direction(i)) != 0);
+                        var entry = CallPrivate(session, "CreateRoom", room, side, null);
+                        var combat = (Component)entry.GetType().GetField("Combat", flags).GetValue(entry);
+                        var root = (GameObject)entry.GetType().GetField("Root", flags).GetValue(entry);
+                        var spawned = root.GetComponentsInChildren<MonoBehaviour>(true)
+                            .Where(e => e.GetType().Name == "Stage02Enemy").ToArray();
+                        if (spawned.Length < 10)
+                            continue; // Legitimate fallback with obstacle/entrance geometry.
+                        candidate = room;
+                        var space = entry.GetType().GetField("SpawnSpace", flags).GetValue(entry);
+                        var reserved = (bool[])space.GetType().GetProperty("EnemyEntranceCells", flags).GetValue(space);
+                        var free = (bool[])space.GetType().GetField("free", flags).GetValue(space);
+                        var point = space.GetType().GetMethod("Point", flags);
+                        var legal = new HashSet<Vector3>(Enumerable.Range(0, reserved.Length)
+                            .Where(i => free[i] && !reserved[i]).Select(i => (Vector3)point.Invoke(space, new object[] { i })));
+                        Assert.That(combat.GetType().GetProperty("WaveCount", flags).GetValue(combat), Is.EqualTo(2));
+                        Assert.That(spawned.All(e => legal.Contains(e.transform.localPosition)), Is.True);
+                        TestContext.WriteLine($"Native invasion: seed {seed}, {room.Template.Identifier}, {spawned.Length} actors.");
+                        break;
+                    }
+                }
+                finally
+                {
+                    state.GetField("configuration", flags).SetValue(session, original);
+                    Object.DestroyImmediate(preview);
+                }
+                if (candidate != null)
+                    break;
+                InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+            Assert.That(candidate, Is.Not.Null, "At least one real geometry should fit a wave of five or six.");
+            CallPrivate(session, "Enter", candidate, FloorGrid.Opposite(FloorGrid.Direction(side)));
+            var live = Prop<Component>(run, "CurrentRoom");
+            Assert.That(Progress(candidate), Is.EqualTo("Active"));
+            Assert.That(Prop<int>(live, "Remaining"), Is.InRange(5, 6));
+            Assert.That(DoorStates(), Has.Some.EqualTo("Blocked"));
+
+            Vector3 from = player.transform.position;
+            foreach (Component enemy in live.GetComponentsInChildren<MonoBehaviour>()
+                .Where(e => e.GetType().Name == "Stage02Enemy"))
+            {
+                var delta = enemy.transform.position - from;
+                delta.y = 0;
+                Assert.That(delta.magnitude, Is.GreaterThanOrEqualTo(3.77f));
+                Assert.That(Prop<float>(Prop<Component>(enemy, "EnemyHealth"), "Max"), Is.LessThan(7.5f));
+            }
+
+            yield return ClearCombat();
+            Assert.That(Prop<int>(live, "ChallengeWave"), Is.EqualTo(2));
+            Assert.That(DoorStates(), Has.None.EqualTo("Blocked"));
+            var checkpoint = CallPrivate(session, "CaptureCheckpoint", 15f, false);
+            Assert.That(checkpoint.GetType().GetField("encounterVersion").GetValue(checkpoint), Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator RecordedSeedKeepsEnemiesOffTheDoorAndGivesAdamTheFirstStep()
         {
             yield return OpenPreview(41, false);

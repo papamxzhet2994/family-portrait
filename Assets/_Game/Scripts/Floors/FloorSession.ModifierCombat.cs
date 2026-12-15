@@ -8,19 +8,25 @@ namespace FamilyPortrait.Floors
             FloorModifier.BrokenReality | FloorModifier.QuietDay | FloorModifier.FamilyPressure;
         private FloorModifier cachedEncounterModifiers;
         private int cachedPressure = -1;
+        private int encounterVersion;
         private EnemyEncounter.Plan[] modifierEncounterPlans;
 
         private EnemyEncounter.Plan[] MakeEncounterPlans(FloorModifier modifiers,int pressure)
         {
             var size=roomFormatVersion==0 ? null : (System.Func<FloorRoom, Vector2>)RoomDimensions;
+            EnemyEncounter.Plan[] baseline;
             if (!IsSecondFloor)
-                return EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs, configuration.Encounters,
+                baseline = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs, configuration.Encounters,
                     modifiers, pressure, size, difficulty);
-            if (challenge != null || replayRecipe != null)
-                return EnemyEncounter.PlanSecondFloorLegacyLayout(Layout, configuration.Encounters, modifiers,
+            else if (challenge != null || replayRecipe != null && encounterVersion == 0)
+                baseline = EnemyEncounter.PlanSecondFloorLegacyLayout(Layout, configuration.Encounters, modifiers,
                     pressure, size, difficulty, hazardVersion != 0);
-            return EnemyEncounter.PlanSecondFloorWithEnvironment(Layout, configuration.Encounters, modifiers,
+            else
+                baseline = EnemyEncounter.PlanSecondFloorWithEnvironment(Layout, configuration.Encounters, modifiers,
                 pressure, size, difficulty, hazardVersion != 0);
+            return encounterVersion == 0 ? baseline : EnemyEncounter.PlanProcedural(Layout, baseline,
+                configuration.Encounters, configuration.ProceduralEncounters, modifiers, RoomDimensions,
+                difficulty, IsSecondFloor, kind => FindEncounterEnemy(kind) != null);
         }
 
         // Only new encounters use new rules. Cleared rooms, recalled checkpoints and staged waves

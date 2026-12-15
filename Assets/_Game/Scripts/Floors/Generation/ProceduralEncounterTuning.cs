@@ -1,0 +1,42 @@
+using System;
+using UnityEngine;
+
+namespace FamilyPortrait.Floors
+{
+    [Serializable]
+    public sealed class ProceduralEncounterTuning
+    {
+        [Serializable]
+        public sealed class Actor
+        {
+            // FloorGeneration has no dependency on the gameplay assembly. IDs are stable
+            // Archetype enum names (e.g. Whisper), not localized names or enum ordinals.
+            public string id;
+            [Range(1, 16)] public int threat = 1;
+            [Range(0, 100)] public int weight = 10;
+            [Range(0, 100)] public int invasionWeight;
+            [Range(1, 10)] public int firstDepth = 1;
+            [Min(0)] public float minArea;
+            [Range(1, 5)] public int maxCopies = 3;
+        }
+
+        public Actor[] actors = Array.Empty<Actor>();
+        [Tooltip("Relative weights of ordinary groups of 1, 2, 3, 4 and 5.")]
+        public int[] sizeWeights = { 26, 27, 24, 14, 9 };
+        [Range(1, 5)] public int earlyCount = 3;
+        [Range(1, 5)] public int confinedCount = 3;
+        [Range(0, 3)] public int rangedLimit = 1;
+        [Min(0)] public float confinedArea = 145f;
+        [Min(0)] public float confinedWidth = 9.5f;
+        [Range(0, 3)] public int lateBudgetBonus = 1;
+        [Range(0, 100)] public int invasionChance;
+        [Range(0, 2)] public int invasionsPerFloor = 1;
+        [Range(2, 10)] public int invasionDepth = 4;
+        [Min(0)] public float invasionArea = 175f;
+        [Min(0)] public float invasionWidth = 10f;
+        [Range(10, 12)] public int invasionMin = 10;
+        [Range(10, 12)] public int invasionMax = 12;
+        [Range(10, 24)] public int invasionBudget = 14;
+        [Range(.25f, .8f)] public float invasionHealth = .42f;
+    }
+}

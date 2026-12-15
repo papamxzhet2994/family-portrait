@@ -29,6 +29,7 @@ namespace FamilyPortrait.Saving
         public bool hardRewardUnlock;
         public bool bossDefeated, partialHistory, seedRecipe, practice;
         public int routeVersion, roomFormatVersion, initialModifiers, challengeRevision;
+        public int encounterVersion;
         public int floorIndex; // Zero-based; old histories implicitly belong to CHILDHOOD I.
         // Cumulative totals from all floors before floorIndex.
         public int priorFloorVisited, priorFloorCleared, priorFloorCombatClears;

@@ -153,7 +153,11 @@ namespace FamilyPortrait.Childhood
         }
 
         internal void ConfigureEncounter(EncounterStyle style, Stage02Enemy[] roster, EncounterTuning tuning,
-            System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocate)
+            System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocate) =>
+            ConfigureEncounterWaves(style, roster, tuning, relocate, 1);
+
+        internal void ConfigureEncounterWaves(EncounterStyle style, Stage02Enemy[] roster, EncounterTuning tuning,
+            System.Func<Stage02Enemy[], Transform, Stage02Enemy[]> relocate, int firstWaveSize)
         {
             StyleOfEncounter = roster.Length < 2 && style is EncounterStyle.Waves or EncounterStyle.Ambush ?
                 EncounterStyle.Group : style;
@@ -170,9 +174,12 @@ namespace FamilyPortrait.Childhood
 
             if (style == EncounterStyle.Waves && roster.Length >= 2)
             {
-                var second = new Stage02Enemy[roster.Length - 1];
-                System.Array.Copy(roster, 1, second, 0, second.Length);
-                waves = new[] { new[] { roster[0] }, second };
+                int split = Mathf.Clamp(firstWaveSize, 1, roster.Length - 1);
+                var first = new Stage02Enemy[split];
+                var second = new Stage02Enemy[roster.Length - split];
+                System.Array.Copy(roster, first, split);
+                System.Array.Copy(roster, split, second, 0, second.Length);
+                waves = new[] { first, second };
             }
             else if (style == EncounterStyle.Ambush && roster.Length >= 2)
             {

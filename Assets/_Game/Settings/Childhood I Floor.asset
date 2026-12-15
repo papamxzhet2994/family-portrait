@@ -37,6 +37,66 @@ MonoBehaviour:
     ambushDelay: 0.9
     attackGap: 0.32
     costs: 010000000200000002000000020000000300000002000000
+  proceduralEncounters:
+    actors:
+    - id: Whisper
+      threat: 1
+      weight: 22
+      invasionWeight: 22
+      firstDepth: 1
+      minArea: 0
+      maxCopies: 4
+    - id: Watcher
+      threat: 2
+      weight: 13
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 0
+      maxCopies: 1
+    - id: Toy
+      threat: 2
+      weight: 16
+      invasionWeight: 19
+      firstDepth: 2
+      minArea: 0
+      maxCopies: 3
+    - id: Crawler
+      threat: 2
+      weight: 20
+      invasionWeight: 20
+      firstDepth: 2
+      minArea: 0
+      maxCopies: 3
+    - id: Mockery
+      threat: 3
+      weight: 10
+      invasionWeight: 0
+      firstDepth: 3
+      minArea: 155
+      maxCopies: 1
+    - id: Tantrum
+      threat: 3
+      weight: 13
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 130
+      maxCopies: 2
+    sizeWeights: 1a0000001b000000180000000e00000009000000
+    earlyCount: 3
+    confinedCount: 3
+    rangedLimit: 1
+    confinedArea: 145
+    confinedWidth: 9.5
+    lateBudgetBonus: 1
+    invasionChance: 3
+    invasionsPerFloor: 1
+    invasionDepth: 4
+    invasionArea: 175
+    invasionWidth: 10
+    invasionMin: 10
+    invasionMax: 12
+    invasionBudget: 14
+    invasionHealth: 0.42
   templates:
   - {fileID: 11400000, guid: e3b3dfda5f94cb946af514e95b192414, type: 2}
   - {fileID: 11400000, guid: 6fbf2dc14d8077449b2e7c8c47936720, type: 2}

@@ -38,6 +38,73 @@ MonoBehaviour:
     ambushDelay: 0.92
     attackGap: 0.34
     costs: 010000000200000002000000020000000300000002000000
+  proceduralEncounters:
+    actors:
+    - id: Puppet
+      threat: 2
+      weight: 25
+      invasionWeight: 24
+      firstDepth: 1
+      minArea: 0
+      maxCopies: 4
+    - id: Hollow
+      threat: 3
+      weight: 15
+      invasionWeight: 0
+      firstDepth: 1
+      minArea: 0
+      maxCopies: 1
+    - id: Reflection
+      threat: 3
+      weight: 14
+      invasionWeight: 0
+      firstDepth: 1
+      minArea: 0
+      maxCopies: 1
+    - id: BrokenDoll
+      threat: 3
+      weight: 23
+      invasionWeight: 21
+      firstDepth: 1
+      minArea: 0
+      maxCopies: 3
+    - id: Grudge
+      threat: 4
+      weight: 15
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 147
+      maxCopies: 2
+    - id: Whisper
+      threat: 1
+      weight: 2
+      invasionWeight: 0
+      firstDepth: 4
+      minArea: 162
+      maxCopies: 2
+    - id: Watcher
+      threat: 2
+      weight: 2
+      invasionWeight: 0
+      firstDepth: 4
+      minArea: 162
+      maxCopies: 1
+    sizeWeights: 1a0000001b000000180000000e00000009000000
+    earlyCount: 3
+    confinedCount: 3
+    rangedLimit: 1
+    confinedArea: 145
+    confinedWidth: 9.5
+    lateBudgetBonus: 2
+    invasionChance: 4
+    invasionsPerFloor: 1
+    invasionDepth: 4
+    invasionArea: 175
+    invasionWidth: 10
+    invasionMin: 10
+    invasionMax: 12
+    invasionBudget: 14
+    invasionHealth: 0.42
   templates:
   - {fileID: 11400000, guid: 6a0ae5bd163572fc7d38f1cb92f856eb, type: 2}
   - {fileID: 11400000, guid: fe95ee56cbc1207472cbbb5b3171b4c9, type: 2}

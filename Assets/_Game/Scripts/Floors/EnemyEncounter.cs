@@ -16,6 +16,16 @@ namespace FamilyPortrait.Floors
             internal int Budget;
             internal Kind[] Roster;
             internal EnemyVariant[] Variants;
+            internal int FirstWaveSize;
+            internal float HealthScale = 1f;
+            internal Plan SpaceFallback;
+
+            internal Plan Slice(int start, int count) => new()
+            {
+                Style = Style, Budget = Budget, HealthScale = HealthScale,
+                Roster = Roster.AsSpan(start, count).ToArray(),
+                Variants = Variants.AsSpan(start, count).ToArray()
+            };
         }
 
         private readonly struct Group

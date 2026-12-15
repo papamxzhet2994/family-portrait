@@ -430,6 +430,9 @@ namespace FamilyPortrait.Floors
 #endif
             roomFormats = RoomFormatPlan.Select(Layout, roomFormatVersion);
             hazardVersion = IsSecondFloor ? pendingCheckpoint?.hazardVersion ?? CurrentHazardVersion : 0;
+            encounterVersion = IsThirdFloor || challenge != null || roomFormatVersion == 0 ? 0 :
+                replayRecipe?.encounterVersion ?? pendingCheckpoint?.encounterVersion ?? handoff?.encounterVersion ??
+                EnemyEncounter.CurrentProceduralVersion;
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
             PrepareStableHazardLayout();
             OriginalSeed = handoff?.RootSeed ?? pendingCheckpoint?.RootSeed ?? seed;
@@ -794,7 +797,7 @@ namespace FamilyPortrait.Floors
                 result.SpawnSpace = new EncounterSpace(root.transform, room, RoomDimensions(room), EntryPointsFor(room), roomFormatVersion != 0);
                 result.SpawnSpace.ProtectEnemyEntrances(result.Openings);
             }
-            Stage02Enemy[] enemies = SpawnEnemies(result, plan, entryIndex);
+            Stage02Enemy[] enemies = SpawnEnemies(room, result, ref plan, entryIndex);
             if (enemies.Length > 0)
                 AddDemandingCombatReward(room, result, plan);
             if (room.Kind == RoomKind.Combat && enemies.Length == 0 && result.Bonus != null)
@@ -839,8 +842,9 @@ namespace FamilyPortrait.Floors
                     result.Combat.ConfigureFirstFloorPressure(enemies);
                 Func<Vector3, bool> clearOfHazards = hazardVersion == 0 ? null :
                     point => SafeHazardReinforcement(result, point);
-                result.Combat.ConfigureEncounter(plan.Style, enemies, configuration.Encounters, (actors, target) =>
-                    result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance, clearOfHazards));
+                result.Combat.ConfigureEncounterWaves(plan.Style, enemies, configuration.Encounters, (actors, target) =>
+                    result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance, clearOfHazards),
+                    plan.FirstWaveSize);
                 ConfigureRoomHazards(room, result, environment.transform, enemies.Length);
             }
             if (original && room.Kind == RoomKind.Challenge)
@@ -1114,20 +1118,73 @@ namespace FamilyPortrait.Floors
             return point;
         }
 
-        private Stage02Enemy[] SpawnEnemies(RoomInstance entry, EnemyEncounter.Plan plan, int entryIndex)
+        private Stage02Enemy[] SpawnEnemies(FloorRoom room, RoomInstance entry, ref EnemyEncounter.Plan plan, int entryIndex)
         {
             if (plan == null)
                 return Array.Empty<Stage02Enemy>();
-            var positions = entry.SpawnSpace.Select(plan, entryIndex, configuration.Encounters.EntryClearance);
+            float clearance = configuration.Encounters.EntryClearance;
+            var space = entry.SpawnSpace;
+            List<Vector3> positions = null;
+            if (plan.FirstWaveSize > 0)
+            {
+                var first = plan.Slice(0, plan.FirstWaveSize);
+                var second = plan.Slice(plan.FirstWaveSize, plan.Roster.Length - plan.FirstWaveSize);
+                // Both waves must fit from every entrance, using actual obstacle and door
+                // geometry. If not, use the same smaller fight regardless of entry side.
+                for (int side = 0; side < 4; side++)
+                {
+                    if (side != entryIndex && (room.Exits & FloorGrid.Direction(side)) == 0)
+                        continue;
+                    var a = space.Select(first, side, clearance);
+                    var b = space.Select(second, side, clearance, 0xB34EAU);
+                    if (a.Count != first.Roster.Length || b.Count != second.Roster.Length)
+                    {
+                        positions = null;
+                        break;
+                    }
+                    if (side == entryIndex)
+                    {
+                        positions = a;
+                        positions.AddRange(b);
+                    }
+                }
+                if (positions == null)
+                    plan = plan.SpaceFallback;
+            }
+            positions ??= space.Select(plan, entryIndex, clearance);
+            if (encounterVersion != 0 && plan.FirstWaveSize == 0 && plan.Roster.Length > 1)
+            {
+                int count = positions.Count;
+                for (int side = 0; side < 4 && count > 0; side++)
+                    if (side != entryIndex && (room.Exits & FloorGrid.Direction(side)) != 0)
+                        count = Mathf.Min(count, space.Select(plan, side, clearance).Count);
+                // Do not unpair Twins or force a compromised position. A room with no safe
+                // points at any one entrance still uses the safe points on the actual side.
+                if (count > 0 && count < positions.Count)
+                    positions.RemoveRange(count, positions.Count - count);
+                if (plan.Roster[0] == Stage02Enemy.Archetype.Twins && positions.Count < 2)
+                {
+                    var substitute = FindEncounterEnemy(Stage02Enemy.Archetype.Puppet);
+                    if (substitute != null)
+                    {
+                        plan = new EnemyEncounter.Plan { Budget = plan.Budget, Style = EncounterStyle.Group,
+                            Roster = new[] { substitute.EnemyType }, Variants = new EnemyVariant[1] };
+                        positions = space.Select(plan, entryIndex, clearance);
+                    }
+                }
+            }
             var result = new Stage02Enemy[positions.Count];
             for (int i = 0; i < result.Length; i++)
             {
                 var enemy = Instantiate(FindEncounterEnemy(plan.Roster[i]), entry.Root.transform);
                 enemy.SetVariant(plan.Variants[i]);
                 ScaleChallengeEnemy(enemy);
+                if (plan.HealthScale < 1f)
+                    enemy.SetChallengeHealthMultiplier(plan.HealthScale);
                 enemy.transform.localPosition = positions[i];
                 enemy.SetProjectilePool(shots);
-                enemy.SetOpeningAttackDelay(i == 0 ? .08f : .52f + .30f * i);
+                int waveIndex = plan.FirstWaveSize > 0 && i >= plan.FirstWaveSize ? i - plan.FirstWaveSize : i;
+                enemy.SetOpeningAttackDelay(waveIndex == 0 ? .08f : .52f + .30f * waveIndex);
                 result[i] = enemy;
             }
             if (result.Length == 2 && result[0].EnemyType == Stage02Enemy.Archetype.Twins &&

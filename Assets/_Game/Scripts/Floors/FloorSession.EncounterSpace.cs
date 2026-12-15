@@ -194,7 +194,7 @@ namespace FamilyPortrait.Floors
                 }
             }
 
-            internal List<Vector3> Select(EnemyEncounter.Plan plan, int entryIndex, float clearance)
+            internal List<Vector3> Select(EnemyEncounter.Plan plan, int entryIndex, float clearance, uint variationSalt = 0)
             {
                 Vector3 entry = PlayerEntry(entryIndex);
                 float fallback = Mathf.Max(3.8f, clearance);
@@ -220,13 +220,13 @@ namespace FamilyPortrait.Floors
                             authored = Mathf.Min(authored, (anchor - point).magnitude);
                         candidates[i] = new SpawnCell(point, distance, authored);
                     }
-                    var preferred = ScoreSpawns(plan, entryIndex, clearance, entry, candidates, connected.Length);
+                    var preferred = ScoreSpawns(plan, entryIndex, clearance, entry, candidates, connected.Length, variationSalt);
                     if (preferred.Count == plan.Roster.Length || fallback >= clearance)
                         return preferred;
 
                     // Tight rooms may still use the nearer legal cells. Don't relax
                     // the all-exit reserve or silently lose a whole group to the preference.
-                    var compact = ScoreSpawns(plan, entryIndex, fallback, entry, candidates, connected.Length);
+                    var compact = ScoreSpawns(plan, entryIndex, fallback, entry, candidates, connected.Length, variationSalt);
                     return compact.Count > preferred.Count ? compact : preferred;
                 }
                 finally
@@ -236,13 +236,13 @@ namespace FamilyPortrait.Floors
             }
 
             private List<Vector3> ScoreSpawns(EnemyEncounter.Plan plan, int entryIndex, float clearance,
-                Vector3 entry, SpawnCell[] candidates, int count)
+                Vector3 entry, SpawnCell[] candidates, int count, uint variationSalt)
             {
                 // Preserve both the authored tutorial and the exact search order and score
                 // arithmetic of generated encounters, including ties.
                 bool tutorial = room.Depth == 1;
                 bool vary = seededVariation && !tutorial;
-                uint seed = Mix(unchecked((uint)room.ContentSeed ^ ((uint)entryIndex + 1u) * 0x9E3779B9u));
+                uint seed = Mix(unchecked((uint)room.ContentSeed ^ ((uint)entryIndex + 1u) * 0x9E3779B9u ^ variationSalt));
                 List<Vector3> best = null;
                 int attempts = vary ? 4 : 1;
                 for (int attempt = 0; attempt < attempts; attempt++)
