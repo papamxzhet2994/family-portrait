@@ -197,7 +197,8 @@ namespace FamilyPortrait.Floors
             internal List<Vector3> Select(EnemyEncounter.Plan plan, int entryIndex, float clearance)
             {
                 Vector3 entry = PlayerEntry(entryIndex);
-                clearance = Mathf.Max(3.2f, clearance);
+                float fallback = Mathf.Max(3.8f, clearance);
+                clearance = Mathf.Max(4.5f, fallback);
                 var reserved = EnemyEntranceCells;
                 var connected = ReachableFrom(entry);
                 var candidates = ArrayPool<SpawnCell>.Shared.Rent(connected.Length);
@@ -212,14 +213,21 @@ namespace FamilyPortrait.Floors
                             continue;
                         Vector3 point = Point(i);
                         float distance = (point - entry).magnitude;
-                        if (distance < clearance || reserved[i])
+                        if (distance < fallback || reserved[i])
                             continue;
                         float authored = 10f;
                         foreach (var anchor in room.Template.EnemySpawns)
                             authored = Mathf.Min(authored, (anchor - point).magnitude);
                         candidates[i] = new SpawnCell(point, distance, authored);
                     }
-                    return ScoreSpawns(plan, entryIndex, clearance, entry, candidates, connected.Length);
+                    var preferred = ScoreSpawns(plan, entryIndex, clearance, entry, candidates, connected.Length);
+                    if (preferred.Count == plan.Roster.Length || fallback >= clearance)
+                        return preferred;
+
+                    // Tight rooms may still use the nearer legal cells. Don't relax
+                    // the all-exit reserve or silently lose a whole group to the preference.
+                    var compact = ScoreSpawns(plan, entryIndex, fallback, entry, candidates, connected.Length);
+                    return compact.Count > preferred.Count ? compact : preferred;
                 }
                 finally
                 {
@@ -246,7 +254,7 @@ namespace FamilyPortrait.Floors
                         bool ranged = EnemyEncounter.Ranged(plan.Roster[actor]);
                         uint actorSeed = Mix(unchecked(salt + (uint)actor * 0x27D4EB2Du));
                         float minDistance = tutorial ? clearance : clearance + (ranged ? .85f : 0f);
-                        float preferredRange = ranged ? 5.8f : 3.9f;
+                        float preferredRange = ranged ? 6.75f : 5.35f;
                         if (vary)
                             preferredRange += (Unit(actorSeed ^ 0x9BAEE041u) - .35f) * 3.15f;
                         Vector3 focus = vary ? Focus(entry, preferredRange, actorSeed) : default;
@@ -406,7 +414,7 @@ namespace FamilyPortrait.Floors
             {
                 Vector3 actor = root.InverseTransformPoint(player.position);
                 actor.y = 0f;
-                clearance = Mathf.Max(3.2f, clearance);
+                clearance = Mathf.Max(3.65f, clearance);
                 var reserved = EnemyEntranceCells;
                 bool[] connected = ReachableFrom(actor);
                 var used = new List<Vector3>(enemies.Length);
@@ -457,8 +465,8 @@ namespace FamilyPortrait.Floors
                 sideways = Vector3.Cross(Vector3.up, this.inward);
                 this.authored = Flat(authored);
                 this.resolved = Flat(resolved);
-                depth = Mathf.Max(3.20f, Mathf.Max(Vector3.Dot(this.authored - this.threshold, this.inward),
-                    Vector3.Dot(this.resolved - this.threshold, this.inward)) + 2.35f);
+                depth = Mathf.Max(3.90f, Mathf.Max(Vector3.Dot(this.authored - this.threshold, this.inward),
+                    Vector3.Dot(this.resolved - this.threshold, this.inward)) + 2.55f);
             }
 
             internal bool Contains(Vector3 point)
@@ -466,8 +474,8 @@ namespace FamilyPortrait.Floors
                 point = Flat(point);
                 Vector3 delta = point - threshold;
                 float down = Vector3.Dot(delta, inward);
-                return (down >= -.35f && down <= depth && Mathf.Abs(Vector3.Dot(delta, sideways)) <= 1.38f) ||
-                    delta.sqrMagnitude <= 1.65f * 1.65f ||
+                return (down >= -.35f && down <= depth && Mathf.Abs(Vector3.Dot(delta, sideways)) <= 1.55f) ||
+                    delta.sqrMagnitude <= 1.85f * 1.85f ||
                     (point - authored).sqrMagnitude <= 2.10f * 2.10f ||
                     (point - resolved).sqrMagnitude <= 2.10f * 2.10f;
             }

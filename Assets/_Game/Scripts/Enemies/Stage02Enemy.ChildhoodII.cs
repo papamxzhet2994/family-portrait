@@ -183,7 +183,7 @@ namespace FamilyPortrait.Enemies
                     velocity = peel * (Speed * .88f);
                     Face(toward, dt);
                 }
-                else if (attackDelay <= 0f && distance <= CommitRange() &&
+                else if (EntryAttackReady && attackDelay <= 0f && distance <= CommitRange() &&
                     body.Sight(transform.position, toward, Mathf.Max(0f, distance - .25f)) &&
                     (attackPermission == null || attackPermission(this)))
                     BeginSecondFloorAttack(toward, distance);
@@ -228,6 +228,7 @@ namespace FamilyPortrait.Enemies
                 Face(lockedAim, dt, true);
             }
 
+            velocity = EaseIntoEntryCombat(velocity, toward, distance, dt);
             bool blocked = body.Move(velocity, dt);
             if (CurrentState == State.Attack)
                 ResolveSecondFloorAttack(start, blocked);

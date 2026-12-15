@@ -155,6 +155,44 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator RecordedSeedKeepsEnemiesOffTheDoorAndGivesAdamTheFirstStep()
+        {
+            yield return OpenPreview(41, false);
+            var start = Current;
+            yield return WalkTo(new Vector3(7.23f, 0f, -.38f));
+            yield return WalkTo(new Vector3(5.8f, 0f, -.13f), () => Current != start);
+            Assert.That(Current.Template.Identifier, Is.EqualTo("hall-shoes"), "same room as the door review");
+            var room = Prop<Component>(run, "CurrentRoom");
+            var enemies = room.GetComponentsInChildren<MonoBehaviour>()
+                .Where(e => e.GetType().Name == "Stage02Enemy").ToArray();
+            Assert.That(enemies.Length, Is.EqualTo(1), "Keep the original single tutorial opponent.");
+            Vector3 entry = player.transform.position;
+            float PlanarDistance(Component enemy)
+            {
+                Vector3 delta = enemy.transform.position - entry;
+                delta.y = 0f;
+                return delta.magnitude;
+            }
+            Assert.That(enemies.Min(PlanarDistance), Is.GreaterThanOrEqualTo(4.39f));
+            var states = enemies[0].GetType().GetProperty("CurrentState");
+            string Phase(Component enemy) => states.GetValue(enemy).ToString();
+            var health = Prop<Component>(player, "Health");
+            float before = Prop<float>(health, "Current");
+            var original = enemies.Select(e => e.transform.position).ToArray();
+            float limit = Time.time + 1.03f;
+            while (Time.time < limit)
+            {
+                Assert.That(enemies.Any(e => Phase(e) is "Telegraph" or "Attack"), Is.False);
+                Assert.That(enemies.Min(PlanarDistance), Is.GreaterThan(3.35f));
+                Assert.That(Prop<float>(health, "Current"), Is.EqualTo(before));
+                yield return null;
+            }
+            Assert.That(enemies.Where((e, i) => Vector3.Distance(e.transform.position, original[i]) > .12f).Any(),
+                Is.True, "Keep actors moving instead of freezing the room.");
+            yield return WaitFor(() => enemies.Any(e => Phase(e) is "Telegraph" or "Attack"));
+        }
+
+        [UnityTest]
         public IEnumerator GeneratedDoorEntryLandsClearAndCanWalkIntoCombat()
         {
             yield return OpenPreview(41, false);

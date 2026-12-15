@@ -63,6 +63,30 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator SecondFloorOpeningEnemyFlanksInsteadOfAttackingInsideTheThreshold()
+        {
+            Time.captureDeltaTime = 1f / 60f;
+            CreateArena();
+            PlaceTarget(Vector3.forward * 2.6f);
+            var actor = CreateEnemy("Puppet", Vector3.up * .03f);
+            Vector3 start = actor.transform.position;
+            float health = Prop<float>(targetHealth, "Current");
+            Call(actor, "StageEntryApproach", target.transform.position, 0);
+            Physics.SyncTransforms();
+            Call(actor, "ConfigurePreview", target.transform, pool);
+            float limit = Time.time + 1.08f;
+            while (Time.time < limit)
+            {
+                Assert.That(Phase(actor), Is.Not.EqualTo("Telegraph").And.Not.EqualTo("Attack"));
+                Assert.That(Prop<float>(targetHealth, "Current"), Is.EqualTo(health));
+                yield return null;
+            }
+            Assert.That(Mathf.Abs(actor.transform.position.x - start.x), Is.GreaterThan(.16f));
+            Assert.That(Vector3.Distance(actor.transform.position, target.transform.position), Is.GreaterThan(2.42f));
+            yield return Until(() => Phase(actor) is "Telegraph" or "Attack" or "Recovery", "normal attack after entry");
+        }
+
+        [UnityTest]
         public IEnumerator EachArchetypeUsesItsNewAttackRhythmAndCompletesItsDeath()
         {
             // Avoid sub-millisecond batch frames below the controller's minimum step.

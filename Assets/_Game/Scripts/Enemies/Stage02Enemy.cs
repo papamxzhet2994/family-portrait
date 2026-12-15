@@ -118,6 +118,46 @@ namespace FamilyPortrait.Enemies
 
         internal void SetOpeningAttackDelay(float extraSeconds) => openingAttackDelay = Mathf.Max(0f, extraSeconds);
 
+        private const float EntryReadyTime = 1.18f, EntryApproachTime = 1.95f;
+        private Vector3 entryApproachAnchor;
+        private float entryActivatedAt, entryFlankSide;
+        private bool hasEntryApproach;
+
+        internal void StageEntryApproach(Vector3 arrival, int slot)
+        {
+            if (activated)
+                return;
+            entryApproachAnchor = arrival;
+            entryFlankSide = (slot & 1) == 0 ? 1f : -1f;
+            hasEntryApproach = true;
+        }
+
+        private bool EntryAttackReady => !hasEntryApproach || Time.time >= entryActivatedAt + EntryReadyTime;
+
+        private Vector3 EaseIntoEntryCombat(Vector3 velocity, Vector3 toward, float distance, float dt)
+        {
+            if (!hasEntryApproach || CurrentState is not (State.Chase or State.Reposition) ||
+                Vector3.Dot(velocity, toward) <= .045f)
+                return velocity;
+            float age = Time.time - entryActivatedAt;
+            if (age >= EntryApproachTime || Flatten(player.position - entryApproachAnchor).sqrMagnitude > 3.1f * 3.1f)
+                return velocity;
+
+            // Leave a walking lane through the threshold. Alternate approaches
+            // rather than queuing on the line from each spawn to the door.
+            float strength = 1f - Mathf.SmoothStep(0f, 1f, age / EntryApproachTime);
+            var sideways = Vector3.Cross(Vector3.up, toward) * entryFlankSide;
+            bool closeToEntry = distance < 3.3f;
+            Vector3 intent = closeToEntry ? sideways - toward * .22f :
+                velocity.normalized + sideways * (.82f * strength);
+            Vector3 steer = body.Steer(intent.normalized);
+            if (closeToEntry && Vector3.Dot(steer, toward) > .15f)
+                steer = Vector3.zero; // Detours around furniture must not shove Adam into the sill.
+            if (!CombatBackline && steer.sqrMagnitude > .01f)
+                Face(steer, dt);
+            return steer * (velocity.magnitude * (1f - .35f * strength));
+        }
+
         private float challengeHealthMultiplier = 1f;
 
         internal void SetChallengeHealthMultiplier(float multiplier)
@@ -208,6 +248,7 @@ namespace FamilyPortrait.Enemies
             body.Track(player);
             lastPlayerPosition = player.position;
             activated = true;
+            entryActivatedAt = Time.time;
             if (IsChildhoodII) BeginSecondFloorObservation();
             spawnOffset = Mathf.Abs(Mathf.Sin(transform.position.x * .713f + transform.position.z * 1.571f));
             orbitDirection = spawnOffset < .5f ? -1f : 1f;
@@ -282,7 +323,7 @@ namespace FamilyPortrait.Enemies
                     break;
                 case State.Chase:
                 case State.Reposition:
-                    velocity = Pursue(toward, distance, dt);
+                    velocity = EaseIntoEntryCombat(Pursue(toward, distance, dt), toward, distance, dt);
                     break;
                 case State.Telegraph:
                     velocity = WindupStep(toward, distance);
@@ -367,7 +408,7 @@ namespace FamilyPortrait.Enemies
                 Face(toward, dt);
                 return peel * (Speed * .86f);
             }
-            if (canCommit && attackDelay <= 0f && distance <= Reach &&
+            if (canCommit && EntryAttackReady && attackDelay <= 0f && distance <= Reach &&
                 body.Sight(transform.position, toward, Mathf.Max(0f, distance - .24f)))
             {
                 lockedAim = EnemyTactics.Aim(archetype, toward * distance, targetVelocity, toward);
@@ -384,7 +425,8 @@ namespace FamilyPortrait.Enemies
                         distance >= 3.4f && (attackCount + (spawnOffset >= .5f ? 1 : 0)) % 2 == 1;
                     if (UsesFirstFloorPressure)
                     {
-                        if (archetype == Archetype.Watcher && !forkedWatcherShot && distance >= 2.4f)
+                        if (archetype == Archetype.Watcher && !forkedWatcherShot && distance >= 2.4f &&
+                            (!hasEntryApproach || attackCount > 0))
                         {
                             attackSpent = false;
                             aimLocked = true;
@@ -396,7 +438,7 @@ namespace FamilyPortrait.Enemies
                         {
                             Archetype.Toy => .48f,
                             Archetype.Mockery => .34f,
-                            Archetype.Watcher => forkedWatcherShot ? .39f : .18f,
+                            Archetype.Watcher => forkedWatcherShot || hasEntryApproach && attackCount == 0 ? .39f : .18f,
                             Archetype.Tantrum when frenzy => .24f,
                             _ => .18f
                         };

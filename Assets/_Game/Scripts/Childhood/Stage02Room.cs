@@ -133,8 +133,11 @@ namespace FamilyPortrait.Childhood
                 ProfileProgress.EncounteredBoss(Boss.EncounterId);
                 Boss.Begin(actor, projectiles, CameraBounds, contentSeed);
             }
-            foreach (Stage02Enemy enemy in enemies)
+            for (int i = 0; i < enemies.Length; i++)
             {
+                Stage02Enemy enemy = enemies[i];
+                if (Boss == null)
+                    enemy.StageEntryApproach(actor.position, i);
                 RecordEnemy(enemy, false);
                 enemy.Activate(actor);
             }
@@ -295,8 +298,11 @@ namespace FamilyPortrait.Childhood
                     CompleteCombat();
                 return;
             }
-            foreach (var enemy in enemies)
+            for (int i = 0; i < enemies.Length; i++)
             {
+                var enemy = enemies[i];
+                if (index == 0 && !IsChallenge && ambushDelay <= 0f)
+                    enemy.StageEntryApproach(challenger.transform.position, i);
                 enemy.Defeated += EnemyDefeated;
                 RecordEnemy(enemy, false);
                 enemy.Activate(challenger.transform);
