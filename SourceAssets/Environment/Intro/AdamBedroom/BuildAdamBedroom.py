@@ -719,26 +719,62 @@ def radiator():
     sweep('supply and fitting',[(-.445,0,.571),(-.494,.002,.575),(-.507,.011,.64)],.013,'Cream')
     lathe('valve handwheel',(-.506,.013,.642),[(0,0),(.029,0),(.032,.011),(.026,.023),(0,.023)],'Bronze',24)
 def curtains():
-    # Wide enough to flank rather than hide the existing window face.
-    rod('curtain rod',(-.738,-.017,.02),(.739,-.017,.02),.013,'Walnut')
-    def panel(lo,hi):
-        rows,cols=29,42;verts=[];faces=[]
-        for iy in range(rows):
-            t=iy/(rows-1)
-            for ix in range(cols):
-                u=ix/(cols-1);xx=lo+u*(hi-lo)
-                verts.append((xx+.014*t*sin(7*u+ix*.071),-.017+.052*cos(7*math.pi*u+.42*sin(t*pi))*(1-.18*t),
-                              -1.26*t+.023*t*t*sin(u*pi*5)))
+    # Keep the original anchor and the hem near the sill. Pull the curtains
+    # towards opposite jambs, leaving the central courtyard view unbroken.
+    rod('stained straight curtain pole',(-.767,-.006,.021),(.767,-.006,.021),.012,'Walnut')
+    for s in (-1,1):
+        rod('short brass finial neck',(s*.758,-.006,.021),(s*.783,-.006,.021),.013,'Bronze')
+        rod('carved end cap',(s*.778,-.006,.021),(s*.807,-.006,.021),.020,'Walnut')
+        box('wall angled rod bracket',(s*.688,-.054,-.008),(.050,.065,.022),'Bronze',.004,segments=1)
+    def panel(side):
+        rows,cols=32,30; verts=[]; faces=[]; uvs=[]
+        def drape(u,t):
+            waist=math.exp(-((t-.53)/.155)**2)
+            inside=.438+.113*waist+.026*t
+            outside=.753-.031*t+.007*sin(pi*t)
+            x=inside+(outside-inside)*u
+            z=-1.174*t-.009*sin(pi*u)*t**3+.013*cos(4*pi*u+side*.37)*t**2
+            y=.019+(.036-.013*waist)*cos((u*5.2+.22*sin(t*pi))*2*pi)
+            y+=.043*(1-waist)*sin(t*pi)+.007*sin(u*9*pi+side*t*1.6)
+            return (side*x,y,z)
+        for j in range(rows):
+            t=j/(rows-1)
+            for i in range(cols):
+                u=i/(cols-1)
+                verts.append(drape(u,t))
+                uvs.append((u,1-t))
         for j in range(rows-1):
             for i in range(cols-1):
-                k=j*cols+i;faces.append((k,k+1,k+cols+1,k+cols))
-        o=mesh('tapered woven curtain',verts,faces,'Curtain')
-        bpy.context.view_layer.objects.active=o
-        mod=o.modifiers.new('Hem-backed cloth','SOLIDIFY');mod.thickness=.003
+                k=j*cols+i
+                face=(k,k+1,k+cols+1,k+cols)
+                faces.append(face if side>0 else tuple(reversed(face)))
+        cloth=mesh('lined cotton drawn to jamb',verts,faces,'Curtain')
+        for loop in cloth.data.loops:
+            cloth.data.uv_layers.active.data[loop.index].uv=uvs[loop.vertex_index]
+        bpy.context.view_layer.objects.active=cloth
+        mod=cloth.modifiers.new('Thin folded cloth lining','SOLIDIFY');mod.thickness=.003
         bpy.ops.object.modifier_apply(modifier=mod.name)
-        for x in (lo+.04,(lo+hi)*.5,hi-.04):
-            sweep('curtain ring',[(x,-.017,.003),(x,.005,.021),(x,-.015,.047),(x,-.036,.025),(x,-.017,.003)],.0035,'Bronze')
-    panel(-.685,-.363);panel(.346,.681)
+        for u in (0,1):
+            sweep('stitched curtain selvage',[drape(u,t/16) for t in range(17)],.0019,'ShadeBinding',res=3,sides=1)
+        sweep('double-turned curtain hem',[drape(i/19,1) for i in range(20)],.003,'ShadeBinding',res=3,sides=1)
+        for i in range(6):
+            x=side*lerp_cloth(.454,.744,i/5)
+            sweep('split brass curtain ring',[(x,-.013,.003),(x,.016,.018),(x,-.005,.041),
+                        (x,-.027,.023),(x,-.015,.007)],.0025,'Bronze',res=4,sides=1)
+        t=.53+side*.019
+        gathers=[drape(i/15,t) for i in range(16)]
+        front=max(v[1] for v in gathers)+.004
+        tie=[(x,front-.023*abs(2*i/15-1)**6,z) for i,(x,y,z) in enumerate(gathers)]
+        sweep('woven curtain tie',tie,.005,'WoolSeam',res=4,sides=1)
+        x,y,z=tie[7]
+        sweep('tie and tassel cord',[(x,y+.008,z),(x+side*.018,y+.021,z-.038),
+               (x+side*.019,y+.025,z-.092)],.004,'ShadeBinding',res=4,sides=1)
+        lathe('weighted thread tassel',(x+side*.019,y+.025,z-.125),
+              [(.009,0),(.011,.013),(.007,.028),(.004,.035)],'ShadeBinding',16)
+    def lerp_cloth(a,b,t): return a+(b-a)*t
+    panel(-1)
+    panel(1)
+
 def runner():
     verts=[];f=[]; q=26;w=1.54;d=1.81
     for j in range(q):
@@ -758,21 +794,38 @@ def runner():
             x=(i/41-.5)*w
             sweep('cotton fringe',[(x,r*d/2,.006),(x+.003,r*(d/2+.011),.005),(x+rng.uniform(-.007,.007),r*(d/2+rng.uniform(.018,.04)),.004)],.0011,'Paper')
 def window_frame():
-    for x in (-.596,.596):
-        box('outer wooden casement upright',(x,.012,0),(.088,.101,1.188),'Cream',.011)
+    # Keep the opening and the Glass material slot used by BedroomWindowView.
+    # Three shallow steps give the window its seal, painted sash and wood depth.
+    for sign in (-1,1):
+        x=sign*.596
+        box('painted outer pine jamb',(x,.013,0),(.092,.116,1.187),'Cream',.007,segments=2)
+        box('recessed seal behind outer jamb',(sign*.554,-.019,0),(.016,.038,1.095),'Sage',.002,segments=1)
+        box('worn inner jamb bead',(sign*.563,.064,.002),(.024,.024,1.135),'Ivory',.004,segments=1)
     for z in (-.566,.568):
-        box('painted outer crossbar',(0,.012,z),(1.183,.101,.092),'Cream',.01)
-    box('bottom windowsill',(0,.063,-.635),(1.326,.238,.066),'Ivory',.010)
-    box('centre wooden mullion',(0,.013,0),(.076,.097,1.12),'Cream',.008)
+        box('joined outer casement crossbar',(0,.010,z),(1.185,.113,.094),'Cream',.006,segments=2)
+        inner=z-(.033 if z>0 else -.033)
+        box('pressed inner rail bead',(0,.060,inner),(1.115,.027,.023),'Ivory',.003,segments=1)
+    # Front sill edge shaped in plan with short corner cuts and an underside drip.
+    sharp_prism('cut corner worn-paint sill',cliprect(1.326,.234,.016),
+                [(-.677,.973),(-.669,1),(-.624,1),(-.615,.981)],'Ivory',(0,.063))
+    box('shadow groove under sill lip',(0,.153,-.665),(1.266,.019,.013),'Sage',.002,segments=1)
+    box('tall joined center mullion',(0,.020,0),(.074,.109,1.119),'Cream',.005,segments=2)
+    box('narrow meeting edge',(0,.081,.005),(.037,.013,1.109),'Ivory',.003,segments=1)
     for side in (-1,1):
         x=side*.303
-        box('smoked evening pane',(x,-.018,.006),(.548,.014,1.046),'Glass',.005)
+        box('tinted fallback pane',(x,-.018,.006),(.548,.014,1.046),'Glass',.005)
         for j in (-1,1):
-            box('pane side molding',(x+j*.266,.026,.006),(.018,.035,1.052),'Ivory',.004)
-            box('pane top molding',(x,.026,.006+j*.523),(.548,.035,.018),'Ivory',.004)
-        for zz in (-.375,.388):
-            rod('casement hinge',(side*.564,.082,zz-.034),(side*.564,.082,zz+.034),.008,'Bronze')
-    sweep('turn handle',[(.063,.055,.025),(.064,.083,.012),(.073,.092,-.041)],.009,'Bronze')
+            box('rebated pine sash stile',(x+j*.249,.036,.006),(.029,.032,1.050),'Cream',.003,segments=1)
+            box('slim glazing bead',(x+j*.238,.052,.006),(.009,.010,1.009),'Ivory',.0016,segments=1)
+        for j in (-1,1):
+            box('lower and upper sash rail',(x,.033,.006+j*.515),(.516,.036,.027),'Cream',.003,segments=1)
+        for z in (-.376,.388):
+            box('rectangular hinge leaf',(side*.558,.078,z),(.028,.009,.067),'Bronze',.0023,segments=1)
+            rod('hinge knuckle',(side*.572,.084,z-.025),(side*.572,.084,z+.025),.006,'Steel')
+    box('rectangular casement backplate',(.073,.080,.019),(.028,.016,.085),'Bronze',.003,segments=1)
+    sweep('single stepped metal lever',[(.073,.089,.027),(.073,.109,.024),
+          (.084,.120,.014),(.079,.120,-.039)],.0064,'Bronze',res=5,sides=1)
+
 def mirror():
     for x in (-.312,.312):
         box('outer rounded solid walnut stile',(x,.008,0),(.051,.064,.837),'Walnut',.015)
@@ -798,7 +851,7 @@ for name,fn in funcs.items():
     for o in created:
         for old in list(o.users_collection):old.objects.unlink(o)
         c.objects.link(o)
-        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe','PlywoodChair'}:
+        if name in {'Workstation','KeyboardAndMouse','NightCabinet','ClockRadio','VeneerWardrobe','PlywoodChair','WindowCasement','CurtainPair'}:
             # Remove coincident cap vertices before the merged FBX is triangulated.
             weld=bmesh.new()
             weld.from_mesh(o.data)
@@ -813,6 +866,7 @@ source_file=('AdamBedroomSet.blend' if not model_names else
              'AdamBedroomBedside.blend' if model_names <= {'NightCabinet','ClockRadio'} else
              'AdamBedroomWardrobe.blend' if model_names == {'VeneerWardrobe'} else
              'AdamBedroomChair.blend' if model_names == {'PlywoodChair'} else
+             'AdamBedroomWindow.blend' if model_names <= {'WindowCasement','CurtainPair'} else
              'AdamBedroomDesk.blend')
 if not model_names:
     bpy.ops.file.pack_all()
