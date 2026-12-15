@@ -494,6 +494,51 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator AlbumCutKeepsRoomToneAcrossPausesAndMirror()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            Assert.That(film, Is.Not.Null);
+            var filmType = film.GetType();
+            var pause = filmType.GetMethod("SetPaused");
+            pause.Invoke(film, new object[] { true });
+            var bed = film.GetComponentsInChildren<AudioSource>()
+                .Single(source => source.name.EndsWith(" apartment", StringComparison.Ordinal));
+            var outside = film.GetComponentsInChildren<AudioSource>()
+                .Single(source => source.name.EndsWith(" window", StringComparison.Ordinal));
+            var sound = filmType.GetField("apartment", Instance).GetValue(film);
+            var mix = sound.GetType().GetMethod("Mix", Instance);
+            Assert.That(bed.clip.name, Is.EqualTo("Apartment air"));
+            Assert.That(bed.clip.channels, Is.EqualTo(2));
+            Assert.That(bed.clip.length, Is.EqualTo(36f).Within(.02f));
+            Assert.That(bed.loop, Is.True);
+            Assert.That(bed.outputAudioMixerGroup.name, Is.EqualTo("Ambience"));
+            Assert.That(outside.loop, Is.False);
+            Assert.That(outside.outputAudioMixerGroup.name, Is.EqualTo("Ambience"));
+
+            mix.Invoke(sound, new object[] { .12f, null, 0f });
+            Assert.That(outside.clip.name, Is.EqualTo("Passing car behind glass"));
+            Assert.That(outside.isPlaying, Is.True);
+            yield return new WaitForSecondsRealtime(.18f);
+            int beforeCut = bed.timeSamples;
+            Assert.That(beforeCut, Is.GreaterThan(0));
+            mix.Invoke(sound, new object[] { 91.8f, null, 0f });
+            Assert.That(bed.timeSamples, Is.GreaterThanOrEqualTo(beforeCut), "A picture cut must not restart the loop.");
+            foreach (float time in new[] { 226f, 287f, 386.70f, 394f, 404f })
+            {
+                mix.Invoke(sound, new object[] { time, null, 0f });
+                Assert.That(bed.isPlaying, Is.True, "film time " + time);
+                Assert.That(bed.volume, Is.InRange(.09f, .56f), "film time " + time);
+            }
+            Assert.That(outside.isPlaying, Is.False, "Stop the apartment details after the mirror.");
+            filmType.GetMethod("Seek").Invoke(film, new object[] { 405.19f });
+            pause.Invoke(film, new object[] { false });
+            yield return Until(GameplayReady, 20f, "gameplay owns the audio after the intro");
+            Assert.That(!bed || !bed.isPlaying, Is.True, "Do not leak the cinematic bed into the run.");
+        }
+
+        [UnityTest]
         public IEnumerator AlbumCutCoversAllSevenChaptersAndReturnsControl()
         {
             System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);

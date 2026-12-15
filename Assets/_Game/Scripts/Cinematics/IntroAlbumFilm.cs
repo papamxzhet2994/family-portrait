@@ -167,7 +167,7 @@ namespace FamilyPortrait.Cinematics
             sounds=bank?bank.bank:new SoundBank{names=Array.Empty<string>(),audio=Array.Empty<AudioClip>()};
             dinner=new IntroAlbumDinnerProps(Node("Birthday cake and candles"));
             var reference=dialogue.Source;
-            apartment=new AlbumApartmentSound(sounds,(label,loop)=>CreateAudio("Album • "+label,reference,loop,loop?"Ambience":"SFX"));
+            apartment=new AlbumApartmentSound(sounds,(label,loop,group)=>CreateAudio("Album • "+label,reference,loop,group));
             score=CreateAudio("Album • headphones score",reference,false);
             foley=CreateAudio("Album • practical sounds",reference,false,"SFX");
             footsteps=CreateAudio("Album • recalled footsteps",reference,false,"SFX");
@@ -352,7 +352,7 @@ namespace FamilyPortrait.Cinematics
             blackout.color=new Color(0,0,0,bridge);
             filmTitle.alpha=Window(clock,399.32f,400.31f,402.51f,403.29f);
             floor.color=new Color(.9f,.83f,.72f,Ease(403.31f,404.12f)*(1-Ease(404.58f,405.20f)));
-            if(playback) Mix();
+            if(playback) Mix(loud);
         }
 
         private void StageThreshold()
@@ -781,9 +781,9 @@ namespace FamilyPortrait.Cinematics
             Aim(new Vector3(11.53f,1.63f,.44f),mirror.position,37);
         }
 
-        private void Mix()
+        private void Mix(float speech)
         {
-            apartment.Mix(clock,typing.gameObject.activeInHierarchy?typing.text:null);
+            apartment.Mix(clock,typing.gameObject.activeInHierarchy?typing.text:null,speech);
             CueEvent(0,20.44f,"cloth",.29f);
             CueEvent(1,44.82f,"cloth",.5f);
             CueEvent(3,98.61f,"step",.56f,footsteps);

@@ -8,28 +8,30 @@ namespace FamilyPortrait.Cinematics
     internal sealed class AlbumApartmentSound
     {
         readonly IntroAlbumFilm.SoundBank bank;
-        readonly AudioSource dining,room,wall,tension;
+        readonly AudioSource air,outside,room,wall,tension;
+        float voiceDuck;
         readonly AudioSource[] spots=new AudioSource[10];
         int next,output;
         float previous=-1;
         string lastDraft;
         float lastTap=-1;
 
-        internal AlbumApartmentSound(IntroAlbumFilm.SoundBank bank,Func<string,bool,AudioSource> make)
+        internal AlbumApartmentSound(IntroAlbumFilm.SoundBank bank,Func<string,bool,string,AudioSource> make)
         {
             this.bank=bank;
             AudioSource Layer(string name,float pan)
             {
-                var a=make(name,true);
+                var a=make(name,true,"Ambience");
                 a.clip=bank.Get(name);
                 a.panStereo=pan;
                 return a;
             }
-            dining=Layer("table",-.08f);
+            air=Layer("apartment",0f);
+            outside=make("window",false,"Ambience");
             room=Layer("room",.08f);
             wall=Layer("wall",-.39f);
             tension=Layer("pressure",0);
-            for(int i=0;i<spots.Length;i++)spots[i]=make("Detail "+i,false);
+            for(int i=0;i<spots.Length;i++)spots[i]=make("Detail "+i,false,"SFX");
         }
 
         static readonly (float time,string sound,float volume,float pan,float pitch)[] Cues=
@@ -98,7 +100,7 @@ namespace FamilyPortrait.Cinematics
 
         void Play(string label,float volume,float pan,float pitch)
         {
-            var a=spots[output++%spots.Length];
+            var a=label=="street" ? outside : spots[output++%spots.Length];
             a.clip=bank.Get(label);
             a.pitch=pitch;
             a.volume=volume;
@@ -106,7 +108,7 @@ namespace FamilyPortrait.Cinematics
             if(a.clip)a.Play();
         }
 
-        internal void Mix(float t,string draft)
+        internal void Mix(float t,string draft,float speech)
         {
             float Fade(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
             float Window(float a,float b,float c,float d)=>Fade(a,b)-Fade(c,d);
@@ -114,16 +116,29 @@ namespace FamilyPortrait.Cinematics
             float hall=Window(215.12f,216.98f,247.5f,249.29f);
             float bedroom=Window(259.7f,261.22f,385.74f,386.45f);
             float isolation=Window(283.95f,285.2f,300,301.48f);
-            float table=(1-hall)*(1-memory)*(1-Fade(215.2f,217.15f));
-            Set(dining,.48f*table);
+            // Bridge picture cuts with the same running room tone, not a fresh loop.
+            // Let the headphones and the post-mirror pause narrow the room, not mute it.
+            float afterMirror=Fade(385.79f,385.91f)*(1-Fade(387.33f,389.41f));
+            float roomGain=(.48f+.075f*hall-.065f*bedroom)*(1-.53f*isolation)
+                *(1-.69f*afterMirror)*(1-.47f*Fade(403.25f,405.44f));
+            float targetDuck=Mathf.Clamp01(speech*2.35f);
+            voiceDuck=Mathf.MoveTowards(voiceDuck,targetDuck,Time.unscaledDeltaTime*
+                (targetDuck>voiceDuck ? 7f : 2.8f));
+            Set(air,roomGain*(1-.39f*voiceDuck));
+            if(t>=386.45f)
+            {
+                if(previous<386.45f)SilenceDetails();
+                previous=t;
+                return;
+            }
             // The final memories briefly narrow the apartment to the door.
             // Keep the pressure bed continuous so the cut back doesn't sound like a restart.
             float recall=Window(AlbumStory.KnockbackMemory-.09f,AlbumStory.KnockbackMemory+.14f,
                     AlbumStory.KnockbackReturn-.1f,AlbumStory.KnockbackReturn+.15f)
                 +Window(370.32f,370.57f,372.23f,372.48f);
             float bedroomDetail=bedroom*(1-.79f*recall);
-            Set(room,(.65f*memory+.47f*hall+.63f*bedroomDetail)*(1-.91f*isolation));
-            Set(wall,.46f*memory+.54f*hall+.27f*recall+.24f*bedroomDetail*(1-isolation)*(1-Fade(311,316)));
+            Set(room,(.36f*memory+.33f*hall+.39f*bedroomDetail)*(1-.91f*isolation));
+            Set(wall,.32f*memory+.42f*hall+.24f*recall+.19f*bedroomDetail*(1-isolation)*(1-Fade(311,316)));
             float pressure=.21f*Window(61,89,101,109)+.15f*Window(116,139,157,169)
                 +.18f*Window(243,252,268,277)+.23f*Window(297,314,343,358)+.34f*Window(361,382,385.47f,386.22f);
             Set(tension,pressure);
@@ -140,13 +155,19 @@ namespace FamilyPortrait.Cinematics
                 lastTap=t;
             }
             lastDraft=draft;
-            if(previous<386.45f && t>=386.45f)Silence();
             previous=t;
         }
 
         internal void Silence()
         {
-            dining.Stop();room.Stop();wall.Stop();tension.Stop();
+            air.Stop();
+            voiceDuck=0f;
+            SilenceDetails();
+        }
+
+        void SilenceDetails()
+        {
+            outside.Stop();room.Stop();wall.Stop();tension.Stop();
             foreach(var a in spots)a.Stop();
         }
     }

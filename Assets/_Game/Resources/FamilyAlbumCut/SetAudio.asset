@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroAlbumSoundRefs
   bank:
     names:
-    - table
+    - apartment
     - room
     - cup
     - cloth
@@ -46,7 +46,7 @@ MonoBehaviour:
     - step3
     - insertion
     audio:
-    - {fileID: 8300000, guid: 96a6aa7b3b8e14a4ca5fca3f43a0fa19, type: 3}
+    - {fileID: 8300000, guid: ffe18d05884e41a2b103d10f33106ba2, type: 3}
     - {fileID: 8300000, guid: b1329b97c4ee5b22a921bfe1becced68, type: 3}
     - {fileID: 8300000, guid: 49acd0a2d78f5f5983e42d90266a65be, type: 3}
     - {fileID: 8300000, guid: 32e3aff192cd4f7aa9e01c0694e53c36, type: 3}
@@ -66,7 +66,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 39f155113f0141e28b0aa124a9949399, type: 3}
     - {fileID: 8300000, guid: 8b8c4cc151b74dc5a1e343500eb553d4, type: 3}
     - {fileID: 8300000, guid: d04db946f47b4b4b9b719f244e99818e, type: 3}
-    - {fileID: 8300000, guid: f5318bdd9ce44b2aaaa1d54927e4b0c3, type: 3}
+    - {fileID: 8300000, guid: 01ac8093280e483e8e2dc7bc0d7579b9, type: 3}
     - {fileID: 8300000, guid: 404ed5e0dcc947028aa7a99b968f30b5, type: 3}
     - {fileID: 8300000, guid: da61f3884f9b4736820e48da624cca9f, type: 3}
     - {fileID: 8300000, guid: 85a004e87ae34ecdba97016ce2c2f545, type: 3}

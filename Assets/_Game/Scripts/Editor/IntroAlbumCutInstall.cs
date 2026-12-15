@@ -19,7 +19,7 @@ namespace FamilyPortrait.Editor
             var cut=JsonUtility.FromJson<IntroAlbumFilm.Cut>(script.text);
             if(cut.cues.Length!=99 || Math.Abs(cut.duration-405.464f)>.001f)throw new InvalidOperationException("Incomplete script.");
             (string key,string file)[] map={
-                ("table","Apartment electrical room tone.wav"),("room","Cinematic Foley/Closed bedroom air.wav"),
+                ("apartment","Recorded Foley/Apartment air.wav"),("room","Cinematic Foley/Closed bedroom air.wav"),
                 ("cup","Cinematic Foley/Cup on saucer.wav"),("cloth","Recorded Foley/Cotton sleeve.wav"),
                 ("paper","Cinematic Foley/Mattress and fabric.wav"),("step","Album/Parquet 1.wav"),
                 ("step2","Album/Parquet 2.wav"),("latch","Album/Lever return.wav"),
@@ -30,7 +30,7 @@ namespace FamilyPortrait.Editor
                 ("break","Recorded Foley/Mirror and chips.wav"),("scream","VoiceV4/door.scream.wav"),
                 ("chair","Recorded Foley/Chair on floor.wav"),
                 ("palm","Album/Palm on veneer.wav"),
-                ("street","Album/Street through glass.wav"),
+                ("street","Recorded Foley/Passing car behind glass.wav"),
                 ("tap","Recorded Foley/Phone muted touch.wav"),
                 ("page","Recorded Foley/Album leaf.wav"),
                 ("water","Album/Water into glass.wav"),

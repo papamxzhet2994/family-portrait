@@ -86,3 +86,12 @@ python SourceAssets/Audio/render_threshold_lines.py PATH_TO/v5_cis_base.pt --ffm
 | UI Confirm | [Механический щелчок / golakersri23](https://freesound.org/people/golakersri23/sounds/793444/) |
 
 `python SourceAssets/Audio/import_gameplay_foley.py INPUTS STAGING` готовит моно WAV 32 кГц, PCM16. Входы — публичные превью, имена указаны в словаре CUTS. После прослушивания заменяйте только WAV в `Assets/_Game/Audio/Stage02`; не меняйте их GUID и не перезаписывайте готовые записи старым синтетическим генератором Stage02.
+
+## Непрерывный фон «Семейного альбома»
+
+- [Room Tone Small Apartment / artemditkovsky, CC0](https://freesound.org/people/artemditkovsky/sounds/860933/) → `Apartment air.wav`. Стереопетля на 36 секунд со сведённым стыком, из которой убрана низкочастотная гудящая часть.
+- [Passing cars on a residential street / fredkk09, CC0](https://freesound.org/people/fredkk09/sounds/880795/) → `Passing car behind glass.wav`. Отдельный приглушённый проезд, не зацикливается.
+
+Обе дорожки идут на **Ambience**. Фон не обрывается при склейках, под репликами чуть уходит назад, а после зеркала на пару секунд остаётся еле слышным вместо цифровой тишины. В финале затихает перед передачей управления. Существующие голоса, музыка, удар зеркала и звуковая дорожка игры не заменены.
+
+`python SourceAssets/Audio/import_album_ambience.py INPUT OUTPUT` готовит WAV из публичных превью, сохранённых как `room-cc0.mp3` и `street-cc0.mp3`.
