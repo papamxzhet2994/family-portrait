@@ -43,6 +43,15 @@ for idx,name in enumerate(LAYOUT):
             bm.free()
         assert 'EyeThread' in by_name and 'RaisedSeam' in by_name
         assert all(len(by_name[f'Leg{side}{i}'].data.materials) >= 2 for side in 'LR' for i in range(3))
+        for side in 'LR':
+            for i in range(3):
+                leg=by_name[f'Leg{side}{i}']
+                floor=min((leg.matrix_world @ q.co).z for q in leg.data.vertices)
+                assert -.012 < floor < .010, (leg.name,floor)
+        for texture in ('ButtonEye_GlazeNormal.png','ButtonEye_WeaveNormal.png'):
+            assert (ART/'Textures'/texture).is_file()
+            assert 'textureType: 1' in (ART/'Textures'/(texture+'.meta')).read_text()
+
     corners=[o.matrix_world @ Vector(v) for o in meshes for v in o.bound_box]
     bounds=[(min(v[i] for v in corners),max(v[i] for v in corners)) for i in range(3)]
     assert -.045<=bounds[2][0]<.16 and .35<bounds[2][1]<1.15, (name,bounds)

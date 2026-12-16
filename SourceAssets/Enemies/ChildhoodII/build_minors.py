@@ -38,6 +38,37 @@ SUBSTRATE={
     'porcelain':(.22,.15,.077), 'glass':(.055,.107,.099), 'wood':(.19,.103,.057),
     'textile':(.115,.076,.044), 'linen':(.23,.16,.09), 'velvet':(.15,.077,.062), 'rubber':(.1,.076,.058)
 }
+def button_normal(kind):
+    # Tileable tangent normals from periodic height gradients, stored as linear PNG.
+    n=256
+    name='ButtonEye_'+kind+'Normal'
+    p=TEX_DIR/(name+'.png')
+    image=bpy.data.images.get(name)
+    if image: return image,p
+    image=bpy.data.images.new(name,n,n,alpha=False)
+    image.colorspace_settings.name='Non-Color'
+    def height(x,y):
+        u,v=x/n,y/n
+        if kind=='Weave':
+            a,b=2*pi*37*u,2*pi*39*v
+            return .009*(sin(a)+.72*sin(b))+.008*cos(a)*cos(b)+.007*cos(a+b)
+        a,b=2*pi*(15*u+3*v),2*pi*(11*v-u)
+        return .011*(sin(a)*cos(b))+.006*sin(2*pi*(43*u+7*v))
+    data=[]
+    for y in range(n):
+        for x in range(n):
+            dx=(height(x+1,y)-height(x-1,y))*7.5
+            dy=(height(x,y+1)-height(x,y-1))*7.5
+            unit=Vector((-dx,-dy,1)).normalized()
+            data.extend((.5+.5*unit.x,.5+.5*unit.y,.5+.5*unit.z,1))
+    image.pixels.foreach_set(data)
+    image.filepath_raw=str(p); image.file_format='PNG'; image.save(); image.pack()
+    meta(p,'TextureImporter:\n  serializedVersion: 13\n  mipmaps:\n'
+           '    enableMipMap: 1\n    sRGBTexture: 0\n  textureType: 1\n'
+           '  textureShape: 1\n  textureSettings:\n    serializedVersion: 2\n'
+           '    filterMode: 1\n    wrapU: 0\n    wrapV: 0\n')
+    return image,p
+
 def material(name,rgb,kind):
     m=bpy.data.materials.new(name);m.diffuse_color=(*rgb,1);m.use_nodes=True
     nd=m.node_tree.nodes; bs=nd.get('Principled BSDF')
@@ -100,6 +131,19 @@ def material(name,rgb,kind):
     yaml=re.sub(r'(_(?:BaseColor|Color): )\{[^}]*\}',r'\1{r: 1, g: 1, b: 1, a: 1}',yaml)
     yaml=re.sub(r'(_Metallic: ).*',lambda z:z.group(1)+str(metal),yaml)
     yaml=re.sub(r'(_Smoothness: ).*',lambda z:z.group(1)+str(smooth),yaml)
+    if name in ('ButtonEye_0','ButtonEye_2','ButtonEye_3'):
+        glaze=name.endswith('_2')
+        relief,relief_path=button_normal('Glaze' if glaze else 'Weave')
+        bump=nd.new('ShaderNodeTexImage'); bump.image=relief
+        normal=nd.new('ShaderNodeNormalMap')
+        strength=.22 if glaze else .46
+        normal.inputs['Strength'].default_value=strength
+        m.node_tree.links.new(bump.outputs['Color'],normal.inputs['Color'])
+        m.node_tree.links.new(normal.outputs['Normal'],bs.inputs['Normal'])
+        yaml=yaml.replace('m_ValidKeywords: []','m_ValidKeywords:\n  - _NORMALMAP')
+        yaml=yaml.replace('- _BumpMap:\n        m_Texture: {fileID: 0}',
+            '- _BumpMap:\n        m_Texture: {fileID: 2800000, guid: '+guid(relief_path.name)+', type: 3}')
+        yaml=re.sub(r'(_BumpScale: ).*',lambda z:z.group(1)+str(strength),yaml)
     mat_path.write_text('\n'.join(line.rstrip() for line in yaml.splitlines())+'\n')
     meta(mat_path,'NativeFormatImporter:\n  externalObjects: {}\n  mainObjectFileID: 2100000\n')
     m.node_tree.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
@@ -293,8 +337,20 @@ def build_button_eye():
         k=(c-b).normalized()
         collar=sweep(name+'Knee',[tuple(b-k*.026),tuple(b),tuple(b+k*.029)],
                      [r*.82,r*1.03,r*.80],1 if i!=4 else 2,12)
-        toe=sweep(name+'Toe',[tuple(d.lerp(c,.13)),tuple(d),tuple(e)],
-                  [r*.55,r*.65,r*.24],2 if i in (0,3) else 1,9,.59)
+        forward=Vector((e.x-d.x,0,e.z-d.z)).normalized()
+        side_vec=Vector((-forward.z,0,forward.x))
+        foot=Vector((e.x,.006,e.z))-forward*.015
+        width=r*(.74 if i in (0,3) else .58)
+        contour=[(-.036,-.62),(-.012,-1),(.021,-.79),(.036,-.35),
+                 (.032,.51),(.014,.83),(-.021,.76),(-.034,.39)]
+        floor_pts=[foot+forward*x+side_vec*width*z for x,z in contour]
+        vamp=[foot+forward*x*.69+side_vec*width*z*.73+Vector((0,.038-x*.48,0)) for x,z in contour]
+        outline=floor_pts+vamp
+        polys=[tuple(range(7,-1,-1)),tuple(range(8,16))]
+        polys.extend((j,(j+1)%8,(j+1)%8+8,j+8) for j in range(8))
+        toe=piece(name+'Toe',outline,polys,2 if i in (0,3) else 1)
+        toe.data.materials.append(M[1 if i in (0,3) else 0])
+        for f in toe.data.polygons: f.material_index=1 if f.index==0 else 0
         if name=='LegR1':
             # Mended with flattened clockwork plates, leaving an actual gap by the knee.
             bpy.data.objects.remove(limb,do_unlink=True)
@@ -332,7 +388,34 @@ def build_button_eye():
         o=piece(name,vs,fs,matid,pivot=pv(0,0))
         for f in o.data.polygons: f.use_smooth=f.loop_total==4
         return o
-    disk('EyeSocket',[(.111,-.114),(.167,-.073),(.228,-.041),(.217,.001),(.178,.019)],3)
+    ring_n=40
+    folds=((.095,-.131),(.154,-.109),(.218,-.079),(.242,-.047),
+           (.245,-.019),(.224,.018),(.208,.007),(.167,-.036))
+    rim=[]
+    for j,(radius,height) in enumerate(folds):
+        for k in range(ring_n):
+            t=2*pi*k/ring_n
+            pucker=sin(9*t+.40)*sin(3*t-.57)
+            r=radius+(0.005 if j<2 else .011)*pucker
+            h=height+(.006 if j<2 else .011)*cos(t*6-.7)*sin(t*3)
+            rim.append(pv(r*cos(t),r*sin(t),h))
+    faces=[tuple(range(ring_n-1,-1,-1))]
+    for j in range(len(folds)-1):
+        for k in range(ring_n):
+            a=j*ring_n; b=(k+1)%ring_n
+            faces.append((a+k,a+b,a+b+ring_n,a+k+ring_n))
+    faces.append(tuple(range(len(rim)-ring_n,len(rim))))
+    seat=piece('EyeSocket',rim,faces,3,pivot=pv(0,0))
+    for f in seat.data.polygons: f.use_smooth=f.loop_total==4
+    bites=[]
+    for i in range(13):
+        t=2*pi*i/13+.10*cos(i*1.16)
+        # Back-side stitching is under the forward edge and wraps over the crease.
+        if sin(t)>.74: continue
+        coords=[pv(r*cos(t+d),r*sin(t+d),h) for r,h,d in
+                ((.228,-.055,-.042),(.251,-.021,0),(.235,.005,.036))]
+        bites.append(sweep('SeatTack',coords,[.004,.005,.0033],2,5))
+    merge(seat,*bites)
     eye=disk('Eye',[(.179,-.015),(.210,-.012),(.233,.006),(.234,.030),(.211,.048),(.176,.042),(.135,.025),(.032,.024)],2,True)
     # Outward winding is necessary before taking boolean differences.
     bpy.ops.object.select_all(action='DESELECT')
