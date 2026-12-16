@@ -34,11 +34,15 @@ for idx,name in enumerate(LAYOUT):
         for o in meshes:
             assert len(o.data.materials) == 2 and any(f.material_index==1 for f in o.data.polygons)
             assert {'Step','Curl'} <= {k.name.split('.')[-1] for k in o.data.shape_keys.key_blocks}
-    assert len(meshes) >= (2 if seam_imported else 4 if jack_imported else 11) and all(o.data.uv_layers for o in meshes), name
+    tin_imported = name == 'TinSkate' and 'FP_MINOR_ART_ROOT' not in os.environ
+    if tin_imported:
+        assert {o.name.split('.')[0] for o in meshes} == {'Body','WheelRearL','WheelRearR','WheelFrontR'}
+        assert sum(len(o.data.polygons) for o in meshes) >= 10000
+    assert len(meshes) >= (2 if seam_imported else 4 if (jack_imported or tin_imported) else 11) and all(o.data.uv_layers for o in meshes), name
     assert all(o.data.materials and o.data.materials[0].name.startswith(name+'_') for o in meshes), name
     for o in meshes:
         for poly in o.data.polygons:
-            assert poly.area > (1e-12 if seam_imported else 1e-9), (name,o.name,poly.index,poly.area)
+            assert poly.area > (1e-12 if (seam_imported or tin_imported) else 1e-9), (name,o.name,poly.index,poly.area)
     if name == 'ButtonEye' and 'FP_MINOR_ART_ROOT' not in os.environ:
         # A flat black disc is not a substitute for the four actual borings.
         import bmesh
@@ -64,7 +68,7 @@ for idx,name in enumerate(LAYOUT):
 
     corners=[o.matrix_world @ Vector(v) for o in meshes for v in o.bound_box]
     bounds=[(min(v[i] for v in corners),max(v[i] for v in corners)) for i in range(3)]
-    assert -.045<=bounds[2][0]<.16 and .35<bounds[2][1]<1.15, (name,bounds)
+    assert -.045<=bounds[2][0]<.16 and (.23 if tin_imported else .35)<bounds[2][1]<1.15, (name,bounds)
     assert bounds[0][1]-bounds[0][0] < 1.55 and bounds[1][1]-bounds[1][0] < 1.55, (name,bounds)
     print(name,len(meshes),'polygons',sum(len(o.data.polygons) for o in meshes),'bounds',bounds,flush=True)
     collection=bpy.data.collections.new(name)
@@ -80,7 +84,7 @@ for idx,name in enumerate(LAYOUT):
 
 for mat in bpy.data.materials:
     key=mat.name.split('.')[0]
-    p=ART/'Textures'/(key+('_Base.jpg' if key in ('JackSpring_Meshy','SeamDoll_Meshy') else '.png'))
+    p=ART/'Textures'/(key+('_Base.jpg' if key in ('JackSpring_Meshy','SeamDoll_Meshy','TinSkate_Meshy') else '.png'))
     if not p.is_file(): continue
     mat.use_nodes=True
     nd=mat.node_tree.nodes
@@ -91,7 +95,7 @@ for mat in bpy.data.materials:
     mat.node_tree.links.new(image.outputs['Color'],bs.inputs['Base Color'])
     import re
     unity_mat=(ART/'Materials'/(key+'.mat')).read_text()
-    if key in ('JackSpring_Meshy','SeamDoll_Meshy'):
+    if key in ('JackSpring_Meshy','SeamDoll_Meshy','TinSkate_Meshy'):
         links=mat.node_tree.links
         def image_node(suffix, alpha=False):
             tex=nd.new('ShaderNodeTexImage')

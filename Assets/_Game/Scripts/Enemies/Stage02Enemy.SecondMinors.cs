@@ -278,7 +278,9 @@ namespace FamilyPortrait.Enemies
                         euler.z = recoil * 12f + fall * 28f;
                         break;
                     case ToyJoint.Wheel:
-                        euler.x = secondMinorStep * Mathf.Rad2Deg + tell * tell * 21f + fall * 74f;
+                        // The imported left axle points out of the opposite side.
+                        float axleDirection = part.Node.name == "WheelRearL" ? -1f : 1f;
+                        euler.x = axleDirection * (secondMinorStep * Mathf.Rad2Deg + tell * tell * 21f + fall * 74f);
                         break;
                     case ToyJoint.Lens:
                         shift.z = .04f * tell - .11f * kick;

@@ -644,10 +644,10 @@ def build(id):
 only=os.environ.get('FP_MINOR_ONLY')
 if only and only not in PALETTE:
     raise ValueError(f'Unknown minor: {only}')
-if only in ('JackSpring','SeamDoll'):
+if only in ('JackSpring','SeamDoll','TinSkate'):
     raise ValueError(f'{only} uses its dedicated import script and supplied source model')
 for id,rgb in PALETTE.items():
-    if id in ('JackSpring','SeamDoll'): continue
+    if id in ('JackSpring','SeamDoll','TinSkate'): continue
     if only and id!=only: continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     M=[material(id+'_'+str(i),c,SURFACES[id][i]) for i,c in enumerate(rgb)]

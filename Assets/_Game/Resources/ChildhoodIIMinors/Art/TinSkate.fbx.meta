@@ -7,23 +7,13 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: TinSkate_0
-    second: {fileID: 2100000, guid: cfa3bc40ed65543db3523ea34eec7789, type: 2}
+      name: TinSkate_Meshy
+    second: {fileID: 2100000, guid: b166b54f140e51cf8e8abf02ffc99e1c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: TinSkate_1
     second: {fileID: 2100000, guid: 06b6b3f390775bffb08957ef4ac6c961, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: TinSkate_2
-    second: {fileID: 2100000, guid: 6800ebd257c35c138b5b3d2e0a6cc4a5, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: TinSkate_3
-    second: {fileID: 2100000, guid: 18f0b53ac4dd50b783486e67cabbe17f, type: 2}
   materials:
     materialImportMode: 2
     materialLocation: 1
