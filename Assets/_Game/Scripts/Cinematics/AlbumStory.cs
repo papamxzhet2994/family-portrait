@@ -11,6 +11,8 @@ namespace FamilyPortrait.Cinematics
         internal const float Memory = 91.8f, Return = 104.4f, Photo = 208.04f,
             Hall = 216.5f, Promise = 248.8f, Room = 260.8f, Scream = 384.951f;
         internal const float DeskInsert = 285.20f, DeskReturn = 287.65f;
+        internal const float FirstReflection = 302.18f, FirstReflectionEnd = 303.48f,
+            LastReflection = 373.43f, LastReflectionEnd = 375.32f, MirrorBreak = 385.841f;
         // These are contact frames, on the same clock as the recorded audio.
         internal const float KnockbackMemory = 365.5f, KnockbackReturn = 367.82f;
         internal const float FirstKnock = 366.07f, SecondKnock = 366.58f, LastKnock = 367.20f;
@@ -34,13 +36,13 @@ namespace FamilyPortrait.Cinematics
             (273.2f,100.16f),(277.42f,101.12f),(278.25f,101.61f),(281.78f,103.96f),
             (283.3f,104.43f),(284.65f,105.68f),(286,106.98f),(289.3f,107.78f),
             (293.61f,109.7f),(298.52f,110.85f),(299.65f,111.94f),(301.15f,113.37f),
-            (302.18f,113.8f),(303.48f,114.98f),(305.37f,115.35f),
+            (FirstReflection,113.8f),(FirstReflectionEnd,114.98f),(305.37f,115.35f),
             (309.98f,117.38f),(312.65f,120),(347.4f,123.8f),(349.43f,124.31f),
             (352.36f,126.48f),(356.07f,129.94f),(358.4f,132.03f),(361,134.24f),
             (365.5f,134.35f),(368,136.42f),(370.45f,136.88f),(372.38f,138.45f),
             (375.6f,139.01f),(378.54f,140.21f),(380.13f,140.98f),(381.1f,141.95f),
             (381.84f,142.69f),(382.85f,143.7f),(383.526f,144f),
-            (Scream,145.15f),(385.841f,146.04f),(386.7f,146.9f),(389.7f,149.1f),
+            (Scream,145.15f),(MirrorBreak,146.04f),(386.7f,146.9f),(389.7f,149.1f),
             (394.43f,152f),(397.5f,152.8f),(402.95f,155.55f),(Length,158f)
         };
 

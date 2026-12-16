@@ -36,6 +36,7 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private Transform door;
         [SerializeField] private Transform handle;
         [SerializeField] private Light lamp;
+        [SerializeField] private Light deskLamp;
         [SerializeField] private float gameplayDoorAngle;
         [SerializeField] private float gameplayHandleHeight = 1.54f;
         [SerializeField] private float gameplayLampIntensity = .83f;
@@ -58,6 +59,7 @@ namespace FamilyPortrait.Cinematics
         private Light peekLamp;
         private const float PeekLampIntensity = 3.9f;
         internal BedroomDoorDressing DoorPresentation { get; private set; }
+        internal Light DeskLamp => deskLamp;
 
         private void EnsureDressing()
         {

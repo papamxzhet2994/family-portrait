@@ -286,7 +286,8 @@ namespace FamilyPortrait.Cinematics
         internal void Press(float fraction)
         {
             PlacePlates();
-            var pose = Quaternion.AngleAxis(23 * fraction, Vector3.forward);
+            // The imported grip extends along the plate's positive X on the room side.
+            var pose = Quaternion.AngleAxis(-23 * fraction, Vector3.forward);
             if (roomLever) roomLever.localRotation = pose;
             if (hallLever) hallLever.localRotation = Quaternion.Inverse(pose);
         }

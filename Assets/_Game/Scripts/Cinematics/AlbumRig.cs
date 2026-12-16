@@ -113,8 +113,14 @@ namespace FamilyPortrait.Cinematics
 
         internal void Face(float t,float phase,float energy,float blinkAt = -1,float worry=0,float shut=0)
         {
-            float cycle=Mathf.Repeat(t+phase,3.8f+phase*.47f);
-            float blink=Mathf.Max(1f-Mathf.Abs(cycle-.08f)/.08f,1f-Mathf.Abs(t-blinkAt)/.10f);
+            // Stagger the blinks even when the camera holds on two listeners.
+            // A short closure and a longer release stay deterministic on a seek.
+            float period=3.8f+phase*.47f;
+            float cycle=Mathf.Floor((t+phase)/period);
+            float centre=cycle*period-phase+1.24f+.81f*Mathf.Sin(2.41f*cycle+phase);
+            float Blink(float at)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(at-.073f,at,t))*
+                (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(at+.023f,at+.151f,t)));
+            float blink=Mathf.Max(Blink(centre),Blink(blinkAt));
             if(t>207.61f && t<208.12f)blink=0;
             blink=Mathf.Max(shut,blink);
             float vowel=energy*Mathf.SmoothStep(0,1,.5f+.5f*Mathf.Sin(21*t+.43f*Mathf.Sin(t*6)));
@@ -170,21 +176,13 @@ namespace FamilyPortrait.Cinematics
             void Track(Transform eye)
             {
                 Keep(eye);
-                // Multiple gaze cues may blend on the same frame. Adam's two new
-                // eye joints always aim from their neutral orientation.
+                // Several cues can overlap. Bound the total gaze from neutral,
+                // including the children and listeners in the dinner scene.
                 var goal=(target-eye.position).normalized;
-                if(Eyes)
-                {
-                    var rest=eye.parent.rotation*(eye==leftEye?leftEyeRest:rightEyeRest);
-                    var focus=Quaternion.FromToRotation(rest*Vector3.up,goal);
-                    var aim=Quaternion.RotateTowards(Quaternion.identity,focus,9f)*rest;
-                    eye.rotation=Quaternion.Slerp(eye.rotation,aim,strength);
-                }
-                else
-                {
-                    var gaze=Quaternion.FromToRotation(eye.up,goal);
-                    eye.rotation=Quaternion.RotateTowards(Quaternion.identity,gaze,10*strength)*eye.rotation;
-                }
+                var rest=eye.parent.rotation*(eye==leftEye?leftEyeRest:rightEyeRest);
+                var focus=Quaternion.FromToRotation(rest*Vector3.up,goal);
+                var aim=Quaternion.RotateTowards(Quaternion.identity,focus,Eyes?9f:10f)*rest;
+                eye.rotation=Quaternion.Slerp(eye.rotation,aim,strength);
             }
         }
 

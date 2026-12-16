@@ -24,9 +24,9 @@ namespace FamilyPortrait.Cinematics
             glow.color=new Color(1,.66f,.4f);
             var spill=new GameObject("Light on the torn satchel").AddComponent<Light>();
             spill.transform.SetParent(stage,false);
-            spill.transform.localPosition=new Vector3(-1.28f,.42f,-1.02f);
-            spill.type=LightType.Point;spill.range=1.15f;spill.intensity=.45f;
-            spill.color=new Color(.64f,.78f,1);
+            spill.transform.localPosition=new Vector3(-.84f,.47f,-1.16f);
+            spill.type=LightType.Point;spill.range=.97f;spill.intensity=.68f;
+            spill.color=new Color(.91f,.86f,1);
             var adult=Object.Instantiate(Resources.Load<GameObject>("FamilyV42/Viktor"),stage,false);
             adult.name="Viktor outside the room";
             father=new AlbumRig(adult.transform);
@@ -115,7 +115,25 @@ namespace FamilyPortrait.Cinematics
             if(kind==2)sister.FinishPose();
         }
 
-        internal void Perform(int kind,float t,float speech)
+        internal void Reflect(Camera camera,float age,bool last)
+        {
+            sister.Root.gameObject.SetActive(false);
+            father.Root.gameObject.SetActive(false);
+            boy.Restore();
+            float E(float a,float b)=>Ease(a,b,age);
+            float lift=last ? 1-E(.57f,1.71f) : E(.13f,1.03f);
+            float breath=Mathf.Sin(age*3.1f);
+            Ground(boy,origin+new Vector3(-.69f,.56f,-.57f),68,0,false);
+            boy.Bend(10-6*lift+1.3f*breath,3*lift,-2);
+            var lens=origin+new Vector3(last?-.078f:.065f,1.104f,-.29f);
+            boy.Look(lens+down*(.47f*(1-lift)),Mathf.Lerp(-6,2,lift));
+            boy.Face(age,.58f,.065f+.045f*breath,last?.52f:.27f,.47f+.35f*(1-lift));
+            boy.FinishPose();
+            var focus=boy.Eye+down*.054f;
+            camera.transform.SetPositionAndRotation(lens,Quaternion.LookRotation(focus-lens));
+        }
+
+        internal void Perform(int kind,float t,float speech,float reply)
         {
             bool first=kind==1;
             bool knocking=kind==3;
@@ -144,7 +162,7 @@ namespace FamilyPortrait.Cinematics
             Vector3 focus=origin+new Vector3(-.38f-.29f*waiting+.14f*hearsRetreat,
                 .94f+.30f*hope-.51f*sit+.125f*listen-.19f*answer+.061f*slump-.27f*hearsRetreat,-.025f);
             boy.Look(focus,-5*hope+10*answer+4*waiting-7*hearsRetreat);
-            boy.Face(t,.3f,first || knocking || (t>2.54f&&t<3.86f || t>5.87f&&t<7.04f)?speech:0,
+            boy.Face(t,.3f,speech,
                 first?5.39f:6.42f,knocking?.97f:first?.47f+.37f*slump:.79f-.48f*answer);
             lever.localRotation=Quaternion.Euler(0,0,first?-21*tryDoor:0);
             bolt.localPosition=new Vector3(-.34f+(first?.026f*tryDoor:0),.99f,-.072f);
@@ -163,7 +181,7 @@ namespace FamilyPortrait.Cinematics
                 void Strike(AlbumRig.Limb arm,int side,float contact,float fall)
                 {
                     var point=origin+new Vector3(-.582f+side*.104f,
-                        .89f+.056f*side-fall*sag,-.182f+.065f*contact+.024f*sag);
+                        .89f+.056f*side-fall*sag,-.182f+(side<0?.081f:.065f)*contact+.024f*sag);
                     arm.Hand(point,up+right*(.19f*side)-up*(.18f*sag),forward,
                         Mathf.Lerp(.64f,.88f,contact)*(1-.72f*sag),1,false,.78f);
                 }
@@ -194,9 +212,9 @@ namespace FamilyPortrait.Cinematics
 
             // The feet finish their steps separately. During the sit-down a hand
             // takes her weight and the torso rotates without twisting planted shoes.
-            float settle=E(1.48f,3.10f), travel=E(-.37f,1.58f);
+            float settle=E(1.48f,2.88f), travel=E(-.37f,1.58f);
             float lean=E(4.4f,6.12f);
-            Vector3 s=origin+new Vector3(.637f-1.205f*travel,.658f-.56f*settle,.689f-.354f*travel);
+            Vector3 s=origin+new Vector3(.637f-1.205f*travel,.658f-.571f*settle,.689f-.354f*travel);
             Ground(sister,s,-97-15*travel,settle,true);
             Vector3 seatedForward=Quaternion.Euler(0,-112,0)*forward;
             Vector3 seatedSide=Vector3.Cross(up,seatedForward);
@@ -218,20 +236,28 @@ namespace FamilyPortrait.Cinematics
             sister.Bend(5+22*Mathf.Sin(Mathf.PI*settle)+lean*9,-13*lean,-6*settle);
             Vector3 attention=origin+new Vector3(-.9f,.693f-.128f*lean,0);
             sister.Look(attention+right*(.17f*(1-listenDoor))+up*(.074f*replyFocus),8*lean);
-            sister.Face(t,1.75f,t>4.01f&&t<5.41f||t>7.08f?speech:0,2.45f,.48f-.23f*lean);
+            sister.Face(t,1.75f,reply,2.45f,.48f-.23f*lean);
             Vector3 touch=origin+new Vector3(-.621f,.458f,0);
-            sister.Left.Hand(touch+new Vector3(.025f,-.067f,.069f),up-right*.22f,back,.08f,lean,false,.88f);
-            float brace=E(1.69f,2.43f)-E(2.94f,3.57f);
-            Vector3 kneeRest=s+new Vector3(-.21f,.134f,.076f);
-            Vector3 floorBrace=origin+new Vector3(-.68f,.105f,.418f);
-            sister.Right.Hand(Vector3.Lerp(kneeRest,floorBrace,brace),-right,down,
-                Mathf.Lerp(.38f,.135f,brace),Mathf.Max(settle,brace),elbowGuide:sister.Side+down*.55f);
+            // Fold the far forearm as she sits, then lift that hand to the door.
+            Vector3 farRest=origin+new Vector3(-.801f,.214f,.164f);
+            sister.Left.Hand(Vector3.Lerp(farRest,touch+new Vector3(.025f,-.067f,.069f),lean),
+                Vector3.Slerp(-right,up-right*.22f,lean),back,.08f,settle,false,.88f*lean);
+            // Plant the near hand outside the thigh. Lift clear of the bent knee
+            // before bringing the hand back across it.
+            float brace=E(1.42f,2.17f)-E(3.13f,3.97f);
+            Vector3 kneeRest=s+new Vector3(-.225f,.221f,.042f);
+            Vector3 floorBrace=origin+new Vector3(-.638f,.113f,.586f);
+            Vector3 support=Vector3.Lerp(kneeRest,floorBrace,brace);
+            support+=new Vector3(0,.098f,.065f)*Mathf.Sin(Mathf.PI*brace);
+            Vector3 guide=Vector3.Lerp(sister.Side+down*.55f,sister.Side*.62f-sister.Front,brace);
+            sister.Right.Hand(support,-right,down,
+                Mathf.Lerp(.38f,.065f,brace),Mathf.Max(settle,brace),elbowGuide:guide);
             // The left shoulder is already at the door. The near forearm
             // stays on the raised knee instead of reaching through the ribs.
             var knee=hip+new Vector3(.227f,.157f,-.038f);
             boy.Right.Hand(knee,right+forward*.33f,down,.28f,elbowGuide:boy.Side+down*.6f);
             var rest=hip+new Vector3(.209f,.169f,.156f);
-            var window=Vector3.Lerp(rest,touch+new Vector3(-.013f,-.06f,-.103f),answer);
+            var window=Vector3.Lerp(rest,touch+new Vector3(-.013f,-.06f,-.092f),answer);
             // Fingers hover briefly before meeting the door; the wrist finishes
             // the reach without sending the elbow through the ribs.
             window+=right*(.061f*Mathf.Sin(Mathf.PI*answer));
@@ -256,7 +282,7 @@ namespace FamilyPortrait.Cinematics
             }
             else if(kind==1)
             {
-                if(t<1.46f) (from,at,lens)=(new(-.59f,.304f,-1.23f),new(-1.017f,.184f,-.673f),37);
+                if(t<1.46f) (from,at,lens)=(new(-.69f,.382f,-1.31f),new(-1.084f,.144f,-.738f),36);
                 else if(t<5.68f) (from,at,lens)=(new(.064f,.508f,-.12f),a+down*.047f,31);
                 else if(t<7.68f) (from,at,lens)=(new(.208f,.784f,-1.17f),new(-.57f,.55f+.191f*Ease(6,7.4f,t),-.24f),54);
                 else if(t<9.21f) (from,at,lens)=(new(-.08f,1.044f,-.51f),new(-.372f,.951f,-.088f),32);

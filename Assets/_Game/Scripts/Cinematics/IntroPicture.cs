@@ -187,6 +187,14 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
+        internal void FocusAlbumCast(float distance)
+        {
+            if(cinematicDepth==null || !cinematicDepth.active)return;
+            // The underlying Timeline still carries the close-up focus of the cake.
+            cinematicDepth.gaussianStart.value=distance;
+            cinematicDepth.gaussianEnd.value=distance+1.65f;
+        }
+
         private void OnDisable()
         {
             if (view != null)

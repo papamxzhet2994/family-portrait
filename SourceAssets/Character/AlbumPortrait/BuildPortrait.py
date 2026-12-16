@@ -99,6 +99,44 @@ def family(who):
     bpy.ops.import_scene.fbx(filepath=str(assets/'FamilyV42'/(who+'.fbx')),use_anim=False)
     return [o for o in bpy.context.selected_objects if o.type in {'MESH','ARMATURE'}]
 
+def wrist_bands(rig,hand,material):
+    # Match the cuff and both wrist seams to the same transition into the forearm.
+    # The palm flares towards the thumb just below the joint.
+    def weight(z):
+        return ease((z-.848)/.037)
+    for sign,side in [(-1,'R'),(1,'L')]:
+        for surface in (hand,bpy.data.objects['Worn tour shirt and denim']):
+            for v in surface.data.vertices:
+                p=surface.matrix_world@v.co
+                if sign*p.x<.245 or not .848<=p.z<=.921:continue
+                for g in list(v.groups):
+                    surface.vertex_groups[g.group].remove([v.index])
+                w=weight(p.z)
+                surface.vertex_groups['Forearm_'+side].add([v.index],w,'REPLACE')
+                surface.vertex_groups['Hand_'+side].add([v.index],1-w,'REPLACE')
+        for j,(height,width) in enumerate(((.887,.061),(.906,.004),(.869,.003))):
+            vs=[]; fs=[]; n=24
+            for i,(u,size) in enumerate(((-.5,.51),(-.49,.95),(-.43,1),(-.18,1),
+                                          (.08,1),(.41,1),(.48,.97),(.5,.53))):
+                z=height+width*u
+                s=ease((z-.856)/.059)
+                r=.033+.002*s+(.0015 if j else 0)
+                depth=.044-.005*s+(.0015 if j else 0)
+                for k in range(n):
+                    t=2*pi*k/n
+                    vs.append(((.313-.001*s)*sign+size*r*cos(t),
+                               -.023+.014*s+depth*size*sin(t),z+.0007*sin(4*t)))
+                    if i:
+                        a=i*n+k;b=i*n+(k+1)%n
+                        fs.append((a-n,b-n,b,a))
+            name='Wrist knit' if j==0 else 'Wrist thread'
+            o=mesh(name+' '+side+str(j),vs,fs,'Hand_'+side,rig,material)
+            group=o.vertex_groups.new(name='Forearm_'+side)
+            for v in o.data.vertices:
+                w=weight(v.co.z)
+                group.add([v.index],w,'REPLACE')
+                o.vertex_groups[0].add([v.index],1-w,'REPLACE')
+
 def build_adam():
     bpy.ops.wm.open_mainfile(filepath=str(folder.parent/'YoungManOpening.blend'),load_ui=False)
     original=bpy.data.objects['Body']
@@ -228,26 +266,7 @@ def build_adam():
                 p.x-=w*.19*x*bell(x,.029)*bell(z+.067,.017)
                 p.y-=w*.003*bell(x,.022)*bell(z+.067,.015)
             v.co=skin.matrix_world.inverted()@p
-    # Reinforce the seam where the two different wrist topologies meet.
-    for sign,side in [(-1,'R'),(1,'L')]:
-        # Both cuffs follow the same gradual change of weights as the wrist.
-        for j,(height,width,r,depth) in enumerate(((.883,.066,.032,.036),(.901,.004,.033,.037),(.865,.003,.033,.037))):
-            vs=[]; fs=[]; n=24
-            for i,(u,size) in enumerate(((-.5,.19),(-.49,.96),(-.43,1),(.41,1),(.48,.98),(.5,.15))):
-                z=height+width*u
-                for k in range(n):
-                    t=2*pi*k/n
-                    vs.append(((.314-(z-.86)*.131)*sign+size*r*cos(t),-.010+.22*(z-.86)+depth*size*sin(t),z+.001*sin(4*t)))
-                    if i:
-                        a=i*n+k;b=i*n+(k+1)%n
-                        fs.append((a-n,b-n,b,a))
-            name='Wrist knit' if j==0 else 'Wrist thread'
-            o=mesh(name+' '+side+str(j),vs,fs,'Hand_'+side,rig,iris.data.materials[0])
-            group=o.vertex_groups.new(name='Forearm_'+side)
-            for v in o.data.vertices:
-                w=.15+.85*ease((v.co.z-.846)/.06)
-                group.add([v.index],w,'REPLACE')
-                o.vertex_groups[0].add([v.index],1-w,'REPLACE')
+    wrist_bands(rig,hand,iris.data.materials[0])
     # Close the cut boundary left by the old integrated throat geometry.
     vs=[]; fs=[]; n=64
     for j,(r,z) in enumerate(((.095,-.011),(.086,.004),(.079,.012),(.073,.017),

@@ -61,7 +61,7 @@ namespace FamilyPortrait.Tests
             var layers=Field(film,"sounds");
             var clips=(AudioClip[])Field(layers,"audio");
             Assert.That(clips,Has.None.EqualTo(null));
-            foreach(string effect in new[]{"Brass keys","Lever return","Touch glass","Turning paper","Street through glass"})
+            foreach(string effect in new[]{"Key turns in lock","Lever return","Cup on saucer","Album leaf","Passing car behind glass"})
                 Assert.That(clips.Any(c=>c.name==effect),Is.True,effect);
             var actors=new[]{"Adam","Elena","Sonya","Viktor","Hall","Guest","Room","boy","sister"};
             Transform Bone(object obj,string n)=>(Transform)Field(obj,n);
@@ -662,7 +662,12 @@ namespace FamilyPortrait.Tests
                 Assert.That(bed.volume, Is.InRange(.06f, .32f), "film time " + time);
             }
             Assert.That(outside.isPlaying, Is.False, "Stop the apartment details after the mirror.");
+            mix.Invoke(sound,new object[]{387.64f,null,0f});
+            var hinge=film.GetComponentsInChildren<AudioSource>().Single(source=>
+                source.isPlaying && source.clip && source.clip.name=="Wood and springs");
+            Assert.That(hinge.outputAudioMixerGroup.name,Is.EqualTo("SFX"));
             filmType.GetMethod("Seek").Invoke(film, new object[] { 405.19f });
+            Assert.That(hinge.isPlaying,Is.False,"A seek must cut the hinge tail");
             pause.Invoke(film, new object[] { false });
             yield return Until(GameplayReady, 20f, "gameplay owns the audio after the intro");
             Assert.That(!bed || !bed.isPlaying, Is.True, "Do not leak the cinematic bed into the run.");
@@ -724,12 +729,13 @@ namespace FamilyPortrait.Tests
                 (255.33f,"sonya-beyond-door",2),(257.54f,"sonya-beyond-door",2),(258.67f,"sonya-beyond-door",2),
                 (266.1f,"quiet",0),(275.2f,"phone-unsent-request",0),(282.66f,"phone-unsent-request",0),
                 (284.35f,"adam-bedroom",0),(284.84f,"adam-bedroom",0),(285.71f,"adam-workstation",0),(287.95f,"adam-bedroom",0),(295.98f,"inside-the-music",0),(299.68f,"headphones-coming-off",0),(300.63f,"headphones-coming-off",0),(301.86f,"headphones-coming-off",0),
-                (302.7f,"mirror-child",0),(307.5f,"door-same-height",0),(313.68f,"behind-door",0),
+                (302.24f,"mirror-child",0),(302.7f,"mirror-child",0),(303.38f,"mirror-child",0),
+                (307.5f,"door-same-height",0),(313.68f,"behind-door",0),
                 (317.36f,"bedroom-latch",0),(333.88f,"behind-door",0),(340.2f,"adam-hears-the-lock",0),(348.47f,"bedroom-latch",0),(363.18f,"behind-door",0),
                 (366.55f,"pounding",3),(367.24f,"pounding",3),
-                (371.41f,"sonya-beyond-door",2),(374.12f,"mirror-child",0),
+                (371.41f,"sonya-beyond-door",2),(373.54f,"mirror-child",0),(374.12f,"mirror-child",0),(375.21f,"mirror-child",0),
                 (380.63f,"hand-turns-key",0),(381.99f,"hand-turns-key",0),(385.28f,"adam-hears-the-lock",0),
-                (386.2f,"mirror-and-handoff",0),(396.58f,"mirror-and-handoff",0),(398.3f,"mirror-and-handoff",0),
+                (385.92f,"mirror-and-handoff",0),(386.2f,"mirror-and-handoff",0),(396.58f,"mirror-and-handoff",0),(398.3f,"mirror-and-handoff",0),
                 (401.45f,"mirror-and-handoff",0),(402.5f,"mirror-and-handoff",0),(403.76f,"mirror-and-handoff",0),(405.1f,"mirror-and-handoff",0)
             };
             var shot = t.GetProperty("CurrentShot"); var memory=t.GetProperty("CurrentMemory");
@@ -761,6 +767,47 @@ namespace FamilyPortrait.Tests
                 }
             }
             Assert.That(Vector3.Distance(firstMemoryCamera,farMemoryCamera),Is.GreaterThan(.3f),"the flashback uses different physical camera setups");
+
+            seek.Invoke(film,new object[]{92.41f});
+            var bag=GameObject.Find("School bag with torn strap");
+            var pocket=bag.GetComponentsInChildren<MeshRenderer>().Single(r=>r.name=="Patch__Satchel");
+            var strap=bag.GetComponentsInChildren<MeshRenderer>().Single(r=>r.name=="Webbing__Torn");
+            Assert.That(strap.enabled && pocket.enabled,Is.True);
+            Assert.That(bag.GetComponentsInChildren<MeshRenderer>().Single(r=>r.name=="Webbing__Intact").enabled,Is.False);
+            Assert.That(Camera.main.WorldToViewportPoint(pocket.bounds.center).x,Is.InRange(.25f,.75f));
+            Assert.That(Camera.main.WorldToViewportPoint(strap.bounds.center).x,Is.InRange(.05f,.45f));
+            var deskLight=GameObject.Find("Desk lamp · tungsten").GetComponent<Light>();
+            Assert.That(deskLight.shadows,Is.EqualTo(LightShadows.None),"off-camera lamp in the memory");
+
+            seek.Invoke(film,new object[]{302.24f});
+            var reflection=GameObject.Find("Album • remembered reflection");
+            var reflected=reflection.GetComponent<Renderer>().sharedMaterial.mainTexture;
+            Vector3 scale=reflection.transform.lossyScale;
+            Assert.That((float)reflected.width/reflected.height,Is.EqualTo(scale.x/scale.y).Within(.001f));
+            var remembered=film.GetComponentsInChildren<Transform>(true).Single(p=>p.name=="Adam at the threshold");
+            var head=remembered.GetComponentsInChildren<Transform>(true).Single(p=>p.name=="Head");
+            var lowered=head.rotation;
+            seek.Invoke(film,new object[]{303.38f});
+            Assert.That(Quaternion.Angle(lowered,head.rotation),Is.GreaterThan(8f),"the child looks up");
+            Assert.That(remembered.gameObject.activeInHierarchy,Is.False,"hide the backlot after rendering");
+            seek.Invoke(film,new object[]{373.54f});
+            var raised=head.rotation;
+            seek.Invoke(film,new object[]{375.21f});
+            Assert.That(Quaternion.Angle(raised,head.rotation),Is.GreaterThan(8f),"the child looks away");
+            seek.Invoke(film,new object[]{385.92f});
+            yield return null;
+            Assert.That(reflection.activeSelf,Is.False);
+            var shards=reflection.transform.parent.GetComponentsInChildren<MeshFilter>()
+                .Where(m=>m.name=="Cinematic mirror fragment").ToArray();
+            Assert.That(shards.Length,Is.EqualTo(60));
+            foreach(var shard in shards)
+            {
+                var mesh=shard.sharedMesh;
+                var vertices=mesh.vertices;
+                Assert.That((vertices[0]+vertices[1]+vertices[2]).magnitude,Is.LessThan(.0001f));
+                Assert.That(mesh.normals.All(n=>n.sqrMagnitude>.99f),Is.True,"shard lighting normals");
+                Assert.That(mesh.bounds.size.z,Is.GreaterThan(.001f));
+            }
 
             seek.Invoke(film,new object[]{286.40f});
             var workstation = GameObject.Find("Bedroom authored / Workstation");
@@ -1041,9 +1088,26 @@ namespace FamilyPortrait.Tests
             }
             CheckChild("Sonya at the threshold","SisterSkin","Knit Buttons");
             CheckChild("Adam at the threshold","SchoolboySkin","Knit Brick");
-            seek.Invoke(film,new object[]{258.4f});
             Vector3 Wrist(string role,string bone)=>GameObject.Find(role).GetComponentsInChildren<Transform>()
                 .First(b=>b.name==bone).position;
+            seek.Invoke(film,new object[]{251.82f});
+            const string seatedGirl="Sonya at the threshold";
+            Assert.That(Wrist(seatedGirl,"RightHand").z-Wrist(seatedGirl,"RightUpLeg").z,
+                Is.GreaterThan(.12f),"Sonya braces outside her thigh");
+            var girlSkin=GameObject.Find(seatedGirl).GetComponentsInChildren<SkinnedMeshRenderer>()
+                .First(r=>r.name.StartsWith("Anatomical"));
+            var hands=new Mesh();
+            try
+            {
+                girlSkin.BakeMesh(hands);
+                // BakeMesh already accounts for the imported model scale.
+                var plane=GameObject.Find(seatedGirl).transform.parent.position.y;
+                var pose=girlSkin.transform;
+                float lowest=hands.vertices.Min(v=>(pose.position+pose.rotation*v).y)-plane;
+                Assert.That(lowest,Is.InRange(-.004f,.012f),"fingertips at the floor");
+            }
+            finally { UnityEngine.Object.Destroy(hands); }
+            seek.Invoke(film,new object[]{258.4f});
             var child=Wrist("Adam at the threshold","LeftHand");
             var sister=Wrist("Sonya at the threshold","LeftHand");
             Assert.That(child.z,Is.LessThan(-96));
@@ -1065,11 +1129,18 @@ namespace FamilyPortrait.Tests
             Assert.That(Vector3.Dot(roomPlate.transform.forward,hallPlate.transform.forward),Is.LessThan(-.99f));
             seek.Invoke(film,new object[]{317.36f});
             Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
+            Assert.That(deskLight.shadows,Is.EqualTo(LightShadows.Soft),"restore bedroom shadows");
             Assert.That(roomPlate.activeInHierarchy && hallPlate.activeInHierarchy,Is.True);
             var leverInRoom=GameObject.Find("Bedroom lever spindle").transform;
             var depressed=leverInRoom.localRotation;
+            float GripHeight(Transform spindle)=>spindle.GetComponentsInChildren<MeshRenderer>()
+                .Single(r=>r.name.Contains("arcing")).bounds.center.y-spindle.position.y;
+            var leverInHall=hallPlate.transform.Find("Hall lever spindle");
+            float roomDown=GripHeight(leverInRoom), hallDown=GripHeight(leverInHall);
             seek.Invoke(film,new object[]{317.96f});
             Assert.That(Quaternion.Angle(leverInRoom.localRotation,depressed), Is.GreaterThan(18));
+            Assert.That(GripHeight(leverInRoom)-roomDown,Is.GreaterThan(.012f));
+            Assert.That(GripHeight(leverInHall)-hallDown,Is.GreaterThan(.012f));
             Assert.That(GameObject.Find("Album hero / DoorKey"),Is.Null);
             var title=GameObject.Find("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();
             seek.Invoke(film,new object[]{390.5f});

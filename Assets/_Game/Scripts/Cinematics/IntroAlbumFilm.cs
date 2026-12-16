@@ -48,6 +48,8 @@ namespace FamilyPortrait.Cinematics
         private BedroomDoorDressing bedroomDoor;
         private bool stagedThreshold, stagedCorridor;
         private Light thresholdLight, keyBounce;
+        private Light deskLamp, hallCeiling;
+        private LightShadows deskShadows, hallShadows;
         private IntroPicture arrivalPicture;
         private AlbumApartmentSound apartment;
         private AudioSource score, underscore, foley, echo, television, shutter;
@@ -67,7 +69,7 @@ namespace FamilyPortrait.Cinematics
         private RenderTexture reflected;
         private GameObject reflectionPatch;
         private Material reflectedMaterial;
-        private float lastReflection;
+        private int lastReflectionFrame=-1;
         private IntroStoryPerformance acceptedActing;
         private SoundBank sounds;
 
@@ -105,9 +107,9 @@ namespace FamilyPortrait.Cinematics
         public float CueStart(int number) => StartOf(number);
         public void Seek(float seconds)
         {
+            StopSound();
             clock=Mathf.Clamp(seconds,0,FilmDuration-.04f);
             playedEvents=0;
-            if(underscore)underscore.Stop();
             underscoreDuck=0f;
             SelectPose();
             DressAndShoot(false);
@@ -163,6 +165,18 @@ namespace FamilyPortrait.Cinematics
             sent.gameObject.SetActive(false);
 
             sequence=GetComponent<IntroSequence>();
+            deskLamp=sequence.Destination.DeskLamp;
+            hallCeiling=Node("Weak hallway ceiling light")?.GetComponent<Light>();
+            if(deskLamp)
+            {
+                deskShadows=deskLamp.shadows;
+                deskLamp.shadows=LightShadows.None;
+            }
+            if(hallCeiling)
+            {
+                hallShadows=hallCeiling.shadows;
+                hallCeiling.shadows=LightShadows.None;
+            }
             hero=new IntroAlbumHeroProps(transform);
             set=AlbumCutSet.Create(transform,hero,Node("Герой · за столом"),Node("Sonya · visual"));
             hero.AddBinding(set.transform);
@@ -181,10 +195,10 @@ namespace FamilyPortrait.Cinematics
             dinner=new IntroAlbumDinnerProps(Node("Birthday cake and candles"));
             var reference=dialogue.Source;
             apartment=new AlbumApartmentSound(sounds,(label,loop,group)=>CreateAudio("Album • "+label,reference,loop,group));
-            score=CreateAudio("Album • headphones score",reference,false);
+            score=CreateAudio("Album • headphones score",reference,false,"Music");
             foley=CreateAudio("Album • practical sounds",reference,false,"SFX");
             echo=CreateAudio("Album • memory after headphones",reference,false);
-            television=CreateAudio("Album • dining television",reference,false);
+            television=CreateAudio("Album • dining television",reference,false,"Ambience");
             shutter=CreateAudio("Album • phone shutter",reference,false,"SFX");
             echo.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=1720f;
 
@@ -339,6 +353,7 @@ namespace FamilyPortrait.Cinematics
             float offset=cue==null?0:clock-cue.start;
             dialogue.Show(active<0?null:lines[active],offset,playback);
             float loud=cue==null?0:Energy(cue.take,offset);
+            float trailing=tail==null?0:Energy(tail.take,clock-tail.start);
             int memory=time>=FirstMemory && time<FirstReturn?1:
                 time>=SecondMemory && time<Bedroom?2:
                 clock>=AlbumStory.KnockbackMemory && clock<AlbumStory.KnockbackReturn?3:
@@ -346,17 +361,30 @@ namespace FamilyPortrait.Cinematics
             float age=memory==3?clock-AlbumStory.KnockbackMemory:memory==1?clock-AlbumStory.Memory:
                 clock>365?4.1f+clock-370.44f:clock-AlbumStory.Promise;
             CurrentMemory=memory;
-            set.ShowMemory(memory,Mathf.Max(0,age),loud);
+            // A point light occupies six atlas tiles, including when a second camera
+            // renders the album prints. Keep shadows local to the visible room.
+            if(deskLamp)deskLamp.shadows=memory==0 && clock>=AlbumStory.Room ? deskShadows : LightShadows.None;
+            if(hallCeiling)hallCeiling.shadows=clock>=AlbumStory.Hall && clock<AlbumStory.Promise ? hallShadows : LightShadows.None;
+            set.ShowMemory(memory,Mathf.Max(0,age),
+                cue?.who=="Маленький Адам"?loud:0,cue?.who=="Маленькая Соня"?loud:0);
             set.StageAlbum(clock,memory);
             dinner.Set(clock);
             SetPhone();
             presentActing.Apply(time,memory,cue?.who,loud,clock,offset,cue?.duration??0,
-                tail?.who,tail==null?0:Energy(tail.take,clock-tail.start));
+                tail?.who,trailing);
             CaptureComposition(memory,age);
             StoryInserts(memory);
             StageKey();
             Reflection(memory);
             AlbumCameraMoves.Apply(view.transform,clock);
+            if(CurrentShot is "parents-across-table" or "chairs" or "family-portrait")
+            {
+                var axis=view.transform.forward;
+                var position=view.transform.position;
+                float depth=Mathf.Max(Vector3.Dot(presentActing.Sonya.Eye-position,axis),
+                                      Vector3.Dot(presentActing.Viktor.Eye-position,axis));
+                arrivalPicture.FocusAlbumCast(depth+.13f);
+            }
             arrivalPicture.MatchAlbumArrivalLook(Ease(401.62f,404.63f));
             if(clock>=AlbumStory.CorridorReveal) StageThreshold();
             else sequence.Destination.FrameBedroom(view);
@@ -368,7 +396,7 @@ namespace FamilyPortrait.Cinematics
             blackout.color=new Color(0,0,0,bridge);
             filmTitle.alpha=Window(clock,399.32f,400.31f,402.51f,403.29f);
             floor.color=new Color(.9f,.83f,.72f,Ease(403.31f,404.12f)*(1-Ease(404.58f,405.20f)));
-            if(playback) Mix(loud);
+            if(playback) Mix(Mathf.Max(loud,trailing));
         }
 
         private void StageThreshold()
@@ -555,7 +583,8 @@ namespace FamilyPortrait.Cinematics
             void Table()=>Shot("parents-across-table",new(.25f,1.65f,-1.34f),new(.16f,1.055f,1.57f),38);
             void Pair()=>Shot("siblings",new(-.13f,1.38f,.46f),new(-.703f,1.115f,1.59f),34);
             void Elena()=>Shot("mother",new(-.42f,1.3f,.675f),a.Elena.Eye-Vector3.up*.095f,30);
-            void Father()=>Shot("father-wont-look-up",new(.064f,1.271f,.721f),new(1.106f,1.04f,1.595f),33);
+            void Father()=>Shot("father-wont-look-up",new(.35f,1.283f,.703f),
+                Vector3.Lerp(a.Viktor.Eye,a.Cup.position+Vector3.up*.07f,.34f),30);
             void Brother()=>Shot("eight",new(.182f,1.234f,.916f),new(-.573f,1.161f,1.65f),30);
             void Album(float age)
             {
@@ -705,8 +734,8 @@ namespace FamilyPortrait.Cinematics
             if(latch)
             {
                 CurrentShot="bedroom-latch";
-                Aim(hole+direction*.266f+side*.275f+Vector3.up*.093f,
-                    hole+Vector3.up*.047f+direction*.033f-side*.032f,32f);
+                Aim(hole+direction*.333f+side*.161f+Vector3.up*.096f,
+                    hole+Vector3.up*.046f+direction*.033f+side*.034f,36f);
                 return;
             }
             var position=hole + direction*(.134f-.052f*approach-.042f*seat)
@@ -751,7 +780,9 @@ namespace FamilyPortrait.Cinematics
 
         private void Reflection(int memory)
         {
-            bool glint=memory==0 && (time>=113.8f && time<114.98f || clock>=373.43f && clock<375.32f);
+            bool last=clock>=AlbumStory.LastReflection;
+            bool glint=memory==0 && (last ? clock<AlbumStory.LastReflectionEnd :
+                clock>=AlbumStory.FirstReflection && clock<AlbumStory.FirstReflectionEnd);
             if(!glint)
             {
                 if(reflectionPatch)reflectionPatch.SetActive(false);
@@ -766,11 +797,17 @@ namespace FamilyPortrait.Cinematics
             if(!mirror)return;
             if(!reflectionPatch)
             {
-                reflected=new RenderTexture(384,384,16,RenderTextureFormat.ARGB32);
+                // Match the glass (576 x 736 mm) and keep the off-set room out of the render.
+                reflected=new RenderTexture(432,552,24,RenderTextureFormat.ARGB32);
                 var cam=new GameObject("Album • dream reflection camera");
                 cam.transform.SetParent(transform,false);
                 reflection=cam.AddComponent<Camera>();reflection.enabled=false;reflection.fieldOfView=34;
                 reflection.targetTexture=reflected;
+                reflection.aspect=(float)reflected.width/reflected.height;
+                reflection.nearClipPlane=.065f;
+                reflection.farClipPlane=4f;
+                reflection.clearFlags=CameraClearFlags.SolidColor;
+                reflection.backgroundColor=new Color(.078f,.087f,.093f);
                 reflectionPatch=GameObject.CreatePrimitive(PrimitiveType.Quad);
                 reflectionPatch.name="Album • remembered reflection";
                 reflectionPatch.transform.SetParent(mirror,false);
@@ -781,16 +818,17 @@ namespace FamilyPortrait.Cinematics
                 if(!shader)shader=Shader.Find("Unlit/Texture");
                 reflectedMaterial=new Material(shader);
                 reflectedMaterial.mainTexture=reflected;
+                reflectedMaterial.mainTextureScale=new Vector2(-1,1);
+                reflectedMaterial.mainTextureOffset=Vector2.right;
+                reflectedMaterial.color=new Color(.84f,.93f,.96f);
                 reflectionPatch.GetComponent<MeshRenderer>().sharedMaterial=reflectedMaterial;
             }
-            if(Mathf.Abs(time-lastReflection)>.17f || !reflectionPatch.activeSelf)
+            int frame=Mathf.FloorToInt(clock*24);
+            if(frame!=lastReflectionFrame || !reflectionPatch.activeSelf)
             {
-                set.ShowMemory(1,11.84f);
-                set.MemoryCamera(1,11.84f,out var pos,out var aim);
-                reflection.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(aim-pos));
-                reflection.Render();
-                set.ShowMemory(0,0);
-                lastReflection=time;
+                float age=clock-(last?AlbumStory.LastReflection:AlbumStory.FirstReflection);
+                set.RenderReflection(reflection,age,last);
+                lastReflectionFrame=frame;
             }
             reflectionPatch.SetActive(true);
             CurrentShot="mirror-child";
@@ -834,7 +872,10 @@ namespace FamilyPortrait.Cinematics
             CueEvent(17,347.94f,"latch",.72f);
             CueEvent(22,AlbumStory.KeySeats-.035f,"insertion",.43f);
             CueEvent(26,AlbumStory.KeyTurns-.025f,"key",.55f);
-            CueEvent(24,385.84f,"break",.89f);
+            // The close recording ends at 590 ms. Keep the attack and let the
+            // remaining glass decay into the quiet room before the door opens.
+            foley.volume=1-Ease(AlbumStory.MirrorBreak+.12f,AlbumStory.MirrorBreak+.59f);
+            CueEvent(24,AlbumStory.MirrorBreak,"break",.89f);
             score.volume=(1+.29f*Ease(295.73f,296.42f))*(1-Ease(299.94f,300.41f));
             score.pitch=1-.052f*Ease(288.73f,299.6f);
             if(clock>=300.42f && score.isPlaying)score.Stop();
@@ -930,6 +971,16 @@ namespace FamilyPortrait.Cinematics
                 float p=0;for(int j=from;j<to;j++)p+=f[j]*f[j];
                 envelope[i]=Mathf.Clamp01((Mathf.Sqrt(p/Mathf.Max(1,to-from))-.015f)*9.4f);
             }
+            // Prepare jaw motion once per take. Start just before the sound and
+            // release across short gaps between consonants without a frame-rate filter.
+            float previous=0;
+            for(int i=0;i<count;i++)
+            {
+                float sample=envelope[i];
+                float following=i+1<count ? envelope[i+1] : 0;
+                envelope[i]=.24f*previous+.56f*sample+.20f*following;
+                previous=sample;
+            }
             return envelope;
         }
 
@@ -953,6 +1004,7 @@ namespace FamilyPortrait.Cinematics
 
         internal void Finish()
         {
+            RestoreShadows();
             arrivalPicture?.RestoreAlbumArrivalLook();
             ready=false;
             StopSound();
@@ -965,8 +1017,15 @@ namespace FamilyPortrait.Cinematics
             if(acceptedActing)acceptedActing.enabled=false;
         }
 
+        private void RestoreShadows()
+        {
+            if(deskLamp)deskLamp.shadows=deskShadows;
+            if(hallCeiling)hallCeiling.shadows=hallShadows;
+        }
+
         private void OnDestroy()
         {
+            RestoreShadows();
             presentActing?.Restore();
             dinner?.Dispose();
             hero?.Dispose();

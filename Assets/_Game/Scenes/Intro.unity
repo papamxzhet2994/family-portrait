@@ -35757,7 +35757,7 @@ Light:
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 2
-    m_Resolution: 3
+    m_Resolution: 1024
     m_CustomResolution: 1024
     m_Strength: 0.89
     m_Bias: 0.011

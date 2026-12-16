@@ -11,13 +11,13 @@ namespace FamilyPortrait.Cinematics
     public sealed class AlbumCutSet : MonoBehaviour
     {
         private readonly List<Object> owned = new();
-        private Transform board, album, turning, reveal, memory, backpack;
+        private Transform board, album, turning, reveal, memory;
         private Transform firstPhoto, secondPhoto, reversePhoto;
         private Renderer leftPrint;
         private Material firstLeftPrint, turnedLeftPrint;
         private Material leather, leatherEdge, pages, paper, ink, photoBorder, brass, paintedWood, doorWood,
             wallpaper, hallWall, plank, carpet, clothRed, clothWheat, denim, darkDenim, soles, skinA, skinS,
-            hairA, hairS, eyeLight, iris, satchelCloth, lining, scarlet, ochre, dullBlue, pine, schoolWall, glass;
+            hairA, hairS, eyeLight, iris, lining, scarlet, ochre, dullBlue, pine, schoolWall, glass;
 
         public Transform AlbumTransform => album;
         public Vector3 AlbumFocus => album ? album.TransformPoint(new Vector3(0,.026f,.018f)) : transform.position;
@@ -31,7 +31,7 @@ namespace FamilyPortrait.Cinematics
             set.BuildAlbum();
             set.Sideboard();
             set.BuildMemory(props);
-            set.MakeAlbumPhotos(adamVisualRoot, sonyaVisualRoot);
+            set.MakeAlbumPhotos(props,adamVisualRoot, sonyaVisualRoot);
             return set;
         }
 
@@ -111,24 +111,41 @@ namespace FamilyPortrait.Cinematics
         }
 
         private AlbumMemory performance;
-        private Transform thresholdShadow;
-        private Light hallSpot;
+        private Light hallSpot,windowSpot;
         internal float MemoryLens=>performance.Lens;
 
-        public void ShowMemory(int kind,float seconds,float speech=0)
+        public void ShowMemory(int kind,float seconds,float speech=0,float reply=0)
         {
             if(memory.gameObject.activeSelf!=(kind!=0))memory.gameObject.SetActive(kind!=0);
             if(kind==0)return;
-            performance.Perform(kind,seconds,speech);
+            performance.Perform(kind,seconds,speech,reply);
             performance.FinishPose(kind);
             float shade=kind==1?Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.62f,7.7f,seconds))*
                 Mathf.SmoothStep(1,0,Mathf.InverseLerp(10.49f,11.31f,seconds)):0;
-            thresholdShadow.localScale=new Vector3(.43f*shade,.002f,.105f);
             hallSpot.intensity=6.7f-1.6f*shade;
+            bool hall=kind==2 || kind==1 && seconds>=9.21f && seconds<11.38f;
+            windowSpot.shadows=hall ? LightShadows.None : LightShadows.Soft;
+            hallSpot.shadows=hall ? LightShadows.Soft : LightShadows.None;
         }
 
         public void MemoryCamera(int kind,float seconds,out Vector3 position,out Vector3 lookAt)
             =>performance.Frame(kind,seconds,out position,out lookAt);
+
+        internal void RenderReflection(Camera camera,float age,bool last)
+        {
+            memory.gameObject.SetActive(true);
+            try
+            {
+                hallSpot.intensity=6.7f;
+                hallSpot.shadows=windowSpot.shadows=LightShadows.None;
+                performance.Reflect(camera,age,last);
+                camera.Render();
+            }
+            finally
+            {
+                memory.gameObject.SetActive(false);
+            }
+        }
 
         private void BuildMaterials()
         {
@@ -140,11 +157,12 @@ namespace FamilyPortrait.Cinematics
             photoBorder=Make("Photograph satin border",new Color(.91f,.815f,.65f),.13f,Pattern(53,5,1));
             brass=Make("Tarnished brass",new Color(.52f,.39f,.20f),.56f,Pattern(90,8,2));
             paintedWood=Make("Memory skirting paint",new Color(.29f,.22f,.19f),.24f,Pattern(83,5,0));
-            doorWood=Make("Amber veneer",new Color(.34f,.204f,.122f),.28f,Pattern(63,12,0));
+            doorWood=Make("Amber veneer",new Color(.36f,.225f,.138f),.22f,Resources.Load<Texture2D>("FamilyAlbumCut/HeroProps/DoorOak"));
             wallpaper=Make("Bedroom paper, faded gray flowers",new Color(.34f,.37f,.33f),.1f,Pattern(79,6,4));
-            hallWall=Make("Hallway clay-green",new Color(.38f,.43f,.36f),.16f,Pattern(50,5,4));
+            hallWall=Make("Hallway clay-green",new Color(.46f,.58f,.57f),.12f,Resources.Load<Texture2D>("FamilyAlbumCut/Bedroom/Wallpaper"));
+            hallWall.mainTextureScale=new Vector2(1.25f,1.58f);
             plank=Make("Scuffed linoleum planks",new Color(.39f,.29f,.215f),.22f,Pattern(102,7,0));
-            carpet=Make("Childhood woven rug",new Color(.33f,.21f,.206f),.11f,Pattern(104,7,5));
+            carpet=Make("Childhood woven rug",new Color(.88f,.82f,.86f),.11f,Resources.Load<Texture2D>("FamilyAlbumCut/Bedroom/Runner"));
             clothRed=Make("Adam's washed burgundy sweater",new Color(.28f,.105f,.088f),.12f,Pattern(25,8,2));
             clothWheat=Make("Sonya's sand-green wool",new Color(.43f,.45f,.34f),.10f,Pattern(21,8,2));
             denim=Make("Adam's slate-blue trousers",new Color(.24f,.28f,.33f),.13f,Pattern(54,5,2));
@@ -156,7 +174,6 @@ namespace FamilyPortrait.Cinematics
             hairS=Make("Sonya's chestnut cropped hair",new Color(.16f,.097f,.056f),.24f,Pattern(31,6,0));
             eyeLight=Make("Cream eye white",new Color(.69f,.59f,.48f),.28f);
             iris=Make("Iris gray-brown",new Color(.20f,.19f,.16f),.22f);
-            satchelCloth=Make("School satchel canvas",new Color(.30f,.132f,.105f),.12f,Pattern(73,5,2));
             lining=Make("Satchel edging",new Color(.177f,.181f,.171f),.13f,Pattern(72,7,5));
             scarlet=Make("Cinnabar toy varnish",new Color(.57f,.19f,.13f),.23f,Pattern(81,8,0));
             ochre=Make("Ochre toy varnish",new Color(.62f,.42f,.17f),.24f,Pattern(21,8,0));
@@ -295,12 +312,8 @@ namespace FamilyPortrait.Cinematics
             Box(memory,"Door right partition growing dark",new Vector3(.08f,1.01f,0),new Vector3(.76f,2.03f,.12f),hallWall);
             Box(memory,"Door header wall",new Vector3(-.65f,1.99f,0),new Vector3(.81f,.25f,.12f),hallWall);
             Door(memory,new Vector3(-.65f,.91f,0));
-            // The late-evening hallway catches light beneath the fixed leaf.
-            Box(memory,"Line of hallway amber under the door",new Vector3(-.65f,.006f,-.070f),
-                new Vector3(.68f,.004f,.055f),Flat("Old fluorescent sliver",new Color(.82f,.47f,.20f)));
-            thresholdShadow=Box(memory,"Shadow that stops at the threshold",new Vector3(-.62f,.010f,-.145f),new Vector3(.49f,.002f,.105f),carpet);
             Rug(memory,new Vector3(-.70f,.01f,-.88f),1.75f,1.19f);
-            backpack=Satchel(memory,new Vector3(-1.11f,.039f,-.72f),157f,true);
+            Satchel(props,memory,new Vector3(-1.11f,.015f,-.72f),153f,true);
             Frame(memory,new Vector3(-.86f,1.37f,-.073f),.15f,.182f,dullBlue,9);
             Frame(memory,new Vector3(-1.45f,1.49f,-.073f),.19f,.17f,ochre,-4);
             Frame(memory,new Vector3(-1.19f,1.17f,-.073f),.16f,.12f,paper,4);
@@ -318,6 +331,7 @@ namespace FamilyPortrait.Cinematics
             for(int j=-1;j<=1;j+=2)
                 Box(shelving,"Pine upright",new Vector3(0,.31f,j*.335f),new Vector3(.34f,.62f,.022f),pine);
             Spot(memory,"Window light in child's room",new Vector3(.40f,1.91f,-1.31f),new Vector3(-.68f,.32f,-.34f),new Color(.55f,.65f,.87f),6.2f,3.8f,83);
+            windowSpot=memory.Find("Window light in child's room").GetComponent<Light>();
             Spot(memory,"Hall light",new Vector3(.04f,1.91f,.92f),new Vector3(-.72f,.28f,.36f),new Color(1f,.70f,.41f),6.7f,3.6f,88); hallSpot=memory.Find("Hall light").GetComponent<Light>();
             Spot(memory,"Dull return light in memory",new Vector3(-1.59f,1.19f,-.91f),new Vector3(-.67f,.46f,-.27f),new Color(.64f,.72f,.85f),2.6f,2.7f,72);
             Spot(memory,"Cool bounced light along Adam's cheek",new Vector3(-1.08f,1.08f,-.20f),new Vector3(-.52f,.89f,-.34f),new Color(.65f,.73f,.84f),.93f,1.0f,75);
@@ -373,33 +387,15 @@ namespace FamilyPortrait.Cinematics
             return kid.Root;
         }
 
-        private Transform Satchel(Transform parent,Vector3 position,float angle,bool torn)
+        private static Transform Satchel(IntroAlbumHeroProps props,Transform parent,Vector3 position,float angle,bool torn)
         {
-            var bag=Group(parent,torn?"School bag with torn strap":"School satchel");
+            var bag=props.Spawn("SchoolSatchel",parent);
+            bag.name=torn?"School bag with torn strap":"School satchel";
             bag.localPosition=position;
-            bag.localRotation=Quaternion.Euler(torn?21f:0f,angle,torn?12f:0f);
-            RoundBox(bag,"Padded main compartment",new Vector3(0,.141f,0),new Vector3(.259f,.274f,.139f),.030f,satchelCloth);
-            RoundBox(bag,"Canvas gusset",new Vector3(0,.126f,.074f),new Vector3(.219f,.215f,.048f),.026f,lining);
-            RoundBox(bag,"Flap",new Vector3(0,.162f,.102f),new Vector3(.228f,.141f,.032f),.021f,satchelCloth);
-            RoundBox(bag,"Stitched patch",new Vector3(-.040f,.174f,.121f),new Vector3(.077f,.052f,.007f),.008f,photoBorder);
-            Box(bag,"Faded blue stripe",new Vector3(-.041f,.174f,.126f),new Vector3(.054f,.011f,.006f),dullBlue);
-            Box(bag,"Flap clasp",new Vector3(.058f,.102f,.125f),new Vector3(.035f,.028f,.012f),brass);
-            Box(bag,"Handle webbing",new Vector3(0,.291f,-.012f),new Vector3(.094f,.013f,.022f),lining);
-            for(int side=-1;side<=1;side+=2)
-            {
-                Box(bag,"Handle link",new Vector3(side*.048f,.279f,-.012f),new Vector3(.017f,.034f,.024f),lining);
-                if(!torn||side<0)
-                    Limb(bag,"Continuous shoulder strap",new Vector3(side*.07f,.245f,-.069f),
-                        new Vector3(side*.09f,.033f,-.09f),.017f,.017f,lining);
-                else
-                {
-                    Limb(bag,"Torn webbing stub",new Vector3(.07f,.245f,-.069f),new Vector3(.121f,.146f,-.11f),.015f,.009f,lining);
-                    Limb(bag,"Loose strap in front",new Vector3(.090f,.032f,-.080f),new Vector3(.224f,.012f,-.026f),.016f,.013f,lining);
-                    for(int i=0;i<5;i++)
-                        Limb(bag,"Unraveling fiber",new Vector3(.213f,.011f,-.034f+i*.004f),
-                            new Vector3(.242f,.01f,-.035f+i*.0043f),.0014f,.00065f,pages);
-                }
-            }
+            bag.localRotation=Quaternion.Euler(0,angle,0);
+            foreach(var part in bag.GetComponentsInChildren<MeshRenderer>())
+                if(part.name.EndsWith(torn?"__Intact":"__Torn",StringComparison.Ordinal))
+                    part.enabled=false;
             return bag;
         }
 
@@ -408,8 +404,6 @@ namespace FamilyPortrait.Cinematics
             Box(parent,"Woven rug",pos,new Vector3(w,.010f,h),carpet);
             for (int s=-1;s<=1;s+=2)
             {
-                Box(parent,"Rug border warp",pos+new Vector3(s*(w*.5f-.052f),.006f,0),new Vector3(.039f,.0008f,h-.047f),paper);
-                Box(parent,"Rug border weft",pos+new Vector3(0,.006f,s*(h*.5f-.048f)),new Vector3(w-.062f,.0008f,.035f),paper);
                 for (int i=0;i<24;i++)
                     Box(parent,"Tied fringe",pos+new Vector3(w*(i/24f-.48f),-.0007f,s*(h*.5f+.009f)),new Vector3(.006f,.007f,.029f),pages);
             }
@@ -431,7 +425,7 @@ namespace FamilyPortrait.Cinematics
         }
 
 
-        private void MakeAlbumPhotos(Transform adamModel,Transform sonyaModel)
+        private void MakeAlbumPhotos(IntroAlbumHeroProps props,Transform adamModel,Transform sonyaModel)
         {
             // The recognizable hair color comes from the actual film cast when available. The
             // bodies below are made with child proportions, not downscaled adult silhouettes.
@@ -493,7 +487,7 @@ namespace FamilyPortrait.Cinematics
             for(int i=0;i<7;i++)
                 Box(school,"Weathered paving seam",new Vector3((i-3)*.51f,.001f,.14f),new Vector3(.012f,.002f,3.4f),pages);
             var pupil=Child(school,"Adam outside primary school",new Vector3(.125f,0,.27f),177f,false,false,false);
-            var rucksack=Satchel(pupil,new Vector3(.0f,.59f,-.134f),0,false);
+            var rucksack=Satchel(props,pupil,new Vector3(.0f,.59f,-.158f),180,false);
             rucksack.localScale=Vector3.one*1.17f;
             for (int side=-1;side<=1;side+=2)
                 Limb(pupil,"Worn red shoulder strap visible from front",new Vector3(side*.088f,.916f,-.019f),
@@ -775,7 +769,7 @@ namespace FamilyPortrait.Cinematics
                     Vector3 p=new(cx+Mathf.Cos(angle)*(r-inset),yy,cz+Mathf.Sin(angle)*(r-inset));
                     int id=layer*sides+c*resolution+i;
                     verts[id]=p;
-                    uv[id]=new Vector2(p.x/dims.x+.5f,p.z/dims.z+.5f);
+                    uv[id]=new Vector2(p.x/dims.x+.5f,(dims.y>dims.z?p.y/dims.y:p.z/dims.z)+.5f);
                 }
             }
             int bottom=sides*4,top=bottom+1;

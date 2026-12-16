@@ -167,10 +167,11 @@ namespace FamilyPortrait.Cinematics
                 Elena.BlendFromSeat(release);Viktor.BlendFromSeat(release);
                 Act(Adam,"Адам",1.3f,.85f); Act(Sonya,"Соня",3.42f,1.06f);
                 Act(Elena,"Елена",.5f,1.24f); Act(Viktor,"Виктор",2.57f,.73f);
-                Adam.Face(seconds,2.6f,Voice("Адам"),208.65f);
-                Sonya.Face(seconds,.12f,Voice("Соня"),208.94f);
-                Elena.Face(seconds,1.42f,Voice("Елена"),208.4f);
-                Viktor.Face(seconds,3.21f,Voice("Виктор"),208.75f);
+                float strain=Pulse(65,74,152,175);
+                Adam.Face(seconds,2.6f,Voice("Адам"),208.65f,.41f*strain+.27f*Pulse(180,188,202,207));
+                Sonya.Face(seconds,.12f,Voice("Соня"),208.94f,.55f*strain+.26f*Pulse(192,196,202,206));
+                Elena.Face(seconds,1.42f,Voice("Елена"),208.4f,.19f*Pulse(129,133,156,163));
+                Viktor.Face(seconds,3.21f,Voice("Виктор"),208.75f,.33f*Pulse(105,111,125,133));
                 Dinner();
                 AlbumPortrait.Wear(dinnerPhones,Adam,0);
                 Adam.FinishPose();Sonya.FinishPose();Elena.FinishPose();Viktor.FinishPose();
@@ -180,8 +181,8 @@ namespace FamilyPortrait.Cinematics
             else if(t<82)
             {
                 Act(Guest,"Соня",2.76f,.83f); Act(Hall,"Адам",.17f,.58f);
-                Guest.Face(seconds,1.1f,Voice("Соня"),237.61f);
-                Hall.Face(seconds,.15f,Voice("Адам"),228.32f);
+                Guest.Face(seconds,1.1f,Voice("Соня"),237.61f,.48f*Pulse(221,224,242,246));
+                Hall.Face(seconds,.15f,Voice("Адам"),228.32f,.38f*Pulse(224,228,245,248));
                 Farewell();
                 AlbumPortrait.Wear(hallPhones,Hall,0);
                 Hall.FinishPose();Guest.FinishPose();

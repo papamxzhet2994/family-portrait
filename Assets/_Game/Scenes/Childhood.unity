@@ -9796,6 +9796,7 @@ MonoBehaviour:
   door: {fileID: 811885089}
   handle: {fileID: 404524889}
   lamp: {fileID: 88006647}
+  deskLamp: {fileID: 996915932}
   gameplayDoorAngle: 83
   gameplayHandleHeight: 1.081
   gameplayLampIntensity: 1.16

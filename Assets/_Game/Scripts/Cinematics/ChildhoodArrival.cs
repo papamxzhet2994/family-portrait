@@ -37,6 +37,7 @@ namespace FamilyPortrait.Cinematics
 
 
         internal BedroomDoorDressing BedroomDoor => bedroom ? bedroom.DoorPresentation : null;
+        internal Light DeskLamp => bedroom ? bedroom.DeskLamp : null;
 
         public Camera GameplayCamera => gameplayCamera;
         public Vector3 SpawnPoint => player.transform.position;

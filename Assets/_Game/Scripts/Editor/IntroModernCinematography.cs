@@ -104,7 +104,7 @@ namespace FamilyPortrait.Editor
                         light.color = new Color(1f, .91f, .81f);
                         light.shadows = LightShadows.Soft;
                         light.shadowStrength = .67f;
-                        light.shadowResolution = LightShadowResolution.VeryHigh;
+                        // AimDiningKey sets a custom size in pixels. URP would read VeryHigh as 3 px.
                         light.shadowBias = .018f;
                         light.shadowNormalBias = .09f;
                         break;

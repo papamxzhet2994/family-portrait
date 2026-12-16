@@ -9,6 +9,7 @@ namespace FamilyPortrait.Cinematics
     {
         readonly IntroAlbumFilm.SoundBank bank;
         readonly AudioSource air,outside,room,wall,tension,shoe;
+        readonly AudioLowPassFilter throughDoor;
         float voiceDuck;
         readonly AudioSource[] spots=new AudioSource[10];
         int next,output;
@@ -32,6 +33,9 @@ namespace FamilyPortrait.Cinematics
             roomToneFilter.lowpassResonanceQ=1f;
             outside=make("window",false,"Ambience");
             shoe=make("parquet",false,"SFX");
+            throughDoor=shoe.gameObject.AddComponent<AudioLowPassFilter>();
+            throughDoor.lowpassResonanceQ=1;
+            throughDoor.enabled=false;
             room=Layer("room",.08f);
             wall=Layer("wall",-.39f);
             tension=Layer("pressure",0);
@@ -99,8 +103,7 @@ namespace FamilyPortrait.Cinematics
             (AlbumStory.LastKnock,"knock",.78f,.11f,.92f),
             (382.46f,"cloth",.52f,0,1.07f),
             (384.21f,"inhale",.76f,0,1.45f),
-            (393.05f,"creak",.21f,-.3f,.64f),
-            (399.26f,"step",.35f,-.11f,.77f),(400.31f,"step2",.29f,.12f,.87f)
+            (AlbumStory.CorridorReveal+.48f,"creak",.18f,-.3f,.78f)
         };
 
         static void Set(AudioSource a,float gain)
@@ -117,11 +120,20 @@ namespace FamilyPortrait.Cinematics
             {
                 if(lastShoe>=0f && at-lastShoe<.155f)return;
                 lastShoe=at;
+                bool memory=at>=AlbumStory.Memory && at<AlbumStory.Return;
+                bool approaching=at>=361f && at<AlbumStory.KnockbackMemory;
+                throughDoor.enabled=memory || approaching;
+                if(throughDoor.enabled)
+                {
+                    float near=memory ? 1-Mathf.InverseLerp(AlbumStory.FootLeaves,103.11f,at)
+                        : Mathf.InverseLerp(361.58f,363.98f,at);
+                    throughDoor.cutoffFrequency=Mathf.Lerp(930f,2450f,near);
+                }
             }
             var a=foot ? shoe : label=="street" ? outside : spots[output++%spots.Length];
             a.clip=bank.Get(label);
             a.pitch=pitch;
-            a.volume=label=="street" ? volume*.56f : volume;
+            a.volume=label is "street" or "cloth" ? volume*.56f : volume;
             a.panStereo=pan;
             if(a.clip)a.Play();
         }
@@ -143,12 +155,7 @@ namespace FamilyPortrait.Cinematics
             voiceDuck=Mathf.MoveTowards(voiceDuck,targetDuck,Time.unscaledDeltaTime*
                 (targetDuck>voiceDuck ? 7f : 2.8f));
             Set(air,roomGain*(1-.50f*voiceDuck));
-            if(t>=386.45f)
-            {
-                if(previous<386.45f)SilenceDetails();
-                previous=t;
-                return;
-            }
+            if(t>=386.45f && previous<386.45f)SilenceDetails();
             // The final memories briefly narrow the apartment to the door.
             // Keep the pressure bed continuous so the cut back doesn't sound like a restart.
             float recall=Window(AlbumStory.KnockbackMemory-.09f,AlbumStory.KnockbackMemory+.14f,
@@ -160,7 +167,7 @@ namespace FamilyPortrait.Cinematics
             float pressure=.21f*Window(61,89,101,109)+.15f*Window(116,139,157,169)
                 +.18f*Window(243,252,268,277)+.23f*Window(297,314,343,358)+.34f*Window(361,382,385.47f,386.22f);
             Set(tension,pressure);
-            if(t<previous) {next=0;lastTap=lastShoe=-1;lastDraft=null;shoe.Stop();}
+            if(t<previous)ResetCues();
             while(next<Cues.Length && Cues[next].time<=t)
             {
                 var cue=Cues[next++];
@@ -181,6 +188,14 @@ namespace FamilyPortrait.Cinematics
             air.Stop();
             voiceDuck=0f;
             SilenceDetails();
+            ResetCues();
+        }
+
+        void ResetCues()
+        {
+            next=0;
+            previous=lastTap=lastShoe=-1;
+            lastDraft=null;
         }
 
         void SilenceDetails()
