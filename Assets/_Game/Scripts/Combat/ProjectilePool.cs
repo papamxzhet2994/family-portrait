@@ -411,7 +411,16 @@ namespace FamilyPortrait.Combat
             Effects?.Clear(owner);
         }
 
-        private float nextImpactFlash;
+        private float nextImpactFlash, nextDefeatAccent;
+        internal bool AdmitDefeatAccent()
+        {
+            float now = Time.time;
+            if (now < nextDefeatAccent)
+                return false;
+            nextDefeatAccent = now + .13f;
+            return true;
+        }
+
         internal bool AdmitImpactFlash() => CombatVisuals.TryFlash(Time.time, ref nextImpactFlash);
 
         public void PlayPickupSurge(Vector3 position)

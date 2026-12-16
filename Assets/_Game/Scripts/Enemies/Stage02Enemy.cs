@@ -284,6 +284,7 @@ namespace FamilyPortrait.Enemies
             if (activated)
                 return;
             TuneFirstFloorLegacy();
+            TuneFirstFloorBalance();
             playerHealth = target.GetComponentInParent<Health>() ?? target.GetComponentInChildren<Health>();
             player = playerHealth != null ? playerHealth.transform : target;
             body.Track(player);
@@ -885,8 +886,12 @@ namespace FamilyPortrait.Enemies
             ObserveVariantHit(hit);
             if (IsChildhoodII) ObserveSecondFloorHit(hit);
             presentation.Impact();
-            if (IsMinorEnemy) ReleaseMinorSparks(transform.position, transform.forward, false);
-            hurtCue.PlayHurt(body.Center, transform.forward);
+            // The compact body flash and one cue are enough to read a nonlethal hit.
+            // Keep archetype-specific fragments for deaths and reserve extra sparks for committed attacks.
+            if (IsMinorEnemy && !firstFloorBalance) ReleaseMinorSparks(transform.position, transform.forward, false);
+            Vector3 hitDirection = firstFloorBalance && Flatten(hit.Knockback).sqrMagnitude > .025f
+                ? Flatten(hit.Knockback).normalized : transform.forward;
+            hurtCue.PlayHurt(body.Center, hitDirection);
             if (Time.time >= hitSoundAt)
             {
                 hitSoundAt = Time.time + .14f;
@@ -903,7 +908,7 @@ namespace FamilyPortrait.Enemies
                 return;
             bool stagger = hit.Amount >= profile.staggerThreshold && Time.time >= staggerAt &&
                 CurrentState is (State.Chase or State.Idle or State.Reposition or State.Telegraph);
-            body.Shove(hit.Knockback, stagger ? 3f : .85f);
+            body.Shove(hit.Knockback, (stagger ? 3f : .85f) * receivedImpulseScale);
             if (!stagger)
                 return;
             InterruptCounter();

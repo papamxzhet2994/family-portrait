@@ -17,6 +17,7 @@ namespace UnityEngine
   public static float Sin(float x)=>MathF.Sin(x);
   public static float Cos(float x)=>MathF.Cos(x);
   public static float SmoothStep(float a,float b,float x){x=Clamp01(x);return Lerp(a,b,x*x*(3-2*x));}
+  public static int FloorToInt(float x)=>(int)MathF.Floor(x);
   public static int RoundToInt(float x)=>(int)MathF.Round(x);
  }
  public record struct Color(float r,float g,float b,float a=1){public static Color Lerp(Color x,Color y,float t)=>new(Mathf.Lerp(x.r,y.r,t),Mathf.Lerp(x.g,y.g,t),Mathf.Lerp(x.b,y.b,t),Mathf.Lerp(x.a,y.a,t));}
@@ -49,19 +50,25 @@ namespace FamilyPortrait.Combat
  public enum HostileShot{Shard,Spit,Laughter,Shockwave,Mockery,Broadcast}
  public enum AccessibilityColorMode{Standard}
  public static class AccessibilitySettings{public static float FlashIntensity=1f; public static AccessibilityColorMode ColorMode;}
+ public sealed class ProjectilePool { public float FriendlyVisualDetail=>1f; }
  public static class CombatVisuals{
   public static float Density=1f, Contrast=1f;
   public static float DangerEdge=>Contrast;
   public static float Flash(float floor=0f)=>Mathf.Lerp(floor,1,AccessibilitySettings.FlashIntensity);
   public static int Details(int full,int min=0)=>Mathf.RoundToInt(Mathf.Lerp(min,full,Density));
   public static Color Hazard(Color ink)=>ink;
+  public static Color Safe(Color ink)=>ink;
  }
 }
 static class Probe
 {
  static CombatProjectile[] Make(int n){var pool=new CombatProjectile.DrawingBuffer();var a=new CombatProjectile[n];for(int i=0;i<n;++i)a[i]=new(pool);return a;}
  static void Work(CombatProjectile[] a,int frames){
-    for(int f=0;f<frames;++f)for(int i=0;i<a.Length;++i)a[i].Frame((i+f)%15,(i+f)%24<7?1:(i+f)%24==8?2:0,.14f+(f%89)*.001f);
+    for(int f=0;f<frames;++f)for(int i=0;i<a.Length;++i){
+        int kind=(i+f)%15, mode=(i+f)%24<7?1:(i+f)%24==8?2:0;
+        bool balanced=kind>=6&&mode==1;
+        a[i].Frame(kind,mode,.14f+(f%89)*.001f,balanced,balanced&&i%8==0);
+    }
  }
  static void Main(){
   var warm=Make(96);Work(warm,180);
@@ -76,6 +83,18 @@ static class Probe
     checksum=unchecked(checksum*31+p.Hash);maxV=Math.Max(maxV,p.V);maxI=Math.Max(maxI,p.I);
     minVC=Math.Min(minVC,p.VertexCapacity);maxVC=Math.Max(maxVC,p.VertexCapacity);
     minIC=Math.Min(minIC,p.IndexCapacity);maxIC=Math.Max(maxIC,p.IndexCapacity);
+  }
+  if(CombatProjectile.NewAccent){
+   int min=int.MaxValue,max=0;
+   foreach(float flash in new[]{0f,.65f,1f})foreach(float density in new[]{0f,.5f,1f})
+   foreach(int kind in Enumerable.Range(6,9))foreach(float time in new[]{.015f,.075f,.125f,.25f,.31f}){
+    AccessibilitySettings.FlashIntensity=flash; CombatVisuals.Density=density;
+    warm[0].Frame(kind,1,time,true,true);
+    min=Math.Min(min,warm[0].V);max=Math.Max(max,warm[0].V);
+    if(warm[0].V is <8 or >12 || warm[0].I!=warm[0].V/4*6)
+     throw new Exception("A defeat mark exceeded its two/three isolated shards.");
+   }
+   Console.WriteLine($"405 defeat-mark combinations, V={min}..{max}");
   }
   Mesh.Hashing=false; CombatVisuals.Density=CombatVisuals.Contrast=AccessibilitySettings.FlashIntensity=1;
   foreach(int count in new[]{40,96}){

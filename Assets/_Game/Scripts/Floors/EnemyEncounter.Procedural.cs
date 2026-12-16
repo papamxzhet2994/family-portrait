@@ -9,7 +9,7 @@ namespace FamilyPortrait.Floors
 {
     internal static partial class EnemyEncounter
     {
-        internal const int CurrentProceduralVersion = 5;
+        internal const int CurrentProceduralVersion = 6;
         private const int VariantPrice = 1;
         private const int ElitePrice = 2;
 
@@ -17,9 +17,12 @@ namespace FamilyPortrait.Floors
         {
             internal readonly Kind Kind;
             internal readonly ProceduralEncounterTuning.Actor Rule;
-            internal Pick(Kind kind, ProceduralEncounterTuning.Actor rule) { Kind = kind; Rule = rule; }
-            internal int Cost => Mathf.Clamp(Rule.threat, 1, 16);
+            private readonly bool balanced;
+            internal Pick(Kind kind, ProceduralEncounterTuning.Actor rule, bool balanced)
+            { Kind = kind; Rule = rule; this.balanced = balanced; }
+            internal int Cost => Mathf.Clamp(balanced && Rule.balancedThreat > 0 ? Rule.balancedThreat : Rule.threat, 1, 16);
             internal int Weight(bool raid, bool refresh) => raid ? Rule.invasionWeight :
+                balanced && Rule.weight > 0 && Rule.balancedWeight >= 0 ? Rule.balancedWeight :
                 refresh && Rule.weight > 0 && Rule.refreshedWeight >= 0 ? Rule.refreshedWeight : Rule.weight;
         }
 
@@ -36,12 +39,13 @@ namespace FamilyPortrait.Floors
         {
             if (rules?.actors == null)
                 return legacy;
+            bool balanced = !second && version >= 6;
             var pool = new List<Pick>(rules.actors.Length);
             var registered = new HashSet<Kind>();
             foreach (var actor in rules.actors)
                 if (actor != null && Enum.TryParse(actor.id, out Kind kind) && Enum.IsDefined(typeof(Kind), kind) &&
                     kind is not (Kind.Twins or Kind.SplitterWhelp) && actor.sinceVersion <= version && available(kind) && registered.Add(kind))
-                    pool.Add(new Pick(kind, actor));
+                    pool.Add(new Pick(kind, actor, balanced));
             if (pool.Count == 0)
                 return legacy;
 
@@ -64,6 +68,9 @@ namespace FamilyPortrait.Floors
                 float area = dimensions.x * dimensions.y;
                 float width = Mathf.Min(dimensions.x, dimensions.y);
                 bool confined = area < rules.confinedArea || width < rules.confinedWidth;
+                // Authored enemy anchors are also a conservative allowance for furniture-heavy rooms.
+                int seats = Mathf.Clamp(room.Template.EnemySpawns.Length + 1, 2, 5);
+                bool restricted = balanced && (confined || seats < 4);
                 bool danger = room.Id == floor.Routes.DangerRoomId;
                 uint seed = Mix(unchecked((uint)floor.Seed * 0x9E3779B9u ^ (uint)room.ContentSeed *
                     0x85EBCA6Bu ^ (second ? 0x4ab7195fu : 0x27B61291u)));
@@ -81,24 +88,32 @@ namespace FamilyPortrait.Floors
                         ? Mathf.Clamp(rules.lateBudgetBonus, 0, 3) : 0);
                     if (confined && !danger)
                         budget = Mathf.Min(budget, tuning.CrampedBudget);
+                    if (balanced && room.Depth == 2 && !danger)
+                        budget = Mathf.Min(budget, Mathf.Clamp(rules.balancedOpeningBudget, 3, 8));
                     var style = old.Style;
                     int cap = room.Depth == 2 ? Mathf.Clamp(rules.earlyCount +
                         (difficulty?.EarlierMixedGroups == true && !confined ? 1 : 0), 1, 5) : 5;
                     if (confined)
                         cap = Mathf.Min(cap, Mathf.Clamp(rules.confinedCount, 1, 5));
+                    if (balanced)
+                    {
+                        cap = Mathf.Min(Mathf.Min(cap, seats), restricted ? 3 : room.Depth <= 3 ? 4 : 5);
+                        if (!danger && restricted)
+                            budget = Mathf.Min(budget, tuning.CrampedBudget);
+                    }
                     if (quiet)
                         cap = Mathf.Min(cap, 2);
                     if (style is EncounterStyle.Waves or EncounterStyle.Ambush)
                         cap = Mathf.Clamp(cap, 2, 3);
 
                     plan = Compose(pool, room, area, rules, style, cap, budget, seed, second,
-                        strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true, refresh);
+                        strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true, refresh, balanced, restricted);
                     if (plan == null && style != EncounterStyle.Group)
                         plan = Compose(pool, room, area, rules, EncounterStyle.Group, cap, budget, seed ^ 331u, second,
-                            strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true, refresh);
+                            strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true, refresh, balanced, restricted);
                     plan ??= old;
 
-                    if (!quiet && !danger && !confined && style == EncounterStyle.Group &&
+                    if (!quiet && !danger && !confined && !restricted && style == EncounterStyle.Group &&
                         room.Depth >= rules.invasionDepth && area >= rules.invasionArea && width >= rules.invasionWidth &&
                         invasions < Mathf.Clamp(rules.invasionsPerFloor, 0, 2) &&
                         Mix(seed ^ 0xE34881BCu) % 100u < Mathf.Clamp(rules.invasionChance, 0, 100))
@@ -113,12 +128,12 @@ namespace FamilyPortrait.Floors
 
                     // A distinct encounter, not several independent low-weight rolls.
                     // Keep the normal roster as the fallback if a cluster cannot fit.
-                    if (version >= 3 && !second && !quiet && !danger && !confined &&
+                    if (version >= 3 && !second && !quiet && !danger && !confined && !restricted &&
                         style == EncounterStyle.Group && plan.Style == EncounterStyle.Group &&
                         packs < Mathf.Clamp(rules.packsPerFloor, 0, 2) &&
                         Mix(seed ^ 0xD175E28Bu) % 100u < Mathf.Clamp(rules.packChance, 0, 100))
                     {
-                        var pack = ComposeMinorPack(pool, room, area, seed, plan, adjacent);
+                        var pack = ComposeMinorPack(pool, room, area, seed, plan, adjacent, balanced ? cap : 5, balanced);
                         if (pack != null)
                         {
                             plan = pack;
@@ -126,11 +141,11 @@ namespace FamilyPortrait.Floors
                         }
                     }
 
-                    if (version >= 4 && !second && !quiet && !danger && !confined && room.Depth >= 3 &&
+                    if (version >= 4 && !second && !quiet && !danger && !confined && !restricted && room.Depth >= 3 &&
                         style == EncounterStyle.Group && plan.Style == EncounterStyle.Group && !plan.IsMinorPack &&
-                        pairs == 0 && Mix(seed ^ 0x918E75D3u) % 100u < Mathf.Clamp(rules.sameSpeciesPairChance, 0, 100))
+                        pairs == 0 && Mix(seed ^ 0x918E75D3u) % 100u < Mathf.Clamp(balanced ? rules.balancedDuoChance : rules.sameSpeciesPairChance, 0, 100))
                     {
-                        var pair = ComposeSecondWavePair(pool, plan, room, area, seed, adjacent, refresh);
+                        var pair = ComposeSecondWavePair(pool, plan, room, area, seed, adjacent, refresh, balanced);
                         if (pair != null)
                         {
                             plan = pair;
@@ -149,7 +164,7 @@ namespace FamilyPortrait.Floors
 
         private static Plan Compose(List<Pick> pool, FloorRoom room, float area, ProceduralEncounterTuning rules,
             EncounterStyle style, int cap, int budget, uint seed, bool second, bool strange, bool quiet,
-            Dictionary<string, int> used, HashSet<string> adjacent, bool preferMixed, bool refresh)
+            Dictionary<string, int> used, HashSet<string> adjacent, bool preferMixed, bool refresh, bool balanced, bool restricted)
         {
             int minCount = style is EncounterStyle.Waves or EncounterStyle.Ambush ? 2 : 1;
             if (style == EncounterStyle.Elite)
@@ -160,7 +175,7 @@ namespace FamilyPortrait.Floors
             int rangedLimit = Mathf.Clamp(rules.rangedLimit, 0, 3);
             // Draw several independent weighted samples, preferring diversity without
             // dropping the selected room size merely to avoid a repeated combination.
-            for (int target = ChooseSize(rules, minCount, cap, seed); target >= minCount; target--)
+            for (int target = ChooseSize(rules, minCount, cap, seed, balanced, room.Depth, preferMixed); target >= minCount; target--)
             {
                 Plan best = null;
                 int score = int.MinValue;
@@ -182,7 +197,8 @@ namespace FamilyPortrait.Floors
                     }
                     // Low count still matters after a split; don't stack three simultaneous
                     // high-pressure tools in a mixed group, even on Hard.
-                    if (roster.Length + offspring > 5 || pressure > 2 || heavy > 1)
+                    if (roster.Length + offspring > (restricted ? cap : 5) || pressure > 2 || heavy > 1 ||
+                        balanced && !FairBalanceRoster(roster, pressure, restricted))
                         continue;
                     string key = Signature(roster);
                     used.TryGetValue(key, out int repeats);
@@ -192,7 +208,10 @@ namespace FamilyPortrait.Floors
                         (adjacent.Contains(key) ? 96 : 0) + (preferMixed && mixedRoles ? 13 : 0) +
                         (target == 1 && room.Depth >= 3 ? cost * 6 : 0);
                     if (refresh && (style is EncounterStyle.Group or EncounterStyle.Waves) && classic > 0 && classic < target)
-                        ranking += 17 + Complement(roster);
+                        ranking += (balanced ? 27 : 17) + Complement(roster);
+                    if (balanced && target > 1 && room.Depth >= 3)
+                        ranking += Mathf.Min(8, cost) * 3 +
+                            (Array.TrueForAll(roster, k => k == roster[0]) ? -15 : 0);
                     if (ranking <= score)
                         continue;
                     score = ranking;
@@ -225,7 +244,7 @@ namespace FamilyPortrait.Floors
         };
 
         private static Plan ComposeMinorPack(List<Pick> pool, FloorRoom room, float area, uint seed,
-            Plan fallback, HashSet<string> adjacent)
+            Plan fallback, HashSet<string> adjacent, int maxCount, bool balanced)
         {
             // Mites lead; a slow Dustling can trail or a Fly approach from the flank.
             // A fourth body is reserved for later rooms that already rolled a large fight.
@@ -233,7 +252,7 @@ namespace FamilyPortrait.Floors
             for (int i = 0; i < MinorPacks.Length; i++)
             {
                 var group = MinorPacks[(i + offset) % MinorPacks.Length];
-                if (group.Length == 4 && (room.Depth < 3 || fallback.Roster.Length < 4))
+                if (group.Length > maxCount || group.Length == 4 && (room.Depth < 3 || fallback.Roster.Length < 4))
                     continue;
                 int total = 0;
                 foreach (var kind in group)
@@ -244,7 +263,7 @@ namespace FamilyPortrait.Floors
                     int copies = 0;
                     foreach (var member in group)
                         if (member == kind) copies++;
-                    if (pick.Rule.weight <= 0 || pick.Rule.firstDepth > room.Depth ||
+                    if ((balanced ? pick.Weight(false, true) : pick.Rule.weight) <= 0 || pick.Rule.firstDepth > room.Depth ||
                         pick.Rule.minArea > area || copies > Mathf.Clamp(pick.Rule.maxCopies, 1, 5))
                     { total = int.MaxValue; break; }
                     total += pick.Cost;
@@ -257,9 +276,34 @@ namespace FamilyPortrait.Floors
             return null;
         }
 
-        private static Plan ComposeSecondWavePair(List<Pick> pool, Plan fallback, FloorRoom room, float area, uint seed,
-            HashSet<string> adjacent, bool refresh)
+        private static readonly Kind[][] BalancedDuos =
         {
+            new[] { Kind.Tick, Kind.Dustling },
+            new[] { Kind.Popper, Kind.Fly },
+            new[] { Kind.Splitter, Kind.Mite },
+            new[] { Kind.Spitter, Kind.Mite }
+        };
+
+        private static Plan ComposeSecondWavePair(List<Pick> pool, Plan fallback, FloorRoom room, float area, uint seed,
+            HashSet<string> adjacent, bool refresh, bool balanced)
+        {
+            if (balanced)
+            {
+                int start = (int)(Mix(seed ^ 0xC5168097u) % (uint)BalancedDuos.Length);
+                for (int i = 0; i < BalancedDuos.Length; i++)
+                {
+                    var duo = BalancedDuos[(start + i) % BalancedDuos.Length];
+                    int a = pool.FindIndex(p => p.Kind == duo[0]);
+                    int b = pool.FindIndex(p => p.Kind == duo[1]);
+                    bool Eligible(Pick p) => p.Weight(false, true) > 0 &&
+                        room.Depth >= p.Rule.firstDepth && area >= p.Rule.minArea;
+                    if (a >= 0 && b >= 0 && Eligible(pool[a]) && Eligible(pool[b]) &&
+                        pool[a].Cost + pool[b].Cost <= fallback.Budget && !adjacent.Contains(Signature(duo)))
+                        return new Plan { Budget = fallback.Budget, Roster = duo, Style = EncounterStyle.Group,
+                            Variants = new EnemyVariant[2] };
+                }
+                return null;
+            }
             int offset = (int)(Mix(seed ^ 0xC5168097u) % 4u);
             for (int i = 0; i < 4; i++)
             {
@@ -280,10 +324,12 @@ namespace FamilyPortrait.Floors
             return null;
         }
 
-        private static int ChooseSize(ProceduralEncounterTuning rules, int min, int max, uint seed)
+        private static int ChooseSize(ProceduralEncounterTuning rules, int min, int max, uint seed, bool balanced, int depth, bool hard)
         {
-            int Weight(int n) => rules.sizeWeights != null && n <= rules.sizeWeights.Length
-                ? Mathf.Clamp(rules.sizeWeights[n - 1], 0, 1000) : 1;
+            var weights = balanced ? depth == 2 ? rules.balancedEarlySizes :
+                hard ? rules.balancedHardSizes : rules.balancedNormalSizes : rules.sizeWeights;
+            int Weight(int n) => weights != null && n <= weights.Length
+                ? Mathf.Clamp(weights[n - 1], 0, 1000) : 1;
             int total = 0;
             for (int n = min; n <= max; n++) total += Weight(n);
             if (total == 0) return min;
@@ -370,6 +416,25 @@ namespace FamilyPortrait.Floors
                 }
             }
             return result;
+        }
+
+        private static bool FairBalanceRoster(Kind[] roster, int pressure, bool restricted)
+        {
+            // In a tight route, leave a lane open rather than asking Adam to evade
+            // two simultaneous hazards. No two explosive bodies in ordinary sampling.
+            if (restricted && pressure > 1)
+                return false;
+            bool Has(Kind kind) => Array.IndexOf(roster, kind) >= 0;
+            if (Has(Kind.Popper) && (Has(Kind.Tantrum) || Has(Kind.Toy) || Has(Kind.Tick)))
+                return false;
+            int poppers = 0, splitters = 0, chargers = 0;
+            foreach (var kind in roster)
+            {
+                if (kind == Kind.Popper) poppers++;
+                if (kind == Kind.Splitter) splitters++;
+                if (kind is Kind.WindUp or Kind.Tick or Kind.Tantrum or Kind.Toy) chargers++;
+            }
+            return poppers <= 1 && splitters <= 1 && chargers <= 1;
         }
 
         private static int Complement(Kind[] roster)

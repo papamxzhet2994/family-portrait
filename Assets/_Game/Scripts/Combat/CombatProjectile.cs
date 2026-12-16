@@ -50,7 +50,7 @@ namespace FamilyPortrait.Combat
         private float power, speed, range, size, impulse, travel, phase, glowPeak;
         private int surfaces, bouncesLeft;
         private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, toothProc, hitBody, admitImpactFlash;
-        private bool secondaryEmitter;
+        private bool secondaryEmitter, balancedBodyContact, defeatAccent;
         private bool expansionPrimary, expansionExtra, nextExpansionPrimary, nextExpansionExtra;
         internal bool BelongsToExpansionExtra(GameObject owner) => expansionExtra && source == owner;
 
@@ -129,7 +129,7 @@ namespace FamilyPortrait.Combat
             curveAxis = forward;
             curveLegStart = 0f;
             motion = Motion.Flight;
-            hitBody = false;
+            hitBody = balancedBodyContact = defeatAccent = false;
             transform.SetPositionAndRotation(hostile ? castPosition : origin, Quaternion.LookRotation(forward, Vector3.up));
             gameObject.SetActive(true);
 
@@ -401,10 +401,13 @@ namespace FamilyPortrait.Combat
             }
             if (target == null)
                 return;
+            balancedBodyContact = !hostile && target.TryGetComponent<Stage02Enemy>(out var struckEnemy) &&
+                struckEnemy.UsesFirstFloorBalance;
             PlayerCombat hero = expansionPrimary && source != null ? source.GetComponent<PlayerCombat>() : null;
             if (hero == null && !resonates && !speakerBurst && !toothProc)
             {
-                target.ApplyAttributedDamage(power, forward * impulse, source, forward, attribution);
+                bool hit = target.ApplyAttributedDamage(power, forward * impulse, source, forward, attribution);
+                MarkDefeatAccent(target, hit);
                 return;
             }
 
@@ -415,6 +418,7 @@ namespace FamilyPortrait.Combat
                 target.GetComponentInParent<BossEncounter>() != null);
             if (!target.ApplyAttributedDamage(hitPower, forward * impulse, source, forward, attribution))
                 return;
+            MarkDefeatAccent(target, true);
             float dealt = before - target.Current;
             if (hero != null && dealt > 0f)
             {
@@ -426,6 +430,14 @@ namespace FamilyPortrait.Combat
                 player.TryQueueToothPulse(target, start, hitPower);
             if ((resonates || speakerBurst) && pool != null)
                 pool.ResolveScreamImpact(target, start, source, dealt, surfaces, resonates, speakerBurst);
+        }
+
+        private void MarkDefeatAccent(Health target, bool hit)
+        {
+            // Damage and all item procs still run exactly once. Only the shot that
+            // actually defeated a first-floor actor can replace the normal impact.
+            defeatAccent = balancedBodyContact && hit && target.IsDead &&
+                (pool == null || pool.AdmitDefeatAccent());
         }
 
         private bool Relevant(Collider collider, out Health target)
@@ -591,22 +603,29 @@ namespace FamilyPortrait.Combat
             Color color = quiet ? new(.56f, .69f, .83f) : overloaded ? new(.98f, .72f, .49f) : new(.88f, .86f, .77f);
             float radius = Mathf.Min(hitBody ? .80f : .96f, size * Mathf.Lerp(.52f, hitBody ? 1.59f : 1.87f, expand));
             float detail = FriendlyDetail;
+            if (balancedBodyContact)
+                radius = Mathf.Min(.54f, radius * .87f);
             float brightness = CombatVisuals.Flash(.46f) * Mathf.Lerp(.53f, 1f, detail);
             if (!admitImpactFlash && drawnFlash < .999f)
                 brightness *= .46f;
             color.a = (quiet ? .50f : .86f) * fade * brightness;
             color = CombatVisuals.Safe(color);
+            if (defeatAccent)
+            {
+                DrawDefeatAccent(t, quiet, detail);
+                return;
+            }
             // Body contacts kick forward and split like a torn waveform. A wall hit
             // stays parallel to that surface instead of putting a bright disc over a foe.
             Band(radius, hitBody ? .68f : .88f, hitBody ? .21f + .27f * expand : .06f,
                 hitBody ? .14f : -.20f, hitBody ? 2.96f : 2.84f, 12, color, .061f * fade);
             color.a *= .70f;
-            if (!quiet && detail > .24f)
+            if (!quiet && detail > (balancedBodyContact ? .55f : .24f))
                 Band(radius * .83f, .64f, hitBody ? .10f : .067f, 3.32f, 5.21f, 8, color, .049f * fade);
 
             if (quiet || detail <= .43f || ReducedFlashes)
                 return;
-            int fragments = overloaded ? 5 : 3;
+            int fragments = balancedBodyContact ? 2 : overloaded ? 5 : 3;
             for (int i = 0; i < fragments; i++)
             {
                 float angle = .41f + i * 1.31f;
@@ -616,6 +635,29 @@ namespace FamilyPortrait.Combat
                 color.a = fade * brightness * (.47f + .09f * (i % 3));
                 Shard(point, dir.normalized, size * fade * (.31f + .19f * (i % 3)), .019f * fade, color);
             }
+        }
+
+        private void DrawDefeatAccent(float t, bool quiet, float detail)
+        {
+            // Broken chalk strokes, not an expanding danger ring. Kept in the friendly
+            // render queue, without refraction, a light source, or additional particles.
+            float snap = Mathf.Clamp01(t * 5f);
+            float fade = (1f - t) * (1f - t);
+            float alpha = (quiet ? .33f : .62f) * fade * CombatVisuals.Flash(.52f) *
+                Mathf.Lerp(.68f, 1f, detail);
+            if (!admitImpactFlash && drawnFlash < .999f)
+                alpha *= .66f;
+            Color ink = CombatVisuals.Safe(new Color(.79f, .84f, .80f, alpha));
+            float width = .032f * (1f - .55f * t);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                Vector3 dir = new Vector3(i * .83f, -.13f, .54f).normalized;
+                Shard(new Vector3(0f, .01f, .12f) + dir * Mathf.Lerp(.18f, .39f, snap),
+                    dir, Mathf.Lerp(.23f, .11f, t), width, ink);
+            }
+            if (!quiet && detail > .70f && drawnDensity > .50f && !ReducedFlashes)
+                Shard(new Vector3(.045f, .03f, Mathf.Lerp(.25f, .52f, snap)), Vector3.forward,
+                    .14f * (1f - t), width * .59f, ink);
         }
 
         private void DrawSurge()

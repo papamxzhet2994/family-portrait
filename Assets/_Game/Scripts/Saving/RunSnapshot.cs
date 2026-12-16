@@ -47,7 +47,7 @@ namespace FamilyPortrait.Saving
         public int difficultyRevision;
         public bool hardRewardUnlock;
         public int roomFormatVersion;
-        public int encounterVersion; // 0: legacy, 1: weighted, 2: minor enemies, 3: packs, 4: second wave, 5: refreshed first-floor roster.
+        public int encounterVersion; // 0: legacy, 1: weighted, 2: minor enemies, 3: packs, 4: second wave, 5: refreshed first-floor roster, 6: first-floor balance.
         public int hazardVersion; // 0: legacy encounters; 1: CHILDHOOD II environmental encounters.
         public int routeVersion;
         public int specialRoomVersion; // 0: existing rooms; 1: CHILDHOOD II special spaces.
@@ -237,7 +237,7 @@ namespace FamilyPortrait.Saving
                 run.hardRewardUnlock && run.difficulty != RunDifficulty.Hard ||
                 run.routeVersion < 0 || run.routeVersion > 1 ||
                 run.specialRoomVersion is < 0 or > 1 || run.specialRoomVersion != 0 && !run.IsSecondFloor ||
-                run.encounterVersion is < 0 or > 5 || run.encounterVersion != 0 && run.IsThirdFloor ||
+                run.encounterVersion is < 0 or > 6 || run.encounterVersion != 0 && run.IsThirdFloor ||
                 run.encounterVersion > 1 && run.IsSecondFloor ||
                 run.hazardVersion is < 0 or > 1 || run.hazardVersion != 0 && !run.IsSecondFloor ||
                 run.roomFormatVersion < 0 || run.roomFormatVersion > 1 || !ValidModifierEnvelope(run) || !IsId(run.floorId) ||

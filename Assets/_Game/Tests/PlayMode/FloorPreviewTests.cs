@@ -22,6 +22,7 @@ namespace FamilyPortrait.Tests
         private const string ConfigPath = "Assets/_Game/Settings/Childhood I Floor.asset";
         private const string HasSeed = "FamilyPortrait.FloorPreview.HasSeed";
         private const string SeedKey = "FamilyPortrait.FloorPreview.Seed";
+        private const string EncounterVersionKey = "FamilyPortrait.FloorPreview.EncounterVersion";
         private Component run;
         private Component session;
         private Component player;
@@ -40,6 +41,7 @@ namespace FamilyPortrait.Tests
         public IEnumerator LeavePreview()
         {
             SessionState.EraseBool(HasSeed);
+            SessionState.EraseInt(EncounterVersionKey);
             SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
             InputSystem.settings.backgroundBehavior = previousBackgroundBehavior;
             if (pad != null)
@@ -165,7 +167,7 @@ namespace FamilyPortrait.Tests
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
             foreach (int seed in new[] { 41, 12, 63, 117, 200 })
             {
-                yield return OpenPreview(seed, false);
+                yield return OpenPreview(seed, false, 2);
                 var state = session.GetType();
                 Assert.That(state.GetField("encounterVersion", flags).GetValue(session), Is.EqualTo(2));
                 var original = (FloorConfiguration)state.GetField("configuration", flags).GetValue(session);
@@ -247,7 +249,7 @@ namespace FamilyPortrait.Tests
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
             foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17 })
             {
-                yield return OpenPreview(seed, false);
+                yield return OpenPreview(seed, false, 4);
                 var state = session.GetType();
                 Assert.That(state.GetField("encounterVersion", f).GetValue(session), Is.EqualTo(4));
                 var plans = (Array)state.GetField("encounterPlans", f).GetValue(session);
@@ -778,7 +780,7 @@ namespace FamilyPortrait.Tests
                     .Concat(Enumerable.Range(180, 121)).Distinct();
                 foreach (int seed in candidates)
                 {
-                    yield return OpenPreview(seed, false);
+                    yield return OpenPreview(seed, false, 5);
                     Assert.That((int)session.GetType().GetField("encounterVersion", f).GetValue(session), Is.EqualTo(5));
                     var plans = (Array)session.GetType().GetField("encounterPlans", f).GetValue(session);
                     foreach (var dest in layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Depth > 1 &&
@@ -924,7 +926,241 @@ namespace FamilyPortrait.Tests
             Assert.That(cleared, Is.GreaterThanOrEqualTo(repeats));
         }
 
-        private static IEnumerator CaptureMinorFight(string path,Camera camera,int duration,Action<int> input)
+        // Opt-in: use only an isolated QA checkout/profile. The production floor receives
+        // normal gamepad events; seed and selected difficulty are the only launch inputs.
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator LiveChildhoodIBalanceFullRuns()
+        {
+            string mode = System.Environment.GetEnvironmentVariable("FP_TEST_BALANCE_FULL_RUNS");
+            if (string.IsNullOrEmpty(mode)) Assert.Ignore("Full input-driven runs are opt-in.");
+            string saveRoot = System.Environment.GetEnvironmentVariable("FP_TEST_RUN_CHECKPOINT_ROOT");
+            Assert.That(saveRoot, Is.Not.Null.And.Not.Empty, "Use an isolated QA save root.");
+            Assert.That(Application.productName, Does.EndWith(" QA"),
+                "Use a disposable Unity copy with productName ending in ' QA' to isolate profile progress.");
+            bool capture = mode != "measure";
+            if (capture) System.IO.Directory.CreateDirectory(mode);
+            var results = new List<string>();
+            foreach (var spec in new[] { (seed: 23, hard: false), (seed: 81, hard: false), (seed: 116, hard: true) })
+            {
+                if (pad != null) { InputSystem.RemoveDevice(pad); pad = null; }
+                SessionState.SetInt(SeedKey, spec.seed);
+                SessionState.SetBool(HasSeed, true);
+                SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
+                SessionState.EraseInt(EncounterVersionKey);
+                var pending = Type.GetType("FamilyPortrait.Childhood.PendingRunDifficulty, Assembly-CSharp", true);
+                var set = pending.GetMethod("Set", System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Static);
+                set.Invoke(null, new[] { Enum.Parse(set.GetParameters()[0].ParameterType, spec.hard ? "Hard" : "Normal") });
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/_Game/Scenes/Childhood.unity",
+                    new LoadSceneParameters(LoadSceneMode.Single));
+                pad = InputSystem.AddDevice<Gamepad>();
+                yield return null;
+                Bind();
+                Assert.That(layout.Seed, Is.EqualTo(spec.seed));
+                Assert.That(Prop<object>(run, "Difficulty").ToString(), Is.EqualTo(spec.hard ? "Hard" : "Normal"));
+                var bossRoom = layout.Rooms.Single(r => r.Kind == RoomKind.Boss);
+                var visited = new HashSet<int>();
+                var cleared = new HashSet<int>();
+                var species = new HashSet<string>();
+                var crowdedMs = new List<float>();
+                var health = Prop<Component>(run, "Health");
+                float initial = Prop<float>(health, "Current"), minHp = initial;
+                float roomEntered = Time.time, lastFrame = Time.realtimeSinceStartup;
+                FloorRoom last = null, goal = null;
+                Component room = null;
+                var camera = Camera.main;
+                int solid = 1 << LayerMask.NameToLayer("EnvironmentSolid");
+                int peak = 0, shots = 0;
+                var projectileType = Type.GetType("FamilyPortrait.Combat.CombatProjectile, Assembly-CSharp", true);
+                var isFlight = projectileType.GetProperty("IsHostileFlight",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Component[] nearbyShots = Array.Empty<Component>();
+                int cachedShotFrame = -8;
+                bool won = false, bossDefeated = false;
+                Vector3 Ground(Vector3 v) => Vector3.ProjectOnPlane(v, Vector3.up);
+                Action<bool> count = _ => shots++;
+                var fired = player.GetType().GetEvent("Fired");
+                fired.AddEventHandler(player, count);
+                void Drive(int frame)
+                {
+                    if (won || Prop<bool>(run, "Dead")) { Send(default); return; }
+                    float now = Time.realtimeSinceStartup;
+                    float frameMs = (now - lastFrame) * 1000f;
+                    lastFrame = now;
+                    var current = Current;
+                    if (current != last)
+                    {
+                        last = current;
+                        room = Prop<Component>(run, "CurrentRoom");
+                        visited.Add(current.Id);
+                        roomEntered = Time.time;
+                    }
+                    minHp = Mathf.Min(minHp, Prop<float>(health, "Current"));
+                    string status = Progress(current);
+                    if (status == "Cleared" && (current.Kind == RoomKind.Combat || current == bossRoom) &&
+                        cleared.Add(current.Id))
+                        TestContext.WriteLine($"seed {spec.seed}: cleared {current.Template.Identifier} in {Time.time-roomEntered:F1}s; HP {Prop<float>(health, "Current"):F1}");
+                    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.NonPublic;
+                    bossDefeated |= current == bossRoom && status == "Cleared";
+                    won = bossDefeated && ((bool)run.GetType().GetField("leaving", Hidden).GetValue(run) ||
+                        Prop<bool>(run, "Completed"));
+                    if (won) { Send(default); return; }
+                    if (!Prop<bool>(player, "CanControl")) { Send(default); return; }
+
+                    var hero = player.transform.position;
+                    var live = status != "Active" ? Array.Empty<Component>() : room.GetComponentsInChildren<MonoBehaviour>()
+                        .Where(e => e.GetType().Name == "Stage02Enemy" && !Prop<bool>(e, "IsDefeated"))
+                        .Cast<Component>().ToArray();
+                    foreach (var actor in live) species.Add(Prop<object>(actor, "EnemyType").ToString());
+                    peak = Math.Max(peak, live.Length);
+                    if (!capture && live.Length >= 4) crowdedMs.Add(frameMs);
+                    Vector2 Axes(Vector3 v)
+                    {
+                        var right = Ground(camera.transform.right).normalized;
+                        var forward = Vector3.Cross(right, Vector3.up);
+                        return new Vector2(Vector3.Dot(v, right), Vector3.Dot(v, forward));
+                    }
+                    var bounds = Prop<Bounds>(room, "CameraBounds");
+                    var origin = hero + Vector3.up * .40f;
+                    float Distance(Component a) => Ground(a.transform.position - hero).sqrMagnitude;
+                    bool Open(Component a) => !Physics.Linecast(origin, a.transform.position + Vector3.up * .40f,
+                        solid, QueryTriggerInteraction.Ignore);
+                    bool fighting = status == "Active";
+                    Vector3 desired, aim = Vector3.zero;
+                    if (fighting)
+                    {
+                        var boss = Prop<Component>(room, "Boss");
+                        if (boss != null)
+                            live = live.Append(Prop<Component>(boss, "Health")).Where(a => a != null).ToArray();
+                        var focus = live.OrderBy(Distance).FirstOrDefault();
+                        var target = live.Where(Open).OrderBy(Distance).FirstOrDefault();
+                        if (focus == null) { Send(default); return; } // wave handoff
+                        if (frame >= cachedShotFrame + 4)
+                        {
+                            nearbyShots = Object.FindObjectsByType(projectileType, FindObjectsSortMode.None)
+                                .Cast<Component>().Where(p => (bool)isFlight.GetValue(p)).ToArray();
+                            cachedShotFrame = frame;
+                        }
+                        var heading = Ground(focus.transform.position - hero).normalized;
+                        var flank = Vector3.Cross(Vector3.up, heading);
+                        float distance = Mathf.Sqrt(Distance(focus));
+                        desired = flank * .85f + heading * (distance < 2.85f ? -.85f : distance > 4f ? .86f : 0f);
+                        if (target != null && Distance(target) < 49f)
+                            aim = Ground(target.transform.position - hero).normalized;
+                    }
+                    else if (current == bossRoom && bossDefeated)
+                    {
+                        var boss = Prop<Component>(room, "Boss");
+                        if ((bool)run.GetType().GetProperty("CanFinishFloor", Hidden).GetValue(run))
+                        {
+                            Send(frame % 12 == 0 ? new GamepadState(GamepadButton.RightShoulder, GamepadButton.South) : default);
+                            return;
+                        }
+                        var hatch = (GameObject)boss.GetType().GetField("exit", Hidden).GetValue(boss);
+                        desired = Ground(hatch.transform.position - hero);
+                    }
+                    else
+                    {
+                        // Fight the main route to the boss, with a reachable combat detour if the
+                        // seed provides one. No direct room entry or repositioning.
+                        if (goal == null || goal == current)
+                            goal = visited.Count < 4 ? layout.Rooms.Where(r => r.Kind == RoomKind.Combat &&
+                                !visited.Contains(r.Id))
+                                .Select(r => (room: r, distance: Path(current, r, true).Count()))
+                                .Where(h => h.distance > 0).OrderBy(h => h.distance)
+                                .Select(h => h.room).FirstOrDefault() : bossRoom;
+                        goal ??= bossRoom;
+                        var route = Path(current, goal, true).ToArray();
+                        if (route.Length == 0) { Send(default); return; }
+                        var hop = route[0];
+                        var opening = room.GetComponentsInChildren<MonoBehaviour>()
+                            .FirstOrDefault(c => c.GetType().Name == "RoomOpening" && c.name == hop.side.ToString());
+                        Vector3 threshold;
+                        if (current.Kind == RoomKind.Start)
+                        {
+                            var field = session.GetType().GetField("bedroomExit", System.Reflection.BindingFlags.Instance |
+                                System.Reflection.BindingFlags.NonPublic);
+                            threshold = ((Transform)field.GetValue(session)).position + Vector3.left * .18f;
+                        }
+                        else if (opening != null) threshold = opening.transform.TransformPoint(0f, 0f, -.33f);
+                        else { Send(default); return; }
+                        desired = Ground(threshold - hero);
+                    }
+
+                    float best = float.NegativeInfinity;
+                    var steer = Vector3.zero;
+                    for (int i = 0; i < 16; i++)
+                    {
+                        int angle = i == 0 ? 0 : (i % 2 == 1 ? 1 : -1) * ((i + 1) / 2);
+                        var direction = Quaternion.Euler(0, angle * 22.5f, 0) * desired.normalized;
+                        var end = hero + direction * .65f;
+                        if (Physics.SphereCast(origin, .26f, direction, out _, .56f, solid, QueryTriggerInteraction.Ignore))
+                            continue;
+                        if (fighting && (Mathf.Abs(end.x - bounds.center.x) > bounds.extents.x - .58f ||
+                            Mathf.Abs(end.z - bounds.center.z) > bounds.extents.z - .58f)) continue;
+                        float threat = live.Length > 0 ? live.Min(e => Ground(e.transform.position - end).magnitude) : 0f;
+                        float score = Vector3.Dot(direction, desired.normalized) +
+                            (fighting ? Mathf.Min(3.2f, threat) * .28f : 0f);
+                        if (fighting)
+                            foreach (var projectile in nearbyShots)
+                            {
+                                if (projectile == null || !projectile.gameObject.activeInHierarchy) continue;
+                                Vector3 from = Ground(projectile.transform.position - hero);
+                                if (from.sqrMagnitude > 9f) continue;
+                                Vector3 flight = Ground(projectile.transform.forward).normalized * 6f;
+                                Vector3 relativeVelocity = flight - direction * 3.2f;
+                                float t = Mathf.Clamp(-Vector3.Dot(from, relativeVelocity) /
+                                    Mathf.Max(.01f, relativeVelocity.sqrMagnitude), 0f, .34f);
+                                float miss = (from + relativeVelocity * t).magnitude;
+                                if (miss < .72f) score -= (.72f - miss) * 5f;
+                            }
+                        if (score <= best) continue;
+                        best = score;
+                        steer = direction;
+                    }
+                    Send(new GamepadState { leftStick = Axes(steer * Mathf.Clamp(desired.magnitude * 2f, .35f, .95f)),
+                        rightStick = Axes(aim), rightTrigger = aim.sqrMagnitude > .1f ? .96f : 0f });
+                }
+
+                string label = $"{(spec.hard ? "Hard" : "Normal")}-{spec.seed}";
+                try
+                {
+                    if (capture)
+                        yield return CaptureMinorFight(System.IO.Path.Combine(mode, $"{label}.mp4"), camera, 125, Drive,
+                            () => won || Prop<bool>(run, "Dead"));
+                    else
+                    {
+                        float deadline = Time.realtimeSinceStartup + 125f;
+                        int frame = 0;
+                        while (!won && !Prop<bool>(run, "Dead") && Time.realtimeSinceStartup < deadline)
+                        {
+                            Drive(frame++);
+                            yield return null;
+                        }
+                    }
+                }
+                finally
+                {
+                    fired.RemoveEventHandler(player, count);
+                    Send(default);
+                }
+                crowdedMs.Sort();
+                string timing = crowdedMs.Count == 0 ? "no uncaptured crowded timing" :
+                    $"crowded frame interval p95={crowdedMs[(crowdedMs.Count-1)*95/100]:F2}ms ({crowdedMs.Count} samples)";
+                string outcome = won ? "floor exit accepted" : Prop<bool>(run, "Dead") ? "died" :
+                    bossDefeated ? "boss defeated, exit not accepted" : "timeout";
+                string report = $"{label}: {outcome}; " +
+                    $"{visited.Count} distinct rooms, {cleared.Count} cleared, peak {peak}, {shots} screams, HP min {minHp:F1}/{initial:F1}; " +
+                    $"{string.Join(",", species.OrderBy(x => x))}; {timing}";
+                TestContext.WriteLine(report);
+                if (capture) System.IO.File.WriteAllText(System.IO.Path.Combine(mode, $"{label}.txt"), report);
+                if (!won || cleared.Count < 3 || shots == 0) results.Add(report);
+            }
+            Assert.That(results, Is.Empty, string.Join("\n", results));
+        }
+
+        private static IEnumerator CaptureMinorFight(string path,Camera camera,int duration,Action<int> input, Func<bool> stop = null)
         {
             const int width=960,height=540,rate=24;
             int oldRate=Time.captureFramerate;
@@ -960,7 +1196,7 @@ namespace FamilyPortrait.Tests
                 using var encoder=new UnityEditor.Media.MediaEncoder(path,format,audio);
                 Assert.That(UnityEngine.AudioRenderer.Start(),Is.True);
                 recording=true;
-                for(int frame=0;frame<duration*rate;frame++)
+                for(int frame=0;frame<duration*rate && stop?.Invoke() != true;frame++)
                 {
                     input(frame);
                     bool captured=false;
@@ -1453,8 +1689,9 @@ namespace FamilyPortrait.Tests
             target.GetType().GetMethod(name, System.Reflection.BindingFlags.Public |
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(target, args);
 
-        private IEnumerator OpenPreview(int seed, bool legacy = true)
+        private IEnumerator OpenPreview(int seed, bool legacy = true, int encounterVersion = -1)
         {
+            SessionState.SetInt(EncounterVersionKey, encounterVersion);
             SessionState.SetInt(SeedKey, seed);
             UnityEditor.SessionState.SetInt(FamilyPortrait.Floors.FloorModifierRules.PreviewOverrideKey, 0);
             UnityEditor.SessionState.SetBool(FamilyPortrait.Floors.RoomFormatPlan.PreviewLegacyKey, legacy);
@@ -1545,7 +1782,7 @@ namespace FamilyPortrait.Tests
             yield return null;
         }
 
-        private IEnumerable<(RoomExits side, FloorRoom room)> Path(FloorRoom from, FloorRoom to)
+        private IEnumerable<(RoomExits side, FloorRoom room)> Path(FloorRoom from, FloorRoom to, bool mandatoryOnly = false)
         {
             var queue = new Queue<FloorRoom>();
             var came = new Dictionary<FloorRoom, (FloorRoom parent, RoomExits side)> { [from] = default };
@@ -1555,9 +1792,13 @@ namespace FamilyPortrait.Tests
                 {
                     RoomExits side = FloorGrid.Direction(i);
                     if (layout.TryGetNeighbor(room, side, out var next) && next.Kind != RoomKind.Secret &&
+                        (!mandatoryOnly || next.Kind is RoomKind.Start or RoomKind.Combat or RoomKind.Treasure or
+                            RoomKind.Shop or RoomKind.Boss) &&
                         came.TryAdd(next, (room, side)))
                         queue.Enqueue(next);
                 }
+            if (mandatoryOnly && !came.ContainsKey(to))
+                return Array.Empty<(RoomExits, FloorRoom)>();
             Assert.That(came.ContainsKey(to), Is.True);
             var reversed = new Stack<(RoomExits, FloorRoom)>();
             for (var room = to; room != from; room = came[room].parent)

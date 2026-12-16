@@ -28,11 +28,14 @@ def extract(revision, f):
     private static Color Ink(Color color,float alpha)=>new(color.r,color.g,color.b,alpha);
     private float size, travel, phase, range, glowPeak;
     private bool hostile, overloaded, distorted, subPulse, hitBody, admitImpactFlash;
+    private bool secondaryEmitter, expansionExtra, balancedBodyContact, defeatAccent;
+    private ProjectilePool pool;
     private bool ReducedFlashes => AccessibilitySettings.FlashIntensity < .65f;
     private float drawnFlash, drawnDensity, drawnContrast;
     private AccessibilityColorMode drawnPalette;
     private HostileShot hostileStyle;
-    public void Frame(int kind, int mode, float time){
+    public void Frame(int kind, int mode, float time, bool balance=false, bool kill=false){
+       balancedBodyContact=balance; defeatAccent=kill;
        phase=time; range=8f; travel=1.1f+time*5f; size=.41f;
        hostile=kind<6;
        hostileStyle=(HostileShot)(kind%6);
@@ -45,6 +48,7 @@ def extract(revision, f):
        motion=(Motion)mode;
        Draw();
     }
+    public static bool NewAccent => ''' + str('private void DrawDefeatAccent(' in s).lower() + ''';
     public int V=>vertices.Count;
     public int I=>triangles.Count;
     public int VertexCapacity=>vertices.Capacity;
@@ -59,7 +63,13 @@ def extract(revision, f):
     height=s[s.index('        private float HostileHeight('):s.index('        private bool FindContact(')]
     draw=s[s.index('        private void Draw()'):s.index('        private void OnDisable()')]
     draw=draw.replace('            using var sample = MeshSample.Auto();\n','')
-    (f/'Geometry.cs').write_text(head+setup+lists+height+draw+'}\n}\n'+hostile[hostile.index('namespace'):])
+    hostile = hostile[hostile.index('namespace'):]
+    if 'private void DrawDeadPixels' in hostile:
+        # Draw frozen shots, but do not compile engine time or pooled GameObject state.
+        start = hostile.index('        private float deadPixelsSince')
+        end = hostile.index('        private void DrawDeadPixels')
+        hostile = hostile[:start] + '        private float deadPixelsUntil; private int deadPixelsFrame;\n' + hostile[end:]
+    (f/'Geometry.cs').write_text(head+setup+lists+height+draw+'}\n}\n'+hostile)
 
 if __name__ == "__main__":
     if len(sys.argv) not in (2, 3):
@@ -72,8 +82,11 @@ if __name__ == "__main__":
                 shutil.copyfile(here / name, folder / name)
             extract(revision, folder)
             sdk = os.getenv("DOTNET", "dotnet")
-            output = subprocess.check_output([sdk, "run", "--project", str(folder / "Probe.csproj"), "-c", "Release"],
-                      env={**os.environ, "DOTNET_TieredCompilation":"0", "DOTNET_NOLOGO":"1", "DOTNET_CLI_HOME":str(folder)}, text=True)
+            probe = subprocess.run([sdk, "run", "--project", str(folder / "Probe.csproj"), "-c", "Release", "-p:DisableTransitiveFrameworkReferenceDownloads=true"],
+                      env={**os.environ, "DOTNET_TieredCompilation":"0", "DOTNET_NOLOGO":"1", "DOTNET_CLI_HOME":str(folder)}, capture_output=True, text=True)
+            if probe.returncode:
+                raise SystemExit(probe.stdout + probe.stderr)
+            output = probe.stdout
             print(revision, output, sep=":\n")
             outputs.append(re.search(r"checksum (-?\d+), V=(\d+) I=(\d+)", output).groups())
     if outputs[0] != outputs[1]:

@@ -81,6 +81,71 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator ChildhoodIDefeatAccentUsesRealDamageAndDoesNotStackInASingleFrame()
+        {
+            var root = new GameObject("First floor defeat accent fixture");
+            root.transform.position = new Vector3(700f, 80f, 700f);
+            try
+            {
+                var poolType = Combat("ProjectilePool");
+                var projectileType = Combat("CombatProjectile");
+                var enemyType = Type.GetType("FamilyPortrait.Enemies.Stage02Enemy, Assembly-CSharp", true);
+                Component pool = root.AddComponent(poolType);
+                var stats = Combat("PlayerStatValues").GetProperty("Defaults", Flags).GetValue(null);
+                var spawn = poolType.GetMethod("SpawnPlayer", Flags);
+                var impact = projectileType.GetMethod("Impact", Flags);
+                var draw = projectileType.GetMethod("Draw", Flags);
+                var accent = projectileType.GetField("defeatAccent", Flags);
+
+                (Component shot, bool dead) Strike(float hp, bool balanced)
+                {
+                    var subject = new GameObject("Impact subject");
+                    subject.transform.SetParent(root.transform, false);
+                    subject.transform.localPosition = Vector3.left * 10f;
+                    var actor = subject.AddComponent(enemyType);
+                    if (balanced) enemyType.GetMethod("EnableFirstFloorBalance", Flags).Invoke(actor, null);
+                    // Isolate Health reception from the enemy animator and room callbacks.
+                    ((MonoBehaviour)actor).enabled = false;
+                    var target = (Component)enemyType.GetProperty("EnemyHealth", Flags).GetValue(actor);
+                    var healthType = target.GetType();
+                    healthType.GetMethod("Configure", Flags).Invoke(target, new object[] { hp, 0f });
+                    var previous = root.GetComponentsInChildren(projectileType);
+                    spawn.Invoke(pool, new object[]
+                    {
+                        root.transform.position + Vector3.up * .74f, Vector3.forward, root, stats,
+                        false, (LayerMask)0, 0, false, false, false, false, false, false
+                    });
+                    var shot = root.GetComponentsInChildren(projectileType).Single(x => !previous.Contains(x));
+                    impact.Invoke(shot, new object[] { target, Vector3.back, .25f });
+                    draw.Invoke(shot, null);
+                    float remaining = (float)healthType.GetProperty("Current", Flags).GetValue(target);
+                    Assert.That(remaining, Is.EqualTo(Mathf.Max(0f, hp - 3.5f)).Within(.01f));
+                    return (shot, remaining <= 0f);
+                }
+
+                var normal = Strike(5f, true);
+                Assert.That(normal.dead, Is.False);
+                Assert.That(accent.GetValue(normal.shot), Is.False);
+                var lethal = Strike(2f, true);
+                Assert.That(lethal.dead, Is.True);
+                Assert.That(accent.GetValue(lethal.shot), Is.True);
+                Assert.That(Geometry(lethal.shot).vertexCount, Is.InRange(8, 12));
+                Assert.That(NonzeroRefraction(Geometry(lethal.shot)), Is.False);
+                var second = Strike(2f, true);
+                Assert.That(second.dead, Is.True, "Deny the decoration, not the kill.");
+                Assert.That(accent.GetValue(second.shot), Is.False);
+                var unchanged = Strike(2f, false);
+                Assert.That(unchanged.dead, Is.True);
+                Assert.That(accent.GetValue(unchanged.shot), Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(root);
+            }
+            yield return null;
+        }
+
         private static bool NonzeroRefraction(Mesh mesh)
         {
             var values = new List<Vector4>();

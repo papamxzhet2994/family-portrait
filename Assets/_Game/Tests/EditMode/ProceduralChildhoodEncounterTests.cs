@@ -427,6 +427,78 @@ namespace FamilyPortrait.Tests
                 string.Join(", ", coverage.Select(kv => $"{kv.Key}:{kv.Value}")));
         }
 
+        [TestCase("Normal")]
+        [TestCase("Hard")]
+        public void BalancedFirstFloorAuditAcross256Seeds(string mode)
+        {
+            var cfg = Configuration(false);
+            var rules = cfg.ProceduralEncounters;
+            var costs = rules.actors.ToDictionary(a => a.id, a => a.balancedThreat);
+            var seen = new HashSet<string>();
+            var signatures = new HashSet<string>();
+            var difficulty = Resources.Load("Difficulties/" + mode);
+            var actors = FirstFloorPrefabs();
+            var allowed = Expression.Lambda(Expression.Constant(true),
+                Expression.Parameter(Enemy.GetNestedType("Archetype"), "actor")).Compile();
+            var method = Planner.GetMethod("PlanProceduralWithVersion", Methods);
+            int total = 0, early = 0, late = 0, earlyThreat = 0, lateThreat = 0, large = 0;
+            for (int seed = -128; seed < 128; seed++)
+            {
+                var layout = FloorGenerator.Generate(cfg, seed, null, FloorModifier.None, true);
+                var formats = RoomFormatPlan.Select(layout, RoomFormatPlan.CurrentVersion);
+                Vector2 Size(FloorRoom room) => RoomFormatPlan.Size(formats[room.Id], room.Template.RoomSize);
+                var legacy = Baseline(layout, cfg, actors, difficulty, Size, false, FloorModifier.None);
+                var args = new object[] { layout, legacy, cfg.Encounters, rules, FloorModifier.None,
+                    (Func<FloorRoom, Vector2>)Size, difficulty, false, allowed, 6 };
+                var plans = (Array)method.Invoke(null, args);
+                var repeat = (Array)method.Invoke(null, args);
+                foreach (var room in layout.Rooms.Where(room => room.Kind == RoomKind.Combat))
+                {
+                    var plan = plans.GetValue(room.Id);
+                    var group = Names(plan, "Roster");
+                    Assert.That(group, Is.EqualTo(Names(repeat.GetValue(room.Id), "Roster")));
+                    var variants = Names(plan, "Variants");
+                    Assert.That(variants, Is.EqualTo(Names(repeat.GetValue(room.Id), "Variants")));
+                    if (room.Depth == 1)
+                    {
+                        Assert.That(group, Is.EqualTo(Names(legacy.GetValue(room.Id), "Roster")));
+                        continue;
+                    }
+                    total++;
+                    float scale = Field<float>(plan, "HealthScale");
+                    int threat = group.Sum(id => Mathf.CeilToInt(costs[id] * scale)) +
+                        variants.Sum(v => v == "Elite" ? 2 : v == "None" ? 0 : 1);
+                    Assert.That(threat, Is.LessThanOrEqualTo(Field<int>(plan, "Budget")), $"Seed {seed}, room {room.Id}");
+                    var bounds = Size(room);
+                    bool restricted = bounds.x * bounds.y < rules.confinedArea ||
+                        Mathf.Min(bounds.x, bounds.y) < rules.confinedWidth ||
+                        room.Template.EnemySpawns.Length + 1 < 4;
+                    if (Field<int>(plan, "FirstWaveSize") > 0)
+                    {
+                        Assert.That(restricted, Is.False);
+                        Assert.That(group.Length, Is.InRange(10, 12));
+                        large++;
+                        continue;
+                    }
+                    seen.UnionWith(group);
+                    signatures.Add(string.Join(",", group.OrderBy(x => x)));
+                    Assert.That(group.Length, Is.LessThanOrEqualTo(Mathf.Clamp(room.Template.EnemySpawns.Length + 1, 2, 5)));
+                    Assert.That(group.Length + group.Count(a => a == "Splitter"), Is.LessThanOrEqualTo(restricted ? 3 : 5));
+                    Assert.That(group.Count(a => a is "Watcher" or "Mockery" or "Spitter"), Is.LessThanOrEqualTo(1));
+                    if (room.Depth == 2 && room.Id != layout.Routes.DangerRoomId) { early++; earlyThreat += threat; }
+                    if (room.Depth >= 4 && !restricted) { late++; lateThreat += threat; }
+                }
+            }
+            Assert.That(seen, Is.EquivalentTo(costs.Keys));
+            Assert.That(signatures.Count, Is.GreaterThan(30));
+            Assert.That(large, Is.LessThan(total / 25));
+            Assert.That(late, Is.GreaterThan(0));
+            Assert.That(early, Is.GreaterThan(0));
+            Assert.That((float)lateThreat / late, Is.GreaterThan((float)earlyThreat / early));
+            TestContext.WriteLine($"{mode}: {total} fights; {seen.Count} kinds; {signatures.Count} compositions; {large} invasions. " +
+                $"Average threat: {(float)earlyThreat / early:F2} at depth 2, {(float)lateThreat / late:F2} at depth 4+ (open rooms).");
+        }
+
         private static FloorConfiguration Configuration(bool second) => second
             ? Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor")
             : AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");

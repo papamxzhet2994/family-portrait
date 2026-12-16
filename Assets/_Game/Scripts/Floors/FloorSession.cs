@@ -434,6 +434,17 @@ namespace FamilyPortrait.Floors
             encounterVersion = IsThirdFloor || challenge != null || roomFormatVersion == 0 ? 0 :
                 replayRecipe?.encounterVersion ?? pendingCheckpoint?.encounterVersion ?? handoff?.encounterVersion ??
                 (IsSecondFloor ? 1 : EnemyEncounter.CurrentProceduralVersion);
+#if UNITY_EDITOR
+            if (gameObject.scene.name == ChildhoodBossPool.PreviewSceneName)
+            {
+                const string key = "FamilyPortrait.FloorPreview.EncounterVersion";
+                int previewVersion = UnityEditor.SessionState.GetInt(key, -1);
+                UnityEditor.SessionState.EraseInt(key);
+                if (IsChildhoodStart && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+                    roomFormatVersion != 0 && previewVersion >= 0 && previewVersion <= EnemyEncounter.CurrentProceduralVersion)
+                    encounterVersion = previewVersion;
+            }
+#endif
             if (IsSecondFloor && encounterVersion > 1)
                 encounterVersion = 1; // The new additions are exclusively a CHILDHOOD I recipe.
             if (IsChildhoodStart && encounterVersion >= 2)
@@ -868,6 +879,9 @@ namespace FamilyPortrait.Floors
                 if (IsChildhoodStart && encounterVersion >= 5 && room.Kind == RoomKind.Combat && room.Depth > 1)
                     foreach (var enemy in enemies)
                         enemy.EnableLegacyRefresh();
+                if (IsChildhoodStart && encounterVersion >= 6 && room.Kind == RoomKind.Combat && room.Depth > 1)
+                    foreach (var enemy in enemies)
+                        enemy.EnableFirstFloorBalance();
                 Func<Vector3, bool> clearOfHazards = hazardVersion == 0 ? null :
                     point => SafeHazardReinforcement(result, point);
                 result.Combat.ConfigureEncounterWaves(plan.Style, enemies, configuration.Encounters, (actors, target) =>
@@ -1164,6 +1178,8 @@ namespace FamilyPortrait.Floors
             for (int i = 0; i < children.Length; i++)
             {
                 children[i] = MakeDormant(prefab, entry.Root.transform, positions[i], .17f + .27f * i);
+                if (parent.UsesFirstFloorBalance)
+                    children[i].EnableFirstFloorBalance();
             }
             return children;
         }

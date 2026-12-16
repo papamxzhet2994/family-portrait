@@ -155,7 +155,7 @@ namespace FamilyPortrait.Enemies
                         body.Sight(transform.position, toward, distance))
                     {
                         dustContactSpent = playerHealth != null &&
-                            playerHealth.ApplyDamage(1f, toward * profile.knockback, gameObject);
+                            playerHealth.ApplyDamage(firstFloorBalance ? profile.damage : 1f, toward * profile.knockback, gameObject);
                     }
                 }
                 else if (!StationaryMinorStrike)

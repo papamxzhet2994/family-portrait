@@ -43,6 +43,8 @@ MonoBehaviour:
       threat: 1
       weight: 22
       refreshedWeight: 20
+      balancedThreat: 2
+      balancedWeight: 19
       invasionWeight: 22
       firstDepth: 1
       minArea: 0
@@ -51,6 +53,8 @@ MonoBehaviour:
       threat: 2
       weight: 13
       refreshedWeight: 16
+      balancedThreat: 3
+      balancedWeight: 14
       invasionWeight: 0
       firstDepth: 2
       minArea: 0
@@ -59,6 +63,8 @@ MonoBehaviour:
       threat: 2
       weight: 16
       refreshedWeight: 17
+      balancedThreat: 3
+      balancedWeight: 15
       invasionWeight: 19
       firstDepth: 2
       minArea: 0
@@ -67,6 +73,8 @@ MonoBehaviour:
       threat: 2
       weight: 20
       refreshedWeight: 17
+      balancedThreat: 2
+      balancedWeight: 17
       invasionWeight: 20
       firstDepth: 2
       minArea: 0
@@ -75,6 +83,8 @@ MonoBehaviour:
       threat: 3
       weight: 10
       refreshedWeight: 10
+      balancedThreat: 4
+      balancedWeight: 10
       invasionWeight: 0
       firstDepth: 3
       minArea: 155
@@ -83,6 +93,8 @@ MonoBehaviour:
       threat: 3
       weight: 13
       refreshedWeight: 10
+      balancedThreat: 4
+      balancedWeight: 11
       invasionWeight: 0
       firstDepth: 2
       minArea: 130
@@ -91,6 +103,8 @@ MonoBehaviour:
       sinceVersion: 2
       threat: 1
       weight: 22
+      balancedThreat: 1
+      balancedWeight: 23
       invasionWeight: 25
       firstDepth: 2
       minArea: 0
@@ -99,6 +113,8 @@ MonoBehaviour:
       sinceVersion: 2
       threat: 2
       weight: 13
+      balancedThreat: 2
+      balancedWeight: 14
       invasionWeight: 0
       firstDepth: 2
       minArea: 130
@@ -107,6 +123,8 @@ MonoBehaviour:
       sinceVersion: 2
       threat: 1
       weight: 15
+      balancedThreat: 1
+      balancedWeight: 17
       invasionWeight: 12
       firstDepth: 2
       minArea: 0
@@ -115,6 +133,8 @@ MonoBehaviour:
       sinceVersion: 2
       threat: 2
       weight: 13
+      balancedThreat: 2
+      balancedWeight: 14
       invasionWeight: 0
       firstDepth: 3
       minArea: 140
@@ -123,6 +143,8 @@ MonoBehaviour:
       sinceVersion: 4
       threat: 2
       weight: 18
+      balancedThreat: 3
+      balancedWeight: 15
       invasionWeight: 0
       firstDepth: 2
       minArea: 126
@@ -131,6 +153,8 @@ MonoBehaviour:
       sinceVersion: 4
       threat: 2
       weight: 16
+      balancedThreat: 3
+      balancedWeight: 12
       invasionWeight: 0
       firstDepth: 2
       minArea: 138
@@ -139,6 +163,8 @@ MonoBehaviour:
       sinceVersion: 4
       threat: 2
       weight: 17
+      balancedThreat: 3
+      balancedWeight: 13
       invasionWeight: 0
       firstDepth: 2
       minArea: 123
@@ -147,11 +173,17 @@ MonoBehaviour:
       sinceVersion: 4
       threat: 3
       weight: 19
+      balancedThreat: 3
+      balancedWeight: 16
       invasionWeight: 0
       firstDepth: 3
       minArea: 138
       maxCopies: 1
     sizeWeights: 1a0000001b000000180000000e00000009000000
+    balancedEarlySizes: 220000002d000000150000000000000000000000
+    balancedNormalSizes: 0f00000024000000220000000c00000003000000
+    balancedHardSizes: 0a0000001d000000260000001100000006000000
+    balancedOpeningBudget: 4
     earlyCount: 3
     confinedCount: 3
     rangedLimit: 1
@@ -159,6 +191,7 @@ MonoBehaviour:
     confinedWidth: 9.5
     lateBudgetBonus: 1
     sameSpeciesPairChance: 21
+    balancedDuoChance: 21
     packChance: 38
     packsPerFloor: 1
     invasionChance: 3
