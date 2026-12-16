@@ -1202,6 +1202,7 @@ namespace FamilyPortrait.Floors
             for (int i = 0; i < children.Length; i++)
             {
                 children[i] = MakeDormant(prefab, entry.Root.transform, positions[i], .17f + .27f * i);
+                if (children[i].IsSecondFloorMinor) children[i].DistinguishSeamScrap(i);
                 if (parent.UsesFirstFloorBalance)
                     children[i].EnableFirstFloorBalance();
             }

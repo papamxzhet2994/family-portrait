@@ -33,7 +33,13 @@ def material(name,rgb,kind):
             if kind=='textile': fine+=.07*((x%3==0)-(y%4==0))
             if kind=='metal' and any(abs(x-i)<=1 and j<=y<j+n for i,j,n in scratches): fine+=.18
             if kind=='wood': fine+=.085*sin(y*.41+sin(x*.095))
-            grain=.07*patch+fine
+            # Broad faded wear, pinhead gouges and edge grime. Keep chest/face markings
+            # in geometry so they still hold up after the texture mips down.
+            tarnish=.034*sin(x*.103-y*.074)+.038*sin(x*.035+y*.028)
+            density=.23 if kind=='metal' else .14
+            fine*=density
+            grain=.095*patch+tarnish+fine
+            if (x+y*11)%83==0 and rng.random()<.54: grain-=.105
             data.extend([max(0,min(1,k+grain*k+.3*grain)) for k in rgb]+[1])
     im.pixels.foreach_set(data)
     image_path=TEX_DIR/(name+'.png')
@@ -43,7 +49,7 @@ def material(name,rgb,kind):
     yaml=TEMPLATE.replace('m_Name: Toy_Felt','m_Name: '+name)
     yaml=re.sub(r'fileID: 2800000, guid: [0-9a-f]{32}', 'fileID: 2800000, guid: '+guid(image_path.name), yaml)
     yaml=re.sub(r'(_(?:BaseColor|Color): )\{[^}]*\}',r'\1{r: 1, g: 1, b: 1, a: 1}',yaml)
-    mat_path.write_text(yaml)
+    mat_path.write_text('\n'.join(line.rstrip() for line in yaml.splitlines())+'\n')
     meta(mat_path,'NativeFormatImporter:\n  externalObjects: {}\n  mainObjectFileID: 2100000\n')
     m.node_tree.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
     return m
@@ -103,6 +109,16 @@ def wheel(name,x,y,z,r,m):
 def lens(name,x,y,z,r,m):
     tube(name,[(x,y,z-.045),(x,y,z),(x,y,z+.035)],[r*.91,r,r*.86],m,13)
     tube(name+'Glass',[(x,y,z+.026),(x,y,z+.055),(x,y,z+.064)],[r*.74,r*.61,r*.18],1,13)
+def panel(name, points, m):
+    # Folded damaged sheet has actual thickness and reads on either camera side.
+    n=len(points)
+    pts=[Vector(p) for p in points]
+    normal=(pts[1]-pts[0]).cross(pts[2]-pts[0]).normalized()
+    points=list(points)+[tuple(p-normal*.009) for p in pts]
+    faces=[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]
+    faces.extend((i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n))
+    return piece(name, points, faces, m)
+
 def build(id):
     if id=='ButtonEye':
         lathe('Body',[(.12,.08,.08),(.19,.235,.21),(.27,.26,.238),(.41,.19,.156),(.47,.055,.07)],0,11,.22)
@@ -113,6 +129,11 @@ def build(id):
                 zz=.14-i*.13
                 tube(('LegL' if s<0 else 'LegR')+str(i),[(s*.13,.24,zz),(s*(.25+i*.025),.30,zz+.05),(s*(.40-i*.028),.07,zz-.034),(s*(.47-i*.04),.035,zz+.053)],[.031,.034,.022,.010],1 if i==1 else 0)
         for i in range(5): mark('Seam',(-.12+i*.045,.377,.17),(-.097+i*.045,.40,.182),3,.011)
+        # Reversed missing-eye socket and a thread pulled across the crown.
+        lens('EmptyButtonSocket',-.119,.391,.089,.056,3)
+        tube('LooseCrownThread',[(-.10,.405,.11),(-.15,.443,.026),(-.10,.474,-.079),(.015,.452,-.118),(.108,.406,-.15)],
+             [.013,.014,.011,.010,.007],2)
+        panel('TornFeltNotch',[(.115,.418,-.06),(.153,.372,-.128),(.207,.314,-.073),(.167,.356,-.052)],3)
     elif id=='JackSpring':
         shell('Body',0,.018,0,.235,.26,.218,0)
         for s in (-1,1):
@@ -123,7 +144,14 @@ def build(id):
         for s in (-1,1):
             mark('DarkEye',(s*.085,.713,.107),(s*.070,.728,.133),0,.025)
             tube('CapProng',[(s*.08,.78,0),(s*.19,.865,0),(s*.25,.78,.014)],[.055,.041,.018],1)
-        mark('Grin',(-.075,.636,.12),(.074,.648,.128),0,.016)
+        tube('Grin',[(-.071,.663,.112),(-.01,.632,.127),(.057,.647,.123),(.079,.677,.106)],
+             [.013,.014,.014,.009],0)
+        # Lid snapped off the hinge, visible from high gameplay camera.
+        panel('BrokenLid',[(.097,.267,-.133),(.199,.267,-.063),(.347,.36,-.128),(.334,.46,-.233),(.29,.418,-.243),(.261,.453,-.265)],0)
+        tube('BrokenLidFray',[(.261,.453,-.265),(.29,.418,-.243),(.334,.46,-.233),(.347,.36,-.128)],[.015,.014,.013,.008],2)
+        for x,y,z in ((-.17,.225,.21),(.12,.217,.217),(-.13,.061,.225)):
+            mark('TinClasp',(x,y-.025,z),(x+.008,y+.013,z+.014),2,.031)
+        panel('PeelingPaint',[(.11,.265,.072),(.166,.266,.067),(.16,.263,.137),(.125,.268,.147),(.132,.269,.094)],3)
     elif id=='TinSkate':
         lathe('Body',[(.08,.13,.225),(.13,.21,.33),(.21,.245,.37),(.29,.181,.306),(.34,.119,.205)],0,12,.16)
         lathe('Cabin',[(.30,.13,.126),(.40,.12,.112),(.46,.073,.092)],1,8,.06,0,-.065)
@@ -132,14 +160,22 @@ def build(id):
             wheel('WheelBack'+str(s),s*.21,.119,-.192,.108,1)
             mark('RacerStripe',(s*.094,.31,-.183),(s*.094,.31,.215),2,.021)
         lens('FrontLamp',0,.223,.326,.079,2)
-        mark('BentBumper',(-.135,.12,.34),(.154,.104,.32),3,.022)
+        tube('BentBumper',[(-.15,.128,.344),(-.11,.115,.368),(.073,.111,.356),(.153,.083,.32)],[.023,.022,.021,.017],3)
+        # Two painted number strokes survive amid a missing panel and exposed gears.
+        panel('WornRacingRoundel',[(-.101,.348,.09),(-.113,.337,.156),(-.082,.345,.216),(-.016,.345,.194),(.009,.345,.133),(-.027,.348,.103)],2)
+        tube('PaintedNumber',[(-.095,.361,.132),(-.057,.363,.171),(-.059,.362,.137),(-.06,.361,.116)],[.010,.010,.011,.010],1)
+        tube('LooseRearAxle',[(.03,.22,-.292),(.105,.23,-.33),(.148,.196,-.369),(.205,.153,-.303)],[.013,.018,.021,.012],3)
     elif id=='Viewfinder':
         shell('Body',0,.167,0,.29,.327,.134,0)
         shell('Grip',0,.02,-.019,.107,.232,.085,3)
         for x in (-.138,.138): lens('Lens',x,.352,.137,.099,2)
         tube('SlideLever',[(.21,.43,-.04),(.33,.51,-.07),(.37,.45,-.04)],[.028,.024,.021],2)
         for i in range(6): mark('MouldLines',(-.16+i*.064,.454,-.092),(-.143+i*.064,.481,.024),3,.014)
-        mark('CrackedGlass',(-.167,.37,.192),(-.097,.329,.19),3,.009)
+        tube('CrackedGlass',[(-.19,.39,.189),(-.145,.354,.197),(-.147,.337,.199),(-.095,.323,.187)],[.007,.010,.006,.003],3)
+        mark('GlintGlass',(.105,.382,.195),(.155,.397,.183),2,.007)
+        panel('PaperSlideExposed',[(-.149,.506,-.08),(-.145,.512,-.155),(-.037,.551,-.222),(.081,.516,-.174),(.102,.505,-.084)],2)
+        panel('SlideBurnImage',[(-.118,.514,-.121),(-.037,.541,-.196),(.053,.519,-.165),(.078,.510,-.115)],1)
+        mark('RivetMark',(.245,.412,-.035),(.262,.448,-.038),2,.022)
         for s in (-1,1): tube('Foot',[(s*.04,.113,0),(s*.1,.058,.07),(s*.17,.025,.082)],[.04,.037,.026],1)
     elif id=='SeamDoll':
         for s in (-1,1):
@@ -151,6 +187,10 @@ def build(id):
             y=.33+i*.055
             mark('Thread',(-.037,y,.108 if i<5 else .105),(.037,y+.018,.126 if i<5 else .11),3,.011)
         lens('Button',-.072,.743,.1,.041,3)
+        tube('UnevenDollSmile',[(-.088,.658,.092),(-.041,.642,.117),(.037,.651,.121),(.076,.638,.108)],[.012,.013,.009,.007],3)
+        panel('ShoulderPatch',[(.027,.60,.031),(.126,.56,.052),(.146,.478,.104),(.103,.462,.119),(.031,.511,.117)],2)
+        for i in range(3): mark('PatchThread',(.048+i*.026,.511+i*.013,.120),(.060+i*.026,.497+i*.013,.122),3,.008)
+        tube('LooseHemThread',[(-.097,.307,-.073),(-.173,.267,-.075),(-.175,.235,-.098),(-.135,.178,-.103)],[.014,.012,.008,.004],2)
         for i in range(5):
             tube('LooseYarn',[(-.10+i*.045,.831,-.036),(-.12+i*.048,.873,-.05),(-.145+i*.051,.82,-.145)],[.022,.017,.007],1)
     else:
@@ -159,10 +199,16 @@ def build(id):
         for s in (-1,1):
             lens('Eye',s*.092,.476,.164,.067,1)
             tube('Stump'+str(s),[(s*.126,.235,0),(s*.19,.126,0),(s*.22,.035,.075)],[.067,.06,.052],2)
-        tube('Cord',[(0,.45,-.13),(.082,.42,-.238),(.12,.34,-.34),(.07,.22,-.38),(.012,.13,-.39)],[.016]*5,2)
-        ring=[(.012+.055*cos(t),.104+.046*sin(t),-.39) for t in (i*2*pi/15 for i in range(16))]
+        tube('Cord',[(0,.45,-.13),(.104,.39,-.248),(.245,.29,-.324),(.336,.17,-.319),(.387,.104,-.282)],[.016]*5,2)
+        ring=[(.432+.062*cos(t),.104+.052*sin(t),-.282) for t in (i*2*pi/15 for i in range(16))]
         tube('PullRing',ring,[.016]*len(ring),3)
         for i in range(5): mark('Grill',(-.09+i*.044,.33,.204),(-.079+i*.042,.371,.211),1,.014)
+        # Ripped speaker surround, tiny fasteners and bent stamped crown.
+        tube('SpeakerSplit',[(-.158,.401,.143),(-.169,.366,.166),(-.132,.333,.177),(-.134,.297,.186),(-.093,.272,.201)],
+             [.014,.013,.012,.010,.006],3)
+        for x,z in ((-.099,.047),(.115,.046),(-.128,-.048)):
+            mark('StampedFastener',(x,.567,z),(x-.013,.592,z-.015),2,.023)
+        panel('PaintLossPatch',[(-.043,.613,-.031),(.042,.622,-.047),(.100,.587,-.073),(.071,.578,.014),(.006,.607,.011)],1)
 for id,rgb in PALETTE.items():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     M=[material(id+'_'+str(i),c,['textile','wood','metal','wood'][i]) for i,c in enumerate(rgb)]

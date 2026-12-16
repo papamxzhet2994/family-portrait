@@ -90,6 +90,7 @@ namespace FamilyPortrait.Enemies
                             if (node != head && (node.name.StartsWith("CapProng", StringComparison.Ordinal) ||
                                 node.name.StartsWith("DarkEye", StringComparison.Ordinal) ||
                                 node.name.StartsWith("Grin", StringComparison.Ordinal) ||
+                                node.name.StartsWith("UnevenDollSmile", StringComparison.Ordinal) ||
                                 node.name.StartsWith("LooseYarn", StringComparison.Ordinal) ||
                                 node.name.StartsWith("Button", StringComparison.Ordinal)))
                                 node.SetParent(head, true);
@@ -111,13 +112,32 @@ namespace FamilyPortrait.Enemies
             sound.movement = Cue("move");
         }
 
+        internal void DistinguishSeamScrap(int slot)
+        {
+            if (archetype != Archetype.SeamScrap || toyModel == null) return;
+            bool left = (slot & 1) == 0;
+            // Cut the shared authored rag into complementary silhouettes rather than
+            // duplicating the intact parent. Keep the common hitbox small and unchanged.
+            foreach (var node in toyModel.GetComponentsInChildren<Transform>(true))
+            {
+                string name = node.name;
+                if (name.StartsWith("Thread", StringComparison.Ordinal) ||
+                    left && (name.StartsWith("BodyRight", StringComparison.Ordinal) || name == "Arm1" || name == "Leg1" ||
+                        name.StartsWith("ShoulderPatch", StringComparison.Ordinal) || name.StartsWith("PatchThread", StringComparison.Ordinal)) ||
+                    !left && (name.StartsWith("BodyLeft", StringComparison.Ordinal) || name == "Arm-1" || name == "Leg-1" ||
+                        name.StartsWith("LooseHemThread", StringComparison.Ordinal)))
+                    node.gameObject.SetActive(false);
+            }
+            secondMinorStep = left ? .52f : 2.71f;
+        }
+
         private static bool TryToyJoint(string raw, out ToyJoint joint, out int side, out int phase)
         {
             string n = raw.ToLowerInvariant();
             side = n.Contains("right") || n.StartsWith("legr") ? -1 : 1;
             phase = n.Length > 0 && char.IsDigit(n[n.Length - 1]) ? n[n.Length - 1] - '0' : 0;
             if (n.StartsWith("leg") || n.StartsWith("arm")) joint = ToyJoint.Leg;
-            else if (n.StartsWith("lid")) joint = ToyJoint.Lid;
+            else if (n.StartsWith("lid") || n.StartsWith("brokenlid")) joint = ToyJoint.Lid;
             else if (n.StartsWith("spring")) joint = ToyJoint.Spring;
             else if (n.StartsWith("head")) joint = ToyJoint.Head;
             else if (n.StartsWith("eye") || n.StartsWith("pupil")) joint = ToyJoint.Eye;
