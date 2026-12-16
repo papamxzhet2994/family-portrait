@@ -1165,7 +1165,7 @@ namespace FamilyPortrait.Tests
         public void SecondFloorMinorArtAndFoleyAreImportedSeparately()
         {
             string[] names = { "ButtonEye", "JackSpring", "TinSkate", "Viewfinder", "SeamDoll", "PullCord" };
-            string[] signatureParts = { "EyeThread", "JesterMask", "NoseStripe0", "FilmReel", "ApronLeft", "RadioGrille" };
+            string[] signatureParts = { "EyeThread", "BrokenLid", "NoseStripe0", "FilmReel", "ApronLeft", "RadioGrille" };
             for (int i = 0; i < names.Length; i++)
             {
                 string name = names[i];
@@ -1176,9 +1176,16 @@ namespace FamilyPortrait.Tests
                 Assert.That(art, Is.Not.Null, name);
                 var meshes = art.GetComponentsInChildren<MeshFilter>(true);
                 Assert.That(meshes.Any(x => x.name == signatureParts[i]), Is.True, name + " is not using the latest mesh.");
+                if (name == "JackSpring")
+                {
+                    Assert.That(meshes.Select(x => x.name), Is.EquivalentTo(new[] { "Body", "BrokenLid", "Spring", "Head" }));
+                    var jack = art.GetComponentsInChildren<Renderer>(true).First().sharedMaterial;
+                    Assert.That(jack.GetTexture("_BumpMap"), Is.Not.Null);
+                    Assert.That(jack.GetTexture("_MetallicGlossMap"), Is.Not.Null);
+                }
                 Assert.That(meshes.Count(x => x.sharedMesh != null &&
                     x.sharedMesh.vertexCount > 0 && x.sharedMesh.uv.Length == x.sharedMesh.vertexCount),
-                    Is.GreaterThanOrEqualTo(5), name);
+                    Is.GreaterThanOrEqualTo(name == "JackSpring" ? 4 : 5), name);
                 Assert.That(art.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
                     .All(m => m != null && m.shader.name == "Universal Render Pipeline/Lit" &&
                         m.GetTexture("_BaseMap") != null), Is.True, name);

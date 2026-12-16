@@ -24,7 +24,11 @@ for idx,name in enumerate(LAYOUT):
     bpy.ops.import_scene.fbx(filepath=str(ART/(name+'.fbx')))
     added=set(bpy.data.objects)-before
     meshes=[o for o in added if o.type=='MESH']
-    assert len(meshes) >= 11 and all(o.data.uv_layers for o in meshes), name
+    jack_imported = name == 'JackSpring' and 'FP_MINOR_ART_ROOT' not in os.environ
+    if jack_imported:
+        assert {o.name.split('.')[0] for o in meshes} == {'Body','BrokenLid','Spring','Head'}
+        assert sum(len(o.data.polygons) for o in meshes) == 5103
+    assert len(meshes) >= (4 if jack_imported else 11) and all(o.data.uv_layers for o in meshes), name
     assert all(o.data.materials and o.data.materials[0].name.startswith(name+'_') for o in meshes), name
     for o in meshes:
         for poly in o.data.polygons:
@@ -69,7 +73,8 @@ for idx,name in enumerate(LAYOUT):
     assets.append((name,meshes))
 
 for mat in bpy.data.materials:
-    p=ART/'Textures'/(mat.name.split('.')[0]+'.png')
+    key=mat.name.split('.')[0]
+    p=ART/'Textures'/(('JackSpring_Meshy_Base.jpg') if key=='JackSpring_Meshy' else key+'.png')
     if not p.is_file(): continue
     mat.use_nodes=True
     nd=mat.node_tree.nodes
@@ -79,7 +84,26 @@ for mat in bpy.data.materials:
     image.image=bpy.data.images.load(str(p),check_existing=True)
     mat.node_tree.links.new(image.outputs['Color'],bs.inputs['Base Color'])
     import re
-    unity_mat=(ART/'Materials'/(p.stem+'.mat')).read_text()
+    unity_mat=(ART/'Materials'/(key+'.mat')).read_text()
+    if key=='JackSpring_Meshy':
+        links=mat.node_tree.links
+        def image_node(suffix, alpha=False):
+            tex=nd.new('ShaderNodeTexImage')
+            tex.image=bpy.data.images.load(str(ART/'Textures'/('JackSpring_Meshy_'+suffix+'.png')),check_existing=True)
+            tex.image.colorspace_settings.name='Non-Color'
+            if alpha: tex.image.alpha_mode='CHANNEL_PACKED'
+            return tex
+        normal=nd.new('ShaderNodeNormalMap')
+        links.new(image_node('Normal').outputs['Color'],normal.inputs['Color'])
+        links.new(normal.outputs['Normal'],bs.inputs['Normal'])
+        packed=image_node('MetalSmooth',True)
+        channels=nd.new('ShaderNodeSeparateColor')
+        links.new(packed.outputs['Color'],channels.inputs[0])
+        links.new(channels.outputs['Red'],bs.inputs['Metallic'])
+        rough=nd.new('ShaderNodeMath');rough.operation='SUBTRACT';rough.inputs[0].default_value=1
+        links.new(packed.outputs['Alpha'],rough.inputs[1])
+        links.new(rough.outputs[0],bs.inputs['Roughness'])
+
     for key,socket in [('Metallic','Metallic'),('Smoothness','Roughness')]:
         found=re.search(r'- _'+key+r': ([0-9.]+)',unity_mat)
         if found: bs.inputs[socket].default_value=float(found[1]) if key=='Metallic' else 1-float(found[1])

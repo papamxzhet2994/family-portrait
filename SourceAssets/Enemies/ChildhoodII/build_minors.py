@@ -644,7 +644,10 @@ def build(id):
 only=os.environ.get('FP_MINOR_ONLY')
 if only and only not in PALETTE:
     raise ValueError(f'Unknown minor: {only}')
+if only=='JackSpring':
+    raise ValueError('Jack Spring is imported by import_jack_spring.py from the supplied model')
 for id,rgb in PALETTE.items():
+    if id=='JackSpring': continue
     if only and id!=only: continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     M=[material(id+'_'+str(i),c,SURFACES[id][i]) for i,c in enumerate(rgb)]
