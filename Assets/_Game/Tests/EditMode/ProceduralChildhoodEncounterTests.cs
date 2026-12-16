@@ -359,6 +359,74 @@ namespace FamilyPortrait.Tests
             TestContext.WriteLine($"{mode}: {total} fights; {solo} solos; {invasion} invasions.");
         }
 
+        [TestCase("Normal")]
+        [TestCase("Hard")]
+        public void RefreshedClassicRoomsMixRolesWithoutCrowdingAcross384Seeds(string mode)
+        {
+            var cfg = Configuration(false);
+            var classic = new[] { "Whisper", "Watcher", "Toy", "Crawler", "Mockery", "Tantrum" };
+            var costs = cfg.ProceduralEncounters.actors.ToDictionary(a => a.id, a => a.threat);
+            var coverage = classic.ToDictionary(x => x, _ => 0);
+            var difficulty = Resources.Load("Difficulties/" + mode);
+            var actors = FirstFloorPrefabs();
+            var allowed = Expression.Lambda(Expression.Constant(true),
+                Expression.Parameter(Enemy.GetNestedType("Archetype"), "actor")).Compile();
+            var method = Planner.GetMethod("PlanProceduralWithVersion", Methods);
+            int total = 0, solo = 0, mixed = 0, priorMixed = 0, changed = 0, raids = 0;
+            var signatures = new HashSet<string>();
+            for (int seed = -192; seed < 192; ++seed)
+            {
+                var layout = FloorGenerator.Generate(cfg, seed, null, FloorModifier.None, true);
+                var formats = RoomFormatPlan.Select(layout, RoomFormatPlan.CurrentVersion);
+                Vector2 Size(FloorRoom room) => RoomFormatPlan.Size(formats[room.Id], room.Template.RoomSize);
+                var legacy = Baseline(layout, cfg, actors, difficulty, Size, false, FloorModifier.None);
+                var args = new object[] { layout, legacy, cfg.Encounters, cfg.ProceduralEncounters,
+                    FloorModifier.None, (Func<FloorRoom, Vector2>)Size, difficulty, false, allowed, 5 };
+                var plans = (Array)method.Invoke(null, args);
+                var repeat = (Array)method.Invoke(null, args);
+                args[9] = 4;
+                var earlier = (Array)method.Invoke(null, args);
+                foreach (var room in layout.Rooms.Where(room => room.Kind == RoomKind.Combat))
+                {
+                    var plan = plans.GetValue(room.Id);
+                    string[] group = Names(plan, "Roster");
+                    string[] old = Names(earlier.GetValue(room.Id), "Roster");
+                    Assert.That(group, Is.EqualTo(Names(repeat.GetValue(room.Id), "Roster")));
+                    Assert.That(Names(plan, "Variants"), Is.EqualTo(Names(repeat.GetValue(room.Id), "Variants")));
+                    Assert.That(group, Does.Not.Contain("SplitterWhelp"));
+                    if (room.Depth == 1)
+                        Assert.That(group, Is.EqualTo(old), "The first-room introduction is preserved");
+                    total++;
+                    if (!group.SequenceEqual(old)) changed++;
+                    if (Field<int>(plan, "FirstWaveSize") > 0) { raids++; continue; }
+                    if (group.Length == 1) solo++;
+                    Assert.That(group.Length + group.Count(a => a == "Splitter"), Is.LessThanOrEqualTo(5));
+                    Assert.That(group.Count(a => a is "Watcher" or "Mockery" or "Spitter"), Is.LessThanOrEqualTo(1));
+                    Assert.That(group.Count(a => a is "Toy" or "Mockery" or "Tantrum"), Is.LessThanOrEqualTo(1));
+                    int cost = group.Sum(id => costs[id]) +
+                        Names(plan, "Variants").Sum(v => v == "Elite" ? 2 : v == "None" ? 0 : 1);
+                    Assert.That(cost, Is.LessThanOrEqualTo(Field<int>(plan, "Budget")));
+                    if (old.Any(classic.Contains) && old.Any(a => !classic.Contains(a)))
+                        priorMixed++;
+                    if (!group.Any(classic.Contains) || !group.Any(a => !classic.Contains(a)))
+                        continue;
+                    mixed++;
+                    signatures.Add(string.Join(",", group.OrderBy(x => x)));
+                    foreach (string a in group.Intersect(classic))
+                        coverage[a]++;
+                }
+            }
+            Assert.That(changed, Is.GreaterThan(total / 8));
+            Assert.That(solo, Is.GreaterThan(total / 4));
+            Assert.That(raids, Is.InRange(1, total / 40));
+            Assert.That(mixed, Is.GreaterThan(priorMixed));
+            Assert.That(signatures.Count, Is.GreaterThan(25));
+            Assert.That(coverage.Values, Is.All.GreaterThan(1));
+            TestContext.WriteLine($"{mode}: {mixed}/{total} mixed old/new (recipe 4: {priorMixed}); " +
+                $"{solo} solo, {raids} invasions, {signatures.Count} mixed compositions; " +
+                string.Join(", ", coverage.Select(kv => $"{kv.Key}:{kv.Value}")));
+        }
+
         private static FloorConfiguration Configuration(bool second) => second
             ? Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor")
             : AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");

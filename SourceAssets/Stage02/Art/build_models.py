@@ -463,6 +463,38 @@ def clips(root, body):
         'Spawn':[(1,spawn),(7,breathing),(13,stumble),(17,idle)],
         'Reposition':[(1,idle),(5,walk(1)),(10,breathing),(15,walk(-1)),(19,idle)],
     }
+    # Cadence and accents for the six legacy body plans. End frames match
+    # their existing Unity clip boundaries; no collider motion is authored.
+    if TITLE=='Whisper':
+        take_data['Chase']=[(1,walk(.72)),(5,walk(1)),(8,walk(-.13)),(12,walk(-1)),(16,walk(-.28)),(19,walk(.72))]
+        take_data['Telegraph']=[(1,idle),(5,{**idle,'Head':q(14,-12,12),'Jaw':q(8)}),(11,wind),(19,wind)]
+        take_data['Attack']=[(1,wind),(3,strike),(7,{**strike,'Head':q(-19,4,9),'Jaw':q(47)}),(13,settle)]
+    elif TITLE=='Watcher':
+        take_data['Idle']=[(1,idle),(9,breathing),(13,{**breathing,'Iris':q(s=.82)}),(16,breathing),(25,idle)]
+        look={**wind,'Head':q(8,0,-6),'Iris':q(s=.41)}
+        take_data['Telegraph']=[(1,idle),(6,look),(13,wind),(19,wind)]
+        take_data['Attack']=[(1,wind),(3,{**strike,'Head':q(-20),'Iris':q(s=1.21)}),(7,strike),(13,settle)]
+    elif TITLE=='Toy':
+        take_data['Chase']=[(1,walk(-1)),(7,walk(.26)),(11,walk(1)),(16,walk(-.67)),(19,walk(-1))]
+        brace={**wind,'Arm_L':q(18,6,-14),'Arm_R':q(25,-14,-26),'Jaw':q(8)}
+        take_data['Telegraph']=[(1,idle),(7,brace),(15,wind),(19,wind)]
+        take_data['Attack']=[(1,wind),(4,strike),(8,{**strike,'Chest':q(-21,6,9),'Arm_R':q(-78,-10,21)}),(13,settle)]
+    elif TITLE=='Crawler':
+        take_data['Chase']=[(1,walk(-1)),(4,walk(0)),(7,walk(1)),(10,walk(.65)),(13,walk(0)),(16,walk(-.85)),(19,walk(-1))]
+        take_data['Attack']=[(1,wind),(3,strike),(6,{**strike,'Root':q(h=.045),'Arm_L':q(-71,1,-17)}),(13,settle)]
+    elif TITLE=='Mockery':
+        smile={**breathing,'Head':q(-15,8,4),'Jaw':q(19),'Arm_R':q(5,0,9)}
+        take_data['Idle']=[(1,idle),(7,smile),(15,breathing),(25,idle)]
+        take_data['Telegraph']=[(1,idle),(6,smile),(14,wind),(19,wind)]
+        take_data['Attack']=[(1,wind),(4,strike),(7,{**strike,'Chest':q(14,3,-7),'Jaw':q(42)}),(13,settle)]
+    else:
+        take_data['Chase']=[(1,walk(0)),(4,walk(1)),(9,walk(.42)),(12,walk(-1)),(16,walk(-.42)),(19,walk(0))]
+        take_data['Attack']=[(1,wind),(4,strike),(8,{**strike,'Chest':q(41,-6,-12),'Arm_R':q(-49,6,-17)}),(13,settle)]
+    twitch={**stumble,'Head':q(14,-sway*2,-sway*1.6),'Jaw':q(20)}
+    take_data['Hurt']=[(1,idle),(3,twitch),(6,stumble),(10,idle)]
+    overturn={**death,'Root':q(fall*.81,roll*.72,-9,h=height*.85)}
+    if TITLE!='Crawler':
+        take_data['Death']=[(1,idle),(5,twitch),(12,overturn),(21,death),(25,death)]
     if TITLE=='Tantrum':
         take_data['Frenzy']=[(1,stumble),(5,settle),(10,wind),(14,strike),(20,wind),(25,breathing)]
     for name,keyframes in take_data.items():

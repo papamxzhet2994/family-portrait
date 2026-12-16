@@ -141,20 +141,70 @@ def tantrum():
     return root,combine(root)
 
 
-def write_wear_map():
-    target=art.ASSETS/'Textures'/'Enemy Wear.png'
+def garnish(root):
+    """Top-facing silhouette landmarks. Attach to the original deform rig."""
+    name = art.TITLE
+    if name == 'Whisper':
+        loft('Raised split hood crown', [(-.12,.025,1.30,.133,.122),(-.172,.042,1.47,.102,.107),(-.255,.084,1.59,.035,.038)],'Canvas','Head',9)
+        path('Pale burst seam',[(-.245,.085,1.608),(-.192,.052,1.535),(-.136,-.025,1.488),(-.093,-.126,1.461)],.019,'Stitch','Head',6)
+        for side in (-1, 1):
+            loft('Moth eaten shoulder scarf',[(side*.155,.065,.69,.08,.105),(side*.199,.054,.805,.099,.098),(side*.171,.048,.908,.053,.077)],'Frayed','Chest',8)
+            path('Split rag tails',[(side*.192,.132,.808),(side*.270,.274,.648),(side*.326,.294,.533+(.05 if side>0 else 0))],.032,'Canvas','Chest',5)
+    elif name == 'Watcher':
+        for side in (-1,1):
+            path('Ivory cracked orbital crown',[(side*.318,-.072,1.161),(side*.373,.013,1.235),(side*.354,.133,1.37),(side*.248,.230,1.398)],.033,'Ivory','Head',6)
+            shaft('Horn with worn cap',(side*.267,.153,1.224),(side*.319,.274,1.438),.068,.010,'Thorn','Head',7)
+        path('Tendon arch behind eye',[(-.301,.165,1.246),(-.203,.258,1.326),(-.062,.279,1.365),(.096,.272,1.324),(.243,.199,1.272)],.023,'Vein','Head',6)
+    elif name == 'Toy':
+        loft('Split cloth ear', [(-.239,.012,1.012,.059,.067),(-.294,.047,1.159,.073,.047),(-.273,.024,1.266,.057,.029),(-.307,.015,1.34,.017,.024)],'Blue','Head',8)
+        path('Raised seam along ear',[(-.299,.009,1.328),(-.261,-.02,1.254),(-.287,-.008,1.194),(-.268,-.026,1.079)],.014,'Thread','Head',6)
+        path('Clown ribbon left',[(.02,-.124,.678),(-.16,-.157,.642),(-.225,-.100,.715)],.035,'Felt','Chest',6)
+        path('Clown ribbon right',[(.02,-.124,.678),(.173,-.165,.655),(.227,-.108,.732)],.040,'Felt','Chest',6)
+    elif name == 'Crawler':
+        for i in range(6):
+            y=.38-.074*i
+            loft('Raised rib blade', [(-.069+.011*i,y,.324,.095,.044),(-.01,y+.012,.413+.012*math.sin(i),.113,.036),(.022,y+.023,.458,.019,.016)], 'Tape' if i in (0,3) else 'Hide','Chest',7)
+        path('Bent wire tail',[(.019,.351,.38),(.106,.484,.369),(.122,.580,.297),(.053,.619,.238)],.024,'Metal','Chest',6)
+        for side,k in [(-1,'L'),(1,'R')]:
+            path('Arm tension stripe',[(side*.259,.081,.315),(side*.402,.153,.197),(side*.477,-.035,.151)],.026,'Tape','Arm_'+k,6)
+    elif name == 'Mockery':
+        loft('Slumped theatre headdress',[(-.152,.061,1.614,.167,.094),(-.233,.074,1.745,.106,.075),(-.302,.122,1.829,.022,.041)],'Velvet','Head',8)
+        path('Gold thread along mask edge',[(-.265,.042,1.765),(-.213,-.069,1.749),(-.147,-.151,1.715),(.005,-.218,1.666),(.181,-.198,1.635),(.269,-.141,1.558)],.016,'Enamel','Head',6)
+        for side in (-1,1):
+            path('Fanned collar',[(side*.18,.095,1.059),(side*.315,.103,1.096),(side*.367,.187,1.028),(side*.267,.225,.967)],.029,'Enamel','Chest',7)
+    else:
+        for i in range(5):
+            x=-.245+i*.088
+            loft('Peeling crown fold',[(x,.102,1.279,.055,.091),(x-.029,.135,1.355+.033*math.sin(i*1.1),.072,.079),(x-.056,.154,1.432-.007*i,.029,.045)],'Rash' if i in (0,3) else 'Dough','Head',8)
+        orb('Hunched knitted shoulders',(0,.112,.584),(.250,.127,.121),'Sweater','Chest',12,6)
+        path('Heavy knit yoke',[(-.229,.136,.599),(-.138,.210,.659),(0,.236,.672),(.114,.205,.653),(.216,.135,.613)],.025,'Trim','Chest',7)
+    return native_combine(root)
+
+
+native_combine = combine
+art.combine = combine = garnish
+
+
+def write_wear_map(name):
+    target=art.ASSETS/'Textures'/f'{name} Wear.png'
     target.parent.mkdir(exist_ok=True)
-    rng=random.Random(1373)
+    tag = ('Whisper','Watcher','Toy','Crawler','Mockery','Tantrum').index(name)
     size=128
+    rng=random.Random(855 + tag * 59)
     data=bytearray()
     for y in range(size):
         data.append(0)
         for x in range(size):
-            weave=4*math.cos(math.tau*x/4)+5*math.cos(math.tau*y/4)
-            stains=8*math.sin(math.tau*(x+y)/64)+9*math.sin(math.tau*(x-2*y)/128)
-            pits=rng.choice([0,0,0,0,0,0,-13,-27])
-            value=max(128,min(255,230+int(weave+stains+pits)+rng.randrange(-7,8)))
-            data.extend((value,min(255,value+2),min(255,value+2)))
+            waves=math.sin(math.tau*(x+(tag-1)*y)/64)+math.sin(math.tau*(y-x)/64)
+            if tag in (0,2,5):
+                grain=7*math.cos(math.tau*(x+(tag==5)*y)/4)+6*math.cos(math.tau*y/(4 if tag!=5 else 8))
+            elif tag==1:
+                grain=9*math.sin(math.tau*x/16 + math.sin(math.tau*y/32))*abs(waves)
+            else:
+                grain=9*math.cos(math.tau*(x+math.sin(math.tau*y/64)*7)/16)+4*math.cos(math.tau*y/8)
+            pits=rng.choice([0,0,0,0,0,-12,-23])
+            value=max(128,min(255,230+int(grain+9*waves+pits)+rng.randrange(-7,8)))
+            data.extend((value,min(255,value+(tag%3)),min(255,value+(tag+1)%4)))
 
     def chunk(name,payload):
         return (struct.pack('!I',len(payload))+name+payload+
@@ -181,6 +231,12 @@ def write_wear_map():
 
 
 if __name__=='__main__':
-    art.WEAR_TEXTURE=write_wear_map()
+    art.ASSETS = art.REPO / 'Assets/_Game/Floors/ChildhoodI/ClassicArt'
+    art.SOURCES = Path(__file__).parent / 'Classic'
+    art.SOURCES.mkdir(exist_ok=True)
+    for folder in (art.ASSETS, art.ASSETS/'Materials', art.ASSETS/'Textures'):
+        folder.mkdir(parents=True, exist_ok=True)
+        art.write_meta(folder,'folderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n')
     for creature in (art.whisper,art.watcher,art.toy,crawler,mockery,tantrum):
+        art.WEAR_TEXTURE=write_wear_map(creature.__name__.title())
         art.build(creature)

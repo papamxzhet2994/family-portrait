@@ -193,7 +193,14 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator FasterWatcherShootsWithoutALaneAndKeepsMoving()
+        public IEnumerator FirstFloorWatcherTelegraphsThenMovesAfterShooting()
+            => CheckFirstFloorWatcher(true);
+
+        [UnityTest]
+        public IEnumerator OlderFirstFloorWatcherRetainsTheMovingShotWithoutATell()
+            => CheckFirstFloorWatcher(false);
+
+        private IEnumerator CheckFirstFloorWatcher(bool refreshed)
         {
             var area = new GameObject("First floor pressure test");
             fixtures.Add(area);
@@ -215,18 +222,29 @@ namespace FamilyPortrait.Tests
             Assert.That(enemy, Is.Not.Null, "The Watcher prefab must contain its gameplay actor.");
             Assert.That(Property(enemy, "UsesFirstFloorPressure"), Is.False, "Default preview and tutorial keep their original pace.");
             Call(enemy, "EnableFirstFloorPressure");
+            if (refreshed)
+                Call(enemy, "EnableLegacyRefresh");
             Physics.SyncTransforms();
             Call(enemy, "ConfigurePreview", target.transform, pool);
             float timeout = Time.realtimeSinceStartup + 6f;
+            float tellStarted = -1f;
             while (Phase(enemy) != "Attack")
             {
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(timeout), "Watcher did not fire.");
-                Assert.That(Phase(enemy), Is.Not.EqualTo("Telegraph"), "A standard shot does not paint a lane.");
+                if (Phase(enemy) == "Telegraph" && tellStarted < 0f)
+                    tellStarted = Time.time;
                 yield return null;
             }
             Assert.That(area.GetComponentsInChildren(GameType("Combat.CombatProjectile")).Length, Is.GreaterThan(0));
+            if (refreshed)
+            {
+                Assert.That(tellStarted, Is.GreaterThanOrEqualTo(0f));
+                Assert.That(Time.time - tellStarted, Is.GreaterThan(.33f));
+            }
+            else
+                Assert.That(tellStarted, Is.EqualTo(-1f));
             Vector3 atRelease = enemy.transform.position;
-            yield return new WaitForSeconds(.16f);
+            yield return new WaitForSeconds(.24f);
             Assert.That(Vector3.Distance(atRelease, enemy.transform.position), Is.GreaterThan(.03f));
         }
 

@@ -714,6 +714,216 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [Test]
+        public void RefreshedClassicPrefabsUseIsolatedModelsAndAuthoredClips()
+        {
+            foreach (string kind in new[] { "Whisper", "Watcher", "Toy", "Crawler", "Mockery", "Tantrum" })
+            {
+                var old = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    $"Assets/_Game/Prefabs/Characters/Stage02/{kind}.prefab");
+                var refresh = Resources.Load<GameObject>($"ChildhoodIClassic/{kind}");
+                Assert.That(refresh, Is.Not.Null, kind);
+                Assert.That(refresh, Is.Not.SameAs(old), kind);
+                Assert.That(refresh.GetComponent<CharacterController>().radius,
+                    Is.EqualTo(old.GetComponent<CharacterController>().radius), kind);
+                var mesh = refresh.GetComponentInChildren<SkinnedMeshRenderer>();
+                Assert.That(mesh, Is.Not.Null, kind);
+                Assert.That(mesh.sharedMesh.vertexCount, Is.GreaterThan(500), kind);
+                StringAssert.Contains("/ChildhoodI/ClassicArt/", AssetDatabase.GetAssetPath(mesh.sharedMesh), kind);
+                Assert.That(mesh.sharedMaterials.Any(m => m != null && m.HasProperty("_BaseMap") &&
+                    m.GetTexture("_BaseMap") != null), Is.True, kind + " has authored surface wear");
+                var rig = refresh.GetComponentInChildren<Animation>();
+                Assert.That(rig, Is.Not.Null, kind);
+                foreach (string state in new[] { "Idle", "Chase", "Telegraph", "Attack", "Hurt", "Death" })
+                {
+                    var clip = rig.GetClip(state);
+                    Assert.That(clip, Is.Not.Null, kind + "/" + state);
+                    StringAssert.Contains("/ChildhoodI/ClassicArt/", AssetDatabase.GetAssetPath(clip), kind + "/" + state);
+                }
+                foreach (string cue in new[] { "Spawn", "Movement", "Tell", "Strike", "Hurt", "Death" })
+                    Assert.That(Resources.Load<AudioClip>($"ChildhoodILegacyFoley/{kind}-{cue}"), Is.Not.Null,
+                        kind + "/" + cue);
+            }
+        }
+
+        [UnityTest, Timeout(420000)]
+        public IEnumerator LiveClassicRefreshFightsAlongsideMinorEnemies()
+        {
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            string directory = System.Environment.GetEnvironmentVariable("FP_TEST_CLASSICS");
+            string[] classics = { "Whisper", "Watcher", "Toy", "Crawler", "Mockery", "Tantrum" };
+            int repeats = string.IsNullOrEmpty(directory) ? 1 : 2;
+            if (repeats == 2) System.IO.Directory.CreateDirectory(directory);
+            var used = new HashSet<(int seed, int room)>();
+            var launched = new HashSet<string>();
+            var minorsSeen = new HashSet<string>();
+            int cleared = 0;
+            for (int pass = 0; pass < repeats; pass++)
+            for (int subjectIndex = 0; subjectIndex < classics.Length; subjectIndex++)
+            {
+                string subject = classics[subjectIndex];
+                Component room = null;
+                MonoBehaviour[] actors = Array.Empty<MonoBehaviour>();
+                var chosenSeed = 0;
+                string Kind(MonoBehaviour enemy) => Prop<object>(enemy, "EnemyType").ToString();
+                MonoBehaviour[] Actors() => room.GetComponentsInChildren<MonoBehaviour>()
+                    .Where(e => e.GetType().Name == "Stage02Enemy" && !Prop<bool>(e, "IsDefeated")).ToArray();
+
+                int[] seeds = { 13, 23, 41, 63, 81, 125, 3, 5, 6, 8, 10, 14, 17, 26, 34, 51, 72, 97,
+                    108, 116, 121, 127, 131, 135, 137, 147, 153, 165, 175, 179 };
+                int offset = subjectIndex + pass * 6;
+                int preferred = new[] { 13, 23, 81, 63, 116, 147, 3, 34, 116, 72, 121, 183 }[offset];
+                var candidates = new[] { preferred }.Concat(seeds.Skip(offset)).Concat(seeds.Take(offset))
+                    .Concat(Enumerable.Range(180, 121)).Distinct();
+                foreach (int seed in candidates)
+                {
+                    yield return OpenPreview(seed, false);
+                    Assert.That((int)session.GetType().GetField("encounterVersion", f).GetValue(session), Is.EqualTo(5));
+                    var plans = (Array)session.GetType().GetField("encounterPlans", f).GetValue(session);
+                    foreach (var dest in layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Depth > 1 &&
+                        !used.Contains((seed, r.Id))))
+                    {
+                        var plan = plans.GetValue(dest.Id);
+                        if (plan.GetType().GetField("Style", f).GetValue(plan).ToString() != "Group") continue;
+                        var expected = ((Array)plan.GetType().GetField("Roster", f).GetValue(plan))
+                            .Cast<object>().Select(x => x.ToString()).ToArray();
+                        if (!expected.Contains(subject) || expected.All(classics.Contains)) continue;
+                        int side = Enumerable.Range(0, 4).First(s => (dest.Exits & FloorGrid.Direction(s)) != 0);
+                        CallPrivate(session, "Enter", dest, FloorGrid.Opposite(FloorGrid.Direction(side)));
+                        room = Prop<Component>(run, "CurrentRoom");
+                        actors = Actors();
+                        if (actors.Any(a => Kind(a) == subject) && actors.Select(Kind).Any(k => !classics.Contains(k)))
+                        {
+                            chosenSeed = seed;
+                            used.Add((seed, dest.Id));
+                            break;
+                        }
+                        yield return ClearCombat();
+                        actors = Array.Empty<MonoBehaviour>();
+                    }
+                    if (actors.Length != 0) break;
+                    InputSystem.RemoveDevice(pad);
+                    pad = null;
+                }
+                Assert.That(actors, Is.Not.Empty, $"No natural mixed room for {subject}, pass {pass}.");
+                string template = Current.Template.Identifier;
+                string[] initial = actors.Select(Kind).ToArray();
+                foreach (string minor in initial.Where(a => !classics.Contains(a))) minorsSeen.Add(minor);
+                Vector3 Ground(Vector3 v) => Vector3.ProjectOnPlane(v, Vector3.up);
+                Vector3 start = player.transform.position;
+                foreach (var actor in actors)
+                {
+                    Assert.That(Ground(actor.transform.position - start).magnitude, Is.GreaterThan(3.55f));
+                    Assert.That(Prop<object>(actor, "CurrentState").ToString(), Is.Not.EqualTo("Attack"));
+                }
+
+                var camera = Camera.main;
+                var bounds = Prop<Bounds>(room, "CameraBounds");
+                int solid = 1 << LayerMask.NameToLayer("EnvironmentSolid");
+                const int duration = 12;
+                int casts = 0, firstSubjectAttack = -1;
+                float initialHP = actors.Sum(e => Prop<float>(Prop<Component>(e, "EnemyHealth"), "Current"));
+                var fired = player.GetType().GetEvent("Fired");
+                Action<bool> count = _ => casts++;
+                fired.AddEventHandler(player, count);
+                void Drive(int frame)
+                {
+                    if (Prop<bool>(run, "Dead")) { Send(default); return; }
+                    var live = Actors();
+                    var hero = player.transform.position;
+                    foreach (var actor in live)
+                    {
+                        string kind = Kind(actor);
+                        string status = Prop<object>(actor, "CurrentState").ToString();
+                        if (kind == subject && status == "Attack")
+                        {
+                            launched.Add(kind);
+                            if (firstSubjectAttack < 0) firstSubjectAttack = frame;
+                        }
+                    }
+                    if (live.Length == 0) { Send(default); return; }
+                    float Distance(MonoBehaviour a) => Ground(a.transform.position - hero).sqrMagnitude;
+                    bool Open(MonoBehaviour a) => !Physics.Linecast(hero + Vector3.up * .39f,
+                        a.transform.position + Vector3.up * .39f, solid, QueryTriggerInteraction.Ignore);
+                    bool canStrikeSubject = firstSubjectAttack >= 0 && frame > firstSubjectAttack + 22 || frame > 175;
+                    var aimAt = live.Where(Open)
+                        .OrderBy(a => Distance(a) + (!canStrikeSubject && Kind(a) == subject ? 200f : 0f))
+                        .FirstOrDefault();
+                    var focus = live.OrderBy(Distance).First();
+                    var bearing = Ground(focus.transform.position - hero).normalized;
+                    var flank = Vector3.Cross(Vector3.up, bearing);
+                    var correction = Ground(bounds.center - hero);
+                    var half = bounds.extents;
+                    var nearest = Mathf.Sqrt(Distance(focus));
+                    var ideal = nearest < 2.5f ? flank * .82f - bearing * .74f :
+                        nearest > 4f ? bearing * .78f + flank * .50f : flank;
+                    var demonstration = live.FirstOrDefault(e => Kind(e) == subject);
+                    if (demonstration != null && !canStrikeSubject)
+                    {
+                        var vector = Ground(demonstration.transform.position - hero);
+                        var toward = vector.normalized;
+                        var sidestep = Vector3.Cross(Vector3.up, toward);
+                        string state = Prop<object>(demonstration, "CurrentState").ToString();
+                        float approach = subject == "Crawler" ? 1.25f :
+                            subject is "Whisper" or "Tantrum" ? 1.47f : subject == "Toy" ? 2.4f : 4.3f;
+                        ideal = state is "Telegraph" or "Attack"
+                            ? sidestep * .95f - toward * .38f
+                            : vector.magnitude > approach ? toward : sidestep * .14f;
+                    }
+                    float Score(Vector3 d)
+                    {
+                        var dest = hero + d * .80f;
+                        if (Mathf.Abs(dest.x - bounds.center.x) > half.x - 1f ||
+                            Mathf.Abs(dest.z - bounds.center.z) > half.z - 1f ||
+                            Physics.SphereCast(hero + Vector3.up * .42f, .29f, d, out _, .78f,
+                                solid, QueryTriggerInteraction.Ignore)) return -20f;
+                        float threat = live.Min(e => Ground(e.transform.position - dest).magnitude);
+                        return Vector3.Dot(d, ideal.normalized) * (canStrikeSubject ? 1f : 2.3f) + Mathf.Min(2.8f, threat) * .70f +
+                            Vector3.Dot(correction.normalized, d) * .23f;
+                    }
+                    var steer = Enumerable.Range(0, 8).Select(i => Quaternion.Euler(0, i * 45f, 0) * ideal.normalized)
+                        .OrderByDescending(Score).First();
+                    if (Score(steer) < -10f) steer = Vector3.zero;
+                    Vector3 right = Ground(camera.transform.right).normalized;
+                    Vector3 forward = Vector3.Cross(right, Vector3.up);
+                    Vector2 Axes(Vector3 v) => new(Vector3.Dot(v, right), Vector3.Dot(v, forward));
+                    bool shoot = aimAt != null && canStrikeSubject;
+                    var aim = shoot ? Ground(aimAt.transform.position - hero).normalized : Vector3.zero;
+                    Send(new GamepadState { leftStick = Axes(steer * Mathf.Clamp(ideal.magnitude, .12f, .74f)), rightStick = Axes(aim),
+                        rightTrigger = shoot ? .96f : 0f });
+                }
+
+                if (repeats == 2)
+                    yield return CaptureMinorFight(System.IO.Path.Combine(directory,
+                        $"{pass}-{subjectIndex}-{subject}-{chosenSeed}-{template}.mp4"), camera, duration, Drive);
+                else
+                {
+                    int oldRate = Time.captureFramerate;
+                    try
+                    {
+                        Time.captureFramerate = 24;
+                        for (int frame = 0; frame < duration * 24; frame++) { Drive(frame); yield return null; }
+                    }
+                    finally { Time.captureFramerate = oldRate; }
+                }
+                fired.RemoveEventHandler(player, count);
+                Assert.That(casts, Is.Positive, $"{subject} seed {chosenSeed}: normal input fired no screams");
+                Assert.That(Prop<bool>(run, "Dead"), Is.False, $"{subject} seed {chosenSeed}: player died");
+                float remainingHP = Actors().Sum(e => Prop<float>(Prop<Component>(e, "EnemyHealth"), "Current"));
+                Assert.That(remainingHP, Is.LessThan(initialHP), $"{subject} seed {chosenSeed}: no enemy damage");
+                if (Progress(Current) == "Cleared") cleared++;
+                TestContext.WriteLine($"{subject} seed {chosenSeed} {template}: {string.Join("+", initial)}; " +
+                    $"{casts} screams, attack frame {firstSubjectAttack}, {initialHP:F1}->{remainingHP:F1} enemy health, {Progress(Current)}");
+                Send(default);
+                InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+            Assert.That(launched, Is.EquivalentTo(classics), "Each old enemy must fire or commit its signature strike on camera.");
+            Assert.That(minorsSeen.Count, Is.GreaterThanOrEqualTo(4));
+            Assert.That(cleared, Is.GreaterThanOrEqualTo(repeats));
+        }
+
         private static IEnumerator CaptureMinorFight(string path,Camera camera,int duration,Action<int> input)
         {
             const int width=960,height=540,rate=24;

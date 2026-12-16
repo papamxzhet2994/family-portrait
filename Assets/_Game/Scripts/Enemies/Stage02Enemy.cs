@@ -87,6 +87,43 @@ namespace FamilyPortrait.Enemies
         internal bool CombatBackline => Ranged || SecondFloorBackline || archetype == Archetype.Spitter;
 
         internal void EnableFirstFloorPressure() => UsesFirstFloorPressure = !IsChildhoodII;
+        private bool legacyRefreshEnabled;
+        internal void EnableLegacyRefresh()
+        {
+            if (archetype > Archetype.Tantrum)
+                return;
+            legacyRefreshEnabled = true;
+            BindFirstFloorLegacyFoley();
+        }
+        private bool RevisedLegacy => legacyRefreshEnabled && archetype is >= Archetype.Whisper and <= Archetype.Tantrum;
+
+        private void TuneFirstFloorLegacy()
+        {
+            if (!RevisedLegacy || overrideTuning)
+                return;
+            // Keep authored controllers, challenge HP modifiers and shared-floor tuning.
+            // These are activated only by CHILDHOOD I's ordinary combat director.
+            (float hp, float pace, float reach, float tell, float rest, float damage) = archetype switch
+            {
+                Archetype.Whisper => (6.6f, 1.94f, 2.25f, .43f, .59f, 1f),
+                Archetype.Watcher => (9f, 1.32f, 7.3f, .52f, .86f, 1f),
+                Archetype.Toy => (12.5f, 1.46f, 3.14f, .61f, .67f, 1f),
+                Archetype.Crawler => (5.9f, 2.55f, 1.68f, .37f, .63f, 1f),
+                Archetype.Mockery => (11.8f, .85f, 6.75f, .59f, 1.00f, 1f),
+                _ => (13.5f, 1.15f, 1.80f, .51f, .66f, 1f)
+            };
+            var max = health.Max * hp / profile.health;
+            profile.health = hp;
+            profile.move = pace;
+            profile.reach = reach;
+            profile.warning = tell;
+            profile.releaseDelay = rest;
+            profile.damage = damage;
+            if (archetype == Archetype.Watcher)
+                profile.shotSpeed = 5.25f;
+            health.Configure(Mathf.Max(1f, max), .05f);
+        }
+
         private bool attackSpent, activated, deathSignalled, aimLocked, frenzy, frenzyPending, alternate, splitFan, followupPending;
 
         public event Action<Stage02Enemy> Defeated;
@@ -246,6 +283,7 @@ namespace FamilyPortrait.Enemies
                 gameObject.SetActive(true);
             if (activated)
                 return;
+            TuneFirstFloorLegacy();
             playerHealth = target.GetComponentInParent<Health>() ?? target.GetComponentInChildren<Health>();
             player = playerHealth != null ? playerHealth.transform : target;
             body.Track(player);
@@ -353,7 +391,7 @@ namespace FamilyPortrait.Enemies
                     if (Ranged)
                     {
                         UpdateVolley();
-                        if (UsesFirstFloorPressure)
+                        if (UsesFirstFloorPressure && (!RevisedLegacy || archetype == Archetype.Watcher && stateAge >= .10f))
                             velocity = FirstMovingShot(toward, distance, dt, .76f);
                         if (timeLeft <= 0f)
                             Recover();
@@ -383,7 +421,8 @@ namespace FamilyPortrait.Enemies
             {
                 if (!lunging && CurrentState is (State.Chase or State.Reposition or State.Telegraph or State.Attack or State.Recovery))
                 {
-                    firstMoveBlend = Vector3.Lerp(firstMoveBlend, velocity, 1f - Mathf.Exp(-dt * 18f));
+                    firstMoveBlend = RevisedLegacy && CurrentState == State.Telegraph
+                        ? Vector3.zero : Vector3.Lerp(firstMoveBlend, velocity, 1f - Mathf.Exp(-dt * 18f));
                     velocity = firstMoveBlend;
                 }
                 else
@@ -444,7 +483,18 @@ namespace FamilyPortrait.Enemies
                     splitFan = archetype == Archetype.Mockery && (attackCount & 1) == 1;
                     forkedWatcherShot = archetype == Archetype.Watcher && playerHealth?.UnwantedAttention == true &&
                         distance >= 3.4f && (attackCount + (spawnOffset >= .5f ? 1 : 0)) % 2 == 1;
-                    if (UsesFirstFloorPressure)
+                    if (RevisedLegacy)
+                    {
+                        // Each tell exposes the committed direction and grants a fair
+                        // response window. The lone Watcher now braces too.
+                        warningTime = frenzy ? Mathf.Max(.38f, profile.warning * .84f) : profile.warning;
+                        if (Faster)
+                            warningTime = Mathf.Max(.34f, warningTime * .89f);
+                        if (forkedWatcherShot)
+                            warningTime += .09f;
+                        aimLocked = true;
+                    }
+                    else if (UsesFirstFloorPressure)
                     {
                         if (archetype == Archetype.Watcher && !forkedWatcherShot && distance >= 2.4f &&
                             crowdPeers == null && (!hasEntryApproach || attackCount > 0))
@@ -517,6 +567,12 @@ namespace FamilyPortrait.Enemies
 
         private Vector3 WindupStep(Vector3 toward, float distance)
         {
+            if (RevisedLegacy)
+            {
+                // Commit the indicated footprint. Momentum from the preceding
+                // pursuit is stopped on the state edge below.
+                return Vector3.zero;
+            }
             if (UsesFirstFloorPressure)
             {
                 if (Ranged)
@@ -566,11 +622,18 @@ namespace FamilyPortrait.Enemies
 
         private Vector3 RecoveringStep(Vector3 toward, float distance, float dt)
         {
-            if (UsesFirstFloorPressure)
+            if (UsesFirstFloorPressure || RevisedLegacy)
             {
                 if (Ranged)
                     return FirstMovingShot(toward, distance, dt, .85f);
                 Vector3 side = Vector3.Cross(Vector3.up, toward) * orbitDirection;
+                if (RevisedLegacy)
+                {
+                    if (archetype is Archetype.Toy or Archetype.Tantrum)
+                        return Vector3.zero;
+                    if (archetype == Archetype.Crawler)
+                        return SteerCrowd((side - toward * .38f).normalized, toward, distance) * Speed * .48f;
+                }
                 Vector3 intent = distance > profile.impactRadius * 1.4f ? toward + side * .32f : side;
                 Face(toward, dt);
                 return body.Steer(intent.normalized) * Speed * .58f;
@@ -927,7 +990,7 @@ namespace FamilyPortrait.Enemies
 
         private void DrawWarning(int lanes = EnemyTactics.MockeryAllLanes, bool attackFollowup = false)
         {
-            if (UsesFirstFloorPressure && archetype != Archetype.Toy && archetype != Archetype.Mockery &&
+            if (!RevisedLegacy && UsesFirstFloorPressure && archetype != Archetype.Toy && archetype != Archetype.Mockery &&
                 !(archetype == Archetype.Watcher && forkedWatcherShot) &&
                 !(archetype == Archetype.Tantrum && frenzy))
             {
@@ -937,6 +1000,9 @@ namespace FamilyPortrait.Enemies
             Vector3 start = transform.position + Vector3.up * .065f;
             float length = Ranged
                 ? body.Clearance(transform.position, lockedAim, profile.reach + .55f, .17f) : plannedTravel;
+            // A short eye trace points out the aim without covering the room.
+            if (RevisedLegacy && archetype == Archetype.Watcher && !forkedWatcherShot)
+                length = Mathf.Min(length, 2.35f);
             float[] fan = EmptyFan;
             if (archetype == Archetype.Mockery)
             {

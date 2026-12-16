@@ -42,6 +42,7 @@ MonoBehaviour:
     - id: Whisper
       threat: 1
       weight: 22
+      refreshedWeight: 20
       invasionWeight: 22
       firstDepth: 1
       minArea: 0
@@ -49,6 +50,7 @@ MonoBehaviour:
     - id: Watcher
       threat: 2
       weight: 13
+      refreshedWeight: 16
       invasionWeight: 0
       firstDepth: 2
       minArea: 0
@@ -56,6 +58,7 @@ MonoBehaviour:
     - id: Toy
       threat: 2
       weight: 16
+      refreshedWeight: 17
       invasionWeight: 19
       firstDepth: 2
       minArea: 0
@@ -63,6 +66,7 @@ MonoBehaviour:
     - id: Crawler
       threat: 2
       weight: 20
+      refreshedWeight: 17
       invasionWeight: 20
       firstDepth: 2
       minArea: 0
@@ -70,6 +74,7 @@ MonoBehaviour:
     - id: Mockery
       threat: 3
       weight: 10
+      refreshedWeight: 10
       invasionWeight: 0
       firstDepth: 3
       minArea: 155
@@ -77,6 +82,7 @@ MonoBehaviour:
     - id: Tantrum
       threat: 3
       weight: 13
+      refreshedWeight: 10
       invasionWeight: 0
       firstDepth: 2
       minArea: 130

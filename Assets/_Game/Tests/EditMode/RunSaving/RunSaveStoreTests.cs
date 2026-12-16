@@ -25,6 +25,7 @@ namespace FamilyPortrait.Tests
 
         [TestCase(3)]
         [TestCase(4)]
+        [TestCase(5)]
         public void FirstFloorPackRecipesRoundTripWithoutLeakingIntoFloorTwo(int recipe)
         {
             RunSnapshot first = Example(9514);
@@ -34,7 +35,7 @@ namespace FamilyPortrait.Tests
             RunSnapshot second = SecondFloor(first.seed, 7219);
             second.encounterVersion = recipe;
             Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
-            first.encounterVersion = 5;
+            first.encounterVersion = 6;
             Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(first).Status);
         }
 

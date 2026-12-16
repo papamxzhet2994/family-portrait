@@ -15,6 +15,8 @@ namespace FamilyPortrait.Floors
             [Min(0)] public int sinceVersion;
             [Range(1, 16)] public int threat = 1;
             [Range(0, 100)] public int weight = 10;
+            [Tooltip("First-floor recipe 5 ordinary weight; -1 uses the original weight.")]
+            [Range(-1, 100)] public int refreshedWeight = -1;
             [Range(0, 100)] public int invasionWeight;
             [Range(1, 10)] public int firstDepth = 1;
             [Min(0)] public float minArea;

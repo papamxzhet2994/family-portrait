@@ -438,6 +438,10 @@ namespace FamilyPortrait.Floors
                 encounterVersion = 1; // The new additions are exclusively a CHILDHOOD I recipe.
             if (IsChildhoodStart && encounterVersion >= 2)
                 LoadMinorEnemies();
+            refreshedFirstFloorArt = IsChildhoodStart && encounterVersion >= 5
+                ? Resources.LoadAll<GameObject>("ChildhoodIClassic")
+                    .Select(prefab => prefab.GetComponent<Stage02Enemy>()).Where(enemy => enemy != null).ToArray()
+                : null;
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
             PrepareStableHazardLayout();
             OriginalSeed = handoff?.RootSeed ?? pendingCheckpoint?.RootSeed ?? seed;
@@ -861,6 +865,9 @@ namespace FamilyPortrait.Floors
                 }
                 else if (room.Kind == RoomKind.Combat && room.Depth > 1)
                     result.Combat.ConfigureFirstFloorPressure(enemies);
+                if (IsChildhoodStart && encounterVersion >= 5 && room.Kind == RoomKind.Combat && room.Depth > 1)
+                    foreach (var enemy in enemies)
+                        enemy.EnableLegacyRefresh();
                 Func<Vector3, bool> clearOfHazards = hazardVersion == 0 ? null :
                     point => SafeHazardReinforcement(result, point);
                 result.Combat.ConfigureEncounterWaves(plan.Style, enemies, configuration.Encounters, (actors, target) =>
@@ -1111,8 +1118,16 @@ namespace FamilyPortrait.Floors
                 .Where(enemy => enemy != null && enemy.IsMinorEnemy)).ToArray();
         }
 
+        private Stage02Enemy[] refreshedFirstFloorArt;
+
         private Stage02Enemy FindEncounterEnemy(Stage02Enemy.Archetype kind)
         {
+            if (refreshedFirstFloorArt != null)
+            {
+                Stage02Enemy refreshed = EnemyEncounter.Find(refreshedFirstFloorArt, kind);
+                if (refreshed != null)
+                    return refreshed;
+            }
             if (IsSecondFloor && secondEnemyPrefabs != null)
             {
                 Stage02Enemy prefab=EnemyEncounter.Find(secondEnemyPrefabs,kind);
