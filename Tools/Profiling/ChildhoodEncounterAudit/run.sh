@@ -11,7 +11,7 @@ test -f "$sdk/Roslyn/bincore/csc.dll" || { echo "Install the .NET 8 SDK or set D
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 cd "$scratch"
-python3 "$here/assets.py" "$repo"
+python3 "$here/assets.py" "$repo" "${1:-}"
 cp "$here/Probe.runtimeconfig.json" .
 src="$repo/Assets/_Game/Scripts"
 args=()

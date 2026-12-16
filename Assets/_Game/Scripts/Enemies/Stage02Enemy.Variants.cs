@@ -55,6 +55,12 @@ namespace FamilyPortrait.Enemies
             Archetype.Spitter => "spitter",
             Archetype.Popper => "popper",
             Archetype.Splitter or Archetype.SplitterWhelp => "splitter",
+            Archetype.ButtonEye => "button_eye",
+            Archetype.JackSpring => "jack_spring",
+            Archetype.TinSkate => "tin_skate",
+            Archetype.Viewfinder => "viewfinder",
+            Archetype.SeamDoll or Archetype.SeamScrap => "seam_doll",
+            Archetype.PullCord => "pull_cord",
             _ => string.Empty
         };
 

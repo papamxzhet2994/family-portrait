@@ -1,0 +1,41 @@
+fileFormatVersion: 2
+guid: 7d7f8dbbbb6253d69d640c0aac2d1d12
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: JackSpring_0
+    second: {fileID: 2100000, guid: 71ec2c107a8451fc8314acb57450a56c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: JackSpring_1
+    second: {fileID: 2100000, guid: 2ca28815a64e5c79900bfe064ed6af38, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: JackSpring_2
+    second: {fileID: 2100000, guid: daf44bcc5b4655f6aac51929a791c2b5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: JackSpring_3
+    second: {fileID: 2100000, guid: ad250b73d84858a7859a45d6a6750f53, type: 2}
+  materials:
+    materialImportMode: 2
+    materialLocation: 1
+  meshes:
+    globalScale: 1
+    useFileScale: 1
+    bakeAxisConversion: 0
+    importBlendShapes: 0
+    importCameras: 0
+    importLights: 0
+  tangentSpace:
+    normalImportMode: 0
+    tangentImportMode: 3
+  importAnimation: 0
+  animationType: 0

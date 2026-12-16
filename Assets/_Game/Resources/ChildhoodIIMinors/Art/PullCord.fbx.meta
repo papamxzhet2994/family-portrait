@@ -1,0 +1,41 @@
+fileFormatVersion: 2
+guid: 8db52f6db24d5722bb74d69ef22e2df7
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PullCord_0
+    second: {fileID: 2100000, guid: aac59bae30565b9ea087a56837a5ee77, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PullCord_1
+    second: {fileID: 2100000, guid: 2a08dfca1b005a48962a7e3a6843e116, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PullCord_2
+    second: {fileID: 2100000, guid: 1bad279344e65143b30698b55e026220, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PullCord_3
+    second: {fileID: 2100000, guid: cf842026e30d5962b7d700febd8381bc, type: 2}
+  materials:
+    materialImportMode: 2
+    materialLocation: 1
+  meshes:
+    globalScale: 1
+    useFileScale: 1
+    bakeAxisConversion: 0
+    importBlendShapes: 0
+    importCameras: 0
+    importLights: 0
+  tangentSpace:
+    normalImportMode: 0
+    tangentImportMode: 3
+  importAnimation: 0
+  animationType: 0

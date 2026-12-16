@@ -89,6 +89,54 @@ MonoBehaviour:
       firstDepth: 4
       minArea: 162
       maxCopies: 1
+    - id: ButtonEye
+      threat: 2
+      weight: 27
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 0
+      maxCopies: 2
+      sinceVersion: 7
+    - id: JackSpring
+      threat: 3
+      weight: 17
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 115
+      maxCopies: 1
+      sinceVersion: 7
+    - id: TinSkate
+      threat: 3
+      weight: 15
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 135
+      maxCopies: 1
+      sinceVersion: 7
+    - id: Viewfinder
+      threat: 3
+      weight: 18
+      invasionWeight: 0
+      firstDepth: 2
+      minArea: 112
+      maxCopies: 1
+      sinceVersion: 7
+    - id: SeamDoll
+      threat: 3
+      weight: 17
+      invasionWeight: 0
+      firstDepth: 3
+      minArea: 155
+      maxCopies: 1
+      sinceVersion: 7
+    - id: PullCord
+      threat: 2
+      weight: 18
+      invasionWeight: 0
+      firstDepth: 3
+      minArea: 125
+      maxCopies: 1
+      sinceVersion: 7
     sizeWeights: 1a0000001b000000180000000e00000009000000
     earlyCount: 3
     confinedCount: 3

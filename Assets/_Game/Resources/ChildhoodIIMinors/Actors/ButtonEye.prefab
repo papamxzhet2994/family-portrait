@@ -1,0 +1,160 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &8921414064213854
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4845249545512083611}
+  m_Layer: 0
+  m_Name: Visual
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4845249545512083611
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8921414064213854}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4060484227875338553}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &629937409531741842
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4060484227875338553}
+  - component: {fileID: 3831076518838230506}
+  - component: {fileID: 3601304122342181939}
+  - component: {fileID: 3183885079516494078}
+  m_Layer: 0
+  m_Name: ButtonEye
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4060484227875338553
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 629937409531741842}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4845249545512083611}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!143 &3831076518838230506
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 629937409531741842}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 0.49
+  m_Radius: 0.24
+  m_SlopeLimit: 45
+  m_StepOffset: 0.075
+  m_SkinWidth: 0.025
+  m_MinMoveDistance: 0
+  m_Center: {x: 0, y: 0.245, z: 0}
+--- !u!114 &3601304122342181939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 629937409531741842}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3801110c8b7b490fab02b5a24ed82001, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Combat.Health
+  maximum: 6
+  invulnerability: 0.8
+--- !u!114 &3183885079516494078
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 629937409531741842}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7f22ac3b0554c46bd5ec1539ac804ad, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Enemies.Stage02Enemy
+  twinLeftArt: {fileID: 0}
+  twinRightArt: {fileID: 0}
+  twinCord: {fileID: 0}
+  minorParticleMaterial: {fileID: 2100000, guid: 9e7ac22b603676d4ab2c2bde86776310, type: 2}
+  archetype: 21
+  visual: {fileID: 4845249545512083611}
+  animator: {fileID: 0}
+  legacyAnimation: {fileID: 0}
+  visualYaw: 0
+  health: {fileID: 3601304122342181939}
+  projectiles: {fileID: 0}
+  offenseOrigin: {fileID: 0}
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 3329
+  overrideTuning: 0
+  tuning:
+    health: 7
+    move: 1.8
+    reach: 2.45
+    warning: 0.92
+    dash: 4.65
+    attack: 0.51
+    recovery: 0.89
+    damage: 1
+    knockback: 2.5
+    shotSpeed: 0
+    impactRadius: 0.63
+    staggerThreshold: 3
+    staggerInterval: 1.4
+    releaseDelay: 0.46
+  sound:
+    spawn: {fileID: 0}
+    movement: {fileID: 0}
+    tell: {fileID: 0}
+    strike: {fileID: 0}
+    hurt: {fileID: 0}
+    death: {fileID: 0}
+    frenzy: {fileID: 0}
+    movementAlternate: {fileID: 0}
+    hurtAlternate: {fileID: 0}

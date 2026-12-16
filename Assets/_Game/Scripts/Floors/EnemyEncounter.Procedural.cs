@@ -10,6 +10,7 @@ namespace FamilyPortrait.Floors
     internal static partial class EnemyEncounter
     {
         internal const int CurrentProceduralVersion = 6;
+        internal const int ChildhoodIIProceduralVersion = 7;
         private const int VariantPrice = 1;
         private const int ElitePrice = 2;
 
@@ -40,11 +41,13 @@ namespace FamilyPortrait.Floors
             if (rules?.actors == null)
                 return legacy;
             bool balanced = !second && version >= 6;
+            bool secondMinors = second && version >= ChildhoodIIProceduralVersion;
             var pool = new List<Pick>(rules.actors.Length);
             var registered = new HashSet<Kind>();
             foreach (var actor in rules.actors)
                 if (actor != null && Enum.TryParse(actor.id, out Kind kind) && Enum.IsDefined(typeof(Kind), kind) &&
-                    kind is not (Kind.Twins or Kind.SplitterWhelp) && actor.sinceVersion <= version && available(kind) && registered.Add(kind))
+                    kind is not (Kind.Twins or Kind.SplitterWhelp or Kind.SeamScrap) &&
+                    (!IsSecondMinor(kind) || secondMinors) && actor.sinceVersion <= version && available(kind) && registered.Add(kind))
                     pool.Add(new Pick(kind, actor, balanced));
             if (pool.Count == 0)
                 return legacy;
@@ -70,7 +73,7 @@ namespace FamilyPortrait.Floors
                 bool confined = area < rules.confinedArea || width < rules.confinedWidth;
                 // Authored enemy anchors are also a conservative allowance for furniture-heavy rooms.
                 int seats = Mathf.Clamp(room.Template.EnemySpawns.Length + 1, 2, 5);
-                bool restricted = balanced && (confined || seats < 4);
+                bool restricted = (balanced || secondMinors) && (confined || seats < 4);
                 bool danger = room.Id == floor.Routes.DangerRoomId;
                 uint seed = Mix(unchecked((uint)floor.Seed * 0x9E3779B9u ^ (uint)room.ContentSeed *
                     0x85EBCA6Bu ^ (second ? 0x4ab7195fu : 0x27B61291u)));
@@ -95,7 +98,7 @@ namespace FamilyPortrait.Floors
                         (difficulty?.EarlierMixedGroups == true && !confined ? 1 : 0), 1, 5) : 5;
                     if (confined)
                         cap = Mathf.Min(cap, Mathf.Clamp(rules.confinedCount, 1, 5));
-                    if (balanced)
+                    if (balanced || secondMinors)
                     {
                         cap = Mathf.Min(Mathf.Min(cap, seats), restricted ? 3 : room.Depth <= 3 ? 4 : 5);
                         if (!danger && restricted)
@@ -107,10 +110,10 @@ namespace FamilyPortrait.Floors
                         cap = Mathf.Clamp(cap, 2, 3);
 
                     plan = Compose(pool, room, area, rules, style, cap, budget, seed, second,
-                        strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true, refresh, balanced, restricted);
+                        strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true, refresh, balanced, restricted, secondMinors);
                     if (plan == null && style != EncounterStyle.Group)
                         plan = Compose(pool, room, area, rules, EncounterStyle.Group, cap, budget, seed ^ 331u, second,
-                            strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true, refresh, balanced, restricted);
+                            strange, quiet, used, adjacent, difficulty?.EarlierMixedGroups == true, refresh, balanced, restricted, secondMinors);
                     plan ??= old;
 
                     if (!quiet && !danger && !confined && !restricted && style == EncounterStyle.Group &&
@@ -164,7 +167,7 @@ namespace FamilyPortrait.Floors
 
         private static Plan Compose(List<Pick> pool, FloorRoom room, float area, ProceduralEncounterTuning rules,
             EncounterStyle style, int cap, int budget, uint seed, bool second, bool strange, bool quiet,
-            Dictionary<string, int> used, HashSet<string> adjacent, bool preferMixed, bool refresh, bool balanced, bool restricted)
+            Dictionary<string, int> used, HashSet<string> adjacent, bool preferMixed, bool refresh, bool balanced, bool restricted, bool secondMinors)
         {
             int minCount = style is EncounterStyle.Waves or EncounterStyle.Ambush ? 2 : 1;
             if (style == EncounterStyle.Elite)
@@ -198,7 +201,8 @@ namespace FamilyPortrait.Floors
                     // Low count still matters after a split; don't stack three simultaneous
                     // high-pressure tools in a mixed group, even on Hard.
                     if (roster.Length + offspring > (restricted ? cap : 5) || pressure > 2 || heavy > 1 ||
-                        balanced && !FairBalanceRoster(roster, pressure, restricted))
+                        balanced && !FairBalanceRoster(roster, pressure, restricted) ||
+                        secondMinors && !FairSecondRoster(roster, cap, restricted))
                         continue;
                     string key = Signature(roster);
                     used.TryGetValue(key, out int repeats);
@@ -212,6 +216,12 @@ namespace FamilyPortrait.Floors
                     if (balanced && target > 1 && room.Depth >= 3)
                         ranking += Mathf.Min(8, cost) * 3 +
                             (Array.TrueForAll(roster, k => k == roster[0]) ? -15 : 0);
+                    if (secondMinors && target > 1)
+                    {
+                        int small = Array.FindAll(roster, IsSecondMinor).Length;
+                        if (small > 0 && small < target)
+                            ranking += 12;
+                    }
                     if (ranking <= score)
                         continue;
                     score = ranking;
@@ -416,6 +426,29 @@ namespace FamilyPortrait.Floors
                 }
             }
             return result;
+        }
+
+        private static bool IsSecondMinor(Kind kind) => kind is Kind.ButtonEye or Kind.JackSpring or Kind.TinSkate
+            or Kind.Viewfinder or Kind.SeamDoll or Kind.PullCord;
+
+        private static bool FairSecondRoster(Kind[] roster, int cap, bool restricted)
+        {
+            int small = 0, split = 0, chargers = 0, support = 0, ranged = 0;
+            foreach (var kind in roster)
+            {
+                if (IsSecondMinor(kind)) small++;
+                if (kind == Kind.SeamDoll) split++;
+                if (kind == Kind.PullCord) support++;
+                if (kind is Kind.JackSpring or Kind.TinSkate or Kind.BrokenDoll) chargers++;
+                if (Ranged(kind)) ranged++;
+            }
+
+            // A SeamDoll adds one net body on death; save that space upfront. Support
+            // needs a partner and must not stack with itself. Keep dash/ranged pressure
+            // from closing off the single escape lane in tight layouts.
+            return roster.Length + split <= cap && small + split <= (restricted ? 2 : 3) &&
+                split <= 1 && support <= 1 && (support == 0 || roster.Length > 1) &&
+                chargers <= (restricted ? 1 : 2) && (!restricted || chargers + ranged <= 1);
         }
 
         private static bool FairBalanceRoster(Kind[] roster, int pressure, bool restricted)

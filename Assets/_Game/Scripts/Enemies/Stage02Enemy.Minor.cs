@@ -6,13 +6,16 @@ namespace FamilyPortrait.Enemies
 {
     public sealed partial class Stage02Enemy
     {
-        internal bool IsMinorEnemy => archetype is >= Archetype.Mite and <= Archetype.SplitterWhelp;
-        internal bool IsSplitterWhelp => archetype == Archetype.SplitterWhelp;
+        internal bool IsMinorEnemy => archetype is >= Archetype.Mite and <= Archetype.SplitterWhelp || IsSecondFloorMinor;
+        internal bool IsSplitterWhelp => archetype is Archetype.SplitterWhelp or Archetype.SeamScrap;
+        private bool MinorLeap => archetype is Archetype.Tick or Archetype.JackSpring;
+        private bool MinorRush => archetype is Archetype.WindUp or Archetype.TinSkate;
+        private bool MinorShot => archetype is Archetype.Spitter or Archetype.Viewfinder;
         private const float PopperRadius = 1.65f;
         private float tickStartY;
         private bool SelfDetonated { get; set; }
         private bool ContactStrike => archetype == Archetype.Dustling;
-        private bool StationaryMinorStrike => ContactStrike || archetype is Archetype.Spitter or Archetype.Popper;
+        private bool StationaryMinorStrike => ContactStrike || MinorShot || archetype == Archetype.Popper || pullSupportCast;
         private EnemyVariantCue minorCue;
         [SerializeField] private Material minorParticleMaterial;
         private Vector3 flyDirection;
@@ -30,6 +33,7 @@ namespace FamilyPortrait.Enemies
             Archetype.Spitter => new(.72f,.88f,.37f),
             Archetype.Popper => new(1f,.48f,.31f),
             Archetype.Splitter or Archetype.SplitterWhelp => new(.78f,.53f,.78f),
+            _ when IsSecondFloorMinor => SecondMinorInk,
             _ => new(1f,.72f,.33f)
         };
 
@@ -43,11 +47,20 @@ namespace FamilyPortrait.Enemies
             Archetype.Spitter => new Profile(5.6f, 1.48f, 6.9f, .48f, 0f, .26f, .66f, 1.25f, .18f, 1.8f, .90f, 1.22f, 5.2f),
             Archetype.Popper => new Profile(4.7f, 1.63f, 1.93f, .78f, 0f, .18f, .48f, 2.2f, PopperRadius, 1.6f, .87f, .53f),
             Archetype.Splitter => new Profile(5.0f, 1.37f, 1.23f, .31f, 3.8f, .24f, .50f, 1.35f, .53f, 1.55f, .88f, .63f),
+            >= Archetype.ButtonEye and <= Archetype.SeamScrap => SecondMinorProfile(type),
             _ => new Profile(1.7f, 1.69f, .92f, .32f, 3.1f, .21f, .52f, 1.08f, .46f, .83f, .61f, .68f)
         };
 
         private void InitializeMinorCues() => minorCue = VariantMark("Minor enemy - committed tell");
-        private void ClearMinorCue() => minorCue?.Hide();
+        private void ClearMinorCue()
+        {
+            minorCue?.Hide();
+            if (CurrentState != State.Attack && CurrentState != State.Telegraph)
+            {
+                pullTarget = null;
+                pullSupportCast = false;
+            }
+        }
 
         private void UpdateMinorEnemy(float dt, Vector3 toward, float distance)
         {
@@ -95,14 +108,17 @@ namespace FamilyPortrait.Enemies
                     float curve = archetype == Archetype.Fly ? .56f * Mathf.Sin(Time.time * 2.65f + spawnOffset * 7f) :
                         archetype == Archetype.Mite ? .19f * orbitDirection * Mathf.Sin(stateAge * 6.2f) : 0f;
                     var intent = (toward + tangent * curve).normalized;
-                    if (archetype == Archetype.Spitter)
+                    if (archetype == Archetype.ButtonEye)
+                        intent = (toward + tangent * (orbitDirection * Mathf.Lerp(.10f, .52f,
+                            Mathf.InverseLerp(1.3f, 3.8f, distance)))).normalized;
+                    if (MinorShot)
                     {
-                        float rangeBias = Mathf.Clamp((distance - 4.5f) * .63f, -.91f, 1.1f);
+                        float rangeBias = Mathf.Clamp((distance - (archetype == Archetype.Viewfinder ? 5f : 4.5f)) * .63f, -.91f, 1.1f);
                         intent = (toward * rangeBias + tangent * (orbitDirection * .61f)).normalized;
                     }
                     var steer = SteerCrowd(intent, toward, distance);
                     Face(steer.sqrMagnitude > .01f ? steer : toward, dt);
-                    velocity = EaseIntoEntryCombat(steer * Speed * LocomotionPace, toward, distance, dt);
+                    velocity = EaseIntoEntryCombat(steer * Speed * LocomotionPace * SecondMinorPace, toward, distance, dt);
                     break;
                 case State.Telegraph:
                     Face(lockedAim, dt, true);
@@ -120,8 +136,10 @@ namespace FamilyPortrait.Enemies
                                 ReleaseMinorSparks(transform.position, lockedAim, false);
                             tickStartY = transform.position.y;
                             ChangeState(State.Attack, profile.attack);
-                            if (archetype == Archetype.Spitter)
+                            if (MinorShot)
                                 FireSpitterShot();
+                            else if (pullTarget != null)
+                                ReleasePullSignal();
                             else if (archetype == Archetype.Popper)
                             {
                                 DetonatePopper(toward, distance);
@@ -131,7 +149,7 @@ namespace FamilyPortrait.Enemies
                     }
                     break;
                 case State.Attack:
-                    if (archetype == Archetype.Tick)
+                    if (MinorLeap)
                     {
                         TickJumpAttack(dt);
                         PoseMinor(start, dt);
@@ -171,8 +189,9 @@ namespace FamilyPortrait.Enemies
 
         private void PoseMinor(Vector3 start, float dt)
         {
-            presentation.Pose(CurrentState, stateAge, profile.attack, dt,
-                Flatten(transform.position - start) / Mathf.Max(.0001f, dt), warningTime, orbitDirection);
+            Vector3 motion = Flatten(transform.position - start) / Mathf.Max(.0001f, dt);
+            presentation.Pose(CurrentState, stateAge, profile.attack, dt, motion, warningTime, orbitDirection);
+            if (IsSecondFloorMinor) PoseSecondMinor(dt, motion.magnitude);
             if (archetype == Archetype.Fly && visual != null)
             {
                 visual.localRotation *= Quaternion.Euler(0f, 0f, flyBank);
@@ -182,29 +201,49 @@ namespace FamilyPortrait.Enemies
 
         private bool CanMinorAttack(Vector3 toward, float distance)
         {
+            if (archetype == Archetype.PullCord)
+            {
+                pullSupportCast = false;
+                pullTarget = FindPullSignalTarget();
+                if (pullTarget != null)
+                {
+                    if (attackPermission == null || attackPermission(this))
+                    {
+                        lockedAim = Flatten(pullTarget.transform.position - transform.position).normalized;
+                        plannedTravel = 0f;
+                        pullSupportCast = true;
+                        return true;
+                    }
+                    pullTarget = null;
+                    return false;
+                }
+                if (distance > 1.42f)
+                    return false;
+            }
             if (!body.Sight(transform.position, toward, Mathf.Max(0f, distance - .12f)))
                 return false;
-            if (archetype == Archetype.Spitter && distance < 1.22f)
+            if (MinorShot && distance < (archetype == Archetype.Viewfinder ? 1.75f : 1.22f))
                 return false; // Back up; do not spit point-blank.
             lockedAim = toward;
             float wish = 0f;
-            if (archetype == Archetype.Tick)
-                wish = Mathf.Min(3.42f, distance + .35f);
-            else if (archetype == Archetype.WindUp)
+            if (MinorLeap)
+                wish = Mathf.Min(archetype == Archetype.JackSpring ? 2.85f : 3.42f,
+                    distance + (archetype == Archetype.JackSpring ? .14f : .35f));
+            else if (MinorRush)
             {
                 float heading = Mathf.Round(Mathf.Atan2(toward.x, toward.z) / (Mathf.PI / 4f)) * (Mathf.PI / 4f);
                 lockedAim = new Vector3(Mathf.Sin(heading), 0f, Mathf.Cos(heading));
                 // Quantize only if Adam is plausibly in that lane. No post-tell homing.
                 if (Vector3.Dot(lockedAim, toward) < .976f)
                     lockedAim = toward;
-                wish = 3.45f;
+                wish = archetype == Archetype.TinSkate ? Mathf.Min(3.12f, distance + .6f) : 3.45f;
             }
             else if (!StationaryMinorStrike)
                 wish = Mathf.Min(archetype == Archetype.Fly ? 1.28f : .91f, distance + .11f);
             plannedTravel = wish <= 0f ? 0f : body.DashClearance(lockedAim, wish);
-            if (!StationaryMinorStrike && plannedTravel < (archetype == Archetype.Tick ? .78f : .21f))
+            if (!StationaryMinorStrike && plannedTravel < (MinorLeap ? .78f : .21f))
                 return false;
-            if (archetype == Archetype.Tick && !body.HasGround(transform.position + lockedAim * plannedTravel))
+            if (MinorLeap && !body.HasGround(transform.position + lockedAim * plannedTravel))
                 return false;
             return attackPermission == null || attackPermission(this);
         }
@@ -215,8 +254,12 @@ namespace FamilyPortrait.Enemies
             float t = Mathf.Clamp01(stateAge / profile.attack);
             float earlier = Mathf.Clamp01((stateAge - dt) / profile.attack);
             float travel = Mathf.SmoothStep(0f, 1f, t) - Mathf.SmoothStep(0f, 1f, earlier);
-            body.MoveFly(lockedAim * (plannedTravel * travel), tickStartY + .50f * Mathf.Sin(Mathf.PI * t), dt);
-            if (t >= .62f)
+            body.MoveFly(lockedAim * (plannedTravel * travel), tickStartY + (archetype == Archetype.JackSpring ? .82f : .50f) * Mathf.Sin(Mathf.PI * t), dt);
+            if (archetype == Archetype.JackSpring)
+            {
+                if (t >= .995f) TryImpact(transform.position, transform.position, true);
+            }
+            else if (t >= .62f)
                 TryImpact(from, transform.position, true); // No damage at takeoff or at the apex.
             if (t >= 1f)
             {
@@ -235,8 +278,11 @@ namespace FamilyPortrait.Enemies
             if (!body.Sight(transform.position, lockedAim, .66f))
                 return;
             projectiles.SpawnEnemy(origin, lockedAim, gameObject, profile.damage, profile.shotSpeed,
-                8.3f, profile.knockback, HostileShot.Spit, .18f);
-            EmitAttackEffect(EnemyAttackFx.BossSpit, origin, .34f);
+                archetype == Archetype.Viewfinder ? 7.25f : 8.3f, profile.knockback,
+                archetype == Archetype.Viewfinder ? HostileShot.Shard : HostileShot.Spit,
+                archetype == Archetype.Viewfinder ? profile.impactRadius : .18f);
+            EmitAttackEffect(archetype == Archetype.Viewfinder ? EnemyAttackFx.WatcherShot : EnemyAttackFx.BossSpit,
+                origin, .34f);
         }
 
         private void DetonatePopper(Vector3 toward, float distance)
@@ -304,15 +350,20 @@ namespace FamilyPortrait.Enemies
             if (minorCue == null)
                 return;
             Vector3 point = transform.position + Vector3.up * .05f;
-            if (archetype == Archetype.WindUp)
+            if (archetype == Archetype.PullCord && pullTarget != null)
+                minorCue.Circle(point, .73f, MinorInk, progress, false);
+            else if (MinorRush)
                 minorCue.ThreatLane(point, lockedAim, Mathf.Max(.53f, plannedTravel), .23f, MinorInk, progress, false);
-            else if (archetype == Archetype.Tick)
+            else if (MinorLeap)
             {
                 Vector3 landing = point + lockedAim * plannedTravel;
                 minorCue.Circle(landing, profile.impactRadius * 1.11f, MinorInk, progress, false);
             }
             else if (archetype == Archetype.Popper)
                 minorCue.Circle(point, PopperRadius, MinorInk, progress, progress > .80f);
+            else if (archetype == Archetype.Viewfinder)
+                minorCue.ThreatLane(point, lockedAim, Mathf.Min(3.5f,
+                    body.Clearance(transform.position, lockedAim, 3.5f, .10f)), .15f, MinorInk, progress, false);
             else if (archetype == Archetype.Spitter)
                 minorCue.Lane(point, lockedAim, 1.23f, MinorInk, progress, true);
             else

@@ -1,0 +1,41 @@
+fileFormatVersion: 2
+guid: 541e2eebee335516a11c122953cf4e8f
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Viewfinder_0
+    second: {fileID: 2100000, guid: e9c2d882052b5d749da3f2e4c9bcbb59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Viewfinder_1
+    second: {fileID: 2100000, guid: f5fcca69431256e4a0cecb74dc70ae8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Viewfinder_2
+    second: {fileID: 2100000, guid: 63061ae4d9395898857fa1ee098d5b86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Viewfinder_3
+    second: {fileID: 2100000, guid: ea81a395039b5d878d06deeea7e85663, type: 2}
+  materials:
+    materialImportMode: 2
+    materialLocation: 1
+  meshes:
+    globalScale: 1
+    useFileScale: 1
+    bakeAxisConversion: 0
+    importBlendShapes: 0
+    importCameras: 0
+    importLights: 0
+  tangentSpace:
+    normalImportMode: 0
+    tangentImportMode: 3
+  importAnimation: 0
+  animationType: 0

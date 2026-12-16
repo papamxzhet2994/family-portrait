@@ -1,0 +1,41 @@
+fileFormatVersion: 2
+guid: 3f2089bb2f5a5038acb2ea5a1d98eedc
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ButtonEye_0
+    second: {fileID: 2100000, guid: c53a25276c8f5bb180051d1630667345, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ButtonEye_1
+    second: {fileID: 2100000, guid: de42bf5f87f553bdb0e5243da20d15b9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ButtonEye_2
+    second: {fileID: 2100000, guid: b1216da9f5bb50aaaa55c58392e2ca71, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ButtonEye_3
+    second: {fileID: 2100000, guid: 74d8adbf2b445b52976c30f2de41fea8, type: 2}
+  materials:
+    materialImportMode: 2
+    materialLocation: 1
+  meshes:
+    globalScale: 1
+    useFileScale: 1
+    bakeAxisConversion: 0
+    importBlendShapes: 0
+    importCameras: 0
+    importLights: 0
+  tangentSpace:
+    normalImportMode: 0
+    tangentImportMode: 3
+  importAnimation: 0
+  animationType: 0

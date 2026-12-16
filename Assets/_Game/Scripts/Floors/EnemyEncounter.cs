@@ -287,7 +287,7 @@ namespace FamilyPortrait.Floors
             return best;
         }
 
-        internal static bool Ranged(Kind kind) => kind is Kind.Watcher or Kind.Mockery or Kind.Hollow or Kind.Reflection or Kind.Spitter;
+        internal static bool Ranged(Kind kind) => kind is Kind.Watcher or Kind.Mockery or Kind.Hollow or Kind.Reflection or Kind.Spitter or Kind.Viewfinder;
 
         internal static Stage02Enemy Find(Stage02Enemy[] roster, Kind kind)
         {

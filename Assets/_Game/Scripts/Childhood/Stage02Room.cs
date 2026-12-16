@@ -358,7 +358,7 @@ namespace FamilyPortrait.Childhood
             if (State != Progress.Active)
                 return;
             RecordEnemy(enemy, true);
-            if (enemy.EnemyType == Stage02Enemy.Archetype.Splitter && splitChildren != null && combatTarget != null)
+            if (enemy.LeavesSplitChildren && splitChildren != null && combatTarget != null)
             {
                 var spawned = splitChildren(enemy, enemies);
                 if (spawned.Length > 0)
@@ -373,7 +373,7 @@ namespace FamilyPortrait.Childhood
                         var child = spawned[i];
                         child.Defeated += EnemyDefeated;
                         child.SetAttackPermission(TryCommitAttack);
-                        child.EnableFirstFloorPressure();
+                        if (!child.IsSecondFloorMinor) child.EnableFirstFloorPressure();
                         child.StageEntryApproach(combatTarget.position, i);
                         child.Activate(combatTarget);
                     }

@@ -28,7 +28,7 @@ public static class Resources {public static T Load<T>(string name) where T:clas
 }
 namespace FamilyPortrait.Enemies {
 public class Stage02Enemy {
- public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll, Mite, Fly, Dustling, WindUp, Tick, Spitter, Popper, Splitter, SplitterWhelp }
+ public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll, Mite, Fly, Dustling, WindUp, Tick, Spitter, Popper, Splitter, SplitterWhelp, ButtonEye, JackSpring, TinSkate, Viewfinder, SeamDoll, PullCord, SeamScrap }
  public Archetype EnemyType {get;set;}
 }
 }

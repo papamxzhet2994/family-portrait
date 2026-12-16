@@ -37,7 +37,7 @@ namespace FamilyPortrait.Enemies
         private Stage02Enemy[] secondRoomPeers;
         private int secondRoomSlot;
         private bool IsChildhoodII => archetype >= Archetype.Puppet && archetype <= Archetype.BrokenDoll;
-        internal bool UsesSecondFloorCombat => IsChildhoodII;
+        internal bool UsesSecondFloorCombat => IsChildhoodII || IsSecondFloorMinor;
         internal bool SecondFloorBackline => archetype is Archetype.Hollow or Archetype.Reflection ||
             archetype == Archetype.Twins && twinSecondary && !TwinEnraged;
 

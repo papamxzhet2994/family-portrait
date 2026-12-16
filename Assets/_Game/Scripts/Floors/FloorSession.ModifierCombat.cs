@@ -28,7 +28,9 @@ namespace FamilyPortrait.Floors
                 configuration.Encounters, configuration.ProceduralEncounters, modifiers, RoomDimensions,
                 difficulty, IsSecondFloor, kind => FindEncounterEnemy(kind) != null &&
                     (kind != Enemies.Stage02Enemy.Archetype.Splitter ||
-                     FindEncounterEnemy(Enemies.Stage02Enemy.Archetype.SplitterWhelp) != null), encounterVersion);
+                     FindEncounterEnemy(Enemies.Stage02Enemy.Archetype.SplitterWhelp) != null) &&
+                    (kind != Enemies.Stage02Enemy.Archetype.SeamDoll ||
+                     FindEncounterEnemy(Enemies.Stage02Enemy.Archetype.SeamScrap) != null), encounterVersion);
         }
 
         // Only new encounters use new rules. Cleared rooms, recalled checkpoints and staged waves

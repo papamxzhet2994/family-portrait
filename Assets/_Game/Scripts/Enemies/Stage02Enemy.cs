@@ -8,7 +8,8 @@ namespace FamilyPortrait.Enemies
     [DisallowMultipleComponent, RequireComponent(typeof(CharacterController), typeof(Health))]
     public sealed partial class Stage02Enemy : MonoBehaviour
     {
-        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll, Mite, Fly, Dustling, WindUp, Tick, Spitter, Popper, Splitter, SplitterWhelp }
+        public enum Archetype { Whisper, Watcher, Toy, Crawler, Mockery, Tantrum, Puppet, Hollow, Twins, Grudge, Reflection, BrokenDoll, Mite, Fly, Dustling, WindUp, Tick, Spitter, Popper, Splitter, SplitterWhelp,
+            ButtonEye, JackSpring, TinSkate, Viewfinder, SeamDoll, PullCord, SeamScrap }
         public enum State { Idle, Chase, Telegraph, Attack, Recovery, Hurt, Death, Spawn, Reposition, Frenzy }
 
         [Serializable]
@@ -84,7 +85,7 @@ namespace FamilyPortrait.Enemies
         private bool forkedWatcherShot, firstAttackAccentPlayed;
         private Vector3 firstMoveBlend, firstStrikeOrigin;
         internal bool UsesFirstFloorPressure { get; private set; }
-        internal bool CombatBackline => Ranged || SecondFloorBackline || archetype == Archetype.Spitter;
+        internal bool CombatBackline => Ranged || SecondFloorBackline || MinorShot;
 
         internal void EnableFirstFloorPressure() => UsesFirstFloorPressure = !IsChildhoodII;
         private bool legacyRefreshEnabled;
@@ -238,6 +239,7 @@ namespace FamilyPortrait.Enemies
             profile.staggerInterval = Mathf.Max(.8f, profile.staggerInterval);
             health.Configure(Mathf.Max(1f, profile.health * challengeHealthMultiplier), .05f);
             body = new EnemyBody(controller, obstacleMask);
+            if (IsSecondFloorMinor) InitializeSecondMinorArt();
             presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype);
             cue = AddCue("Attack cue");
             hurtCue = AddCue("Impact flecks");
@@ -313,6 +315,7 @@ namespace FamilyPortrait.Enemies
             if (CurrentState == State.Death)
             {
                 presentation.Pose(CurrentState, stateAge, AttackTime, dt);
+                if (IsSecondFloorMinor) PoseSecondMinor(dt, 0f);
                 DeathVariantTick();
                 if (timeLeft <= 0f)
                     FinishDeath();
@@ -1077,7 +1080,9 @@ namespace FamilyPortrait.Enemies
                     Archetype.Mite => .36f,
                     Archetype.Fly => .62f,
                     Archetype.Dustling => .78f,
-                    Archetype.Tick => .46f,
+                    Archetype.Tick or Archetype.JackSpring => .46f,
+                    Archetype.TinSkate => .39f,
+                    Archetype.Viewfinder => .72f,
                     Archetype.Spitter => .63f,
                     Archetype.Popper => .58f,
                     Archetype.Splitter or Archetype.SplitterWhelp => .52f,

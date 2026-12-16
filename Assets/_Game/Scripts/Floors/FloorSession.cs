@@ -432,8 +432,12 @@ namespace FamilyPortrait.Floors
             roomFormats = RoomFormatPlan.Select(Layout, roomFormatVersion);
             hazardVersion = IsSecondFloor ? pendingCheckpoint?.hazardVersion ?? CurrentHazardVersion : 0;
             encounterVersion = IsThirdFloor || challenge != null || roomFormatVersion == 0 ? 0 :
-                replayRecipe?.encounterVersion ?? pendingCheckpoint?.encounterVersion ?? handoff?.encounterVersion ??
-                (IsSecondFloor ? 1 : EnemyEncounter.CurrentProceduralVersion);
+                IsSecondFloor
+                    ? pendingCheckpoint?.encounterVersion ??
+                        (replayRecipe != null ? SecondFloorReplayVersion(replayRecipe.encounterVersion) :
+                            SecondFloorHandoffVersion(handoff?.encounterVersion))
+                    : replayRecipe?.encounterVersion ?? pendingCheckpoint?.encounterVersion ??
+                        handoff?.encounterVersion ?? EnemyEncounter.CurrentProceduralVersion;
 #if UNITY_EDITOR
             if (gameObject.scene.name == ChildhoodBossPool.PreviewSceneName)
             {
@@ -445,8 +449,8 @@ namespace FamilyPortrait.Floors
                     encounterVersion = previewVersion;
             }
 #endif
-            if (IsSecondFloor && encounterVersion > 1)
-                encounterVersion = 1; // The new additions are exclusively a CHILDHOOD I recipe.
+            if (IsSecondFloor && encounterVersion == EnemyEncounter.ChildhoodIIProceduralVersion)
+                LoadSecondMinorEnemies();
             if (IsChildhoodStart && encounterVersion >= 2)
                 LoadMinorEnemies();
             refreshedFirstFloorArt = IsChildhoodStart && encounterVersion >= 5
@@ -861,9 +865,10 @@ namespace FamilyPortrait.Floors
             if (plan != null)
             {
                 ConfigureEnemyApproach(room, result, enemies);
-                if (enemies.Any(enemy => enemy.EnemyType == Stage02Enemy.Archetype.Splitter))
+                if (enemies.Any(enemy => enemy.LeavesSplitChildren))
                 {
-                    var child = FindEncounterEnemy(Stage02Enemy.Archetype.SplitterWhelp);
+                    var child = FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.SeamScrap :
+                        Stage02Enemy.Archetype.SplitterWhelp);
                     if (child != null)
                         result.Combat.ConfigureSplitter((parent, live) =>
                             SpawnSplitChildren(room, result, child, parent, live),
@@ -1130,6 +1135,25 @@ namespace FamilyPortrait.Floors
                 return;
             enemyPrefabs = enemyPrefabs.Concat(added.Select(prefab => prefab.GetComponent<Stage02Enemy>())
                 .Where(enemy => enemy != null && enemy.IsMinorEnemy)).ToArray();
+        }
+
+        internal static int SecondFloorReplayVersion(int previous) => previous == 0 ? 0 :
+            previous == EnemyEncounter.ChildhoodIIProceduralVersion ? previous : 1;
+
+        internal static int SecondFloorHandoffVersion(int? previous) => previous switch
+        {
+            0 => 0,
+            >= 1 and < 6 => 1,
+            _ => EnemyEncounter.ChildhoodIIProceduralVersion
+        };
+
+        private void LoadSecondMinorEnemies()
+        {
+            var added = Resources.LoadAll<GameObject>("ChildhoodIIMinors/Actors")
+                .Select(prefab => prefab.GetComponent<Stage02Enemy>())
+                .Where(enemy => enemy != null && enemy.IsSecondFloorMinor && Resources.Load<GameObject>(
+                    "ChildhoodIIMinors/Art/" + (enemy.IsSplitterWhelp ? "SeamDoll" : enemy.EnemyType.ToString())) != null);
+            secondEnemyPrefabs = (secondEnemyPrefabs ?? Array.Empty<Stage02Enemy>()).Concat(added).ToArray();
         }
 
         private Stage02Enemy[] refreshedFirstFloorArt;

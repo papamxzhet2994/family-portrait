@@ -1160,6 +1160,164 @@ namespace FamilyPortrait.Tests
             Assert.That(results, Is.Empty, string.Join("\n", results));
         }
 
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [Test]
+        public void SecondFloorMinorArtAndFoleyAreImportedSeparately()
+        {
+            string[] names = { "ButtonEye", "JackSpring", "TinSkate", "Viewfinder", "SeamDoll", "PullCord" };
+            foreach (string name in names)
+            {
+                const string root = "ChildhoodIIMinors/";
+                var actor = Resources.Load<GameObject>(root + "Actors/" + name);
+                var art = Resources.Load<GameObject>(root + "Art/" + name);
+                Assert.That(actor, Is.Not.Null, name);
+                Assert.That(art, Is.Not.Null, name);
+                Assert.That(art.GetComponentsInChildren<MeshFilter>(true).Count(x => x.sharedMesh != null &&
+                    x.sharedMesh.vertexCount > 0 && x.sharedMesh.uv.Length == x.sharedMesh.vertexCount),
+                    Is.GreaterThanOrEqualTo(5), name);
+                Assert.That(art.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
+                    .All(m => m != null && m.shader.name == "Universal Render Pipeline/Lit" &&
+                        m.GetTexture("_BaseMap") != null), Is.True, name);
+                foreach (string cue in new[] { "spawn", "tell", "attack", "hurt", "death" })
+                    Assert.That(Resources.Load<AudioClip>(root + $"Foley/{name}-{cue}"), Is.Not.Null, name + " " + cue);
+            }
+            Assert.That(Resources.Load<GameObject>("ChildhoodIIMinors/Actors/SeamScrap"), Is.Not.Null);
+        }
+
+        // Opt-in footage from ordinary campaign rooms, with a staged first-floor exit and
+        // normal controller combat. No damage grants, freeze, debug enemies or HP restoration mid-fight.
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator LiveChildhoodIIMinorsGameplay()
+        {
+            string capture = System.Environment.GetEnvironmentVariable("FP_TEST_CHILDHOOD_II_MINORS");
+            if (string.IsNullOrEmpty(capture)) Assert.Ignore("Opt in with FP_TEST_CHILDHOOD_II_MINORS.");
+            Assert.That(Application.productName, Does.EndWith(" QA"));
+            Assert.That(System.Environment.GetEnvironmentVariable("FP_TEST_RUN_CHECKPOINT_ROOT"), Is.Not.Null.And.Not.Empty);
+            if (capture != "measure") System.IO.Directory.CreateDirectory(capture);
+            const string scene = "Assets/_Game/Scenes/Childhood.unity";
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic;
+            string[] kinds = { "ButtonEye", "JackSpring", "TinSkate", "Viewfinder", "SeamDoll", "PullCord" };
+            var remaining = new HashSet<string>(kinds);
+            var pending = Type.GetType("FamilyPortrait.Saving.PendingRunCheckpoint, FamilyPortrait.RunSaving", true);
+            Component room = null;
+            string Kind(Component e) => Prop<object>(e, "EnemyType").ToString();
+            Component[] Live() => room.GetComponentsInChildren<MonoBehaviour>()
+                .Where(e => e.GetType().Name == "Stage02Enemy" && !Prop<bool>(e, "IsDefeated")).ToArray();
+            Vector3 Flat(Vector3 v) => Vector3.ProjectOnPlane(v, Vector3.up);
+            SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
+            SessionState.EraseBool("FamilyPortrait.TestSingleFloor");
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(scene, new LoadSceneParameters(LoadSceneMode.Single));
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            Bind();
+            var marker = CallPrivate(session, "CaptureCheckpoint", 0f, false);
+            Assert.That(marker, Is.Not.Null);
+            void Stamp(string key, object data) => marker.GetType().GetField(key, f).SetValue(marker, data);
+            Stamp("history", CallPrivate(run, "CaptureRunJournal"));
+            Stamp("advanceToSecondFloor", true);
+            Stamp("initialModifierFlags", 0);
+            Stamp("activeModifierFlags", 0);
+            var boss = marker.GetType().GetField("boss", f).GetValue(marker);
+            var state = boss.GetType().GetField("status", f);
+            state.SetValue(boss, Enum.Parse(state.FieldType, "Defeated"));
+
+            int clearedCount = 0;
+            foreach (int root in Enumerable.Range(0, 16))
+            {
+                if (remaining.Count == 0) break;
+                Stamp("seed", root);
+                pending.GetMethod("Set", f).Invoke(null, new[] { marker });
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode(scene, new LoadSceneParameters(LoadSceneMode.Single));
+                yield return null;
+                Bind();
+                Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
+                yield return WaitFor(() => Prop<bool>(player, "CanControl"));
+                Assert.That(session.GetType().GetField("encounterVersion", f).GetValue(session), Is.EqualTo(7));
+                var plans = (Array)session.GetType().GetField("encounterPlans", f).GetValue(session);
+                var targets = layout.Rooms.Where(r => r.Kind == RoomKind.Combat)
+                    .Select(r => (room: r, plan: plans.GetValue(r.Id)))
+                    .Where(x => x.plan != null && x.plan.GetType().GetField("Style", f).GetValue(x.plan).ToString() == "Group")
+                    .Select(x => (room: x.room, roster: ((Array)x.plan.GetType().GetField("Roster", f).GetValue(x.plan))
+                        .Cast<object>().Select(e => e.ToString()).ToArray()))
+                    .Where(x => x.roster.Any(remaining.Contains) && x.roster.Any(k => !kinds.Contains(k)))
+                    .OrderByDescending(x => x.roster.Count(remaining.Contains)).ToArray();
+                if (targets.Length == 0) continue;
+                var target = targets[0].room;
+                int side = Enumerable.Range(0, 4).First(s => (target.Exits & FloorGrid.Direction(s)) != 0);
+                CallPrivate(session, "Enter", target, FloorGrid.Opposite(FloorGrid.Direction(side)));
+                room = Prop<Component>(run, "CurrentRoom");
+                Assert.That(Current.Id, Is.EqualTo(target.Id));
+                var roster = Live().Select(Kind).ToArray();
+                if (!roster.Any(remaining.Contains)) continue; // spatial fallback uses the actual legal roster
+                yield return WaitFor(() => Prop<bool>(player, "CanControl"));
+                var camera = Camera.main;
+                int solid = 1 << LayerMask.NameToLayer("EnvironmentSolid");
+                var bounds = Prop<Bounds>(room, "CameraBounds");
+                var acts = new HashSet<string>();
+                bool Finished() => Progress(target) == "Cleared" || Prop<bool>(run, "Dead");
+                void Drive(int frame)
+                {
+                    if (Finished()) { Send(default); return; }
+                    var live = Live();
+                    foreach (var actor in live)
+                        if (Prop<object>(actor, "CurrentState").ToString() == "Attack") acts.Add(Kind(actor));
+                    if (live.Length == 0) { Send(default); return; }
+                    Vector3 here = player.transform.position, eye = here + Vector3.up * .39f;
+                    float Range(Component e) => Flat(e.transform.position - here).sqrMagnitude;
+                    var focus = live.OrderBy(Range).First();
+                    var heading = Flat(focus.transform.position - here).normalized;
+                    float dist = Mathf.Sqrt(Range(focus));
+                    var ideal = Vector3.Cross(Vector3.up, heading) * .74f +
+                        heading * (dist > 4f ? .8f : dist < 2.45f ? -.85f : 0f);
+                    var right = Flat(camera.transform.right).normalized;
+                    var forward = Vector3.Cross(right, Vector3.up);
+                    Vector2 Axes(Vector3 v) => new(Vector3.Dot(v, right), Vector3.Dot(v, forward));
+                    var shoot = live.Where(e => Range(e) < 44f && !Physics.Linecast(eye,
+                        e.transform.position + Vector3.up * .39f, solid, QueryTriggerInteraction.Ignore))
+                        .OrderBy(e => Range(e) + (frame < 88 && remaining.Contains(Kind(e)) && !acts.Contains(Kind(e)) ? 55f : 0f))
+                        .FirstOrDefault();
+                    var aim = shoot == null ? Vector3.zero : Flat(shoot.transform.position - here).normalized;
+                    Vector3 walk = Vector3.zero;
+                    float best = float.NegativeInfinity;
+                    for (int d = 0; d < 12; ++d)
+                    {
+                        Vector3 ray = Quaternion.Euler(0, d * 30f, 0) * ideal.normalized, end = here + ray * .65f;
+                        if (Mathf.Abs(end.x - bounds.center.x) > bounds.extents.x - .55f ||
+                            Mathf.Abs(end.z - bounds.center.z) > bounds.extents.z - .55f ||
+                            Physics.SphereCast(eye, .28f, ray, out _, .58f, solid, QueryTriggerInteraction.Ignore)) continue;
+                        float rank = Vector3.Dot(ray, ideal.normalized) +
+                            .27f * Mathf.Min(3f, live.Min(e => Flat(e.transform.position - end).magnitude));
+                        if (rank > best) { best = rank; walk = ray; }
+                    }
+                    Send(new GamepadState { leftStick = Axes(walk * .88f), rightStick = Axes(aim),
+                        rightTrigger = aim.sqrMagnitude > .1f && frame > 28 ? .96f : 0f });
+                }
+
+                string label = $"II-root{root}-seed{layout.Seed}-{target.Template.Identifier}";
+                if (capture != "measure")
+                    yield return CaptureMinorFight(System.IO.Path.Combine(capture, label + ".mp4"), camera, 33, Drive, Finished);
+                else
+                {
+                    float deadline = Time.realtimeSinceStartup + 33f;
+                    for (int frame = 0; !Finished() && Time.realtimeSinceStartup < deadline; frame++)
+                    { Drive(frame); yield return null; }
+                }
+                Send(default);
+                bool clear = Progress(target) == "Cleared" && !Prop<bool>(run, "Dead");
+                string result = $"{label}: {string.Join(", ", roster)}; attacks: {string.Join(", ", acts.OrderBy(x => x))}; cleared={clear}";
+                TestContext.WriteLine(result);
+                if (capture != "measure") System.IO.File.WriteAllText(System.IO.Path.Combine(capture, label + ".txt"), result);
+                if (!clear) continue;
+                clearedCount++;
+                remaining.ExceptWith(roster);
+            }
+            Assert.That(clearedCount, Is.GreaterThan(1));
+            Assert.That(remaining, Is.Empty, "No cleared playable room for " + string.Join(", ", remaining));
+        }
+#endif
+
         private static IEnumerator CaptureMinorFight(string path,Camera camera,int duration,Action<int> input, Func<bool> stop = null)
         {
             const int width=960,height=540,rate=24;
