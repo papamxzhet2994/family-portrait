@@ -16,6 +16,46 @@ namespace FamilyPortrait.Enemies
         private ToyPart[] toyParts;
         private Transform toyModel;
         private Vector3 toyScale;
+        private SeamMorph[] seamMorphs = Array.Empty<SeamMorph>();
+        private float seamScrapVisualCenter;
+
+        private readonly struct SeamMorph
+        {
+            private readonly SkinnedMeshRenderer renderer;
+            private readonly int step, curl;
+            private readonly bool left;
+
+            internal SeamMorph(SkinnedMeshRenderer renderer)
+            {
+                this.renderer = renderer;
+                left = renderer.name == "BodyLeft";
+                step = Find(renderer.sharedMesh, "Step");
+                curl = Find(renderer.sharedMesh, "Curl");
+                var bounds = renderer.localBounds;
+                bounds.Expand(.18f);
+                renderer.localBounds = bounds;
+            }
+
+            internal static int Find(Mesh mesh, string channel)
+            {
+                if (mesh == null) return -1;
+                for (int i = 0; i < mesh.blendShapeCount; ++i)
+                {
+                    string name = mesh.GetBlendShapeName(i);
+                    if (name == channel || name.EndsWith("." + channel, StringComparison.Ordinal)) return i;
+                }
+                return -1;
+            }
+
+            internal void Pose(float phase, float gait, float fold)
+            {
+                if (renderer == null || !renderer.gameObject.activeSelf) return;
+                float swing = Mathf.Max(0f, Mathf.Sin(phase + (left ? 0f : Mathf.PI)));
+                if (step >= 0) renderer.SetBlendShapeWeight(step, Mathf.Clamp01(swing * gait) * 100f);
+                if (curl >= 0) renderer.SetBlendShapeWeight(curl, Mathf.Clamp01(fold) * 100f);
+            }
+        }
+
 
         private enum ToyJoint { Leg, Lid, Spring, Head, Eye, Wheel, Lens, Lever, LeftSeam, RightSeam, Cord, Ring, Jaw }
 
@@ -124,6 +164,11 @@ namespace FamilyPortrait.Enemies
                         TryToyJoint(node.name, out var joint, out int side, out int phase))
                         found.Add(new ToyPart(node, joint, side, phase));
                 toyParts = found.ToArray();
+                if (archetype is Archetype.SeamDoll or Archetype.SeamScrap)
+                {
+                    var halves = toyModel.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    seamMorphs = Array.ConvertAll(halves, part => new SeamMorph(part));
+                }
             }
 
             AudioClip Cue(string eventId) => Resources.Load<AudioClip>(SecondMinorRoot + "Foley/" + modelId + "-" + eventId);
@@ -152,6 +197,7 @@ namespace FamilyPortrait.Enemies
                         name.StartsWith("LooseHemThread", StringComparison.Ordinal)))
                     node.gameObject.SetActive(false);
             }
+            seamScrapVisualCenter = (left ? .085f : -.085f) * toyScale.x;
             secondMinorStep = left ? .52f : 2.71f;
         }
 
@@ -195,12 +241,16 @@ namespace FamilyPortrait.Enemies
             float gait = Mathf.Clamp01(speed * .72f);
             float kick = CurrentState == State.Attack ? 1f - attack : 0f;
             float breath = (Mathf.Sin(stateAge * 4f + spawnOffset * 7f) * .007f + .007f) * (1f - gait);
-            toyModel.localPosition = Vector3.up * (breath + Mathf.Abs(Mathf.Sin(secondMinorStep)) * .036f * gait);
+            toyModel.localPosition = Vector3.right * seamScrapVisualCenter +
+                Vector3.up * (breath + Mathf.Abs(Mathf.Sin(secondMinorStep)) * .036f * gait);
             float roll = archetype is Archetype.TinSkate or Archetype.Viewfinder ? 18f : 56f;
             toyModel.localRotation = Quaternion.Euler(-tell * 5f + recoil * 12f, 0f,
                 Mathf.Sin(secondMinorStep) * 2.6f * gait + fall * roll * orbitDirection);
             toyModel.localScale = Vector3.Scale(toyScale, new Vector3(1f + .12f * tell - .12f * fall,
                 1f - .17f * tell - .44f * fall, 1f + .07f * tell - .13f * fall));
+
+            foreach (var half in seamMorphs)
+                half.Pose(secondMinorStep, gait * (1f - fall), tell * .8f + recoil * .54f + fall);
 
             foreach (var part in toyParts)
             {

@@ -7,23 +7,13 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: SeamDoll_Meshy
+    second: {fileID: 2100000, guid: 5a41e644931258c6bf52522815186f86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: SeamDoll_0
     second: {fileID: 2100000, guid: fe395abd5b0c5ceeb35201f8a108738b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: SeamDoll_1
-    second: {fileID: 2100000, guid: 2de3f09c2ee5509cb79d1734453485c7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: SeamDoll_2
-    second: {fileID: 2100000, guid: a02b1fc3541f5f57b8e62eab2b6a79b8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: SeamDoll_3
-    second: {fileID: 2100000, guid: 3177ebc452d154dca88925b7bf07c43d, type: 2}
   materials:
     materialImportMode: 2
     materialLocation: 1
@@ -31,11 +21,12 @@ ModelImporter:
     globalScale: 1
     useFileScale: 1
     bakeAxisConversion: 0
-    importBlendShapes: 0
+    importBlendShapes: 1
     importCameras: 0
     importLights: 0
   tangentSpace:
     normalImportMode: 0
     tangentImportMode: 3
+    blendShapeNormalImportMode: 2
   importAnimation: 0
   animationType: 0
