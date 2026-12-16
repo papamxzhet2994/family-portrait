@@ -45,9 +45,10 @@ def material(name,rgb,kind):
     bs.inputs['Metallic'].default_value=metal;bs.inputs['Roughness'].default_value=1-smooth
     tex=nd.new('ShaderNodeTexImage'); im=bpy.data.images.new(name+' • chipped surface',N,N,alpha=False)
     rng=random.Random(name)
+    sewn_toy=name.startswith('ButtonEye_')
     chips=[]
     for i in range(20):
-        chips.append((rng.random(),rng.random(),rng.uniform(.016,.076),rng.uniform(.3,1.3),rng.uniform(.55,1)))
+        chips.append((rng.random(),rng.random(),rng.uniform(.008,.045) if sewn_toy else rng.uniform(.016,.076),rng.uniform(.3,1.3),rng.uniform(.37,.84) if sewn_toy else rng.uniform(.55,1)))
     scratches=[(rng.random(),rng.random(),rng.uniform(.018,.138),rng.choice((-.28,.12,.43))) for _ in range(19)]
     def tile_dist(a,b):
         z=abs(a-b)
@@ -104,7 +105,7 @@ def material(name,rgb,kind):
     m.node_tree.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
     return m
 PALETTE={
-'ButtonEye': [(.084,.028,.049),(.139,.086,.053),(.72,.58,.41),(.31,.039,.054)],
+'ButtonEye': [(.128,.032,.061),(.19,.132,.093),(.72,.65,.53),(.33,.041,.046)],
 'JackSpring': [(.38,.037,.052),(.051,.23,.17),(.69,.53,.27),(.51,.21,.076)],
 'TinSkate': [(.034,.32,.29),(.076,.073,.068),(.96,.43,.075),(.30,.085,.043)],
 'Viewfinder': [(.22,.059,.044),(.045,.19,.225),(.78,.62,.31),(.28,.22,.154)],
@@ -226,8 +227,8 @@ def build_button_eye():
     n=20
     stations=[
         (-.429,-.071,.275,.030,.037),(-.398,-.080,.293,.123,.082),
-        (-.315,-.080,.310,.206,.142),(-.188,-.052,.322,.218,.173),
-        (-.057,-.019,.318,.183,.143),(.072,.004,.310,.143,.100),
+        (-.315,-.113,.317,.211,.167),(-.188,-.078,.327,.231,.196),
+        (-.057,-.037,.321,.194,.158),(.072,.004,.310,.143,.100),
         (.175,.024,.299,.123,.092),(.245,.039,.282,.076,.064),
         (.273,.039,.278,.021,.023)]
     verts=[]; faces=[]; mat_ids=[]
@@ -246,7 +247,7 @@ def build_button_eye():
     stomach=piece('Body',verts,faces,0); stomach.data.materials.append(M[1])
     for f,m in zip(stomach.data.polygons,mat_ids):
         f.use_smooth=f.loop_total==4; f.material_index=m
-    ridge=[(-.153,.375,-.386),(-.171,.436,-.307),(-.149,.472,-.203),(-.094,.455,-.089),(-.062,.410,.027),(-.043,.394,.112)]
+    ridge=[(-.153,.378,-.386),(-.182,.480,-.307),(-.160,.513,-.203),(-.100,.479,-.089),(-.062,.426,.027),(-.043,.394,.112)]
     dressing=[sweep('RaisedSeam',ridge,[.006,.011,.013,.012,.010,.006],1,8)]
     for i,pt in enumerate(curved(ridge,3)[1:-1]):
         x,y,z=pt
@@ -256,6 +257,28 @@ def build_button_eye():
     dressing.append(mark('BentNeedle',(-.208,.451,-.190),(-.059,.489,-.249),1,.009))
     dressing.append(sweep('NeedleThread',[(-.203,.458,-.187),(-.262,.418,-.222),(-.297,.349,-.197),
           (-.299,.272,-.232),(-.333,.208,-.259)], [.008,.008,.006,.006,.003],3,7))
+    # Curved patch cut to the stuffed body, not a flat rectangle over the silhouette.
+    patch_ix=((2,3),(3,3),(4,3),(4,4),(4,5),(3,5),(2,5),(2,4))
+    patch_border=[Vector(verts[a*n+b])+Vector((.003,.009,.001)) for a,b in patch_ix]
+    patch_mid=Vector(verts[3*n+4])+Vector((.004,.012,.001))
+    patch_vs=[tuple(v) for v in patch_border]+[tuple(patch_mid)]
+    patch=piece('HandSewnPatch',patch_vs,[(i,(i+1)%8,8) for i in range(8)],3)
+    for f in patch.data.polygons: f.use_smooth=True
+    dressing.append(patch)
+    for i,a in enumerate(patch_border):
+        b=patch_border[(i+1)%8]
+        for j in (.28,.72):
+            p=a.lerp(b,j)
+            inwards=(patch_mid-p).normalized()
+            stitch=[tuple(p-inwards*.012+Vector((0,.004,0))),
+                    tuple(p+Vector((0,.012,0))),
+                    tuple(p+inwards*.014+Vector((0,.005,0)))]
+            dressing.append(sweep('PatchBasting',stitch,[.0034,.0043,.0034],2,5))
+    # A couple of open loops hang off the uneven corner, like an unfinished repair.
+    p=patch_border[0]
+    dressing.append(sweep('PatchLooseTail',[tuple(p),tuple(p+Vector((-.006,.008,-.020))),
+          tuple(p+Vector((.023,.008,-.043))),tuple(p+Vector((.040,-.017,-.052)))],
+          [.005,.006,.005,.003],2,7))
     merge(dressing[0],*dressing[1:])
     legs=[
         ('LegL0', [(-.115,.328,.085),(-.32,.428,.173),(-.44,.253,.260),(-.458,.071,.357),(-.533,.033,.439)], .048),
@@ -272,7 +295,20 @@ def build_button_eye():
                      [r*.82,r*1.03,r*.80],1 if i!=4 else 2,12)
         toe=sweep(name+'Toe',[tuple(d.lerp(c,.13)),tuple(d),tuple(e)],
                   [r*.55,r*.65,r*.24],2 if i in (0,3) else 1,9,.59)
-        merge(limb,collar,toe)
+        if name=='LegR1':
+            # Mended with flattened clockwork plates, leaving an actual gap by the knee.
+            bpy.data.objects.remove(limb,do_unlink=True)
+            limb=sweep(name,[tuple(a),tuple(a.lerp(b,.55)),tuple(b)],[r,r*.76,r*.78],0,10)
+            side=Vector((.015,-.004,.033))
+            plates=[sweep('RepairPlate',[tuple(b+sign*side*.70),tuple(c+sign*side),
+                    tuple(d+sign*side*.45)], [r*.43,r*.39,r*.27],1,8,.50)
+                    for sign in (-1,1)]
+            for p in (b,c,d):
+                plates.append(sweep('RepairRivet',[tuple(p-side*1.12),tuple(p+side*1.12)],
+                    [r*.29,r*.29],2,8))
+            merge(limb,collar,toe,*plates)
+        else:
+            merge(limb,collar,toe)
     # Button is a solid, chipped disc let into an offset padded socket.
     # Four borings are cut through the mesh. The red yarn actually enters them.
     center=Vector((.058,.452,.149))
@@ -325,6 +361,10 @@ def build_button_eye():
     for i,(x,z) in enumerate(((.160,.135),(-.190,.062),(-.040,-.206))):
         trim.append(sweep('EyeGlazeCrack'+str(i),[pv(x,z,.052),pv(x*.91,z*.93+.005,.051),pv(x*.81,z*.90-.004,.048)],
               [.0025,.0029,.0013],1,6))
+    # Tiny bridge staples interrupt the crack in the old button rim.
+    for y in (.129,.151):
+        trim.append(sweep('EyeStaple',[pv(-.186,y,.035),pv(-.177,y,.057),
+                   pv(-.154,y-.006,.060),pv(-.142,y-.006,.035)],[.005,.006,.006,.005],1,7))
     merge(thread,*trim)
 
 
