@@ -1165,7 +1165,7 @@ namespace FamilyPortrait.Tests
         public void SecondFloorMinorArtAndFoleyAreImportedSeparately()
         {
             string[] names = { "ButtonEye", "JackSpring", "TinSkate", "Viewfinder", "SeamDoll", "PullCord" };
-            string[] signatureParts = { "EyeThread", "BrokenLid", "WheelFrontR", "FilmReel", "BodyLeft", "RadioGrille" };
+            string[] signatureParts = { "EyeThread", "BrokenLid", "WheelFrontR", "Optics", "BodyLeft", "RadioGrille" };
             for (int i = 0; i < names.Length; i++)
             {
                 string name = names[i];
@@ -1188,7 +1188,7 @@ namespace FamilyPortrait.Tests
                         Assert.That(half.sharedMaterials.Length, Is.EqualTo(2), half.name);
                     }
                 }
-                else
+                else if (name != "Viewfinder")
                     Assert.That(meshes.Any(x => x.name == signatureParts[i]), Is.True, name + " is not using the latest mesh.");
                 if (name == "JackSpring")
                 {
@@ -1200,7 +1200,16 @@ namespace FamilyPortrait.Tests
                 if (name == "TinSkate")
                     Assert.That(meshes.Select(x => x.name),
                         Is.EquivalentTo(new[] { "Body", "WheelRearL", "WheelRearR", "WheelFrontR" }));
-                if (name != "SeamDoll")
+                if (name == "Viewfinder")
+                {
+                    var optic = art.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
+                    Assert.That(optic.name, Is.EqualTo("Optics"));
+                    Assert.That(optic.sharedMesh.uv.Length, Is.EqualTo(optic.sharedMesh.vertexCount));
+                    var channels = Enumerable.Range(0, optic.sharedMesh.blendShapeCount)
+                        .Select(channel => optic.sharedMesh.GetBlendShapeName(channel).Split('.').Last());
+                    Assert.That(channels, Does.Contain("Focus").And.Contain("Recoil"));
+                }
+                if (name is not ("SeamDoll" or "Viewfinder"))
                     Assert.That(meshes.Count(x => x.sharedMesh != null &&
                         x.sharedMesh.vertexCount > 0 && x.sharedMesh.uv.Length == x.sharedMesh.vertexCount),
                         Is.GreaterThanOrEqualTo(name is "JackSpring" or "TinSkate" ? 4 : 5), name);

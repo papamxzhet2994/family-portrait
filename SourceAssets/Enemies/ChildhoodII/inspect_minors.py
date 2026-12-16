@@ -38,11 +38,16 @@ for idx,name in enumerate(LAYOUT):
     if tin_imported:
         assert {o.name.split('.')[0] for o in meshes} == {'Body','WheelRearL','WheelRearR','WheelFrontR'}
         assert sum(len(o.data.polygons) for o in meshes) >= 10000
-    assert len(meshes) >= (2 if seam_imported else 4 if (jack_imported or tin_imported) else 11) and all(o.data.uv_layers for o in meshes), name
+    view_imported = name == 'Viewfinder' and 'FP_MINOR_ART_ROOT' not in os.environ
+    if view_imported:
+        assert {o.name.split('.')[0] for o in meshes} == {'Optics'}
+        assert len(meshes[0].data.polygons) == 10000
+        assert {'Focus','Recoil'} <= {k.name.split('.')[-1] for k in meshes[0].data.shape_keys.key_blocks}
+    assert len(meshes) >= (1 if view_imported else 2 if seam_imported else 4 if (jack_imported or tin_imported) else 11) and all(o.data.uv_layers for o in meshes), name
     assert all(o.data.materials and o.data.materials[0].name.startswith(name+'_') for o in meshes), name
     for o in meshes:
         for poly in o.data.polygons:
-            assert poly.area > (1e-12 if (seam_imported or tin_imported) else 1e-9), (name,o.name,poly.index,poly.area)
+            assert poly.area > (1e-12 if (seam_imported or tin_imported or view_imported) else 1e-9), (name,o.name,poly.index,poly.area)
     if name == 'ButtonEye' and 'FP_MINOR_ART_ROOT' not in os.environ:
         # A flat black disc is not a substitute for the four actual borings.
         import bmesh
@@ -84,7 +89,7 @@ for idx,name in enumerate(LAYOUT):
 
 for mat in bpy.data.materials:
     key=mat.name.split('.')[0]
-    p=ART/'Textures'/(key+('_Base.jpg' if key in ('JackSpring_Meshy','SeamDoll_Meshy','TinSkate_Meshy') else '.png'))
+    p=ART/'Textures'/(key+('_Base.jpg' if key in ('JackSpring_Meshy','SeamDoll_Meshy','TinSkate_Meshy','Viewfinder_Meshy') else '.png'))
     if not p.is_file(): continue
     mat.use_nodes=True
     nd=mat.node_tree.nodes
@@ -95,7 +100,7 @@ for mat in bpy.data.materials:
     mat.node_tree.links.new(image.outputs['Color'],bs.inputs['Base Color'])
     import re
     unity_mat=(ART/'Materials'/(key+'.mat')).read_text()
-    if key in ('JackSpring_Meshy','SeamDoll_Meshy','TinSkate_Meshy'):
+    if key in ('JackSpring_Meshy','SeamDoll_Meshy','TinSkate_Meshy','Viewfinder_Meshy'):
         links=mat.node_tree.links
         def image_node(suffix, alpha=False):
             tex=nd.new('ShaderNodeTexImage')

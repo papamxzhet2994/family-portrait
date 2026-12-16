@@ -18,6 +18,8 @@ namespace FamilyPortrait.Enemies
         private Vector3 toyScale;
         private SeamMorph[] seamMorphs = Array.Empty<SeamMorph>();
         private float seamScrapVisualCenter;
+        private SkinnedMeshRenderer viewfinderOptics;
+        private int viewfinderFocus = -1, viewfinderRecoil = -1;
 
         private readonly struct SeamMorph
         {
@@ -164,6 +166,18 @@ namespace FamilyPortrait.Enemies
                         TryToyJoint(node.name, out var joint, out int side, out int phase))
                         found.Add(new ToyPart(node, joint, side, phase));
                 toyParts = found.ToArray();
+                if (archetype == Archetype.Viewfinder)
+                {
+                    viewfinderOptics = toyModel.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                    if (viewfinderOptics != null)
+                    {
+                        viewfinderFocus = SeamMorph.Find(viewfinderOptics.sharedMesh, "Focus");
+                        viewfinderRecoil = SeamMorph.Find(viewfinderOptics.sharedMesh, "Recoil");
+                        var bounds = viewfinderOptics.localBounds;
+                        bounds.Expand(.12f);
+                        viewfinderOptics.localBounds = bounds;
+                    }
+                }
                 if (archetype is Archetype.SeamDoll or Archetype.SeamScrap)
                 {
                     var halves = toyModel.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -248,6 +262,14 @@ namespace FamilyPortrait.Enemies
                 Mathf.Sin(secondMinorStep) * 2.6f * gait + fall * roll * orbitDirection);
             toyModel.localScale = Vector3.Scale(toyScale, new Vector3(1f + .12f * tell - .12f * fall,
                 1f - .17f * tell - .44f * fall, 1f + .07f * tell - .13f * fall));
+
+            if (viewfinderOptics != null)
+            {
+                if (viewfinderFocus >= 0)
+                    viewfinderOptics.SetBlendShapeWeight(viewfinderFocus, Mathf.SmoothStep(0f, 100f, tell));
+                if (viewfinderRecoil >= 0)
+                    viewfinderOptics.SetBlendShapeWeight(viewfinderRecoil, Mathf.Clamp01(kick + recoil * .32f) * 100f);
+            }
 
             foreach (var half in seamMorphs)
                 half.Pose(secondMinorStep, gait * (1f - fall), tell * .8f + recoil * .54f + fall);
