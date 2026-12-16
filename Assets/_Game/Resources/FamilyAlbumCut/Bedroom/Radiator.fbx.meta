@@ -3,7 +3,12 @@ guid: c1889030f7325020a9e24a2b8bdc1e6a
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OwnerRadiator
+    second: {fileID: 2100000, guid: d3559d7c04ba5fb3bc0e2a1963a78044, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

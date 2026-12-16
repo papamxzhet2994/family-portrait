@@ -977,12 +977,20 @@ namespace FamilyPortrait.Tests
             Assert.That(desk.GetComponentsInChildren<Collider>(),Is.Empty, "retain only the authored scene collision");
             Assert.That(desk.transform.parent.GetComponent<BoxCollider>(),Is.Not.Null);
             var bedroom = desk.transform.parent.parent;
-            var lampShade = GameObject.Find("Bedroom authored / DeskLamp")
-                .GetComponentsInChildren<MeshRenderer>().First(r => r.name.StartsWith("PleatedShade__"));
-            Assert.That(lampShade.sharedMaterial.mainTexture.name, Is.EqualTo("Cloth"));
-            Assert.That(lampShade.bounds.size.y, Is.GreaterThan(.13f));
-            Assert.That(lampShade.sharedMaterial.IsKeywordEnabled("_NORMALMAP"), Is.False);
-            Assert.That(lampShade.sharedMaterial.IsKeywordEnabled("_SPECULARHIGHLIGHTS_OFF"), Is.True);
+            var newDeskLamp = GameObject.Find("Bedroom authored / DeskLamp");
+            Assert.That(newDeskLamp, Is.Not.Null);
+            var lampShade = newDeskLamp.GetComponentsInChildren<MeshRenderer>()
+                .SelectMany(renderer => renderer.sharedMaterials).Single(m => m.name == "OwnerLampShade");
+            Assert.That(lampShade.mainTexture.name, Is.EqualTo("DeskLamp_Color"));
+            Assert.That(lampShade.IsKeywordEnabled("_NORMALMAP"), Is.False);
+            Assert.That(lampShade.IsKeywordEnabled("_SPECULARHIGHLIGHTS_OFF"), Is.True);
+            Assert.That(newDeskLamp.GetComponentsInChildren<Collider>(), Is.Empty);
+            var wardrobeRenderer = wardrobe.GetComponentInChildren<MeshRenderer>();
+            Assert.That(wardrobeRenderer.sharedMaterial.mainTexture.name, Is.EqualTo("VeneerWardrobe_Color"));
+            var wardrobeSolid = wardrobe.transform.parent.GetComponent<BoxCollider>();
+            Assert.That(wardrobeSolid, Is.Not.Null);
+            Assert.That(wardrobeSolid.bounds.size.x, Is.EqualTo(wardrobeRenderer.bounds.size.x).Within(.035f));
+            Assert.That(wardrobeSolid.bounds.size.z, Is.EqualTo(wardrobeRenderer.bounds.size.z).Within(.035f));
             Assert.That(panelSurface.sharedMaterial.GetFloat("_Smoothness"), Is.LessThan(.35f));
             Assert.That(panelSurface.sharedMaterial.IsKeywordEnabled("_SPECULARHIGHLIGHTS_OFF"), Is.True);
             var radiator = GameObject.Find("Bedroom authored / Radiator");
@@ -990,8 +998,8 @@ namespace FamilyPortrait.Tests
             Assert.That(radiator.scene, Is.EqualTo(workstation.scene));
             Assert.That(radiator.GetComponentsInChildren<Collider>(true), Is.Empty);
             var radiatorMeshes = radiator.GetComponentsInChildren<MeshRenderer>();
-            Assert.That(radiatorMeshes.Any(r => r.name.StartsWith("Bronze__") && r.sharedMaterial), Is.True);
-            Assert.That(radiatorMeshes.Any(r => r.name.StartsWith("Ivory__") && r.bounds.size.y > .48f), Is.True);
+            Assert.That(radiatorMeshes.Any(r => r.sharedMaterial.mainTexture.name == "Radiator_Color" &&
+                r.bounds.size.y > .58f), Is.True);
             var masonry = bedroom.Cast<Transform>().Single(x => x.name == "Bedroom window / masonry and jambs").GetComponentInChildren<MeshRenderer>();
             Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
             Assert.That(masonry.sharedMaterial.GetTexture("_BumpMap").name, Is.EqualTo("WallpaperNormal"));
@@ -1308,7 +1316,9 @@ namespace FamilyPortrait.Tests
             Assert.That(courtyard.gameObject.activeSelf,Is.False,"The exterior must not show on the gameplay cutaway");
             Assert.That(glazing.gameObject.activeSelf,Is.False);
             Assert.That(masonry.sharedMaterial.mainTexture.name, Is.EqualTo("Wallpaper"));
-            Assert.That(lampShade.gameObject.scene.name, Is.EqualTo("Childhood"));
+            Assert.That(GameObject.Find("Bedroom authored / DeskLamp"), Is.SameAs(newDeskLamp));
+            Assert.That(GameObject.Find("Bedroom authored / VeneerWardrobe"), Is.SameAs(wardrobe));
+            Assert.That(newDeskLamp.scene.name, Is.EqualTo("Childhood"));
             Assert.That(GameObject.Find("Bedroom authored / Radiator"), Is.SameAs(radiator));
         }
 

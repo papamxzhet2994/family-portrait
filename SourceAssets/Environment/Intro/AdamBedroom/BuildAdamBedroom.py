@@ -950,6 +950,11 @@ else:
             image.filepath=bpy.path.relpath(str(Path(image.filepath).resolve()),start=str(src.resolve()))
 bpy.ops.wm.save_as_mainfile(filepath=str(src/source_file),compress=True,relative_remap=False)
 for name,items in groups.items():
+    # Keep the supplied models installed by ImportOwnerProps.py, even when
+    # rebuilding the full original authored furniture set.
+    if name in {'DeskLamp','VeneerWardrobe','Radiator'} and (out/'OwnerMaterials'/('Owner'+name+'.mat')).is_file():
+        print('Keeping the supplied model:',name)
+        continue
     # Join only the exported copy, so there is one draw group per surface on each prop.
     bpy.ops.object.select_all(action='DESELECT');ob=[]
     for mat in sorted({o.data.materials[0].name for o in items}):

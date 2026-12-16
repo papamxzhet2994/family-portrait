@@ -6,8 +6,8 @@ using Object = UnityEngine.Object;
 
 namespace FamilyPortrait.Cinematics
 {
-    // Replacement renderers only. The original transforms remain the owners of
-    // animation, collision, crib/CRT state, light sources and destructible glass.
+    // The original transforms remain the owners of animation, lights,
+    // collision, crib/CRT state, and destructible glass.
     internal sealed class BedroomDressing : IDisposable
     {
         private const string Path = "FamilyAlbumCut/Bedroom/";
@@ -32,6 +32,7 @@ namespace FamilyPortrait.Cinematics
         private readonly List<GameObject> instances = new();
         private readonly List<(Renderer renderer, bool visible)> originals = new();
         private readonly List<(Renderer renderer, Material material)> finishes = new();
+        private readonly List<(BoxCollider collider, Vector3 center, Vector3 size)> adjustedColliders = new();
         private readonly Dictionary<Renderer, MeshRenderer[]> cutaways = new();
 
         internal BedroomDressing(Furniture[] furniture, Finish[] surfaces)
@@ -82,6 +83,8 @@ namespace FamilyPortrait.Cinematics
             orientation.localPosition = piece.anchor.InverseTransformVector(piece.anchor.rotation * piece.offset);
             view.name = "Bedroom authored / " + piece.model;
             instances.Add(view);
+            if (piece.model == "VeneerWardrobe")
+                FitWardrobeCollider(piece.anchor, renderers);
             foreach (var renderer in old)
             {
                 if (!renderer) continue;
@@ -89,6 +92,34 @@ namespace FamilyPortrait.Cinematics
                 cutaways[renderer] = renderers;
                 renderer.enabled = false;
             }
+        }
+
+        private void FitWardrobeCollider(Transform anchor, MeshRenderer[] renderers)
+        {
+            if (!anchor.TryGetComponent<BoxCollider>(out var solid)) return;
+            Vector3 min = Vector3.one * float.PositiveInfinity;
+            Vector3 max = Vector3.one * float.NegativeInfinity;
+            foreach (var renderer in renderers)
+            {
+                if (!renderer.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) continue;
+                if (!renderer.sharedMaterial || renderer.sharedMaterial.name != "OwnerVeneerWardrobe") continue;
+                Bounds bounds = filter.sharedMesh.bounds;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    Vector3 local = new((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                        (corner & 2) == 0 ? bounds.min.y : bounds.max.y,
+                        (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
+                    Vector3 point = anchor.InverseTransformPoint(filter.transform.TransformPoint(local));
+                    min = Vector3.Min(min, point);
+                    max = Vector3.Max(max, point);
+                }
+            }
+            if (float.IsInfinity(min.x)) return;
+            // Keep the existing collider and its layer; narrow only this
+            // room's copy so empty space beside the cabinet is walkable.
+            adjustedColliders.Add((solid, solid.center, solid.size));
+            solid.center = (min + max) * .5f;
+            solid.size = max - min + Vector3.one * .006f;
         }
 
         internal void AddAlbumProp(string modelName,Transform parent,Vector3 at,float yaw)
@@ -219,6 +250,8 @@ namespace FamilyPortrait.Cinematics
                 if (renderer) renderer.sharedMaterial = material;
             foreach (var (renderer, visible) in originals)
                 if (renderer) renderer.enabled = visible;
+            foreach (var (collider, center, size) in adjustedColliders)
+                if (collider) { collider.center = center; collider.size = size; }
             foreach (var instance in instances)
                 if (instance) { instance.SetActive(false); Object.Destroy(instance); }
             foreach (var material in palette.Values)

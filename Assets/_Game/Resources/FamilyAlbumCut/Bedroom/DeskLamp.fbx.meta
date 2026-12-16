@@ -3,7 +3,17 @@ guid: 49f7c7742f7b5ea79987c52cbaaa13b1
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OwnerDeskLamp
+    second: {fileID: 2100000, guid: 8389c853f9435f8eb4952b55b6ecd774, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OwnerLampShade
+    second: {fileID: 2100000, guid: bbd2bbe611fe5fd8be63ecf61fda8ce3, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
