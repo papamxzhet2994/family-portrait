@@ -77,6 +77,28 @@ namespace FamilyPortrait.Tests
             Assert.That(pressure.Invoke(null, new object[] { 0, false }), Is.EqualTo(1f));
         }
 
+        [TestCase(2.85f, 1.65f, 1f)]
+        [TestCase(5.5f, -.6f, 1f)]
+        [TestCase(5.5f, .48f, 1f)]
+        [TestCase(5.5f, 1.65f, .71f)]
+        [TestCase(8f, 1.65f, 1f)]
+        public void PackOnlyBrakesALeadInTheOpenApproach(float distance, float lag, float pace)
+        {
+            Assert.That(PackValue("PackApproachPace", distance, lag), Is.EqualTo(pace).Within(.0001f));
+        }
+
+        [TestCase(2.6f, 1f)]
+        [TestCase(4.3f, 0f)]
+        [TestCase(5f, 0f)]
+        public void PackLosesItsLinkToDistantPeers(float gap, float link)
+        {
+            Assert.That(PackValue("PackPaceLink", gap * gap), Is.EqualTo(link).Within(.0001f));
+        }
+
+        private static float PackValue(string method, params object[] args) =>
+            (float)Type.GetType("FamilyPortrait.Enemies.Stage02Enemy, Assembly-CSharp", true)
+                .GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, args);
+
         private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
         private static Type CombatType(string name) =>
             Type.GetType($"FamilyPortrait.Combat.{name}, Assembly-CSharp", throwOnError: true);

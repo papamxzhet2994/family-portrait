@@ -1278,7 +1278,7 @@ namespace FamilyPortrait.Floors
                 if (plan.HealthScale < 1f)
                     enemy.SetChallengeHealthMultiplier(plan.HealthScale);
                 if (plan.IsMinorPack)
-                    enemy.EnableMinorPackApproach();
+                    enemy.EnableMinorPackApproach(IsChildhoodStart && encounterVersion >= 6);
                 enemy.transform.localPosition = positions[i];
                 enemy.SetProjectilePool(shots);
                 int waveIndex = plan.FirstWaveSize > 0 && i >= plan.FirstWaveSize ? i - plan.FirstWaveSize : i;
