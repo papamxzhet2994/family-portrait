@@ -102,11 +102,15 @@ namespace FamilyPortrait.Enemies
                     }
                 }
                 if (archetype is Archetype.JackSpring or Archetype.SeamDoll or Archetype.SeamScrap)
-                    Link("Head", "CapProng", "DarkEye", "Grin", "UnevenDollSmile", "LooseYarn", "Button");
+                    Link("Head", "CapProng", "DarkEye", "Grin", "UnevenDollSmile", "LooseYarn", "Button", "Jester", "BraidTail");
                 if (archetype == Archetype.ButtonEye)
-                    Link("Eye", "EyeSocket", "Pupil", "EyeSewingPin");
+                {
+                    Link("LegL0", "LegL0Blade");
+                    Link("LegR0", "LegR0Blade");
+                    Link("Eye", "EyeSocket", "Pupil", "EyeSewingPin", "EyeHole", "EyeThread");
+                }
                 else if (archetype == Archetype.JackSpring)
-                    Link("BrokenLid", "LidBentMetal", "RippedLidCord");
+                    Link("BrokenLid", "LidBentMetal", "RippedLidCord", "LidLining");
                 else if (archetype == Archetype.Viewfinder)
                     Link("Lens", "LensGlass", "LensRecoilCollar");
                 else if (archetype == Archetype.PullCord)
@@ -144,9 +148,9 @@ namespace FamilyPortrait.Enemies
             {
                 string name = node.name;
                 if (name.StartsWith("Thread", StringComparison.Ordinal) ||
-                    left && (name.StartsWith("BodyRight", StringComparison.Ordinal) || name == "Arm1" || name == "Leg1" ||
+                    left && (name == "ApronRight" || name.StartsWith("BodyRight", StringComparison.Ordinal) || name == "Arm1" || name == "Leg1" ||
                         name.StartsWith("ShoulderPatch", StringComparison.Ordinal) || name.StartsWith("PatchThread", StringComparison.Ordinal)) ||
-                    !left && (name.StartsWith("BodyLeft", StringComparison.Ordinal) || name == "Arm-1" || name == "Leg-1" ||
+                    !left && (name == "ApronLeft" || name.StartsWith("BodyLeft", StringComparison.Ordinal) || name == "Arm-1" || name == "Leg-1" ||
                         name.StartsWith("LooseHemThread", StringComparison.Ordinal)))
                     node.gameObject.SetActive(false);
             }

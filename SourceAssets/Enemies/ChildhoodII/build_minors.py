@@ -173,6 +173,16 @@ def panel(name, points, m, pivot=None):
     faces.extend((i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n))
     return piece(name, points, faces, m, pivot=pivot)
 
+def ring_plate(name, x, y, z, r, m):
+    # Recessed rim: keep a real opening rather than stamping a flat circle.
+    n=14
+    pts=[(x+cos(i*2*pi/n)*rr,y+dy,z+sin(i*2*pi/n)*rr)
+         for rr,dy in ((r*.84,-.016),(r,0),(r,.022),(r*.65,.024),(r*.63,-.007))
+         for i in range(n)]
+    faces=[(j*n+i,j*n+(i+1)%n,(j+1)% (len(pts)//n)*n+(i+1)%n,(j+1)% (len(pts)//n)*n+i)
+           for j in range(len(pts)//n) for i in range(n)]
+    return piece(name,pts,faces,m)
+
 def build(id):
     if id=='ButtonEye':
         # A punctured tin sewing toy whose body hangs from one tilted button.
@@ -181,11 +191,12 @@ def build(id):
              [.061,.118,.123,.123,.069],0,9)
         tube('BrokenSideShell',[(-.18,.46,-.156),(-.13,.53,-.043),(-.03,.56,.091),(.087,.494,.179)],
              [.028,.049,.043,.017],3,7)
-        tube('Eye',[(-.013,.395,.168),(.037,.434,.187),(.093,.489,.231),(.108,.506,.247)],
-             [.168,.207,.205,.168],1,14)
-        tube('EyeSocket',[(.102,.502,.244),(.123,.519,.264),(.132,.532,.283)],
-             [.144,.128,.095],0,14)
-        tube('Pupil',[(.126,.529,.277),(.143,.561,.304),(.149,.577,.321)],[.071,.058,.032],3,11)
+        ring_plate('Eye',.012,.507,.206,.246,2)
+        ring_plate('EyeSocket',.012,.503,.206,.154,0)
+        panel('Pupil',[(-.095,.507,.111),(.106,.507,.107),(.11,.507,.296),(-.097,.507,.302)],3)
+        for k,(dx,dz) in enumerate(((-.056,-.052),(.056,-.052),(-.056,.053),(.056,.053))):
+            tube('EyeHole'+str(k),[(dx+.012,.505,dz+.206),(dx+.012,.539,dz+.206)],[.035,.035],0,9)
+        tube('EyeThread',[(-.048,.529,.155),(-.02,.566,.177),(.016,.572,.224),(.071,.529,.260)],[.016,.025,.025,.016],3)
         mark('EyeSewingPin',(.115,.533,.327),(.173,.595,.356),2,.014)
         for name,points,radii,m in (
             ('LegL0',[(-.105,.43,.114),(-.284,.489,.201),(-.439,.219,.299),(-.475,.045,.396)],[.047,.051,.035,.017],1),
@@ -199,6 +210,12 @@ def build(id):
              [.014,.013,.012,.010,.008],2)
         for i in range(3):
             mark('TinSplit',(-.263+i*.019,.475,-.136+i*.039),(-.209+i*.022,.487,-.139+i*.039),2,.012)
+
+        # Bent, flattened cutting edges read as feet, not extra legs.
+        for name,pts in (
+            ('LegL0Blade',[(-.416,.195,.275),(-.518,.147,.311),(-.596,.058,.452),(-.490,.050,.390),(-.459,.137,.312)]),
+            ('LegR0Blade',[(.412,.183,.279),(.546,.120,.324),(.585,.050,.432),(.439,.055,.386),(.466,.116,.330)])):
+            panel(name,pts,2)
 
     elif id=='JackSpring':
         # Hollow, rectangular jack-in-box rather than a puck base.
@@ -233,6 +250,14 @@ def build(id):
         tube('Grin',[(-.277,.706,.185),(-.216,.672,.218),(-.151,.689,.218),(-.124,.727,.196)],
              [.014,.019,.013,.009],0)
         mark('ChippedLatch',(.134,.174,.198),(.154,.101,.208),2,.033)
+
+        # Broad tilted mask and fabric points give the head a readable jester shape from above.
+        panel('JesterMask',[(-.312,.815,.140),(-.215,.861,.164),(-.135,.814,.225),(-.130,.763,.254),(-.210,.697,.248),(-.297,.734,.215)],2)
+        panel('JesterEye',[(-.278,.789,.200),(-.230,.812,.216),(-.216,.784,.231),(-.251,.764,.229)],0)
+        panel('JesterGrin',[(-.260,.752,.231),(-.186,.773,.244),(-.194,.737,.257),(-.226,.723,.253)],0)
+        tube('JesterCap',[(-.195,.809,.115),(-.099,.875,.033),(.038,.886,-.018),(.104,.813,.005),(.082,.748,.064)],[.070,.064,.055,.042,.016],1,8)
+        tube('JesterBell',[(.082,.77,.063),(.092,.727,.073),(.093,.695,.075)],[.029,.039,.025],2,10)
+        panel('LidLining',[(-.204,.286,-.246),(.167,.271,-.239),(.245,.509,-.368),(.134,.523,-.392),(-.191,.517,-.371)],1)
 
     elif id=='TinSkate':
         # Airy pressed-steel pedal racer; front quarter torn off and one wheel gone.
@@ -269,6 +294,18 @@ def build(id):
              [.014,.014,.013,.015],2,6)
         panel('FadedSideNumber',[(-.245,.227,-.149),(-.234,.29,-.083),(-.21,.307,.037),(-.234,.236,.065),(-.254,.194,.032)],2)
         tube('NumberStroke',[(-.253,.225,-.084),(-.243,.26,-.026),(-.237,.258,.011),(-.252,.212,-.025)],[.013,.013,.012,.010],1)
+        # Chequered, staggered traffic stripes on the flattened racer nose.
+        # Large patches, not readable text, so the racer still reads in motion.
+        for i in range(3):
+            x=-.09+i*.049
+            panel('NoseStripe'+str(i),[(x,.266-i*.013,.306),(x+.035,.263-i*.013,.309),
+                 (x+.03,.239-i*.006,.400),(x-.014,.241-i*.006,.394)],2)
+        tube('ExhaustStack',[(.135,.184,-.270),(.203,.215,-.285),(.251,.223,-.34),(.261,.228,-.423)],
+             [.030,.036,.034,.045],3,8)
+        for i in range(2):
+            x=.144+i*.043
+            mark('EngineBridge'+str(i),(x,.213,-.036),(x+.017,.215,.157),2,.020)
+
     elif id=='Viewfinder':
         # Tall torn stereoscope on three unequal riveted splints. Broad optical "face"
         # has an empty lens cage on one side and a telescoping glass eye on the other.
@@ -295,6 +332,15 @@ def build(id):
         panel('BurnedNegative',[(-.2,.812,-.121),(-.188,.878,-.145),(-.104,.914,-.196),(.045,.882,-.182),(.071,.822,-.141)],1)
         tube('SlideLever',[(.217,.68,-.031),(.348,.74,-.08),(.426,.65,-.102),(.40,.58,-.113)],[.044,.034,.028,.018],2)
         tube('FilmRibbon',[(-.236,.771,-.137),(-.318,.685,-.225),(-.379,.516,-.24),(-.315,.438,-.305)],[.027,.023,.020,.011],1,5)
+        # An upright reel flange with a broken rim and visibly missing bites.
+        # Saw-tooth rim silhouette is in the mesh, not a texture overlay.
+        path=[(-.21+.182*cos(i*2*pi/20),.803+.165*sin(i*2*pi/20),-.16-.15*sin(i*2*pi/20)) for i in range(17)]
+        tube('FilmReel',path,[.028 if i%4!=3 else .018 for i in range(17)],2,8)
+        for k in (0,5,10,15):
+            q=path[k]
+            tube('FilmReelSpoke'+str(k),[(-.21,.803,-.16),q],[.023,.029],0,6)
+        ring_plate('FilmReelHub',-.21,.82,-.16,.045,2)
+
     elif id=='SeamDoll':
         # Stitched "two dolls in one": one drooping arm nearly drags, the other
         # side is overstuffed. Cloth masses sit apart with a real negative-space seam.
@@ -316,6 +362,17 @@ def build(id):
             tube('LooseYarn'+str(i),[(x,.846,-.037),(x+.019,.865,-.118),(x+.084,.757,-.18)],[.019,.020,.009],1)
         panel('ShoulderPatch',[(.193,.679,.033),(.313,.641,.04),(.363,.579,.071),(.313,.543,.124),(.242,.572,.103)],2)
         tube('LooseHemThread',[(-.106,.215,-.04),(-.211,.222,-.151),(-.223,.124,-.229)],[.019,.012,.008],2)
+        # Flat, irregular apron and a wide frayed braid. Colour bands sit on real folds.
+        panel('ApronLeft',[(-.237,.411,.077),(-.129,.46,.115),(-.050,.417,.138),
+             (-.068,.252,.129),(-.126,.223,.142),(-.237,.266,.112)],2)
+        panel('ApronRight',[(.035,.441,.125),(.164,.515,.092),(.252,.434,.074),(.25,.316,.145),
+             (.138,.293,.156),(.077,.324,.14)],1)
+        for k in range(4):
+            t=k/3
+            tube('BraidTail'+str(k),[(.11+t*.064,.813,-.063),(.203+t*.064,.831,-.179),
+                 (.239+t*.065,.723,-.253),(.276+t*.038,.603,-.281)],
+                 [.024,.03,.021,.009],1,7)
+
     elif id=='PullCord':
         # Low forward-hunched bell, split into a hood and a separately hinged jaw.
         # The mouth is open geometry, not painted on. Long red loop reads from above.
@@ -336,6 +393,16 @@ def build(id):
         tube('PullRing',ring,[.023]*len(ring),3,8)
         for s in (-1,1):
             tube('HoodBreak'+str(s),[(s*.11,.554,-.071),(s*.18,.513,-.13),(s*.158,.44,-.202)],[.019,.016,.009],2,6)
+
+        # Sloped Bakelite speaker panel with deep, uneven ribs.
+        panel('RadioGrille',[(-.249,.397,-.027),(-.160,.535,-.063),(.064,.591,-.104),
+             (.207,.524,-.024),(.168,.442,.121),(-.181,.428,.107)],1)
+        for k in range(5):
+            z=-.009+k*.030
+            tube('GrilleRib'+str(k),[(-.212,.453+k*.003,z),(-.048,.573-k*.017,z+.004),
+                 (.108,.559-k*.020,z-.022),(.185,.493-k*.007,z-.043)],[.017,.020,.020,.014],2,6)
+        tube('HandleBracket',[(-.228,.366,-.094),(-.338,.439,-.164),(-.377,.415,-.253),
+              (-.306,.326,-.269),(-.211,.305,-.193)],[.028,.036,.030,.037,.026],0,7)
 
 for id,rgb in PALETTE.items():
     bpy.ops.wm.read_factory_settings(use_empty=True)

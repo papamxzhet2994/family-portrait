@@ -1165,14 +1165,18 @@ namespace FamilyPortrait.Tests
         public void SecondFloorMinorArtAndFoleyAreImportedSeparately()
         {
             string[] names = { "ButtonEye", "JackSpring", "TinSkate", "Viewfinder", "SeamDoll", "PullCord" };
-            foreach (string name in names)
+            string[] signatureParts = { "EyeThread", "JesterMask", "NoseStripe0", "FilmReel", "ApronLeft", "RadioGrille" };
+            for (int i = 0; i < names.Length; i++)
             {
+                string name = names[i];
                 const string root = "ChildhoodIIMinors/";
                 var actor = Resources.Load<GameObject>(root + "Actors/" + name);
                 var art = Resources.Load<GameObject>(root + "Art/" + name);
                 Assert.That(actor, Is.Not.Null, name);
                 Assert.That(art, Is.Not.Null, name);
-                Assert.That(art.GetComponentsInChildren<MeshFilter>(true).Count(x => x.sharedMesh != null &&
+                var meshes = art.GetComponentsInChildren<MeshFilter>(true);
+                Assert.That(meshes.Any(x => x.name == signatureParts[i]), Is.True, name + " is not using the latest mesh.");
+                Assert.That(meshes.Count(x => x.sharedMesh != null &&
                     x.sharedMesh.vertexCount > 0 && x.sharedMesh.uv.Length == x.sharedMesh.vertexCount),
                     Is.GreaterThanOrEqualTo(5), name);
                 Assert.That(art.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
