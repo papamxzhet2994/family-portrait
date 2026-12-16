@@ -19,28 +19,76 @@ for folder in (MAT_DIR,TEX_DIR):
     folder.mkdir(exist_ok=True)
     meta(folder,'folderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n')
 TEMPLATE=next((ROOT/'Assets/_Game/Floors/ChildhoodI/ClassicArt/Materials').glob('Toy_Felt.mat')).read_text()
-N=128
+N=256
+SURFACES={
+    'ButtonEye': ('ebonite','wood','porcelain','velvet'),
+    'JackSpring': ('enamel','velvet','metal','wood'),
+    'TinSkate': ('enamel','rubber','enamel','metal'),
+    'Viewfinder': ('ebonite','glass','enamel','metal'),
+    'SeamDoll': ('textile','textile','linen','velvet'),
+    'PullCord': ('ebonite','velvet','linen','enamel'),
+}
+SURFACE_PARAMS={
+    'enamel':(.19,.51), 'ebonite':(.02,.32), 'metal':(.48,.37), 'porcelain':(.01,.56),
+    'glass':(.16,.66), 'textile':(0,.15), 'linen':(0,.16), 'velvet':(0,.19), 'rubber':(0,.22),
+    'wood':(0,.28)
+}
+SUBSTRATE={
+    'enamel':(.19,.135,.093), 'ebonite':(.155,.073,.042), 'metal':(.088,.064,.043),
+    'porcelain':(.22,.15,.077), 'glass':(.055,.107,.099), 'wood':(.19,.103,.057),
+    'textile':(.115,.076,.044), 'linen':(.23,.16,.09), 'velvet':(.15,.077,.062), 'rubber':(.1,.076,.058)
+}
 def material(name,rgb,kind):
     m=bpy.data.materials.new(name);m.diffuse_color=(*rgb,1);m.use_nodes=True
-    nd=m.node_tree.nodes; bs=nd.get('Principled BSDF');bs.inputs['Roughness'].default_value=.82
-    tex=nd.new('ShaderNodeTexImage'); im=bpy.data.images.new(name+' Worn Surface',N,N,alpha=False)
-    rng=random.Random(name); scratches=[(rng.randrange(N),rng.randrange(N),rng.randrange(4,27)) for _ in range(35)]
+    nd=m.node_tree.nodes; bs=nd.get('Principled BSDF')
+    metal,smooth=SURFACE_PARAMS[kind]
+    bs.inputs['Metallic'].default_value=metal;bs.inputs['Roughness'].default_value=1-smooth
+    tex=nd.new('ShaderNodeTexImage'); im=bpy.data.images.new(name+' • chipped surface',N,N,alpha=False)
+    rng=random.Random(name)
+    chips=[]
+    for i in range(20):
+        chips.append((rng.random(),rng.random(),rng.uniform(.016,.076),rng.uniform(.3,1.3),rng.uniform(.55,1)))
+    scratches=[(rng.random(),rng.random(),rng.uniform(.018,.138),rng.choice((-.28,.12,.43))) for _ in range(19)]
+    def tile_dist(a,b):
+        z=abs(a-b)
+        return min(z,1-z)
     data=[]
     for y in range(N):
+        v0=y/N
         for x in range(N):
-            patch=sin(x*.13+y*.28+sin(y*.17))*sin(y*.048-x*.04)
-            fine=rng.uniform(-.05,.05)
-            if kind=='textile': fine+=.07*((x%3==0)-(y%4==0))
-            if kind=='metal' and any(abs(x-i)<=1 and j<=y<j+n for i,j,n in scratches): fine+=.18
-            if kind=='wood': fine+=.085*sin(y*.41+sin(x*.095))
-            # Broad faded wear, pinhead gouges and edge grime. Keep chest/face markings
-            # in geometry so they still hold up after the texture mips down.
-            tarnish=.034*sin(x*.103-y*.074)+.038*sin(x*.035+y*.028)
-            density=.23 if kind=='metal' else .14
-            fine*=density
-            grain=.095*patch+tarnish+fine
-            if (x+y*11)%83==0 and rng.random()<.54: grain-=.105
-            data.extend([max(0,min(1,k+grain*k+.3*grain)) for k in rgb]+[1])
+            u0=x/N
+            patch=sin(2*pi*(2*u0+3*v0)+sin(2*pi*v0))*sin(2*pi*(4*u0-v0))
+            grain=rng.uniform(-.042,.042)
+            cloth=kind in ('textile','linen','velvet')
+            if cloth:
+                warp=sin(2*pi*64*u0)*(1 if y%8<4 else .61)
+                weft=cos(2*pi*72*v0)*(1 if x%8>3 else .65)
+                grain+=.085*(warp+weft)
+            elif kind in ('wood','ebonite'):
+                grain+=.073*sin(2*pi*(3*u0+22*v0)+sin(2*pi*4*u0))
+            elif kind=='rubber':
+                grain+=.045*sin(2*pi*12*(v0+u0))
+            else:
+                grain+=.047*sin(2*pi*(31*u0+4*v0))
+            uneven=.105*sin(2*pi*(3*u0-v0))+.044*sin(2*pi*(12*u0+7*v0))
+            damage=0.0
+            for cx,cy,r,aspect,strength in chips:
+                dx,dy=tile_dist(u0,cx),tile_dist(v0,cy)*aspect
+                q=(dx*dx+dy*dy)/(r*r)
+                edge=1+.25*sin(2*pi*(15*u0+17*v0))+.12*cos(2*pi*(47*u0-43*v0))
+                if q<edge:
+                    damage=max(damage,strength*(.54 if cloth else .93))
+                elif q<edge+.12:
+                    uneven+=.1 if kind not in ('glass','rubber') else .035
+            scuff=0.0
+            for sx,sy,length,slope in scratches:
+                dx=(u0-sx+.5)%1-.5
+                if 0<dx<length and tile_dist(v0,(sy+slope*dx)%1)<.003:
+                    scuff+=.12*(1-dx/length)
+            wear=.09*patch+grain+uneven
+            subs=SUBSTRATE[kind]
+            data.extend([max(.008,min(1,k*(1+wear)*(1-damage)+sb*damage+scuff*(.36 if cloth else .72)))
+                for k,sb in zip(rgb,subs)]+[1])
     im.pixels.foreach_set(data)
     image_path=TEX_DIR/(name+'.png')
     im.filepath_raw=str(image_path); im.file_format='PNG'; im.save(); im.pack(); tex.image=im
@@ -49,17 +97,19 @@ def material(name,rgb,kind):
     yaml=TEMPLATE.replace('m_Name: Toy_Felt','m_Name: '+name)
     yaml=re.sub(r'fileID: 2800000, guid: [0-9a-f]{32}', 'fileID: 2800000, guid: '+guid(image_path.name), yaml)
     yaml=re.sub(r'(_(?:BaseColor|Color): )\{[^}]*\}',r'\1{r: 1, g: 1, b: 1, a: 1}',yaml)
+    yaml=re.sub(r'(_Metallic: ).*',lambda z:z.group(1)+str(metal),yaml)
+    yaml=re.sub(r'(_Smoothness: ).*',lambda z:z.group(1)+str(smooth),yaml)
     mat_path.write_text('\n'.join(line.rstrip() for line in yaml.splitlines())+'\n')
     meta(mat_path,'NativeFormatImporter:\n  externalObjects: {}\n  mainObjectFileID: 2100000\n')
     m.node_tree.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
     return m
 PALETTE={
-'ButtonEye': [(.10,.059,.044),(.50,.37,.22),(.84,.72,.44),(.38,.095,.07)],
-'JackSpring': [(.35,.07,.092),(.19,.24,.21),(.73,.58,.35),(.46,.22,.11)],
-'TinSkate': [(.09,.30,.31),(.26,.26,.23),(.86,.43,.115),(.46,.12,.08)],
-'Viewfinder': [(.31,.115,.061),(.075,.16,.17),(.67,.54,.27),(.38,.24,.16)],
-'SeamDoll': [(.36,.22,.27),(.23,.35,.34),(.68,.55,.44),(.46,.10,.08)],
-'PullCord': [(.32,.23,.095),(.21,.122,.073),(.69,.38,.16),(.44,.082,.053)],
+'ButtonEye': [(.045,.037,.033),(.37,.191,.082),(.89,.73,.47),(.25,.035,.038)],
+'JackSpring': [(.38,.037,.052),(.051,.23,.17),(.69,.53,.27),(.51,.21,.076)],
+'TinSkate': [(.034,.32,.29),(.076,.073,.068),(.96,.43,.075),(.30,.085,.043)],
+'Viewfinder': [(.22,.059,.044),(.045,.19,.225),(.78,.62,.31),(.28,.22,.154)],
+'SeamDoll': [(.29,.089,.126),(.07,.22,.28),(.75,.56,.365),(.52,.037,.044)],
+'PullCord': [(.29,.252,.071),(.073,.035,.029),(.66,.32,.127),(.57,.043,.039)],
 }
 def piece(name,vs,faces,m, pivot=None):
     verts=[v(*p) for p in vs]
@@ -67,12 +117,16 @@ def piece(name,vs,faces,m, pivot=None):
     me=bpy.data.meshes.new(name);me.from_pydata([p-mid for p in verts],[],faces);me.update()
     ob=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(ob);ob.location=mid;ob.data.materials.append(M[m])
     uv=me.uv_layers.new()
+    # Project per dominant face axis in authored world dimensions, so neighboring
+    # polygons on the same panel have continuous wear, not repeated circular swatches.
+    offset=random.Random(name)
+    u_off,v_off=offset.random(),offset.random()
     for poly in me.polygons:
-        shift=(poly.index*13)%31/31
-        for j,k in enumerate(poly.loop_indices):
-            # individual panels sample locally varying worn texture while avoiding degenerate UVs.
-            t=j/len(poly.loop_indices)*2*pi
-            uv.data[k].uv=(.50+.32*cos(t)+.08*shift,.50+.32*sin(t)-.08*shift)
+        axis=max(range(3),key=lambda j:abs(poly.normal[j]))
+        axes=tuple(i for i in range(3) if i!=axis)
+        for k in poly.loop_indices:
+            p=verts[me.loops[k].vertex_index]
+            uv.data[k].uv=(u_off+p[axes[0]]*1.72,v_off+p[axes[1]]*1.72)
     return ob
 def lathe(name,rg,m, n=12, dent=.05, cx=0, cz=0):
     # rg: y, x radius, z radius with intentional warps.
@@ -109,7 +163,7 @@ def wheel(name,x,y,z,r,m):
 def lens(name,x,y,z,r,m):
     tube(name,[(x,y,z-.045),(x,y,z),(x,y,z+.035)],[r*.91,r,r*.86],m,13)
     tube(name+'Glass',[(x,y,z+.026),(x,y,z+.055),(x,y,z+.064)],[r*.74,r*.61,r*.18],1,13)
-def panel(name, points, m):
+def panel(name, points, m, pivot=None):
     # Folded damaged sheet has actual thickness and reads on either camera side.
     n=len(points)
     pts=[Vector(p) for p in points]
@@ -117,101 +171,175 @@ def panel(name, points, m):
     points=list(points)+[tuple(p-normal*.009) for p in pts]
     faces=[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]
     faces.extend((i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n))
-    return piece(name, points, faces, m)
+    return piece(name, points, faces, m, pivot=pivot)
 
 def build(id):
     if id=='ButtonEye':
-        lathe('Body',[(.12,.08,.08),(.19,.235,.21),(.27,.26,.238),(.41,.19,.156),(.47,.055,.07)],0,11,.22)
-        lens('Eye',.03,.34,.185,.146,1)
-        mark('Pupil',(.03,.309,.245),(.03,.375,.264),2,.024)
-        for s in (-1,1):
-            for i in range(3):
-                zz=.14-i*.13
-                tube(('LegL' if s<0 else 'LegR')+str(i),[(s*.13,.24,zz),(s*(.25+i*.025),.30,zz+.05),(s*(.40-i*.028),.07,zz-.034),(s*(.47-i*.04),.035,zz+.053)],[.031,.034,.022,.010],1 if i==1 else 0)
-        for i in range(5): mark('Seam',(-.12+i*.045,.377,.17),(-.097+i*.045,.40,.182),3,.011)
-        # Reversed missing-eye socket and a thread pulled across the crown.
-        lens('EmptyButtonSocket',-.119,.391,.089,.056,3)
-        tube('LooseCrownThread',[(-.10,.405,.11),(-.15,.443,.026),(-.10,.474,-.079),(.015,.452,-.118),(.108,.406,-.15)],
-             [.013,.014,.011,.010,.007],2)
-        panel('TornFeltNotch',[(.115,.418,-.06),(.153,.372,-.128),(.207,.314,-.073),(.167,.356,-.052)],3)
+        # A punctured tin sewing toy whose body hangs from one tilted button.
+        # Legs deliberately open to a scissor stance; don't fill its central silhouette.
+        tube('Body',[(-.10,.29,-.32),(-.21,.37,-.15),(-.18,.43,.01),(-.04,.46,.15),(.10,.39,.19)],
+             [.061,.118,.123,.123,.069],0,9)
+        tube('BrokenSideShell',[(-.18,.46,-.156),(-.13,.53,-.043),(-.03,.56,.091),(.087,.494,.179)],
+             [.028,.049,.043,.017],3,7)
+        tube('Eye',[(-.013,.395,.168),(.037,.434,.187),(.093,.489,.231),(.108,.506,.247)],
+             [.168,.207,.205,.168],1,14)
+        tube('EyeSocket',[(.102,.502,.244),(.123,.519,.264),(.132,.532,.283)],
+             [.144,.128,.095],0,14)
+        tube('Pupil',[(.126,.529,.277),(.143,.561,.304),(.149,.577,.321)],[.071,.058,.032],3,11)
+        mark('EyeSewingPin',(.115,.533,.327),(.173,.595,.356),2,.014)
+        for name,points,radii,m in (
+            ('LegL0',[(-.105,.43,.114),(-.284,.489,.201),(-.439,.219,.299),(-.475,.045,.396)],[.047,.051,.035,.017],1),
+            ('LegL1',[(-.213,.388,-.012),(-.365,.355,-.077),(-.454,.132,-.203),(-.482,.042,-.193)],[.047,.043,.026,.014],0),
+            ('LegL2',[(-.196,.336,-.208),(-.295,.29,-.328),(-.252,.054,-.402)],[.042,.035,.019],3),
+            ('LegR0',[(.073,.432,.120),(.305,.356,.254),(.466,.099,.302),(.433,.047,.399)],[.045,.049,.035,.016],1),
+            ('LegR1',[(-.064,.418,.016),(.206,.366,-.024),(.389,.153,-.149),(.464,.035,-.106)],[.049,.043,.023,.014],0),
+            ('LegR2',[(-.076,.371,-.159),(.137,.268,-.294),(.319,.051,-.321)],[.036,.032,.014],3)):
+            tube(name,points,radii,m,8)
+        tube('UnthreadedEyelet',[(-.268,.416,-.211),(-.270,.451,-.095),(-.282,.51,-.015),(-.309,.507,.028),(-.343,.436,.016)],
+             [.014,.013,.012,.010,.008],2)
+        for i in range(3):
+            mark('TinSplit',(-.263+i*.019,.475,-.136+i*.039),(-.209+i*.022,.487,-.139+i*.039),2,.012)
+
     elif id=='JackSpring':
-        shell('Body',0,.018,0,.235,.26,.218,0)
-        for s in (-1,1):
-            for z in (-.143,.143): shell('CornerGuard',s*.157,.027,z,.057,.228,.045,2)
-        pts=[(.107*cos(t),.27+.29*i/55,.105*sin(t)) for i in range(56) for t in (i*2*pi/13,)]
-        tube('Spring',pts,[.024]*len(pts),2)
-        lathe('Head',[(.54,.053,.045),(.603,.164,.114),(.675,.205,.135),(.81,.125,.095),(.84,.022,.027)],3,13,.18)
-        for s in (-1,1):
-            mark('DarkEye',(s*.085,.713,.107),(s*.070,.728,.133),0,.025)
-            tube('CapProng',[(s*.08,.78,0),(s*.19,.865,0),(s*.25,.78,.014)],[.055,.041,.018],1)
-        tube('Grin',[(-.071,.663,.112),(-.01,.632,.127),(.057,.647,.123),(.079,.677,.106)],
-             [.013,.014,.014,.009],0)
-        # Lid snapped off the hinge, visible from high gameplay camera.
-        panel('BrokenLid',[(.097,.267,-.133),(.199,.267,-.063),(.347,.36,-.128),(.334,.46,-.233),(.29,.418,-.243),(.261,.453,-.265)],0)
-        tube('BrokenLidFray',[(.261,.453,-.265),(.29,.418,-.243),(.334,.46,-.233),(.347,.36,-.128)],[.015,.014,.013,.008],2)
-        for x,y,z in ((-.17,.225,.21),(.12,.217,.217),(-.13,.061,.225)):
-            mark('TinClasp',(x,y-.025,z),(x+.008,y+.013,z+.014),2,.031)
-        panel('PeelingPaint',[(.11,.265,.072),(.166,.266,.067),(.16,.263,.137),(.125,.268,.147),(.132,.269,.094)],3)
+        # Hollow, rectangular jack-in-box rather than a puck base.
+        # Rim cap + interior were authored as walls so the black opening remains real.
+        box=[(-.243,.025,-.199),(.22,.025,-.218),(.231,.025,.166),(-.23,.025,.188)]
+        rim=[(-.255,.268,-.198),(.221,.244,-.208),(.238,.222,.188),(-.228,.283,.175)]
+        inner=[(-.209,.24,-.154),(.182,.211,-.157),(.187,.187,.144),(-.18,.25,.135)]
+        verts=box+rim+inner+[(x,.067,z) for x,y,z in inner]
+        faces=[(0,1,2,3),(12,15,14,13)]
+        for j in range(4):
+            k=(j+1)%4
+            faces += [(j,k,k+4,j+4),(j+4,k+4,k+8,j+8),(j+8,k+8,k+12,j+12)]
+        piece('Body',verts,faces,0)
+        panel('TornInnerLining',[(-.187,.078,-.151),(-.212,.189,-.153),(-.198,.214,.134),(-.170,.168,.132),(-.136,.119,.122)],1)
+        panel('BrokenLid',[(-.245,.24,-.217),(.209,.228,-.212),(.285,.515,-.381),(.207,.585,-.405),(.111,.53,-.419),(-.236,.563,-.397)],0,pivot=(-.01,.234,-.216))
+        tube('LidBentMetal',[(-.239,.563,-.396),(.092,.556,-.419),(.108,.528,-.419),(.205,.586,-.405),(.282,.515,-.383)],
+             [.020,.019,.012,.018,.012],2)
+        mark('LidHinge',(-.227,.246,-.217),(.177,.237,-.218),1,.033)
+        panel('PeeledToyLabel',[(-.177,.059,.188),(.076,.056,.182),(.101,.153,.177),(.038,.197,.173),(-.189,.206,.175)],2)
+        tube('RippedLidCord',[(.208,.241,-.213),(.279,.219,-.173),(.296,.149,-.205),(.291,.103,-.24)],[.018,.015,.013,.008],3)
+        pts=[]
+        for i in range(59):
+            t=i/58; a=t*2*pi*4.4
+            pts.append((.094*cos(a)-.157*t*t,.127+.506*t+.038*sin(a)*t,.02+.12*sin(a)*(1-.32*t)+.104*t*t))
+        tube('Spring',pts,[.024-.006*i/58 for i in range(59)],2)
+        tube('Head',[(-.151,.606,.095),(-.160,.647,.114),(-.203,.701,.121),(-.226,.77,.128),(-.239,.841,.109)],
+             [.056,.099,.133,.123,.07],3,11)
+        tube('CapProngLeft',[(-.224,.789,.101),(-.300,.831,.096),(-.370,.829,.068),(-.408,.757,.052),(-.366,.687,.064)],
+             [.061,.061,.045,.036,.016],1,8)
+        tube('CapProngBroken',[(-.184,.818,.109),(-.126,.875,.111),(-.086,.874,.134)],[.06,.042,.022],1,8)
+        tube('DarkEye',[(-.275,.745,.205),(-.247,.77,.231),(-.226,.754,.243)],[.020,.024,.017],0)
+        tube('Grin',[(-.277,.706,.185),(-.216,.672,.218),(-.151,.689,.218),(-.124,.727,.196)],
+             [.014,.019,.013,.009],0)
+        mark('ChippedLatch',(.134,.174,.198),(.154,.101,.208),2,.033)
+
     elif id=='TinSkate':
-        lathe('Body',[(.08,.13,.225),(.13,.21,.33),(.21,.245,.37),(.29,.181,.306),(.34,.119,.205)],0,12,.16)
-        lathe('Cabin',[(.30,.13,.126),(.40,.12,.112),(.46,.073,.092)],1,8,.06,0,-.065)
-        for s in (-1,1):
-            wheel('WheelFront'+str(s),s*.21,.119,.193,.108,1)
-            wheel('WheelBack'+str(s),s*.21,.119,-.192,.108,1)
-            mark('RacerStripe',(s*.094,.31,-.183),(s*.094,.31,.215),2,.021)
-        lens('FrontLamp',0,.223,.326,.079,2)
-        tube('BentBumper',[(-.15,.128,.344),(-.11,.115,.368),(.073,.111,.356),(.153,.083,.32)],[.023,.022,.021,.017],3)
-        # Two painted number strokes survive amid a missing panel and exposed gears.
-        panel('WornRacingRoundel',[(-.101,.348,.09),(-.113,.337,.156),(-.082,.345,.216),(-.016,.345,.194),(.009,.345,.133),(-.027,.348,.103)],2)
-        tube('PaintedNumber',[(-.095,.361,.132),(-.057,.363,.171),(-.059,.362,.137),(-.06,.361,.116)],[.010,.010,.011,.010],1)
-        tube('LooseRearAxle',[(.03,.22,-.292),(.105,.23,-.33),(.148,.196,-.369),(.205,.153,-.303)],[.013,.018,.021,.012],3)
+        # Airy pressed-steel pedal racer; front quarter torn off and one wheel gone.
+        # Wedge uses explicitly drawn asymmetric stations, not a centered round hull.
+        a=[(-.165,.075,-.444),(.137,.075,-.438),(.218,.091,-.198),(.208,.089,.111),(.136,.068,.436),(-.082,.071,.467),(-.232,.101,.249),(-.256,.11,-.115)]
+        b=[(-.168,.233,-.407),(.135,.211,-.420),(.204,.238,-.207),(.166,.20,.129),(.118,.178,.409),(-.094,.208,.443),(-.233,.274,.211),(-.245,.248,-.112)]
+        c=[(-.128,.281,-.353),(.095,.259,-.375),(.146,.285,-.168),(.113,.24,.087),(.071,.207,.343),(-.071,.262,.376),(-.165,.333,.181),(-.184,.336,-.104)]
+        pocket=[(-.108,.211,-.298),(.068,.206,-.316),(.108,.172,-.127),(.072,.144,.069),(.039,.144,.284),(-.063,.166,.301),(-.141,.186,.139),(-.141,.196,-.078)]
+        faces=[tuple(range(7,-1,-1)),tuple(range(24,32))]
+        for layer in (0,8,16):
+            for j in range(8):
+                k=(j+1)%8
+                if layer==8 and j==4: continue # frontal damage, not a fourth identical fender
+                faces.append((layer+j,layer+k,layer+k+8,layer+j+8))
+        piece('Body',a+b+c+pocket,faces,0)
+        wheel('WheelBackL',-.242,.126,-.260,.108,1)
+        wheel('WheelBackR',.214,.121,-.276,.103,1)
+        # Tilted surviving front wheel (turn still rotates around its local X pivot).
+        tube('WheelFrontL',[(-.306,.107,.194),(-.292,.122,.201),(-.251,.146,.213),(-.227,.159,.219)],
+             [.097,.114,.117,.090],1,12)
+        mark('BareFrontSpindle',(.102,.132,.231),(.313,.113,.246),3,.027)
+        mark('BareAxleCap',(.302,.112,.247),(.323,.113,.247),2,.045)
+        panel('BentNoseSkin',[(-.167,.25,.283),(-.131,.267,.379),(-.086,.274,.402),(-.044,.246,.348),(-.069,.21,.272)],0)
+        tube('BentBumper',[(-.201,.117,.315),(-.176,.087,.445),(-.087,.077,.471),(.027,.102,.434),(.105,.141,.403)],
+             [.019,.019,.021,.015,.011],3)
+        tube('SteeringColumn',[(-.015,.164,-.195),(-.035,.297,-.165),(-.044,.404,-.131)],[.021,.020,.020],1)
+        ring=[(-.043+.078*cos(t),.414+.024*sin(t),-.131+.06*sin(t)) for t in (i*2*pi/14 for i in range(15))]
+        tube('SteeringWheel',ring,[.014]*len(ring),3,6)
+        for i in range(3):
+            x=-.072+i*.046
+            tube('ExposedEnginePipe',[(x,.154,.078),(x,.235,.093),(x,.266,.163),(x+.019,.226,.228)],
+                 [.020,.019,.016,.013],1,7)
+        tube('PedalCrank',[(-.072,.207,-.075),(-.007,.214,-.057),(.032,.175,-.03),(.083,.173,-.031)],
+             [.014,.014,.013,.015],2,6)
+        panel('FadedSideNumber',[(-.245,.227,-.149),(-.234,.29,-.083),(-.21,.307,.037),(-.234,.236,.065),(-.254,.194,.032)],2)
+        tube('NumberStroke',[(-.253,.225,-.084),(-.243,.26,-.026),(-.237,.258,.011),(-.252,.212,-.025)],[.013,.013,.012,.010],1)
     elif id=='Viewfinder':
-        shell('Body',0,.167,0,.29,.327,.134,0)
-        shell('Grip',0,.02,-.019,.107,.232,.085,3)
-        for x in (-.138,.138): lens('Lens',x,.352,.137,.099,2)
-        tube('SlideLever',[(.21,.43,-.04),(.33,.51,-.07),(.37,.45,-.04)],[.028,.024,.021],2)
-        for i in range(6): mark('MouldLines',(-.16+i*.064,.454,-.092),(-.143+i*.064,.481,.024),3,.014)
-        tube('CrackedGlass',[(-.19,.39,.189),(-.145,.354,.197),(-.147,.337,.199),(-.095,.323,.187)],[.007,.010,.006,.003],3)
-        mark('GlintGlass',(.105,.382,.195),(.155,.397,.183),2,.007)
-        panel('PaperSlideExposed',[(-.149,.506,-.08),(-.145,.512,-.155),(-.037,.551,-.222),(.081,.516,-.174),(.102,.505,-.084)],2)
-        panel('SlideBurnImage',[(-.118,.514,-.121),(-.037,.541,-.196),(.053,.519,-.165),(.078,.510,-.115)],1)
-        mark('RivetMark',(.245,.412,-.035),(.262,.448,-.038),2,.022)
-        for s in (-1,1): tube('Foot',[(s*.04,.113,0),(s*.1,.058,.07),(s*.17,.025,.082)],[.04,.037,.026],1)
+        # Tall torn stereoscope on three unequal riveted splints. Broad optical "face"
+        # has an empty lens cage on one side and a telescoping glass eye on the other.
+        profile=[(-.25,.25),(-.32,.68),(-.17,.87),(.19,.81),(.31,.60),(.22,.31),(.06,.22)]
+        profile2=[(x*.87+.03,y-.026) for x,y in profile]
+        n=len(profile)
+        piece('Body',[(x,y,.11) for x,y in profile]+[(x,y,-.19) for x,y in profile2],
+              [tuple(range(n)),tuple(range(n*2-1,n-1,-1))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)],0)
+        panel('BakeliteFront',[(x*.93,y*.95+.025,.124) for x,y in profile],3)
+        lens('Lens',.061,.61,.201,.165,2)
+        tube('LensRecoilCollar',[(.061,.61,.118),(.061,.61,.155),(.061,.61,.22)],
+             [.192,.187,.135],0,15)
+        ring=[(-.209+.09*cos(i*2*pi/13),.445+.083*sin(i*2*pi/13),.153) for i in range(10)]
+        tube('BrokenSocketCage',ring,[.024]*len(ring),2,6)
+        for k,points in enumerate([
+            [(-.20,.31,-.015),(-.29,.155,.04),(-.42,.045,.18)],
+            [(.14,.28,.036),(.25,.113,.11),(.34,.035,.23)],
+            [(-.015,.29,-.15),(.015,.205,-.29),(.115,.033,-.44)]
+        ]):
+            tube('Foot'+str(k),points,[.064,.047,.03 if k!=1 else .043],1,6)
+            a=points[-1]
+            mark('Rivet'+str(k),a,(a[0]+.069,a[1]+.002,a[2]+.035),2,.024)
+        panel('ExposedSlide',[(-.215,.775,-.113),(-.24,.881,-.13),(-.104,.945,-.22),(.072,.91,-.205),(.124,.796,-.144)],2)
+        panel('BurnedNegative',[(-.2,.812,-.121),(-.188,.878,-.145),(-.104,.914,-.196),(.045,.882,-.182),(.071,.822,-.141)],1)
+        tube('SlideLever',[(.217,.68,-.031),(.348,.74,-.08),(.426,.65,-.102),(.40,.58,-.113)],[.044,.034,.028,.018],2)
+        tube('FilmRibbon',[(-.236,.771,-.137),(-.318,.685,-.225),(-.379,.516,-.24),(-.315,.438,-.305)],[.027,.023,.020,.011],1,5)
     elif id=='SeamDoll':
-        for s in (-1,1):
-            lathe('BodyLeft' if s<0 else 'BodyRight',[(.20,.064,.071),(.29,.116,.109),(.46,.125,.106),(.60,.071,.074)],int(s>0),9,.19,s*.074)
-            tube('Arm'+str(s),[(s*.12,.51,0),(s*.25,.43,.01),(s*.29,.31,.073),(s*.28,.26,.08)],[.060,.047,.044,.024],int(s>0))
-            tube('Leg'+str(s),[(s*.08,.24,0),(s*.106,.12,.021),(s*.123,.045,.092),(s*.138,.034,.12)],[.049,.037,.045,.027],int(s>0))
-        lathe('Head',[(.56,.05,.05),(.61,.12,.11),(.71,.146,.121),(.81,.12,.093),(.86,.042,.035)],2,12,.15)
-        for i in range(8):
-            y=.33+i*.055
-            mark('Thread',(-.037,y,.108 if i<5 else .105),(.037,y+.018,.126 if i<5 else .11),3,.011)
-        lens('Button',-.072,.743,.1,.041,3)
-        tube('UnevenDollSmile',[(-.088,.658,.092),(-.041,.642,.117),(.037,.651,.121),(.076,.638,.108)],[.012,.013,.009,.007],3)
-        panel('ShoulderPatch',[(.027,.60,.031),(.126,.56,.052),(.146,.478,.104),(.103,.462,.119),(.031,.511,.117)],2)
-        for i in range(3): mark('PatchThread',(.048+i*.026,.511+i*.013,.120),(.060+i*.026,.497+i*.013,.122),3,.008)
-        tube('LooseHemThread',[(-.097,.307,-.073),(-.173,.267,-.075),(-.175,.235,-.098),(-.135,.178,-.103)],[.014,.012,.008,.004],2)
+        # Stitched "two dolls in one": one drooping arm nearly drags, the other
+        # side is overstuffed. Cloth masses sit apart with a real negative-space seam.
+        lathe('BodyLeft',[(.16,.093,.076),(.27,.151,.117),(.43,.11,.105),(.57,.059,.074),(.65,.025,.053)],0,11,.26,-.103,-.015)
+        lathe('BodyRight',[(.26,.056,.076),(.36,.129,.124),(.53,.137,.118),(.65,.113,.089),(.71,.055,.064)],1,11,.29,.135,-.013)
+        tube('Arm-1',[(-.17,.47,.02),(-.297,.349,.115),(-.331,.22,.173),(-.405,.084,.257),(-.428,.045,.30)],[.072,.053,.041,.045,.021],0,7)
+        tube('Arm1',[(.203,.602,.015),(.332,.546,.003),(.454,.551,.092),(.465,.469,.165)],[.109,.107,.079,.047],1,8)
+        tube('Leg-1',[(-.115,.263,.003),(-.158,.142,.024),(-.199,.045,.152)],[.073,.063,.029],0)
+        tube('Leg1',[(.145,.32,.014),(.14,.186,.035),(.222,.043,.10),(.275,.041,.167)],[.064,.062,.047,.027],1)
+        for i in range(7):
+            y=.255+i*.051
+            tube('Thread'+str(i),[(-.075,y,.108),(-.016,y+.026,.145),(.078,y-.008,.119)],[.012,.013,.012],3,6)
+        lathe('Head',[(.606,.05,.06),(.664,.111,.088),(.755,.151,.101),(.84,.125,.089),(.894,.055,.054)],2,13,.22,.106,.022)
+        panel('ButtonMask',[(.011,.703,.109),(.007,.793,.101),(.066,.856,.094),(.132,.831,.146),(.122,.725,.141),(.061,.684,.122)],0)
+        lens('Button',.174,.761,.104,.047,3)
+        tube('UnevenDollSmile',[(.098,.687,.118),(.139,.698,.143),(.201,.681,.119)],[.012,.014,.010],3)
         for i in range(5):
-            tube('LooseYarn',[(-.10+i*.045,.831,-.036),(-.12+i*.048,.873,-.05),(-.145+i*.051,.82,-.145)],[.022,.017,.007],1)
-    else:
-        lathe('Body',[(.1,.10,.097),(.21,.22,.18),(.39,.256,.218),(.55,.20,.168),(.654,.10,.084)],0,11,.16)
-        lathe('Jaw',[(.18,.091,.093),(.21,.14,.121),(.28,.155,.132)],3,9,.13,0,.13)
+            x=.142+i*.024
+            tube('LooseYarn'+str(i),[(x,.846,-.037),(x+.019,.865,-.118),(x+.084,.757,-.18)],[.019,.020,.009],1)
+        panel('ShoulderPatch',[(.193,.679,.033),(.313,.641,.04),(.363,.579,.071),(.313,.543,.124),(.242,.572,.103)],2)
+        tube('LooseHemThread',[(-.106,.215,-.04),(-.211,.222,-.151),(-.223,.124,-.229)],[.019,.012,.008],2)
+    elif id=='PullCord':
+        # Low forward-hunched bell, split into a hood and a separately hinged jaw.
+        # The mouth is open geometry, not painted on. Long red loop reads from above.
+        lathe('Body',[(.078,.204,.163),(.144,.29,.196),(.267,.27,.189),(.418,.209,.168),(.548,.138,.143),(.598,.077,.084)],0,12,.24,-.048,-.073)
+        panel('MouthCavity',[(-.232,.177,.167),(-.209,.361,.162),(.228,.379,.151),(.239,.206,.183),(.105,.131,.183),(-.119,.128,.179)],1)
+        tube('UpperLip',[(-.263,.29,.199),(-.183,.424,.216),(.017,.462,.232),(.199,.394,.233),(.249,.336,.197)],[.043,.061,.071,.061,.036],0,8)
+        panel('Jaw',[(-.248,.231,.166),(-.19,.093,.279),(-.058,.064,.339),(.108,.077,.335),(.222,.151,.268),(.215,.237,.16)],3,pivot=(-.015,.234,.16))
+        tube('JawRim',[(-.241,.226,.173),(-.173,.095,.301),(-.039,.068,.361),(.11,.087,.355),(.224,.164,.265),(.221,.231,.16)],[.034,.046,.048,.041,.038,.026],2,7)
+        for i,x in enumerate((-.14,-.066,.066,.148)):
+            y=.386 + .035*sin(i*1.1)
+            mark('SpeakerTooth'+str(i),(x,y,.242),(x+.009,y-.078+(i%2)*.018,.254),2,.020)
+        lens('Eye',-.159,.483,.088,.071,2)
+        lens('EyeSmaller',.089,.495,.094,.051,3)
         for s in (-1,1):
-            lens('Eye',s*.092,.476,.164,.067,1)
-            tube('Stump'+str(s),[(s*.126,.235,0),(s*.19,.126,0),(s*.22,.035,.075)],[.067,.06,.052],2)
-        tube('Cord',[(0,.45,-.13),(.104,.39,-.248),(.245,.29,-.324),(.336,.17,-.319),(.387,.104,-.282)],[.016]*5,2)
-        ring=[(.432+.062*cos(t),.104+.052*sin(t),-.282) for t in (i*2*pi/15 for i in range(16))]
-        tube('PullRing',ring,[.016]*len(ring),3)
-        for i in range(5): mark('Grill',(-.09+i*.044,.33,.204),(-.079+i*.042,.371,.211),1,.014)
-        # Ripped speaker surround, tiny fasteners and bent stamped crown.
-        tube('SpeakerSplit',[(-.158,.401,.143),(-.169,.366,.166),(-.132,.333,.177),(-.134,.297,.186),(-.093,.272,.201)],
-             [.014,.013,.012,.010,.006],3)
-        for x,z in ((-.099,.047),(.115,.046),(-.128,-.048)):
-            mark('StampedFastener',(x,.567,z),(x-.013,.592,z-.015),2,.023)
-        panel('PaintLossPatch',[(-.043,.613,-.031),(.042,.622,-.047),(.100,.587,-.073),(.071,.578,.014),(.006,.607,.011)],1)
+            tube('Stump'+str(s),[(s*.17,.194,-.11),(s*.232,.114,-.142),(s*.29,.037,-.109 + .032*s)],[.079,.066,.043],1)
+        tube('Cord',[(-.05,.461,-.199),(.09,.449,-.297),(.278,.387,-.359),(.413,.285,-.349),(.49,.135,-.317)],[.026,.028,.024,.021,.015],2,7)
+        ring=[(.547+.098*cos(i*2*pi/18),.147+.045*sin(i*2*pi/18),-.323-.061*sin(i*2*pi/18)) for i in range(19)]
+        tube('PullRing',ring,[.023]*len(ring),3,8)
+        for s in (-1,1):
+            tube('HoodBreak'+str(s),[(s*.11,.554,-.071),(s*.18,.513,-.13),(s*.158,.44,-.202)],[.019,.016,.009],2,6)
+
 for id,rgb in PALETTE.items():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    M=[material(id+'_'+str(i),c,['textile','wood','metal','wood'][i]) for i,c in enumerate(rgb)]
+    M=[material(id+'_'+str(i),c,SURFACES[id][i]) for i,c in enumerate(rgb)]
     build(id)
     # Ensure closed disconnected surfaces have consistent outward winding.
     for o in bpy.context.scene.objects:

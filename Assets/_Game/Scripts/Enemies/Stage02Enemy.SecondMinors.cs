@@ -32,7 +32,9 @@ namespace FamilyPortrait.Enemies
                 Node = node; Joint = joint; Side = side; Phase = phase;
                 Local = node.localPosition; Scale = node.localScale; Rest = node.localRotation;
                 var mesh = node.GetComponent<MeshFilter>();
-                Pivot = mesh != null && mesh.sharedMesh != null ? mesh.sharedMesh.bounds.center : Vector3.zero;
+                bool authoredHinge = joint is ToyJoint.Leg or ToyJoint.Lid or ToyJoint.Spring or ToyJoint.Jaw or ToyJoint.Cord;
+                Pivot = !authoredHinge && mesh != null && mesh.sharedMesh != null
+                    ? mesh.sharedMesh.bounds.center : Vector3.zero;
             }
 
             internal void Pose(Vector3 shift, Vector3 angles, Vector3 stretch)
@@ -82,22 +84,42 @@ namespace FamilyPortrait.Enemies
                 if (archetype == Archetype.SeamScrap) toyModel.localScale *= .61f;
                 toyScale = toyModel.localScale;
                 Transform[] nodes = toyModel.GetComponentsInChildren<Transform>(true);
-                if (archetype is Archetype.JackSpring or Archetype.SeamDoll or Archetype.SeamScrap)
+                var linked = new HashSet<Transform>();
+                void Link(string driver, params string[] pieces)
                 {
-                    Transform head = Array.Find(nodes, node => node.name == "Head");
-                    if (head != null)
-                        foreach (var node in nodes)
-                            if (node != head && (node.name.StartsWith("CapProng", StringComparison.Ordinal) ||
-                                node.name.StartsWith("DarkEye", StringComparison.Ordinal) ||
-                                node.name.StartsWith("Grin", StringComparison.Ordinal) ||
-                                node.name.StartsWith("UnevenDollSmile", StringComparison.Ordinal) ||
-                                node.name.StartsWith("LooseYarn", StringComparison.Ordinal) ||
-                                node.name.StartsWith("Button", StringComparison.Ordinal)))
-                                node.SetParent(head, true);
+                    Transform parent = Array.Find(nodes, node => node.name == driver);
+                    if (parent == null) return;
+                    foreach (var node in nodes)
+                    {
+                        if (node == parent || node.IsChildOf(parent)) continue;
+                        foreach (string part in pieces)
+                        {
+                            if (!node.name.StartsWith(part, StringComparison.Ordinal)) continue;
+                            node.SetParent(parent, true);
+                            linked.Add(node);
+                            break;
+                        }
+                    }
+                }
+                if (archetype is Archetype.JackSpring or Archetype.SeamDoll or Archetype.SeamScrap)
+                    Link("Head", "CapProng", "DarkEye", "Grin", "UnevenDollSmile", "LooseYarn", "Button");
+                if (archetype == Archetype.ButtonEye)
+                    Link("Eye", "EyeSocket", "Pupil", "EyeSewingPin");
+                else if (archetype == Archetype.JackSpring)
+                    Link("BrokenLid", "LidBentMetal", "RippedLidCord");
+                else if (archetype == Archetype.Viewfinder)
+                    Link("Lens", "LensGlass", "LensRecoilCollar");
+                else if (archetype == Archetype.PullCord)
+                {
+                    Link("Jaw", "JawRim");
+                    Link("Cord", "PullRing");
+                    Link("Eye", "EyeGlass");
+                    Link("EyeSmaller", "EyeSmallerGlass");
                 }
                 var found = new List<ToyPart>();
                 foreach (var node in nodes)
-                    if (node != toyModel && TryToyJoint(node.name, out var joint, out int side, out int phase))
+                    if (node != toyModel && !linked.Contains(node) &&
+                        TryToyJoint(node.name, out var joint, out int side, out int phase))
                         found.Add(new ToyPart(node, joint, side, phase));
                 toyParts = found.ToArray();
             }
@@ -134,10 +156,10 @@ namespace FamilyPortrait.Enemies
         private static bool TryToyJoint(string raw, out ToyJoint joint, out int side, out int phase)
         {
             string n = raw.ToLowerInvariant();
-            side = n.Contains("right") || n.StartsWith("legr") ? -1 : 1;
+            side = n.Contains("right") || n.StartsWith("legr") || n is "arm1" or "leg1" ? -1 : 1;
             phase = n.Length > 0 && char.IsDigit(n[n.Length - 1]) ? n[n.Length - 1] - '0' : 0;
             if (n.StartsWith("leg") || n.StartsWith("arm")) joint = ToyJoint.Leg;
-            else if (n.StartsWith("lid") || n.StartsWith("brokenlid")) joint = ToyJoint.Lid;
+            else if (n.StartsWith("brokenlid")) joint = ToyJoint.Lid;
             else if (n.StartsWith("spring")) joint = ToyJoint.Spring;
             else if (n.StartsWith("head")) joint = ToyJoint.Head;
             else if (n.StartsWith("eye") || n.StartsWith("pupil")) joint = ToyJoint.Eye;
@@ -192,8 +214,7 @@ namespace FamilyPortrait.Enemies
                         break;
                     case ToyJoint.Lid: euler.x = -tell * 24f - kick * 51f + fall * 21f; break;
                     case ToyJoint.Spring:
-                        shift.y = -.05f * tell + .08f * kick;
-                        stretch.y = 1f - .31f * tell + .32f * kick - .36f * fall;
+                        stretch.y = 1f - .16f * tell + .26f * kick - .26f * fall;
                         break;
                     case ToyJoint.Head:
                         shift.y = -.07f * tell + .13f * kick - .13f * fall;
