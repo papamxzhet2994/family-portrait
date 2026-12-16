@@ -2,7 +2,7 @@
 External authored URP material remaps, Unity forward +Z, vertical +Y. Separate named moving parts.
 """
 from pathlib import Path
-import math, random, bpy, uuid, re
+import math, random, bpy, uuid, re, os
 from mathutils import Vector
 from math import sin, cos, pi
 ROOT=Path(__file__).resolve().parents[3]
@@ -21,7 +21,7 @@ for folder in (MAT_DIR,TEX_DIR):
 TEMPLATE=next((ROOT/'Assets/_Game/Floors/ChildhoodI/ClassicArt/Materials').glob('Toy_Felt.mat')).read_text()
 N=256
 SURFACES={
-    'ButtonEye': ('ebonite','wood','porcelain','velvet'),
+    'ButtonEye': ('velvet','metal','porcelain','textile'),
     'JackSpring': ('enamel','velvet','metal','wood'),
     'TinSkate': ('enamel','rubber','enamel','metal'),
     'Viewfinder': ('ebonite','glass','enamel','metal'),
@@ -104,7 +104,7 @@ def material(name,rgb,kind):
     m.node_tree.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
     return m
 PALETTE={
-'ButtonEye': [(.045,.037,.033),(.37,.191,.082),(.89,.73,.47),(.25,.035,.038)],
+'ButtonEye': [(.084,.028,.049),(.139,.086,.053),(.72,.58,.41),(.31,.039,.054)],
 'JackSpring': [(.38,.037,.052),(.051,.23,.17),(.69,.53,.27),(.51,.21,.076)],
 'TinSkate': [(.034,.32,.29),(.076,.073,.068),(.96,.43,.075),(.30,.085,.043)],
 'Viewfinder': [(.22,.059,.044),(.045,.19,.225),(.78,.62,.31),(.28,.22,.154)],
@@ -183,40 +183,154 @@ def ring_plate(name, x, y, z, r, m):
            for j in range(len(pts)//n) for i in range(n)]
     return piece(name,pts,faces,m)
 
+def build_button_eye():
+    """A homemade velvet spider repaired with the wrong parts."""
+    def curved(points, count=5):
+        p=[Vector(x) for x in points]; out=[]
+        for i in range(len(p)-1):
+            a,b,c,d=p[max(0,i-1)],p[i],p[i+1],p[min(len(p)-1,i+2)]
+            for j in range(count):
+                t=j/count
+                out.append(tuple(.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)))
+        return out+[tuple(p[-1])]
+    def sweep(name, points, widths, material_id, sides=10, aspect=1, smooth=True):
+        steps=3 if len(points)>3 else 2
+        points=curved(points,steps)
+        vertices=[]
+        for i,p in enumerate(map(Vector,points)):
+            tangent=(Vector(points[min(i+1,len(points)-1)])-Vector(points[max(0,i-1)])).normalized()
+            a=tangent.cross(Vector((0,0,1)))
+            if a.length<.05: a=tangent.cross(Vector((0,1,0)))
+            a.normalize(); b=tangent.cross(a)
+            k=min(i//steps,len(widths)-2); t=(i-k*steps)/steps
+            r=widths[k]*(1-t)+widths[k+1]*t
+            for j in range(sides):
+                h=2*pi*j/sides
+                vertices.append(tuple(p+r*(a*cos(h)+b*sin(h)*aspect)))
+        faces=[tuple(range(sides-1,-1,-1))]
+        for i in range(len(points)-1):
+            for j in range(sides):
+                k=(j+1)%sides
+                faces.append((i*sides+j,i*sides+k,(i+1)*sides+k,(i+1)*sides+j))
+        faces.append(tuple(range(len(vertices)-sides,len(vertices))))
+        ob=piece(name,vertices,faces,material_id,pivot=points[0])
+        for f in ob.data.polygons[1:-1]: f.use_smooth=smooth
+        return ob
+    def merge(primary, *details):
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in (primary,*details): o.select_set(True)
+        bpy.context.view_layer.objects.active=primary
+        bpy.ops.object.join()
+        return primary
+    # Pattern-sewn pouch: low shoulders, tapered nose, crooked stuffed abdomen.
+    n=20
+    stations=[
+        (-.429,-.071,.275,.030,.037),(-.398,-.080,.293,.123,.082),
+        (-.315,-.080,.310,.206,.142),(-.188,-.052,.322,.218,.173),
+        (-.057,-.019,.318,.183,.143),(.072,.004,.310,.143,.100),
+        (.175,.024,.299,.123,.092),(.245,.039,.282,.076,.064),
+        (.273,.039,.278,.021,.023)]
+    verts=[]; faces=[]; mat_ids=[]
+    for k,(z,x,y,w,h) in enumerate(stations):
+        for i in range(n):
+            t=2*pi*i/n
+            q=1+.034*cos(5*t+.28*k)+.027*sin(3*t-.26*k)
+            verts.append((x+w*cos(t)*q,y+h*sin(t)*q,z+.013*cos(t+.43*k)))
+    for k in range(len(stations)-1):
+        for i in range(n):
+            j=(i+1)%n
+            faces.append((k*n+i,k*n+j,(k+1)*n+j,(k+1)*n+i))
+            mat_ids.append(1 if 10<=i<=19 else 0)
+    faces += [tuple(range(n-1,-1,-1)),tuple(range(len(verts)-n,len(verts)))]
+    mat_ids += [0,1]
+    stomach=piece('Body',verts,faces,0); stomach.data.materials.append(M[1])
+    for f,m in zip(stomach.data.polygons,mat_ids):
+        f.use_smooth=f.loop_total==4; f.material_index=m
+    ridge=[(-.153,.375,-.386),(-.171,.436,-.307),(-.149,.472,-.203),(-.094,.455,-.089),(-.062,.410,.027),(-.043,.394,.112)]
+    dressing=[sweep('RaisedSeam',ridge,[.006,.011,.013,.012,.010,.006],1,8)]
+    for i,pt in enumerate(curved(ridge,3)[1:-1]):
+        x,y,z=pt
+        dressing.append(sweep('RepairStitch'+str(i),[(x-.016,y-.006,z-.015),(x-.002,y+.012,z),(x+.017,y-.003,z+.013)],
+              [.004,.006,.004],2,6))
+    # A bent needle is caught across the dressing, with its thread trailing.
+    dressing.append(mark('BentNeedle',(-.208,.451,-.190),(-.059,.489,-.249),1,.009))
+    dressing.append(sweep('NeedleThread',[(-.203,.458,-.187),(-.262,.418,-.222),(-.297,.349,-.197),
+          (-.299,.272,-.232),(-.333,.208,-.259)], [.008,.008,.006,.006,.003],3,7))
+    merge(dressing[0],*dressing[1:])
+    legs=[
+        ('LegL0', [(-.115,.328,.085),(-.32,.428,.173),(-.44,.253,.260),(-.458,.071,.357),(-.533,.033,.439)], .048),
+        ('LegL1', [(-.176,.321,-.084),(-.360,.398,-.125),(-.474,.261,-.094),(-.520,.038,-.135),(-.558,.026,-.183)], .050),
+        ('LegL2', [(-.183,.322,-.231),(-.314,.346,-.327),(-.402,.212,-.404),(-.390,.051,-.487),(-.415,.028,-.516)], .041),
+        ('LegR0', [(.126,.316,.104),(.293,.468,.181),(.396,.262,.275),(.471,.084,.359),(.475,.024,.460)], .043),
+        ('LegR1', [(.142,.332,-.060),(.343,.386,-.056),(.472,.252,-.092),(.52,.047,-.128),(.562,.028,-.177)], .052),
+        ('LegR2', [(.105,.322,-.239),(.285,.357,-.309),(.379,.168,-.390),(.443,.050,-.411),(.468,.028,-.445)], .047)]
+    for i,(name,pts,r) in enumerate(legs):
+        limb=sweep(name,pts,[r,r*.87,r*.68,r*.55,r*.18],1 if i==4 else 0,10,.73 if i in (0,3) else .91)
+        a,b,c,d,e=map(Vector,pts)
+        k=(c-b).normalized()
+        collar=sweep(name+'Knee',[tuple(b-k*.026),tuple(b),tuple(b+k*.029)],
+                     [r*.82,r*1.03,r*.80],1 if i!=4 else 2,12)
+        toe=sweep(name+'Toe',[tuple(d.lerp(c,.13)),tuple(d),tuple(e)],
+                  [r*.55,r*.65,r*.24],2 if i in (0,3) else 1,9,.59)
+        merge(limb,collar,toe)
+    # Button is a solid, chipped disc let into an offset padded socket.
+    # Four borings are cut through the mesh. The red yarn actually enters them.
+    center=Vector((.058,.452,.149))
+    u=Vector((.964,.160,-.208)).normalized()
+    w=Vector((.173,-.34,.924)); w=(w-w.dot(u)*u).normalized()
+    normal=w.cross(u).normalized()
+    def pv(x,z,h=0): return tuple(center+u*x+w*z+normal*h)
+    def disk(name, rings, matid, chipped=False):
+        sides=40; vs=[]; fs=[]
+        for j,(r,h) in enumerate(rings):
+            for i in range(sides):
+                t=i*2*pi/sides
+                q=1+.024*sin(3*t)+.020*cos(7*t)
+                if chipped and i in (7,8,9,23,24): q-=.10 if i in (8,24) else .063
+                vs.append(pv(r*q*cos(t),r*q*sin(t),h+.002*sin(t*5+j)))
+        for j in range(len(rings)-1):
+            for i in range(sides):
+                k=(i+1)%sides; a=j*sides
+                fs.append((a+i,a+k,a+sides+k,a+sides+i))
+        fs.extend((tuple(range(sides-1,-1,-1)),tuple(range(len(vs)-sides,len(vs)))))
+        o=piece(name,vs,fs,matid,pivot=pv(0,0))
+        for f in o.data.polygons: f.use_smooth=f.loop_total==4
+        return o
+    disk('EyeSocket',[(.111,-.114),(.167,-.073),(.228,-.041),(.217,.001),(.178,.019)],3)
+    eye=disk('Eye',[(.179,-.015),(.210,-.012),(.233,.006),(.234,.030),(.211,.048),(.176,.042),(.135,.025),(.032,.024)],2,True)
+    # Outward winding is necessary before taking boolean differences.
+    bpy.ops.object.select_all(action='DESELECT')
+    eye.select_set(True); bpy.context.view_layer.objects.active=eye
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+    for x,z in ((-.061,-.062),(.060,-.061),(-.06,.062),(.060,.063)):
+        # Cylinder orientation follows the button normal in Blender coordinates.
+        axis=v(*normal)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=18,radius=.037,depth=.24,location=v(*pv(x,z,.001)))
+        cutter=bpy.context.object
+        cutter.rotation_euler=axis.to_track_quat('Z','Y').to_euler()
+        bpy.context.view_layer.objects.active=eye
+        bpy.ops.object.select_all(action='DESELECT'); eye.select_set(True)
+        mod=eye.modifiers.new('Thread boring','BOOLEAN'); mod.operation='DIFFERENCE';mod.solver='EXACT';mod.object=cutter
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(cutter,do_unlink=True)
+    trim=[]
+    for i,(x,z) in enumerate(((-.061,-.062),(.060,-.061),(-.06,.062),(.060,.063))):
+        # Soft dark hole lining beneath, not a dot on the top surface.
+        trim.append(sweep('EyeHole'+str(i),[pv(x,z,-.040),pv(x,z,-.029)], [.033,.033],1,12))
+    thread=sweep('EyeThread',[pv(-.061,-.062,.008),pv(-.052,-.052,.058),pv(-.005,-.009,.070),
+          pv(.038,.041,.067),pv(.059,.061,.009)],[.011,.016,.018,.016,.010],3,10)
+    trim.append(sweep('EyeThreadReturn',[pv(.060,-.061,.012),pv(.05,-.049,.057),pv(.004,-.009,.064),
+          pv(-.041,.039,.064),pv(-.059,.061,.010)],[.010,.012,.013,.014,.009],3,10))
+    for i,(x,z) in enumerate(((.160,.135),(-.190,.062),(-.040,-.206))):
+        trim.append(sweep('EyeGlazeCrack'+str(i),[pv(x,z,.052),pv(x*.91,z*.93+.005,.051),pv(x*.81,z*.90-.004,.048)],
+              [.0025,.0029,.0013],1,6))
+    merge(thread,*trim)
+
+
 def build(id):
     if id=='ButtonEye':
-        # A punctured tin sewing toy whose body hangs from one tilted button.
-        # Legs deliberately open to a scissor stance; don't fill its central silhouette.
-        tube('Body',[(-.10,.29,-.32),(-.21,.37,-.15),(-.18,.43,.01),(-.04,.46,.15),(.10,.39,.19)],
-             [.061,.118,.123,.123,.069],0,9)
-        tube('BrokenSideShell',[(-.18,.46,-.156),(-.13,.53,-.043),(-.03,.56,.091),(.087,.494,.179)],
-             [.028,.049,.043,.017],3,7)
-        ring_plate('Eye',.012,.507,.206,.246,2)
-        ring_plate('EyeSocket',.012,.503,.206,.154,0)
-        panel('Pupil',[(-.095,.507,.111),(.106,.507,.107),(.11,.507,.296),(-.097,.507,.302)],3)
-        for k,(dx,dz) in enumerate(((-.056,-.052),(.056,-.052),(-.056,.053),(.056,.053))):
-            tube('EyeHole'+str(k),[(dx+.012,.505,dz+.206),(dx+.012,.539,dz+.206)],[.035,.035],0,9)
-        tube('EyeThread',[(-.048,.529,.155),(-.02,.566,.177),(.016,.572,.224),(.071,.529,.260)],[.016,.025,.025,.016],3)
-        mark('EyeSewingPin',(.115,.533,.327),(.173,.595,.356),2,.014)
-        for name,points,radii,m in (
-            ('LegL0',[(-.105,.43,.114),(-.284,.489,.201),(-.439,.219,.299),(-.475,.045,.396)],[.047,.051,.035,.017],1),
-            ('LegL1',[(-.213,.388,-.012),(-.365,.355,-.077),(-.454,.132,-.203),(-.482,.042,-.193)],[.047,.043,.026,.014],0),
-            ('LegL2',[(-.196,.336,-.208),(-.295,.29,-.328),(-.252,.054,-.402)],[.042,.035,.019],3),
-            ('LegR0',[(.073,.432,.120),(.305,.356,.254),(.466,.099,.302),(.433,.047,.399)],[.045,.049,.035,.016],1),
-            ('LegR1',[(-.064,.418,.016),(.206,.366,-.024),(.389,.153,-.149),(.464,.035,-.106)],[.049,.043,.023,.014],0),
-            ('LegR2',[(-.076,.371,-.159),(.137,.268,-.294),(.319,.051,-.321)],[.036,.032,.014],3)):
-            tube(name,points,radii,m,8)
-        tube('UnthreadedEyelet',[(-.268,.416,-.211),(-.270,.451,-.095),(-.282,.51,-.015),(-.309,.507,.028),(-.343,.436,.016)],
-             [.014,.013,.012,.010,.008],2)
-        for i in range(3):
-            mark('TinSplit',(-.263+i*.019,.475,-.136+i*.039),(-.209+i*.022,.487,-.139+i*.039),2,.012)
-
-        # Bent, flattened cutting edges read as feet, not extra legs.
-        for name,pts in (
-            ('LegL0Blade',[(-.416,.195,.275),(-.518,.147,.311),(-.596,.058,.452),(-.490,.050,.390),(-.459,.137,.312)]),
-            ('LegR0Blade',[(.412,.183,.279),(.546,.120,.324),(.585,.050,.432),(.439,.055,.386),(.466,.116,.330)])):
-            panel(name,pts,2)
-
+        build_button_eye()
     elif id=='JackSpring':
         # Hollow, rectangular jack-in-box rather than a puck base.
         # Rim cap + interior were authored as walls so the black opening remains real.
@@ -404,7 +518,11 @@ def build(id):
         tube('HandleBracket',[(-.228,.366,-.094),(-.338,.439,-.164),(-.377,.415,-.253),
               (-.306,.326,-.269),(-.211,.305,-.193)],[.028,.036,.030,.037,.026],0,7)
 
+only=os.environ.get('FP_MINOR_ONLY')
+if only and only not in PALETTE:
+    raise ValueError(f'Unknown minor: {only}')
 for id,rgb in PALETTE.items():
+    if only and id!=only: continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     M=[material(id+'_'+str(i),c,SURFACES[id][i]) for i,c in enumerate(rgb)]
     build(id)

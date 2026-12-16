@@ -29,6 +29,20 @@ for idx,name in enumerate(LAYOUT):
     for o in meshes:
         for poly in o.data.polygons:
             assert poly.area > .000000001, (name,o.name,poly.index,poly.area)
+    if name == 'ButtonEye' and 'FP_MINOR_ART_ROOT' not in os.environ:
+        # A flat black disc is not a substitute for the four actual borings.
+        import bmesh
+        by_name = {o.name:o for o in meshes}
+        eye = by_name['Eye']
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(eye.data)
+            assert all(e.is_manifold for e in bm.edges)
+            assert len(bm.verts) - len(bm.edges) + len(bm.faces) == -6
+        finally:
+            bm.free()
+        assert 'EyeThread' in by_name and 'RaisedSeam' in by_name
+        assert all(len(by_name[f'Leg{side}{i}'].data.materials) >= 2 for side in 'LR' for i in range(3))
     corners=[o.matrix_world @ Vector(v) for o in meshes for v in o.bound_box]
     bounds=[(min(v[i] for v in corners),max(v[i] for v in corners)) for i in range(3)]
     assert -.045<=bounds[2][0]<.16 and .35<bounds[2][1]<1.15, (name,bounds)

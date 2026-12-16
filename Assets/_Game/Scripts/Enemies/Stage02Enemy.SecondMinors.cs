@@ -105,9 +105,7 @@ namespace FamilyPortrait.Enemies
                     Link("Head", "CapProng", "DarkEye", "Grin", "UnevenDollSmile", "LooseYarn", "Button", "Jester", "BraidTail");
                 if (archetype == Archetype.ButtonEye)
                 {
-                    Link("LegL0", "LegL0Blade");
-                    Link("LegR0", "LegR0Blade");
-                    Link("Eye", "EyeSocket", "Pupil", "EyeSewingPin", "EyeHole", "EyeThread");
+                    Link("Eye", "EyeSocket", "EyeThread");
                 }
                 else if (archetype == Archetype.JackSpring)
                     Link("BrokenLid", "LidBentMetal", "RippedLidCord", "LidLining");
