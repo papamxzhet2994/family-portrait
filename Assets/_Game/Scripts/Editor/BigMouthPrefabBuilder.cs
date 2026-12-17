@@ -75,6 +75,10 @@ namespace FamilyPortrait.Editor
                 wounds.SetActive(false);
                 InitialPrototypeBuilder.Configure(boss,
                     ("enamel", AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Boss/BigMouth_Enamel.mat")),
+                    ("bloodEye", AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Art/Boss/BigMouth_BloodEye.asset")),
+                    ("grin", AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Art/Boss/BigMouth_Grin.asset")),
+                    ("rupture", AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Art/Boss/BigMouth_Rupture.asset")),
+                    ("projectileFinish", AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Boss/BigMouth_Projectiles.mat")),
                     ("animator", animator), ("mouth", mouth), ("jaw", jaw), ("phaseWounds", wounds),
                     ("breath", LoadSound("Breath")), ("grind", LoadSound("Grind")), ("laugh", LoadSound("Laugh")),
                     ("inhale", LoadSound("Inhale")), ("shoutSound", LoadSound("Shout")), ("biteSound", LoadSound("Bite")),

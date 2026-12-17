@@ -110,6 +110,7 @@ namespace FamilyPortrait.Combat
             SetRibbonMaterial();
             bouncesLeft = enemy ? 0 : Mathf.Clamp(wallBounces, 0, 3);
             hostileStyle = style;
+            BindMouthProjectile();
             arcHeight = Mathf.Max(0f, arc);
             overloaded = overdrive;
             origin = at;
@@ -172,6 +173,7 @@ namespace FamilyPortrait.Combat
             attribution = default;
             orbit = false;
             hostile = false;
+            ResetMouthProjectile();
             SetRibbonMaterial();
             distorted = false;
             subPulse = false;
@@ -747,6 +749,7 @@ namespace FamilyPortrait.Combat
 
         private void OnDisable()
         {
+            ResetMouthProjectile();
             if (surgeGlow != null)
                 surgeGlow.enabled = false;
             surgeGlow = null;

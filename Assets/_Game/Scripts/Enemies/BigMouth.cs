@@ -24,6 +24,9 @@ namespace FamilyPortrait.Enemies
 
         [SerializeField] private Animator animator;
         [SerializeField] private Material enamel;
+        [SerializeField] private Mesh bloodEye, grin, rupture;
+        [SerializeField] private Material projectileFinish;
+
         [SerializeField] private Transform mouth;
         [SerializeField] private Transform jaw;
         [SerializeField] private GameObject phaseWounds;
@@ -602,6 +605,19 @@ namespace FamilyPortrait.Enemies
         {
             float threshold = CurrentState == State.Intro ? at : limit * at;
             return previous < threshold && time >= threshold;
+        }
+
+        internal bool ProjectileArt(HostileShot kind, out Mesh model, out Material finish)
+        {
+            finish = projectileFinish;
+            model = kind switch
+            {
+                HostileShot.Spit => bloodEye,
+                HostileShot.Laughter => grin,
+                HostileShot.Shockwave => rupture,
+                _ => null
+            };
+            return model && finish;
         }
 
         private void Shot(float angle, HostileShot style, float speed, float radius, float arc = 0f)

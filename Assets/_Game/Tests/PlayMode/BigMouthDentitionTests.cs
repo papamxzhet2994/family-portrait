@@ -61,6 +61,74 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator LegacyVolleysUseSolidModelsAndReleaseThemForOtherOwners()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Characters/BigMouth.prefab");
+            var boss = Object.Instantiate(prefab, Vector3.zero, Quaternion.identity);
+            var poolHost = new GameObject("Boss projectile pool");
+            var listener = new GameObject("Test listener");
+            float scale = Time.timeScale;
+            try
+            {
+                var pool = poolHost.AddComponent(Type.GetType("FamilyPortrait.Combat.ProjectilePool, Assembly-CSharp", true));
+                var actor = boss.GetComponent(Enemy("BigMouth"));
+                listener.AddComponent(Type.GetType("FamilyPortrait.Combat.Health, Assembly-CSharp", true));
+                listener.transform.position = Vector3.forward * 4f;
+                Call(actor, "BeginIntro", listener.transform, pool, new Bounds(Vector3.zero, new Vector3(16, 5, 12)), 61);
+                Call(actor, "Activate");
+                var shotType = Type.GetType("FamilyPortrait.Combat.CombatProjectile, Assembly-CSharp", true);
+                foreach ((string pattern, string asset) in new[] {
+                    ("Spit", "BloodEye"), ("Laughter", "Grin"), ("Outburst", "Rupture") })
+                {
+                    Assert.That(Call(actor, "PreviewAttack", Enum.Parse(Enemy("BigMouthAttack"), pattern)), Is.True);
+                    float deadline = Time.realtimeSinceStartup + 10;
+                    while (State(actor) != "Recovery" && Time.realtimeSinceStartup < deadline) yield return null;
+                    var shots = poolHost.GetComponentsInChildren(shotType);
+                    Assert.That(shots.Length, Is.EqualTo(pattern == "Spit" ? 3 : pattern == "Laughter" ? 5 : 16));
+                    foreach (var projectile in shots)
+                    {
+                        var body = projectile.transform.Find("Mouthful");
+                        Mesh model = body.GetComponent<MeshFilter>().sharedMesh;
+                        Assert.That(model.name, Is.EqualTo("BigMouth_" + asset));
+                        Assert.That(model.bounds.size.y, Is.GreaterThan(.75f));
+                        var surface = body.GetComponent<MeshRenderer>();
+                        Assert.That(surface.enabled, Is.True);
+                        Assert.That(ShaderUtil.ShaderHasError(surface.sharedMaterial.shader), Is.False);
+                    }
+                    var shot = shots[0];
+                    var view = shot.transform.Find("Mouthful").GetComponent<MeshRenderer>();
+                    Time.timeScale = 0f;
+                    Vector3 pausedAt = shot.transform.position;
+                    Quaternion pose = view.transform.localRotation;
+                    yield return null;
+                    yield return null;
+                    Assert.That(shot.transform.position, Is.EqualTo(pausedAt));
+                    Assert.That(view.transform.localRotation, Is.EqualTo(pose));
+                    Time.timeScale = scale;
+                    Assert.That(Call(shot, "TryFreezeDeadPixels", .5f), Is.True);
+                    Assert.That(view.enabled, Is.False);
+                    Call(pool, "ClearHostile", boss);
+                    Assert.That(poolHost.GetComponentsInChildren(shotType), Is.Empty);
+                    var style = Enum.Parse(Type.GetType("FamilyPortrait.Combat.HostileShot, Assembly-CSharp", true), "Spit");
+                    // Reuse the very same slot immediately for an ordinary enemy.
+                    Call(shot, "Launch", Vector3.up, Vector3.forward, listener, 1f, 4f, 9f, .18f, 2f, true, false,
+                        0, style, 0f, 0, false, false, false, false, false, false);
+                    Assert.That(view.enabled, Is.False);
+                    Assert.That(shot.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.Positive);
+                    Call(pool, "ClearHostile", listener);
+                }
+            }
+            finally
+            {
+                Time.timeScale = scale;
+                Object.Destroy(boss);
+                Object.Destroy(poolHost);
+                Object.Destroy(listener);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ThirdPhaseAllowsDodgingBothAttacksAndStillAwardsTheRoom()
         {
             var room = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(

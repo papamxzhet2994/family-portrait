@@ -112,6 +112,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Enemies.BigMouth
   animator: {fileID: 6207091234085520368}
   enamel: {fileID: 2100000, guid: ed9de298fbd244e289f1e0fbcb3b6875, type: 2}
+  bloodEye: {fileID: 4300000, guid: b170b434503068841999d73fa80da03d, type: 2}
+  grin: {fileID: 4300000, guid: 01935ff64b2a3e143bcdf6dca26efbf1, type: 2}
+  rupture: {fileID: 4300000, guid: 5e497baeea7ded84cb3251635b9e70cc, type: 2}
+  projectileFinish: {fileID: 2100000, guid: 9bf59c1106664e40a0b24f0a057cf213, type: 2}
   mouth: {fileID: 7876141458167282844}
   jaw: {fileID: 8208847726886510005}
   phaseWounds: {fileID: 6359153633627707795}

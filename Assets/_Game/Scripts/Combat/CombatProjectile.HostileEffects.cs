@@ -130,10 +130,17 @@ namespace FamilyPortrait.Combat
             ShotInk ink = FlightInk;
             if (deadPixelsUntil > 0f)
             {
+                if (mouthModel) mouthModel.enabled = false;
                 DrawDeadPixels(ink);
                 return;
             }
             float light = CombatVisuals.Flash(.65f);
+            if (usesMouthArt)
+            {
+                // This material renders the contrast contour directly on the moving model.
+                DrawMouthFlight(ink, light);
+                return;
+            }
             switch (hostileStyle)
             {
                 case HostileShot.Spit:
@@ -378,6 +385,11 @@ namespace FamilyPortrait.Combat
             float fade = (1f - t) * CombatVisuals.Flash(.32f) * Mathf.Lerp(.36f, 1f, CombatVisuals.Density);
             if (!admitImpactFlash && drawnFlash < .999f)
                 fade *= .55f;
+            if (usesMouthArt)
+            {
+                DrawMouthImpact(ink, t, fade);
+                return;
+            }
             float radius = size * Mathf.Lerp(.75f, 2.22f, 1f - (1f - t) * (1f - t));
             if (hostileStyle is HostileShot.Broadcast or HostileShot.Shard)
             {
