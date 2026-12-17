@@ -21,6 +21,7 @@ namespace FamilyPortrait.Enemies
         private const float ShoutAngle = 25f;
         private const float BiteWidth = 1.16f;
         private const float DeathTime = 2.2f;
+        private const float BurstAt = .90f;
 
         [SerializeField] private Animator animator;
         [SerializeField] private Material enamel;
@@ -49,6 +50,11 @@ namespace FamilyPortrait.Enemies
         [SerializeField] private AudioClip breath, grind, laugh, inhale, shoutSound, biteSound, spitSound;
         [SerializeField] private AudioClip slam, hurt, phaseSound, death;
 
+        [SerializeField] private AudioClip milkSnap, knellSound, hurtLow, hurtHigh, burstSound;
+        [SerializeField] private Material remains;
+
+        private int hurtVoice;
+        private BigMouthBurst burst;
         private readonly BigMouthAttackChoice choice = new();
         private readonly RaycastHit[] hits = new RaycastHit[24];
         private MaterialPropertyBlock flash;
@@ -158,6 +164,9 @@ namespace FamilyPortrait.Enemies
             UpdateFlash();
             if (CurrentState == State.Death)
             {
+                if (before < BurstAt && time >= BurstAt)
+                    Rupture();
+                burst?.Draw(time - BurstAt);
                 if (time >= limit)
                 {
                     CurrentState = State.Defeated;
@@ -457,8 +466,7 @@ namespace FamilyPortrait.Enemies
                 case BigMouthAttack.Knell:
                     if (Crossed(before, .11f))
                     {
-                        Sound(shoutSound, .95f);
-                        Sound(slam, .58f);
+                        Sound(knellSound, 1f);
                         cameraFrame?.Shake(.082f);
                         EmitAttackEffect(EnemyAttackFx.BossShout, EffectMouth, 1.14f);
                     }
@@ -495,6 +503,7 @@ namespace FamilyPortrait.Enemies
                     {
                         cue.Hide();
                         emitted = 2;
+                        Sound(spitSound, .56f);
                         EmitAttackEffect(EnemyAttackFx.BossSpit, EffectMouth, .58f);
                         SpitSides();
                     }
@@ -554,8 +563,8 @@ namespace FamilyPortrait.Enemies
                         cameraFrame?.Shake(emitted == 0 ? .127f : .07f);
                         EmitAttackEffect(EnemyAttackFx.BossSlam, attackOrigin + Vector3.up * .075f,
                             emitted == 0 ? 1.42f : 1.03f);
-                        if (Counterbeat && emitted > 0)
-                            Sound(slam, .61f);
+                        if (emitted > 0)
+                            Sound(slam, Counterbeat ? .61f : .45f);
                         foreach (float angle in Counterbeat ? CounterbeatAngles : SlamAngles)
                             Shot(angle + emitted * (Counterbeat ? CounterbeatStep : 10f), HostileShot.Shockwave,
                                 4.2f + .19f * emitted, .24f);
@@ -579,7 +588,7 @@ namespace FamilyPortrait.Enemies
                 float strike = BigMouthCue.SnapAt(i);
                 if (previous < strike && now >= strike)
                 {
-                    Stage02Audio.Active?.PlayEnemyCue(biteSound, center, i == 0 ? .87f : .52f);
+                    Stage02Audio.Active?.PlayEnemyCue(milkSnap, center, i == 0 ? .87f : .52f);
                     cameraFrame?.Shake(i == 0 ? .068f : .036f);
                     EmitAttackEffect(EnemyAttackFx.BossBite, center + Vector3.up * .14f, .85f);
                 }
@@ -706,7 +715,7 @@ namespace FamilyPortrait.Enemies
             if (!Health.IsDead && Time.time >= nextHurtSound)
             {
                 nextHurtSound = Time.time + .32f;
-                Sound(hurt, .54f);
+                Sound((hurtVoice++ % 3) switch { 1 => hurtLow, 2 => hurtHigh, _ => hurt }, .54f);
                 if (CurrentState == State.Move && limit - time >= .32f)
                 {
                     hurtPoseUntil = Time.time + .23f;
@@ -756,7 +765,19 @@ namespace FamilyPortrait.Enemies
             body.enabled = false;
             StopAttack();
             Enter(State.Death, "Death", DeathTime, DeathTime);
-            Sound(death, .94f);
+            Stage02Audio.Active?.PlayEnemyCue(death, EffectMouth, .94f, 1f, 1f);
+        }
+
+        private void Rupture()
+        {
+            Vector3 origin = EffectMouth;
+            if (animator != null) animator.enabled = false;
+            foreach (Renderer surface in surfaces)
+                if (surface != null) surface.enabled = false;
+            if (remains != null)
+                burst = BigMouthBurst.Create(transform, origin, arena, remains);
+            Stage02Audio.Active?.PlayEnemyCue(burstSound, origin, 1f, 1f, 1f);
+            cameraFrame?.Shake(.15f);
         }
 
         private void StopAttack()

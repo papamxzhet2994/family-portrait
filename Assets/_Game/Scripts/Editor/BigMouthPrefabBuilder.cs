@@ -83,7 +83,11 @@ namespace FamilyPortrait.Editor
                     ("breath", LoadSound("Breath")), ("grind", LoadSound("Grind")), ("laugh", LoadSound("Laugh")),
                     ("inhale", LoadSound("Inhale")), ("shoutSound", LoadSound("Shout")), ("biteSound", LoadSound("Bite")),
                     ("spitSound", LoadSound("Spit")), ("slam", LoadSound("Slam")), ("hurt", LoadSound("Hurt")),
-                    ("phaseSound", LoadSound("Phase")), ("death", LoadSound("Death")));
+                    ("phaseSound", LoadSound("Phase")), ("death", LoadSound("Death")),
+                    ("milkSnap", LoadSound("MilkTeeth")), ("knellSound", LoadSound("Knell")),
+                    ("hurtLow", LoadSound("HurtLow")), ("hurtHigh", LoadSound("HurtHigh")),
+                    ("burstSound", LoadSound("Burst")),
+                    ("remains", AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Boss/BigMouth_Remains.mat")));
                 EditorUtility.SetDirty(controller);
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out bool saved);
                 if (!saved)

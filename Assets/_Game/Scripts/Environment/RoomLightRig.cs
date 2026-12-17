@@ -1,0 +1,225 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace FamilyPortrait.Environment
+{
+    // One instance per authored room, without changes to the scene's ambient light.
+    [ExecuteAlways, DisallowMultipleComponent]
+    public sealed class RoomLightRig : MonoBehaviour
+    {
+        [SerializeField] private Light window;
+        [SerializeField] private MeshRenderer air;
+        [SerializeField] private MeshRenderer motes;
+        [SerializeField, Range(0, 1)] private float haze = .65f;
+        [SerializeField, Range(0, 1)] private float dust = .85f;
+        [SerializeField] private Color bounce = new(.53f,.66f,.81f);
+        [SerializeField, Min(0)] private float bouncePower = 5.5f;
+        private MaterialPropertyBlock block;
+        private static readonly int Projector = Shader.PropertyToID("_Projector");
+        private static readonly int Air = Shader.PropertyToID("_Air");
+        private static readonly int Opening = Shader.PropertyToID("_Window");
+
+        private static readonly int Player = Shader.PropertyToID("_PlayerFoot");
+        private static readonly int Monster = Shader.PropertyToID("_MonsterFoot");
+        private static readonly int Arms = Shader.PropertyToID("_Arms");
+        private Mesh footprints;
+        private Transform player;
+        private Transform monster;
+
+        // Positions are authored in the standard 16 x 12 m shell. Light ranges stay in world units.
+        internal void Arrange(ApartmentLook.Scheme look, Vector2 size, bool bedroom)
+        {
+            Vector3 scale = new(size.x / 16, 1, size.y / 12);
+            air.transform.localScale = new Vector3(size.x + .4f, 5.1f, size.y + .4f);
+            motes.transform.localScale = scale;
+            foreach (var source in GetComponentsInChildren<Light>(true))
+            {
+                if (source == window) continue;
+                if (bedroom)
+                {
+                    source.enabled = false;
+                    continue;
+                }
+                source.transform.localPosition = Vector3.Scale(source.transform.localPosition, scale);
+                source.intensity *= look.exposure;
+                if (source.name == "Landing spill")
+                {
+                    source.transform.localPosition = Vector3.Scale(new Vector3(0,4.7f,-1.7f),scale);
+                    source.intensity *= 1.84f;
+                    source.spotAngle = 107;
+                }
+                else if (source.name == "Light under nursery door" || source.name == "Light across chairs")
+                {
+                    source.spotAngle = 104;
+                    source.range = 6;
+                    source.intensity *= 1.6f;
+                }
+                source.color = Color.Lerp(source.color, look.lamp, .42f);
+            }
+            Vector3 origin = Vector3.Scale(look.source, scale);
+            Vector3 focus = Vector3.Scale(new Vector3(look.focus.x,.24f,look.focus.y), scale);
+            window.transform.SetLocalPositionAndRotation(origin,Quaternion.LookRotation(focus-origin));
+            window.cookie = look.window;
+            window.color = look.daylight;
+            window.intensity = (bedroom ? 28f : 318f) * look.exposure;
+            window.range = bedroom ? 7 : Mathf.Max(20, (origin - focus).magnitude + 9);
+            bounce = Color.Lerp(look.daylight, Color.white, .18f);
+            bouncePower *= look.exposure;
+            haze *= bedroom ? .24f : look.exposure;
+            dust *= bedroom ? .12f : .78f;
+        }
+
+        // One batch of soft footprints. Only static, grounded furniture contributes.
+        internal void GroundFurniture(Transform room, MeshRenderer[] surfaces, Material shade)
+        {
+            var vertices = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var triangles = new List<int>();
+            foreach (var surface in surfaces)
+            {
+                if (!surface.enabled || surface.name.StartsWith("Door", System.StringComparison.Ordinal)) continue;
+                Transform part = surface.transform;
+                while (part != room && part.gameObject.activeSelf) part = part.parent;
+                if (part != room) continue;
+                Bounds b = surface.bounds;
+                Vector3 p = transform.InverseTransformPoint(b.center);
+                Vector3 size = b.size;
+                if (p.y-size.y*.5f > .15f || p.y < .13f || size.y < .28f ||
+                    size.x < .32f || size.z < .30f || Mathf.Max(size.x,size.z) > 4.3f) continue;
+                p.y = .008f;
+                Vector3 x = Vector3.right*(.55f*size.x+.16f);
+                Vector3 z = Vector3.forward*(.55f*size.z+.16f);
+                int start = vertices.Count;
+                vertices.Add(p-x-z); vertices.Add(p+x-z); vertices.Add(p-x+z); vertices.Add(p+x+z);
+                uv.Add(new(-1,-1)); uv.Add(new(1,-1)); uv.Add(new(-1,1)); uv.Add(new(1,1));
+                triangles.Add(start); triangles.Add(start+2); triangles.Add(start+1);
+                triangles.Add(start+1); triangles.Add(start+2); triangles.Add(start+3);
+            }
+            if (vertices.Count == 0) return;
+            footprints = new Mesh { name = "Furniture footprints" };
+            footprints.SetVertices(vertices);
+            footprints.SetUVs(0,uv);
+            footprints.SetTriangles(triangles,0);
+            var plane = new GameObject("Furniture contact", typeof(MeshFilter),typeof(MeshRenderer));
+            plane.transform.SetParent(transform,false);
+            plane.GetComponent<MeshFilter>().sharedMesh = footprints;
+            var renderer = plane.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = shade;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (!footprints) return;
+            if (Application.isPlaying) Destroy(footprints);
+            else DestroyImmediate(footprints);
+        }
+
+        public void ConfigureFill(Light fill, Transform hero)
+        {
+            player = hero;
+            var boss = transform.parent ? transform.parent.GetComponentInChildren<Enemies.BigMouth>(true) : null;
+            monster = boss ? boss.transform : null;
+            if (!fill) return;
+            fill.color = bounce;
+            fill.intensity = bouncePower;
+        }
+
+        // The film reuses the room projector on smaller sets. Its clock also drives dust while scrubbing.
+        private float filmClock = -1;
+        private float shaftScale = 1;
+        private float shadeStrength = .78f;
+        private static readonly int Shade = Shader.PropertyToID("_Shade");
+        private static readonly int Shaft = Shader.PropertyToID("_Shaft");
+
+        internal void StageProjection(Vector3 size, Vector3 source, Vector3 target, Color key,
+            Texture2D mask, float power, float cone)
+        {
+            foreach (var light in GetComponentsInChildren<Light>(true))
+                if (light != window) light.enabled = false;
+            window.shadows = LightShadows.None;
+            window.transform.SetLocalPositionAndRotation(source,Quaternion.LookRotation(target-source));
+            window.range = (source-target).magnitude+3;
+            window.intensity = power;
+            window.color = key;
+            window.spotAngle = cone;
+            window.innerSpotAngle = .48f * cone;
+            window.cookie = mask;
+            air.transform.localPosition = Vector3.up*(.5f*size.y-.1f);
+            air.transform.localScale = size;
+            motes.transform.localScale = new Vector3(size.x/16f,size.y/5f,size.z/12f);
+            haze = .52f;
+            dust = .15f;
+            shaftScale = 1080f / power;
+            shadeStrength = .45f;
+        }
+
+        private static readonly int FirstWick = Shader.PropertyToID("_FirstWick");
+        private static readonly int SecondWick = Shader.PropertyToID("_SecondWick");
+
+        internal void Candlelight(Vector3 a, Vector3 b, float power)
+        {
+            block ??= new MaterialPropertyBlock();
+            block.SetVector(FirstWick, new Vector4(a.x,a.y,a.z,power));
+            block.SetVector(SecondWick, new Vector4(b.x,b.y,b.z,power));
+        }
+
+        internal void FilmTime(float clock)
+        {
+            filmClock = clock;
+            if (isActiveAndEnabled) Refresh();
+        }
+
+        private void OnEnable()
+        {
+            block ??= new MaterialPropertyBlock();
+            Refresh();
+        }
+
+        private void LateUpdate()
+        {
+            if (filmClock < 0) Refresh();
+        }
+
+        private static Vector4 Foot(Transform actor)
+        {
+            if (!actor || !actor.gameObject.activeInHierarchy) return Vector4.zero;
+            Vector3 position = actor.position;
+            return new Vector4(position.x, position.y, position.z, 1);
+        }
+
+        private void Refresh()
+        {
+            if (!air || !motes || !window) return;
+            var pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            float density = Application.IsPlaying(gameObject) ? AccessibilitySettings.EffectsIntensity : 1f;
+            air.enabled = pipeline && pipeline.supportsCameraDepthTexture;
+            motes.enabled = density * dust > .001f;
+            float lens = .5f / Mathf.Tan(window.spotAngle * Mathf.Deg2Rad * .5f);
+            block.SetMatrix(Projector, Matrix4x4.Scale(new Vector3(lens,lens,1)) * window.transform.worldToLocalMatrix);
+            block.SetTexture(Opening, window.cookie ? window.cookie : Texture2D.whiteTexture);
+            float clock = filmClock < 0 ? Time.time : filmClock;
+            block.SetVector(Air, new Vector4(clock, density * haze, density * dust, window.intensity * shaftScale / 390f));
+            block.SetFloat(Shade, shadeStrength);
+            if (shaftScale > 1) block.SetColor(Shaft, window.color * .78f);
+            if (air.enabled)
+            {
+                block.SetVector(Player, Foot(player));
+                block.SetVector(Monster, Foot(monster));
+                if (monster)
+                {
+                    // The model has shoulder bones only. Project the base of its stance onto the rug.
+                    Vector3 front = monster.position + monster.forward * 1.24f;
+                    Vector3 reach = monster.right * 1.32f;
+                    Vector3 left = front - reach, right = front + reach;
+                    block.SetVector(Arms, new Vector4(left.x, left.z, right.x, right.z));
+                }
+                air.SetPropertyBlock(block);
+            }
+            if (motes.enabled) motes.SetPropertyBlock(block);
+        }
+    }
+}

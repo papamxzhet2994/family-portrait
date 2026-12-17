@@ -179,7 +179,26 @@ namespace FamilyPortrait.Tests
                 var reward = (Component)encounter.GetType().GetProperty("Reward").GetValue(encounter);
                 Assert.That(reward.gameObject.activeSelf, Is.False);
                 Assert.That(Call(boss.GetComponent(hp.GetType()), "ApplyDamage", 1000f, Vector3.zero, player), Is.True);
-                yield return new WaitForSeconds(2.4f);
+                yield return new WaitForSeconds(1.15f);
+                var remains = boss.GetComponentsInChildren(Enemy("BigMouthBurst"), true);
+                Assert.That(remains, Has.Length.EqualTo(1));
+                var mesh = remains[0].GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mesh.vertexCount, Is.Positive);
+                Assert.That(remains[0].GetComponentInChildren<Collider>(), Is.Null);
+                Assert.That(boss.GetComponentInChildren<Animator>().enabled, Is.False);
+                foreach (var skin in boss.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    Assert.That(skin.enabled, Is.False);
+                Assert.That(reward.gameObject.activeSelf, Is.False);
+                Time.timeScale = 0f;
+                Bounds paused = mesh.bounds;
+                yield return null;
+                yield return null;
+                Assert.That(mesh.bounds, Is.EqualTo(paused));
+                Time.timeScale = 2f;
+                yield return new WaitForSeconds(1.25f);
+                Assert.That(mesh.bounds.size.y, Is.LessThan(1.4f));
+                Assert.That(mesh.vertexCount, Is.Positive);
+                Assert.That(boss.GetComponentsInChildren(Enemy("BigMouthBurst"), true), Has.Length.EqualTo(1));
                 Assert.That(reward.gameObject.activeSelf, Is.True);
                 Assert.That(encounter.GetType().GetProperty("Cleared").GetValue(encounter), Is.True);
             }

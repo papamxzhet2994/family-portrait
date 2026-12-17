@@ -51,6 +51,7 @@ namespace FamilyPortrait.Editor
                 GameObject exit = BuildHatch(encounterRoot);
                 var encounter = encounterRoot.gameObject.AddComponent<BigMouthEncounter>();
                 InitialPrototypeBuilder.Configure(encounter, ("boss", boss), ("reward", reward), ("exit", exit));
+                AfterDinnerBuilder.Install(root);
                 GameObject saved = PrefabUtility.SaveAsPrefabAsset(roomPrefab, path);
                 if (saved == null || saved.GetComponentInChildren<BigMouthEncounter>(true) == null)
                     throw new IOException($"Could not save boss arena {path}.");

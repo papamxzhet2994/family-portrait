@@ -31,6 +31,7 @@ namespace FamilyPortrait.Editor
             var session = run.GetComponent<FloorSession>() ?? run.gameObject.AddComponent<FloorSession>();
             InitialPrototypeBuilder.Configure(session,
                 ("configuration", config),
+                ("apartmentLook", ApartmentLookBuilder.Library()),
                 ("bedroom", arrivalFields.FindProperty("room").objectReferenceValue),
                 ("bedroomExit", end.transform));
             runFields.FindProperty("floor").objectReferenceValue = session;

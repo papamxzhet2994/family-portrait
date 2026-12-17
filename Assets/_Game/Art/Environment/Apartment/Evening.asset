@@ -1,0 +1,496 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1a7e500437b4186b7f0dd8c60006fb8, type: 3}
+  m_Name: Evening
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Environment.ApartmentLook
+  rig: {fileID: 1110274922118821310, guid: 58beb9952c4159346909a47f9328ac5d, type: 3}
+  oak: {fileID: 2100000, guid: 42ea3664438150142b0edde90f7f0061, type: 2}
+  linoleum: {fileID: 2100000, guid: 6c35f32c90c8f4943be451fcfff776e7, type: 2}
+  terrazzo: {fileID: 2100000, guid: bca08e435b0f7cf44905a48509f7116f, type: 2}
+  tile: {fileID: 2100000, guid: 9048e0f8a4108964a861593cb7b65b8f, type: 2}
+  cement: {fileID: 2100000, guid: 800d91cc84d594c408c599fc3d173e79, type: 2}
+  walnut: {fileID: 2100000, guid: 6ba4ffcfe0a4c5d42a5e1238efa2e958, type: 2}
+  ash: {fileID: 2100000, guid: 09a9c5bf9cf84da49a4f9a28d6d8a06c, type: 2}
+  ornaments: {fileID: 2100000, guid: f00badcae207c3249a24dd99b488540b, type: 2}
+  shade: {fileID: 2100000, guid: 83857bf53305887459468c11961de17d, type: 2}
+  cornice: {fileID: 4300000, guid: f3b3bf8d7544c504cbc2972c89deddcc, type: 2}
+  pulls: {fileID: 4300000, guid: 40f068fe62170f64f818fb5df92e6540, type: 2}
+  drawers: {fileID: 4300000, guid: 95aece47d1cee6044afd70242e88cba5, type: 2}
+  rooms:
+  - room: bedroom
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5803922, g: 0.8235294, b: 1, a: 1}
+    lamp: {r: 1, g: 0.8156863, b: 0.5882353, a: 1}
+    source: {x: 6.6, y: 2.38, z: -1.69}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: living-set
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5803922, g: 0.8235294, b: 1, a: 1}
+    lamp: {r: 1, g: 0.8156863, b: 0.5882353, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: living-after
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5803922, g: 0.8235294, b: 1, a: 1}
+    lamp: {r: 1, g: 0.8156863, b: 0.5882353, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: sonya-window
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5803922, g: 0.8235294, b: 1, a: 1}
+    lamp: {r: 1, g: 0.8156863, b: 0.5882353, a: 1}
+    source: {x: 8.15, y: 6.6, z: 4.6}
+    focus: {x: -1.55, y: 0.71999997}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: hall-clock
+    paper: {fileID: 2100000, guid: 0497baaf0b3eacc4fa83c9b0f4fc9624, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.6627451, g: 0.8039216, b: 0.8901961, a: 1}
+    lamp: {r: 1, g: 0.70980394, b: 0.36078432, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 1.04
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: hall-shoes
+    paper: {fileID: 2100000, guid: 0497baaf0b3eacc4fa83c9b0f4fc9624, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.6627451, g: 0.8039216, b: 0.8901961, a: 1}
+    lamp: {r: 1, g: 0.70980394, b: 0.36078432, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 1.04
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: exchange
+    paper: {fileID: 2100000, guid: 0497baaf0b3eacc4fa83c9b0f4fc9624, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.6627451, g: 0.8039216, b: 0.8901961, a: 1}
+    lamp: {r: 1, g: 0.70980394, b: 0.36078432, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 1.04
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: keepsake-room
+    paper: {fileID: 2100000, guid: 0497baaf0b3eacc4fa83c9b0f4fc9624, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.6627451, g: 0.8039216, b: 0.8901961, a: 1}
+    lamp: {r: 1, g: 0.70980394, b: 0.36078432, a: 1}
+    source: {x: 8.15, y: 6.6, z: 4.6}
+    focus: {x: -1.55, y: 0.71999997}
+    exposure: 1.04
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: playroom-truck
+    paper: {fileID: 2100000, guid: a2818450ca5497442bf531fa37afe772, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.6156863, g: 0.90588236, b: 0.8980392, a: 1}
+    lamp: {r: 1, g: 0.7294118, b: 0.4627451, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 1
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: toys-corner
+    paper: {fileID: 2100000, guid: a2818450ca5497442bf531fa37afe772, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.6156863, g: 0.90588236, b: 0.8980392, a: 1}
+    lamp: {r: 1, g: 0.7294118, b: 0.4627451, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 1
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: gift-room
+    paper: {fileID: 2100000, guid: a2818450ca5497442bf531fa37afe772, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.6156863, g: 0.90588236, b: 0.8980392, a: 1}
+    lamp: {r: 1, g: 0.7294118, b: 0.4627451, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 1
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: playroom-rabbit
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: 6d1881522a61cd642bc139910efe472f, type: 3}
+    daylight: {r: 0.61960787, g: 0.7294118, b: 1, a: 1}
+    lamp: {r: 1, g: 0.6117647, b: 0.5058824, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 1.05
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: mr-cuddles-arena
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: 6d1881522a61cd642bc139910efe472f, type: 3}
+    daylight: {r: 0.61960787, g: 0.7294118, b: 1, a: 1}
+    lamp: {r: 1, g: 0.6117647, b: 0.5058824, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 1.05
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: challenge-rehearsal
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: 6d1881522a61cd642bc139910efe472f, type: 3}
+    daylight: {r: 0.61960787, g: 0.7294118, b: 1, a: 1}
+    lamp: {r: 1, g: 0.6117647, b: 0.5058824, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 1.05
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: storage-paper
+    paper: {fileID: 2100000, guid: 2e2bbaa8c04499e4dab49059e8ee0853, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.64705884, g: 0.8352941, b: 0.85490197, a: 1}
+    lamp: {r: 1, g: 0.7607843, b: 0.46666667, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.93
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: storage-stacks
+    paper: {fileID: 2100000, guid: 2e2bbaa8c04499e4dab49059e8ee0853, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.64705884, g: 0.8352941, b: 0.85490197, a: 1}
+    lamp: {r: 1, g: 0.7607843, b: 0.46666667, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.93
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: wardrobes
+    paper: {fileID: 2100000, guid: 2e2bbaa8c04499e4dab49059e8ee0853, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.64705884, g: 0.8352941, b: 0.85490197, a: 1}
+    lamp: {r: 1, g: 0.7607843, b: 0.46666667, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.93
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: lost-corner
+    paper: {fileID: 2100000, guid: 2e2bbaa8c04499e4dab49059e8ee0853, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.64705884, g: 0.8352941, b: 0.85490197, a: 1}
+    lamp: {r: 1, g: 0.7607843, b: 0.46666667, a: 1}
+    source: {x: 8.15, y: 6.6, z: 4.6}
+    focus: {x: -1.55, y: 0.71999997}
+    exposure: 0.93
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: photo-event
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.7176471, g: 0.8117647, b: 0.98039216, a: 1}
+    lamp: {r: 1, g: 0.5882353, b: 0.39607844, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.98
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: photographs-wall
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.7176471, g: 0.8117647, b: 0.98039216, a: 1}
+    lamp: {r: 1, g: 0.5882353, b: 0.39607844, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.98
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: sonya-stacks
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.7176471, g: 0.8117647, b: 0.98039216, a: 1}
+    lamp: {r: 1, g: 0.5882353, b: 0.39607844, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.98
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: televisions-single
+    paper: {fileID: 2100000, guid: 79004600899a55c40a7479c2a7625f3c, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.40392157, g: 0.85490197, b: 1, a: 1}
+    lamp: {r: 0.5372549, g: 0.6862745, b: 0.84705883, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.89
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: televisions-twins
+    paper: {fileID: 2100000, guid: 79004600899a55c40a7479c2a7625f3c, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.40392157, g: 0.85490197, b: 1, a: 1}
+    lamp: {r: 0.5372549, g: 0.6862745, b: 0.84705883, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.89
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: no-signal-arena
+    paper: {fileID: 2100000, guid: 79004600899a55c40a7479c2a7625f3c, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.40392157, g: 0.85490197, b: 1, a: 1}
+    lamp: {r: 0.5372549, g: 0.6862745, b: 0.84705883, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.89
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: curse-faded-mirror
+    paper: {fileID: 2100000, guid: b36a9a0c0d80efe4b92546251c4cac17, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.62352943, g: 0.827451, b: 0.7882353, a: 1}
+    lamp: {r: 0.9490196, g: 0.4862745, b: 0.37254903, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.94
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-mirror-seam
+    paper: {fileID: 2100000, guid: b36a9a0c0d80efe4b92546251c4cac17, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.62352943, g: 0.827451, b: 0.7882353, a: 1}
+    lamp: {r: 0.9490196, g: 0.4862745, b: 0.37254903, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.94
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-other-me
+    paper: {fileID: 2100000, guid: b36a9a0c0d80efe4b92546251c4cac17, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.62352943, g: 0.827451, b: 0.7882353, a: 1}
+    lamp: {r: 0.9490196, g: 0.4862745, b: 0.37254903, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.94
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-double-bedroom
+    paper: {fileID: 2100000, guid: 79004600899a55c40a7479c2a7625f3c, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.56078434, g: 0.84313726, b: 0.9372549, a: 1}
+    lamp: {r: 0.78039217, g: 0.58431375, b: 0.5058824, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-crooked-clockwall
+    paper: {fileID: 2100000, guid: 79004600899a55c40a7479c2a7625f3c, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.56078434, g: 0.84313726, b: 0.9372549, a: 1}
+    lamp: {r: 0.78039217, g: 0.58431375, b: 0.5058824, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-stretched-hall
+    paper: {fileID: 2100000, guid: 79004600899a55c40a7479c2a7625f3c, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.56078434, g: 0.84313726, b: 0.9372549, a: 1}
+    lamp: {r: 0.78039217, g: 0.58431375, b: 0.5058824, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-folded-luggage
+    paper: {fileID: 2100000, guid: 79004600899a55c40a7479c2a7625f3c, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.56078434, g: 0.84313726, b: 0.9372549, a: 1}
+    lamp: {r: 0.78039217, g: 0.58431375, b: 0.5058824, a: 1}
+    source: {x: 8.15, y: 6.6, z: 4.6}
+    focus: {x: -1.55, y: 0.71999997}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-linen-canyon
+    paper: {fileID: 2100000, guid: 79004600899a55c40a7479c2a7625f3c, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.56078434, g: 0.84313726, b: 0.9372549, a: 1}
+    lamp: {r: 0.78039217, g: 0.58431375, b: 0.5058824, a: 1}
+    source: {x: -8.15, y: 6.6, z: 2.8}
+    focus: {x: -0, y: -1.32}
+    exposure: 0.95
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-missing-water
+    paper: {fileID: 2100000, guid: b36a9a0c0d80efe4b92546251c4cac17, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.44705883, g: 0.7764706, b: 0.972549, a: 1}
+    lamp: {r: 0.50980395, g: 0.7137255, b: 0.77254903, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.98
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: ch2-television-tide
+    paper: {fileID: 2100000, guid: b36a9a0c0d80efe4b92546251c4cac17, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.44705883, g: 0.7764706, b: 0.972549, a: 1}
+    lamp: {r: 0.50980395, g: 0.7137255, b: 0.77254903, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.98
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: ch2-static-archive
+    paper: {fileID: 2100000, guid: b36a9a0c0d80efe4b92546251c4cac17, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.44705883, g: 0.7764706, b: 0.972549, a: 1}
+    lamp: {r: 0.50980395, g: 0.7137255, b: 0.77254903, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.98
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: ch2-disconnected-room
+    paper: {fileID: 2100000, guid: b36a9a0c0d80efe4b92546251c4cac17, type: 2}
+    window: {fileID: 2800000, guid: e765cb57fa80b12489307f3f440f3cdc, type: 3}
+    daylight: {r: 0.44705883, g: 0.7764706, b: 0.972549, a: 1}
+    lamp: {r: 0.50980395, g: 0.7137255, b: 0.77254903, a: 1}
+    source: {x: 8.15, y: 6.6, z: 4.6}
+    focus: {x: -1.55, y: 0.71999997}
+    exposure: 0.98
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: ch2-nursery-after
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5019608, g: 0.7137255, b: 0.9764706, a: 1}
+    lamp: {r: 0.90588236, g: 0.5647059, b: 0.50980395, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.94
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: ch2-nursery-stage
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5019608, g: 0.7137255, b: 0.9764706, a: 1}
+    lamp: {r: 0.90588236, g: 0.5647059, b: 0.50980395, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.94
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: ch2-unwound-toyroom
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5019608, g: 0.7137255, b: 0.9764706, a: 1}
+    lamp: {r: 0.90588236, g: 0.5647059, b: 0.50980395, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.94
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: ch2-unclaimed-gifts
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5019608, g: 0.7137255, b: 0.9764706, a: 1}
+    lamp: {r: 0.90588236, g: 0.5647059, b: 0.50980395, a: 1}
+    source: {x: 8.15, y: 6.6, z: 4.6}
+    focus: {x: -1.55, y: 0.71999997}
+    exposure: 0.94
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: ch2-drawing-wall
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: fcfbd46a2745d504ab836c11340b4ce0, type: 3}
+    daylight: {r: 0.5019608, g: 0.7137255, b: 0.9764706, a: 1}
+    lamp: {r: 0.90588236, g: 0.5647059, b: 0.50980395, a: 1}
+    source: {x: -8.15, y: 6.6, z: 2.8}
+    focus: {x: -0, y: -1.32}
+    exposure: 0.94
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: ch2-negative-darkroom
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.9882353, g: 0.5019608, b: 0.38039216, a: 1}
+    lamp: {r: 0.7490196, g: 0.42352942, b: 0.32941177, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 0.91
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-faded-projection
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.9882353, g: 0.5019608, b: 0.38039216, a: 1}
+    lamp: {r: 0.7490196, g: 0.42352942, b: 0.32941177, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 0.91
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-overgrown-frames
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.9882353, g: 0.5019608, b: 0.38039216, a: 1}
+    lamp: {r: 0.7490196, g: 0.42352942, b: 0.32941177, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 0.91
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-crooked-gallery
+    paper: {fileID: 2100000, guid: 578605b0c72b7ba4f80584c86135d5a2, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.9882353, g: 0.5019608, b: 0.38039216, a: 1}
+    lamp: {r: 0.7490196, g: 0.42352942, b: 0.32941177, a: 1}
+    source: {x: 8.15, y: 6.6, z: 4.6}
+    focus: {x: -1.55, y: 0.71999997}
+    exposure: 0.91
+    hanging: {fileID: 4300000, guid: 82593506c3a51f547a1c7a46303d8710, type: 2}
+  - room: ch2-sideways-kitchen
+    paper: {fileID: 2100000, guid: 2e2bbaa8c04499e4dab49059e8ee0853, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.5019608, g: 0.87058824, b: 0.85882354, a: 1}
+    lamp: {r: 0.92941177, g: 0.6, b: 0.32156864, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 1
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: ch2-turning-table
+    paper: {fileID: 2100000, guid: 2e2bbaa8c04499e4dab49059e8ee0853, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.5019608, g: 0.87058824, b: 0.85882354, a: 1}
+    lamp: {r: 0.92941177, g: 0.6, b: 0.32156864, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 1
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: ch2-supply-counter
+    paper: {fileID: 2100000, guid: 2e2bbaa8c04499e4dab49059e8ee0853, type: 2}
+    window: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
+    daylight: {r: 0.5019608, g: 0.87058824, b: 0.85882354, a: 1}
+    lamp: {r: 0.92941177, g: 0.6, b: 0.32156864, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 1
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: ch2-landing
+    paper: {fileID: 2100000, guid: 2e2bbaa8c04499e4dab49059e8ee0853, type: 2}
+    window: {fileID: 2800000, guid: 9ab740c41e13614478a6bea8ce6ead96, type: 3}
+    daylight: {r: 0.62352943, g: 0.75686276, b: 0.9411765, a: 1}
+    lamp: {r: 0.92941177, g: 0.627451, b: 0.41568628, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 1
+    hanging: {fileID: 4300000, guid: 21d87843f03aced4987de075fcf8496c, type: 2}
+  - room: ch2-empty-stage
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: 6d1881522a61cd642bc139910efe472f, type: 3}
+    daylight: {r: 0.54509807, g: 0.7294118, b: 0.9647059, a: 1}
+    lamp: {r: 1, g: 0.48235294, b: 0.37254903, a: 1}
+    source: {x: -8.15, y: 6.6, z: 4.6}
+    focus: {x: 1.55, y: -1.32}
+    exposure: 1.04
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: ch2-puppet-master
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: 6d1881522a61cd642bc139910efe472f, type: 3}
+    daylight: {r: 0.54509807, g: 0.7294118, b: 0.9647059, a: 1}
+    lamp: {r: 1, g: 0.48235294, b: 0.37254903, a: 1}
+    source: {x: 8.15, y: 6.6, z: 2.8}
+    focus: {x: 0, y: -0.64000005}
+    exposure: 1.04
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  - room: ch2-uninvited
+    paper: {fileID: 2100000, guid: 1e7e3eeea51fb6049b2f54b93fdf0a71, type: 2}
+    window: {fileID: 2800000, guid: 6d1881522a61cd642bc139910efe472f, type: 3}
+    daylight: {r: 0.54509807, g: 0.7294118, b: 0.9647059, a: 1}
+    lamp: {r: 1, g: 0.48235294, b: 0.37254903, a: 1}
+    source: {x: -8.15, y: 6.6, z: 1}
+    focus: {x: -1.55, y: 0.03999996}
+    exposure: 1.04
+    hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}

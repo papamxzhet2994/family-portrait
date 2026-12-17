@@ -11,6 +11,8 @@ namespace FamilyPortrait.Cinematics
     {
         [SerializeField] private IntroSequence sequence;
         [SerializeField] private Volume apartmentLook;
+        [SerializeField] private Environment.ApartmentLook evening;
+        internal Environment.ApartmentLook Evening => evening;
         [SerializeField] private GameObject photoMatte;
         [SerializeField] private Image flash;
         [SerializeField] private CanvasGroup modernTitle;

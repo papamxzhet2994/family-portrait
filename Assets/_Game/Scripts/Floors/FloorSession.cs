@@ -56,6 +56,7 @@ namespace FamilyPortrait.Floors
         }
 
         [SerializeField] private FloorConfiguration configuration;
+        [SerializeField] private ApartmentLook apartmentLook;
         [SerializeField] private GameObject bedroom;
         [SerializeField] private Transform bedroomExit;
         [SerializeField] private Stage02Enemy[] enemyPrefabs;
@@ -511,6 +512,8 @@ namespace FamilyPortrait.Floors
                 Root = bedroom, Combat = start, State = Visit.Visited,
                 Televisions = bedroom.GetComponentsInChildren<ChildhoodTelevision>(true)
             };
+            if (apartmentLook)
+                apartmentLook.Apply(bedroom.transform, "bedroom", Current.Template.RoomSize, null, motor.transform);
             AttachCheckpointBreakables(bedroom);
             if (Layout.UsedFallback)
                 Debug.LogWarning($"{CheckpointFloorId}: reserve layout for seed {Layout.Seed}.", this);
@@ -787,6 +790,10 @@ namespace FamilyPortrait.Floors
             fill.color = room.Kind == RoomKind.Secret && IsChildhoodStart
                 ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
+            var lightRig = environment.GetComponentInChildren<RoomLightRig>(true);
+            if (lightRig) lightRig.ConfigureFill(fill, motor.transform);
+            else if (!IsThirdFloor && apartmentLook)
+                apartmentLook.Apply(environment.transform, room.Template.Identifier, RoomDimensions(room), fill, motor.transform);
 
             if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone"))
             {

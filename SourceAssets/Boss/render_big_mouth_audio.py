@@ -1,7 +1,6 @@
-"""Rebuild temporary non-verbal boss Foley from repository sound sources.
+"""Render the Big Mouth sound bank from album Foley, vowel fragments and procedural sources.
 
-Run with Python and NumPy, e.g. the Python bundled with Blender 5.2.
-Input masters and voice/score assets stay untouched.
+Run with Python and NumPy (Blender 5.2 bundled Python is sufficient).
 """
 
 import hashlib
@@ -63,22 +62,6 @@ def noise(t, low, high):
     return level(eq(RNG.standard_normal(len(t)), low, high))
 
 
-def throat(t, start_pitch, end_pitch, rasp=.65):
-    shape = np.sin(np.pi * np.minimum(1, t / max(t[-1], 1e-6)))
-    rate = np.linspace(start_pitch, end_pitch, len(t)) * (1 + .071 * np.sin(2 * np.pi * 24 * t))
-    pulse = np.cumsum(rate) / RATE
-    glottis = np.tanh((np.sin(2 * np.pi * pulse) + .24) * (1.2 + 3.8 * shape))
-    glottis += rasp * noise(t, 84, 1770)
-    return level(.67 * eq(glottis, 57, 310) + .46 * eq(glottis, 420, 1050) + .20 * eq(glottis, 960, 2290))
-
-
-def shadow(samples, taps):
-    output = samples.copy()
-    for delay, gain, band in taps:
-        mix_at(output, eq(samples, 72, band), delay, gain)
-    return np.tanh(1.15 * output)
-
-
 def metadata(path, importer):
     target = Path(str(path) + ".meta")
     old = re.search(r"^guid: (\w+)$", target.read_text(), re.M) if target.exists() else None
@@ -99,103 +82,177 @@ def write(name, samples, target):
     assert abs(samples[0]) < 1e-7 and abs(samples[-1]) < 1e-7
     assert np.sqrt(np.mean(samples**2)) < .29
     template = (AUDIO / "Stage02/WhisperTell.wav.meta").read_text().split("AudioImporter:", 1)[1]
-    template = re.sub(r"^  userData: .*", "  userData: Temporary original Foley, SourceAssets/Boss", template, flags=re.M)
+    template = re.sub(r"^  userData: .*", "  userData: Album Foley and synthesis, SourceAssets/Boss", template, flags=re.M)
     metadata(output, "AudioImporter:" + template)
     return max(abs(samples))
 
 
+def vowel_grains(t, pitch):
+    # Isolated vowel tails. No phrases, pitch extraction or cloned speech.
+    rate, voice = sound("Intro/VoiceV4/table.plans.wav")
+    result = np.zeros_like(t)
+    span = seconds(.175)
+    for k, start in enumerate(range(0, len(t), len(span)//2)):
+        pos = (.611, 3.602, .185, .67, 1.37)[k % 5]
+        ratio = np.clip(pitch[start]/108, .43, .96)
+        offsets = (pos + span * ratio) * rate
+        if k % 2:
+            offsets = offsets[::-1]
+        grain = level(np.interp(offsets, np.arange(len(voice)), voice))
+        mix_at(result, grain * np.hanning(len(span)), start/RATE)
+    return level(eq(result, 87, 3900))
+
+
+def throat(duration, contour, open_mouth=1.):
+    """Irregular glottal pulses through a throat and two moving oral resonances."""
+    t = seconds(duration)
+    x = t / duration
+    pitch = np.interp(x, np.linspace(0, 1, len(contour)), contour)
+    pitch *= 1 + .29 * noise(t, 3, 42) + .042 * np.sin(33*t)
+    phase = np.cumsum(pitch) / RATE
+    opening = (.5 - .5*np.cos(2*np.pi*phase))**5
+    turbulent = noise(t, 76, 5500)
+    source = opening * (.87 + .36*np.sin(np.pi*phase) + .65*turbulent)
+    source += .12 * turbulent + .28 * noise(t, 38, 390)
+    freq = np.fft.rfftfreq(len(t), 1/RATE)
+    def vowel(f1, f2, f3):
+        curve = sum(g / (1 + ((freq - f)/w)**2) for f,w,g in (
+            (105, 61, .8), (f1, 84, 1), (f2, 119, .72), (f3, 245, .39), (2980, 500, .13)))
+        return np.fft.irfft(np.fft.rfft(source) * curve, len(t))
+    gape = np.sin(np.pi*x**.62)**.7 * open_mouth
+    body = vowel(248, 526, 1540)*(1-gape) + vowel(564, 993, 1950)*gape
+    rough = level(eq(body, 65, 3900))
+    air = noise(t, 114, 2840) * (.44 + .65 * opening)
+    return level(np.tanh(1.87*(.38*rough + .84*vowel_grains(t, pitch) + .46*air)))
+
+
+def impact(t, base, decay):
+    phase = 2*np.pi*base*(t + .043*(1-np.exp(-84*t)))
+    return (np.sin(phase)+.41*noise(t, 56, 410))*np.exp(-decay*t)
+
+
+def spray(t, count, weight=1.):
+    """Liquid pops with rising resonances, interspersed with brittle cracks."""
+    out = np.zeros_like(t)
+    for i in range(count):
+        at = RNG.uniform(0, 1)**1.55 * t[-1]
+        f = RNG.uniform(210, 1460) * weight
+        u = seconds(RNG.uniform(.015, .068))
+        tone = np.sin(2*np.pi*f*u*(1+u*RNG.uniform(4, 17)))
+        texture = noise(u, f*.74, f*4)
+        pulse = (.63*tone + .85*texture) * (1-np.exp(-1700*u)) * np.exp(-5*u/u[-1])
+        mix_at(out, pulse, at, RNG.uniform(.23, 1) * (1 - at/t[-1])**.63)
+    return level(out)
+
+
+def snap(t, count):
+    out = np.zeros_like(t)
+    for i in range(count):
+        u = seconds(.105)
+        f = RNG.uniform(520, 1580)
+        ring = sum(np.sin(2*np.pi*f*k*u) for k in (1, 1.67, 2.71))
+        tooth = (noise(u, 1100, 8600) + .16*ring) * np.exp(-u*RNG.uniform(46, 135))
+        mix_at(out, tooth, .009 + RNG.random()**1.7 * (t[-1]-.02), RNG.uniform(.36, 1.))
+    return level(out)
+
+
+def room(samples):
+    wet = samples.copy()
+    for delay, gain, band in ((.021,.18,3450),(.047,.14,2200),(.081,.10,1850),(.128,.065,1300)):
+        mix_at(wet, eq(samples, 92, band), delay, gain)
+    return np.tanh(wet*1.65)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
-    metadata(DEST, "folderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n")
-    murmurs = sound("Voice/Indistinct family murmurs.wav")
-    breaths = sound("Intro/Held breath and lost words.wav")
-    ceramics = sound("Intro/Clock ceramics and fabric.wav")
-    glass = sound("Intro/Mirror crack and door impact.wav")
-    knock = sound("Intro/Bedroom knock.wav")
-    cues = {}
+    sources = {}
+    def foley(name, duration, ratio=1., at=0., low=60, high=5600, reverse=False):
+        if name not in sources:
+            sources[name] = sound(f"Intro/Album/{name}.wav")
+        return level(eq(take(sources[name], at, duration, ratio, reverse), low, high))
 
-    t = seconds(1.12)
-    air = level(eq(take(breaths, 8.63, 1.12, .68), 79, 701))
-    voice = throat(t, 52, 36)
-    cues["Breath"] = ((.78 * air + .22 * voice) * env(t, (0, 0), (.17, .50), (.39, 1),
-                                                     (.62, .32), (.83, .20), (1.12, 0)), .38)
-    t = seconds(.48)
-    tooth = np.zeros_like(t)
-    for at, ratio, amount in ((.01, .81, .63), (.095, 1.12, .76), (.231, .54, .52), (.302, .91, .21)):
-        mix_at(tooth, level(eq(take(glass, .012, .15, ratio), 760, 5270)), at, amount)
-    tooth *= env(t, (0, 0), (.054, 1), (.223, .76), (.35, .50), (.48, 0))
-    cues["Grind"] = (tooth, .51)
+    def cue(name, samples, peak):
+        actual = write(name, room(samples), peak)
+        print(f"{name:<12s} {len(samples) / RATE:5.2f}s {20 * np.log10(actual):6.1f} dBFS")
 
-    t = seconds(.99)
+    t = seconds(1.34)
+    air = foley("Catch of breath", 1.34, .68)
+    cue("Breath", (.63*air + .32*throat(1.34,[46,57,51,38],.32) + .18*spray(t,22,.55))
+        * env(t,(0,0),(.17,.92),(.49,.54),(.61,.14),(.76,.75),(1.34,0)), .55)
+
+    t = seconds(.71)
+    scrape = foley("Wood and springs", .71, .76, .12, 340)
+    cue("Grind", (.51*scrape + .53*snap(t,39) + .24*throat(.71,[42,64,76],.2))
+        * env(t,(0,.24),(.08,1),(.26,.26),(.42,1),(.67,0)), .65)
+
+    voice = sound("Intro/VoiceV4/table.plans.wav")
+    cry = sound("Intro/VoiceV4/door.scream.wav")
+    t = seconds(1.05)
     laugh = np.zeros_like(t)
-    for i, (start, width, gain) in enumerate(((.06, .20, .84), (.255, .18, 1.),
-                                              (.425, .18, .77), (.603, .22, .61))):
-        x = seconds(width)
-        grunt = throat(x, 100 - i * 7, 57 - i * 4, .94)
-        shade = level(eq(take(murmurs, .87 + i * .30, width, .72 + .023 * i, i % 2 == 0), 160, 1220))
-        y = (.71 * grunt + .29 * shade) * env(x, (0, 0), (.026, 1),
-                                               (width * .53, .78), (width, 0))
-        mix_at(laugh, y, start, gain)
-    cues["Laugh"] = (shadow(laugh, ((.041, .23, 1360), (.090, .14, 631))), .68)
+    for i,(at,d,p) in enumerate(((.01,.31,112),(.28,.22,104),(.482,.17,82),(.64,.36,73))):
+        u = seconds(d)
+        syllable = .38*throat(d, [p*.72,p,p*.67,p*.49]) + .47*foley("Catch of breath",d,.95,.1)
+        syllable += level(take(voice, .598 + .019*i, d, 1.06 - i*.092))
+        mix_at(laugh, syllable * env(u,(0,0),(.024,1),(d*.42,.77),(d,0)), at, 1-.105*i)
+    cue("Laugh",laugh,.77)
 
-    t = seconds(.83)
-    air = level(eq(take(breaths, 8.7, .83, 1.41, True), 180, 2360))
-    deepen = level(eq(take(murmurs, 3.1, .83, .57, True), 69, 618)) * .39
-    cues["Inhale"] = ((.81 * air + deepen) * env(t, (0, 0), (.16, .43),
-                                                (.60, .75), (.76, 1.), (.83, 0)), .59)
+    t = seconds(.85)
+    air = foley("Catch of breath",.85,.73,.02,126,4400,True)
+    cue("Inhale", (air + .24*throat(.85,[44,47,83,102],.55)+.35*noise(t,525,2300))
+        * env(t,(0,0),(.22,.37),(.73,1),(.84,0)),.72)
+    t = seconds(.84)
+    yell = .39*throat(.84,[81,124,111,85,91,54,39]) + .36*throat(.84,[47,72,59,48,36])
+    yell += level(take(cry,.449,.84,.42)) + .61*level(take(cry,.446,.84,.302))
+    cue("Shout", (yell+.23*noise(t,940,4700))*env(t,(0,.1),(.032,1),(.23,.89),(.54,.42),(.84,0)), .86)
 
-    t = seconds(.83)
-    root = .65 * throat(t, 92, 48, 1.12)
-    layers = .29 * throat(t, 125, 62, .49) + .24 * throat(t, 58, 68, 1.43)
-    vocal = level(eq(take(murmurs, 6.14, .83, .51), 139, 1510), .20)
-    shout = (root + layers + vocal) * env(t, (0, 0), (.046, 1), (.21, .94), (.37, .73),
-                                            (.59, .31), (.83, 0))
-    cues["Shout"] = (shadow(shout, ((.028, .33, 1800), (.081, .15, 860))), .80)
+    t = seconds(.42)
+    cue("Bite", .54*impact(t,83,21)+.59*snap(t,14)+.54*spray(t,26,.76)
+        + .61*foley("Palm on veneer",.42,.64)*np.exp(-t*9),.80)
+    t = seconds(.34)
+    cue("MilkTeeth", .42*impact(t,146,34)+.75*snap(t,13)
+        + .55*foley("Crystal lip",.34,.66)*np.exp(-t*18),.83)
 
-    t = seconds(.37)
-    hinge = level(eq(take(glass, .088, .37, .74), 78, 3250))
-    crack = noise(t, 671, 3240) * np.exp(-t * 26)
-    cues["Bite"] = ((.94 * hinge + .33 * crack) * env(t, (0, 0), (.024, 1), (.12, .41), (.37, 0)), .71)
+    t = seconds(.38)
+    cue("Spit", (.62*spray(t,55,.73) + .44*foley("Water into glass",.38,1.31,.48)
+        + .43*noise(t,220,2100))*env(t,(0,.2),(.034,1),(.12,.67),(.38,0))
+        + .36*impact(t,135,18), .78)
 
-    t = seconds(.36)
-    wet = noise(t, 133, 1400) * (.55 + .45 * np.sin(2 * np.pi * (36 * t - 20 * t*t)))
-    lip = level(eq(take(breaths, .46, .36, 1.8), 626, 4070))
-    cues["Spit"] = ((.72 * wet + .35 * lip + .25 * throat(t, 86, 47)) *
-                    env(t, (0, 0), (.029, 1), (.095, .80), (.20, .17), (.36, 0)), .65)
+    t = seconds(.68)
+    cue("Slam", .75*impact(t,55,10) + .54*foley("Shelf debris",.68,.64,.12)
+        + .42*foley("Parquet 2",.68,.58) + .22*snap(t,34), .86)
 
-    t = seconds(.63)
-    hit = .66 * level(eq(take(glass, .095, .63, .67), 42, 1540))
-    hit += .30 * level(eq(take(knock, 0, .63, .65), 72, 1790))
-    hit += .48 * np.sin(2 * np.pi * (62 * t - 32 * t*t)) * np.exp(-t * 13)
-    hit *= env(t, (0, 0), (.019, 1), (.146, .91), (.39, .23), (.63, 0))
-    cues["Slam"] = (shadow(hit, ((.055, .27, 1310), (.132, .19, 540))), .77)
+    t = seconds(1.36)
+    bell = sum(np.sin(2*np.pi*f*t)*np.exp(-t*decay)*gain for f,decay,gain in (
+        (169,3,.27),(349,4,.21),(486,3,.16),(723,5,.13),(1046,7,.16),(1507,8,.11)))
+    crest = .36*snap(t,75)+.26*foley("Shelf debris",1.36,.71,.12)
+    cue("Knell",bell+.6*impact(t,64,9)+crest+.35*throat(1.36,[91,54,41])*np.exp(-3*t),.86)
 
-    t = seconds(.36)
-    grunt = throat(t, 74, 39, .91)
-    echo = level(eq(take(murmurs, 5.27, .36, .86, True), 191, 974))
-    cues["Hurt"] = ((.81 * grunt + .19 * echo) * env(t, (0, 0), (.037, .9), (.081, 1),
-                                                     (.21, .33), (.36, 0)), .54)
+    for name,p in (("Hurt",88),("HurtLow",62),("HurtHigh",116)):
+        t = seconds(.31)
+        cue(name, (throat(.31,[p*.75,p,p*.66,37],.65)+.39*spray(t,16,.75))
+            * env(t,(0,.15),(.028,1),(.09,.6),(.30,0)),.60)
 
-    t = seconds(1.15)
-    fracture = np.zeros_like(t)
-    mix_at(fracture, level(eq(take(glass, .04, .52, .97), 315, 3300)), .54, .29)
-    mix_at(fracture, level(eq(take(ceramics, 3.24, .60, .74), 270, 2910)), .09, .28)
-    strain = throat(t, 47, 86, 1.35) + .28 * throat(t, 132, 89)
-    strain *= env(t, (0, 0), (.25, .48), (.46, .75), (.56, .35), (.72, 1.), (1.15, 0))
-    cues["Phase"] = (shadow(strain + fracture, ((.073, .19, 940),)), .72)
+    t = seconds(1.22)
+    strain = throat(1.22,[43,68,92,55,112,59,36])*env(t,(0,.1),(.23,.7),(.48,.21),(.64,1),(1.22,0))
+    mix_at(strain,snap(seconds(.46),21),.48,.61)
+    mix_at(strain,impact(seconds(.61),57,10),.49,.71)
+    cue("Phase",strain,.82)
 
-    t = seconds(1.84)
-    air = level(eq(take(breaths, 8.71, 1.84, .89, True), 90, 1320))
-    gate = env(t, (0, 0), (.25, .94), (.39, .59), (.46, .16), (.56, .37),
-               (.69, .10), (.99, .28), (1.15, .12), (1.84, 0))
-    falling = (.31 * throat(t, 73, 32, 1.31) + .34 * air) * gate
-    mix_at(falling, level(eq(take(glass, .10, .53, .68), 52, 1700)), 1.19, .45)
-    mix_at(falling, level(eq(take(knock, 0, .36, .88), 110, 2690)), 1.32, .20)
-    cues["Death"] = (shadow(falling, ((.09, .15, 838),)), .69)
+    # The cry chokes off just before the separate, frame-triggered rupture.
+    t = seconds(.87)
+    choke = .49*throat(.87,[74,103,87,53,92,136,157]) + .46*spray(t,65,.56)
+    choke += level(take(cry,.446,.87,.413,True))
+    cue("Death",choke*env(t,(0,.14),(.063,.94),(.31,.44),(.42,.12),(.72,1),(.84,0)),.77)
 
-    for name, (samples, peak) in cues.items():
-        actual = write(name, samples, peak)
-        print(f"{name:<8s} {len(samples) / RATE:5.2f}s {20 * np.log10(actual):6.1f} dBFS")
+    t = seconds(1.51)
+    blast = 1.12*impact(t,48,8) + .73*noise(t,55,670)*np.exp(-t*6.8)
+    blast += 1.02*spray(t,310,.53)+.36*snap(t,40)*np.exp(-t*4)
+    blast += .5*foley("Water into glass",1.51,.64,.57)*np.exp(-t*2.7)
+    for at in (.39,.55,.72,.81,.97,1.22):
+        u = seconds(.25)
+        mix_at(blast,.68*spray(u,37,.78)+.35*impact(u,RNG.uniform(77,139),22)+.22*snap(u,4),
+               at,.62*(1.55-at))
+    cue("Burst",blast,.92)
 
 
 if __name__ == "__main__":

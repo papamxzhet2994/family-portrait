@@ -173,6 +173,12 @@ MonoBehaviour:
   hurt: {fileID: 8300000, guid: b8db68609efeb07004afcaa52aca4c2a, type: 3}
   phaseSound: {fileID: 8300000, guid: 306dfa9b4b144a1a07a7443754bb9da0, type: 3}
   death: {fileID: 8300000, guid: 236b33c10e97be9b4cd7766d5b2201d3, type: 3}
+  remains: {fileID: 2100000, guid: 373c46dca7dd4bb798ccc700232ddf9b, type: 2}
+  milkSnap: {fileID: 8300000, guid: 86663f0a0469a32e4ce870cd163ca7b3, type: 3}
+  knellSound: {fileID: 8300000, guid: aed03c53d6ca08dd2b283d9a1c54ac07, type: 3}
+  hurtLow: {fileID: 8300000, guid: d03d085922d21b6098f6407b70d73735, type: 3}
+  hurtHigh: {fileID: 8300000, guid: fcdae741ef893f8400702a829a00366b, type: 3}
+  burstSound: {fileID: 8300000, guid: b177cbf688355c247df0c7260ad3ef36, type: 3}
 --- !u!1001 &526517905074650721
 PrefabInstance:
   m_ObjectHideFlags: 0

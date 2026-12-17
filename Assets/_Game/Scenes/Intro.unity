@@ -58771,6 +58771,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Cinematics.IntroPicture
   sequence: {fileID: 1465556504}
   apartmentLook: {fileID: 1486369135}
+  evening: {fileID: 11400000, guid: 69068520948a2de46a4ed62ae483c5d6, type: 2}
   photoMatte: {fileID: 379797061}
   flash: {fileID: 131925822}
   modernTitle: {fileID: 1869902666}

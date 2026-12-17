@@ -166,6 +166,78 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void ApartmentLookCoversBothFloorsWithoutChangingCollisions()
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath(Root + "Art/Environment/Apartment/Evening.asset");
+            var settings = new SerializedObject(look);
+            var schemes = settings.FindProperty("rooms");
+            var ids = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < schemes.arraySize; i++)
+            {
+                var scheme = schemes.GetArrayElementAtIndex(i);
+                string id = scheme.FindPropertyRelative("room").stringValue;
+                Assert.That(ids.Add(id), Is.True, id);
+                foreach (string key in new[] { "paper", "window", "hanging" })
+                    Assert.That(scheme.FindPropertyRelative(key).objectReferenceValue, Is.Not.Null, id + " " + key);
+            }
+            Assert.That(ids.Contains("bedroom"), Is.True);
+            var apply = look.GetType().GetMethod("Apply");
+            foreach (string floor in new[] { "ChildhoodI", "ChildhoodII" })
+            {
+                string folder = Root + "Floors/" + floor;
+                foreach (string path in System.IO.Directory.GetFiles(folder + "/Rooms", "*.prefab"))
+                {
+                    string id = System.IO.Path.GetFileNameWithoutExtension(path);
+                    if (id == "dinner-arena" || !System.IO.File.Exists(folder + "/Layout/" + id + ".asset")) continue;
+                    Assert.That(ids.Contains(id), Is.True, id);
+                    var room = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                    try
+                    {
+                        room.SetActive(false);
+                        var colliders = room.GetComponentsInChildren<Collider>(true);
+                        var rig = (Component)apply.Invoke(look, new object[] {
+                            room.transform, id, new Vector2(16, 12), null, null });
+                        Assert.That(rig, Is.Not.Null, id);
+                        Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(colliders), id);
+                        foreach (var mesh in rig.GetComponentsInChildren<MeshRenderer>(true))
+                        {
+                            Assert.That(mesh.sharedMaterial, Is.Not.Null, id);
+                            Assert.That(ShaderUtil.ShaderHasError(mesh.sharedMaterial.shader), Is.False, id);
+                        }
+                    }
+                    finally { UnityEngine.Object.DestroyImmediate(room); }
+                }
+            }
+        }
+
+        [Test]
+        public void BigMouthArenaHasWindowProjectionAndFinishedSurfaces()
+        {
+            var arena = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Floors/ChildhoodI/Rooms/dinner-arena.prefab");
+            var rig = arena.GetComponentsInChildren<MonoBehaviour>(true)
+                .Single(component => component.GetType().Name == "RoomLightRig");
+            var setup = new SerializedObject(rig);
+            var window = setup.FindProperty("window").objectReferenceValue as Light;
+            Assert.That(window.type, Is.EqualTo(LightType.Spot));
+            Assert.That(window.cookie, Is.Not.Null);
+            Assert.That(window.shadows, Is.Not.EqualTo(LightShadows.None));
+            foreach (string key in new[] { "air", "motes" })
+            {
+                var layer = setup.FindProperty(key).objectReferenceValue as MeshRenderer;
+                Assert.That(layer.GetComponent<MeshFilter>().sharedMesh, Is.Not.Null);
+                var shader = layer.sharedMaterial.shader;
+                Assert.That(shader.name, Does.StartWith("FamilyPortrait/"));
+                Assert.That(ShaderUtil.ShaderHasError(shader), Is.False);
+            }
+            Assert.That(rig.GetComponentsInChildren<Collider>(true), Is.Empty);
+            var finishes = arena.GetComponentsInChildren<MeshRenderer>(true)
+                .SelectMany(renderer => renderer.sharedMaterials).Where(material => material).ToArray();
+            Assert.That(finishes.Any(mat => mat.name == "Medallion" && mat.GetTexture("_BaseMap")), Is.True);
+            Assert.That(finishes.Any(mat => mat.name == "Old Oak" && mat.GetTexture("_BumpMap")), Is.True);
+            Assert.That(finishes.Any(mat => mat.name == "Stage04 Floor BedroomParquet"), Is.False);
+        }
+
+        [Test]
         public void BigMouthArenaHasRigCuesAndDormantReward()
         {
             var arena = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Floors/ChildhoodI/Rooms/dinner-arena.prefab");
@@ -191,10 +263,11 @@ namespace FamilyPortrait.Tests
             Assert.That(skin.All(material => material.GetTexture("_BaseMap")?.name == "BigMouth_Atlas"), Is.True);
             Assert.That(skin.All(material => material.GetTexture("_BumpMap")?.name == "BigMouth_Normal"), Is.True);
             var fields = new SerializedObject(boss);
-            foreach (string reference in new[] { "mouth", "jaw", "phaseWounds", "enamel" })
+            foreach (string reference in new[] { "mouth", "jaw", "phaseWounds", "enamel", "remains" })
                 Assert.That(fields.FindProperty(reference).objectReferenceValue, Is.Not.Null, reference);
             foreach (string cue in new[] { "breath", "grind", "laugh", "inhale", "shoutSound", "biteSound",
-                         "spitSound", "slam", "hurt", "phaseSound", "death" })
+                         "spitSound", "slam", "hurt", "phaseSound", "death", "burstSound",
+                         "hurtLow", "hurtHigh", "milkSnap", "knellSound" })
                 Assert.That(fields.FindProperty(cue).objectReferenceValue, Is.TypeOf<AudioClip>(), cue);
         }
 

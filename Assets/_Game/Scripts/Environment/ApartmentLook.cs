@@ -1,0 +1,167 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace FamilyPortrait.Environment
+{
+    // One shared library for both floors. Each room keeps its own lights and renderer overrides.
+    public sealed class ApartmentLook : ScriptableObject
+    {
+        [Serializable]
+        public sealed class Scheme
+        {
+            public string room;
+            public Material paper;
+            public Texture2D window;
+            public Color daylight, lamp;
+            public Vector3 source;
+            public Vector2 focus;
+            public float exposure;
+            public Mesh hanging;
+        }
+
+        public RoomLightRig rig;
+        public Material oak, linoleum, terrazzo, tile, cement, walnut, ash, ornaments, shade;
+        public Mesh cornice, pulls, drawers;
+        public Scheme[] rooms;
+
+        public RoomLightRig Apply(Transform room, string id, Vector2 dimensions, Light fill, Transform hero)
+        {
+            Scheme scheme = Array.Find(rooms, item => item.room == id);
+            if (scheme == null) return null;
+            bool start = id == "bedroom";
+            if (start && room.GetComponentInChildren<RoomLightRig>(true) is RoomLightRig existing)
+            {
+                existing.gameObject.SetActive(true);
+                existing.FilmTime(-1);
+                existing.ConfigureFill(fill, hero);
+                return existing;
+            }
+            Vector3 center = Vector3.zero;
+            var surfaces = room.GetComponentsInChildren<MeshRenderer>(true);
+            if (start)
+            {
+                foreach (var surface in surfaces)
+                    if (surface.sharedMaterial && surface.sharedMaterial.name == "Bedroom · Oak strip floor")
+                    {
+                        center = room.InverseTransformPoint(surface.bounds.center);
+                        center.y = 0;
+                        break;
+                    }
+            }
+            else
+            {
+                foreach (Light point in room.GetComponentsInChildren<Light>(true))
+                {
+                    if (point.type != LightType.Point || point.intensity > 4f) continue;
+                    point.intensity *= point.range < 6f ? 1.65f : 1.12f;
+                }
+            }
+
+            var lights = Instantiate(rig, room, false);
+            lights.transform.localPosition = center;
+            lights.Arrange(scheme, dimensions, start);
+            lights.ConfigureFill(fill, hero);
+
+            lights.GroundFurniture(room, surfaces, shade);
+            bool upstairs = id.StartsWith("ch2-", StringComparison.Ordinal);
+            foreach (MeshRenderer surface in surfaces)
+            {
+                if (!surface.enabled || !surface.gameObject.activeSelf) continue;
+                string label = surface.name;
+                bool wall = label is "WallStraight Mesh" or "WallWithDoor Mesh";
+                bool floor = label == "FloorTile Mesh";
+                bool wood = label is "TallWardrobe" or "Sideboard" or "DrawerChest" or "ToyTrunk" or
+                    "OpenBookcase" or "ShoeBench" or "KitchenSpindleChair" or "WritingDesk" or
+                    "StereoSpeaker" or "Wardrobe Mesh" or "Desk Mesh" or "Chair Mesh" or
+                    "Door Mesh" or "DoorFrame Mesh" or "Baseboard Mesh" or "Bed Mesh";
+                if (!wall && !floor && !wood && !upstairs) continue;
+                var slots = surface.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < slots.Length; ++i)
+                {
+                    var current = slots[i];
+                    if (!current) continue;
+                    Material next = null;
+                    if (wall && i == 1) next = scheme.paper;
+                    else if (floor && i == 1) next = current.name switch
+                    {
+                        "Stage04 Floor HallLinoleum" => linoleum,
+                        "Stage04 Floor ColdConcrete" => cement,
+                        "Stage04 Floor MutedMosaic" => terrazzo,
+                        "Stage04 Floor WashroomTile" => tile,
+                        "Stage04 Floor BedroomParquet" => oak,
+                        _ => null // Retain the distorted floor textures upstairs.
+                    };
+                    else if (wood && current.name == "Household") next = walnut;
+                    else if (current.name == "Washed ash veneer") next = ash;
+                    if (!next) continue;
+                    slots[i] = next;
+                    changed = true;
+                }
+                if (changed) surface.sharedMaterials = slots;
+                if (label is "TallWardrobe" or "DrawerChest" or "Sideboard")
+                    Hardware(surface, label == "TallWardrobe");
+            }
+            if (!start) DressWall(room, surfaces, scheme, dimensions);
+            return lights;
+        }
+
+        private void Hardware(MeshRenderer surface, bool wardrobe)
+        {
+            // Derive the front from the oriented mesh, including yawed versions of a prop.
+            Transform pivot = surface.transform;
+            Bounds local = surface.localBounds;
+            Vector3 extent = Vector3.Scale(local.size, pivot.lossyScale);
+            // Stage 04 FBXs are Z-up with the fronts along local +Y.
+            Vector3 normal = pivot.TransformDirection(Vector3.up);
+            Vector3 front = surface.bounds.center + normal * (Mathf.Abs(extent.y) * .5f + .012f);
+            var grip = Detail(pivot, wardrobe ? pulls : drawers);
+            grip.SetPositionAndRotation(front, Quaternion.LookRotation(-normal));
+            grip.localScale = new Vector3(Mathf.Abs(local.size.x), Mathf.Abs(local.size.z), 1 / Mathf.Abs(pivot.lossyScale.y));
+        }
+
+        private void DressWall(Transform room, MeshRenderer[] surfaces, Scheme scheme, Vector2 size)
+        {
+            float depth = size.y * .5f;
+            float half = size.x * .5f;
+            float side = scheme.source.x > 0 ? -1 : 1;
+            for (int i = -1; i <= 1; i += 2)
+            {
+                var rail = Detail(room, cornice);
+                rail.localPosition = new Vector3(i*(half+1)*.5f, 2.92f, depth-.045f);
+                rail.localScale = new Vector3(half-1, 1, 1);
+            }
+            // Pick an unoccupied span after variant props and resized shells have been placed.
+            for (int pass = 0; pass < 2; ++pass, side = -side)
+            for (float x = 2.2f; x < half-.96f; x += .55f)
+            {
+                Vector3 point = new(side*x, 2.52f, depth-.1f);
+                var space = new Bounds(room.TransformPoint(point + Vector3.down*.5f), new Vector3(1.82f,1.33f,.32f));
+                bool occupied = false;
+                foreach (var surface in surfaces)
+                {
+                    if (!surface.enabled || surface.name.StartsWith("Wall", StringComparison.Ordinal) ||
+                        surface.name == "Baseboard Mesh") continue;
+                    if (!surface.bounds.Intersects(space)) continue;
+                    occupied = true;
+                    break;
+                }
+                if (occupied) continue;
+                Detail(room, scheme.hanging).localPosition = point;
+                return;
+            }
+        }
+
+        private Transform Detail(Transform parent, Mesh mesh)
+        {
+            var obj = new GameObject(mesh.name, typeof(MeshFilter), typeof(MeshRenderer));
+            obj.transform.SetParent(parent, false);
+            obj.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = obj.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = ornaments;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return obj.transform;
+        }
+    }
+}
