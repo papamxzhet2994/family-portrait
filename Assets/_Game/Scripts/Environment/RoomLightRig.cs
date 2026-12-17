@@ -128,13 +128,51 @@ namespace FamilyPortrait.Environment
             fill.intensity = bouncePower;
         }
 
+        // The film reuses the room projector on smaller sets. Its clock also drives dust while scrubbing.
+        private float filmClock = -1;
+        private float shaftScale = 1;
+        private float shadeStrength = .78f;
+        private static readonly int Shade = Shader.PropertyToID("_Shade");
+        private static readonly int Shaft = Shader.PropertyToID("_Shaft");
+
+        internal void StageProjection(Vector3 size, Vector3 source, Vector3 target, Color key,
+            Texture2D mask, float power, float cone)
+        {
+            foreach (var light in GetComponentsInChildren<Light>(true))
+                if (light != window) light.enabled = false;
+            window.shadows = LightShadows.None;
+            window.transform.SetLocalPositionAndRotation(source,Quaternion.LookRotation(target-source));
+            window.range = (source-target).magnitude+3;
+            window.intensity = power;
+            window.color = key;
+            window.spotAngle = cone;
+            window.innerSpotAngle = .48f * cone;
+            window.cookie = mask;
+            air.transform.localPosition = Vector3.up*(.5f*size.y-.1f);
+            air.transform.localScale = size;
+            motes.transform.localScale = new Vector3(size.x/16f,size.y/5f,size.z/12f);
+            haze = .21f;
+            dust = .15f;
+            shaftScale = 390f / power;
+            shadeStrength = .29f;
+        }
+
+        internal void FilmTime(float clock)
+        {
+            filmClock = clock;
+            if (isActiveAndEnabled) Refresh();
+        }
+
         private void OnEnable()
         {
             block ??= new MaterialPropertyBlock();
             Refresh();
         }
 
-        private void LateUpdate() => Refresh();
+        private void LateUpdate()
+        {
+            if (filmClock < 0) Refresh();
+        }
 
         private static Vector4 Foot(Transform actor)
         {
@@ -153,7 +191,10 @@ namespace FamilyPortrait.Environment
             float lens = .5f / Mathf.Tan(window.spotAngle * Mathf.Deg2Rad * .5f);
             block.SetMatrix(Projector, Matrix4x4.Scale(new Vector3(lens,lens,1)) * window.transform.worldToLocalMatrix);
             block.SetTexture(Opening, window.cookie ? window.cookie : Texture2D.whiteTexture);
-            block.SetVector(Air, new Vector4(Time.time, density * haze, density * dust, window.intensity / 390f));
+            float clock = filmClock < 0 ? Time.time : filmClock;
+            block.SetVector(Air, new Vector4(clock, density * haze, density * dust, window.intensity * shaftScale / 390f));
+            block.SetFloat(Shade, shadeStrength);
+            if (shaftScale > 1) block.SetColor(Shaft, window.color * .78f);
             if (air.enabled)
             {
                 block.SetVector(Player, Foot(player));

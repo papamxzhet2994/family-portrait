@@ -30,6 +30,13 @@ namespace FamilyPortrait.Environment
             Scheme scheme = Array.Find(rooms, item => item.room == id);
             if (scheme == null) return null;
             bool start = id == "bedroom";
+            if (start && room.GetComponentInChildren<RoomLightRig>(true) is RoomLightRig existing)
+            {
+                existing.gameObject.SetActive(true);
+                existing.FilmTime(-1);
+                existing.ConfigureFill(fill, hero);
+                return existing;
+            }
             Vector3 center = Vector3.zero;
             var surfaces = room.GetComponentsInChildren<MeshRenderer>(true);
             if (start)

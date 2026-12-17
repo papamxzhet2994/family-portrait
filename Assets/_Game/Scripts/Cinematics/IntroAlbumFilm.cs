@@ -36,6 +36,7 @@ namespace FamilyPortrait.Cinematics
         private Camera view;
         private Cut script;
         private AlbumCutSet set;
+        private AlbumEvening evening;
         private IntroAlbumDinnerProps dinner;
         private IntroAlbumPresentActing presentActing;
         private IntroAlbumHeroProps hero;
@@ -194,6 +195,7 @@ namespace FamilyPortrait.Cinematics
             var bank=Resources.Load<IntroAlbumSoundRefs>("FamilyAlbumCut/SetAudio");
             sounds=bank?bank.bank:new SoundBank{names=Array.Empty<string>(),audio=Array.Empty<AudioClip>()};
             dinner=new IntroAlbumDinnerProps(Node("Birthday cake and candles"));
+            if (picture.Evening) evening = new AlbumEvening(picture.Evening, transform, nodes);
             var reference=dialogue.Source;
             apartment=new AlbumApartmentSound(sounds,(label,loop,group)=>CreateAudio("Album • "+label,reference,loop,group));
             score=CreateAudio("Album • headphones score",reference,false,"Music");
@@ -391,6 +393,7 @@ namespace FamilyPortrait.Cinematics
             arrivalPicture.MatchAlbumArrivalLook(Ease(401.62f,404.63f));
             if(clock>=AlbumStory.CorridorReveal) StageThreshold();
             else sequence.Destination.FrameBedroom(view);
+            evening?.Sample(clock, memory, sequence.Destination);
             // Let the room sound lead the cut into each memory.
             float bridge=.49f*Window(clock,91.47f,91.8f,91.84f,92.21f)
                 +.62f*Window(clock,216.14f,216.5f,216.58f,217.04f)
@@ -1016,6 +1019,7 @@ namespace FamilyPortrait.Cinematics
 
         internal void Finish()
         {
+            evening?.Finish();
             RestoreShadows();
             arrivalPicture?.RestoreAlbumArrivalLook();
             ready=false;

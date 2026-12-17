@@ -1487,6 +1487,8 @@ namespace FamilyPortrait.Tests
             if (duringCameraLift)
                 Assert.That(Quaternion.Angle(preludeActor.rotation,startFacing), Is.GreaterThan(15f),
                     "the shot must actually turn Adam away from the default spawn facing");
+            var lighting = Find("FamilyPortrait.Environment.RoomLightRig");
+            Assert.That(lighting, Is.Not.Null);
             var leaf=GameObject.Find("Bedroom authored / Door leaf");
             Assert.That(leaf,Is.Not.Null);
             pad = UnityEngine.InputSystem.InputSystem.AddDevice<Gamepad>();
@@ -1502,6 +1504,10 @@ namespace FamilyPortrait.Tests
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();
+            var activeLights = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+                .Where(component => component.GetType().Name == "RoomLightRig").ToArray();
+            Assert.That(activeLights.Length, Is.EqualTo(1));
+            if (duringCameraLift) Assert.That(activeLights[0], Is.SameAs(lighting));
             Assert.That(GameObject.Find("Album glimpse / room at the end of the hall"),Is.Null);
             Assert.That(GameObject.Find("Bedroom authored / Door leaf"),Is.SameAs(leaf));
             Assert.That(GameObject.Find("Bedroom authored / Workstation"),Is.Not.Null);

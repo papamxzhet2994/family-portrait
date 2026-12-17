@@ -59,6 +59,9 @@ Shader "FamilyPortrait/Window Air"
                 float3 dir = TransformWorldToObjectDir(eye,false);
                 float3 edge = (.5 - sign(dir)*p) / max(abs(dir),.00001);
                 float span = min(edge.x,min(edge.y,edge.z));
+                // Film cameras enter the beam. Stop at the lens, even inside the room.
+                if (unity_OrthoParams.w < .5)
+                    span = min(span, distance(_WorldSpaceCameraPos, hit));
                 float3 source = mul(_Projector,float4(hit,1)).xyz;
                 float3 delta = mul((float3x3)_Projector,eye) * (span / 12);
                 float dither = frac(52.982 * frac(dot(i.pos.xy,float2(.06711,.005837))));

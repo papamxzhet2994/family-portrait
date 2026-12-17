@@ -31,9 +31,15 @@ Shader "FamilyPortrait/Dust In Light"
                 o.color = (float3(.58,.8,1)*shine*_Air.w+float3(1,.52,.19)*warmth) *
                     (.10+.43*data.w)*_Air.z*(.6+.34*sin(t*3));
                 float3 eye = TransformWorldToView(world);
+                o.uv=data.xy;
+                // Keep foreground dust away from eyes and subtitles on portrait lenses.
+                if (unity_OrthoParams.w < .5)
+                {
+                    o.color *= smoothstep(.62,1.52,-eye.z);
+                    data.xy *= .38;
+                }
                 eye.xy += data.xy*(.007+.015*data.w);
                 o.pos = mul(UNITY_MATRIX_P,float4(eye,1));
-                o.uv=data.xy;
                 return o;
             }
             half4 Frag(Varyings i) : SV_Target

@@ -100,6 +100,9 @@ namespace FamilyPortrait.Cinematics
 
         public void GiveControl() => BeginGameplay(false);
 
+        internal Environment.RoomLightRig LightAlbumBedroom(Environment.ApartmentLook look) =>
+            look.Apply(room.transform, "bedroom", new Vector2(4.47f, 4.51f), null, player.transform);
+
         internal void PreviewAlbumThreshold(float doorOpening, float turn, bool seeHall, float hallLight)
         {
             if (!stagingActor)
