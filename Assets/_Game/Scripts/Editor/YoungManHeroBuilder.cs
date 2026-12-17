@@ -71,6 +71,9 @@ namespace FamilyPortrait.Editor
                 throw new FileNotFoundException("Adam material is missing.", path);
 
             importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Adam_Rebuild_Surface"), material);
+            var adult = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Models/AdamPlayable/Adam_Protagonist_Surface.mat");
+            if (adult != null)
+                importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Adam_Protagonist_Surface"), adult);
         }
 
         private static void Use(GameObject editable, GameObject playable)

@@ -34,11 +34,12 @@ namespace FamilyPortrait.Editor
                         "The prefab does not use the baked direct skin.");
                     Require(body.rootBone != null && body.rootBone.IsChildOf(copy.transform),
                         "Adam's baked skin bound to the wrong rig.");
-                    Require(body.sharedMaterial != null && body.sharedMaterial.name == "Adam_Rebuild_Surface",
+                    Require(body.sharedMaterial != null && body.sharedMaterial.name == "Adam_Protagonist_Surface",
                         "The FBX did not resolve the new material.");
                     foreach (var bone in body.bones)
                         Require(bone != null && bone.IsChildOf(copy.transform), "Imported skin has an incomplete rig.");
-                    foreach (var shape in new[] { "Blink", "Fear", "Anger", "Scream", "Hurt", "Phone Smile", "Mutation_ThroatTension", "Mutation_JawDistention", "Mutation_SunkenCheeks" })
+                    foreach (var shape in new[] { "Blink", "Fear", "Anger", "Scream", "Hurt", "Phone Smile", "Mutation_ThroatTension", "Mutation_JawDistention", "Mutation_SunkenCheeks",
+                        "Viseme_AH", "Viseme_EE", "Viseme_OH", "Viseme_OO", "Viseme_MBP", "Viseme_FV" })
                         Require(body.sharedMesh.GetBlendShapeIndex(shape) >= 0, "Missing body shape: " + shape);
 
                     var animator = copy.GetComponent<Animator>();

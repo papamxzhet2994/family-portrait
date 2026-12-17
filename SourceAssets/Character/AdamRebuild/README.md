@@ -23,3 +23,32 @@ blender -b --python-exit-code 1 -P SourceAssets/Character/AdamRebuild/verify_ada
 Перенесите проверенный `YoungMan.fbx` поверх игрового FBX, не меняя .meta. При изменении атласа и положения наушников обновите `Adam_Rebuild_Atlas.png` и `AdamHeadphonesWorn.fbx` в папке `Art/Models/AdamPlayable`. FBX-сборщик переносит геометрию, веса и формы, оставляя исходные матрицы привязки, внутренние идентификаторы, анимационные данные и иерархию нетронутыми. Это не переэкспорт кат-сцены.
 
 В Unity: **Family Portrait → Validation → Check Playable Adam**. Для визуальной проверки: `CharacterShowcase` (бег, крик, поворот камеры), `Childhood` (бег с атакой, урон и падение) и V4 (снять и надеть наушники, речи и крик).
+
+## Импорт нового взрослого Адама
+
+Описанная выше low-poly сборка оставлена как архивный вариант, не перезаписывайте
+ею текущий `YoungMan.fbx`. Для новой модели исходник — присланный
+`Protagonist-Face-Rig.fbx` (SHA-256 `b1c65416e05bdceb32aabbcefde6e0c021bab4f5f7b27244f83e50dbe9c623b9`).
+Кости из игрового FBX и кинематографическая система пальцев из прежнего портрета
+остаются исходными; FBX с формами рта не содержал скелета тела.
+
+Из корня проекта в Bash:
+
+```sh
+mkdir -p /tmp/adam-owner
+git show 9a0b3bc:Assets/_Game/Art/Models/YoungMan/YoungMan.fbx >/tmp/adam-owner/OriginalYoungMan.fbx
+blender -b --disable-autoexec --python-exit-code 1 \
+  -P SourceAssets/Character/AdamRebuild/import_supplied_adam.py -- \
+  --source /path/to/Protagonist-Face-Rig.fbx --game /tmp/adam-owner/OriginalYoungMan.fbx \
+  --portrait Assets/_Game/Resources/FamilyAlbumCut/Portrait/AdamPortrait.fbx \
+  --work /tmp/adam-owner --atlas /tmp/adam-owner
+blender -b --disable-autoexec --python-exit-code 1 \
+  -P SourceAssets/Character/AdamRebuild/verify_adam.py -- /tmp/adam-owner/YoungMan.fbx
+```
+
+Перенесите `YoungMan.fbx` в папку `Art/Models/YoungMan`, `AdamCinematic.fbx` в
+`Resources/FamilyAlbumCut/Portrait/AdultAdam.fbx`. Не меняйте Unity `.meta`.
+Текстуру цвета сохраните в `Art/Models/AdamPlayable/Adam_Color.jpg` (2048², JPEG 92);
+карту нормалей уменьшите до 1024² и сохраните рядом как `Adam_Normal.png`.
+Выходной `AdamRigged.blend` предназначен для ручной правки кинематографической
+сетки; исходные сырые выгрузки не нужны в Unity.

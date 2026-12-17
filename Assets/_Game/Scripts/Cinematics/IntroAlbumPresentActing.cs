@@ -132,7 +132,8 @@ namespace FamilyPortrait.Cinematics
             foreach(var r in performers)r.Restore();
         }
 
-        internal void Apply(float time,int memory,string who,float level,float clock,float age,float duration,string lastSpeaker,float lastLevel)
+        internal void Apply(float time,int memory,string who,float level,float clock,float age,float duration,string lastSpeaker,float lastLevel,
+            AdamSpeechShapes.Pose speech)
         {
             t=time;seconds=clock;
             if(smile>=0)
@@ -168,7 +169,7 @@ namespace FamilyPortrait.Cinematics
                 Act(Adam,"Адам",1.3f,.85f); Act(Sonya,"Соня",3.42f,1.06f);
                 Act(Elena,"Елена",.5f,1.24f); Act(Viktor,"Виктор",2.57f,.73f);
                 float strain=Pulse(65,74,152,175);
-                Adam.Face(seconds,2.6f,Voice("Адам"),208.65f,.41f*strain+.27f*Pulse(180,188,202,207));
+                Adam.Face(seconds,2.6f,Voice("Адам"),208.65f,.41f*strain+.27f*Pulse(180,188,202,207),speech:speech);
                 Sonya.Face(seconds,.12f,Voice("Соня"),208.94f,.55f*strain+.26f*Pulse(192,196,202,206));
                 Elena.Face(seconds,1.42f,Voice("Елена"),208.4f,.19f*Pulse(129,133,156,163));
                 Viktor.Face(seconds,3.21f,Voice("Виктор"),208.75f,.33f*Pulse(105,111,125,133));
@@ -182,7 +183,7 @@ namespace FamilyPortrait.Cinematics
             {
                 Act(Guest,"Соня",2.76f,.83f); Act(Hall,"Адам",.17f,.58f);
                 Guest.Face(seconds,1.1f,Voice("Соня"),237.61f,.48f*Pulse(221,224,242,246));
-                Hall.Face(seconds,.15f,Voice("Адам"),228.32f,.38f*Pulse(224,228,245,248));
+                Hall.Face(seconds,.15f,Voice("Адам"),228.32f,.38f*Pulse(224,228,245,248),speech:speech);
                 Farewell();
                 AlbumPortrait.Wear(hallPhones,Hall,0);
                 Hall.FinishPose();Guest.FinishPose();
@@ -194,7 +195,7 @@ namespace FamilyPortrait.Cinematics
                 float recover=F(385.32f,385.54f)*(1-F(386.2f,387.12f));
                 Room.Face(seconds,.4f,Voice("Адам")*(1-F(384.86f,384.98f)),300.6f,
                     Pulse(289,292,302,304)+.47f*impact+.20f*recover,
-                    Mathf.Max(Pulse(286.6f,287.3f,290.14f,290.57f),.78f*impact+.12f*recover));
+                    Mathf.Max(Pulse(286.6f,287.3f,290.14f,290.57f),.78f*impact+.12f*recover),speech);
                 // One jaw envelope instead of a max-strength face held until a hard reset.
                 if(seconds>=AlbumStory.Scream)
                     Room.SetMouth(68f*impact+6f*recover);

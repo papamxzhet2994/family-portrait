@@ -29,6 +29,7 @@ namespace FamilyPortrait.Cinematics
         private const string Voices = "FamilyAlbumCut/Voice/";
         private readonly Dictionary<string,AudioClip> clips = new(StringComparer.Ordinal);
         private readonly Dictionary<string,float[]> envelopes = new(StringComparer.Ordinal);
+        private readonly Dictionary<int,AdamSpeechShapes.Take> adamSpeech = new();
         private IntroDialogueClip[] lines;
         private IntroDialogueView dialogue;
         private PlayableDirector director;
@@ -218,6 +219,8 @@ namespace FamilyPortrait.Cinematics
                     clips.Add(cue.take,audio);
                     envelopes[cue.take]=Envelope(audio);
                 }
+                if(cue.who=="Адам")
+                    adamSpeech.Add(cue.index,new AdamSpeechShapes.Take(cue.words,envelopes[cue.take],audio.length));
                 var line=ScriptableObject.CreateInstance<IntroDialogueClip>();
                 line.id=cue.id; line.speaker=cue.who; line.russian=cue.words; line.voice=audio;
                 line.voiceGain=cue.who.StartsWith("Эхо",StringComparison.Ordinal)?.77f:.94f;
@@ -371,7 +374,7 @@ namespace FamilyPortrait.Cinematics
             dinner.Set(clock);
             SetPhone();
             presentActing.Apply(time,memory,cue?.who,loud,clock,offset,cue?.duration??0,
-                tail?.who,trailing);
+                tail?.who,trailing,SampleSpeech(cue,offset,loud,tail,trailing));
             CaptureComposition(memory,age);
             StoryInserts(memory);
             StageKey();
@@ -982,6 +985,15 @@ namespace FamilyPortrait.Cinematics
                 previous=sample;
             }
             return envelope;
+        }
+
+        private AdamSpeechShapes.Pose SampleSpeech(Cue cue,float offset,float level,Cue tail,float trailing)
+        {
+            if(cue!=null && adamSpeech.TryGetValue(cue.index,out var take))
+                return take.Sample(offset,level);
+            if(tail!=null && adamSpeech.TryGetValue(tail.index,out take))
+                return take.Sample(clock-tail.start,trailing);
+            return default;
         }
 
         private float Energy(string take,float offset)

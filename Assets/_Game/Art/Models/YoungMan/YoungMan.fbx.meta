@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Adam_Rebuild_Surface
     second: {fileID: 2100000, guid: 51270105e59c5a45a65dcbacfbdf436c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Adam_Protagonist_Surface
+    second: {fileID: 2100000, guid: 37ef07652d684380a26fbd532e731bf5, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -256,7 +261,7 @@ ModelImporter:
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
-    blendShapeNormalImportMode: 1
+    blendShapeNormalImportMode: 2
     normalSmoothingSource: 0
   referencedClips: []
   importAnimation: 1

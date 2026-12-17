@@ -28,7 +28,7 @@ namespace FamilyPortrait.Cinematics
         }
         readonly List<(Transform joint, Vector3 position, Quaternion rotation)> saved = new();
         readonly HashSet<Transform> changed = new();
-        readonly List<(SkinnedMeshRenderer mesh, int mouth, int blink, int brow, int lip, int round)> faces = new();
+        readonly List<(SkinnedMeshRenderer mesh, int mouth, int blink, int brow, int lip, int round, int[] visemes)> faces = new();
         internal Vector3 Eye => Eyes ? Eyes.position : (leftEye.position + rightEye.position) * .5f;
         internal Vector3 Front => Vector3.ProjectOnPlane(Root.forward, Vector3.up).normalized;
         internal Vector3 Side => Vector3.Cross(Vector3.up, Front);
@@ -65,7 +65,8 @@ namespace FamilyPortrait.Cinematics
                 int blink=m.GetBlendShapeIndex("Blink");
                 int brow=m.GetBlendShapeIndex("Concern");
                 if(mouth>=0 || blink>=0 || brow>=0)
-                    faces.Add((r,mouth,blink,brow,m.GetBlendShapeIndex("Tremble"),m.GetBlendShapeIndex("RoundVowel")));
+                    faces.Add((r,mouth,blink,brow,m.GetBlendShapeIndex("Tremble"),m.GetBlendShapeIndex("RoundVowel"),
+                        AdamSpeechShapes.Names.Select(m.GetBlendShapeIndex).ToArray()));
             }
         }
 
@@ -111,7 +112,8 @@ namespace FamilyPortrait.Cinematics
             changed.Clear();
         }
 
-        internal void Face(float t,float phase,float energy,float blinkAt = -1,float worry=0,float shut=0)
+        internal void Face(float t,float phase,float energy,float blinkAt = -1,float worry=0,float shut=0,
+            AdamSpeechShapes.Pose speech=default)
         {
             // Stagger the blinks even when the camera holds on two listeners.
             // A short closure and a longer release stay deterministic on a seek.
@@ -126,7 +128,9 @@ namespace FamilyPortrait.Cinematics
             float vowel=energy*Mathf.SmoothStep(0,1,.5f+.5f*Mathf.Sin(21*t+.43f*Mathf.Sin(t*6)));
             foreach(var f in faces)
             {
-                if(f.mouth>=0)f.mesh.SetBlendShapeWeight(f.mouth,(Eyes?52:74)*energy);
+                if(f.mouth>=0)f.mesh.SetBlendShapeWeight(f.mouth,speech.IsSet?0:(Eyes?52:74)*energy);
+                for(int i=0;i<f.visemes.Length;i++)
+                    if(f.visemes[i]>=0)f.mesh.SetBlendShapeWeight(f.visemes[i],speech.Weight(i));
                 if(f.brow>=0)f.mesh.SetBlendShapeWeight(f.brow,Mathf.Clamp01(worry+.077f*energy)*100);
                 if(f.lip>=0)f.mesh.SetBlendShapeWeight(f.lip,worry*(43+19*Mathf.Sin(21*t)));
                 if(f.round>=0)f.mesh.SetBlendShapeWeight(f.round,79*vowel);
@@ -140,6 +144,8 @@ namespace FamilyPortrait.Cinematics
             {
                 if (f.mouth >= 0) f.mesh.SetBlendShapeWeight(f.mouth, weight);
                 if (f.round >= 0) f.mesh.SetBlendShapeWeight(f.round, 0f);
+                foreach(int index in f.visemes)
+                    if(index>=0)f.mesh.SetBlendShapeWeight(index,0f);
             }
         }
 

@@ -4,7 +4,7 @@ using Object = UnityEngine.Object;
 
 namespace FamilyPortrait.Cinematics
 {
-    // Keep the Timeline targets. Only the opening wears the portrait mesh and finger rig.
+    // Keep the Timeline targets. Use the same adult skin on the opening’s separate finger rig.
     internal static class AlbumPortrait
     {
         const string Path="FamilyAlbumCut/Portrait/";
@@ -14,9 +14,12 @@ namespace FamilyPortrait.Cinematics
             var legacy=actor.GetComponentInChildren<FamilyPortrait.Characters.AdamAppearance>(true);
             if(legacy)legacy.RetireHeadphones();
             var body=actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r=>r.name=="Body");
-            var fabric=body.sharedMaterial;
-            var joints=body.bones.ToDictionary(b=>b.name);
-            var model=Resources.Load<GameObject>(Path+"AdamPortrait");
+            var joints=actor.GetComponentsInChildren<Transform>(true)
+                .GroupBy(b=>b.name).ToDictionary(g=>g.Key,g=>g.First());
+            foreach(var bone in body.bones)
+                if(bone)joints[bone.name]=bone;
+            var model=Resources.Load<GameObject>(Path+"AdultAdam");
+            if (!model) throw new System.InvalidOperationException("The adult Adam portrait skin is missing.");
             Transform Bind(Transform source)
             {
                 if(joints.TryGetValue(source.name,out var target))return target;
@@ -28,26 +31,16 @@ namespace FamilyPortrait.Cinematics
                 joints.Add(source.name,target);
                 return target;
             }
-            foreach(var part in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                var r=part.name=="Body"?body:new GameObject(part.name).AddComponent<SkinnedMeshRenderer>();
-                if(r!=body)r.transform.SetParent(body.transform.parent,false);
-                r.transform.SetLocalPositionAndRotation(part.transform.localPosition,part.transform.localRotation);
-                r.transform.localScale=part.transform.localScale;
-                r.sharedMesh=part.sharedMesh;
-                r.bones=part.bones.Select(Bind).ToArray();
-                r.rootBone=joints["Pelvis"];
-                r.updateWhenOffscreen=true;
-                r.sharedMaterial=part.name.StartsWith("Worn tour")?fabric:part.sharedMaterial;
-                if(part.name.StartsWith("Tongue"))
-                    Tint(r,new(.26f,.11f,.115f),Texture2D.whiteTexture,.1f);
-                if(part.name.StartsWith("Brow arcs"))
-                    Tint(r,new(.16f,.095f,.061f),Resources.Load<Texture2D>(Path+"HairStrand"),.06f);
-                if(part.name.StartsWith("Irises"))
-                    Tint(r,new(.86f,.83f,.80f),Resources.Load<Texture2D>(Path+"AmberIris"),.32f);
-                if(part.name=="Body"||part.name.StartsWith("Adam articulated"))
-                    Tint(r,new Color(.84f,.79f,.79f));
-            }
+            var part=model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Body");
+            body.transform.SetLocalPositionAndRotation(part.transform.localPosition,part.transform.localRotation);
+            body.transform.localScale=part.transform.localScale;
+            body.sharedMesh=part.sharedMesh;
+            body.bones=part.bones.Select(Bind).ToArray();
+            body.rootBone=joints["Pelvis"];
+            body.localBounds=part.localBounds;
+            body.updateWhenOffscreen=true;
+            body.sharedMaterials=part.sharedMaterials;
+            body.SetPropertyBlock(null);
             foreach(var item in actor.GetComponentsInChildren<Transform>(true))
                 if(item.name=="Neck_Headphones" || item.name=="Red wired headphones · worn" ||
                     item.name.StartsWith("Адам · поднимает наушники") || item.name.StartsWith("Адам · снимает наушники"))

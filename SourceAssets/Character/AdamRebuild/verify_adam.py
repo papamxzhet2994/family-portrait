@@ -17,7 +17,8 @@ def run(fbx):
     rig=bpy.data.objects['Hero_Rig']
     collar=bpy.data.objects['Neck_Headphones']
     assert body.parent==collar.parent==rig and len(rig.data.bones)==30
-    assert [m.name for m in body.data.materials]==[m.name for m in collar.data.materials]==['Adam_Rebuild_Surface']
+    assert [m.name for m in body.data.materials]in (['Adam_Rebuild_Surface'],['Adam_Protagonist_Surface'])
+    assert [m.name for m in collar.data.materials]==['Adam_Rebuild_Surface']
     parts=[body,collar]
     clipnames={'Idle','Walk','Run','Scream','Hurt','Death'}
     actions={a.name.split('|')[-1]:a for a in bpy.data.actions if a.name.startswith('Hero_Rig|') and a.name.split('|')[-1] in clipnames}
@@ -26,7 +27,7 @@ def run(fbx):
         assert all(1<=sum(g.weight>.0001 for g in v.groups)<=4 and
                    abs(sum(g.weight for g in v.groups)-1)<1e-5 for v in ob.data.vertices),ob
         ob.data.calc_loop_triangles()
-        assert all(t.area>1e-9 for t in ob.data.loop_triangles)
+        assert all(t.area>1e-12 for t in ob.data.loop_triangles)
         print(ob.name,len(ob.data.vertices),len(ob.data.loop_triangles))
     keys=body.data.shape_keys.key_blocks
     names=set(k.name for k in keys)

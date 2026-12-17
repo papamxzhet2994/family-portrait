@@ -45,6 +45,55 @@ namespace FamilyPortrait.Tests
 
 
 #if UNITY_EDITOR
+        [UnityTest, Timeout(120000)]
+        public IEnumerator AdultAdamUsesTheNewSkinAndSpeechShapesInOpeningAndGameplay()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            var filmType=film.GetType();
+            filmType.GetMethod("SetPaused").Invoke(film,new object[]{true});
+            var seek=filmType.GetMethod("Seek");
+            object Field(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
+            var acting=Field(film,"presentActing");
+            var speechShapes=new[]{"Viseme_AH","Viseme_EE","Viseme_OH","Viseme_OO","Viseme_MBP","Viseme_FV"};
+            SkinnedMeshRenderer Skin(string role)
+            {
+                var root=(Transform)Field(Field(acting,role),"Root");
+                return root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Body");
+            }
+            var adults=new[]{"Adam","Hall","Room"}.Select(Skin).ToArray();
+            foreach(var skin in adults)
+            {
+                Assert.That(skin.sharedMaterial.name,Is.EqualTo("Adam_Protagonist_Surface"));
+                Assert.That(skin.bones.Any(b=>b && b.name=="Hand_RMiddle1"),Is.True,"Finger rig missing");
+                Assert.That(speechShapes.All(n=>skin.sharedMesh.GetBlendShapeIndex(n)>=0),Is.True);
+            }
+            Assert.That(adults[0].sharedMesh,Is.SameAs(adults[1].sharedMesh));
+            Assert.That(adults[0].sharedMesh,Is.SameAs(adults[2].sharedMesh));
+            var dinner=adults[0];
+            float Weight(string n)=>dinner.GetBlendShapeWeight(dinner.sharedMesh.GetBlendShapeIndex(n));
+            var animated=new System.Collections.Generic.HashSet<string>();
+            // Seek through the table scenes to prove shape changes come from the audio/cue
+            // and not from a per-frame sine or a single jaw angle.
+            for(float at=0;at<170;at+=.07f)
+            {
+                seek.Invoke(film,new object[]{at});
+                foreach(var n in speechShapes)
+                    if(Weight(n)>8f)animated.Add(n);
+                if(animated.Count>=4)break;
+            }
+            Assert.That(animated.Count,Is.GreaterThanOrEqualTo(4));
+            seek.Invoke(film,new object[]{0f});
+            Assert.That(speechShapes.Sum(Weight),Is.EqualTo(0f).Within(.001f));
+            seek.Invoke(film,new object[]{402.52f});
+            var player=GameObject.Find("YoungManGameplay");
+            Assert.That(player,Is.Not.Null);
+            var play=player.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Body");
+            Assert.That(play.sharedMaterial,Is.SameAs(adults[0].sharedMaterial));
+            Assert.That(play.sharedMesh.GetIndexCount(0),Is.EqualTo(adults[0].sharedMesh.GetIndexCount(0)));
+        }
+
         // Sample the final actor poses, including the transitions between the old clips and IK.
         [UnityTest, Timeout(600000)]
         public IEnumerator AlbumMotionStaysWithinJointLimits()
