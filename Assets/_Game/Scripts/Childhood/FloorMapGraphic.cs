@@ -21,8 +21,12 @@ namespace FamilyPortrait.Childhood
         private static readonly Color32 RouteRiskInk = new(149, 76, 35, 255);
         private FloorSession floor;
         private bool expanded;
+        internal bool Expanded => expanded;
+        private RectTransform paper;
         private Text title;
         private Text legend;
+        private bool hintPad;
+        private int hintRevision = -1;
         private string floorTitle;
 
         internal void Bind(FloorSession session, Font font, string chapterTitle)
@@ -35,6 +39,10 @@ namespace FamilyPortrait.Childhood
             panel.pivot = Vector2.one;
             panel.anchoredPosition = new Vector2(-24f, -93f);
             panel.sizeDelta = new Vector2(188f, 138f);
+            paper = UI.AlbumKit.Paste(panel.parent, "Torn plan", UI.AlbumKit.Art.leaf, 0, 0, 0, 0, -1.6f).rectTransform;
+            paper.SetSiblingIndex(panel.GetSiblingIndex());
+            paper.anchorMin = paper.anchorMax = paper.pivot = Vector2.one;
+            FitPaper();
             title = Label("Заголовок схемы", font, 16, true);
             title.text = floorTitle ?? "План квартиры";
             legend = Label("Подпись карты", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 11, false);
@@ -63,10 +71,19 @@ namespace FamilyPortrait.Childhood
             return text;
         }
 
+        private void FitPaper()
+        {
+            paper.sizeDelta = rectTransform.sizeDelta + new Vector2(25, 16);
+            paper.anchoredPosition = rectTransform.anchoredPosition + new Vector2(7, 7);
+        }
+
         internal void ToggleSize()
         {
             expanded = !expanded;
-            rectTransform.sizeDelta = expanded ? new Vector2(332f, 244f) : new Vector2(188f, 138f);
+            hintRevision = -1;
+            rectTransform.sizeDelta = expanded ? new Vector2(390f, 277f) : new Vector2(188f, 138f);
+            FitPaper();
+            UI.PaperSounds.Play(true);
             OnFloorChanged();
         }
 
@@ -74,8 +91,10 @@ namespace FamilyPortrait.Childhood
         {
             if (legend == null || expanded)
                 return;
-            string hint = $"{GameControls.Prompt(ControlAction.Map)}   ·   Схема";
-            if (legend.text != hint) legend.text = hint;
+            if (hintRevision == GameControls.BindingRevision && hintPad == GameControls.UsingGamepad) return;
+            hintRevision = GameControls.BindingRevision;
+            hintPad = GameControls.UsingGamepad;
+            legend.text = GameControls.Prompt(ControlAction.Map) + "   ·   Схема";
         }
 
         private bool MemoryLost => floor.HasModifier(FloorModifier.LostMemories);
@@ -160,8 +179,7 @@ namespace FamilyPortrait.Childhood
                 return;
 
             Rect panel = rectTransform.rect;
-            Outline(mesh, panel, .9f, Graphite);
-            Quad(mesh, Rect.MinMaxRect(panel.xMin + 1, panel.yMin + 1, panel.xMax - 1, panel.yMax - 1), Paper);
+            // The ripped sheet is behind the dynamic plan, so its texture never rebuilds on room changes.
             for (float x = panel.xMin + 13; x < panel.xMax - 8; x += 12)
                 Stroke(mesh, new Vector2(x, panel.yMin + 7), new Vector2(x + .24f, panel.yMax - 6), .6f, Grid);
             for (float y = panel.yMin + 12; y < panel.yMax - 8; y += 12)

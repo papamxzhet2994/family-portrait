@@ -17,7 +17,7 @@ namespace FamilyPortrait.Childhood
             panel.SetParent(parent, false);
             panel.anchorMin = panel.anchorMax = new Vector2(0f, 1f);
             panel.pivot = new Vector2(0f, 1f);
-            panel.anchoredPosition = new Vector2(18f, -146f);
+            panel.anchoredPosition = new Vector2(17f, -354f);
             panel.sizeDelta = new Vector2(196f, 0f);
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             panel.gameObject.SetActive(false);
@@ -41,6 +41,7 @@ namespace FamilyPortrait.Childhood
                     continue;
                 float y = index++ * 24f;
                 var row = Add<Image>(item.Id.ToString(), panel, 0f, y, 184f, 22f);
+                row.sprite = UI.AlbumKit.Art.brush;
                 row.color = new Color32(38, 29, 24, 220);
                 var icon = Add<Image>("Знак", row.transform, 4f, 2f, 19f, 18f);
                 icon.sprite = FloorModifierIcons.Icon(item.Id);

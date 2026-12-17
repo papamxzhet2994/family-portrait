@@ -77,7 +77,7 @@ namespace FamilyPortrait.UI
             fullScreen.SetIsOnWithoutNotify(settings.FullScreen);
             SetFullScreenText(settings.FullScreen);
             Font heading = home.transform.Find("Title line 1")?.GetComponent<Text>()?.font;
-            Sprite paper = MenuPaper.FindSheet(creditsPanel)?.sprite ?? MenuPaper.FindSheet(home)?.sprite;
+            Sprite paper = AlbumKit.Art.leaf;
             archive = ProfileAlbumView.Create(transform, heading, paper, ShowHistory, Back,
                 navigationSound != null ? navigationSound.outputAudioMixerGroup : null,
                 replayMusicOutput, SetTransitionReplayActive);
@@ -107,6 +107,7 @@ namespace FamilyPortrait.UI
             MakeNavigationHint();
             UiNavigation.Prepare();
             Selectable startingSelection = PrepareContinueButton();
+            PaperSounds.Bind(transform, navigationSound?.outputAudioMixerGroup);
             BuildCover();
             Show(home, startingSelection);
         }
@@ -148,6 +149,7 @@ namespace FamilyPortrait.UI
                         backgroundLoops[i].volume = loopVolumes[i] * gain;
                 return;
             }
+            Drift();
             TickCheckpointMenu();
             if (navigationHint != null)
             {
@@ -368,8 +370,8 @@ namespace FamilyPortrait.UI
                 history.Panel.SetActive(next == history.Panel);
             }
             EventSystem.current?.SetSelectedGameObject(firstControl != null ? firstControl.gameObject : null);
-            if (playSound)
-                navigationSound?.Play();
+            shade.enabled = next != home && next != settingsPanel && next != creditsPanel;
+            if (playSound) PaperSounds.Play(true);
         }
 
         private void OnDestroy() => history?.Hide();
@@ -388,12 +390,16 @@ namespace FamilyPortrait.UI
             navigationHint = new GameObject("Подсказки навигации", typeof(RectTransform)).AddComponent<Text>();
             navigationHint.transform.SetParent(transform, false);
             var rect = navigationHint.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.right;
-            rect.anchoredPosition = new Vector2(-30f, 27f);
-            rect.sizeDelta = new Vector2(365f, 24f);
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            rect.anchoredPosition = new Vector2(0, -427);
+            rect.sizeDelta = new Vector2(810f, 26f);
             navigationHint.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             navigationHint.fontSize = 17;
-            navigationHint.alignment = TextAnchor.MiddleRight;
+            navigationHint.resizeTextForBestFit = true;
+            navigationHint.resizeTextMinSize = 13;
+            navigationHint.resizeTextMaxSize = 17;
+            navigationHint.alignment = TextAnchor.MiddleCenter;
+            navigationHint.gameObject.AddComponent<Shadow>();
             navigationHint.color = new Color32(210, 192, 163, 235);
             navigationHint.raycastTarget = false;
         }

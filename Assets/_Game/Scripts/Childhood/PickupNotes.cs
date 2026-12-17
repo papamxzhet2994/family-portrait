@@ -1,0 +1,63 @@
+namespace FamilyPortrait.Childhood
+{
+    // One pencilled aside per object. Gameplay effects stay in the item catalogue.
+    internal static class PickupNotes
+    {
+        internal static string For(string id) => id switch
+        {
+            "broken_microphone" => "Слышно, если постучать.",
+            "silenced" => "Я всё равно кричу.",
+            "feedback" => "Не подноси к колонке!",
+            "delay" => "Потом ещё раз.",
+            "chorus" => "Все вместе. Раз, два...",
+            "second_voice" => "Кто это со мной?",
+            "distortion" => "Запись зажевало.",
+            "overdrive" => "Стрелка на красном.",
+            "sister_gift" => "Бантик я сохраню.",
+            "last_cookie" => "А крошки кому?",
+            "octaver" => "Голос как у взрослого.",
+            "resonance" => "Стёкла дрожат.",
+            "broken_speaker" => "Там кто-то шуршит.",
+            "mothers_sweater" => "Рукава до колен.",
+            "old_backpack" => "В кармане мел.",
+            "loose_tooth" => "Только языком не трогай.",
+            "fuzz" => "Щекочет в горле.",
+            "mute" => "Тише, дверь открыта.",
+            "broken_jaw" => "Больно говорить.",
+            "unstable_frequency" => "Опять сбилась волна.",
+            "unsent_message" => "Я потом допишу.",
+            "not_good_enough" => "Я ещё раз попробую.",
+            "white_noise" => "Снег на всех каналах.",
+            "screaming_inside" => "А рот закрыт.",
+            "tinnitus" => "Всё ещё звенит.",
+            "family_portrait" => "Тут все улыбаются.",
+            "perfect_child" => "Руки на коленях.",
+            "empty_chair" => "Это место занято.",
+            "broken_glasses" => "Теперь их двое.",
+            "independence" => "Я сам.",
+            "happy_birthday" => "Сначала загадай.",
+            "childhood_photograph" => "Я был такой маленький?",
+            "sound_collapse" => "Уши заложило.",
+            "screaming_mirror" => "У него мой голос.",
+            "broken_frequency" => "Рассыпалось на звуки.",
+            "nervous_system" => "Ноги сами дёргаются.",
+            "dead_channel" => "Программа кончилась.",
+            "inner_demons" => "Идите за мной.",
+            "pressure_point" => "Вот тут болит.",
+            "damaged_eardrum" => "Повернись другим ухом.",
+            "aftershock" => "Ещё один стук.",
+            "uncontrolled_anger" => "Я не хотел.",
+            "panic-button" => "А если нажать?",
+            "broken-megaphone" => "На весь двор.",
+            "cassette-rewind" => "Карандашом быстрее.",
+            "dead-silence" => "Даже часы замолчали.",
+            "comfort-blanket" => "Под ним меня не видно.",
+            "emergency-battery" => "Ещё чуть-чуть осталось.",
+            "old-photograph" => "На обороте стёрта дата.",
+            "faulty-speaker" => "Контакт отходит.",
+            "dead_pixels" => "Чёрные точки не отмыть.",
+            "memory_loss" => "Зачем я сюда пришёл?",
+            _ => null
+        };
+    }
+}

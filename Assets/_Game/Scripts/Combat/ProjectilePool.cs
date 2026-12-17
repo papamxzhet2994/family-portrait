@@ -176,7 +176,7 @@ namespace FamilyPortrait.Combat
             if (expansionProjectiles == null)
                 return;
             foreach (var projectile in expansionProjectiles)
-                if (projectile.gameObject.activeSelf && (owner == null || projectile.BelongsToExpansionExtra(owner)))
+                if (projectile != null && projectile.gameObject.activeSelf && (owner == null || projectile.BelongsToExpansionExtra(owner)))
                     projectile.gameObject.SetActive(false);
         }
 

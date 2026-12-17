@@ -69,6 +69,10 @@ namespace FamilyPortrait
             back.color = new Color(.032f, .039f, .045f);
             var ink = new Color(.91f, .86f, .77f);
             var paper = new Color(.115f, .118f, .121f);
+            var backing = Fill("Torn edge", root, new Vector2(.118f, .218f), new Vector2(.882f, .913f),
+                new Color32(230, 202, 164, 255));
+            backing.sprite = UI.AlbumKit.Art.leaf;
+            backing.rectTransform.localRotation = Quaternion.Euler(0, 0, .7f);
             Fill("Photo mount", root, new Vector2(.13f, .24f), new Vector2(.87f, .89f), paper);
             var print = Rect("Memory staging", root, new Vector2(.14f, .255f), new Vector2(.86f, .875f))
                 .gameObject.AddComponent<RawImage>();
@@ -90,14 +94,16 @@ namespace FamilyPortrait
             screen.offsetMin = screen.offsetMax = Vector2.zero;
             veil = Fill("Stage fade", root, new Vector2(.13f, .24f), new Vector2(.87f, .89f), Color.clear);
             var title = Label("Title", root, new Vector2(.12f, .905f), new Vector2(.88f, .975f), entry.Title, 32, ink);
-            title.fontStyle = FontStyle.Bold;
+            title.font = UI.AlbumKit.Art.hand;
             subtitle = Label("Subtitles", root, new Vector2(.1f, .095f), new Vector2(.9f, .229f), "", 26, ink);
             var rail = Fill("Timeline", root, new Vector2(.24f, .087f), new Vector2(.76f, .092f), paper);
             progress = Fill("Position", rail.transform, Vector2.zero, Vector2.one, new Color(.57f, .39f, .30f));
             var skipRect = Rect("Skip memory", root, new Vector2(.35f, .012f), new Vector2(.65f, .077f));
             var button = skipRect.gameObject.AddComponent<Button>();
             var key = skipRect.gameObject.AddComponent<Image>();
-            key.color = new Color(.15f, .14f, .14f);
+            rail.sprite = progress.sprite = UI.AlbumKit.Art.scratch;
+            key.sprite = UI.AlbumKit.Art.brush;
+            key.color = UI.MenuPaper.Accent;
             button.targetGraphic = key;
             button.onClick.AddListener(Close);
             hint = Label("Binding", skipRect, Vector2.zero, Vector2.one, "", 19, ink);

@@ -17,7 +17,7 @@ namespace FamilyPortrait
 
         private static bool loaded;
         private static float shake, flash, effects, contrast, hud, subtitleScale;
-        private static bool subtitles, toggleAttack;
+        private static bool subtitles, toggleAttack, showStats, showItems;
         private static AccessibilityColorMode colorMode;
 
         public static float CameraShake { get { Load(); return shake; } set => Set(ref shake, ShakeKey, value, 0f, 1f, 1f); }
@@ -26,6 +26,8 @@ namespace FamilyPortrait
         public static float ProjectileContrast { get { Load(); return contrast; } set => Set(ref contrast, ContrastKey, value, 0f, 1f, 0f); }
         public static float HudScale { get { Load(); return hud; } set => Set(ref hud, HudKey, value, .8f, 1.3f, 1f); }
         public static float SubtitleScale { get { Load(); return subtitleScale; } set => Set(ref subtitleScale, SubtitleScaleKey, value, .8f, 1.5f, 1f); }
+        public static bool ShowStats { get { Load(); return showStats; } set => Set(ref showStats, Prefix + "Stats", value); }
+        public static bool ShowItems { get { Load(); return showItems; } set => Set(ref showItems, Prefix + "Items", value); }
         public static bool SubtitlesEnabled { get { Load(); return subtitles; } set => Set(ref subtitles, SubtitleKey, value); }
         public static bool ToggleAttack { get { Load(); return toggleAttack; } set => Set(ref toggleAttack, AttackKey, value); }
 
@@ -50,7 +52,7 @@ namespace FamilyPortrait
         {
             // Clear legacy fallback as well, so defaults remain defaults after reloading.
             foreach (string key in new[] { ShakeKey, FlashKey, EffectsKey, ContrastKey, HudKey, SubtitleScaleKey,
-                         SubtitleKey, AttackKey, ColorKey, LegacyFlashKey })
+                         SubtitleKey, AttackKey, ColorKey, Prefix + "Stats", Prefix + "Items", LegacyFlashKey })
                 PlayerPrefs.DeleteKey(key);
             Invalidate();
             VibrationIntensity = .65f;
@@ -71,6 +73,8 @@ namespace FamilyPortrait
             contrast = Read(ContrastKey, 0f, 1f, 0f);
             hud = Read(HudKey, .8f, 1.3f, 1f);
             subtitleScale = Read(SubtitleScaleKey, .8f, 1.5f, 1f);
+            showStats = PlayerPrefs.GetInt(Prefix + "Stats", 1) != 0;
+            showItems = PlayerPrefs.GetInt(Prefix + "Items", 1) != 0;
             subtitles = PlayerPrefs.GetInt(SubtitleKey, 1) != 0;
             toggleAttack = PlayerPrefs.GetInt(AttackKey, 0) != 0;
             colorMode = ValidColor(PlayerPrefs.GetInt(ColorKey, 0));

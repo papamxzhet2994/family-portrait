@@ -18,7 +18,7 @@ namespace FamilyPortrait.UI
     {
         private const float Width = 1000f, Height = 622f;
         private const int Rows = 6, ItemsPerPage = 9;
-        private static readonly string[] Modes = { "Все режимы", "Normal", "Hard", "Испытания" };
+        private static readonly string[] Modes = { "Все режимы", "Обычная", "Высокая", "Испытания" };
         private static readonly Color32 Ink = MenuPaper.Ink, Muted = MenuPaper.Muted,
             Accent = MenuPaper.Accent, Success = MenuPaper.Success;
 
@@ -67,7 +67,8 @@ namespace FamilyPortrait.UI
             RectTransform spread = Node("История / лист забега", panel);
             Place(spread, 0, 0, Width, Height);
             pageSpread = spread.gameObject;
-            Tint(spread, 422, 141, 1, 394, MenuPaper.Rule);
+            AlbumKit.Scrap(spread, "Journal", 201, -31, 567, 430, -.8f);
+            AlbumKit.Paste(panel, "Roll of film", AlbumKit.Mark(30), 383, 254, 104, 85, 7);
             filter = MakeButton(spread, Modes[0], CycleMode, 36, 138, 355, 34, out filterLabel);
             filterLabel.alignment = TextAnchor.MiddleLeft;
             for (int i = 0; i < Rows; i++)
@@ -85,7 +86,7 @@ namespace FamilyPortrait.UI
             next = MakeButton(spread, "›", () => Turn(1), 348, 488, 43, 36, out _);
             pages = Label(spread, "", 14, Muted, 84, 488, 258, 36, TextAnchor.MiddleCenter);
             heading = Label(spread, "", 28, Ink, 450, 149, 514, 45);
-            heading.fontStyle = FontStyle.Bold;
+            heading.font = AlbumKit.Art.hand;
             body = Label(spread, "", 18, Ink, 450, 211, 514, 292, TextAnchor.UpperLeft);
             portraitCard = Node("Портрет сборки Адама", spread);
             Place(portraitCard, 736, 211, 228, 200);
@@ -100,6 +101,7 @@ namespace FamilyPortrait.UI
                 RectTransform box = Node("Образец мутации", portraitCard);
                 Place(box, 11, 12 + i * 36, 27, 24);
                 swatchColors[i] = box.gameObject.AddComponent<Image>();
+                swatchColors[i].sprite = AlbumKit.Art.brush;
                 swatchColors[i].raycastTarget = false;
                 swatchNames[i] = Label(portraitCard, "", 13, Ink, 46, 12 + i * 36, 169, 24);
             }
@@ -107,17 +109,22 @@ namespace FamilyPortrait.UI
             footnote = Label(spread, "", 14, Muted, 450, 516, 514, 35);
             details = MakeButton(spread, "Подробнее", NextDetail, 450, 562, 196, 41, out detailsLabel);
             replay = MakeButton(spread, "Повторить сид", Replay, 700, 562, 264, 41, out _, true);
-            empty = Label(spread, "Здесь пока пусто", 19, Muted, 41, 194, 350, 50);
+            empty = Label(spread, "Здесь пока пусто", 34, Muted, 477, 378, 430, 59, TextAnchor.MiddleCenter);
+            empty.font = AlbumKit.Art.hand;
+            AlbumKit.Paste(empty.transform, "Empty album", AlbumKit.Mark(25), 0, 130, 186, 186, 9);
 
             RectTransform totals = Node("История / итоги", panel);
             Place(totals, 0, 0, Width, Height);
             totalsSpread = totals.gameObject;
             Tint(totals, 343, 153, 1, 355, MenuPaper.Rule);
             Tint(totals, 661, 153, 1, 355, MenuPaper.Rule);
-            var normalTitle = Label(totals, "Normal", 26, Ink, 30, 138, 290, 40);
-            var hardTitle = Label(totals, "Hard", 26, Accent, 361, 138, 287, 40);
+            var normalTitle = Label(totals, "Обычная", 26, Ink, 30, 138, 290, 40);
+            var hardTitle = Label(totals, "Высокая", 26, Accent, 361, 138, 287, 40);
             var challengeTitle = Label(totals, "Испытания", 26, Ink, 679, 138, 292, 40);
-            normalTitle.fontStyle = hardTitle.fontStyle = challengeTitle.fontStyle = FontStyle.Bold;
+            normalTitle.font = hardTitle.font = challengeTitle.font = AlbumKit.Art.hand;
+            AlbumKit.Paste(totals, "Everyday", AlbumKit.Mark(12), -225, 154, 48, 48, -5);
+            AlbumKit.Paste(totals, "Высокая", AlbumKit.Mark(14), 92, 154, 48, 48, 6);
+            AlbumKit.Paste(totals, "Challenge", AlbumKit.Mark(29), 417, 154, 48, 48, -7);
             normalTotals = Label(totals, "", 16, Ink, 31, 189, 291, 314, TextAnchor.UpperLeft);
             hardTotals = Label(totals, "", 16, Ink, 361, 189, 287, 314, TextAnchor.UpperLeft);
             challengeTotals = Label(totals, "", 16, Ink, 679, 189, 285, 314, TextAnchor.UpperLeft);
@@ -170,6 +177,7 @@ namespace FamilyPortrait.UI
 
         private void ShowSection(int index, bool focus = true)
         {
+            if (focus && section != index) PageTurn.Flip(Panel, index - section);
             section = index;
             RunHistoryLedger ledger = ProfileProgress.RunHistory;
             bool totals = index == 1;
@@ -181,7 +189,7 @@ namespace FamilyPortrait.UI
             for (int i = 0; i < tabs.Length; i++)
             {
                 tabLabels[i].fontStyle = i == index ? FontStyle.Bold : FontStyle.Normal;
-                tabLabels[i].color = i == index ? Accent : Ink;
+                MenuPaper.Button(tabs[i], tabLabels[i], i == index);
             }
             if (totals)
             {
@@ -251,6 +259,7 @@ namespace FamilyPortrait.UI
             int target = Mathf.Clamp(page + direction, 0, PageCount - 1);
             if (target == page)
                 return;
+            PageTurn.Flip(Panel, direction);
             page = target;
             chosen = page * Rows;
             detailPage = 0;
@@ -563,6 +572,7 @@ namespace FamilyPortrait.UI
             RectTransform rect = Node("Бумага / чернила", parent);
             Place(rect, x, y, width, height);
             Image image = rect.gameObject.AddComponent<Image>();
+            image.sprite = width < 6 || height < 6 ? AlbumKit.Art.scratch : AlbumKit.Art.strip;
             image.color = color;
             image.raycastTarget = false;
             return image;

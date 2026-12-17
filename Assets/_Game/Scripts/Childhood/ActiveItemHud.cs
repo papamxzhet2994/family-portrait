@@ -10,6 +10,8 @@ namespace FamilyPortrait.Childhood
         private readonly Image panel, icon;
         private readonly Text key, count, notice;
         private string noticeItem;
+        private int lastCharges = -1, keyRevision = -1;
+        private bool pad;
         private float noticeUntil;
         private readonly Image[] marks = new Image[16];
         private static readonly Color Ink = new Color32(224, 204, 169, 255);
@@ -19,7 +21,8 @@ namespace FamilyPortrait.Childhood
         internal ActiveItemHud(Transform parent)
         {
             panel = Block<Image>("Слот активного предмета", parent, new Vector2(0f, 1f),
-                new Vector2(76f, -106f), new Vector2(116f, 65f));
+                new Vector2(72f, -102f), new Vector2(116f, 65f));
+            panel.sprite = UI.AlbumKit.Art.brush;
             panel.color = new Color32(33, 25, 23, 235);
             icon = Block<Image>("Active item icon", panel.transform, new Vector2(.5f, .5f),
                 new Vector2(-30f, 3f), new Vector2(42f, 42f));
@@ -44,6 +47,7 @@ namespace FamilyPortrait.Childhood
             {
                 marks[i] = Block<Image>("Charge mark " + i, panel.transform, new Vector2(.5f, .5f),
                     new Vector2(-46f + i * 6f, -25f), new Vector2(5f, 4f));
+                marks[i].sprite = UI.AlbumKit.Art.scratch;
                 marks[i].rectTransform.localRotation = Quaternion.Euler(0, 0, 12f);
             }
             panel.gameObject.SetActive(false);
@@ -63,8 +67,16 @@ namespace FamilyPortrait.Childhood
             if (notice.gameObject.activeSelf != showNotice)
                 notice.gameObject.SetActive(showNotice);
             int charges = player.ActiveCharges;
+            if (keyRevision != GameControls.BindingRevision || pad != GameControls.UsingGamepad)
+            {
+                keyRevision = GameControls.BindingRevision;
+                pad = GameControls.UsingGamepad;
+                key.text = GameControls.Prompt(ControlAction.ActiveItem);
+            }
+            if (icon.sprite == item.Icon && lastCharges == charges) return;
+            lastCharges = charges;
             icon.sprite = item.Icon;
-            key.text = GameControls.Prompt(ControlAction.ActiveItem);
+            InkPulse.Play(icon.rectTransform);
             key.color = charges >= item.UseCost ? Ink : Dim;
             count.text = $"{charges}/{item.Capacity} · {item.UseCost}";
             for (int i = 0; i < marks.Length; i++)

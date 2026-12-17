@@ -489,11 +489,13 @@ namespace FamilyPortrait.UI
             card = Rect("Control settings paper", root);
             card.anchorMin = card.anchorMax = new Vector2(.5f, .5f);
             card.sizeDelta = new Vector2(820f, 550f);
+            card.gameObject.AddComponent<PageTurn>();
             Fill(Tint("Paper", card, Paper, true).rectTransform);
 
             var screen = Rect("Control settings contents", card);
             Fill(screen);
             body = screen.gameObject.AddComponent<CanvasGroup>();
+            AlbumKit.Paste(screen, "Headset", AlbumKit.Mark(33), 331, 236, 67, 67, -12);
             Place(Label(screen, "Управление", 37, Ink, TextAnchor.MiddleLeft).rectTransform, 24, 10, 772, 50);
             var rules = Tint("Section rule", screen, Accent);
             Place(rules.rectTransform, 24, 67, 772, 2);
@@ -589,6 +591,7 @@ namespace FamilyPortrait.UI
             colors.selectedColor = colors.highlightedColor;
             slider.colors = colors;
             slider.onValueChanged.AddListener(_ => ReadTuning());
+            AlbumKit.StyleSlider(slider);
             return slider;
         }
 
@@ -600,14 +603,7 @@ namespace FamilyPortrait.UI
             Fill(image.rectTransform);
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
-            var colors = button.colors;
-            colors.normalColor = new Color32(207, 180, 145, 255);
-            colors.highlightedColor = new Color32(244, 224, 187, 255);
-            colors.selectedColor = new Color32(246, 228, 195, 255);
-            colors.pressedColor = new Color32(185, 140, 101, 255);
-            colors.disabledColor = new Color32(198, 175, 144, 150);
-            colors.fadeDuration = .07f;
-            button.colors = colors;
+            MenuPaper.Button(button, null);
             if (!string.IsNullOrEmpty(title))
                 Fill(Label(rect, title, 19, Ink, TextAnchor.MiddleCenter).rectTransform);
             button.onClick.AddListener(() => click());
@@ -634,7 +630,7 @@ namespace FamilyPortrait.UI
         private Text Label(Transform parent, string value, int size, Color color, TextAnchor align)
         {
             var text = Rect("Label", parent).gameObject.AddComponent<Text>();
-            text.font = font;
+            text.font = size >= 26 ? AlbumKit.Art.hand : font;
             text.text = value;
             text.fontSize = size;
             text.color = color;
@@ -647,6 +643,8 @@ namespace FamilyPortrait.UI
         {
             var image = Rect(name, parent).gameObject.AddComponent<Image>();
             image.color = color;
+            if (name == "Paper" || name == "Binding capture paper") AlbumKit.Sheet(image);
+            if (name == "Section rule") image.sprite = AlbumKit.Art.scratch;
             image.raycastTarget = input;
             return image;
         }

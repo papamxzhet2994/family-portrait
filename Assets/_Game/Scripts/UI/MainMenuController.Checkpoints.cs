@@ -9,6 +9,7 @@ namespace FamilyPortrait.UI
     {
         private RunSaveStore checkpointStore;
         private Button continueRun;
+        private GameObject checkpointSlip;
         private float confirmNewRunUntil = -1f;
         private RunSaveStatus confirmedStatus;
         private RunDifficulty confirmedDifficulty;
@@ -26,6 +27,21 @@ namespace FamilyPortrait.UI
             continueRun = MenuPaper.Action(home.transform, "Continue run button", CheckpointLabel(result),
                 Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), ContinueCheckpoint, usable);
             continueRun.interactable = usable;
+            if (usable && result.Snapshot?.player != null)
+            {
+                var state = result.Snapshot;
+                var sheet = AlbumKit.Scrap(home.transform, "Current save", -498, -269, 456, 134, 5);
+                checkpointSlip = sheet.gameObject;
+                AlbumKit.Paste(sheet.transform, "Remember", AlbumKit.Mark(30), -157, 2, 89, 85, -8);
+                var chapter = IsThirdFloorSlot(state) ? "SCHOOL I" : IsSecondFloorSlot(state) ? "CHILDHOOD II" : "CHILDHOOD I";
+                MenuPaper.Text(sheet.transform, "Chapter", chapter, AlbumKit.Art.hand, 33, 134, 9, 300, 41);
+                var elapsed = System.TimeSpan.FromSeconds(Mathf.Clamp(state.elapsedSeconds, 0, 864000));
+                string time = $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}";
+                MenuPaper.Text(sheet.transform, "Time", $"Адам  ·  {time}  ·  {state.player.itemIds?.Length ?? 0} предм.",
+                    AlbumKit.Art.hand, 26, 134, 48, 304, 36);
+                MenuPaper.Text(sheet.transform, "Life", $"Здоровье  {state.player.health:0.#} / {state.player.maxHealth:0.#}",
+                    AlbumKit.Art.hand, 25, 134, 81, 290, 36).color = MenuPaper.Accent;
+            }
             return usable ? continueRun : firstHomeControl;
         }
 
@@ -123,6 +139,11 @@ namespace FamilyPortrait.UI
 
         private void TickCheckpointMenu()
         {
+            if (checkpointSlip && currentPanel == home)
+            {
+                bool show = EventSystem.current && EventSystem.current.currentSelectedGameObject == continueRun.gameObject;
+                if (show != checkpointSlip.activeSelf) checkpointSlip.SetActive(show);
+            }
             if (confirmNewRunUntil < 0f || starting)
                 return;
             bool lostFocus = difficultyMenu != null && currentPanel == difficultyMenu.Panel && EventSystem.current != null &&

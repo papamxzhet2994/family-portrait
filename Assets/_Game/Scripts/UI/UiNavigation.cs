@@ -135,8 +135,21 @@ namespace FamilyPortrait.UI
             text.resizeTextMaxSize = text.fontSize;
         }
 
-        internal static string Hint(bool showBack) => showBack
-            ? $"[{GameControls.Prompt(ControlAction.Confirm)}] выбрать   [{GameControls.Prompt(ControlAction.Back)}] назад"
-            : $"[{GameControls.Prompt(ControlAction.Confirm)}] выбрать";
+        private static int hintRevision = -1;
+        private static InputDevice hintDevice;
+        private static string confirmHint, backHint;
+
+        internal static string Hint(bool showBack)
+        {
+            InputDevice device = GameControls.UsingGamepad ? GameControls.Pad : Keyboard.current;
+            if (hintRevision != GameControls.BindingRevision || hintDevice != device)
+            {
+                hintRevision = GameControls.BindingRevision;
+                hintDevice = device;
+                confirmHint = $"[{GameControls.Prompt(ControlAction.Confirm)}] выбрать";
+                backHint = $"{confirmHint}   [{GameControls.Prompt(ControlAction.Back)}] назад";
+            }
+            return showBack ? backHint : confirmHint;
+        }
     }
 }

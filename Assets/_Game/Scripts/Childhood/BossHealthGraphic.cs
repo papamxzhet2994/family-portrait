@@ -7,7 +7,23 @@ namespace FamilyPortrait.Childhood
     {
         private static readonly Color32 Ink = new(45, 28, 27, 247);
         private static readonly Color32 Paper = new(116, 95, 73, 255);
-        private static readonly Color32 Red = new(139, 43, 40, 255);
+        private Color32 pigment;
+        private string currentId;
+        internal void SetInk(string id)
+        {
+            if (currentId == id) return;
+            currentId = id;
+            pigment = id switch
+            {
+                "no_signal" => new Color32(62, 94, 103, 255),
+                "mr_cuddles" => new Color32(155, 80, 46, 255),
+                "puppet_master" => new Color32(118, 52, 72, 255),
+                "other_me" => new Color32(64, 54, 91, 255),
+                "uninvited" => new Color32(63, 75, 58, 255),
+                _ => new Color32(159, 39, 31, 255)
+            };
+            SetVerticesDirty();
+        }
         private static readonly Color32 DryInk = new(172, 70, 55, 190);
         private static readonly Vector2[] Edge =
         {
@@ -32,7 +48,7 @@ namespace FamilyPortrait.Childhood
             rect = Rect.MinMaxRect(rect.xMin + 2f, rect.yMin + 2f, rect.xMax - 2f, rect.yMax - 2f);
             Band(mesh, rect, Paper, 1f);
             rect = Rect.MinMaxRect(rect.xMin + 1f, rect.yMin + 1f, rect.xMax - 1f, rect.yMax - 1f);
-            Band(mesh, rect, Red, fraction);
+            Band(mesh, rect, pigment, fraction);
             if (fraction <= 0f)
                 return;
             for (int i = 1; i < Edge.Length; i++)

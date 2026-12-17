@@ -91,6 +91,8 @@ namespace FamilyPortrait.Combat
             Health.Heal(3f);
             return true;
         }
+        internal PlayerStatValues HudBase => ChallengeBase();
+        internal int InventoryRevision => loadout.Revision;
         public bool Overloaded => loadout.Has(RunItemLoadout.Microphone);
         public bool Silenced => loadout.Has(RunItemLoadout.Silenced);
         public bool SisterGiftSpent => loadout.GiftSpent;

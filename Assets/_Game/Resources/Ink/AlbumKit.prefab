@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1000
+GameObject:
+  m_ObjectHideFlags: 0
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1001}
+  - component: {fileID: 1002}
+  m_Layer: 5
+  m_Name: AlbumKit
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &1001
+Transform:
+  m_GameObject: {fileID: 1000}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &1002
+MonoBehaviour:
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: b3bb7e425a7a44efac283023be8a50c2, type: 3}
+  m_Name:
+  hand: {fileID: 12800000, guid: 26ef2290bc88538f951f58b282e3e956, type: 3}
+  spread: {fileID: 21300000, guid: 7d10d362aeeaed04b9688f0535ecd0d6, type: 3}
+  leaf: {fileID: 21300000, guid: a297ddbfcd0a0f74ca7f9aa153c8a256, type: 3}
+  brush: {fileID: 21300000, guid: f748fbf3ef135d25a9c46c69cff43da8, type: 3}
+  scratch: {fileID: 21300000, guid: 2de844e49b5e5a138c19f6f5aa66cb12, type: 3}
+  strip: {fileID: 21300000, guid: 3ed4857513b55aa199a0334ce10eb260, type: 3}
+  marks: {fileID: 2800000, guid: 3335ed00dc94b48479838b5817520213, type: 3}
+  fears: {fileID: 2800000, guid: 7c5735aaccb948ce88c250446df31e5d, type: 3}
+  tabs: {fileID: 2800000, guid: f58cfc517556db14dad238683269bada, type: 3}

@@ -1,4 +1,5 @@
 using FamilyPortrait.Combat;
+using FamilyPortrait.UI;
 using FamilyPortrait.Floors;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,7 +9,7 @@ namespace FamilyPortrait.Childhood
     // A read-only second page of the existing pause card; leaves EventSystem navigation untouched.
     internal sealed class PauseItemPanel
     {
-        private const float Width = 326f, Gap = 24f, RowHeight = 53f, ModifierHeight = 63f;
+        private const float Width = 386f, Gap = 30f, RowHeight = 64f, ModifierHeight = 63f;
         private const int VisibleRows = 4;
         private readonly RectTransform pauseCard, overlay, page, content;
         private readonly Vector2 cardCentre;
@@ -16,7 +17,7 @@ namespace FamilyPortrait.Childhood
         private readonly ItemRewardCatalog catalog;
         private readonly Sprite microphone;
         private readonly ScrollRect scroll;
-        private readonly Text caption;
+        private readonly Text caption, scrollHint;
         private FloorModifier shownModifiers;
         private int count;
         private float rowsHeight, visibleHeight;
@@ -27,16 +28,16 @@ namespace FamilyPortrait.Childhood
             pauseCard = (RectTransform)view.overlayCard.transform;
             overlay = (RectTransform)view.overlay.transform;
             cardCentre = pauseCard.anchoredPosition;
-            labelFont = view.noticeTitle.font;
+            labelFont = AlbumKit.Art.hand;
             detailFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
-            microphone = view.itemSlot.GetComponentInChildren<Image>(true)?.sprite;
+            microphone = AlbumKit.Mark(31);
 
             var paper = Node("Run items", overlay);
             page = paper;
             var image = paper.gameObject.AddComponent<Image>();
-            image.sprite = view.overlayCard.GetComponent<Image>()?.sprite;
-            image.color = image.sprite != null ? Color.white : new Color32(208,187,154,255);
+            AlbumKit.Sheet(image);
+            page.localRotation = Quaternion.Euler(0, 0, -2f);
             image.raycastTarget = false;
             page.anchorMin = page.anchorMax = new Vector2(.5f,.5f);
             page.pivot = new Vector2(.5f,.5f);
@@ -44,7 +45,11 @@ namespace FamilyPortrait.Childhood
             caption = Label("Run item heading",page,labelFont,23,new Color32(80,48,38,255));
             caption.text = "Предметы забега";
             Place(caption.rectTransform,14,7,Width-28,28);
+            scrollHint = Label("Scroll hint",page,detailFont,12,MenuPaper.Muted);
+            scrollHint.alignment = TextAnchor.MiddleRight;
+            Place(scrollHint.rectTransform,220,8,Width-240,27);
             var border = Node("Ink line",page).gameObject.AddComponent<Image>();
+            border.sprite = AlbumKit.Art.scratch;
             border.raycastTarget = false;
             border.color = new Color32(133,72,49,185);
             Place(border.rectTransform,17,36,Width-34,2);
@@ -73,7 +78,7 @@ namespace FamilyPortrait.Childhood
             page.gameObject.SetActive(false);
         }
 
-        internal void ScrollGamepad(float axis)
+        internal void Scroll(float axis)
         {
             if (!showing || !scroll.vertical || Mathf.Abs(axis) < .24f)
                 return;
@@ -101,6 +106,8 @@ namespace FamilyPortrait.Childhood
             }
 
             page.gameObject.SetActive(count > 0);
+            if (scroll.vertical)
+                scrollHint.text = Controls.GameControls.UsingGamepad ? "Правый стик" : "Колесо / PgUp / PgDn";
             if (count == 0)
             {
                 pauseCard.anchoredPosition = cardCentre;
@@ -132,10 +139,13 @@ namespace FamilyPortrait.Childhood
                 if ((modifiers & modifier.Id) != 0)
                     Row(modifier.Id.ToString(), modifier.Title, modifier.Description,
                         FloorModifierIcons.Icon(modifier.Id), false, true);
+            if (loadout.ActiveItem != null)
+                Row(loadout.ActiveItem.Id, loadout.ActiveItem.Title + $"  {loadout.ActiveCharges}/{loadout.ActiveItem.Capacity}",
+                    loadout.ActiveItem.Description, loadout.ActiveItem.Icon, false);
             if (loadout.Overloaded)
                 Row("broken_microphone","Сломанный микрофон","+20% к урону, +19% к радиусу",microphone,false);
             if (loadout.Silenced)
-                Row("silenced","Тишина","+30% к базовому урону крика",null,false);
+                Row("silenced","Тишина","+30% к базовому урону крика",AlbumKit.Mark(32),false);
             if (catalog != null)
                 foreach (CatalogPickup item in catalog.Entries())
                 {
@@ -148,6 +158,8 @@ namespace FamilyPortrait.Childhood
             content.sizeDelta = new Vector2(0f, rowsHeight);
             content.anchoredPosition = Vector2.zero;
             scroll.vertical = count > VisibleRows;
+            scrollHint.enabled = scroll.vertical;
+            if (scroll.vertical) caption.text += "  ·  " + count;
         }
 
         private void Row(string id,string title,string description,Sprite sprite,bool spent,bool modifier = false)
@@ -161,6 +173,7 @@ namespace FamilyPortrait.Childhood
                 visibleHeight += height;
             var paper = row.gameObject.AddComponent<Image>();
             paper.raycastTarget = false;
+            paper.sprite = AlbumKit.Art.brush;
             paper.color = new Color32(95,65,41,count%2==0?(byte)30:(byte)16);
 
             var icon = Node("Item icon",row).gameObject.AddComponent<Image>();
@@ -186,14 +199,11 @@ namespace FamilyPortrait.Childhood
             var detail = Label("Item detail",row,detailFont,13,new Color32(102,69,55,255));
             detail.text = description;
             detail.horizontalOverflow = HorizontalWrapMode.Wrap;
-            if (modifier)
-            {
-                detail.verticalOverflow = VerticalWrapMode.Truncate;
-                detail.resizeTextForBestFit = true;
-                detail.resizeTextMinSize = 10;
-                detail.resizeTextMaxSize = 13;
-            }
-            Place(detail.rectTransform, 52, 25, width - 60, modifier ? 35 : 26);
+            detail.verticalOverflow = VerticalWrapMode.Truncate;
+            detail.resizeTextForBestFit = true;
+            detail.resizeTextMinSize = 10;
+            detail.resizeTextMaxSize = 13;
+            Place(detail.rectTransform, 52, 25, width - 60, 35);
             count++;
         }
 

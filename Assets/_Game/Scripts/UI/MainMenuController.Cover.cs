@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FamilyPortrait.Progression;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -10,6 +11,98 @@ namespace FamilyPortrait.UI
         private GameObject modesPanel;
         private Button modesEntry, archiveEntry, challengeEntry, dailyEntry, settingsEntry, exitEntry, creditsEntry;
         private Button firstMode, lastModeFocus;
+
+        private Image binding, shade;
+        private RectTransform headphones;
+        private float nextDrift;
+
+        private void ArrangeBook()
+        {
+            GetComponent<CanvasScaler>().screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            transform.Find("Family print")?.gameObject.SetActive(false);
+            transform.Find("Side gradient")?.gameObject.SetActive(false);
+            binding = MenuPaper.FindSheet(home);
+            binding.transform.SetParent(transform, false);
+            binding.transform.SetAsFirstSibling();
+            var desk = AlbumKit.Paste(transform, "Desktop", AlbumKit.Art.leaf, 0, 0, 120, 120);
+            desk.rectTransform.anchorMin = Vector2.zero;
+            desk.rectTransform.anchorMax = Vector2.one;
+            desk.color = new Color32(40, 31, 29, 255);
+            desk.transform.SetAsFirstSibling();
+            binding.sprite = AlbumKit.Art.spread;
+            binding.color = Color.white;
+            binding.raycastTarget = false;
+            var frame = binding.rectTransform;
+            frame.pivot = frame.anchorMin = frame.anchorMax = Vector2.one * .5f;
+            frame.sizeDelta = new Vector2(1600, 900);
+            frame.anchoredPosition = Vector2.zero;
+            frame.localRotation = Quaternion.identity;
+            frame.localScale = Vector3.one;
+            shade = AlbumKit.Paste(transform,"Lamp shade",null,0,0,0,0);
+            shade.rectTransform.anchorMin = Vector2.zero;
+            shade.rectTransform.anchorMax = Vector2.one;
+            shade.transform.SetSiblingIndex(2);
+            shade.color = new Color32(18, 11, 10, 168);
+            foreach (var page in new[] { home, settingsPanel, creditsPanel })
+            {
+                var rect = (RectTransform)page.transform;
+                rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
+                rect.anchoredPosition = new Vector2(page == home ? 147 : 170, 0);
+                if (page != home)
+                {
+                    MenuPaper.FindSheet(page).gameObject.SetActive(false);
+                    rect.localScale = Vector3.one * 1.18f;
+                }
+                page.AddComponent<PageTurn>();
+            }
+            foreach (var slider in settingsPanel.GetComponentsInChildren<Slider>(true))
+                AlbumKit.StyleSlider(slider);
+            var menu = home.GetComponent<MenuPanel>();
+            AlbumKit.Paste(settingsPanel.transform, "Sound", AlbumKit.Mark(33), 366, 207, 100, 100, 9);
+            AlbumKit.Paste(creditsPanel.transform, "Family sketch", AlbumKit.Mark(35), 185, -100, 133, 133, 7);
+            foreach (Transform child in home.transform)
+            {
+                if (child.name == "Rust rule") child.gameObject.SetActive(false);
+                if (child.name == "Album / Red headphones") headphones = (RectTransform)child;
+            }
+            if (headphones)
+            {
+                headphones.sizeDelta = new Vector2(128, 136);
+                menu.PlaceRow(headphones, new Vector2(483, -228));
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                var title = home.transform.Find("Title line " + (i + 1)).GetComponent<Text>();
+                title.fontSize = title.resizeTextMaxSize = i == 0 ? 103 : 108;
+                title.color = i == 0 ? MenuPaper.Ink : MenuPaper.Accent;
+                title.alignment = TextAnchor.MiddleLeft;
+                title.rectTransform.sizeDelta = new Vector2(545, 150);
+                title.transform.localRotation = Quaternion.Euler(0,0, i == 0 ? 3f : -2f);
+                menu.PlaceRow(title.rectTransform, new Vector2(i == 0 ? 5 : 28, 303 - i * 90));
+            }
+            var line = MenuPaper.Text(home.transform, "Family saying", "У нас была нормальная семья",
+                AlbumKit.Art.hand, 33, 0, 0, 520, 48);
+            line.rectTransform.anchorMin = line.rectTransform.anchorMax = Vector2.one * .5f;
+            line.rectTransform.anchoredPosition = new Vector2(19, 150);
+            var strike = AlbumKit.Paste(home.transform, "Crossed out", AlbumKit.Art.scratch, 229, 126, 154, 19, -3);
+            strike.color = MenuPaper.Accent;
+            if (ProfileProgress.KnownMemories > 0)
+                AlbumKit.Paste(home.transform, "Remembered", AlbumKit.Mark(3), -251, -166, 87, 87, -13);
+            if (ProfileProgress.KnownSecrets > 0)
+                AlbumKit.Paste(home.transform, "At the door", AlbumKit.Mark(21), -710, 272, 145, 145, 9);
+        }
+
+        private void Drift()
+        {
+            if (Time.unscaledTime < nextDrift || !binding) return;
+            nextDrift = Time.unscaledTime + .095f;
+            float amount = AccessibilitySettings.EffectsIntensity;
+            float phase = Time.unscaledTime;
+            if (headphones && currentPanel == home)
+                headphones.localRotation = Quaternion.Euler(0, 0, -10 + amount * 1.8f * Mathf.Sin(phase * 2));
+            float light = 1 - .025f * amount * AccessibilitySettings.FlashIntensity * (.5f + .5f * Mathf.Sin(phase * 1.4f));
+            binding.color = new Color(light, light, light, 1);
+        }
 
         private void BuildCover()
         {
@@ -27,9 +120,7 @@ namespace FamilyPortrait.UI
             }
 
             var homeRoot = home.transform;
-            // Keep the artwork; use the existing subtitle space for a single edition/version mark.
-            MenuPaper.Title(homeRoot.Find("Title line 1")?.GetComponent<Text>());
-            MenuPaper.Title(homeRoot.Find("Title line 2")?.GetComponent<Text>());
+            ArrangeBook();
             if (homeRoot.Find("Tagline")?.GetComponent<Text>() is Text edition)
             {
                 edition.gameObject.name = "Demo version";
@@ -48,14 +139,8 @@ namespace FamilyPortrait.UI
                 edition.color = MenuPaper.Muted;
                 edition.raycastTarget = false;
             }
-            if (MenuPaper.FindSheet(home) is Image cover)
-                cover.color = new Color32(233, 217, 193, 255);
-            if (homeRoot.Find("Album / Red headphones") is RectTransform headphones)
-            {
-                headphones.anchoredPosition = new Vector2(400, -236);
-                headphones.sizeDelta = new Vector2(92, 98);
-            }
-
+            var version = homeRoot.Find("Demo version").GetComponent<Text>();
+            home.GetComponent<MenuPanel>().PlaceRow(version.rectTransform, new Vector2(12, -335));
             modesEntry = MenuPaper.Action(homeRoot, "Modes menu button", "Режимы", body, ShowModes);
             archiveEntry = MenuPaper.Action(homeRoot, "Profile archive button", "Архив", body, ShowArchive);
             modesEntry.gameObject.SetActive(firstMode != null);
@@ -82,11 +167,14 @@ namespace FamilyPortrait.UI
                 Button button = rows[i];
                 bool primary = button == continueRun && button.interactable ||
                     button == newGame && (continueRun == null || !continueRun.interactable);
-                PlaceCover(button, panel, 0, -6 - i * 53f, 351, 45, primary);
+                PlaceCover(button, panel, 6 + (i % 2) * 11, 41 - i * 70f, 390, 62, primary);
+                CoverInk(button, 46);
             }
 
-            PlaceCover(settingsEntry, panel, 0, -230, 160, 39);
-            PlaceCover(exitEntry, panel, 169, -230, 117, 39);
+            PlaceCover(settingsEntry, panel, 0, -258, 183, 50);
+            CoverInk(settingsEntry, 35);
+            PlaceCover(exitEntry, panel, 196, -258, 140, 50);
+            CoverInk(exitEntry, 35);
             var navigable = rows.FindAll(b => b.interactable);
             if (navigable.Count == 0)
                 return;
@@ -95,6 +183,17 @@ namespace FamilyPortrait.UI
                     i + 1 < navigable.Count ? navigable[i + 1] : settingsEntry);
             MenuPaper.Link(settingsEntry, navigable[navigable.Count - 1], right: exitEntry);
             MenuPaper.Link(exitEntry, navigable[navigable.Count - 1], left: settingsEntry);
+        }
+
+        private static void CoverInk(Button button, int size)
+        {
+            var text = button.GetComponentInChildren<Text>(true);
+            text.font = AlbumKit.Art.hand;
+            text.fontSize = text.resizeTextMaxSize = size;
+            text.fontStyle = FontStyle.Normal;
+            var colors = button.colors;
+            if (colors.normalColor.a < .5f) colors.normalColor = Color.clear;
+            button.colors = colors;
         }
 
         private static void PlaceCover(Button button, MenuPanel animation, float x, float y, float width,
@@ -151,6 +250,9 @@ namespace FamilyPortrait.UI
             PlaceMode(challengeEntry, 117, 554, 53);
             PlaceMode(dailyEntry, 184, 554, 53);
             PlaceMode(back, 329, 145, 42);
+            AlbumKit.Paste(rect, "Challenge seal", AlbumKit.Mark(29), 213, 59, 49, 49, -10);
+            AlbumKit.Paste(rect, "Clock", AlbumKit.Mark(28), 213, -8, 49, 49, 9);
+            AlbumKit.Paste(rect, "Crossed door", AlbumKit.Mark(21), 195, -119, 112, 115, -12);
 
             challengeEntry.gameObject.SetActive(challenges != null);
             dailyEntry.gameObject.SetActive(dailyMenu != null);

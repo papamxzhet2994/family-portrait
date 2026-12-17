@@ -35,7 +35,7 @@ namespace FamilyPortrait.Tests
                          "ProjectileContrast", "HudScale", "SubtitleScale" })
                 floats[Prefix + key] = PlayerPrefs.HasKey(Prefix + key) ? PlayerPrefs.GetFloat(Prefix + key) : null;
             foreach (string key in new[] { Prefix + "SubtitlesEnabled", Prefix + "ToggleAttack",
-                         Prefix + "ColorMode", "FamilyPortrait.ReducedFlashes" })
+                         Prefix + "ColorMode", Prefix + "Items", Prefix + "Stats", "FamilyPortrait.ReducedFlashes" })
                 ints[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : null;
             hadInput = PlayerPrefs.HasKey(InputPrefs);
             previousInput = PlayerPrefs.GetString(InputPrefs);
@@ -100,7 +100,17 @@ namespace FamilyPortrait.Tests
             bool originalSubtitles = Setting<bool>("SubtitlesEnabled");
             FindButton("Subtitles").onClick.Invoke();
             Assert.That(Setting<bool>("SubtitlesEnabled"), Is.EqualTo(!originalSubtitles));
+            bool stats = Setting<bool>("ShowStats"), items = Setting<bool>("ShowItems");
+            FindButton("HUD stats").onClick.Invoke();
+            Assert.That(Setting<bool>("ShowStats"), Is.EqualTo(!stats));
+            Assert.That(Setting<bool>("ShowItems"), Is.EqualTo(items));
+            FindButton("HUD items").onClick.Invoke();
+            TypeOf("AccessibilitySettings").GetMethod("Invalidate", Members).Invoke(null, null);
+            Assert.That(Setting<bool>("ShowItems"), Is.EqualTo(!items));
+            Assert.That(Setting<bool>("ShowStats"), Is.EqualTo(!stats));
             FindButton("Reset accessibility").onClick.Invoke();
+            Assert.That(Setting<bool>("ShowItems"), Is.True);
+            Assert.That(Setting<bool>("ShowStats"), Is.True);
             Assert.That(Setting<float>("CameraShake"), Is.EqualTo(1f));
             Assert.That(Setting<bool>("SubtitlesEnabled"), Is.True);
             Assert.That(Setting<float>("VibrationIntensity"), Is.EqualTo(.65f).Within(.0001f));

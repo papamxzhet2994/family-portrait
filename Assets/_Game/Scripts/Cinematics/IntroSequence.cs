@@ -35,6 +35,8 @@ namespace FamilyPortrait.Cinematics
         {
             timeline.stopped += TimelineStopped;
             skipLabel = skipHint.GetComponentInChildren<Text>(true);
+            holdFill.sprite = UI.AlbumKit.Art.brush;
+            if (holdFill.transform.parent.TryGetComponent(out Image rail)) rail.sprite = UI.AlbumKit.Art.scratch;
             if (skipLabel != null)
             {
                 skipLabel.resizeTextForBestFit = true;

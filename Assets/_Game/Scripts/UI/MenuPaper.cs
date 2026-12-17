@@ -11,7 +11,6 @@ namespace FamilyPortrait.UI
         internal static readonly Color32 Accent = new(116, 48, 41, 255);
         internal static readonly Color32 Success = new(62, 83, 62, 255);
         internal static readonly Color32 Rule = new(124, 77, 60, 110);
-        internal static readonly Color32 Wash = new(225, 203, 172, 72);
         private static readonly Color32 Cream = new(250, 229, 198, 255);
 
         internal static Image FindSheet(GameObject page)
@@ -25,27 +24,21 @@ namespace FamilyPortrait.UI
         internal static void Surface(RectTransform panel, Sprite paper)
         {
             var sheet = panel.GetComponent<Image>() ?? panel.gameObject.AddComponent<Image>();
-            sheet.sprite = paper;
-            sheet.type = Image.Type.Simple;
-            sheet.color = paper != null ? new Color32(233, 217, 193, 255) : new Color32(226, 203, 169, 255);
+            AlbumKit.Sheet(sheet, paper);
             sheet.raycastTarget = true;
-
-            var wash = new GameObject("Paper wash", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            wash.transform.SetParent(panel, false);
-            wash.rectTransform.anchorMin = Vector2.zero;
-            wash.rectTransform.anchorMax = Vector2.one;
-            wash.rectTransform.offsetMin = wash.rectTransform.offsetMax = Vector2.zero;
-            wash.raycastTarget = false;
-            wash.color = Wash;
-            wash.transform.SetAsFirstSibling();
+            if (panel.parent.GetComponent<MainMenuController>() != null)
+            {
+                panel.localScale = Vector3.one * (panel.sizeDelta.x < 800f ? 1.48f : 1.28f);
+                panel.localRotation = Quaternion.Euler(0, 0, -.75f);
+            }
+            panel.gameObject.AddComponent<PageTurn>();
         }
 
         internal static void Title(Text title, Font preferred = null)
         {
             if (title == null)
                 return;
-            if (preferred != null)
-                title.font = preferred;
+            title.font = preferred ? preferred : AlbumKit.Art.hand;
             title.color = Ink;
             title.raycastTarget = false;
         }
@@ -56,20 +49,27 @@ namespace FamilyPortrait.UI
                 return;
             if (button.TryGetComponent<MenuButtonFX>(out var oldEffect))
                 oldEffect.enabled = false;
-            if (button.targetGraphic != null)
-                button.targetGraphic.color = Color.white;
+            if (button.targetGraphic is Image paper)
+            {
+                paper.sprite = AlbumKit.Art.brush;
+                paper.type = Image.Type.Simple;
+                paper.color = Color.white;
+            }
+            if (!button.TryGetComponent(out PencilFocus _))
+                button.gameObject.AddComponent<PencilFocus>();
             button.transition = Selectable.Transition.ColorTint;
             var colors = button.colors;
             colors.colorMultiplier = 1f;
-            colors.fadeDuration = .11f;
-            colors.normalColor = primary ? Accent : new Color32(217, 190, 155, 95);
+            colors.fadeDuration = .055f;
+            colors.normalColor = primary ? Accent : new Color32(142, 93, 52, 18);
             colors.selectedColor = colors.highlightedColor = primary
-                ? new Color32(136, 55, 45, 255) : new Color32(198, 152, 114, 232);
+                ? new Color32(153, 43, 29, 255) : new Color32(194, 109, 63, 107);
             colors.pressedColor = primary ? new Color32(85, 32, 29, 255) : new Color32(184, 132, 95, 235);
-            colors.disabledColor = new Color32(171, 151, 129, 115);
+            colors.disabledColor = primary ? new Color32(100, 82, 72, 225) : new Color32(171, 151, 129, 115);
             button.colors = colors;
             if (caption != null)
             {
+                if (caption.fontSize >= 20) caption.font = AlbumKit.Art.hand;
                 caption.color = primary ? Cream : Ink;
                 caption.raycastTarget = false;
             }
@@ -105,6 +105,7 @@ namespace FamilyPortrait.UI
         {
             var image = Box(parent, "Red margin", x, y, width, 2).gameObject.AddComponent<Image>();
             image.raycastTarget = false;
+            image.sprite = AlbumKit.Art.scratch;
             image.color = Rule;
             return image;
         }

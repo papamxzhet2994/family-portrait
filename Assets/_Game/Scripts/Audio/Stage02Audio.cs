@@ -86,6 +86,7 @@ namespace FamilyPortrait.Audio
         private double firstBeat;
         private void Awake()
         {
+            FamilyPortrait.UI.PaperSounds.Bind(transform, uiOutput);
             bed = MakeSource("Safe guitar", musicOutput, false);
             strings = MakeSource("Combat strings", musicOutput, false);
             machinery = MakeSource("Combat machinery", musicOutput, false);

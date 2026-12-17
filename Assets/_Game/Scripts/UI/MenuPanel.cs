@@ -26,7 +26,7 @@ namespace FamilyPortrait.UI
         private CanvasGroup group;
         private readonly List<Part> parts = new();
         private Coroutine routine;
-        private float clock;
+        private float clock, travel;
 
         private sealed class Part
         {
@@ -112,6 +112,7 @@ namespace FamilyPortrait.UI
         private IEnumerator Play()
         {
             clock = 0f;
+            travel = slide * AccessibilitySettings.EffectsIntensity;
             while (clock < TotalDuration())
             {
                 clock += Time.unscaledDeltaTime;
@@ -144,7 +145,7 @@ namespace FamilyPortrait.UI
             }
             else
             {
-                item.anchoredPosition = part.Position + Vector2.left * (slide * (1f - eased));
+                item.anchoredPosition = part.Position + Vector2.left * (travel * (1f - eased));
             }
         }
     }

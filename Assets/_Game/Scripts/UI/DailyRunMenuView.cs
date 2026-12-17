@@ -17,6 +17,7 @@ namespace FamilyPortrait.UI
         private const int Rows = 6;
 
         private readonly Font font;
+        private readonly Image calendar, pen, slip;
         private readonly Button todayTab, archiveTab, back, primary, practice, details, earlier, later;
         private readonly Button[] rows = new Button[Rows];
         private readonly Text[] rowTitle = new Text[Rows], rowStatus = new Text[Rows];
@@ -73,8 +74,11 @@ namespace FamilyPortrait.UI
             pageLabel = Label(archiveControls, "", 15, MenuPaper.Muted, 52, 300, 204, 36, TextAnchor.MiddleCenter);
             archiveHint = Label(archiveControls, "", 16, MenuPaper.Muted, 0, 350, 308, 38, TextAnchor.UpperLeft);
 
+            slip = AlbumKit.Scrap(panel, "Today’s note", 0, -22, 748, 397, 1.1f);
+            calendar = AlbumKit.Paste(panel, "Calendar", AlbumKit.Mark(28), -364, 111, 121, 121, 10);
+            pen = AlbumKit.Paste(panel, "Fountain pen", AlbumKit.Mark(36), 384, -74, 158, 158, -5);
             dateHeading = Label(panel, "", 36, MenuPaper.Ink, 0, 0, 0, 0);
-            dateHeading.fontStyle = FontStyle.Bold;
+            dateHeading.font = AlbumKit.Art.hand;
             statusLabel = Label(panel, "", 18, MenuPaper.Accent, 0, 0, 0, 0);
             conditions = Label(panel, "", 21, MenuPaper.Ink, 0, 0, 0, 0, TextAnchor.UpperLeft);
             summary = Label(panel, "", 17, MenuPaper.Muted, 0, 0, 0, 0, TextAnchor.UpperLeft);
@@ -152,6 +156,7 @@ namespace FamilyPortrait.UI
         {
             if (showingArchive == archive)
                 return;
+            PageTurn.Flip(Panel, archive ? 1 : -1);
             showingArchive = archive;
             detailsOpen = false;
             error = null;
@@ -180,6 +185,7 @@ namespace FamilyPortrait.UI
             int target = Mathf.Clamp(page + direction, 0, PageCount - 1);
             if (page == target)
                 return;
+            PageTurn.Flip(Panel, direction);
             page = target;
             selected = 0;
             error = null;
@@ -205,6 +211,9 @@ namespace FamilyPortrait.UI
         private void Draw()
         {
             archiveControls.gameObject.SetActive(showingArchive);
+            slip.enabled = calendar.enabled = pen.enabled = !showingArchive;
+            MenuPaper.Button(todayTab, todayLabel, !showingArchive);
+            MenuPaper.Button(archiveTab, archiveLabel, showingArchive);
             todayLabel.fontStyle = showingArchive ? FontStyle.Normal : FontStyle.Bold;
             archiveLabel.fontStyle = showingArchive ? FontStyle.Bold : FontStyle.Normal;
             DailyRunStats stats = ProfileProgress.DailyRuns.Stats;
@@ -273,7 +282,7 @@ namespace FamilyPortrait.UI
         private void LayoutBrief()
         {
             // Today reads as one short column; the archive uses the same content beside the list.
-            float x = showingArchive ? 388f : 158f, width = showingArchive ? 576f : 674f;
+            float x = showingArchive ? 388f : 208f, width = showingArchive ? 576f : 583f;
             Place(dateHeading.rectTransform, x, 153, width, 54);
             Place(statusLabel.rectTransform, x, 213, width, 29);
             Place(conditions.rectTransform, x, 258, width, 100);
@@ -406,6 +415,7 @@ namespace FamilyPortrait.UI
             var rect = Node("Бумага / чернила", parent);
             Place(rect, x, y, width, height);
             var tint = rect.gameObject.AddComponent<Image>();
+            tint.sprite = AlbumKit.Art.scratch;
             tint.color = color;
             tint.raycastTarget = false;
         }

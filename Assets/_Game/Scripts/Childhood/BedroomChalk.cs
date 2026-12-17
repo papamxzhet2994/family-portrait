@@ -10,6 +10,7 @@ namespace FamilyPortrait.Childhood
         private const float UnitsPerMetre = 100f;
         private const float CanvasCentreX = 9.55f;
         internal const string ObjectName = "Bedroom chalk on floor";
+        private static readonly int[] Drawings = { 5, 4, 11, 2, 24 };
         private static readonly string[] Titles = {
             "Двигайся", "Целься и кричи", "Активный предмет", "Монеты: обмен", "Открой / возьми"
         };
@@ -63,9 +64,12 @@ namespace FamilyPortrait.Childhood
                 mark.localPosition = new Vector3(position.x, position.y, -centre.y * UnitsPerMetre);
                 mark.localRotation = Quaternion.Euler(0f, 0f, Slants[i]);
                 var shape = Box(mark, "Chalk drawing", new Vector2(-45f, 1f), new Vector2(37, 37));
-                var graphic = shape.gameObject.AddComponent<BedroomChalkGraphic>();
-                graphic.color = paint;
-                graphic.Draw(i);
+                var graphic = shape.gameObject.AddComponent<Image>();
+                graphic.sprite = UI.AlbumKit.Mark(Drawings[i]);
+                graphic.color = new Color32(255, 243, 211, 235);
+                graphic.raycastTarget = false;
+                var underline = UI.AlbumKit.Paste(mark, "Chalk trace", UI.AlbumKit.Art.scratch, 15, 2, 84, 5, 1);
+                underline.color = paint;
 
                 MakeText(mark, "Handwritten action", marker, Titles[i], 20, paint,
                     new Vector2(17f, 15f), new Vector2(91f, 24f));

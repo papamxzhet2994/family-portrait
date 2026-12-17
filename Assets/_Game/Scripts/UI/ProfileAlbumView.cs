@@ -94,6 +94,7 @@ namespace FamilyPortrait.UI
             Fit(listing);
             listGroup = listing.gameObject.AddComponent<CanvasGroup>();
 
+            AlbumKit.Scrap(listing, "Contact sheet", 107, -13, 648, 432, .75f);
             var heading = Label("Archive title", listing, titleFont, 46, Ink, TextAnchor.MiddleLeft);
             heading.text = "Архив";
             MenuPaper.Title(heading, titleFont);
@@ -104,40 +105,53 @@ namespace FamilyPortrait.UI
             status = Label("Discoveries", listing, regular, 15, Faded, TextAnchor.MiddleLeft);
             Place(status.rectTransform, 177, 506, 200, 39);
 
-            float tabWidth = (Width - 2 * Margin - (tabs.Length - 1) * 6) / tabs.Length;
+            const float tabWidth = 196;
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
                 tabs[i] = Control(listing, regular, TabTitles[i], () => Open(index));
-                Text label = tabs[i].GetComponentInChildren<Text>();
+                Text label = tabs[i].GetComponentInChildren<Text>(true);
                 label.resizeTextForBestFit = true;
                 label.resizeTextMinSize = 13;
                 label.resizeTextMaxSize = label.fontSize;
-                Place((RectTransform)tabs[i].transform, Margin + i * (tabWidth + 6), 91, tabWidth, 38);
+                Place((RectTransform)tabs[i].transform, 24 + i % 2 * 4, 101 + i * 65, tabWidth, 51);
+                var emblem = AlbumKit.Paste(tabs[i].transform, "Section illustration", AlbumKit.Mark(22 + i),
+                    -73, 1, 45, 45, i % 2 == 0 ? 8 : -6);
+                emblem.preserveAspect = true;
+                label.rectTransform.offsetMin = new Vector2(51, 0);
+                label.rectTransform.offsetMax = new Vector2(-4, 0);
+                label.font = AlbumKit.Art.hand;
+                label.fontSize = label.resizeTextMaxSize = 25;
             }
 
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = Rect("Archive card", listing);
-                Place(row, Margin, 145 + i * 66, Width - 2 * Margin, 64);
+                Place(row, 272, 96 + i * 79, 579, 76);
                 Place(Picture("Page rule", row, null, MenuPaper.Rule).rectTransform,
-                    0, 63, Width - 2 * Margin, 1);
+                    0, 74, 575, 3);
                 var icon = Picture("Item illustration", row, null, Color.white);
                 icon.preserveAspect = true;
-                Place(icon.rectTransform, 7, 9, 41, 40);
+                Place(icon.rectTransform, 0, 10, 52, 52);
                 var index = Label("Archive index", row, regular, 17, Faded, TextAnchor.MiddleCenter);
-                Place(index.rectTransform, 6, 8, 43, 42);
+                Place(index.rectTransform, 4, 10, 45, 51);
                 var title = Label("Title", row, regular, 19, Ink, TextAnchor.MiddleLeft);
                 title.fontStyle = FontStyle.Bold;
                 Place(title.rectTransform, 61, 4, Width - 120, 23);
                 var body = Label("Description", row, regular, 15, Faded, TextAnchor.UpperLeft);
                 body.horizontalOverflow = HorizontalWrapMode.Wrap;
                 Place(body.rectTransform, 61, 28, Width - 120, 31);
+                body.resizeTextForBestFit = true;
+                body.resizeTextMinSize = 12;
+                body.resizeTextMaxSize = 15;
+                title.resizeTextForBestFit = true;
+                title.resizeTextMinSize = 12;
+                title.resizeTextMaxSize = 20;
                 var facts = Label("Encounter counts", row, regular, 14, Red, TextAnchor.MiddleRight);
                 Place(facts.rectTransform, Width - 390, 4, 328, 23);
                 int slot = i;
                 var openMemory = Control(row, regular, "Открыть", () => OpenEntry(slot));
-                Place((RectTransform)openMemory.transform, Width - 176, 12, 113, 35);
+                Place((RectTransform)openMemory.transform, 474, 19, 102, 35);
                 openMemory.gameObject.SetActive(false);
                 rows[i] = new Row { Root = row, Index = index, Title = title, Body = body,
                     Icon = icon, Facts = facts, OpenDetail = openMemory };
@@ -325,6 +339,7 @@ namespace FamilyPortrait.UI
 
         private void Open(int index)
         {
+            if (section != index) PageTurn.Flip(Panel, index - section);
             section = index;
             page = 0;
             entries = sections[index]();
@@ -333,6 +348,7 @@ namespace FamilyPortrait.UI
 
         private void Turn(int direction)
         {
+            PageTurn.Flip(Panel, direction);
             page = Mathf.Clamp(page + direction, 0, PageCount - 1);
             Draw();
             Selectable current = EventSystem.current != null &&
@@ -388,7 +404,7 @@ namespace FamilyPortrait.UI
             status.text = section == StatsSection ? "" : $"{known} из {entries.Count}";
             for (int i = 0; i < tabs.Length; i++)
             {
-                var text = tabs[i].GetComponentInChildren<Text>();
+                var text = tabs[i].GetComponentInChildren<Text>(true);
                 MenuPaper.Button(tabs[i], text, primary: i == section);
             }
             for (int i = 0; i < rows.Length; i++)
@@ -401,10 +417,12 @@ namespace FamilyPortrait.UI
                 var entry = entries[index];
                 bool revealed = Revealed(entry);
                 var portrait = revealed ? entry.Icon : null;
-                row.Icon.sprite = portrait;
-                row.Icon.enabled = portrait != null;
+                row.Icon.sprite = portrait ? portrait : !revealed ? AlbumKit.Mark(34) : null;
+                row.Icon.color = !revealed ? new Color(1, 1, 1, .6f) : Color.white;
+                row.Icon.rectTransform.localRotation = Quaternion.Euler(0, 0, (index % 3 - 1) * 6);
+                row.Icon.enabled = row.Icon.sprite != null;
                 row.Index.text = section == StatsSection ? "·" : revealed ? (index + 1).ToString("00") : "—";
-                row.Index.enabled = portrait == null;
+                row.Index.enabled = !row.Icon.enabled;
                 row.Title.text = revealed || Categories[section] == null ? entry.Title : "Не открыто";
                 row.Title.color = revealed ? Ink : Faded;
                 var count = section == 1 && revealed ? ProfileProgress.Statistics.Find(entry.Id) : null;
@@ -422,10 +440,10 @@ namespace FamilyPortrait.UI
                         !string.IsNullOrEmpty(entry.ImageResource) || !string.IsNullOrEmpty(entry.AudioResource));
                 bool hasDetail = hasMedia || section == 1 && revealed;
                 row.OpenDetail.gameObject.SetActive(hasDetail);
-                float bodyWidth = hasDetail ? Width - 246 : Width - 120;
-                Place(row.Title.rectTransform, 61, 4, hasFacts ? 430 : bodyWidth, 23);
-                Place(row.Facts.rectTransform, 506, 4, hasDetail ? 205 : 330, 23);
-                Place(row.Body.rectTransform, 61, 28, bodyWidth, 31);
+                float bodyWidth = hasDetail ? 400 : 510;
+                Place(row.Title.rectTransform, 61, 4, hasFacts ? bodyWidth - 151 : bodyWidth, 26);
+                Place(row.Facts.rectTransform, 61 + bodyWidth - 149, 4, 149, 24);
+                Place(row.Body.rectTransform, 61, 31, bodyWidth, 40);
                 row.Body.text = revealed || Categories[section] == null ? entry.Body + outcome : "";
                 row.Body.color = revealed ? Ink : Faded;
             }
@@ -441,15 +459,15 @@ namespace FamilyPortrait.UI
             var pager = previous.interactable ? previous : next.interactable ? next : back;
             for (int i = 0; i < entryActions.Length; i++)
                 Link(entryActions[i], up: i == 0 ? tabs[section] : entryActions[i - 1],
-                    down: i + 1 < entryActions.Length ? entryActions[i + 1] : pager);
+                    down: i + 1 < entryActions.Length ? entryActions[i + 1] : pager, left: tabs[section]);
 
             for (int i = 0; i < tabs.Length; i++)
-                Link(tabs[i], up: history, left: i > 0 ? tabs[i - 1] : null,
-                    right: i + 1 < tabs.Length ? tabs[i + 1] : history,
-                    down: i == section && entryActions.Length > 0 ? entryActions[0] : i < 2 ? back : pager);
-            Link(history, down: tabs[section], left: tabs[tabs.Length - 1]);
+                Link(tabs[i], up: i == 0 ? history : tabs[i - 1],
+                    right: entryActions.Length > 0 ? entryActions[0] : pager,
+                    down: i + 1 < tabs.Length ? tabs[i + 1] : back);
+            Link(history, down: entryActions.Length > 0 ? entryActions[0] : tabs[section], left: tabs[section]);
             var lastEntry = entryActions.LastOrDefault();
-            Link(back, up: lastEntry != null ? lastEntry : tabs[0],
+            Link(back, up: tabs[tabs.Length - 1],
                 right: previous.interactable ? previous : next.interactable ? next : null);
             Link(previous, up: lastEntry != null ? lastEntry : tabs[2],
                 left: back, right: next.interactable ? next : null);
@@ -486,7 +504,7 @@ namespace FamilyPortrait.UI
         private static Image Picture(string label, RectTransform parent, Sprite sprite, Color color)
         {
             var image = Rect(label, parent).gameObject.AddComponent<Image>();
-            image.sprite = sprite;
+            image.sprite = label.EndsWith("rule", StringComparison.Ordinal) ? AlbumKit.Art.scratch : sprite;
             image.color = color;
             image.raycastTarget = false;
             return image;

@@ -14,6 +14,7 @@ namespace FamilyPortrait.UI
         private const float Width = 900f, Height = 570f;
         private const int Rows = 10;
         private readonly Font font;
+        private readonly Image conditionSeal;
         private readonly Button[] rowButtons = new Button[Rows];
         private readonly Text[] rowTitles = new Text[Rows], rowStates = new Text[Rows];
         private readonly Image[] markers = new Image[Rows];
@@ -47,6 +48,7 @@ namespace FamilyPortrait.UI
             panel.sizeDelta = new Vector2(Width, Height);
             MenuPaper.Surface(panel, paper);
             MenuPaper.Title(Label(panel, "Испытания", 42, MenuPaper.Ink, 36, 16, 510, 56), titleFont);
+            AlbumKit.Paste(panel, "Pin", AlbumKit.Mark(29), -187, 241, 53, 53, 8);
             count = Label(panel, "", 17, MenuPaper.Muted, 568, 28, 296, 36, TextAnchor.MiddleRight);
             Tint(panel, 36, 81, Width - 72, 1, MenuPaper.Rule);
 
@@ -71,8 +73,11 @@ namespace FamilyPortrait.UI
             pages.gameObject.SetActive(paged);
 
             const int detailX = 428, detailWidth = 436;
-            title = Label(panel, "", 32, MenuPaper.Ink, detailX, 102, detailWidth, 46);
-            title.fontStyle = FontStyle.Bold;
+            AlbumKit.Scrap(panel, "Challenge letter", 193, -6, 481, 409, -1.3f);
+            conditionSeal = AlbumKit.Paste(panel, "Condition", AlbumKit.Mark(29), 371, 144, 71, 71, -9);
+            title = Label(panel, "", 34, MenuPaper.Ink, detailX, 102, detailWidth - 86, 46);
+            title.font = AlbumKit.Art.hand;
+            title.fontStyle = FontStyle.Normal;
             badge = Label(panel, "", 16, MenuPaper.Muted, detailX, 151, detailWidth, 30);
             description = Label(panel, "", 21, MenuPaper.Ink, detailX, 198, detailWidth, 100, TextAnchor.UpperLeft);
             reward = Label(panel, "", 17, MenuPaper.Muted, detailX, 310, detailWidth, 42, TextAnchor.UpperLeft);
@@ -145,6 +150,7 @@ namespace FamilyPortrait.UI
             int target = Mathf.Clamp(page + direction, 0, PageCount - 1);
             if (target == page)
                 return;
+            PageTurn.Flip(Panel, direction);
             page = target;
             selected = page * Rows;
             confirmUntil = -1f;
@@ -195,6 +201,11 @@ namespace FamilyPortrait.UI
             if (definitions.Count > 0)
             {
                 ChallengeDefinition definition = definitions[selected];
+                int stamp = !unlocked[selected] ? 24 : completed[selected] ? 26 :
+                    definition.NoHit ? 1 : definition.TimeLimitSeconds > 0 ? 6 :
+                    definition.SuppressScream ? 32 : definition.NoCoinEarnings ? 2 :
+                    definition.CompanionCount > 0 ? 13 : definition.ForcedModifiers != 0 ? 34 : 29;
+                conditionSeal.sprite = AlbumKit.Mark(stamp);
                 title.text = definition.Title;
                 badge.text = completed[selected] ? "Пройдено" : continues[selected] ? "Попытка сохранена" : "";
                 badge.color = completed[selected] ? MenuPaper.Success : MenuPaper.Muted;
@@ -277,6 +288,7 @@ namespace FamilyPortrait.UI
             var rect = Node("Чернила", parent);
             Place(rect, x, y, width, height);
             var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = AlbumKit.Art.scratch;
             image.color = color;
             image.raycastTarget = false;
             return image;

@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace FamilyPortrait.Childhood
 {
     [DisallowMultipleComponent]
-    public sealed class Stage02Hud : MonoBehaviour
+    public sealed partial class Stage02Hud : MonoBehaviour
     {
         [SerializeField] private Stage02Run run;
         [SerializeField] private Texture2D photograph;
@@ -28,7 +28,6 @@ namespace FamilyPortrait.Childhood
         private Stage02Room previousRoom;
         private int previousEnemyCount = -1;
         private bool previousUnclaimed;
-        private Color pulseColor;
         private RectTransform hudArea;
         private Vector2 hudHostSize;
         private float hudScale = -1f;
@@ -59,11 +58,11 @@ namespace FamilyPortrait.Childhood
             hudArea = (RectTransform)view.gameplay.transform;
             activeItemHud = new ActiveItemHud(view.gameplay.transform);
             modifierHud = new FloorModifierHud(view.gameplay.transform);
-            pulseColor = view.pulseAccent.color;
             stitches = new Image[view.pulseFill.Length];
             for (int i = 0; i < stitches.Length; i++)
                 stitches[i] = view.pulseFill[i].GetComponent<Image>();
             view.photograph.texture = photograph;
+            PrepareAlbum();
             MakeOverlayHint();
             if (run.RunModeStatus != null)
                 MakeChallengeStatus();
@@ -116,32 +115,8 @@ namespace FamilyPortrait.Childhood
             CloseSettings();
         }
 
-        public void Announce(string title, string body, float seconds, Sprite icon = null)
-        {
-            if (icon != null && noticeIcon == null)
-            {
-                noticeIcon = new GameObject("Reward ink stamp", typeof(RectTransform), typeof(CanvasRenderer))
-                    .AddComponent<Image>();
-                noticeIcon.transform.SetParent(view.notice.transform, false);
-                noticeIcon.raycastTarget = false;
-                noticeIcon.preserveAspect = true;
-                RectTransform box = noticeIcon.rectTransform;
-                box.anchorMin = box.anchorMax = new Vector2(.5f, 1f);
-                box.pivot = new Vector2(.5f, 0f);
-                box.anchoredPosition = new Vector2(0f, 4f);
-                box.sizeDelta = new Vector2(64f, 64f);
-            }
-            if (noticeIcon != null)
-            {
-                noticeIcon.sprite = icon;
-                noticeIcon.gameObject.SetActive(icon != null);
-            }
-            view.noticeTitle.text = title;
-            view.noticeDetail.text = body;
-            view.noticeDetail.gameObject.SetActive(!string.IsNullOrEmpty(body));
-            noticeDuration = seconds;
-            until = Time.time + seconds;
-        }
+        public void Announce(string title, string body, float seconds, Sprite icon = null) =>
+            Reward(title, body, seconds, icon, Mood.Everyday);
 
         private void Update()
         {
@@ -166,8 +141,10 @@ namespace FamilyPortrait.Childhood
                 else if (cardVisible)
                 {
                     UiNavigation.Tick(view.overlayCard.transform, OverlayFirst());
-                    if (run.Paused && GameControls.UsingGamepad)
-                        items?.ScrollGamepad(GameControls.Pad?.rightStick.ReadValue().y ?? 0f);
+                    var keys = UnityEngine.InputSystem.Keyboard.current;
+                    float axis = GameControls.UsingGamepad ? GameControls.Pad?.rightStick.ReadValue().y ?? 0 :
+                        keys?.pageUpKey.isPressed == true ? 1 : keys?.pageDownKey.isPressed == true ? -1 : 0;
+                    items?.Scroll(axis);
                 }
                 return;
             }
@@ -179,23 +156,18 @@ namespace FamilyPortrait.Childhood
                 EventSystem.current?.SetSelectedGameObject(null);
                 cardVisible = false;
             }
-            if (map != null)
-            {
-                if (GameControls.Pressed(ControlAction.Map))
-                    map.ToggleSize();
-                map.RefreshBindingHint();
-            }
+            UpdateMap();
 
-            if (challengeStatus != null && challengeStatus.text != run.RunModeStatus)
-                challengeStatus.text = run.RunModeStatus;
+            if (challengeStatus != null)
+            {
+                string status = run.RunModeStatus;
+                if (challengeStatus.text != status) challengeStatus.text = status;
+            }
             activeItemHud.Draw(run.Player);
+            margin.Draw(run.Player, map != null && map.Expanded);
             modifierHud.Draw(run.Floor?.ActiveModifiers ?? FloorModifier.None);
-            view.itemSlot.SetActive(run.Player.Overloaded);
             DrawCharge();
             DrawAutoAttack();
-            Color healthInk = FloorMapGraphic.SemanticInk(pulseColor, false);
-            view.pulseAccent.color = health.Invulnerable
-                ? Color.Lerp(healthInk, Color.white, .45f * AccessibilitySettings.FlashIntensity) : healthInk;
             bool canTake = run.CanTakeItem;
             bool canFinish = run.CanFinishFloor;
             string propAction = canTake || canFinish ? string.Empty : run.NearbyPropAction;
@@ -266,21 +238,36 @@ namespace FamilyPortrait.Childhood
 
         private void DrawVitals(Health value)
         {
-            int count = Mathf.Clamp(Mathf.CeilToInt(value.Max), 1, view.pulseFill.Length);
-            float filled = value.Max > 0 ? value.Current / value.Max * count : 0;
-            var plate = (RectTransform)view.healthCount.transform.parent;
-            plate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(170f, 26f + count * 20f));
-            view.healthCount.text = $"{value.Current:0.#} / {value.Max:0.#}";
-            for (int i = 0; i < view.pulseFill.Length; i++)
+            int count = Mathf.Max(1, Mathf.CeilToInt(value.Max));
+            // Some challenge rules exceed the twelve cells in the authored prefab.
+            if (count > stitches.Length)
             {
-                RectTransform fill = view.pulseFill[i];
-                fill.parent.gameObject.SetActive(i < count);
+                int first = stitches.Length;
+                System.Array.Resize(ref stitches, count);
+                for (int i = first; i < count; ++i)
+                {
+                    var copy = Instantiate(stitches[0].transform.parent, stitches[0].transform.parent.parent, false);
+                    copy.name = "Pulse cell " + (i + 1);
+                    stitches[i] = copy.Find("Fill").GetComponent<Image>();
+                }
+            }
+            float filled = Mathf.Max(0, value.Current);
+            float step = Mathf.Min(30f, 225f / count);
+            var plate = (RectTransform)view.healthCount.transform.parent;
+            plate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 75f + count * step);
+            view.healthCount.text = $"{value.Current:0.#} / {value.Max:0.#}";
+            for (int i = 0; i < stitches.Length; i++)
+            {
+                var cell = (RectTransform)stitches[i].transform.parent;
+                cell.gameObject.SetActive(i < count);
+                if (i >= count) continue;
+                cell.anchoredPosition = new Vector2(i * step, -(40 - step) * .5f - i % 2);
+                cell.sizeDelta = Vector2.one * (step - 1);
                 float fraction = Mathf.Clamp01(filled - i);
                 Image stitch = stitches[i];
-                if (stitch != null && stitch.type == Image.Type.Filled && stitch.sprite != null)
-                    stitch.fillAmount = fraction;
-                else
-                    fill.anchorMax = new Vector2(fraction, 1f);
+                if (!Mathf.Approximately(stitch.fillAmount, fraction))
+                    InkPulse.Play(cell, fraction < stitch.fillAmount);
+                stitch.fillAmount = fraction;
             }
         }
 
@@ -368,11 +355,11 @@ namespace FamilyPortrait.Childhood
                 autoAttackLabel.alignment = TextAnchor.MiddleLeft;
                 autoAttackLabel.color = new Color32(239, 213, 166, 255);
                 autoAttackLabel.raycastTarget = false;
-                autoAttackLabel.text = "↻  Автоатака";
+                autoAttackLabel.text = "Автоатака";
                 RectTransform box = autoAttackLabel.rectTransform;
-                box.anchorMin = box.anchorMax = new Vector2(1f, 1f);
+                box.anchorMin = box.anchorMax = Vector2.up;
                 box.pivot = new Vector2(0f, .5f);
-                box.anchoredPosition = new Vector2(12f, -23f);
+                box.anchoredPosition = new Vector2(130f, -121f);
                 box.sizeDelta = new Vector2(128f, 26f);
                 var shadow = autoAttackLabel.gameObject.AddComponent<Shadow>();
                 shadow.effectColor = new Color(.13f, .06f, .06f, .9f);
@@ -397,6 +384,7 @@ namespace FamilyPortrait.Childhood
                 var frame = new GameObject("Scream charge meter", typeof(RectTransform), typeof(CanvasRenderer))
                     .AddComponent<Image>();
                 frame.transform.SetParent(view.healthCount.transform.parent, false);
+                frame.sprite = AlbumKit.Art.brush;
                 frame.color = new Color32(38, 29, 24, 215);
                 frame.raycastTarget = false;
                 chargeTrack = frame.rectTransform;
@@ -407,6 +395,7 @@ namespace FamilyPortrait.Childhood
                 chargeFill = new GameObject("Charge", typeof(RectTransform), typeof(CanvasRenderer))
                     .AddComponent<Image>();
                 chargeFill.transform.SetParent(chargeTrack, false);
+                chargeFill.sprite = AlbumKit.Art.brush;
                 chargeFill.raycastTarget = false;
                 chargeFill.rectTransform.offsetMin = chargeFill.rectTransform.offsetMax = Vector2.zero;
             }
@@ -421,14 +410,6 @@ namespace FamilyPortrait.Childhood
                 : silence
                 ? (value >= 1f ? new Color32(185, 218, 204, 255) : new Color32(104, 151, 141, 245))
                 : (value >= 1f ? new Color32(238, 195, 115, 255) : new Color32(171, 101, 57, 245));
-        }
-
-        private void DrawNotice()
-        {
-            float left = until - Time.time;
-            view.notice.gameObject.SetActive(left > 0f);
-            if (left > 0f)
-                view.notice.alpha = Mathf.Min(Mathf.Clamp01((noticeDuration - left) * 7f), Mathf.Clamp01(left * 3f));
         }
 
         private void DrawDebug()
@@ -452,7 +433,11 @@ namespace FamilyPortrait.Childhood
                 return;
             var encounter = run.CurrentRoom?.Boss;
             if (encounter != null)
+            {
                 bossCaption.text = bossIntro.text = encounter.EncounterName;
+                bossStamp.sprite = bossSketch.sprite = AlbumKit.Mark(BossIndex(encounter.EncounterId));
+                bossHealth.SetInk(encounter.EncounterId);
+            }
             bool intro = encounter?.IntroActive == true;
             bool showHealth = encounter != null && !intro && !encounter.Cleared;
             bossIntro.gameObject.SetActive(intro);
@@ -463,6 +448,10 @@ namespace FamilyPortrait.Childhood
                 Color tint = bossIntro.color;
                 tint.a = Mathf.Min(Mathf.Clamp01((progress - .11f) * 5f), Mathf.Clamp01((1f - progress) * 8f));
                 bossIntro.color = tint;
+                bossSketch.color = new Color(1, 1, 1, tint.a);
+                float settle = 1 - Mathf.SmoothStep(0, 1, progress * 3);
+                bossSketch.rectTransform.localRotation = Quaternion.Euler(0, 0,
+                    8 + settle * 16 * AccessibilitySettings.EffectsIntensity);
             }
             if (showHealth)
                 bossHealth.Draw(Mathf.Clamp01(encounter.Health.Current / encounter.Health.Max));
@@ -480,10 +469,13 @@ namespace FamilyPortrait.Childhood
             bar.anchoredPosition = new Vector2(0f, 32f);
             bar.sizeDelta = new Vector2(0f, 17f);
 
-            bossCaption = BossLabel(bar, 16, new Vector2(.5f, 1f), new Vector2(0f, 15f));
+            bossCaption = BossLabel(bar, 25, new Vector2(.5f, 1f), new Vector2(0f, 20f));
             bossCaption.text = BigMouthEncounter.DisplayName;
+            bossStamp = AlbumKit.Paste(bar, "Boss stamp", AlbumKit.Mark(16), -22, 8, 58, 58, 9);
+            bossStamp.rectTransform.anchorMin = bossStamp.rectTransform.anchorMax = new Vector2(0, .5f);
             bossIntro = BossLabel(view.gameplay.transform, 43, new Vector2(.5f, .78f), Vector2.zero);
             bossIntro.text = BigMouthEncounter.DisplayName;
+            bossSketch = AlbumKit.Paste(bossIntro.transform, "Nightmare", AlbumKit.Mark(16), -240, 2, 112, 112, 11);
             bossHealth.gameObject.SetActive(false);
             bossIntro.gameObject.SetActive(false);
         }
@@ -492,7 +484,7 @@ namespace FamilyPortrait.Childhood
         {
             var label = new GameObject("Имя босса", typeof(RectTransform)).AddComponent<Text>();
             label.transform.SetParent(parent, false);
-            label.font = view.noticeTitle.font;
+            label.font = AlbumKit.Art.hand;
             label.fontSize = size;
             label.alignment = TextAnchor.MiddleCenter;
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -516,10 +508,9 @@ namespace FamilyPortrait.Childhood
             bool showCard = (run.Paused || run.ShowDeath || run.ShowCompletion) &&
                 (view.settings == null || !view.settings.gameObject.activeSelf);
             view.overlayCard.SetActive(showCard);
-            bool showItems = showCard && run.Paused && !run.Dead;
-            if (showItems && items == null)
+            if (showCard && items == null)
                 items = new PauseItemPanel(view);
-            items?.Show(showItems, run.Player, run.Floor?.ActiveModifiers ?? FloorModifier.None);
+            items?.Show(showCard, run.Player, run.Floor?.ActiveModifiers ?? FloorModifier.None);
             if (showCard && overlayHint != null)
             {
                 string hint = UiNavigation.Hint(run.Paused && !run.Dead);
@@ -531,6 +522,7 @@ namespace FamilyPortrait.Childhood
             if (!showCard)
                 return;
 
+            ResultSketch(completed);
             view.overlayTitle.text = completed ? (run.DailyRecipe != null ? "Забег дня пройден" :
                 run.Challenge != null ? "Испытание пройдено" :
                 run.IsDemoCampaign ? "Демоверсия пройдена" : "Забег пройден") :
@@ -542,6 +534,7 @@ namespace FamilyPortrait.Childhood
                 faces = resultPortrait.GetTexture(run.ResultReport) ?? photograph;
             }
             view.photograph.texture = faces;
+            if (endingSketch) endingSketch.transform.SetAsLastSibling();
             view.photograph.transform.parent.gameObject.SetActive((completed || run.Dead) && faces != null);
             view.resume.gameObject.SetActive(!completed && !run.Dead);
             view.retry.gameObject.SetActive(!run.RankedDaily || completed || run.Dead);
@@ -636,6 +629,8 @@ namespace FamilyPortrait.Childhood
         {
             var badge = new GameObject("Run difficulty badge", typeof(RectTransform)).AddComponent<Image>();
             badge.transform.SetParent(view.gameplay.transform, false);
+            difficultyBadge = badge.gameObject;
+            difficultyBadge.SetActive(false);
             var anchor = badge.rectTransform;
             anchor.anchorMin = anchor.anchorMax = anchor.pivot = Vector2.one;
             // Sit left of the room tab, not on top of the map below it.
@@ -667,7 +662,7 @@ namespace FamilyPortrait.Childhood
             var rect = challengeStatus.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(.5f, 0f);
             rect.pivot = new Vector2(.5f, 0f);
-            rect.anchoredPosition = new Vector2(0f, 22f);
+            rect.anchoredPosition = new Vector2(0f, 85f);
             rect.sizeDelta = new Vector2(435f, 29f);
             challengeStatus.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             challengeStatus.fontSize = 17;

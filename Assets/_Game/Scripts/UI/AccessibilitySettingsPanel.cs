@@ -10,7 +10,7 @@ namespace FamilyPortrait.UI
     [DisallowMultipleComponent]
     internal sealed class AccessibilitySettingsPanel : MonoBehaviour
     {
-        private const float Width = 720f, Height = 586f;
+        private const float Width = 720f, Height = 656f;
         private static AccessibilitySettingsPanel active;
         private readonly List<Selectable> rows = new();
         private readonly List<Action> refresh = new();
@@ -154,6 +154,7 @@ namespace FamilyPortrait.UI
             MenuPaper.Surface(card, paper);
             MenuPaper.Title(MenuPaper.Text(card, "Heading", "Доступность", bodyFont, 40,
                 28, 12, 660, 54), titleFont);
+            AlbumKit.Paste(card, "Pencil", AlbumKit.Mark(36), 275, 286, 80, 66, -13);
             MenuPaper.Line(card, 28, 70, 664);
 
             Heading("БОЙ", 77);
@@ -175,22 +176,29 @@ namespace FamilyPortrait.UI
             Scale("Subtitle size", "Размер субтитров", 374, 80, 150,
                 () => AccessibilitySettings.SubtitleScale, v => AccessibilitySettings.SubtitleScale = v);
 
-            Heading("УПРАВЛЕНИЕ", 413);
-            Scale("Gamepad vibration", "Вибрация геймпада", 437, 0, 100,
+            Choice("HUD stats", "Характеристики", 409,
+                () => AccessibilitySettings.ShowStats ? "Показывать" : "Скрыть",
+                () => AccessibilitySettings.ShowStats = !AccessibilitySettings.ShowStats);
+            Choice("HUD items", "Пассивные предметы", 444,
+                () => AccessibilitySettings.ShowItems ? "Показывать" : "Скрыть",
+                () => AccessibilitySettings.ShowItems = !AccessibilitySettings.ShowItems);
+
+            Heading("УПРАВЛЕНИЕ", 483);
+            Scale("Gamepad vibration", "Вибрация геймпада", 507, 0, 100,
                 () => AccessibilitySettings.VibrationIntensity, v => AccessibilitySettings.VibrationIntensity = v);
-            Choice("Attack activation", "Способ атаки", 472, () => AccessibilitySettings.ToggleAttack ? "Переключение" : "Удержание",
+            Choice("Attack activation", "Способ атаки", 542, () => AccessibilitySettings.ToggleAttack ? "Переключение" : "Удержание",
                 () => AccessibilitySettings.ToggleAttack = !AccessibilitySettings.ToggleAttack);
 
-            MenuPaper.Line(card, 28, 522, 664);
+            MenuPaper.Line(card, 28, 592, 664);
             reset = MenuPaper.Action(card, "Reset accessibility", "По умолчанию", bodyFont, () =>
             {
                 playSound?.Invoke();
                 AccessibilitySettings.ResetDefaults();
                 Refresh();
             });
-            Position(reset, 28, 535, 216, 39);
+            Position(reset, 28, 605, 216, 39);
             close = MenuPaper.Action(card, "Close accessibility", "Назад", bodyFont, Close, true);
-            Position(close, 550, 535, 142, 39);
+            Position(close, 550, 605, 142, 39);
             for (int i = 0; i < rows.Count; i++)
                 MenuPaper.Link(rows[i], i > 0 ? rows[i - 1] : null, i + 1 < rows.Count ? rows[i + 1] : close);
             MenuPaper.Link(reset, rows[rows.Count - 1], right: close);
@@ -242,6 +250,7 @@ namespace FamilyPortrait.UI
             colors.pressedColor = colors.selectedColor;
             colors.fadeDuration = .08f;
             slider.colors = colors;
+            AlbumKit.StyleSlider(slider);
 
             void UpdateValue()
             {

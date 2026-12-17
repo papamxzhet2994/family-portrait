@@ -410,7 +410,7 @@ namespace FamilyPortrait.Childhood
                     ? combat.PickupEffect(catalogItem.ItemId, item.Effect) : item.Effect;
                 if (Floor == null)
                     body += "\nФрагмент CHILDHOOD I пройден";
-                hud.Announce(item.ItemName, body, 5f, item.Icon);
+                hud.Pickup(item, body, item is CatalogPickup reward && Floor?.IsRareRoomReward(reward) == true);
                 Floor?.TookRoomReward(item);
                 if (RecordsDifficulty)
                 {
@@ -448,7 +448,8 @@ namespace FamilyPortrait.Childhood
                     ProfileProgress.DifficultyItemPickedUp(Difficulty, taken.Id);
                 projectiles?.PlayPickupSurge(player.transform.position);
                 stageAudio?.PlayPickup(player.transform.position);
-                hud.Announce(taken.Title, taken.Description, 3.8f, taken.Icon);
+                hud.Reward(taken.Title, taken.Description, 3.8f, taken.Icon,
+                    taken.Kind == ActiveItemKind.OldPhotograph ? Stage02Hud.Mood.Memory : Stage02Hud.Mood.Everyday, taken.Id);
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 return;
@@ -485,7 +486,7 @@ namespace FamilyPortrait.Childhood
             {
                 ProfileProgress.MirrorAccepted();
                 if (Floor.TakeMirrorCurse(out var gained))
-                    hud.Announce(gained.Title, gained.Description, 4.2f);
+                    hud.Reward(gained.Title, gained.Description, 4.2f, FloorModifierIcons.Icon(gained.Id), Stage02Hud.Mood.Curse);
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 Stage02Audio.Active?.PlayUi();
@@ -496,7 +497,7 @@ namespace FamilyPortrait.Childhood
                 ProfileProgress.FoundMemory(ChildhoodTelephone.MemoryId);
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
-                hud.Announce(ChildhoodTelephone.Title, ChildhoodTelephone.Line, 3.8f);
+                hud.Reward(ChildhoodTelephone.Title, ChildhoodTelephone.Line, 3.8f, AlbumKit.Mark(33), Stage02Hud.Mood.Memory);
                 return;
             }
             if (Floor != null && Floor.TryUseQuietProp(out string foundTitle, out string foundBody))
@@ -518,7 +519,13 @@ namespace FamilyPortrait.Childhood
                 }
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
-                hud.Announce(foundTitle, foundBody, 4.8f);
+                int illustration = Floor.Current.Kind switch
+                {
+                    RoomKind.Event => 35, RoomKind.Sonya => 36, RoomKind.Abandoned => 7,
+                    RoomKind.Secret => 24, RoomKind.Shop => 2, _ => -1
+                };
+                hud.Reward(foundTitle, foundBody, 4.8f, illustration >= 0 ? AlbumKit.Mark(illustration) : null,
+                    Floor.Current.Kind == RoomKind.Shop ? Stage02Hud.Mood.Everyday : Stage02Hud.Mood.Memory);
                 return;
             }
             float recovered = Floor?.TakeWardrobeStash() ?? 0f;
@@ -526,20 +533,20 @@ namespace FamilyPortrait.Childhood
             {
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
-                hud.Announce("Бинт из шкафа", $"+{recovered:0.##} ОЗ", 2.8f);
+                hud.Announce("Бинт из шкафа", $"+{recovered:0.##} ОЗ", 2.8f, AlbumKit.Mark(0));
                 return;
             }
             if (Floor != null && Floor.TryPowerCassette(out Vector3 cassettePosition))
             {
                 Stage02Audio.Active?.PlayCassetteLatch(cassettePosition);
-                hud.Announce("Магнитофон", "+1 отражение крика от стен до конца боя", 3.2f);
+                hud.Announce("Магнитофон", "+1 отражение крика от стен до конца боя", 3.2f, AlbumKit.Mark(30));
                 return;
             }
             if (Floor != null && Floor.TryHearCassette(out Vector3 tapePosition))
             {
                 ProfileProgress.FoundMemory(CassetteAmplifier.MemoryId);
                 Stage02Audio.Active?.PlayPropCue(Resources.Load<AudioClip>(CassetteAmplifier.MemoryAudio), tapePosition);
-                hud.Announce(CassetteAmplifier.MemoryTitle, CassetteAmplifier.MemoryBody, 4.8f);
+                hud.Reward(CassetteAmplifier.MemoryTitle, CassetteAmplifier.MemoryBody, 4.8f, AlbumKit.Mark(30), Stage02Hud.Mood.Memory);
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 return;
@@ -548,8 +555,8 @@ namespace FamilyPortrait.Childhood
             {
                 ProfileProgress.FoundMemory(OldPhotoAlbum.MemoryId);
                 Stage02Audio.Active?.PlayUi();
-                hud.Announce(OldPhotoAlbum.Title, OldPhotoAlbum.Body, 4.2f,
-                    Resources.Load<Sprite>(OldPhotoAlbum.ImageResource));
+                hud.Reward(OldPhotoAlbum.Title, OldPhotoAlbum.Body, 4.2f,
+                    Resources.Load<Sprite>(OldPhotoAlbum.ImageResource), Stage02Hud.Mood.Memory);
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();
                 return;
@@ -568,7 +575,7 @@ namespace FamilyPortrait.Childhood
                             hud.Announce("Пластырь", "Останется в сундуке", 2.45f);
                             break;
                         case ToyChest.Outcome.Healed:
-                            hud.Announce("Пластырь из сундука", $"+{healed:0.##} ОЗ", 2.45f);
+                            hud.Announce("Пластырь из сундука", $"+{healed:0.##} ОЗ", 2.45f, AlbumKit.Mark(0));
                             break;
                     }
                     MarkCheckpointDirty();

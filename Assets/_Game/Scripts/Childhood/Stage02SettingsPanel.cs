@@ -38,6 +38,10 @@ namespace FamilyPortrait.Childhood
                     controlPanel?.Open();
                 });
             }
+            foreach (var slider in GetComponentsInChildren<Slider>(true)) AlbumKit.StyleSlider(slider);
+            foreach (var button in GetComponentsInChildren<Button>(true))
+                MenuPaper.Button(button, button.GetComponentInChildren<Text>(true));
+            if (MenuPaper.FindSheet(gameObject) is Image sheet) AlbumKit.Sheet(sheet);
             AccessibilitySettingsPanel.Install(transform, fullScreen, opener, reducedFlashes, back,
                 () => Stage02Audio.Active?.PlayUi(), paper: MenuPaper.FindSheet(gameObject)?.sprite);
         }

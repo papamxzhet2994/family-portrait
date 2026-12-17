@@ -1,4 +1,5 @@
 using System;
+using FamilyPortrait.UI;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.InputSystem;
@@ -23,6 +24,7 @@ namespace FamilyPortrait.Core
         private AudioSource score;
         private CanvasGroup reveal;
         private RawImage screen;
+        private GameObject skip;
         private Sprite thoughtFrame;
         private RenderTexture surface;
         private Transform owner;
@@ -100,6 +102,23 @@ namespace FamilyPortrait.Core
 
                 pictureArea = NewRect(safeStage, "Memory thought window", stretch: true);
                 Anchor(pictureArea, FloorTransitionLayout.WindowMin, FloorTransitionLayout.WindowMax);
+                var backing = AlbumKit.Scrap(pictureArea, "Torn memory", 0, 0, 43, 36, -.7f);
+                backing.rectTransform.anchorMin = Vector2.zero;
+                backing.rectTransform.anchorMax = Vector2.one;
+                backing.color = new Color32(194, 169, 139, 255);
+                var label = AlbumKit.Paste(safeStage, "Destination", AlbumKit.Art.strip, 0, 0, 253, 56, 4);
+                label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.185f, .157f);
+                MenuPaper.Text(label.transform, "Next floor", toLabel, AlbumKit.Art.hand, 32, 19, 3, 202, 47)
+                    .alignment = TextAnchor.MiddleCenter;
+                AlbumKit.Paste(label.transform, "Threshold", AlbumKit.Mark(24), 108, 6, 62, 62, 4);
+                var cue = AlbumKit.Paste(safeStage, "Skip", AlbumKit.Art.brush, 0, 0, 204, 40, -2);
+                cue.rectTransform.anchorMin = cue.rectTransform.anchorMax = new Vector2(.842f, .115f);
+                cue.color = MenuPaper.Accent;
+                var text = MenuPaper.Text(cue.transform, "Skip label", "Пропустить", AlbumKit.Art.hand, 27, 8, 0, 188, 40);
+                text.alignment = TextAnchor.MiddleCenter;
+                text.color = new Color32(255, 235, 198, 255);
+                skip = cue.gameObject;
+                skip.SetActive(false);
                 RectTransform top = NewRect(safeStage, "Handwritten floor marks", stretch: true);
                 Anchor(top, FloorTransitionLayout.MapMin, FloorTransitionLayout.MapMax);
                 FloorTransitionLayout.AddRoute(top, toLabel);
@@ -271,8 +290,11 @@ namespace FamilyPortrait.Core
                         return;
                     }
                     focusedLast = focused;
-                    if (now - visibleAt >= SkipGuard)
+                    if (!unlocked && now - visibleAt >= SkipGuard)
+                    {
                         unlocked = true;
+                        if (skip) skip.SetActive(true);
+                    }
 
                     if (lastFrame != player.frame)
                     {
@@ -340,6 +362,7 @@ namespace FamilyPortrait.Core
         {
             foreach (var device in InputSystem.devices)
             {
+                if (device is Mouse mouse && Down(mouse.leftButton)) return true;
                 if (device is Keyboard keys)
                 {
                     foreach (var key in keys.allKeys)

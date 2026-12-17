@@ -110,8 +110,13 @@ namespace FamilyPortrait.Tests
         {
             yield return SceneManager.LoadSceneAsync("MainMenu");
             yield return null;
-            var cover = GameObject.Find("Album / Cover paper").GetComponent<Image>();
-            Assert.That(cover.sprite, Is.Not.Null, "The original paper artwork imports as a sprite.");
+            var cover = UnityEngine.Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
+                .Single(x => x.name == "Album / Cover paper");
+            Assert.That(cover.sprite, Is.SameAs(Resources.Load<Sprite>("Ink/Spread")));
+            Assert.That(cover.sprite, Is.Not.Null);
+            Assert.That(cover.raycastTarget, Is.False);
+            foreach (string clip in new[] { "Ink/Page", "Ink/Graphite" })
+                Assert.That(Resources.Load<AudioClip>(clip), Is.Not.Null, clip);
             Assert.That(GameObject.Find("Album / Cover annotation"), Is.Null);
             Assert.That(GameObject.Find("Album / Cover page no."), Is.Null);
             var edition = GameObject.Find("Demo version").GetComponent<Text>();
@@ -138,6 +143,12 @@ namespace FamilyPortrait.Tests
             var stitch = GameObject.Find("Pulse cell 1").transform.Find("Fill").GetComponent<Image>();
             Assert.That(stitch.sprite, Is.Not.Null);
             Assert.That(stitch.type, Is.EqualTo(Image.Type.Filled));
+            var hollow = stitch.transform.parent.GetComponent<Image>();
+            Assert.That(hollow.sprite, Is.Not.Null);
+            Assert.That(hollow.sprite, Is.Not.SameAs(stitch.sprite));
+            Assert.That(stitch.sprite.texture, Is.SameAs(Resources.Load<Texture2D>("Ink/Marks")));
+            Assert.That(GameObject.Find("Coins").GetComponent<Image>().sprite, Is.Not.Null);
+            Assert.That(GameObject.Find("Torn plan").GetComponent<Image>().raycastTarget, Is.False);
             var map = GameObject.Find("Floor map").GetComponent<Graphic>();
             Assert.That(map.raycastTarget, Is.False);
             bool memoryLost = (bool)map.GetType().GetProperty("MemoryLost",

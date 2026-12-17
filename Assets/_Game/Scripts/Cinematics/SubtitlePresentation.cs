@@ -17,6 +17,8 @@ namespace FamilyPortrait.Cinematics
             box = panel.transform as RectTransform;
             parent = box.parent as RectTransform;
             text = label;
+            if (box && box.TryGetComponent(out Image sheet))
+                sheet.sprite = UI.AlbumKit.Art.strip;
             authoredSize = box.sizeDelta;
             authoredPosition = box.anchoredPosition;
             authoredFont = text.fontSize;

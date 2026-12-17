@@ -950,11 +950,11 @@ MonoBehaviour:
   - {fileID: 1214022184}
   rules:
   - {fileID: 674112446}
-  startDelay: 0.10
-  stagger: 0.045
-  itemSeconds: 0.34
-  slide: 40
-  panelFadeSeconds: 0.2
+  startDelay: 0
+  stagger: 0.012
+  itemSeconds: 0.12
+  slide: 11
+  panelFadeSeconds: 0.09
 --- !u!225 &467245730
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -2575,11 +2575,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.UI.MenuPanel
   items: []
   rules: []
-  startDelay: 0.10
-  stagger: 0.045
-  itemSeconds: 0.34
-  slide: 40
-  panelFadeSeconds: 0.2
+  startDelay: 0
+  stagger: 0.012
+  itemSeconds: 0.12
+  slide: 11
+  panelFadeSeconds: 0.09
 --- !u!225 &1016797642
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -5292,11 +5292,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.UI.MenuPanel
   items: []
   rules: []
-  startDelay: 0.10
-  stagger: 0.045
-  itemSeconds: 0.34
-  slide: 40
-  panelFadeSeconds: 0.2
+  startDelay: 0
+  stagger: 0.012
+  itemSeconds: 0.12
+  slide: 11
+  panelFadeSeconds: 0.09
 --- !u!225 &1710357778
 CanvasGroup:
   m_ObjectHideFlags: 0
