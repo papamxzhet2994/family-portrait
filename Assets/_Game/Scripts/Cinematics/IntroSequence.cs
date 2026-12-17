@@ -2,12 +2,16 @@ using System;
 using System.Collections;
 using UnityEngine;
 using FamilyPortrait.Controls;
+using Unity.Profiling;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace FamilyPortrait.Cinematics
 {
+    // FamilyAppearance.Start creates and binds the visible actors. Sample the
+    // opening only after that, not against the authored proxy in its rest pose.
+    [DefaultExecutionOrder(110)]
     [DisallowMultipleComponent]
     public sealed class IntroSequence : MonoBehaviour
     {
@@ -21,6 +25,10 @@ namespace FamilyPortrait.Cinematics
         [SerializeField] private Image holdFill;
         [SerializeField, Min(.15f)] private float holdSeconds = 1.15f;
 
+        private static readonly ProfilerMarker StartOpening = new("FamilyPortrait.Intro.PrepareFirstFrame");
+        private static readonly ProfilerMarker BindArrival = new("FamilyPortrait.Intro.BindDestination");
+        private Camera introCamera;
+        private bool revealCamera;
         private ChildhoodArrival destination;
         private float heldFor;
         private bool wantsToLeave;
@@ -31,9 +39,20 @@ namespace FamilyPortrait.Cinematics
 
         public ChildhoodArrival Destination => destination;
 
+        private void Awake()
+        {
+            // Own the graph before the first rendered frame, including when entering
+            // this scene directly from the editor with a live Timeline preview.
+            timeline.playOnAwake = false;
+            if (timeline.playableGraph.IsValid())
+                timeline.Stop();
+            introCamera = picture.GetComponent<Camera>();
+            revealCamera = introCamera.enabled;
+            introCamera.enabled = false;
+        }
+
         private IEnumerator Start()
         {
-            timeline.stopped += TimelineStopped;
             skipLabel = skipHint.GetComponentInChildren<Text>(true);
             holdFill.sprite = UI.AlbumKit.Art.brush;
             if (holdFill.transform.parent.TryGetComponent(out Image rail)) rail.sprite = UI.AlbumKit.Art.scratch;
@@ -43,6 +62,18 @@ namespace FamilyPortrait.Cinematics
                 skipLabel.resizeTextMinSize = 12;
                 skipLabel.resizeTextMaxSize = skipLabel.fontSize;
             }
+            IntroAlbumFilm album;
+            using (StartOpening.Auto())
+                album = IntroAlbumFilm.TryStart(this, timeline, picture, RequestHandoff);
+            timeline.stopped += TimelineStopped;
+            if (album)
+            {
+                introCamera.enabled = revealCamera;
+                // The apartment is entirely in Intro. Let its first posed frame
+                // render before an additive scene competes for Unity's loading budget.
+                yield return null;
+            }
+
             Scene preload = SceneManager.GetSceneByPath(destinationPath);
             if (!preload.isLoaded)
             {
@@ -64,13 +95,31 @@ namespace FamilyPortrait.Cinematics
 
             if (destination == null)
                 throw new InvalidOperationException($"Missing ChildhoodArrival in {destinationPath}.");
-            destination.BindBedroom(timeline);
-            seatedAdam = FindAdamStillness("Герой · за столом");
-            bedroomAdam = FindAdamStillness("Герой · спальня");
             if (wantsToLeave)
+            {
                 Handoff();
-            else if (!IntroAlbumFilm.TryStart(this, timeline, picture, RequestHandoff))
-                timeline.Play();
+                yield break;
+            }
+
+            using (BindArrival.Auto())
+            {
+                destination.BindBedroom(timeline);
+                if (album)
+                {
+                    timeline.RebindPlayableGraphOutputs();
+                    album.BindDestination(destination);
+                }
+                else
+                {
+                    seatedAdam = FindAdamStillness("Герой · за столом");
+                    bedroomAdam = FindAdamStillness("Герой · спальня");
+                    // Evaluate the legacy cast and camera before showing either.
+                    timeline.time = 0d;
+                    timeline.Play();
+                    timeline.Evaluate();
+                    introCamera.enabled = revealCamera;
+                }
+            }
         }
 
         private void Update()
@@ -203,6 +252,8 @@ namespace FamilyPortrait.Cinematics
             wantsToLeave = true;
             if (destination != null)
                 Handoff();
+            else if (TryGetComponent(out IntroAlbumFilm album))
+                album.WaitForHandoff();
         }
 
         private void Handoff()

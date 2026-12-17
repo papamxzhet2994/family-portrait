@@ -44,6 +44,8 @@ namespace FamilyPortrait.Characters
             visibility = originals.Select(item => item.forceRenderingOff).ToArray();
             visual = Instantiate(model, transform, false);
             visual.name = relative + " · visual";
+            if (relative == Relative.Sonya)
+                MatchSonyaPerformancePaths();
             var target = new Dictionary<string, Transform>();
             foreach (Transform item in visual.GetComponentsInChildren<Transform>(true))
                 target.TryAdd(item.name, item);
@@ -69,6 +71,28 @@ namespace FamilyPortrait.Characters
                 item.forceRenderingOff = true;
 
             SyncFace();
+        }
+
+        private void MatchSonyaPerformancePaths()
+        {
+            // The portrait FBX kept the same bones but removed the Sonya node.
+            // The authored dining clip addresses Sonya/Sonya_Rig/Root/... .
+            // Restore that path outside the import so its skin and internal armature
+            // stay intact. The wrapper's Animator plays the generic transform clip.
+            Transform portrait=visual.transform;
+            if (portrait.Find("Sonya/Sonya_Rig") != null || portrait.Find("Sonya_Rig") == null)
+                return;
+            var wrapper=new GameObject(visual.name) { layer=visual.layer };
+            wrapper.transform.SetParent(portrait.parent,false);
+            wrapper.transform.SetLocalPositionAndRotation(portrait.localPosition,portrait.localRotation);
+            wrapper.transform.localScale=portrait.localScale;
+            portrait.SetParent(wrapper.transform,false);
+            portrait.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+            portrait.localScale=Vector3.one;
+            portrait.name="Sonya";
+            if (portrait.TryGetComponent(out Animator importedAnimator))
+                importedAnimator.enabled=false;
+            visual=wrapper;
         }
 
         private bool TryBind(Dictionary<string, Transform> target)

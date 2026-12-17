@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -65,6 +66,7 @@ namespace FamilyPortrait.Environment
 
             lights.GroundFurniture(room, surfaces, shade);
             bool upstairs = id.StartsWith("ch2-", StringComparison.Ordinal);
+            var slots = new List<Material>(4);
             foreach (MeshRenderer surface in surfaces)
             {
                 if (!surface.enabled || !surface.gameObject.activeSelf) continue;
@@ -76,9 +78,9 @@ namespace FamilyPortrait.Environment
                     "StereoSpeaker" or "Wardrobe Mesh" or "Desk Mesh" or "Chair Mesh" or
                     "Door Mesh" or "DoorFrame Mesh" or "Baseboard Mesh" or "Bed Mesh";
                 if (!wall && !floor && !wood && !upstairs) continue;
-                var slots = surface.sharedMaterials;
+                surface.GetSharedMaterials(slots);
                 bool changed = false;
-                for (int i = 0; i < slots.Length; ++i)
+                for (int i = 0; i < slots.Count; ++i)
                 {
                     var current = slots[i];
                     if (!current) continue;
@@ -99,7 +101,7 @@ namespace FamilyPortrait.Environment
                     slots[i] = next;
                     changed = true;
                 }
-                if (changed) surface.sharedMaterials = slots;
+                if (changed) surface.SetSharedMaterials(slots);
                 if (label is "TallWardrobe" or "DrawerChest" or "Sideboard")
                     Hardware(surface, label == "TallWardrobe");
             }
@@ -132,6 +134,16 @@ namespace FamilyPortrait.Environment
                 rail.localPosition = new Vector3(i*(half+1)*.5f, 2.92f, depth-.045f);
                 rail.localScale = new Vector3(half-1, 1, 1);
             }
+            // The chosen span must be identical to the authored first-fit search. Fetch each
+            // renderer's world bounds only once, not once for every attempted span.
+            var occupiedBounds = new List<Bounds>(surfaces.Length);
+            foreach (var surface in surfaces)
+            {
+                if (!surface.enabled) continue;
+                string name = surface.name;
+                if (name.StartsWith("Wall", StringComparison.Ordinal) || name == "Baseboard Mesh") continue;
+                occupiedBounds.Add(surface.bounds);
+            }
             // Pick an unoccupied span after variant props and resized shells have been placed.
             for (int pass = 0; pass < 2; ++pass, side = -side)
             for (float x = 2.2f; x < half-.96f; x += .55f)
@@ -139,11 +151,9 @@ namespace FamilyPortrait.Environment
                 Vector3 point = new(side*x, 2.52f, depth-.1f);
                 var space = new Bounds(room.TransformPoint(point + Vector3.down*.5f), new Vector3(1.82f,1.33f,.32f));
                 bool occupied = false;
-                foreach (var surface in surfaces)
+                foreach (Bounds bounds in occupiedBounds)
                 {
-                    if (!surface.enabled || surface.name.StartsWith("Wall", StringComparison.Ordinal) ||
-                        surface.name == "Baseboard Mesh") continue;
-                    if (!surface.bounds.Intersects(space)) continue;
+                    if (!bounds.Intersects(space)) continue;
                     occupied = true;
                     break;
                 }

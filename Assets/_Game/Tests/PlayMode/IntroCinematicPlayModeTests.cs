@@ -45,6 +45,73 @@ namespace FamilyPortrait.Tests
 
 
 #if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator AlbumPresentsItsFirstPoseBeforeChildhoodSceneActivation()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING", null);
+            bool sawArrival = false, presented = false;
+            void Observe(Scene scene, LoadSceneMode mode)
+            {
+                if (scene.name!="Childhood" || mode!=LoadSceneMode.Additive) return;
+                sawArrival = true;
+                var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+                var picture = Find("FamilyPortrait.Cinematics.IntroPicture");
+                presented = film && picture && picture.GetComponent<Camera>().isActiveAndEnabled &&
+                    !string.IsNullOrEmpty((string)film.GetType().GetProperty("CurrentShot").GetValue(film));
+            }
+            SceneManager.sceneLoaded += Observe;
+            try
+            {
+                yield return EnterThroughMainMenu();
+                Assert.That(sawArrival, Is.True);
+                Assert.That(presented, Is.True,
+                    "The first shot must already be posed, framed and visible before Childhood activates.");
+                var film = Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+                Assert.That(film, Is.Not.Null);
+                var lines = (Array)film.GetType().GetField("lines", Instance).GetValue(film);
+                int prepared = lines.Cast<UnityEngine.Object>().Count(line=>line);
+                Assert.That(prepared, Is.LessThan((int)film.GetType().GetProperty("CueCount").GetValue(film)),
+                    "Opening the intro must not decode every dialogue take.");
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= Observe;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LegacyPhotoCueDoesNotLeaveTheVisibleFamilyInBindPose()
+        {
+            yield return EnterThroughMainMenu();
+            PlayableDirector director=Director();
+            director.timeUpdateMode=DirectorUpdateMode.Manual;
+            director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            director.time=63.05d; // photo.stand_together in Dialogue.ru-RU.json
+            director.Evaluate();
+            yield return null;
+            var scene=director.gameObject.scene;
+            var nodes=scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true)).ToArray();
+            foreach (string role in new[] {"Elena","Viktor","Sonya"})
+            {
+                Transform visual=nodes.Single(t=>t.name==role+" · visual");
+                Assert.That(visual.gameObject.activeInHierarchy, Is.True, role);
+                var appearance=visual.parent.GetComponents<Component>()
+                    .Single(c=>c.GetType().FullName=="FamilyPortrait.Characters.FamilyAppearance");
+                var track=(UnityEngine.Object)appearance.GetType().GetField("performance",Instance).GetValue(appearance);
+                Assert.That(director.GetGenericBinding(track),Is.SameAs(visual.GetComponent<Animator>()),role);
+                Assert.That(visual.Find($"{role}/{role}_Rig/Root/Hips"),Is.Not.Null,role+" must match the authored clip hierarchy");
+                var source=Resources.Load<GameObject>(role=="Sonya" ? "FamilyAlbumCut/Portrait/SonyaPortrait" : "FamilyV42/"+role);
+                Assert.That(source, Is.Not.Null, role);
+                var rest=source.GetComponentsInChildren<Transform>(true);
+                var posed=visual.GetComponentsInChildren<Transform>(true);
+                float motion=0;
+                foreach (string bone in new[] {"LeftArm","RightArm","LeftForeArm","RightForeArm"})
+                    motion=Mathf.Max(motion,Quaternion.Angle(rest.Single(t=>t.name==bone).localRotation,
+                        posed.Single(t=>t.name==bone).localRotation));
+                Assert.That(motion,Is.GreaterThan(10f),role+" is still in the imported bind pose at the photo cue.");
+            }
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator AdultAdamUsesTheNewSkinAndSpeechShapesInOpeningAndGameplay()
         {

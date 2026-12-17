@@ -26,11 +26,29 @@ namespace FamilyPortrait.Core
         {
             public string id, title, video;
             public int artworkWidth, artworkHeight;
+            [NonSerialized] private VideoClip clip;
+            [NonSerialized] private bool clipChecked;
             internal string Id => id;
             internal string Title => title;
             internal int Width => artworkWidth;
             internal int Height => artworkHeight;
-            internal VideoClip Clip { get; set; }
+            internal bool ClipLoaded => clip != null;
+            internal VideoClip Clip
+            {
+                get
+                {
+                    if (!clipChecked)
+                    {
+                        // The hatch needs a single film; don't import all eight clips on this frame.
+                        var candidate = Resources.Load<VideoClip>(video);
+                        if (candidate != null && candidate.frameCount != 0 &&
+                            Width <= candidate.width && Height <= candidate.height)
+                            clip = candidate;
+                        clipChecked = true;
+                    }
+                    return clip;
+                }
+            }
         }
 
         internal static IReadOnlyList<Entry> Entries
@@ -43,7 +61,21 @@ namespace FamilyPortrait.Core
             get { EnsureLoaded(); return music; }
         }
 
-        internal static bool Available => Entries.Count != 0 && Music != null;
+        internal static bool Available
+        {
+            get
+            {
+                if (Entries.Count == 0 || Music == null)
+                    return false;
+                foreach (var e in entries)
+                    if (e.ClipLoaded)
+                        return true;
+                foreach (var e in entries)
+                    if (e.Clip != null)
+                        return true;
+                return false;
+            }
+        }
 
         private static void EnsureLoaded()
         {
@@ -67,12 +99,9 @@ namespace FamilyPortrait.Core
             foreach (var e in doc.entries)
             {
                 if (e == null || string.IsNullOrWhiteSpace(e.id) || !e.id.StartsWith("floor-transition-", StringComparison.Ordinal) ||
-                    string.IsNullOrWhiteSpace(e.title) || string.IsNullOrWhiteSpace(e.video) || ids.Contains(e.id))
+                    string.IsNullOrWhiteSpace(e.title) || string.IsNullOrWhiteSpace(e.video) ||
+                    e.Width <= 0 || e.Height <= 0 || !ids.Add(e.id))
                     continue;
-                e.Clip = Resources.Load<VideoClip>(e.video);
-                if (e.Clip == null || e.Clip.frameCount == 0) continue;
-                if (e.Width <= 0 || e.Height <= 0 || e.Width > e.Clip.width || e.Height > e.Clip.height) continue;
-                ids.Add(e.id);
                 found.Add(e);
             }
             entries = found.ToArray();
@@ -80,12 +109,34 @@ namespace FamilyPortrait.Core
 
         internal static Entry Pick()
         {
-            if (!Available) return null;
+            if (Entries.Count == 0 || Music == null) return null;
             // Do not touch UnityEngine.Random, which is also used by combat and generation.
             string last = PlayerPrefs.GetString(LastKey, "");
             int excluded = Array.FindIndex(entries, e => e.Id == last);
-            int count = entries.Length - (entries.Length > 1 && excluded >= 0 ? 1 : 0);
-            return entries[SelectIndex(entries.Length, excluded, Choice.Next(count))];
+            int count = entries.Length - (excluded >= 0 ? 1 : 0);
+            if (count > 0)
+            {
+                int roll = Choice.Next(count);
+                var candidate = entries[SelectIndex(entries.Length, excluded, roll)];
+                if (candidate.Clip != null)
+                    return candidate;
+
+                // Rare malformed-media path: preserve a uniform choice among remaining valid clips.
+                var remaining = new List<Entry>();
+                for (int i = 0; i < entries.Length; i++)
+                    if (i != excluded && entries[i] != candidate)
+                        remaining.Add(entries[i]);
+                while (remaining.Count > 0)
+                {
+                    int next = Choice.Next(remaining.Count);
+                    var fallback = remaining[next];
+                    if (fallback.Clip != null)
+                        return fallback;
+                    remaining.RemoveAt(next);
+                }
+            }
+            // Repeat only when no other playable film exists.
+            return excluded >= 0 && entries[excluded].Clip != null ? entries[excluded] : null;
         }
 
         private static readonly System.Random Choice = new System.Random();

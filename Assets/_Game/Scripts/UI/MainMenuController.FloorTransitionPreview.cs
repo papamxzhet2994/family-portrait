@@ -18,7 +18,7 @@ namespace FamilyPortrait.UI
         /// <summary>Editor preview only: enumerate imported films without granting archive progress.</summary>
         public static IReadOnlyList<string> FloorTransitionPreviewTitles()
         {
-            var entries = FloorTransitionCatalog.Entries;
+            var entries = GetValidPreviewEntries();
             var titles = new string[entries.Count];
             for (int i = 0; i < entries.Count; i++)
                 titles[i] = entries[i].Title;
@@ -38,7 +38,7 @@ namespace FamilyPortrait.UI
                 return false;
             }
 
-            var entries = FloorTransitionCatalog.Entries;
+            var entries = GetValidPreviewEntries();
             if (index < 0 || index >= entries.Count || FloorTransitionCatalog.Music == null)
             {
                 error = "Заставка или её музыка не импортирована.";
@@ -64,6 +64,15 @@ namespace FamilyPortrait.UI
 
             error = null;
             return true;
+        }
+
+        private static IReadOnlyList<FloorTransitionCatalog.Entry> GetValidPreviewEntries()
+        {
+            var result = new List<FloorTransitionCatalog.Entry>();
+            foreach (var entry in FloorTransitionCatalog.Entries)
+                if (entry.Clip != null)
+                    result.Add(entry);
+            return result;
         }
 
         private void EndFloorTransitionPreview()

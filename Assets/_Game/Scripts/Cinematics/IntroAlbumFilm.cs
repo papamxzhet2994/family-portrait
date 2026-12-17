@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
@@ -26,11 +27,16 @@ namespace FamilyPortrait.Cinematics
             public Cue[] cues;
         }
         public const string Manifest = "FamilyAlbumCut/Cut";
+        private static readonly ProfilerMarker PrepareVoice = new("FamilyPortrait.Intro.PrepareVoice");
+        private const float VoiceLookahead = 12f;
         private const string Voices = "FamilyAlbumCut/Voice/";
         private readonly Dictionary<string,AudioClip> clips = new(StringComparer.Ordinal);
         private readonly Dictionary<string,float[]> envelopes = new(StringComparer.Ordinal);
         private readonly Dictionary<int,AdamSpeechShapes.Take> adamSpeech = new();
         private IntroDialogueClip[] lines;
+        private int warmCue;
+        private bool waitingForBedroom;
+        private float? pendingSeek;
         private IntroDialogueView dialogue;
         private PlayableDirector director;
         private Camera view;
@@ -107,26 +113,42 @@ namespace FamilyPortrait.Cinematics
             }
         }
         public float CueStart(int number) => StartOf(number);
+        internal void WaitForHandoff()
+        {
+            pendingSeek=null;
+            SetPaused(true);
+            StopSound();
+        }
+
         public void Seek(float seconds)
         {
+            float wanted = Mathf.Clamp(seconds,0,FilmDuration-.04f);
+            if (!sequence.Destination && wanted>=AlbumStory.Room)
+            {
+                pendingSeek=wanted;
+                return;
+            }
+            pendingSeek=null;
             StopSound();
-            clock=Mathf.Clamp(seconds,0,FilmDuration-.04f);
+            clock=wanted;
+            warmCue=Array.FindIndex(script.cues,c=>c.start>=clock);
+            if(warmCue<0) warmCue=lines.Length;
             playedEvents=0;
             underscoreDuck=0f;
             SelectPose();
             DressAndShoot(false);
         }
 
-        public static bool TryStart(IntroSequence sequence, PlayableDirector director, IntroPicture picture, Action onEnd)
+        public static IntroAlbumFilm TryStart(IntroSequence sequence, PlayableDirector director, IntroPicture picture, Action onEnd)
         {
 #if UNITY_EDITOR
-            if(System.Environment.GetEnvironmentVariable("FP_TEST_RELEASE_OPENING")=="1") return false;
+            if(System.Environment.GetEnvironmentVariable("FP_TEST_RELEASE_OPENING")=="1") return null;
 #endif
             var json=Resources.Load<TextAsset>(Manifest);
-            if(!json) return false;
+            if(!json) return null;
             var film=sequence.gameObject.AddComponent<IntroAlbumFilm>();
             film.Init(JsonUtility.FromJson<Cut>(json.text),director,picture,onEnd);
-            return true;
+            return film;
         }
 
         private void Init(Cut cut,PlayableDirector d,IntroPicture picture,Action onEnd)
@@ -167,13 +189,7 @@ namespace FamilyPortrait.Cinematics
             sent.gameObject.SetActive(false);
 
             sequence=GetComponent<IntroSequence>();
-            deskLamp=sequence.Destination.DeskLamp;
             hallCeiling=Node("Weak hallway ceiling light")?.GetComponent<Light>();
-            if(deskLamp)
-            {
-                deskShadows=deskLamp.shadows;
-                deskLamp.shadows=LightShadows.None;
-            }
             if(hallCeiling)
             {
                 hallShadows=hallCeiling.shadows;
@@ -191,7 +207,6 @@ namespace FamilyPortrait.Cinematics
                 acceptedActing.phone.gameObject.SetActive(false);
                 acceptedActing.phone=null;
             }
-            bedroomDoor=sequence.Destination.BedroomDoor;
             var bank=Resources.Load<IntroAlbumSoundRefs>("FamilyAlbumCut/SetAudio");
             sounds=bank?bank.bank:new SoundBank{names=Array.Empty<string>(),audio=Array.Empty<AudioClip>()};
             dinner=new IntroAlbumDinnerProps(Node("Birthday cake and candles"));
@@ -210,26 +225,6 @@ namespace FamilyPortrait.Cinematics
             corridorScore=sounds.Get("corridorScore");
 
             lines=new IntroDialogueClip[script.cues.Length];
-            foreach(var cue in script.cues)
-            {
-                if(cue.duration <= 0) continue;
-                if(!clips.TryGetValue(cue.take,out var audio))
-                {
-                    audio=cue.take=="legacy-scream"?sounds.Get("scream"):Resources.Load<AudioClip>(Voices+cue.take);
-                    if(!audio || audio.length>cue.duration+.06f)
-                        throw new InvalidOperationException($"Missing or overlong album cue {cue.id} ({audio?.length}).");
-                    clips.Add(cue.take,audio);
-                    envelopes[cue.take]=Envelope(audio);
-                }
-                if(cue.who=="Адам")
-                    adamSpeech.Add(cue.index,new AdamSpeechShapes.Take(cue.words,envelopes[cue.take],audio.length));
-                var line=ScriptableObject.CreateInstance<IntroDialogueClip>();
-                line.id=cue.id; line.speaker=cue.who; line.russian=cue.words; line.voice=audio;
-                line.voiceGain=cue.who.StartsWith("Эхо",StringComparison.Ordinal)?.77f:.94f;
-                line.lowPassHz=cue.who.StartsWith("Эхо",StringComparison.Ordinal)?1660f:
-                    cue.scene==6 && (cue.who=="Елена" || cue.who=="Виктор")?1950f:0f;
-                lines[cue.index-1]=line;
-            }
             var hud=new GameObject("Album • film frame",typeof(RectTransform),typeof(Canvas));
             hud.transform.SetParent(transform,false);
             var canvas=hud.GetComponent<Canvas>(); canvas.renderMode=RenderMode.ScreenSpaceOverlay; canvas.sortingOrder=210;
@@ -261,8 +256,59 @@ namespace FamilyPortrait.Cinematics
             director.extrapolationMode=DirectorWrapMode.Hold;
             director.Play();
             director.playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            ready=true;SelectPose();
+            ready=true;
+            SelectPose();
+            DressAndShoot(false);
+        }
 
+        internal void BindDestination(ChildhoodArrival arrival)
+        {
+            bedroomDoor = arrival.BedroomDoor;
+            deskLamp = arrival.DeskLamp;
+            if (deskLamp)
+            {
+                deskShadows = deskLamp.shadows;
+                deskLamp.shadows = LightShadows.None;
+            }
+            if (pendingSeek is float wanted) Seek(wanted);
+        }
+
+        private void EnsureLine(Cue cue)
+        {
+            if (cue.duration <= 0f || lines[cue.index-1]) return;
+            using (PrepareVoice.Auto())
+            {
+                if (!clips.TryGetValue(cue.take, out var audio))
+                {
+                    audio = cue.take == "legacy-scream" ? sounds.Get("scream") : Resources.Load<AudioClip>(Voices+cue.take);
+                    if (!audio || audio.length > cue.duration+.06f)
+                        throw new InvalidOperationException($"Missing or overlong album cue {cue.id} ({audio?.length}).");
+                    clips.Add(cue.take,audio);
+                    envelopes[cue.take]=Envelope(audio);
+                }
+                if (cue.who=="Адам")
+                    adamSpeech.Add(cue.index,new AdamSpeechShapes.Take(cue.words,envelopes[cue.take],audio.length));
+                var line=ScriptableObject.CreateInstance<IntroDialogueClip>();
+                line.id=cue.id; line.speaker=cue.who; line.russian=cue.words; line.voice=audio;
+                line.voiceGain=cue.who.StartsWith("Эхо",StringComparison.Ordinal)?.77f:.94f;
+                line.lowPassHz=cue.who.StartsWith("Эхо",StringComparison.Ordinal)?1660f:
+                    cue.scene==6 && (cue.who=="Елена" || cue.who=="Виктор")?1950f:0f;
+                lines[cue.index-1]=line;
+            }
+        }
+
+        private void WarmUpcomingVoice()
+        {
+            // At most one future take per update. A seek still resolves the active
+            // cue immediately, without reading all earlier speech in one frame.
+            while (warmCue<lines.Length && script.cues[warmCue].start<clock) warmCue++;
+            while (warmCue<lines.Length && script.cues[warmCue].start<=clock+VoiceLookahead)
+            {
+                var cue=script.cues[warmCue++];
+                if (cue.duration<=0f || lines[cue.index-1]) continue;
+                EnsureLine(cue);
+                break;
+            }
         }
 
         private float StartOf(int n)=>script.cues[Mathf.Clamp(n-1,0,script.cues.Length-1)].start;
@@ -292,7 +338,18 @@ namespace FamilyPortrait.Cinematics
         private void Update()
         {
             if(!ready || paused) return;
-            clock+=Mathf.Min(.115f,Time.deltaTime);
+            float next=clock+Mathf.Min(.115f,Time.deltaTime);
+            // The first three sets live entirely in Intro. The switch to the
+            // bedroom must wait for its actual camera set and Timeline bindings.
+            if (!sequence.Destination && next>=AlbumStory.Room)
+            {
+                if (!waitingForBedroom) StopSound();
+                waitingForBedroom=true;
+                return;
+            }
+            waitingForBedroom=false;
+            clock=next;
+            WarmUpcomingVoice();
             if(clock>=FilmDuration)
             {
                 ready=false;
@@ -305,7 +362,7 @@ namespace FamilyPortrait.Cinematics
 
         private void LateUpdate()
         {
-            if(ready&&!paused) DressAndShoot(true);
+            if(ready&&!paused&&!waitingForBedroom) DressAndShoot(true);
         }
 
         private void SelectPose()
@@ -352,6 +409,8 @@ namespace FamilyPortrait.Cinematics
             }
             var tail=active>0?script.cues[active-1]:null;
             if(tail!=null && clock>=tail.start+tail.duration)tail=null;
+            if(active>=0) EnsureLine(script.cues[active]);
+            if(tail!=null) EnsureLine(tail);
             if(playback && tail!=null && current==active-1)dialogue.Overlap();
             current=active;
             Cue cue=active<0?null:script.cues[active];
@@ -392,7 +451,7 @@ namespace FamilyPortrait.Cinematics
             }
             arrivalPicture.MatchAlbumArrivalLook(Ease(401.62f,404.63f));
             if(clock>=AlbumStory.CorridorReveal) StageThreshold();
-            else sequence.Destination.FrameBedroom(view);
+            else if(sequence.Destination) sequence.Destination.FrameBedroom(view);
             evening?.Sample(clock, memory, sequence.Destination);
             // Let the room sound lead the cut into each memory.
             float bridge=.49f*Window(clock,91.47f,91.8f,91.84f,92.21f)
@@ -946,7 +1005,19 @@ namespace FamilyPortrait.Cinematics
             if((playedEvents&(1L<<bit))!=0 || clock<at)return;
             playedEvents|=1L<<bit;
             if(clock-at>.21f)return;
-            var audio=clips.TryGetValue(name,out var voice)?voice:sounds.Get(name);
+            if (!clips.TryGetValue(name,out var audio))
+            {
+                audio=sounds.Get(name);
+                if (!audio)
+                {
+                    var take=Array.Find(script.cues,c=>c.duration>0f && c.take==name);
+                    if(take!=null)
+                    {
+                        EnsureLine(take);
+                        clips.TryGetValue(name,out audio);
+                    }
+                }
+            }
             if(audio)(source?source:foley).PlayOneShot(audio,gain);
         }
 

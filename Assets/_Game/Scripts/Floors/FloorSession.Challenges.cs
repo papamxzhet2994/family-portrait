@@ -62,6 +62,7 @@ namespace FamilyPortrait.Floors
 
         private void OnDestroy()
         {
+            DiscardEnvironmentWarmup();
             if (challengeConfiguration != null)
                 Destroy(challengeConfiguration);
         }

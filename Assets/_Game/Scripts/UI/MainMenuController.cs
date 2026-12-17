@@ -198,7 +198,7 @@ namespace FamilyPortrait.UI
         private void StartWithDifficulty(RunDifficulty difficulty)
         {
             if (starting || currentPanel != difficultyMenu.Panel || !ConfirmNewCheckpointRun(difficulty) ||
-                !transition.LoadPrepared(introScene, () =>
+                !transition.LoadIntro(introScene, () =>
                 {
                     if (!PrepareNewCheckpointRun())
                         return false;

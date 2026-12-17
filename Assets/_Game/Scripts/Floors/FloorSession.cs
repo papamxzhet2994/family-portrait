@@ -543,6 +543,8 @@ namespace FamilyPortrait.Floors
             TickRouteCue();
             TickSpecialEntranceCue(current);
             Vector3 position = motor.transform.position;
+            FloorRoom warmCandidate = null;
+            float warmDistance = float.PositiveInfinity;
             for (int i = 0; i < 4; i++)
             {
                 RoomExits side = FloorGrid.Direction(i);
@@ -563,13 +565,26 @@ namespace FamilyPortrait.Floors
                         continue;
                     Transform gate = opening.transform;
                     Vector3 local = gate.InverseTransformPoint(position);
-                    reached = opening.Door.Passable && local.z >= -.59f && Mathf.Abs(local.x) < .57f;
+                    bool passable = opening.Door.Passable;
+                    float sideways = Mathf.Abs(local.x);
+                    reached = passable && local.z >= -.59f && sideways < .57f;
+                    if (IsSecondFloor && passable && neighbor.Kind == RoomKind.Combat &&
+                        instances[neighbor.Id] == null && local.z >= -5f && local.z < 0f && sideways < 2.25f)
+                    {
+                        float distance = local.x * local.x + local.z * local.z;
+                        if (distance < warmDistance)
+                        {
+                            warmCandidate = neighbor;
+                            warmDistance = distance;
+                        }
+                    }
                 }
                 if (!reached)
                     continue;
                 Enter(neighbor, side);
                 return;
             }
+            WarmEnvironment(warmCandidate);
         }
 
         internal bool Cleared(Stage02Room room)
@@ -616,7 +631,11 @@ namespace FamilyPortrait.Floors
             using var sample = EnterSample.Auto();
             RoomInstance previous = instances[Current.Id];
             int sideIndex = IndexOf(FloorGrid.Opposite(heading));
-            RoomInstance next = instances[destination.Id] ?? CreateRoom(destination, sideIndex);
+            RoomInstance next = instances[destination.Id];
+            if (next != null)
+                DiscardEnvironmentWarmup();
+            else
+                next = CreateRoom(destination, sideIndex);
             if (retiring != null && retiring != next)
                 retiring.Root.SetActive(false);
             retiring = previous != next ? previous : null;
@@ -726,7 +745,7 @@ namespace FamilyPortrait.Floors
             root.transform.SetParent(transform, false);
             root.transform.position = origin + new Vector3(room.Cell.x * CellSpacing.x, 0f, room.Cell.y * CellSpacing.y);
             result.Root = root;
-            var environment = Instantiate(room.Template.Environment, root.transform);
+            var environment = InstantiateRoomEnvironment(room, root.transform);
             var dressing = environment.GetComponentInChildren<RoomDressing>(true);
             if (dressing != null)
                 dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName :

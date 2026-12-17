@@ -322,10 +322,12 @@ namespace FamilyPortrait.Childhood
         {
             if (!started || leaving || storyLocked || ChildhoodIIStoryPlayer.BlocksInput)
                 return;
-            if (revealControlAt > 0f)
+            if (waitForChapterReveal || revealControlAt > 0f)
             {
-                if (Time.unscaledTime < revealControlAt)
+                if ((waitForChapterReveal && transition != null && !transition.GameplayRevealed) ||
+                    Time.unscaledTime < revealControlAt)
                     return;
+                waitForChapterReveal = false;
                 revealControlAt = 0f;
                 if (!Paused && !Dead)
                     combat.SetControlEnabled(true);

@@ -14,6 +14,7 @@ namespace FamilyPortrait.Childhood
         private FloorConfiguration campaignConfiguration;
         private int campaignFloor;
         private RunSnapshot floorHandoff;
+        private bool waitForChapterReveal;
         private float revealControlAt;
         public bool IsSecondFloor => Floor?.IsSecondFloor == true;
         public bool IsThirdFloor => Floor?.IsThirdFloor == true;
@@ -183,7 +184,7 @@ namespace FamilyPortrait.Childhood
         {
             transition?.RevealChapter(FloorTitle);
             combat.SetControlEnabled(false);
-            revealControlAt = Time.unscaledTime + 1.3f;
+            waitForChapterReveal = true;
             hud.Announce(FloorTitle, IsThirdFloor ? string.Empty : "За люком", 3.2f);
             MarkCheckpointDirty();
             SaveStableCheckpoint();

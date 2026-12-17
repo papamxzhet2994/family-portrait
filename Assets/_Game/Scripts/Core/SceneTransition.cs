@@ -18,7 +18,10 @@ namespace FamilyPortrait.Core
         private Coroutine entry;
         private bool leaving;
         private Text chapterStamp;
-        private AsyncOperation heldChapterLoad;
+        private AsyncOperation heldSceneLoad;
+        private const float ChapterExitSeconds = .65f;
+        private const float ChapterStampHoldSeconds = .12f;
+        private const float ChapterRevealSeconds = .68f;
 
         internal bool GameplayRevealed => !leaving && (curtain == null || curtain.alpha <= .02f);
         public float ExitProgress => leaving ? curtain.alpha : 0f;
@@ -40,12 +43,16 @@ namespace FamilyPortrait.Core
         public bool LoadPrepared(string scenePath, System.Func<bool> prepare) =>
             LoadPrepared(scenePath, prepare, false, null, null, null, null, null);
 
+        internal bool LoadIntro(string scenePath, Func<bool> prepare) =>
+            LoadPrepared(scenePath, prepare, false, null, null, null, null, null, warmUnderExit: true);
+
         internal bool LoadChapter(string scenePath, Func<bool> prepare, FloorTransitionCatalog.Entry cinematic,
             string from, string to, AudioMixerGroup musicOutput, Action silenceOutgoing) =>
             LoadPrepared(scenePath, prepare, true, cinematic, from, to, musicOutput, silenceOutgoing);
 
         private bool LoadPrepared(string scenePath, Func<bool> prepare, bool chapter,
-            FloorTransitionCatalog.Entry cinematic, string from, string to, AudioMixerGroup musicOutput, Action silenceOutgoing)
+            FloorTransitionCatalog.Entry cinematic, string from, string to, AudioMixerGroup musicOutput,
+            Action silenceOutgoing, bool warmUnderExit = false)
         {
             if (leaving)
                 return false;
@@ -72,7 +79,8 @@ namespace FamilyPortrait.Core
             curtain.blocksRaycasts = true;
             if (chapter && cinematic == null)
                 InstallChapterStamp(37f, to);
-            StartCoroutine(FadeAndLoad(sceneIndex, scenePath, chapter, cinematic, from, to, musicOutput, silenceOutgoing));
+            StartCoroutine(FadeAndLoad(sceneIndex, scenePath, chapter, cinematic, from, to, musicOutput, silenceOutgoing,
+                warmUnderExit));
             return true;
         }
 
@@ -108,8 +116,8 @@ namespace FamilyPortrait.Core
         private IEnumerator Reveal()
         {
             if (chapterStamp != null)
-                yield return new WaitForSecondsRealtime(.32f);
-            yield return FadeTo(0f, chapterStamp == null ? entrySeconds : .95f);
+                yield return new WaitForSecondsRealtime(ChapterStampHoldSeconds);
+            yield return FadeTo(0f, chapterStamp == null ? entrySeconds : ChapterRevealSeconds);
             if (chapterStamp != null)
                 Destroy(chapterStamp.gameObject);
             curtain.blocksRaycasts = false;
@@ -117,46 +125,64 @@ namespace FamilyPortrait.Core
         }
 
         private IEnumerator FadeAndLoad(int sceneIndex, string scenePath, bool chapter,
-            FloorTransitionCatalog.Entry cinematic, string from, string to, AudioMixerGroup musicOutput, Action silenceOutgoing)
+            FloorTransitionCatalog.Entry cinematic, string from, string to, AudioMixerGroup musicOutput,
+            Action silenceOutgoing, bool warmUnderExit)
         {
-            yield return FadeTo(1f, chapter ? 1.05f : exitSeconds);
+            if (warmUnderExit)
+            {
+                // New Game has already prepared its checkpoint/difficulty. Load only now,
+                // overlapping the menu fade instead of delaying activation or preloading at idle.
+                AsyncOperation opening = HoldPreload(LoadScene(sceneIndex, scenePath));
+                try
+                {
+                    yield return FadeTo(1f, exitSeconds);
+                }
+                finally
+                {
+                    ReleasePreload();
+                }
+                yield return opening ?? LoadScene(sceneIndex, scenePath);
+                yield break;
+            }
+
+            bool started = false, closed = false;
+            FloorTransitionPlayer film = null;
             if (cinematic != null)
             {
-                silenceOutgoing?.Invoke();
-                bool started = false, closed = false;
-                if (FloorTransitionPlayer.TryPlay(curtain.transform, cinematic.Clip, FloorTransitionCatalog.Music,
+                // Decoder initialization runs under the outgoing fade, not between two black screens.
+                film = FloorTransitionPlayer.PrepareDuringFade(curtain.transform, cinematic.Clip, FloorTransitionCatalog.Music,
                     from, to, musicOutput, () =>
                     {
                         started = true;
                         FloorTransitionCatalog.MarkShown(cinematic);
-                    }, () => closed = true, () => closed = true, cinematic.Width, cinematic.Height))
+                    }, () => closed = true, () => closed = true, cinematic.Width, cinematic.Height);
+            }
+            yield return FadeTo(1f, chapter ? ChapterExitSeconds : exitSeconds);
+            if (film != null && !closed)
+            {
+                silenceOutgoing?.Invoke();
+                film.PresentAfterFade();
+                // Some platforms complete VideoPlayer prep on Unity's loading queue. Holding the
+                // scene earlier can stall the decoder; only hold it once a real frame has played.
+                while (!started && !closed) yield return null;
+                AsyncOperation preload = null;
+                if (started && !closed)
                 {
-                    // Let the VideoPlayer open the decoder before holding the SceneManager queue.
-                    while (!started && !closed) yield return null;
-                    AsyncOperation preload = null;
-                    if (started && !closed)
-                    {
-                        preload = LoadScene(sceneIndex, scenePath);
-                        if (preload != null)
-                        {
-                            heldChapterLoad = preload;
-                            preload.allowSceneActivation = false;
-                        }
-                    }
-                    try
-                    {
-                        while (!closed) yield return null;
-                    }
-                    finally
-                    {
-                        // Never leave Unity's async queue gated, even if this coroutine is stopped.
-                        ReleasePreload();
-                    }
-                    if (preload != null)
-                    {
-                        yield return preload;
-                        yield break;
-                    }
+                    preload = HoldPreload(LoadScene(sceneIndex, scenePath));
+                }
+                try
+                {
+                    while (!closed) yield return null;
+                }
+                finally
+                {
+                    // Never leave Unity's async queue gated, even if this coroutine is stopped.
+                    ReleasePreload();
+                }
+                if (preload != null)
+                {
+                    yield return preload;
+                    yield break;
                 }
             }
             if (chapter)
@@ -168,13 +194,22 @@ namespace FamilyPortrait.Core
             yield return LoadScene(sceneIndex, scenePath);
         }
 
+        private void OnDisable() => ReleasePreload();
         private void OnDestroy() => ReleasePreload();
+
+        private AsyncOperation HoldPreload(AsyncOperation loading)
+        {
+            if (loading == null) return null;
+            heldSceneLoad = loading;
+            loading.allowSceneActivation = false;
+            return loading;
+        }
 
         private void ReleasePreload()
         {
-            if (heldChapterLoad == null) return;
-            heldChapterLoad.allowSceneActivation = true;
-            heldChapterLoad = null;
+            if (heldSceneLoad == null) return;
+            heldSceneLoad.allowSceneActivation = true;
+            heldSceneLoad = null;
         }
 
         private static AsyncOperation LoadScene(int sceneIndex, string scenePath)

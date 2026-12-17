@@ -13,7 +13,7 @@ namespace FamilyPortrait.Core
     [DisallowMultipleComponent]
     internal sealed class FloorTransitionPlayer : MonoBehaviour
     {
-        private enum State { Preparing, WaitingForFrame, Playing, Fading, Closed }
+        private enum State { Preparing, Prepared, WaitingForFrame, Playing, Fading, Closed }
 
         private const float SkipGuard = .55f;
         private const float FadeIn = .30f, FadeOut = .34f;
@@ -22,6 +22,7 @@ namespace FamilyPortrait.Core
 
         private VideoPlayer player;
         private AudioSource score;
+        private Image background;
         private CanvasGroup reveal;
         private RawImage screen;
         private GameObject skip;
@@ -34,28 +35,41 @@ namespace FamilyPortrait.Core
         private double deadline, visibleAt, fadeAt;
         private float gain, fadeAlpha, fadeGain, fadeLength;
         private long lastFrame = -1;
-        private bool startedFrame, begun, unlocked, focusedLast, completedByFade;
+        private bool presentationRequested, startedFrame, begun, unlocked, focusedLast, completedByFade;
 
         internal static bool IsPlaying => active != null && active.state != State.Closed;
 
         internal static bool TryPlay(Transform parent, VideoClip clip, AudioClip music, string fromLabel, string toLabel,
             AudioMixerGroup musicOutput, Action started, Action completed, Action interrupted,
-            int artworkWidth = 0, int artworkHeight = 0)
+            int artworkWidth = 0, int artworkHeight = 0) =>
+            Open(parent, clip, music, fromLabel, toLabel, musicOutput, started, completed, interrupted,
+                artworkWidth, artworkHeight, true) != null;
+
+        internal static FloorTransitionPlayer PrepareDuringFade(Transform parent, VideoClip clip, AudioClip music,
+            string fromLabel, string toLabel, AudioMixerGroup musicOutput, Action started, Action completed,
+            Action interrupted, int artworkWidth, int artworkHeight) =>
+            Open(parent, clip, music, fromLabel, toLabel, musicOutput, started, completed, interrupted,
+                artworkWidth, artworkHeight, false);
+
+        private static FloorTransitionPlayer Open(Transform parent, VideoClip clip, AudioClip music,
+            string fromLabel, string toLabel, AudioMixerGroup musicOutput, Action started, Action completed,
+            Action interrupted, int artworkWidth, int artworkHeight, bool showImmediately)
         {
             if (IsPlaying || parent == null || !parent.gameObject.activeInHierarchy ||
                 clip == null || clip.width == 0 || clip.height == 0)
-                return false;
+                return null;
 
             Canvas local = parent.GetComponentInParent<Canvas>(true);
             Canvas canvas = local != null ? local.rootCanvas : null;
             if (local == null || !local.isActiveAndEnabled || canvas == null || !canvas.isActiveAndEnabled)
-                return false;
+                return null;
 
             RectTransform panel = NewRect(canvas.transform, "Between floors · film", stretch: true);
             panel.SetAsLastSibling();
             var view = panel.gameObject.AddComponent<FloorTransitionPlayer>();
             try
             {
+                view.presentationRequested = showImmediately;
                 view.Initialize(parent, local, canvas, clip, music, musicOutput, fromLabel, toLabel,
                     artworkWidth, artworkHeight);
             }
@@ -63,14 +77,14 @@ namespace FamilyPortrait.Core
             {
                 Debug.LogWarning($"Cannot open the transition film: {ex.Message}", view);
                 view.Close(false, false);
-                return false;
+                return null;
             }
 
             view.onStarted = started;
             view.onCompleted = completed;
             view.onInterrupted = interrupted;
             active = view;
-            return true;
+            return view;
         }
 
         private void Initialize(Transform parent, Canvas local, Canvas root, VideoClip clip, AudioClip music,
@@ -79,9 +93,10 @@ namespace FamilyPortrait.Core
             owner = parent;
             owningCanvas = local;
             overlayCanvas = root;
-            Image background = gameObject.AddComponent<Image>();
+            background = gameObject.AddComponent<Image>();
             background.color = Color.black;
             background.raycastTarget = true;
+            background.enabled = presentationRequested;
 
             RectTransform contents = NewRect(transform, "Film and marks", stretch: true);
             reveal = contents.gameObject.AddComponent<CanvasGroup>();
@@ -179,7 +194,7 @@ namespace FamilyPortrait.Core
             player.aspectRatio = VideoAspectRatio.Stretch;
             player.audioOutputMode = VideoAudioOutputMode.None;
             player.sendFrameReadyEvents = true;
-            player.prepareCompleted += Prepared;
+            player.prepareCompleted += DecoderPrepared;
             player.frameReady += FrameDecoded;
             player.errorReceived += Fail;
             player.loopPointReached += ReachedEnd;
@@ -210,14 +225,33 @@ namespace FamilyPortrait.Core
             catch (Exception ex) { Fail(player, ex.Message); }
         }
 
-        private void Prepared(VideoPlayer source)
+        private void DecoderPrepared(VideoPlayer source)
         {
             if (state != State.Preparing)
                 return;
+            state = State.Prepared;
+            if (presentationRequested)
+                PlayPrepared();
+        }
+
+        // The decoder may be ready while the scene curtain is still fading.
+        // Do not advance the authored video clock or play its score until the handoff is black.
+        internal void PresentAfterFade()
+        {
+            if (state == State.Closed || presentationRequested)
+                return;
+            presentationRequested = true;
+            background.enabled = true;
+            if (state == State.Prepared)
+                PlayPrepared();
+        }
+
+        private void PlayPrepared()
+        {
             state = State.WaitingForFrame;
-            deadline = Time.realtimeSinceStartupAsDouble + StartupTimeout;
-            try { source.Play(); }
-            catch (Exception ex) { Fail(source, ex.Message); }
+            // Prepare plus first-frame wait share a single startup budget.
+            try { player.Play(); }
+            catch (Exception ex) { Fail(player, ex.Message); }
         }
 
         private void FrameDecoded(VideoPlayer source, long frame)
@@ -427,7 +461,7 @@ namespace FamilyPortrait.Core
             }
             if (player != null)
             {
-                player.prepareCompleted -= Prepared;
+                player.prepareCompleted -= DecoderPrepared;
                 player.frameReady -= FrameDecoded;
                 player.errorReceived -= Fail;
                 player.loopPointReached -= ReachedEnd;

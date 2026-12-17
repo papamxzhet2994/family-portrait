@@ -211,7 +211,7 @@ namespace FamilyPortrait.Progression
             }
             foreach (var transition in FloorTransitionCatalog.Entries)
             {
-                if (transition.Clip != null && FloorTransitionCatalog.Discovered(transition.Id))
+                if (FloorTransitionCatalog.Discovered(transition.Id) && transition.Clip != null)
                     entries.Add(new Entry(transition.Id, transition.Title, "Заставка между этажами.",
                         transitionClip: transition.Clip, transitionWidth: transition.Width,
                         transitionHeight: transition.Height));
