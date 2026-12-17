@@ -12944,6 +12944,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Floors.FloorSession
   configuration: {fileID: 11400000, guid: d19f3b66cf958c5468d9e78621183825, type: 2}
+  apartmentLook: {fileID: 11400000, guid: 69068520948a2de46a4ed62ae483c5d6, type: 2}
   bedroom: {fileID: 744674591}
   bedroomExit: {fileID: 1878801142}
   enemyPrefabs:

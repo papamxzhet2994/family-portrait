@@ -166,6 +166,51 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void ApartmentLookCoversBothFloorsWithoutChangingCollisions()
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath(Root + "Art/Environment/Apartment/Evening.asset");
+            var settings = new SerializedObject(look);
+            var schemes = settings.FindProperty("rooms");
+            var ids = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < schemes.arraySize; i++)
+            {
+                var scheme = schemes.GetArrayElementAtIndex(i);
+                string id = scheme.FindPropertyRelative("room").stringValue;
+                Assert.That(ids.Add(id), Is.True, id);
+                foreach (string key in new[] { "paper", "window", "hanging" })
+                    Assert.That(scheme.FindPropertyRelative(key).objectReferenceValue, Is.Not.Null, id + " " + key);
+            }
+            Assert.That(ids.Contains("bedroom"), Is.True);
+            var apply = look.GetType().GetMethod("Apply");
+            foreach (string floor in new[] { "ChildhoodI", "ChildhoodII" })
+            {
+                string folder = Root + "Floors/" + floor;
+                foreach (string path in System.IO.Directory.GetFiles(folder + "/Rooms", "*.prefab"))
+                {
+                    string id = System.IO.Path.GetFileNameWithoutExtension(path);
+                    if (id == "dinner-arena" || !System.IO.File.Exists(folder + "/Layout/" + id + ".asset")) continue;
+                    Assert.That(ids.Contains(id), Is.True, id);
+                    var room = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                    try
+                    {
+                        room.SetActive(false);
+                        var colliders = room.GetComponentsInChildren<Collider>(true);
+                        var rig = (Component)apply.Invoke(look, new object[] {
+                            room.transform, id, new Vector2(16, 12), null, null });
+                        Assert.That(rig, Is.Not.Null, id);
+                        Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(colliders), id);
+                        foreach (var mesh in rig.GetComponentsInChildren<MeshRenderer>(true))
+                        {
+                            Assert.That(mesh.sharedMaterial, Is.Not.Null, id);
+                            Assert.That(ShaderUtil.ShaderHasError(mesh.sharedMaterial.shader), Is.False, id);
+                        }
+                    }
+                    finally { UnityEngine.Object.DestroyImmediate(room); }
+                }
+            }
+        }
+
+        [Test]
         public void BigMouthArenaHasWindowProjectionAndFinishedSurfaces()
         {
             var arena = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Floors/ChildhoodI/Rooms/dinner-arena.prefab");

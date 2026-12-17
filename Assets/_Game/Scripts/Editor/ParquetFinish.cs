@@ -175,9 +175,9 @@ namespace FamilyPortrait.Editor
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        private static Texture2D Map(string name,Color32[] pixels,bool normal)
+        internal static Texture2D Map(string name,Color32[] pixels,bool normal, string folder=Root)
         {
-            string path=Root+name+".png";
+            string path=folder+name+".png";
             var map=new Texture2D(Size,Size,TextureFormat.RGBA32,false,normal);
             map.SetPixels32(pixels);
             File.WriteAllBytes(path,map.EncodeToPNG());

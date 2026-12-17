@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAMILY PORTRAIT · Вечер в квартире</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a0c0e;color:#dbd1be;font:16px/1.5 Georgia,serif;color-scheme:dark}
+main{width:min(1440px,96vw,max(760px,calc(166vh - 270px)));margin:3vh auto}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,3vw,31px);font-weight:normal;margin:0}
+small,footer,button,span,select,output{font:14px/1.6 system-ui,sans-serif}
+small{font-size:12px;letter-spacing:.18em;color:#9e9282}
+select,button{background:#121417;color:#dfcaaa;padding:8px 10px;border:1px solid #554b41;cursor:pointer}
+select{max-width:min(53vw,300px)}
+button:hover,select:hover{border-color:#e2c29f}
+output{color:#bea991;font-variant-numeric:tabular-nums}
+figure{margin:16px 0 10px;position:relative;aspect-ratio:16/9;--line:50%;isolation:isolate;overflow:hidden}
+figure:focus-within{outline:2px solid #896251}
+img,input{position:absolute;width:100%;height:100%;inset:0;margin:0}
+#old{clip-path:inset(0 calc(100% - var(--line)) 0 0)}
+input{cursor:ew-resize;opacity:0;touch-action:pan-y}
+i{position:absolute;top:0;bottom:0;left:var(--line);width:1px;background:#dbc49f;pointer-events:none}
+i:after{content:"‹  ›";position:absolute;white-space:pre;top:50%;transform:translate(-50%,-50%);background:#dbc49f;color:#151413;padding:2px 6px;font:22px Georgia}
+span{position:absolute;background:#090807cf;padding:3px 10px;top:8px}
+span:first-of-type{left:10px}span:last-of-type{right:10px}
+footer{color:#a49e93}a{color:#e2c29f}
+</style>
+<main>
+<header>
+<div><small>FAMILY PORTRAIT · ВЕЧЕР В КВАРТИРЕ</small><h1>Детство I и II</h1></div>
+<nav aria-label="Комната">
+<output></output>
+<button id="prev" aria-label="Предыдущая комната">‹</button>
+<select aria-label="Выберите комнату"><optgroup label="Детство I">
+<option value="hall-clock">Коридор · часы</option>
+<option value="bedroom">Спальня Адама</option>
+<option value="challenge-rehearsal">Кукольная · репетиция</option>
+<option value="curse-faded-mirror">Тусклое зеркало</option>
+<option value="exchange">Обменная</option>
+<option value="gift-room">Коробка с подарком</option>
+<option value="hall-shoes">Коридор · у порога</option>
+<option value="keepsake-room">Шкафчик с личными вещами</option>
+<option value="living-after">Гостиная · после гостей</option>
+<option value="living-set">Гостиная · пустое кресло</option>
+<option value="lost-corner">За простенком</option>
+<option value="mr-cuddles-arena">Комната за заплатой</option>
+<option value="no-signal-arena">Комната без сигнала</option>
+<option value="photo-event">Неподписанный снимок</option>
+<option value="photographs-wall">Семейная стенка</option>
+<option value="playroom-rabbit">Игровая · потерянный кролик</option>
+<option value="playroom-truck">Игровая · грузовик</option>
+<option value="sonya-stacks">Комната Сони · учебники</option>
+<option value="sonya-window">Комната Сони · окно</option>
+<option value="storage-paper">Кладовка · мокрая бумага</option>
+<option value="storage-stacks">Кладовка · коробки</option>
+<option value="televisions-single">Телевизионная · тихий канал</option>
+<option value="televisions-twins">Телевизионная · два экрана</option>
+<option value="toys-corner">Груда игрушек</option>
+<option value="wardrobes">Непропорциональная мебель</option>
+</optgroup>
+<optgroup label="Детство II">
+<option value="ch2-crooked-clockwall">Несовпадающие часы</option>
+<option value="ch2-crooked-gallery">Сбитая галерея</option>
+<option value="ch2-disconnected-room">Комната с оборванным проводом</option>
+<option value="ch2-double-bedroom">Детская с чужой кроватью</option>
+<option value="ch2-drawing-wall">Комната зачёркнутых рисунков</option>
+<option value="ch2-empty-stage">Зал без зрителей</option>
+<option value="ch2-faded-projection">Проекторная</option>
+<option value="ch2-folded-luggage">Ниша с чемоданом</option>
+<option value="ch2-landing">Площадка без окон</option>
+<option value="ch2-linen-canyon">Каньон платяных шкафов</option>
+<option value="ch2-mirror-seam">Шов в зеркале</option>
+<option value="ch2-missing-water">Ванная без воды</option>
+<option value="ch2-negative-darkroom">Комната проявки</option>
+<option value="ch2-nursery-after">Детская без игрушечного шума</option>
+<option value="ch2-nursery-stage">Ясли под навесом</option>
+<option value="ch2-other-me">Зеркальная галерея</option>
+<option value="ch2-overgrown-frames">Семья в полный рост</option>
+<option value="ch2-puppet-master">Кукольный театр</option>
+<option value="ch2-sideways-kitchen">Кухня набок</option>
+<option value="ch2-static-archive">Архив помех</option>
+<option value="ch2-stretched-hall">Три высокие двери</option>
+<option value="ch2-supply-counter">Стол у холодной кухни</option>
+<option value="ch2-television-tide">След воды вдоль стены</option>
+<option value="ch2-turning-table">Обратная сторона гостиной</option>
+<option value="ch2-unclaimed-gifts">Подарки, которые оставили</option>
+<option value="ch2-uninvited">Праздничный зал</option>
+<option value="ch2-unwound-toyroom">Игрушки без завода</option>
+</optgroup></select>
+<button id="next" aria-label="Следующая комната">›</button>
+</nav>
+</header>
+<figure>
+<img id="current" src="after/hall-clock.jpg" alt="Новый свет и отделка">
+<img id="old" src="before/hall-clock.jpg" alt="Исходная комната">
+<span>До</span><span>После</span>
+<i aria-hidden="true"></i>
+<input type="range" min="0" max="100" step=".1" value="50" aria-label="Доля исходного кадра в процентах">
+</figure>
+<footer>
+<div>Сдвигайте границу мышью, касанием или стрелками.</div>
+<div>Unity · постановочные кадры 1440 × 810 &nbsp; <a href="before/hall-clock.jpg">До</a> · <a href="after/hall-clock.jpg">После</a></div>
+</footer>
+</main>
+<script>
+const range = document.querySelector('input')
+range.oninput = () => range.parentElement.style.setProperty('--line', range.value + '%')
+const menu = document.querySelector('select')
+const links = document.querySelectorAll('a')
+function show(){
+    const scene = menu.value
+    document.querySelector('output').value = (menu.selectedIndex+1)+' / '+menu.length
+    links[0].href = document.querySelector('#old').src = 'before/'+scene+'.jpg'
+    links[1].href = document.querySelector('#current').src = 'after/'+scene+'.jpg'
+    location.replace('#'+scene)
+}
+function step(n){
+    menu.selectedIndex=(menu.selectedIndex+menu.length+n)%menu.length
+    show()
+}
+document.querySelector('#prev').onclick = () => step(-1)
+document.querySelector('#next').onclick = () => step(1)
+menu.onchange=show
+if (location.hash) menu.value=location.hash.slice(1)
+if (!menu.value) menu.selectedIndex=0
+show()
+</script>
+</html>

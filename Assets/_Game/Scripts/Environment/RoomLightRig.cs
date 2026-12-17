@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -23,14 +24,106 @@ namespace FamilyPortrait.Environment
         private static readonly int Player = Shader.PropertyToID("_PlayerFoot");
         private static readonly int Monster = Shader.PropertyToID("_MonsterFoot");
         private static readonly int Arms = Shader.PropertyToID("_Arms");
+        private Mesh footprints;
         private Transform player;
         private Transform monster;
+
+        // Positions are authored in the standard 16 x 12 m shell. Light ranges stay in world units.
+        internal void Arrange(ApartmentLook.Scheme look, Vector2 size, bool bedroom)
+        {
+            Vector3 scale = new(size.x / 16, 1, size.y / 12);
+            air.transform.localScale = new Vector3(size.x + .4f, 5.1f, size.y + .4f);
+            motes.transform.localScale = scale;
+            foreach (var source in GetComponentsInChildren<Light>(true))
+            {
+                if (source == window) continue;
+                if (bedroom)
+                {
+                    source.enabled = false;
+                    continue;
+                }
+                source.transform.localPosition = Vector3.Scale(source.transform.localPosition, scale);
+                source.intensity *= look.exposure;
+                if (source.name == "Landing spill")
+                {
+                    source.transform.localPosition = Vector3.Scale(new Vector3(0,4.7f,-1.7f),scale);
+                    source.intensity *= 1.84f;
+                    source.spotAngle = 107;
+                }
+                else if (source.name == "Light under nursery door" || source.name == "Light across chairs")
+                {
+                    source.spotAngle = 104;
+                    source.range = 6;
+                    source.intensity *= 1.6f;
+                }
+                source.color = Color.Lerp(source.color, look.lamp, .42f);
+            }
+            Vector3 origin = Vector3.Scale(look.source, scale);
+            Vector3 focus = Vector3.Scale(new Vector3(look.focus.x,.24f,look.focus.y), scale);
+            window.transform.SetLocalPositionAndRotation(origin,Quaternion.LookRotation(focus-origin));
+            window.cookie = look.window;
+            window.color = look.daylight;
+            window.intensity = (bedroom ? 28f : 318f) * look.exposure;
+            window.range = bedroom ? 7 : Mathf.Max(20, (origin - focus).magnitude + 9);
+            bounce = Color.Lerp(look.daylight, Color.white, .18f);
+            bouncePower *= look.exposure;
+            haze *= bedroom ? .24f : look.exposure;
+            dust *= bedroom ? .12f : .78f;
+        }
+
+        // One batch of soft footprints. Only static, grounded furniture contributes.
+        internal void GroundFurniture(Transform room, MeshRenderer[] surfaces, Material shade)
+        {
+            var vertices = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var triangles = new List<int>();
+            foreach (var surface in surfaces)
+            {
+                if (!surface.enabled || surface.name.StartsWith("Door", System.StringComparison.Ordinal)) continue;
+                Transform part = surface.transform;
+                while (part != room && part.gameObject.activeSelf) part = part.parent;
+                if (part != room) continue;
+                Bounds b = surface.bounds;
+                Vector3 p = transform.InverseTransformPoint(b.center);
+                Vector3 size = b.size;
+                if (p.y-size.y*.5f > .15f || p.y < .13f || size.y < .28f ||
+                    size.x < .32f || size.z < .30f || Mathf.Max(size.x,size.z) > 4.3f) continue;
+                p.y = .008f;
+                Vector3 x = Vector3.right*(.55f*size.x+.16f);
+                Vector3 z = Vector3.forward*(.55f*size.z+.16f);
+                int start = vertices.Count;
+                vertices.Add(p-x-z); vertices.Add(p+x-z); vertices.Add(p-x+z); vertices.Add(p+x+z);
+                uv.Add(new(-1,-1)); uv.Add(new(1,-1)); uv.Add(new(-1,1)); uv.Add(new(1,1));
+                triangles.Add(start); triangles.Add(start+2); triangles.Add(start+1);
+                triangles.Add(start+1); triangles.Add(start+2); triangles.Add(start+3);
+            }
+            if (vertices.Count == 0) return;
+            footprints = new Mesh { name = "Furniture footprints" };
+            footprints.SetVertices(vertices);
+            footprints.SetUVs(0,uv);
+            footprints.SetTriangles(triangles,0);
+            var plane = new GameObject("Furniture contact", typeof(MeshFilter),typeof(MeshRenderer));
+            plane.transform.SetParent(transform,false);
+            plane.GetComponent<MeshFilter>().sharedMesh = footprints;
+            var renderer = plane.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = shade;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (!footprints) return;
+            if (Application.isPlaying) Destroy(footprints);
+            else DestroyImmediate(footprints);
+        }
 
         public void ConfigureFill(Light fill, Transform hero)
         {
             player = hero;
             var boss = transform.parent ? transform.parent.GetComponentInChildren<Enemies.BigMouth>(true) : null;
             monster = boss ? boss.transform : null;
+            if (!fill) return;
             fill.color = bounce;
             fill.intensity = bouncePower;
         }
