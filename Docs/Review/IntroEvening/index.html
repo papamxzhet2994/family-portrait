@@ -60,28 +60,36 @@ footer{color:#a49e93}a{color:#e2c29f}
 </nav>
 </header>
 <figure>
-<img id="current" src="after/25.jpg" alt="Новый свет и отделка">
-<img id="old" src="before/25.jpg" alt="Исходная сцена">
-<span>До</span><span>После</span>
+<img id="current" src="night/25.jpg" alt="Новый свет и отделка">
+<img id="old" src="after/25.jpg" alt="Предыдущий вариант света">
+<span id="label">Предыдущая версия</span><span>Новый свет</span>
 <i aria-hidden="true"></i>
 <input type="range" min="0" max="100" step=".1" value="50" aria-label="Доля исходного кадра в процентах">
 </figure>
 <footer>
-<div>Сдвигайте границу мышью, касанием или стрелками.</div>
-<div>Unity · камера интро 1280 × 720 &nbsp; <a href="before/25.jpg">До</a> · <a href="after/25.jpg">После</a></div>
+<label>Слева
+<select id="reference">
+<option value="after">Предыдущая версия</option>
+<option value="before">Исходная сцена</option>
+</select>
+</label>
+<div>Unity · камера интро 1280 × 720 &nbsp; <a href="after/25.jpg">Слева</a> · <a href="night/25.jpg">Справа</a></div>
 </footer>
 </main>
 <script>
 const range = document.querySelector('input')
 range.oninput = () => range.parentElement.style.setProperty('--line', range.value + '%')
 const menu = document.querySelector('select')
+const reference = document.querySelector('#reference')
+reference.onchange = show
 const links = document.querySelectorAll('a')
 function show(){
     const scene = menu.value
+    document.querySelector('#old').alt = document.querySelector('#label').textContent = reference.selectedOptions[0].textContent
     document.querySelector('output').value = (menu.selectedIndex+1)+' / '+menu.length
-    links[0].href = document.querySelector('#old').src = 'before/'+scene+'.jpg'
-    links[1].href = document.querySelector('#current').src = 'after/'+scene+'.jpg'
-    location.replace('#'+scene)
+    links[0].href = document.querySelector('#old').src = reference.value+'/'+scene+'.jpg'
+    links[1].href = document.querySelector('#current').src = 'night/'+scene+'.jpg'
+    if (location.hash !== '#'+scene) location.replace('#'+scene)
 }
 function step(n){
     menu.selectedIndex=(menu.selectedIndex+menu.length+n)%menu.length

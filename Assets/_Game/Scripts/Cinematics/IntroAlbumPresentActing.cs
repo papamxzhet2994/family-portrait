@@ -81,8 +81,8 @@ namespace FamilyPortrait.Cinematics
             dinnerPhones=AlbumPortrait.Headset(Adam,props);
             hallPhones=AlbumPortrait.Headset(Hall,props);
             roomPhones=AlbumPortrait.Headset(Room,props);
-            tableFill=Fill("Window return",new Vector3(-.3f,1.92f,1.06f),new Color(1,.79f,.58f),1.25f,3.8f);
-            hallFill=Fill("Blue hall practical",new Vector3(8.47f,1.99f,-.58f),new Color(.57f,.76f,1),2.68f,3.4f);
+            tableFill=Fill("Window return",new Vector3(-.3f,1.92f,1.06f),new Color(1,.71f,.49f),.57f,3.8f);
+            hallFill=Fill("Blue hall practical",new Vector3(8.47f,1.99f,-.58f),new Color(.41f,.68f,1),1.48f,3.4f);
             roomFill=Fill("Desk bounce",new Vector3(10.49f,1.73f,.12f),new Color(.76f,.79f,1),1.76f,3.2f);
 
         }
@@ -151,7 +151,7 @@ namespace FamilyPortrait.Cinematics
             hallFill.enabled=t>=70 && t<82;
             float arrival=E(154.34f,157.9f);
             roomFill.enabled=(t>=94 && t<146.4f && memory==0) || arrival>0;
-            roomFill.intensity=t<154 ? 1.76f : arrival*2.35f;
+            roomFill.intensity=t<154 ? .43f : arrival*2.35f;
             roomFill.color=Color.Lerp(new(.76f,.79f,1),new(1,.74f,.52f),arrival);
             Guest.Root.gameObject.SetActive(hallFill.enabled);
             Bag.gameObject.SetActive(hallFill.enabled);

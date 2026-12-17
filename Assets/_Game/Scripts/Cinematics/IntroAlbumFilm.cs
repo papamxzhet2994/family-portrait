@@ -195,7 +195,7 @@ namespace FamilyPortrait.Cinematics
             var bank=Resources.Load<IntroAlbumSoundRefs>("FamilyAlbumCut/SetAudio");
             sounds=bank?bank.bank:new SoundBank{names=Array.Empty<string>(),audio=Array.Empty<AudioClip>()};
             dinner=new IntroAlbumDinnerProps(Node("Birthday cake and candles"));
-            if (picture.Evening) evening = new AlbumEvening(picture.Evening, transform, nodes);
+            if (picture.Evening) evening = new AlbumEvening(picture.Evening, transform, nodes, dinner);
             var reference=dialogue.Source;
             apartment=new AlbumApartmentSound(sounds,(label,loop,group)=>CreateAudio("Album • "+label,reference,loop,group));
             score=CreateAudio("Album • headphones score",reference,false,"Music");

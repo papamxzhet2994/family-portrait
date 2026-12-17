@@ -28,6 +28,8 @@ Shader "FamilyPortrait/Window Air"
                 float4 _PlayerFoot;
                 float4 _MonsterFoot;
                 float4 _Arms;
+                float4 _FirstWick;
+                float4 _SecondWick;
                 half4 _Shaft;
                 half _Shade;
             CBUFFER_END
@@ -43,6 +45,14 @@ Shader "FamilyPortrait/Window Air"
             {
                 float3 d = hit - foot.xyz;
                 return foot.w * exp2(-dot(d.xz,d.xz)*falloff) * saturate(1.3-abs(d.y)*5);
+            }
+            // Distance to the visible segment of the camera ray, in metres.
+            float Flame(float3 hit, float3 view, float span, float4 wick)
+            {
+                float3 d = wick.xyz - hit;
+                d -= view * clamp(dot(d,view),0,span);
+                float r2 = dot(d,d);
+                return wick.w * (.52 * exp2(-r2*1550) + .115 * exp2(-r2*124));
             }
             half4 Frag(Varyings i) : SV_Target
             {
@@ -85,6 +95,11 @@ Shader "FamilyPortrait/Window Air"
                 float amount = _Air.y * span * .0012;
                 half3 fog = _Shaft.rgb * (shafts * amount * _Air.w);
                 fog += half3(.002,.003,.0045) * (_Air.y * saturate(span*.3));
+                if (_FirstWick.w > 0)
+                {
+                    float warmth = Flame(hit,eye,span,_FirstWick) + Flame(hit,eye,span,_SecondWick);
+                    fog += half3(1,.37,.056) * (warmth * _Air.y * 1.9);
+                }
                 float occlusion = max(Contact(hit,_PlayerFoot,6.3), Contact(hit,_MonsterFoot,.94));
                 float4 left = float4(_Arms.x, _MonsterFoot.y, _Arms.y, _MonsterFoot.w);
                 float4 right = float4(_Arms.z, _MonsterFoot.y, _Arms.w, _MonsterFoot.w);

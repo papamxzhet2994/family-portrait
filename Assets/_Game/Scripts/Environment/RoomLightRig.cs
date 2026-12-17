@@ -151,10 +151,20 @@ namespace FamilyPortrait.Environment
             air.transform.localPosition = Vector3.up*(.5f*size.y-.1f);
             air.transform.localScale = size;
             motes.transform.localScale = new Vector3(size.x/16f,size.y/5f,size.z/12f);
-            haze = .21f;
+            haze = .52f;
             dust = .15f;
-            shaftScale = 390f / power;
-            shadeStrength = .29f;
+            shaftScale = 1080f / power;
+            shadeStrength = .45f;
+        }
+
+        private static readonly int FirstWick = Shader.PropertyToID("_FirstWick");
+        private static readonly int SecondWick = Shader.PropertyToID("_SecondWick");
+
+        internal void Candlelight(Vector3 a, Vector3 b, float power)
+        {
+            block ??= new MaterialPropertyBlock();
+            block.SetVector(FirstWick, new Vector4(a.x,a.y,a.z,power));
+            block.SetVector(SecondWick, new Vector4(b.x,b.y,b.z,power));
         }
 
         internal void FilmTime(float clock)
