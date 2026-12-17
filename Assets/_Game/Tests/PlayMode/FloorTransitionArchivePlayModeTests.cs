@@ -174,6 +174,10 @@ namespace FamilyPortrait.Tests
                 Assert.That(layers, Does.Contain("Handwritten floor marks"));
                 Assert.That(layers, Does.Contain("Memory thought window"));
                 Assert.That(layers, Does.Contain("Graphite thought outline"));
+                var window = overlay.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Memory thought window");
+                Assert.That(window.GetComponentsInChildren<Graphic>(true).Select(g => g.name),
+                    Is.EquivalentTo(new[] { "Uncropped frame", "Graphite thought outline" }),
+                    "The animated picture and its thin outline must not have a full paper backing.");
                 var stage = overlay.GetComponentsInChildren<RawImage>().Single(t => t.name == "Seated Adam and spotlight");
                 var route = overlay.GetComponentsInChildren<RawImage>().Single(t => t.name == "Handwritten floor marks");
                 Assert.That(stage.texture, Is.SameAs(Resources.Load<Texture2D>("FloorTransitions/InterludeStage")));

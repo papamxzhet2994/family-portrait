@@ -117,7 +117,7 @@ namespace FamilyPortrait.Core
         {
             if (chapterStamp != null)
                 yield return new WaitForSecondsRealtime(ChapterStampHoldSeconds);
-            yield return FadeTo(0f, chapterStamp == null ? entrySeconds : ChapterRevealSeconds);
+            yield return FadeTo(0f, chapterStamp == null ? entrySeconds : ChapterRevealSeconds, smooth: chapterStamp != null);
             if (chapterStamp != null)
                 Destroy(chapterStamp.gameObject);
             curtain.blocksRaycasts = false;
@@ -132,14 +132,19 @@ namespace FamilyPortrait.Core
             {
                 // New Game has already prepared its checkpoint/difficulty. Load only now,
                 // overlapping the menu fade instead of delaying activation or preloading at idle.
-                AsyncOperation opening = HoldPreload(LoadScene(sceneIndex, scenePath));
+                var cover = IntroLoadingOverlay.Open(scenePath);
+                AsyncOperation opening = null;
                 try
                 {
-                    yield return FadeTo(1f, exitSeconds);
+                    opening = HoldPreload(LoadScene(sceneIndex, scenePath));
+                    if (cover) cover.Track(opening);
+                    yield return FadeTo(1f, exitSeconds, smooth: true, introCover: cover);
                 }
                 finally
                 {
                     ReleasePreload();
+                    if (opening == null && cover)
+                        cover.Abort();
                 }
                 yield return opening ?? LoadScene(sceneIndex, scenePath);
                 yield break;
@@ -157,7 +162,7 @@ namespace FamilyPortrait.Core
                         FloorTransitionCatalog.MarkShown(cinematic);
                     }, () => closed = true, () => closed = true, cinematic.Width, cinematic.Height);
             }
-            yield return FadeTo(1f, chapter ? ChapterExitSeconds : exitSeconds);
+            yield return FadeTo(1f, chapter ? ChapterExitSeconds : exitSeconds, smooth: chapter);
             if (film != null && !closed)
             {
                 silenceOutgoing?.Invoke();
@@ -222,7 +227,7 @@ namespace FamilyPortrait.Core
             return SceneManager.LoadSceneAsync(sceneIndex, LoadSceneMode.Single);
         }
 
-        private IEnumerator FadeTo(float target, float seconds)
+        private IEnumerator FadeTo(float target, float seconds, bool smooth = false, IntroLoadingOverlay introCover = null)
         {
             float initial = curtain.alpha;
             float elapsed = 0f;
@@ -231,13 +236,15 @@ namespace FamilyPortrait.Core
                 yield return null;
                 elapsed += Time.unscaledDeltaTime;
                 float fraction = Mathf.Clamp01(elapsed / seconds);
-                curtain.alpha = Mathf.Lerp(initial, target, fraction);
+                curtain.alpha = Mathf.Lerp(initial, target, smooth ? Mathf.SmoothStep(0f, 1f, fraction) : fraction);
+                if (introCover) introCover.Cover(fraction);
                 if (chapterStamp != null)
                     chapterStamp.rectTransform.anchoredPosition = new Vector2(0f, target > initial
                         ? Mathf.SmoothStep(37f, 0f, fraction) : Mathf.SmoothStep(0f, -23f, fraction));
             }
 
             curtain.alpha = target;
+            if (introCover) introCover.Cover(1f);
         }
     }
 }

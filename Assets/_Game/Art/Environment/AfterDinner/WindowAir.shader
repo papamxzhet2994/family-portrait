@@ -77,12 +77,16 @@ Shader "FamilyPortrait/Window Air"
                 float dither = frac(52.982 * frac(dot(i.pos.xy,float2(.06711,.005837))));
                 source += delta*dither;
                 float shafts = 0;
-                if (_Air.y > .001)
-                [unroll] for (int j=0; j<12; ++j)
+                // Behind the projector, every sample has zero weight. The ray is
+                // linear in projector Z; leave a small margin for float rounding.
+                [branch] if (_Air.y > .001 && max(source.z, source.z + 12 * delta.z) > -.001)
                 {
-                    float2 aperture = source.xy / max(.05,source.z) + .5;
-                    shafts += SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,aperture,2).r * saturate(source.z*.22);
-                    source += delta;
+                    [unroll] for (int j=0; j<12; ++j)
+                    {
+                        float2 aperture = source.xy / max(.05,source.z) + .5;
+                        shafts += SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,aperture,2).r * saturate(source.z*.22);
+                        source += delta;
+                    }
                 }
                 float2 floorPos = p.xz * float2(16.4,12.4);
                 float2 roomEdge = saturate((.50-abs(p.xz))*float2(7.7,7.1));
@@ -100,10 +104,18 @@ Shader "FamilyPortrait/Window Air"
                     float warmth = Flame(hit,eye,span,_FirstWick) + Flame(hit,eye,span,_SecondWick);
                     fog += half3(1,.37,.056) * (warmth * _Air.y * 1.9);
                 }
-                float occlusion = max(Contact(hit,_PlayerFoot,6.3), Contact(hit,_MonsterFoot,.94));
-                float4 left = float4(_Arms.x, _MonsterFoot.y, _Arms.y, _MonsterFoot.w);
-                float4 right = float4(_Arms.z, _MonsterFoot.y, _Arms.w, _MonsterFoot.w);
-                occlusion = max(occlusion, .8*max(Contact(hit,left,5),Contact(hit,right,5)));
+                float occlusion = 0;
+                [branch] if (_PlayerFoot.w > 0)
+                    occlusion = Contact(hit,_PlayerFoot,6.3);
+                // Ordinary rooms have no Big Mouth. The three terms all multiply by
+                // this same presence flag; skip their distance and exp2 work entirely.
+                [branch] if (_MonsterFoot.w > 0)
+                {
+                    float4 left = float4(_Arms.x, _MonsterFoot.y, _Arms.y, _MonsterFoot.w);
+                    float4 right = float4(_Arms.z, _MonsterFoot.y, _Arms.w, _MonsterFoot.w);
+                    occlusion = max(occlusion, Contact(hit,_MonsterFoot,.94));
+                    occlusion = max(occlusion, .8*max(Contact(hit,left,5),Contact(hit,right,5)));
+                }
                 return half4(fog * (1-.6*occlusion), lerp(1,baseLight,_Shade) * (1-.85*occlusion));
             }
             ENDHLSL

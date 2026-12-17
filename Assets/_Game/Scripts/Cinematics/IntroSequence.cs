@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using FamilyPortrait.Controls;
+using FamilyPortrait.Core;
 using Unity.Profiling;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
@@ -68,7 +69,7 @@ namespace FamilyPortrait.Cinematics
             timeline.stopped += TimelineStopped;
             if (album)
             {
-                introCamera.enabled = revealCamera;
+                RevealPreparedCamera();
                 // The apartment is entirely in Intro. Let its first posed frame
                 // render before an additive scene competes for Unity's loading budget.
                 yield return null;
@@ -117,9 +118,16 @@ namespace FamilyPortrait.Cinematics
                     timeline.time = 0d;
                     timeline.Play();
                     timeline.Evaluate();
-                    introCamera.enabled = revealCamera;
+                    RevealPreparedCamera();
                 }
             }
+        }
+
+        private void RevealPreparedCamera()
+        {
+            introCamera.enabled = revealCamera;
+            // Keep the frame covered until the Timeline has applied bones and camera.
+            IntroLoadingOverlay.FirstFrameReady(gameObject.scene);
         }
 
         private void Update()
@@ -270,6 +278,7 @@ namespace FamilyPortrait.Cinematics
             cinematicUI.SetActive(false);
             cinematicInput.SetActive(false);
             if(album)gameObject.SetActive(false);
+            IntroLoadingOverlay.FirstFrameReady(gameObject.scene);
             SceneManager.SetActiveScene(destination.gameObject.scene);
             destination.BeginGameplay(matchedArrival);
             SceneManager.UnloadSceneAsync(gameObject.scene);

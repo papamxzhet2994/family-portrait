@@ -17,6 +17,10 @@ namespace FamilyPortrait.Environment
         [SerializeField] private Color bounce = new(.53f,.66f,.81f);
         [SerializeField, Min(0)] private float bouncePower = 5.5f;
         private MaterialPropertyBlock block;
+        private Matrix4x4 lastWindowTransform;
+        private float lastWindowCone;
+        private Texture lastCookie;
+        private bool projectorSet, cookieSet;
         private static readonly int Projector = Shader.PropertyToID("_Projector");
         private static readonly int Air = Shader.PropertyToID("_Air");
         private static readonly int Opening = Shader.PropertyToID("_Window");
@@ -191,6 +195,32 @@ namespace FamilyPortrait.Environment
             return new Vector4(position.x, position.y, position.z, 1);
         }
 
+        // A room's window usually does not move after dressing. Snapshot actual
+        // engine values rather than using Transform.hasChanged (other components may
+        // also read it, and editor scrubbing can change a parent, angle or cookie).
+        private void RefreshProjector()
+        {
+            Matrix4x4 current = window.transform.worldToLocalMatrix;
+            float cone = window.spotAngle;
+            if (!projectorSet || !current.Equals(lastWindowTransform) || cone != lastWindowCone)
+            {
+                float lens = .5f / Mathf.Tan(cone * Mathf.Deg2Rad * .5f);
+                block.SetMatrix(Projector, Matrix4x4.Scale(new Vector3(lens,lens,1)) * current);
+                lastWindowTransform = current;
+                lastWindowCone = cone;
+                projectorSet = true;
+            }
+
+            Texture cookie = window.cookie;
+            if (!cookie) cookie = null;
+            if (!cookieSet || !ReferenceEquals(lastCookie, cookie))
+            {
+                block.SetTexture(Opening, cookie ? cookie : Texture2D.whiteTexture);
+                lastCookie = cookie;
+                cookieSet = true;
+            }
+        }
+
         private void Refresh()
         {
             if (!air || !motes || !window) return;
@@ -198,9 +228,7 @@ namespace FamilyPortrait.Environment
             float density = Application.IsPlaying(gameObject) ? AccessibilitySettings.EffectsIntensity : 1f;
             air.enabled = pipeline && pipeline.supportsCameraDepthTexture;
             motes.enabled = density * dust > .001f;
-            float lens = .5f / Mathf.Tan(window.spotAngle * Mathf.Deg2Rad * .5f);
-            block.SetMatrix(Projector, Matrix4x4.Scale(new Vector3(lens,lens,1)) * window.transform.worldToLocalMatrix);
-            block.SetTexture(Opening, window.cookie ? window.cookie : Texture2D.whiteTexture);
+            RefreshProjector();
             float clock = filmClock < 0 ? Time.time : filmClock;
             block.SetVector(Air, new Vector4(clock, density * haze, density * dust, window.intensity * shaftScale / 390f));
             block.SetFloat(Shade, shadeStrength);

@@ -16,7 +16,7 @@ namespace FamilyPortrait.Core
         private enum State { Preparing, Prepared, WaitingForFrame, Playing, Fading, Closed }
 
         private const float SkipGuard = .55f;
-        private const float FadeIn = .30f, FadeOut = .34f;
+        private const float FadeIn = .38f, NaturalFadeOut = .44f, SkipFadeOut = .34f;
         private const double StartupTimeout = 8d, StallTimeout = 4d;
         private static FloorTransitionPlayer active;
 
@@ -117,10 +117,6 @@ namespace FamilyPortrait.Core
 
                 pictureArea = NewRect(safeStage, "Memory thought window", stretch: true);
                 Anchor(pictureArea, FloorTransitionLayout.WindowMin, FloorTransitionLayout.WindowMax);
-                var backing = AlbumKit.Scrap(pictureArea, "Torn memory", 0, 0, 43, 36, -.7f);
-                backing.rectTransform.anchorMin = Vector2.zero;
-                backing.rectTransform.anchorMax = Vector2.one;
-                backing.color = new Color32(194, 169, 139, 255);
                 var label = AlbumKit.Paste(safeStage, "Destination", AlbumKit.Art.strip, 0, 0, 253, 56, 4);
                 label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.185f, .157f);
                 MenuPaper.Text(label.transform, "Next floor", toLabel, AlbumKit.Art.hand, 32, 19, 3, 202, 47)
@@ -336,7 +332,7 @@ namespace FamilyPortrait.Core
                         deadline = now + StallTimeout;
                     }
                     double remaining = player.length - player.time;
-                    if (player.length > .01d && remaining <= FadeOut && remaining >= 0d)
+                    if (player.length > .01d && remaining <= NaturalFadeOut && remaining >= 0d)
                         BeginFade(natural: true);
                     else if (now >= deadline)
                         Fail(player, "Playback stopped returning frames.");
@@ -385,9 +381,9 @@ namespace FamilyPortrait.Core
             fadeAt = Time.realtimeSinceStartupAsDouble;
             fadeAlpha = reveal.alpha;
             fadeGain = score != null ? score.volume : 0f;
-            fadeLength = FadeOut;
+            fadeLength = SkipFadeOut;
             if (natural)
-                fadeLength = Mathf.Clamp((float)(player.length - player.time), .14f, FadeOut);
+                fadeLength = Mathf.Clamp((float)(player.length - player.time), .14f, NaturalFadeOut);
             else
                 player.Pause();
         }
