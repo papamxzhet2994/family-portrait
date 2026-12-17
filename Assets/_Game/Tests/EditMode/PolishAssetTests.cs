@@ -263,10 +263,11 @@ namespace FamilyPortrait.Tests
             Assert.That(skin.All(material => material.GetTexture("_BaseMap")?.name == "BigMouth_Atlas"), Is.True);
             Assert.That(skin.All(material => material.GetTexture("_BumpMap")?.name == "BigMouth_Normal"), Is.True);
             var fields = new SerializedObject(boss);
-            foreach (string reference in new[] { "mouth", "jaw", "phaseWounds", "enamel" })
+            foreach (string reference in new[] { "mouth", "jaw", "phaseWounds", "enamel", "remains" })
                 Assert.That(fields.FindProperty(reference).objectReferenceValue, Is.Not.Null, reference);
             foreach (string cue in new[] { "breath", "grind", "laugh", "inhale", "shoutSound", "biteSound",
-                         "spitSound", "slam", "hurt", "phaseSound", "death" })
+                         "spitSound", "slam", "hurt", "phaseSound", "death", "burstSound",
+                         "hurtLow", "hurtHigh", "milkSnap", "knellSound" })
                 Assert.That(fields.FindProperty(cue).objectReferenceValue, Is.TypeOf<AudioClip>(), cue);
         }
 

@@ -64,7 +64,8 @@ def main():
     print(len(bpy.data.actions), "authored takes:", ", ".join(DURATIONS))
     print(f"Animated body envelope across baked frames: {min_floor:.3f}–{max_height:.3f} m above floor")
     wavs = sorted((REPO / "Assets/_Game/Audio/Boss").glob("BigMouth*.wav"))
-    assert len(wavs) == 11
+    names = "Breath Grind Laugh Inhale Shout Bite MilkTeeth Spit Slam Knell Hurt HurtLow HurtHigh Phase Death Burst"
+    assert {wav.stem for wav in wavs} == {"BigMouth" + name for name in names.split()}
     for wav in wavs:
         with wave.open(str(wav), "rb") as stream:
             assert (stream.getnchannels(), stream.getsampwidth(), stream.getframerate()) == (1, 2, 32_000), wav.name
