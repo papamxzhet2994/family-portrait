@@ -787,6 +787,8 @@ namespace FamilyPortrait.Floors
             fill.color = room.Kind == RoomKind.Secret && IsChildhoodStart
                 ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
+            var lightRig = environment.GetComponentInChildren<RoomLightRig>(true);
+            if (lightRig) lightRig.ConfigureFill(fill, motor.transform);
 
             if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone"))
             {

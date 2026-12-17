@@ -1,0 +1,94 @@
+Shader "FamilyPortrait/Window Air"
+{
+    Properties
+    {
+        _Window ("Рама", 2D) = "white" {}
+        _Shaft ("Свет из окна", Color) = (.44,.69,.83,1)
+        _Shade ("Затемнение краёв", Range(0,1)) = .78
+    }
+    SubShader
+    {
+        Tags { "Queue"="Transparent-45" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Cull Front ZWrite Off ZTest Always
+            Blend One SrcAlpha
+            ColorMask RGB
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            TEXTURE2D(_Window);
+            SAMPLER(sampler_Window);
+            CBUFFER_START(UnityPerMaterial)
+                float4x4 _Projector;
+                float4 _Air;
+                float4 _PlayerFoot;
+                float4 _MonsterFoot;
+                float4 _Arms;
+                half4 _Shaft;
+                half _Shade;
+            CBUFFER_END
+            struct Varyings { float4 pos : SV_POSITION; float3 world : TEXCOORD0; };
+            Varyings Vert(float3 p : POSITION)
+            {
+                Varyings o;
+                o.world = TransformObjectToWorld(p);
+                o.pos = TransformWorldToHClip(o.world);
+                return o;
+            }
+            float Contact(float3 hit, float4 foot, float falloff)
+            {
+                float3 d = hit - foot.xyz;
+                return foot.w * exp2(-dot(d.xz,d.xz)*falloff) * saturate(1.3-abs(d.y)*5);
+            }
+            half4 Frag(Varyings i) : SV_Target
+            {
+                float2 uv = GetNormalizedScreenSpaceUV(i.pos);
+                float deviceDepth = SampleSceneDepth(uv);
+                #if !UNITY_REVERSED_Z
+                    deviceDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1, deviceDepth);
+                #endif
+                float3 hit = ComputeWorldSpacePosition(uv, deviceDepth, UNITY_MATRIX_I_VP);
+                float3 p = TransformWorldToObject(hit);
+                // Only grade opaque surfaces inside this apartment. Door transitions share the camera.
+                clip(.501 - max(max(abs(p.x),abs(p.z)),abs(p.y)));
+                float3 eye = GetWorldSpaceNormalizeViewDir(i.world);
+                float3 dir = TransformWorldToObjectDir(eye,false);
+                float3 edge = (.5 - sign(dir)*p) / max(abs(dir),.00001);
+                float span = min(edge.x,min(edge.y,edge.z));
+                float3 source = mul(_Projector,float4(hit,1)).xyz;
+                float3 delta = mul((float3x3)_Projector,eye) * (span / 12);
+                float dither = frac(52.982 * frac(dot(i.pos.xy,float2(.06711,.005837))));
+                source += delta*dither;
+                float shafts = 0;
+                if (_Air.y > .001)
+                [unroll] for (int j=0; j<12; ++j)
+                {
+                    float2 aperture = source.xy / max(.05,source.z) + .5;
+                    shafts += SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,aperture,2).r * saturate(source.z*.22);
+                    source += delta;
+                }
+                float2 floorPos = p.xz * float2(16.4,12.4);
+                float2 roomEdge = saturate((.50-abs(p.xz))*float2(7.7,7.1));
+                float centre = smoothstep(0,1,roomEdge.x*roomEdge.y);
+                float pools = saturate(1-length((floorPos - float2(6.6,5.4))*float2(.33,.31)))
+                            + saturate(1-length((floorPos - float2(-5.4,4.7))*float2(.37,.45)));
+                float distanceFade = saturate(1-dot(p.xz,p.xz)*1.95);
+                float baseLight = lerp(.40,.81,distanceFade)*lerp(.68,1,centre);
+                baseLight += pools*.52;
+                float amount = _Air.y * span * .0012;
+                half3 fog = _Shaft.rgb * (shafts * amount * _Air.w);
+                fog += half3(.002,.003,.0045) * (_Air.y * saturate(span*.3));
+                float occlusion = max(Contact(hit,_PlayerFoot,6.3), Contact(hit,_MonsterFoot,.94));
+                float4 left = float4(_Arms.x, _MonsterFoot.y, _Arms.y, _MonsterFoot.w);
+                float4 right = float4(_Arms.z, _MonsterFoot.y, _Arms.w, _MonsterFoot.w);
+                occlusion = max(occlusion, .8*max(Contact(hit,left,5),Contact(hit,right,5)));
+                return half4(fog * (1-.6*occlusion), lerp(1,baseLight,_Shade) * (1-.85*occlusion));
+            }
+            ENDHLSL
+        }
+    }
+}

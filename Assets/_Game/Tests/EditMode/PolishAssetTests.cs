@@ -166,6 +166,33 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void BigMouthArenaHasWindowProjectionAndFinishedSurfaces()
+        {
+            var arena = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Floors/ChildhoodI/Rooms/dinner-arena.prefab");
+            var rig = arena.GetComponentsInChildren<MonoBehaviour>(true)
+                .Single(component => component.GetType().Name == "RoomLightRig");
+            var setup = new SerializedObject(rig);
+            var window = setup.FindProperty("window").objectReferenceValue as Light;
+            Assert.That(window.type, Is.EqualTo(LightType.Spot));
+            Assert.That(window.cookie, Is.Not.Null);
+            Assert.That(window.shadows, Is.Not.EqualTo(LightShadows.None));
+            foreach (string key in new[] { "air", "motes" })
+            {
+                var layer = setup.FindProperty(key).objectReferenceValue as MeshRenderer;
+                Assert.That(layer.GetComponent<MeshFilter>().sharedMesh, Is.Not.Null);
+                var shader = layer.sharedMaterial.shader;
+                Assert.That(shader.name, Does.StartWith("FamilyPortrait/"));
+                Assert.That(ShaderUtil.ShaderHasError(shader), Is.False);
+            }
+            Assert.That(rig.GetComponentsInChildren<Collider>(true), Is.Empty);
+            var finishes = arena.GetComponentsInChildren<MeshRenderer>(true)
+                .SelectMany(renderer => renderer.sharedMaterials).Where(material => material).ToArray();
+            Assert.That(finishes.Any(mat => mat.name == "Medallion" && mat.GetTexture("_BaseMap")), Is.True);
+            Assert.That(finishes.Any(mat => mat.name == "Old Oak" && mat.GetTexture("_BumpMap")), Is.True);
+            Assert.That(finishes.Any(mat => mat.name == "Stage04 Floor BedroomParquet"), Is.False);
+        }
+
+        [Test]
         public void BigMouthArenaHasRigCuesAndDormantReward()
         {
             var arena = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Floors/ChildhoodI/Rooms/dinner-arena.prefab");
