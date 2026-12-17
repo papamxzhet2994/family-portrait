@@ -3854,38 +3854,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 2225208086700285403, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
-      propertyPath: m_Mesh
-      value: 
-      objectReference: {fileID: 2959467708922500008, guid: c948602627d72e44fa45ff50a5154108, type: 3}
-    - target: {fileID: 2225208086700285403, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
-      propertyPath: m_AABB.m_Center.x
-      value: -0.001806289
-      objectReference: {fileID: 0}
-    - target: {fileID: 2225208086700285403, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
-      propertyPath: m_AABB.m_Center.y
-      value: 0.8363622
-      objectReference: {fileID: 0}
-    - target: {fileID: 2225208086700285403, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
-      propertyPath: m_AABB.m_Center.z
-      value: -0.0040656105
-      objectReference: {fileID: 0}
-    - target: {fileID: 2225208086700285403, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
-      propertyPath: m_AABB.m_Extent.x
-      value: 0.389948
-      objectReference: {fileID: 0}
-    - target: {fileID: 2225208086700285403, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
-      propertyPath: m_AABB.m_Extent.y
-      value: 0.97119766
-      objectReference: {fileID: 0}
-    - target: {fileID: 2225208086700285403, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
-      propertyPath: m_AABB.m_Extent.z
-      value: 0.24612468
-      objectReference: {fileID: 0}
-    - target: {fileID: 2225208086700285403, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 88ca1e6e045ef1846b789cff4d614c1a, type: 2}
     - target: {fileID: 5223008498037542384, guid: cceb6dc978a13ed42b5547ae71011b89, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 

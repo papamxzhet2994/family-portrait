@@ -86,12 +86,47 @@ namespace FamilyPortrait.Tests
             Assert.That(animated.Count,Is.GreaterThanOrEqualTo(4));
             seek.Invoke(film,new object[]{0f});
             Assert.That(speechShapes.Sum(Weight),Is.EqualTo(0f).Within(.001f));
+            // Exercise the same deterministic pose sampler as the three scenes, including seeks.
+            var block = new MaterialPropertyBlock();
+            var mapId = Shader.PropertyToID("_BaseMap");
+            foreach (var (role, skin) in new[] { ("Adam", adults[0]), ("Hall", adults[1]), ("Room", adults[2]) })
+            {
+                object rig = Field(acting, role);
+                var sampleFace = rig.GetType().GetMethod("Face", Instance);
+                object noSpeech = Activator.CreateInstance(sampleFace.GetParameters()[6].ParameterType);
+                void Sample(float t) => sampleFace.Invoke(rig, new object[] { t, 0f, .35f, 10f, 0f, 0f, noSpeech });
+                Texture ActiveAtlas()
+                {
+                    skin.GetPropertyBlock(block);
+                    return block.GetTexture(mapId) ?? skin.sharedMaterial.GetTexture(mapId);
+                }
+
+                Sample(10f);
+                Assert.That(ActiveAtlas().name, Is.EqualTo("Closed"), role + " closes both eyes");
+                Assert.That(skin.GetBlendShapeWeight(skin.sharedMesh.GetBlendShapeIndex("Scream")), Is.GreaterThan(0f),
+                    role + " can move his mouth while blinking");
+                Sample(9.96f);
+                Assert.That(ActiveAtlas().name, Is.EqualTo("First"), role + " has an intermediate lid pose");
+                Sample(10.21f);
+                Assert.That(ActiveAtlas(), Is.SameAs(skin.sharedMaterial.GetTexture(mapId)), role + " fully reopens");
+            }
+
             seek.Invoke(film,new object[]{402.52f});
             var player=GameObject.Find("YoungManGameplay");
             Assert.That(player,Is.Not.Null);
             var play=player.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Body");
             Assert.That(play.sharedMaterial,Is.SameAs(adults[0].sharedMaterial));
             Assert.That(play.sharedMesh.GetIndexCount(0),Is.EqualTo(adults[0].sharedMesh.GetIndexCount(0)));
+            Assert.That(speechShapes.All(n=>play.sharedMesh.GetBlendShapeIndex(n)>=0), Is.True,
+                "Childhood.unity must not override the imported Adam skin");
+            var gameplayMesh = play.sharedMesh;
+            float duration = (float)filmType.GetProperty("FilmDuration").GetValue(film);
+            seek.Invoke(film, new object[]{duration-.62f});
+            filmType.GetMethod("SetPaused").Invoke(film,new object[]{false});
+            yield return Until(GameplayReady,20f,"first controlled Adam frame");
+            Assert.That(GameObject.Find("YoungManGameplay"), Is.SameAs(player));
+            Assert.That(play.sharedMesh, Is.SameAs(gameplayMesh));
+            Assert.That(play.sharedMaterial.name, Is.EqualTo("Adam_Protagonist_Surface"));
         }
 
         // Sample the final actor poses, including the transitions between the old clips and IK.

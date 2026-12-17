@@ -28,7 +28,7 @@ namespace FamilyPortrait.Cinematics
         }
         readonly List<(Transform joint, Vector3 position, Quaternion rotation)> saved = new();
         readonly HashSet<Transform> changed = new();
-        readonly List<(SkinnedMeshRenderer mesh, int mouth, int blink, int brow, int lip, int round, int[] visemes)> faces = new();
+        readonly List<(SkinnedMeshRenderer mesh, int mouth, int blink, int brow, int lip, int round, int[] visemes, AdamEyelids eyelids)> faces = new();
         internal Vector3 Eye => Eyes ? Eyes.position : (leftEye.position + rightEye.position) * .5f;
         internal Vector3 Front => Vector3.ProjectOnPlane(Root.forward, Vector3.up).normalized;
         internal Vector3 Side => Vector3.Cross(Vector3.up, Front);
@@ -66,7 +66,7 @@ namespace FamilyPortrait.Cinematics
                 int brow=m.GetBlendShapeIndex("Concern");
                 if(mouth>=0 || blink>=0 || brow>=0)
                     faces.Add((r,mouth,blink,brow,m.GetBlendShapeIndex("Tremble"),m.GetBlendShapeIndex("RoundVowel"),
-                        AdamSpeechShapes.Names.Select(m.GetBlendShapeIndex).ToArray()));
+                        AdamSpeechShapes.Names.Select(m.GetBlendShapeIndex).ToArray(), AdamEyelids.Bind(r)));
             }
         }
 
@@ -135,6 +135,7 @@ namespace FamilyPortrait.Cinematics
                 if(f.lip>=0)f.mesh.SetBlendShapeWeight(f.lip,worry*(43+19*Mathf.Sin(21*t)));
                 if(f.round>=0)f.mesh.SetBlendShapeWeight(f.round,79*vowel);
                 if(f.blink>=0)f.mesh.SetBlendShapeWeight(f.blink,Mathf.Clamp01(blink)*100);
+                f.eyelids?.Apply(blink);
             }
         }
 
