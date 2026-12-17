@@ -3,7 +3,16 @@ using UnityEngine;
 
 namespace FamilyPortrait.Enemies
 {
-    public enum BigMouthAttack { Shout, Spit, Bite, Laughter, Outburst }
+    public enum BigMouthAttack
+    {
+        [InspectorName("Вопль")] Shout,
+        [InspectorName("Плевок")] Spit,
+        [InspectorName("Укус")] Bite,
+        [InspectorName("Насмешка")] Laughter,
+        [InspectorName("Истерика")] Outburst,
+        [InspectorName("Молочные зубы")] MilkTeeth,
+        [InspectorName("Последний звон")] Knell
+    }
 
     [Serializable]
     internal struct BigMouthPattern
@@ -29,7 +38,7 @@ namespace FamilyPortrait.Enemies
 
     internal sealed class BigMouthAttackChoice
     {
-        private readonly float[] weights = new float[5];
+        private readonly float[] weights = new float[7];
         private BigMouthAttack? last, penultimate;
 
         internal BigMouthAttack Select(System.Random random, int phase, float distance, float biteSpace)
@@ -39,6 +48,9 @@ namespace FamilyPortrait.Enemies
             weights[2] = distance < 6.7f && biteSpace >= 1.85f ? 3.65f : 0f;
             weights[3] = phase >= 2 && distance > 2.4f ? 3.65f : 0f;
             weights[4] = phase >= 3 && distance < 9f ? 5.2f : 0f;
+
+            weights[5] = phase >= 2 && distance > 2.4f ? 3.75f : 0f;
+            weights[6] = phase >= 2 && distance is > 2.9f and < 7.8f ? (phase == 3 ? 5.1f : 3.15f) : 0f;
 
             float total = 0f;
             for (int i = 0; i < weights.Length; i++)

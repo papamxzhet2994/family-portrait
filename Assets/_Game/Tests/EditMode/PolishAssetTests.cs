@@ -183,12 +183,15 @@ namespace FamilyPortrait.Tests
             var animator = boss.GetComponentInChildren<Animator>(true);
             Assert.That(animator.avatar, Is.Not.Null);
             string[] clips = animator.runtimeAnimatorController.animationClips.Select(clip => clip.name).ToArray();
-            Assert.That(clips, Has.Length.EqualTo(17));
+            Assert.That(clips, Has.Length.EqualTo(21));
             Assert.That(clips, Does.Contain("Intro").And.Contain("PhaseTransition").And.Contain("Death"));
+            Assert.That(clips, Does.Contain("TelegraphMilkTeeth").And.Contain("MilkTeeth"));
+            Assert.That(clips, Does.Contain("TelegraphKnell").And.Contain("Knell"));
             var skin = boss.GetComponentsInChildren<SkinnedMeshRenderer>(true).SelectMany(mesh => mesh.sharedMaterials);
             Assert.That(skin.All(material => material.GetTexture("_BaseMap")?.name == "BigMouth_Atlas"), Is.True);
+            Assert.That(skin.All(material => material.GetTexture("_BumpMap")?.name == "BigMouth_Normal"), Is.True);
             var fields = new SerializedObject(boss);
-            foreach (string reference in new[] { "mouth", "jaw", "phaseWounds" })
+            foreach (string reference in new[] { "mouth", "jaw", "phaseWounds", "enamel" })
                 Assert.That(fields.FindProperty(reference).objectReferenceValue, Is.Not.Null, reference);
             foreach (string cue in new[] { "breath", "grind", "laugh", "inhale", "shoutSound", "biteSound",
                          "spitSound", "slam", "hurt", "phaseSound", "death" })

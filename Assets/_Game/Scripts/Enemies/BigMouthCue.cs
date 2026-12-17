@@ -5,7 +5,7 @@ using static FamilyPortrait.Combat.AttackEffectMesh;
 namespace FamilyPortrait.Enemies
 {
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
-    internal sealed class BigMouthCue : MonoBehaviour
+    internal sealed partial class BigMouthCue : MonoBehaviour
     {
         internal const int ShoutSegments = 20;
         private static readonly Color Blood = new(.83f, .22f, .16f);
@@ -64,6 +64,14 @@ namespace FamilyPortrait.Enemies
             inkMesh.Begin();
             switch (attack)
             {
+                case BigMouthAttack.MilkTeeth:
+                    DrawSockets(progress, true);
+                    Charge(socket, .49f, progress, Ink(Bone,.84f * light), .84f);
+                    break;
+                case BigMouthAttack.Knell:
+                    DrawCrest(progress, true);
+                    Charge(socket, .82f, progress, Ink(Carmine,.95f * light), 1.15f);
+                    break;
                 case BigMouthAttack.Shout:
                     WarnShout(progress, locked);
                     Charge(socket, .73f, progress, Ink(Ember, .86f * light), .99f);
@@ -212,6 +220,7 @@ namespace FamilyPortrait.Enemies
 
         private void Charge(Vector3 socket, float scale, float progress, Color color, float spin)
         {
+            DrawBreath(socket, scale, progress, spin);
             float radius = scale * Mathf.Lerp(1.09f, .48f, progress);
             float sway = .45f + progress * 2.45f;
             Vector3 center = socket + Vector3.forward * .09f;
@@ -298,8 +307,16 @@ namespace FamilyPortrait.Enemies
             float settle = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.70f, .89f, progress));
             float opacity = appear * settle * CombatVisuals.Flash(.56f);
             inkMesh.Begin();
+            fangs?.Begin();
             for (int side = -1; side <= 1; side += 2)
             {
+                float fold = Mathf.SmoothStep(0f, .63f, Mathf.InverseLerp(.3f, .66f, progress));
+                for (int i = 0; i < CombatVisuals.Details(6); i++)
+                {
+                    float lift = opacity * (.52f + .2f * Mathf.Cos(i * 2.67f));
+                    var basePoint = ClampGround(new Vector3(side * width * .91f, -.06f, 1.22f - i * .29f));
+                    fangs?.Grow(basePoint, Vector3.left * side, lift, .126f, fold * opacity, i);
+                }
                 Vector3 a = ClampGround(new Vector3(side * width * .77f, .11f, -tail));
                 Vector3 b = ClampGround(new Vector3(side * width * .92f, .13f, -.30f));
                 Vector3 c = ClampGround(new Vector3(side * width * .81f, .35f, .35f));
@@ -308,9 +325,14 @@ namespace FamilyPortrait.Enemies
                 inkMesh.Stamp(a, Vector3.right * .44f, ArchUp * .32f, Ink(Dust, opacity * .49f), Brush.Dust);
             }
             inkMesh.Upload();
+            fangs?.Upload();
         }
 
-        internal void Hide() => inkMesh?.Hide();
+        internal void Hide()
+        {
+            inkMesh?.Hide();
+            fangs?.Hide();
+        }
 
         private Vector3 ShoutPoint(int lane, float depth)
             => shoutRays[lane] * Mathf.Clamp(depth, 0f, shoutLimits[lane]);
@@ -348,6 +370,10 @@ namespace FamilyPortrait.Enemies
             return new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
         }
 
-        private void OnDestroy() => inkMesh?.Release();
+        private void OnDestroy()
+        {
+            inkMesh?.Release();
+            fangs?.Release();
+        }
     }
 }

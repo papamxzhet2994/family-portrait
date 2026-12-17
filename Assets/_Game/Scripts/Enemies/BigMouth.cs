@@ -23,6 +23,7 @@ namespace FamilyPortrait.Enemies
         private const float DeathTime = 2.2f;
 
         [SerializeField] private Animator animator;
+        [SerializeField] private Material enamel;
         [SerializeField] private Transform mouth;
         [SerializeField] private Transform jaw;
         [SerializeField] private GameObject phaseWounds;
@@ -38,6 +39,9 @@ namespace FamilyPortrait.Enemies
         [SerializeField] private BigMouthPattern bite = new(1.04f, .64f, 1.45f, 1f);
         [SerializeField] private BigMouthPattern laughter = new(1.14f, .91f, .96f, 1f);
         [SerializeField] private BigMouthPattern outburst = new(1.25f, .88f, 1.1f, 1f);
+
+        [SerializeField] private BigMouthPattern milkTeeth = new(1.38f, 1.56f, 1.22f, 1f);
+        [SerializeField] private BigMouthPattern knell = new(1.72f, 2.25f, 1.36f, 1f);
 
         [SerializeField] private AudioClip breath, grind, laugh, inhale, shoutSound, biteSound, spitSound;
         [SerializeField] private AudioClip slam, hurt, phaseSound, death;
@@ -89,6 +93,7 @@ namespace FamilyPortrait.Enemies
             var marks = new GameObject("Attack marks");
             marks.transform.SetParent(transform, false);
             cue = marks.AddComponent<BigMouthCue>();
+            cue.BindTeeth(enamel);
         }
 
         private void OnEnable()
@@ -341,6 +346,8 @@ namespace FamilyPortrait.Enemies
                 BigMouthAttack.Spit => spit,
                 BigMouthAttack.Bite => bite,
                 BigMouthAttack.Laughter => laughter,
+                BigMouthAttack.MilkTeeth => milkTeeth,
+                BigMouthAttack.Knell => knell,
                 _ => outburst
             };
             lockedAim = Aim();
@@ -350,6 +357,12 @@ namespace FamilyPortrait.Enemies
             aimTracking = attack == BigMouthAttack.Shout;
             switch (attack)
             {
+                case BigMouthAttack.MilkTeeth:
+                    Warn("TelegraphMilkTeeth", grind, 1.25f, 0f, 0f, null);
+                    break;
+                case BigMouthAttack.Knell:
+                    Warn("TelegraphKnell", inhale, 1.50f, 0f, 0f, null);
+                    break;
                 case BigMouthAttack.Shout:
                     Warn("TelegraphScream", inhale, 1.15f, ShoutReach, ShoutAngle, null);
                     break;
@@ -372,6 +385,7 @@ namespace FamilyPortrait.Enemies
         private void Warn(string animation, AudioClip sound, float clipTime, float range, float width, float[] angles)
         {
             float warning = Counterbeat ? Mathf.Max(1.30f, pattern.Warning) : pattern.Warning * Tempo;
+            if (CurrentAttack == BigMouthAttack.Knell) warning = Mathf.Max(1.42f, warning);
             Enter(State.Telegraph, animation, warning, clipTime);
             Vector3 origin = CurrentAttack is BigMouthAttack.Spit or BigMouthAttack.Laughter
                 ? attackOrigin + lockedAim * .88f : attackOrigin;
@@ -384,6 +398,8 @@ namespace FamilyPortrait.Enemies
             };
             cue.Prepare(CurrentAttack, origin, lockedAim, range, width, angles, arena, additional,
                 Counterbeat ? CounterbeatStep : 10f);
+            if (CurrentAttack is BigMouthAttack.MilkTeeth or BigMouthAttack.Knell)
+                cue.SetDentition(target.transform.position, Phase, orbitSide);
             cue.ShowWarning(0f, !aimTracking, EffectMouth);
             Sound(sound, .62f);
         }
@@ -413,6 +429,8 @@ namespace FamilyPortrait.Enemies
                 cue.Hide();
             var (clip, seconds) = CurrentAttack switch
             {
+                BigMouthAttack.MilkTeeth => ("MilkTeeth", 1.50f),
+                BigMouthAttack.Knell => ("Knell", 2.25f),
                 BigMouthAttack.Shout => ("Scream", .62f),
                 BigMouthAttack.Spit => ("ProjectileAttack", .60f),
                 BigMouthAttack.Bite => ("Bite", .58f),
@@ -430,6 +448,21 @@ namespace FamilyPortrait.Enemies
             float t = Mathf.Clamp01(time / limit);
             switch (CurrentAttack)
             {
+                case BigMouthAttack.MilkTeeth:
+                    SnapTeeth(before / limit, t);
+                    break;
+                case BigMouthAttack.Knell:
+                    if (Crossed(before, .11f))
+                    {
+                        Sound(shoutSound, .95f);
+                        Sound(slam, .58f);
+                        cameraFrame?.Shake(.082f);
+                        EmitAttackEffect(EnemyAttackFx.BossShout, EffectMouth, 1.14f);
+                    }
+                    cue.Strike(t);
+                    if (cue.InRing(target.transform.position, before / limit, t))
+                        TryDamage(attackOrigin, Aim(), 3.4f);
+                    break;
                 case BigMouthAttack.Shout:
                     if (Crossed(before, .11f))
                     {
@@ -531,6 +564,25 @@ namespace FamilyPortrait.Enemies
                         cue.ShowPendingVolley(emitted, Mathf.InverseLerp(
                             .22f + (emitted - 1) * SlamInterval, .22f + emitted * SlamInterval, time));
                     break;
+            }
+        }
+
+        private void SnapTeeth(float previous, float now)
+        {
+            cue.Strike(now);
+            for (int i = 0; i < cue.SocketCount; i++)
+            {
+                Vector3 center = cue.Center(i);
+                float strike = BigMouthCue.SnapAt(i);
+                if (previous < strike && now >= strike)
+                {
+                    Stage02Audio.Active?.PlayEnemyCue(biteSound, center, i == 0 ? .87f : .52f);
+                    cameraFrame?.Shake(i == 0 ? .068f : .036f);
+                    EmitAttackEffect(EnemyAttackFx.BossBite, center + Vector3.up * .14f, .85f);
+                }
+                Vector3 offset = Flatten(target.transform.position - center);
+                if (BigMouthCue.InJaw(offset.magnitude, previous, now, i))
+                    TryDamage(center, offset.sqrMagnitude > .001f ? offset.normalized : lockedAim, 2.8f);
             }
         }
 

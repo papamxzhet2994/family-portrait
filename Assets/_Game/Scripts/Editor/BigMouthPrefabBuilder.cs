@@ -20,7 +20,7 @@ namespace FamilyPortrait.Editor
         {
             "Idle", "Intro", "Move", "TelegraphBite", "TelegraphScream", "TelegraphSpit", "TelegraphLaugh",
             "TelegraphSlam", "Bite", "Scream", "ProjectileAttack", "Laugh", "Slam", "Recovery",
-            "PhaseTransition", "Hurt", "Death"
+            "PhaseTransition", "Hurt", "Death", "TelegraphMilkTeeth", "MilkTeeth", "TelegraphKnell", "Knell"
         };
 
         [MenuItem("Family Portrait/CHILDHOOD I/Собрать префаб BIG MOUTH")]
@@ -74,6 +74,7 @@ namespace FamilyPortrait.Editor
                     throw new InvalidDataException("BigMouth.fbx must contain MouthSocket, Jaw and PhaseWounds.");
                 wounds.SetActive(false);
                 InitialPrototypeBuilder.Configure(boss,
+                    ("enamel", AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Boss/BigMouth_Enamel.mat")),
                     ("animator", animator), ("mouth", mouth), ("jaw", jaw), ("phaseWounds", wounds),
                     ("breath", LoadSound("Breath")), ("grind", LoadSound("Grind")), ("laugh", LoadSound("Laugh")),
                     ("inhale", LoadSound("Inhale")), ("shoutSound", LoadSound("Shout")), ("biteSound", LoadSound("Bite")),

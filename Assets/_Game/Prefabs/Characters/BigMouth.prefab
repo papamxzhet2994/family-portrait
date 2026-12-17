@@ -111,6 +111,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Enemies.BigMouth
   animator: {fileID: 6207091234085520368}
+  enamel: {fileID: 2100000, guid: ed9de298fbd244e289f1e0fbcb3b6875, type: 2}
   mouth: {fileID: 7876141458167282844}
   jaw: {fileID: 8208847726886510005}
   phaseWounds: {fileID: 6359153633627707795}
@@ -146,6 +147,16 @@ MonoBehaviour:
     warning: 1.25
     duration: 0.88
     recovery: 1.1
+    damage: 1
+  milkTeeth:
+    warning: 1.38
+    duration: 1.56
+    recovery: 1.22
+    damage: 1
+  knell:
+    warning: 1.72
+    duration: 2.25
+    recovery: 1.36
     damage: 1
   breath: {fileID: 8300000, guid: 32878473dc627c75006fa40552131ca5, type: 3}
   grind: {fileID: 8300000, guid: 559863363176c07500785e952bc5a1c6, type: 3}
