@@ -182,7 +182,7 @@ namespace FamilyPortrait.Childhood
 
         private void CompleteCampaignArrival()
         {
-            transition?.RevealChapter(FloorTitle);
+            transition?.RevealChapter();
             combat.SetControlEnabled(false);
             waitForChapterReveal = true;
             hud.Announce(FloorTitle, IsThirdFloor ? string.Empty : "За люком", 3.2f);

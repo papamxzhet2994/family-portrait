@@ -9,7 +9,6 @@ using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
 using UnityEngine.Timeline;
-using UnityEngine.UI;
 using static FamilyPortrait.Editor.ApartmentSet;
 using static FamilyPortrait.Editor.InitialPrototypeBuilder;
 using static FamilyPortrait.Editor.IntroSequenceBuilder;
@@ -190,13 +189,6 @@ namespace FamilyPortrait.Editor
             var player = (GameObject)data.FindProperty("player").objectReferenceValue;
             foreach (Transform detail in player.GetComponentsInChildren<Transform>(true).Where(item => item.name == "Red wired headphones · worn"))
                 detail.gameObject.SetActive(false);
-            var controls = (GameObject)data.FindProperty("controls").objectReferenceValue;
-            var title = IntroV4Phone.Label(controls.transform, "Chapter title", "CHILDHOOD I", 44,
-                new Vector2(0, 195), new Vector2(680, 74), TextAnchor.MiddleCenter);
-            title.fontStyle = FontStyle.Bold;
-            var shadow = title.gameObject.AddComponent<Shadow>();
-            shadow.effectDistance = new Vector2(2, -2);
-            title.gameObject.AddComponent<ChildhoodTitle>();
         }
     }
 }

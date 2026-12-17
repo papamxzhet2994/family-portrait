@@ -23,6 +23,52 @@ namespace FamilyPortrait.Tests
         private static T Get<T>(object target, string property) =>
             (T)target.GetType().GetProperty(property, Instance).GetValue(target);
 
+        [UnityTest]
+        public IEnumerator ChapterCurtainRevealsWithoutAnExtraTextLayer()
+        {
+            var root = new GameObject("Chapter curtain test");
+            root.SetActive(false);
+            try
+            {
+                var curtain = root.AddComponent<CanvasGroup>();
+                var type = Runtime("FamilyPortrait.Core.SceneTransition");
+                var transition = root.AddComponent(type);
+                type.GetField("curtain", Instance).SetValue(transition, curtain);
+                type.GetField("startRevealed", Instance).SetValue(transition, true);
+                root.SetActive(true);
+
+                type.GetMethod("RevealChapter", Instance).Invoke(transition, null);
+                Assert.That(curtain.alpha, Is.EqualTo(1f));
+                Assert.That(curtain.blocksRaycasts, Is.True);
+                Assert.That(root.GetComponentsInChildren<Text>(true), Is.Empty);
+                double until = Time.realtimeSinceStartupAsDouble + 4d;
+                while (curtain.blocksRaycasts && Time.realtimeSinceStartupAsDouble < until)
+                {
+                    Assert.That(root.GetComponentsInChildren<Text>(true), Is.Empty);
+                    yield return null;
+                }
+                Assert.That(curtain.alpha, Is.Zero);
+                Assert.That(curtain.blocksRaycasts, Is.False);
+                Assert.That(Get<bool>(transition, "GameplayRevealed"), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(root);
+            }
+        }
+
+#if UNITY_EDITOR
+        [TestCase("Assets/_Game/Scenes/Childhood.unity")]
+        [TestCase("Assets/_Game/Scenes/Development/ChildhoodFloorPreview.unity")]
+        public void GameplaySceneDoesNotAuthorTheOldChildhoodOneTitle(string scene)
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Application.dataPath), scene);
+            string authored = System.IO.File.ReadAllText(path);
+            Assert.That(authored, Does.Not.Contain("m_Name: Chapter title"));
+            Assert.That(authored, Does.Not.Contain("Assembly-CSharp::FamilyPortrait.Cinematics.ChildhoodTitle"));
+        }
+#endif
+
         [Test]
         public void ColdHatchSelectionResolvesOnlyTheChosenClip()
         {
