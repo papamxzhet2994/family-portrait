@@ -15,13 +15,20 @@ namespace FamilyPortrait.Tests
         private static Type Overlay => Type.GetType("FamilyPortrait.Core.IntroLoadingOverlay, Assembly-CSharp", true);
 
         [Test]
-        public void LoadingPrintIsASmallImportedTexture()
+        public void LoadingIllustrationAndFourAlbumPrintsAreReady()
         {
-            var print = Resources.Load<Texture2D>("Ink/OpeningPrint");
+            var print = Resources.Load<Texture2D>("Ink/BirthdayPrint");
             Assert.That(print, Is.Not.Null);
-            Assert.That(print.width, Is.EqualTo(312));
-            Assert.That(print.height, Is.EqualTo(228));
+            Assert.That((float)print.width / print.height, Is.EqualTo(16f / 9f).Within(.01f));
             Assert.That(print.mipmapCount, Is.EqualTo(1));
+            foreach (var name in new[] { "Sonya", "Truck", "Builders", "School" })
+            {
+                var photo = Resources.Load<Texture2D>("FamilyAlbumCut/Prints/" + name);
+                Assert.That(photo, Is.Not.Null, name);
+                Assert.That(photo.width, Is.EqualTo(480));
+                Assert.That(photo.height, Is.EqualTo(330));
+                Assert.That(photo.isReadable, Is.False);
+            }
         }
 
         [UnityTest]

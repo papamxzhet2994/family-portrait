@@ -102,28 +102,6 @@ namespace FamilyPortrait.Core
             FloorTransitionCatalog.Entry cinematic, string from, string to, AudioMixerGroup musicOutput,
             Action silenceOutgoing, bool warmUnderExit)
         {
-            if (warmUnderExit)
-            {
-                // New Game has already prepared its checkpoint/difficulty. Load only now,
-                // overlapping the menu fade instead of delaying activation or preloading at idle.
-                var cover = IntroLoadingOverlay.Open(scenePath);
-                AsyncOperation opening = null;
-                try
-                {
-                    opening = HoldPreload(LoadScene(sceneIndex, scenePath));
-                    if (cover) cover.Track(opening);
-                    yield return FadeTo(1f, exitSeconds, smooth: true, introCover: cover);
-                }
-                finally
-                {
-                    ReleasePreload();
-                    if (opening == null && cover)
-                        cover.Abort();
-                }
-                yield return opening ?? LoadScene(sceneIndex, scenePath);
-                yield break;
-            }
-
             bool started = false, closed = false;
             FloorTransitionPlayer film = null;
             if (cinematic != null)
@@ -136,6 +114,28 @@ namespace FamilyPortrait.Core
                         FloorTransitionCatalog.MarkShown(cinematic);
                     }, () => closed = true, () => closed = true, cinematic.Width, cinematic.Height);
             }
+            // Once the checkpoint is validated, load under the outgoing curtain.
+            // A film needs the same queue until its first frame, so defer that case below.
+            if (warmUnderExit || (chapter && film == null))
+            {
+                var cover = warmUnderExit ? IntroLoadingOverlay.Open(scenePath) : null;
+                AsyncOperation opening = null;
+                try
+                {
+                    opening = HoldPreload(LoadScene(sceneIndex, scenePath));
+                    if (cover) cover.Track(opening);
+                    yield return FadeTo(1f, chapter ? ChapterExitSeconds : exitSeconds, smooth: true, introCover: cover);
+                }
+                finally
+                {
+                    ReleasePreload();
+                    if (opening == null && cover)
+                        cover.Abort();
+                }
+                yield return opening ?? LoadScene(sceneIndex, scenePath);
+                yield break;
+            }
+
             yield return FadeTo(1f, chapter ? ChapterExitSeconds : exitSeconds, smooth: chapter);
             if (film != null && !closed)
             {
