@@ -557,6 +557,9 @@ namespace FamilyPortrait.Floors
                 {
                     Vector3 local = position - bedroomExit.position;
                     reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
+                    if (neighbor.Kind == RoomKind.Combat && instances[neighbor.Id] == null &&
+                        local.x < 5f && Mathf.Abs(local.z) < 2.25f)
+                        warmCandidate = neighbor;
                 }
                 else
                 {
@@ -568,7 +571,7 @@ namespace FamilyPortrait.Floors
                     bool passable = opening.Door.Passable;
                     float sideways = Mathf.Abs(local.x);
                     reached = passable && local.z >= -.59f && sideways < .57f;
-                    if (IsSecondFloor && passable && neighbor.Kind == RoomKind.Combat &&
+                    if (passable && neighbor.Kind == RoomKind.Combat &&
                         instances[neighbor.Id] == null && local.z >= -5f && local.z < 0f && sideways < 2.25f)
                     {
                         float distance = local.x * local.x + local.z * local.z;

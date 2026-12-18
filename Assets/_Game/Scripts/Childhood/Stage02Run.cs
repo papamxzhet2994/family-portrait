@@ -237,6 +237,10 @@ namespace FamilyPortrait.Childhood
             current = room;
             roomCombatViewReady = false;
             RecordEncounteredBoss(room.Boss);
+            // Give the catalog the boss introduction and fight to stream, even if
+            // the hatch is used on the first frame after the reward appears.
+            if (room.Boss != null)
+                PrepareNextFloor();
             bossProfileSeconds = 0f;
             if (Floor?.Current != null)
             {
@@ -269,9 +273,14 @@ namespace FamilyPortrait.Childhood
             FrameCurrentRoom();
         }
 
-        private void FrameCurrentRoom() =>
+        private void FrameCurrentRoom()
+        {
+            // The exploration crop can hide a spitter at the far door for its entire shot.
+            bool showVolley = current.HasRangedThreats && current.State == Stage02Room.Progress.Active;
             frame.FrameRoom(current.CameraBounds, current.CameraPadding,
-                current.TrackPlayerWithCamera && current.Boss == null, current.Boss != null);
+                current.TrackPlayerWithCamera && current.Boss == null && !showVolley,
+                current.Boss != null || showVolley);
+        }
 
         internal bool TryActivateEquippedItem()
         {
@@ -878,7 +887,10 @@ namespace FamilyPortrait.Childhood
         private void RoomCleared(Stage02Room room)
         {
             if (room == current)
+            {
                 combat.SetRoomBattle(false);
+                if (room.HasRangedThreats) FrameCurrentRoom();
+            }
             projectiles?.Clear(hostileOnly: true);
             if (Stage02Audio.Active != null)
             {

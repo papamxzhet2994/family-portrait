@@ -143,13 +143,13 @@ CharacterController:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Height: 0.38
+  m_Height: 0.62
   m_Radius: 0.17
   m_SlopeLimit: 45
   m_StepOffset: 0.075
   m_SkinWidth: 0.025
   m_MinMoveDistance: 0
-  m_Center: {x: 0, y: 0.19, z: 0}
+  m_Center: {x: 0, y: 0.31, z: 0}
 --- !u!114 &3236690559653831078
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -231,15 +231,15 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: b4479a42926d99c439dcf4edcfcd598f, type: 2}
     - target: {fileID: -8679921383154817045, guid: 8fda5beb30b5f444fad623bca9927d10, type: 3}
       propertyPath: m_LocalScale.x
-      value: 61
+      value: 84
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8fda5beb30b5f444fad623bca9927d10, type: 3}
       propertyPath: m_LocalScale.y
-      value: 61
+      value: 84
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8fda5beb30b5f444fad623bca9927d10, type: 3}
       propertyPath: m_LocalScale.z
-      value: 61
+      value: 84
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8fda5beb30b5f444fad623bca9927d10, type: 3}
       propertyPath: m_LocalPosition.x

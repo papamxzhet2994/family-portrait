@@ -11,7 +11,8 @@ namespace FamilyPortrait.Enemies
         private readonly Transform root;
         private Collider playerCollider;
         private Transform player;
-        private Vector3 push;
+        private Vector3 push, lastFloorPosition;
+        private float floorY;
         private float side = 1f, gravity, stuckTime, escapeTime;
         private bool ignoresPlayer;
 
@@ -25,7 +26,36 @@ namespace FamilyPortrait.Enemies
         internal void Track(Transform target)
         {
             player = target;
-            playerCollider = target != null ? target.GetComponent<Collider>() : null;
+            // Each encounter is on one horizontal plane. Record the final placement
+            // after wave relocation, not the prefab origin seen in Awake.
+            floorY = target.position.y;
+            lastFloorPosition = root.position;
+            if (lastFloorPosition.y < floorY - .06f || lastFloorPosition.y > floorY + .25f)
+                lastFloorPosition.y = floorY;
+            playerCollider = target.GetComponent<Collider>();
+        }
+
+        private const float FallTolerance = .22f;
+        internal bool BelowFloor => root.position.y < floorY - FallTolerance;
+
+        internal bool RecoverBelowFloor()
+        {
+            Vector3 position = root.position;
+            float elevation = position.y - floorY;
+            if (elevation >= -FallTolerance)
+            {
+                if (controller.isGrounded && elevation >= -.06f && elevation <= .25f)
+                    lastFloorPosition = position;
+                return false;
+            }
+
+            SetPlayerPassThrough(false);
+            controller.enabled = false;
+            root.position = lastFloorPosition;
+            controller.enabled = true;
+            gravity = stuckTime = escapeTime = 0f;
+            push = Vector3.zero;
+            return true;
         }
 
         internal Vector3 Steer(Vector3 direction)

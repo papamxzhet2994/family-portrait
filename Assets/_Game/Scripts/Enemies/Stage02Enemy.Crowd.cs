@@ -12,7 +12,8 @@ namespace FamilyPortrait.Enemies
         private Func<Vector3, Vector3, Vector3> crowdRoute;
         private Func<bool> crowdActionsReady;
 
-        private bool HostileActionsReady => crowdActionsReady == null || crowdActionsReady();
+        // Movement can cross the floor after the recovery check but before contact damage.
+        private bool HostileActionsReady => !body.BelowFloor && (crowdActionsReady == null || crowdActionsReady());
         internal bool OccupiesAttackLane => counterFiresAt > 0f || CurrentState is State.Telegraph or State.Attack;
         private float LocomotionPace => paceVariation;
         private float AttackRestVariation => restVariation;

@@ -26,6 +26,7 @@ namespace FamilyPortrait.Childhood
         public bool HasCombat => Boss != null || enemies.Length > 0 || waves != null;
         public BossEncounter Boss { get; private set; }
         internal bool TrackPlayerWithCamera { get; private set; }
+        internal bool HasRangedThreats { get; private set; }
         public float CameraPadding => cameraPadding;
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
         public Progress State { get; private set; }
@@ -96,6 +97,9 @@ namespace FamilyPortrait.Childhood
             TrackPlayerWithCamera = true;
             doors = gates;
             enemies = roster;
+            foreach (var actor in roster)
+                if (actor.CombatBackline)
+                    HasRangedThreats = true;
             Boss = encounter;
             electricalFaults = encounter == null ? GetComponentsInChildren<ChildhoodElectricalFault>(true) :
                 System.Array.Empty<ChildhoodElectricalFault>();
