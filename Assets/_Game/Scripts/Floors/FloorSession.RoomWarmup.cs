@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using FamilyPortrait.Environment;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -10,12 +12,35 @@ namespace FamilyPortrait.Floors
         private static readonly ProfilerMarker ReuseEnvironmentSample = new("FP.Floor.ReuseEnvironment");
         private GameObject environmentWarmupRoot;
         private AsyncInstantiateOperation<GameObject> environmentWarmup;
-        private FloorRoom warmingRoom;
+        private FloorRoom warmingRoom, preparedRoom;
+        private (RoomInstance instance, GameObject environment, List<RoomDoor> doors, string title) preparedShell;
 
         private void WarmEnvironment(FloorRoom room)
         {
-            if (room == null || room == warmingRoom)
+            if (room == null) return;
+            // Spend separate approach frames on the clone, dressing and navigation.
+            // Rewards, enemies and visit state still belong to the actual crossing.
+            if (room == preparedRoom)
+            {
+                // Storage gets a blocking crate during CreateRoom.
+                if (preparedShell.instance.SpawnSpace == null &&
+                    !room.Template.Identifier.StartsWith("storage-", System.StringComparison.Ordinal))
+                {
+                    using var grid = WarmRoomSample.Auto();
+                    preparedShell.instance.SpawnSpace = BuildSpawnSpace(room, preparedShell.instance);
+                }
                 return;
+            }
+            if (room == warmingRoom)
+            {
+                if (environmentWarmup.isDone && Layout != null && room.Kind == RoomKind.Combat)
+                {
+                    using var shell = WarmRoomSample.Auto();
+                    preparedShell = BuildRoomShell(room);
+                    preparedRoom = room;
+                }
+                return;
+            }
             // Do not repeatedly cancel a still-running clone if Adam moves between doors.
             if (environmentWarmup != null && !environmentWarmup.isDone)
                 return;
@@ -64,6 +89,12 @@ namespace FamilyPortrait.Floors
 
         private void DiscardEnvironmentWarmup()
         {
+            if (preparedRoom != null)
+            {
+                if (preparedShell.instance.Root) Destroy(preparedShell.instance.Root);
+                preparedRoom = null;
+                preparedShell = default;
+            }
             if (environmentWarmup == null)
                 return;
             if (!environmentWarmup.isDone)

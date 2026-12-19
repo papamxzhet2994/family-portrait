@@ -1471,6 +1471,74 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator BedroomApproachPreparesAnInactiveRoomAndReusesItOnEntry()
+        {
+            yield return OpenPreview(-401860127, false);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            var prepared = session.GetType().GetField("preparedRoom", flags);
+            var exit = (Transform)session.GetType().GetField("bedroomExit", flags).GetValue(session);
+            var bedroom = Current;
+            Assert.That(layout.TryGetNeighbor(bedroom, RoomExits.West, out var next), Is.True);
+            Vector3 point = exit.position + 2.7f * Vector3.right;
+            point.y = .03f;
+            Place(point);
+            yield return WaitFor(() => prepared.GetValue(session) == next);
+            yield return null;
+            Assert.That(Current, Is.SameAs(bedroom));
+            Assert.That(Progress(next), Is.EqualTo("Unvisited"));
+            Transform root = session.transform.Find($"{next.Id:00} · {next.Template.Title}");
+            Assert.That(root, Is.Not.Null);
+            Assert.That(root.gameObject.activeInHierarchy, Is.False);
+            Assert.That(root.GetComponentsInChildren<MonoBehaviour>(true)
+                .Any(x => x && x.GetType().Name == "Stage02Enemy"), Is.False);
+            MoveToThreshold(RoomExits.West);
+            yield return WaitFor(() => Current == next);
+            Assert.That(prepared.GetValue(session), Is.Null);
+            Assert.That(Prop<Component>(run, "CurrentRoom").transform, Is.SameAs(root));
+            Assert.That(root.gameObject.activeInHierarchy, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator CameraWidensForDistantEnemiesAndReturnsAfterClear()
+        {
+            yield return OpenPreview(-401860127, false);
+            var view = Camera.main;
+            var frame = Find("FamilyPortrait.Environment.RoomCameraFrame");
+            var effects = Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp", true)
+                .GetProperty("EffectsIntensity");
+            float original = (float)effects.GetValue(null);
+            try
+            {
+                effects.SetValue(null, 1f);
+                var start = Current;
+                MoveToThreshold(RoomExits.West);
+                yield return WaitFor(() => Current != start);
+                var room = Prop<Component>(run, "CurrentRoom");
+                var bounds = Prop<Bounds>(room, "CameraBounds");
+                var enemy = room.GetComponentsInChildren<MonoBehaviour>()
+                    .First(x => x && x.GetType().Name == "Stage02Enemy");
+                var baseSize = (float)frame.GetType().GetField("destinationZoom",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(frame);
+                Vector3 center = bounds.center;
+                center.y = .03f;
+                Place(center - Vector3.forward * (bounds.extents.z - 1.2f));
+                enemy.transform.position = center + Vector3.forward * (bounds.extents.z - 1.2f);
+                yield return new WaitForSeconds(.4f);
+                Assert.That(view.orthographicSize, Is.InRange(baseSize * 1.04f, baseSize * 1.23f));
+                Vector3 head = view.WorldToViewportPoint(player.transform.position + 1.3f * Vector3.up);
+                Assert.That(head.y, Is.InRange(.035f, .965f));
+                yield return ClearCombat();
+                yield return new WaitForSeconds(1.2f);
+                Assert.That(view.orthographicSize, Is.EqualTo(baseSize).Within(.035f));
+            }
+            finally
+            {
+                effects.SetValue(null, original);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DoorPanKeepsItsPivotAcrossPauseAndSettlesBeforeCombat()
         {
             yield return OpenPreview(41, false);

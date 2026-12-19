@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.UI;
 
 namespace FamilyPortrait.Environment
 {
@@ -10,7 +9,7 @@ namespace FamilyPortrait.Environment
     {
         private readonly Camera view;
         private RenderTexture image;
-        private RawImage sheet;
+        private RoomSlideImage sheet;
         private bool listening;
         private int capturedAt = -1;
         private Vector2 axis, departure;
@@ -34,8 +33,8 @@ namespace FamilyPortrait.Environment
                     var layer = canvas.GetComponent<Canvas>();
                     layer.renderMode = RenderMode.ScreenSpaceOverlay;
                     layer.sortingOrder = short.MinValue + 1;
-                    sheet = new GameObject("Departing room", typeof(RectTransform), typeof(RawImage))
-                        .GetComponent<RawImage>();
+                    sheet = new GameObject("Departing room", typeof(RectTransform), typeof(RoomSlideImage))
+                        .GetComponent<RoomSlideImage>();
                     sheet.rectTransform.SetParent(canvas.transform, false);
                     sheet.rectTransform.sizeDelta = Vector2.zero;
                     sheet.rectTransform.anchoredPosition = Vector2.zero;
@@ -75,6 +74,7 @@ namespace FamilyPortrait.Environment
             axis = direction;
             if (sheet)
             {
+                sheet.Direction = direction;
                 sheet.rectTransform.anchorMin = Vector2.zero;
                 sheet.rectTransform.anchorMax = Vector2.one;
                 sheet.uvRect = new Rect(0f, 0f, 1f, 1f);
@@ -97,7 +97,12 @@ namespace FamilyPortrait.Environment
             sheet.rectTransform.anchorMax = max;
             sheet.uvRect = new Rect(min - offset * span, max - min);
             if (fraction >= 1f) sheet.enabled = false;
-            return axis * (1f - fraction) * span;
+            // Hold the cross-axis position through the splice, then release
+            // it smoothly into the new view (different pitch or door height).
+            Vector2 across = new(-axis.y, axis.x);
+            float cross = Vector2.Dot(departure - arrival, across);
+            float release = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.4f, 1f, fraction));
+            return axis * (1f - fraction) * span + across * (cross * (1f - release));
         }
 
         private void ReleaseImage()

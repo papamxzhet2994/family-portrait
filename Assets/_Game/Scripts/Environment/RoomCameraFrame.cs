@@ -1,3 +1,4 @@
+using FamilyPortrait.Childhood;
 using FamilyPortrait.Combat;
 using UnityEngine;
 
@@ -28,6 +29,10 @@ namespace FamilyPortrait.Environment
         [SerializeField, Range(0f, 1.4f)] private float maximumLead = .84f;
         [SerializeField, Range(0f, .08f)] private float runExpansion = .035f;
 
+        [SerializeField, Range(0f, .35f)] private float combatExpansion = .22f;
+        [SerializeField, Range(0f, 2f)] private float combatPan = 1.15f;
+
+        internal Stage02Room Encounter { private get; set; }
         private Camera view;
         private Bounds? fixedRoom;
         private float padding, zoomVelocity, shake, shakeLeft;
@@ -56,7 +61,9 @@ namespace FamilyPortrait.Environment
         private PlayerCombat combat;
 
         private Vector3 kick, kickVelocity;
-        private float MovingZoom => destinationZoom * (1f + movement * runExpansion);
+        private Vector2 combatOffset;
+        private float extraZoom;
+        private float MovingZoom => destinationZoom * (1f + Mathf.Max(extraZoom, movement * runExpansion));
 
         private void OnEnable() => Fit();
 
@@ -132,6 +139,7 @@ namespace FamilyPortrait.Environment
             // pan on that frame, or skip through it when returning from pause.
             float dt = Mathf.Min(Time.deltaTime, .05f);
             UpdateLookAhead(dt);
+            FrameEncounter();
             Vector3 target = RoomTarget();
             float size = MovingZoom;
             if (doorProgress == 0f)
@@ -139,7 +147,9 @@ namespace FamilyPortrait.Environment
                 focus = target;
                 lens = size;
             }
-            float settle = trackInRoom ? followTime : zoomTransitionTime * .56f;
+            // Catch a reversal before the camera continues drifting the wrong way.
+            bool reversing = Vector3.Dot(roomVelocity, target - focus) < 0f;
+            float settle = trackInRoom ? followTime * (reversing ? .65f : 1f) : zoomTransitionTime * .56f;
             focus = Vector3.SmoothDamp(focus, target, ref roomVelocity, settle, Mathf.Infinity, dt);
             lens = Mathf.SmoothDamp(lens, size, ref zoomVelocity, zoomTransitionTime * .54f, Mathf.Infinity, dt);
             Quaternion rotation;
@@ -175,7 +185,8 @@ namespace FamilyPortrait.Environment
             // A warp or a checkpoint placement is not a running start.
             Vector3 speed = step.sqrMagnitude < 1f ? step / Time.deltaTime : Vector3.zero;
             float intensity = AccessibilitySettings.EffectsIntensity;
-            float pace = Mathf.Clamp01(speed.magnitude / 3.5f);
+            float pace = Mathf.InverseLerp(.12f, 3.5f, speed.magnitude);
+            if (pace <= 0f) speed = Vector3.zero;
             Vector3 lead = Vector3.ClampMagnitude(speed * .22f, maximumLead);
             if (combat && combat.IsAimingWeapon && combat.TryGetAim(out var aim))
                 lead = Vector3.Lerp(lead, aim * maximumLead, .55f);
@@ -183,9 +194,42 @@ namespace FamilyPortrait.Environment
             float stillness = (1f - pace) * AccessibilitySettings.CameraShake;
             lead += new Vector3(.026f * Mathf.Sin(driftClock * 1.17f), 0f,
                 .036f * Mathf.Sin(driftClock * 1.69f)) * stillness;
-            float blend = 1f - Mathf.Exp(-dt * 8f);
+            float response = Vector3.Dot(lead, lookAhead) < 0f ? 14f : 8f;
+            float blend = 1f - Mathf.Exp(-dt * response);
             lookAhead = Vector3.Lerp(lookAhead, lead * intensity, blend);
             movement = Mathf.Lerp(movement, trackInRoom ? pace * intensity : 0f, blend);
+        }
+
+        private void FrameEncounter()
+        {
+            extraZoom = 0f;
+            combatOffset = Vector2.zero;
+            if (!trackInRoom || !Encounter || arenaAngle) return;
+
+            // Use the edges of the active wave, not a changing nearest target.
+            // Keep the normal follow composition while the fight fits inside it.
+            Vector2 adam = inverse * (follow.position + Vector3.up * .86f);
+            Vector2 low = adam, high = adam;
+            foreach (var enemy in Encounter.CameraSubjects)
+            {
+                if (!enemy || !enemy.isActiveAndEnabled || enemy.IsDefeated) continue;
+                Vector2 point = inverse * (enemy.transform.position + Vector3.up * .86f);
+                low = Vector2.Min(low, point);
+                high = Vector2.Max(high, point);
+            }
+            if (low == high) return;
+
+            float intensity = AccessibilitySettings.EffectsIntensity;
+            Vector2 desired = adam + (Vector2)(inverse * lookAhead);
+            Vector2 margin = new(.85f, 1.05f);
+            Vector2 reach = Vector2.Max(high - desired, desired - low) + margin;
+            float size = Mathf.Max((reach.x - combatPan) / fittedAspect, reach.y - combatPan);
+            // Leave a little extra air for incoming shots, closing back in after the last kill.
+            extraZoom = Mathf.Clamp(size / destinationZoom - 1f, combatExpansion * .22f, combatExpansion) * intensity;
+            Vector2 safe = new Vector2(MovingZoom * fittedAspect, MovingZoom) - margin;
+            Vector2 push = Vector2.Max(Vector2.zero, high - desired - safe)
+                - Vector2.Max(Vector2.zero, desired - low - safe);
+            combatOffset = Vector2.ClampMagnitude(push, combatPan) * intensity;
         }
 
         internal bool CombatViewReady => !fixedRoom.HasValue || view == null ||
@@ -211,6 +255,8 @@ namespace FamilyPortrait.Environment
                     combat = follow.GetComponentInParent<PlayerCombat>();
                 }
             }
+            extraZoom = 0f;
+            combatOffset = Vector2.zero;
             fixedRoom = room;
             padding = cameraPadding;
             trackInRoom = trackPlayer && follow != null;
@@ -249,7 +295,7 @@ namespace FamilyPortrait.Environment
 
         private Vector3 ShakeOffset()
         {
-            float dt = Mathf.Min(Time.deltaTime, .05f);
+            float dt = Time.timeScale > 0f ? Mathf.Min(Time.deltaTime, .05f) : 0f;
             // Exact critically damped spring, including at a low or varying frame rate.
             const float rate = 16f;
             float decay = Mathf.Exp(-rate * dt);
@@ -302,6 +348,7 @@ namespace FamilyPortrait.Environment
             var viewport = new Vector2(MovingZoom * fittedAspect, MovingZoom);
             Vector2 travel = Vector2.Max(Vector2.zero, projectedRoomExtents + Vector2.one * padding - viewport);
             Vector3 target = inverse * (follow.position + Vector3.up * .86f + lookAhead);
+            target += (Vector3)combatOffset;
             Vector3 offset = target - projectedRoomCenter;
             target.x = projectedRoomCenter.x + Mathf.Clamp(offset.x, -travel.x, travel.x);
             target.y = projectedRoomCenter.y + Mathf.Clamp(offset.y, -travel.y, travel.y);

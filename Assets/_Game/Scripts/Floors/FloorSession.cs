@@ -459,6 +459,16 @@ namespace FamilyPortrait.Floors
                     .Select(prefab => prefab.GetComponent<Stage02Enemy>()).Where(enemy => enemy != null).ToArray()
                 : null;
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
+#if UNITY_EDITOR
+            // The editor lazily resolves imported material and animation references
+            // on first use. Resolve only the planned roster while the floor is loading.
+            var preparedArt = new HashSet<Stage02Enemy.Archetype>();
+            foreach (var encounter in encounterPlans)
+                if (encounter != null)
+                    foreach (var kind in encounter.Roster)
+                        if (preparedArt.Add(kind))
+                            FindEncounterEnemy(kind)?.ResolvePreviewArt();
+#endif
             if (IsChildhoodStart && encounterVersion >= 5)
                 foreach (var encounter in encounterPlans)
                     if (encounter != null)
@@ -539,6 +549,7 @@ namespace FamilyPortrait.Floors
                 run.MarkCheckpointDirty();
             if (current.State == Visit.Active)
             {
+                run.WatchDoor(false);
                 KeepPlayerInsideCombat(current);
                 return;
             }
@@ -563,6 +574,9 @@ namespace FamilyPortrait.Floors
                 {
                     Vector3 local = position - bedroomExit.position;
                     nearExit |= local.x < 1.65f && Mathf.Abs(local.z) < 1.25f;
+                    if (neighbor.Kind == RoomKind.Combat && instances[neighbor.Id] == null &&
+                        local.x < 5f && Mathf.Abs(local.z) < 2.25f)
+                        warmCandidate = neighbor;
                     reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
                 }
                 else
@@ -576,7 +590,7 @@ namespace FamilyPortrait.Floors
                     float sideways = Mathf.Abs(local.x);
                     nearExit |= passable && local.z > -1.85f && sideways < 1.25f;
                     reached = passable && local.z >= -.59f && sideways < .57f;
-                    if (IsSecondFloor && passable && neighbor.Kind == RoomKind.Combat &&
+                    if (passable && neighbor.Kind == RoomKind.Combat &&
                         instances[neighbor.Id] == null && local.z >= -5f && local.z < 0f && sideways < 2.25f)
                     {
                         float distance = local.x * local.x + local.z * local.z;
@@ -743,9 +757,9 @@ namespace FamilyPortrait.Floors
             return selected;
         }
 
-        private RoomInstance CreateRoom(FloorRoom room, int entryIndex, string restoredBossReward = null)
+        private (RoomInstance instance, GameObject environment, List<RoomDoor> doors, string title)
+            BuildRoomShell(FloorRoom room)
         {
-            using var sample = CreateSample.Auto();
             var result = new RoomInstance();
             var special = SpecialKind(room);
             bool original = special == ChildhoodIISpecialRoomKind.None;
@@ -824,6 +838,34 @@ namespace FamilyPortrait.Floors
             else if (!IsThirdFloor && apartmentLook)
                 apartmentLook.Apply(environment.transform, room.Template.Identifier, RoomDimensions(room), fill, motor.transform);
 
+            return (result, environment, activeDoors, title);
+        }
+
+        private EncounterSpace BuildSpawnSpace(FloorRoom room, RoomInstance instance)
+        {
+            var space = new EncounterSpace(instance.Root.transform, room, RoomDimensions(room),
+                EntryPointsFor(room), roomFormatVersion != 0);
+            space.ProtectEnemyEntrances(instance.Openings);
+            return space;
+        }
+
+        private RoomInstance CreateRoom(FloorRoom room, int entryIndex, string restoredBossReward = null)
+        {
+            using var sample = CreateSample.Auto();
+            bool warmed = preparedRoom == room;
+            var (result, environment, activeDoors, title) = warmed ? preparedShell : BuildRoomShell(room);
+            // Locks may have changed while Adam was still in the previous room.
+            if (warmed && result.RouteFixtures != null)
+                foreach (var fixture in result.RouteFixtures)
+                    RefreshRouteFixture(fixture, false);
+            if (warmed && result.SecretPassages != null)
+                foreach (var gate in result.SecretPassages)
+                    if (CanTraverse(gate.Destination)) gate.Opening.SetDoorEnabled(true);
+            preparedRoom = null;
+            preparedShell = default;
+            var root = result.Root;
+            var special = SpecialKind(room);
+            bool original = special == ChildhoodIISpecialRoomKind.None;
             if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone"))
             {
                 result.Reward = Instantiate(rewardSource, root.transform);
@@ -853,10 +895,7 @@ namespace FamilyPortrait.Floors
 
             var plan = PlanModifiedEncounter(room);
             if (plan != null || room.Kind == RoomKind.Challenge || !original)
-            {
-                result.SpawnSpace = new EncounterSpace(root.transform, room, RoomDimensions(room), EntryPointsFor(room), roomFormatVersion != 0);
-                result.SpawnSpace.ProtectEnemyEntrances(result.Openings);
-            }
+                result.SpawnSpace ??= BuildSpawnSpace(room, result);
             if (plan != null && encounterVersion != 0 && hazardVersion != 0)
             {
                 result.PreparedHazardSites = PlanRoomHazardSites(room, result, environment.transform);

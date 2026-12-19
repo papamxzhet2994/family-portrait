@@ -237,6 +237,7 @@ namespace FamilyPortrait.Childhood
             roomTookDamage = false;
             combat.SetIndependentClears(WholeRunCombatClears);
             current = room;
+            frame.Encounter = room;
             roomCombatViewReady = false;
             RecordEncounteredBoss(room.Boss);
             bossProfileSeconds = 0f;

@@ -33,7 +33,7 @@ namespace FamilyPortrait.Floors
                 width = Mathf.Max(1, Mathf.FloorToInt(-min.x * 2f / Step) + 1);
                 height = Mathf.Max(1, Mathf.FloorToInt(-min.y * 2f / Step) + 1);
                 free = new bool[width * height];
-                var blockers = new List<Bounds>();
+                System.Array.Fill(free, true);
                 int solid = LayerMask.NameToLayer("EnvironmentSolid");
                 foreach (var collider in root.GetComponentsInChildren<Collider>(true))
                 {
@@ -67,18 +67,19 @@ namespace FamilyPortrait.Floors
                     if (projected.max.y < .17f || projected.min.y > 1.42f)
                         continue;
                     projected.Expand(new Vector3(.92f, 0f, .92f));
-                    blockers.Add(projected);
-                }
-                for (int i = 0; i < free.Length; i++)
-                {
-                    Vector3 p = Point(i);
-                    free[i] = true;
-                    foreach (var bound in blockers)
-                        if (p.x > bound.min.x && p.x < bound.max.x && p.z > bound.min.z && p.z < bound.max.z)
-                        {
-                            free[i] = false;
-                            break;
-                        }
+                    // Rasterize each blocker once. Keep the same strict comparisons
+                    // at the edges as Point() so a seed retains its walkable cells.
+                    Vector3 low = projected.min, high = projected.max;
+                    int first = 0, last = width - 1;
+                    while (first < width && min.x + first * Step <= low.x) first++;
+                    while (last >= first && min.x + last * Step >= high.x) last--;
+                    if (last < first) continue;
+                    for (int row = 0; row < height; row++)
+                    {
+                        float z = min.y + row * Step;
+                        if (z >= high.z) break;
+                        if (z > low.z) System.Array.Clear(free, row * width + first, last - first + 1);
+                    }
                 }
             }
 

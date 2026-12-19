@@ -214,6 +214,27 @@ namespace FamilyPortrait.Enemies
         }
 #endif
 
+#if UNITY_EDITOR
+        internal void ResolvePreviewArt()
+        {
+            if (!visual) return;
+            var materials = new System.Collections.Generic.List<Material>();
+            int baseColor = Shader.PropertyToID("_BaseColor");
+            foreach (var renderer in visual.GetComponentsInChildren<Renderer>(true))
+            {
+                renderer.GetSharedMaterials(materials);
+                foreach (var material in materials)
+                    if (material && material.HasProperty(baseColor))
+                        _ = material.GetColor(baseColor);
+            }
+            var controller = animator ? animator : visual.GetComponentInChildren<Animator>(true);
+            if (controller && controller.runtimeAnimatorController)
+                _ = controller.runtimeAnimatorController.animationClips;
+            var legacy = legacyAnimation ? legacyAnimation : visual.GetComponentInChildren<Animation>(true);
+            if (legacy) legacy.GetClip("Idle");
+        }
+#endif
+
         private void Awake()
         {
             var controller = GetComponent<CharacterController>();

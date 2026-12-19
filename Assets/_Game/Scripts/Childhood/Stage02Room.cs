@@ -25,6 +25,8 @@ namespace FamilyPortrait.Childhood
         public string Title => title;
         public bool HasCombat => Boss != null || enemies.Length > 0 || waves != null;
         public BossEncounter Boss { get; private set; }
+        internal System.ReadOnlySpan<Stage02Enemy> CameraSubjects =>
+            State == Progress.Active ? enemies : System.Array.Empty<Stage02Enemy>();
         internal bool TrackPlayerWithCamera { get; private set; }
         public float CameraPadding => cameraPadding;
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
