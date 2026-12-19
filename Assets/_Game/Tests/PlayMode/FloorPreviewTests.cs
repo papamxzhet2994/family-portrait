@@ -929,10 +929,16 @@ namespace FamilyPortrait.Tests
         // Opt-in: use only an isolated QA checkout/profile. The production floor receives
         // normal gamepad events; seed and selected difficulty are the only launch inputs.
         [UnityTest, Timeout(1200000)]
-        public IEnumerator LiveChildhoodIBalanceFullRuns()
+        public IEnumerator LiveChildhoodIBalanceFullRuns() => DriveChildhoodIBalanceRuns(false);
+
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator LiveChildhoodIInvasionViaDoors() => DriveChildhoodIBalanceRuns(true);
+
+        private IEnumerator DriveChildhoodIBalanceRuns(bool invasionOnly)
         {
-            string mode = System.Environment.GetEnvironmentVariable("FP_TEST_BALANCE_FULL_RUNS");
-            if (string.IsNullOrEmpty(mode)) Assert.Ignore("Full input-driven runs are opt-in.");
+            string key = invasionOnly ? "FP_TEST_BALANCE_INVASION" : "FP_TEST_BALANCE_FULL_RUNS";
+            string mode = System.Environment.GetEnvironmentVariable(key);
+            if (string.IsNullOrEmpty(mode)) Assert.Ignore($"Opt in via {key}.");
             string saveRoot = System.Environment.GetEnvironmentVariable("FP_TEST_RUN_CHECKPOINT_ROOT");
             Assert.That(saveRoot, Is.Not.Null.And.Not.Empty, "Use an isolated QA save root.");
             Assert.That(Application.productName, Does.EndWith(" QA"),
@@ -940,7 +946,12 @@ namespace FamilyPortrait.Tests
             bool capture = mode != "measure";
             if (capture) System.IO.Directory.CreateDirectory(mode);
             var results = new List<string>();
-            foreach (var spec in new[] { (seed: 23, hard: false), (seed: 81, hard: false), (seed: 116, hard: true) })
+            var enemyType = Type.GetType("FamilyPortrait.Enemies.Stage02Enemy, Assembly-CSharp", true);
+            var isMinor = enemyType.GetProperty("IsMinorEnemy", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic);
+            var scenarios = invasionOnly ? new[] { (seed: 26, hard: true) } :
+                new[] { (seed: 23, hard: false), (seed: 81, hard: false), (seed: 116, hard: true) };
+            foreach (var spec in scenarios)
             {
                 if (pad != null) { InputSystem.RemoveDevice(pad); pad = null; }
                 SessionState.SetInt(SeedKey, spec.seed);
@@ -959,6 +970,14 @@ namespace FamilyPortrait.Tests
                 Assert.That(layout.Seed, Is.EqualTo(spec.seed));
                 Assert.That(Prop<object>(run, "Difficulty").ToString(), Is.EqualTo(spec.hard ? "Hard" : "Normal"));
                 var bossRoom = layout.Rooms.Single(r => r.Kind == RoomKind.Boss);
+                var invasion = invasionOnly ? layout.Rooms.Single(r => r.Id == 9) : null;
+                if (invasionOnly)
+                {
+                    Assert.That(invasion.Template.Identifier, Is.EqualTo("storage-stacks"));
+                    Assert.That(invasion.Kind, Is.EqualTo(RoomKind.Combat));
+                }
+                var wavePeak = new int[2];
+                var mixedRooms = new HashSet<int>();
                 var visited = new HashSet<int>();
                 var cleared = new HashSet<int>();
                 var species = new HashSet<string>();
@@ -1005,14 +1024,28 @@ namespace FamilyPortrait.Tests
                     bossDefeated |= current == bossRoom && status == "Cleared";
                     won = bossDefeated && ((bool)run.GetType().GetField("leaving", Hidden).GetValue(run) ||
                         Prop<bool>(run, "Completed"));
+                    if (invasionOnly) won = current == invasion && status == "Cleared";
                     if (won) { Send(default); return; }
                     if (!Prop<bool>(player, "CanControl")) { Send(default); return; }
 
                     var hero = player.transform.position;
                     var live = status != "Active" ? Array.Empty<Component>() : room.GetComponentsInChildren<MonoBehaviour>()
-                        .Where(e => e.GetType().Name == "Stage02Enemy" && !Prop<bool>(e, "IsDefeated"))
+                        .Where(e => enemyType.IsInstanceOfType(e) && !Prop<bool>(e, "IsDefeated"))
                         .Cast<Component>().ToArray();
                     foreach (var actor in live) species.Add(Prop<object>(actor, "EnemyType").ToString());
+                    if (live.Length != 0 && current.Kind == RoomKind.Combat)
+                    {
+                        bool classics = false, minors = false;
+                        foreach (var actor in live)
+                            if ((bool)isMinor.GetValue(actor)) minors = true;
+                            else classics = true;
+                        if (classics && minors) mixedRooms.Add(current.Id);
+                    }
+                    if (current == invasion)
+                    {
+                        int wave = Prop<int>(room, "ChallengeWave");
+                        if (wave is 1 or 2) wavePeak[wave - 1] = Math.Max(wavePeak[wave - 1], live.Length);
+                    }
                     peak = Math.Max(peak, live.Length);
                     if (!capture && live.Length >= 4) crowdedMs.Add(frameMs);
                     Vector2 Axes(Vector3 v)
@@ -1064,7 +1097,8 @@ namespace FamilyPortrait.Tests
                     {
                         // Fight the main route to the boss, with a reachable combat detour if the
                         // seed provides one. No direct room entry or repositioning.
-                        if (goal == null || goal == current)
+                        if (invasionOnly) goal = invasion;
+                        else if (goal == null || goal == current)
                             goal = visited.Count < 4 ? layout.Rooms.Where(r => r.Kind == RoomKind.Combat &&
                                 !visited.Contains(r.Id))
                                 .Select(r => (room: r, distance: Path(current, r, true).Count()))
@@ -1123,7 +1157,7 @@ namespace FamilyPortrait.Tests
                         rightStick = Axes(aim), rightTrigger = aim.sqrMagnitude > .1f ? .96f : 0f });
                 }
 
-                string label = $"{(spec.hard ? "Hard" : "Normal")}-{spec.seed}";
+                string label = (invasionOnly ? "Invasion-" : "") + $"{(spec.hard ? "Hard" : "Normal")}-{spec.seed}";
                 try
                 {
                     if (capture)
@@ -1148,14 +1182,17 @@ namespace FamilyPortrait.Tests
                 crowdedMs.Sort();
                 string timing = crowdedMs.Count == 0 ? "no uncaptured crowded timing" :
                     $"crowded frame interval p95={crowdedMs[(crowdedMs.Count-1)*95/100]:F2}ms ({crowdedMs.Count} samples)";
-                string outcome = won ? "floor exit accepted" : Prop<bool>(run, "Dead") ? "died" :
+                string outcome = won ? (invasionOnly ? "invasion cleared" : "floor exit accepted") : Prop<bool>(run, "Dead") ? "died" :
                     bossDefeated ? "boss defeated, exit not accepted" : "timeout";
                 string report = $"{label}: {outcome}; " +
                     $"{visited.Count} distinct rooms, {cleared.Count} cleared, peak {peak}, {shots} screams, HP min {minHp:F1}/{initial:F1}; " +
-                    $"{string.Join(",", species.OrderBy(x => x))}; {timing}";
+                    $"{string.Join(",", species.OrderBy(x => x))}; mixed rooms {string.Join(",", mixedRooms.OrderBy(x => x))}; {timing}";
+                if (invasionOnly) report += $"; invasion wave peaks {wavePeak[0]}/{wavePeak[1]}";
                 TestContext.WriteLine(report);
                 if (capture) System.IO.File.WriteAllText(System.IO.Path.Combine(mode, $"{label}.txt"), report);
-                if (!won || cleared.Count < 3 || shots == 0) results.Add(report);
+                if (!won || cleared.Count < 3 || shots == 0 ||
+                    invasionOnly && (wavePeak[0] != 6 || wavePeak[1] != 6))
+                    results.Add(report);
             }
             Assert.That(results, Is.Empty, string.Join("\n", results));
         }

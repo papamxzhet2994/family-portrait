@@ -7,7 +7,7 @@ namespace FamilyPortrait.Enemies
     {
         private Stage02Enemy[] crowdPeers;
         private int crowdSlot;
-        private bool minorPack;
+        private bool minorPack, coordinatedPack;
         private float paceVariation = 1f, restVariation = 1f, shoulder;
         private Func<Vector3, Vector3, Vector3> crowdRoute;
         private Func<bool> crowdActionsReady;
@@ -32,7 +32,11 @@ namespace FamilyPortrait.Enemies
                 Mathf.Lerp(.15f, .32f, CrowdNoise(key ^ 0x942FBE31u));
         }
 
-        internal void EnableMinorPackApproach() => minorPack = true;
+        internal void EnableMinorPackApproach(bool coordinatePace = false)
+        {
+            minorPack = true;
+            coordinatedPack = coordinatePace;
+        }
 
         private Vector3 SteerCrowd(Vector3 intent, Vector3 toward, float distance)
         {
@@ -59,6 +63,11 @@ namespace FamilyPortrait.Enemies
 
             Vector3 separation = Vector3.zero;
             int nearAdam = 0;
+            float packLag = 0f;
+            // Only compress the open approach. Detours, close combat and recovery must
+            // keep their own tempo, even if a member is stuck behind furniture.
+            bool matchPace = coordinatedPack && !routed && CurrentState == State.Chase &&
+                distance > 3.2f && distance < 8f && Vector3.Dot(wanted, toward) > .65f;
             foreach (var other in crowdPeers)
             {
                 if (other == null || other == this || !other.activated || !other.isActiveAndEnabled || other.IsDefeated)
@@ -66,6 +75,17 @@ namespace FamilyPortrait.Enemies
                 if (!other.CombatBackline && Flatten(other.transform.position - player.position).sqrMagnitude < 2.25f * 2.25f)
                     nearAdam++;
                 Vector3 gap = Flatten(here - other.transform.position);
+                if (matchPace && other.coordinatedPack && other.CurrentState == State.Chase)
+                {
+                    float reach = PackPaceLink(gap.sqrMagnitude);
+                    if (reach > 0f)
+                    {
+                        // Positive when this actor leads the approach. Ignore laterally
+                        // separated peers rather than rubber-banding everybody to a line.
+                        float behind = Vector3.Dot(gap, toward);
+                        packLag = Mathf.Max(packLag, behind * reach);
+                    }
+                }
                 float personal = body.Radius + other.body.Radius + .55f;
                 float squared = gap.sqrMagnitude;
                 if (squared >= personal * personal)
@@ -99,7 +119,22 @@ namespace FamilyPortrait.Enemies
             if (routed && Vector3.Dot(combined, wanted) < .24f)
                 combined = wanted + Vector3.ClampMagnitude(separation, .55f);
             Vector3 chosen = body.Steer(combined.normalized);
-            return chosen.sqrMagnitude > .01f ? chosen : body.Steer(wanted.normalized);
+            if (chosen.sqrMagnitude <= .01f)
+                chosen = body.Steer(wanted.normalized);
+            return matchPace && Vector3.Dot(chosen, toward) > .65f
+                ? chosen * PackApproachPace(distance, packLag) : chosen;
+        }
+
+        private static float PackPaceLink(float gapSquared) =>
+            1f - Mathf.InverseLerp(2.6f * 2.6f, 4.3f * 4.3f, gapSquared);
+
+        private static float PackApproachPace(float distance, float lag)
+        {
+            float approach = Mathf.InverseLerp(3.2f, 5f, distance) *
+                (1f - Mathf.InverseLerp(6.7f, 8f, distance));
+            // Don't pull stragglers forward. The lead simply holds back a little,
+            // then resumes its ordinary speed as the group fans out near Adam.
+            return 1f - .29f * approach * Mathf.InverseLerp(.48f, 1.65f, lag);
         }
 
         private static float CrowdNoise(uint key)
