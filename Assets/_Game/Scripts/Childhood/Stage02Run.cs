@@ -216,8 +216,8 @@ namespace FamilyPortrait.Childhood
 
         private bool tookDamage, roomTookDamage;
 
-        internal void WatchDoor(bool near) => frame.WatchDoor(near);
-        internal void BeginDoorTravel(Vector2 direction) => frame.BeginDoorTravel(direction);
+        internal void ApproachDoor(float proximity) => frame.DoorApproach = proximity;
+        internal void BeginDoorTravel() => frame.BeginDoorTravel();
         private bool roomCombatViewReady;
         internal bool RoomEnemiesMayAttack(Stage02Room room)
         {
@@ -238,6 +238,7 @@ namespace FamilyPortrait.Childhood
             combat.SetIndependentClears(WholeRunCombatClears);
             current = room;
             frame.Encounter = room;
+            frame.Bedroom = Floor?.Current?.Kind == RoomKind.Start && !room.TrackPlayerWithCamera;
             roomCombatViewReady = false;
             RecordEncounteredBoss(room.Boss);
             // Give the catalog the boss introduction and fight to stream, even if
@@ -278,11 +279,8 @@ namespace FamilyPortrait.Childhood
 
         private void FrameCurrentRoom()
         {
-            // The exploration crop can hide a spitter at the far door for its entire shot.
-            bool showVolley = current.HasRangedThreats && current.State == Stage02Room.Progress.Active;
             frame.FrameRoom(current.CameraBounds, current.CameraPadding,
-                current.TrackPlayerWithCamera && current.Boss == null && !showVolley,
-                current.Boss != null || showVolley);
+                current.TrackPlayerWithCamera && current.Boss == null, current.Boss != null);
         }
 
         internal bool TryActivateEquippedItem()

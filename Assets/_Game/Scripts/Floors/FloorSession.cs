@@ -549,7 +549,7 @@ namespace FamilyPortrait.Floors
                 run.MarkCheckpointDirty();
             if (current.State == Visit.Active)
             {
-                run.WatchDoor(false);
+                run.ApproachDoor(0f);
                 KeepPlayerInsideCombat(current);
                 return;
             }
@@ -559,7 +559,7 @@ namespace FamilyPortrait.Floors
             TickRouteCue();
             TickSpecialEntranceCue(current);
             Vector3 position = motor.transform.position;
-            bool nearExit = false;
+            float approach = 0f;
             FloorRoom warmCandidate = null;
             float warmDistance = float.PositiveInfinity;
             for (int i = 0; i < 4; i++)
@@ -573,8 +573,8 @@ namespace FamilyPortrait.Floors
                 if (IsChildhoodStart && Current.Kind == RoomKind.Start)
                 {
                     Vector3 local = position - bedroomExit.position;
-                    nearExit |= local.x < 1.65f && Mathf.Abs(local.z) < 1.25f;
                     reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
+                    if (Mathf.Abs(local.z) < .57f) approach = Mathf.InverseLerp(.82f, .35f, local.x);
                     if (neighbor.Kind == RoomKind.Combat && instances[neighbor.Id] == null &&
                         local.x < 5f && Mathf.Abs(local.z) < 2.25f)
                         warmCandidate = neighbor;
@@ -588,8 +588,9 @@ namespace FamilyPortrait.Floors
                     Vector3 local = gate.InverseTransformPoint(position);
                     bool passable = opening.Door.Passable;
                     float sideways = Mathf.Abs(local.x);
-                    nearExit |= passable && local.z > -1.85f && sideways < 1.25f;
                     reached = passable && local.z >= -.59f && sideways < .57f;
+                    if (passable && sideways < .57f)
+                        approach = Mathf.Max(approach, Mathf.InverseLerp(-1.06f, -.59f, local.z));
                     if (passable && neighbor.Kind == RoomKind.Combat &&
                         instances[neighbor.Id] == null && local.z >= -5f && local.z < 0f && sideways < 2.25f)
                     {
@@ -606,7 +607,7 @@ namespace FamilyPortrait.Floors
                 Enter(neighbor, side);
                 return;
             }
-            run.WatchDoor(nearExit);
+            run.ApproachDoor(approach);
             WarmEnvironment(warmCandidate);
         }
 
@@ -679,7 +680,7 @@ namespace FamilyPortrait.Floors
             next.Root.SetActive(true);
             motor.CrossDoorway(position, new Vector3(side.x, 0f, side.y));
             bool returningCleared = next.State == Visit.Cleared;
-            run.BeginDoorTravel(side);
+            run.BeginDoorTravel();
             run.EnterRoom(next.Combat);
             if (next.State == Visit.Unvisited)
                 next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active :

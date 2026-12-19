@@ -112,7 +112,7 @@ namespace FamilyPortrait.Tests
 
             var room = Prop<Component>(run, "CurrentRoom");
             var bounds = Prop<Bounds>(room, "CameraBounds");
-            foreach (float aspect in new[] { 16f / 9f, 4f / 3f })
+            foreach (float aspect in new[] { 16f / 9f, 4f / 3f, 21f / 9f })
             {
                 camera.aspect = aspect;
                 Call(frame, "Fit");
@@ -127,6 +127,9 @@ namespace FamilyPortrait.Tests
                     Assert.That(head.x, Is.InRange(.035f, .965f));
                     Assert.That(head.y, Is.InRange(.035f, .965f));
                     Assert.That(head.z, Is.GreaterThan(0f));
+                    float reach = Mathf.Abs(camera.transform.position.x - bounds.center.x) +
+                        camera.orthographicSize * aspect;
+                    Assert.That(reach, Is.LessThan(bounds.extents.x + .24f), "Do not expose the next room.");
                 }
             }
 
@@ -1751,8 +1754,8 @@ namespace FamilyPortrait.Tests
             MonoBehaviour firstEnemy = firstRoom.GetComponentsInChildren<MonoBehaviour>()
                 .Single(component => component.GetType().Name == "Stage02Enemy");
             yield return new WaitForSeconds(.3f);
-            yield return WaitFor(() => Camera.main.transform.eulerAngles.x < 43.5f);
-            Assert.That(Mathf.DeltaAngle(0f, Camera.main.transform.eulerAngles.y), Is.LessThan(-9f));
+            Assert.That(Camera.main.transform.eulerAngles.x, Is.EqualTo(48f).Within(.1f));
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(0f, Camera.main.transform.eulerAngles.y)), Is.LessThan(.1f));
             Vector3 viewport = Camera.main.WorldToViewportPoint(player.transform.position + Vector3.up);
             Assert.That(viewport.x, Is.InRange(.03f, .97f));
             Assert.That(viewport.y, Is.InRange(.03f, .97f));
