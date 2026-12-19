@@ -67,7 +67,6 @@ namespace FamilyPortrait.Floors
         private static readonly ProfilerMarker EnterSample = new("FP.Floor.EnterRoom");
         private static readonly ProfilerMarker CreateSample = new("FP.Floor.CreateRoom");
         private const float EntryCooldown = .24f;
-        private const float PreviousRoomHold = .06f;
 
         private RoomInstance[] instances;
         private EnemyEncounter.Plan[] encounterPlans;
@@ -80,7 +79,7 @@ namespace FamilyPortrait.Floors
         private int bonusCombatId = -1, stashRoomId = -1;
         private BreakableTarget crateSource;
         private Vector3 origin;
-        private float leaveAt, enterAfter;
+        private float enterAfter;
 
         public FloorLayout Layout { get; private set; }
         public FloorRoom Current { get; private set; }
@@ -522,6 +521,29 @@ namespace FamilyPortrait.Floors
                 enterAfter = Time.time + EntryCooldown;
                 return true;
             }
+            // The film extends the doorway into a dark corridor. Gameplay joins
+            // the next room at the visible sill, preserving the film's own scene.
+            Transform passage = bedroom.transform.Find("Unknown passage");
+            Transform sill = passage ? passage.Find("Weathered threshold") : null;
+            if (sill)
+            {
+                bedroomExit = sill;
+                // The high camera sees through the ceiling. Continue that cutaway
+                // over the door so its header cannot cover Adam's head.
+                HideHeader("Entrance overdoor");
+                HideHeader("Door frame lintel");
+
+                void HideHeader(string name)
+                {
+                    Transform header = bedroom.transform.Find(name);
+                    if (header)
+                        foreach (var renderer in header.GetComponentsInChildren<Renderer>(true))
+                            renderer.enabled = false;
+                }
+
+                foreach (Renderer part in passage.GetComponentsInChildren<Renderer>(true))
+                    if (part.transform != sill) part.enabled = false;
+            }
             instances[Current.Id] = new RoomInstance
             {
                 Root = bedroom, Combat = start, State = Visit.Visited,
@@ -537,7 +559,7 @@ namespace FamilyPortrait.Floors
 
         internal void Tick()
         {
-            if (retiring != null && Time.time >= leaveAt)
+            if (retiring != null && !run.CrossingDoor)
             {
                 retiring.Root.SetActive(false);
                 retiring = null;
@@ -553,7 +575,7 @@ namespace FamilyPortrait.Floors
                 KeepPlayerInsideCombat(current);
                 return;
             }
-            if (Time.time < enterAfter)
+            if (Time.time < enterAfter || run.CrossingDoor)
                 return;
 
             TickRouteCue();
@@ -663,7 +685,14 @@ namespace FamilyPortrait.Floors
             if (retiring != null && retiring != next)
                 retiring.Root.SetActive(false);
             retiring = previous != next ? previous : null;
-            leaveAt = Time.time + PreviousRoomHold;
+            Transform exit = previous.Openings[IndexOf(heading)]?.transform;
+            Transform entrance = next.Openings[sideIndex]?.transform;
+            if (IsChildhoodStart && Current.Kind == RoomKind.Start) exit = bedroomExit;
+            if (IsChildhoodStart && destination.Kind == RoomKind.Start) entrance = bedroomExit;
+            bool adjacent = Layout.TryGetNeighbor(Current, heading, out var neighbor) && neighbor == destination;
+            Vector3 join = exit && entrance ? entrance.position - exit.position : Vector3.zero;
+            join.y = 0f;
+            Vector3 departure = motor.transform.position;
             enterAfter = Time.time + EntryCooldown;
 
             previous.ToyChest?.CancelTrap();
@@ -680,7 +709,7 @@ namespace FamilyPortrait.Floors
             next.Root.SetActive(true);
             motor.CrossDoorway(position, new Vector3(side.x, 0f, side.y));
             bool returningCleared = next.State == Visit.Cleared;
-            run.BeginDoorTravel();
+            run.BeginDoorTravel(adjacent && exit && entrance ? previous.Root.transform : null, join, departure);
             run.EnterRoom(next.Combat);
             if (next.State == Visit.Unvisited)
                 next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active :
@@ -716,8 +745,12 @@ namespace FamilyPortrait.Floors
             }
         }
 
+        internal float BedroomThreshold => bedroomExit.position.x;
+
         private Vector3 ArrivalPosition(FloorRoom room, RoomInstance entry, int side)
         {
+            if (IsChildhoodStart && room.Kind == RoomKind.Start)
+                return new Vector3(BedroomThreshold + 1.06f, .03f, bedroomExit.position.z);
             Vector3 anchor = (room.Kind == RoomKind.Start ? entry.Combat.transform :
                 entry.Root.transform).position;
             anchor.y = 0f;

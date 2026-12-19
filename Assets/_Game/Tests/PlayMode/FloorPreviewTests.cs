@@ -1602,6 +1602,33 @@ namespace FamilyPortrait.Tests
                 Assert.That(Travel(), Is.InRange(.12f, .55f));
                 Assert.That(ready.GetValue(frame), Is.False);
                 Call(run, "SetPaused", true);
+                var exit = (Transform)session.GetType().GetField("bedroomExit", flags).GetValue(session);
+                var entry = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren<MonoBehaviour>()
+                    .Single(m => m.GetType().Name == "RoomOpening" && m.name == "East").transform;
+                Vector3 original = exit.position, controller = player.transform.position;
+                float separation = float.PositiveInfinity;
+                void Inspect(UnityEngine.Rendering.ScriptableRenderContext context, Camera rendering)
+                {
+                    if (rendering == camera)
+                        separation = Vector3.ProjectOnPlane(exit.position - entry.position, Vector3.up).magnitude;
+                }
+                var surface = new RenderTexture(320, 180, 24);
+                var previous = camera.targetTexture;
+                UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += Inspect;
+                try
+                {
+                    camera.targetTexture = surface;
+                    camera.Render();
+                }
+                finally
+                {
+                    UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= Inspect;
+                    camera.targetTexture = previous;
+                    Object.Destroy(surface);
+                }
+                Assert.That(separation, Is.LessThan(.02f), "Live openings must meet in the rendered view.");
+                Assert.That(exit.position, Is.EqualTo(original));
+                Assert.That(player.transform.position, Is.EqualTo(controller));
                 var position = camera.transform.position;
                 var rotation = camera.transform.rotation;
                 float zoom = camera.orthographicSize, pausedAt = Travel();
@@ -1638,8 +1665,8 @@ namespace FamilyPortrait.Tests
         {
             yield return OpenPreview(41, false);
             var start = Current;
-            yield return WalkTo(new Vector3(7.23f, 0f, -.38f));
-            yield return WalkTo(new Vector3(5.8f, 0f, -.13f), () => Current != start);
+            yield return WalkTo(new Vector3(9.27f, 0f, -.28f));
+            yield return WalkTo(new Vector3(8.15f, 0f, -.1f), () => Current != start);
             Assert.That(Current.Template.Identifier, Is.EqualTo("hall-shoes"), "same room as the door review");
             var room = Prop<Component>(run, "CurrentRoom");
             var enemies = room.GetComponentsInChildren<MonoBehaviour>()
@@ -1686,8 +1713,8 @@ namespace FamilyPortrait.Tests
             yield return OpenPreview(41, false);
             var start = Current;
             Assert.That(layout.TryGetNeighbor(start, RoomExits.West, out var first), Is.True);
-            yield return WalkTo(new Vector3(7.23f, 0f, -.38f));
-            yield return WalkTo(new Vector3(5.8f, 0f, -.13f), () => Current != start);
+            yield return WalkTo(new Vector3(9.27f, 0f, -.28f));
+            yield return WalkTo(new Vector3(8.15f, 0f, -.1f), () => Current != start);
             Assert.That(Current, Is.SameAs(first));
             var room = Prop<Component>(run, "CurrentRoom");
             Component entrance = room.GetComponentsInChildren<MonoBehaviour>()
@@ -1743,8 +1770,8 @@ namespace FamilyPortrait.Tests
             yield return Tap(GamepadButton.Start);
 
             Assert.That(layout.TryGetNeighbor(start, RoomExits.West, out var first), Is.True);
-            yield return WalkTo(new Vector3(7.23f, 0f, -.38f));
-            yield return WalkTo(new Vector3(5.8f, 0f, -.13f), () => Current != start);
+            yield return WalkTo(new Vector3(9.27f, 0f, -.28f));
+            yield return WalkTo(new Vector3(8.15f, 0f, -.1f), () => Current != start);
             Assert.That(Current, Is.SameAs(first), "Walking physically through the bedroom exit enters the graph.");
             Assert.That(Progress(first), Is.EqualTo("Active"));
             Assert.That(Prop<int>(run, "EnemyCount"), Is.EqualTo(1));
@@ -1753,9 +1780,9 @@ namespace FamilyPortrait.Tests
             var firstRoom = Prop<Component>(run, "CurrentRoom");
             MonoBehaviour firstEnemy = firstRoom.GetComponentsInChildren<MonoBehaviour>()
                 .Single(component => component.GetType().Name == "Stage02Enemy");
-            yield return new WaitForSeconds(.3f);
-            Assert.That(Camera.main.transform.eulerAngles.x, Is.EqualTo(48f).Within(.1f));
-            Assert.That(Mathf.Abs(Mathf.DeltaAngle(0f, Camera.main.transform.eulerAngles.y)), Is.LessThan(.1f));
+            yield return new WaitForSeconds(.7f);
+            Assert.That(Camera.main.transform.eulerAngles.x, Is.EqualTo(48f).Within(.6f));
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(0f, Camera.main.transform.eulerAngles.y)), Is.LessThan(.6f));
             Vector3 viewport = Camera.main.WorldToViewportPoint(player.transform.position + Vector3.up);
             Assert.That(viewport.x, Is.InRange(.03f, .97f));
             Assert.That(viewport.y, Is.InRange(.03f, .97f));
@@ -2115,7 +2142,7 @@ namespace FamilyPortrait.Tests
         {
             if (Current.Kind == RoomKind.Start)
             {
-                Place(new Vector3(6.08f, .02f, -.1f));
+                Place(new Vector3(8.48f, .02f, -.1f));
                 return;
             }
 

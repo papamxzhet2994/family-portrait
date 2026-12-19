@@ -18,7 +18,7 @@ namespace FamilyPortrait.Environment
         [SerializeField, Min(.01f)] private float followTime = .21f;
         [SerializeField, Min(8f)] private float distance = 24f;
 
-        [SerializeField, Range(.15f,.45f)] private float doorSlideSeconds = .28f;
+        [SerializeField, Range(.15f,.45f)] private float doorSlideSeconds = .36f;
         [SerializeField, Min(.01f)] private float zoomTransitionTime = .55f;
         [SerializeField, Range(30f, 60f)] private float explorationPitch = 42f;
         [SerializeField, Range(-25f, 0f)] private float explorationYaw = -12f;
@@ -26,8 +26,8 @@ namespace FamilyPortrait.Environment
         [SerializeField, Range(.02f, .5f)] private float shakeSeconds = .19f;
         [SerializeField, Range(0f, .3f)] private float maxShake = .13f;
 
-        [SerializeField, Range(0f, 1.4f)] private float maximumLead = .84f;
-        [SerializeField, Range(0f, .08f)] private float runExpansion = .035f;
+        [SerializeField, Range(0f, 1.4f)] private float maximumLead = 1.12f;
+        [SerializeField, Range(0f, .08f)] private float runExpansion = .065f;
 
         [SerializeField, Range(0f, .35f)] private float combatExpansion = .22f;
         [SerializeField, Range(0f, 2f)] private float combatPan = 1.15f;
@@ -58,7 +58,9 @@ namespace FamilyPortrait.Environment
         // Keep the new room's tracking independent of the pan, so a moving Adam
         // is already being followed when the doorway blend reaches its last frame.
         private Vector3 focus, previousFollow, lookAhead;
-        private DoorwayShadow shadow;
+        private DoorwayPassage passage;
+        private bool throughDoor;
+        private Vector2 swing;
         private float closing;
         internal float DoorApproach { private get; set; }
         private float lens, doorProgress = 1f, movement, driftClock;
@@ -68,13 +70,13 @@ namespace FamilyPortrait.Environment
         private Vector2 combatOffset;
         private float extraZoom;
         private float MovingZoom => Mathf.Min(widthLimit,
-            destinationZoom * (1f + Mathf.Max(extraZoom, movement * runExpansion)));
+            destinationZoom * (1f + extraZoom + movement * runExpansion));
 
         private void OnEnable() => Fit();
 
         private void OnDisable()
         {
-            if (shadow) Destroy(shadow.transform.parent.gameObject);
+            passage?.Finish();
             DoorApproach = 0f;
             closing = 0f;
             doorProgress = 1f;
@@ -118,11 +120,20 @@ namespace FamilyPortrait.Environment
 
         internal float DoorProgress => doorProgress;
 
-        internal void BeginDoorTravel()
+        internal void BeginDoorTravel(Transform outgoing, Vector3 join, Vector3 departure)
         {
             DoorApproach = 0f;
             closing = 0f;
             if (!fixedRoom.HasValue || !view || !isActiveAndEnabled) return;
+            passage?.Finish();
+            throughDoor = outgoing && follow;
+            if (throughDoor)
+            {
+                passage ??= new DoorwayPassage(view, follow);
+                passage.Begin(outgoing, join, departure, distance);
+                roomPosition += join;
+                transform.position += join;
+            }
             doorProgress = 0f;
             roomVelocity = kick = kickVelocity = Vector3.zero;
             zoomVelocity = shakeLeft = shake = 0f;
@@ -153,21 +164,25 @@ namespace FamilyPortrait.Environment
             bool arriving = doorProgress < 1f;
             doorProgress = Mathf.Min(1f, doorProgress + dt / doorSlideSeconds);
 
-            float shade = Mathf.Max(closing, 1f - Mathf.Max(0f, doorProgress - .10f) * 1.8f);
-            if (shade > 0f && !shadow) shadow = DoorwayShadow.Create(transform);
-            if (shadow && (shade > 0f || shadow.enabled)) shadow.SetDepth(shade);
-
-            Quaternion rotation = arriving ? orientation :
-                Quaternion.Slerp(transform.rotation, orientation, 1f - Mathf.Exp(-8f * dt));
-            float push = Mathf.SmoothStep(0f, 1f, Mathf.Max(closing, 1f - doorProgress))
-                * AccessibilitySettings.EffectsIntensity;
-            float zoom = lens * (1f - .105f * push);
+            Quaternion goalAngle = Quaternion.AngleAxis(swing.x, Vector3.up) * orientation *
+                Quaternion.AngleAxis(swing.y, Vector3.right);
+            Quaternion rotation = arriving ? goalAngle :
+                Quaternion.Slerp(transform.rotation, goalAngle, 1f - Mathf.Exp(-10f * dt));
+            float push = .07f * closing * AccessibilitySettings.EffectsIntensity;
+            float zoom = lens * (1f - push);
             Vector3 pivot = focus;
-            if (follow && !framePitch.HasValue)
+            if (follow && push > 0f)
+                pivot = Vector3.Lerp(focus, follow.position + Vector3.up * .86f, push);
+            if (arriving && throughDoor)
             {
-                Vector3 local = inverse * (follow.position + Vector3.up * .86f - focus);
-                local.z = 0f;
-                pivot += orientation * local * (.105f * push);
+                float t = Mathf.SmoothStep(0f, 1f, doorProgress);
+                passage.Sample(doorProgress);
+                pivot = Vector3.Lerp(passage.StartPivot, focus, t);
+                zoom = Mathf.Lerp(passage.StartSize, lens, t);
+                rotation = Quaternion.Slerp(passage.StartAngle, goalAngle, t);
+                // Lift the line of sight over the lintel as Adam steps across.
+                float arc = 4f * t * (1f - t) * AccessibilitySettings.EffectsIntensity;
+                rotation *= Quaternion.Euler(6f * arc, 0f, 0f);
             }
             view.orthographicSize = zoom;
             roomPosition = pivot - rotation * Vector3.forward * distance;
@@ -186,9 +201,14 @@ namespace FamilyPortrait.Environment
             // A stationary player at the threshold must retain a clear view.
             closing = Mathf.MoveTowards(closing, DoorApproach * Mathf.Clamp01(pace * 2f), dt * 10f);
             if (pace <= 0f) speed = Vector3.zero;
-            Vector3 lead = Vector3.ClampMagnitude(speed * .22f, maximumLead);
+            Vector3 lead = Vector3.ClampMagnitude(speed * .27f, maximumLead);
             if (combat && combat.IsAimingWeapon && combat.TryGetAim(out var aim))
                 lead = Vector3.Lerp(lead, aim * maximumLead, .55f);
+            // A small orbit around the subject gives the furniture real parallax.
+            // Heading is filtered independently from the follow spring.
+            bool mobile = (trackInRoom || Bedroom) && !framePitch.HasValue;
+            Vector2 lean = mobile ? new Vector2(-lead.x * 3.2f, -lead.z * 2.2f - pace * 1.15f) : Vector2.zero;
+            swing = Vector2.Lerp(swing, lean * intensity, 1f - Mathf.Exp(-dt * 6f));
             driftClock += dt;
             float stillness = (1f - pace) * AccessibilitySettings.CameraShake;
             lead += new Vector3(.026f * Mathf.Sin(driftClock * 1.17f), 0f,
@@ -277,6 +297,7 @@ namespace FamilyPortrait.Environment
             if(!view || !fixedRoom.HasValue)return;
             // Keep the last film frame as the starting point of the existing
             // room dampers. Procedural room framing still supplies the target.
+            passage?.Finish();
             doorProgress = 1f;
             focus = position + rotation * Vector3.forward * distance;
             lens = halfHeight;
@@ -340,9 +361,7 @@ namespace FamilyPortrait.Environment
             widthLimit = trackInRoom ? (e.x + .14f) / fittedAspect : float.PositiveInfinity;
             if (Bedroom)
             {
-                // Leave the dark entrance recess behind as Adam walks to the desk.
-                float close = Mathf.Max(1.65f, e.x * .8f / fittedAspect);
-                destinationZoom = Mathf.Min(fullRoomZoom, close, (e.x + .32f) / fittedAspect);
+                destinationZoom = Mathf.Min(fullRoomZoom, Mathf.Max(1.44f, (e.x + .16f) / fittedAspect));
             }
             destinationPosition = b.center;
         }

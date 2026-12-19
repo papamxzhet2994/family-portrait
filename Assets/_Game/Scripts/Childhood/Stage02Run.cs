@@ -217,7 +217,9 @@ namespace FamilyPortrait.Childhood
         private bool tookDamage, roomTookDamage;
 
         internal void ApproachDoor(float proximity) => frame.DoorApproach = proximity;
-        internal void BeginDoorTravel() => frame.BeginDoorTravel();
+        internal bool CrossingDoor => frame && frame.isActiveAndEnabled && frame.DoorProgress < 1f;
+        internal void BeginDoorTravel(Transform outgoing, Vector3 join, Vector3 departure) =>
+            frame.BeginDoorTravel(outgoing, join, departure);
         private bool roomCombatViewReady;
         internal bool RoomEnemiesMayAttack(Stage02Room room)
         {
@@ -279,7 +281,10 @@ namespace FamilyPortrait.Childhood
 
         private void FrameCurrentRoom()
         {
-            frame.FrameRoom(current.CameraBounds, current.CameraPadding,
+            Bounds bounds = current.CameraBounds;
+            if (Floor?.Current?.Kind == RoomKind.Start && !current.TrackPlayerWithCamera)
+                bounds.min = new Vector3(Floor.BedroomThreshold, bounds.min.y, bounds.min.z);
+            frame.FrameRoom(bounds, current.CameraPadding,
                 current.TrackPlayerWithCamera && current.Boss == null, current.Boss != null);
         }
 
