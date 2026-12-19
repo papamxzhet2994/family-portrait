@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Vector3;
 
@@ -5,6 +6,9 @@ namespace FamilyPortrait.Cinematics
 {
     internal sealed class AlbumMemory
     {
+        // Textures referenced only by property blocks on the hidden set can be
+        // unloaded when the apartment scene arrives. Keep them for this cut.
+        readonly List<Texture> costumeMaps = new();
         readonly Transform stage, lever, bolt;
         readonly AlbumRig boy, sister, father;
         readonly Vector3 origin;
@@ -15,8 +19,8 @@ namespace FamilyPortrait.Cinematics
         {
             this.stage=stage;
             origin=stage.position;
-            boy=Child(stage,false);
-            sister=Child(stage,true);
+            boy=Child(stage,false,costumeMaps);
+            sister=Child(stage,true,costumeMaps);
             var glow=new GameObject("Hall skirting bounce").AddComponent<Light>();
             glow.transform.SetParent(stage,false);
             glow.transform.localPosition=new Vector3(-.25f,.245f,.09f);
@@ -43,7 +47,7 @@ namespace FamilyPortrait.Cinematics
 
         internal Transform Bolt=>bolt;
 
-        internal static AlbumRig Child(Transform parent,bool girl)
+        internal static AlbumRig Child(Transform parent,bool girl,List<Texture> keepAlive=null)
         {
             var asset=Resources.Load<GameObject>("FamilyAlbumCut/ChildActors/"+(girl?"BigSister":"Schoolboy"));
             var model=Object.Instantiate(asset,parent,false);
@@ -87,6 +91,8 @@ namespace FamilyPortrait.Cinematics
                     block.SetFloat("_Smoothness",.15f);
                 }
                 AlbumKnit.Style(r,block,girl);
+                if (keepAlive != null && block.GetTexture("_BaseMap") is Texture map && !keepAlive.Contains(map))
+                    keepAlive.Add(map);
                 r.SetPropertyBlock(block);
             }
             return new AlbumRig(model.transform);

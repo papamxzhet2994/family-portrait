@@ -102,7 +102,7 @@ namespace FamilyPortrait.Editor
                 // The FBX root carries Blender's unit/basis conversion. Keep it
                 // below the Unity-local acting root; clearing it shrinks and tips the art.
                 mounted.transform.SetLocalPositionAndRotation(Vector3.zero,model.transform.localRotation);
-                mounted.transform.localScale=model.transform.localScale * (whelp ? .61f : 1f);
+                mounted.transform.localScale=model.transform.localScale * (whelp ? .84f : 1f);
                 if (whelp)
                 {
                     mounted.transform.localPosition = Vector3.right * .065f;
@@ -169,7 +169,9 @@ namespace FamilyPortrait.Editor
                 animatorRecord.ApplyModifiedPropertiesWithoutUndo();
 
                 var controller=root.AddComponent<CharacterController>();
-                controller.height=new[] { .66f,.78f,.70f,.69f,.54f,.84f,.90f,.65f,.38f }[index];
+                // Adam's narrow point-blank sweep is centred at .63 m. Keep the small
+                // whelp reachable at his feet while preserving its footprint.
+                controller.height=new[] { .66f,.78f,.70f,.69f,.54f,.84f,.90f,.65f,.62f }[index];
                 controller.radius=new[] { .23f,.23f,.27f,.26f,.29f,.30f,.32f,.28f,.17f }[index];
                 controller.center=Vector3.up*(controller.height*.5f);
                 controller.skinWidth=.025f;

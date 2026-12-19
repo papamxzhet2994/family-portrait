@@ -57,6 +57,25 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator FirstFloorDoorReusesTheSleepingRoomWithoutSpawningEnemies()
+        {
+            var room = CombatRoom("storage-stacks", 4, "Assets/_Game/Floors/ChildhoodI/Layout/");
+            Call("WarmEnvironment", room);
+            var pending = Field<AsyncInstantiateOperation<GameObject>>("environmentWarmup");
+            Assert.That(pending, Is.Not.Null);
+            yield return pending;
+            var sleeping = pending.Result[0];
+            Assert.That(sleeping.activeInHierarchy, Is.False);
+            var enemy = Type.GetType("FamilyPortrait.Enemies.Stage02Enemy, Assembly-CSharp", true);
+            Assert.That(sleeping.GetComponentsInChildren(enemy, true), Is.Empty);
+            Transform parent = InactiveRoomRoot();
+            var entered = (GameObject)Call("InstantiateRoomEnvironment", room, parent);
+            Assert.That(entered, Is.SameAs(sleeping));
+            Assert.That(entered.activeInHierarchy, Is.False);
+            Assert.That(entered.transform.localPosition, Is.EqualTo(room.Template.Environment.transform.localPosition));
+        }
+
+        [UnityTest]
         public IEnumerator ChangingDoorsDiscardsUnusedCopyAndKeepsImmediateFallback()
         {
             var warmed = CombatRoom("ch2-linen-canyon", 1);
@@ -85,9 +104,9 @@ namespace FamilyPortrait.Tests
             return parent.transform;
         }
 
-        private static FloorRoom CombatRoom(string id, int index)
+        private static FloorRoom CombatRoom(string id, int index, string layout = Layout)
         {
-            var template = AssetDatabase.LoadAssetAtPath<RoomTemplate>(Layout + id + ".asset");
+            var template = AssetDatabase.LoadAssetAtPath<RoomTemplate>(layout + id + ".asset");
             Assert.That(template, Is.Not.Null, id);
             Assert.That(template.Environment, Is.Not.Null, id);
             var constructor = typeof(FloorRoom).GetConstructors(Internal)[0];

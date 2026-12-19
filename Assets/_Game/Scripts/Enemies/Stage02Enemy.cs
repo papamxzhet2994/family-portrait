@@ -348,6 +348,18 @@ namespace FamilyPortrait.Enemies
                     ChangeState(State.Idle);
                 return;
             }
+            // Horizontal attack sweeps cannot distinguish a valid lunge from one
+            // below the room. Restore a hittable body and require a fresh tell.
+            if (body.RecoverBelowFloor())
+            {
+                flyTime = 0f;
+                attackSpent = true;
+                counterQueuedUntil = 0f;
+                InterruptCounter();
+                cue.Hide();
+                ChangeState(State.Recovery, .42f);
+                return;
+            }
             if (HostileActionsReady)
             {
                 TraceTick();

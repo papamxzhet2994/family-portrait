@@ -196,7 +196,7 @@ namespace FamilyPortrait.Cinematics
                 hallCeiling.shadows=LightShadows.None;
             }
             hero=new IntroAlbumHeroProps(transform);
-            set=AlbumCutSet.Create(transform,hero,Node("Герой · за столом"),Node("Sonya · visual"));
+            set=AlbumCutSet.Create(transform,hero);
             hero.AddBinding(set.transform);
             hero.AddDoorInsert();
             filmTitle=Node("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();

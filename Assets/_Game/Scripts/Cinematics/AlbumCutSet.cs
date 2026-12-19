@@ -16,13 +16,12 @@ namespace FamilyPortrait.Cinematics
         private Renderer leftPrint;
         private Material firstLeftPrint, turnedLeftPrint;
         private Material leather, leatherEdge, pages, paper, ink, photoBorder, brass, paintedWood, doorWood,
-            wallpaper, hallWall, plank, carpet, clothRed, clothWheat, denim, darkDenim, soles, skinA, skinS,
-            hairA, hairS, eyeLight, iris, lining, scarlet, ochre, dullBlue, pine, schoolWall, glass;
+            wallpaper, hallWall, plank, carpet, soles, skinS, lining, scarlet, ochre, dullBlue, pine, schoolWall, glass;
 
         public Transform AlbumTransform => album;
         public Vector3 AlbumFocus => album ? album.TransformPoint(new Vector3(0,.026f,.018f)) : transform.position;
 
-        internal static AlbumCutSet Create(Transform owner, IntroAlbumHeroProps props, Transform adamVisualRoot = null, Transform sonyaVisualRoot = null)
+        internal static AlbumCutSet Create(Transform owner, IntroAlbumHeroProps props)
         {
             var root = new GameObject("Album and childhood memory backlot");
             if (owner) root.transform.SetParent(owner, false);
@@ -31,7 +30,7 @@ namespace FamilyPortrait.Cinematics
             set.BuildAlbum();
             set.Sideboard();
             set.BuildMemory(props);
-            set.MakeAlbumPhotos(props,adamVisualRoot, sonyaVisualRoot);
+            set.MakeAlbumPhotos(props);
             return set;
         }
 
@@ -163,24 +162,12 @@ namespace FamilyPortrait.Cinematics
             hallWall.mainTextureScale=new Vector2(1.25f,1.58f);
             plank=Make("Scuffed linoleum planks",new Color(.39f,.29f,.215f),.22f,Pattern(102,7,0));
             carpet=Make("Childhood woven rug",new Color(.88f,.82f,.86f),.11f,Resources.Load<Texture2D>("FamilyAlbumCut/Bedroom/Runner"));
-            clothRed=Make("Adam's washed burgundy sweater",new Color(.28f,.105f,.088f),.12f,Pattern(25,8,2));
-            clothWheat=Make("Sonya's sand-green wool",new Color(.43f,.45f,.34f),.10f,Pattern(21,8,2));
-            denim=Make("Adam's slate-blue trousers",new Color(.24f,.28f,.33f),.13f,Pattern(54,5,2));
-            darkDenim=Make("Sonya's soot-brown trousers",new Color(.28f,.244f,.216f),.13f,Pattern(74,5,2));
             soles=Make("Scuffed shoe rubber",new Color(.18f,.15f,.12f),.14f);
-            skinA=Make("Adam, childhood complexion",new Color(.65f,.43f,.31f),.18f,Pattern(56,3,1));
             skinS=Make("Sonya, childhood complexion",new Color(.71f,.49f,.37f),.18f,Pattern(47,3,1));
-            hairA=Make("Adam's chestnut matted hair",new Color(.12f,.086f,.061f),.23f,Pattern(19,5,0));
-            hairS=Make("Sonya's chestnut cropped hair",new Color(.16f,.097f,.056f),.24f,Pattern(31,6,0));
-            eyeLight=Make("Cream eye white",new Color(.69f,.59f,.48f),.28f);
-            iris=Make("Iris gray-brown",new Color(.20f,.19f,.16f),.22f);
-            lining=Make("Satchel edging",new Color(.177f,.181f,.171f),.13f,Pattern(72,7,5));
             scarlet=Make("Cinnabar toy varnish",new Color(.57f,.19f,.13f),.23f,Pattern(81,8,0));
             ochre=Make("Ochre toy varnish",new Color(.62f,.42f,.17f),.24f,Pattern(21,8,0));
             dullBlue=Make("Worn school blue",new Color(.222f,.345f,.38f),.21f,Pattern(13,9,1));
             pine=Make("Amber pine",new Color(.48f,.284f,.148f),.28f,Pattern(13,8,0));
-            schoolWall=Make("School, pebbled green plaster",new Color(.52f,.555f,.461f),.06f,Pattern(81,6,4));
-            glass=Make("Foggy window glass",new Color(.34f,.44f,.47f),.49f,Pattern(87,3,1));
         }
 
         private void BuildAlbum()
@@ -425,12 +412,24 @@ namespace FamilyPortrait.Cinematics
         }
 
 
-        private void MakeAlbumPhotos(IntroAlbumHeroProps props,Transform adamModel,Transform sonyaModel)
+        private void MakeAlbumPhotos(IntroAlbumHeroProps props)
         {
-            // The recognizable hair color comes from the actual film cast when available. The
-            // bodies below are made with child proportions, not downscaled adult silhouettes.
-            CopyHairTint(adamModel,hairA);
-            CopyHairTint(sonyaModel,hairS);
+            // The four printed images are invariant across runs. Keep the original staging as a
+            // fallback, but skip its two sets, four camera renders and synchronous GPU readbacks.
+            const string prints = "FamilyAlbumCut/Prints/";
+            var portrait = Resources.Load<Texture2D>(prints + "Sonya");
+            var truck = Resources.Load<Texture2D>(prints + "Truck");
+            var builders = Resources.Load<Texture2D>(prints + "Builders");
+            var schoolPrint = Resources.Load<Texture2D>(prints + "School");
+            if (portrait && truck && builders && schoolPrint)
+            {
+                MountPrints(portrait, truck, builders, schoolPrint);
+                return;
+            }
+
+            lining=Make("Satchel edging",new Color(.177f,.181f,.171f),.13f,Pattern(72,7,5));
+            schoolWall=Make("School, pebbled green plaster",new Color(.52f,.555f,.461f),.06f,Pattern(81,6,4));
+            glass=Make("Foggy window glass",new Color(.34f,.44f,.47f),.49f,Pattern(87,3,1));
             var first=Group(transform,"Photo backlot: arranging the constructor");
             first.position=new Vector3(172,2,-137);
             Box(first,"Living room floor",new Vector3(0,-.071f,0),new Vector3(5,.12f,4.4f),plank);
@@ -495,28 +494,17 @@ namespace FamilyPortrait.Cinematics
             Spot(school,"Cloudy daylight",new Vector3(-1.85f,3.65f,-.55f),new Vector3(0,.74f,.57f),new Color(.75f,.84f,1f),23f,7f,91);
             Spot(school,"Rebound from pavement",new Vector3(.91f,1.22f,-1.8f),new Vector3(0,.42f,.51f),new Color(.89f,.83f,.72f),6f,5.2f,79);
             var imageB=Snapshot(school,new Vector3(1.26f,.97f,-2.14f),new Vector3(.07f,.65f,.56f),"Second-year school portrait",43);
+            MountPrints(earlier, detail, imageA, imageB);
+        }
+
+        private void MountPrints(Texture2D earlier, Texture2D detail, Texture2D imageA, Texture2D imageB)
+        {
             firstPhoto.GetComponent<Renderer>().sharedMaterial=Flat("Old sibling print emulsion",Color.white,imageA);
             secondPhoto.GetComponent<Renderer>().sharedMaterial=Flat("Old school print emulsion",Color.white,imageB);
             firstLeftPrint=Flat("Earlier family print residue",new Color(.92f,.93f,.84f),earlier);
             turnedLeftPrint=Flat("Truck detail print",Color.white,detail);
             reversePhoto.GetComponent<Renderer>().sharedMaterial=turnedLeftPrint;
             leftPrint.sharedMaterial=firstLeftPrint;
-        }
-
-        private void CopyHairTint(Transform reference,Material target)
-        {
-            if(!reference) return;
-            foreach(var renderer in reference.GetComponentsInChildren<Renderer>(true))
-            foreach(var material in renderer.sharedMaterials)
-            {
-                if(!material || !material.name.Contains("hair",StringComparison.OrdinalIgnoreCase)) continue;
-                string key=material.HasProperty("_BaseColor")?"_BaseColor":"_Color";
-                if(!material.HasProperty(key)) continue;
-                var c=material.GetColor(key);
-                if(c.maxColorComponent<.045f || c.maxColorComponent>.66f) continue;
-                if(target.HasProperty("_BaseColor")) target.SetColor("_BaseColor",Color.Lerp(target.GetColor("_BaseColor"),c,.29f));
-                return;
-            }
         }
 
         private void Window(Transform root,Vector3 position,float w,float h)

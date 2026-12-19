@@ -574,10 +574,10 @@ namespace FamilyPortrait.Floors
                 {
                     Vector3 local = position - bedroomExit.position;
                     nearExit |= local.x < 1.65f && Mathf.Abs(local.z) < 1.25f;
+                    reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
                     if (neighbor.Kind == RoomKind.Combat && instances[neighbor.Id] == null &&
                         local.x < 5f && Mathf.Abs(local.z) < 2.25f)
                         warmCandidate = neighbor;
-                    reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
                 }
                 else
                 {

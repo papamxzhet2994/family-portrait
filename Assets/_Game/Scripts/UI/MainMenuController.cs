@@ -191,6 +191,7 @@ namespace FamilyPortrait.UI
         {
             if (starting || difficultyMenu == null)
                 return;
+            IntroLoadingOverlay.PreparePrint();
             ResetNewRunConfirmation();
             Show(difficultyMenu.Panel, difficultyMenu.First, true);
         }
@@ -374,7 +375,11 @@ namespace FamilyPortrait.UI
             if (playSound) PaperSounds.Play(true);
         }
 
-        private void OnDestroy() => history?.Hide();
+        private void OnDestroy()
+        {
+            IntroLoadingOverlay.ReleasePrint();
+            history?.Hide();
+        }
 
         private Button FindSettingsBack()
         {

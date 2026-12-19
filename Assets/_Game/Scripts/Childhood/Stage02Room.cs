@@ -28,6 +28,7 @@ namespace FamilyPortrait.Childhood
         internal System.ReadOnlySpan<Stage02Enemy> CameraSubjects =>
             State == Progress.Active ? enemies : System.Array.Empty<Stage02Enemy>();
         internal bool TrackPlayerWithCamera { get; private set; }
+        internal bool HasRangedThreats { get; private set; }
         public float CameraPadding => cameraPadding;
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
         public Progress State { get; private set; }
@@ -98,6 +99,9 @@ namespace FamilyPortrait.Childhood
             TrackPlayerWithCamera = true;
             doors = gates;
             enemies = roster;
+            foreach (var actor in roster)
+                if (actor.CombatBackline)
+                    HasRangedThreats = true;
             Boss = encounter;
             electricalFaults = encounter == null ? GetComponentsInChildren<ChildhoodElectricalFault>(true) :
                 System.Array.Empty<ChildhoodElectricalFault>();

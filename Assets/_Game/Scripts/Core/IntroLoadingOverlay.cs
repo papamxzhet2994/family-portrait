@@ -1,3 +1,4 @@
+using FamilyPortrait.UI;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -13,13 +14,19 @@ namespace FamilyPortrait.Core
         private static readonly ProfilerMarker BuildSample = new("FamilyPortrait.Intro.BuildLoadingOverlay");
         private static IntroLoadingOverlay active;
         private CanvasGroup cover;
-        private RectTransform meter;
+        private static ResourceRequest printRequest;
+        private ResourceRequest pending;
+        private RectTransform page;
+        private RawImage photograph;
+        private Image meter;
+        private Text status;
+        private double openedAt;
         private bool listening;
         private string targetPath;
         private AsyncOperation sceneLoad;
         private double activatedAt = -1d;
         private double revealAt = -1d;
-        private float revealOpacity, revealElapsed;
+        private float revealOpacity;
 
         internal static IntroLoadingOverlay Open(string target)
         {
@@ -51,6 +58,7 @@ namespace FamilyPortrait.Core
 
         private void Build()
         {
+            openedAt = Time.realtimeSinceStartupAsDouble;
             var canvas = GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 5000;
@@ -63,42 +71,79 @@ namespace FamilyPortrait.Core
             cover.alpha = 0f;
             cover.interactable = false;
             cover.blocksRaycasts = false;
-            var bg = Panel(transform, "Umber", ColorOf(16, 13, 12));
+            var bg = Panel(transform, "Umber", ColorOf(9, 7, 6));
             RectTransform fill = bg.rectTransform;
             fill.anchorMin = Vector2.zero; fill.anchorMax = Vector2.one;
             fill.offsetMin = fill.offsetMax = Vector2.zero;
 
-            var print = new GameObject("Two album prints", typeof(RectTransform), typeof(RawImage))
+            var stage = new GameObject("Album spread", typeof(RectTransform), typeof(AspectRatioFitter));
+            var area = stage.GetComponent<RectTransform>();
+            area.SetParent(transform, false);
+            var fit = stage.GetComponent<AspectRatioFitter>();
+            fit.aspectRatio = 16f / 9f;
+            fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            // Keep the entire photograph and lettering together on narrow and ultrawide displays.
+            page = new GameObject("Print and caption", typeof(RectTransform)).GetComponent<RectTransform>();
+            Place(page, area, 0, 0, 1920, 1080);
+            photograph = new GameObject("Scratched birthday photograph", typeof(RectTransform), typeof(RawImage))
                 .GetComponent<RawImage>();
-            Place(print.rectTransform, transform, 0, 62, 208, 152);
-            print.texture = Resources.Load<Texture2D>("Ink/OpeningPrint");
-            print.enabled = print.texture != null;
-            print.raycastTarget = false;
+            Place(photograph.rectTransform, page, 0, 0, 1920, 1080);
+            photograph.raycastTarget = false;
+            photograph.enabled = false;
+            PreparePrint();
+            pending = printRequest;
+            printRequest = null;
 
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var title = Write("Album label", "FAMILY PORTRAIT", font, 21, -42, ColorOf(220, 196, 159));
-            title.fontStyle = FontStyle.Bold;
-            Write("Load status", "Загрузка…", font, 22, -86, ColorOf(168, 139, 112));
-
-            var track = Panel(transform, "Progress rail", ColorOf(62, 49, 39)).rectTransform;
-            Place(track, transform, 0, -129, 184, 2);
-            meter = Panel(track, "Scene progress", ColorOf(188, 135, 95)).rectTransform;
-            meter.anchorMin = Vector2.zero;
-            meter.anchorMax = new Vector2(0, 1);
-            meter.offsetMin = meter.offsetMax = Vector2.zero;
+            var caption = new GameObject("Pencil lettering", typeof(RectTransform)).GetComponent<RectTransform>();
+            Place(caption, page, -535, 0, 630, 600);
+            caption.localRotation = Quaternion.Euler(0, 0, 4);
+            var art = AlbumKit.Art;
+            Write(caption, "Family", "FAMILY", 116, 121, ColorOf(236, 218, 183));
+            Write(caption, "Portrait", "PORTRAIT", 114, 22, ColorOf(236, 218, 183));
+            AlbumKit.Paste(caption, "Pencil guide", art.scratch, 0, -49, 480, 26, -1)
+                .color = ColorOf(78, 55, 42);
+            meter = AlbumKit.Paste(caption, "Red crayon", art.scratch, 0, -49, 480, 26, -1);
+            meter.color = ColorOf(205, 56, 37);
+            meter.type = Image.Type.Filled;
+            meter.fillMethod = Image.FillMethod.Horizontal;
+            meter.fillAmount = 0f;
+            status = Write(caption, "Load status", "Загрузка…", 42, -132, ColorOf(207, 180, 147));
+            RefreshPrint();
         }
 
-        private Text Write(string name, string body, Font font, int size, float y, Color color)
+        private static Text Write(Transform parent, string name, string body, int size, float y, Color color)
         {
             var text = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            Place(text.rectTransform, transform, 0, y, 400, 48);
+            Place(text.rectTransform, parent, 0, y, 640, size * 1.65f);
             text.text = body;
-            text.font = font;
+            text.font = AlbumKit.Art.hand;
             text.fontSize = size;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = color;
             text.raycastTarget = false;
             return text;
+        }
+
+        internal static void PreparePrint()
+        {
+            printRequest ??= Resources.LoadAsync<Texture2D>("Ink/BirthdayPrint");
+        }
+
+        internal static void ReleasePrint() => printRequest = null;
+
+        private void RefreshPrint()
+        {
+            if (pending is { isDone: true })
+            {
+                photograph.texture = pending.asset as Texture2D;
+                photograph.enabled = photograph.texture != null;
+                pending = null;
+            }
+            float pulse = AccessibilitySettings.EffectsIntensity;
+            float drift = (float)(Time.realtimeSinceStartupAsDouble - openedAt);
+            page.localScale = Vector3.one * (((RectTransform)page.parent).rect.width / 1920f);
+            photograph.rectTransform.localScale = Vector3.one * (1f + .024f * pulse * Mathf.Clamp01(drift / 12f));
+            status.color = new Color(1f, .86f, .68f, .88f + .12f * pulse * Mathf.Sin(drift * 3f));
         }
 
         internal void Track(AsyncOperation loading) => sceneLoad = loading;
@@ -136,20 +181,18 @@ namespace FamilyPortrait.Core
             if (revealAt >= 0d)
                 return;
             sceneLoad = null;
-            meter.anchorMax = Vector2.one;
+            meter.fillAmount = 1f;
             revealOpacity = cover.alpha;
             revealAt = Time.realtimeSinceStartupAsDouble;
         }
 
         private void Update()
         {
+            RefreshPrint();
             double now = Time.realtimeSinceStartupAsDouble;
             if (revealAt >= 0d)
             {
-                // Don't jump from opaque to clear in one frame if additive asset
-                // integration stalls just after we reveal the camera.
-                revealElapsed += Mathf.Min(Time.unscaledDeltaTime, .06f);
-                float t = Mathf.Clamp01(revealElapsed / RevealSeconds);
+                float t = Mathf.Clamp01((float)(now - revealAt) / RevealSeconds);
                 cover.alpha = revealOpacity * (1f - Mathf.SmoothStep(0f, 1f, t));
                 if (t >= 1f)
                     Abort();
@@ -162,7 +205,8 @@ namespace FamilyPortrait.Core
                 return;
             }
             if (sceneLoad != null)
-                meter.anchorMax = new Vector2(Mathf.Clamp01(sceneLoad.progress / .9f), 1f);
+                meter.fillAmount = Mathf.MoveTowards(meter.fillAmount, .94f * Mathf.Clamp01(sceneLoad.progress / .9f),
+                    2.4f * Time.unscaledDeltaTime);
         }
 
         internal void Abort()

@@ -81,14 +81,28 @@ namespace FamilyPortrait.Childhood
             }
         }
 
+        private ResourceRequest nextFloorRequest;
+        private string NextFloorPath => AdvancesToThirdFloor
+            ? ChildhoodCampaign.ThirdConfiguration : ChildhoodCampaign.SecondConfiguration;
+
+        private void PrepareNextFloor()
+        {
+            if (nextFloorRequest != null || checkpointDisabled || checkpointStore == null ||
+                !(AdvancesToSecondFloor || AdvancesToThirdFloor))
+                return;
+            // Keep the request local to this run. No generation, roll or save until the hatch is used.
+            nextFloorRequest = Resources.LoadAsync<FloorConfiguration>(NextFloorPath);
+        }
+
         private bool TryAdvanceCampaign()
         {
             if (!CanFinishFloor || !(AdvancesToSecondFloor || AdvancesToThirdFloor))
                 return false;
             bool school = AdvancesToThirdFloor;
             string nextTitle = school ? ChildhoodCampaign.ThirdTitle : "CHILDHOOD II";
-            var next = Resources.Load<FloorConfiguration>(school
-                ? ChildhoodCampaign.ThirdConfiguration : ChildhoodCampaign.SecondConfiguration);
+            var next = nextFloorRequest is { isDone: true } ? nextFloorRequest.asset as FloorConfiguration : null;
+            if (!next)
+                next = Resources.Load<FloorConfiguration>(NextFloorPath);
             if (next == null || transition == null || checkpointDisabled || checkpointStore == null)
             {
                 hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Не удалось подготовить следующий этаж. Сейв не изменён.", 3f);

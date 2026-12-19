@@ -382,6 +382,44 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator CloseScreamHitsSplitterWhelpAtContactDistance()
+        {
+            Create(Vector3.zero);
+            var foe = Spawn("SplitterWhelp", Vector3.forward * .50f);
+            yield return null;
+            Physics.SyncTransforms();
+            var wave = new GameObject("Close scream", typeof(MeshFilter), typeof(MeshRenderer));
+            wave.transform.SetParent(world.transform);
+            var shot = wave.AddComponent(Game("Combat.CombatProjectile"));
+            Invoke(shot, "Initialize", new object[] { null });
+            var launch = shot.GetType().GetMethod("Launch", Members);
+            var args = launch.GetParameters().Select(p => p.DefaultValue).ToArray();
+            object[] settings = { adam.transform.position + new Vector3(0, 1.4f, .43f), Vector3.forward,
+                adam, 4f, 10f, 8f, .33f, 2f, false, false, ~0 };
+            Array.Copy(settings, args, settings.Length);
+            launch.Invoke(shot, args);
+            yield return new WaitForSeconds(.16f);
+            Assert.That(Prop(foe, "IsDefeated"), Is.True, "The near end of the scream passed above the whelp.");
+        }
+
+        [UnityTest]
+        public IEnumerator FallenMiteReturnsToFloorAndCancelsItsStrike()
+        {
+            Create(Vector3.zero);
+            var foe = Spawn("Mite", Vector3.forward * .7f);
+            yield return Until(() => Prop(foe, "CurrentState").ToString() == "Telegraph");
+            var motor = foe.GetComponent<CharacterController>();
+            motor.enabled = false;
+            foe.transform.position += Vector3.down * 2f;
+            motor.enabled = true;
+            yield return new WaitForSeconds(.70f);
+            Assert.That(Prop(health, "Current"), Is.EqualTo(30f));
+            Assert.That(foe.transform.position.y, Is.InRange(-.08f, .15f));
+            Assert.That(motor.enabled, Is.True);
+            Assert.That(Prop(foe, "IsDefeated"), Is.False);
+        }
+
         private void Create(Vector3 target)
         {
             world=new GameObject("Small enemy playback fixture");
