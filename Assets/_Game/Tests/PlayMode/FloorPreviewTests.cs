@@ -1471,6 +1471,61 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator DoorPanKeepsItsPivotAcrossPauseAndSettlesBeforeCombat()
+        {
+            yield return OpenPreview(41, false);
+            var camera = Camera.main;
+            var frame = Find("FamilyPortrait.Environment.RoomCameraFrame");
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            var progress = frame.GetType().GetProperty("DoorProgress", flags);
+            var ready = frame.GetType().GetProperty("CombatViewReady", flags);
+            float Travel() => (float)progress.GetValue(frame);
+            int oldRate = Time.captureFramerate;
+            try
+            {
+                Time.captureFramerate = 30;
+                yield return new WaitForSeconds(1.5f);
+                var start = Current;
+                MoveToThreshold(RoomExits.West);
+                yield return WaitFor(() => Current != start);
+                Assert.That(Travel(), Is.LessThan(.25f));
+                yield return new WaitForSeconds(.065f);
+                Assert.That(Travel(), Is.InRange(.12f, .55f));
+                Assert.That(ready.GetValue(frame), Is.False);
+                Call(run, "SetPaused", true);
+                var position = camera.transform.position;
+                var rotation = camera.transform.rotation;
+                float zoom = camera.orthographicSize, pausedAt = Travel();
+                yield return null;
+                yield return null;
+                Assert.That(Travel(), Is.EqualTo(pausedAt));
+                Assert.That(camera.transform.position, Is.EqualTo(position));
+                Assert.That(camera.transform.rotation, Is.EqualTo(rotation));
+                Assert.That(camera.orthographicSize, Is.EqualTo(zoom));
+                Call(run, "SetPaused", false);
+
+                for (int i = 0; i < 21; i++)
+                {
+                    float before = Travel();
+                    yield return null;
+                    Assert.That(Travel() - before, Is.InRange(0f, .13f));
+                    if (Travel() < 1f) Assert.That(ready.GetValue(frame), Is.False);
+                }
+                Assert.That(Travel(), Is.EqualTo(1f));
+                Assert.That(ready.GetValue(frame), Is.True);
+                var head = camera.WorldToViewportPoint(player.transform.position + 1.3f * Vector3.up);
+                Assert.That(head.x, Is.InRange(.035f, .965f));
+                Assert.That(head.y, Is.InRange(.035f, .965f));
+            }
+            finally
+            {
+                Time.captureFramerate = oldRate;
+                if (Prop<bool>(run, "Paused")) Call(run, "SetPaused", false);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RecordedSeedKeepsEnemiesOffTheDoorAndGivesAdamTheFirstStep()
         {
             yield return OpenPreview(41, false);

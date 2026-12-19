@@ -67,7 +67,7 @@ namespace FamilyPortrait.Floors
         private static readonly ProfilerMarker EnterSample = new("FP.Floor.EnterRoom");
         private static readonly ProfilerMarker CreateSample = new("FP.Floor.CreateRoom");
         private const float EntryCooldown = .24f;
-        private const float PreviousRoomHold = .86f;
+        private const float PreviousRoomHold = .06f;
 
         private RoomInstance[] instances;
         private EnemyEncounter.Plan[] encounterPlans;
@@ -459,6 +459,11 @@ namespace FamilyPortrait.Floors
                     .Select(prefab => prefab.GetComponent<Stage02Enemy>()).Where(enemy => enemy != null).ToArray()
                 : null;
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
+            if (IsChildhoodStart && encounterVersion >= 5)
+                foreach (var encounter in encounterPlans)
+                    if (encounter != null)
+                        foreach (var kind in encounter.Roster)
+                            Stage02Enemy.PrepareLegacyFoley(kind);
             PrepareStableHazardLayout();
             OriginalSeed = handoff?.RootSeed ?? pendingCheckpoint?.RootSeed ?? seed;
             run.Player.SetRunSeed(OriginalSeed);
@@ -543,6 +548,7 @@ namespace FamilyPortrait.Floors
             TickRouteCue();
             TickSpecialEntranceCue(current);
             Vector3 position = motor.transform.position;
+            bool nearExit = false;
             FloorRoom warmCandidate = null;
             float warmDistance = float.PositiveInfinity;
             for (int i = 0; i < 4; i++)
@@ -556,6 +562,7 @@ namespace FamilyPortrait.Floors
                 if (IsChildhoodStart && Current.Kind == RoomKind.Start)
                 {
                     Vector3 local = position - bedroomExit.position;
+                    nearExit |= local.x < 1.65f && Mathf.Abs(local.z) < 1.25f;
                     reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
                 }
                 else
@@ -567,6 +574,7 @@ namespace FamilyPortrait.Floors
                     Vector3 local = gate.InverseTransformPoint(position);
                     bool passable = opening.Door.Passable;
                     float sideways = Mathf.Abs(local.x);
+                    nearExit |= passable && local.z > -1.85f && sideways < 1.25f;
                     reached = passable && local.z >= -.59f && sideways < .57f;
                     if (IsSecondFloor && passable && neighbor.Kind == RoomKind.Combat &&
                         instances[neighbor.Id] == null && local.z >= -5f && local.z < 0f && sideways < 2.25f)
@@ -584,6 +592,7 @@ namespace FamilyPortrait.Floors
                 Enter(neighbor, side);
                 return;
             }
+            run.WatchDoor(nearExit);
             WarmEnvironment(warmCandidate);
         }
 
@@ -654,8 +663,9 @@ namespace FamilyPortrait.Floors
             run.Player.CancelPendingShot();
             shots?.Clear();
             next.Root.SetActive(true);
-            motor.PlaceInRoom(position, Quaternion.LookRotation(new Vector3(side.x, 0f, side.y)));
+            motor.CrossDoorway(position, new Vector3(side.x, 0f, side.y));
             bool returningCleared = next.State == Visit.Cleared;
+            run.BeginDoorTravel(side);
             run.EnterRoom(next.Combat);
             if (next.State == Visit.Unvisited)
                 next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active :

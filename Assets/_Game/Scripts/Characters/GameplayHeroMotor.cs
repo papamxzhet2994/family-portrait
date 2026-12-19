@@ -187,6 +187,17 @@ namespace FamilyPortrait.Characters
             footsteps.PlayOneShot(footsteps.clip);
         }
 
+        internal void CrossDoorway(Vector3 position, Vector3 inward)
+        {
+            // Carry only the stride into the new room. A sideways push, fall or
+            // knockback must never send Adam through the other side of a door.
+            float stride = Mathf.Max(0f, Vector3.Dot(velocity, inward));
+            float phase = stepPhase;
+            PlaceInRoom(position, Quaternion.LookRotation(inward));
+            velocity = inward * stride;
+            if (stride > 0f) stepPhase = phase;
+        }
+
         internal void PlaceInRoom(Vector3 position, Quaternion facing)
         {
             combat?.CancelPendingShot();

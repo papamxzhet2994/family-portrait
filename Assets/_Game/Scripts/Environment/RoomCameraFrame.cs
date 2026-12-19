@@ -1,3 +1,4 @@
+using FamilyPortrait.Combat;
 using UnityEngine;
 
 namespace FamilyPortrait.Environment
@@ -16,13 +17,16 @@ namespace FamilyPortrait.Environment
         [SerializeField, Min(.01f)] private float followTime = .21f;
         [SerializeField, Min(8f)] private float distance = 24f;
 
-        [SerializeField, Min(.01f)] private float roomTransitionTime = .63f;
+        [SerializeField, Range(.15f,.45f)] private float doorSlideSeconds = .28f;
         [SerializeField, Min(.01f)] private float zoomTransitionTime = .55f;
         [SerializeField, Range(30f, 60f)] private float explorationPitch = 42f;
         [SerializeField, Range(-25f, 0f)] private float explorationYaw = -12f;
         [SerializeField, Range(.55f, .95f)] private float explorationScale = .60f;
         [SerializeField, Range(.02f, .5f)] private float shakeSeconds = .19f;
         [SerializeField, Range(0f, .3f)] private float maxShake = .13f;
+
+        [SerializeField, Range(0f, 1.4f)] private float maximumLead = .84f;
+        [SerializeField, Range(0f, .08f)] private float runExpansion = .035f;
 
         private Camera view;
         private Bounds? fixedRoom;
@@ -44,14 +48,31 @@ namespace FamilyPortrait.Environment
         private float depth;
         private float fittedAspect;
 
+        // Keep the new room's tracking independent of the pan, so a moving Adam
+        // is already being followed when the doorway blend reaches its last frame.
+        private Vector3 focus, previousFollow, lookAhead;
+        private RoomSlide slide;
+        private float lens, doorProgress = 1f, movement, driftClock;
+        private PlayerCombat combat;
+
+        private Vector3 kick, kickVelocity;
+        private float MovingZoom => destinationZoom * (1f + movement * runExpansion);
+
         private void OnEnable() => Fit();
+
+        private void OnDisable()
+        {
+            slide?.Dispose();
+            slide = null;
+            doorProgress = 1f;
+        }
 
         private void LateUpdate()
         {
-            if (Time.deltaTime <= 0f)
+            if (Time.timeScale <= 0f || Time.deltaTime <= 0f)
             {
                 // A comfort change in the pause menu should take effect even with the simulation frozen.
-                if (fixedRoom.HasValue && shakeLeft > 0f)
+                if (fixedRoom.HasValue)
                     transform.position = roomPosition + ShakeOffset();
                 return;
             }
@@ -60,12 +81,7 @@ namespace FamilyPortrait.Environment
             {
                 if (!Mathf.Approximately(view.aspect, fittedAspect))
                     CalculateRoomTarget();
-                bool transitioning = Mathf.Abs(view.orthographicSize - destinationZoom) > .12f;
-                roomPosition = Vector3.SmoothDamp(roomPosition, RoomTarget(), ref roomVelocity,
-                    trackInRoom && !transitioning ? followTime : roomTransitionTime);
-                view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, destinationZoom, ref zoomVelocity, zoomTransitionTime);
-                Quaternion rotation = Quaternion.Slerp(transform.rotation, orientation, 1f - Mathf.Exp(-8f * Time.deltaTime));
-                transform.SetPositionAndRotation(roomPosition + ShakeOffset(), rotation);
+                UpdateRoomView();
                 return;
             }
 
@@ -87,9 +103,94 @@ namespace FamilyPortrait.Environment
             ApplyPose();
         }
 
+        internal float DoorProgress => doorProgress;
+
+        internal void WatchDoor(bool near)
+        {
+            if (!view || !isActiveAndEnabled || doorProgress < 1f) return;
+            if (near) slide ??= new RoomSlide(view, follow);
+            slide?.Watch(near);
+        }
+
+        internal void BeginDoorTravel(Vector2 direction)
+        {
+            if (!fixedRoom.HasValue || !view || !isActiveAndEnabled)
+                return;
+            slide ??= new RoomSlide(view, follow);
+            slide.Begin(direction);
+            doorProgress = 0f;
+            roomVelocity = kick = kickVelocity = Vector3.zero;
+            zoomVelocity = shakeLeft = shake = 0f;
+            lookAhead = Vector3.zero;
+            movement = 0f;
+            if (follow) previousFollow = follow.position;
+        }
+
+        private void UpdateRoomView()
+        {
+            // A room may take a long frame to instantiate. Don't spend the entire
+            // pan on that frame, or skip through it when returning from pause.
+            float dt = Mathf.Min(Time.deltaTime, .05f);
+            UpdateLookAhead(dt);
+            Vector3 target = RoomTarget();
+            float size = MovingZoom;
+            if (doorProgress == 0f)
+            {
+                focus = target;
+                lens = size;
+            }
+            float settle = trackInRoom ? followTime : zoomTransitionTime * .56f;
+            focus = Vector3.SmoothDamp(focus, target, ref roomVelocity, settle, Mathf.Infinity, dt);
+            lens = Mathf.SmoothDamp(lens, size, ref zoomVelocity, zoomTransitionTime * .54f, Mathf.Infinity, dt);
+            Quaternion rotation;
+            Vector3 pivot;
+            if (doorProgress < 1f)
+            {
+                doorProgress = Mathf.Min(1f, doorProgress + dt / doorSlideSeconds);
+                float t = Mathf.SmoothStep(0f, 1f, doorProgress);
+                // The old frame covers exactly the part outside the new view.
+                // Neither world spacing nor the other room's pitch enters this blend.
+                Vector3 local = follow ? inverse * (follow.position + Vector3.up * .86f - focus) : Vector3.zero;
+                Vector2 arrival = new(.5f + local.x / (2f * lens * fittedAspect), .5f + local.y / (2f * lens));
+                Vector2 remaining = slide.Shift(t, arrival);
+                rotation = orientation;
+                pivot = focus - rotation * new Vector3(remaining.x * fittedAspect, remaining.y) * (2f * lens);
+                view.orthographicSize = lens;
+            }
+            else
+            {
+                rotation = Quaternion.Slerp(transform.rotation, orientation, 1f - Mathf.Exp(-8f * dt));
+                pivot = focus;
+                view.orthographicSize = lens;
+            }
+            roomPosition = pivot - rotation * Vector3.forward * distance;
+            transform.SetPositionAndRotation(roomPosition + ShakeOffset(), rotation);
+        }
+
+        private void UpdateLookAhead(float dt)
+        {
+            if (!follow) return;
+            Vector3 step = Vector3.ProjectOnPlane(follow.position - previousFollow, Vector3.up);
+            previousFollow = follow.position;
+            // A warp or a checkpoint placement is not a running start.
+            Vector3 speed = step.sqrMagnitude < 1f ? step / Time.deltaTime : Vector3.zero;
+            float intensity = AccessibilitySettings.EffectsIntensity;
+            float pace = Mathf.Clamp01(speed.magnitude / 3.5f);
+            Vector3 lead = Vector3.ClampMagnitude(speed * .22f, maximumLead);
+            if (combat && combat.IsAimingWeapon && combat.TryGetAim(out var aim))
+                lead = Vector3.Lerp(lead, aim * maximumLead, .55f);
+            driftClock += dt;
+            float stillness = (1f - pace) * AccessibilitySettings.CameraShake;
+            lead += new Vector3(.026f * Mathf.Sin(driftClock * 1.17f), 0f,
+                .036f * Mathf.Sin(driftClock * 1.69f)) * stillness;
+            float blend = 1f - Mathf.Exp(-dt * 8f);
+            lookAhead = Vector3.Lerp(lookAhead, lead * intensity, blend);
+            movement = Mathf.Lerp(movement, trackInRoom ? pace * intensity : 0f, blend);
+        }
+
         internal bool CombatViewReady => !fixedRoom.HasValue || view == null ||
-            (roomPosition - RoomTarget()).sqrMagnitude <= 1.55f * 1.55f &&
-            Mathf.Abs(view.orthographicSize - destinationZoom) <= .22f &&
+            doorProgress >= 1f && (focus - RoomTarget()).sqrMagnitude <= 1.55f * 1.55f &&
+            Mathf.Abs(view.orthographicSize - MovingZoom) <= .22f &&
             Quaternion.Angle(transform.rotation, orientation) <= 4f;
 
         public Bounds EntryBounds => new((boundsMinimum + boundsMaximum) * .5f, boundsMaximum - boundsMinimum);
@@ -100,7 +201,16 @@ namespace FamilyPortrait.Environment
             if (view == null)
                 view = GetComponent<Camera>();
             if (!fixedRoom.HasValue)
+            {
                 roomPosition = transform.position;
+                focus = roomPosition + transform.forward * distance;
+                lens = view.orthographicSize;
+                if (follow)
+                {
+                    previousFollow = follow.position;
+                    combat = follow.GetComponentInParent<PlayerCombat>();
+                }
+            }
             fixedRoom = room;
             padding = cameraPadding;
             trackInRoom = trackPlayer && follow != null;
@@ -114,6 +224,9 @@ namespace FamilyPortrait.Environment
             if(!view || !fixedRoom.HasValue)return;
             // Keep the last film frame as the starting point of the existing
             // room dampers. Procedural room framing still supplies the target.
+            doorProgress = 1f;
+            focus = position + rotation * Vector3.forward * distance;
+            lens = halfHeight;
             roomPosition=position;
             roomVelocity=Vector3.zero;
             zoomVelocity=0f;
@@ -123,18 +236,35 @@ namespace FamilyPortrait.Environment
 
         public void Shake(float strength)
         {
-            shake = Mathf.Clamp(Mathf.Max(shake, strength), 0f, maxShake);
+            shake = Mathf.Clamp(Mathf.Max(shake * shakeLeft / shakeSeconds, strength), 0f, maxShake);
             shakeLeft = shakeSeconds;
+        }
+
+        internal void Kick(Vector3 direction, float strength)
+        {
+            // An impulse is a change of velocity, never an instantaneous camera cut.
+            kickVelocity = Vector3.ClampMagnitude(kickVelocity + direction.normalized * strength,
+                maxShake * 32f);
         }
 
         private Vector3 ShakeOffset()
         {
-            if (shakeLeft <= 0f)
-                return Vector3.zero;
-            shakeLeft = Mathf.Max(0f, shakeLeft - Time.deltaTime);
-            float strength = shake * (shakeLeft / shakeSeconds) * AccessibilitySettings.CameraShake;
-            float t = Time.time * 65f;
-            return orientation * new Vector3(Mathf.Sin(t), Mathf.Sin(t * 1.31f + 1.2f), 0f) * strength;
+            float dt = Mathf.Min(Time.deltaTime, .05f);
+            // Exact critically damped spring, including at a low or varying frame rate.
+            const float rate = 16f;
+            float decay = Mathf.Exp(-rate * dt);
+            Vector3 spring = kickVelocity + rate * kick;
+            kick = (kick + spring * dt) * decay;
+            kickVelocity = (kickVelocity - rate * dt * spring) * decay;
+            Vector3 offset = kick;
+            if (shakeLeft > 0f)
+            {
+                shakeLeft = Mathf.Max(0f, shakeLeft - dt);
+                float t = (shakeSeconds - shakeLeft) * 48f;
+                float strength = shake * (shakeLeft / shakeSeconds);
+                offset += orientation * new Vector3(Mathf.Sin(t), .7f * Mathf.Sin(t * 1.31f + 1.2f), 0f) * strength;
+            }
+            return Vector3.ClampMagnitude(offset, maxShake) * AccessibilitySettings.CameraShake;
         }
 
         private void CalculateRoomTarget()
@@ -154,21 +284,28 @@ namespace FamilyPortrait.Environment
             float fullRoomZoom = Mathf.Max(projectedRoomExtents.y + padding,
                 (projectedRoomExtents.x + padding) / fittedAspect);
             destinationZoom = trackInRoom ? fullRoomZoom * explorationScale : fullRoomZoom;
-            destinationPosition = orientation * (projectedRoomCenter - Vector3.forward * distance);
+            destinationPosition = b.center;
         }
 
         private Vector3 RoomTarget()
         {
             if (!trackInRoom)
-                return destinationPosition;
+            {
+                // In the wide combat view use only the spare margin. Keep every
+                // shooter in shot, and leave the authored boss close-up alone.
+                if (!arenaAngle || framePitch.HasValue) return destinationPosition;
+                Vector3 shift = inverse * lookAhead;
+                shift.z = 0f;
+                return destinationPosition + orientation * Vector3.ClampMagnitude(shift * .32f, padding * .6f);
+            }
 
-            var viewport = new Vector2(destinationZoom * fittedAspect, destinationZoom);
+            var viewport = new Vector2(MovingZoom * fittedAspect, MovingZoom);
             Vector2 travel = Vector2.Max(Vector2.zero, projectedRoomExtents + Vector2.one * padding - viewport);
-            Vector3 target = inverse * (follow.position + Vector3.up * .86f);
+            Vector3 target = inverse * (follow.position + Vector3.up * .86f + lookAhead);
             Vector3 offset = target - projectedRoomCenter;
             target.x = projectedRoomCenter.x + Mathf.Clamp(offset.x, -travel.x, travel.x);
             target.y = projectedRoomCenter.y + Mathf.Clamp(offset.y, -travel.y, travel.y);
-            target.z = projectedRoomCenter.z - distance;
+            target.z = projectedRoomCenter.z;
             return orientation * target;
         }
 

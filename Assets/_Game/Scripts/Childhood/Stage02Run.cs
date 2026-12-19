@@ -216,6 +216,8 @@ namespace FamilyPortrait.Childhood
 
         private bool tookDamage, roomTookDamage;
 
+        internal void WatchDoor(bool near) => frame.WatchDoor(near);
+        internal void BeginDoorTravel(Vector2 direction) => frame.BeginDoorTravel(direction);
         private bool roomCombatViewReady;
         internal bool RoomEnemiesMayAttack(Stage02Room room)
         {
@@ -801,12 +803,10 @@ namespace FamilyPortrait.Childhood
                 GameControls.Rumble(.22f, .52f, .12f);
             else if (combat.LastShotStoredScream >= .2f || combat.LastShotAfterSilence)
                 GameControls.Rumble(.15f, .37f, .09f);
-            if (combat.LastShotCharged)
-                frame.Shake(.065f);
-            else if (combat.LastShotAfterSilence || combat.LastShotStoredScream >= .2f)
-                frame.Shake(.048f);
-            else if (overloaded)
-                frame.Shake(.038f);
+            float recoil = combat.LastShotCharged ? 2.8f :
+                combat.LastShotAfterSilence || combat.LastShotStoredScream >= .2f ? 2f :
+                overloaded ? 1.6f : .65f;
+            frame.Kick(-combat.LastPrimaryHeading, recoil);
         }
 
         private void Echoed(Vector3 origin) => Stage02Audio.Active?.PlayScreamEcho(origin);
@@ -818,7 +818,8 @@ namespace FamilyPortrait.Childhood
             MarkCheckpointDirty();
             if (!health.IsDead)
                 Stage02Audio.Active?.PlayHurt(player.transform.position);
-            frame.Shake(.106f);
+            frame.Kick(hit.Knockback, 3.6f);
+            frame.Shake(.055f);
             GameControls.Rumble(.65f, .42f, .20f);
             if (Challenge?.NoHit == true)
                 EndFailedChallenge("Адам получил урон");

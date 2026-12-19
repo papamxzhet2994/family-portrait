@@ -8,6 +8,7 @@ namespace FamilyPortrait.Combat
     {
         internal enum Brush { Flat, Ink, Dust, Refraction, PackSmoke, PackSpark, PackSlash, PackTrace }
 
+        private static Material warning;
         private readonly List<Vector3> vertices;
         private readonly List<Color> colors;
         private readonly List<Vector4> coordinates;
@@ -28,7 +29,10 @@ namespace FamilyPortrait.Combat
             mesh.MarkDynamic();
             owner.GetComponent<MeshFilter>().sharedMesh = mesh;
             surface = owner.GetComponent<MeshRenderer>();
-            surface.sharedMaterial = Resources.Load<Material>("Stage02EnemyWarning");
+            // All enemy tells use the same material. A cold Resources lookup for
+            // every cue on every actor is particularly expensive in the editor.
+            if (!warning) warning = Resources.Load<Material>("Stage02EnemyWarning");
+            surface.sharedMaterial = warning;
             surface.shadowCastingMode = ShadowCastingMode.Off;
             surface.receiveShadows = false;
             Hide();
