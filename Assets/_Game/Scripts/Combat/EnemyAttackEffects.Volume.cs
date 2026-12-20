@@ -68,6 +68,70 @@ namespace FamilyPortrait.Combat
             }
         }
 
+        private void PorcelainScatter(Matrix4x4 frame, float t, float radius, float fade, float seed, bool reduced)
+        {
+            for (int i = 0; i < (reduced ? 4 : 12); i++)
+            {
+                float f = Mathf.Min(1f, t * (1.3f + .12f * (i % 4)));
+                Vector3 ray = Ray(seed + 2.4f * i);
+                Vector3 side = Vector3.Cross(ray, Vector3.up);
+                float height = 4f * f * (1f - f) * (.24f + .11f * (i % 5));
+                Vector3 p = (ray * (.2f + .82f * f) + Vector3.up * height) * radius;
+                var axis = Quaternion.AngleAxis(f * 380f, side);
+                FacetedChip(frame, p, side * .06f, axis * ray * .034f, axis * Vector3.up * .115f,
+                    Ink(i % 3 == 0 ? Rose : Soot, fade), Ink(Ivory, fade));
+            }
+        }
+
+        private void MovingStrike(Matrix4x4 frame, EnemyAttackFx kind, float travel, float t, float size,
+            float fade, Color color, bool reduced)
+        {
+            bool claws = kind == EnemyAttackFx.CrawlerClaw;
+            bool heavy = kind == EnemyAttackFx.TantrumRush;
+            int count = claws ? 3 : 2;
+            int steps = reduced ? 6 : 12;
+            float swing = Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, t * 1.8f));
+            for (int j = 0; j < count; ++j)
+            {
+                float side = j - (count - 1) * .5f;
+                Vector3 Path(float u)
+                {
+                    float arch = Mathf.Sin(u * Mathf.PI);
+                    if (claws)
+                        return new Vector3((side * .33f + .32f - .65f * u) * size, .22f * arch - .095f,
+                            travel * u + size * (.75f * u + .16f * side));
+                    if (heavy)
+                        return new Vector3(side * (1.07f + .62f * arch) * size, .88f * (1f - u) - .22f,
+                            travel + size * (.88f * arch - .32f + .82f * swing));
+                    // Two opposing folds close in front of the hood.
+                    float angle = (u - .5f) * 2.85f;
+                    return new Vector3(Mathf.Sin(angle) * size, .32f + side * (.8f - .72f * swing) * arch,
+                        travel + size * (.96f * Mathf.Cos(angle) + .21f * swing));
+                }
+                Vector3 last = Path(0);
+                Vector3 rim = last, baseEdge = last;
+                for (int i = 1; i <= steps; i++)
+                {
+                    float u = i / (float)steps;
+                    Vector3 next = Path(u);
+                    float width = size * (heavy ? .24f : .14f) * Mathf.Sin(u * Mathf.PI);
+                    Vector3 ridge = next + new Vector3(width, width, -.6f * width);
+                    Vector3 heel = next - new Vector3(width, width * .4f, width);
+                    Color core = Ink(color, .87f * fade), edge = Ink(Ivory, fade), dark = Ink(Soot, .38f * fade);
+                    VolumeFace(frame, last, next, ridge, core, edge);
+                    VolumeFace(frame, ridge, rim, last, edge, core);
+                    VolumeFace(frame, next, last, heel, core, dark);
+                    VolumeFace(frame, baseEdge, heel, last, dark, core);
+                    last = next;
+                    rim = ridge;
+                    baseEdge = heel;
+                }
+                if (heavy && !reduced)
+                    FacetedChip(frame, last, Vector3.right * .08f, Vector3.up * .09f, Vector3.forward * .18f,
+                        Ink(Soot, fade), Ink(BloodOrange, fade));
+            }
+        }
+
         private void Rift(Matrix4x4 frame, EnemyAttackFx kind, float t, float size, float fade, bool reduced)
         {
             int cuts = reduced ? 1 : kind == EnemyAttackFx.CrawlerClaw ? 3 :

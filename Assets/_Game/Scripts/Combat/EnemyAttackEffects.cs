@@ -201,6 +201,8 @@ namespace FamilyPortrait.Combat
                 meshPack?.Hide(index); // Slots can have held another attack.
                 bool plush = burst.Kind is EnemyAttackFx.CuddlesLanding or EnemyAttackFx.CuddlesStomp;
                 ImpactCrown(frame, t, size, alpha, variation, reduced, burst.FlashAdmitted || drawnFlash >= .999f, plush);
+                if (burst.Kind == EnemyAttackFx.ToyLanding && CombatVisuals.Density > .03f)
+                    PorcelainScatter(frame, t, size, alpha, variation, reduced);
                 return;
             }
             if (burst.Kind == EnemyAttackFx.SignalCable)
@@ -226,26 +228,20 @@ namespace FamilyPortrait.Combat
                     EnemyAttackFx.CrawlerClaw => Copper,
                     _ => Ivory
                 };
-                float fade = (1f - Mathf.SmoothStep(0f, 1f, t)) *
-                    Mathf.Lerp(.36f, 1f, CombatVisuals.Density) * (reduced ? .64f : 1f);
+                float fade = alpha * (reduced ? .64f : 1f);
                 if (burst.Span < 0f)
                     FloorImpact(frame, t, size, fade, variation, Ash, ink, reduced ? 3 : 7, reduced);
+                else if (shot)
+                {
+                    Pressure(frame, burst.Kind, t, size, fade, variation, reduced);
+                    Muzzle(frame, t, size * .72f, fade * .67f, variation, ink, Soot, reduced ? 1 : 2);
+                }
                 else
                 {
-                    float reach = burst.Span * Mathf.Lerp(.58f, 1f, t);
-                    int strokes = reduced ? 1 : shot ? 2 : 3;
-                    for (int i = 0; i < strokes; i++)
-                    {
-                        float x = strokes == 1 ? 0f : (i - (strokes - 1) * .5f) * size * .29f;
-                        Ribbon(frame, new Vector3(x, .022f, reach * .19f * t),
-                            new Vector3(x * (shot ? 1.85f : 1.28f), .071f, reach),
-                            size * .077f, size * .018f, Ink(ink, .72f * fade),
-                            Ink(ink, .12f * fade), Vector3.up);
-                    }
-                    if (shot)
-                        Muzzle(frame, t, size * .72f, fade * .67f, variation, ink, Soot, reduced ? 1 : 2);
-                    else
-                        Swipe(frame, t, size, fade * .69f, ink, strokes);
+                    // Stop the moving edge where the controller actually stopped, including blocked lunges.
+                    float travel = burst.Owner ? Vector3.Dot(burst.Owner.transform.position - burst.Position,
+                        burst.Rotation * Vector3.forward) : 0f;
+                    MovingStrike(frame, burst.Kind, Mathf.Clamp(travel, 0f, burst.Span), t, size, fade, ink, reduced);
                 }
                 return;
             }

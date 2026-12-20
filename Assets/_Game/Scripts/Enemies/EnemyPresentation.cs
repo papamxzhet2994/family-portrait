@@ -12,17 +12,22 @@ namespace FamilyPortrait.Enemies
             public readonly Renderer Renderer;
             public readonly int Slot;
             public readonly Color Base;
+            public readonly Color RestLight;
 
-            public Surface(Renderer renderer, int slot, Color color)
+            public Surface(Renderer renderer, int slot, Material material)
             {
                 Renderer = renderer;
                 Slot = slot;
-                Base = color;
+                Base = material.GetColor(BaseColor);
+                RestLight = material.HasProperty(Emission) ? material.GetColor(Emission) : Color.clear;
             }
         }
 
         private const float HitDuration = .15f;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly int Emission = Shader.PropertyToID("_EmissionColor");
+        private readonly Color windupTint;
+        private float charge;
         private static readonly string[] Names = Enum.GetNames(typeof(Stage02Enemy.State));
         private static readonly int[] Hashes = Array.ConvertAll(Names, Animator.StringToHash);
         private static readonly int[] FullHashes = Array.ConvertAll(Names, name => Animator.StringToHash("Base Layer." + name));
@@ -42,8 +47,9 @@ namespace FamilyPortrait.Enemies
         private float poseLift, posePitch, poseYaw, poseRoll;
 
         public EnemyPresentation(Transform root, Transform visual, Animator animator, Animation legacy,
-            float yaw, Stage02Enemy.Archetype kind)
+            float yaw, Stage02Enemy.Archetype kind, Color windupTint)
         {
+            this.windupTint = windupTint;
             this.root = root;
             this.kind = kind;
             if (visual == null || visual == root)
@@ -76,7 +82,7 @@ namespace FamilyPortrait.Enemies
                 {
                     Material material = materials[i];
                     if (material != null && material.HasProperty(BaseColor))
-                        surfaces.Add(new Surface(renderer, i, material.GetColor(BaseColor)));
+                        surfaces.Add(new Surface(renderer, i, material));
                 }
             }
         }
@@ -92,7 +98,7 @@ namespace FamilyPortrait.Enemies
             iris.localPosition = irisRest + iris.parent.InverseTransformVector(root.right * lateral * .082f);
         }
 
-        internal void Enter(Stage02Enemy.State state, float duration, float moveSpeed)
+        internal void Enter(Stage02Enemy.State state, float duration, float moveSpeed, bool fitDuration = false)
         {
             moveReference = Mathf.Max(.2f, moveSpeed);
             float phase = locomotionClip != null ? Mathf.Repeat(locomotionClip.normalizedTime, 1f) : 0f;
@@ -101,10 +107,10 @@ namespace FamilyPortrait.Enemies
             holdUntil = 0f;
             if (state == Stage02Enemy.State.Death)
                 deathDuration = Mathf.Max(.1f, duration);
-            hasClip = Play(state, duration, moveSpeed, phase);
+            hasClip = Play(state, duration, moveSpeed, phase, fitDuration);
         }
 
-        private bool Play(Stage02Enemy.State state, float duration, float moveSpeed, float phase)
+        private bool Play(Stage02Enemy.State state, float duration, float moveSpeed, float phase, bool fitDuration)
         {
             int index = (int)state;
             bool gait = state is Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition;
@@ -131,6 +137,8 @@ namespace FamilyPortrait.Enemies
             legacy.speed = state switch
             {
                 Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition => Mathf.Clamp(.58f + .22f * moveSpeed, .65f, 1.55f),
+                // Shortened tells and enraged strikes still need to reach their final authored pose.
+                _ when fitDuration && !loop && duration > .01f => legacy.length / duration,
                 _ => duration > .01f ? Mathf.Clamp(legacy.length / duration, .45f, 1.65f) : 1f
             };
             animation.CrossFade(Names[index], blend);
@@ -162,6 +170,8 @@ namespace FamilyPortrait.Enemies
         {
             if (visual == null)
                 return;
+            if (windupTint.a > 0f && dt > 0f)
+                LightWindup(state, age, warningTime, dt);
             float lift = 0f, pitch = 0f, roll = 0f, yaw = 0f;
             bool walking = state is Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition or Stage02Enemy.State.Recovery;
             if (dt > 0f)
@@ -245,6 +255,25 @@ namespace FamilyPortrait.Enemies
 
         internal static float StrideRate(float walkedFraction, float moveReference)
             => walkedFraction < .035f ? 0f : Mathf.Clamp((.62f + moveReference * .18f) * walkedFraction, 0f, 1.72f);
+
+        // The skin's own albedo masks the light, keeping the folds and eye sockets dark.
+        private void LightWindup(Stage02Enemy.State state, float age, float warningTime, float dt)
+        {
+            float previous = charge;
+            charge = state == Stage02Enemy.State.Telegraph && warningTime > 0f
+                ? Mathf.SmoothStep(0f, 1f, age / warningTime)
+                : Mathf.MoveTowards(charge, 0f, dt * 5f);
+            if (previous == 0f && charge == 0f) return;
+            Color light = CombatVisuals.Hazard(windupTint) *
+                (windupTint.a * charge * CombatVisuals.Flash() * CombatVisuals.Density);
+            foreach (Surface surface in surfaces)
+            {
+                if (!surface.Renderer) continue;
+                surface.Renderer.GetPropertyBlock(block, surface.Slot);
+                block.SetVector(Emission, surface.RestLight + light);
+                surface.Renderer.SetPropertyBlock(block, surface.Slot);
+            }
+        }
 
         private void SetHitColor(float strength)
         {

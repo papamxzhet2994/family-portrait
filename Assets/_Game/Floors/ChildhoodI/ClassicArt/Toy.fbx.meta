@@ -7,38 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Toy_Felt
-    second: {fileID: 2100000, guid: d8cd5c894d58993f6926aa93e3352691, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Toy_Cloth
-    second: {fileID: 2100000, guid: 4a8b7d2e6ee241928e8a0fee757c2496, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Toy_Blue
-    second: {fileID: 2100000, guid: 75a3f3e43e1c7cfdc0082cb7bf60c22a, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Toy_Wood
-    second: {fileID: 2100000, guid: 08bd57ef93db0d89e1c19b8284499166, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Toy_Cavity
-    second: {fileID: 2100000, guid: 58103950ee11166318775cb5121da3e4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Toy_Iron
-    second: {fileID: 2100000, guid: eb4c674960573d07fe6434d4df60723b, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Toy_Thread
-    second: {fileID: 2100000, guid: c334ca3abe5d2646ef531e720e779b99, type: 2}
+      name: Toy_Skin
+    second: {fileID: 2100000, guid: 33ef5527d69f5b20ad98b209bc120512, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

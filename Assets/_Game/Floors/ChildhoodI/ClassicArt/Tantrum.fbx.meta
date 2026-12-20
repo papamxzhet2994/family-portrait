@@ -7,33 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Tantrum_Dough
-    second: {fileID: 2100000, guid: 002b23ff3bcdab2f509b781600ef6faa, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Tantrum_Rash
-    second: {fileID: 2100000, guid: 469fea42adaf79a64ea538bb0a7a7df7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Tantrum_Sweater
-    second: {fileID: 2100000, guid: 37eb7eb9335d4f49a9b927accf89c63c, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Tantrum_Trim
-    second: {fileID: 2100000, guid: a13d5ce1f50d98093872adc2ae50cf5c, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Tantrum_Tin
-    second: {fileID: 2100000, guid: 46abc333c10ffb97fd960c7bbfd522e6, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Tantrum_Socket
-    second: {fileID: 2100000, guid: 48571b0f79a9a476b7c7537b53beb6e6, type: 2}
+      name: Tantrum_Skin
+    second: {fileID: 2100000, guid: 16b2061c46d3528da44f6f8eb442d94f, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

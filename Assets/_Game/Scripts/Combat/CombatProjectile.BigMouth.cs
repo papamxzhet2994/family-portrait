@@ -18,10 +18,17 @@ namespace FamilyPortrait.Combat
         private void BindMouthProjectile()
         {
             ResetMouthProjectile();
-            if (!hostile || !source.TryGetComponent<BigMouth>(out var mouth) ||
-                !mouth.ProjectileArt(hostileStyle, out Mesh model, out Material finish)) return;
+            if (!hostile) return;
+            Mesh model;
+            Material finish;
+            if (source.TryGetComponent<BigMouth>(out var mouth))
+            {
+                if (!mouth.ProjectileArt(hostileStyle, out model, out finish)) return;
+            }
+            else if (!source.TryGetComponent<Stage02Enemy>(out var enemy) ||
+                     !enemy.ProjectileArt(hostileStyle, out model, out finish)) return;
 
-            // Create one opaque surface only on slots actually used by this boss.
+            // Reuse a single opaque surface across enemy and boss shots in this pool slot.
             if (!mouthModel)
             {
                 var socket = new GameObject("Mouthful", typeof(MeshFilter), typeof(MeshRenderer));
@@ -63,13 +70,16 @@ namespace FamilyPortrait.Combat
         private void DrawMouthFlight(ShotInk ink, float light)
         {
             bool ground = hostileStyle == HostileShot.Shockwave;
-            bool eye = hostileStyle == HostileShot.Spit;
+            bool eye = hostileStyle is HostileShot.Spit or HostileShot.Shard;
             float clock = phase * (ground ? 14f : eye ? 8f : 11f);
             float roll = Mathf.Sin(clock);
-            mouthModel.transform.localRotation = ground
-                ? Quaternion.Euler(0, roll * 6f, roll * 7f)
-                : eye ? Quaternion.Euler(16f + 9f * roll, 0, 15f * Mathf.Cos(clock))
-                    : Quaternion.Euler(7f * roll, 13f * Mathf.Cos(clock * .53f), 12f * roll);
+            mouthModel.transform.localRotation = hostileStyle switch
+            {
+                HostileShot.Mockery => Quaternion.Euler(12f * roll, 16f * Mathf.Cos(clock), 26f * roll),
+                HostileShot.Shockwave => Quaternion.Euler(0, roll * 6f, roll * 7f),
+                HostileShot.Spit or HostileShot.Shard => Quaternion.Euler(16f + 9f * roll, 0, 15f * Mathf.Cos(clock)),
+                _ => Quaternion.Euler(7f * roll, 13f * Mathf.Cos(clock * .53f), 12f * roll)
+            };
             SetMouthPose(ink, light);
 
             // The dark footprint is projected onto the collision lane, including the arced spit.

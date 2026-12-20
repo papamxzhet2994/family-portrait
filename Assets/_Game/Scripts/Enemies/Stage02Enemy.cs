@@ -54,6 +54,9 @@ namespace FamilyPortrait.Enemies
         [SerializeField] private Health health;
         [SerializeField] private ProjectilePool projectiles;
         [SerializeField] private Transform offenseOrigin;
+        [SerializeField] private Color windupTint;
+        [SerializeField] private Mesh shotMesh;
+        [SerializeField] private Material shotMaterial;
         [SerializeField] private LayerMask obstacleMask = ~0;
         [SerializeField] private bool overrideTuning;
         [SerializeField] private Profile tuning = Whisper;
@@ -261,7 +264,7 @@ namespace FamilyPortrait.Enemies
             health.Configure(Mathf.Max(1f, profile.health * challengeHealthMultiplier), .05f);
             body = new EnemyBody(controller, obstacleMask);
             if (IsSecondFloorMinor) InitializeSecondMinorArt();
-            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype);
+            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype, windupTint);
             cue = AddCue("Attack cue");
             hurtCue = AddCue("Impact flecks");
             BuildVariant();
@@ -746,7 +749,7 @@ namespace FamilyPortrait.Enemies
                 _ => EnemyAttackFx.WhisperRush
             };
             Vector3 end = transform.position;
-            if (!firstAttackAccentPlayed && (end - firstStrikeOrigin).sqrMagnitude > .0064f)
+            if (!firstAttackAccentPlayed && (RevisedLegacy || (end - firstStrikeOrigin).sqrMagnitude > .0064f))
             {
                 firstAttackAccentPlayed = true;
                 effects.PlayFirstFloorAccent(kind, gameObject, firstStrikeOrigin + Vector3.up *
@@ -834,6 +837,14 @@ namespace FamilyPortrait.Enemies
                 return;
             attackSpent = true;
             playerHealth.ApplyDamage(profile.damage, (landing ? direction : lockedAim) * profile.knockback, gameObject);
+        }
+
+        internal bool ProjectileArt(HostileShot style, out Mesh model, out Material finish)
+        {
+            model = shotMesh;
+            finish = shotMaterial;
+            return model && finish && (archetype == Archetype.Watcher && style == HostileShot.Shard ||
+                                       archetype == Archetype.Mockery && style == HostileShot.Mockery);
         }
 
         private void Shoot()
@@ -1024,7 +1035,7 @@ namespace FamilyPortrait.Enemies
                 else
                     Stage02Audio.Active?.PlayEnemyDeath(transform.position);
             }
-            presentation.Enter(next, duration, Speed);
+            presentation.Enter(next, duration, Speed, RevisedLegacy);
             presentation.Pose(next, 0f, AttackTime, 0f);
             StateChanged?.Invoke(this, next);
         }

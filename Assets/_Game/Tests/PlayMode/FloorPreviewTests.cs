@@ -733,13 +733,16 @@ namespace FamilyPortrait.Tests
                     Is.EqualTo(old.GetComponent<CharacterController>().radius), kind);
                 var mesh = refresh.GetComponentInChildren<SkinnedMeshRenderer>();
                 Assert.That(mesh, Is.Not.Null, kind);
-                Assert.That(mesh.sharedMesh.vertexCount, Is.GreaterThan(500), kind);
+                Assert.That(mesh.sharedMesh.vertexCount, Is.GreaterThan(9000), kind);
+                Assert.That(mesh.sharedMaterial.GetTexture("_BumpMap"), Is.Not.Null, kind);
+                Assert.That(mesh.sharedMaterial.IsKeywordEnabled("_EMISSION"), Is.True, kind + " windup light");
                 StringAssert.Contains("/ChildhoodI/ClassicArt/", AssetDatabase.GetAssetPath(mesh.sharedMesh), kind);
                 Assert.That(mesh.sharedMaterials.Any(m => m != null && m.HasProperty("_BaseMap") &&
                     m.GetTexture("_BaseMap") != null), Is.True, kind + " has authored surface wear");
                 var rig = refresh.GetComponentInChildren<Animation>();
                 Assert.That(rig, Is.Not.Null, kind);
-                foreach (string state in new[] { "Idle", "Chase", "Telegraph", "Attack", "Hurt", "Death" })
+                if (kind == "Tantrum") Assert.That(rig.GetClip("Frenzy"), Is.Not.Null);
+                foreach (string state in new[] { "Idle", "Chase", "Reposition", "Spawn", "Telegraph", "Attack", "Recovery", "Hurt", "Death" })
                 {
                     var clip = rig.GetClip(state);
                     Assert.That(clip, Is.Not.Null, kind + "/" + state);

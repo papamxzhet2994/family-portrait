@@ -7,33 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mockery_Mask
-    second: {fileID: 2100000, guid: e7e2042420aa848f58dff54eef7c9b50, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mockery_Gum
-    second: {fileID: 2100000, guid: 8cc936fa800c027aad618619a389be9c, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mockery_Enamel
-    second: {fileID: 2100000, guid: 5c8efca30a405faa74d3bb57dbfe79f8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mockery_Velvet
-    second: {fileID: 2100000, guid: 9b0303ffa088a2c686bd0d56f7a33bbb, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mockery_Felt
-    second: {fileID: 2100000, guid: 7a3a892fa65dce39117c403686bed143, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mockery_Socket
-    second: {fileID: 2100000, guid: 9d3d6dc8e4eecd2bce426db3300e4552, type: 2}
+      name: Mockery_Skin
+    second: {fileID: 2100000, guid: 0ab7479dac2d525e867f7afa5b31eb6a, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -7,38 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Watcher_Thorn
-    second: {fileID: 2100000, guid: f49751d4c630c4221834910b043f4066, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Watcher_Skin
     second: {fileID: 2100000, guid: b201b2f756be31e1f20a654c48590c76, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Watcher_Iris
-    second: {fileID: 2100000, guid: 8ae622a430db87ceba7f262026101a16, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Watcher_Ivory
-    second: {fileID: 2100000, guid: f1a0d7649447493b5db333829b2f3526, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Watcher_Pupil
-    second: {fileID: 2100000, guid: 94531702636325ba998b5931a8581d53, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Watcher_Vein
-    second: {fileID: 2100000, guid: 09a20edbe2fcb85f2bca1d2d095be348, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Watcher_Glint
-    second: {fileID: 2100000, guid: 334f15b3d7b372f78d577f56b1e9626d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

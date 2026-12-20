@@ -98,6 +98,7 @@ MonoBehaviour:
   visualYaw: 0
   health: {fileID: 114002}
   projectiles: {fileID: 0}
+  windupTint: {r: 1, g: 0.19, b: 0.32, a: 0.4}
   offenseOrigin: {fileID: 400020}
   obstacleMask:
     serializedVersion: 2

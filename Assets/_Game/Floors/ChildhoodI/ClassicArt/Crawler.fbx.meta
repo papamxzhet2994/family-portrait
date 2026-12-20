@@ -7,33 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Crawler_Hide
-    second: {fileID: 2100000, guid: eb9e6d345097eacf2b21a90489870da7, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Crawler_Bruise
-    second: {fileID: 2100000, guid: 6329379ed86b65eae6575e34e7ad7e43, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Crawler_Tape
-    second: {fileID: 2100000, guid: b9b1acc533d43f17d0d92ff7fe781af4, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Crawler_Socket
-    second: {fileID: 2100000, guid: 994c6ad87da5aff299d01e3c72ff5b07, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Crawler_Eye
-    second: {fileID: 2100000, guid: af477ab8578d329df9692e3c815487f8, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Crawler_Metal
-    second: {fileID: 2100000, guid: 399ea8851c7ddce13fa290d0357cd62e, type: 2}
+      name: Crawler_Skin
+    second: {fileID: 2100000, guid: 4eb0979d2c8852b2964e57251ec7ab86, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -25,6 +25,19 @@ namespace FamilyPortrait.Editor
             AssetDatabase.SaveAssets();
         }
 
+        [MenuItem("Family Portrait/CHILDHOOD I/Собрать глаз и фарфоровую улыбку")]
+        public static void BuildClassicShots()
+        {
+            const string folder = "Assets/_Game/Floors/ChildhoodI/ClassicArt/";
+            var eye = new Sculpt();
+            eye.GlassEye();
+            eye.Save("WatcherEye", folder);
+            var smile = new Sculpt();
+            smile.PorcelainSmile();
+            smile.Save("MockerySmile", folder);
+            AssetDatabase.SaveAssets();
+        }
+
         private sealed class Sculpt
         {
             private static readonly Color Ink = new(.026f, .005f, .009f);
@@ -91,6 +104,43 @@ namespace FamilyPortrait.Editor
             }
 
             private static Vector2 Round(float r) => new(r, r);
+
+            internal void GlassEye()
+            {
+                var jade = new Color(.075f, .94f, .63f);
+                var milk = new Color(.93f, 1f, .77f);
+                // The pupil faces the overhead camera. Three torn nerves trail along the shot.
+                Loft(16, 10, t => Vector3.up * (-.86f + 1.49f*t),
+                    t => Round(.96f * Sqrt(1 - Pow(1.63f*t - .98f, 2))),
+                    t => Color.Lerp(jade, milk, t), gloss: .88f);
+                Loft(16, 8, t => Vector3.up * (.60f + .35f*t),
+                    t => Round(.77f - .72f*t*t), t => t < .2f || t > .68f ? Ink : jade, gloss: 1f);
+                Loft(7, 3, t => new Vector3(.21f, .9f + .11f*t, .16f),
+                    t => Round(.14f-.09f*t), _ => Color.white, tint: 0);
+                for (int i = -1; i <= 1; i++)
+                {
+                    int s = i;
+                    Loft(6, 6, t => new Vector3(s*(.29f+.31f*t), -.1f+.18f*Sin(t*5+s),
+                            -.51f-t*(1.55f-.58f*Abs(s))), t => Round(.23f-.21f*t),
+                        t => Color.Lerp(Ink, jade, t), flex: 2);
+                }
+            }
+
+            internal void PorcelainSmile()
+            {
+                var violet = new Color(.63f, .12f, .99f);
+                // A crescent of chipped enamel with two long fangs, hinged on the purple gum.
+                Loft(10, 12, t => new Vector3(2.12f*t-1.06f, 0, .38f-.94f*Pow(2*t-1,2)),
+                    t => Round(.16f+.28f*Sin(PI*t)), t => Color.Lerp(Ink, violet, Sin(PI*t)), 1f);
+                for (int i = -3; i <= 3; i++)
+                {
+                    float x = i*.294f;
+                    float length = Abs(i)==2 ? 1.1f : .65f+.08f*Cos(13*x);
+                    Loft(6, 5, t => new Vector3(x*(1-.18f*t), .21f+.24f*Sin(t*PI),
+                            .43f-.85f*x*x-length*t), t => new Vector2(.171f,.26f)*(1-.9f*t*t),
+                        t => Color.Lerp(violet, Bone, Clamp01(3*t)), -1f, .82f, .08f, .32f);
+                }
+            }
 
             internal void BloodEye()
             {
@@ -179,12 +229,12 @@ namespace FamilyPortrait.Editor
                 }
             }
 
-            internal void Save(string name)
+            internal void Save(string name, string root = Root)
             {
-                string path = Root + name + ".asset";
+                string path = root + name + ".asset";
                 Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
                 bool create = !mesh;
-                if (create) mesh = new Mesh { name = "BigMouth_" + name };
+                if (create) mesh = new Mesh { name = root == Root ? "BigMouth_" + name : name };
                 else mesh.Clear();
                 mesh.SetVertices(points);
                 mesh.SetColors(colors);
