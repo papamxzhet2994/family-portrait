@@ -530,14 +530,25 @@ namespace FamilyPortrait.Floors
                 bedroomExit = sill;
                 // The high camera sees through the ceiling. Continue that cutaway
                 // over the door so its header cannot cover Adam's head.
-                HideHeader("Entrance overdoor");
-                HideHeader("Door frame lintel");
-
-                void HideHeader(string name)
+                HideFilmPart("Entrance overdoor");
+                HideFilmPart("Door frame lintel");
+                // The adjoining room supplies the working door. The film's
+                // open leaf would mask Adam on the way back into the bedroom.
+                Transform leaf = bedroom.transform.Find("Bedroom door hinge · animation/Bedroom door hinge");
+                if (leaf)
                 {
-                    Transform header = bedroom.transform.Find(name);
-                    if (header)
-                        foreach (var renderer in header.GetComponentsInChildren<Renderer>(true))
+                    // Keep the shared album objects alive through the handoff.
+                    foreach (var renderer in leaf.GetComponentsInChildren<Renderer>(true))
+                        renderer.forceRenderingOff = true;
+                    foreach (var collider in leaf.GetComponentsInChildren<Collider>(true))
+                        collider.enabled = false;
+                }
+
+                void HideFilmPart(string path)
+                {
+                    Transform part = bedroom.transform.Find(path);
+                    if (part)
+                        foreach (var renderer in part.GetComponentsInChildren<Renderer>(true))
                             renderer.enabled = false;
                 }
 

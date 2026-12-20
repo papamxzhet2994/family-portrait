@@ -1595,6 +1595,10 @@ namespace FamilyPortrait.Tests
                 Time.captureFramerate = 30;
                 yield return new WaitForSeconds(1.5f);
                 var start = Current;
+                var leaf = GameObject.Find("Walnut door slab").transform.parent;
+                Assert.That(leaf.GetComponentsInChildren<Renderer>(true).All(r => r.forceRenderingOff), Is.True,
+                    "The film door must not obscure Adam at the shared threshold.");
+                Assert.That(leaf.GetComponentsInChildren<Collider>(true).Any(c => c.enabled), Is.False);
                 MoveToThreshold(RoomExits.West);
                 yield return WaitFor(() => Current != start);
                 Assert.That(Travel(), Is.LessThan(.25f));
