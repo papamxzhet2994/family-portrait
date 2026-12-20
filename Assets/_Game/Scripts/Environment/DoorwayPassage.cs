@@ -16,6 +16,7 @@ namespace FamilyPortrait.Environment
         private float remaining;
         private int childCount;
 
+        internal Vector3 CrossingPoint { get; private set; }
         internal Vector3 StartPivot { get; private set; }
         internal Quaternion StartAngle { get; private set; }
         internal float StartSize { get; private set; }
@@ -31,7 +32,8 @@ namespace FamilyPortrait.Environment
             Finish();
             outgoing = room;
             roomDelta = join;
-            stride = departure + join - actor.position;
+            CrossingPoint = departure + join;
+            stride = CrossingPoint - actor.position;
             StartPivot = camera.transform.position + camera.transform.forward * distance + join;
             StartAngle = camera.transform.rotation;
             StartSize = camera.orthographicSize;

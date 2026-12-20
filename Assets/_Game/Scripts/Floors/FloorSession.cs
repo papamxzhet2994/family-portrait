@@ -582,7 +582,6 @@ namespace FamilyPortrait.Floors
                 run.MarkCheckpointDirty();
             if (current.State == Visit.Active)
             {
-                run.ApproachDoor(0f);
                 KeepPlayerInsideCombat(current);
                 return;
             }
@@ -592,7 +591,6 @@ namespace FamilyPortrait.Floors
             TickRouteCue();
             TickSpecialEntranceCue(current);
             Vector3 position = motor.transform.position;
-            float approach = 0f;
             FloorRoom warmCandidate = null;
             float warmDistance = float.PositiveInfinity;
             for (int i = 0; i < 4; i++)
@@ -607,7 +605,6 @@ namespace FamilyPortrait.Floors
                 {
                     Vector3 local = position - bedroomExit.position;
                     reached = local.x <= .35f && Mathf.Abs(local.z) < .57f;
-                    if (Mathf.Abs(local.z) < .57f) approach = Mathf.InverseLerp(.82f, .35f, local.x);
                     if (neighbor.Kind == RoomKind.Combat && instances[neighbor.Id] == null &&
                         local.x < 5f && Mathf.Abs(local.z) < 2.25f)
                         warmCandidate = neighbor;
@@ -622,8 +619,6 @@ namespace FamilyPortrait.Floors
                     bool passable = opening.Door.Passable;
                     float sideways = Mathf.Abs(local.x);
                     reached = passable && local.z >= -.59f && sideways < .57f;
-                    if (passable && sideways < .57f)
-                        approach = Mathf.Max(approach, Mathf.InverseLerp(-1.06f, -.59f, local.z));
                     if (passable && neighbor.Kind == RoomKind.Combat &&
                         instances[neighbor.Id] == null && local.z >= -5f && local.z < 0f && sideways < 2.25f)
                     {
@@ -640,7 +635,6 @@ namespace FamilyPortrait.Floors
                 Enter(neighbor, side);
                 return;
             }
-            run.ApproachDoor(approach);
             WarmEnvironment(warmCandidate);
         }
 

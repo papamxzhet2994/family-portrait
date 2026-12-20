@@ -216,7 +216,6 @@ namespace FamilyPortrait.Childhood
 
         private bool tookDamage, roomTookDamage;
 
-        internal void ApproachDoor(float proximity) => frame.DoorApproach = proximity;
         internal bool CrossingDoor => frame && frame.isActiveAndEnabled && frame.DoorProgress < 1f;
         internal void BeginDoorTravel(Transform outgoing, Vector3 join, Vector3 departure) =>
             frame.BeginDoorTravel(outgoing, join, departure);

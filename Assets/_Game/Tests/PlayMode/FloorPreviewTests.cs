@@ -1540,6 +1540,55 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator CameraHoldsForShortReversalsAndTracksLongStrides()
+        {
+            yield return OpenPreview(41, false);
+            Assert.That(Call(session, "PreviewEnterCombat"), Is.True);
+            yield return ClearCombat();
+            var camera = Camera.main;
+            var frame = Find("FamilyPortrait.Environment.RoomCameraFrame");
+            var bounds = Prop<Bounds>(Prop<Component>(run, "CurrentRoom"), "CameraBounds");
+            Vector3 center = bounds.center;
+            center.y = .03f;
+            int oldRate = Time.captureFramerate;
+            try
+            {
+                Time.captureFramerate = 30;
+                camera.aspect = 16f / 9f;
+                Place(center);
+                Call(frame, "Fit");
+                yield return new WaitForSeconds(2f);
+                Vector3 start = camera.transform.position;
+                float size = camera.orthographicSize;
+                for (int i = 0; i < 60; i++)
+                {
+                    float side = i % 12 < 6 ? 1f : -1f;
+                    Send(new GamepadState { rightStick = Vector2.right * side });
+                    Place(center + new Vector3(.18f, 0f, .12f) * side);
+                    yield return null;
+                    Assert.That(Vector3.Distance(camera.transform.position, start), Is.LessThan(.02f));
+                    Assert.That(camera.orthographicSize, Is.EqualTo(size).Within(.01f));
+                }
+                Send(default);
+                for (int i = 1; i <= 30; i++)
+                {
+                    Place(center + Vector3.forward * (i * .085f));
+                    yield return null;
+                    Assert.That(Quaternion.Angle(camera.transform.rotation, Quaternion.Euler(48f, 0f, 0f)),
+                        Is.LessThan(.08f));
+                    Assert.That(camera.orthographicSize, Is.EqualTo(size).Within(.01f));
+                }
+                Assert.That(Vector3.Dot(camera.transform.position - start, camera.transform.up), Is.GreaterThan(.3f));
+            }
+            finally
+            {
+                camera.ResetAspect();
+                Time.captureFramerate = oldRate;
+                Send(default);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CameraWidensForDistantEnemiesAndReturnsAfterClear()
         {
             yield return OpenPreview(-401860127, false);
