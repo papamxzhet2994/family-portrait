@@ -71,8 +71,7 @@ namespace FamilyPortrait.Tests
             Assert.That(pairings.Count, Is.GreaterThanOrEqualTo(8));
         }
 
-        [UnityTest]
-        public IEnumerator EachCreatureTelegraphsRecoversAndDisappearsAfterDeath()
+        private (GameObject, GameObject, Component, Component) CreatureArena()
         {
             Vector3 origin = new(420f, 0f, 420f);
             var area = new GameObject("Creature test area");
@@ -86,7 +85,6 @@ namespace FamilyPortrait.Tests
             var poolObject = new GameObject("Creature test shots");
             poolObject.transform.SetParent(area.transform, false);
             Component pool = poolObject.AddComponent(poolType);
-            var attackEffects = poolObject.transform.Find("Enemy attack effects").GetComponent<MeshRenderer>();
             var target = new GameObject("Test target", typeof(CharacterController));
             target.transform.SetParent(area.transform, false);
             var capsule = target.GetComponent<CharacterController>();
@@ -95,6 +93,74 @@ namespace FamilyPortrait.Tests
             capsule.radius = .28f;
             Component targetHealth = target.AddComponent(GameType("Combat.Health"));
             Call(targetHealth, "Configure", 100f, 0f);
+            return (area, target, targetHealth, pool);
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ChildhoodAttacksUseSolidMeshesWithoutFloorWarnings()
+        {
+            var (area, target, _, pool) = CreatureArena();
+            Type enemyType = GameType("Enemies.Stage02Enemy");
+            string[] minors = { "Mite", "Fly", "Dustling", "WindUp", "Tick", "Spitter", "Popper", "Splitter", "SplitterWhelp" };
+            foreach (string name in Names.Concat(minors))
+            {
+                bool classic = Names.Contains(name);
+                string path = classic ? "ChildhoodIClassic/" : "ChildhoodIMinor/Actors/";
+                var actor = Object.Instantiate(Resources.Load<GameObject>(path + name), area.transform);
+                actor.transform.localPosition = Vector3.up * .03f;
+                target.transform.localPosition = Vector3.forward * (name switch
+                {
+                    "Watcher" or "Mockery" or "Spitter" => 4.1f,
+                    "WindUp" or "Tick" or "Toy" => 2.45f,
+                    "Dustling" => .69f,
+                    "Mite" or "SplitterWhelp" or "Splitter" => .96f,
+                    _ => 1.53f
+                });
+                var enemy = actor.GetComponent(enemyType);
+                if (classic) Call(enemy, "EnableLegacyRefresh");
+                Physics.SyncTransforms();
+                Call(enemy, "ConfigurePreview", target.transform, pool);
+                yield return WaitFor(() => Phase(enemy) == "Telegraph", name + " windup");
+                var cue = actor.transform.Find(classic ? "Attack cue" : "Minor enemy - committed tell");
+                Assert.That(cue.GetComponent<MeshRenderer>().enabled, Is.False, name);
+                if (classic)
+                {
+                    if (name == "Tantrum")
+                    {
+                        var joints = actor.GetComponentsInChildren<Transform>().Select(bone => bone.name);
+                        CollectionAssert.IsSubsetOf(new[] { "FistL", "FistR" }, joints);
+                    }
+                    var skin = actor.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial;
+                    Assert.That(skin.shader.isSupported, Is.True, name);
+                    Assert.That(ShaderUtil.ShaderHasError(skin.shader), Is.False, name);
+                    var windup = actor.GetComponentInChildren<Animation>()["Telegraph"];
+                    yield return new WaitForSeconds(.14f);
+                    Assert.That(windup.normalizedTime, Is.InRange(.1f, .8f), name + " timed pose");
+                }
+                Transform Strike() => actor.transform.Find("Physical strike");
+                yield return WaitFor(() => Strike() && Strike().GetComponent<MeshRenderer>().enabled, name + " contact");
+                yield return new WaitForSeconds(.075f);
+                Assert.That(Strike().GetComponent<MeshRenderer>().enabled, Is.True, name + " follow-through");
+                var mesh = Strike().GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mesh.name, Is.EqualTo(name));
+                Assert.That(mesh.bounds.size.y, Is.GreaterThan(.04f), name);
+                Assert.That(Strike().GetComponent<Collider>(), Is.Null, name);
+                Assert.That(Strike().GetComponent<MeshRenderer>().sharedMaterial.shader.isSupported, Is.True, name);
+                Assert.That(cue.GetComponent<MeshRenderer>().enabled, Is.False, name);
+                yield return WaitFor(() => !actor || !actor.activeSelf || !Strike().GetComponent<MeshRenderer>().enabled,
+                    name + " completion");
+                if (actor) Object.Destroy(actor);
+                Call(pool, "Clear", true);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EachCreatureTelegraphsRecoversAndDisappearsAfterDeath()
+        {
+            var (area, target, targetHealth, pool) = CreatureArena();
+            GameObject poolObject = pool.gameObject;
+            var attackEffects = poolObject.transform.Find("Enemy attack effects").GetComponent<MeshRenderer>();
             Type enemyType = GameType("Enemies.Stage02Enemy");
             Type shotType = GameType("Combat.CombatProjectile");
 

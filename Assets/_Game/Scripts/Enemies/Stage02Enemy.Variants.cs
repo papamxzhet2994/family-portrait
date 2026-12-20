@@ -9,6 +9,7 @@ namespace FamilyPortrait.Enemies
         private struct Trail
         {
             internal EnemyVariantCue Cue;
+            internal StrikeView Spill;
             internal Vector3 Center;
             internal float Born;
             internal bool Spent;
@@ -98,6 +99,12 @@ namespace FamilyPortrait.Enemies
             if (variantReady || variant == EnemyVariant.None)
                 return;
             variantReady = true;
+            if (SolidStrikes)
+            {
+                if (CanCounter) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Counter");
+                if (variant == EnemyVariant.Unstable) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Popper");
+                if (variant == EnemyVariant.Infected) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Infection");
+            }
             if (variant == EnemyVariant.Elite)
                 health.Configure(health.Max * 1.18f, .05f);
             if (variant == EnemyVariant.Armored)
@@ -192,7 +199,7 @@ namespace FamilyPortrait.Enemies
             body.Move(Vector3.zero, dt);
             float length = body.Clearance(transform.position, counterAim, CounterRange, .17f);
             float t = Mathf.InverseLerp(counterStartedAt, counterFiresAt, Time.time);
-            variantCue.Lane(transform.position, counterAim, length, VioletInk, t, false);
+            if (!SolidStrikes) variantCue.Lane(transform.position, counterAim, length, VioletInk, t, false);
             presentation.Pose(State.Telegraph, Time.time - counterStartedAt, AttackTime, dt);
             if (Time.time >= counterFiresAt)
             {
@@ -230,10 +237,17 @@ namespace FamilyPortrait.Enemies
                 if (trace.Born <= 0f || age >= TrailLength)
                 {
                     trace.Cue.Hide();
+                    trace.Spill?.Hide();
                     continue;
                 }
                 bool live = age >= TrailWarmup;
-                trace.Cue.Circle(trace.Center, TrailRadius, GreenInk, age / TrailWarmup, live);
+                if (SolidStrikes && variantMesh)
+                {
+                    trace.Spill ??= new StrikeView(transform, strikeMaterial);
+                    trace.Spill.Draw(variantMesh, trace.Center + Vector3.up*.016f, Vector3.forward,
+                        TrailRadius * Mathf.SmoothStep(.15f, 1f, age / TrailWarmup), GreenInk, age);
+                }
+                else trace.Cue.Circle(trace.Center, TrailRadius, GreenInk, age / TrailWarmup, live);
                 if (live && !trace.Spent && TryAreaHit(trace.Center, TrailRadius, 1f))
                     trace.Spent = true;
             }
@@ -250,7 +264,10 @@ namespace FamilyPortrait.Enemies
             variantCue?.Hide();
             if (traces != null)
                 foreach (var trace in traces)
+                {
                     trace.Cue.Hide();
+                    trace.Spill?.Hide();
+                }
         }
 
         private void DeathVariantTick()
@@ -259,7 +276,7 @@ namespace FamilyPortrait.Enemies
                 return;
             bool pending = stateAge < CorpseWarning;
             float progress = pending ? stateAge / CorpseWarning : (stateAge - CorpseWarning) / CorpseBurstLength;
-            variantCue.Circle(transform.position, CorpseRange, AmberInk, progress, !pending, !pending);
+            if (!SolidStrikes) variantCue.Circle(transform.position, CorpseRange, AmberInk, progress, !pending, !pending);
             if (pending || deathBurstSpent)
                 return;
             deathBurstSpent = true;

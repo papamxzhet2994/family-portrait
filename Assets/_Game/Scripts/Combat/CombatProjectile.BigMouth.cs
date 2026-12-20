@@ -144,16 +144,28 @@ namespace FamilyPortrait.Combat
                     return Behind(length * f) + wind * size;
                 }
                 Vector3 previous = Point(0);
-                for (int i = 1; i <= 8; i++)
+                // Each strand has a lit crest and two shaded flanks. Keep a triangular
+                // section as the camera crosses the flight path.
+                Vector3 crest = Vector3.up * (size * .31f);
+                Vector3 flank = Vector3.right * (size * (eye ? .29f : .23f));
+                Vector3 left = -flank - crest * .48f, right = flank - crest * .48f;
+                const int sections = 5;
+                for (int i = 1; i <= sections; i++)
                 {
-                    float f = i * .125f;
+                    float f = i / (float)sections;
                     Vector3 point = Point(f);
-                    Vector3 ribbon = new Vector3(.87f, sign * .56f, 0) * (size * (eye ? .39f : .32f));
-                    Vector3 left = ribbon * (1.125f-f), right = ribbon * (1f-f);
-                    Color near = Ink(sign > 0 || eye ? ink.Core : ink.Edge, light * (1.125f-f) * .84f);
-                    Color far = Ink(ink.Shadow, light * (1-f) * .58f);
-                    HostileTriangle(previous - left, previous + left, point + right, near, far);
-                    HostileTriangle(point + right, point - right, previous - left, far, near);
+                    float width = 1f-f, before = width + 1f/sections;
+                    Color lit = Ink(sign > 0 || eye ? ink.Core : ink.Edge, light * before * .80f);
+                    Color dark = Ink(ink.Shadow, light * before * .58f);
+                    Color end = Ink(ink.Shadow, light * width * .58f);
+                    void Facet(Vector3 a, Vector3 b, Color start)
+                    {
+                        HostileTriangle(previous+a*before, previous+b*before, point+b*width, start, end);
+                        HostileTriangle(point+b*width, point+a*width, previous+a*before, end, start);
+                    }
+                    Facet(left, crest, lit);
+                    Facet(crest, right, Color.Lerp(lit, dark, .48f));
+                    Facet(right, left, dark);
                     previous = point;
                 }
             }
@@ -174,8 +186,12 @@ namespace FamilyPortrait.Combat
                 Vector3 direction = new(Mathf.Cos(a), Mathf.Sin(a), .46f + .13f * (i % 4));
                 Vector3 point = direction * spread - Vector3.up * (progress * progress * size * 1.73f);
                 Vector3 side = Vector3.Cross(direction, Vector3.forward) * (size * .14f * (1 - progress));
-                HostileTriangle(point + side, point - side, point - direction * (.73f * size),
-                    Ink(ink.Edge, light), Ink(ink.Shadow, 0));
+                Vector3 basePoint = point - direction * (.73f * size);
+                Vector3 tip = point + Vector3.Cross(direction, side);
+                HostileTriangle(point + side, point - side, basePoint, Ink(ink.Core, light), Ink(ink.Shadow, 0));
+                HostileTriangle(point - side, tip, basePoint, Ink(ink.Edge, light), Ink(ink.Shadow, 0));
+                HostileTriangle(tip, point + side, basePoint, Ink(ink.Shadow, light), Ink(ink.Core, 0));
+                HostileTriangle(point + side, tip, point - side, Ink(ink.Core, light), Ink(ink.Edge, light));
             }
         }
     }

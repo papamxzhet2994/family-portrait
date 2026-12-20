@@ -28,7 +28,7 @@ ModelImporter:
     animationDoRetargetingWarnings: 0
     importAnimatedCustomProperties: 0
     importConstraints: 0
-    animationCompression: 1
+    animationCompression: 0
     animationRotationError: 0.5
     animationPositionError: 0.5
     animationScaleError: 0.5
@@ -41,7 +41,7 @@ ModelImporter:
       takeName: Puppet|Idle
       internalID: 39898054589191360
       firstFrame: 0
-      lastFrame: 24
+      lastFrame: 48
       wrapMode: 2
       orientationOffsetY: 0
       level: 0
@@ -70,7 +70,7 @@ ModelImporter:
       takeName: Puppet|Chase
       internalID: 40256182946498566
       firstFrame: 0
-      lastFrame: 18
+      lastFrame: 36
       wrapMode: 2
       orientationOffsetY: 0
       level: 0
@@ -99,7 +99,7 @@ ModelImporter:
       takeName: Puppet|Telegraph
       internalID: 34815448070279253
       firstFrame: 0
-      lastFrame: 18
+      lastFrame: 36
       wrapMode: 1
       orientationOffsetY: 0
       level: 0
@@ -128,7 +128,7 @@ ModelImporter:
       takeName: Puppet|Attack
       internalID: 53590619550344233
       firstFrame: 0
-      lastFrame: 12
+      lastFrame: 24
       wrapMode: 1
       orientationOffsetY: 0
       level: 0
@@ -157,7 +157,7 @@ ModelImporter:
       takeName: Puppet|Recovery
       internalID: 43821399983739078
       firstFrame: 0
-      lastFrame: 18
+      lastFrame: 36
       wrapMode: 1
       orientationOffsetY: 0
       level: 0
@@ -186,7 +186,7 @@ ModelImporter:
       takeName: Puppet|Hurt
       internalID: 51278019620919963
       firstFrame: 0
-      lastFrame: 9
+      lastFrame: 18
       wrapMode: 1
       orientationOffsetY: 0
       level: 0
@@ -215,7 +215,7 @@ ModelImporter:
       takeName: Puppet|Death
       internalID: 54839756158489792
       firstFrame: 0
-      lastFrame: 24
+      lastFrame: 48
       wrapMode: 1
       orientationOffsetY: 0
       level: 0
@@ -244,7 +244,7 @@ ModelImporter:
       takeName: Puppet|Spawn
       internalID: 40632503734599315
       firstFrame: 0
-      lastFrame: 16
+      lastFrame: 32
       wrapMode: 1
       orientationOffsetY: 0
       level: 0
@@ -273,7 +273,7 @@ ModelImporter:
       takeName: Puppet|Reposition
       internalID: 28878659598931064
       firstFrame: 0
-      lastFrame: 18
+      lastFrame: 36
       wrapMode: 2
       orientationOffsetY: 0
       level: 0
@@ -302,7 +302,7 @@ ModelImporter:
       takeName: Puppet|Frenzy
       internalID: 54408542504160958
       firstFrame: 0
-      lastFrame: 24
+      lastFrame: 48
       wrapMode: 1
       orientationOffsetY: 0
       level: 0

@@ -104,6 +104,13 @@ def skeleton(name, mesh):
         bone.tail = bone.head + Vector((0,0,.095))
         if parent:
             bone.parent = arm.edit_bones[parent]
+    if name == 'Tantrum':
+        # Unweighted contact sockets follow the fist centres in bind space.
+        for side,key in ((1,'L'),(-1,'R')):
+            socket = arm.edit_bones.new('Fist'+key)
+            socket.head = Vector((.278*side,.012,.38))*height
+            socket.tail = socket.head + Vector((0,0,.043))
+            socket.parent = arm.edit_bones['Elbow'+key]
     bpy.ops.object.mode_set(mode='OBJECT')
     rig.animation_data_create()
     names = list(segments)[1:]
@@ -201,28 +208,30 @@ def pose(name, state, t):
     gait = state in ('Chase','Reposition')
     wave = sin(2*pi*t)
     step = wave if gait else 0
-    weight = abs(step)
+    weight = step*step
     breath = sin(2*pi*t) if state=='Idle' else 0
-    wind = smooth(t*1.35) if state=='Telegraph' else 0
+    wind = smooth(t*1.12) if state=='Telegraph' else 0
     hit = follow = 0
     if state=='Attack':
-        speed = 5 if watcher or mockery else 3.8
+        speed = 4 if watcher or mockery else 2.85
         wind = 1-smooth(t*speed)
-        hit = (1-wind)*(1-.5*smooth((t-.58)*2.4))
+        # Stretch into contact, then let the mass settle before recovery.
+        hit = (1-wind)*(1-.5*smooth((t-.54)/.46))
+        hit += .08*sin(pi*smooth((t-.26)*3.2))
         follow = smooth((t-.24)*2)
     if state=='Recovery':
         follow = 1-smooth(t*1.35)
         hit = .5*(1-smooth(t*2))
-    hurt = sin(pi*t)**.55 if state=='Hurt' else 0
+    hurt = sin(pi*t)**2 if state=='Hurt' else 0
     fall = smooth((t-.09)*1.48) if state=='Death' else 0
     start = 1-smooth(t*1.4) if state=='Spawn' else 0
     rage = sin(t*pi) if state=='Frenzy' else 0
-    shiver = sin(t*6*pi)*rage
-    tremor = sin(8*pi*t)*wind if state=='Telegraph' else 0
+    shiver = sin(t*4*pi)*rage
+    tremor = sin(3*pi*t)*sin(pi*t)**2 if state=='Telegraph' else 0
     crouch = start + (.48 if toy else .29)*wind + .22*follow
-    twist = (9 if not toy else 16)*step
-    bow = 4+2*breath + 6*weight
-    nod, tilt, turn = -6-breath*4, 4*cos(2*pi*t)*abs(breath), 0
+    twist = (8 if not toy else 13)*step
+    bow = 4+2*breath + 4*weight
+    nod, tilt, turn = -6-breath*4, 4*cos(2*pi*t)*breath, 0
     arm, bend, spread = -5, -12, -9
     if whisper:
         bow += -22*wind+35*hit
@@ -260,7 +269,12 @@ def pose(name, state, t):
         tilt += -11+17*hit
     bow += 29*start-24*hurt
     nod += 17*start-22*hurt
-    roll = (3 if not tantrum else 7)*step+hurt*8
+    if gait:
+        # Keep the gaze steadier than the trunk while the hips change support.
+        nod -= 3*weight
+        turn -= .48*twist
+        tilt -= 1.8*step
+    roll = (3 if not tantrum else 6)*step+hurt*8
     stride = 31 if toy else 23 if not crawler else 11
     if state=='Reposition':
         stride *= -.69
@@ -269,20 +283,47 @@ def pose(name, state, t):
             'Chest': (bow,twist,roll), 'Head': (nod,turn,tilt)}
     for side,key in ((1,'L'),(-1,'R')):
         foot = side*step
-        lift = max(0,side*cos(2*pi*t)) if gait else 0
+        lift = max(0,side*cos(2*pi*t))**2 if gait else 0
         knee = 44*crouch + lift*(16 if toy else 30)
         data['Leg'+key] = (-foot*stride-.58*knee,0,side*(3*wind+5*fall))
         data['Knee'+key] = (knee,0,0)
         swing = foot*(10 if whisper or mockery else 18)
         reach = 0
         if crawler:
-            reach = side*(27*wind-29*hit)
+            reach = side*(27*wind-29*hit) - 13*foot
         if tantrum:
-            reach = 32*side*shiver
+            reach = side*(24*shiver + 11*wind - 12*hit)
         if toy:
             reach = 34*side*wind
+        if whisper:
+            reach = side*(8*wind-11*hit)
+        if watcher:
+            reach = side*(9*wind-8*hit)
+        if mockery:
+            reach = side*(13*wind-16*hit)
         data['Arm'+key] = (arm+swing+reach+22*hurt-38*fall,0,side*(spread+breath*3+13*fall))
         data['Elbow'+key] = (bend-9*lift-22*hurt,0,side*3*breath)
+    return data
+
+
+def layered_pose(name, state, t):
+    # Offset secondary joints in phase, matching both ends at every clip boundary.
+    data = pose(name, state, t)
+    loop = state in ('Idle','Chase','Reposition')
+    if not loop and state not in ('Telegraph','Attack','Recovery','Frenzy'):
+        return data
+    delay = dict(Whisper=.096, Watcher=.073, Crawler=.052, Toy=.105,
+                 Tantrum=.086, Mockery=.091)[name]
+    def shifted(offset):
+        phase = (t-offset)%1 if loop else t-offset*sin(pi*t)
+        return pose(name,state,phase)
+    # Hips lead the shoulders. The head anticipates aim and trails recoil.
+    data['Hips'] = shifted(-.38*delay)['Hips']
+    data['Head'] = shifted(-delay if state=='Telegraph' else delay)['Head']
+    for side,arm in enumerate(('L','R')):
+        lead = .15 if side else .56
+        data['Arm'+arm] = shifted(lead*delay)['Arm'+arm]
+        data['Elbow'+arm] = shifted((lead+.67)*delay)['Elbow'+arm]
     return data
 
 
@@ -291,15 +332,17 @@ def animate(name,rig,mesh):
     if name=='Tantrum':
         clips['Frenzy']=24
     scene = bpy.context.scene
-    scene.render.fps=24
+    scene.render.fps=48
     coords = np.empty(len(mesh.data.vertices)*3,dtype='f')
     for state,frames in clips.items():
+        frames *= 2
+        ground = []
         act = bpy.data.actions.new(state)
         act.use_fake_user = True
         rig.animation_data.action = act
         for frame in range(frames+1):
             t = frame/frames
-            for key,angles in pose(name,state,t).items():
+            for key,angles in layered_pose(name,state,t).items():
                 bone = rig.pose.bones[key]
                 bone.rotation_mode='XYZ'
                 bone.rotation_euler=Euler(tuple(math.radians(a) for a in angles))
@@ -311,7 +354,15 @@ def animate(name,rig,mesh):
             scene.frame_set(frame+1)
             deformed = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
             deformed.data.vertices.foreach_get('co',coords)
-            root.location.y = -.006-float(coords[2::3].min())
+            ground.append(-.006-float(coords[2::3].min()))
+        # Filter the brief corner when the lowest point swaps between boots.
+        # Cyclic clips share identical support height across the seam.
+        loop = state in ('Idle','Chase','Reposition')
+        for frame,h in enumerate(ground):
+            taps = [ground[i%frames if loop else max(0,min(i,frames))]
+                    for i in range(frame-2,frame+3)]
+            filtered = np.dot(taps,[1,4,6,4,1])/16
+            root.location.y = max(h-.008,filtered) if loop or 0 < frame < frames else h
             root.keyframe_insert('location',frame=frame+1,group='Root')
     rig.animation_data.action=bpy.data.actions['Idle']
     scene.frame_set(1)
@@ -327,7 +378,7 @@ def export(name, intermediate):
         apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',
         add_leaf_bones=False, use_mesh_modifiers=False,mesh_smooth_type='OFF',
         bake_anim=True,bake_anim_use_all_bones=True,bake_anim_use_nla_strips=False,
-        bake_anim_use_all_actions=True,bake_anim_step=1.0,bake_anim_simplify_factor=.10)
+        bake_anim_use_all_actions=True,bake_anim_step=1.0,bake_anim_simplify_factor=.02)
 
 
 if __name__ == '__main__':

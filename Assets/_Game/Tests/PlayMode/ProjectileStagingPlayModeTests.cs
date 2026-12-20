@@ -26,9 +26,18 @@ namespace FamilyPortrait.Tests
                         false, false, false, false, false, false });
 
                 foreach (var (kind, shape, model) in new[] {
-                    ("Watcher", "Shard", "WatcherEye"), ("Mockery", "Mockery", "MockerySmile") })
+                    ("Watcher", "Shard", "WatcherEye"), ("Mockery", "Mockery", "MockerySmile"),
+                    ("Spitter", "Spit", "Spittle"), ("Whisper", "Shockwave", "Counter") })
                 {
-                    var owner = Object.Instantiate(Resources.Load<GameObject>("ChildhoodIClassic/" + kind), arena.transform);
+                    string path = kind == "Spitter" ? "ChildhoodIMinor/Actors/" : "ChildhoodIClassic/";
+                    var owner = Object.Instantiate(Resources.Load<GameObject>(path + kind), arena.transform);
+                    if (shape == "Shockwave")
+                    {
+                        var enemy = owner.GetComponent("Stage02Enemy");
+                        var variant = enemy.GetType().GetMethod("SetVariant", BindingFlags.Instance | BindingFlags.NonPublic);
+                        variant.Invoke(enemy, new[] { Enum.Parse(variant.GetParameters()[0].ParameterType, "Resonant") });
+                    }
+                    owner.SetActive(true);
                     Launch(owner, shape);
                     var body = shot.transform.Find("Mouthful");
                     Assert.That(body, Is.Not.Null, kind);

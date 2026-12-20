@@ -1,0 +1,193 @@
+using FamilyPortrait.Combat;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace FamilyPortrait.Enemies
+{
+    public sealed partial class Stage02Enemy
+    {
+        [SerializeField] private Mesh strikeMesh;
+        [SerializeField] private Material strikeMaterial;
+        private bool SolidStrikes => strikeMesh && strikeMaterial && !roomRoleEnabled;
+        private StrikeView strike;
+        private Vector3 releasePoint;
+        private float releaseAge;
+        private float followThrough = 1f;
+        private Transform jaw, leftFist, rightFist;
+
+        private void BindStrikeJoints()
+        {
+            if (!strikeMesh || !visual || archetype is not (Archetype.Tantrum or Archetype.Whisper)) return;
+            foreach (Transform joint in visual.GetComponentsInChildren<Transform>(true))
+            {
+                if (archetype == Archetype.Whisper && joint.name == "Head") jaw = joint;
+                if (joint.name == "FistL") leftFist = joint;
+                if (joint.name == "FistR") rightFist = joint;
+            }
+        }
+
+        private float AttackPhase => Mathf.Clamp01(stateAge / Mathf.Max(.01f, stateAge + timeLeft));
+
+        // A capsule can stop a lunge on its very first frame. Carry only the
+        // visible swing into recovery, never a second collision or hit.
+        private float EndOfSwingPhase => SolidStrikes && CurrentState == State.Attack &&
+            !Ranged && !MinorShot && !MinorLeap && archetype != Archetype.Toy ? AttackPhase : 1f;
+
+        private bool landedStrike, releasedShot;
+        private Mesh variantMesh;
+
+        private void ReleaseShot(Vector3 origin)
+        {
+            releasePoint = origin;
+            releaseAge = stateAge;
+            releasedShot = true;
+        }
+
+        private void LandStrike()
+        {
+            landedStrike = true;
+            releasePoint = transform.position;
+        }
+
+        private void DrawPhysicalStrike()
+        {
+            Mesh mesh = strikeMesh;
+            Vector3 point = transform.position;
+            float radius = profile.impactRadius;
+            Color tint = IsMinorEnemy ? MinorInk : windupTint;
+            float t;
+            if (CurrentState == State.Death && variant == EnemyVariant.Unstable)
+            {
+                // Swell the fragments on the body before the damaging rupture.
+                t = Mathf.Clamp01((stateAge - CorpseWarning) / CorpseBurstLength);
+                radius = CorpseRange;
+                if (!deathBurstSpent)
+                {
+                    point.y += .18f;
+                    radius *= Mathf.SmoothStep(0f, .86f, stateAge / CorpseWarning);
+                }
+                else
+                    point.y += .18f * (1f - Mathf.SmoothStep(0f, 1f, t/.19f));
+                tint = AmberInk;
+                mesh = variantMesh;
+            }
+            else if (CurrentState == State.Death && SelfDetonated)
+            {
+                t = stateAge / .50f;
+                radius = PopperRadius;
+            }
+            else if (CurrentState == State.Frenzy)
+            {
+                t = stateAge / .94f;
+                point.y += .81f;
+                radius = .75f;
+            }
+            else if (CurrentState == State.Recovery && landedStrike)
+            {
+                t = archetype == Archetype.Toy ? stateAge / .48f : .286f + .714f * stateAge / .31f;
+                point = releasePoint;
+            }
+            else if (CurrentState == State.Attack && archetype is Archetype.Watcher or Archetype.Mockery or Archetype.Spitter)
+            {
+                t = (stateAge - releaseAge) / .24f;
+                point = releasePoint;
+                radius = archetype == Archetype.Spitter ? .30f : .43f;
+                if (!releasedShot) t = 1f;
+            }
+            else if ((CurrentState == State.Attack && archetype != Archetype.Toy) ||
+                     (CurrentState == State.Recovery && followThrough < 1f))
+            {
+                t = CurrentState == State.Attack ? AttackPhase :
+                    followThrough + stateAge / Mathf.Min(.34f, profile.attack);
+                if (archetype == Archetype.Tick)
+                {
+                    // Barbs extend during descent, then stay planted when the body recovers.
+                    if (t < .56f) { strike?.Hide(); return; }
+                    radius *= Mathf.SmoothStep(0f, 1f, (t-.56f)/.22f);
+                    t = (t-.56f)*.65f;
+                }
+                else point.y += archetype switch
+                {
+                    Archetype.Whisper => .81f,
+                    Archetype.Tantrum => .58f,
+                    Archetype.Fly => .68f,
+                    Archetype.Splitter => .32f,
+                    _ => .17f
+                };
+            }
+            else
+            {
+                strike?.Hide();
+                return;
+            }
+
+            if (t >= 1f || !mesh) { strike?.Hide(); return; }
+            float extend = Mathf.SmoothStep(.32f, 1f, t / .22f);
+            if (CurrentState == State.Death && variant == EnemyVariant.Unstable)
+                extend = Mathf.SmoothStep(.86f, 1f, t / .12f);
+            if (archetype == Archetype.Tick && CurrentState == State.Attack) extend = 1f;
+            radius *= extend * Mathf.SmoothStep(0f, 1f, (1f-t) / .27f);
+            strike ??= new StrikeView(transform, strikeMaterial);
+            if (jaw && CurrentState != State.Death)
+                point = jaw.position - Vector3.up * .055f;
+            if (leftFist && rightFist && CurrentState != State.Death)
+                strike.PinFists(leftFist.position, rightFist.position);
+            strike.Draw(mesh, point, lockedAim, radius, tint, t);
+        }
+
+        // Reused for every swing or spill. The gameplay clock drives all joint motion.
+        private sealed class StrikeView
+        {
+            private static readonly int LeftHand = Shader.PropertyToID("_LeftHand");
+            private static readonly int RightHand = Shader.PropertyToID("_RightHand");
+            private static readonly int Flight = Shader.PropertyToID("_Flight");
+            private static readonly int Danger = Shader.PropertyToID("_Danger");
+            private static readonly int Glint = Shader.PropertyToID("_Glint");
+            private readonly MeshFilter filter;
+            private readonly MeshRenderer surface;
+            private readonly MaterialPropertyBlock pose = new();
+
+            internal StrikeView(Transform owner, Material material)
+            {
+                var socket = new GameObject("Physical strike", typeof(MeshFilter), typeof(MeshRenderer));
+                socket.transform.SetParent(owner, false);
+                filter = socket.GetComponent<MeshFilter>();
+                surface = socket.GetComponent<MeshRenderer>();
+                surface.shadowCastingMode = ShadowCastingMode.Off;
+                surface.receiveShadows = false;
+                surface.sharedMaterial = material;
+            }
+
+            internal void PinFists(Vector3 a, Vector3 b)
+            {
+                pose.SetVector(LeftHand, new Vector4(a.x, a.y, a.z, 1));
+                pose.SetVector(RightHand, new Vector4(b.x, b.y, b.z, 1));
+            }
+
+            internal void Draw(Mesh mesh, Vector3 at, Vector3 aim, float size, Color tint, float clock)
+            {
+                if (filter.sharedMesh != mesh)
+                {
+                    filter.sharedMesh = mesh;
+                    surface.localBounds = new Bounds(Vector3.zero, Vector3.one * 4f);
+                }
+                Quaternion facing = aim.sqrMagnitude > .0001f ? Quaternion.LookRotation(aim) : Quaternion.identity;
+                surface.transform.SetPositionAndRotation(at, facing);
+                surface.transform.localScale = Vector3.one * Mathf.Max(.001f, size);
+                Color light = CombatVisuals.Hazard(tint);
+                light.a = CombatVisuals.DangerEdge;
+                pose.SetVector(Glint, light);
+                light.a = CombatVisuals.PaletteActive ? 1f : 0f;
+                pose.SetVector(Danger, light);
+                pose.SetVector(Flight, new Vector4(clock, -1, CombatVisuals.Flash(.35f), CombatVisuals.Density));
+                surface.SetPropertyBlock(pose);
+                surface.enabled = true;
+            }
+
+            internal void Hide()
+            {
+                if (surface) surface.enabled = false;
+            }
+        }
+    }
+}

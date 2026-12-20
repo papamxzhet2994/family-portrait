@@ -28,6 +28,11 @@ namespace FamilyPortrait.Enemies
         private static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         private readonly Color windupTint;
         private float charge;
+        private readonly bool articulated;
+        private AnimationState timedClip;
+        private float clipDuration, facingYaw, facingVelocity;
+        private float contactStart, contactLength, recoverAt, recoveryDuration;
+        private bool finishingSwing;
         private static readonly string[] Names = Enum.GetNames(typeof(Stage02Enemy.State));
         private static readonly int[] Hashes = Array.ConvertAll(Names, Animator.StringToHash);
         private static readonly int[] FullHashes = Array.ConvertAll(Names, name => Animator.StringToHash("Base Layer." + name));
@@ -47,9 +52,11 @@ namespace FamilyPortrait.Enemies
         private float poseLift, posePitch, poseYaw, poseRoll;
 
         public EnemyPresentation(Transform root, Transform visual, Animator animator, Animation legacy,
-            float yaw, Stage02Enemy.Archetype kind, Color windupTint)
+            float yaw, Stage02Enemy.Archetype kind, Color windupTint, bool articulated)
         {
             this.windupTint = windupTint;
+            this.articulated = articulated;
+            facingYaw = root.eulerAngles.y;
             this.root = root;
             this.kind = kind;
             if (visual == null || visual == root)
@@ -103,6 +110,22 @@ namespace FamilyPortrait.Enemies
             moveReference = Mathf.Max(.2f, moveSpeed);
             float phase = locomotionClip != null ? Mathf.Repeat(locomotionClip.normalizedTime, 1f) : 0f;
             locomotionClip = null;
+            recoverAt = 0f;
+            finishingSwing = false;
+            if (articulated && state == Stage02Enemy.State.Recovery && timedClip != null &&
+                timedClip.name == "Attack" && timedClip.normalizedTime < .68f && duration > .20f &&
+                kind is Stage02Enemy.Archetype.Whisper or Stage02Enemy.Archetype.Crawler or Stage02Enemy.Archetype.Tantrum)
+            {
+                // Blocking a dash stops the controller immediately. Finish the upper-body
+                // action in the first part of the existing recovery, preserving the cooldown.
+                finishingSwing = true;
+                contactStart = Mathf.Clamp01(timedClip.normalizedTime);
+                contactLength = Mathf.Min(.34f, clipDuration);
+                recoverAt = Mathf.Min(duration * .52f, (.78f-contactStart) * contactLength);
+                recoveryDuration = duration - recoverAt;
+                return;
+            }
+            timedClip = null;
             // Do not carry frames of the locomotion hold into telegraphs, strikes or death.
             holdUntil = 0f;
             if (state == Stage02Enemy.State.Death)
@@ -141,6 +164,23 @@ namespace FamilyPortrait.Enemies
                 _ when fitDuration && !loop && duration > .01f => legacy.length / duration,
                 _ => duration > .01f ? Mathf.Clamp(legacy.length / duration, .45f, 1.65f) : 1f
             };
+            if (articulated)
+            {
+                blend = state switch
+                {
+                    Stage02Enemy.State.Attack => .045f,
+                    Stage02Enemy.State.Hurt => .06f,
+                    Stage02Enemy.State.Telegraph => .105f,
+                    Stage02Enemy.State.Death => .085f,
+                    _ => .16f
+                };
+                if (!loop && duration > .01f)
+                {
+                    timedClip = legacy;
+                    clipDuration = duration;
+                    timedClip.speed = 0f;
+                }
+            }
             animation.CrossFade(Names[index], blend);
             legacy.normalizedTime = gait ? phase : 0f;
             if (gait)
@@ -152,7 +192,7 @@ namespace FamilyPortrait.Enemies
         {
             hitLeft = HitDuration;
             float now = Time.time;
-            if (locomotionClip != null && now >= nextPoseHold && locomotionClip.speed > .12f)
+            if (!articulated && locomotionClip != null && now >= nextPoseHold && locomotionClip.speed > .12f)
             {
                 holdUntil = now + ImpactHold;
                 nextPoseHold = now + .18f;
@@ -170,6 +210,17 @@ namespace FamilyPortrait.Enemies
         {
             if (visual == null)
                 return;
+            // The simulation may slow independently of Unity's animation clock.
+            if (finishingSwing && age >= recoverAt)
+            {
+                finishingSwing = false;
+                timedClip = null;
+                hasClip = Play(Stage02Enemy.State.Recovery, recoveryDuration, moveReference, 0f, true);
+            }
+            if (timedClip != null)
+                timedClip.normalizedTime = finishingSwing
+                    ? Mathf.Clamp01(contactStart + age / contactLength)
+                    : Mathf.Clamp01((age - recoverAt) / clipDuration);
             if (windupTint.a > 0f && dt > 0f)
                 LightWindup(state, age, warningTime, dt);
             float lift = 0f, pitch = 0f, roll = 0f, yaw = 0f;
@@ -190,7 +241,7 @@ namespace FamilyPortrait.Enemies
             if (kind == Stage02Enemy.Archetype.Toy && state == Stage02Enemy.State.Attack)
             {
                 float phase = Mathf.Clamp01(age / Mathf.Max(.03f, attackTime));
-                lift = Mathf.Sin(phase * Mathf.PI) * .68f;
+                lift = articulated ? 2.72f * phase * (1f - phase) : Mathf.Sin(phase * Mathf.PI) * .68f;
                 pitch = Mathf.Lerp(-13f, 12f, phase);
             }
             else if (kind == Stage02Enemy.Archetype.Toy && state == Stage02Enemy.State.Telegraph && warningTime > 0f)
@@ -204,8 +255,8 @@ namespace FamilyPortrait.Enemies
             else if (kind == Stage02Enemy.Archetype.Tantrum && state == Stage02Enemy.State.Frenzy)
             {
                 float shake = Mathf.Sin(Mathf.Clamp01(age / .94f) * Mathf.PI);
-                roll = Mathf.Sin(age * 44f) * shake * 9f;
-                yaw = Mathf.Cos(age * 39f) * shake * 12f;
+                roll = Mathf.Sin(age * (articulated ? 14f : 44f)) * shake * (articulated ? 5f : 9f);
+                yaw = Mathf.Cos(age * (articulated ? 14f : 39f)) * shake * (articulated ? 6f : 12f);
             }
             else if (!hasClip)
             {
@@ -247,9 +298,22 @@ namespace FamilyPortrait.Enemies
             posePitch = Mathf.Lerp(posePitch, pitch, poseBlend);
             poseYaw = Mathf.Lerp(poseYaw, yaw, poseBlend);
             poseRoll = Mathf.Lerp(poseRoll, roll, poseBlend);
+            float turnLag = 0f;
+            if (articulated)
+            {
+                // Inertia belongs to the skin only. Collision and aim keep their committed heading.
+                float heading = root.eulerAngles.y;
+                float settle = state is Stage02Enemy.State.Telegraph or Stage02Enemy.State.Attack ? .052f : .103f;
+                if (dt > 0f)
+                    facingYaw = Mathf.SmoothDampAngle(facingYaw, heading, ref facingVelocity, settle, 980f, dt);
+                turnLag = Mathf.DeltaAngle(heading, facingYaw);
+                // Touch down on the damage frame, without floating through the recovery.
+                if (kind == Stage02Enemy.Archetype.Toy && state == Stage02Enemy.State.Attack)
+                    poseLift = lift;
+            }
             visual.localPosition = position + Vector3.up * poseLift;
-            visual.localRotation = orientation * Quaternion.Euler(posePitch, poseYaw, poseRoll);
-            float compression = state == Stage02Enemy.State.Death ? 0f : .03f * recoil;
+            visual.localRotation = orientation * Quaternion.Euler(posePitch, poseYaw + turnLag, poseRoll);
+            float compression = articulated || state == Stage02Enemy.State.Death ? 0f : .03f * recoil;
             visual.localScale = Vector3.Scale(scale, new Vector3(1f + compression, 1f - compression, 1f + compression));
         }
 

@@ -100,6 +100,8 @@ MonoBehaviour:
   projectiles: {fileID: 0}
   windupTint: {r: 0.14, g: 1, b: 0.65, a: 0.64}
   offenseOrigin: {fileID: 400020}
+  strikeMesh: {fileID: 4300000, guid: 80efb527bbd93724487dc127deb09294, type: 2}
+  strikeMaterial: {fileID: 2100000, guid: 17093ae4cad2b9b40be4c2dcc362925d, type: 2}
   shotMesh: {fileID: 4300000, guid: aae937880ee17684f9837fe0713077d4, type: 2}
   shotMaterial: {fileID: 2100000, guid: 9bf59c1106664e40a0b24f0a057cf213, type: 2}
   obstacleMask:

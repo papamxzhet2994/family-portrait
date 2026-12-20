@@ -6,7 +6,7 @@ using static UnityEngine.Mathf;
 namespace FamilyPortrait.Editor
 {
     // One static mesh per projectile. Each island carries its pivot and a phase for break-up.
-    internal static class BigMouthShotBuilder
+    internal static partial class BigMouthShotBuilder
     {
         private const string Root = "Assets/_Game/Art/Boss/BigMouth_";
 
@@ -38,7 +38,7 @@ namespace FamilyPortrait.Editor
             AssetDatabase.SaveAssets();
         }
 
-        private sealed class Sculpt
+        private sealed partial class Sculpt
         {
             private static readonly Color Ink = new(.026f, .005f, .009f);
             private static readonly Color Bone = new(.99f, .88f, .62f);

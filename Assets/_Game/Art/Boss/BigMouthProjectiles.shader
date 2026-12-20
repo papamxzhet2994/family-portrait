@@ -16,6 +16,8 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                 float4 _Flight; // local clock, break-up progress, flash strength, detail
                 float4 _Danger; // accessibility hue and blend
                 float4 _Glint;
+                float4 _LeftHand;
+                float4 _RightHand;
             CBUFFER_END
 
             struct Vertex
@@ -63,6 +65,66 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                     p.z -= heave * i.motion.z;
                 }
 
+                else if (abs(joint) >= 4)
+                {
+                    float snap = smoothstep(.04, .46, t);
+                    float ease = smoothstep(.42, 1, t);
+                    if (abs(joint) == 4 || abs(joint) == 5)
+                    {
+                        // Paired scythes fold together around two roots.
+                        float angle = sign(joint) * (.35 * snap - .28 * ease - .13);
+                        float2x2 hinge = float2x2(cos(angle), -sin(angle), sin(angle), cos(angle));
+                        p.xz = mul(hinge, p.xz);
+                        n.xz = mul(hinge, n.xz);
+                        if (abs(joint) == 4) p.y *= 1 - .76 * snap;
+                    }
+                    else if (joint == 6)
+                    {
+                        float rise = sin(3.14159 * pow(saturate(t), .68));
+                        p.y *= .16 + rise;
+                        p.xz *= .52 + .48 * smoothstep(0, .54, t);
+                    }
+                    else if (joint == 7)
+                    {
+                        float angle = t * (4 + 3 * cos(seed));
+                        float2x2 tumble = float2x2(cos(angle), -sin(angle), sin(angle), cos(angle));
+                        float3 chip = p - i.island.xyz;
+                        chip.xy = mul(tumble, chip.xy);
+                        n.xy = mul(tumble, n.xy);
+                        p = chip * (1 - smoothstep(.45, 1, t)) + i.island.xyz;
+                        p.xz *= .26 + .74 * (2-t)*t;
+                        p.y += t*(1-t)*(1.55 + .84*cos(seed)) - .12*t;
+                    }
+                    else if (joint == 8 || joint == 9)
+                    {
+                        float angle = joint == 8 ? t*7.2 : -.66 + 1.24*snap + .19*ease;
+                        float2x2 turn = float2x2(cos(angle), -sin(angle), sin(angle), cos(angle));
+                        p.xz = mul(turn, p.xz);
+                        n.xz = mul(turn, n.xz);
+                        if (joint == 9) p.y += .14 - .23*snap;
+                    }
+                    else if (abs(joint) == 10)
+                    {
+                        float beat = smoothstep(0, .29, t - .09 * sign(joint));
+                        float4 hand = joint < 0 ? _LeftHand : _RightHand;
+                        if (hand.w > .5)
+                        {
+                            p -= float3(sign(joint)*.43, 0, .52);
+                            p *= .70;
+                            p.z += .10 * (beat - ease);
+                            p += TransformWorldToObject(hand.xyz);
+                        }
+                        else p.z += -.32 + .39 * beat - .24 * ease;
+                    }
+                    else if (joint == 11)
+                    {
+                        p.xy *= .42 + .71*snap;
+                        p.z += t * (.45 + .22 * cos(seed));
+                    }
+                    else if (joint == 12) p.z *= .55 + .51*snap - .34*ease;
+                    else if (joint == 13) p.y *= .85 + .49*sin(t*9 + seed);
+                }
+
                 // Separate the islands into tumbling teeth, chips and wet fragments on contact.
                 if (_Flight.y >= 0)
                 {
@@ -94,7 +156,7 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                 float3 v = GetWorldSpaceNormalizeViewDir(i.world);
                 float3 key = normalize(float3(-.44, .75, -.64));
                 float facing = saturate(dot(n,v));
-                float wet = i.material.y;
+                float wet = i.material.y * (abs(i.material.x) >= 4 ? .68 : 1);
                 // Darken the grooves between pink gums, ivory tips and the charred root.
                 float3 dye = i.pigment * (.48 + .52 * i.pigment);
                 if (i.material.x == 3)

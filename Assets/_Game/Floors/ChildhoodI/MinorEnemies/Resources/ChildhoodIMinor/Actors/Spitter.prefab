@@ -220,6 +220,10 @@ MonoBehaviour:
   health: {fileID: 2500068428303004610}
   projectiles: {fileID: 0}
   offenseOrigin: {fileID: 4585648963833430554}
+  strikeMesh: {fileID: 4300000, guid: 146a109e5e791904cbdfeecf7ba7ab75, type: 2}
+  strikeMaterial: {fileID: 2100000, guid: 17093ae4cad2b9b40be4c2dcc362925d, type: 2}
+  shotMesh: {fileID: 4300000, guid: 062a719f3abf6f84b8a8ee7fe120214a, type: 2}
+  shotMaterial: {fileID: 2100000, guid: 17093ae4cad2b9b40be4c2dcc362925d, type: 2}
   obstacleMask:
     serializedVersion: 2
     m_Bits: 3329

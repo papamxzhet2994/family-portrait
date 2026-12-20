@@ -264,7 +264,8 @@ namespace FamilyPortrait.Enemies
             health.Configure(Mathf.Max(1f, profile.health * challengeHealthMultiplier), .05f);
             body = new EnemyBody(controller, obstacleMask);
             if (IsSecondFloorMinor) InitializeSecondMinorArt();
-            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype, windupTint);
+            BindStrikeJoints();
+            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype, windupTint, strikeMesh && !IsMinorEnemy);
             cue = AddCue("Attack cue");
             hurtCue = AddCue("Impact flecks");
             BuildVariant();
@@ -288,6 +289,7 @@ namespace FamilyPortrait.Enemies
 
         private void OnDisable()
         {
+            strike?.Hide();
             body?.SetPlayerPassThrough(false);
             if (health != null)
             {
@@ -481,13 +483,13 @@ namespace FamilyPortrait.Enemies
             {
                 if (archetype != Archetype.Toy)
                 {
-                    if (UsesFirstFloorPressure)
+                    if (!SolidStrikes && UsesFirstFloorPressure)
                         PlayFirstMovingStrike(sides);
                     TryImpact(before, transform.position);
                 }
                 if (timeLeft <= 0f || sides)
                     Recover();
-                else if (!UsesFirstFloorPressure || archetype == Archetype.Toy || frenzy)
+                else if (!SolidStrikes && (!UsesFirstFloorPressure || archetype == Archetype.Toy || frenzy))
                     cue.ShowRush(archetype, transform.position, lockedAim, stateAge / AttackTime,
                         Mathf.Max(0f, plannedTravel * (1f - LungeProgress(stateAge / AttackTime))), profile.impactRadius);
             }
@@ -719,6 +721,8 @@ namespace FamilyPortrait.Enemies
             ChangeState(State.Attack, duration);
             if (Ranged)
                 Shoot();
+            else if (SolidStrikes)
+                return;
             else if (UsesFirstFloorPressure)
             {
                 firstAttackAccentPlayed = false;
@@ -807,12 +811,15 @@ namespace FamilyPortrait.Enemies
                 PlantTrace();
             attackDelay = profile.releaseDelay * (frenzy ? .74f : 1f) * VariantRest *
                 (UsesFirstFloorPressure ? .84f : 1f) * AttackRestVariation;
+            float swing = EndOfSwingPhase;
             ChangeState(State.Recovery, profile.recovery * (frenzy ? .80f : 1f) * VariantRest *
                 (UsesFirstFloorPressure ? (Ranged ? .58f : .72f) : 1f));
+            followThrough = swing;
             if (landed)
             {
                 Vector3 floor = transform.position + Vector3.up * .065f;
-                if (projectiles?.Effects != null)
+                if (SolidStrikes) LandStrike();
+                else if (projectiles?.Effects != null)
                     EmitAttackEffect(EnemyAttackFx.ToyLanding, floor, profile.impactRadius);
                 else
                     cue.PlayLanding(floor, lockedAim, profile.impactRadius);
@@ -841,9 +848,16 @@ namespace FamilyPortrait.Enemies
 
         internal bool ProjectileArt(HostileShot style, out Mesh model, out Material finish)
         {
+            if (SolidStrikes && style == HostileShot.Shockwave && CanCounter)
+            {
+                model = variantMesh;
+                finish = strikeMaterial;
+                return model;
+            }
             model = shotMesh;
             finish = shotMaterial;
-            return model && finish && (archetype == Archetype.Watcher && style == HostileShot.Shard ||
+            return model && finish && (archetype == Archetype.Spitter && style == HostileShot.Spit ||
+                                       archetype == Archetype.Watcher && style == HostileShot.Shard ||
                                        archetype == Archetype.Mockery && style == HostileShot.Mockery);
         }
 
@@ -869,7 +883,8 @@ namespace FamilyPortrait.Enemies
                 else
                     projectiles.SpawnEnemy(origin, lockedAim, gameObject, profile.damage, profile.shotSpeed,
                         profile.reach + .55f, profile.knockback, HostileShot.Shard, profile.impactRadius);
-                if (UsesFirstFloorPressure && projectiles.Effects != null)
+                if (SolidStrikes) ReleaseShot(origin);
+                else if (UsesFirstFloorPressure && projectiles.Effects != null)
                     projectiles.Effects.PlayFirstFloorAccent(EnemyAttackFx.WatcherShot, gameObject, origin,
                         lockedAim, .40f, forkedWatcherShot ? .75f : .46f);
                 else
@@ -914,7 +929,8 @@ namespace FamilyPortrait.Enemies
                 projectiles.SpawnEnemy(origin, FanDirection(lockedAim, i), gameObject, profile.damage,
                     speed, profile.reach + .55f, profile.knockback, HostileShot.Mockery, profile.impactRadius);
             }
-            if (UsesFirstFloorPressure && projectiles.Effects != null)
+            if (SolidStrikes) ReleaseShot(origin);
+            else if (UsesFirstFloorPressure && projectiles.Effects != null)
                 projectiles.Effects.PlayFirstFloorAccent(EnemyAttackFx.MockeryVolley, gameObject, origin,
                     lockedAim, .48f, .72f);
             else
@@ -990,6 +1006,8 @@ namespace FamilyPortrait.Enemies
                 body.SetPlayerPassThrough(false);
             if (next != State.Telegraph && Faster)
                 variantCue?.Hide();
+            followThrough = 1f;
+            landedStrike = releasedShot = false;
             CurrentState = next;
             if (IsMinorEnemy && next != State.Telegraph) ClearMinorCue();
             if (IsMinorEnemy && next is State.Hurt or State.Death) flyTime = 0f;
@@ -1022,7 +1040,7 @@ namespace FamilyPortrait.Enemies
             else if (next == State.Frenzy)
             {
                 PlayCue(sound.frenzy, .75f);
-                EmitAttackEffect(EnemyAttackFx.TantrumFrenzy, transform.position + Vector3.up * .065f, .62f);
+                if (!SolidStrikes) EmitAttackEffect(EnemyAttackFx.TantrumFrenzy, transform.position + Vector3.up * .065f, .62f);
             }
             else if (next == State.Death)
             {
@@ -1042,6 +1060,7 @@ namespace FamilyPortrait.Enemies
 
         private void DrawWarning(int lanes = EnemyTactics.MockeryAllLanes, bool attackFollowup = false)
         {
+            if (SolidStrikes) return;
             if (!RevisedLegacy && UsesFirstFloorPressure && archetype != Archetype.Toy && archetype != Archetype.Mockery &&
                 !(archetype == Archetype.Watcher && forkedWatcherShot) &&
                 !(archetype == Archetype.Tantrum && frenzy))
@@ -1089,6 +1108,7 @@ namespace FamilyPortrait.Enemies
 
         private void LateUpdate()
         {
+            if (activated && SolidStrikes) DrawPhysicalStrike();
             if (activated && !IsDefeated && Time.deltaTime > 0f)
                 presentation.TrackEye(CurrentState is State.Telegraph or State.Attack ? lockedAim : trackedDirection);
         }

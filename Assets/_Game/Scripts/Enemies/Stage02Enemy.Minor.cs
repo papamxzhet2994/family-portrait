@@ -265,6 +265,7 @@ namespace FamilyPortrait.Enemies
             {
                 ReleaseMinorSparks(transform.position, lockedAim, false);
                 FinishMinorAttack();
+                if (SolidStrikes) LandStrike();
             }
         }
 
@@ -281,7 +282,8 @@ namespace FamilyPortrait.Enemies
                 archetype == Archetype.Viewfinder ? 7.25f : 8.3f, profile.knockback,
                 archetype == Archetype.Viewfinder ? HostileShot.Shard : HostileShot.Spit,
                 archetype == Archetype.Viewfinder ? profile.impactRadius : .18f);
-            EmitAttackEffect(archetype == Archetype.Viewfinder ? EnemyAttackFx.WatcherShot : EnemyAttackFx.BossSpit,
+            if (SolidStrikes) ReleaseShot(origin);
+            else EmitAttackEffect(archetype == Archetype.Viewfinder ? EnemyAttackFx.WatcherShot : EnemyAttackFx.BossSpit,
                 origin, .34f);
         }
 
@@ -296,7 +298,7 @@ namespace FamilyPortrait.Enemies
                     1 << LayerMask.NameToLayer("EnvironmentSolid"), QueryTriggerInteraction.Ignore) &&
                 body.Sight(transform.position, toward, distance))
                 playerHealth.ApplyDamage(profile.damage, toward * profile.knockback, gameObject);
-            EmitAttackEffect(EnemyAttackFx.ToyLanding, transform.position + Vector3.up * .05f, PopperRadius * .88f);
+            if (!SolidStrikes) EmitAttackEffect(EnemyAttackFx.ToyLanding, transform.position + Vector3.up * .05f, PopperRadius * .88f);
             health.ExpireFromOwnAbility();
         }
 
@@ -342,12 +344,14 @@ namespace FamilyPortrait.Enemies
         {
             ClearMinorCue();
             attackDelay = profile.releaseDelay * AttackRestVariation;
+            float swing = EndOfSwingPhase;
             ChangeState(State.Recovery, profile.recovery * VariantRest);
+            followThrough = swing;
         }
 
         private void DrawMinorTell(float progress)
         {
-            if (minorCue == null)
+            if (SolidStrikes || minorCue == null)
                 return;
             Vector3 point = transform.position + Vector3.up * .05f;
             if (archetype == Archetype.PullCord && pullTarget != null)
@@ -378,6 +382,7 @@ namespace FamilyPortrait.Enemies
 
         private void ReleaseMinorSparks(Vector3 at, Vector3 direction, bool death)
         {
+            if (SolidStrikes && (!death || SelfDetonated)) return;
             if (minorParticleMaterial == null || !death && Time.time < minorFxAt)
                 return;
             int count = CombatVisuals.Details(SelfDetonated ? 15 : death ? 9 : archetype == Archetype.Spitter ? 5 : 3);
