@@ -41,6 +41,8 @@ namespace FamilyPortrait.Characters
         private float impulseLayerWeight;
         private bool hasLocomotionRate;
         private AdamStride stride;
+        private AdamMomentum momentum;
+        private float impulseVelocity;
         private int impactLayer = -1;
         private float stationaryTime;
         private float restPhase;
@@ -109,10 +111,18 @@ namespace FamilyPortrait.Characters
             gameplayPresentation = true;
             Transform pelvis = animator.transform.Find("Hero_Rig/Root/Pelvis");
             if (pelvis != null)
+            {
                 stride = new AdamStride(animator.transform, pelvis);
+                if (animator.GetLayerIndex("Impact") >= 0)
+                    momentum = new AdamMomentum(animator.transform, pelvis, face.bones);
+            }
         }
 
-        internal void SetTravel(Vector3 displacement, float gait) => stride?.SetTravel(displacement, gait);
+        internal void SetTravel(Vector3 displacement, float gait)
+        {
+            stride?.SetTravel(displacement, gait);
+            momentum?.SetTravel(displacement);
+        }
 
         internal bool TryGetStepPhase(out float phase)
         {
@@ -138,7 +148,7 @@ namespace FamilyPortrait.Characters
                 // Don't resume halfway through examining the raised hand.
                 if (restPhase > .63f && restPhase < .86f)
                     restPhase = .86f;
-                animator.CrossFadeInFixedTime(Locomotion, .13f, 0, 0f);
+                animator.CrossFadeInFixedTime(Locomotion, .155f, 0, 0f);
             }
             else if (!resting && stationaryTime >= .28f && hurtAge < 0f && impulseAge < 0f)
             {
@@ -209,6 +219,8 @@ namespace FamilyPortrait.Characters
 
         private void Update()
         {
+            momentum?.BeginFrame(Time.deltaTime <= 0f && animator.isActiveAndEnabled &&
+                animator.updateMode != AnimatorUpdateMode.UnscaledTime);
             if (!gameplayPresentation || screamAge >= 0f || Time.deltaTime <= 0f)
                 return;
 
@@ -240,8 +252,9 @@ namespace FamilyPortrait.Characters
                 float hurtMix = hurtAge < 0f ? 1f : Mathf.SmoothStep(.32f, 1f, Mathf.InverseLerp(.08f, .29f, hurtAge));
                 target = .89f * (1f - recover) * hurtMix;
             }
-            float rate = fallen ? 46f : target > impulseLayerWeight ? 31f : 24f;
-            impulseLayerWeight = Mathf.Lerp(impulseLayerWeight, target, 1f - Mathf.Exp(-Time.deltaTime * rate));
+            float smoothing = fallen ? .036f : target > impulseLayerWeight ? .052f : .066f;
+            impulseLayerWeight = Mathf.SmoothDamp(impulseLayerWeight, target, ref impulseVelocity,
+                smoothing, Mathf.Infinity, Time.deltaTime);
             animator.SetLayerWeight(UpperBody, impulseLayerWeight);
         }
 
@@ -284,6 +297,8 @@ namespace FamilyPortrait.Characters
         private void LateUpdate()
         {
             float delta = Time.deltaTime;
+            if (delta <= 0f)
+                momentum?.HoldPose();
             if (stride != null && delta > 0f)
             {
                 int state = animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
@@ -294,6 +309,7 @@ namespace FamilyPortrait.Characters
                     float blend = fallen && animator.IsInTransition(0)
                         ? 1f - animator.GetAnimatorTransitionInfo(0).normalizedTime : 1f;
                     stride.Apply(dip, blend);
+                    momentum?.Apply(blend, Mathf.Max(impactWeight, impulseLayerWeight));
                 }
             }
 

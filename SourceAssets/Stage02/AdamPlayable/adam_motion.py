@@ -140,16 +140,27 @@ def sole(pitch):
                  (60,.244), (70,.244), (80,.236), (90,.221)) + .005
 
 
+def cycle(u, controls):
+    """Periodic cubic B-spline. Match position, velocity and acceleration at the seam."""
+    phase = (u % 1) * len(controls)
+    index = int(phase)
+    t = phase-index
+    a, b, c, d = (controls[(index+i) % len(controls)] for i in (-1, 0, 1, 2))
+    return (a*(1-t)**3 + b*(4-6*t*t+3*t**3) + c*(1+3*t+3*t*t-3*t**3) + d*t**3)/6
+
+
 def step(u, run):
     # During stance the contact point moves back at the motor's authored speed.
     # After toe-off the heel overtakes the knee, then decelerates before landing.
     if run:
-        tilt = curve(u, (0,-8), (.065,0), (.17,0), (.32,45), (.445,65),
-                     (.65,36), (.81,4), (.93,-13), (1,-8))
-        clearance = curve(u, (0,0), (.30,0), (.40,.100), (.51,.205),
-                          (.68,.130), (.83,.072), (.95,.022), (1,0))
-        forward = curve(u, (0,.311,-2.58), (.18,-.153,-2.58), (.32,-.365,-1.16),
-                        (.412,-.432), (.56,-.323), (.755,.127), (.913,.426), (1,.311,-2.58))
+        # Twenty evenly spaced control points. The first four lose .129 m each
+        # (2.58 m per cycle). Roll onto the toe, then tuck the heel for recovery.
+        forward = cycle(u, (.250,.121,-.008,-.137,-.252, -.328,-.387,-.435,-.461,-.450,
+                            -.410,-.352,-.268,-.165,-.044, .093,.224,.338,.397,.379))
+        tilt = cycle(u, (-6,0,0,0,5, 19,38,53,62,64,
+                         61,54,44,32,20, 10,1,-9,-15,-13))
+        clearance = cycle(u, (0,0,0,0,0, 0,.006,.040,.109,.173,
+                              .208,.208,.182,.148,.118, .093,.071,.058,.050,.026))
     else:
         tilt = curve(u, (0,-12), (.085,0), (.385,0), (.56,29), (.641,39),
                      (.79,15), (.95,-15), (1,-12))
@@ -164,12 +175,12 @@ def locomotion(pose, phase, run):
     a = phase*tau
     weight = sin(a+.18)
     pivot = cos(a-.14)
-    drop = cos(2*a-(1.85 if run else .82))
-    height = .777-.057*drop if run else .826-.025*drop
-    lean = 14 if run else 6
-    twist = (13 if run else 9)*cos(a-.28)
-    pose.body((weight*(.021 if run else .034), height, -.054),
-              (5 if run else 2, -(11 if run else 8)*pivot, 3.4*weight),
+    drop = cos(2*a-(1.55 if run else .82))
+    height = .779-.037*drop if run else .826-.025*drop
+    lean = 15 if run else 6
+    twist = (10.5 if run else 9)*cos(a-.28)
+    pose.body((weight*(.025 if run else .034), height, -.054),
+              (5 if run else 2, -(9.5 if run else 8)*pivot, 3.4*weight),
               (lean*.67+1.6*drop, 1.8*pivot, -1.6*weight),
               (lean+1.7*cos(2*a-1.6), twist, -3.1*weight),
               (lean+2.6*cos(2*a-1.9), .52*twist, -2.2*sin(a-.15)),
@@ -183,10 +194,10 @@ def locomotion(pose, phase, run):
         wave = -side*cos(a-.26+.045*side)
         trailing = -side*cos(a-.61)
         pose.arm(side, 2.8+1.6*wave, 4*wave,
-                 (-10+34*wave if run else -4+20*wave)+side*1.6,
-                 (5 if run else 0)+2.5*trailing,
-                 56+12*trailing if run else 14+6*trailing,
-                 12+7*wave if run else 4+5*wave, 6-7*side*sin(a-.57))
+                 (-8+32*wave+2.7*sin(2*a-.52) if run else -4+20*wave)+side*1.6,
+                 (3.2 if run else 0)+2.5*trailing,
+                 61+9*trailing+2*side if run else 14+6*trailing,
+                 11+8*wave if run else 4+5*wave, (10 if run else 6)-6*side*sin(a-.73))
 
 
 def scream(pose, t):

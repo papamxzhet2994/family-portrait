@@ -68,6 +68,70 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void RunningKneesStaySoftThroughLandingAndLoopSeam()
+        {
+            var run = animator.runtimeAnimatorController.animationClips.Single(c => c.name == "Run");
+            int frames = Mathf.RoundToInt(run.length * run.frameRate);
+            foreach (var knee in new[] { Bone("Shin_R"), Bone("Shin_L") })
+            {
+                var samples = new Vector3[frames];
+                for (int i = 0; i < frames; i++)
+                {
+                    run.SampleAnimation(actor, i / run.frameRate);
+                    samples[i] = knee.position;
+                }
+                for (int i = 0; i < frames; i++)
+                {
+                    Vector3 before = samples[i] - samples[(i + frames - 1) % frames];
+                    Vector3 after = samples[(i + 1) % frames] - samples[i];
+                    // Limit the change in travel per 60 Hz frame, including toe-off and the seam.
+                    Assert.That((after - before).magnitude, Is.LessThan(.022f), $"{knee.name}, frame {i}");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VolleyBlendsIntoBothArmSwingsAndFreezesOnPause()
+        {
+            Call("SetGait", 1f, 1f);
+            var hands = new[] { Bone("Hand_R"), Bone("Hand_L") };
+            var previous = hands.Select(b => b.position).ToArray();
+            float peak = 0f;
+            for (int i = 0; i < 145; i++)
+            {
+                if (i % 28 == 14)
+                    Call("BeginImpulse", .048f);
+                yield return null;
+                for (int j = 0; j < hands.Length; j++)
+                {
+                    if (i >= 12)
+                        peak = Mathf.Max(peak, Vector3.Distance(previous[j], hands[j].position));
+                    previous[j] = hands[j].position;
+                }
+            }
+            Assert.That(peak, Is.InRange(.025f, .14f), "One-frame hand travel at 60 Hz");
+            float scale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0f;
+                yield return null;
+                var paused = hands.Select(b => b.position).ToArray();
+                for (int i = 0; i < 4; i++)
+                    yield return null;
+                for (int j = 0; j < hands.Length; j++)
+                    Assert.That(Vector3.Distance(paused[j], hands[j].position), Is.LessThan(.0001f));
+            }
+            finally
+            {
+                Time.timeScale = scale;
+            }
+            yield return null;
+            yield return null;
+            for (int j = 0; j < hands.Length; j++)
+                Assert.That(Vector3.Distance(previous[j], hands[j].position), Is.LessThan(.19f));
+        }
+
+        [Test]
         public void WaitingShiftsWeightAndLooksAroundWithPlantedShoes()
         {
             var idle = animator.runtimeAnimatorController.animationClips.Single(c =>

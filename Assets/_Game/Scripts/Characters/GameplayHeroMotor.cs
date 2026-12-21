@@ -42,6 +42,7 @@ namespace FamilyPortrait.Characters
         private float fallSpeed;
         private float stepPhase;
         private float gait;
+        private float gaitVelocity;
         private float playbackRate = 1f;
         private bool alternateStep;
 
@@ -80,7 +81,7 @@ namespace FamilyPortrait.Characters
             velocity = Vector3.zero;
             fallSpeed = 0f;
             stepPhase = 0f;
-            gait = 0f;
+            gait = gaitVelocity = 0f;
             playbackRate = 1f;
             if (hero != null)
                 hero.SetGait(0f);
@@ -140,7 +141,8 @@ namespace FamilyPortrait.Characters
                 : 0.5f + 0.5f * Mathf.InverseLerp(walkSpeed, maximumSpeed, groundSpeed);
 
             gait = combat != null
-                ? Mathf.Lerp(gait, targetGait, 1f - Mathf.Exp(-delta * (targetGait > gait ? 18f : 23f)))
+                ? Mathf.SmoothDamp(gait, targetGait, ref gaitVelocity, targetGait > gait ? .082f : .07f,
+                    Mathf.Infinity, delta)
                 : Mathf.MoveTowards(gait, targetGait, 6f * delta);
             float authoredSpeed = gait > .5f
                 ? Mathf.Lerp(walkSpeed, runClipSpeed, (gait - .5f) * 2f)
@@ -150,7 +152,7 @@ namespace FamilyPortrait.Characters
             playbackRate = Mathf.MoveTowards(playbackRate, tempo, 5f * delta);
             hero?.SetGait(gait, playbackRate);
             if (combat != null)
-                hero?.SetTravel(travel > 0f ? planarTravel : Vector3.zero, gait);
+                hero?.SetTravel(planarTravel.normalized * travel, gait);
             if (control)
                 UpdateFootsteps(travel, groundSpeed, (contacts & CollisionFlags.Below) != 0, maximumSpeed);
 
