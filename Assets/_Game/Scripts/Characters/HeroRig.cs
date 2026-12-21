@@ -35,10 +35,13 @@ namespace FamilyPortrait.Characters
         private bool gameplayPresentation;
         private float impulseLayerWeight;
         private bool hasLocomotionRate;
+        private AdamStride stride;
         private HeroExpression manualExpression;
         private float screamAge = -1f;
         private float hurtAge = -1f;
         private float impulseAge = -1f;
+        private float impulseRelease;
+        private float mouthAtIntake;
         private float blinkClock;
         private float blinkDelay = 2.8f;
         private bool releaseSent;
@@ -90,7 +93,22 @@ namespace FamilyPortrait.Characters
             return false;
         }
 
-        internal void EnableGameplayPresentation() => gameplayPresentation = true;
+        internal void EnableGameplayPresentation()
+        {
+            gameplayPresentation = true;
+            Transform pelvis = animator.transform.Find("Hero_Rig/Root/Pelvis");
+            if (pelvis != null)
+                stride = new AdamStride(animator.transform, pelvis);
+        }
+
+        internal void SetTravel(Vector3 displacement, float gait) => stride?.SetTravel(displacement, gait);
+
+        internal bool TryGetStepPhase(out float phase)
+        {
+            var state = animator.GetCurrentAnimatorStateInfo(0);
+            phase = Mathf.Repeat(state.normalizedTime * 2f, 1f);
+            return stride != null && state.shortNameHash == Locomotion && !animator.IsInTransition(0);
+        }
 
         public void SetGait(float speed, float playbackRate = 1f)
         {
@@ -128,19 +146,51 @@ namespace FamilyPortrait.Characters
             return true;
         }
 
-        // Repeatable, recovery-light use of the authored upper-body Scream clip.
-        // This is separate from the long cinematic/showcase release event.
-        public void PlayImpulse()
+        public void PlayImpulse() => BeginImpulse(.06f);
+
+        // Drive the upper body from the existing shot clock. The legs keep their phase.
+        internal void BeginImpulse(float windup)
         {
             if (fallen)
                 return;
+            mouthAtIntake = gameplayPresentation && impulseAge >= 0f
+                ? .8f * expressionWeights[(int)HeroExpression.Scream] / 100f : 0f;
             impulseAge = 0f;
-            // A repeated shot can interrupt the previous recoil. Blend from that pose
-            // rather than snapping it back to the start at high attack rates.
-            if (gameplayPresentation && impulseLayerWeight > .065f)
-                animator.CrossFade(Scream, .065f, UpperBody, .17f);
-            else
+            impulseRelease = Mathf.Max(.001f, windup);
+            if (!gameplayPresentation)
+            {
                 animator.Play(Scream, UpperBody, .17f);
+                return;
+            }
+
+            // The forward accent in AdamPlayable/Scream is at 160 ms. During a
+            // rapid volley keep the chest open and blend into a shorter recoil.
+            float start = Mathf.Max(0f, .16f - impulseRelease);
+            if (impulseLayerWeight > .05f)
+                animator.CrossFadeInFixedTime(Scream, .055f, UpperBody,
+                    Mathf.Lerp(start, .134f, impulseLayerWeight));
+            else
+                animator.PlayInFixedTime(Scream, UpperBody, start);
+        }
+
+        private void Update()
+        {
+            if (!gameplayPresentation || screamAge >= 0f || Time.deltaTime <= 0f)
+                return;
+
+            // Update precedes Animator evaluation, so even short releases get a
+            // shoulder response on the same frame as the mouth socket is sampled.
+            float target = 0f;
+            if (impulseAge >= 0f && !fallen)
+            {
+                float after = impulseAge - impulseRelease;
+                float recover = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.09f, .34f, after));
+                float hurtMix = hurtAge < 0f ? 1f : Mathf.SmoothStep(.32f, 1f, Mathf.InverseLerp(.08f, .29f, hurtAge));
+                target = .89f * (1f - recover) * hurtMix;
+            }
+            float rate = fallen ? 46f : target > impulseLayerWeight ? 31f : 24f;
+            impulseLayerWeight = Mathf.Lerp(impulseLayerWeight, target, 1f - Mathf.Exp(-Time.deltaTime * rate));
+            animator.SetLayerWeight(UpperBody, impulseLayerWeight);
         }
 
         public void PlayHurt()
@@ -162,10 +212,12 @@ namespace FamilyPortrait.Characters
         private void LateUpdate()
         {
             float delta = Time.deltaTime;
+            if (stride != null && delta > 0f && animator.GetCurrentAnimatorStateInfo(0).shortNameHash == Locomotion)
+                stride.Apply(animator.IsInTransition(0) ? 1f - animator.GetAnimatorTransitionInfo(0).normalizedTime : 1f);
+
             HeroExpression expression = manualExpression;
             float weight = 1f;
             bool release = false;
-            float desiredImpulseLayer = 0f;
             bool longScream = screamAge >= 0f;
 
             if (screamAge >= 0f)
@@ -189,15 +241,13 @@ namespace FamilyPortrait.Characters
             else if (impulseAge >= 0f && !fallen)
             {
                 impulseAge += delta;
-                float progress = Mathf.Clamp01(impulseAge / .35f);
-                float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .20f, progress));
-                float recover = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, 1f, progress));
+                float duration = gameplayPresentation ? impulseRelease + .34f : .35f;
+                float rise = Mathf.SmoothStep(mouthAtIntake, 1f, Mathf.InverseLerp(0f, impulseRelease, impulseAge));
+                float recover = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(impulseRelease + .065f, duration, impulseAge));
                 weight = rise * recover;
                 expression = HeroExpression.Scream;
                 if (gameplayPresentation)
                 {
-                    float hurtMix = hurtAge < 0f ? 1f : Mathf.SmoothStep(.32f, 1f, Mathf.InverseLerp(.08f, .29f, hurtAge));
-                    desiredImpulseLayer = .61f * weight * hurtMix;
                     if (hurtAge >= 0f && hurtAge < .19f)
                     {
                         expression = HeroExpression.Hurt;
@@ -206,7 +256,7 @@ namespace FamilyPortrait.Characters
                 }
                 else
                     animator.SetLayerWeight(UpperBody, .61f * weight);
-                if (progress >= 1f)
+                if (impulseAge >= duration)
                     impulseAge = -1f;
                 // Hurt can overlap the brief upper-body response without blocking movement or shots.
                 if (hurtAge >= 0f && (hurtAge += delta) >= .74f)
@@ -240,20 +290,14 @@ namespace FamilyPortrait.Characters
                 }
             }
 
-            if (gameplayPresentation && !longScream)
-            {
-                impulseLayerWeight = Mathf.Lerp(impulseLayerWeight, desiredImpulseLayer,
-                    1f - Mathf.Exp(-delta * (desiredImpulseLayer > impulseLayerWeight ? 35f : 24f)));
-                animator.SetLayerWeight(UpperBody, impulseLayerWeight);
-            }
-
             for (int i = 1; i < shapeIndices.Length; i++)
             {
                 if (shapeIndices[i] < 0)
                     continue;
                 float target = i == (int)expression ? 100f * weight : 0f;
                 expressionWeights[i] = gameplayPresentation && !longScream
-                    ? Mathf.Lerp(expressionWeights[i], target, 1f - Mathf.Exp(-delta * 31f))
+                    ? Mathf.Lerp(expressionWeights[i], target, 1f - Mathf.Exp(-delta *
+                        (i == (int)HeroExpression.Scream && target > expressionWeights[i] ? 55f : 31f)))
                     : target;
                 face.SetBlendShapeWeight(shapeIndices[i], expressionWeights[i]);
             }

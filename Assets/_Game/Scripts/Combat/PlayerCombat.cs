@@ -340,7 +340,7 @@ namespace FamilyPortrait.Combat
             releaseAt = Mathf.Max(canFireAt, Time.time + breath);
             shotPending = true;
             bufferedUntil = -1f;
-            hero?.PlayImpulse();
+            hero?.BeginImpulse(releaseAt - Time.time);
         }
 
         private void LateUpdate()

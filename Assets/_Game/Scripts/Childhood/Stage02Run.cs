@@ -50,7 +50,8 @@ namespace FamilyPortrait.Childhood
         public bool Dead => deathStarted;
         public bool ShowDeath => deathStarted && Time.unscaledTime >= timeOfDeath + deathDelay;
         public float DeathFade => !deathStarted ? 0f :
-            Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - timeOfDeath) / Mathf.Max(.1f, deathDelay));
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.62f, 1f,
+                (Time.unscaledTime - timeOfDeath) / Mathf.Max(.1f, deathDelay)));
         public bool Completed { get; private set; }
         internal bool ShowCompletion => Completed && Time.unscaledTime >= completedAt + .65f;
         internal float CompletionFade => !Completed ? 0f :

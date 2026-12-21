@@ -113,7 +113,13 @@ namespace FamilyPortrait.Editor
                 var rest = baked.vertices;
                 var triangles = baked.triangles;
                 Require(rest.Length > 0 && triangles.Length > 0, "No imported skin geometry.");
-                Require(baked.bounds.size.y > 1.65f && baked.bounds.size.y < 1.92f, "Unexpected rest scale.");
+                // The imported Body has a rotated local basis. Measure standing
+                // height along the character's up axis, not the mesh's local Y.
+                Matrix4x4 toActor = actor.transform.worldToLocalMatrix * body.transform.localToWorldMatrix;
+                var standing = new Bounds(toActor.MultiplyPoint3x4(rest[0]), Vector3.zero);
+                foreach (Vector3 vertex in rest)
+                    standing.Encapsulate(toActor.MultiplyPoint3x4(vertex));
+                Require(standing.size.y > 1.65f && standing.size.y < 1.92f, $"Unexpected rest height {standing.size.y:F3}m.");
                 int scream = body.sharedMesh.GetBlendShapeIndex("Scream");
                 body.SetBlendShapeWeight(scream, 100f);
                 body.BakeMesh(baked);
@@ -126,7 +132,10 @@ namespace FamilyPortrait.Editor
 
                 foreach (var clip in unique)
                 {
-                    int count = Mathf.Clamp(Mathf.CeilToInt(clip.length * 30), 2, 120);
+                    // An upper-body take has no leg tracks and must start on a fresh base pose.
+                    if (clip.name == "Scream")
+                        Array.Find(clips, item => item.name == "Idle")?.SampleAnimation(actor, 0f);
+                    int count = Mathf.Clamp(Mathf.CeilToInt(clip.length * clip.frameRate), 2, 120);
                     for (int frame = 0; frame <= count; ++frame)
                     {
                         clip.SampleAnimation(actor, clip.length * frame / count);

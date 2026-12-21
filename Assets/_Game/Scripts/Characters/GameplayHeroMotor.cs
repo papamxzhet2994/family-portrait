@@ -149,6 +149,8 @@ namespace FamilyPortrait.Characters
                 ? 1f : Mathf.Clamp(groundSpeed / authoredSpeed, .68f, CombatRunRateLimit);
             playbackRate = Mathf.MoveTowards(playbackRate, tempo, 5f * delta);
             hero?.SetGait(gait, playbackRate);
+            if (combat != null)
+                hero?.SetTravel(travel > 0f ? planarTravel : Vector3.zero, gait);
             if (control)
                 UpdateFootsteps(travel, groundSpeed, (contacts & CollisionFlags.Below) != 0, maximumSpeed);
 
@@ -167,14 +169,25 @@ namespace FamilyPortrait.Characters
                 return;
             }
 
-            // The authored run has two footfalls per cycle. Keep their cadence when the motor reaches top speed.
-            float runningStride = Mathf.Max(.61f, runClipSpeed * CombatRunCycle * .5f);
-            float stride = Mathf.Lerp(.61f, runningStride, Mathf.InverseLerp(walkSpeed, maximumSpeed, speed));
-            stepPhase += distance / stride;
-            if (stepPhase < 1f)
-                return;
+            if (combat != null && hero != null && hero.TryGetStepPhase(out float phase))
+            {
+                // Both Adam cycles land at 0 and 0.5. Follow the actual blend,
+                // including acceleration and playback speed changes.
+                bool landed = phase < stepPhase && stepPhase - phase > .5f;
+                stepPhase = phase;
+                if (!landed)
+                    return;
+            }
+            else
+            {
+                float runningStride = Mathf.Max(.61f, runClipSpeed * CombatRunCycle * .5f);
+                float stride = Mathf.Lerp(.61f, runningStride, Mathf.InverseLerp(walkSpeed, maximumSpeed, speed));
+                stepPhase += distance / stride;
+                if (stepPhase < 1f)
+                    return;
+                stepPhase %= 1f;
+            }
 
-            stepPhase %= 1f;
             if (Stepped != null)
             {
                 Stepped.Invoke();
