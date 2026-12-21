@@ -21,6 +21,11 @@ namespace FamilyPortrait.Characters
         private static readonly int Hurt = Animator.StringToHash("Hurt");
         private static readonly int Death = Animator.StringToHash("Death");
         private static readonly int Scream = Animator.StringToHash("Scream");
+        private static readonly int Idle = Animator.StringToHash("Idle");
+        private static readonly int HurtFront = Animator.StringToHash("HurtFront");
+        private static readonly int HurtBack = Animator.StringToHash("HurtBack");
+        private static readonly int HurtLeft = Animator.StringToHash("HurtLeft");
+        private static readonly int HurtRight = Animator.StringToHash("HurtRight");
         private const int UpperBody = 1;
 
         [SerializeField] private Animator animator;
@@ -36,6 +41,11 @@ namespace FamilyPortrait.Characters
         private float impulseLayerWeight;
         private bool hasLocomotionRate;
         private AdamStride stride;
+        private int impactLayer = -1;
+        private float stationaryTime;
+        private float restPhase;
+        private bool resting;
+        private float impactWeight;
         private HeroExpression manualExpression;
         private float screamAge = -1f;
         private float hurtAge = -1f;
@@ -53,6 +63,7 @@ namespace FamilyPortrait.Characters
 
         private void Awake()
         {
+            impactLayer = animator.GetLayerIndex("Impact");
             foreach (AnimatorControllerParameter parameter in animator.parameters)
                 hasLocomotionRate |= parameter.nameHash == LocomotionRate;
             shapeIndices = new int[Enum.GetValues(typeof(HeroExpression)).Length];
@@ -115,13 +126,36 @@ namespace FamilyPortrait.Characters
             animator.SetFloat(Speed, Mathf.Clamp01(speed));
             if (hasLocomotionRate)
                 animator.SetFloat(LocomotionRate, playbackRate);
+
+            // The long idle lives outside the gait blend tree so slow analogue
+            // walking never inherits an eight-second step cycle.
+            if (!gameplayPresentation || impactLayer < 0 || fallen || Time.deltaTime <= 0f)
+                return;
+            stationaryTime = speed < .015f && impulseAge < 0f ? stationaryTime + Time.deltaTime : 0f;
+            if (resting && (speed > .025f || impulseAge >= 0f))
+            {
+                resting = false;
+                // Don't resume halfway through examining the raised hand.
+                if (restPhase > .63f && restPhase < .86f)
+                    restPhase = .86f;
+                animator.CrossFadeInFixedTime(Locomotion, .13f, 0, 0f);
+            }
+            else if (!resting && stationaryTime >= .28f && hurtAge < 0f && impulseAge < 0f)
+            {
+                resting = true;
+                animator.CrossFade(Idle, .14f, 0, restPhase);
+            }
         }
 
         public void SetLocomotion(float speed)
         {
             SetGait(speed);
             if (fallen || hurtAge >= 0f)
+            {
+                resting = false;
+                stationaryTime = 0f;
                 animator.CrossFadeInFixedTime(Locomotion, 0.12f, 0);
+            }
 
             fallen = false;
             hurtAge = -1f;
@@ -178,6 +212,24 @@ namespace FamilyPortrait.Characters
             if (!gameplayPresentation || screamAge >= 0f || Time.deltaTime <= 0f)
                 return;
 
+            if (impactLayer >= 0)
+            {
+                var state = animator.GetCurrentAnimatorStateInfo(0);
+                if (resting && state.shortNameHash == Idle)
+                    restPhase = Mathf.Repeat(state.normalizedTime, 1f);
+                float desired = 0f;
+                if (hurtAge >= 0f && !fallen)
+                {
+                    float recovery = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.16f, .57f, hurtAge));
+                    float shot = impulseAge >= 0f ? Mathf.SmoothStep(1f, .3f,
+                        Mathf.InverseLerp(.07f, .21f, hurtAge)) : 1f;
+                    desired = (1f - recovery) * shot;
+                }
+                float response = desired > impactWeight ? 58f : fallen ? 55f : 30f;
+                impactWeight = Mathf.Lerp(impactWeight, desired, 1f - Mathf.Exp(-Time.deltaTime * response));
+                animator.SetLayerWeight(impactLayer, impactWeight);
+            }
+
             // Update precedes Animator evaluation, so even short releases get a
             // shoulder response on the same frame as the mouth socket is sampled.
             float target = 0f;
@@ -193,8 +245,26 @@ namespace FamilyPortrait.Characters
             animator.SetLayerWeight(UpperBody, impulseLayerWeight);
         }
 
-        public void PlayHurt()
+        public void PlayHurt() => ReactToHit(Vector3.zero);
+
+        internal void ReactToHit(Vector3 incoming)
         {
+            if (gameplayPresentation && impactLayer >= 0)
+            {
+                if (fallen)
+                    return;
+                Vector3 source = animator.transform.InverseTransformDirection(-incoming);
+                int pose = Mathf.Abs(source.x) > Mathf.Abs(source.z)
+                    ? (source.x < 0f ? HurtLeft : HurtRight)
+                    : (source.z < 0f ? HurtBack : HurtFront);
+                hurtAge = 0f;
+                if (impactWeight > .05f)
+                    animator.CrossFadeInFixedTime(pose, .045f, impactLayer, 0f);
+                else
+                    animator.PlayInFixedTime(pose, impactLayer, 0f);
+                return;
+            }
+
             CancelScream();
             hurtAge = 0f;
             fallen = false;
@@ -206,14 +276,26 @@ namespace FamilyPortrait.Characters
             CancelScream();
             hurtAge = -1f;
             fallen = true;
+            resting = false;
+            stationaryTime = 0f;
             animator.CrossFadeInFixedTime(Death, 0.10f, 0);
         }
 
         private void LateUpdate()
         {
             float delta = Time.deltaTime;
-            if (stride != null && delta > 0f && animator.GetCurrentAnimatorStateInfo(0).shortNameHash == Locomotion)
-                stride.Apply(animator.IsInTransition(0) ? 1f - animator.GetAnimatorTransitionInfo(0).normalizedTime : 1f);
+            if (stride != null && delta > 0f)
+            {
+                int state = animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
+                if (state == Locomotion || state == Idle)
+                {
+                    float dip = hurtAge < 0f ? 0f : Mathf.SmoothStep(0f, .067f, Mathf.Clamp01(hurtAge / .14f))
+                        * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(.16f, .49f, hurtAge));
+                    float blend = fallen && animator.IsInTransition(0)
+                        ? 1f - animator.GetAnimatorTransitionInfo(0).normalizedTime : 1f;
+                    stride.Apply(dip, blend);
+                }
+            }
 
             HeroExpression expression = manualExpression;
             float weight = 1f;
@@ -266,7 +348,10 @@ namespace FamilyPortrait.Characters
             {
                 hurtAge += delta;
                 expression = HeroExpression.Hurt;
-                weight = Mathf.Min(hurtAge / 0.10f, 1f - Mathf.InverseLerp(0.23f, 0.69f, hurtAge));
+                weight = gameplayPresentation
+                    ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(hurtAge / .065f))
+                        * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(.15f, .58f, hurtAge))
+                    : Mathf.Min(hurtAge / 0.10f, 1f - Mathf.InverseLerp(0.23f, 0.69f, hurtAge));
                 if (hurtAge >= 0.74f)
                     hurtAge = -1f;
             }
@@ -295,6 +380,12 @@ namespace FamilyPortrait.Characters
                 if (shapeIndices[i] < 0)
                     continue;
                 float target = i == (int)expression ? 100f * weight : 0f;
+                if (resting && expression == HeroExpression.Neutral && i == (int)HeroExpression.Fear)
+                {
+                    float listening = Mathf.Clamp01(1f - Mathf.Abs(restPhase - .236f) / .084f);
+                    float looking = Mathf.Clamp01(1f - Mathf.Abs(restPhase - .737f) / .103f);
+                    target = Mathf.SmoothStep(0f, 24f, Mathf.Max(listening, looking));
+                }
                 expressionWeights[i] = gameplayPresentation && !longScream
                     ? Mathf.Lerp(expressionWeights[i], target, 1f - Mathf.Exp(-delta *
                         (i == (int)HeroExpression.Scream && target > expressionWeights[i] ? 55f : 31f)))

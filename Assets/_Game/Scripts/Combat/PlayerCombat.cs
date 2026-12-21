@@ -612,8 +612,13 @@ namespace FamilyPortrait.Combat
             StoreScream(hit);
             OnExpansionHeroHit(hit);
             motor.AddKnockback(hit.Knockback);
-            if (!health.IsDead)
-                hero?.PlayHurt();
+            if (!health.IsDead && hero != null)
+            {
+                Vector3 incoming = hit.IncomingDirection;
+                if (incoming.sqrMagnitude < .0001f && hit.Source != null)
+                    incoming = transform.position - hit.Source.transform.position;
+                hero.ReactToHit(incoming);
+            }
         }
 
         private void Die(Health _)

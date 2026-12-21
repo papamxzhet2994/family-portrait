@@ -265,3 +265,68 @@ def death(pose, t):
         if not right:
             pose.delta['Forearm_L'] = angles(-swing-flex, sweep+91*flop, -spread+6)
             pose.delta['Hand_L'] = angles(-swing-flex+23*slack, sweep+110*flop, -spread+2)
+
+
+def idle(pose, phase):
+    """Two breaths of different depth, a listen and a glance at the floor."""
+    a = phase * tau
+    inhale = -.5*cos(2*a) + .5
+    breath = inhale * (1 + .21*sin(a))
+    settle = .5 - .5*cos(2*a-.55)
+    weight = sin(a-.48) + .14*sin(2*a-.7)
+    glance = curve(phase, (0,0), (.17,0), (.217,1), (.265,.9), (.337,0),
+                   (.66,0), (.707,-.69), (.77,-.62), (.852,0), (1,0))
+    listen = pulse(phase, .253, .068)
+    down = pulse(phase, .737, .07)
+    inspect = curve(phase, (0,0), (.624,0), (.668,.12), (.715,1),
+                    (.752,.96), (.783,.86), (.842,.06), (.879,0), (1,0))
+    turn = pulse(phase, .76, .027)
+    sway = sin(a-.85)
+    pose.body((.036*weight, .842+.013*breath-.007*cos(2*a-.92), -.055+.006*settle),
+              (2, -3*weight, 2.8*weight),
+              (6-3*breath, .8*weight+2*glance, -.85*weight),
+              (9-5*breath+2*down, 3*sway+5*glance, -2.6*sway),
+              (10-3*settle+11*down, 3*sway+12*glance, -2*sway+3*listen),
+              (6-3.5*settle+22*down-4*listen, 2*sway+22*glance, -1.6*sway+5*listen-3*down))
+    for side in (-1, 1):
+        # Both ankles stay in the same place as the weight shifts between the feet.
+        pose.leg(side, (side*.154, .134, -.063+.035*side), 0, 3)
+        trail = sin(a-1.08+side*.22)
+        lift = inspect if side < 0 else 0
+        pose.arm(side, 3.5*breath+side*1.1*weight+1.6*listen+4*lift,
+                 3.1-2.8*breath+side*glance+8*lift, -4+2.6*side*trail+2*settle+29*lift,
+                 1.8*breath+side*1.2*sway+3*lift, 7+side*2+3.4*settle+5*listen+76*lift,
+                 4+2.2*side*trail+14*lift, 4+side*3*sin(2*a-1.15)-5*down)
+        if side < 0:
+            # Supinate along the forearm while the shoulder is already settling.
+            pose.delta['Hand_L'] = mul(pose.delta['Hand_L'], axis_q(1, -56*lift+24*turn))
+
+
+def hurt(pose, t, source):
+    """Impulse away from the contact, protective curl and a trailing release."""
+    side = {'Left': -1, 'Right': 1}.get(source, 0)
+    front = {'Front': 1, 'Back': -1}.get(source, 0)
+    twist = side if side else (.53 if front > 0 else -.42)
+    hit = curve(t, (0,0), (.033,.49), (.083,1), (.145,.68), (.255,0))
+    lag = curve(t, (0,0), (.048,.32), (.113,1), (.21,.41), (.305,0))
+    guard = pulse(t, .233, .105)
+    exhale = pulse(t, .345, .122)
+    recover = pulse(t, .508, .105)
+    pitch = -front*19*hit+17*guard+6*exhale-3*recover
+    roll = twist*(18*hit+6*guard-3*recover)
+    turn = twist*(-15*hit+9*guard+2*exhale)
+    pose.body((0,.87,-.054), (0,0,0),
+              (.56*pitch, .48*turn, .55*roll),
+              (pitch, turn, roll),
+              (.6*pitch-6*front*lag+6*guard, .72*turn, .58*roll+9*twist*lag),
+              (.45*pitch-12*front*lag+11*guard+6*exhale,
+               twist*(-18*lag+8*guard), twist*(21*lag+4*guard-2*recover)))
+    for arm in (-1, 1):
+        near = .5*(1+arm*twist)
+        catch = pulse(t, .246+.031*arm*twist, .116)
+        release = pulse(t, .432+.026*arm*twist, .105)
+        pose.arm(arm, (5+7*near)*hit+5*guard, -7*front*hit+10*guard,
+                 14*front*lag-8*lag*(1-near)+(5+7*near)*catch-6*release,
+                 (5+11*(1-near))*lag-3*catch+3*release,
+                 13*lag+(22+25*near)*catch+12*release, 5*lag+(14+20*near)*catch,
+                 14*lag-12*catch+7*release)

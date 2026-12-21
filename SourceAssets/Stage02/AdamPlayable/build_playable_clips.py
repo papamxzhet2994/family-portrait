@@ -1,37 +1,14 @@
 """Bake Adam's gameplay-only clips without modifying the shared cinematic controller."""
-from bisect import bisect_right
-from math import cos, pi, sin
-from adam_motion import Pose, axis_q, death, dot, locomotion, mul, norm, scale, scream
+from adam_motion import Pose, death, dot, hurt, idle, locomotion, mul, norm, scale, scream
 from pathlib import Path
 import re
 
 BASE = Path('Assets/_Game/Art/Animations/YoungMan')
 NEW = BASE.parent / 'AdamPlayable'
-IDS = {'Walk': '1a33480c87b14f0bafbb5ea42b97c7c5',
-       'Run': '6e0e63dace77470b932232c0d663840f',
-       'Death': '7808bf22148e4b40b1825f7b8fb89850',
-       'Idle': '53a1274e7fab54ddabc1ce7535913666',
-       'Scream': 'a2bb987a74af5f5dbbe54aedab67b6e5'}
-CONTROLLER = '239da03df4165c3a86f57eccc46be2a7'
-TARGETS = {
-    'Idle': ('Spine', 'Chest', 'Neck', 'Head', 'Clavicle_R', 'Clavicle_L'),
-}
+TAKES = ('Walk', 'Run', 'Death', 'Idle', 'Scream')
+HITS = ('Front', 'Back', 'Left', 'Right')
 WXYZ = 'xyzw'
 VEC = r'([\-+0-9.eE]+)'
-
-
-def breathing(name, t, duration):
-    s=t/duration
-    b=sin(2*pi*s)
-    m=.5-.5*cos(2*pi*s)
-    return {
-        'Spine': (-.8*b,0,-.8*m),
-        'Chest': (2.1*b,.75*m,1.0*m),
-        'Neck': (-1.9*b,-.45*m,-.5*m),
-        'Head': (.65*b,2.4*sin(2*pi*s+.45)-2.4*sin(.45),1.1*m),
-        'Clavicle_R': (.85*b,.22*m,-.65*b),
-        'Clavicle_L': (.91*b,-.38*m,.57*b),
-    }[name]
 
 
 def extract(v, label):
@@ -39,59 +16,8 @@ def extract(v, label):
     return tuple(float(x) for x in re.search(pattern,v).groups())
 
 
-def old_curve(block):
-    output=[]
-    for part in block.split('      - serializedVersion: 3\n')[1:]:
-        time=float(re.search(r'^        time: '+VEC,part,re.M).group(1))
-        output.append((time, extract(part,'value'),extract(part,'inSlope'),extract(part,'outSlope')))
-    return output
-
-
-def evaluate(keys,t):
-    idx=bisect_right([k[0] for k in keys],t)-1
-    if idx<0:return norm(keys[0][1])
-    if idx>=len(keys)-1:return norm(keys[-1][1])
-    t0,a,_,s0=keys[idx]
-    t1,b,s1,_=keys[idx+1]
-    d=t1-t0
-    u=(t-t0)/d
-    u2,u3=u*u,u*u*u
-    return norm(tuple((2*u3-3*u2+1)*v +(u3-2*u2+u)*d*v0 +(3*u2-2*u3)*w +(u3-u2)*d*w1
-                      for v,w,v0,w1 in zip(a,b,s0,s1)))
-
-
 def formatted(values):
     return '{'+', '.join(k+': '+format(v,'.9g') for k,v in zip(WXYZ,values))+'}'
-
-
-def remake(block,name,duration):
-    old=old_curve(block)
-    times=sorted({k[0] for k in old}|{duration*i/45 for i in range(46)})
-    keys=[]
-    for t in times:
-        p=evaluate(old,t)
-        adjust=breathing(name,t,duration)
-        for k,angle in enumerate(adjust):
-            p=mul(p,axis_q(k,angle))
-        if keys and sum(a*b for a,b in zip(p,keys[-1]))<0:
-            p=tuple(-v for v in p)
-        keys.append(p)
-    new = block[:block.index('      - serializedVersion: 3\n')]
-    wz=formatted((0.,)*4)
-    for i,(t,p) in enumerate(zip(times,keys)):
-        prev=max(0,i-1);nxt=min(len(keys)-1,i+1)
-        slope=tuple((a-b)/(times[nxt]-times[prev]) for a,b in zip(keys[nxt],keys[prev]))
-        new+=f'''      - serializedVersion: 3
-        time: {t:.9g}
-        value: {formatted(p)}
-        inSlope: {formatted(slope)}
-        outSlope: {formatted(slope)}
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: {wz}
-        outWeight: {wz}
-'''
-    return new+block[block.index('      m_PreInfinity:'):]
 
 
 def clean(s):
@@ -142,12 +68,20 @@ def motion_curve(path, values, rate, loop):
 
 def bake(name):
     rest = rest_pose()
-    frames = {'Run':43, 'Walk':60, 'Death':60, 'Scream':60}[name]
-    loop = name in ('Walk','Run')
+    hit = name.startswith('Hurt')
+    upper = hit or name == 'Scream'
+    # Slow idle motion can use sparse cubic keys on the same 60 Hz timeline.
+    rate = 20 if name == 'Idle' else 60
+    frames = 39 if hit else {'Run':43, 'Walk':60, 'Death':60, 'Scream':60, 'Idle':168}[name]
+    loop = name in ('Walk','Run','Idle')
     poses = []
     for frame in range(frames+1):
         pose = Pose(rest)
-        if loop:
+        if name == 'Idle':
+            idle(pose, frame/frames)
+        elif hit:
+            hurt(pose, frame/rate, name[4:])
+        elif loop:
             locomotion(pose, frame/frames, name=='Run')
         elif name=='Death':
             death(pose, frame/60)
@@ -156,7 +90,7 @@ def bake(name):
         poses.append(pose)
     rotations = []
     for bone in poses[0].delta:
-        if bone=='Root' or name=='Scream' and bone=='Pelvis':
+        if bone=='Root' or upper and bone=='Pelvis':
             continue
         path = bone
         parent = rest[bone][0]
@@ -169,15 +103,15 @@ def bake(name):
             if keys and dot(q,keys[-1])<0:
                 q = scale(q,-1)
             keys.append(q)
-        rotations.append(motion_curve(path, keys, 60, loop))
+        rotations.append(motion_curve(path, keys, rate, loop))
     # Keep root motion, sockets, facial shapes and mutation channels outside these takes.
     template = (BASE/('Walk.anim' if loop else 'Death.anim')).read_text()
     header = template[:template.index('  m_RotationCurves:')]
     header = re.sub('  m_Name: .*', '  m_Name: '+name, header)
     trailer = template[template.index('  m_WrapMode:'):]
-    trailer = re.sub('    m_StopTime: .*', f'    m_StopTime: {frames/60:.9g}', trailer)
-    position = (' []\n' if name=='Scream' else '\n'+motion_curve(
-        'Hero_Rig/Root/Pelvis', [p.position for p in poses], 60, loop))
+    trailer = re.sub('    m_StopTime: .*', f'    m_StopTime: {frames/rate:.9g}', trailer)
+    position = (' []\n' if upper else '\n'+motion_curve(
+        'Hero_Rig/Root/Pelvis', [p.position for p in poses], rate, loop))
     return (header+'  m_RotationCurves:\n'+''.join(rotations)
             +'  m_CompressedRotationCurves: []\n  m_EulerCurves: []\n  m_PositionCurves:'
             +position+'  m_ScaleCurves: []\n  m_FloatCurves: []\n  m_PPtrCurves: []\n'
@@ -186,38 +120,17 @@ def bake(name):
 
 def main():
     NEW.mkdir(parents=True,exist_ok=True)
-    controller=(BASE/'Hero.controller').read_text()
-    for name,guid in IDS.items():
-        p=BASE/(name+'.anim')
-        if name=="Idle":
-            text=p.read_text()
-            assert 'm_EditorCurves: []' in text and 'm_EulerEditorCurves: []' in text
-            first=text.index('  m_RotationCurves:\n')+len('  m_RotationCurves:')
-            last=text.index('\n  m_CompressedRotationCurves:',first)
-            blocks=text[first:last].split('\n  - curve:')
-            dur=float(re.search(r'    m_StopTime: '+VEC,text).group(1))
-            available=set()
-            for i,b in enumerate(blocks[1:],1):
-                target=re.search(r'    path: (.*)',b).group(1).split('/')[-1]
-                if target not in TARGETS[name]:
-                    continue
-                available.add(target)
-                blocks[i]=remake(b,target,dur)
-            assert available==set(TARGETS[name]),(name,available)
-            output=text[:first]+'\n  - curve:'.join(blocks)+text[last:]
-        else:
-            output=bake(name)
-        (NEW/(name+'.anim')).write_text(clean(output))
-        meta=p.with_suffix('.anim.meta').read_text()
-        old_guid=re.search(r'guid: ([a-f0-9]{32})',meta).group(1)
-        assert old_guid in controller
-        controller=controller.replace(old_guid,guid)
-        (NEW/(name+'.anim.meta')).write_text(clean(meta.replace(old_guid,guid)))
+    # Keep the Animator graph editable in Unity and preserve existing GUIDs.
+    controller = (NEW/'AdamPlayable.controller').read_text()
+    for name in (*TAKES, *('Hurt'+side for side in HITS)):
+        path = NEW/(name+'.anim')
+        meta = path.with_suffix('.anim.meta').read_text()
+        guid = re.search(r'guid: ([a-f0-9]{32})',meta).group(1)
+        assert guid in controller, f'{name} is missing from the gameplay controller'
+        output = clean(bake(name))
+        path.write_text(output)
         print(f'{name}: {len(output)} bytes')
-    (NEW/'AdamPlayable.controller').write_text(clean(controller.replace('  m_Name: Hero\n','  m_Name: AdamPlayable\n')))
-    meta=(BASE/'Hero.controller.meta').read_text().replace('529325c6950f66a4084d2c63213271be',CONTROLLER)
-    (NEW/'AdamPlayable.controller.meta').write_text(clean(meta))
-    NEW.with_suffix('.meta').write_text('fileFormatVersion: 2\nguid: 36ebace7462855819666126465ac8740\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n')
 
 
-if __name__=='__main__':main()
+if __name__ == '__main__':
+    main()

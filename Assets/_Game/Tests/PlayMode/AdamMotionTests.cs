@@ -67,6 +67,71 @@ namespace FamilyPortrait.Tests
                 Assert.That(Quaternion.Angle(first[i], body.bones[i].localRotation), Is.LessThan(.1f));
         }
 
+        [Test]
+        public void WaitingShiftsWeightAndLooksAroundWithPlantedShoes()
+        {
+            var idle = animator.runtimeAnimatorController.animationClips.Single(c =>
+                AssetDatabase.GetAssetPath(c).EndsWith("/AdamPlayable/Idle.anim"));
+            Assert.That(idle.isLooping, Is.True);
+            Assert.That(idle.length, Is.GreaterThan(6f));
+            var head = Bone("Head");
+            var hip = Bone("Pelvis");
+            var feet = new[] { Bone("Foot_L"), Bone("Foot_R") };
+            idle.SampleAnimation(actor, 0f);
+            var anchors = feet.Select(f => f.position).ToArray();
+            Quaternion first = head.rotation;
+            float look = 0f, min = hip.position.x, max = min;
+            for (int i = 1; i <= 160; i++)
+            {
+                idle.SampleAnimation(actor, idle.length * i / 160f);
+                look = Mathf.Max(look, Quaternion.Angle(first, head.rotation));
+                min = Mathf.Min(min, hip.position.x);
+                max = Mathf.Max(max, hip.position.x);
+                for (int leg = 0; leg < 2; leg++)
+                    Assert.That(Vector3.Distance(anchors[leg], feet[leg].position), Is.LessThan(.004f));
+            }
+            Assert.That(max - min, Is.GreaterThan(.05f));
+            Assert.That(look, Is.GreaterThan(15f));
+            Assert.That(Quaternion.Angle(first, head.rotation), Is.LessThan(.1f));
+        }
+
+        [UnityTest]
+        public IEnumerator IdleYieldsToRunningAndHitsFollowLocalDirection()
+        {
+            actor.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            for (int i = 0; i < 48; i++)
+            {
+                Call("SetGait", 0f, 1f);
+                yield return null;
+            }
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Idle"), Is.True);
+            Call("SetGait", 1f, 1f);
+            for (int i = 0; i < 14; i++)
+                yield return null;
+            int layer = animator.GetLayerIndex("Impact");
+            Assert.That(layer, Is.GreaterThan(1));
+            foreach (var hit in new[] { (Vector3.left, "HurtLeft"), (Vector3.right, "HurtRight"),
+                                        (Vector3.forward, "HurtFront"), (Vector3.back, "HurtBack") })
+            {
+                float phase = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+                Call("ReactToHit", actor.transform.TransformDirection(-hit.Item1));
+                for (int i = 0; i < 8; i++)
+                    yield return null;
+                Assert.That(animator.GetCurrentAnimatorStateInfo(layer).IsName(hit.Item2), Is.True);
+                Assert.That(animator.GetLayerWeight(layer), Is.GreaterThan(.8f));
+                Assert.That(body.GetBlendShapeWeight(body.sharedMesh.GetBlendShapeIndex("Hurt")),
+                    Is.GreaterThan(65f));
+                Call("BeginImpulse", .048f);
+                for (int i = 0; i < 10; i++)
+                    yield return null;
+                Assert.That(animator.GetLayerWeight(1), Is.GreaterThan(.45f));
+                Assert.That(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.GreaterThan(phase + .3f));
+                for (int i = 0; i < 28; i++)
+                    yield return null;
+                Assert.That(animator.GetLayerWeight(layer), Is.LessThan(.01f));
+            }
+        }
+
         [UnityTest]
         public IEnumerator RetreatReversesTheStrideWithoutTurningTheShooter()
         {

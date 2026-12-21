@@ -133,7 +133,7 @@ namespace FamilyPortrait.Editor
                 foreach (var clip in unique)
                 {
                     // An upper-body take has no leg tracks and must start on a fresh base pose.
-                    if (clip.name == "Scream")
+                    if (clip.name == "Scream" || clip.name.StartsWith("Hurt", StringComparison.Ordinal))
                         Array.Find(clips, item => item.name == "Idle")?.SampleAnimation(actor, 0f);
                     int count = Mathf.Clamp(Mathf.CeilToInt(clip.length * clip.frameRate), 2, 120);
                     for (int frame = 0; frame <= count; ++frame)

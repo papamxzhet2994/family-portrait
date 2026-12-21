@@ -7,6 +7,7 @@ namespace FamilyPortrait.Characters
     internal sealed class AdamStride
     {
         private readonly Transform root;
+        private readonly Transform pelvis;
         private readonly Leg left;
         private readonly Leg right;
         private Vector3 travel = Vector3.forward;
@@ -15,6 +16,7 @@ namespace FamilyPortrait.Characters
         internal AdamStride(Transform root, Transform pelvis)
         {
             this.root = root;
+            this.pelvis = pelvis;
             left = new Leg(pelvis, "L", -1f);
             right = new Leg(pelvis, "R", 1f);
         }
@@ -30,12 +32,17 @@ namespace FamilyPortrait.Characters
             travel = Vector3.Lerp(travel, local, 1f - Mathf.Exp(-Time.deltaTime * 17f));
         }
 
-        internal void Apply(float blend)
+        internal void Apply(float dip, float blend)
         {
-            if (weight <= .001f || blend <= 0f || (travel - Vector3.forward).sqrMagnitude < .0005f)
+            float redirect = (travel - Vector3.forward).sqrMagnitude < .0005f ? 0f : weight * blend;
+            // Keep the planted shoes where the Animator put them as the knees give.
+            // A running stride already compresses the knees during stance.
+            dip *= 1f - weight;
+            if (redirect <= .001f && dip < .0001f)
                 return;
-            left.Apply(root, travel, weight * blend);
-            right.Apply(root, travel, weight * blend);
+            pelvis.position -= root.up * dip;
+            left.Apply(root, travel, redirect, dip);
+            right.Apply(root, travel, redirect, dip);
         }
 
         private readonly struct Leg
@@ -51,9 +58,10 @@ namespace FamilyPortrait.Characters
                 this.side = side;
             }
 
-            internal void Apply(Transform root, Vector3 travel, float blend)
+            internal void Apply(Transform root, Vector3 travel, float blend, float dip)
             {
                 Vector3 ankle = root.InverseTransformPoint(foot.position);
+                ankle.y += dip;
                 float lateral = Mathf.Abs(travel.x);
                 float swing = ankle.z + .054f;
                 // Stagger the tracks when shuffling so the trailing foot clears the lead ankle.
