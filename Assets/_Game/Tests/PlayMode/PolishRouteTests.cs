@@ -174,12 +174,14 @@ namespace FamilyPortrait.Tests
             var audio = Find("FamilyPortrait.Audio.Stage02Audio");
             var attack = GameObject.Find("Adam scream - attack").GetComponent<AudioSource>();
             var resonance = GameObject.Find("Adam scream - resonance").GetComponent<AudioSource>();
+            var pressure = GameObject.Find("Adam scream - air pressure").GetComponent<AudioSource>();
             var origin = new Vector3(1f, 1.4f, 0f);
 
             Invoke(audio, "PlayScream", origin, false, 1f / 2.2f);
             Assert.That(attack.clip.name, Is.EqualTo("Scream Attack"));
             Assert.That(resonance.clip.name, Is.EqualTo("Scream Resonance"));
             Assert.That(resonance.loop, Is.True);
+            Assert.That(pressure.isPlaying, Is.True);
 
             // A sentinel pitch proves the repeat does not reset either source.
             attack.pitch = .8f;
@@ -188,6 +190,7 @@ namespace FamilyPortrait.Tests
             Assert.That(attack.pitch, Is.EqualTo(.8f));
             Assert.That(resonance.pitch, Is.EqualTo(.8f));
             Assert.That(resonance.transform.position, Is.EqualTo(origin + Vector3.right));
+            Assert.That(pressure.transform.position, Is.EqualTo(origin + Vector3.right));
 
             Invoke(audio, "EndScream");
             Invoke(audio, "PlayScream", origin, true, 1f / 2.2f);
@@ -200,6 +203,7 @@ namespace FamilyPortrait.Tests
             Assert.That(attack.pitch, Is.InRange(.975f, 1.025f));
             Invoke(audio, "CutScream");
             Assert.That(resonance.volume, Is.Zero);
+            Assert.That(pressure.isPlaying, Is.False);
         }
 
         [UnityTest]

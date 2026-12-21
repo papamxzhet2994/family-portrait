@@ -49,14 +49,54 @@ Shader "FamilyPortrait/CombatPressure"
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS);
                 output.color = input.color;
+                // Crest UVs use the gap between plain ink (0) and lenses (±1..2).
+                if (input.pressure.w == .25)
+                {
+                    output.pressure = float3(input.pressure.xy, 3.0 + input.pressure.z);
+                    return output;
+                }
                 float4 shifted = TransformObjectToHClip(input.positionOS + input.pressure.xyz);
                 float2 offset = shifted.xy / shifted.w - output.positionCS.xy / output.positionCS.w;
                 output.pressure = float3(offset * float2(.5, -.5 * _ProjectionParams.x), input.pressure.w);
                 return output;
             }
 
+            float Grain(float2 p)
+            {
+                float3 q = frac(p.xyx * float3(.1031, .11369, .13787));
+                q += dot(q, q.yzx + 19.19);
+                return frac((q.x + q.y) * q.z);
+            }
+
+            float Noise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(Grain(i), Grain(i + float2(1, 0)), f.x),
+                            lerp(Grain(i + float2(0, 1)), Grain(i + 1), f.x), f.y);
+            }
+
+            half4 Breath(float2 uv, float age, half4 ink)
+            {
+                // Stretch the grain along the flow. A narrow continuous highlight
+                // holds the silhouette while the trailing air tears into wisps.
+                float2 p = float2(uv.x * 17.0, uv.y * 3.0 - age * 5.0);
+                p.x += 1.2 * sin(p.x * .7 + uv.y * 3.0 + age * 3.0);
+                float eddy = Noise(p);
+                float grain = Noise(p * float2(3.7, 2.4) + eddy * 1.8);
+                float d = uv.y - .45 + .075 * (eddy - .5) + .022 * (grain - .5);
+                float ridge = 1.0 - smoothstep(.007, .038 + fwidth(d), abs(d));
+                float strands = smoothstep(.31, .75, .52 * eddy + .48 * grain);
+                ink.a *= .13 + .60 * strands + (.74 - .35 * strands) * ridge;
+                ink.rgb = lerp(ink.rgb, half3(1, .97, .87), .26 * ridge);
+                return ink;
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
+                if (input.pressure.z >= 3.0)
+                    return Breath(input.pressure.xy, input.pressure.z - 3.0, input.color);
                 if (abs(input.pressure.z) < .5)
                     return input.color;
 

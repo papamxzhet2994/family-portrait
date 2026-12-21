@@ -26,7 +26,7 @@ namespace FamilyPortrait.Combat
             internal readonly List<Vector3> Vertices = new(320);
             internal readonly List<Color> Colors = new(320);
             internal readonly List<Vector4> Refraction = new(320);
-            internal readonly List<int> Triangles = new(768);
+            internal readonly List<int> Triangles = new(1200);
         }
 
         private DrawingBuffer drawBuffer;
@@ -516,40 +516,109 @@ namespace FamilyPortrait.Combat
 
         private void DrawWave()
         {
-            float spread = Mathf.Clamp01(travel / 2.8f);
-            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.72f, 1f, travel / range));
-            float radius = Mathf.Min(1.13f, size * Mathf.Lerp(.92f, 2.20f, spread));
             float detail = FriendlyDetail;
-            float intensity = fade * CombatVisuals.Flash(.61f) * Mathf.Lerp(.69f, 1f, detail);
-            float pressure = (overloaded ? .49f : .38f) * (distorted ? 1.13f : 1f) *
-                CombatVisuals.Flash(.40f) * detail;
-            // A narrow refracting fold underneath a chalk edge. Overdrive exaggerates
-            // the broken lip (not a large filled disc, light source or red hazard cue).
+            float spread = Mathf.SmoothStep(0f, 1f, travel / 1.94f);
+            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.72f, 1f, travel / range));
+            float alpha = fade * CombatVisuals.Flash(.58f) * Mathf.Lerp(.64f, 1f, detail);
+            float radius = Mathf.Min(.98f, size * Mathf.Lerp(.63f, 1.86f, spread));
+            float open = Mathf.Clamp01(travel / .91f);
+            float curl = Mathf.Sin(phase * 16f);
+            float depth = radius * Mathf.Lerp(.43f, 1.12f + .12f * curl, open);
+            Color lip = CombatVisuals.Safe(overloaded ? new Color(1f, .67f, .32f) : new Color(.97f, .93f, .81f));
+            Color haze = CombatVisuals.Safe(overloaded ? new Color(.81f, .38f, .16f) : new Color(.44f, .67f, .72f));
+
+            // A compressed pocket of air, then two torn fronts at different depths.
+            // Keep the rear edge close to the mouth until the pulse clears the face.
             if (detail > .32f)
-                AirFold(radius * 1.12f, .12f, -.36f, 3.41f, 16, pressure, intensity * .54f);
-            Color edge = overloaded ? new Color(.98f, .73f, .51f, intensity * .86f) :
-                new Color(.90f, .89f, .82f, intensity * .83f);
-            Band(radius * 1.07f, .67f, .18f, -.26f, 2.97f, 14,
-                CombatVisuals.Safe(edge), Mathf.Max(.023f, radius * .067f));
-            Band(radius, .62f, -.01f, 3.22f, 4.77f, 7,
-                new Color(.30f, .34f, .34f, intensity * .49f), Mathf.Max(.021f, radius * .065f));
-            if ((overloaded || distorted) && detail > .38f)
             {
-                edge.a *= .51f;
-                Band(radius * .72f, .58f, -.25f, overloaded ? .58f : -.21f, 2.56f, 9,
-                    CombatVisuals.Safe(edge), Mathf.Max(.019f, radius * .052f));
+                float pressure = (overloaded ? .43f : .32f) * CombatVisuals.Flash(.35f) * detail;
+                AirFold(radius, depth * .21f, -.62f, 3.75f, 15, pressure, alpha * .69f);
+            }
+            if (detail > .55f)
+            {
+                float trail = depth * (.92f + curl * .12f);
+                WaveCrest(radius * .77f, depth * .62f, -trail, .38f, 3.36f, 10, haze, lip, alpha * .62f);
+                if (!ReducedFlashes)
+                {
+                    int count = overloaded ? 4 : 3;
+                    for (int i = 0; i < count; ++i)
+                    {
+                        float angle = .18f + i * 2.4f + phase * .94f;
+                        Vector3 ray = new(Mathf.Cos(angle), .74f * Mathf.Sin(angle), 0f);
+                        Vector3 rim = ray * (radius * (.81f + .08f * (i % 3)));
+                        DrawBreathTrace(rim, depth * (.81f + .21f * (i % 3)), lip, alpha);
+                    }
+                }
             }
 
-            if (!overloaded || detail <= .57f || ReducedFlashes)
-                return;
+            float split = .19f * curl;
+            WaveCrest(radius * .89f, depth * .75f, -.09f * depth, 3.24f + split, 6.08f,
+                detail > .55f ? 10 : 6, haze, lip, alpha * .63f);
+            WaveCrest(radius, depth, .13f * depth, -.46f + split, 3.26f + split,
+                detail > .55f ? 18 : 10, haze, lip, alpha);
+        }
 
-            for (int i = 0; i < 3; i++)
+        // A fading filament peels off the rim and curls back into the wake.
+        private void DrawBreathTrace(Vector3 rim, float length, Color tint, float opacity)
+        {
+            for (int i = 0; i <= 4; i++)
             {
-                float angle = .62f + i * .93f;
-                var point = new Vector3(Mathf.Cos(angle), .55f * Mathf.Sin(angle), -.13f - .09f * i) * radius;
-                Shard(point, new Vector3(point.x * .22f, .12f, 1f).normalized, .14f + .047f * i,
-                    .015f, new Color(.99f, .71f, .43f, .49f * intensity));
+                float t = i * .25f;
+                float arch = 4f * t * (1f - t);
+                Vector3 p = rim * (1f + .17f * arch - .41f * t * t) - Vector3.forward * (length * t);
+                Vector3 side = rim * (.046f * arch);
+                int n = vertices.Count;
+                CrestPoint(p - side, tint, .66f * opacity * arch, t, .45f);
+                CrestPoint(p + side, tint, 0f, t, .61f);
+                if (i == 0)
+                    continue;
+                triangles.Add(n - 2); triangles.Add(n); triangles.Add(n - 1);
+                triangles.Add(n - 1); triangles.Add(n); triangles.Add(n + 1);
             }
+        }
+
+        // Curved profile in the direction of travel. The wide translucent shoulder
+        // and narrow lit ridge both have depth even when viewed exactly side-on.
+        private void WaveCrest(float radius, float depth, float offset, float start, float end, int steps,
+            Color haze, Color lip, float opacity)
+        {
+            float roughness = distorted && !ReducedFlashes ? .16f : .053f;
+            for (int i = 0; i <= steps; i++)
+            {
+                float u = i / (float)steps;
+                float angle = Mathf.Lerp(start, end, u);
+                float ripple = Mathf.Sin(5f * angle - phase * 14f) + .47f * Mathf.Cos(9f * angle + phase * 11f);
+                float swell = Mathf.Sin(u * Mathf.PI);
+                float gain = opacity * swell * (.88f + .08f * ripple);
+                Vector3 ray = new(Mathf.Cos(angle), Mathf.Sin(angle) * .75f, 0f);
+                Vector3 radial = ray * (radius * (1f + roughness * ripple));
+                Vector3 center = Vector3.forward * (offset + depth * (.052f * ripple + .10f * ray.y + .60f * swell - .43f));
+                Vector3 axis = Vector3.forward * depth;
+
+                int index = vertices.Count;
+                CrestPoint(center + radial * .19f + axis * .48f, haze, 0f, u, 0f);
+                CrestPoint(center + radial * .79f + axis * .18f, haze, .21f * gain, u, .31f);
+                CrestPoint(center + radial * .91f + axis * .07f, lip, gain, u, .45f);
+                CrestPoint(center + radial, haze, .37f * gain, u, .54f);
+                CrestPoint(center + radial * (1.04f - .15f * swell) - axis * (.32f + .42f * swell + .17f * ripple), haze, 0f, u, 1f);
+                if (i == 0)
+                    continue;
+                for (int j = index; j < index + 4; j++)
+                {
+                    triangles.Add(j - 5); triangles.Add(j); triangles.Add(j - 4);
+                    triangles.Add(j - 4); triangles.Add(j); triangles.Add(j + 1);
+                }
+            }
+        }
+
+        private void CrestPoint(Vector3 point, Color tint, float alpha, float along, float across)
+        {
+            vertices.Add(point);
+            tint.a = alpha;
+            colors.Add(tint);
+            // A non-refracting crest carries surface coordinates and its own
+            // simulation clock, so the grain also freezes while the game is paused.
+            refraction.Add(new Vector4(along, across, phase, .25f));
         }
 
         private void AirFold(float radius, float plane, float opening, float closing,
@@ -617,13 +686,27 @@ namespace FamilyPortrait.Combat
                 DrawDefeatAccent(t, quiet, detail);
                 return;
             }
-            // Body contacts kick forward and split like a torn waveform. A wall hit
-            // stays parallel to that surface instead of putting a bright disc over a foe.
-            Band(radius, hitBody ? .68f : .88f, hitBody ? .21f + .27f * expand : .06f,
-                hitBody ? .14f : -.20f, hitBody ? 2.96f : 2.84f, 12, color, .061f * fade);
-            color.a *= .70f;
-            if (!quiet && detail > (balancedBodyContact ? .55f : .24f))
-                Band(radius * .83f, .64f, hitBody ? .10f : .067f, 3.32f, 5.21f, 8, color, .049f * fade);
+            // Release the compressed front along the wall normal. On a body
+            // the front splits instead, keeping the center of the target clear.
+            if (!quiet && detail > .38f)
+            {
+                float kick = 1f - (1f - expand) * (1f - expand);
+                float depth = radius * (hitBody ? .46f : .69f) * (1f - t);
+                float offset = hitBody ? .13f + kick * .26f : .04f + .28f * expand;
+                Color mist = CombatVisuals.Safe(overloaded ? new Color(.86f, .43f, .21f) : new Color(.51f, .69f, .72f));
+                WaveCrest(radius, depth, offset, -.36f + t, 2.85f + t, 13, mist, color, color.a);
+                WaveCrest(radius * .86f, depth, offset * .57f, 3.12f - t, 5.94f - t, 10, mist, color, color.a * .77f);
+            }
+            else
+            {
+                // Body contacts kick forward and split like a torn waveform. A wall hit
+                // stays parallel to that surface instead of putting a bright disc over a foe.
+                Band(radius, hitBody ? .68f : .88f, hitBody ? .21f + .27f * expand : .06f,
+                    hitBody ? .14f : -.20f, hitBody ? 2.96f : 2.84f, 12, color, .061f * fade);
+                color.a *= .70f;
+                if (!quiet && detail > (balancedBodyContact ? .55f : .24f))
+                    Band(radius * .83f, .64f, hitBody ? .10f : .067f, 3.32f, 5.21f, 8, color, .049f * fade);
+            }
 
             if (quiet || detail <= .43f || ReducedFlashes)
                 return;

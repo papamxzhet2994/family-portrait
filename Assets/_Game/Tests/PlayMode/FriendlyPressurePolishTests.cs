@@ -18,6 +18,50 @@ namespace FamilyPortrait.Tests
         private static MeshRenderer View(Component c) => c.GetComponent<MeshRenderer>();
         private static Mesh Geometry(Component c) => c.GetComponent<MeshFilter>().sharedMesh;
 
+        [Test]
+        public void NormalScreamOpensInDepthAndBreaksAgainstAWallWithoutMovingTheHit()
+        {
+            var root = new GameObject("Scream profile");
+            root.transform.position = new Vector3(700f, 80f, 700f);
+            var shotType = Combat("CombatProjectile");
+            try
+            {
+                var pool = root.AddComponent(Combat("ProjectilePool"));
+                var stats = Combat("PlayerStatValues").GetProperty("Defaults", Flags).GetValue(null);
+                Vector3 mouth = root.transform.position + 1.6f * Vector3.up;
+                pool.GetType().GetMethod("SpawnPlayer", Flags).Invoke(pool, new object[]
+                {
+                    mouth, Vector3.right, root, stats, false, (LayerMask)0, 0,
+                    false, false, false, false, false, false
+                });
+                var shot = root.GetComponentInChildren(shotType);
+                var mesh = Geometry(shot);
+                var draw = shotType.GetMethod("Draw", Flags);
+                float launch = mesh.bounds.size.x;
+                shotType.GetMethod("AdvanceFlight", Flags).Invoke(shot, new object[] { 2.2f });
+                var contact = shot.transform.position;
+                draw.Invoke(shot, null);
+                Assert.That(mesh.bounds.size.x, Is.GreaterThan(launch * 1.6f));
+                Assert.That(mesh.bounds.size.z, Is.GreaterThan(.63f), "Side view needs a curved front");
+                Assert.That(mesh.vertexCount, Is.LessThanOrEqualTo(320));
+                Assert.That(shot.transform.position, Is.EqualTo(contact));
+
+                shotType.GetMethod("Impact", Flags).Invoke(shot, new object[] { null, Vector3.left, .33f });
+                var wall = shot.transform.position;
+                draw.Invoke(shot, null);
+                Assert.That(NonzeroRefraction(mesh), Is.False);
+                Assert.That(Vector3.Dot(shot.transform.forward, Vector3.left), Is.GreaterThan(.999f));
+                shotType.GetField("phase", Flags).SetValue(shot, .16f);
+                draw.Invoke(shot, null);
+                Assert.That(mesh.colors.Max(c => c.a), Is.LessThan(.35f));
+                Assert.That(shot.transform.position, Is.EqualTo(wall));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(root);
+            }
+        }
+
         [UnityTest]
         public IEnumerator FriendlyRushSuppressesOnlyDecorationAndAlwaysDrawsBehindHostileShots()
         {
