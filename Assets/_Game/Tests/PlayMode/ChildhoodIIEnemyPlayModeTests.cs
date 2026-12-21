@@ -101,20 +101,20 @@ namespace FamilyPortrait.Tests
                 Component health = EnemyHealth(enemy);
                 float initial = Prop<float>(targetHealth, "Current");
                 Physics.SyncTransforms();
-                Call(enemy, "ConfigurePreview", target.transform, pool);
+                Call(enemy, "SetProjectilePool", pool);
+                Call(enemy, "ActivateInRoom", target.transform);
                 Assert.That(Phase(enemy), Is.EqualTo("Spawn"), kind);
                 float testStart = Time.realtimeSinceStartup;
-                bool ranged = kind is "Hollow" or "Reflection";
-                bool heavy = kind is "Twins" or "Grudge" or "BrokenDoll";
-                if (ranged)
+                while (Phase(enemy) != "Attack")
                 {
-                    while (Phase(enemy) is not ("Attack" or "Recovery"))
-                    {
-                        Assert.That(Phase(enemy), Is.Not.EqualTo("Telegraph"), kind + " stopped to draw an aim lane");
-                        Assert.That(Time.realtimeSinceStartup - testStart, Is.LessThan(6f), kind + " did not attack");
-                        yield return null;
-                    }
-                    Assert.That(Phase(enemy), Is.EqualTo("Attack"), kind + " enters its firing movement");
+                    Assert.That(Phase(enemy), Is.Not.EqualTo("Telegraph"), kind);
+                    Assert.That(VisibleCue(enemy), Is.False, kind);
+                    Assert.That(Prop<float>(targetHealth, "Current"), Is.EqualTo(initial), kind);
+                    Assert.That(Time.realtimeSinceStartup - testStart, Is.LessThan(6f), kind + " did not attack");
+                    yield return null;
+                }
+                if (kind is "Hollow" or "Reflection")
+                {
                     var origin = actor.transform.position;
                     yield return Until(() => OwnedShots(actor) > 0, kind + " quick projectile release");
                     for (int frame = 0; frame < 5 && Phase(enemy) == "Attack" &&
@@ -122,13 +122,6 @@ namespace FamilyPortrait.Tests
                         yield return null;
                     Assert.That(Vector3.Distance(origin, actor.transform.position), Is.GreaterThan(.015f),
                         kind + " keeps moving while firing");
-                }
-                else
-                {
-                    yield return Until(() => Phase(enemy) == "Telegraph", kind + " short preparation");
-                    Assert.That(VisibleCue(enemy), Is.EqualTo(heavy), kind + " only big moves get a floor cue");
-                    Assert.That(Prop<float>(targetHealth, "Current"), Is.EqualTo(initial), kind + " damage during preparation");
-                    yield return Until(() => Phase(enemy) is "Attack" or "Recovery", kind + " releases attack");
                 }
                 string fx = kind switch
                 {
@@ -145,6 +138,68 @@ namespace FamilyPortrait.Tests
                 Object.Destroy(actor);
                 yield return null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator ViewfinderLensRecoilsAndSettlesDuringMovingShots()
+        {
+            Time.captureDeltaTime = 1f / 60f;
+            CreateArena();
+            PlaceTarget(Vector3.forward * 4.5f);
+            var obj = Object.Instantiate(Resources.Load<GameObject>("ChildhoodIIMinors/Actors/Viewfinder"),
+                arena.transform);
+            obj.transform.localPosition = Vector3.up * .03f;
+            var actor = obj.GetComponent(GameType("Enemies.Stage02Enemy"));
+            Call(actor, "SetProjectilePool", pool);
+            Call(actor, "ActivateInRoom", target.transform);
+            var lens = obj.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.sharedMesh.name == "Optics");
+            int Channel(string name) => Enumerable.Range(0, lens.sharedMesh.blendShapeCount)
+                .Single(c => lens.sharedMesh.GetBlendShapeName(c).Split('.').Last() == name);
+            int focus = Channel("Focus"), recoil = Channel("Recoil");
+            yield return Until(() =>
+            {
+                Assert.That(Phase(actor), Is.Not.EqualTo("Telegraph"));
+                return Phase(actor) == "Attack";
+            }, "Lens fires");
+            Assert.That(OwnedShots(obj), Is.Positive);
+            Assert.That(lens.GetBlendShapeWeight(recoil), Is.LessThan(10f));
+            var origin = obj.transform.position;
+            yield return Until(() => lens.GetBlendShapeWeight(recoil) > 85f, "Lens retracts after firing");
+            yield return Until(() => lens.GetBlendShapeWeight(focus) > 20f, "Lens rebounds during recovery");
+            Assert.That(lens.GetBlendShapeWeight(recoil), Is.LessThan(1f));
+            Assert.That(Vector3.Distance(origin, obj.transform.position), Is.GreaterThan(.1f));
+        }
+
+        [UnityTest]
+        public IEnumerator PullCordBoostsAChasingAllyWithoutStoppingToAim()
+        {
+            Time.captureDeltaTime = 1f / 60f;
+            CreateArena();
+            PlaceTarget(Vector3.forward * 3.65f);
+            var type = GameType("Enemies.Stage02Enemy");
+            Component Minor(string name, float x)
+            {
+                var obj = Object.Instantiate(Resources.Load<GameObject>("ChildhoodIIMinors/Actors/" + name),
+                    arena.transform);
+                obj.transform.localPosition = new Vector3(x, .03f, 0f);
+                return obj.GetComponent(type);
+            }
+            var ally = Minor("ButtonEye", -.58f);
+            var support = Minor("PullCord", .58f);
+            var pack = Array.CreateInstance(type, 2);
+            pack.SetValue(ally, 0);
+            pack.SetValue(support, 1);
+            Physics.SyncTransforms();
+            Call(support, "SetCrowdContext", pack, 1, 21, null, null);
+            Call(ally, "ActivateInRoom", target.transform);
+            Call(support, "ActivateInRoom", target.transform);
+            yield return Until(() =>
+            {
+                Assert.That(Phase(support), Is.Not.EqualTo("Telegraph"));
+                return Phase(support) == "Attack";
+            }, "PullCord uses its support action");
+            Assert.That(type.GetField("pullTarget", Members).GetValue(support), Is.SameAs(ally));
+            Assert.That((float)type.GetField("cordBoostUntil", Members).GetValue(ally), Is.GreaterThan(Time.time));
         }
 
         [UnityTest]
@@ -169,6 +224,10 @@ namespace FamilyPortrait.Tests
             Call(shooter, "ChangeState", attack, 1f);
             yield return new WaitForSeconds(.21f);
             Assert.That(Call(room, "TryCommitAttack", secondShooter), Is.False, "Only one active volley.");
+            Call(front, "ChangeState", Enum.Parse(state, "Recovery"), .5f);
+            yield return new WaitForSeconds(.30f);
+            Assert.That(Call(room, "TryCommitAttack", secondFront), Is.True,
+                "A free melee lane must not start a new cooldown when someone finally requests it.");
         }
 
         [UnityTest]
@@ -298,12 +357,13 @@ namespace FamilyPortrait.Tests
             var puppet = CreateEnemy("Puppet", Vector3.up * .03f);
             float initial = Prop<float>(targetHealth, "Current");
             Physics.SyncTransforms();
-            Call(puppet, "ConfigurePreview", target.transform, pool);
-            yield return Until(() => Phase(puppet) == "Telegraph", "Puppet commits in a clear lane");
+            Call(puppet, "SetProjectilePool", pool);
+            Call(puppet, "ActivateInRoom", target.transform);
+            yield return Until(() => Phase(puppet) == "Attack", "Puppet commits in a clear lane");
             var capsule = puppet.GetComponent<CharacterController>();
             float enemyEdge = capsule.bounds.max.z;
             float targetEdge = target.GetComponent<CharacterController>().bounds.min.z;
-            Assert.That(targetEdge - enemyEdge, Is.GreaterThan(.16f), "Puppet must telegraph outside the target capsule.");
+            Assert.That(targetEdge - enemyEdge, Is.GreaterThan(.16f), "Puppet must start outside the target capsule.");
             float center = (targetEdge + enemyEdge) * .5f - ArenaOrigin.z;
             var cover = Box("Solid dresser in lunge path", new Vector3(0f, .9f, center), new Vector3(8f, 1.8f, .14f));
             Physics.SyncTransforms();

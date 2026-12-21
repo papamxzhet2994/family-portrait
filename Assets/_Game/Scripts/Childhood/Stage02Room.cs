@@ -160,7 +160,7 @@ namespace FamilyPortrait.Childhood
                 if (Boss == null)
                     enemy.StageEntryApproach(actor.position, i);
                 RecordEnemy(enemy, false);
-                enemy.Activate(actor);
+                enemy.ActivateInRoom(actor);
             }
             foreach (var fault in electricalFaults)
                 fault.Begin(actor, enemies);
@@ -229,8 +229,8 @@ namespace FamilyPortrait.Childhood
                 return false;
             if (currentAttacker != null)
             {
+                attackAvailableAt = currentAttacker.AttackEndedAt + attackGap;
                 currentAttacker = null;
-                attackAvailableAt = Time.time + attackGap;
             }
             if (Time.time < attackAvailableAt)
                 return false;
@@ -247,9 +247,10 @@ namespace FamilyPortrait.Childhood
             float now = Time.time;
             if (owner != null)
             {
+                // Measure from the end of the last attack. A lane that has been
+                // empty for a while should never make a newly arrived enemy wait.
+                readyAt = owner.AttackEndedAt + Mathf.Clamp(attackGap * .33f, .12f, .22f);
                 owner = null;
-                // Keep a brief gap for two enemies in the same role without making the other role wait.
-                readyAt = now + Mathf.Clamp(attackGap * .38f, .14f, .28f);
             }
 
             // A melee move and a volley can overlap, but cannot start on the same beat.
@@ -335,7 +336,7 @@ namespace FamilyPortrait.Childhood
                     enemy.StageEntryApproach(challenger.transform.position, i);
                 enemy.Defeated += EnemyDefeated;
                 RecordEnemy(enemy, false);
-                enemy.Activate(challenger.transform);
+                enemy.ActivateInRoom(challenger.transform);
             }
             ChallengeWaveStarted?.Invoke(ChallengeWave);
         }
@@ -381,7 +382,7 @@ namespace FamilyPortrait.Childhood
                         child.SetAttackPermission(TryCommitAttack);
                         if (!child.IsSecondFloorMinor) child.EnableFirstFloorPressure();
                         child.StageEntryApproach(combatTarget.position, i);
-                        child.Activate(combatTarget);
+                        child.ActivateInRoom(combatTarget);
                     }
                 }
             }

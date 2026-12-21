@@ -303,6 +303,18 @@ namespace FamilyPortrait.Enemies
             if (IsChildhoodII) EndSecondFloorCombat();
         }
 
+        // Rooms use live combat. Standalone animation previews can still stage the
+        // old aim poses without pausing enemies in an actual encounter.
+        private bool continuousCombat;
+        internal float AttackEndedAt { get; private set; }
+
+        internal void ActivateInRoom(Transform target)
+        {
+            if (activated || target == null) return;
+            continuousCombat = true;
+            Activate(target);
+        }
+
         public void Activate(Transform target)
         {
             if (target == null || IsDefeated)
@@ -316,13 +328,16 @@ namespace FamilyPortrait.Enemies
             playerHealth = target.GetComponentInParent<Health>() ?? target.GetComponentInChildren<Health>();
             player = playerHealth != null ? playerHealth.transform : target;
             body.Track(player);
+            if (continuousCombat) TuneRoomPace();
             lastPlayerPosition = player.position;
             activated = true;
             entryActivatedAt = Time.time;
             if (IsChildhoodII) BeginSecondFloorObservation();
             spawnOffset = Mathf.Abs(Mathf.Sin(transform.position.x * .713f + transform.position.z * 1.571f));
             orbitDirection = spawnOffset < .5f ? -1f : 1f;
-            attackDelay = (Ranged ? .68f : .31f) + .42f * spawnOffset + openingAttackDelay;
+            attackDelay = continuousCombat
+                ? .22f + .24f * spawnOffset + openingAttackDelay
+                : (Ranged ? .68f : .31f) + .42f * spawnOffset + openingAttackDelay;
             ChangeState(State.Spawn, (UsesFirstFloorPressure ? .31f : .42f) + .18f * spawnOffset);
         }
 
@@ -433,7 +448,7 @@ namespace FamilyPortrait.Enemies
                     if (Ranged)
                     {
                         UpdateVolley();
-                        if (UsesFirstFloorPressure && (!RevisedLegacy || archetype == Archetype.Watcher && stateAge >= .10f))
+                        if (continuousCombat || UsesFirstFloorPressure && (!RevisedLegacy || archetype == Archetype.Watcher && stateAge >= .10f))
                             velocity = FirstMovingShot(toward, distance, dt, .76f);
                         if (timeLeft <= 0f)
                             Recover();
@@ -441,6 +456,7 @@ namespace FamilyPortrait.Enemies
                     else
                     {
                         lunging = true;
+                        if (continuousCombat) Face(lockedAim, dt, true);
                         float from = LungeProgress((stateAge - dt) / AttackTime);
                         float to = LungeProgress(stateAge / AttackTime);
                         velocity = lockedAim * ((to - from) * plannedTravel / dt);
@@ -459,9 +475,10 @@ namespace FamilyPortrait.Enemies
                     break;
             }
 
-            if (UsesFirstFloorPressure)
+            if (UsesFirstFloorPressure || continuousCombat)
             {
-                if (!lunging && CurrentState is (State.Chase or State.Reposition or State.Telegraph or State.Attack or State.Recovery))
+                bool locomotion = CurrentState is State.Chase or State.Reposition or State.Telegraph or State.Recovery;
+                if (locomotion || CurrentState == State.Attack && Ranged)
                 {
                     firstMoveBlend = RevisedLegacy && CurrentState == State.Telegraph
                         ? Vector3.zero : Vector3.Lerp(firstMoveBlend, velocity, 1f - Mathf.Exp(-dt * 18f));
@@ -481,15 +498,18 @@ namespace FamilyPortrait.Enemies
             }
             if (lunging)
             {
-                if (archetype != Archetype.Toy)
+                // A close target can meet a capsule before the visible swing reaches it.
+                // Keep the body blocked, then check contact at extension in the locked direction.
+                bool extended = !continuousCombat || stateAge >= Mathf.Min(.17f, AttackTime * .56f);
+                if (extended && archetype != Archetype.Toy)
                 {
                     if (!SolidStrikes && UsesFirstFloorPressure)
                         PlayFirstMovingStrike(sides);
                     TryImpact(before, transform.position);
                 }
-                if (timeLeft <= 0f || sides)
+                if (timeLeft <= 0f || sides && (extended || archetype == Archetype.Toy))
                     Recover();
-                else if (!SolidStrikes && (!UsesFirstFloorPressure || archetype == Archetype.Toy || frenzy))
+                else if (!continuousCombat && !SolidStrikes && (!UsesFirstFloorPressure || archetype == Archetype.Toy || frenzy))
                     cue.ShowRush(archetype, transform.position, lockedAim, stateAge / AttackTime,
                         Mathf.Max(0f, plannedTravel * (1f - LungeProgress(stateAge / AttackTime))), profile.impactRadius);
             }
@@ -505,7 +525,7 @@ namespace FamilyPortrait.Enemies
             attackDelay = Mathf.Max(0f, attackDelay - dt);
             bool relocating = CurrentState == State.Reposition;
             bool canCommit = !relocating || stateAge >= repositionCommitAt;
-            if (UsesRoomRoles && Ranged && TryBacklinePeel(toward, distance, out Vector3 peel))
+            if ((continuousCombat || UsesRoomRoles) && Ranged && TryBacklinePeel(toward, distance, out Vector3 peel))
             {
                 Face(toward, dt);
                 return peel * (Speed * .86f);
@@ -513,11 +533,7 @@ namespace FamilyPortrait.Enemies
             if (canCommit && EntryAttackReady && attackDelay <= 0f && distance <= Reach &&
                 body.Sight(transform.position, toward, Mathf.Max(0f, distance - .24f)))
             {
-                lockedAim = EnemyTactics.Aim(archetype, toward * distance, targetVelocity, toward);
-                warningTime = frenzy ? Mathf.Max(.64f, profile.warning * .78f) : profile.warning;
-                if (Faster)
-                    warningTime = Mathf.Max(.58f, warningTime * .89f);
-                aimLocked = EnemyTactics.Tracking(archetype, frenzy) <= 0f;
+                lockedAim = continuousCombat ? toward : EnemyTactics.Aim(archetype, toward * distance, targetVelocity, toward);
                 plannedTravel = Ranged ? 0f : PlanTravel(distance);
                 if ((Ranged || plannedTravel > .12f || distance <= profile.impactRadius) &&
                     (attackPermission == null || attackPermission(this)))
@@ -525,6 +541,19 @@ namespace FamilyPortrait.Enemies
                     splitFan = archetype == Archetype.Mockery && (attackCount & 1) == 1;
                     forkedWatcherShot = archetype == Archetype.Watcher && playerHealth?.UnwantedAttention == true &&
                         distance >= 3.4f && (attackCount + (spawnOffset >= .5f ? 1 : 0)) % 2 == 1;
+                    if (continuousCombat)
+                    {
+                        warningTime = 0f;
+                        attackSpent = false;
+                        aimLocked = true;
+                        Face(lockedAim, dt, true);
+                        BeginAttack();
+                        return Ranged ? FirstMovingShot(toward, distance, 0f, .76f) : Vector3.zero;
+                    }
+                    warningTime = frenzy ? Mathf.Max(.64f, profile.warning * .78f) : profile.warning;
+                    if (Faster)
+                        warningTime = Mathf.Max(.58f, warningTime * .89f);
+                    aimLocked = EnemyTactics.Tracking(archetype, frenzy) <= 0f;
                     if (RevisedLegacy)
                     {
                         // Each tell exposes the committed direction and grants a fair
@@ -576,7 +605,7 @@ namespace FamilyPortrait.Enemies
             }
             else if (!relocating && archetype == Archetype.Toy && stateAge >= .49f)
             {
-                BeginReposition(.46f, UsesFirstFloorPressure ? 0f : .14f, .13f);
+                BeginReposition(.46f, continuousCombat || UsesFirstFloorPressure ? 0f : .14f, .13f);
                 relocating = true;
             }
             else if (!relocating && (archetype == Archetype.Crawler || frenzy) && stateAge >= .66f)
@@ -664,11 +693,18 @@ namespace FamilyPortrait.Enemies
 
         private Vector3 RecoveringStep(Vector3 toward, float distance, float dt)
         {
-            if (UsesFirstFloorPressure || RevisedLegacy)
+            if (continuousCombat || UsesFirstFloorPressure || RevisedLegacy)
             {
                 if (Ranged)
                     return FirstMovingShot(toward, distance, dt, .85f);
                 Vector3 side = Vector3.Cross(Vector3.up, toward) * orbitDirection;
+                if (continuousCombat && distance < 1.65f && archetype != Archetype.Toy)
+                {
+                    // Recoil makes space for the next dodge instead of pinning the player.
+                    float weight = Mathf.Clamp01(timeLeft / .17f);
+                    Face(toward, dt);
+                    return body.Steer((side * .62f - toward).normalized) * (Speed * .85f * weight);
+                }
                 if (RevisedLegacy)
                 {
                     if (archetype is Archetype.Toy or Archetype.Tantrum)
@@ -699,6 +735,8 @@ namespace FamilyPortrait.Enemies
         private float LungeProgress(float progress)
         {
             float t = Mathf.Clamp01(progress);
+            if (continuousCombat)
+                return Mathf.SmoothStep(0f, 1f, t);
             if (UsesFirstFloorPressure)
                 t = Mathf.SmoothStep(0f, 1f, t);
             return archetype switch
@@ -911,7 +949,7 @@ namespace FamilyPortrait.Enemies
         private Vector3 AttackShotOrigin()
         {
             Vector3 muzzle = presentation.AimOrigin(lockedAim, offenseOrigin);
-            if (!UsesFirstFloorPressure)
+            if (!continuousCombat && !UsesFirstFloorPressure)
                 return muzzle;
             float forward = Mathf.Clamp(Vector3.Dot(muzzle - transform.position, lockedAim), 0f, .62f);
             float clear = body.Clearance(transform.position, lockedAim, forward + .08f, .16f);
@@ -1006,6 +1044,8 @@ namespace FamilyPortrait.Enemies
                 body.SetPlayerPassThrough(false);
             if (next != State.Telegraph && Faster)
                 variantCue?.Hide();
+            if (CurrentState == State.Attack || counterFiresAt > 0f)
+                AttackEndedAt = Time.time;
             followThrough = 1f;
             landedStrike = releasedShot = false;
             CurrentState = next;
@@ -1060,7 +1100,7 @@ namespace FamilyPortrait.Enemies
 
         private void DrawWarning(int lanes = EnemyTactics.MockeryAllLanes, bool attackFollowup = false)
         {
-            if (SolidStrikes) return;
+            if (continuousCombat || SolidStrikes) return;
             if (!RevisedLegacy && UsesFirstFloorPressure && archetype != Archetype.Toy && archetype != Archetype.Mockery &&
                 !(archetype == Archetype.Watcher && forkedWatcherShot) &&
                 !(archetype == Archetype.Tantrum && frenzy))

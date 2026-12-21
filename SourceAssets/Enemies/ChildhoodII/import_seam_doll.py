@@ -147,7 +147,10 @@ old=fbx.with_suffix('.fbx.meta')
 header,tail=old.read_text().split('  externalObjects:',1)
 _,tail=tail.split('  materials:',1)
 tail=tail.replace('importBlendShapes: 0','importBlendShapes: 1')
-tail=tail.replace('    tangentImportMode: 3','    tangentImportMode: 3\n    blendShapeNormalImportMode: 2')
+# Generic keeps the blend shapes on a SkinnedMeshRenderer even without animation clips.
+tail=tail.replace('  animationType: 0','  animationType: 2')
+if 'blendShapeNormalImportMode:' not in tail:
+    tail=tail.replace('    tangentImportMode: 3','    tangentImportMode: 3\n    blendShapeNormalImportMode: 2')
 refs=''
 for m in (name,cloth.name):
     refs+=('  - first:\n      type: UnityEngine:Material\n      assembly: UnityEngine.CoreModule\n      name: '+m+

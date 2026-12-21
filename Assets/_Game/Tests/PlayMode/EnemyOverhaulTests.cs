@@ -119,8 +119,10 @@ namespace FamilyPortrait.Tests
                 var enemy = actor.GetComponent(enemyType);
                 if (classic) Call(enemy, "EnableLegacyRefresh");
                 Physics.SyncTransforms();
-                Call(enemy, "ConfigurePreview", target.transform, pool);
-                yield return WaitFor(() => Phase(enemy) == "Telegraph", name + " windup");
+                Call(enemy, "EnableFirstFloorPressure");
+                Call(enemy, "EnableFirstFloorBalance");
+                Call(enemy, "SetProjectilePool", pool);
+                Call(enemy, "ActivateInRoom", target.transform);
                 var cue = actor.transform.Find(classic ? "Attack cue" : "Minor enemy - committed tell");
                 Assert.That(cue.GetComponent<MeshRenderer>().enabled, Is.False, name);
                 if (classic)
@@ -133,12 +135,14 @@ namespace FamilyPortrait.Tests
                     var skin = actor.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial;
                     Assert.That(skin.shader.isSupported, Is.True, name);
                     Assert.That(ShaderUtil.ShaderHasError(skin.shader), Is.False, name);
-                    var windup = actor.GetComponentInChildren<Animation>()["Telegraph"];
-                    yield return new WaitForSeconds(.14f);
-                    Assert.That(windup.normalizedTime, Is.InRange(.1f, .8f), name + " timed pose");
                 }
                 Transform Strike() => actor.transform.Find("Physical strike");
-                yield return WaitFor(() => Strike() && Strike().GetComponent<MeshRenderer>().enabled, name + " contact");
+                yield return WaitFor(() =>
+                {
+                    Assert.That(Phase(enemy), Is.Not.EqualTo("Telegraph"), name);
+                    Assert.That(cue.GetComponent<MeshRenderer>().enabled, Is.False, name);
+                    return Strike() && Strike().GetComponent<MeshRenderer>().enabled;
+                }, name + " contact");
                 yield return new WaitForSeconds(.075f);
                 Assert.That(Strike().GetComponent<MeshRenderer>().enabled, Is.True, name + " follow-through");
                 var mesh = Strike().GetComponent<MeshFilter>().sharedMesh;
@@ -259,7 +263,7 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator FirstFloorWatcherTelegraphsThenMovesAfterShooting()
+        public IEnumerator FirstFloorWatcherShootsOnTheMoveWithoutAiming()
             => CheckFirstFloorWatcher(true);
 
         [UnityTest]
@@ -291,27 +295,25 @@ namespace FamilyPortrait.Tests
             if (refreshed)
                 Call(enemy, "EnableLegacyRefresh");
             Physics.SyncTransforms();
-            Call(enemy, "ConfigurePreview", target.transform, pool);
+            Call(enemy, "SetProjectilePool", pool);
+            Call(enemy, "ActivateInRoom", target.transform);
             float timeout = Time.realtimeSinceStartup + 6f;
-            float tellStarted = -1f;
             while (Phase(enemy) != "Attack")
             {
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(timeout), "Watcher did not fire.");
-                if (Phase(enemy) == "Telegraph" && tellStarted < 0f)
-                    tellStarted = Time.time;
+                Assert.That(Phase(enemy), Is.Not.EqualTo("Telegraph"));
                 yield return null;
             }
-            Assert.That(area.GetComponentsInChildren(GameType("Combat.CombatProjectile")).Length, Is.GreaterThan(0));
-            if (refreshed)
-            {
-                Assert.That(tellStarted, Is.GreaterThanOrEqualTo(0f));
-                Assert.That(Time.time - tellStarted, Is.GreaterThan(.33f));
-            }
-            else
-                Assert.That(tellStarted, Is.EqualTo(-1f));
+            var shot = area.GetComponentsInChildren(GameType("Combat.CombatProjectile"))
+                .Single(c => (bool)Property(c, "IsHostileFlight"));
             Vector3 atRelease = enemy.transform.position;
+            Vector3 direction = Field<Vector3>(shot, "forward");
+            target.transform.localPosition += Vector3.right * 2f;
+            Physics.SyncTransforms();
             yield return new WaitForSeconds(.24f);
             Assert.That(Vector3.Distance(atRelease, enemy.transform.position), Is.GreaterThan(.03f));
+            Assert.That(Property(shot, "IsHostileFlight"), Is.True);
+            Assert.That(Vector3.Angle(direction, Field<Vector3>(shot, "forward")), Is.LessThan(.01f));
         }
 
         [UnityTest]

@@ -262,9 +262,7 @@ namespace FamilyPortrait.Enemies
                 else if (state is State.Warn or State.Attack)
                 {
                     if (mode == NoSignalAttack.Broadcast)
-                        cue.DrawBroadcast(broadcastBounds, NoSignalPattern.Ground(broadcastOrigin),
-                            NoSignalPattern.Ground(facing), stageFloor, fraction, Channel, state == State.Warn,
-                            Channel == 3 && (state == State.Warn || emitted == 1));
+                        cue.Clear();
                     else
                         cue.Draw(mode, usable, NoSignalPattern.Ground(attackOrigin), cableEnd,
                             stageFloor, fraction, state == State.Attack, flip, cableWidth, Channel, echoCableEnd, CableCue());
@@ -350,7 +348,7 @@ namespace FamilyPortrait.Enemies
             Vector2 echo = NoSignalPattern.Rotate(NoSignalPattern.Ground(facing), ((index + offset) & 1) == 0 ? 34f : -34f);
             echoCableEnd = NoSignalPattern.ClampInside(usable, start + echo * 7.25f);
             // Lock all geometry here; do not track the player during the warning.
-            Go(State.Warn, mode == NoSignalAttack.Static ? 1.24f : mode == NoSignalAttack.Cable ? 1.13f : 1.19f);
+            Go(State.Warn, mode == NoSignalAttack.Static ? 1.24f : mode == NoSignalAttack.Cable ? 1.13f : .34f);
             Play(mode == NoSignalAttack.Cable ? cable : staticCharge, .46f);
         }
 

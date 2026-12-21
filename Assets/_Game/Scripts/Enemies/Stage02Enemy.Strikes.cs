@@ -94,7 +94,7 @@ namespace FamilyPortrait.Enemies
                 radius = archetype == Archetype.Spitter ? .30f : .43f;
                 if (!releasedShot) t = 1f;
             }
-            else if ((CurrentState == State.Attack && archetype != Archetype.Toy) ||
+            else if ((CurrentState == State.Attack && archetype is not (Archetype.Toy or Archetype.Popper)) ||
                      (CurrentState == State.Recovery && followThrough < 1f))
             {
                 t = CurrentState == State.Attack ? AttackPhase :

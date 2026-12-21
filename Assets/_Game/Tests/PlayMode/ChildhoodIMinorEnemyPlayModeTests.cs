@@ -285,17 +285,19 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator WindUpTelegraphsThenMovesStraightWhenAdamDodges()
+        public IEnumerator WindUpMovesStraightWhenAdamDodges()
         {
             Create(Vector3.zero);
-            var actor=Spawn("WindUp",new Vector3(-3.3f,0,0));
-            yield return Until(()=>Prop(actor,"CurrentState").ToString()=="Telegraph");
+            var actor=Spawn("WindUp", new Vector3(-3.3f,0,0), inRoom: true);
+            yield return Until(()=>Prop(actor,"CurrentState").ToString()=="Attack");
             Vector3 from=actor.transform.position;
             Vector3 aim=(Vector3)Enemy.GetField("lockedAim",Members).GetValue(actor);
-            adam.transform.position=new Vector3(0f,0f,2.4f);
-            Physics.SyncTransforms();
-            yield return Until(()=>Prop(actor,"CurrentState").ToString()=="Attack");
-            yield return Until(()=>Prop(actor,"CurrentState").ToString()=="Recovery");
+            for (int i = 0; i < 36 && Prop(actor,"CurrentState").ToString() == "Attack"; ++i)
+            {
+                adam.GetComponent<CharacterController>().Move(Vector3.forward * (3.4f / 60f));
+                yield return null;
+            }
+            Assert.That(Prop(actor,"CurrentState").ToString(), Is.EqualTo("Recovery"));
             Vector3 moved=actor.transform.position-from;moved.y=0f;
             Assert.That(Vector3.Dot(moved,aim),Is.GreaterThan(2.5f));
             Assert.That(Vector3.ProjectOnPlane(moved,aim).magnitude,Is.LessThan(.20f));
@@ -306,19 +308,16 @@ namespace FamilyPortrait.Tests
         public IEnumerator TickCommitsToItsLandingAndCanBeDodged()
         {
             Create(Vector3.zero);
-            var actor = Spawn("Tick", new Vector3(-2.85f, 0, 0));
-            yield return Until(() => Prop(actor, "CurrentState").ToString() == "Telegraph");
+            var actor = Spawn("Tick", new Vector3(-2.85f, 0, 0), inRoom: true);
+            yield return Until(() => Prop(actor, "CurrentState").ToString() == "Attack");
             var before = actor.transform.position;
             Vector3 direction = (Vector3)Enemy.GetField("lockedAim", Members).GetValue(actor);
             float committedTravel = (float)Enemy.GetField("plannedTravel", Members).GetValue(actor);
-            yield return new WaitForSeconds(.14f);
-            Assert.That(Vector3.Distance(before, actor.transform.position), Is.LessThan(.05f));
-            adam.transform.position = new Vector3(0, 0, 2.45f);
-            Physics.SyncTransforms();
-            yield return Until(() => Prop(actor, "CurrentState").ToString() == "Attack");
+            var motor = adam.GetComponent<CharacterController>();
             float peak = actor.transform.position.y;
             while (Prop(actor, "CurrentState").ToString() == "Attack")
             {
+                motor.Move(Vector3.forward * (3.4f / 60f));
                 peak = Mathf.Max(peak, actor.transform.position.y);
                 yield return null;
             }
@@ -330,15 +329,17 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator PopperWarnsThenBurstsOnlyWithinItsAudibleRadiusAndLineOfSight()
+        public IEnumerator PopperRunsThenBurstsOnlyWithinRadiusAndLineOfSight()
         {
             for (int variation = 0; variation < 3; variation++)
             {
                 Create(Vector3.zero);
-                var actor = Spawn("Popper", new Vector3(-1.93f, 0, 0));
+                var actor = Spawn("Popper", new Vector3(-2.25f, 0, 0), inRoom: true);
                 var flesh = (Component)Prop(actor, "EnemyHealth");
-                yield return Until(() => Prop(actor, "CurrentState").ToString() == "Telegraph");
-                yield return new WaitForSeconds(.28f);
+                yield return Until(() => Prop(actor, "CurrentState").ToString() == "Attack");
+                Vector3 start = actor.transform.position;
+                yield return new WaitForSeconds(.24f);
+                Assert.That(Vector3.Distance(start, actor.transform.position), Is.InRange(.28f, .65f));
                 Assert.That((float)Prop(health, "Current"), Is.EqualTo(30f));
                 if (variation == 1) adam.transform.position = new Vector3(0, 0, 3f);
                 if (variation == 2)
@@ -379,6 +380,23 @@ namespace FamilyPortrait.Tests
                     .Select(k => (AudioClip)sound.GetType().GetField(k, Members).GetValue(sound)).ToArray();
                 Assert.That(clips.All(c => c != null && c.channels == 1 && c.length >= .14f), Is.True);
                 Assert.That(clips.Distinct().Count(), Is.EqualTo(6));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SplitterAndWhelpCanHitAtCapsuleContactOncePerSwing()
+        {
+            foreach (string name in new[] { "Splitter", "SplitterWhelp" })
+            {
+                Create(Vector3.zero);
+                var actor = Spawn(name, Vector3.left * 1.48f, inRoom: true);
+                yield return Until(() => Prop(actor, "CurrentState").ToString() == "Attack");
+                Assert.That((float)Prop(health, "Current"), Is.EqualTo(30f), name);
+                yield return Until(() => Prop(actor, "CurrentState").ToString() == "Recovery");
+                Assert.That((float)Prop(health, "Current"), Is.EqualTo(29f), name);
+                Object.DestroyImmediate(world);
+                world = null;
+                yield return null;
             }
         }
 
@@ -441,11 +459,12 @@ namespace FamilyPortrait.Tests
             block.AddComponent<BoxCollider>().size=size;
         }
 
-        private Component Spawn(string name,Vector3 at)
+        private Component Spawn(string name,Vector3 at, bool inRoom = false)
         {
             var actor=Object.Instantiate(Load(name),at,Quaternion.identity,world.transform).GetComponent(Enemy);
             Physics.SyncTransforms();
-            Enemy.GetMethod("Activate",Members).Invoke(actor,new object[]{adam.transform});
+            if (inRoom) Invoke(actor, "EnableFirstFloorBalance");
+            Enemy.GetMethod(inRoom ? "ActivateInRoom" : "Activate",Members).Invoke(actor,new object[]{adam.transform});
             return actor;
         }
 

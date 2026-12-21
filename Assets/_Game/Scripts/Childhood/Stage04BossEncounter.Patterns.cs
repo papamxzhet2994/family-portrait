@@ -616,7 +616,7 @@ namespace FamilyPortrait.Childhood
                 for (int i = 0; i < laneCount; i++)
                 {
                     Lane lane = lanes[i];
-                    if (lane.Follow != secondBeat) continue;
+                    if (lane.Follow != secondBeat || lane.Kind is Beat.Shot or Beat.Rush) continue;
                     if (lane.Kind == Beat.Figure)
                     {
                         Ring(lane.To, .34f, .56f, ink);
@@ -634,16 +634,9 @@ namespace FamilyPortrait.Childhood
                     }
                     Vector3 across = Quaternion.Euler(0f, 90f, 0f) * Direction(lane.From, lane.To) * (lane.Width * .5f);
                     ink.a = Mathf.Lerp(.53f, .88f, t);
-                    Stroke(lane.From - across, lane.To - across, lane.Kind == Beat.Shot ? .045f : .062f, ink);
-                    Stroke(lane.From + across, lane.To + across, lane.Kind == Beat.Shot ? .045f : .062f, ink);
+                    Stroke(lane.From - across, lane.To - across, .062f, ink);
+                    Stroke(lane.From + across, lane.To + across, .062f, ink);
                     Stroke(lane.To - across, lane.To + across, .075f, ink);
-                    if (lane.Kind == Beat.Rush)
-                    {
-                        Vector3 head = Direction(lane.From, lane.To);
-                        Vector3 tick = Vector3.Lerp(lane.From, lane.To, .68f);
-                        Stroke(tick - across - head * .24f, tick, .064f, ink);
-                        Stroke(tick + across - head * .24f, tick, .064f, ink);
-                    }
                     if (lane.Kind == Beat.Bar)
                     {
                         Stroke(lane.From - across, lane.From + across, .072f, ink);

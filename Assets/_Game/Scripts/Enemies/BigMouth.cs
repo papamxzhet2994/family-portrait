@@ -71,7 +71,7 @@ namespace FamilyPortrait.Enemies
         private Vector3 lockedAim, attackOrigin;
         private float time, limit, biteDistance, nextBreath, flashUntil, nextHurtSound, orbitSide = 1f;
         private int emitted, advancedTurn;
-        private bool attackSpent, flashing, disengaged, followingUp, aimTracking, previewAttack;
+        private bool attackSpent, flashing, disengaged, followingUp, previewAttack;
         private BigMouthAttack? nextAttack;
         private BigMouthPattern pattern;
 
@@ -194,9 +194,7 @@ namespace FamilyPortrait.Enemies
                     Move(delta);
                     break;
                 case State.Telegraph:
-                    if (aimTracking)
-                        TrackShout(delta);
-                    cue.ShowWarning(Mathf.Clamp01(time / limit), !aimTracking, EffectMouth);
+                    cue.ShowWarning(Mathf.Clamp01(time / limit), EffectMouth);
                     if (time >= limit)
                         BeginAttack();
                     break;
@@ -366,71 +364,59 @@ namespace FamilyPortrait.Enemies
             Face(lockedAim, 360f);
             attackOrigin = transform.position;
             biteDistance = attack == BigMouthAttack.Bite ? BiteClearance(lockedAim) : 0f;
-            aimTracking = attack == BigMouthAttack.Shout;
             switch (attack)
             {
                 case BigMouthAttack.MilkTeeth:
-                    Warn("TelegraphMilkTeeth", grind, 1.25f, 0f, 0f, null);
+                    Warn("TelegraphMilkTeeth", grind, 1.25f, 0f, 0f);
                     break;
                 case BigMouthAttack.Knell:
-                    Warn("TelegraphKnell", inhale, 1.50f, 0f, 0f, null);
+                    Warn("TelegraphKnell", inhale, 1.50f, 0f, 0f);
                     break;
                 case BigMouthAttack.Shout:
-                    Warn("TelegraphScream", inhale, 1.15f, ShoutReach, ShoutAngle, null);
+                    Warn("TelegraphScream", inhale, 1.15f, ShoutReach, ShoutAngle);
                     break;
                 case BigMouthAttack.Spit:
-                    Warn("TelegraphSpit", grind, .95f, 5.6f, 0f, SpitAngles);
+                    Warn("TelegraphSpit", grind, .95f, 5.6f, 0f);
                     break;
                 case BigMouthAttack.Bite:
-                    Warn("TelegraphBite", grind, .92f, biteDistance + 1.50f, BiteWidth, null);
+                    Warn("TelegraphBite", grind, .92f, biteDistance + 1.50f, BiteWidth);
                     break;
                 case BigMouthAttack.Laughter:
-                    Warn("TelegraphLaugh", laugh, 1.15f, 6.4f, 0f, LaughAngles);
+                    Warn("TelegraphLaugh", laugh, 1.15f, 6.4f, 0f);
                     break;
                 default:
-                    Warn("TelegraphSlam", inhale, 1.25f, Counterbeat ? 10f : 5.5f, 0f,
-                        Counterbeat ? CounterbeatAngles : SlamAngles);
+                    Warn("TelegraphSlam", inhale, 1.25f, Counterbeat ? 10f : 5.5f, 0f);
                     break;
             }
         }
 
-        private void Warn(string animation, AudioClip sound, float clipTime, float range, float width, float[] angles)
+        private void Warn(string animation, AudioClip sound, float clipTime, float range, float width)
         {
             float warning = Counterbeat ? Mathf.Max(1.30f, pattern.Warning) : pattern.Warning * Tempo;
             if (CurrentAttack == BigMouthAttack.Knell) warning = Mathf.Max(1.42f, warning);
+            // The mouth winds up in place. The shot direction is fixed throughout.
+            if (CurrentAttack is BigMouthAttack.Spit or BigMouthAttack.Laughter)
+                warning = .36f * Tempo;
+            else if (CurrentAttack == BigMouthAttack.Bite)
+                warning = .46f * Tempo;
+            else if (CurrentAttack == BigMouthAttack.Outburst && !Counterbeat)
+                warning = .62f * Tempo;
             Enter(State.Telegraph, animation, warning, clipTime);
             Vector3 origin = CurrentAttack is BigMouthAttack.Spit or BigMouthAttack.Laughter
                 ? attackOrigin + lockedAim * .88f : attackOrigin;
-            int additional = CurrentAttack switch
+            cue.Prepare(CurrentAttack, origin, lockedAim, range, width, arena);
+            if (CurrentAttack == BigMouthAttack.Shout)
             {
-                BigMouthAttack.Spit when Phase > 1 => 1,
-                BigMouthAttack.Laughter when Phase == 3 => 1,
-                BigMouthAttack.Outburst => Mathf.Max(0, SlamWaves - 1),
-                _ => 0
-            };
-            cue.Prepare(CurrentAttack, origin, lockedAim, range, width, angles, arena, additional,
-                Counterbeat ? CounterbeatStep : 10f);
-            if (CurrentAttack is BigMouthAttack.MilkTeeth or BigMouthAttack.Knell)
-                cue.SetDentition(target.transform.position, Phase, orbitSide);
-            cue.ShowWarning(0f, !aimTracking, EffectMouth);
-            Sound(sound, .62f);
-        }
-
-        internal static float ShoutTrackingWindow(float warning) =>
-            Mathf.Clamp(warning - .74f, 0f, .24f);
-
-        private void TrackShout(float delta)
-        {
-            lockedAim = Vector3.RotateTowards(lockedAim, Aim(), delta * 2.8f, 0f);
-            Face(lockedAim, 180f * delta);
-            cue.SetAim(lockedAim);
-            aimTracking = time < ShoutTrackingWindow(limit);
-            if (!aimTracking)
                 for (int i = 0; i <= BigMouthCue.ShoutSegments; i++)
                 {
                     Vector3 ray = Quaternion.AngleAxis(cue.ShoutAngle(i), Vector3.up) * lockedAim;
                     cue.LimitShout(i, StepSpace(attackOrigin, ray, ShoutReach, .11f, .76f));
                 }
+            }
+            if (CurrentAttack is BigMouthAttack.MilkTeeth or BigMouthAttack.Knell)
+                cue.SetDentition(target.transform.position, Phase, orbitSide);
+            cue.ShowWarning(0f, EffectMouth);
+            Sound(sound, .62f);
         }
 
         private void BeginAttack()
@@ -507,8 +493,6 @@ namespace FamilyPortrait.Enemies
                         EmitAttackEffect(EnemyAttackFx.BossSpit, EffectMouth, .58f);
                         SpitSides();
                     }
-                    if (emitted == 1)
-                        cue.ShowPendingVolley(1, Mathf.InverseLerp(.15f, .46f, t));
                     break;
                 case BigMouthAttack.Bite:
                     bool snap = Crossed(before, .38f);
@@ -549,8 +533,6 @@ namespace FamilyPortrait.Enemies
                         for (int i = 0; i < LaughAngles.Length - 1; ++i)
                             Shot((LaughAngles[i] + LaughAngles[i + 1]) * .5f, HostileShot.Laughter, 4.2f, .19f);
                     }
-                    if (emitted == 1)
-                        cue.ShowPendingVolley(1, Mathf.InverseLerp(.13f, .53f, t));
                     break;
                 case BigMouthAttack.Outburst:
                     while (emitted < SlamWaves && time >= .22f + emitted * SlamInterval)
@@ -572,9 +554,6 @@ namespace FamilyPortrait.Enemies
                         if (emitted == SlamWaves)
                             cue.Hide();
                     }
-                    if (emitted > 0 && emitted < SlamWaves)
-                        cue.ShowPendingVolley(emitted, Mathf.InverseLerp(
-                            .22f + (emitted - 1) * SlamInterval, .22f + emitted * SlamInterval, time));
                     break;
             }
         }

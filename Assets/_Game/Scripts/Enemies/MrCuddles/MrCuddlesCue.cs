@@ -74,26 +74,8 @@ namespace FamilyPortrait.Enemies
             switch (attack)
             {
                 case CuddlesAttack.Hug:
-                {
-                    if ((b - a).sqrMagnitude < CuddlesTiming.HugSegmentEpsilon)
-                    {
-                        Ring(a, 0f, radius, fill);
-                        Ring(a, radius - .092f, radius, ink);
-                        break;
-                    }
-                    Vector2 aim = (b - a).normalized;
-                    Vector2 normal = new Vector2(-aim.y, aim.x) * radius;
-                    Quad(a - normal, a + normal, b + normal, b - normal, fill);
-                    Bar(a - normal, b - normal, .057f, ink);
-                    Bar(a + normal, b + normal, .057f, ink);
-                    for (int i = 1; i < 7; i++)
-                    {
-                        Vector2 mark = Vector2.Lerp(a, b, i / 7f);
-                        Bar(mark - normal * .74f - aim * .34f, mark, .052f, ink);
-                        Bar(mark + normal * .74f - aim * .34f, mark, .052f, ink);
-                    }
-                    break;
-                }
+                    Clear();
+                    return;
                 case CuddlesAttack.Leap:
                     DrawLanding(b, radius, active, first, fraction, age, ink, fill);
                     break;

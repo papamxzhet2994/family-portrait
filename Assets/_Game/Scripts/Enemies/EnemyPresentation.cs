@@ -168,7 +168,7 @@ namespace FamilyPortrait.Enemies
             {
                 blend = state switch
                 {
-                    Stage02Enemy.State.Attack => .045f,
+                    Stage02Enemy.State.Attack => Mathf.Min(.11f, duration * .29f),
                     Stage02Enemy.State.Hurt => .06f,
                     Stage02Enemy.State.Telegraph => .105f,
                     Stage02Enemy.State.Death => .085f,

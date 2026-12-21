@@ -201,7 +201,7 @@ namespace FamilyPortrait.Enemies
             if (aim.sqrMagnitude < .5f)
                 aim = transform.forward;
             Face(aim, 360f);
-            float duration = move == CuddlesAttack.Hug ? .99f : move == CuddlesAttack.Leap ? 1.20f : 1.11f;
+            float duration = move == CuddlesAttack.Hug ? .40f : move == CuddlesAttack.Leap ? 1.20f : 1.11f;
             radius = move == CuddlesAttack.Hug ? 1.03f : move == CuddlesAttack.Leap ? 1.80f : 1.91f;
             if (move == CuddlesAttack.Leap)
             {

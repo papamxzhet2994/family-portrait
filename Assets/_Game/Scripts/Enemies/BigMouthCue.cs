@@ -21,43 +21,32 @@ namespace FamilyPortrait.Enemies
         private Bounds arena;
         private BigMouthAttack attack;
         private float range, width;
-        private float[] angles;
-        private float volleyShift;
-        private int secondaryWaves;
 
         private void Awake() => inkMesh = new AttackEffectMesh(this, "Big Mouth attack marks and pressure", 1800, hazard: true);
 
         internal void Prepare(BigMouthAttack kind, Vector3 origin, Vector3 forward,
-            float distance, float radiusOrAngle, float[] patternAngles, Bounds room, int waves, float shift = 10f)
+            float distance, float radiusOrAngle, Bounds room)
         {
             attack = kind;
             range = distance;
             width = radiusOrAngle;
-            angles = patternAngles;
             arena = room;
-            secondaryWaves = waves;
-            volleyShift = shift;
             transform.position = origin + .075f * Vector3.up;
             if (attack == BigMouthAttack.Shout)
                 for (int i = 0; i <= ShoutSegments; i++)
                     shoutRays[i] = Ray(ShoutAngle(i));
-            SetAim(forward);
-        }
-
-        internal float ShoutAngle(int lane) => Mathf.Lerp(-width, width, lane / (float)ShoutSegments);
-
-        internal void SetAim(Vector3 forward)
-        {
             transform.rotation = Quaternion.LookRotation(forward);
             if (attack == BigMouthAttack.Shout)
                 for (int i = 0; i <= ShoutSegments; i++)
                     shoutLimits[i] = BoundDistance(shoutRays[i]);
         }
 
+        internal float ShoutAngle(int lane) => Mathf.Lerp(-width, width, lane / (float)ShoutSegments);
+
         internal void LimitShout(int lane, float distance)
             => shoutLimits[lane] = Mathf.Min(shoutLimits[lane], distance);
 
-        internal void ShowWarning(float progress, bool locked, Vector3 mouth)
+        internal void ShowWarning(float progress, Vector3 mouth)
         {
             float light = Mathf.Lerp(.58f, 1f, AccessibilitySettings.FlashIntensity);
             Vector3 socket = ClampLocalHeight(transform.InverseTransformPoint(mouth));
@@ -73,114 +62,19 @@ namespace FamilyPortrait.Enemies
                     Charge(socket, .82f, progress, Ink(Carmine,.95f * light), 1.15f);
                     break;
                 case BigMouthAttack.Shout:
-                    WarnShout(progress, locked);
                     Charge(socket, .73f, progress, Ink(Ember, .86f * light), .99f);
                     break;
                 case BigMouthAttack.Bite:
-                    WarnBite(progress);
+                    Charge(socket, .49f, progress, Ink(Bone, .78f * light), .62f);
                     break;
                 case BigMouthAttack.Outburst:
-                    WarnLanes(Ember, progress, volleyShift);
+                    Charge(socket, .76f, progress, Ink(Carmine, .85f * light), 1.15f);
                     break;
                 case BigMouthAttack.Laughter:
-                    WarnLanes(Violet, progress, 0f);
                     Charge(socket, .58f, progress, Ink(Violet, .82f * light), .53f);
                     break;
                 default:
-                    WarnLanes(Ember, progress, 0f);
                     Charge(socket, .42f, progress, Ink(Ember, .75f * light), 1.47f);
-                    break;
-            }
-            inkMesh.Upload();
-        }
-
-        private void WarnShout(float progress, bool locked)
-        {
-            Color rim = locked ? Blood : Ember;
-            float strength = Mathf.Lerp(.47f, .88f, progress) * (locked ? 1f : .65f);
-            float subcrest = range * (.19f + .66f * progress);
-            Vector3 lastRim = ShoutPoint(0, range);
-            inkMesh.Line(Vector3.zero, lastRim, .065f, Ink(rim, strength));
-            for (int i = 1; i <= ShoutSegments; i++)
-            {
-                Vector3 nextRim = ShoutPoint(i, range);
-                inkMesh.Triangle(lastRim, nextRim, Vector3.zero, Ink(rim, .17f * strength), Ink(rim, .045f));
-                inkMesh.Line(lastRim, nextRim, .105f, Ink(rim, .78f * strength), Brush.Ink);
-                if (i % 3 != 0)
-                    inkMesh.Line(ShoutPoint(i - 1, subcrest), ShoutPoint(i, subcrest), .076f,
-                        Ink(Chalk, strength * .57f), Brush.Ink);
-                lastRim = nextRim;
-            }
-            inkMesh.Line(Vector3.zero, lastRim, .065f, Ink(rim, strength));
-        }
-
-        private void WarnBite(float progress)
-        {
-            float opacity = Mathf.Lerp(.57f, .90f, progress);
-            opacity *= CombatVisuals.Flash(.68f);
-            Vector3 left = ClampGround(new Vector3(-width, 0, range));
-            Vector3 right = ClampGround(new Vector3(width, 0, range));
-            Vector3 startLeft = Vector3.left * width;
-            Vector3 startRight = Vector3.right * width;
-            Color chalk = Ink(Chalk, .93f * opacity);
-            Color shadow = Ink(new Color(.115f, .063f, .048f), .89f * opacity);
-            inkMesh.Quad(startLeft, startRight, right, left, Ink(Ember, .16f), Ink(Ember, .052f));
-            // Contrast on both the dark rug and the pale boards: fixed edges with a hard stop cap.
-            inkMesh.Line(startLeft, left, .145f, shadow);
-            inkMesh.Line(startRight, right, .145f, shadow);
-            inkMesh.Line(left, right, .145f, shadow);
-            inkMesh.Line(startLeft, left, .062f, chalk, Brush.Ink);
-            inkMesh.Line(startRight, right, .062f, chalk, Brush.Ink);
-            inkMesh.Line(left, right, .072f, chalk, Brush.Ink);
-            for (int i = 1; i <= 5; i++)
-            {
-                float depth = range * (i * .154f + .16f * progress);
-                Vector3 tooth = ClampGround(new Vector3(0f, .012f, depth + .14f));
-                Vector3 a = ClampGround(new Vector3(-width * .20f, .012f, depth - .16f));
-                Vector3 b = ClampGround(new Vector3(width * .20f, .012f, depth - .16f));
-                inkMesh.Triangle(a, b, tooth, Ink(Ember, .12f), Ink(Chalk, .67f * opacity));
-            }
-
-            // Match the interpolation of the actual visible corridor, even when a wall clips it.
-            Vector3 barLeft = Vector3.Lerp(startLeft, left, .14f + .77f * progress);
-            Vector3 barRight = Vector3.Lerp(startRight, right, .14f + .77f * progress);
-            Vector3 aBar = Vector3.Lerp(barLeft, barRight, .09f) + Vector3.up * .016f;
-            Vector3 bBar = Vector3.Lerp(barLeft, barRight, .91f) + Vector3.up * .016f;
-            inkMesh.Line(aBar, bBar, .12f, shadow);
-            inkMesh.Line(aBar, bBar, .058f, Ink(Ember, .91f * opacity), Brush.Ink);
-        }
-
-        private void WarnLanes(Color color, float progress, float offset)
-        {
-            for (int i = 0; i < angles.Length; i++)
-            {
-                float main = attack == BigMouthAttack.Spit && secondaryWaves > 0 && i != 1 ? .57f : .91f;
-                Lane(angles[i], range, Ink(color, main), progress, 4);
-                if (attack == BigMouthAttack.Laughter && secondaryWaves > 0 && i > 0)
-                    Lane((angles[i] + angles[i - 1]) * .5f, range * .83f, Ink(color, .36f), progress, 3);
-                else if (attack == BigMouthAttack.Outburst)
-                    for (int wave = 1; wave <= secondaryWaves; wave++)
-                        Lane(angles[i] + offset * wave, range * .67f, Ink(Chalk, .37f / wave), progress, 3);
-            }
-        }
-
-        internal void ShowPendingVolley(int volley, float progress)
-        {
-            float gain = Mathf.Lerp(.61f, .89f, AccessibilitySettings.FlashIntensity);
-            inkMesh.Begin();
-            switch (attack)
-            {
-                case BigMouthAttack.Spit:
-                    Lane(angles[0], range, Ink(Ember, gain), progress, 4);
-                    Lane(angles[angles.Length - 1], range, Ink(Ember, gain), progress, 4);
-                    break;
-                case BigMouthAttack.Laughter:
-                    for (int i = 1; i < angles.Length; i++)
-                        Lane((angles[i] + angles[i - 1]) * .5f, range, Ink(Violet, gain), progress, 4);
-                    break;
-                case BigMouthAttack.Outburst:
-                    foreach (float angle in angles)
-                        Lane(angle + volleyShift * volley, range, Ink(Chalk, gain), progress, 3, 0.9f);
                     break;
             }
             inkMesh.Upload();
@@ -200,22 +94,6 @@ namespace FamilyPortrait.Enemies
                 inkMesh.Line(from, to, .082f, chalk, Brush.Ink);
             }
             inkMesh.Upload();
-        }
-
-        private void Lane(float angle, float length, Color color, float progress, int marks, float start = 0f)
-        {
-            Vector3 ray = Ray(angle);
-            length = Mathf.Min(length, BoundDistance(ray));
-            if (length <= start)
-                return;
-            float step = (length - start) / (marks + 1f);
-            for (int i = 1; i <= marks; i++)
-            {
-                Vector3 from = ray * (start + step * (i - .60f + .20f * progress));
-                Vector3 to = ray * (start + step * (i + .20f * progress));
-                inkMesh.Line(from, to, .15f, Ink(color, color.a * .37f), Brush.Ink);
-                inkMesh.Line(from, to, .039f, color);
-            }
         }
 
         private void Charge(Vector3 socket, float scale, float progress, Color color, float spin)

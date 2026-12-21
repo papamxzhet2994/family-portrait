@@ -123,50 +123,35 @@ namespace FamilyPortrait.Environment
         {
             bool live = CurrentPhase == Phase.Discharge;
             float t = Mathf.Clamp01(1f - timeLeft / (live ? discharge : warning));
-            Color edge = Ink(live ? Blue : Amber, live ? .84f - t * .45f : Mathf.Lerp(.55f, .98f, t));
+            Color charge = live ? Blue : Amber;
+            float intensity = live ? (1f - .54f * t) * CombatVisuals.Flash(.22f) : .42f + .40f * t;
+            float reach = radius * (live ? 1f : Mathf.Lerp(.36f, .94f, Mathf.Sqrt(t)));
+            float phase = Time.time * (live ? 32f : 13f);
+            int forks = CombatVisuals.Details(6, 2);
             inkMesh.Begin();
-            const int segments = 36;
-            for (int i = 0; i < segments; i++)
+            // Sparks crawl out of the short circuit. The ends reach the damage
+            // radius at discharge, without outlining a targeting reticle.
+            for (int k = 0; k < 6; k++)
             {
-                if (!live && i % 3 == 2)
-                    continue;
-                float a = i * Mathf.PI * 2f / segments;
-                float b = (i + 1) * Mathf.PI * 2f / segments;
-                Vector3 start = Bias + Bearing(a) * radius;
-                Vector3 end = Bias + Bearing(b) * radius;
-                inkMesh.Line(start, end, live ? .055f : .039f, edge);
-            }
-
-            if (live)
-            {
-                // Three stylized arcs converge from the faulty strip towards the marked area.
-                for (int k = 0; k < CombatVisuals.Details(3); k++)
+                Vector3 axis = Bearing(k * Mathf.PI / 3f + .19f * Mathf.Sin(k * 13f + phase * .32f));
+                Vector3 side = Vector3.Cross(axis, Vector3.up);
+                arc[0] = Bias;
+                for (int i = 1; i < arc.Length; i++)
                 {
-                    Vector3 direction = Bearing(.55f + k * 2.09f);
-                    Vector3 side = Vector3.Cross(direction, Vector3.up);
-                    for (int i = 0; i < arc.Length; i++)
-                    {
-                        float along = (float)i / (arc.Length - 1);
-                        float serration = (i * 13 + k * 7) % 4 - 1.5f;
-                        arc[i] = Bias + direction * radius * along + side * serration * .091f *
-                            Mathf.Sin(Mathf.PI * along) + Vector3.up * .39f * Mathf.Sin(Mathf.PI * along);
-                    }
-                    Color shine = Ink(Blue, (1f - t) * (.86f * CombatVisuals.Flash(.18f)));
-                    for (int i = 1; i < arc.Length; i++)
-                        inkMesh.Line(arc[i - 1], arc[i], .052f, shine);
+                    float u = i / (arc.Length - 1f);
+                    float wave = Mathf.Sin(phase + k * 5.3f + i * 2.71f);
+                    float bend = Mathf.Sin(Mathf.PI * u);
+                    arc[i] = Bias + axis * (u * reach) + bend * (side * (wave * .14f * reach)
+                        + Vector3.up * ((.7f + .3f * wave) * (live ? .21f : .09f)));
+                    float width = (live ? .065f : .037f) * (1f - .55f * u);
+                    inkMesh.Line(arc[i - 1], arc[i], width, Ink(charge, intensity));
                 }
-            }
-            else
-            {
-                // Filling centre mark distinguishes a charge from the cold arcs even without colour.
-                Vector3 left = Bias + new Vector3(-.32f, 0f, -.26f);
-                Vector3 right = Bias + new Vector3(.32f, 0f, -.26f);
-                Vector3 tip = Bias + new Vector3(0f, 0f, .29f);
-                inkMesh.Line(left, right, .038f, edge);
-                inkMesh.Line(right, tip, .038f, edge);
-                inkMesh.Line(tip, left, .038f, edge);
-                inkMesh.Line(Bias + Vector3.back * .16f, Bias + Vector3.back * .16f +
-                    Vector3.forward * (.04f + .29f * t), .064f, edge);
+                if (k >= forks) continue;
+                float sign = (k & 1) == 0 ? 1f : -1f;
+                Vector3 spark = arc[2] + side * (.23f * reach * sign) + Vector3.up * (live ? .26f : .08f);
+                Color core = Ink(Color.Lerp(charge, Color.white, .57f), intensity);
+                inkMesh.Line(arc[2], spark, .023f, core);
+                inkMesh.Line(spark, Bias + (axis * .69f + side * (.41f * sign)) * reach, .015f, core);
             }
             inkMesh.Upload();
         }

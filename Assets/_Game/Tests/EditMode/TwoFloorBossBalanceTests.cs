@@ -82,12 +82,10 @@ namespace FamilyPortrait.Tests
             Type mouth = GameType("Enemies.BigMouth");
             var mouthData = new SerializedObject(prefab.GetComponentInChildren(mouth, true));
             float warning = mouthData.FindProperty("shout").FindPropertyRelative("warning").floatValue;
-            var tracking = mouth.GetMethod("ShoutTrackingWindow", Internal);
             foreach (float tempo in new[] { 1f, .88f, .79f })
             {
                 float duration = warning * tempo;
-                float locked = duration - (float)tracking.Invoke(null, new object[] { duration });
-                Assert.That(locked, Is.GreaterThanOrEqualTo(.739f));
+                Assert.That(duration, Is.GreaterThanOrEqualTo(.739f));
             }
 
             // The authored raster moves the safe lane by one sixth of a 16m room.

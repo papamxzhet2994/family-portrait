@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -41,6 +42,7 @@ namespace FamilyPortrait.Tests
         public IEnumerator LeavePreview()
         {
             SessionState.EraseBool(HasSeed);
+            SessionState.EraseBool("FamilyPortrait.TestSingleFloor");
             SessionState.EraseInt(EncounterVersionKey);
             SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
             InputSystem.settings.backgroundBehavior = previousBackgroundBehavior;
@@ -635,15 +637,16 @@ namespace FamilyPortrait.Tests
                 Action<bool> firedCallback = _ => fired++;
                 var firedEvent = player.GetType().GetEvent("Fired");
                 firedEvent.AddEventHandler(player, firedCallback);
-                bool onCamera = false, tell = false, slash = false, pixels = false, drained = false;
-                int tellFrame = -1, splitAt = -1, children = 0;
+                bool onCamera = false, slash = false, pixels = false, drained = false;
+                int attackFrame = -1, splitAt = -1, children = 0;
                 float initial = Prop<float>(Prop<Component>(subject, "EnemyHealth"), "Current");
                 void Drive(int frame)
                 {
                     var hero = player.transform.position;
                     var state = Prop<object>(subject, "CurrentState").ToString();
-                    if (state == "Telegraph" && tellFrame < 0) { tell = true; tellFrame = frame; }
-                    slash |= state == "Attack";
+                    Assert.That(state, Is.Not.EqualTo("Telegraph"), spec.name);
+                    if (state == "Attack" && attackFrame < 0) attackFrame = frame;
+                    slash |= state == "Attack" && spec.name != "Popper";
                     if (spec.name == "Popper")
                         slash |= (bool)subject.GetType().GetProperty("SelfDetonated", f).GetValue(subject);
                     drained |= Prop<float>(Prop<Component>(subject, "EnemyHealth"), "Current") < initial - .1f;
@@ -671,10 +674,10 @@ namespace FamilyPortrait.Tests
                     Vector3 heading = Vector3.ProjectOnPlane(target.transform.position - hero, Vector3.up).normalized;
                     Vector3 side = Vector3.Cross(Vector3.up, heading);
                     Vector3 steer = Vector3.zero;
-                    int since = tellFrame < 0 ? 0 : frame - tellFrame;
-                    if (spec.name == "Popper" && tell && since < 27)
+                    int since = attackFrame < 0 ? 0 : frame - attackFrame;
+                    if (spec.name == "Popper" && attackFrame >= 0 && since < 27)
                         steer = (-heading + side * .25f).normalized * .80f;
-                    else if (spec.name == "Tick" && tell && since is > 5 and < 26)
+                    else if (spec.name == "Tick" && attackFrame >= 0 && since is > 5 and < 26)
                         steer = side * .76f;
                     else if (frame > 119 && target != subject && frame % 68 < 35)
                         steer = side * .38f - heading * .10f;
@@ -702,7 +705,7 @@ namespace FamilyPortrait.Tests
                 firedEvent.RemoveEventHandler(player, firedCallback);
                 Assert.That(onCamera, Is.True, spec.name);
                 if (spec.name != "Splitter")
-                    Assert.That(tell && slash, Is.True, $"{spec.name} seed {actualSeed} {roomName}: tell={tell}, release={slash}");
+                    Assert.That(attackFrame >= 0 && slash, Is.True, $"{spec.name} seed {actualSeed} {roomName}: attack={attackFrame}, release={slash}");
                 if (spec.name == "Spitter") Assert.That(pixels, Is.True, "Dead Pixels must catch a real Spitter projectile.");
                 if (spec.name == "Splitter")
                 {
@@ -844,6 +847,7 @@ namespace FamilyPortrait.Tests
                     {
                         string kind = Kind(actor);
                         string status = Prop<object>(actor, "CurrentState").ToString();
+                        Assert.That(status, Is.Not.EqualTo("Telegraph"), kind);
                         if (kind == subject && status == "Attack")
                         {
                             launched.Add(kind);
@@ -875,7 +879,7 @@ namespace FamilyPortrait.Tests
                         string state = Prop<object>(demonstration, "CurrentState").ToString();
                         float approach = subject == "Crawler" ? 1.25f :
                             subject is "Whisper" or "Tantrum" ? 1.47f : subject == "Toy" ? 2.4f : 4.3f;
-                        ideal = state is "Telegraph" or "Attack"
+                        ideal = state == "Attack"
                             ? sidestep * .95f - toward * .38f
                             : vector.magnitude > approach ? toward : sidestep * .14f;
                     }
@@ -949,6 +953,9 @@ namespace FamilyPortrait.Tests
             Assert.That(saveRoot, Is.Not.Null.And.Not.Empty, "Use an isolated QA save root.");
             Assert.That(Application.productName, Does.EndWith(" QA"),
                 "Use a disposable Unity copy with productName ending in ' QA' to isolate profile progress.");
+            // The test accepts the first exit, then opens the next independent seed.
+            // Suppress the campaign handoff that would otherwise consume that launch.
+            SessionState.SetBool("FamilyPortrait.TestSingleFloor", true);
             bool capture = mode != "measure";
             if (capture) System.IO.Directory.CreateDirectory(mode);
             var results = new List<string>();
@@ -1066,6 +1073,7 @@ namespace FamilyPortrait.Tests
                     bool Open(Component a) => !Physics.Linecast(origin, a.transform.position + Vector3.up * .40f,
                         solid, QueryTriggerInteraction.Ignore);
                     bool fighting = status == "Active";
+                    bool crossing = false;
                     Vector3 desired, aim = Vector3.zero;
                     if (fighting)
                     {
@@ -1123,7 +1131,16 @@ namespace FamilyPortrait.Tests
                                 System.Reflection.BindingFlags.NonPublic);
                             threshold = ((Transform)field.GetValue(session)).position + Vector3.left * .18f;
                         }
-                        else if (opening != null) threshold = opening.transform.TransformPoint(0f, 0f, -.33f);
+                        else if (opening != null)
+                        {
+                            var door = Prop<Component>(opening, "Door");
+                            bool open = (bool)door.GetType().GetProperty("Passable", Hidden).GetValue(door);
+                            // Give the swinging leaf room, then walk through the opening.
+                            // The obstacle probe extends beyond the sill on a short final step.
+                            threshold = opening.transform.TransformPoint(0f, 0f, open ? 0f : -1.65f);
+                            Vector3 inside = opening.transform.InverseTransformPoint(hero);
+                            crossing = open && inside.z > -1.4f && Mathf.Abs(inside.x) < .57f;
+                        }
                         else { Send(default); return; }
                         desired = Ground(threshold - hero);
                     }
@@ -1135,7 +1152,7 @@ namespace FamilyPortrait.Tests
                         int angle = i == 0 ? 0 : (i % 2 == 1 ? 1 : -1) * ((i + 1) / 2);
                         var direction = Quaternion.Euler(0, angle * 22.5f, 0) * desired.normalized;
                         var end = hero + direction * .65f;
-                        if (Physics.SphereCast(origin, .26f, direction, out _, .56f, solid, QueryTriggerInteraction.Ignore))
+                        if (!crossing && Physics.SphereCast(origin, .26f, direction, out _, .56f, solid, QueryTriggerInteraction.Ignore))
                             continue;
                         if (fighting && (Mathf.Abs(end.x - bounds.center.x) > bounds.extents.x - .58f ||
                             Mathf.Abs(end.z - bounds.center.z) > bounds.extents.z - .58f)) continue;
@@ -1207,6 +1224,11 @@ namespace FamilyPortrait.Tests
         [Test]
         public void SecondFloorMinorArtAndFoleyAreImportedSeparately()
         {
+            // Imported models can discard their CPU copy. UV0 is a per-vertex stream.
+            static bool HasUVs(Mesh mesh) => mesh != null && mesh.vertexCount > 0 &&
+                mesh.HasVertexAttribute(VertexAttribute.TexCoord0) &&
+                mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord0) >= 2;
+
             string[] names = { "ButtonEye", "JackSpring", "TinSkate", "Viewfinder", "SeamDoll", "PullCord" };
             string[] signatureParts = { "EyeThread", "BrokenLid", "WheelFrontR", "Optics", "BodyLeft", "RadioGrille" };
             for (int i = 0; i < names.Length; i++)
@@ -1224,7 +1246,7 @@ namespace FamilyPortrait.Tests
                     Assert.That(cloth.Select(x => x.name), Is.EquivalentTo(new[] { "BodyLeft", "BodyRight" }));
                     foreach (var half in cloth)
                     {
-                        Assert.That(half.sharedMesh.uv.Length, Is.EqualTo(half.sharedMesh.vertexCount));
+                        Assert.That(HasUVs(half.sharedMesh), Is.True, half.name);
                         var channels = Enumerable.Range(0, half.sharedMesh.blendShapeCount)
                             .Select(channel => half.sharedMesh.GetBlendShapeName(channel).Split('.').Last());
                         Assert.That(channels, Does.Contain("Step").And.Contain("Curl"));
@@ -1246,15 +1268,14 @@ namespace FamilyPortrait.Tests
                 if (name == "Viewfinder")
                 {
                     var optic = art.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
-                    Assert.That(optic.name, Is.EqualTo("Optics"));
-                    Assert.That(optic.sharedMesh.uv.Length, Is.EqualTo(optic.sharedMesh.vertexCount));
+                    Assert.That(optic.sharedMesh.name, Is.EqualTo("Optics"));
+                    Assert.That(HasUVs(optic.sharedMesh), Is.True, optic.name);
                     var channels = Enumerable.Range(0, optic.sharedMesh.blendShapeCount)
                         .Select(channel => optic.sharedMesh.GetBlendShapeName(channel).Split('.').Last());
                     Assert.That(channels, Does.Contain("Focus").And.Contain("Recoil"));
                 }
                 if (name is not ("SeamDoll" or "Viewfinder"))
-                    Assert.That(meshes.Count(x => x.sharedMesh != null &&
-                        x.sharedMesh.vertexCount > 0 && x.sharedMesh.uv.Length == x.sharedMesh.vertexCount),
+                    Assert.That(meshes.Count(x => HasUVs(x.sharedMesh)),
                         Is.GreaterThanOrEqualTo(name is "JackSpring" or "TinSkate" ? 4 : 5), name);
                 Assert.That(art.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
                     .All(m => m != null && m.shader.name == "Universal Render Pipeline/Lit" &&
@@ -2243,6 +2264,7 @@ namespace FamilyPortrait.Tests
                 {
                     RoomExits side = FloorGrid.Direction(i);
                     if (layout.TryGetNeighbor(room, side, out var next) && next.Kind != RoomKind.Secret &&
+                        (!mandatoryOnly || layout.Routes.SecretShortcut?.Includes(room.Id, next.Id) != true) &&
                         (!mandatoryOnly || next.Kind is RoomKind.Start or RoomKind.Combat or RoomKind.Treasure or
                             RoomKind.Shop or RoomKind.Boss) &&
                         came.TryAdd(next, (room, side)))

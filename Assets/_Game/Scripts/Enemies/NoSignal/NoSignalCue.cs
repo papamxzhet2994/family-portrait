@@ -145,58 +145,6 @@ namespace FamilyPortrait.Enemies
             }
         }
 
-        internal void DrawBroadcast(Rect area, Vector2 origin, Vector2 facing, float floor, float progress,
-            int channel, bool primaryPending, bool answerPending)
-        {
-            if (mesh == null)
-                return;
-            if (!primaryPending && !answerPending)
-            {
-                Clear();
-                return;
-            }
-            ResetGeometry(floor);
-            float gain = Mathf.Lerp(.58f, .79f, AccessibilitySettings.FlashIntensity);
-            float t = Mathf.Clamp01(progress);
-            if (primaryPending)
-                DrawVolley(area, origin, facing, channel, false, new Color(.96f, .70f, .38f, gain), t);
-            if (answerPending)
-                DrawVolley(area, origin, facing, channel, true, new Color(.99f, .58f, .43f,
-                    primaryPending ? gain * .78f : gain), primaryPending ? t : 1f);
-            CommitGeometry();
-        }
-
-        private void DrawVolley(Rect area, Vector2 origin, Vector2 facing, int channel, bool answer,
-            Color ink, float progress)
-        {
-            ink = CombatVisuals.Hazard(ink);
-            int amount = NoSignalPattern.BroadcastCount(channel, answer);
-            for (int i = 0; i < amount; i++)
-            {
-                Vector2 ray = NoSignalPattern.BroadcastDirection(facing, amount, i, answer);
-                float limit = NoSignalPattern.BroadcastTravel(area, origin, ray);
-                if (limit < .1f)
-                    continue;
-                if (answer)
-                {
-                    for (float at = .14f; at < limit; at += .60f)
-                        Line(origin + ray * at, origin + ray * Mathf.Min(at + .33f, limit), .042f, ink);
-                }
-                else
-                {
-                    Vector2 end = origin + ray * limit;
-                    var wash = new Color(ink.r, ink.g, ink.b, ink.a * .27f);
-                    Line(origin, end, NoSignalPattern.BroadcastRadius * 2f, wash);
-                    Line(origin, end, .044f, ink);
-                }
-                float here = limit * Mathf.Lerp(.28f, .93f, progress);
-                Vector2 arrow = origin + ray * here;
-                Vector2 cross = new(-ray.y, ray.x);
-                Line(arrow - ray * .16f - cross * .11f, arrow, .045f, ink);
-                Line(arrow, arrow - ray * .16f + cross * .11f, .045f, ink);
-            }
-        }
-
         internal void DrawRaster(Rect area, Rect safe, float floor, float progress, bool active, bool reverse, int pass)
         {
             if (mesh == null)

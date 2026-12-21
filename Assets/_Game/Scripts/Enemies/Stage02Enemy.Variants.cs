@@ -180,32 +180,39 @@ namespace FamilyPortrait.Enemies
                 if (!EntryAttackReady || counterQueuedUntil <= Time.time || CurrentState is not (State.Chase or State.Idle or State.Recovery or State.Reposition))
                     return false;
                 Vector3 path = Flatten(player.position - transform.position);
-                if (path.magnitude > CounterRange || path.sqrMagnitude < .04f ||
+                if (path.magnitude > CounterRange || path.sqrMagnitude < (continuousCombat ? 1f : .04f) ||
                     !body.Sight(transform.position, path.normalized, path.magnitude) ||
                     attackPermission != null && !attackPermission(this))
                     return false;
                 counterAim = path.normalized;
                 counterStartedAt = Time.time;
-                counterFiresAt = Time.time + (variant == EnemyVariant.Elite ? 1f : .86f);
+                counterFiresAt = continuousCombat ? Time.time : Time.time + (variant == EnemyVariant.Elite ? 1f : .86f);
                 counterReadyAt = Time.time + 3.7f;
                 counterQueuedUntil = 0f;
                 cue.Hide();
-                presentation.Enter(State.Telegraph, counterFiresAt - counterStartedAt, Speed);
-                if (IsChildhoodII && sound.tell != null) PlayCue(sound.tell, .59f);
-                else Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
+                if (!continuousCombat)
+                {
+                    presentation.Enter(State.Telegraph, counterFiresAt - counterStartedAt, Speed);
+                    if (IsChildhoodII && sound.tell != null) PlayCue(sound.tell, .59f);
+                    else Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
+                }
             }
 
             Face(counterAim, dt, true);
             body.Move(Vector3.zero, dt);
             float length = body.Clearance(transform.position, counterAim, CounterRange, .17f);
-            float t = Mathf.InverseLerp(counterStartedAt, counterFiresAt, Time.time);
-            if (!SolidStrikes) variantCue.Lane(transform.position, counterAim, length, VioletInk, t, false);
-            presentation.Pose(State.Telegraph, Time.time - counterStartedAt, AttackTime, dt);
+            if (!continuousCombat)
+            {
+                float t = Mathf.InverseLerp(counterStartedAt, counterFiresAt, Time.time);
+                if (!SolidStrikes) variantCue.Lane(transform.position, counterAim, length, VioletInk, t, false);
+                presentation.Pose(State.Telegraph, Time.time - counterStartedAt, AttackTime, dt);
+            }
             if (Time.time >= counterFiresAt)
             {
                 if (length > .26f)
                     projectiles.SpawnEnemy(transform.position + Vector3.up * .09f, counterAim, gameObject,
                         1f, 4.65f, length, 1.15f, HostileShot.Shockwave, .14f);
+                AttackEndedAt = Time.time;
                 counterFiresAt = 0f;
                 if (IsChildhoodII && sound.strike != null) PlayStrike();
                 else Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
@@ -276,7 +283,7 @@ namespace FamilyPortrait.Enemies
                 return;
             bool pending = stateAge < CorpseWarning;
             float progress = pending ? stateAge / CorpseWarning : (stateAge - CorpseWarning) / CorpseBurstLength;
-            if (!SolidStrikes) variantCue.Circle(transform.position, CorpseRange, AmberInk, progress, !pending, !pending);
+            if (!SolidStrikes && (!continuousCombat || !pending)) variantCue.Circle(transform.position, CorpseRange, AmberInk, progress, !pending, !pending);
             if (pending || deathBurstSpent)
                 return;
             deathBurstSpent = true;

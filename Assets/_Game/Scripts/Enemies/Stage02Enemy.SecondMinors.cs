@@ -254,6 +254,12 @@ namespace FamilyPortrait.Enemies
             float fall = CurrentState == State.Death ? Mathf.SmoothStep(0f, 1f, stateAge / DeathTime) : 0f;
             float gait = Mathf.Clamp01(speed * .72f);
             float kick = CurrentState == State.Attack ? 1f - attack : 0f;
+            if (continuousCombat && CurrentState == State.Attack)
+            {
+                // Reach full extension during the first part of the movement, then settle.
+                kick = Mathf.SmoothStep(0f, 1f, attack / .23f) *
+                       Mathf.SmoothStep(1f, 0f, (attack - .23f) / .77f);
+            }
             float breath = (Mathf.Sin(stateAge * 4f + spawnOffset * 7f) * .007f + .007f) * (1f - gait);
             toyModel.localPosition = Vector3.right * seamScrapVisualCenter +
                 Vector3.up * (breath + Mathf.Abs(Mathf.Sin(secondMinorStep)) * .036f * gait);
@@ -265,14 +271,17 @@ namespace FamilyPortrait.Enemies
 
             if (viewfinderOptics != null)
             {
+                float focus = continuousCombat && CurrentState == State.Recovery
+                    ? .42f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(stateAge / .29f)) : tell;
                 if (viewfinderFocus >= 0)
-                    viewfinderOptics.SetBlendShapeWeight(viewfinderFocus, Mathf.SmoothStep(0f, 100f, tell));
+                    viewfinderOptics.SetBlendShapeWeight(viewfinderFocus, Mathf.SmoothStep(0f, 100f, focus));
                 if (viewfinderRecoil >= 0)
                     viewfinderOptics.SetBlendShapeWeight(viewfinderRecoil, Mathf.Clamp01(kick + recoil * .32f) * 100f);
             }
 
             foreach (var half in seamMorphs)
-                half.Pose(secondMinorStep, gait * (1f - fall), tell * .8f + recoil * .54f + fall);
+                half.Pose(secondMinorStep, gait * (1f - fall),
+                    tell * .8f + (continuousCombat ? kick * .55f : 0f) + recoil * .54f + fall);
 
             foreach (var part in toyParts)
             {

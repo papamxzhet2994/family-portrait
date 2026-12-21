@@ -214,6 +214,7 @@ namespace FamilyPortrait.Enemies
             }
             else if (CurrentState == State.Attack && (SecondRush || SecondLeap))
             {
+                if (continuousCombat) Face(lockedAim, dt, true);
                 float from = ProgressSecond((stateAge - dt) / secondDuration);
                 float to = ProgressSecond(stateAge / secondDuration);
                 velocity = lockedAim * (Mathf.Max(0f, to - from) * plannedTravel / dt);
@@ -221,8 +222,8 @@ namespace FamilyPortrait.Enemies
 
             else if (CurrentState == State.Attack && SecondRanged)
             {
-                // Commit to the aim at release, not to an old painted lane. Echoes keep their original direction.
-                if (!secondResolved && !(archetype == Archetype.Reflection && secondMove == SecondMove.Repeat))
+                // Room attacks and echoed shots keep their original heading.
+                if (!continuousCombat && !secondResolved && !(archetype == Archetype.Reflection && secondMove == SecondMove.Repeat))
                     lockedAim = toward;
                 velocity = SecondAdvance(toward, distance, dt, .76f);
                 Face(lockedAim, dt, true);
@@ -230,7 +231,7 @@ namespace FamilyPortrait.Enemies
 
             velocity = EaseIntoEntryCombat(velocity, toward, distance, dt);
             bool blocked = body.Move(velocity, dt);
-            if (CurrentState == State.Attack)
+            if (CurrentState == State.Attack && (!continuousCombat || stateAge > 0f))
                 ResolveSecondFloorAttack(start, blocked);
             else if (velocity.sqrMagnitude > .32f && Flatten(transform.position - start).sqrMagnitude > .00001f)
                 Footfall();
@@ -369,7 +370,7 @@ namespace FamilyPortrait.Enemies
             {
                 float wanted = secondMove == SecondMove.LongRush ? 4.56f :
                     SecondLeap ? Mathf.Clamp(distance, .82f, 3.70f) : 2.85f;
-                if (SecondLeap)
+                if (SecondLeap && !continuousCombat)
                 {
                     Vector3 cut = DollCutoffDirection(toward, targetVelocity, distance);
                     if (Vector3.Dot(cut, toward) < .9999f &&
@@ -386,9 +387,11 @@ namespace FamilyPortrait.Enemies
             secondOrigin = secondFxOrigin = transform.position;
             secondResolved = secondEchoSpent = false;
             attackSpent = false;
-            if (SecondRanged)
+            if (SecondRanged || continuousCombat)
             {
                 warningTime = 0f;
+                if (SecondLeap) body.SetPlayerPassThrough(true);
+                if (continuousCombat) Face(lockedAim, Time.deltaTime, true);
                 ChangeState(State.Attack, secondDuration);
                 return;
             }
@@ -469,7 +472,7 @@ namespace FamilyPortrait.Enemies
                 return;
             }
 
-            if (!secondResolved && stateAge >= .10f)
+            if (!secondResolved && stateAge >= (continuousCombat && !SecondRanged ? .21f : .10f))
             {
                 secondResolved = true;
                 if (SecondRanged)

@@ -59,6 +59,37 @@ namespace FamilyPortrait.Enemies
             health.Configure(Mathf.Max(1f, maximum), .05f);
         }
 
+        // Applied once after room HP and difficulty. Keep damage per hit and
+        // use movement and the intervals between attacks to control pressure.
+        private void TuneRoomPace()
+        {
+            if (overrideTuning) return;
+            if (archetype == Archetype.Popper)
+            {
+                // Starts a short committed run outside the blast radius.
+                profile.reach = PopperRadius + .61f;
+                profile.attack = .48f;
+            }
+            if (archetype is Archetype.Splitter or Archetype.SplitterWhelp &&
+                player.TryGetComponent(out CharacterController target))
+            {
+                // Their needles used to stop inside the two colliding capsules.
+                float contact = body.Radius + target.radius + target.skinWidth + .025f;
+                profile.impactRadius = Mathf.Max(profile.impactRadius, contact);
+            }
+            float pace = archetype switch
+            {
+                Archetype.Watcher or Archetype.Mockery or Archetype.Spitter => 1.28f,
+                Archetype.Tantrum or Archetype.Toy or Archetype.Dustling => 1.22f,
+                Archetype.Crawler or Archetype.Mite => 1.08f,
+                _ => 1.13f
+            };
+            profile.move *= pace;
+            profile.shotSpeed *= 1.08f;
+            profile.recovery *= IsMinorEnemy ? .66f : UsesFirstFloorPressure || IsChildhoodII ? .73f : .58f;
+            profile.releaseDelay *= CombatBackline ? .74f : .68f;
+        }
+
         private float receivedImpulseScale = 1f;
     }
 }

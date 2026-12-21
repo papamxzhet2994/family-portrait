@@ -83,6 +83,11 @@ namespace FamilyPortrait.Enemies
                     break;
                 case State.Recovery:
                     if (timeLeft <= 0f) ChangeState(State.Chase);
+                    if (continuousCombat && distance < 1.28f &&
+                        archetype is Archetype.Mite or Archetype.Splitter or Archetype.SplitterWhelp or Archetype.ButtonEye)
+                        velocity = body.Steer(-lockedAim) * (Speed * .57f * Mathf.Clamp01(timeLeft / .14f));
+                    if (continuousCombat && MinorShot)
+                        velocity = FirstMovingShot(toward, distance, dt, .76f);
                     // The wind-up stops fully while it resets its ratchet.
                     if (archetype == Archetype.Fly)
                     {
@@ -98,10 +103,13 @@ namespace FamilyPortrait.Enemies
                     if (EntryAttackReady && attackDelay <= 0f && distance <= profile.reach &&
                         CanMinorAttack(toward, distance))
                     {
-                        warningTime = profile.warning;
+                        warningTime = continuousCombat ? 0f : profile.warning;
                         Face(lockedAim, dt, true);
                         dustContactSpent = false;
-                        ChangeState(State.Telegraph, warningTime);
+                        if (continuousCombat)
+                            BeginMinorAttack(toward, distance);
+                        else
+                            ChangeState(State.Telegraph, warningTime);
                         break;
                     }
                     Vector3 tangent = Vector3.Cross(Vector3.up, toward);
@@ -117,7 +125,7 @@ namespace FamilyPortrait.Enemies
                         intent = (toward * rangeBias + tangent * (orbitDirection * .61f)).normalized;
                     }
                     var steer = SteerCrowd(intent, toward, distance);
-                    Face(steer.sqrMagnitude > .01f ? steer : toward, dt);
+                    Face((continuousCombat && MinorShot || steer.sqrMagnitude <= .01f) ? toward : steer, dt);
                     velocity = EaseIntoEntryCombat(steer * Speed * LocomotionPace * SecondMinorPace, toward, distance, dt);
                     break;
                 case State.Telegraph:
@@ -125,48 +133,42 @@ namespace FamilyPortrait.Enemies
                     DrawMinorTell(Mathf.Clamp01(stateAge / warningTime));
                     if (timeLeft <= 0f)
                     {
-                        if (!StationaryMinorStrike)
-                            plannedTravel = body.DashClearance(lockedAim, plannedTravel);
-                        if (!StationaryMinorStrike && plannedTravel < .14f)
-                            FinishMinorAttack();
-                        else
-                        {
-                            ClearMinorCue();
-                            if (archetype != Archetype.Popper)
-                                ReleaseMinorSparks(transform.position, lockedAim, false);
-                            tickStartY = transform.position.y;
-                            ChangeState(State.Attack, profile.attack);
-                            if (MinorShot)
-                                FireSpitterShot();
-                            else if (pullTarget != null)
-                                ReleasePullSignal();
-                            else if (archetype == Archetype.Popper)
-                            {
-                                DetonatePopper(toward, distance);
-                                return;
-                            }
-                        }
+                        BeginMinorAttack(toward, distance);
+                        if (SelfDetonated) return;
                     }
                     break;
                 case State.Attack:
+                    if (continuousCombat && !MinorShot) Face(lockedAim, dt, true);
                     if (MinorLeap)
                     {
                         TickJumpAttack(dt);
                         PoseMinor(start, dt);
                         return;
                     }
-                    if (!StationaryMinorStrike)
+                    if (continuousCombat && MinorShot)
+                        velocity = FirstMovingShot(toward, distance, dt, .76f);
+                    if (!StationaryMinorStrike || archetype == Archetype.Popper)
                     {
                         float duration = profile.attack;
-                        float step = Mathf.Clamp01(stateAge / duration) - Mathf.Clamp01((stateAge - dt) / duration);
+                        float step = continuousCombat
+                            ? Mathf.SmoothStep(0f, 1f, stateAge / duration) - Mathf.SmoothStep(0f, 1f, (stateAge - dt) / duration)
+                            : Mathf.Clamp01(stateAge / duration) - Mathf.Clamp01((stateAge - dt) / duration);
                         velocity = lockedAim * (Mathf.Max(0f, step) * plannedTravel / dt);
                     }
                     break;
             }
 
             bool blocked = body.Move(velocity, dt);
-            if (CurrentState == State.Attack)
+            if (CurrentState == State.Attack && (!continuousCombat || stateAge > 0f))
             {
+                if (archetype == Archetype.Popper && timeLeft <= 0f)
+                {
+                    Vector3 offset = Flatten(player.position - transform.position);
+                    DetonatePopper(offset.normalized, offset.magnitude);
+                    return;
+                }
+                bool extended = !continuousCombat || StationaryMinorStrike ||
+                    stateAge >= Mathf.Min(.15f, profile.attack * .46f);
                 if (ContactStrike)
                 {
                     if (!dustContactSpent && distance < profile.impactRadius && HostileActionsReady &&
@@ -176,9 +178,9 @@ namespace FamilyPortrait.Enemies
                             playerHealth.ApplyDamage(firstFloorBalance ? profile.damage : 1f, toward * profile.knockback, gameObject);
                     }
                 }
-                else if (!StationaryMinorStrike)
+                else if (!StationaryMinorStrike && extended)
                     TryImpact(start, transform.position);
-                if (timeLeft <= 0f || blocked && !StationaryMinorStrike)
+                if (timeLeft <= 0f || blocked && extended && !StationaryMinorStrike)
                     FinishMinorAttack();
             }
             else if (velocity.sqrMagnitude > .12f && Flatten(transform.position - start).sqrMagnitude > .00003f)
@@ -187,10 +189,38 @@ namespace FamilyPortrait.Enemies
             PoseMinor(start, dt);
         }
 
+        private void BeginMinorAttack(Vector3 toward, float distance)
+        {
+            if (!StationaryMinorStrike)
+            {
+                plannedTravel = body.DashClearance(lockedAim, plannedTravel);
+                if (plannedTravel < .14f)
+                {
+                    FinishMinorAttack();
+                    return;
+                }
+            }
+            // ChangeState clears the cue after entering Attack, retaining a PullCord ally.
+            if (archetype != Archetype.Popper)
+                ReleaseMinorSparks(transform.position, lockedAim, false);
+            tickStartY = transform.position.y;
+            attackSpent = false;
+            aimLocked = true;
+            ChangeState(State.Attack, profile.attack);
+            if (MinorShot)
+                FireSpitterShot();
+            else if (pullTarget != null)
+                ReleasePullSignal();
+            else if (archetype == Archetype.Popper && !continuousCombat)
+                DetonatePopper(toward, distance);
+        }
+
         private void PoseMinor(Vector3 start, float dt)
         {
             Vector3 motion = Flatten(transform.position - start) / Mathf.Max(.0001f, dt);
             presentation.Pose(CurrentState, stateAge, profile.attack, dt, motion, warningTime, orbitDirection);
+            if (continuousCombat && archetype == Archetype.Popper && CurrentState == State.Attack && visual != null)
+                visual.localScale *= 1f + .27f * Mathf.SmoothStep(0f, 1f, stateAge / profile.attack);
             if (IsSecondFloorMinor) PoseSecondMinor(dt, motion.magnitude);
             if (archetype == Archetype.Fly && visual != null)
             {
@@ -238,6 +268,8 @@ namespace FamilyPortrait.Enemies
                     lockedAim = toward;
                 wish = archetype == Archetype.TinSkate ? Mathf.Min(3.12f, distance + .6f) : 3.45f;
             }
+            else if (archetype == Archetype.Popper && continuousCombat)
+                wish = Mathf.Min(.90f, distance);
             else if (!StationaryMinorStrike)
                 wish = Mathf.Min(archetype == Archetype.Fly ? 1.28f : .91f, distance + .11f);
             plannedTravel = wish <= 0f ? 0f : body.DashClearance(lockedAim, wish);
