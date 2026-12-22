@@ -408,12 +408,6 @@ namespace FamilyPortrait.Enemies
                 minorCue.Circle(point, archetype == Archetype.Dustling ? .43f : .32f, MinorInk, progress, false);
         }
 
-        private void ReleaseMinorDeathEffect()
-        {
-            ClearMinorCue();
-            ReleaseMinorSparks(body.Center, deathImpulse, true);
-        }
-
         private void ReleaseMinorSparks(Vector3 at, Vector3 direction, bool death)
         {
             if (SolidStrikes && (!death || SelfDetonated)) return;

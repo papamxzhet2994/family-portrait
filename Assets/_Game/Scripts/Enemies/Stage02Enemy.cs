@@ -1028,12 +1028,12 @@ namespace FamilyPortrait.Enemies
             CleanupVariant();
             ChangeState(State.Death, VariantDeathTime);
             body.Disable();
-            if (IsMinorEnemy) ReleaseMinorDeathEffect();
-            else EnemyDeathBurst.Spawn(transform, body.Center, deathImpulse);
+            if (IsMinorEnemy) ClearMinorCue();
         }
 
         private void FinishDeath()
         {
+            EnemyDeathBurst.Spawn(transform, archetype, body, deathImpulse, SelfDetonated);
             gameObject.SetActive(false);
             Defeated?.Invoke(this);
         }

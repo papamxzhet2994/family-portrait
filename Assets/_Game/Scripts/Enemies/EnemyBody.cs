@@ -202,6 +202,7 @@ namespace FamilyPortrait.Enemies
 
         internal float Radius => controller.radius * Mathf.Max(Mathf.Abs(root.lossyScale.x), Mathf.Abs(root.lossyScale.z));
         internal Vector3 Center => root.TransformPoint(controller.center);
+        internal Vector3 DeathFloor => new(root.position.x, floorY, root.position.z);
 
         internal void Disable()
         {

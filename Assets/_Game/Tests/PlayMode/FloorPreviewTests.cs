@@ -1878,7 +1878,9 @@ namespace FamilyPortrait.Tests
             yield return ClearCombat();
             Assert.That(Progress(first), Is.EqualTo("Cleared"));
             Assert.That(firstEnemy.gameObject.activeSelf, Is.False);
-            Assert.That(firstRoom.transform.Find("Bloodstain"), Is.Not.Null);
+            var remains = firstRoom.GetComponentsInChildren<MonoBehaviour>()
+                .Single(c => c.GetType().Name == "EnemyDeathBurst");
+            Assert.That(remains.transform.parent, Is.EqualTo(firstRoom.transform));
             Assert.That(DoorStates(), Has.All.EqualTo("Open"));
 
             yield return Cross(RoomExits.East, start);
@@ -1888,7 +1890,8 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<Component>(run, "CurrentRoom"), Is.SameAs(firstRoom));
             Assert.That(Prop<int>(run, "EnemyCount"), Is.Zero, "A cleared room keeps its state when reactivated.");
             Assert.That(firstEnemy.gameObject.activeInHierarchy, Is.False, "A defeated enemy must stay hidden on revisit.");
-            Assert.That(firstRoom.transform.Find("Bloodstain").gameObject.activeInHierarchy, Is.True);
+            Assert.That(remains.gameObject.activeInHierarchy, Is.True);
+            Assert.That(remains.enabled, Is.False, "Settled remains must not update on revisit.");
 
             var treasure = layout.Rooms.Single(r => r.Kind == RoomKind.Treasure);
             foreach (var hop in Path(first, treasure))
