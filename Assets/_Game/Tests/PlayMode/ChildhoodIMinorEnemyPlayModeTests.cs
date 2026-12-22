@@ -312,6 +312,56 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator FlyKeepsBeatingItsWingsWhileBlocked()
+        {
+            Create(new Vector3(3.45f,0f,0f));
+            Solid("Wall",new Vector3(0f,1.3f,0f),new Vector3(.54f,2.6f,12f));
+            var actor = Spawn("Fly",new Vector3(-1.32f,0f,0f),inRoom:true);
+            yield return Until(() => Prop(actor,"CurrentState").ToString()=="Chase");
+            var rig = actor.GetComponentInChildren<Animation>();
+            var wing = Joint(rig.transform.Find("ActingRoot"),"WingL");
+            // Hold the chase clip on a single frame to isolate the wing layer.
+            var first = wing.localRotation;
+            float excursion = 0f;
+            for (int i=0; i<16; i++)
+            {
+                yield return null;
+                rig["Chase"].normalizedTime = 0f;
+                rig.Sample();
+                excursion = Mathf.Max(excursion,Quaternion.Angle(first,wing.localRotation));
+            }
+            Assert.That(excursion,Is.GreaterThan(22f));
+        }
+
+        [Test]
+        public void CloseAttacksArticulateTheContactJointsWithoutATell()
+        {
+            foreach (var (name, bone) in new[] {
+                ("Mite","JawL"), ("Fly","Tail"), ("Dustling","ArmR"), ("WindUp","LegL0"),
+                ("Tick","LegR1"), ("Spitter","JawLower"), ("Popper","Sack"),
+                ("Splitter","BudR"), ("SplitterWhelp","BudL") })
+            {
+                var actor = Object.Instantiate(Load(name));
+                try
+                {
+                    var rig = actor.GetComponentInChildren<Animation>();
+                    var joint = Joint(rig.transform.Find("ActingRoot"),bone);
+                    var attack = rig.GetClip("Attack");
+                    attack.SampleAnimation(rig.gameObject,0f);
+                    var rest = joint.localRotation;
+                    float peak = 0f;
+                    for (int i=1;i<=24;i++)
+                    {
+                        attack.SampleAnimation(rig.gameObject,attack.length*i/24f);
+                        peak = Mathf.Max(peak, Quaternion.Angle(rest,joint.localRotation));
+                    }
+                    Assert.That(peak,Is.GreaterThan(9f),name+" "+bone);
+                }
+                finally { Object.DestroyImmediate(actor); }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FlyCannotClearATallWall()
         {
             Create(new Vector3(3.45f,0,0));

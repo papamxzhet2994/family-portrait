@@ -121,7 +121,16 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                         p.xy *= .42 + .71*snap;
                         p.z += t * (.45 + .22 * cos(seed));
                     }
-                    else if (joint == 12) p.z *= .55 + .51*snap - .34*ease;
+                    else if (joint == 12)
+                    {
+                        // Paired stingers follow the two offset head thrusts. The
+                        // single central barb stays on the middle beat.
+                        float delay = .10 * clamp(i.local.x / .13, -1, 1);
+                        float thrust = smoothstep(.08, .46, t - delay);
+                        float withdraw = smoothstep(.46, .95, t - delay);
+                        p.z *= .51 + .55*thrust - .49*withdraw;
+                        p.y += .10*(thrust - withdraw)*i.motion.z;
+                    }
                     else if (joint == 13) p.y *= .85 + .49*sin(t*9 + seed);
                 }
 

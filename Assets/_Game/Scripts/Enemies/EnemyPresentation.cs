@@ -46,7 +46,11 @@ namespace FamilyPortrait.Enemies
         private readonly Stage02Enemy.Archetype kind;
         private bool hasClip;
         private float hitLeft, bodyRoll, bodyPitch, stride, moveReference, deathDuration;
-        private AnimationState locomotionClip;
+        private AnimationState locomotionClip, wingLoop;
+        private float gaitPhase, wingPhase;
+        private bool MinorRig => articulated && kind is >= Stage02Enemy.Archetype.Mite and <= Stage02Enemy.Archetype.SplitterWhelp;
+        private bool LungingMinor => MinorRig && kind is Stage02Enemy.Archetype.Mite or Stage02Enemy.Archetype.Fly
+            or Stage02Enemy.Archetype.WindUp or Stage02Enemy.Archetype.Splitter or Stage02Enemy.Archetype.SplitterWhelp;
         private const float ImpactHold = .028f;
         private float hitColorLeft, nextHitFlash, holdUntil, nextPoseHold;
         private float poseLift, posePitch, poseYaw, poseRoll;
@@ -70,6 +74,8 @@ namespace FamilyPortrait.Enemies
             if (this.animator != null)
                 this.animator.applyRootMotion = false;
             animation = legacy != null ? legacy : visual.GetComponentInChildren<Animation>(true);
+            if (MinorRig && kind == Stage02Enemy.Archetype.Fly && animation != null)
+                BindWings();
             if (kind == Stage02Enemy.Archetype.Watcher)
             {
                 foreach (Transform bone in visual.GetComponentsInChildren<Transform>(true))
@@ -94,6 +100,27 @@ namespace FamilyPortrait.Enemies
             }
         }
 
+        // A separate masked layer keeps the four authored wingbeats in phase
+        // through a bank, a stationary hover, a hit or a change of gait.
+        private void BindWings()
+        {
+            AnimationClip flight = animation.GetClip("Chase");
+            var bones = animation.GetComponentsInChildren<Transform>(true);
+            Transform left = Array.Find(bones, b => b.name == "WingL");
+            Transform right = Array.Find(bones, b => b.name == "WingR");
+            if (!flight || !left || !right) return;
+            const string layer = "Hover";
+            animation.AddClip(flight, layer);
+            wingLoop = animation[layer];
+            wingLoop.layer = 1;
+            wingLoop.AddMixingTransform(left);
+            wingLoop.AddMixingTransform(right);
+            wingLoop.wrapMode = WrapMode.Loop;
+            wingLoop.speed = 0f;
+            wingLoop.weight = 1f;
+            wingLoop.enabled = true;
+        }
+
         internal Vector3 AimOrigin(Vector3 aim, Transform socket) => iris != null ? iris.position + aim * .106f
             : socket != null ? socket.position : root.position + Vector3.up * 1.07f + aim * .48f;
 
@@ -108,19 +135,21 @@ namespace FamilyPortrait.Enemies
         internal void Enter(Stage02Enemy.State state, float duration, float moveSpeed, bool fitDuration = false)
         {
             moveReference = Mathf.Max(.2f, moveSpeed);
-            float phase = locomotionClip != null ? Mathf.Repeat(locomotionClip.normalizedTime, 1f) : 0f;
+            if (locomotionClip != null)
+                gaitPhase = Mathf.Repeat(locomotionClip.normalizedTime, 1f);
+            float phase = MinorRig || locomotionClip != null ? gaitPhase : 0f;
             locomotionClip = null;
             recoverAt = 0f;
             finishingSwing = false;
             if (articulated && state == Stage02Enemy.State.Recovery && timedClip != null &&
                 timedClip.name == "Attack" && timedClip.normalizedTime < .68f && duration > .20f &&
-                kind is Stage02Enemy.Archetype.Whisper or Stage02Enemy.Archetype.Crawler or Stage02Enemy.Archetype.Tantrum)
+                (LungingMinor || kind is Stage02Enemy.Archetype.Whisper or Stage02Enemy.Archetype.Crawler or Stage02Enemy.Archetype.Tantrum))
             {
                 // Blocking a dash stops the controller immediately. Finish the upper-body
                 // action in the first part of the existing recovery, preserving the cooldown.
                 finishingSwing = true;
                 contactStart = Mathf.Clamp01(timedClip.normalizedTime);
-                contactLength = Mathf.Min(.34f, clipDuration);
+                contactLength = Mathf.Min(LungingMinor ? .24f : .34f, clipDuration);
                 recoverAt = Mathf.Min(duration * .52f, (.78f-contactStart) * contactLength);
                 recoveryDuration = duration - recoverAt;
                 return;
@@ -168,6 +197,9 @@ namespace FamilyPortrait.Enemies
             {
                 blend = state switch
                 {
+                    Stage02Enemy.State.Attack when MinorRig => kind == Stage02Enemy.Archetype.Spitter
+                        ? .033f : Mathf.Min(.078f, duration * .21f),
+                    Stage02Enemy.State.Recovery when MinorRig => kind == Stage02Enemy.Archetype.Tick ? .048f : .086f,
                     Stage02Enemy.State.Attack => Mathf.Min(.11f, duration * .29f),
                     Stage02Enemy.State.Hurt => .06f,
                     Stage02Enemy.State.Telegraph => .105f,
@@ -221,6 +253,14 @@ namespace FamilyPortrait.Enemies
                 timedClip.normalizedTime = finishingSwing
                     ? Mathf.Clamp01(contactStart + age / contactLength)
                     : Mathf.Clamp01((age - recoverAt) / clipDuration);
+            if (wingLoop != null && dt > 0f)
+            {
+                bool dying = state == Stage02Enemy.State.Death;
+                float frequency = dying ? 5f : state == Stage02Enemy.State.Attack ? 12f : 8.5f + 1.7f * stride;
+                wingPhase = Mathf.Repeat(wingPhase + dt * frequency * .25f, 1f);
+                wingLoop.normalizedTime = wingPhase;
+                wingLoop.weight = dying ? 1f - Mathf.SmoothStep(0f, 1f, age / .14f) : 1f;
+            }
             if (windupTint.a > 0f && dt > 0f)
                 LightWindup(state, age, warningTime, dt);
             float lift = 0f, pitch = 0f, roll = 0f, yaw = 0f;

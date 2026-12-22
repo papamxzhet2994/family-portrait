@@ -224,8 +224,9 @@ namespace FamilyPortrait.Enemies
             if (IsSecondFloorMinor) PoseSecondMinor(dt, motion.magnitude);
             if (archetype == Archetype.Fly && visual != null)
             {
+                float bank = flyTime > 0f ? orbitDirection * 16f * Mathf.Sin(Mathf.PI * flyTime / FlyHopDuration) : 0f;
+                flyBank = Mathf.Lerp(flyBank, bank, 1f - Mathf.Exp(-dt * 17f));
                 visual.localRotation *= Quaternion.Euler(0f, 0f, flyBank);
-                flyBank = Mathf.MoveTowards(flyBank, 0f, 84f * dt);
             }
         }
 
@@ -347,14 +348,15 @@ namespace FamilyPortrait.Enemies
             flyFloor = transform.position.y;
             flyDirection = direction;
             flyLength = length;
-            flyBank = orbitDirection * 16f;
             ChangeState(State.Reposition);
             return true;
         }
 
+        private const float FlyHopDuration = .73f;
+
         private void TickFlyHop(float dt)
         {
-            const float length = .73f;
+            const float length = FlyHopDuration;
             float before = Mathf.Clamp01(flyTime / length);
             flyTime += dt;
             float age = Mathf.Clamp01(flyTime / length);

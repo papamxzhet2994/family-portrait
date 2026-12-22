@@ -14,13 +14,18 @@ namespace FamilyPortrait.Enemies
         private float releaseAge;
         private float followThrough = 1f;
         private Transform jaw, leftFist, rightFist;
+        private Transform strikeAnchor, secondAnchor;
 
         private void BindStrikeJoints()
         {
-            if (!strikeMesh || !visual || archetype is not (Archetype.Tantrum or Archetype.Whisper)) return;
+            if (!strikeMesh || !visual || archetype is not (Archetype.Tantrum or Archetype.Whisper or
+                Archetype.Fly or Archetype.Mite or Archetype.Splitter or Archetype.SplitterWhelp)) return;
             foreach (Transform joint in visual.GetComponentsInChildren<Transform>(true))
             {
                 if (archetype == Archetype.Whisper && joint.name == "Head") jaw = joint;
+                if (archetype == Archetype.Fly && joint.name == "Head") strikeAnchor = joint;
+                if (joint.name is "JawL" or "BudL") strikeAnchor = joint;
+                if (joint.name is "JawR" or "BudR") secondAnchor = joint;
                 if (joint.name == "FistL") leftFist = joint;
                 if (joint.name == "FistR") rightFist = joint;
             }
@@ -123,6 +128,11 @@ namespace FamilyPortrait.Enemies
 
             if (t >= 1f || !mesh) { strike?.Hide(); return; }
             float extend = Mathf.SmoothStep(.32f, 1f, t / .22f);
+            if (IsMinorEnemy && !IsSecondFloorMinor && CurrentState != State.Death)
+            {
+                // Grow out of the skin. A spit is already in flight on the first frame.
+                extend = archetype == Archetype.Spitter ? 1f : Mathf.SmoothStep(0f, 1f, t / .30f);
+            }
             if (CurrentState == State.Death && variant == EnemyVariant.Unstable)
                 extend = Mathf.SmoothStep(.86f, 1f, t / .12f);
             if (archetype == Archetype.Tick && CurrentState == State.Attack) extend = 1f;
@@ -130,6 +140,13 @@ namespace FamilyPortrait.Enemies
             strike ??= new StrikeView(transform, strikeMaterial);
             if (jaw && CurrentState != State.Death)
                 point = jaw.position - Vector3.up * .055f;
+            // Follow the skin vertically and across the lane, but keep the authored
+            // forward reach and committed aim even while the head pitches down.
+            if (strikeAnchor && IsMinorEnemy && CurrentState != State.Death)
+            {
+                var socket = secondAnchor ? (strikeAnchor.position + secondAnchor.position)*.5f : strikeAnchor.position;
+                point += Vector3.ProjectOnPlane(socket - point, lockedAim);
+            }
             if (leftFist && rightFist && CurrentState != State.Death)
                 strike.PinFists(leftFist.position, rightFist.position);
             strike.Draw(mesh, point, lockedAim, radius, tint, t);
