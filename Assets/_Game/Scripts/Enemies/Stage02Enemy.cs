@@ -265,7 +265,7 @@ namespace FamilyPortrait.Enemies
             body = new EnemyBody(controller, obstacleMask);
             if (IsSecondFloorMinor) InitializeSecondMinorArt();
             BindStrikeJoints();
-            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype, windupTint, strikeMesh && !IsMinorEnemy);
+            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype, windupTint, strikeMesh && !IsSecondFloorMinor);
             cue = AddCue("Attack cue");
             hurtCue = AddCue("Impact flecks");
             BuildVariant();

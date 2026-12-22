@@ -8,10 +8,19 @@ namespace FamilyPortrait.Editor
     {
         internal static AnimationClip Bake(string name, string state, Transform rig, Transform pose)
         {
+            bool first = name is "Mite" or "Fly" or "WindUp" or "Dustling";
             bool tick = name == "Tick", spit = name == "Spitter", pop = name == "Popper";
             bool whelp = name == "SplitterWhelp", split = name == "Splitter" || whelp;
             bool repeat = state is "Idle" or "Chase" or "Reposition";
-            float time = state switch
+            float time = first ? state switch
+            {
+                "Idle"=>1.19f, "Chase" or "Reposition"=>name switch
+                {
+                    "Mite"=>.42f, "Fly"=>.34f, "Dustling"=>.69f, _=>.57f
+                },
+                "Spawn"=>.45f, "Telegraph"=>name=="WindUp"?.43f:.31f,
+                "Attack"=>name=="WindUp"?.54f:.28f, "Recovery"=>.48f, "Hurt"=>.21f, _=>.54f
+            } : state switch
             {
                 "Idle" => 1.28f, "Chase" => tick ? .43f : spit ? .72f : pop ? .81f : .59f,
                 "Reposition" => spit ? .66f : .75f, "Spawn" => .39f,
@@ -31,7 +40,8 @@ namespace FamilyPortrait.Editor
                 bool sack = group == "Sack" || group == "Gut";
                 bool bud = group.StartsWith("Bud", StringComparison.Ordinal);
                 bool valve = group.StartsWith("Valve", StringComparison.Ordinal);
-                if (!whole && !leg && !jaw && !sack && !bud && !valve) continue;
+                bool appendage = group is "Head" or "Tail" or "Key" or "ArmL" or "ArmR" or "WingL" or "WingR";
+                if (!whole && !leg && !jaw && !sack && !bud && !valve && !appendage) continue;
                 // FBX handedness can swap the apparent left/right socket
                 // names. Read the actual mounted position for lateral poses.
                 float lateral = pose.InverseTransformPoint(target.position).x;
@@ -47,9 +57,10 @@ namespace FamilyPortrait.Editor
                 var curves=new AnimationCurve[10];
                 for(int c=0;c<curves.Length;c++) curves[c]=new AnimationCurve();
                 Quaternion prev=target.localRotation;
-                for(int step=0;step<=32;step++)
+                int frames = Mathf.Max(20, Mathf.CeilToInt(time * clip.frameRate));
+                for(int step=0;step<=frames;step++)
                 {
-                    float t=step/32f, a=t*Mathf.PI*2f;
+                    float t=step/(float)frames, a=t*Mathf.PI*2f;
                     float cycle = a + index * (tick ? Mathf.PI : 1.65f) + (side > 0 ? Mathf.PI : 0f);
                     float beat = Mathf.Sin(cycle);
                     float swing = Mathf.Max(0f, Mathf.Cos(cycle));
@@ -59,7 +70,9 @@ namespace FamilyPortrait.Editor
                     // Broad and increasingly quick pressure beats, not a strobe.
                     float pulse = (.5f - .5f * Mathf.Cos(a * (1.25f + 2.75f * t))) * load;
                     Vector3 size = Vector3.one, offset = Vector3.zero, rot = Vector3.zero;
-                    switch (state)
+                    if (first)
+                        FirstGroup(name,state,group,whole,side,index,t,ref rot,ref offset,ref size);
+                    else switch (state)
                     {
                         case "Idle":
                             if (sack || bud) size += Vector3.one * (.045f * Mathf.Sin(a + side));
@@ -203,10 +216,129 @@ namespace FamilyPortrait.Editor
                 string path=AnimationUtility.CalculateTransformPath(target,rig);
                 string[] binding={"localRotation.x","localRotation.y","localRotation.z","localRotation.w",
                     "localPosition.x","localPosition.y","localPosition.z","localScale.x","localScale.y","localScale.z"};
-                for(int c=0;c<binding.Length;c++) clip.SetCurve(path,typeof(Transform),binding[c],curves[c]);
+                for(int c=0;c<binding.Length;c++)
+                {
+                    var keys = curves[c].keys;
+                    if (Array.TrueForAll(keys,k=>Mathf.Abs(k.value-keys[0].value)<.000001f))
+                        curves[c]=AnimationCurve.Constant(0f,time,keys[0].value);
+                    clip.SetCurve(path,typeof(Transform),binding[c],curves[c]);
+                }
             }
             clip.EnsureQuaternionContinuity();
+            PlantFeet(clip,rig,name,state);
             return clip;
+        }
+
+        // Sample the deformed mesh only during authoring. A skin's culling
+        // bounds are much larger than its feet, especially on the winged actor.
+        private static void PlantFeet(AnimationClip clip, Transform rig, string name, string state)
+        {
+            if (name == "Fly" && state != "Death") return;
+            var copy = UnityEngine.Object.Instantiate(rig.gameObject);
+            var mesh = new Mesh();
+            try
+            {
+                var skin = copy.GetComponentInChildren<SkinnedMeshRenderer>();
+                var pose = copy.transform.Find("ActingRoot");
+                var body = skin.rootBone;
+                if (body == null || body.name != "Body")
+                    body = Array.Find(skin.bones, b => b.name == "Body");
+                var path = AnimationUtility.CalculateTransformPath(body,copy.transform);
+                var vertices = new System.Collections.Generic.List<Vector3>(skin.sharedMesh.vertexCount);
+                var position = new AnimationCurve[] { new(), new(), new() };
+                int steps = Mathf.Max(24, Mathf.CeilToInt(clip.length * 120f));
+                for (int i=0; i<=steps; ++i)
+                {
+                    float t = i/(float)steps;
+                    float at = t*clip.length;
+                    clip.SampleAnimation(copy,at);
+                    // Separate acting scale from bone deformation. BakeMesh applies
+                    // inherited scale differently when the actor tips onto its side.
+                    var stretch = pose.localScale;
+                    pose.localScale = Vector3.one;
+                    skin.BakeMesh(mesh);
+                    pose.localScale = stretch;
+                    mesh.GetVertices(vertices);
+                    Matrix4x4 toActor = copy.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+                    float low = float.MaxValue;
+                    foreach (var v in vertices)
+                        low = Mathf.Min(low,toActor.MultiplyPoint3x4(v).y);
+                    float clearance = name=="Fly" ? Mathf.Lerp(.233f,.009f,Ease(.06f,.78f,t)) : .009f;
+                    if (state=="Spawn" || state=="Hurt") clearance += .027f * Mathf.Sin(Mathf.PI*t);
+                    var shift = body.parent.InverseTransformVector(copy.transform.up * (clearance-low));
+                    var p = body.localPosition + shift;
+                    for (int axis=0;axis<3;++axis) position[axis].AddKey(at,p[axis]);
+                }
+                for (int axis=0;axis<3;++axis)
+                    clip.SetCurve(path,typeof(Transform),"localPosition."+"xyz"[axis],position[axis]);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(mesh);
+                UnityEngine.Object.DestroyImmediate(copy);
+            }
+        }
+
+        // All rotations are in the upright actor basis, independently of the
+        // FBX bone roll. The wing and tail beats stay periodic at clip seams.
+        private static void FirstGroup(string name, string state, string joint, bool whole, float side,
+            int index, float t, ref Vector3 rot, ref Vector3 offset, ref Vector3 size)
+        {
+            bool fly = name == "Fly", beetle = name == "Mite", toy = name == "WindUp";
+            bool moving = state is "Chase" or "Reposition";
+            float a = t * 2f * Mathf.PI;
+            float walk = moving ? 1f : state == "Idle" ? .06f : 0f;
+            float rise = Mathf.Sin(t * Mathf.PI);
+            float strike = state == "Attack" ? Ease(0f,.29f,t) * (1f - Ease(.36f,1f,t)) : 0f;
+            float tuck = state == "Telegraph" ? Ease(.06f,.94f,t) : 0f;
+            float hurt = state == "Hurt" ? Ease(0f,.19f,t) * (1f-Ease(.23f,1f,t)) : 0f;
+            float fall = state == "Death" ? Ease(.06f,.91f,t) : 0f;
+            float breath = state == "Idle" ? Mathf.Sin(a) : 0f;
+            float step = a + index * Mathf.PI + (side < 0f ? Mathf.PI : 0f);
+            float stride = Mathf.Sin(step) * walk;
+            float lift = Mathf.Max(0f, Mathf.Cos(step)) * walk;
+            if (whole)
+            {
+                offset.y = fly ? .042f * Mathf.Sin(a) * (moving ? 1f : .62f) + .09f*tuck - .092f*strike :
+                    .011f * (1f-Mathf.Cos(2f*a)) * walk + .006f * breath;
+                offset.z = .086f * strike - .04f * tuck - .047f * hurt;
+                rot.x = (fly ? 23f : beetle ? 16f : 11f)*strike - 10f*tuck - 13f*hurt;
+                rot.z = (fly ? 9f : toy ? 4f : 5f)*Mathf.Sin(a)*walk + 14f*hurt;
+                if (state=="Spawn") { offset.y += .079f*rise; rot.x -= 13f*rise; }
+                if (state=="Recovery") { offset.y += .018f*rise; rot.z += 4f*rise; }
+                size.y += .021f * breath - .085f * tuck;
+                if (state=="Death")
+                {
+                    rot.z = (fly ? -79f : toy ? 85f : beetle ? 153f : 29f) * fall;
+                    rot.x = (fly ? 23f : -13f) * fall;
+                    if (!toy && !fly) size.y -= .35f*fall;
+                }
+            }
+            else if (joint.StartsWith("Leg",StringComparison.Ordinal))
+            {
+                if (beetle) rot.y = side * (21f*stride + 12f*strike);
+                else rot.x = (toy ? 25f : 21f)*stride + side*12f*strike;
+                offset.y = lift * (toy ? .052f : .031f);
+                rot.z = side * (8f*lift - 13f*tuck + 24f*fall);
+            }
+            else if (joint.StartsWith("Wing",StringComparison.Ordinal))
+            {
+                float flap = Mathf.Sin(a * (state=="Idle" ? 9 : moving ? 4 : 3));
+                rot.z = side * ((32f + 6f*strike)*flap*(1f-fall) - 48f*fall);
+                rot.y = side * 12f * Mathf.Cos(a * (state=="Idle" ? 9 : moving ? 4 : 3)) * (1f-fall);
+            }
+            else if (joint=="Tail") rot.x = 11f*Mathf.Sin(a-.47f) + 32f*strike;
+            else if (joint=="Head")
+            {
+                rot.x = 6f*breath + 12f*strike - 11f*hurt + 21f*fall;
+                rot.y = 7f*walk*Mathf.Sin(a-.58f) + 9f*breath;
+            }
+            else if (joint.StartsWith("Arm",StringComparison.Ordinal))
+                rot.x = -(toy ? 24f : 18f)*stride - 38f*strike - 18f*tuck + side*32f*fall;
+            else if (joint.StartsWith("Jaw",StringComparison.Ordinal))
+                rot.y = side * (6f*breath + 21f*tuck - 17f*strike);
+            else if (joint=="Key")
+                rot.x = state=="Attack" ? 360f*t : moving ? 180f*Mathf.Sin(a)*.35f : 14f*breath - 43f*tuck;
         }
 
         private static float Ease(float from, float to, float t)

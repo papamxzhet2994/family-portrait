@@ -48,25 +48,21 @@ namespace FamilyPortrait.Tests
                 var rig=prefab.GetComponentInChildren<Animation>();
                 foreach(string state in new[] {"Chase","Telegraph","Attack","Hurt","Death"})
                     Assert.That(rig.GetClip(state).length,Is.GreaterThan(.1f));
-                var surfaces=prefab.GetComponentsInChildren<MeshRenderer>().SelectMany(r=>r.sharedMaterials).Distinct().ToArray();
-                Assert.That(surfaces.Length,Is.GreaterThanOrEqualTo(4));
-                Assert.That(surfaces.All(mat=>mat.HasProperty("_BaseMap")&&mat.GetTexture("_BaseMap")!=null),Is.True);
-                var rigRoot=prefab.transform.Find("Visual/ActingRoot/Art");
-                var bounds=prefab.GetComponentsInChildren<MeshRenderer>().Select(r=>r.bounds).Aggregate((a,b)=>{a.Encapsulate(b);return a;});
-                TestContext.WriteLine($"{name}: art rotation {rigRoot.localRotation.eulerAngles}; bounds {bounds.center}, {bounds.size}, min {bounds.min.y:F3}.");
-                Assert.That(bounds.max.y,Is.InRange(.33f,1.08f),name+" must stand upright in the camera");
-                Assert.That(bounds.min.y,Is.GreaterThan(-.10f),name+" must not sink into the floor");
+                var skin=CheckSkin(prefab,name);
+                var mesh=new Mesh();
+                try
+                {
+                    skin.BakeMesh(mesh,true);
+                    var vertices=mesh.vertices.Select(v=>skin.transform.position+skin.transform.rotation*v).ToArray();
+                    Assert.That(vertices.Max(v=>v.y),Is.InRange(.33f,1.08f),name+" must stand upright");
+                    Assert.That(vertices.Min(v=>v.y),Is.GreaterThan(-.10f),name+" must not sink into the floor");
+                }
+                finally { Object.DestroyImmediate(mesh); }
                 if(name=="WindUp")
                 {
-                    var all=rigRoot.GetComponentsInChildren<Transform>();
-                    var key=all.Single(t=>t.name=="Key");
-                    var eye=all.First(t=>t.name.StartsWith("Glass button",StringComparison.Ordinal));
-                    TestContext.WriteLine($"Wind-up key and eye Unity coordinates: {key.position}, {eye.position}");
-                    Assert.That(key.position.y,Is.GreaterThan(.49f));
-                    Assert.That(eye.position.z,Is.GreaterThan(.24f));
+                    Assert.That(skin.bones.Single(b=>b.name=="Key").position.y,Is.GreaterThan(.49f));
+                    Assert.That(skin.bones.Any(b=>b.name=="Head"),Is.True);
                 }
-                int verts=prefab.GetComponentsInChildren<MeshFilter>().Sum(m=>m.sharedMesh.vertexCount);
-                Assert.That(verts,Is.InRange(500,35000));
                 var sound=Enemy.GetField("sound",Members).GetValue(actor);
                 var clips=new[]{"spawn","movement","tell","strike","hurt","death"}.Select(field=>
                     (AudioClip)sound.GetType().GetField(field,Members).GetValue(sound)).ToArray();
@@ -74,6 +70,74 @@ namespace FamilyPortrait.Tests
                 Assert.That(clips.Distinct().Count(),Is.EqualTo(6));
             }
         }
+
+        private static SkinnedMeshRenderer CheckSkin(GameObject prefab,string name)
+        {
+            var skin=prefab.GetComponentsInChildren<SkinnedMeshRenderer>().Single();
+            Assert.That(skin.sharedMesh.vertexCount,Is.InRange(1000,30000),name);
+            Assert.That(skin.sharedMesh.GetIndexCount(0)/3,Is.InRange(4000,10500),name);
+            Assert.That(skin.bones.Length,Is.GreaterThanOrEqualTo(5),name);
+            Assert.That(skin.bones.All(b=>b!=null),Is.True,name);
+            Assert.That(skin.sharedMaterials.Length,Is.EqualTo(1));
+            Assert.That(skin.sharedMaterial.GetTexture("_BaseMap"),Is.Not.Null);
+            Assert.That(skin.sharedMaterial.GetTexture("_BumpMap"),Is.Not.Null);
+            return skin;
+        }
+
+        [Test]
+        public void SkinnedActorsRetainTheirStrikesAndMoveAboveTheFloor()
+        {
+            var mesh = new Mesh();
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            try
+            {
+                foreach (string name in new[] { "Mite", "Fly", "Dustling", "WindUp", "Tick",
+                    "Spitter", "Popper", "Splitter", "SplitterWhelp" })
+                {
+                    var actor = Object.Instantiate(Load(name));
+                    try
+                    {
+                        var skin = CheckSkin(actor,name);
+                        var behaviour = actor.GetComponent(Enemy);
+                        var strike = (Mesh)Enemy.GetField("strikeMesh",Members).GetValue(behaviour);
+                        Assert.That(strike.name,Is.EqualTo(name));
+                        Assert.That(Enemy.GetField("strikeMaterial",Members).GetValue(behaviour),Is.Not.Null);
+                        var animation = actor.GetComponentInChildren<Animation>();
+                        var pose = animation.transform.Find("ActingRoot");
+                        var start = skin.bones.Select(b=>b.localRotation).ToArray();
+                        float maxAngle=0f;
+                        foreach (string state in new[] { "Idle", "Chase", "Attack", "Death" })
+                        {
+                            var clip = animation.GetClip(state);
+                            for(int frame=0;frame<=12;frame++)
+                            {
+                                clip.SampleAnimation(animation.gameObject,clip.length*frame/12f);
+                                var stretch=pose.localScale;
+                                pose.localScale=Vector3.one;
+                                skin.BakeMesh(mesh);
+                                pose.localScale=stretch;
+                                mesh.GetVertices(vertices);
+                                var matrix = skin.transform.localToWorldMatrix;
+                                float low = float.MaxValue;
+                                foreach (var v in vertices)
+                                    low = Mathf.Min(low,matrix.MultiplyPoint3x4(v).y);
+                                Assert.That(low,Is.InRange(-.015f,name=="Fly" ? .48f : .07f),$"{name} {state} {frame}");
+                                if(state!="Chase") continue;
+                                var bones=skin.bones;
+                                for(int i=0;i<bones.Length;i++)
+                                    maxAngle=Mathf.Max(maxAngle,Quaternion.Angle(start[i],bones[i].localRotation));
+                            }
+                        }
+                        Assert.That(maxAngle,Is.GreaterThan(3f),name+" needs limb motion");
+                    }
+                    finally { Object.DestroyImmediate(actor); }
+                }
+            }
+            finally { Object.DestroyImmediate(mesh); }
+        }
+
+        private static Transform Joint(Transform pose,string key) =>
+            pose.GetComponentInChildren<SkinnedMeshRenderer>().bones.Single(b=>b.name==key);
 
         [Test]
         public void SecondWaveAnticipationReadsOnTheImportedRig()
@@ -108,8 +172,8 @@ namespace FamilyPortrait.Tests
             });
             Check("Spitter", (pose, rig) =>
             {
-                var upper = pose.Find("Art/JawUpper");
-                var lower = pose.Find("Art/JawLower");
+                var upper = Joint(pose,"JawUpper");
+                var lower = Joint(pose,"JawLower");
                 Sample(rig, "Telegraph", 0f);
                 var upperProbe = upper.InverseTransformPoint(upper.position + pose.forward * .15f);
                 var lowerProbe = lower.InverseTransformPoint(lower.position + pose.forward * .15f);
@@ -122,7 +186,7 @@ namespace FamilyPortrait.Tests
             });
             Check("Popper", (pose, rig) =>
             {
-                var sack = pose.Find("Art/Sack");
+                var sack = Joint(pose,"Sack");
                 Sample(rig, "Telegraph", 0f);
                 float rest = sack.lossyScale.magnitude;
                 float MaxIn(float start, float end)
@@ -139,8 +203,8 @@ namespace FamilyPortrait.Tests
             });
             Check("Splitter", (pose, rig) =>
             {
-                var left = pose.Find("Art/BudL");
-                var right = pose.Find("Art/BudR");
+                var left = Joint(pose,"BudL");
+                var right = Joint(pose,"BudR");
                 Sample(rig, "Death", 0f);
                 float joined = Vector3.Distance(left.position, right.position);
                 Sample(rig, "Death", .94f);
@@ -148,12 +212,12 @@ namespace FamilyPortrait.Tests
             });
             Check("SplitterWhelp", (pose, rig) =>
             {
-                var left = pose.Find("Art/BudL");
+                var left = Joint(pose,"BudL");
                 Sample(rig, "Death", 0f);
                 Vector3 rest = left.localPosition;
                 Sample(rig, "Death", .94f);
                 Assert.That(left.localPosition, Is.EqualTo(rest), "A whelp collapses without a second parting gesture.");
-                Assert.That(pose.Find("Art/BudR").gameObject.activeSelf, Is.False);
+                Assert.That(pose.GetComponentInChildren<SkinnedMeshRenderer>().bones.Any(b=>b.name=="BudR"), Is.False);
             });
         }
 
@@ -366,12 +430,10 @@ namespace FamilyPortrait.Tests
                 var actor = prefab.GetComponent(Enemy);
                 Assert.That(Resources.Load<Texture2D>(root + "Bestiary/" + name), Is.Not.Null);
                 Assert.That(Prop(actor, "BaseBestiaryId"), Is.EqualTo(name.ToLowerInvariant()));
-                var art = prefab.transform.Find("Visual/ActingRoot/Art");
-                var meshes = art.GetComponentsInChildren<MeshFilter>(true);
-                Assert.That(meshes.Length, Is.GreaterThan(9));
-                Assert.That(meshes.Sum(m => m.sharedMesh.vertexCount), Is.InRange(500, 30000));
-                Assert.That(art.GetComponentsInChildren<MeshRenderer>().SelectMany(r => r.sharedMaterials)
-                    .All(m => m.GetTexture("_BaseMap") != null), Is.True);
+                var skin=CheckSkin(prefab,name);
+                if (name=="Spitter")
+                    Assert.That(Enemy.GetField("offenseOrigin",Members).GetValue(actor),
+                        Is.EqualTo(skin.bones.Single(b=>b.name=="JawUpper").Find("Spit socket")));
                 var animation = prefab.GetComponentInChildren<Animation>();
                 foreach (string state in new[] { "Idle", "Chase", "Reposition", "Spawn", "Telegraph", "Attack", "Recovery", "Hurt", "Death" })
                     Assert.That(animation.GetClip(state)?.length ?? 0f, Is.GreaterThan(.15f), name + " " + state);

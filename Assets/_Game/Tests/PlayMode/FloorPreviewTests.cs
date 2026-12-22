@@ -278,9 +278,12 @@ namespace FamilyPortrait.Tests
                         var coll=enemy.GetComponent<CharacterController>();
                         Assert.That(coll.radius,Is.InRange(.20f,.30f),kind);
                         Assert.That(coll.height,Is.LessThan(.82f),kind);
-                        var model=enemy.GetComponentsInChildren<MeshRenderer>().Where(r=>r.sharedMaterial!=null&&
+                        var model=enemy.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r=>r.sharedMaterial!=null&&
                             r.sharedMaterial.name.StartsWith(kind+"-",StringComparison.Ordinal)).ToArray();
-                        Assert.That(model.Length,Is.GreaterThanOrEqualTo(8),kind+" authored geometry");
+                        Assert.That(model.Length,Is.EqualTo(1),kind+" skinned actor");
+                        Assert.That(model[0].bones.Length,Is.GreaterThanOrEqualTo(5),kind);
+                        Assert.That(model[0].sharedMesh.GetIndexCount(0),Is.InRange(27000,30000),kind);
+                        Assert.That(model[0].sharedMaterial.GetTexture("_BumpMap"),Is.Not.Null);
                         Assert.That(model.All(r=>r.sharedMaterial.GetTexture("_BaseMap")!=null),Is.True);
                         var rig=enemy.GetComponentInChildren<Animation>();
                         Assert.That(new[]{ "Idle","Chase","Reposition","Spawn","Telegraph","Attack","Recovery","Hurt","Death" }
