@@ -59,7 +59,7 @@ namespace FamilyPortrait.Editor
             for(int i=0;i<characters.Count;i++)prefabs.GetArrayElementAtIndex(i).objectReferenceValue=characters[i];
             roster.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
-            Debug.Log("CHILDHOOD II: six serialized actors, nine editable clips each, eighteen original sounds.");
+            Debug.Log("CHILDHOOD II: six serialized actors, nine base clips and one additive body accent each, eighteen original sounds.");
         }
 
         private static Stage02Enemy BakeEnemy(Acting actor, Stage02Enemy.Archetype type)
@@ -86,6 +86,10 @@ namespace FamilyPortrait.Editor
                     rig.AddClip(clip,state);
                     if (state=="Idle") rig.clip=clip;
                 }
+                // Additive joint performance lives in editable clips independently of the base take.
+                var accent=AssetDatabase.LoadAssetAtPath<AnimationClip>(Moves+actor.Name+" Body accent.anim");
+                if(accent==null)throw new InvalidOperationException("Missing body accent for "+actor.Name);
+                rig.AddClip(accent,"Body accent");
                 var mouth=new GameObject("Attack origin").transform;mouth.SetParent(root.transform,false);
                 mouth.localPosition=new Vector3(0f,actor.Height*.68f,.24f);
                 var controller=root.AddComponent<CharacterController>();controller.height=actor.Height;

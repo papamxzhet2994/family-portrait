@@ -389,6 +389,7 @@ Animation:
   - {fileID: 7400000, guid: dce0e1fac70481f4a8a01fcfbaecc591, type: 2}
   - {fileID: 7400000, guid: 77dcb4e211956e64a9ccb5fabad9631f, type: 2}
   - {fileID: 7400000, guid: 01e6f9c7813c9134494310907a072bc7, type: 2}
+  - {fileID: 7400000, guid: dff86232cce64651a74f2707bdebbad0, type: 2}
   m_WrapMode: 0
   m_PlayAutomatically: 0
   m_AnimatePhysics: 0

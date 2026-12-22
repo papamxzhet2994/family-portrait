@@ -95,6 +95,7 @@ namespace FamilyPortrait.Enemies
 
         private void InitializeSecondFloorCombat()
         {
+            BindSecondFloorMotion();
             secondCue = VariantMark("Floor II committed warning");
             if (archetype is Archetype.Hollow or Archetype.Twins or Archetype.Puppet or Archetype.Reflection)
                 secondFlankCue = VariantMark("Floor II second direction");
@@ -136,6 +137,7 @@ namespace FamilyPortrait.Enemies
 
         private void EndSecondFloorCombat()
         {
+            ClearSecondFloorMotion();
             if (observedCombat != null)
                 observedCombat.Fired -= ObserveSecondFloorScream;
             observedCombat = null;
@@ -236,12 +238,10 @@ namespace FamilyPortrait.Enemies
             else if (velocity.sqrMagnitude > .32f && Flatten(transform.position - start).sqrMagnitude > .00001f)
                 Footfall();
 
+            Vector3 displacement = Flatten(transform.position - start);
             presentation.Pose(CurrentState, stateAge, secondDuration, dt,
-                Flatten(transform.position - start) / dt, warningTime, orbitDirection);
-            if (visual != null && CurrentState == State.Attack && SecondLeap)
-                visual.localPosition += Vector3.up * (.83f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(stateAge / secondDuration)));
-            else if (visual != null && CurrentState == State.Chase && archetype == Archetype.BrokenDoll)
-                visual.localPosition += Vector3.up * (.15f * Mathf.Abs(Mathf.Sin(stateAge * 7f)));
+                displacement / dt, warningTime, orbitDirection);
+            SampleSecondFloorMotion(displacement.magnitude / dt, dt);
         }
 
         private Vector3 SecondAdvance(Vector3 toward, float distance, float dt, float factor)
@@ -472,7 +472,7 @@ namespace FamilyPortrait.Enemies
                 return;
             }
 
-            if (!secondResolved && stateAge >= (continuousCombat && !SecondRanged ? .21f : .10f))
+            if (!secondResolved && stateAge >= SecondContactAt)
             {
                 secondResolved = true;
                 if (SecondRanged)
@@ -493,7 +493,7 @@ namespace FamilyPortrait.Enemies
                     DrawSecondSweep(lockedAim);
                 }
             }
-            if (secondMove == SecondMove.Repeat && secondResolved && !secondEchoSpent && stateAge >= .56f)
+            if (secondMove == SecondMove.Repeat && secondResolved && !secondEchoSpent && stateAge >= SecondEchoAt)
             {
                 secondEchoSpent = true;
                 secondOrigin = transform.position;

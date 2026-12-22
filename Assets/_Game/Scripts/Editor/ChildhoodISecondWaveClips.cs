@@ -54,6 +54,7 @@ namespace FamilyPortrait.Editor
                 Vector3 up = target.InverseTransformDirection(pose.up);
                 Vector3 forward = target.InverseTransformDirection(pose.forward);
                 int index = char.IsDigit(group[group.Length-1]) ? group[group.Length-1]-'0' : 0;
+                var accents=first ? FirstWavePoseAccents.For(name,state,whole ? "ActingRoot" : group) : null;
                 var curves=new AnimationCurve[10];
                 for(int c=0;c<curves.Length;c++) curves[c]=new AnimationCurve();
                 Quaternion prev=target.localRotation;
@@ -189,6 +190,8 @@ namespace FamilyPortrait.Editor
                     Quaternion q = target.localRotation *
                         (Quaternion.AngleAxis(rot.y, up) * Quaternion.AngleAxis(rot.x, right) *
                          Quaternion.AngleAxis(rot.z, forward));
+                    if (accents != null)
+                        FirstWavePoseAccents.Apply(accents,t,ref q,ref offset);
                     if (Quaternion.Dot(prev,q)<0f) q=new Quaternion(-q.x,-q.y,-q.z,-q.w);
                     prev=q;
                     Vector3 position=target.localPosition + target.parent.InverseTransformVector(pose.TransformVector(offset));

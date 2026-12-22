@@ -48,7 +48,8 @@ namespace FamilyPortrait.Enemies
         private bool hasClip;
         private float hitLeft, bodyRoll, bodyPitch, stride, moveReference, deathDuration;
         private AnimationState locomotionClip, wingLoop;
-        private float gaitPhase, wingPhase;
+        private float gaitPhase, gaitRate, wingPhase;
+        private readonly bool hasToyPose;
         private bool MinorRig => articulated && kind is >= Stage02Enemy.Archetype.Mite and <= Stage02Enemy.Archetype.SplitterWhelp;
         private bool LungingMinor => MinorRig && kind is Stage02Enemy.Archetype.Mite or Stage02Enemy.Archetype.Fly
             or Stage02Enemy.Archetype.WindUp or Stage02Enemy.Archetype.Splitter or Stage02Enemy.Archetype.SplitterWhelp;
@@ -57,10 +58,11 @@ namespace FamilyPortrait.Enemies
         private float poseLift, posePitch, poseYaw, poseRoll;
 
         public EnemyPresentation(Transform root, Transform visual, Animator animator, Animation legacy,
-            float yaw, Stage02Enemy.Archetype kind, Color windupTint, bool articulated)
+            float yaw, Stage02Enemy.Archetype kind, Color windupTint, bool articulated, bool hasToyPose = false)
         {
             this.windupTint = windupTint;
             this.articulated = articulated;
+            this.hasToyPose = hasToyPose;
             facingYaw = root.eulerAngles.y;
             this.root = root;
             this.kind = kind;
@@ -76,6 +78,7 @@ namespace FamilyPortrait.Enemies
             if (this.animator != null)
                 this.animator.applyRootMotion = false;
             animation = legacy != null ? legacy : visual.GetComponentInChildren<Animation>(true);
+            SecondWaveActingAccent.Attach(animation, kind);
             if (MinorRig && kind == Stage02Enemy.Archetype.Fly && animation != null)
                 BindWings();
             if (kind == Stage02Enemy.Archetype.Watcher)
@@ -146,13 +149,21 @@ namespace FamilyPortrait.Enemies
             iris.localPosition = irisRest + iris.parent.InverseTransformVector(root.right * lateral * .082f);
         }
 
+        // Seed the resting feet and wing phase once at activation, not on every state
+        // change. Actors placed from the same seed keep their gait without marching in sync.
+        internal void SetStartingPhase(float spawnPhase)
+        {
+            gaitPhase = Mathf.Repeat(spawnPhase, 1f);
+            wingPhase = gaitPhase;
+        }
+
         internal void Enter(Stage02Enemy.State state, float duration, float moveSpeed, bool fitDuration = false)
         {
             moveReference = Mathf.Max(.2f, moveSpeed);
-            if (locomotionClip != null)
-                gaitPhase = Mathf.Repeat(locomotionClip.normalizedTime, 1f);
-            float phase = MinorRig || locomotionClip != null ? gaitPhase : 0f;
+            // gaitPhase is the planted foot, retained across interruptions.
+            float phase = gaitPhase;
             locomotionClip = null;
+            gaitRate = 0f;
             recoverAt = 0f;
             finishingSwing = false;
             if (articulated && state == Stage02Enemy.State.Recovery && timedClip != null &&
@@ -202,7 +213,7 @@ namespace FamilyPortrait.Enemies
             legacy.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
             legacy.speed = state switch
             {
-                Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition => Mathf.Clamp(.58f + .22f * moveSpeed, .65f, 1.55f),
+                Stage02Enemy.State.Chase or Stage02Enemy.State.Reposition => 0f, // sampled from actual travel in Pose
                 // Shortened tells and enraged strikes still need to reach their final authored pose.
                 _ when fitDuration && !loop && duration > .01f => legacy.length / duration,
                 _ => duration > .01f ? Mathf.Clamp(legacy.length / duration, .45f, 1.65f) : 1f
@@ -229,8 +240,6 @@ namespace FamilyPortrait.Enemies
             }
             animation.CrossFade(Names[index], blend);
             legacy.normalizedTime = gait ? phase : 0f;
-            if (gait)
-                legacy.speed = StrideRate(stride, moveReference);
             return true;
         }
 
@@ -238,11 +247,10 @@ namespace FamilyPortrait.Enemies
         {
             hitLeft = HitDuration;
             float now = Time.time;
-            if (!articulated && locomotionClip != null && now >= nextPoseHold && locomotionClip.speed > .12f)
+            if (!articulated && locomotionClip != null && now >= nextPoseHold && gaitRate > .12f)
             {
                 holdUntil = now + ImpactHold;
                 nextPoseHold = now + .18f;
-                locomotionClip.speed = 0f;
             }
             if (CombatVisuals.TryFlash(Time.time, ref nextHitFlash))
             {
@@ -288,9 +296,17 @@ namespace FamilyPortrait.Enemies
                 bodyRoll = Mathf.Lerp(bodyRoll, -Mathf.Clamp(lateral / moveReference, -1f, 1f) * rollLimit, smoothing);
                 bodyPitch = Mathf.Lerp(bodyPitch, Mathf.Clamp(forward / moveReference, -.5f, 1f) *
                     (kind == Stage02Enemy.Archetype.Crawler ? 1.8f : 6f), smoothing);
-                stride = Mathf.Lerp(stride, walking ? Mathf.Clamp(movement.magnitude / moveReference, 0f, 1.65f) : 0f, smoothing);
+                float walked = walking ? movement.magnitude / moveReference : 0f;
+                stride = Mathf.Lerp(stride, Mathf.Min(walked, 1.65f), smoothing);
                 if (locomotionClip != null)
-                    locomotionClip.speed = Time.time < holdUntil ? 0f : StrideRate(stride, moveReference);
+                {
+                    // movement is the post-collision displacement divided by the simulation
+                    // step. Use that same step, not Animation's wall clock or the smoothed lean.
+                    // This plants the feet immediately when blocked or under hostile slow time.
+                    gaitRate = Time.time < holdUntil ? 0f : StrideRate(walked, moveReference);
+                    gaitPhase = TravelPhase(gaitPhase, gaitRate, dt, locomotionClip.length);
+                    locomotionClip.normalizedTime = gaitPhase;
+                }
             }
             if (kind == Stage02Enemy.Archetype.Toy && state == Stage02Enemy.State.Attack)
             {
@@ -316,8 +332,8 @@ namespace FamilyPortrait.Enemies
             {
                 pitch = state switch
                 {
-                    Stage02Enemy.State.Telegraph => -18f,
-                    Stage02Enemy.State.Attack => 19f,
+                    Stage02Enemy.State.Telegraph when !hasToyPose => -18f,
+                    Stage02Enemy.State.Attack when !hasToyPose => 19f,
                     Stage02Enemy.State.Hurt => -12f,
                     Stage02Enemy.State.Death => 69f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .8f, age / deathDuration)),
                     _ => 0f
@@ -370,6 +386,11 @@ namespace FamilyPortrait.Enemies
             float compression = articulated || state == Stage02Enemy.State.Death ? 0f : .03f * recoil;
             visual.localScale = Vector3.Scale(scale, new Vector3(1f + compression, 1f - compression, 1f + compression));
         }
+
+        // StrideRate is clip seconds per simulation second (not cycles per second).
+        internal static float TravelPhase(float phase, float rate, float dt, float clipLength)
+            => rate > 0f && dt > 0f && clipLength > .0001f
+                ? Mathf.Repeat(phase + rate * dt / clipLength, 1f) : phase;
 
         internal static float StrideRate(float walkedFraction, float moveReference)
             => walkedFraction < .035f ? 0f : Mathf.Clamp((.62f + moveReference * .18f) * walkedFraction, 0f, 1.72f);

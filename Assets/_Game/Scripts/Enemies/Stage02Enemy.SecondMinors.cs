@@ -12,6 +12,8 @@ namespace FamilyPortrait.Enemies
         private Stage02Enemy pullTarget;
         private bool pullSupportCast;
         private float cordBoostUntil, cordCueUntil, secondMinorStep;
+        private float toyStride, toyAttention, toyIdleClock;
+        private float jackCoilLength = .52f;
         private EnemyVariantCue cordCue;
         private ToyPart[] toyParts;
         private Transform toyModel;
@@ -68,25 +70,42 @@ namespace FamilyPortrait.Enemies
             internal readonly Vector3 Local, Scale, Pivot;
             internal readonly Quaternion Rest;
             internal readonly int Side, Phase;
+            private readonly Quaternion modelAxes, restInModel;
+            private readonly Matrix4x4 modelToParent;
+            private readonly Vector3 axial;
+            internal readonly float AxleSign;
 
-            internal ToyPart(Transform node, ToyJoint joint, int side, int phase)
+            internal ToyPart(Transform node, ToyJoint joint, int side, int phase, Transform model)
             {
                 Node = node; Joint = joint; Side = side; Phase = phase;
                 Local = node.localPosition; Scale = node.localScale; Rest = node.localRotation;
+                // FBX nodes can carry their own axis conversion. Author swings in the model's
+                // frame, but preserve local X on the three measured Tin Skate axles.
+                modelAxes = Quaternion.Inverse(node.parent.rotation) * model.rotation;
+                restInModel = Quaternion.Inverse(modelAxes) * Rest;
+                modelToParent = node.parent.worldToLocalMatrix * model.localToWorldMatrix;
+                var up = node.InverseTransformDirection(model.up);
+                float x = Mathf.Abs(up.x), y = Mathf.Abs(up.y), z = Mathf.Abs(up.z);
+                axial = x > y && x > z ? Vector3.right : y > z ? Vector3.up : Vector3.forward;
+                AxleSign = node.name == "WheelRearL" ? -1f : 1f;
                 var mesh = node.GetComponent<MeshFilter>();
-                bool authoredHinge = joint is ToyJoint.Leg or ToyJoint.Lid or ToyJoint.Spring or ToyJoint.Jaw or ToyJoint.Cord;
+                bool authoredHinge = joint is ToyJoint.Leg or ToyJoint.Lid or ToyJoint.Spring or ToyJoint.Jaw or ToyJoint.Cord or ToyJoint.Head or ToyJoint.Wheel;
                 Pivot = !authoredHinge && mesh != null && mesh.sharedMesh != null
                     ? mesh.sharedMesh.bounds.center : Vector3.zero;
             }
 
             internal void Pose(Vector3 shift, Vector3 angles, Vector3 stretch)
             {
-                Quaternion turn = Rest * Quaternion.Euler(angles);
-                Vector3 size = Vector3.Scale(Scale, stretch);
+                Quaternion turn = Joint == ToyJoint.Wheel
+                    ? Rest * Quaternion.AngleAxis(angles.x, Vector3.right)
+                    : modelAxes * Quaternion.Euler(angles) * restInModel;
+                Vector3 size = Joint == ToyJoint.Spring
+                    ? Vector3.Scale(Scale, Vector3.one + axial * (stretch.y - 1f))
+                    : Vector3.Scale(Scale, stretch);
                 Node.localRotation = turn;
                 Node.localScale = size;
                 // Keep the mesh center planted even if the importer baked its object pivot.
-                Node.localPosition = Local + shift + Rest * Vector3.Scale(Scale, Pivot) - turn * Vector3.Scale(size, Pivot);
+                Node.localPosition = Local + modelToParent.MultiplyVector(shift) + Rest * Vector3.Scale(Scale, Pivot) - turn * Vector3.Scale(size, Pivot);
             }
         }
 
@@ -164,8 +183,16 @@ namespace FamilyPortrait.Enemies
                 foreach (var node in nodes)
                     if (node != toyModel && !linked.Contains(node) &&
                         TryToyJoint(node.name, out var joint, out int side, out int phase))
-                        found.Add(new ToyPart(node, joint, side, phase));
+                        found.Add(new ToyPart(node, joint, side, phase, toyModel));
                 toyParts = found.ToArray();
+                if (archetype == Archetype.JackSpring)
+                {
+                    Transform coil = Array.Find(nodes, n => n.name == "Spring");
+                    Transform head = Array.Find(nodes, n => n.name == "Head");
+                    if (coil != null && head != null)
+                        jackCoilLength = Mathf.Max(.02f, toyModel.InverseTransformPoint(head.position).y -
+                            toyModel.InverseTransformPoint(coil.position).y);
+                }
                 if (archetype == Archetype.Viewfinder)
                 {
                     viewfinderOptics = toyModel.GetComponentInChildren<SkinnedMeshRenderer>(true);
@@ -237,6 +264,9 @@ namespace FamilyPortrait.Enemies
             return true;
         }
 
+        private static float ToyEase(float begin, float end, float at)
+            => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(begin, end, at));
+
         private void PoseSecondMinor(float dt, float speed)
         {
             if (cordCue != null)
@@ -246,92 +276,166 @@ namespace FamilyPortrait.Enemies
                         1f - (cordCueUntil - Time.time) / .30f, false, true);
                 else cordCue.Hide();
             }
-            if (toyModel == null) return;
-            secondMinorStep = Mathf.Repeat(secondMinorStep + dt * Mathf.Min(12f, speed * 7f), 12f * Mathf.PI);
-            float tell = CurrentState == State.Telegraph ? Mathf.Clamp01(stateAge / warningTime) : 0f;
-            float attack = CurrentState == State.Attack ? Mathf.Clamp01(stateAge / profile.attack) : 0f;
-            float recoil = CurrentState == State.Hurt ? Mathf.Exp(-stateAge * 14f) : 0f;
-            float fall = CurrentState == State.Death ? Mathf.SmoothStep(0f, 1f, stateAge / DeathTime) : 0f;
-            float gait = Mathf.Clamp01(speed * .72f);
-            float kick = CurrentState == State.Attack ? 1f - attack : 0f;
-            if (continuousCombat && CurrentState == State.Attack)
+            // The common rupture owns the lethal hit. Never pose a fallen/doubled-over toy first.
+            if (toyModel == null || IsDefeated || CurrentState == State.Death) return;
+
+            bool attacking = CurrentState == State.Attack, recovering = CurrentState == State.Recovery;
+            bool walking = CurrentState is State.Chase or State.Reposition;
+            float age = Mathf.Max(0f, stateAge);
+            float attack = attacking ? Mathf.Clamp01(age / Mathf.Max(.001f, profile.attack)) : 0f;
+            float hit = CurrentState == State.Hurt ? Mathf.Exp(-age * 20f) : 0f;
+            float pace = archetype switch
             {
-                // Reach full extension during the first part of the movement, then settle.
-                kick = Mathf.SmoothStep(0f, 1f, attack / .23f) *
-                       Mathf.SmoothStep(1f, 0f, (attack - .23f) / .77f);
-            }
-            float breath = (Mathf.Sin(stateAge * 4f + spawnOffset * 7f) * .007f + .007f) * (1f - gait);
-            toyModel.localPosition = Vector3.right * seamScrapVisualCenter +
-                Vector3.up * (breath + Mathf.Abs(Mathf.Sin(secondMinorStep)) * .036f * gait);
-            float roll = archetype is Archetype.TinSkate or Archetype.Viewfinder ? 18f : 56f;
-            toyModel.localRotation = Quaternion.Euler(-tell * 5f + recoil * 12f, 0f,
-                Mathf.Sin(secondMinorStep) * 2.6f * gait + fall * roll * orbitDirection);
-            toyModel.localScale = Vector3.Scale(toyScale, new Vector3(1f + .12f * tell - .12f * fall,
-                1f - .17f * tell - .44f * fall, 1f + .07f * tell - .13f * fall));
+                Archetype.ButtonEye => 11.6f, Archetype.TinSkate => 9.9f, // ~10 cm wheel radius
+                Archetype.JackSpring => 6.1f, Archetype.Viewfinder => 5.7f,
+                Archetype.SeamScrap => 10.4f, Archetype.PullCord => 5.5f, _ => 6.6f
+            };
+            // Phase follows covered distance, not time spent pushing against furniture.
+            secondMinorStep = Mathf.Repeat(secondMinorStep + Mathf.Max(0f, dt) * speed * pace, 2f * Mathf.PI);
+            toyIdleClock = Mathf.Repeat(toyIdleClock + Mathf.Max(0f, dt) * 2.45f, 2f * Mathf.PI);
+            float gaitTarget = walking || recovering || archetype == Archetype.TinSkate
+                ? Mathf.Clamp01(speed / Mathf.Max(.1f, profile.move)) : 0f;
+            toyStride = Mathf.Lerp(toyStride, gaitTarget, 1f - Mathf.Exp(-16f * dt));
+            float step = Mathf.Sin(secondMinorStep);
+            float idle = Mathf.Sin(toyIdleClock + spawnOffset * 5.3f);
 
-            if (viewfinderOptics != null)
+            // Room attacks often skip Telegraph. Show a modest preparatory posture as a toy
+            // gets ready in reach, without predicting a hit or delaying the actual simulation.
+            float attention = 0f;
+            if (CurrentState == State.Telegraph)
+                attention = ToyEase(0f, 1f, age / Mathf.Max(.001f, warningTime));
+            else if (continuousCombat && walking && EntryAttackReady && player != null)
             {
-                float focus = continuousCombat && CurrentState == State.Recovery
-                    ? .42f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(stateAge / .29f)) : tell;
-                if (viewfinderFocus >= 0)
-                    viewfinderOptics.SetBlendShapeWeight(viewfinderFocus, Mathf.SmoothStep(0f, 100f, focus));
-                if (viewfinderRecoil >= 0)
-                    viewfinderOptics.SetBlendShapeWeight(viewfinderRecoil, Mathf.Clamp01(kick + recoil * .32f) * 100f);
+                float distance = Flatten(player.position - transform.position).magnitude;
+                attention = .78f * (1f - ToyEase(profile.reach * .94f, profile.reach + .38f, distance)) *
+                    (1f - ToyEase(.015f, .29f, attackDelay));
             }
+            toyAttention = Mathf.Lerp(toyAttention, attention, 1f - Mathf.Exp(-(attacking ? 30f : 17f) * dt));
+            float load = toyAttention;
+            float drive = attacking ? ToyEase(0f, .34f, attack) * (1f - ToyEase(.56f, 1f, attack)) : 0f;
+            float settle = recovering ? (1f - ToyEase(0f, .16f, age)) : 0f;
+            float snap = attacking ? 1f - ToyEase(0f, .73f, attack) : 0f;
+            float ring = recovering ? Mathf.Sin(age * 36f) * Mathf.Exp(-age * 18f) : 0f;
+            float air = attacking ? Mathf.Sin(Mathf.PI * attack) : 0f;
+            float landing = attacking ? ToyEase(.73f, 1f, attack) : settle;
+            float weight = toyStride;
+            float heft = step * weight;
+            float scuff = Mathf.Max(0f, step) * weight;
+            float coil = 0f, draw = 0f;
+            Vector3 offset = new(seamScrapVisualCenter, 0f, 0f), tilt = Vector3.zero, shape = Vector3.one;
 
-            foreach (var half in seamMorphs)
-                half.Pose(secondMinorStep, gait * (1f - fall),
-                    tell * .8f + (continuousCombat ? kick * .55f : 0f) + recoil * .54f + fall);
+            switch (archetype)
+            {
+                case Archetype.ButtonEye:
+                    // Low, wide tripod scuttle; its glass eye stays forward as feet take turns.
+                    offset.x += .014f * heft;
+                    tilt = new(-5f * load + 6f * drive, 2.8f * heft, 2.1f * heft);
+                    break;
+                case Archetype.JackSpring:
+                    // The BASE is rigid and the jump is already driven by MoveFly. The coil
+                    // compresses in the box, stretches in air, then rings on the *landing*.
+                    coil = -.33f * load + .24f * air - .25f * landing + .15f * ring + .036f * heft;
+                    tilt = new(-4.2f * load + 6f * air, 0f, 2.3f * heft);
+                    break;
+                case Archetype.TinSkate:
+                    // The missing wheel makes the nose tick once per rotation; the shell never bounces like a foot.
+                    tilt = new(-4.5f * load + 6.2f * drive, 0f, -2.0f * weight + 1.4f * heft);
+                    break;
+                case Archetype.Viewfinder:
+                    // An uneven tripod steps from side to side and the glass snaps backwards on the shot frame.
+                    offset.y += .011f * Mathf.Abs(heft);
+                    offset.z -= .041f * snap;
+                    tilt = new(-6.5f * snap + 2.4f * load, 2.4f * heft, 4.1f * heft);
+                    if (viewfinderOptics != null)
+                    {
+                        // The housing takes the impulse on release. The lens travels to its
+                        // physical stop over the following frames, then springs back past rest.
+                        float glass = attacking ? ToyEase(0f, .16f, attack) * (1f - ToyEase(.24f, .78f, attack)) : 0f;
+                        float focus = recovering ? .38f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(age / .26f)) :
+                            attacking ? 0f : load;
+                        if (viewfinderFocus >= 0)
+                            viewfinderOptics.SetBlendShapeWeight(viewfinderFocus, focus * 100f);
+                        if (viewfinderRecoil >= 0)
+                            viewfinderOptics.SetBlendShapeWeight(viewfinderRecoil, Mathf.Clamp01(glass + .23f * hit) * 100f);
+                    }
+                    break;
+                case Archetype.SeamDoll:
+                    // One heavy stuffed half catches the other; do not pull the seam apart on a live doll.
+                    offset.x += .027f * heft;
+                    offset.y += .016f * scuff;
+                    tilt = new(-6f * load + 9f * drive, -4f * heft, 5.2f * heft);
+                    shape.y -= .044f * load;
+                    break;
+                case Archetype.SeamScrap:
+                    // Each survivor hitches on its outer side, not a scaled-down two-foot walk.
+                    float handed = seamScrapVisualCenter < 0f ? -1f : 1f;
+                    float hop = Mathf.Max(0f, handed * step) * weight;
+                    offset.x += handed * .015f * hop;
+                    offset.y += .033f * hop;
+                    tilt = new(-5f * load + 7f * drive, handed * 3f * hop, handed * (6f * hop - 4f * load));
+                    break;
+                case Archetype.PullCord:
+                    // The bell drags on its stumps. Wind the ring out, then let it snap/slacken,
+                    // including the stationary support cast which does not move towards Adam.
+                    draw = .84f * load + (attacking ? .29f * Mathf.Sin(attack * Mathf.PI * 3f) *
+                        Mathf.Exp(-attack * 3f) - .38f * snap : 0f);
+                    tilt = new(-4f * load + 4f * snap, -3f * heft, 5.5f * heft);
+                    break;
+            }
+            tilt.x -= hit * 7f;
+            toyModel.localPosition = offset;
+            toyModel.localRotation = Quaternion.Euler(tilt);
+            toyModel.localScale = Vector3.Scale(toyScale, shape);
 
+            bool cloth = archetype is Archetype.SeamDoll or Archetype.SeamScrap;
+            if (cloth)
+            {
+                foreach (var half in seamMorphs)
+                    half.Pose(secondMinorStep, weight, .72f * load + .63f * drive + .4f * hit);
+            }
             foreach (var part in toyParts)
             {
                 if (part.Node == null) continue;
-                float step = Mathf.Sin(secondMinorStep + part.Side * 1.65f + part.Phase * 2.1f);
-                Vector3 shift = Vector3.zero, euler = Vector3.zero, stretch = Vector3.one;
+                Vector3 shift = Vector3.zero, angles = Vector3.zero, stretch = Vector3.one;
                 switch (part.Joint)
                 {
                     case ToyJoint.Leg:
-                        shift.y = Mathf.Max(0f, step) * .061f * gait;
-                        euler.x = step * 23f * gait - tell * 12f + kick * 12f;
-                        euler.z = part.Side * (fall * 31f - tell * 9f);
+                        // Front and rear on one side share a stance with the opposite middle leg.
+                        float sign = part.Side * ((part.Phase & 1) == 0 ? 1f : -1f);
+                        float cycle = sign * step;
+                        shift.y = Mathf.Max(0f, cycle) * .043f * weight;
+                        angles.y = part.Side * sign * Mathf.Cos(secondMinorStep) * 16f * weight;
+                        angles.z = part.Side * (Mathf.Max(0f, cycle) * 6f * weight - 6f * load + 6f * drive);
                         break;
-                    case ToyJoint.Lid: euler.x = -tell * 24f - kick * 51f + fall * 21f; break;
-                    case ToyJoint.Spring:
-                        stretch.y = 1f - .16f * tell + .26f * kick - .26f * fall;
+                    case ToyJoint.Lid:
+                        angles.x = -12f * load - 33f * air + 14f * landing - 9f * ring;
                         break;
+                    case ToyJoint.Spring: stretch.y += coil; break;
                     case ToyJoint.Head:
-                        shift.y = -.07f * tell + .13f * kick - .13f * fall;
-                        euler.z = step * 7f * gait + recoil * 18f + fall * 31f;
+                        shift.y = coil * jackCoilLength;
+                        angles = new(8f * load - 7f * air + 6f * ring, idle * 3f, 5f * heft + hit * 9f);
                         break;
                     case ToyJoint.Eye:
-                        shift.z = .033f * tell - .027f * kick;
-                        shift.y = .029f * tell;
-                        euler.z = recoil * 12f + fall * 28f;
+                        angles.y = (1f - load) * (3.4f * idle + 2.5f * heft);
+                        angles.x = -4f * load + hit * 8f;
                         break;
                     case ToyJoint.Wheel:
-                        // The imported left axle points out of the opposite side.
-                        float axleDirection = part.Node.name == "WheelRearL" ? -1f : 1f;
-                        euler.x = axleDirection * (secondMinorStep * Mathf.Rad2Deg + tell * tell * 21f + fall * 74f);
+                        angles.x = part.AxleSign * secondMinorStep * Mathf.Rad2Deg;
                         break;
-                    case ToyJoint.Lens:
-                        shift.z = .04f * tell - .11f * kick;
-                        euler.z = tell * 24f + recoil * 12f + fall * 33f;
-                        break;
-                    case ToyJoint.Lever: euler.x = tell * 37f - kick * 28f + fall * 44f; break;
+                    case ToyJoint.Lens: shift.z = .034f * load - .058f * snap; break;
+                    case ToyJoint.Lever: angles.x = load * 31f - snap * 27f; break;
                     case ToyJoint.LeftSeam:
                     case ToyJoint.RightSeam:
-                        int side = part.Joint == ToyJoint.LeftSeam ? -1 : 1;
-                        shift.x = side * (tell * .012f + fall * .155f);
-                        euler.z = side * (-step * 5f * gait - fall * 28f);
-                        break;
+                        // The cut halves only meet at the parent's centre. Keep their intact seam
+                        // closed: use paired authored deformations rather than rotating rigid halves apart.
+                        continue;
                     case ToyJoint.Cord:
                     case ToyJoint.Ring:
-                        euler.x = tell * 29f - kick * 41f + step * 12f * gait;
-                        shift.z = -tell * .09f + kick * .07f;
+                        angles = new(8f * heft - 14f * draw, -19f * draw, 17f * draw + 3f * idle);
                         break;
-                    case ToyJoint.Jaw: euler.x = tell * 19f + kick * 30f; break;
+                    case ToyJoint.Jaw: angles.x = -7f * load + 18f * snap + 3f * scuff; break;
                 }
-                part.Pose(shift, euler, stretch);
+                part.Pose(shift, angles, stretch);
             }
         }
 

@@ -265,7 +265,8 @@ namespace FamilyPortrait.Enemies
             body = new EnemyBody(controller, obstacleMask);
             if (IsSecondFloorMinor) InitializeSecondMinorArt();
             BindStrikeJoints();
-            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype, windupTint, strikeMesh && !IsSecondFloorMinor);
+            presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype, windupTint,
+                strikeMesh && !IsSecondFloorMinor, IsSecondFloorMinor && toyModel != null);
             cue = AddCue("Attack cue");
             hurtCue = AddCue("Impact flecks");
             BuildVariant();
@@ -334,6 +335,7 @@ namespace FamilyPortrait.Enemies
             entryActivatedAt = Time.time;
             if (IsChildhoodII) BeginSecondFloorObservation();
             spawnOffset = Mathf.Abs(Mathf.Sin(transform.position.x * .713f + transform.position.z * 1.571f));
+            presentation.SetStartingPhase(spawnOffset);
             orbitDirection = spawnOffset < .5f ? -1f : 1f;
             attackDelay = continuousCombat
                 ? .22f + .24f * spawnOffset + openingAttackDelay
