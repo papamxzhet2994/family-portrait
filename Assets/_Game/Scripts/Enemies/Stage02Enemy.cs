@@ -355,8 +355,6 @@ namespace FamilyPortrait.Enemies
             timeLeft -= dt;
             if (CurrentState == State.Death)
             {
-                presentation.Pose(CurrentState, stateAge, AttackTime, dt);
-                if (IsSecondFloorMinor) PoseSecondMinor(dt, 0f);
                 DeathVariantTick();
                 if (timeLeft <= 0f)
                     FinishDeath();
@@ -1026,14 +1024,20 @@ namespace FamilyPortrait.Enemies
             if (IsChildhoodII) EndSecondFloorCombat();
             InterruptCounter();
             CleanupVariant();
-            ChangeState(State.Death, VariantDeathTime);
+            // Capture the last live pose position, then hide the body on the very
+            // frame of lethal damage. The old death state only runs the encounter clock.
             body.Disable();
+            EnemyDeathBurst.Spawn(transform, archetype, body, deathImpulse, SelfDetonated);
+            presentation.HideBody();
+            // A variant costume can be attached directly to the root instead of a bone.
+            transform.Find($"{variant} · costume")?.gameObject.SetActive(false);
+            hurtCue?.Hide();
+            ChangeState(State.Death, VariantDeathTime);
             if (IsMinorEnemy) ClearMinorCue();
         }
 
         private void FinishDeath()
         {
-            EnemyDeathBurst.Spawn(transform, archetype, body, deathImpulse, SelfDetonated);
             gameObject.SetActive(false);
             Defeated?.Invoke(this);
         }
@@ -1093,8 +1097,11 @@ namespace FamilyPortrait.Enemies
                 else
                     Stage02Audio.Active?.PlayEnemyDeath(transform.position);
             }
-            presentation.Enter(next, duration, Speed, RevisedLegacy);
-            presentation.Pose(next, 0f, AttackTime, 0f);
+            if (next != State.Death)
+            {
+                presentation.Enter(next, duration, Speed, RevisedLegacy);
+                presentation.Pose(next, 0f, AttackTime, 0f);
+            }
             StateChanged?.Invoke(this, next);
         }
 

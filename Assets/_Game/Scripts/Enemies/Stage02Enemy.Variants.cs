@@ -283,7 +283,7 @@ namespace FamilyPortrait.Enemies
                 return;
             bool pending = stateAge < CorpseWarning;
             float progress = pending ? stateAge / CorpseWarning : (stateAge - CorpseWarning) / CorpseBurstLength;
-            if (!SolidStrikes && (!continuousCombat || !pending)) variantCue.Circle(transform.position, CorpseRange, AmberInk, progress, !pending, !pending);
+            if (!SolidStrikes) variantCue.Circle(transform.position, CorpseRange, AmberInk, progress, !pending, !pending);
             if (pending || deathBurstSpent)
                 return;
             deathBurstSpent = true;

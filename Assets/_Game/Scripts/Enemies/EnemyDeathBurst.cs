@@ -30,17 +30,17 @@ namespace FamilyPortrait.Enemies
 
         private static Material material;
         private Mesh mesh;
-        private List<Vector3> vertices = new(1600);
-        private List<Color> colors = new(1600);
-        private List<int> indices = new(4600);
+        private List<Vector3> vertices = new(5000);
+        private List<Color> colors = new(5000);
+        private List<int> indices = new(15000);
         private Fragment[] fragments;
         private Residue kind;
         private Color dark, wet, piece;
         private float size, age, seed, height, density;
         private Vector3 direction;
-        private readonly float[] poolRadius = new float[20];
+        private readonly float[] poolRadius = new float[32];
         private bool settled;
-        private const float SettleTime = .78f;
+        private const float SettleTime = .87f;
 
         internal static void Spawn(Transform defeated, Stage02Enemy.Archetype archetype, EnemyBody body,
             Vector3 impulse, bool alreadyBurst)
@@ -93,11 +93,11 @@ namespace FamilyPortrait.Enemies
             {
                 float a = i * 2f * Mathf.PI / poolRadius.Length;
                 Vector3 ray = new(Mathf.Cos(a), 0, Mathf.Sin(a));
-                float reach = size * (Liquid ? .60f : .32f) * Range(.80f, 1.22f);
+                float reach = size * (Liquid ? .78f : .36f) * Range(.68f, 1.29f);
                 poolRadius[i] = Limit(body, ray, reach);
             }
-            int solid = Mathf.RoundToInt(Mathf.Lerp(0f, Liquid ? 5 : 8, density));
-            int drops = Liquid ? Mathf.RoundToInt(14 * density) : Mathf.RoundToInt(5 * density);
+            int solid = Mathf.RoundToInt(Mathf.Lerp(0f, kind == Residue.Blood ? 8 : Liquid ? 6 : 12, density));
+            int drops = Mathf.RoundToInt((Liquid ? (alreadyBurst ? 14 : 27) : 11) * density);
             fragments = new Fragment[solid + drops];
             for (int i = 0; i < fragments.Length; i++)
             {
@@ -105,16 +105,16 @@ namespace FamilyPortrait.Enemies
                 Vector3 ray = new(Mathf.Cos(angle),0,Mathf.Sin(angle));
                 ray = (ray + direction * .22f).normalized;
                 bool drop = i >= solid;
-                float reach = size * Range(.30f, alreadyBurst ? .96f : 1.62f);
-                float r = size * (drop ? Range(.034f,.096f) : Range(.064f,.14f));
+                float reach = size * Range(.32f, alreadyBurst ? 1.22f : 2.08f);
+                float r = size * (drop ? Range(.026f,.089f) : Range(.070f,.18f));
                 fragments[i] = new Fragment { direction = ray, end = ray * Limit(body, ray, reach),
-                    radius = r, duration = Range(.24f, .52f), lift = size * Range(.28f,.88f),
+                    radius = r, duration = Range(.20f, .56f), lift = size * Range(.24f,1.04f),
                     spin = Range(-450,450), seed = Range(0,100), droplet = drop };
             }
             mesh = new Mesh { name = "Enemy remains · " + kind };
             mesh.MarkDynamic();
             GetComponent<MeshFilter>().sharedMesh = mesh;
-            age = alreadyBurst ? .20f : 0f;
+            age = 0f;
             Draw();
         }
 
@@ -155,7 +155,7 @@ namespace FamilyPortrait.Enemies
         private void Draw()
         {
             vertices.Clear(); colors.Clear(); indices.Clear();
-            float spread = Mathf.SmoothStep(.32f, 1f, age / .30f);
+            float spread = Mathf.SmoothStep(.20f, 1f, age / .29f);
             Pool(Vector3.zero, size, seed, spread, true);
             foreach (var f in fragments)
             {
@@ -163,18 +163,37 @@ namespace FamilyPortrait.Enemies
                 if (a >= 1f)
                 {
                     if (Liquid || (kind == Residue.Dust && f.droplet))
-                        Pool(f.end, f.radius * (f.droplet ? 1.8f : 1.25f), f.seed,
-                            Mathf.SmoothStep(.45f, 1f, (age-f.duration)/.12f), false);
+                    {
+                        float land = Mathf.SmoothStep(.32f, 1f, (age-f.duration)/.13f);
+                        Pool(f.end, f.radius * (f.droplet ? 2.0f : 1.35f), f.seed, land, false);
+                        if (Liquid && f.droplet)
+                        {
+                            // A pulled-out splash tail connects to the larger landing spot.
+                            Streak(f.end, f.direction, f.radius, f.seed, land);
+                            if (density > .65f && f.seed % 3f < 1f)
+                                Pool(f.end - f.direction * (f.radius*2.7f), f.radius*.53f, f.seed+11, land, false);
+                        }
+                    }
                     if (f.droplet && (Liquid || kind == Residue.Dust)) continue;
                 }
-                Vector3 p = f.end * a + Vector3.up * ((1f-a)*height + f.lift*4*a*(1-a));
+                float release = Mathf.SmoothStep(.09f, 1f, a);
+                Vector3 p = f.end * release + Vector3.up * ((1f-a)*height + f.lift*4*a*(1-a));
                 float bounce = Mathf.Clamp01((age-f.duration)/.16f);
                 if (a >= 1f) p.y = f.radius * 1.6f * bounce*(1-bounce);
                 p.y += f.radius * (kind == Residue.Blood && !f.droplet ? .73f : .64f);
                 Quaternion rotation = Quaternion.LookRotation(f.direction) *
                     Quaternion.Euler(f.spin * Mathf.Min(age,f.duration) * (1-bounce), f.seed*5, 0);
-                if (kind == Residue.Blood && !f.droplet)
+                if (Liquid && f.droplet)
+                {
+                    Vector3 tangent = f.end + Vector3.up * (-height+4*f.lift*(1-2*a));
+                    if(tangent.sqrMagnitude > .001f) rotation=Quaternion.LookRotation(tangent);
+                }
+                if (kind == Residue.Blood && !f.droplet && f.seed % 4f < 3f)
                     Coil(p,rotation,f);
+                else if (Liquid && f.droplet)
+                    Jet(p, rotation, f, a);
+                else if (!f.droplet && (kind is Residue.Metal or Residue.Glass or Residue.Cloth))
+                    Shard(p, rotation, f);
                 else
                     Chunk(p,rotation,f);
             }
@@ -188,18 +207,83 @@ namespace FamilyPortrait.Enemies
 
         private void Pool(Vector3 center, float radius, float phase, float spread, bool core)
         {
-            int n = vertices.Count, count = core ? poolRadius.Length : 9;
+            int n = vertices.Count, count = core ? poolRadius.Length : 12;
             center.y += .002f + .001f*(phase%5);
             Point(center + Vector3.up*.005f, wet);
             for (int j = 0; j < count; j++)
             {
                 float a = j * 2 * Mathf.PI / count;
-                float r = core ? poolRadius[j] : radius*(.86f+.10f*Mathf.Sin(3*a+phase));
+                float r = core ? poolRadius[j] : radius*(.83f+.13f*Mathf.Sin(3*a+phase)+.10f*Mathf.Sin(7*a-phase));
                 Vector3 offset = new Vector3(Mathf.Cos(a),0,Mathf.Sin(a)) * (r*spread);
-                Point(center + offset*.83f + Vector3.up*.004f, Color.Lerp(dark,wet,.72f));
+                float ripple = .72f+.25f*Mathf.Sin(5*a+phase);
+                Point(center + offset*.57f + Vector3.up*.007f, Color.Lerp(dark,wet,ripple));
+                Point(center + offset*.89f + Vector3.up*.003f, Color.Lerp(dark,wet,.50f+.17f*Mathf.Sin(a*8+phase)));
                 Point(center + offset,dark);
-                int k=n+1+2*j, next=n+1+2*((j+1)%count);
+                int k=n+1+3*j, next=n+1+3*((j+1)%count);
                 Tri(n,next,k); Tri(k,next,k+1); Tri(next,next+1,k+1);
+                Tri(k+1,next+1,k+2); Tri(next+1,next+2,k+2);
+            }
+        }
+
+        private void Streak(Vector3 p, Vector3 ray, float r, float phase, float amount)
+        {
+            Vector3 side = Vector3.Cross(Vector3.up,ray);
+            p.y += .011f + .001f*(phase%3);
+            int start=vertices.Count;
+            for (int j=0;j<=4;j++)
+            {
+                float t=j*.25f;
+                Vector3 c=p-ray*(r*3.1f*amount*t)+side*(r*.34f*Mathf.Sin(t*3+phase));
+                float w=r*(1-t)*(.60f+.13f*Mathf.Sin(t*17+phase))*amount;
+                Point(c-side*w,dark);
+                Point(c,Color.Lerp(dark,wet,.78f));
+                Point(c+side*w,dark);
+                if (j==0) continue;
+                int k=start+j*3;
+                Tri(k-3,k,k-2); Tri(k-2,k,k+1);
+                Tri(k-2,k+1,k-1); Tri(k-1,k+1,k+2);
+            }
+        }
+
+        // Fast tapered droplets are solid 3D geometry with a thin tail, not disks.
+        private void Jet(Vector3 p, Quaternion q, Fragment f, float age01)
+        {
+            int n=vertices.Count; const int sides=6, rings=5;
+            float length=f.radius*Mathf.Lerp(3.9f,1.1f,age01);
+            for(int i=0;i<=rings;i++)
+            {
+                float t=i/(float)rings, width=f.radius*Mathf.Sin(Mathf.PI*t)*(.44f+.83f*t);
+                for(int j=0;j<sides;j++)
+                {
+                    float a=j*Mathf.PI/3;
+                    Point(p+q*new Vector3(Mathf.Cos(a)*width,Mathf.Sin(a)*width,(t-.67f)*length),
+                        Color.Lerp(dark,wet,.65f+.25f*t));
+                    if(i==0) continue;
+                    int k=n+i*sides+j,next=n+i*sides+(j+1)%sides;
+                    Tri(k-sides,next,k); Tri(k-sides,next-sides,next);
+                }
+            }
+        }
+
+        private void Shard(Vector3 p, Quaternion q, Fragment f)
+        {
+            // Different silhouettes: folded cloth ribbons, thin glass splinters,
+            // bent metal chips. The same renderer handles all fragments.
+            int n=vertices.Count; float r=f.radius;
+            float length=kind==Residue.Cloth?2.1f:kind==Residue.Glass?2.7f:1.55f;
+            float width=kind==Residue.Glass?.52f:kind==Residue.Cloth?.72f:1f;
+            for (int i=0;i<5;i++)
+            {
+                float t=i*.25f, w=r*width*(.20f+.80f*Mathf.Sin(t*Mathf.PI));
+                float bend=r*.25f*Mathf.Sin(t*4.1f+f.seed);
+                Vector3 c=new(r*.35f*Mathf.Sin(t*3+f.seed),bend,(t-.5f)*r*length*2f);
+                Point(p+q*(c+Vector3.left*w),Color.Lerp(dark,piece,.62f));
+                Point(p+q*(c+Vector3.up*r*.16f),piece);
+                Point(p+q*(c+Vector3.right*w),Color.Lerp(dark,piece,.81f));
+                if(i==0) continue;
+                int k=n+3*i;
+                Tri(k-3,k,k-2); Tri(k-2,k,k+1);
+                Tri(k-2,k+1,k-1); Tri(k-1,k+1,k+2);
             }
         }
 
@@ -226,13 +310,13 @@ namespace FamilyPortrait.Enemies
         // Short curled, rounded fleshy strips, rather than a pile of identical spheres.
         private void Coil(Vector3 p, Quaternion rotation, Fragment f)
         {
-            int n=vertices.Count; const int rings=8, sides=6;
+            int n=vertices.Count; const int rings=13, sides=8;
             for(int i=0;i<=rings;i++)
             {
-                float t=i/(float)rings, a=(t-.5f)*3.9f;
-                float r=f.radius*(.22f+.24f*Mathf.Sin(Mathf.PI*t));
+                float t=i/(float)rings, a=(t-.5f)*4.6f;
+                float r=f.radius*(.30f+.27f*Mathf.Sin(Mathf.PI*t))*(.92f+.08f*Mathf.Cos(i*2.6f+f.seed));
                 if(i==0||i==rings) r*=.07f;
-                Vector3 c=new(Mathf.Sin(a)*f.radius*1.7f,0,(1-Mathf.Cos(a))*f.radius*1.32f);
+                Vector3 c=new(Mathf.Sin(a)*f.radius*1.62f,Mathf.Sin(t*5+f.seed)*f.radius*.13f,(1-Mathf.Cos(a))*f.radius*1.27f);
                 for(int j=0;j<sides;j++)
                 {
                     float b=j*2*Mathf.PI/sides;

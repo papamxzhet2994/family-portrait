@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Reflection;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -33,6 +34,51 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator LethalHitHidesImportedSkinAndSpawnsRemainsInSameCall()
+        {
+            var room = new GameObject("Immediate rupture test");
+            var target = new GameObject("Adam");
+            target.transform.SetParent(room.transform);
+            target.transform.position = new Vector3(80,0,85);
+            var effects = Settings.GetProperty("EffectsIntensity", Flags);
+            float old = (float)effects.GetValue(null);
+            try
+            {
+                effects.SetValue(null,1f);
+                foreach (string name in new[] {"Mite","WindUp","Spitter","Splitter"})
+                {
+                    var prefab = Resources.Load<GameObject>("ChildhoodIMinor/Actors/"+name);
+                    Assert.That(prefab, Is.Not.Null, name);
+                    var actor = UnityEngine.Object.Instantiate(prefab, target.transform.position+Vector3.right*4,
+                        Quaternion.identity, room.transform);
+                    var enemy = actor.GetComponent(Enemy("Stage02Enemy"));
+                    Enemy("Stage02Enemy").GetMethod("Activate", Flags).Invoke(enemy,new object[]{target.transform});
+                    var skin = actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
+                    Assert.That(skin.forceRenderingOff, Is.False, name);
+                    int before=room.GetComponentsInChildren<MonoBehaviour>().Count(x=>x.GetType()==Enemy("EnemyDeathBurst"));
+                    var health=actor.GetComponent(Type.GetType("FamilyPortrait.Combat.Health, Assembly-CSharp",true));
+                    Assert.That(health.GetType().GetMethod("ApplyDamage",Flags).Invoke(health,
+                        new object[]{10000f,Vector3.right,target}),Is.True,name);
+                    // No yield between damage and assertions: a fall animation cannot play.
+                    Assert.That(skin.forceRenderingOff, Is.True, name);
+                    Assert.That(actor.GetComponent<CharacterController>().enabled, Is.False, name);
+                    Assert.That(room.GetComponentsInChildren<MonoBehaviour>().Count(x=>x.GetType()==Enemy("EnemyDeathBurst")),
+                        Is.EqualTo(before+1),name);
+                    var remain=room.GetComponentsInChildren<MonoBehaviour>().Last(x=>x.GetType()==Enemy("EnemyDeathBurst"));
+                    Assert.That(remain.GetComponent<MeshFilter>().sharedMesh.vertexCount,Is.GreaterThan(250));
+                    UnityEngine.Object.Destroy(actor);
+                    yield return null;
+                }
+            }
+            finally
+            {
+                effects.SetValue(null,old);
+                UnityEngine.Object.Destroy(room);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator RoomOwnsNonInteractiveRemainsAndSettlesThemOnEarlyExit()
         {
             var room = new GameObject("Residue test room");
@@ -56,7 +102,7 @@ namespace FamilyPortrait.Tests
                 Assert.That(host.GetComponent<Collider>(), Is.Null);
                 Assert.That(host.GetComponent<Rigidbody>(), Is.Null);
                 var mesh = host.GetComponent<MeshFilter>().sharedMesh;
-                Assert.That(mesh.vertexCount, Is.InRange(30, 1800));
+                Assert.That(mesh.vertexCount, Is.InRange(30, 5000));
                 Assert.That(host.position.y, Is.EqualTo(.068f).Within(.0001f));
                 Assert.That(host.gameObject.activeInHierarchy, Is.True);
                 yield return null;
@@ -64,7 +110,7 @@ namespace FamilyPortrait.Tests
                 room.SetActive(true);
                 Assert.That(((Behaviour)host.GetComponent(type)).enabled, Is.False);
                 Assert.That(host.gameObject.activeInHierarchy, Is.True);
-                Assert.That(mesh.vertexCount, Is.InRange(30, 1800));
+                Assert.That(mesh.vertexCount, Is.InRange(30, 5000));
                 effects.SetValue(null, 0f);
                 int children = room.transform.childCount;
                 type.GetMethod("Spawn", Flags).Invoke(null, new[] { (object)actor.transform, Kind("Popper"),

@@ -37,6 +37,7 @@ namespace FamilyPortrait.Enemies
         private static readonly int[] Hashes = Array.ConvertAll(Names, Animator.StringToHash);
         private static readonly int[] FullHashes = Array.ConvertAll(Names, name => Animator.StringToHash("Base Layer." + name));
         private readonly Transform root, visual, iris;
+        private readonly Renderer[] originalBodyRenderers;
         private readonly Animator animator;
         private readonly Animation animation;
         private readonly Quaternion orientation;
@@ -63,6 +64,7 @@ namespace FamilyPortrait.Enemies
             facingYaw = root.eulerAngles.y;
             this.root = root;
             this.kind = kind;
+            originalBodyRenderers = (visual != null ? visual : root).GetComponentsInChildren<Renderer>(true);
             if (visual == null || visual == root)
                 return;
             block = new MaterialPropertyBlock();
@@ -119,6 +121,18 @@ namespace FamilyPortrait.Enemies
             wingLoop.speed = 0f;
             wingLoop.weight = 1f;
             wingLoop.enabled = true;
+        }
+
+        internal void HideBody()
+        {
+            // Do not disable the enemy root: encounter accounting and the physical
+            // Unstable/Popper strike are still live during the old death window.
+            var renderers = visual != null ? visual.GetComponentsInChildren<Renderer>(true) : originalBodyRenderers;
+            foreach (Renderer renderer in renderers)
+                if (renderer != null && (renderer is MeshRenderer or SkinnedMeshRenderer))
+                    renderer.forceRenderingOff = true;
+            if (animator != null) animator.enabled = false;
+            if (animation != null) animation.Stop();
         }
 
         internal Vector3 AimOrigin(Vector3 aim, Transform socket) => iris != null ? iris.position + aim * .106f
