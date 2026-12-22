@@ -40,7 +40,8 @@ namespace FamilyPortrait.Combat
         private ProjectilePool pool;
         private Light surgeGlow;
         private Vector3 origin, castPosition, forward, curveAxis;
-        private float curveLegStart;
+        private float curveLegStart, flightAge;
+        private float WaveAge => motion == Motion.Impact ? flightAge + phase : phase;
         private bool wavering, orbit;
         private const float OrbitRadius = 1.18f, OrbitDuration = 1.15f, OrbitSpeed = 5.3f;
         private float orbitStartAngle;
@@ -391,6 +392,7 @@ namespace FamilyPortrait.Combat
 
         private void Impact(Health target, Vector3 normal, float radius)
         {
+            flightAge = phase;
             motion = Motion.Impact;
             admitImpactFlash = pool == null || pool.AdmitImpactFlash();
             hitBody = target != null;
@@ -514,13 +516,15 @@ namespace FamilyPortrait.Combat
                     Mathf.Max(.018f, width * .065f));
         }
 
+        private float WaveRadius => Mathf.Min(.98f, size * Mathf.Lerp(.63f, 1.86f,
+            Mathf.SmoothStep(0f, 1f, travel / 1.94f)));
+
         private void DrawWave()
         {
             float detail = FriendlyDetail;
-            float spread = Mathf.SmoothStep(0f, 1f, travel / 1.94f);
             float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.72f, 1f, travel / range));
             float alpha = fade * CombatVisuals.Flash(.58f) * Mathf.Lerp(.64f, 1f, detail);
-            float radius = Mathf.Min(.98f, size * Mathf.Lerp(.63f, 1.86f, spread));
+            float radius = WaveRadius;
             float open = Mathf.Clamp01(travel / .91f);
             float curl = Mathf.Sin(phase * 16f);
             float depth = radius * Mathf.Lerp(.43f, 1.12f + .12f * curl, open);
@@ -587,7 +591,7 @@ namespace FamilyPortrait.Combat
             {
                 float u = i / (float)steps;
                 float angle = Mathf.Lerp(start, end, u);
-                float ripple = Mathf.Sin(5f * angle - phase * 14f) + .47f * Mathf.Cos(9f * angle + phase * 11f);
+                float ripple = Mathf.Sin(5f * angle - WaveAge * 14f) + .47f * Mathf.Cos(9f * angle + WaveAge * 11f);
                 float swell = Mathf.Sin(u * Mathf.PI);
                 float gain = opacity * swell * (.88f + .08f * ripple);
                 Vector3 ray = new(Mathf.Cos(angle), Mathf.Sin(angle) * .75f, 0f);
@@ -618,7 +622,7 @@ namespace FamilyPortrait.Combat
             colors.Add(tint);
             // A non-refracting crest carries surface coordinates and its own
             // simulation clock, so the grain also freezes while the game is paused.
-            refraction.Add(new Vector4(along, across, phase, .25f));
+            refraction.Add(new Vector4(along, across, WaveAge, .25f));
         }
 
         private void AirFold(float radius, float plane, float opening, float closing,
@@ -690,12 +694,35 @@ namespace FamilyPortrait.Combat
             // the front splits instead, keeping the center of the target clear.
             if (!quiet && detail > .38f)
             {
+                // Carry the incoming width into contact. Thinning the rim before
+                // spreading it avoids a one-frame collapse to the launch radius.
                 float kick = 1f - (1f - expand) * (1f - expand);
-                float depth = radius * (hitBody ? .46f : .69f) * (1f - t);
-                float offset = hitBody ? .13f + kick * .26f : .04f + .28f * expand;
+                float settle = Mathf.SmoothStep(0f, 1f, phase / .13f);
+                float incoming = WaveRadius;
+                float rim = Mathf.Lerp(incoming, Mathf.Max(radius, incoming * (hitBody ? .85f : 1.13f)), settle);
+                float depth = rim * Mathf.Lerp(.84f, hitBody ? .32f : .52f, kick) * (1f - t);
+                float offset = hitBody ? .06f + kick * .26f : .06f + .28f * expand;
                 Color mist = CombatVisuals.Safe(overloaded ? new Color(.86f, .43f, .21f) : new Color(.51f, .69f, .72f));
-                WaveCrest(radius, depth, offset, -.36f + t, 2.85f + t, 13, mist, color, color.a);
-                WaveCrest(radius * .86f, depth, offset * .57f, 3.12f - t, 5.94f - t, 10, mist, color, color.a * .77f);
+                float split = kick * (hitBody ? .93f : .53f);
+                // The smaller trailing front catches up during the first 90 ms.
+                // Keep its travel direction even when a wall rotates the impact.
+                if (phase < .09f && detail > .55f && travel > .12f)
+                {
+                    float close = Mathf.SmoothStep(0f, 1f, phase / .09f);
+                    int start = vertices.Count;
+                    float trail = incoming * Mathf.Clamp01(travel / .91f) * (1f - close);
+                    WaveCrest(incoming * .77f, trail * .62f, -trail, .38f, 3.36f, 10,
+                        mist, color, color.a * .60f * (1f - close));
+                    if (!hitBody)
+                    {
+                        Quaternion relative = Quaternion.Inverse(transform.rotation) * Quaternion.LookRotation(forward);
+                        for (int i = start; i < vertices.Count; ++i)
+                            vertices[i] = relative * vertices[i];
+                    }
+                }
+                WaveCrest(rim, depth, offset, -.46f + split, 3.26f - split, 16, mist, color, color.a);
+                WaveCrest(rim * .89f, depth * .75f, offset * .57f, 3.24f + split, 6.08f - split, 10,
+                    mist, color, color.a * .72f);
             }
             else
             {

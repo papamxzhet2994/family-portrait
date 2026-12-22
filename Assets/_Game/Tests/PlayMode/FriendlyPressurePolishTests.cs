@@ -48,7 +48,10 @@ namespace FamilyPortrait.Tests
 
                 shotType.GetMethod("Impact", Flags).Invoke(shot, new object[] { null, Vector3.left, .33f });
                 var wall = shot.transform.position;
+                float width = mesh.bounds.size.x;
                 draw.Invoke(shot, null);
+                Assert.That(mesh.bounds.size.x, Is.GreaterThan(.70f * width),
+                    "An open wave should not collapse to muzzle size on contact");
                 Assert.That(NonzeroRefraction(mesh), Is.False);
                 Assert.That(Vector3.Dot(shot.transform.forward, Vector3.left), Is.GreaterThan(.999f));
                 shotType.GetField("phase", Flags).SetValue(shot, .16f);
