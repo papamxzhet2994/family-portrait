@@ -61,6 +61,13 @@ namespace FamilyPortrait.Childhood
         public Stage02Room CurrentRoom => current;
         public int EnemyCount => current != null ? current.Remaining : 0;
         public bool UsingGamepad => GameControls.UsingGamepad;
+        // Aiming artwork must follow the actual input gate, not the current
+        // time scale (hit stop, for example, must not switch the cursor).
+        internal bool PointerInMenu => !leaving && (Paused || ShowDeath || ShowCompletion);
+        internal bool PointerCanAim => isActiveAndEnabled && started && !leaving && !storyLocked &&
+            !ChildhoodIIStoryPlayer.BlocksInput && !Paused && !Dead && !Completed &&
+            combat != null && combat.CanControl && !waitForChapterReveal && revealControlAt <= 0f &&
+            (transition == null || transition.GameplayRevealed);
         public FloorSession Floor => floor != null && floor.Layout != null ? floor : null;
         private RunPickup CurrentPickup => Floor == null ? microphone :
             current?.Boss != null ? current.Boss.Reward : floor.CurrentReward;
