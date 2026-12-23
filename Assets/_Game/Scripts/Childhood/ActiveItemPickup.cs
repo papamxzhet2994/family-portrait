@@ -1,4 +1,3 @@
-using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -6,7 +5,9 @@ namespace FamilyPortrait.Childhood
     internal sealed class ActiveItemPickup : MonoBehaviour
     {
         private GameObject model;
-        private float arrivedAt;
+        private float arrivedAt, phase;
+        private Quaternion restRotation;
+        private bool waitForReveal;
         public ActiveItemDefinition Definition { get; private set; }
         public int Charges { get; private set; }
         public int Price { get; private set; }
@@ -31,8 +32,11 @@ namespace FamilyPortrait.Childhood
             {
                 model.transform.localPosition = Vector3.up * .32f;
                 model.transform.localScale = Vector3.one * .72f;
+                restRotation = model.transform.localRotation;
             }
             arrivedAt = Time.time;
+            phase = PickupModelMotion.Phase(transform.position);
+            waitForReveal = item != null && (!visible || !gameObject.activeInHierarchy);
             gameObject.SetActive(visible && item != null);
         }
 
@@ -45,16 +49,23 @@ namespace FamilyPortrait.Childhood
             return offset.sqrMagnitude < 1.18f * 1.18f;
         }
 
-        private void OnEnable() => arrivedAt = Time.time;
+        internal bool TransferVisual(Transform hero) =>
+            model != null && PickupModelTransfer.TryPlay(model.transform, transform.parent, hero);
+
+        private void OnEnable()
+        {
+            if (!waitForReveal)
+                return;
+            waitForReveal = false;
+            arrivedAt = Time.time;
+        }
 
         private void Update()
         {
             if (model == null)
                 return;
             float age = Mathf.Max(0f, Time.time - arrivedAt);
-            model.transform.localPosition = Vector3.up * (.32f + .034f * Mathf.Sin(age * 2.5f) +
-                RoomInteractionAccent.ArrivalOffset(age, .12f));
-            model.transform.Rotate(Vector3.up, Time.deltaTime * 28f, Space.Self);
+            PickupModelMotion.Apply(model.transform, Vector3.up * .32f, restRotation, age, phase, false);
         }
     }
 }

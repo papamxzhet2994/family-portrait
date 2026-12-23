@@ -1,6 +1,5 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
-using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -11,7 +10,11 @@ namespace FamilyPortrait.Childhood
         [SerializeField] private Transform visual;
         private Vector3 restPosition;
         private Quaternion restRotation;
-        private float arrivedAt;
+        private float arrivedAt, phase;
+        private bool arrived;
+        protected bool StableVisual { get; set; }
+        protected Transform Visual => visual;
+        internal bool TransferredVisual { get; private set; }
 
         protected float PresentationAge => Mathf.Max(0f, Time.time - arrivedAt);
 
@@ -19,24 +22,28 @@ namespace FamilyPortrait.Childhood
         public abstract string Effect { get; }
         public virtual Sprite Icon => null;
 
-        protected virtual void Awake()
+        protected virtual void Awake() => BindVisual(visual);
+
+        protected void BindVisual(Transform target)
         {
+            visual = target;
             if (visual == null)
                 return;
             restPosition = visual.localPosition;
             restRotation = visual.localRotation;
         }
 
-        protected virtual void OnEnable() => arrivedAt = Time.time;
-
-        protected virtual void Update()
+        protected virtual void OnEnable()
         {
-            if (visual == null)
+            if (arrived)
                 return;
-            visual.localPosition = restPosition + Vector3.up *
-                (.045f * Mathf.Sin(Time.time * 2.5f) + RoomInteractionAccent.ArrivalOffset(PresentationAge, .09f));
-            visual.localRotation = restRotation * Quaternion.Euler(0f, Time.time * 19f, 0f);
+            arrived = true;
+            arrivedAt = Time.time;
+            phase = PickupModelMotion.Phase(transform.position);
         }
+
+        protected virtual void Update() =>
+            PickupModelMotion.Apply(visual, restPosition, restRotation, PresentationAge, phase, StableVisual);
 
         internal static bool Within(Transform actor, Vector3 point, float radius)
         {
@@ -53,6 +60,7 @@ namespace FamilyPortrait.Childhood
             if (!InRange(player.transform) || !Equip(player))
                 return false;
             Stage02Audio.Active?.PlayPickup(transform.position);
+            TransferredVisual = PickupModelTransfer.TryPlay(visual, transform.parent, player.transform);
             gameObject.SetActive(false);
             return true;
         }

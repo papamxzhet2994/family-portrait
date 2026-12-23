@@ -424,11 +424,16 @@ namespace FamilyPortrait.Childhood
             RunPickup item = CurrentPickup;
             if (CanTakeItem && item.Take(combat))
             {
-                if (item is CatalogPickup rare && Floor?.IsRareRoomReward(rare) == true)
-                    RoomInteractionAccent.Emit(item.transform.parent, item.transform.position + Vector3.up * .06f,
-                        RoomInteractionAccent.Kind.RarePickup);
-                else
-                    projectiles?.PlayPickupSurge(player.transform.position);
+                // The actual model transfer replaces, rather than stacks with,
+                // the older pickup flash/decorative marks.
+                if (!item.TransferredVisual && CombatVisuals.Density > .01f)
+                {
+                    if (item is CatalogPickup rare && Floor?.IsRareRoomReward(rare) == true)
+                        RoomInteractionAccent.Emit(item.transform.parent, item.transform.position + Vector3.up * .06f,
+                            RoomInteractionAccent.Kind.RarePickup);
+                    else
+                        projectiles?.PlayPickupSurge(player.transform.position);
+                }
                 frame.Shake(.087f);
                 string body = item is CatalogPickup catalogItem
                     ? combat.PickupEffect(catalogItem.ItemId, item.Effect) : item.Effect;
@@ -470,7 +475,8 @@ namespace FamilyPortrait.Childhood
                 RecordRunActiveItem(taken.Id);
                 if (RecordsDifficulty)
                     ProfileProgress.DifficultyItemPickedUp(Difficulty, taken.Id);
-                projectiles?.PlayPickupSurge(player.transform.position);
+                if (!floor.ActiveVisualTransferred && CombatVisuals.Density > .01f)
+                    projectiles?.PlayPickupSurge(player.transform.position);
                 stageAudio?.PlayPickup(player.transform.position);
                 hud.Reward(taken.Title, taken.Description, 3.8f, taken.Icon,
                     taken.Kind == ActiveItemKind.OldPhotograph ? Stage02Hud.Mood.Memory : Stage02Hud.Mood.Everyday, taken.Id);

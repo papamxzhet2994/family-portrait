@@ -190,9 +190,12 @@ namespace FamilyPortrait.Floors
             }
         }
 
+        internal bool ActiveVisualTransferred { get; private set; }
+
         internal bool TryTakeActive(out ActiveItemDefinition taken)
         {
             taken = null;
+            ActiveVisualTransferred = false;
             var pickup = NearbyActivePickup;
             var hero = run.Player;
             if (pickup?.Definition == null || !hero.CanControl || hero.Coins < pickup.Price ||
@@ -208,6 +211,7 @@ namespace FamilyPortrait.Floors
             if (entry.ActivePickupState == 0)
                 ProfileProgress.PickedUp(taken.Id);
             entry.ActivePickupState = old == null ? 1 : 2;
+            ActiveVisualTransferred = pickup.TransferVisual(hero.transform);
             pickup.Place(old, oldCharges, 0, true);
             Changed?.Invoke();
             return true;

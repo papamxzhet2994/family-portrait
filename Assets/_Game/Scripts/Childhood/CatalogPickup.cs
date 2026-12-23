@@ -1,6 +1,5 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
-using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -15,7 +14,6 @@ namespace FamilyPortrait.Childhood
 
         // Serialized so Instantiate clones both the definition and the marker from runtime prototypes.
         [SerializeField] private bool expansion;
-        private Transform generatedVisual;
 
         internal void ConfigureExpansion(string id, string name, string body)
         {
@@ -29,18 +27,16 @@ namespace FamilyPortrait.Childhood
         {
             base.Awake();
             if (expansion)
-                generatedVisual = ExpansionItemArt.Model(itemId, transform);
-        }
-
-        protected override void Update()
-        {
-            base.Update();
-            if (generatedVisual != null)
             {
-                generatedVisual.localPosition = Vector3.up * (.24f + .055f * Mathf.Sin(Time.time * 2.5f) +
-                    RoomInteractionAccent.ArrivalOffset(PresentationAge, .11f));
-                generatedVisual.localRotation = Quaternion.Euler(0f, Time.time * 24f, 0f);
+                var art = ExpansionItemArt.Model(itemId, transform);
+                if (art != null)
+                {
+                    art.localPosition = Vector3.up * .24f;
+                    BindVisual(art);
+                }
             }
+            else
+                StableVisual = RewardModelArt.TryInstall(itemId, Visual);
         }
 
         public string ItemId => itemId;
