@@ -146,6 +146,8 @@ namespace FamilyPortrait.Enemies
             {
                 var socket = secondAnchor ? (strikeAnchor.position + secondAnchor.position)*.5f : strikeAnchor.position;
                 point += Vector3.ProjectOnPlane(socket - point, lockedAim);
+                if (archetype == Archetype.Splitter && secondAnchor)
+                    strike.PinBuds(strikeAnchor.position, secondAnchor.position, lockedAim, profile.impactRadius);
             }
             if (leftFist && rightFist && CurrentState != State.Death)
                 strike.PinFists(leftFist.position, rightFist.position);
@@ -155,6 +157,7 @@ namespace FamilyPortrait.Enemies
         // Reused for every swing or spill. The gameplay clock drives all joint motion.
         private sealed class StrikeView
         {
+            private static readonly int BudOffset = Shader.PropertyToID("_BudOffset");
             private static readonly int LeftHand = Shader.PropertyToID("_LeftHand");
             private static readonly int RightHand = Shader.PropertyToID("_RightHand");
             private static readonly int Flight = Shader.PropertyToID("_Flight");
@@ -173,6 +176,16 @@ namespace FamilyPortrait.Enemies
                 surface.shadowCastingMode = ShadowCastingMode.Off;
                 surface.receiveShadows = false;
                 surface.sharedMaterial = material;
+            }
+
+            internal void PinBuds(Vector3 first, Vector3 second, Vector3 aim, float radius)
+            {
+                // Both roots share a midpoint. Express the half-span in units of
+                // the full contact radius, so each fang shrinks back inside its head.
+                Vector3 side = Vector3.Cross(Vector3.up, aim);
+                Vector3 half = (second - first) * (.5f / radius);
+                float x = Vector3.Dot(side, half);
+                pose.SetVector(BudOffset, new Vector4(x, half.y, Vector3.Dot(aim, half), 1f));
             }
 
             internal void PinFists(Vector3 a, Vector3 b)

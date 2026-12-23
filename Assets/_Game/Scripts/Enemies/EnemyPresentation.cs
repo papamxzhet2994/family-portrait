@@ -292,10 +292,13 @@ namespace FamilyPortrait.Enemies
                 float smoothing = 1f - Mathf.Exp(-dt * 13f);
                 float lateral = walking ? Vector3.Dot(movement, root.right) : 0f;
                 float forward = walking ? Vector3.Dot(movement, root.forward) : 0f;
-                float rollLimit = kind == Stage02Enemy.Archetype.Crawler ? 4.5f : 12f;
+                // The long-legged rigs already shift weight in their planted clips.
+                // Keep the extra steering tilt small enough for the outside feet.
+                bool planted = MinorRig && kind != Stage02Enemy.Archetype.Fly;
+                float rollLimit = planted ? 2f : kind == Stage02Enemy.Archetype.Crawler ? 4.5f : 12f;
                 bodyRoll = Mathf.Lerp(bodyRoll, -Mathf.Clamp(lateral / moveReference, -1f, 1f) * rollLimit, smoothing);
                 bodyPitch = Mathf.Lerp(bodyPitch, Mathf.Clamp(forward / moveReference, -.5f, 1f) *
-                    (kind == Stage02Enemy.Archetype.Crawler ? 1.8f : 6f), smoothing);
+                    (planted ? 1.3f : kind == Stage02Enemy.Archetype.Crawler ? 1.8f : 6f), smoothing);
                 float walked = walking ? movement.magnitude / moveReference : 0f;
                 stride = Mathf.Lerp(stride, Mathf.Min(walked, 1.65f), smoothing);
                 if (locomotionClip != null)

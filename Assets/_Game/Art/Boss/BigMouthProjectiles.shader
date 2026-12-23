@@ -18,6 +18,7 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                 float4 _Glint;
                 float4 _LeftHand;
                 float4 _RightHand;
+                float4 _BudOffset;
             CBUFFER_END
 
             struct Vertex
@@ -125,11 +126,18 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                     {
                         // Paired stingers follow the two offset head thrusts. The
                         // single central barb stays on the middle beat.
-                        float delay = .10 * clamp(i.local.x / .13, -1, 1);
+                        float side = sign(i.island.x);
+                        float delay = .10 * side;
                         float thrust = smoothstep(.08, .46, t - delay);
                         float withdraw = smoothstep(.46, .95, t - delay);
                         p.z *= .51 + .55*thrust - .49*withdraw;
-                        p.y += .10*(thrust - withdraw)*i.motion.z;
+                        float extension = thrust - withdraw;
+                        p.y += .10 * extension * i.motion.z;
+                        if (_BudOffset.w > .5)
+                        {
+                            p += side * (_BudOffset.xyz - float3(.145, 0, 0));
+                            p.z += .39 * extension;
+                        }
                     }
                     else if (joint == 13) p.y *= .85 + .49*sin(t*9 + seed);
                 }

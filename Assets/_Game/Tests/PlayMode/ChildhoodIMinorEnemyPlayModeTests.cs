@@ -496,6 +496,32 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator AdultStingersFollowBothHeadsAndWhelpKeepsItsOwnPattern()
+        {
+            foreach (string name in new[] { "Splitter", "SplitterWhelp" })
+            {
+                Create(Vector3.zero);
+                var actor = Spawn(name, Vector3.left * 1.48f, inRoom:true);
+                yield return Until(() => Prop(actor,"CurrentState").ToString()=="Attack");
+                yield return null; // StrikeView writes its property block in LateUpdate.
+                var strike = actor.transform.Find("Physical strike");
+                Assert.That(strike, Is.Not.Null, name);
+                var block = new MaterialPropertyBlock();
+                strike.GetComponent<MeshRenderer>().GetPropertyBlock(block);
+                Vector4 span = block.GetVector("_BudOffset");
+                if (name=="Splitter")
+                {
+                    Assert.That(span.w, Is.EqualTo(1f));
+                    Assert.That(Mathf.Abs(span.x), Is.InRange(.12f,.62f), "One sting root per head");
+                }
+                else Assert.That(span, Is.EqualTo(Vector4.zero), "The whelp has only one head");
+                Object.DestroyImmediate(world);
+                world = null;
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SplitterAndWhelpCanHitAtCapsuleContactOncePerSwing()
         {
             foreach (string name in new[] { "Splitter", "SplitterWhelp" })
