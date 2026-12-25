@@ -55,6 +55,21 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Call only from CHILDHOOD I after seed-based variant selection and
+        // layout resizing. The room root may be prewarmed while inactive.
+        internal void InstallChildhoodIFurniture()
+        {
+            foreach (Slot slot in slots)
+            {
+                if (slot.anchor == null || slot.choices == null ||
+                    (slot.kind != SlotKind.Corner && slot.kind != SlotKind.Wall))
+                    continue;
+                foreach (GameObject choice in slot.choices)
+                    if (choice != null && choice.activeSelf)
+                        ChildhoodIFurnitureArt.TryInstall(choice);
+            }
+        }
+
         private static uint MixCoordinate(uint state, float metres) =>
             unchecked((state ^ (uint)Mathf.RoundToInt(metres * 100f)) * 16777619u);
     }

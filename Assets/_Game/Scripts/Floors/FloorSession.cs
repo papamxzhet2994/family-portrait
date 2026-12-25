@@ -814,6 +814,9 @@ namespace FamilyPortrait.Floors
                 dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName :
                     IsAlbumRoom(room) ? OldPhotoAlbum.PropName : null);
             ApplyRoomFormat(room, environment.transform);
+            if (IsChildhoodStart && original && room.Kind != RoomKind.Start &&
+                room.Kind != RoomKind.Boss && dressing != null)
+                dressing.InstallChildhoodIFurniture();
             if (IsSecondFloor && ChildhoodCampaign.IsNewSecondBoss(room.Template.Identifier))
                 ChildhoodIIBossArenaArt.Dress(environment.transform, room.Template.Identifier,
                     RoomDimensions(room), room.Template.RewardPoint);
