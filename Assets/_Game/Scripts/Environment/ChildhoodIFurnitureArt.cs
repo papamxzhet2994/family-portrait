@@ -10,6 +10,10 @@ namespace FamilyPortrait.Environment
     {
         private const string Root = "ChildhoodIFurniture/";
         internal const string VisualName = "Authored furniture visual";
+        internal const string ElectronicsVisualName = "Authored electronics visual";
+        internal const string ToyVisualName = "Authored toy visual";
+        internal const string HouseholdVisualName = "Authored household visual";
+        internal const string DecorVisualName = "Authored lighting and wall visual";
         // Stage04's legacy single-mesh roots use Z-up geometry under a -90° X
         // import rotation. Convert the normal Unity Y-up imported asset into that
         // parent's local basis, keeping the authored slot's yaw and world position.
@@ -20,9 +24,36 @@ namespace FamilyPortrait.Environment
             "LowDivan" or "DeepArmchair" or "WritingDesk" or "DrawerChest" or
             "IronChildBed" or "BedsideCabinet" or "KitchenRoundTable" or "KitchenSpindleChair" or
             "OpenBookcase" or "Sideboard" or "TelevisionStand" or "DeskSwivelChair" or
-            "TallWardrobe" or "ToyTrunk" or "GlassCoffeeTable" or "WallRadiator" => Root + name + "/Model",
+            "TallWardrobe" or "ToyTrunk" or "GlassCoffeeTable" or "WallRadiator" or
+            "ShoeBench" or "VanityTable" or "StepStool" or "FoldingCampChair" or
+            "CornerDisplayCabinet" or "SchoolLocker" or "WallCoatRack" or
+            "PocketRadio" or "FilmCamera" or "StereoSpeaker" or "CassetteRecorder" or
+            "RotaryTelephone" or "TapeBoombox" or "DesktopMonitor" or "DesktopTower" or
+            "TypewriterKeyboard" or "BallMouse" or
+            "WoodBuildingBlocks" or "TinToyRobot" or "ToyDrum" or "ToyPiano" or "PlushFox" or "StackingRings" or
+            "RagDoll" or "SockRabbit" or "WoodToyTrain" or "ToyDumpTruck" or "BoardGame" or
+            "EnamelKettle" or "SoupPot" or "LaundryHamper" or "PottedAloe" or "EnamelMug" or
+            "PleatedFloorLamp" or "AngleDeskLamp" or "MountedFamilyPhoto" or "PendulumClock" or "WallCalendar" => Root + name + "/Model",
             _ => null
         };
+
+        internal static bool IsElectronic(string name) =>
+            name is "PocketRadio" or "FilmCamera" or "StereoSpeaker" or "CassetteRecorder" or
+                "RotaryTelephone" or "TapeBoombox" or "DesktopMonitor" or "DesktopTower" or
+                "TypewriterKeyboard" or "BallMouse";
+
+        internal static bool IsToy(string name) =>
+            name is "WoodBuildingBlocks" or "TinToyRobot" or "ToyDrum" or "ToyPiano" or "PlushFox" or "StackingRings" or
+                "RagDoll" or "SockRabbit" or "WoodToyTrain" or "ToyDumpTruck" or "BoardGame";
+
+        internal static bool IsHousehold(string name) =>
+            name is "EnamelKettle" or "SoupPot" or "PottedAloe" or "EnamelMug";
+
+        internal static bool IsLamp(string name) =>
+            name is "PleatedFloorLamp" or "AngleDeskLamp";
+
+        internal static bool IsWallArt(string name) =>
+            name is "MountedFamilyPhoto" or "PendulumClock" or "WallCalendar";
 
         internal static bool TryInstall(GameObject original)
         {
@@ -32,15 +63,23 @@ namespace FamilyPortrait.Environment
             if (path == null)
                 return false;
             Transform legacy = original.transform;
-            if (legacy.Find(VisualName) != null)
+            bool electronics = IsElectronic(original.name);
+            bool toy = IsToy(original.name);
+            bool household = IsHousehold(original.name);
+            bool decor = IsLamp(original.name) || IsWallArt(original.name);
+            bool smallProp = electronics || toy || household || decor;
+            string visualName = electronics ? ElectronicsVisualName : toy ? ToyVisualName :
+                household ? HouseholdVisualName : decor ? DecorVisualName : VisualName;
+            if (legacy.Find(visualName) != null)
                 return true;
 
             Bounds target;
-            if (original.TryGetComponent(out BoxCollider box) && box.enabled && !box.isTrigger)
+            if (!smallProp && original.TryGetComponent(out BoxCollider box) && box.enabled && !box.isTrigger)
                 target = new Bounds(box.center, box.size);
-            // WallRadiator is a wall-decoration slot without a solid collider. Only
-            // this expressly authored asset can use its existing mesh as a fit target.
-            else if (original.name == "WallRadiator" && original.GetComponentsInChildren<Collider>(true).Length == 0 &&
+            // Explicit wall-decoration and small prop assets are non-solid.
+            // Only these approved names may use the existing mesh as a fit target.
+            else if ((smallProp || original.name == "WallRadiator" || original.name == "WallCoatRack") &&
+                original.GetComponentsInChildren<Collider>(true).Length == 0 &&
                 TryBounds(legacy, out Bounds decorationBounds))
                 target = decorationBounds;
             else
@@ -57,13 +96,14 @@ namespace FamilyPortrait.Environment
             try
             {
                 var oldRenderers = original.GetComponentsInChildren<MeshRenderer>(true);
-                holder = new GameObject(VisualName);
+                holder = new GameObject(visualName);
                 holder.layer = original.layer;
                 holder.transform.SetParent(legacy, false);
                 // Validate only inert meshes, then fit to the original collider (or
-                // the one specifically approved wall-decoration mesh).
+                // a specifically approved non-solid prop mesh).
                 if (!Populate(holder, asset, out Bounds imported) ||
-                    !TryFit(imported, target, out Vector3 scale, out Vector3 position))
+                    !TryFitWithMinimumExtent(imported, target, original.name == "WallCalendar" ? .02f : .05f,
+                        out Vector3 scale, out Vector3 position))
                 {
                     Discard(holder);
                     Debug.LogWarning($"CHILDHOOD I: invalid replacement for {original.name}; keeping the original model.", original);
@@ -159,20 +199,27 @@ namespace FamilyPortrait.Environment
                 child.gameObject.layer = holder.layer;
             return model.GetComponentsInChildren<Collider>(true).Length == 0 &&
                 model.GetComponentsInChildren<MonoBehaviour>(true).Length == 0 &&
+                model.GetComponentsInChildren<Light>(true).Length == 0 &&
                 TryBounds(holder.transform, out imported);
         }
 
         // Measurements are in the direct legacy-local, Z-up coordinate space.
         // Tight extent matching also keeps existing objects resting on desks/chests.
         // A bad unit conversion or axis swap must fall back, not distort furniture.
-        internal static bool TryFit(Bounds source, Bounds target, out Vector3 scale, out Vector3 position)
+        internal static bool TryFit(Bounds source, Bounds target, out Vector3 scale, out Vector3 position) =>
+            TryFitWithMinimumExtent(source, target, .05f, out scale, out position);
+
+        // A wall calendar genuinely measures 31 mm in depth. Keep the existing
+        // rejection tolerance for every other asset, with one explicit thin-prop exception.
+        private static bool TryFitWithMinimumExtent(Bounds source, Bounds target, float minimumExtent,
+            out Vector3 scale, out Vector3 position)
         {
             scale = Vector3.one;
             position = Vector3.zero;
             Vector3 a = source.size, b = target.size;
             if (!Finite(a) || !Finite(b) || !Finite(source.center) || !Finite(target.center) ||
-                Mathf.Min(a.x, Mathf.Min(a.y, a.z)) < .05f ||
-                Mathf.Min(b.x, Mathf.Min(b.y, b.z)) < .05f)
+                Mathf.Min(a.x, Mathf.Min(a.y, a.z)) < minimumExtent ||
+                Mathf.Min(b.x, Mathf.Min(b.y, b.z)) < minimumExtent)
                 return false;
             Vector3 ratio = new Vector3(b.x / a.x, b.y / a.y, b.z / a.z);
             if (!Finite(ratio) || ratio.x < .90f || ratio.x > 1.10f ||

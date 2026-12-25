@@ -69,10 +69,32 @@ namespace FamilyPortrait.Environment
                         continue;
                     bool furniture = slot.kind == SlotKind.Corner || slot.kind == SlotKind.Wall;
                     bool coffeeTable = slot.kind == SlotKind.Obstacle && choice.name == "GlassCoffeeTable";
-                    bool radiator = slot.kind == SlotKind.WallDecoration && choice.name == "WallRadiator";
-                    if (furniture || coffeeTable || radiator)
+                    bool wallDecoration = slot.kind == SlotKind.WallDecoration &&
+                        (choice.name == "WallRadiator" || choice.name == "WallCoatRack");
+                    bool smallProp = ChildhoodIFurnitureArt.IsElectronic(choice.name) ||
+                        ChildhoodIFurnitureArt.IsToy(choice.name) || ChildhoodIFurnitureArt.IsHousehold(choice.name);
+                    bool smallPropSlot = slot.kind == SlotKind.Surface || slot.kind == SlotKind.Floor;
+                    bool lamp = ChildhoodIFurnitureArt.IsLamp(choice.name);
+                    bool wallArt = ChildhoodIFurnitureArt.IsWallArt(choice.name);
+                    // Preserve authored sibling point lights: replace only the inert model
+                    // in the exact existing Light/WallDecoration slot.
+                    if (lamp ? slot.kind == SlotKind.Light :
+                        wallArt ? slot.kind == SlotKind.WallDecoration :
+                        smallProp ? smallPropSlot : furniture || coffeeTable || wallDecoration)
                         ChildhoodIFurnitureArt.TryInstall(choice);
                 }
+            }
+
+            // The first-floor rehearsal bell is a hand-authored drummer prop,
+            // not a randomized dressing slot. Replace only its original child;
+            // the ChallengeBell component, light and interaction anchor stay intact.
+            Transform rehearsal = transform.Find("Rehearsal drum");
+            if (rehearsal != null && rehearsal.gameObject.activeSelf &&
+                rehearsal.TryGetComponent<FamilyPortrait.Childhood.ChallengeBell>(out _))
+            {
+                Transform drum = rehearsal.Find("ToyDrum");
+                if (drum != null)
+                    ChildhoodIFurnitureArt.TryInstall(drum.gameObject);
             }
         }
 
