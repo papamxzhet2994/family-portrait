@@ -1,5 +1,6 @@
 using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -45,6 +46,8 @@ namespace FamilyPortrait.Childhood
                 return;
             used = true;
 
+            if (ChildhoodIFurnitureArt.TryShowAlternate(closed, "TallWardrobeOpen"))
+                return;
             var model = Resources.Load<GameObject>("TallWardrobeOpen");
             if (model == null || closed == null)
                 return;

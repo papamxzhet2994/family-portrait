@@ -61,12 +61,51 @@ namespace FamilyPortrait.Environment
         {
             foreach (Slot slot in slots)
             {
-                if (slot.anchor == null || slot.choices == null ||
-                    (slot.kind != SlotKind.Corner && slot.kind != SlotKind.Wall))
+                if (slot.anchor == null || slot.choices == null)
                     continue;
                 foreach (GameObject choice in slot.choices)
-                    if (choice != null && choice.activeSelf)
+                {
+                    if (choice == null || !choice.activeSelf)
+                        continue;
+                    bool furniture = slot.kind == SlotKind.Corner || slot.kind == SlotKind.Wall;
+                    bool coffeeTable = slot.kind == SlotKind.Obstacle && choice.name == "GlassCoffeeTable";
+                    bool radiator = slot.kind == SlotKind.WallDecoration && choice.name == "WallRadiator";
+                    if (furniture || coffeeTable || radiator)
                         ChildhoodIFurnitureArt.TryInstall(choice);
+                }
+            }
+        }
+
+        // The themed chest's loose toys sit on the closed lid. Once the chest opens,
+        // its authored open model contains the toys instead. Hide only that lid's
+        // decorative surface props; do not touch any floor toys, rewards, rigid bodies
+        // or other slots. This is purely visual and also applies when loading a save.
+        internal void HideOpenedToyTrunkLidDressing(Transform trunk)
+        {
+            if (trunk == null || trunk.name != "ToyTrunk" || trunk.parent == null ||
+                !trunk.TryGetComponent(out BoxCollider box))
+                return;
+            Transform group = trunk.parent.parent;
+            Bounds footprint = new Bounds(box.center, box.size);
+            foreach (Slot slot in slots)
+            {
+                if (slot.kind != SlotKind.Surface || slot.anchor == null || slot.anchor.parent != group || slot.choices == null)
+                    continue;
+                Vector3 point = trunk.InverseTransformPoint(slot.anchor.position);
+                if (point.x < footprint.min.x - .02f || point.x > footprint.max.x + .02f ||
+                    point.y < footprint.min.y - .02f || point.y > footprint.max.y + .02f ||
+                    Mathf.Abs(point.z - footprint.max.z) > .035f)
+                    continue;
+                foreach (GameObject prop in slot.choices)
+                {
+                    if (prop == null || prop.name is not ("StackingRings" or "PlushFox" or "RagDoll" or
+                        "ToyPiano" or "TinToyRobot" or "ToyDrum") ||
+                        prop.GetComponentsInChildren<Collider>(true).Length != 0 ||
+                        prop.GetComponentsInChildren<MonoBehaviour>(true).Length != 0)
+                        continue;
+                    foreach (var renderer in prop.GetComponentsInChildren<Renderer>(true))
+                        renderer.enabled = false;
+                }
             }
         }
 

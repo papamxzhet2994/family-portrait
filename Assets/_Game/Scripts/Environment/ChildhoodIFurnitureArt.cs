@@ -19,7 +19,8 @@ namespace FamilyPortrait.Environment
         {
             "LowDivan" or "DeepArmchair" or "WritingDesk" or "DrawerChest" or
             "IronChildBed" or "BedsideCabinet" or "KitchenRoundTable" or "KitchenSpindleChair" or
-            "OpenBookcase" or "Sideboard" or "TelevisionStand" or "DeskSwivelChair" => Root + name + "/Model",
+            "OpenBookcase" or "Sideboard" or "TelevisionStand" or "DeskSwivelChair" or
+            "TallWardrobe" or "ToyTrunk" or "GlassCoffeeTable" or "WallRadiator" => Root + name + "/Model",
             _ => null
         };
 
@@ -28,12 +29,22 @@ namespace FamilyPortrait.Environment
             if (original == null || !original.activeSelf)
                 return false;
             string path = ModelPath(original.name);
-            if (path == null || !original.TryGetComponent(out BoxCollider box) ||
-                !box.enabled || box.isTrigger)
+            if (path == null)
                 return false;
             Transform legacy = original.transform;
             if (legacy.Find(VisualName) != null)
                 return true;
+
+            Bounds target;
+            if (original.TryGetComponent(out BoxCollider box) && box.enabled && !box.isTrigger)
+                target = new Bounds(box.center, box.size);
+            // WallRadiator is a wall-decoration slot without a solid collider. Only
+            // this expressly authored asset can use its existing mesh as a fit target.
+            else if (original.name == "WallRadiator" && original.GetComponentsInChildren<Collider>(true).Length == 0 &&
+                TryBounds(legacy, out Bounds decorationBounds))
+                target = decorationBounds;
+            else
+                return false;
 
             var asset = Resources.Load<GameObject>(path);
             if (asset == null)
@@ -49,19 +60,10 @@ namespace FamilyPortrait.Environment
                 holder = new GameObject(VisualName);
                 holder.layer = original.layer;
                 holder.transform.SetParent(legacy, false);
-                var model = Object.Instantiate(asset, holder.transform, false);
-                model.name = "Imported furniture geometry";
-                model.transform.localPosition = IntoLegacyBasis * asset.transform.localPosition;
-                model.transform.localRotation = IntoLegacyBasis * asset.transform.localRotation;
-                model.transform.localScale = asset.transform.localScale;
-                foreach (Transform child in model.GetComponentsInChildren<Transform>(true))
-                    child.gameObject.layer = original.layer;
-                // The authored FBX is intentionally geometry only. Reject unexpected
-                // colliders (even disabled ones) rather than changing collision layout.
-                if (model.GetComponentsInChildren<Collider>(true).Length != 0 ||
-                    model.GetComponentsInChildren<MonoBehaviour>(true).Length != 0 ||
-                    !TryBounds(holder.transform, out Bounds imported) ||
-                    !TryFit(imported, new Bounds(box.center, box.size), out Vector3 scale, out Vector3 position))
+                // Validate only inert meshes, then fit to the original collider (or
+                // the one specifically approved wall-decoration mesh).
+                if (!Populate(holder, asset, out Bounds imported) ||
+                    !TryFit(imported, target, out Vector3 scale, out Vector3 position))
                 {
                     Discard(holder);
                     Debug.LogWarning($"CHILDHOOD I: invalid replacement for {original.name}; keeping the original model.", original);
@@ -81,6 +83,83 @@ namespace FamilyPortrait.Environment
                 Debug.LogWarning($"CHILDHOOD I: furniture replacement skipped for {original.name}: {problem.Message}", original);
                 return false;
             }
+        }
+
+        // A genuine opened view uses the same legacy pivot and the same fit as
+        // its corresponding closed furniture. The protruding lid/door intentionally
+        // remains visual-only (do not shrink it to the closed collider).
+        internal static bool TryShowAlternate(Transform original, string resource)
+        {
+            if (original == null)
+                return false;
+            bool wardrobe = original.name == "TallWardrobe" && resource == "TallWardrobeOpen";
+            bool trunk = original.name == "ToyTrunk" && resource == "ToyTrunkOpen";
+            if (!wardrobe && !trunk)
+                return false;
+            Transform closed = original.Find(VisualName);
+            if (closed == null)
+                return false; // Other floors and legacy fallback keep their current behavior.
+            if (original.Find(resource) != null)
+                return true;
+            var asset = Resources.Load<GameObject>(Root + original.name + "/Open");
+            if (asset == null)
+                return false;
+
+            // The authored open model is compared to the physical extents of the
+            // existing open resource, re-imported in Blender in the legacy Z-up basis.
+            Vector3 min = wardrobe ? new Vector3(-.750f, -.320f, 0f) : new Vector3(-.445f, -.26672217f, .005f);
+            Vector3 max = wardrobe ? new Vector3(.750f, .93424368f, 2.110f) : new Vector3(.445f, .3022812f, .92829955f);
+            var expected = new Bounds((min + max) * .5f, max - min);
+            GameObject holder = null;
+            try
+            {
+                var oldRenderers = original.GetComponentsInChildren<Renderer>(true);
+                holder = new GameObject(resource);
+                holder.layer = original.gameObject.layer;
+                holder.transform.SetParent(original, false);
+                if (!Populate(holder, asset, out Bounds imported) ||
+                    !TryFit(imported, expected, out _, out _))
+                {
+                    Discard(holder);
+                    return false;
+                }
+                holder.transform.localPosition = closed.localPosition;
+                holder.transform.localScale = closed.localScale;
+                foreach (var renderer in oldRenderers)
+                    renderer.enabled = false;
+            }
+            catch (Exception problem)
+            {
+                Discard(holder);
+                Debug.LogWarning($"CHILDHOOD I: opened furniture visual skipped for {original.name}: {problem.Message}", original);
+                return false;
+            }
+            // Failure to tidy optional decor must not make an already valid opened
+            // mesh disappear or call the old fallback after hiding the closed view.
+            if (trunk)
+            {
+                try { original.GetComponentInParent<RoomDressing>(true)?.HideOpenedToyTrunkLidDressing(original); }
+                catch (Exception problem)
+                {
+                    Debug.LogWarning($"CHILDHOOD I: toy chest decoration could not be hidden: {problem.Message}", original);
+                }
+            }
+            return true;
+        }
+
+        private static bool Populate(GameObject holder, GameObject asset, out Bounds imported)
+        {
+            imported = default;
+            var model = Object.Instantiate(asset, holder.transform, false);
+            model.name = "Imported furniture geometry";
+            model.transform.localPosition = IntoLegacyBasis * asset.transform.localPosition;
+            model.transform.localRotation = IntoLegacyBasis * asset.transform.localRotation;
+            model.transform.localScale = asset.transform.localScale;
+            foreach (Transform child in model.GetComponentsInChildren<Transform>(true))
+                child.gameObject.layer = holder.layer;
+            return model.GetComponentsInChildren<Collider>(true).Length == 0 &&
+                model.GetComponentsInChildren<MonoBehaviour>(true).Length == 0 &&
+                TryBounds(holder.transform, out imported);
         }
 
         // Measurements are in the direct legacy-local, Z-up coordinate space.

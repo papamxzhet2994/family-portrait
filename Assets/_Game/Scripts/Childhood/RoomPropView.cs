@@ -1,3 +1,4 @@
+using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -9,6 +10,8 @@ namespace FamilyPortrait.Childhood
         internal static void ShowAlternate(Transform original, string resource)
         {
             if (original == null || original.Find(resource) != null)
+                return;
+            if (ChildhoodIFurnitureArt.TryShowAlternate(original, resource))
                 return;
             var prefab = Resources.Load<GameObject>(resource);
             if (prefab == null)
