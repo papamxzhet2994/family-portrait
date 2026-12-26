@@ -131,3 +131,5 @@ Unity открыла семь сцен проекта и отключённую 
 | HUD | `Stage02Hud.cs`, `Stage02HudView.cs`, `Stage02SettingsPanel.cs` и его `.meta` |
 | Настройка проекта и тесты | `InitialPrototypeBuilder.cs`, тестовые сборки и сценарии в `Assets/_Game/Tests` с метаданными, `write_unity_metadata.py`, `verify_audio.py` |
 | Документация | `README.md`, `Docs/Architecture.md`, `Docs/DevelopmentLog.md`, `Docs/PolishAudit.md`, `Docs/Images/Polish`, `SourceAssets/Licenses/README.md` |
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

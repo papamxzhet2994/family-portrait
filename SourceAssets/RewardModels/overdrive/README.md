@@ -7,3 +7,5 @@ python SourceAssets/RewardModels/overdrive/paint_label.py
 blender -b -P SourceAssets/RewardModels/overdrive/build_overdrive.py
 ```
 FBX в `Resources/RewardModels/overdrive/Model.fbx`, игровые единицы — метры, фронт Unity +Z. Unity импортирует с явным сопоставлением материалов URP. Прозрачное стекло не закрывает внутренние детали; нет дополнительных источников света, коллайдеров, игровых скриптов, правок иконки или механики предмета.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

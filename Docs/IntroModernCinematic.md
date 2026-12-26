@@ -153,3 +153,5 @@ Viktor's right hand settles near the bottom corner of his jacket while the left 
 ## Quiet motion throughout the intro
 
 Elena, Viktor and Sonya have staggered breathing and attention shifts during dinner, the photo and the pauses after it. Adam has separate held-pose beats at the table and in the bedroom. Existing foot marks, prop contacts, dialogue timing, phone photograph and cinematography remain as authored. No camera shake is added.
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

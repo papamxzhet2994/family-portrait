@@ -17,3 +17,5 @@ Matched legacy/new Blender previews use `render.py`, same lights and camera. Rei
 - Coherent original blue/red/green/ochre palette, real complete Cyrillic stenciled letters on front and digits on top, separate natural roof grain; no face-sharing UV/banding.
 - 2,032 triangles, five manifold components. Actual global bounds X [-.174,.171], Y [-.135,.138], Z [0,.163] m; four base ray checks.
 - Old source-prefab uses: toys-corner 3, gift-room 2, playroom-rabbit 4, playroom-truck 3; additionally one each mr-cuddles-arena, no-signal-arena, dinner-arena intentionally excluded by runtime policy.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

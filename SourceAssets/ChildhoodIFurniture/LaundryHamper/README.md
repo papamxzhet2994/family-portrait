@@ -12,3 +12,5 @@ blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/LaundryHamper/verify.py -- "
 Actual legacy source is Z-up in Blender. Legacy bounds (-.2359347194,-.2359346449,0) to (.2359347194,.2359347939,.49). Twenty-five downward probes on x/y grid [-.12,-.06,0,.06,.12] in both legacy and authored FBX hit the original cloth surface .468m; nine upward probes preserve base z≈0. Optimized final mesh 21,988 triangles, 65,964 UV loops in range. Three original fixed solid furniture placements: storage-paper (2), storage-stacks (1), existing nontrigger box colliders preserved, no extra collider or placement behavior.
 
 The verify script renders the actual legacy and authored FBX with matching lighting and elevated camera. Unity Play Mode not run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

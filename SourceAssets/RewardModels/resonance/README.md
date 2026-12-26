@@ -10,3 +10,5 @@ blender -b -P SourceAssets/RewardModels/resonance/make_fork.py
 ```
 
 Первая команда использует Pillow и NumPy; модель экспортирована из Blender 4.3.2. Только авторские материалы, два атласа 512×512 и один URP Lit материал `FPR_Resonance`. Метрический масштаб, лицевая сторона по +Z в Unity. Предыдущий ID, иконка, основание префаба, коллизии и правила предмета сохранены.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

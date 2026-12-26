@@ -12,3 +12,5 @@ blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/WallCoatRack/verify.py -- "$
 The rack retains the five legacy hook centers and the original flat shelf at .2365m. Bounds in Blender Z-up (front +Y): (-.515,-.0355,.01) to (.515,.1995,.2365); the actual legacy and authored FBX reimport agree within 6e-9m. 7,284 triangles, 21,852 valid UV loops, minimum triangle area 1.12e-11m², 18 shelf support ray samples pass. Original fixed wall-decoration placements are hall-clock and hall-shoes; neither has a collider. No room prefabs or placement logic changed. Existing composition has no coat child prop to reposition.
 
 Matched actual legacy/authored FBX renders use the same wall, lights and camera. Unity Play Mode not run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

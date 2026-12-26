@@ -10,3 +10,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/StepStool/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/StepStool/verify.py -- "$A/Model.fbx"
 ```
 One authored UV atlas, unique URP Lit surface remap (packed R metallic / A smoothness). Reimport 5036 triangles, no nonmanifold edges after 0.1 micrometer weld, normalized UVs, no zero-area triangles, fifteen seat/step contact rays preserve original heights. Unity Play Mode not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

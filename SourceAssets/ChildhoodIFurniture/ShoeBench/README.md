@@ -14,3 +14,5 @@ python SourceAssets/ChildhoodIFurniture/ShoeBench/paint.py Assets/_Game/Resource
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/ShoeBench/make.py -- "$PWD/Assets/_Game/Resources/ChildhoodIFurniture/ShoeBench"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/ShoeBench/verify.py -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-shoebench-proof
 ```
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

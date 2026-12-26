@@ -866,6 +866,23 @@ namespace FamilyPortrait.Floors
                 activeDoors.Add(opening.Door);
             }
 
+            if (IsChildhoodStart)
+            {
+                var size = RoomDimensions(room);
+                root.AddComponent<RoomFootprints>().Bind(motor, size);
+                if (original && apartmentLook && apartmentLook.interior)
+                {
+                    var obstacles = apartmentLook.interior.Dress(environment.transform, room, size);
+                    if (obstacles)
+                    {
+                        var space = BuildSpawnSpace(room, result);
+                        if (!space.HasUsableDoorRoutes()) obstacles.SetActive(false);
+                        // Storage receives a solid crate at entry, after the shell is ready.
+                        else if (!room.Template.Identifier.StartsWith("storage-", StringComparison.Ordinal))
+                            result.SpawnSpace = space;
+                    }
+                }
+            }
             var fill = new GameObject("Room fill").AddComponent<Light>();
             fill.transform.SetParent(root.transform, false);
             fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);

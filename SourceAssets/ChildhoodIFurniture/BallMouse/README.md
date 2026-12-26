@@ -15,3 +15,5 @@ Matched proof uses the real legacy and generated FBX, identical Blender camera/l
 
 - Continuous curved ABS body and two contoured dark paddles, rubber ball/socket, skid pads, molded cable relief and continuous sculpted rubber cord along the original four-point footprint. The original faces +Y and routes cord toward -Y; this orientation is preserved so existing desk composition stays intact.
 - AABB X -.086803779 to .033, Y -.141918406 to .044783641, Z .002196995 to .058 metres; 2,316 triangles, 14 welded closed parts, five underside support rays.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

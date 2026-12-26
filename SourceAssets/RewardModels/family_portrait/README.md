@@ -7,3 +7,5 @@ python SourceAssets/RewardModels/family_portrait/extract_family_photo.py
 blender -b -P SourceAssets/RewardModels/family_portrait/build_frame.py
 ```
 FBX в `Resources/RewardModels/family_portrait/Model.fbx`, единицы — метры, фронт Unity +Z. Unity импортирует с явным сопоставлением четырёх материалов URP. Штатный визуальный pivot/маркер предмета, иконка и характеристики не меняются.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

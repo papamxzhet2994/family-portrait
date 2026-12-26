@@ -17,3 +17,5 @@ Audit:
 - 6,100 frame triangles and 2,552 lens triangles, two renderers, closed manifold welded geometry, positive geometric and UV triangle areas, explicit separate URP material remaps.
 - Ten actual sight rays (five each lens aperture) clear the opaque frame entirely and meet only the convex optical lens. The clear material uses premultiplied transparent alpha .05, queue 3000, cull back, ZWrite off and disabled ShadowCaster/DepthOnly to avoid double-opacity or occluding other geometry. No reflection overlay.
 - Legacy source GUID caca6d29cc3448598521f7c92192ef97 used in 13 nonboss Surface instances: hall-clock (1), televisions-single (1), photo-event (2), keepsake-room (2), gift-room (1), sonya-stacks (1), living-after (1), photographs-wall (3), hall-shoes (1). Existing variation groups are preserved.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

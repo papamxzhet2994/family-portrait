@@ -50,3 +50,5 @@ python SourceAssets/Stage02/PersonalScore/render_loops.py /path/to/source /path/
 
 Удаление локальной папки `Assets/_Game/LocalScore` возвращает исходную музыку.
 Для прав и ограничений см. [условия бесплатного плана Suno](https://help.suno.com/en/articles/9601601).
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

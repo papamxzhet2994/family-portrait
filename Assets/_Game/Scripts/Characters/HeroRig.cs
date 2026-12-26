@@ -41,6 +41,7 @@ namespace FamilyPortrait.Characters
         private float impulseLayerWeight;
         private bool hasLocomotionRate;
         private AdamStride stride;
+        internal Transform Shoe(bool isLeft) => stride?.Shoe(isLeft);
         private AdamMomentum momentum;
         private float impulseVelocity;
         private int impactLayer = -1;

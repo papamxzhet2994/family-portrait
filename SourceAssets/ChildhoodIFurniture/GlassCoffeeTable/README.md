@@ -22,3 +22,5 @@ The FBX has two mesh renderers with stable names `FP_GlassCoffeeTable_WoodFrame`
 - Test uses 25 real BVH raycasts across existing top-contact region: exact .4515 top and no opaque wooden slab immediately underneath the glass. The only underlying broad surface is original-height shelf at .1875 m. No broad transparent renderer footprint because the existing grounding thresholds exclude it by elevated position and thickness.
 - The three normal placements in photographs-wall, living-after and living-set are unchanged. Existing obstacle slot must be specifically opted into by the integration code; a general change of all obstacle slots is unnecessary.
 - `render.py` provides matched before/after Blender lighting, scale and camera; preview emulates the single-sided premultiplied tinted alpha blend and backface culling, with restrained dielectric specularity rather than true glass/refraction that Unity URP Lit does not provide by default. Unity Play Mode is not claimed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

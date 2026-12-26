@@ -14,3 +14,5 @@ python SourceAssets/ChildhoodIFurniture/PocketRadio/import_metadata.py "$PWD"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/PocketRadio/make.py -- "$PWD/Assets/_Game/Resources/ChildhoodIFurniture/PocketRadio"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/PocketRadio/verify.py -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-radio-proof
 ```
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

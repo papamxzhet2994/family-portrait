@@ -10,3 +10,5 @@ The inputs are existing CC0 recordings; no external runtime dependencies or newl
 - Viewfinder: restrained shutter and paper-slide friction.
 - SeamDoll: cloth weight and a two-part seam rupture.
 - PullCord: short dry ratchet pull and cord-like cloth rip.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

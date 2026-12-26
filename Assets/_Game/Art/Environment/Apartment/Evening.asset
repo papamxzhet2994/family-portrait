@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Evening
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Environment.ApartmentLook
   rig: {fileID: 1110274922118821310, guid: 58beb9952c4159346909a47f9328ac5d, type: 3}
+  interior: {fileID: 11400000, guid: 40830e8fd596bee47a6f3a4e9edb17be, type: 2}
   oak: {fileID: 2100000, guid: 42ea3664438150142b0edde90f7f0061, type: 2}
   linoleum: {fileID: 2100000, guid: 6c35f32c90c8f4943be451fcfff776e7, type: 2}
   terrazzo: {fileID: 2100000, guid: bca08e435b0f7cf44905a48509f7116f, type: 2}
@@ -494,3 +495,9 @@ MonoBehaviour:
     focus: {x: -1.55, y: 0.03999996}
     exposure: 1.04
     hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  night:
+    moonlight: 1.9
+    ceilingFill: 0.42
+    lamps: 1.65
+    scattering: 1
+    windowDepth: 1

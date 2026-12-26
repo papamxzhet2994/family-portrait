@@ -27,3 +27,5 @@ blender -b --factory-startup --python-exit-code 1 --python SourceAssets/Enemies/
 После импорта в Unity 6000.3.19f1 выберите `Family Portrait/CHILDHOOD I/Bake minor enemies`. Команда обновляет материалы, клипы и префабы в той же папке. Точки опоры вычисляются по деформированной сетке при сборке клипов в редакторе. Портреты бестиария хранятся отдельно в `Resources/ChildhoodIMinor/Bestiary`.
 
 Скрипты `build_minor_enemies.py` и `build_second_wave.py` создают предыдущую версию моделей и используют те же пути экспорта. Для текущей версии используйте `import_meshy_minors.py`.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

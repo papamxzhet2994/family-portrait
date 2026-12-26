@@ -1,0 +1,242 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0613cfb63c9442d480692baf9a49e889, type: 3}
+  m_Name: Apartment
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Environment.ChildhoodInterior
+  rooms:
+  - room: living-after
+    left: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    right: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 5277492088219229380, guid: 2b19867dbdfd80d4a9471c7947cf2dab, type: 3}
+    carpetSize: {x: 7.6, y: 4.92}
+    angle: 4
+    obstacle: {fileID: 8688016851299647343, guid: 703c8c51ea5d10048a304dea3bfae105, type: 3}
+    positions:
+    - {x: -1.78, y: 1.24}
+    - {x: 1.78, y: -1.24}
+  - room: living-set
+    left: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    right: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 8425825344616043960, guid: ea7674e8482e90f4b9881cc695cc96ff, type: 3}
+    carpetSize: {x: 7.1, y: 4.6}
+    angle: -2
+    obstacle: {fileID: 7463551721708095419, guid: 49f84a7995e8b38418beed7ddd66dcb8, type: 3}
+    positions:
+    - {x: 1.78, y: 1.24}
+    - {x: -1.78, y: -1.24}
+  - room: hall-clock
+    left: {fileID: 974202484841584352, guid: a298bd9cb8f141c468f3912c74f05886, type: 3}
+    right: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    hanging: {fileID: 5135487163245571800, guid: b17f86578539c3f41a8baadc0c8d703b, type: 3}
+    textile: {fileID: 3106749448635521118, guid: e50a5d2f3b8549d4c8942f516f557fcb, type: 3}
+    carpetSize: {x: 10.8, y: 2.28}
+    angle: 0
+    obstacle: {fileID: 8688016851299647343, guid: 703c8c51ea5d10048a304dea3bfae105, type: 3}
+    positions:
+    - {x: -1.78, y: 1.24}
+    - {x: 1.78, y: 1.24}
+  - room: hall-shoes
+    left: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    right: {fileID: 974202484841584352, guid: a298bd9cb8f141c468f3912c74f05886, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 3106749448635521118, guid: e50a5d2f3b8549d4c8942f516f557fcb, type: 3}
+    carpetSize: {x: 2.72, y: 8}
+    angle: 1
+    obstacle: {fileID: 8688016851299647343, guid: 703c8c51ea5d10048a304dea3bfae105, type: 3}
+    positions:
+    - {x: -1.78, y: -1.24}
+  - room: playroom-truck
+    left: {fileID: 450126832187488607, guid: 449fa820bcab3104daa48854483b477a, type: 3}
+    right: {fileID: 4177483822004743685, guid: 0b7c6e73027dde347821725707a26ba5, type: 3}
+    hanging: {fileID: 4082845262278532409, guid: dfcc93f33b85ab74395870011cd9be70, type: 3}
+    textile: {fileID: 1282918707915185613, guid: 902baa29ed9312249a5d8e54d975cd65, type: 3}
+    carpetSize: {x: 6.45, y: 5.08}
+    angle: -5
+    obstacle: {fileID: 9024353339039648078, guid: a4629170ff591d140aa5b6430c6100fb, type: 3}
+    positions:
+    - {x: 1.78, y: 1.24}
+    - {x: -1.78, y: -1.24}
+  - room: playroom-rabbit
+    left: {fileID: 4177483822004743685, guid: 0b7c6e73027dde347821725707a26ba5, type: 3}
+    right: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    hanging: {fileID: 4082845262278532409, guid: dfcc93f33b85ab74395870011cd9be70, type: 3}
+    textile: {fileID: 8425825344616043960, guid: ea7674e8482e90f4b9881cc695cc96ff, type: 3}
+    carpetSize: {x: 5.5, y: 4.6}
+    angle: 7
+    obstacle: {fileID: 9024353339039648078, guid: a4629170ff591d140aa5b6430c6100fb, type: 3}
+    positions:
+    - {x: -1.78, y: 1.24}
+    - {x: 1.78, y: -1.24}
+  - room: toys-corner
+    left: {fileID: 4177483822004743685, guid: 0b7c6e73027dde347821725707a26ba5, type: 3}
+    right: {fileID: 4177483822004743685, guid: 0b7c6e73027dde347821725707a26ba5, type: 3}
+    hanging: {fileID: 4082845262278532409, guid: dfcc93f33b85ab74395870011cd9be70, type: 3}
+    textile: {fileID: 1282918707915185613, guid: 902baa29ed9312249a5d8e54d975cd65, type: 3}
+    carpetSize: {x: 5.7, y: 5.6}
+    angle: 0
+    obstacle: {fileID: 9024353339039648078, guid: a4629170ff591d140aa5b6430c6100fb, type: 3}
+    positions:
+    - {x: -1.78, y: -1.24}
+    - {x: 1.78, y: -1.24}
+  - room: sonya-stacks
+    left: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    right: {fileID: 450126832187488607, guid: 449fa820bcab3104daa48854483b477a, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 8425825344616043960, guid: ea7674e8482e90f4b9881cc695cc96ff, type: 3}
+    carpetSize: {x: 6.35, y: 4.3}
+    angle: -6
+    obstacle: {fileID: 7463551721708095419, guid: 49f84a7995e8b38418beed7ddd66dcb8, type: 3}
+    positions:
+    - {x: -1.78, y: 1.24}
+    - {x: 1.78, y: -1.24}
+  - room: sonya-window
+    left: {fileID: 450126832187488607, guid: 449fa820bcab3104daa48854483b477a, type: 3}
+    right: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    hanging: {fileID: 4082845262278532409, guid: dfcc93f33b85ab74395870011cd9be70, type: 3}
+    textile: {fileID: 5277492088219229380, guid: 2b19867dbdfd80d4a9471c7947cf2dab, type: 3}
+    carpetSize: {x: 6.1, y: 3.8}
+    angle: -4
+    obstacle: {fileID: 7463551721708095419, guid: 49f84a7995e8b38418beed7ddd66dcb8, type: 3}
+    positions:
+    - {x: 1.78, y: 1.24}
+    - {x: -1.78, y: -1.24}
+  - room: storage-stacks
+    left: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    right: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    hanging: {fileID: 5135487163245571800, guid: b17f86578539c3f41a8baadc0c8d703b, type: 3}
+    textile: {fileID: 3106749448635521118, guid: e50a5d2f3b8549d4c8942f516f557fcb, type: 3}
+    carpetSize: {x: 3.22, y: 6.25}
+    angle: 8
+    obstacle: {fileID: 8688016851299647343, guid: 703c8c51ea5d10048a304dea3bfae105, type: 3}
+    positions:
+    - {x: -1.78, y: -1.24}
+    - {x: 1.78, y: -1.24}
+  - room: storage-paper
+    left: {fileID: 974202484841584352, guid: a298bd9cb8f141c468f3912c74f05886, type: 3}
+    right: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 0}
+    carpetSize: {x: 0, y: 0}
+    angle: 0
+    obstacle: {fileID: 7463551721708095419, guid: 49f84a7995e8b38418beed7ddd66dcb8, type: 3}
+    positions:
+    - {x: 1.78, y: 1.24}
+    - {x: -1.78, y: -1.24}
+  - room: wardrobes
+    left: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    right: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    hanging: {fileID: 5135487163245571800, guid: b17f86578539c3f41a8baadc0c8d703b, type: 3}
+    textile: {fileID: 3106749448635521118, guid: e50a5d2f3b8549d4c8942f516f557fcb, type: 3}
+    carpetSize: {x: 6.3, y: 3.8}
+    angle: -5
+    obstacle: {fileID: 8688016851299647343, guid: 703c8c51ea5d10048a304dea3bfae105, type: 3}
+    positions:
+    - {x: -1.78, y: 1.24}
+    - {x: 1.78, y: -1.24}
+  - room: televisions-single
+    left: {fileID: 974202484841584352, guid: a298bd9cb8f141c468f3912c74f05886, type: 3}
+    right: {fileID: 450126832187488607, guid: 449fa820bcab3104daa48854483b477a, type: 3}
+    hanging: {fileID: 5135487163245571800, guid: b17f86578539c3f41a8baadc0c8d703b, type: 3}
+    textile: {fileID: 8425825344616043960, guid: ea7674e8482e90f4b9881cc695cc96ff, type: 3}
+    carpetSize: {x: 6.84, y: 4.3}
+    angle: 2
+    obstacle: {fileID: 4719596030938288955, guid: cd3348bc5cc50854c8848a6114330ade, type: 3}
+    positions:
+    - {x: 1.78, y: 1.24}
+  - room: televisions-twins
+    left: {fileID: 974202484841584352, guid: a298bd9cb8f141c468f3912c74f05886, type: 3}
+    right: {fileID: 974202484841584352, guid: a298bd9cb8f141c468f3912c74f05886, type: 3}
+    hanging: {fileID: 5135487163245571800, guid: b17f86578539c3f41a8baadc0c8d703b, type: 3}
+    textile: {fileID: 0}
+    carpetSize: {x: 0, y: 0}
+    angle: 0
+    obstacle: {fileID: 4719596030938288955, guid: cd3348bc5cc50854c8848a6114330ade, type: 3}
+    positions:
+    - {x: 1.78, y: 1.24}
+    - {x: -1.78, y: -1.24}
+  - room: photographs-wall
+    left: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    right: {fileID: 450126832187488607, guid: 449fa820bcab3104daa48854483b477a, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 5277492088219229380, guid: 2b19867dbdfd80d4a9471c7947cf2dab, type: 3}
+    carpetSize: {x: 6.25, y: 5.5}
+    angle: 0
+    obstacle: {fileID: 7463551721708095419, guid: 49f84a7995e8b38418beed7ddd66dcb8, type: 3}
+    positions:
+    - {x: -1.78, y: 1.24}
+    - {x: 1.78, y: 1.24}
+  - room: exchange
+    left: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    right: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 3106749448635521118, guid: e50a5d2f3b8549d4c8942f516f557fcb, type: 3}
+    carpetSize: {x: 6.7, y: 3.52}
+    angle: 0
+    obstacle: {fileID: 0}
+    positions: []
+  - room: gift-room
+    left: {fileID: 4177483822004743685, guid: 0b7c6e73027dde347821725707a26ba5, type: 3}
+    right: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    hanging: {fileID: 4082845262278532409, guid: dfcc93f33b85ab74395870011cd9be70, type: 3}
+    textile: {fileID: 1282918707915185613, guid: 902baa29ed9312249a5d8e54d975cd65, type: 3}
+    carpetSize: {x: 5.2, y: 4.75}
+    angle: -3
+    obstacle: {fileID: 0}
+    positions: []
+  - room: keepsake-room
+    left: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    right: {fileID: 450126832187488607, guid: 449fa820bcab3104daa48854483b477a, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 8425825344616043960, guid: ea7674e8482e90f4b9881cc695cc96ff, type: 3}
+    carpetSize: {x: 5.9, y: 4.3}
+    angle: 2
+    obstacle: {fileID: 0}
+    positions: []
+  - room: challenge-rehearsal
+    left: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    right: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    hanging: {fileID: 4082845262278532409, guid: dfcc93f33b85ab74395870011cd9be70, type: 3}
+    textile: {fileID: 1282918707915185613, guid: 902baa29ed9312249a5d8e54d975cd65, type: 3}
+    carpetSize: {x: 7.72, y: 5.6}
+    angle: 0
+    obstacle: {fileID: 0}
+    positions: []
+  - room: curse-faded-mirror
+    left: {fileID: 450126832187488607, guid: 449fa820bcab3104daa48854483b477a, type: 3}
+    right: {fileID: 450126832187488607, guid: 449fa820bcab3104daa48854483b477a, type: 3}
+    hanging: {fileID: 5135487163245571800, guid: b17f86578539c3f41a8baadc0c8d703b, type: 3}
+    textile: {fileID: 3106749448635521118, guid: e50a5d2f3b8549d4c8942f516f557fcb, type: 3}
+    carpetSize: {x: 4.8, y: 6.5}
+    angle: -7
+    obstacle: {fileID: 0}
+    positions: []
+  - room: lost-corner
+    left: {fileID: 974202484841584352, guid: a298bd9cb8f141c468f3912c74f05886, type: 3}
+    right: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    hanging: {fileID: 5135487163245571800, guid: b17f86578539c3f41a8baadc0c8d703b, type: 3}
+    textile: {fileID: 0}
+    carpetSize: {x: 0, y: 0}
+    angle: 0
+    obstacle: {fileID: 0}
+    positions: []
+  - room: photo-event
+    left: {fileID: 2122542095187272127, guid: 81abf4988012519418a14c5c76234d0f, type: 3}
+    right: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}
+    hanging: {fileID: 2879448669424918128, guid: 660c9434e20b0fd479655d5a591a844d, type: 3}
+    textile: {fileID: 5277492088219229380, guid: 2b19867dbdfd80d4a9471c7947cf2dab, type: 3}
+    carpetSize: {x: 5.25, y: 4.42}
+    angle: 3
+    obstacle: {fileID: 0}
+    positions: []
+  threshold: {fileID: 4704848818118799783, guid: e3f3f58ea84b6184f94fe7281bdde512, type: 3}

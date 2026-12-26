@@ -56,3 +56,5 @@ Configuration: **Childhood I Floor / Procedural Encounters / Pack Chance, Packs 
 - Foley: run `python SourceAssets/Enemies/ChildhoodI/render_minor_foley.py`.
 - Unity: **Family Portrait → CHILDHOOD I → Bake minor enemies** wires prefabs, surfaces, particles, animation clips and Foley. There is no runtime asset baking.
 - New-run balance is in **Childhood I Floor → Procedural Encounters**. Existing mode/challenge pools or CHILDHOOD II are not edited.
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

@@ -12,3 +12,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/NewspaperSheets/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/NewspaperSheets/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 4776 tris, 3 separate closed thin-sheet components, one normalized UV atlas/material, 0 zero-area triangles, 0 nonmanifold edges after 0.1 micrometer weld, 27 thickness ray samples 0.000387–0.000542 m and 2450 dense overlap samples, minimum positive gap 0.000252 m. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

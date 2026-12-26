@@ -10,3 +10,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/SoupPot/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/SoupPot/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 10748 tris, one normalized UV atlas/material, 0 zero-area triangles, 0 nonmanifold edges after 0.1 micrometer weld, 9 exact flat base ray contacts, 6 unobstructed handle-opening rays, lid knob maximum height .258 m. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

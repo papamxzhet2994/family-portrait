@@ -10,3 +10,5 @@
 blender -b --python-exit-code 1 --python SourceAssets/Stage02/Adam/repair_arm_weights.py -- Adam-old.fbx Adam-repaired.fbx
 blender -b --python-exit-code 1 --python SourceAssets/Stage02/Adam/verify_arm_weights.py -- Adam-old.fbx Adam-repaired.fbx Assets/_Game/Art/Models/YoungMan/YoungMan.fbx
 ```
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

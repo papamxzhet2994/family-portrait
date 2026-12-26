@@ -68,3 +68,5 @@ blender -b --python-exit-code 1 -P SourceAssets/Character/AdamRebuild/refine_mot
 В контроллере `AdamPlayable` длительное ожидание живёт в отдельном состоянии `Idle`, а короткая нейтральная поза в дереве `Locomotion` сохраняет прежний темп шага. Слой `Impact` использует маску верхней части тела и клипы `HurtFront`, `HurtBack`, `HurtLeft` и `HurtRight`. Сторона в названии указывает, откуда пришёл удар относительно Адама.
 
 Генератор клипов сохраняет правки графа в Unity. Ему нужны существующие `AdamPlayable.controller` и файлы `.anim.meta`. При изменении фазы жеста в `idle()` проверьте границы прерывания жеста и мимику в `HeroRig`. Независимую проверку неподвижности ступней и направлений удара можно запустить через `AdamMotionTests` в Play Mode.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

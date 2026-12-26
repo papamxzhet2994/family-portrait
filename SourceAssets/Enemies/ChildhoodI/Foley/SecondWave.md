@@ -15,3 +15,5 @@ Additional public preview excerpts, decoded to mono PCM at 32 kHz:
 | balloon1.wav | [Sadiquecat, IR UK Bedroom small - Balloon pop in net bag test - DjiMic3](https://freesound.org/people/Sadiquecat/sounds/869521/) | 0.00-0.35 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 Other reused CC0 sources are credited in [the first-wave Foley notes](README.md).
+
+[Основной визуальный референс проекта — Little Nightmares](../../../../Docs/ArtDirection.md).

@@ -15,3 +15,5 @@ python SourceAssets/ChildhoodIFurniture/PleatedFloorLamp/import_metadata.py "$PW
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/PleatedFloorLamp/make.py -- "$PWD/Assets/_Game/Resources/ChildhoodIFurniture/PleatedFloorLamp"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/PleatedFloorLamp/verify.py -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-floorlamp-proof
 ```
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

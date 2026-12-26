@@ -1,4 +1,4 @@
-"""Original PS2-style room vignettes. Run with Blender in background."""
+"""Family Portrait: apartment vignettes. Main visual reference: Little Nightmares. Run in Blender background mode."""
 from csv import writer
 from math import cos, sin, tau
 from pathlib import Path

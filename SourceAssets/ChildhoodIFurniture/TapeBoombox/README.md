@@ -10,3 +10,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/TapeBoombox/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/TapeBoombox/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 10856 tris, one normalized UV atlas/material, 0 zero-area triangles, 0 nonmanifold edges after 0.1 micrometer weld, 9 exact base ray supports, 6 rays through grille slots, 3 unobstructed grip opening rays. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

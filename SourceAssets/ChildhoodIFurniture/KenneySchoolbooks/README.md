@@ -12,3 +12,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/KenneySchoolbooks/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/KenneySchoolbooks/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 5160 tris, 20 closed components, one normalized UV atlas/material, 0 zero-area triangles, 0 nonmanifold edges after 0.1 micrometer weld, 16 upright board base contact rays at z0 and 2 leaning contacts .000196 m, 16 top board rays within .00017 m of original heights; 8 page top rays physically inset about 2mm. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

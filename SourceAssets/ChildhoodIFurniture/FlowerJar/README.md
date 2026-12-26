@@ -17,3 +17,5 @@ Audit:
 - Exact legacy overall X [-.0855,.0705] m, Y ±.054 m, Z [0,.3485] m. Jar individual bounds X/Y ±.054, Z [0,.163] m; three blossom group envelopes matched separately. Colors maintain original spatial order.
 - Five actual cavity rays reach recessed vessel floor at ~.010 m, rather than a fake opaque mouth cap. Five bottom support rays hit exact original zero tabletop contact.
 - Legacy source GUID 14babf7a0b634593a8dbe07100a995e7 used in 8 nonboss Surface instances: photo-event (2), keepsake-room (2), gift-room (1), photographs-wall (3). Existing support heights .753/.953 m, slot rotations, selection and collisions unchanged.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

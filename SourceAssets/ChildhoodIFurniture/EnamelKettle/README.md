@@ -15,3 +15,5 @@ python SourceAssets/ChildhoodIFurniture/EnamelKettle/import_metadata.py "$PWD"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/EnamelKettle/make.py -- "$PWD/Assets/_Game/Resources/ChildhoodIFurniture/EnamelKettle"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/EnamelKettle/verify.py -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-kettle-proof
 ```
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

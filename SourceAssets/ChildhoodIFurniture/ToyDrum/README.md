@@ -10,3 +10,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/ToyDrum/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/ToyDrum/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 7672 triangles, one normalized UV atlas/material, 0 zero-area triangles, 0 nonmanifold edges after 0.1 micrometer weld, 9 exact flat base and 9 membrane-height contact rays. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

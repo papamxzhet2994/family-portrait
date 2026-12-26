@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAMILY PORTRAIT · Интерьеры квартиры</title>
+<meta name="description" content="Основной визуальный референс FAMILY PORTRAIT — Little Nightmares. Кадры из Unity для сравнения версий проекта.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a0c0e;color:#dbd1be;font:16px/1.5 Georgia,serif;color-scheme:dark}
+main{width:min(1440px,96vw,max(760px,calc(166vh - 270px)));margin:3vh auto}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,3vw,31px);font-weight:normal;margin:0}
+small,footer,button,span,select,output{font:14px/1.6 system-ui,sans-serif}
+small{font-size:12px;letter-spacing:.18em;color:#9e9282}
+select,button{background:#121417;color:#dfcaaa;padding:8px 10px;border:1px solid #554b41;cursor:pointer}
+select{max-width:min(53vw,310px)}
+button:hover,select:hover{border-color:#e2c29f}
+output{color:#bea991;font-variant-numeric:tabular-nums}
+figure{margin:16px 0 10px;position:relative;aspect-ratio:16/9;--line:50%;isolation:isolate;overflow:hidden}
+figure:focus-visible,figure:focus-within{outline:2px solid #896251}
+img,input{position:absolute;width:100%;height:100%;inset:0;margin:0}
+#old{clip-path:inset(0 calc(100% - var(--line)) 0 0)}
+input{cursor:ew-resize;opacity:0;touch-action:pan-y}
+i{position:absolute;top:0;bottom:0;left:var(--line);width:1px;background:#dbc49f;pointer-events:none}
+i:after{content:"‹  ›";position:absolute;white-space:pre;top:50%;transform:translate(-50%,-50%);background:#dbc49f;color:#151413;padding:2px 6px;font:22px Georgia}
+span{position:absolute;background:#090807cf;padding:3px 10px;top:8px}
+span:first-of-type{left:10px}span:last-of-type{right:10px}
+footer{color:#a49e93}a{color:#e2c29f}
+</style>
+<main>
+<header>
+<div><small>FAMILY PORTRAIT · ДЕТСТВО I</small><h1>Интерьеры квартиры</h1></div>
+<nav aria-label="Комната">
+<output></output>
+<button id="prev" aria-label="Предыдущая комната">‹</button>
+<select aria-label="Выберите комнату"><optgroup label="Комнаты · общий план">
+<option value="living-after-room">Гостиная · после гостей</option>
+<option value="living-set-room">Гостиная · накрытый стол</option>
+<option value="hall-clock-room">Коридор · часы</option>
+<option value="hall-shoes-room">Коридор · у порога</option>
+<option value="playroom-truck-room">Игровая · грузовик</option>
+<option value="playroom-rabbit-room">Игровая · кролик</option>
+<option value="toys-corner-room">Уголок игрушек</option>
+<option value="sonya-window-room">Комната Сони · окно</option>
+<option value="sonya-stacks-room">Комната Сони · учебники</option>
+<option value="photographs-wall-room">Стена фотографий</option>
+<option value="storage-paper-room">Кладовка · бумаги</option>
+<option value="storage-stacks-room">Кладовка · коробки</option>
+<option value="wardrobes-room">Шкафы</option>
+<option value="televisions-single-room">Телевизионная · тихий канал</option>
+<option value="televisions-twins-room">Телевизионная · пара экранов</option>
+</optgroup>
+<optgroup label="Особые комнаты">
+<option value="gift-room-room">Подарок</option>
+<option value="keepsake-room-room">Памятные вещи</option>
+<option value="exchange-room">Обмен</option>
+<option value="lost-corner-room">Забытый уголок</option>
+<option value="challenge-rehearsal-room">Репетиция</option>
+<option value="photo-event-room">Семейный снимок</option>
+<option value="curse-faded-mirror-room">Выцветшее зеркало</option>
+</optgroup>
+<optgroup label="Игровая камера · ключ 41">
+<option value="playroom-truck-game">Игровая · грузовик</option>
+<option value="living-after-game">Гостиная · после гостей</option>
+<option value="hall-clock-game">Коридор · часы</option>
+<option value="hall-shoes-game">Коридор · у порога</option>
+<option value="televisions-single-game">Телевизионная · тихий канал</option>
+<option value="sonya-stacks-game">Комната Сони · учебники</option>
+</optgroup></select>
+<button id="next" aria-label="Следующая комната">›</button>
+</nav>
+</header>
+<figure>
+<img id="current" src="revised/hall-clock-game.jpg" alt="Новый интерьер">
+<img id="old" src="after/hall-clock-game.jpg" alt="Прежний интерьер">
+<span id="left">Прошлая версия</span><span>Сейчас</span>
+<i aria-hidden="true"></i>
+<input type="range" min="0" max="100" step=".1" value="50" aria-label="Доля исходного кадра в процентах">
+</figure>
+<footer>
+<div><button id="baseline">Сравнить с исходной комнатой</button> &nbsp; Сдвиньте границу для сравнения.</div>
+<div>Unity · ключ 41 · 1440 × 810 &nbsp; <a href="after/hall-clock-game.jpg">Прошлая версия</a> · <a href="revised/hall-clock-game.jpg">Сейчас</a></div>
+</footer>
+</main>
+<script>
+const range = document.querySelector('input')
+range.oninput = () => range.parentElement.style.setProperty('--line', range.value + '%')
+const menu = document.querySelector('select')
+const links = document.querySelectorAll('a')
+const baseline = document.querySelector('#baseline')
+let original = false
+function show(){
+    const scene = menu.value
+    document.querySelector('output').value = (menu.selectedIndex+1)+' / '+menu.length
+    links[0].href = document.querySelector('#old').src = (original?'before/':'after/')+scene+'.jpg'
+    links[1].href = document.querySelector('#current').src = 'revised/'+scene+'.jpg'
+    links[0].textContent = document.querySelector('#left').textContent = original?'Исходная комната':'Прошлая версия'
+    baseline.textContent = original?'Сравнить с прошлой версией':'Сравнить с исходной комнатой'
+    location.replace('#'+scene)
+}
+baseline.onclick=()=>{original=!original;show()}
+function step(n){
+    menu.selectedIndex=(menu.selectedIndex+menu.length+n)%menu.length
+    show()
+}
+document.querySelector('#prev').onclick = () => step(-1)
+document.querySelector('#next').onclick = () => step(1)
+menu.onchange=show
+menu.value=location.hash.slice(1)
+if (!menu.value) menu.value='hall-clock-game'
+show()
+</script>
+</html>

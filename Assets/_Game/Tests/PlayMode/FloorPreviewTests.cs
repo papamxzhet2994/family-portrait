@@ -52,6 +52,130 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ChildhoodInteriorsLeaveDoorRoutesAndRewardsClear()
+        {
+            yield return OpenPreview(41, false);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance;
+            var shell = session.GetType().GetMethod("BuildRoomShell", flags);
+            var buildSpace = session.GetType().GetMethod("BuildSpawnSpace", flags);
+            var formats = (RoomFormat[])session.GetType().GetField("roomFormats", flags).GetValue(session);
+            var slot = layout.Rooms.First(r => r.Kind == RoomKind.Combat);
+            int inspected = 0, furnished = 0;
+            foreach (string path in System.IO.Directory.GetFiles("Assets/_Game/Floors/ChildhoodI/Layout", "*.asset"))
+            {
+                var template = AssetDatabase.LoadAssetAtPath<RoomTemplate>(path);
+                if (template.RoomKinds == RoomKind.Start || template.RoomKinds == RoomKind.Boss) continue;
+                bool combat = (template.RoomKinds & RoomKind.Combat) != 0;
+                foreach (RoomFormat format in Enum.GetValues(typeof(RoomFormat)))
+                {
+                    if (!combat && format != RoomFormat.Standard) continue;
+                    formats[slot.Id] = format;
+                    string label = template.Identifier + " " + format;
+                    var room = (FloorRoom)Activator.CreateInstance(typeof(FloorRoom), flags, null, new object[] {
+                        slot.Id, slot.Cell, combat ? RoomKind.Combat : template.RoomKinds, RoomExits.All, 3, template, 41 }, null);
+                    object result = shell.Invoke(session, new object[] { room });
+                    var instance = result.GetType().GetField("Item1").GetValue(result);
+                    var env = (GameObject)result.GetType().GetField("Item2").GetValue(result);
+                    try
+                    {
+                        var stage = env.transform.Find("Childhood · interior");
+                        Assert.That(stage, Is.Not.Null, label);
+                        var pieces = stage.GetComponentsInChildren<BoxCollider>(true);
+                        if (!combat) Assert.That(pieces, Is.Empty, label);
+                        if (pieces.Length > 0 && pieces[0].transform.parent.gameObject.activeSelf)
+                        {
+                            furnished++;
+                            var space = buildSpace.Invoke(session, new[] { room, instance });
+                            Assert.That(space.GetType().GetMethod("HasUsableDoorRoutes", flags).Invoke(space, null),
+                                Is.True, label);
+                            var size = (Vector2)Call(session, "RoomDimensions", room);
+                            Assert.That(pieces.Select(p => p.name).Distinct().Count(), Is.EqualTo(pieces.Length),
+                                label + " repeats a furniture group");
+                            foreach (var piece in pieces)
+                            {
+                                Assert.That(piece.gameObject.layer, Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")), label);
+                                // The room is still inactive. Test clearance in each rotated box's local space.
+                                var area = new Bounds(piece.center, piece.size);
+                                var toBox = piece.transform.worldToLocalMatrix * env.transform.localToWorldMatrix;
+                                Assert.That(area.SqrDistance(toBox.MultiplyPoint3x4(Vector3.zero)), Is.GreaterThan(1f), label);
+                                Assert.That(piece.GetComponentsInChildren<MeshRenderer>(true).Length, Is.Positive, label);
+                                foreach (var anchor in template.EnemySpawns.ToArray())
+                                {
+                                    var point = new Vector3(anchor.x * size.x/16f, .3f, anchor.z * size.y/12f);
+                                    Assert.That(area.SqrDistance(toBox.MultiplyPoint3x4(point)), Is.GreaterThan(.56f*.56f), label);
+                                }
+                            }
+                        }
+                        inspected++;
+                    }
+                    finally { Object.Destroy(env.transform.parent.gameObject); }
+                    yield return null;
+                }
+            }
+            Assert.That(inspected, Is.GreaterThanOrEqualTo(67));
+            Assert.That(furnished, Is.GreaterThanOrEqualTo(30));
+        }
+
+        [UnityTest]
+        public IEnumerator ChildhoodWetShoesPrintAlternatingFadingSolesOnlyOnContact()
+        {
+            int previousRate = Time.captureFramerate;
+            var settings = Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp", true);
+            var effects = settings.GetProperty("EffectsIntensity", System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            float previousEffects = (float)effects.GetValue(null);
+            try
+            {
+                Time.captureFramerate = 30;
+                effects.SetValue(null, 1f);
+                yield return OpenPreview(41, false);
+                for (int i = 0; i < 4; ++i)
+                {
+                    Assert.IsTrue((bool)Call(session, "PreviewEnterCombat"));
+                    yield return ClearCombat();
+                }
+                var room = Prop<Component>(run, "CurrentRoom").transform;
+                var pool = room.Find("Bloodstain");
+                Assert.That(pool, Is.Not.Null);
+                Transform Prints() => room.Find("Adam · shoe prints");
+                player.transform.rotation = Quaternion.LookRotation(Vector3.right);
+                Place(pool.position + Vector3.down * .068f);
+                yield return new WaitForSeconds(1.7f);
+                Assert.That(Prints(), Is.Null, "Standing in a pool does not generate repeated prints.");
+                Send(new GamepadState { leftStick = Vector2.right * .5f });
+                yield return new WaitForSeconds(2.6f);
+                Send(default);
+                yield return new WaitForSeconds(.7f);
+                var batch = Prints();
+                Assert.That(batch, Is.Not.Null);
+                Assert.That(batch.GetComponent<Collider>(), Is.Null);
+                var mesh = batch.GetComponent<MeshFilter>().sharedMesh;
+                int count = (int)mesh.GetIndexCount(0) / 6;
+                Assert.That(count, Is.InRange(3, 10));
+                var tread = new List<Vector4>();
+                mesh.GetUVs(0, tread);
+                Assert.That(tread[0].x * tread[4].x, Is.Negative, "Left and right tread are mirrored.");
+                Assert.That(tread[8].z, Is.LessThan(tread[0].z), "Less fluid on the next step.");
+                foreach (var vertex in mesh.vertices.Take(count*4))
+                    Assert.That(mesh.bounds.Contains(vertex), Is.True, "Keep distant marks visible.");
+                effects.SetValue(null, 0f);
+                yield return null;
+                yield return null;
+                Assert.That(batch.GetComponent<MeshRenderer>().enabled, Is.False);
+                effects.SetValue(null, 1f);
+                yield return new WaitForSeconds(.4f);
+                Assert.That(batch.GetComponent<MeshRenderer>().enabled, Is.True);
+                Assert.That((int)mesh.GetIndexCount(0), Is.EqualTo(count*6));
+            }
+            finally
+            {
+                effects.SetValue(null, previousEffects);
+                Time.captureFramerate = previousRate;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FloatingCombatToolsDoNotAutoPauseButManualPauseStillWorks()
         {
             yield return OpenPreview(41);

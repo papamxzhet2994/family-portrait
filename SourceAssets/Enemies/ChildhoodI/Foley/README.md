@@ -15,3 +15,5 @@ The renderer also uses the existing CC0 Cotton sleeve, Album leaf, Knock on wood
 Key turns in lock and Camera shutter takes, already credited under **Recorded
 Foley** in [the main audio source notes](../../../Audio/README.md).
 No voice, score or ambience is remixed into the creature cues.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../../Docs/ArtDirection.md).

@@ -14,3 +14,5 @@ Actual legacy source is Z-up in Blender with fold edge +Y. Legacy bounds (-.2125
 5,796 triangles, 17,388 UV loops, minimum area 4.33e-7m². Eight unit-scale Layer 9 no-collider original model placements in hall-clock, televisions-single, storage-paper, storage-stacks (2), wardrobes, televisions-twins, hall-shoes; local y=-.0009999797 cancels old .001m base. Existing surfaces: hamper .468m, washer .873m, bench .471m or floor. No gameplay, room prefab, slot or placement modifications.
 
 Matched renders use actual legacy and authored FBX with identical lighting and elevated camera. Unity Play Mode not run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

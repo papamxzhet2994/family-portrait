@@ -7,3 +7,5 @@ python SourceAssets/RewardModels/unsent_message/paint_lcd.py
 blender -b -P SourceAssets/RewardModels/unsent_message/build_phone.py
 ```
 FBX в `Resources/RewardModels/unsent_message/Model.fbx`, игровые единицы — метры, фронт Unity +Z. Unity импортирует с явным сопоставлением материалов URP. Штатный pivot, маркер, значок, описание и свойства предмета остаются прежними.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

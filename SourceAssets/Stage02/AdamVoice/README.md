@@ -79,3 +79,5 @@ python SourceAssets/Stage02/AdamVoice/build_item_voice.py --check-only
 ```
 
 Команда сверяет оба поставляемых PCM-файла с результатом повторного экспорта.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

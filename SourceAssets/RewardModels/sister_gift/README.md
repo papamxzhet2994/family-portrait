@@ -13,3 +13,5 @@ blender -b -P SourceAssets/RewardModels/sister_gift/make_bracelet.py
 Результаты: `Assets/_Game/Resources/RewardModels/sister_gift/Model.fbx`, два атласа 512×512 и единственный URP Lit материал `FPR_SisterGift` с импортируемой маской гладкости.
 
 Модель экспортируется в масштабе 1:1, лицом по +Z в Unity и с центром соответствующим существующему `Floating keepsake`. При использовании общего загрузчика предметов повёрнута к игровой камере на 180° по вертикальной оси. Идентификатор, иконка, эффект предмета и подставка старого префаба остаются прежними.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

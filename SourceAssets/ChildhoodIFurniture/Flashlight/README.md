@@ -12,3 +12,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/Flashlight/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/Flashlight/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 8156 tris, 2 remapped URP materials, one normalized UV atlas, zero degenerate triangles/nonmanifold edges after 0.1 micrometer weld, seven underside contacts .002273–.003155 m and five optical ray tests with separate glass, reflector recessed 0.0231–0.0264 m. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

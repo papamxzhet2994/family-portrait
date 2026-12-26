@@ -11,3 +11,5 @@ From repo root:
 One static mesh 11,544 triangles, 34,632 finite valid UV corners, two explicit URP material remaps sharing 1024x512 authored albedo and normal. Reimport of actual old/new FBXs verified exact evaluated envelope within 2.38e-8m, no degenerate triangles (minimum area 1.77e-8m²), no open/nonmanifold edges after 0.1µm weld. Four wheel contact regions differ by less than .05µm and preserve the original floor plane. Nine ray samples on the true inner bed floor hit .15988m, two rolled rim samples .25272m, a 92.83mm actual cavity.
 
 Five serialized references total: two ordinary rooms playroom-truck, toys-corner (one each), both in existing Игра на ковре slot with position (-.52,.025,-.57), root translation negligible .0000000298m. Three arena copies (dinner-arena, mr-cuddles-arena, no-signal-arena) excluded by runtime integration. Existing art root, transform, slot and gameplay are unchanged; no animation, new colliders or scripts. Native Unity play mode has not been run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

@@ -26,3 +26,5 @@ FBX repeat-import validation: 6,740 triangles, one material/remap, one valid
 UV layer, zero degenerate triangles and zero non-manifold edges after an
 exact-position weld, and 45 central shelf/top support probes on five planes.
 These are Blender geometry checks, not a Unity Play Mode result.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

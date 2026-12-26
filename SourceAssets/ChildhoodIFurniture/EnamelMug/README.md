@@ -17,3 +17,5 @@ Audit:
 - Five base raycasts hit original zero support plane, five vertical mouth rays reach recessed cavity floor (.0065 m) rather than fake lid, five clear side rays through the handle hole and three actual strap boundary hits. Inner wall normals face into the cavity and floor normal faces up.
 - Interior UV sampling at actual FBX ray hits confirms the darker aged lower glaze brightens toward the lip.
 - Legacy GUID 590e5618817348a3bfc6d184d0b1e6c7 used in 8 nonboss Surface instances: photo-event (1), keepsake-room (1), exchange (1), living-after (2), photographs-wall (2), living-set (1). Existing support heights .451, .753, .79 m in theme/layer compositions, yaw and placements unchanged.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

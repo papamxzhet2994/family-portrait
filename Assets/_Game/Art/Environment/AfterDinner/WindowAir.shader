@@ -25,11 +25,14 @@ Shader "FamilyPortrait/Window Air"
             CBUFFER_START(UnityPerMaterial)
                 float4x4 _Projector;
                 float4 _Air;
+                float4 _WindowDepth;
                 float4 _PlayerFoot;
                 float4 _MonsterFoot;
                 float4 _Arms;
                 float4 _FirstWick;
                 float4 _SecondWick;
+                float4 _LampA, _LampB;
+                half4 _LampColorA, _LampColorB;
                 half4 _Shaft;
                 half _Shade;
             CBUFFER_END
@@ -54,6 +57,16 @@ Shader "FamilyPortrait/Window Air"
                 float r2 = dot(d,d);
                 return wick.w * (.52 * exp2(-r2*1550) + .115 * exp2(-r2*124));
             }
+            // Integrate only up to the nearest opaque surface, including moving actors.
+            half3 LampGlow(float3 hit, float3 view, float span, float4 lamp, half3 tint)
+            {
+                float3 d = lamp.xyz - hit;
+                float depth = dot(d,view);
+                d -= view * clamp(depth,0,span);
+                float r2 = dot(d,d);
+                float visible = smoothstep(-.42,.04,depth);
+                return tint * (lamp.w * visible * (.48 * exp2(-r2*17) + .09 * exp2(-r2*1.6)));
+            }
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 uv = GetNormalizedScreenSpaceUV(i.pos);
@@ -77,6 +90,7 @@ Shader "FamilyPortrait/Window Air"
                 float dither = frac(52.982 * frac(dot(i.pos.xy,float2(.06711,.005837))));
                 source += delta*dither;
                 float shafts = 0;
+                float nearWindow = 0;
                 // Behind the projector, every sample has zero weight. The ray is
                 // linear in projector Z; leave a small margin for float rounding.
                 [branch] if (_Air.y > .001 && max(source.z, source.z + 12 * delta.z) > -.001)
@@ -84,7 +98,9 @@ Shader "FamilyPortrait/Window Air"
                     [unroll] for (int j=0; j<12; ++j)
                     {
                         float2 aperture = source.xy / max(.05,source.z) + .5;
-                        shafts += SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,aperture,2).r * saturate(source.z*.22);
+                        float light = SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,aperture,2).r * saturate(source.z*.22);
+                        shafts += light;
+                        nearWindow += light * saturate(1.04 - source.z * _WindowDepth.y);
                         source += delta;
                     }
                 }
@@ -98,7 +114,25 @@ Shader "FamilyPortrait/Window Air"
                 baseLight += pools*.52;
                 float amount = _Air.y * span * .0012;
                 half3 fog = _Shaft.rgb * (shafts * amount * _Air.w);
+                // Denser, brighter air near the source. Keep the floor legible at
+                // the far end of the shaft and leave other floors' profiles alone.
+                [branch] if (_WindowDepth.x > 0 && _Air.y > .001)
+                {
+                    float side = saturate(.5 + p.x * _WindowDepth.z);
+                    float farWall = smoothstep(-.24,.47,p.z) * saturate(span*.36);
+                    float depth = _WindowDepth.x * _Air.y;
+                    half3 sky = lerp(_Shaft.rgb,half3(.33,.56,.63),.45);
+                    fog += sky * (nearWindow * amount * _Air.w * 3.8 * _WindowDepth.x);
+                    fog += sky * (.023 * farWall * (.22 + side*side) * depth);
+                    baseLight *= 1 - .22 * depth * smoothstep(.08,.51,-p.z);
+                }
                 fog += half3(.002,.003,.0045) * (_Air.y * saturate(span*.3));
+                [branch] if (_LampA.w > 0 && _Air.y > .001)
+                {
+                    half3 glow = LampGlow(hit,eye,span,_LampA,_LampColorA.rgb);
+                    if (_LampB.w > 0) glow += LampGlow(hit,eye,span,_LampB,_LampColorB.rgb);
+                    fog += glow * _Air.y;
+                }
                 if (_FirstWick.w > 0)
                 {
                     float warmth = Flame(hit,eye,span,_FirstWick) + Flame(hit,eye,span,_SecondWick);

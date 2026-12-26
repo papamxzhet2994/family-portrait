@@ -10,3 +10,5 @@ blender -b --python SourceAssets/ChildhoodIFurniture/KitchenRoundTable/build.py 
 All veneer and varnish maps are original deterministic procedural textures, with restrained scratches, broken water rings and variable worn finish. `TableSurface` uses red=metallic (0), alpha=smoothness; import as linear data. The FBX explicitly remaps one material, `FPR_KitchenRoundTable`, to URP Lit; use existing meta GUIDs. No external assets.
 
 Blender 4.3.2 FBX reimport: 8,336 triangles; one UV channel and material; minimum triangle area 4.02e-6 m²; zero degenerate triangles and nonmanifold edges; difference in evaluated bounding extremes below 0.000001 m. Unity runtime performance and the shop placement interaction must be checked in Unity; Blender's same-camera asset comparison is not a Unity gameplay capture.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

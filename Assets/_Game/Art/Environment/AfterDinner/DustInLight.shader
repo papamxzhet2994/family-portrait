@@ -17,7 +17,15 @@ Shader "FamilyPortrait/Dust In Light"
             CBUFFER_START(UnityPerMaterial)
                 float4x4 _Projector;
                 float4 _Air;
+                float4 _LampA, _LampB;
+                half4 _LampColorA, _LampColorB;
+                half4 _NightTint;
             CBUFFER_END
+            half3 LampScatter(float3 world, float4 lamp, half3 tint)
+            {
+                float3 d = world - lamp.xyz;
+                return tint * (lamp.w * exp2(-dot(d,d)*.78));
+            }
             struct Varyings { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half3 color : COLOR; };
             Varyings Vert(float3 p : POSITION, float4 data : TEXCOORD0)
             {
@@ -28,8 +36,14 @@ Shader "FamilyPortrait/Dust In Light"
                 float3 beam = mul(_Projector,float4(world,1)).xyz;
                 float shine = SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,beam.xy/max(.05,beam.z)+.5,2).r;
                 float warmth = saturate(1-length(p-float3(6,2.1,4.2))*.29);
-                o.color = (float3(.58,.8,1)*shine*_Air.w+float3(1,.52,.19)*warmth) *
-                    (.10+.43*data.w)*_Air.z*(.6+.34*sin(t*3));
+                half3 scatter = float3(.58,.8,1)*shine*_Air.w + float3(1,.52,.19)*warmth;
+                if (_NightTint.a > 0)
+                {
+                    scatter = sqrt(_NightTint.rgb)*shine*_Air.w*saturate(beam.z);
+                    scatter += LampScatter(world,_LampA,_LampColorA.rgb);
+                    scatter += LampScatter(world,_LampB,_LampColorB.rgb);
+                }
+                o.color = scatter * (.10+.43*data.w)*_Air.z*(.6+.34*sin(t*3));
                 float3 eye = TransformWorldToView(world);
                 o.uv=data.xy;
                 // Keep foreground dust away from eyes and subtitles on portrait lenses.

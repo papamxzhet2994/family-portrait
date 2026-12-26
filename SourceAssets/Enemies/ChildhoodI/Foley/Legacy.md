@@ -17,3 +17,5 @@ mikeask's CC0 Steps in wood floor recording, credited in the base demo
 third-party notices. The first-floor-only binder uses existing spatial mixer
 routing and event timing; the older prefab cues and shared audio defaults
 remain untouched for other floors, bosses and environment events.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../../Docs/ArtDirection.md).

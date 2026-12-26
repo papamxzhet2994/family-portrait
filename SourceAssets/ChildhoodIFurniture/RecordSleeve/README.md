@@ -18,3 +18,5 @@ Audit:
 - Old protruding vinyl center (-.080,.008) and radius .144 m, Z .006–.010, and label radius .043 m, Z .010–.012, each actual component envelope separately matched. Side ray confirms original exposed vinyl edge at X=-.224.
 - Three actual left-mouth rays above record/label pass through open sleeve to closed far spine; no fake solid cubic sleeve.
 - Legacy source GUID 241ec9509e2f4f07af6a688af494ada7 used in 9 nonboss source instances: televisions-single (2), curse-faded-mirror (1), sonya-stacks (1), living-after (1), televisions-twins (2), lost-corner (1), living-set (1). Existing Floor/Surface variation and static fit preserved.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

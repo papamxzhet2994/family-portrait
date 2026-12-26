@@ -9,3 +9,5 @@ python SourceAssets/ChildhoodIFurniture/BraidedRoundMat/import_metadata.py .
 blender -b -P SourceAssets/ChildhoodIFurniture/BraidedRoundMat/verify.py -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-braidedmat-proof
 ```
 Original envelope ±.645m / ±.638435m, flat floor support and original maximum .042070m retained. The cloth is low under rabbit/blocks at z=.025m, with a gentle localized weave fold under the original z=.035m toy variation slot. Actual transformed FBX sample gaps: train -0.88mm, robot -0.77mm, duck +2.77mm, sailboat +3.19mm, rabbit +1.27mm, blocks +2.79mm. The central tucked start independently preserves the nominal overall peak .042070m. 11,088 triangles, single mesh, finite UVs, no nonmanifold edges after exact weld, thirteen base probes. Existing 12 fixed Floor references in 9 ordinary room templates; no added components. Actual FBX reimport and matched renders with close-up; not Unity Play Mode.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

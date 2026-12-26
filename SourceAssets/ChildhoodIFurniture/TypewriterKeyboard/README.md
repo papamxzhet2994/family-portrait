@@ -15,3 +15,5 @@ Matched proof uses the real legacy and generated FBX, identical Blender camera/l
 
 - Standard 104 relief keycaps arranged with separate main block, navigation cluster, number pad and status LEDs; original model's reversed-looking spacebar now correctly faces +Y with bilingual legends.
 - AABB X ±.245, Y ±.085, Z .001–.0615 metres (actual reimport difference within 1.3e-8 m); 10,276 triangles, 111 welded connected parts, five underside rays at original support.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

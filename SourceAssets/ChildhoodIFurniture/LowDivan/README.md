@@ -24,3 +24,5 @@ Reproduce from repository root with Blender 4.3 and Python 3 (numpy/Pillow):
 Actual FBX reimport: 4,266 vertices, 8,464 triangles, UV and outward-normal closed
 topology; zero degenerate triangles, all edges incident to two faces. Material slot
 and source footprint verified. Unity Play Mode not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

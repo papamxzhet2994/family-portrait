@@ -10,3 +10,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/FilmCamera/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/FilmCamera/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 7882 triangles, finite normalized UV atlas, unique URP Lit material, zero degenerate triangles, zero nonmanifold edges after 0.1 micrometer weld, 9 exact flat base ray contacts and five convex lens surface rays. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

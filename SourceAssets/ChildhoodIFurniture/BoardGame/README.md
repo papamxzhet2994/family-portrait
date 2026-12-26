@@ -18,3 +18,5 @@ Audit:
 - Original three pawn centers (+.126,-.08), (+.036,+.08), (-.11,+.056), each radius .015 and height .053 m exact, original colors based on actual old texture/UV sampling.
 - Sixty-four rays on actual new playing-surface triangles interpolate real UVs and sample new texture: 32 burgundy and 32 light squares, alternating in exact old parity.
 - Old source-prefab GUID c6a7dae57ce140ea88ce7b84b81e807c appears in five nonboss room instances: challenge-rehearsal 1, gift-room 1, playroom-rabbit 2, playroom-truck 1; all authored Floor decor labels.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

@@ -14,3 +14,5 @@ Actual legacy source is Z-up in Blender with face +Y. Old bounding box (-.129575
 The verify script renders the actual legacy and authored FBX with matching lighting and elevated camera. Unity Play Mode not run.
 
 Final mesh: 11,324 triangles and 33,972 UV loops; complete folded hem is one continuous garment surface and hair fringe follows the actual head cap. Final FBX reimport verifies original AABB and both shoe supports.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

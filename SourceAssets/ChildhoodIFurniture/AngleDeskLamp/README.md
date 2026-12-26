@@ -10,3 +10,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/AngleDeskLamp/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/AngleDeskLamp/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 11280 tris, one normalized UV atlas/material, 0 zero-area triangles, 0 nonmanifold edges after 0.1 micrometer weld, 9 exact flat base ray contacts and five rays entering the legacy shade mouth to hit bulb/inner reflector. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

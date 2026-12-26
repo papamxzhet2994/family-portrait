@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using FamilyPortrait.Floors;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -207,6 +208,42 @@ namespace FamilyPortrait.Tests
                     }
                     finally { UnityEngine.Object.DestroyImmediate(room); }
                 }
+            }
+        }
+
+        [Test]
+        public void NightWindowCompensatesForDistanceAcrossRoomFormats()
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath(Root + "Art/Environment/Apartment/Evening.asset");
+            var apply = look.GetType().GetMethod("Apply");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Floors/ChildhoodI/Rooms/playroom-rabbit.prefab");
+            float reference = 0;
+            foreach (RoomFormat format in Enum.GetValues(typeof(RoomFormat)))
+            {
+                Vector2 size = RoomFormatPlan.Size(format, new Vector2(16,12));
+                var room = UnityEngine.Object.Instantiate(prefab);
+                try
+                {
+                    room.SetActive(false);
+                    var fixtures = room.GetComponentsInChildren<Light>(true)
+                        .Where(l => l.name.StartsWith("PleatedFloorLamp")).ToArray();
+                    Assert.That(fixtures.Length, Is.EqualTo(2));
+                    var intensity = fixtures.Select(l => l.intensity).ToArray();
+                    var rig = (Component)apply.Invoke(look, new object[] {
+                        room.transform, "playroom-rabbit", size, null, null });
+                    var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
+                    Assert.That(window.cookie, Is.Not.Null);
+                    Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
+                    float distance = (window.transform.localPosition.y - .24f) / -window.transform.forward.y;
+                    Assert.That(distance, Is.InRange(.1f, window.range));
+                    float power = window.intensity / (distance * distance);
+                    if (reference == 0) reference = power;
+                    Assert.That(power, Is.Positive);
+                    Assert.That(power, Is.EqualTo(reference).Within(.001f), format.ToString());
+                    for (int i = 0; i < fixtures.Length; ++i)
+                        Assert.That(fixtures[i].intensity, Is.GreaterThan(intensity[i]));
+                }
+                finally { UnityEngine.Object.DestroyImmediate(room); }
             }
         }
 

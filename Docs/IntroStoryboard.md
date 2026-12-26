@@ -35,3 +35,5 @@
 - [Наушники](Images/Intro/headphones.jpg), [монитор](Images/Intro/monitor.jpg), [помехи](Images/Intro/monitor-interference.jpg), [телевизор](Images/Intro/crt.jpg).
 - [Подъём из-за стола](Images/Intro/motion-standing-up.jpg), [обход стульев](Images/Intro/motion-clearing-chairs.jpg), [проход через порог](Images/Intro/motion-doorway.jpg), [посадка на кровать](Images/Intro/motion-sitting.jpg).
 - [Спальня в катсцене](Images/Intro/shared-bedroom-cinematic.jpg), [кадр перед передачей управления](Images/Intro/shared-bedroom-before-handoff.jpg), [игровая камера](Images/Intro/shared-bedroom-gameplay.jpg), [бег по комнате](Images/Intro/shared-bedroom-running.jpg).
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

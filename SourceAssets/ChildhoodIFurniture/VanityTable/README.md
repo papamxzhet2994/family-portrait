@@ -14,3 +14,5 @@ blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/VanityTable/verify.py -- "$P
 The source FBX is Z-up in Blender with its drawer facing +Y. Original evaluated bounds are (-.505, -.235, 0) to (.505, .2792813, 1.43) meters. Reimported result agrees within 0.00000013 m. It retains a flat tabletop at .785 m, checked at 30 rays in both coordinate signs around all three prop anchors. 6,190 triangles, 18,570 UV loops, all in [0,1], and no degenerate triangles (minimum area 1.22e-6 m²). Serialized original FBX placements: keepsake-room and sonya-window, both wall group furniture with original active nontrigger collider. The first-floor runtime replacement logic, colliders, interactions and room prefab data are left unchanged by these asset files.
 
 The verification script renders identical lighting and elevated camera from the original and new actual FBX. Native Unity play mode has not been run as part of this asset authoring check; in-room reflections depend on the existing Unity environment lighting.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

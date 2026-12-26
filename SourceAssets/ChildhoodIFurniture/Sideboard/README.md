@@ -12,3 +12,5 @@ blender -b -P "$SRC/make.py" -- "$OUT"
 blender -b -P "$SRC/verify.py" -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-sideboard-proof
 ```
 Original Stage04 model and room prefabs are unchanged.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

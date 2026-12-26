@@ -29,3 +29,5 @@ blender -b --python-exit-code 1 -P SourceAssets/Character/AdamRebuild/verify_ada
 Перенесите проверенный FBX поверх игрового с сохранением .meta. Наушники для головы и атлас, если менялись, заменяются в `Art/Models/AdamPlayable`. **Family Portrait → Validation → Check Playable Adam** в Unity проверяет совместимость импорта и мутаций. Для просмотра откройте `CharacterShowcase`.
 
 Отдельная проверка внешности: `verify_portrait.py -- prior.fbx current.fbx` сравнивает координаты портрета выше линии шеи и девять форм между версиями. Для одежды проверяются 186 поз из шести исходных клипов; FBX ограничен четырьмя нормализованными весами кости на вершину.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

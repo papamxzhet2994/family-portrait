@@ -14,3 +14,5 @@ blender -b -P "$S/render.py" -- "$D/Model.fbx" "$D/TrunkAlbedo.png" "$D/TrunkSur
 ```
 
 Actual FBX reimport: 11,684/12,496 triangles respectively, no degenerate triangles at 1e-12 m² threshold, no non-manifold edges after 0.1µm vertex welding, one remapped URP material, valid UVs, envelope matches within 2µm. Closed top nine contact probes preserve .4925m. Open cavity floor measures .116m and model no longer supports closed-lid surface decorations. Unity rendering/gameplay validation is separate.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

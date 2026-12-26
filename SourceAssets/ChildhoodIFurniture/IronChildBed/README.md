@@ -11,3 +11,5 @@ python "$S/meta.py"
 blender -b --python "$S/verify.py" -- "$PWD"
 ```
 The archived 61a48e2 metadata templates provide stable import settings; UUID5 asset GUIDs are deterministic. No external image assets. Verification reimports both FBX files, checks local bounds to 0.25 mm, outward model normals, UV range, triangle area, material slot, closed edge incidence and existing central prop support height. Blender inspection is not Unity play testing.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

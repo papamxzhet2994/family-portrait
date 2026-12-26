@@ -10,3 +10,5 @@ blender -b -P SourceAssets/RewardModels/screaming_inside/make_jar.py
 ```
 
 Первая команда использует Pillow и NumPy; модель экспортирована из Blender 4.3.2. Два авторских атласа 512×512 и один URP Lit материал `FPR_ScreamingInside`. Метрический масштаб, лицевая сторона по +Z в Unity. Предыдущий ID, иконка, основание префаба, коллизии и правила предмета сохранены.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

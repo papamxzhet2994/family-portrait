@@ -17,3 +17,5 @@ Audit:
 - Exact legacy evaluated bounds X ±.265 m, Y .002–.070 m, Z 0–.300 m. +Y front, old origin and rear wall mount contact preserved. Five actual rear rays hit .002 m.
 - Original full UV/art orientation retained (front +Y, mirrored X: +X is left of image), print .4558 × .21365625 m without stretching; 35 actual face rays confirm unobstructed recessed photo at Y=.0643 m, with frame relief .0057 m. The existing texture GUID is explicitly linked, opaque matte material with specular/reflections disabled.
 - Legacy source GUID e3fff9a6674444eab597427167543546 used in 9 nonboss WallDecoration instances: photo-event (2), keepsake-room (1), photographs-wall (4), hall-shoes (1), living-set (1). 12 additional boss-arena uses (mr-cuddles/no-signal/dinner 4 each) are intentionally excluded by runtime policy.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

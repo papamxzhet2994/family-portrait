@@ -12,3 +12,5 @@ blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/StereoSpeaker/verify.py -- "
 Actual legacy source is Blender Z-up, front +Y. Old bounding box (-.1465,-.125,0) to (.1465,.18611908,.526), matched to ≤6e-8m. Driver centers z=.172 and .383m preserved. 11,216 triangles, 33,648 UV loops in range; min area 3.84e-10m². 15 upward raycasts across the underside retain original flat contact plane z=0. The 10 fixed placements in five first-floor rooms are six floor unit scale and four furniture surface scale .82. All existing model instances are layer 9 non-collider decoration. No original serialized placement, child transform or collider changed.
 
 The verify script renders the actual legacy and authored FBX with matching lighting and elevated camera. Unity Play Mode not run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

@@ -14,3 +14,5 @@ Actual legacy source is Z-up in Blender. Bounds (-.14368327,-.14368327,0) to (.1
 Fourteen existing model placements: twelve inert Floor decoration and two storage-paper/storage-stacks scaled 1.14 beneath existing parent BreakableTarget/Health/BoxCollider. The authored intact replacement must be installed as a child of the original model (which is the existing BreakableTarget intact reference), so destruction hides it with the original intact child and preserves existing broken CardboardScatter and collider behavior. No colliders, scripts or prefab edits included in these asset files.
 
 Matched renders use actual legacy and authored FBX with identical lighting and elevated camera. Unity Play Mode not run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

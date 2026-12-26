@@ -14,3 +14,5 @@ Actual legacy source is Z-up in Blender. Bounds (-1.6100000143,-1.23141002655,-.
 6,628 triangles, 19,884 UV loops, minimum area 3.60e-7m². Twelve original Layer 9 non-collider Floor placements: nine nonboss (photo-event, challenge-rehearsal, gift-room, living-after, photographs-wall×2, playroom-rabbit, living-set, sonya-window), three boss arenas outside the art scope; scale and legacy local min-height compensation unchanged. No room prefabs edited.
 
 Matched renders use actual legacy and authored FBX with identical lighting and elevated camera. Unity Play Mode not run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

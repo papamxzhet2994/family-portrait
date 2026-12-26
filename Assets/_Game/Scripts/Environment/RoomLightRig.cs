@@ -33,8 +33,10 @@ namespace FamilyPortrait.Environment
         private Transform monster;
 
         // Positions are authored in the standard 16 x 12 m shell. Light ranges stay in world units.
-        internal void Arrange(ApartmentLook.Scheme look, Vector2 size, bool bedroom)
+        internal void Arrange(ApartmentLook.Scheme look, Vector2 size, bool bedroom,
+            ApartmentLook.NightLighting night, Light[] fixtures)
         {
+            ArrangeFixtures(fixtures, bedroom, night);
             Vector3 scale = new(size.x / 16, 1, size.y / 12);
             air.transform.localScale = new Vector3(size.x + .4f, 5.1f, size.y + .4f);
             motes.transform.localScale = scale;
@@ -48,7 +50,10 @@ namespace FamilyPortrait.Environment
                 }
                 source.transform.localPosition = Vector3.Scale(source.transform.localPosition, scale);
                 source.intensity *= look.exposure;
-                if (source.name == "Landing spill")
+                source.color = Color.Lerp(source.color, look.lamp, .42f);
+                if (night != null)
+                    ArrangeNightLight(source, scale, look, night);
+                else if (source.name == "Landing spill")
                 {
                     source.transform.localPosition = Vector3.Scale(new Vector3(0,4.7f,-1.7f),scale);
                     source.intensity *= 1.84f;
@@ -60,19 +65,122 @@ namespace FamilyPortrait.Environment
                     source.range = 6;
                     source.intensity *= 1.6f;
                 }
-                source.color = Color.Lerp(source.color, look.lamp, .42f);
             }
+            ArrangeWindow(look, scale, bedroom, night);
+        }
+
+        private void ArrangeFixtures(Light[] fixtures, bool bedroom, ApartmentLook.NightLighting night)
+        {
+            int lamps = 0;
+            foreach (Light point in fixtures)
+            {
+                if (point.type != LightType.Point || point.intensity > 4f) continue;
+                if (!bedroom) point.intensity *= point.range < 6f ? 1.65f : 1.12f;
+                if (night == null || !point.enabled) continue;
+                bool desk = bedroom && point.name == "Desk lamp · tungsten";
+                if (!desk && !point.name.EndsWith(" · свет", System.StringComparison.Ordinal)) continue;
+                point.intensity *= night.lamps;
+                if (point.color.r > point.color.b)
+                    point.color = Color.Lerp(point.color, new Color(1f, .55f, .24f), .55f);
+                if (lamps < 2) SetLamp(point, lamps++, desk);
+            }
+        }
+
+        private static void ArrangeNightLight(Light source, Vector3 scale, ApartmentLook.Scheme look,
+            ApartmentLook.NightLighting night)
+        {
+            void Aim(Vector3 from, Vector3 to, float angle, float inner)
+            {
+                source.transform.SetLocalPositionAndRotation(Vector3.Scale(from, scale),
+                    Quaternion.LookRotation(Vector3.Scale(to-from, scale)));
+                source.spotAngle = angle;
+                source.innerSpotAngle = inner;
+            }
+
+            float side = Mathf.Sign(look.source.x);
+            switch (source.name)
+            {
+                case "Landing spill":
+                    Aim(new(0,4.3f,.6f), new(0,1.2f,5.8f), 91, 24);
+                    source.intensity *= 1.8f * night.ceilingFill;
+                    break;
+                case "Floor bounce":
+                    source.intensity *= night.ceilingFill;
+                    break;
+                case "Cold rim":
+                    source.color = Color.Lerp(look.daylight, new Color(.35f,.7f,1f), .6f);
+                    Aim(new(1.7f*side,4.2f,5.6f), new(0,1.3f,1.9f), 105, 35);
+                    source.intensity *= .77f;
+                    break;
+                case "Tungsten from hallway":
+                    // A low cross-light casts a long shadow away from the warm side.
+                    Aim(new(-6.1f*side,3.5f,-5.5f), new(-2.7f*side,.6f,-.8f), 64, 29);
+                    source.color = Color.Lerp(look.lamp, new Color(1f,.51f,.21f), .68f);
+                    source.shadowStrength = .92f;
+                    source.intensity *= 1.1f;
+                    break;
+                case "Light under nursery door":
+                case "Light across chairs":
+                    // Graze both side entrances, where the main cone falls off.
+                    float edge = Mathf.Sign(source.transform.localPosition.x);
+                    Aim(new(edge*8.6f,3.15f,-1.3f), new(edge*5.2f,.75f,.5f), 112, 47);
+                    source.color = edge == side ? look.daylight : look.lamp;
+                    source.range = 9;
+                    source.intensity = 27 * look.exposure;
+                    break;
+            }
+        }
+
+        private void ArrangeWindow(ApartmentLook.Scheme look, Vector3 scale, bool bedroom,
+            ApartmentLook.NightLighting night)
+        {
             Vector3 origin = Vector3.Scale(look.source, scale);
             Vector3 focus = Vector3.Scale(new Vector3(look.focus.x,.24f,look.focus.y), scale);
+            if (night != null && !bedroom)
+            {
+                origin.y *= .88f;
+                origin.z += 1.3f * scale.z;
+                focus.x *= .55f;
+                focus.z += .75f * scale.z;
+            }
             window.transform.SetLocalPositionAndRotation(origin,Quaternion.LookRotation(focus-origin));
             window.cookie = look.window;
-            window.color = look.daylight;
-            window.intensity = (bedroom ? 28f : 318f) * look.exposure;
-            window.range = bedroom ? 7 : Mathf.Max(20, (origin - focus).magnitude + 9);
+            float distance = (origin-focus).magnitude;
+            window.range = bedroom ? 7 : Mathf.Max(20, distance + 9);
             bounce = Color.Lerp(look.daylight, Color.white, .18f);
             bouncePower *= look.exposure;
-            haze *= bedroom ? .24f : look.exposure;
-            dust *= bedroom ? .12f : .78f;
+            if (night == null)
+            {
+                window.color = look.daylight;
+                window.intensity = (bedroom ? 28f : 318f) * look.exposure;
+                haze *= bedroom ? .24f : look.exposure;
+                dust *= bedroom ? .12f : .78f;
+                return;
+            }
+            // Compensate inverse-square falloff when the shell is stretched or narrowed.
+            window.intensity = distance * distance * (bedroom ? 4.4f : 3.55f) * look.exposure * night.moonlight;
+            window.color = Color.Lerp(look.daylight, new Color(.27f,.72f,1f), .58f);
+            window.shadowStrength = .96f;
+            window.spotAngle = bedroom ? 69 : 57;
+            window.innerSpotAngle = .64f * window.spotAngle;
+            haze *= night.scattering * (bedroom ? 1f : 1.12f);
+            dust *= bedroom ? .21f : .72f;
+            shaftScale = (bedroom ? 53f : 48f) / Mathf.Max(1f,distance * distance);
+            block ??= new MaterialPropertyBlock();
+            block.SetColor(Shaft, window.color.linear);
+            block.SetVector("_NightTint", window.color.linear);
+            block.SetVector("_WindowDepth", new Vector4(night.windowDepth * (bedroom ? .44f : 1f),
+                1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
+        }
+
+        private void SetLamp(Light point, int index, bool desk)
+        {
+            // The authored point sits in front of the shade to avoid self-shadowing.
+            Vector3 bulb = point.transform.position + point.transform.forward * (desk ? 0f : .26f);
+            block ??= new MaterialPropertyBlock();
+            block.SetVector(index == 0 ? "_LampA" : "_LampB",
+                new Vector4(bulb.x, bulb.y, bulb.z, point.intensity * .18f));
+            block.SetColor(index == 0 ? "_LampColorA" : "_LampColorB", point.color.linear);
         }
 
         // One batch of soft footprints. Only static, grounded furniture contributes.
@@ -158,6 +266,8 @@ namespace FamilyPortrait.Environment
             haze = .52f;
             dust = .15f;
             shaftScale = 1080f / power;
+            block ??= new MaterialPropertyBlock();
+            block.SetColor(Shaft, key * .78f);
             shadeStrength = .45f;
         }
 
@@ -232,7 +342,6 @@ namespace FamilyPortrait.Environment
             float clock = filmClock < 0 ? Time.time : filmClock;
             block.SetVector(Air, new Vector4(clock, density * haze, density * dust, window.intensity * shaftScale / 390f));
             block.SetFloat(Shade, shadeStrength);
-            if (shaftScale > 1) block.SetColor(Shaft, window.color * .78f);
             if (air.enabled)
             {
                 block.SetVector(Player, Foot(player));

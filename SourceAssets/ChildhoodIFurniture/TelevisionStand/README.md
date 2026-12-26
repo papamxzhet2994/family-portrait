@@ -25,3 +25,5 @@ no nonmanifold edges after exact-position weld, 29 supporting-plane BVH rays.
 The included render.py produces matched Blender orthographic previews,
 with positional arguments path, albedo, packed-surface (or '-'), output.
 Native Unity Play Mode was not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

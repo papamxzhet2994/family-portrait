@@ -15,3 +15,5 @@ python SourceAssets/ChildhoodIFurniture/TinToyRobot/import_metadata.py "$PWD"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/TinToyRobot/make.py -- "$PWD/Assets/_Game/Resources/ChildhoodIFurniture/TinToyRobot"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/TinToyRobot/verify.py -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-robot-proof
 ```
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

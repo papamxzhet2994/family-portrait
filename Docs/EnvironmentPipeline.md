@@ -65,3 +65,5 @@ python SourceAssets/Environment/childhood_paint.py --root C:/Temp/FamilyPortrait
 [Ближний игровой кадр 16:9](Images/Childhood/closer-1080p.jpg) · [Ближний кадр 4:3](Images/Childhood/closer-4x3.jpg) · [У письменного стола](Images/Childhood/closer-by-desk.jpg) · [Открытая дверь](Images/Childhood/closer-open-door.jpg)
 
 [Панорама первой версии](Images/Childhood/room-1080p.jpg) · [Кровать и окно](Images/Childhood/bedroom.jpg) · [Письменный стол и телевизор](Images/Childhood/desk-and-tv.jpg)
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

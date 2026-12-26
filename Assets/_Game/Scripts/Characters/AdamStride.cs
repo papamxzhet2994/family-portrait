@@ -14,6 +14,8 @@ namespace FamilyPortrait.Characters
         private Vector3 turnVelocity;
         private float weight, previousGait, transition;
 
+        internal Transform Shoe(bool isLeft) => (isLeft ? left : right).Shoe;
+
         internal AdamStride(Transform root, Transform pelvis)
         {
             this.root = root;
@@ -62,6 +64,7 @@ namespace FamilyPortrait.Characters
         private sealed class Leg
         {
             private readonly Transform thigh, shin, foot;
+            internal Transform Shoe => foot;
             private readonly float side;
             private Vector3 smoothed, velocity;
             private bool tracking;

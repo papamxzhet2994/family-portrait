@@ -14,3 +14,5 @@ Actual legacy source is Z-up in Blender with front +Y. Old bounds (-.239,-.0015,
 Ten fixed Layer 9 WallDecoration instances have no added components or colliders. Seven nonboss instances: photo-event, curse-faded-mirror, wardrobes, photographs-wall (2), lost-corner, living-set. Three boss arena instances (mr-cuddles-arena, no-signal-arena, dinner-arena) are outside the current first-floor nonboss art integration scope. Original placement scales 1 and 1.32 remain. The adjacent 1.64x MountedFamilyPhoto and 1.32x EmptyPictureFrame in PhotoWall have a conservative 0.000685m horizontal AABB gap using original dimensions/offsets and absolute yaw projection; the exact authored old AABB cannot make this clearance worse. All room prefabs untouched.
 
 Matched renders use actual legacy and authored FBX with identical wall, lighting and elevated camera. Unity Play Mode not run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

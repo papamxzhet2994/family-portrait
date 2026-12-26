@@ -26,3 +26,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/BedsideCabinet/verify.py -- "$PWD
 Reimport result: 4264 triangles, one material & UV channel, all polygon normals
 nonzero, no degenerate triangles or nonmanifold edges after exact-position weld.
 Unity Play Mode has not been run.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

@@ -13,3 +13,5 @@ python SourceAssets/ChildhoodIFurniture/CornerDisplayCabinet/import_metadata.py 
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/CornerDisplayCabinet/make.py -- "$PWD/Assets/_Game/Resources/ChildhoodIFurniture/CornerDisplayCabinet"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/CornerDisplayCabinet/verify.py -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-display-proof
 ```
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

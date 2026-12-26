@@ -42,3 +42,5 @@ fights (recipe 4: 997 and 959). Solo rooms still accounted for 878 Normal
 and 1,019 Hard fights. Invasions remained rare at 20 and 16 respectively.
 The sweep checked classic coverage, determinism, backline and bruiser caps,
 the original tutorial roster, and save-version round-tripping.
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

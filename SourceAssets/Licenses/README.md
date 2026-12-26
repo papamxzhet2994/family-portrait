@@ -47,3 +47,5 @@
 
 - 17 моделей геометрии взяты из [Furniture Pack 1.0 от Kenney](https://opengameart.org/content/furniture-kit), лицензия [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Проверен вложенный License.txt из авторского архива. У выбранных OBJ перенастроены масштаб, опорная точка, UV и поверхности под общий атлас Household. Это рабочее оформление этажа. Исходные OBJ, MTL, лицензия и редактируемый Blender-файл лежат в SourceAssets/Environment/InteriorPass.
 - Брызги и след после гибели врага созданы для проекта. Эффект использует геометрию, собственный URP-шейдер и штатный Particle System. Сторонних изображений и аудио для него нет.
+
+[Основной визуальный референс проекта — Little Nightmares](../../Docs/ArtDirection.md).

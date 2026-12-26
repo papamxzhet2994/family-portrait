@@ -10,3 +10,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/KenneyOpenBox/verify.py -- "$PWD"
 ```
 
 Actual legacy/new FBX bounds preserve x ±.284531m, y ±.162589m, z 0–.43m. 2,928 triangles, one opaque renderer, normalized UVs/manifold topology, nine base probes and seven top-down open cavity probes, inner bottom .010m. 19 fixed Floor slots in 16 ordinary room templates; no added components, no authored contents/stack support references, no collider or gameplay addition. Actual matched Blender reimport renders; not Unity Play Mode.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

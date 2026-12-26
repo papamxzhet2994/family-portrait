@@ -79,6 +79,65 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator AllResiduesSettleInOneMeshWithoutConsumingGameplayRandom()
+        {
+            var room = new GameObject("Residue samples");
+            var actor = new GameObject("Defeated enemy", typeof(CharacterController));
+            actor.transform.SetParent(room.transform, false);
+            var effects = Settings.GetProperty("EffectsIntensity", Flags);
+            float old = (float)effects.GetValue(null);
+            var type = Enemy("EnemyDeathBurst");
+            var spawn = type.GetMethod("Spawn", Flags);
+            try
+            {
+                var controller = actor.GetComponent<CharacterController>();
+                controller.center = Vector3.up;
+                var body = Activator.CreateInstance(Enemy("EnemyBody"), Flags, null,
+                    new object[] { controller, (LayerMask)0 }, null);
+                foreach (string name in new[] { "Whisper", "Mite", "Spitter", "Toy", "Watcher", "Puppet", "Dustling" })
+                {
+                    int previousCount = int.MaxValue;
+                    foreach (float intensity in new[] { 1f, .35f })
+                    {
+                        effects.SetValue(null, intensity);
+                        int before = room.transform.childCount;
+                        var state = UnityEngine.Random.state;
+                        spawn.Invoke(null, new object[] { actor.transform, Kind(name), body, Vector3.right, false });
+                        Assert.That(UnityEngine.Random.state, Is.EqualTo(state), name);
+                        Assert.That(room.transform.childCount, Is.EqualTo(before + 1), name);
+                        var host = room.transform.GetChild(before);
+                        var burst = host.GetComponent(type);
+                        var coverage = type.GetMethod("Coverage", Flags);
+                        float Wetness(Vector3 offset) =>
+                            (float)coverage.Invoke(burst, new object[] { host.position + offset });
+                        bool liquid = name is "Whisper" or "Mite" or "Spitter";
+                        Assert.That(Wetness(Vector3.zero) > 0f, Is.EqualTo(liquid), name);
+                        Assert.That(Wetness(Vector3.right * 2f), Is.Zero, name);
+                        var filter = host.GetComponent<MeshFilter>();
+                        var mesh = filter.sharedMesh;
+                        Assert.That(mesh.vertexCount, Is.InRange(30, 5000), name);
+                        room.SetActive(false);
+                        room.SetActive(true);
+                        Assert.That(((Behaviour)host.GetComponent(type)).enabled, Is.False, name);
+                        Assert.That(filter.sharedMesh, Is.SameAs(mesh), name);
+                        Assert.That(mesh.subMeshCount, Is.EqualTo(1), name);
+                        Assert.That(mesh.vertexCount, Is.InRange(30, 5000), name);
+                        Assert.That(mesh.vertexCount, Is.LessThan(previousCount), name);
+                        Assert.That(mesh.bounds.min.y, Is.GreaterThanOrEqualTo(-.001f), name);
+                        Assert.That(mesh.bounds.max.y, Is.LessThan(.7f), name);
+                        previousCount = mesh.vertexCount;
+                    }
+                }
+            }
+            finally
+            {
+                effects.SetValue(null, old);
+                UnityEngine.Object.Destroy(room);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator RoomOwnsNonInteractiveRemainsAndSettlesThemOnEarlyExit()
         {
             var room = new GameObject("Residue test room");

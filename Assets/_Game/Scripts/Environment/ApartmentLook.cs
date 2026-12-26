@@ -22,9 +22,23 @@ namespace FamilyPortrait.Environment
         }
 
         public RoomLightRig rig;
+        public ChildhoodInterior interior;
         public Material oak, linoleum, terrazzo, tile, cement, walnut, ash, ornaments, shade;
         public Mesh cornice, pulls, drawers;
         public Scheme[] rooms;
+
+        [Serializable]
+        public sealed class NightLighting
+        {
+            [Range(0, 3)] public float moonlight = 1.9f;
+            [Range(0, 2)] public float ceilingFill = .42f;
+            [Range(0, 3)] public float lamps = 1.65f;
+            [Range(0, 2)] public float scattering = 1f;
+            [Range(0, 2)] public float windowDepth = 1f;
+        }
+
+        [Header("Детство I · свет в квартире")]
+        public NightLighting night = new();
 
         public RoomLightRig Apply(Transform room, string id, Vector2 dimensions, Light fill, Transform hero)
         {
@@ -50,22 +64,16 @@ namespace FamilyPortrait.Environment
                         break;
                     }
             }
-            else
-            {
-                foreach (Light point in room.GetComponentsInChildren<Light>(true))
-                {
-                    if (point.type != LightType.Point || point.intensity > 4f) continue;
-                    point.intensity *= point.range < 6f ? 1.65f : 1.12f;
-                }
-            }
 
+            bool upstairs = id.StartsWith("ch2-", StringComparison.Ordinal);
+            bool useNight = !upstairs && !id.EndsWith("-arena", StringComparison.Ordinal);
+            var fixtures = room.GetComponentsInChildren<Light>(true);
             var lights = Instantiate(rig, room, false);
             lights.transform.localPosition = center;
-            lights.Arrange(scheme, dimensions, start);
+            lights.Arrange(scheme, dimensions, start, useNight ? night : null, fixtures);
             lights.ConfigureFill(fill, hero);
 
             lights.GroundFurniture(room, surfaces, shade);
-            bool upstairs = id.StartsWith("ch2-", StringComparison.Ordinal);
             var slots = new List<Material>(4);
             foreach (MeshRenderer surface in surfaces)
             {

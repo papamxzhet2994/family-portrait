@@ -87,3 +87,5 @@
   запусти `ChildhoodIIBossPlayModeTests`, `ChildhoodIIBossArenaArtTests` и
   `CheckpointTransactionsPlayModeTests`. Баланс и внешний вид из игровой
   камеры следует подтвердить отдельно.
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

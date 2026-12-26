@@ -77,3 +77,5 @@
 - Сид этажа 0 даёт составы Pull Cord + Button Eye + Марионетка, Tin Skate + Отражение и Jack Spring + Пустая оболочка + Button Eye. Сид этажа 2 на Hard даёт маршруты с Viewfinder и Seam Doll. Сиды называются для второго этажа, не для всего забега.
 - В Blender выполнен повторный импорт шести FBX: геометрия, UV, имена частей и опорная плоскость сохранены.
 - В Windows Unity запустить `FloorPreviewTests.SecondFloorMinorArtAndFoleyAreImportedSeparately` и `FloorPreviewTests.LiveChildhoodIIMinorsGameplay`. Для второго сценария нужны копия проекта с окончанием имени приложения ` QA`, отдельный `FP_TEST_RUN_CHECKPOINT_ROOT` и папка в `FP_TEST_CHILDHOOD_II_MINORS`. Сценарий подготавливает выход с первого этажа и входит в обычные комнаты второго, после входа двигает Адама и стреляет стандартным вводом. Успех требует зачисток с участием всех шести видов без усилений в боях. Сохраняет MP4 с игровой камеры и TXT с составом, замеченными атаками и исходом. `measure` вместо папки пропускает запись; это не FPS-бенчмарк.
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

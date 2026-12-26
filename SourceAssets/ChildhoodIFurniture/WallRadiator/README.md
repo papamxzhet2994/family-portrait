@@ -11,3 +11,5 @@ blender -b -P "$S/make.py" -- "$PWD/$D"
 blender -b -P "$S/verify.py" -- "$PWD/$D/Model.fbx"
 ```
 Original bounds (x/y/z) min (-.63860738,-.02199995,.01499997), max (.52999997,.17500007,.50499999); reimported max absolute error below 5e-8 m. 13,268 triangles, 6,704 vertices, zero degenerate triangles or nonmanifold edges after exact-position weld, 39,804 finite UV loops. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

@@ -26,3 +26,5 @@ A new save/history field stores the encounter recipe version, not an inline copy
 The EditMode sweep uses 768 distinct seed values in each of four floor/mode combinations (3,072 generated layouts, 24,790 planned combats). Normal: 31 planned invasions in 5,617 fights on I and 61 in 6,778 on II. Hard: 26/5,617 and 53/6,778. These are counts before geometry can reject a large encounter. Every sweep checks deterministic ordered actors, variants and budgets, legal wave sizes, cramped-room caps, and variety/repetition. Combined adjacent repeats: 210/24,092 sampled combat connections. All four combinations generated sizes 1, 2, 3, 4, 5 and 10–12.
 
 `ProceduralChildhoodEncounterTests` checks the planner. `FloorPreviewTests.AuthoredRoomRunsProceduralInvasionAsTwoDoorSafeWaves` uses an actual generated room and the normal room-entry code, with the invasion roll forced only in the fixture, to exercise clearance, the waves, and the checkpoint recipe.
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

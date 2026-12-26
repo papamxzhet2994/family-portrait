@@ -100,3 +100,5 @@ recipes and audio are unchanged.
   checked inside the radius, outside it, and through cover. Recipes 3 and 4
   now round-trip through the first-floor checkpoint validator and are rejected
   on the second floor.
+
+[Основной визуальный референс проекта — Little Nightmares](ArtDirection.md).

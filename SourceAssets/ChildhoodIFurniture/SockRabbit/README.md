@@ -10,3 +10,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/SockRabbit/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/SockRabbit/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 6300 triangles, one normalized UV atlas/material, 0 zero-area triangles, 0 nonmanifold edges after 0.1 micrometer weld, six exact padded foot base ray contacts. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

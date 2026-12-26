@@ -17,3 +17,5 @@ Audit:
 - Exact legacy global X [-.215,.238] m, Y [0,.069] m, Z [0,.396] m. Both original L rail component bounds independently preserved; rear y=0/.001 and fronts .058/.069 unchanged. Four actual rear mount rays.
 - Exact original photo UV mapping U [.1337890625,.240234375], V [.3837890625,.490234375], +Y facing, print plane Y=.053. Four measured split-ray positions expose recess Y=.051, seven portrait rays hit original print plane.
 - Legacy source GUID 11dd27a67f3e4d5fbeab4cf8f4dd30e7 used in 6 eligible nonboss instances: photo-event (1), curse-faded-mirror (1), wardrobes (1), lost-corner (1), photographs-wall (2). Additional six boss-arena uses (mr-cuddles/no-signal/dinner each 2) left untouched by runtime exclusion.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

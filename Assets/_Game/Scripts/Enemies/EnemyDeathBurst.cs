@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FamilyPortrait.Combat;
+using FamilyPortrait.Environment;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -7,13 +8,14 @@ namespace FamilyPortrait.Enemies
 {
     // One room-owned mesh per defeated enemy. No Rigidbody, collision, gameplay random
     // calls or dedicated update once the short burst has settled.
-    internal sealed class EnemyDeathBurst : MonoBehaviour
+    internal sealed partial class EnemyDeathBurst : MonoBehaviour
     {
         internal enum Residue { Blood, Insect, Wet, Cloth, Metal, Dust, Glass }
         private struct Fragment
         {
-            internal Vector3 end, direction;
-            internal float radius, duration, lift, spin, seed;
+            internal Vector3 end, direction, landing;
+            internal float radius, duration, lift, spin, seed, restHeight;
+            internal int first, count;
             internal bool droplet;
         }
 
@@ -37,10 +39,11 @@ namespace FamilyPortrait.Enemies
         private Residue kind;
         private Color dark, wet, piece;
         private float size, age, seed, height, density;
-        private Vector3 direction;
-        private readonly float[] poolRadius = new float[32];
+        private float[] poolRadius;
+        private Vector3[] rest;
+        private int solidIndices;
         private bool settled;
-        private const float SettleTime = .87f;
+        private const float SettleTime = .94f;
 
         internal static void Spawn(Transform defeated, Stage02Enemy.Archetype archetype, EnemyBody body,
             Vector3 impulse, bool alreadyBurst)
@@ -59,58 +62,94 @@ namespace FamilyPortrait.Enemies
             var view = host.GetComponent<MeshRenderer>();
             view.sharedMaterial = material;
             view.shadowCastingMode = ShadowCastingMode.Off;
-            view.receiveShadows = false;
+            view.receiveShadows = true;
             var effect = host.AddComponent<EnemyDeathBurst>();
             float scale = Mathf.Clamp(defeated.GetComponent<CharacterController>().height * .64f, .34f, 1.12f);
             effect.Setup(type, scale, Mathf.Clamp(body.Center.y - body.DeathFloor.y, .16f, 1.2f),
                 impulse, CombatVisuals.Density, alreadyBurst, body, (int)archetype);
+            if (effect.Liquid && host.GetComponentInParent<RoomFootprints>() is RoomFootprints floor)
+            {
+                effect.retainOutline = true;
+                floor.Register(effect, material);
+            }
         }
 
         private bool Liquid => kind is Residue.Blood or Residue.Insect or Residue.Wet;
+        private bool retainOutline;
+        private float spread;
+        internal Color Stain => Color.Lerp(dark, wet, .76f);
+
+        // Intersect this ray with the same two neighbouring vertices as the pool fan.
+        // A grazing shoe picks up less fluid. Detached spray and dry debris never transfer.
+        internal float Coverage(Vector3 world)
+        {
+            if (poolRadius == null || !gameObject.activeInHierarchy) return 0;
+            Vector3 p = world - transform.position;
+            float radius = Mathf.Sqrt(p.x*p.x + p.z*p.z);
+            if (radius > 1.55f * size * spread) return 0;
+            float step = 2f * Mathf.PI / poolRadius.Length;
+            float sector = Mathf.Repeat(Mathf.Atan2(p.z, p.x) / step, poolRadius.Length);
+            int i = Mathf.FloorToInt(sector) % poolRadius.Length;
+            float angle = (sector - Mathf.Floor(sector)) * step;
+            float a = poolRadius[i], b = poolRadius[(i+1) % poolRadius.Length];
+            float edge = spread * a * b * Mathf.Sin(step) /
+                Mathf.Max(.000001f, b * Mathf.Sin(step-angle) + a * Mathf.Sin(angle));
+            return Mathf.Clamp01((edge-radius) / .064f);
+        }
 
         private void Setup(Residue type, float scale, float launchHeight, Vector3 impulse, float intensity,
             bool alreadyBurst, EnemyBody body, int variation)
         {
             kind = type; size = scale; height = launchHeight; density = intensity;
-            direction = Vector3.ProjectOnPlane(impulse, Vector3.up);
+            Vector3 direction = Vector3.ProjectOnPlane(impulse, Vector3.up);
             direction = direction.sqrMagnitude > .025f ? direction.normalized : Vector3.forward;
             var rng = new System.Random(unchecked(variation * 7919 + Mathf.RoundToInt(transform.position.x * 719) +
                 Mathf.RoundToInt(transform.position.z * 1597)));
             float Range(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
             seed = Range(0, 100);
-            // Alpha is surface wetness, not transparency (opaque, depth-tested geometry).
+            // Alpha controls surface gloss. Colours are linear.
             (dark, wet, piece) = kind switch
             {
-                Residue.Blood => (new Color(.075f,.007f,.012f,1), new Color(.40f,.024f,.035f,1), new Color(.56f,.085f,.087f,.95f)),
-                Residue.Insect => (new Color(.065f,.050f,.021f,.7f), new Color(.34f,.27f,.080f,.88f), new Color(.18f,.095f,.046f,.4f)),
-                Residue.Wet => (new Color(.055f,.071f,.058f,1), new Color(.21f,.31f,.20f,1), new Color(.36f,.42f,.27f,.9f)),
+                Residue.Blood => (new Color(.036f,.0004f,.002f,.8f), new Color(.34f,.003f,.006f,1), new Color(.47f,.025f,.022f,.83f)),
+                Residue.Insect => (new Color(.043f,.017f,.006f,.55f), new Color(.31f,.20f,.016f,.82f), new Color(.185f,.063f,.016f,.6f)),
+                Residue.Wet => (new Color(.018f,.049f,.032f,.8f), new Color(.134f,.32f,.15f,1), new Color(.42f,.56f,.21f,.86f)),
                 Residue.Cloth => (new Color(.12f,.10f,.081f,0), new Color(.24f,.20f,.158f,0), new Color(.50f,.40f,.30f,.02f)),
-                Residue.Metal => (new Color(.07f,.065f,.044f,.2f), new Color(.20f,.165f,.095f,.3f), new Color(.47f,.36f,.19f,.55f)),
-                Residue.Glass => (new Color(.045f,.085f,.079f,.4f), new Color(.11f,.26f,.23f,.65f), new Color(.30f,.53f,.48f,.9f)),
+                Residue.Metal => (new Color(.044f,.023f,.015f,.22f), new Color(.24f,.105f,.034f,.5f), new Color(.6f,.286f,.069f,.84f)),
+                Residue.Glass => (new Color(.007f,.039f,.028f,.7f), new Color(.031f,.196f,.13f,.72f), new Color(.088f,.32f,.24f,.94f)),
                 _ => (new Color(.12f,.108f,.085f,0), new Color(.27f,.23f,.18f,0), new Color(.42f,.37f,.29f,0))
             };
-            for (int i = 0; i < poolRadius.Length; i++)
+            if (Liquid) poolRadius = new float[64];
+            for (int i = 0; Liquid && i < poolRadius.Length; i++)
             {
                 float a = i * 2f * Mathf.PI / poolRadius.Length;
                 Vector3 ray = new(Mathf.Cos(a), 0, Mathf.Sin(a));
-                float reach = size * (Liquid ? .78f : .36f) * Range(.68f, 1.29f);
+                float r = .86f + .18f*Mathf.Sin(3*a+seed) + .11f*Mathf.Sin(5*a-seed)
+                    + .08f*Mathf.Sin(9*a+seed) + Range(-.054f, .054f);
+                float bias = Vector3.Dot(ray,direction);
+                float reach = size * .78f * r * (1f + .29f*bias);
                 poolRadius[i] = Limit(body, ray, reach);
             }
-            int solid = Mathf.RoundToInt(Mathf.Lerp(0f, kind == Residue.Blood ? 8 : Liquid ? 6 : 12, density));
-            int drops = Mathf.RoundToInt((Liquid ? (alreadyBurst ? 14 : 27) : 11) * density);
+            int solid = Mathf.Max(1,Mathf.RoundToInt((Liquid ? 8 : 13) * density));
+            int drops = Mathf.RoundToInt((Liquid ? (alreadyBurst ? 17 : 32) : 10) * density);
             fragments = new Fragment[solid + drops];
             for (int i = 0; i < fragments.Length; i++)
             {
                 float angle = seed + i * 2.39996f + Range(-.29f,.29f);
                 Vector3 ray = new(Mathf.Cos(angle),0,Mathf.Sin(angle));
-                ray = (ray + direction * .22f).normalized;
+                ray = (ray + direction * (alreadyBurst ? .12f : .48f)).normalized;
                 bool drop = i >= solid;
-                float reach = size * Range(.32f, alreadyBurst ? 1.22f : 2.08f);
-                float r = size * (drop ? Range(.026f,.089f) : Range(.070f,.18f));
-                fragments[i] = new Fragment { direction = ray, end = ray * Limit(body, ray, reach),
-                    radius = r, duration = Range(.20f, .56f), lift = size * Range(.24f,1.04f),
-                    spin = Range(-450,450), seed = Range(0,100), droplet = drop };
+                float reach = size * (i < 3 ? Range(.06f,.51f) : Range(.36f, alreadyBurst ? 1.3f : drop ? 2.24f : 1.55f));
+                float r = size * (drop ? Range(.010f,.052f) : i == 0 ? .235f : Range(.067f,.155f));
+                if (drop && Liquid) r *= .54f + .46f * Mathf.Abs(Mathf.Cos(angle * 2.4f));
+                float lift = size * Range(.12f, drop ? .70f : .46f);
+                float duration = (Mathf.Sqrt(lift)+Mathf.Sqrt(lift+height)) * .34f;
+                ref Fragment f = ref fragments[i];
+                f = new Fragment { direction = ray, end = ray * Limit(body, ray, reach, r * (drop ? 1.7f : 1.95f)),
+                    radius = r, duration = duration, lift = lift, spin = Range(-460,460), seed = Range(0,100), droplet = drop };
+                if (!drop || (!Liquid && kind != Residue.Dust)) BuildFragment(ref f, i);
             }
+            rest = vertices.ToArray();
+            solidIndices = indices.Count;
             mesh = new Mesh { name = "Enemy remains · " + kind };
             mesh.MarkDynamic();
             GetComponent<MeshFilter>().sharedMesh = mesh;
@@ -118,10 +157,10 @@ namespace FamilyPortrait.Enemies
             Draw();
         }
 
-        private float Limit(EnemyBody body, Vector3 ray, float reach)
+        private float Limit(EnemyBody body, Vector3 ray, float reach, float margin = .04f)
         {
-            float clear = body.Clearance(body.DeathFloor, ray, reach + .10f, .06f);
-            return Mathf.Clamp(clear - .10f, 0, reach);
+            float clear = body.Clearance(body.DeathFloor, ray, reach + margin, .055f);
+            return Mathf.Clamp(clear - margin, 0, reach);
         }
 
         private void Update()
@@ -147,55 +186,79 @@ namespace FamilyPortrait.Enemies
         private void Seal()
         {
             settled = true;
-            mesh.UploadMeshData(false);
-            fragments = null; vertices = null; colors = null; indices = null;
+            mesh.UploadMeshData(true);
+            fragments = null; rest = null;
+            if (!retainOutline) poolRadius = null;
+            vertices = null; colors = null; indices = null;
             enabled = false;
         }
 
         private void Draw()
         {
-            vertices.Clear(); colors.Clear(); indices.Clear();
-            float spread = Mathf.SmoothStep(.20f, 1f, age / .29f);
-            Pool(Vector3.zero, size, seed, spread, true);
-            foreach (var f in fragments)
+            // Preserve the topology and colours of the solid prefix.
+            vertices.RemoveRange(rest.Length,vertices.Count-rest.Length);
+            colors.RemoveRange(rest.Length,colors.Count-rest.Length);
+            indices.RemoveRange(solidIndices,indices.Count-solidIndices);
+            if (Liquid)
             {
-                float a = Mathf.Clamp01(age / f.duration);
-                if (a >= 1f)
+                spread = Mathf.SmoothStep(.06f,1f,age/.46f);
+                Pool(Vector3.zero, Vector3.forward, size, seed, spread, true);
+            }
+            for (int index=0; index<fragments.Length; index++)
+            {
+                ref Fragment f = ref fragments[index];
+                float t = Mathf.Clamp01(age / f.duration);
+                float elapsed = Mathf.Max(0,age-f.duration);
+                if (t >= 1f && (Liquid || f.count == 0))
                 {
-                    if (Liquid || (kind == Residue.Dust && f.droplet))
+                    float land = Mathf.SmoothStep(.28f,1f,elapsed/.12f);
+                    Pool(f.end,f.direction,f.radius*(f.droplet ? 1.65f : 1.18f),f.seed,land,false);
+                    if (f.droplet)
                     {
-                        float land = Mathf.SmoothStep(.32f, 1f, (age-f.duration)/.13f);
-                        Pool(f.end, f.radius * (f.droplet ? 2.0f : 1.35f), f.seed, land, false);
-                        if (Liquid && f.droplet)
-                        {
-                            // A pulled-out splash tail connects to the larger landing spot.
-                            Streak(f.end, f.direction, f.radius, f.seed, land);
-                            if (density > .65f && f.seed % 3f < 1f)
-                                Pool(f.end - f.direction * (f.radius*2.7f), f.radius*.53f, f.seed+11, land, false);
-                        }
+                        if (Liquid && density > .45f) Splatter(f,land);
+                        continue;
                     }
-                    if (f.droplet && (Liquid || kind == Residue.Dust)) continue;
                 }
-                float release = Mathf.SmoothStep(.09f, 1f, a);
-                Vector3 p = f.end * release + Vector3.up * ((1f-a)*height + f.lift*4*a*(1-a));
-                float bounce = Mathf.Clamp01((age-f.duration)/.16f);
-                if (a >= 1f) p.y = f.radius * 1.6f * bounce*(1-bounce);
-                p.y += f.radius * (kind == Residue.Blood && !f.droplet ? .73f : .64f);
-                Quaternion rotation = Quaternion.LookRotation(f.direction) *
-                    Quaternion.Euler(f.spin * Mathf.Min(age,f.duration) * (1-bounce), f.seed*5, 0);
-                if (Liquid && f.droplet)
+
+                // Solve a ballistic arc with its peak relative to the release height.
+                float rise = Mathf.Sqrt(f.lift), fall = Mathf.Sqrt(f.lift + height);
+                float offset = rise - t*(rise+fall);
+                float y = Mathf.Max(0,height+f.lift-offset*offset);
+                if (f.count == 0)
                 {
-                    Vector3 tangent = f.end + Vector3.up * (-height+4*f.lift*(1-2*a));
-                    if(tangent.sqrMagnitude > .001f) rotation=Quaternion.LookRotation(tangent);
+                    Vector3 tangent = f.end + Vector3.up*(2*offset*(rise+fall));
+                    Quaternion aim = tangent.sqrMagnitude > .0001f ? Quaternion.LookRotation(tangent) : Quaternion.identity;
+                    Jet(f.end*t + Vector3.up*(y+f.radius),aim,f,t);
+                    continue;
                 }
-                if (kind == Residue.Blood && !f.droplet && f.seed % 4f < 3f)
-                    Coil(p,rotation,f);
-                else if (Liquid && f.droplet)
-                    Jet(p, rotation, f, a);
-                else if (!f.droplet && (kind is Residue.Metal or Residue.Glass or Residue.Cloth))
-                    Shard(p, rotation, f);
-                else
-                    Chunk(p,rotation,f);
+
+                float rebound = Mathf.Clamp01(elapsed/.18f);
+                float elastic = kind is Residue.Metal or Residue.Glass or Residue.Insect ? 1f : .32f;
+                float slide = .17f * elastic;
+                float travel = t*(1-slide)+slide*rebound*(2-rebound);
+                Vector3 p = f.end*travel;
+                p.y = f.restHeight+y+f.radius*elastic*3.4f*rebound*(1-rebound);
+                float spin = f.spin*(t-1f) + 32*elastic*Mathf.Sin(rebound*Mathf.PI);
+                Quaternion rotation = Quaternion.LookRotation(f.direction) *
+                    Quaternion.Euler(spin,f.seed*5,spin*.43f);
+                float squash = Mathf.Sin(rebound*Mathf.PI) * (1-elastic)*.56f;
+                for (int j=f.first; j<f.first+f.count; ++j)
+                {
+                    Vector3 v=rotation*rest[j];
+                    v.y=Mathf.Max(.003f,p.y+v.y);
+                    v.y*=1-squash;
+                    v.x=p.x+v.x*(1+squash*.36f);
+                    v.z=p.z+v.z*(1+squash*.36f);
+                    vertices[j]=v;
+                }
+                f.landing=p;
+            }
+            // All translucent contact patches follow the opaque pools in index order.
+            for (int i=0; i<fragments.Length; i++)
+            {
+                ref Fragment f = ref fragments[i];
+                if (f.droplet) break;
+                if (age >= f.duration) Contact(f.landing,f.radius,i);
             }
             mesh.Clear();
             mesh.SetVertices(vertices); mesh.SetColors(colors); mesh.SetTriangles(indices,0);
@@ -205,43 +268,86 @@ namespace FamilyPortrait.Enemies
         private void Point(Vector3 p, Color c) { vertices.Add(p); colors.Add(c); }
         private void Tri(int a, int b, int c) { indices.Add(a); indices.Add(b); indices.Add(c); }
 
-        private void Pool(Vector3 center, float radius, float phase, float spread, bool core)
+        // Vertex alpha encodes a surface class in the float colour stream.
+        // Negative values are soft contact, 0..1 is solid gloss, 2..3 is liquid.
+        private Color Film(float value)
         {
-            int n = vertices.Count, count = core ? poolRadius.Length : 12;
-            center.y += .002f + .001f*(phase%5);
-            Point(center + Vector3.up*.005f, wet);
-            for (int j = 0; j < count; j++)
+            Color c=Color.Lerp(dark,wet,value);
+            if (Liquid) c.a = 2 + value;
+            return c;
+        }
+
+        private void Contact(Vector3 p, float radius, int index)
+        {
+            int n=vertices.Count;
+            p.y=.014f+.00018f*index;
+            Point(p,new Color(0,0,0,-.96f));
+            for(int j=0;j<10;j++)
             {
-                float a = j * 2 * Mathf.PI / count;
-                float r = core ? poolRadius[j] : radius*(.83f+.13f*Mathf.Sin(3*a+phase)+.10f*Mathf.Sin(7*a-phase));
-                Vector3 offset = new Vector3(Mathf.Cos(a),0,Mathf.Sin(a)) * (r*spread);
-                float ripple = .72f+.25f*Mathf.Sin(5*a+phase);
-                Point(center + offset*.57f + Vector3.up*.007f, Color.Lerp(dark,wet,ripple));
-                Point(center + offset*.89f + Vector3.up*.003f, Color.Lerp(dark,wet,.50f+.17f*Mathf.Sin(a*8+phase)));
-                Point(center + offset,dark);
-                int k=n+1+3*j, next=n+1+3*((j+1)%count);
-                Tri(n,next,k); Tri(k,next,k+1); Tri(next,next+1,k+1);
-                Tri(k+1,next+1,k+2); Tri(next+1,next+2,k+2);
+                float a=j*Mathf.PI*.2f;
+                Point(p+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*(radius*1.94f),new Color(0,0,0,-.001f));
+                Tri(n,n+1+(j+1)%10,n+1+j);
             }
         }
 
-        private void Streak(Vector3 p, Vector3 ray, float r, float phase, float amount)
+        private void Pool(Vector3 center, Vector3 ray, float radius, float phase, float spread, bool core)
         {
-            Vector3 side = Vector3.Cross(Vector3.up,ray);
-            p.y += .011f + .001f*(phase%3);
-            int start=vertices.Count;
-            for (int j=0;j<=4;j++)
+            int n=vertices.Count, count=core ? poolRadius.Length : 10;
+            center.y=.001f+.00036f*(phase%7);
+            float thickness=Mathf.Min(.009f,radius*.076f);
+            Point(center+Vector3.up*thickness, Film(.44f));
+            Vector3 side=Vector3.Cross(Vector3.up,ray);
+            float stretch = .5f + .5f * Mathf.Sin(phase * 2.83f);
+            for (int j=0; j<count; j++)
             {
-                float t=j*.25f;
-                Vector3 c=p-ray*(r*3.1f*amount*t)+side*(r*.34f*Mathf.Sin(t*3+phase));
-                float w=r*(1-t)*(.60f+.13f*Mathf.Sin(t*17+phase))*amount;
-                Point(c-side*w,dark);
-                Point(c,Color.Lerp(dark,wet,.78f));
-                Point(c+side*w,dark);
-                if (j==0) continue;
-                int k=start+j*3;
-                Tri(k-3,k,k-2); Tri(k-2,k,k+1);
-                Tri(k-2,k+1,k-1); Tri(k-1,k+1,k+2);
+                float a=j*2*Mathf.PI/count, x=Mathf.Cos(a), z=Mathf.Sin(a);
+                float r=core ? poolRadius[j] : radius*(1+.13f*Mathf.Sin(3*a+phase));
+                Vector3 offset=core ? new Vector3(x,0,z) :
+                    side*(x*(.94f-.31f*stretch+.28f*z*stretch)) + ray*(z*(.9f+.66f*stretch));
+                offset*=r*spread;
+                float ripple=.68f+.22f*Mathf.Sin(5*a+phase);
+                if (core) Point(center+offset*.67f+Vector3.up*thickness,Film(ripple));
+                Point(center+offset*.89f+Vector3.up*thickness*.76f,Film(.84f));
+                Point(center+offset,Film(.025f));
+                int stride=core ? 3 : 2;
+                int k=n+1+stride*j, next=n+1+stride*((j+1)%count);
+                Tri(n,next,k);
+                for (int m=0;m<stride-1;m++,k++,next++)
+                {
+                    Tri(k,next,k+1); Tri(next,next+1,k+1);
+                }
+            }
+        }
+
+        private void Splatter(Fragment f,float spread)
+        {
+            Vector3 side=Vector3.Cross(Vector3.up,f.direction);
+            float r=f.radius*spread;
+            Vector3 p=f.end+Vector3.up*.005f;
+            if (f.seed%3 < 1.2f)
+            {
+                int n=vertices.Count;
+                Vector3 tip=p-f.direction*Mathf.Min(f.end.magnitude,r*(3.4f+f.seed%5));
+                Point(p-side*r*.66f,Film(.25f)); Point(p+side*r*.66f,Film(.28f));
+                Point(Vector3.Lerp(p,tip,.43f)-side*r*.19f,Film(.68f));
+                Point(Vector3.Lerp(p,tip,.43f)+side*r*.19f,Film(.72f));
+                Point(tip,Film(.31f));
+                Tri(n,n+1,n+2); Tri(n+1,n+3,n+2); Tri(n+2,n+3,n+4);
+            }
+            int specks = density > .75f ? 5 : 1;
+            for (int i=0; i<specks; ++i)
+            {
+                float phase=f.seed+i*2.39f;
+                Vector3 c=p+side*(Mathf.Sin(phase)*r*(3.8f+i)) - f.direction*(r*(1.9f+i*2.35f));
+                float w=r*(.12f+.33f*Mathf.Abs(Mathf.Cos(phase)));
+                int n=vertices.Count;
+                Point(c+Vector3.up*.001f,Film(.8f));
+                for (int j=0;j<6;j++)
+                {
+                    float a=j*Mathf.PI/3;
+                    Point(c+(side*Mathf.Cos(a)+f.direction*(1.46f*Mathf.Sin(a)))*w,Film(.2f));
+                    Tri(n,n+1+j,n+1+(j+1)%6);
+                }
             }
         }
 
@@ -260,70 +366,6 @@ namespace FamilyPortrait.Enemies
                         Color.Lerp(dark,wet,.65f+.25f*t));
                     if(i==0) continue;
                     int k=n+i*sides+j,next=n+i*sides+(j+1)%sides;
-                    Tri(k-sides,next,k); Tri(k-sides,next-sides,next);
-                }
-            }
-        }
-
-        private void Shard(Vector3 p, Quaternion q, Fragment f)
-        {
-            // Different silhouettes: folded cloth ribbons, thin glass splinters,
-            // bent metal chips. The same renderer handles all fragments.
-            int n=vertices.Count; float r=f.radius;
-            float length=kind==Residue.Cloth?2.1f:kind==Residue.Glass?2.7f:1.55f;
-            float width=kind==Residue.Glass?.52f:kind==Residue.Cloth?.72f:1f;
-            for (int i=0;i<5;i++)
-            {
-                float t=i*.25f, w=r*width*(.20f+.80f*Mathf.Sin(t*Mathf.PI));
-                float bend=r*.25f*Mathf.Sin(t*4.1f+f.seed);
-                Vector3 c=new(r*.35f*Mathf.Sin(t*3+f.seed),bend,(t-.5f)*r*length*2f);
-                Point(p+q*(c+Vector3.left*w),Color.Lerp(dark,piece,.62f));
-                Point(p+q*(c+Vector3.up*r*.16f),piece);
-                Point(p+q*(c+Vector3.right*w),Color.Lerp(dark,piece,.81f));
-                if(i==0) continue;
-                int k=n+3*i;
-                Tri(k-3,k,k-2); Tri(k-2,k,k+1);
-                Tri(k-2,k+1,k-1); Tri(k-1,k+1,k+2);
-            }
-        }
-
-        private void Chunk(Vector3 center, Quaternion rotation, Fragment f)
-        {
-            float r = f.radius;
-            float elongation = f.droplet ? 1.1f : kind == Residue.Glass ? 1.8f : 1.35f;
-            int n = vertices.Count;
-            Point(center + rotation*new Vector3(0,r*.78f,0), Color.Lerp(wet,piece,.85f));
-            for (int j=0;j<6;j++)
-            {
-                float a=j*Mathf.PI/3, rough=.78f+.23f*Mathf.Sin(f.seed+j*4.1f);
-                Point(center+rotation*new Vector3(Mathf.Cos(a)*r*rough,0,Mathf.Sin(a)*r*elongation*rough),
-                    Color.Lerp(dark,f.droplet?wet:piece,.75f+.22f*Mathf.Cos(j+f.seed)));
-            }
-            Point(center + rotation*new Vector3(0,-r*.55f,0),dark);
-            for(int j=0;j<6;j++)
-            {
-                int k=n+1+j, next=n+1+(j+1)%6;
-                Tri(n,next,k); Tri(n+7,k,next);
-            }
-        }
-
-        // Short curled, rounded fleshy strips, rather than a pile of identical spheres.
-        private void Coil(Vector3 p, Quaternion rotation, Fragment f)
-        {
-            int n=vertices.Count; const int rings=13, sides=8;
-            for(int i=0;i<=rings;i++)
-            {
-                float t=i/(float)rings, a=(t-.5f)*4.6f;
-                float r=f.radius*(.30f+.27f*Mathf.Sin(Mathf.PI*t))*(.92f+.08f*Mathf.Cos(i*2.6f+f.seed));
-                if(i==0||i==rings) r*=.07f;
-                Vector3 c=new(Mathf.Sin(a)*f.radius*1.62f,Mathf.Sin(t*5+f.seed)*f.radius*.13f,(1-Mathf.Cos(a))*f.radius*1.27f);
-                for(int j=0;j<sides;j++)
-                {
-                    float b=j*2*Mathf.PI/sides;
-                    Vector3 off=new(Mathf.Sin(a)*Mathf.Cos(b)*r,Mathf.Sin(b)*r, -Mathf.Cos(a)*Mathf.Cos(b)*r);
-                    Point(p+rotation*(c+off), Color.Lerp(dark,piece,.65f+.27f*Mathf.Sin(b+f.seed)));
-                    if(i==0) continue;
-                    int k=n+i*sides+j, next=n+i*sides+(j+1)%sides;
                     Tri(k-sides,next,k); Tri(k-sides,next-sides,next);
                 }
             }

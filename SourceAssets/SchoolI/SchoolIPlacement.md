@@ -29,3 +29,5 @@
 - `PYTHONDONTWRITEBYTECODE=1 python3 SourceAssets/SchoolI/SchoolIPlacementCheck.py`
   проверяет совпадение имён с библиотекой, сохранность сценарных сокетов
   и гарантированные дверные проходы без генерации Unity-ассетов.
+
+[Основной визуальный референс проекта — Little Nightmares](../../Docs/ArtDirection.md).

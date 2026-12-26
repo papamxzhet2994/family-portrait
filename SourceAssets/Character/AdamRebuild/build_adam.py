@@ -1,4 +1,4 @@
-"""Original PS2-style Adam. Blender background mode; see README.md."""
+"""Family Portrait: archived Adam model. Main visual reference: Little Nightmares. Run in Blender background mode."""
 import argparse
 import bpy
 import math

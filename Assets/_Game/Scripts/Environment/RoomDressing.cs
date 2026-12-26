@@ -55,6 +55,28 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Keep small mats at the edge of the room. Skip only the decorative floor
+        // choices that would protrude through the new central textile.
+        internal void ClearUnderCarpet(Transform carpet)
+        {
+            foreach (Slot slot in slots)
+            {
+                if (slot.kind != SlotKind.Floor || !slot.anchor || slot.choices == null) continue;
+                foreach (GameObject choice in slot.choices)
+                {
+                    if (!choice || !choice.activeSelf ||
+                        choice.name is not ("LivingRoomRug" or "EntryRunner" or "BraidedRoundMat" or "FoamPlayMat"))
+                        continue;
+                    Vector3 local = carpet.InverseTransformPoint(choice.transform.position);
+                    float edge = choice.name is "EntryRunner" or "LivingRoomRug" ? 1.5f : .85f;
+                    Vector3 scale = carpet.lossyScale;
+                    if ((Mathf.Abs(local.x) - .5f) * scale.x < edge &&
+                        (Mathf.Abs(local.z) - .5f) * scale.z < edge)
+                        choice.SetActive(false);
+                }
+            }
+        }
+
         // Call only from CHILDHOOD I after seed-based variant selection and
         // layout resizing. The room root may be prewarmed while inactive.
         internal void InstallChildhoodIFurniture()

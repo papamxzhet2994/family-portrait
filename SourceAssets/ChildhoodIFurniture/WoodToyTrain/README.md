@@ -15,3 +15,5 @@ python SourceAssets/ChildhoodIFurniture/WoodToyTrain/import_metadata.py "$PWD"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/WoodToyTrain/make.py -- "$PWD/Assets/_Game/Resources/ChildhoodIFurniture/WoodToyTrain"
 blender -b -t 2 -P SourceAssets/ChildhoodIFurniture/WoodToyTrain/verify.py -- "$PWD" "$PWD/Assets/_Game/Art/Environment/Childhood/Textures/Household.png" /tmp/fp-train-proof
 ```
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).

@@ -12,3 +12,5 @@ blender -b -P SourceAssets/ChildhoodIFurniture/OpenDiary/make.py -- "$A"
 blender -b -P SourceAssets/ChildhoodIFurniture/OpenDiary/verify.py -- "$A/Model.fbx"
 ```
 Actual reimport: 7480 tris, one normalized UV atlas/material, 0 zero-area triangles, 0 nonmanifold edges after 0.1 micrometer weld, 12 flat base ray contacts, 9 pencil/page contact samples with less than 0.5mm paper seating and natural spanning of gutter. Unity runtime not executed.
+
+[Основной визуальный референс проекта — Little Nightmares](../../../Docs/ArtDirection.md).
