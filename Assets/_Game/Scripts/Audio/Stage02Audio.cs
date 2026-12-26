@@ -60,6 +60,10 @@ namespace FamilyPortrait.Audio
 
         private AudioSource bed, strings, machinery, air, boss, ui;
         private AudioSource sting, rip;
+        private AudioSource bossInhale;
+        private GameObject bossInhaleOwner;
+        private float bossInhaleElapsed = -1f;
+        private const string BossInhaleResource = "FP_BigMouthSuction";
         private const double JoinScreamGap = .13d;
         private AudioSource throatAttack, throatResonance, throatEcho, throatAccent, throatPressure;
         private AudioClip softPressure, roughPressure;
@@ -142,6 +146,7 @@ namespace FamilyPortrait.Audio
         {
             if (Active == this)
                 Active = null;
+            StopBossInhale();
             if (voices == null)
                 return;
             foreach (AudioSource source in voices)
@@ -310,6 +315,7 @@ namespace FamilyPortrait.Audio
 
         internal void CutPausedCues()
         {
+            StopBossInhale();
             CutScream();
             foreach (AudioSource source in voices)
                 source.Stop();
@@ -322,6 +328,7 @@ namespace FamilyPortrait.Audio
             // Called behind the black curtain, before the independent VideoPlayer theme starts.
             // Stop scheduled sources too; a source with isPlaying == false can still be queued.
             started = false;
+            StopBossInhale();
             foreach (var source in GetComponentsInChildren<AudioSource>(true))
             {
                 source.Stop();
@@ -332,6 +339,7 @@ namespace FamilyPortrait.Audio
         public void FadeOut()
         {
             fadingOut = true;
+            StopBossInhale();
             EndScream();
         }
         public void PlayUi() => ui?.PlayOneShot(uiContact, .56f);
@@ -518,6 +526,64 @@ namespace FamilyPortrait.Audio
         public void PlayEnemyDeath(Vector3 position) => Play(enemyDeath, position, .71f, .88f, 1.11f);
         public void PlayEnemyCue(AudioClip clip, Vector3 position, float gain, float minPitch = .96f, float maxPitch = 1.05f) =>
             Play(clip, position, gain, minPitch, maxPitch);
+        // A dedicated, interruptible spatial effect; the long inhale must never occupy
+        // a pooled hit/footstep voice or continue after the encounter is cancelled.
+        internal void UpdateBossInhale(GameObject owner, Vector3 position, float elapsed, float duration)
+        {
+            if (!started || paused || fadingOut || AudioListener.pause || owner == null ||
+                !owner.activeInHierarchy || duration <= 0f || elapsed < 0f || elapsed >= duration)
+            {
+                StopBossInhale(owner);
+                return;
+            }
+            if (bossInhale == null)
+            {
+                AudioClip clip = Resources.Load<AudioClip>(BossInhaleResource);
+                if (clip == null)
+                    return;
+                bossInhale = MakeSource("Big Mouth suction", effectsOutput, true);
+                bossInhale.clip = clip;
+                bossInhale.loop = false;
+            }
+            AudioClip texture = bossInhale.clip;
+            float ratio = texture.length / duration;
+            float targetTime = Mathf.Clamp(elapsed * ratio, 0f, texture.length - 1f / texture.frequency);
+            bool restart = bossInhaleOwner != owner || bossInhaleElapsed > elapsed + .025f || !bossInhale.isPlaying;
+            float step = elapsed - bossInhaleElapsed;
+            float scale = !restart && Time.unscaledDeltaTime > .0001f && step > 0f
+                ? step / Time.unscaledDeltaTime : Time.timeScale;
+            bossInhale.pitch = Mathf.Clamp(ratio * scale, .20f, 2f);
+            bossInhale.transform.position = position;
+            bossInhale.volume = .72f;
+            // Avoid restarting the last sample if a frame ends after the audio tail.
+            if (restart && targetTime < texture.length - .025f)
+            {
+                bossInhale.Stop();
+                bossInhale.timeSamples = Mathf.Clamp(Mathf.RoundToInt(targetTime * texture.frequency), 0, texture.samples - 1);
+                bossInhale.Play();
+            }
+            else if (!restart && Mathf.Abs(bossInhale.time - targetTime) > .14f)
+            {
+                // Slow-motion effects and dropped frames follow the boss clock rather than
+                // drifting; against typical frame cadence the texture plays continuously.
+                bossInhale.timeSamples = Mathf.Clamp(Mathf.RoundToInt(targetTime * texture.frequency), 0, texture.samples - 1);
+            }
+            bossInhaleOwner = owner;
+            bossInhaleElapsed = elapsed;
+        }
+
+        internal void StopBossInhale(GameObject owner = null)
+        {
+            if (owner != null && bossInhaleOwner != owner)
+                return;
+            bossInhaleOwner = null;
+            bossInhaleElapsed = -1f;
+            if (bossInhale == null)
+                return;
+            bossInhale.Stop();
+            bossInhale.volume = 0f;
+        }
+
         internal void PlayMinorAttackTell(AudioClip clip, Vector3 position)
         {
             if (!started || paused || fadingOut || AudioListener.pause || clip == null)
@@ -620,6 +686,10 @@ namespace FamilyPortrait.Audio
 
         private void Update()
         {
+            // Defensive cleanup for an owner unloaded outside its normal cancellation route.
+            if (bossInhale != null && bossInhale.isPlaying &&
+                (bossInhaleOwner == null || !bossInhaleOwner.activeInHierarchy))
+                StopBossInhale();
             if (!started || paused || AudioListener.pause)
                 return;
             float dt = Time.unscaledDeltaTime;

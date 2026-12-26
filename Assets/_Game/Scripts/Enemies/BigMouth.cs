@@ -1,5 +1,6 @@
 using System;
 using FamilyPortrait.Audio;
+using FamilyPortrait.Characters;
 using FamilyPortrait.Combat;
 using FamilyPortrait.Environment;
 using UnityEngine;
@@ -20,6 +21,9 @@ namespace FamilyPortrait.Enemies
         private const float ShoutReach = 7.2f;
         private const float ShoutAngle = 25f;
         private const float BiteWidth = 1.16f;
+        internal const float InhaleRange = 7.2f, InhaleAngle = 48f;
+        internal const float InhaleStop = 1.60f, InhaleSnapRadius = 1.90f, InhaleSnapAngle = 30f;
+        internal const float InhaleSnapAt = .90f;
         private const float DeathTime = 2.2f;
         private const float BurstAt = .90f;
 
@@ -46,6 +50,7 @@ namespace FamilyPortrait.Enemies
 
         [SerializeField] private BigMouthPattern milkTeeth = new(1.38f, 1.56f, 1.22f, 1f);
         [SerializeField] private BigMouthPattern knell = new(1.72f, 2.25f, 1.36f, 1f);
+        [SerializeField] private BigMouthPattern suction = new(.95f, 2.10f, 1.35f, 1f);
 
         [SerializeField] private AudioClip breath, grind, laugh, inhale, shoutSound, biteSound, spitSound;
         [SerializeField] private AudioClip slam, hurt, phaseSound, death;
@@ -63,6 +68,10 @@ namespace FamilyPortrait.Enemies
         private float hurtPoseUntil, gaitRate = 1f;
         private CharacterController body;
         private Health target;
+        private GameplayHeroMotor targetMotor;
+        private PlayerCombat targetCombat;
+        private BigMouthInhaleVfx inhaleVfx;
+        private BigMouthInhalePose inhalePose;
         private ProjectilePool shots;
         private BigMouthCue cue;
         private RoomCameraFrame cameraFrame;
@@ -92,6 +101,8 @@ namespace FamilyPortrait.Enemies
         {
             body = GetComponent<CharacterController>();
             body.enabled = false;
+            if (suction.Warning < .2f || suction.Duration < .2f || suction.Recovery < .2f)
+                suction = new(.95f, 2.10f, 1.35f, 1f);
             Health = GetComponent<Health>();
             Health.Configure(maximumHealth, 0f);
             Health.DamageEnabled = false;
@@ -103,6 +114,8 @@ namespace FamilyPortrait.Enemies
             marks.transform.SetParent(transform, false);
             cue = marks.AddComponent<BigMouthCue>();
             cue.BindTeeth(enamel);
+            inhaleVfx = gameObject.AddComponent<BigMouthInhaleVfx>();
+            inhalePose = new BigMouthInhalePose(animator != null ? animator.transform : transform, transform);
         }
 
         private void OnEnable()
@@ -117,6 +130,8 @@ namespace FamilyPortrait.Enemies
             Health.Died -= Die;
             if (cue != null)
                 cue.Hide();
+            StopInhaleFlow();
+            inhalePose?.Reset();
             if (flashing)
                 EndFlash();
         }
@@ -126,6 +141,11 @@ namespace FamilyPortrait.Enemies
             if (CurrentState != State.Dormant || disengaged || actor == null)
                 return;
             target = actor.GetComponentInParent<Health>();
+            if (target != null)
+            {
+                targetMotor = target.GetComponentInParent<GameplayHeroMotor>();
+                targetCombat = target.GetComponentInParent<PlayerCombat>();
+            }
             shots = projectiles;
             arena = bounds;
             random = new System.Random(seed);
@@ -157,6 +177,7 @@ namespace FamilyPortrait.Enemies
             float delta = Time.deltaTime;
             if (delta <= 0f)
                 return;
+            inhalePose?.RestoreBeforeAnimation();
             if (target != null && CurrentState is not (State.Death or State.Dormant or State.Defeated or State.Intro))
                 delta *= target.BossClockScale;
             float before = time;
@@ -194,7 +215,10 @@ namespace FamilyPortrait.Enemies
                     Move(delta);
                     break;
                 case State.Telegraph:
-                    cue.ShowWarning(Mathf.Clamp01(time / limit), EffectMouth);
+                    if (CurrentAttack == BigMouthAttack.Inhale)
+                        UpdateInhaleAudio(Mathf.Min(time, limit));
+                    else
+                        cue.ShowWarning(Mathf.Clamp01(time / limit), EffectMouth);
                     if (time >= limit)
                         BeginAttack();
                     break;
@@ -220,12 +244,32 @@ namespace FamilyPortrait.Enemies
 
         private void LateUpdate()
         {
-            if (Phase == 3 && Time.deltaTime > 0f && jaw != null &&
+            if (Time.deltaTime <= 0f)
+                return;
+            if (Phase == 3 && jaw != null &&
                 CurrentState is State.Move or State.Recovery or State.Telegraph)
             {
                 Vector3 hinge = jaw.InverseTransformDirection(transform.right);
                 jaw.localRotation *= Quaternion.AngleAxis(11f, hinge);
             }
+            if (CurrentAttack == BigMouthAttack.Inhale &&
+                CurrentState is State.Telegraph or State.Attack or State.Recovery)
+            {
+                float progress = Mathf.Clamp01(time / limit);
+                inhalePose?.Draw(CurrentState, progress);
+                if (CurrentState == State.Telegraph)
+                    inhaleVfx?.Draw(EffectMouth, lockedAim, time, Mathf.Lerp(.10f, .34f, progress), arena);
+                else if (CurrentState == State.Attack)
+                {
+                    float release = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.68f, .82f, progress));
+                    float snapProgress = progress >= .72f && progress < InhaleSnapAt
+                        ? Mathf.InverseLerp(.72f, InhaleSnapAt, progress) : -1f;
+                    inhaleVfx?.Draw(EffectMouth, lockedAim, pattern.Warning + time,
+                        Mathf.Lerp(.34f * release, 1f, InhaleEnvelope(progress)), arena, attackOrigin, snapProgress);
+                }
+            }
+            else
+                inhalePose?.Reset();
         }
 
         private void Move(float delta)
@@ -298,11 +342,14 @@ namespace FamilyPortrait.Enemies
         private void BeginRecovery()
         {
             cue.Hide();
-            float recovery = Counterbeat ? Mathf.Max(1.38f, pattern.Recovery) : pattern.Recovery * Tempo;
+            bool inhaled = CurrentAttack == BigMouthAttack.Inhale;
+            if (inhaled)
+                StopInhaleFlow();
+            float recovery = inhaled ? pattern.Recovery : Counterbeat ? Mathf.Max(1.38f, pattern.Recovery) : pattern.Recovery * Tempo;
             bool missedBite = CurrentAttack == BigMouthAttack.Bite && !attackSpent;
             if (missedBite)
                 recovery += .28f;
-            if (!missedBite && !previewAttack && !followingUp && !PhaseThreshold &&
+            if (!inhaled && !missedBite && !previewAttack && !followingUp && !PhaseThreshold &&
                 BigMouthAttackChoice.TryFollowUp(random, CurrentAttack, Phase, DistanceToTarget(),
                     BiteClearance(Aim()), out BigMouthAttack followUp))
             {
@@ -358,6 +405,7 @@ namespace FamilyPortrait.Enemies
                 BigMouthAttack.Laughter => laughter,
                 BigMouthAttack.MilkTeeth => milkTeeth,
                 BigMouthAttack.Knell => knell,
+                BigMouthAttack.Inhale => suction,
                 _ => outburst
             };
             lockedAim = Aim();
@@ -366,6 +414,11 @@ namespace FamilyPortrait.Enemies
             biteDistance = attack == BigMouthAttack.Bite ? BiteClearance(lockedAim) : 0f;
             switch (attack)
             {
+                case BigMouthAttack.Inhale:
+                    cue.Hide();
+                    Enter(State.Telegraph, "TelegraphScream", pattern.Warning, 1.15f);
+                    UpdateInhaleAudio(0f);
+                    break;
                 case BigMouthAttack.MilkTeeth:
                     Warn("TelegraphMilkTeeth", grind, 1.25f, 0f, 0f);
                     break;
@@ -429,6 +482,7 @@ namespace FamilyPortrait.Enemies
             {
                 BigMouthAttack.MilkTeeth => ("MilkTeeth", 1.50f),
                 BigMouthAttack.Knell => ("Knell", 2.25f),
+                BigMouthAttack.Inhale => ("Scream", .62f),
                 BigMouthAttack.Shout => ("Scream", .62f),
                 BigMouthAttack.Spit => ("ProjectileAttack", .60f),
                 BigMouthAttack.Bite => ("Bite", .58f),
@@ -446,6 +500,9 @@ namespace FamilyPortrait.Enemies
             float t = Mathf.Clamp01(time / limit);
             switch (CurrentAttack)
             {
+                case BigMouthAttack.Inhale:
+                    TickInhale(before, t);
+                    break;
                 case BigMouthAttack.MilkTeeth:
                     SnapTeeth(before / limit, t);
                     break;
@@ -556,6 +613,73 @@ namespace FamilyPortrait.Enemies
                     }
                     break;
             }
+        }
+
+        internal static float InhaleEnvelope(float progress)
+        {
+            float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.02f, .23f, progress));
+            float release = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.68f, .82f, progress));
+            return rise * release;
+        }
+
+        internal static Vector3 InhaleVelocity(Vector3 offset, Vector3 forward,
+            float progress, float moveSpeed, int phase)
+        {
+            offset = Flatten(offset);
+            forward = Flatten(forward);
+            float distance = offset.magnitude;
+            if (distance <= InhaleStop || distance >= InhaleRange || forward.sqrMagnitude < .0001f)
+                return Vector3.zero;
+            float bearing = Vector3.Angle(forward, offset);
+            if (bearing >= InhaleAngle)
+                return Vector3.zero;
+            // Keep the outside edge and the inner stop soft; never overpower full movement away.
+            float edge = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((InhaleAngle - bearing) / 9f));
+            float remote = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((InhaleRange - distance) / 1.1f));
+            float close = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((distance - InhaleStop) / .32f));
+            float nearness = Mathf.Clamp01((InhaleRange - distance) / (InhaleRange - InhaleStop));
+            float pace = Mathf.Lerp(.27f, phase >= 3 ? .70f : .65f, nearness);
+            return -offset / distance * (Mathf.Max(0f, moveSpeed) * pace * edge * remote * close *
+                InhaleEnvelope(progress));
+        }
+
+        private void TickInhale(float before, float progress)
+        {
+            UpdateInhaleAudio(pattern.Warning + Mathf.Min(time, limit));
+            Vector3 offset = Flatten(target.transform.position - attackOrigin);
+            float distance = offset.magnitude;
+            if (targetMotor != null && targetCombat != null && targetCombat.CanControl)
+            {
+                Vector3 speed = InhaleVelocity(offset, lockedAim, progress, targetCombat.Stats.MoveSpeed, Phase);
+                // No force through furniture/walls, including a target hidden behind a thin obstruction.
+                if (speed.sqrMagnitude > .0001f &&
+                    StepSpace(attackOrigin, offset / distance, distance, .11f, .76f) < distance)
+                    speed = Vector3.zero;
+                targetMotor.SetBossPull(speed);
+            }
+            else if (targetMotor != null)
+                targetMotor.SetBossPull(Vector3.zero);
+
+            if (!Crossed(before, InhaleSnapAt))
+                return;
+            Sound(biteSound, .68f);
+            cameraFrame?.Shake(.045f);
+            if ((targetCombat == null || targetCombat.CanControl) &&
+                distance <= InhaleSnapRadius && distance > .01f &&
+                Vector3.Angle(lockedAim, offset) <= InhaleSnapAngle)
+                TryDamage(attackOrigin, offset / distance, 2.8f);
+        }
+
+        private void UpdateInhaleAudio(float elapsed)
+            => Stage02Audio.Active?.UpdateBossInhale(gameObject, EffectMouth, elapsed,
+                pattern.Warning + pattern.Duration);
+
+        private void StopInhaleFlow()
+        {
+            if (targetMotor != null)
+                targetMotor.SetBossPull(Vector3.zero);
+            inhaleVfx?.Hide();
+            Stage02Audio.Active?.StopBossInhale(gameObject);
         }
 
         private void SnapTeeth(float previous, float now)
@@ -763,6 +887,8 @@ namespace FamilyPortrait.Enemies
         {
             shots?.ClearHostile(gameObject);
             cue.Hide();
+            StopInhaleFlow();
+            inhalePose?.Reset();
         }
 
         private void Enter(State state, string animation, float duration = 0f, float clipTime = 0f, float rate = 1f)

@@ -11,7 +11,8 @@ namespace FamilyPortrait.Enemies
         [InspectorName("Насмешка")] Laughter,
         [InspectorName("Истерика")] Outburst,
         [InspectorName("Молочные зубы")] MilkTeeth,
-        [InspectorName("Последний звон")] Knell
+        [InspectorName("Последний звон")] Knell,
+        [InspectorName("Вдох")] Inhale
     }
 
     [Serializable]
@@ -38,7 +39,7 @@ namespace FamilyPortrait.Enemies
 
     internal sealed class BigMouthAttackChoice
     {
-        private readonly float[] weights = new float[7];
+        private readonly float[] weights = new float[8];
         private BigMouthAttack? last, penultimate;
 
         internal BigMouthAttack Select(System.Random random, int phase, float distance, float biteSpace)
@@ -51,6 +52,7 @@ namespace FamilyPortrait.Enemies
 
             weights[5] = phase >= 2 && distance > 2.4f ? 3.75f : 0f;
             weights[6] = phase >= 2 && distance is > 2.9f and < 7.8f ? (phase == 3 ? 5.1f : 3.15f) : 0f;
+            weights[7] = phase >= 2 && distance is > 2.2f and < 7.2f ? (phase == 3 ? 4.35f : 3.45f) : 0f;
 
             float total = 0f;
             for (int i = 0; i < weights.Length; i++)

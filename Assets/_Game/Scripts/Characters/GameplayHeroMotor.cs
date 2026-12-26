@@ -29,6 +29,22 @@ namespace FamilyPortrait.Characters
         private CharacterController controller;
         private PlayerCombat combat;
         private Vector3 knockback;
+        private Vector3 bossPull;
+        private int bossPullFrame = -2;
+
+        // A bounded continuous force, independent of hit knockback and locomotion.
+        // Consume once in the normal controller move, regardless of component Update order.
+        internal void SetBossPull(Vector3 speed)
+        {
+            bossPull = Vector3.ProjectOnPlane(speed, Vector3.up);
+            bossPullFrame = Time.frameCount;
+        }
+
+        private void ClearBossPull()
+        {
+            bossPull = Vector3.zero;
+            bossPullFrame = -2;
+        }
 
         internal float CombatAcceleration => acceleration;
         public event Action Stepped;
@@ -78,6 +94,7 @@ namespace FamilyPortrait.Characters
             sprint?.Disable();
             voice?.Disable();
             knockback = Vector3.zero;
+            ClearBossPull();
             velocity = Vector3.zero;
             fallSpeed = 0f;
             stepPhase = 0f;
@@ -122,7 +139,11 @@ namespace FamilyPortrait.Characters
 
             fallSpeed = controller.isGrounded ? -1.5f : Mathf.Max(-18f, fallSpeed - 23f * delta);
             Vector3 before = transform.position;
-            CollisionFlags contacts = controller.Move((velocity + knockback + Vector3.up * fallSpeed) * delta);
+            Vector3 pull = control && Time.frameCount - bossPullFrame <= 1
+                ? Vector3.ClampMagnitude(bossPull, maximumSpeed * .70f) : Vector3.zero;
+            if (!control || Time.frameCount - bossPullFrame > 1)
+                ClearBossPull();
+            CollisionFlags contacts = controller.Move((velocity + knockback + pull + Vector3.up * fallSpeed) * delta);
             knockback = Vector3.MoveTowards(knockback, Vector3.zero, 18f * delta);
             Vector3 planarTravel = Vector3.ProjectOnPlane(transform.position - before, Vector3.up);
             float travel = planarTravel.magnitude;
@@ -220,6 +241,7 @@ namespace FamilyPortrait.Characters
             transform.SetPositionAndRotation(position, facing);
             controller.enabled = true;
             velocity = knockback = Vector3.zero;
+            ClearBossPull();
             fallSpeed = stepPhase = 0f;
         }
 
@@ -229,6 +251,7 @@ namespace FamilyPortrait.Characters
             transform.SetPositionAndRotation(spawn, spawnFacing);
             controller.enabled = true;
             velocity = Vector3.zero;
+            ClearBossPull();
             fallSpeed = 0f;
         }
 
