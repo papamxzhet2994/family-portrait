@@ -184,7 +184,7 @@ namespace FamilyPortrait.Childhood
             {
                 string nearby = canTake ? run.NearbyItemName : string.Empty;
                 pickupAction.text = canTake ? (string.IsNullOrEmpty(nearby) ? "Подобрать" : nearby) : canFinish
-                    ? (run.AdvancesToSecondFloor ? "СПУСТИТЬСЯ НА CHILDHOOD II" :
+                    ? (run.AdvancesToSecondFloor ? "ПЕРЕЙТИ В CHILDHOOD II" :
                         run.AdvancesToThirdFloor ? "ПЕРЕЙТИ В SCHOOL I" :
                         run.Challenge == null && run.IsDemoCampaign ? "ЗАВЕРШИТЬ ДЕМО" : "ЗАВЕРШИТЬ ЗАБЕГ") : propAction;
                 pickupAction.resizeTextForBestFit = true;

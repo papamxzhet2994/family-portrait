@@ -76,17 +76,18 @@ namespace FamilyPortrait.Childhood
         }
 
         // Test/authoring hook; arena prefabs serialize the same fields.
-        internal void Configure(int kind, SilencedPickup prize, GameObject hatch)
+        internal void Configure(int kind, SilencedPickup prize, GameObject exitAnchor)
         {
             variant = Mathf.Clamp(kind, 0, 2);
             fallbackReward = prize;
-            exit = hatch;
+            exit = exitAnchor;
         }
 
         private void Awake()
         {
             if (fallbackReward != null) fallbackReward.gameObject.SetActive(false);
             if (exit != null) exit.SetActive(false);
+            PrepareMemoryExit(exit, schoolMemory: true);
             body = new GameObject("Boss / bone root and hurtbox").transform;
             body.SetParent(transform, false);
             health = body.gameObject.AddComponent<Health>();

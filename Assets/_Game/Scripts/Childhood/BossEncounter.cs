@@ -13,6 +13,10 @@ namespace FamilyPortrait.Childhood
         public virtual string EncounterId => "big_mouth";
         internal AudioClip AlternateTheme => alternateTheme;
         internal bool HardPatterns { get; private set; }
+        internal MemoryExitPresentation MemoryExit { get; private set; }
+
+        protected void PrepareMemoryExit(GameObject marker, bool schoolMemory = false) =>
+            MemoryExit = MemoryExitPresentation.Install(marker, schoolMemory);
 
         internal void SetHardPatterns(bool hard) => HardPatterns = hard;
         internal abstract void RestoreCheckpoint(Transform player, bool rewardTaken);

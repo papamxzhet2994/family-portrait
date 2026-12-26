@@ -90,7 +90,7 @@ namespace FamilyPortrait.Childhood
             if (nextFloorRequest != null || checkpointDisabled || checkpointStore == null ||
                 !(AdvancesToSecondFloor || AdvancesToThirdFloor))
                 return;
-            // Keep the request local to this run. No generation, roll or save until the hatch is used.
+            // Keep the request local to this run. No generation, roll or save until the exit is used.
             nextFloorRequest = Resources.LoadAsync<FloorConfiguration>(NextFloorPath);
         }
 
@@ -105,7 +105,7 @@ namespace FamilyPortrait.Childhood
                 next = Resources.Load<FloorConfiguration>(NextFloorPath);
             if (next == null || transition == null || checkpointDisabled || checkpointStore == null)
             {
-                hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Не удалось подготовить следующий этаж. Сейв не изменён.", 3f);
+                hud.Announce("ПЕРЕХОД НЕ УДАЛСЯ", "Не удалось подготовить следующий этаж. Сейв не изменён.", 3f);
                 return true;
             }
 
@@ -132,14 +132,14 @@ namespace FamilyPortrait.Childhood
                     (FloorModifier)snapshot.initialModifierFlags, true);
                 if (layout.Rooms[0].Template.Environment == null || school && layout.UsedFallback)
                 {
-                    hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Не найдено помещение за люком. Сейв не изменён.", 3f);
+                    hud.Announce("ПЕРЕХОД НЕ УДАЛСЯ", "Не найдено стартовое помещение. Сейв не изменён.", 3f);
                     return true;
                 }
             }
             catch (FloorGenerationException exception)
             {
                 Debug.LogWarning(exception.Message, this);
-                hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Следующий этаж не загрузился. Сейв не изменён.", 3f);
+                hud.Announce("ПЕРЕХОД НЕ УДАЛСЯ", "Следующий этаж не загрузился. Сейв не изменён.", 3f);
                 return true;
             }
 
@@ -153,9 +153,10 @@ namespace FamilyPortrait.Childhood
                 }, animation, FloorTitle, nextTitle, stageAudio != null ? stageAudio.TransitionMusicOutput : null,
                 () => stageAudio?.StopForFloorTransition()))
             {
-                hud.Announce("ЛЮК НЕ ОТКРЫЛСЯ", "Не удалось обновить сохранение. Попробуй ещё раз.", 3f);
+                hud.Announce("ПЕРЕХОД НЕ УДАЛСЯ", "Не удалось обновить сохранение. Попробуй ещё раз.", 3f);
                 return true;
             }
+            current.Boss?.MemoryExit?.EnterMemory(frame, animation);
             leaving = true;
             FlushProfileLedger();
             GameControls.StopRumble();
@@ -199,7 +200,7 @@ namespace FamilyPortrait.Childhood
             transition?.RevealChapter();
             combat.SetControlEnabled(false);
             waitForChapterReveal = true;
-            hud.Announce(FloorTitle, IsThirdFloor ? string.Empty : "За люком", 3.2f);
+            hud.Announce(FloorTitle, string.Empty, 3.2f);
             MarkCheckpointDirty();
             SaveStableCheckpoint();
         }

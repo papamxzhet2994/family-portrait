@@ -251,7 +251,7 @@ namespace FamilyPortrait.Childhood
             roomCombatViewReady = false;
             RecordEncounteredBoss(room.Boss);
             // Give the catalog the boss introduction and fight to stream, even if
-            // the hatch is used on the first frame after the reward appears.
+            // the exit is used on the first frame after the reward appears.
             if (room.Boss != null)
                 PrepareNextFloor();
             bossProfileSeconds = 0f;
@@ -689,7 +689,7 @@ namespace FamilyPortrait.Childhood
             }
             if (DailyRecipe == null && !TryDeleteRunCheckpoint())
             {
-                hud.Announce("ЗАБЕГ НЕ ЗАКРЫТ", "Не удалось обновить сохранение. Попробуй люк ещё раз.", 3f);
+                hud.Announce("ЗАБЕГ НЕ ЗАКРЫТ", "Не удалось обновить сохранение. Попробуй выйти ещё раз.", 3f);
                 return true; // Consume the accepted interaction; the exit can be retried.
             }
             if (!Floor.CompleteCurrentFloor())

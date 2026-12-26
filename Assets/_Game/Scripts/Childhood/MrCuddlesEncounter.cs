@@ -43,6 +43,7 @@ namespace FamilyPortrait.Childhood
             boss.Defeated += Defeat;
             reward.gameObject.SetActive(false);
             exit.SetActive(false);
+            PrepareMemoryExit(exit);
         }
 
         internal override void Begin(Transform player, ProjectilePool projectiles, Bounds room, int seed)

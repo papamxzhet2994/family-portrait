@@ -43,6 +43,7 @@ namespace FamilyPortrait.Childhood
             boss.Defeated += Defeat;
             reward.gameObject.SetActive(false);
             exit.SetActive(false);
+            PrepareMemoryExit(exit);
         }
 
         internal override void RestoreCheckpoint(Transform player, bool rewardTaken)
