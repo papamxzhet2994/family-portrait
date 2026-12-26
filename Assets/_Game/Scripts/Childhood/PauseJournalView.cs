@@ -15,7 +15,7 @@ namespace FamilyPortrait.Childhood
         private readonly RectTransform root, overlay, stats;
         private readonly CanvasGroup group;
         private readonly Button resume, settings, retry, menu;
-        private readonly Text floorName, mode, seed, health, coins, hint, rankedNote;
+        private readonly Text floorName, roomName, mode, seed, health, coins, hint, rankedNote;
         private readonly Text[] statValues = new Text[6];
         private readonly PauseItemPanel inventory;
         private readonly Font hand, plain;
@@ -42,9 +42,9 @@ namespace FamilyPortrait.Childhood
             AlbumKit.Sheet(background);
             background.raycastTarget = false;
 
-            Label(root, "Pause title", "Пауза", hand, 64, MenuPaper.Accent, 80, 18, 328, 88);
-            floorName = Label(root, "Current chapter", "", hand, 28, MenuPaper.Ink, 80, 106, 328, 36);
-            Line(root, 80, 148, 328, MenuPaper.Rule);
+            Label(root, "Pause title", "Пауза", hand, 60, MenuPaper.Accent, 80, 22, 328, 72);
+            floorName = Label(root, "Current chapter", "", hand, 28, MenuPaper.Ink, 80, 94, 328, 34);
+            Line(root, 80, 132, 328, MenuPaper.Rule);
             var divider = Node(root, "Column rule").gameObject.AddComponent<Image>();
             divider.raycastTarget = false;
             divider.color = MenuPaper.Rule;
@@ -56,32 +56,38 @@ namespace FamilyPortrait.Childhood
             menu = Action("Main menu", "В главное меню", view.menu);
 
             rankedNote = Label(root, "Ranked run note", "Зачётный забег нельзя начать заново.", plain,
-                13, MenuPaper.Muted, 84, 365, 324, 28);
+                13, MenuPaper.Muted, 84, 296, 324, 35);
             stats = Node(root, "Player stats");
-            Place(stats, 80, 417, 328, 62);
+            Place(stats, 80, 348, 328, 128);
+            Label(stats, "Stat heading", "Характеристики", hand, 27, MenuPaper.Ink, 0, 0, 328, 29);
+            Line(stats, 0, 31, 328, MenuPaper.Rule);
             string[] names = { "Damage", "Movement", "Frequency", "Range", "Radius", "Impulses" };
+            string[] captions = { "Урон", "Скорость", "Частота", "Дальность", "Радиус", "Импульсы" };
             for (int i = 0; i < statValues.Length; i++)
             {
-                float x = i % 3 * 109f, y = i / 3 * 29f;
-                Icon(stats, names[i] + " icon", AlbumKit.Mark(i + 4), x, y, 24);
-                statValues[i] = Label(stats, names[i] + " value", "", hand, 22, MenuPaper.Ink, x + 31, y - 1, 68, 27);
+                float x = i % 2 * 166f, y = 35 + i / 2 * 29f;
+                Icon(stats, names[i] + " icon", AlbumKit.Mark(i + 4), x, y + 3, 23);
+                Label(stats, names[i] + " label", captions[i], plain, 13, MenuPaper.Muted, x + 28, y, 72, 27);
+                statValues[i] = Label(stats, names[i] + " value", "", hand, 22, MenuPaper.Ink, x + 103, y, 57, 27);
+                statValues[i].alignment = TextAnchor.MiddleRight;
             }
             hint = Label(root, "Pause controls", "", plain, 13, MenuPaper.Muted, 112, 482, 296, 28);
 
             var sheet = Node(root, "Run notebook");
             Place(sheet, 427, 18, 595, 488);
-            Label(sheet, "Notebook heading", "Текущий забег", hand, 39, MenuPaper.Ink, 48, 23, 470, 48);
-            mode = Label(sheet, "Run mode", "", plain, 16, MenuPaper.Muted, 50, 75, 490, 44);
+            Label(sheet, "Notebook heading", "Текущий забег", hand, 40, MenuPaper.Ink, 48, 17, 470, 48);
+            roomName = Label(sheet, "Current room", "", hand, 29, MenuPaper.Ink, 50, 66, 500, 33);
+            mode = Label(sheet, "Run mode", "", plain, 15, MenuPaper.Muted, 50, 103, 500, 39);
             mode.horizontalOverflow = HorizontalWrapMode.Wrap;
-            seed = Label(sheet, "Run seed", "", plain, 15, MenuPaper.Muted, 50, 121, 272, 25);
-            Icon(sheet, "Health icon", AlbumKit.Mark(0), 321, 118, 26);
-            health = Label(sheet, "Health amount", "", hand, 23, MenuPaper.Ink, 355, 116, 94, 31);
-            Icon(sheet, "Coin icon", AlbumKit.Mark(2), 458, 118, 26);
-            coins = Label(sheet, "Coin amount", "", hand, 23, MenuPaper.Ink, 491, 116, 58, 31);
-            Line(sheet, 49, 151, 505, MenuPaper.Rule);
+            seed = Label(sheet, "Run seed", "", plain, 15, MenuPaper.Muted, 50, 143, 266, 28);
+            Icon(sheet, "Health icon", AlbumKit.Mark(0), 321, 143, 26);
+            health = Label(sheet, "Health amount", "", hand, 23, MenuPaper.Ink, 355, 141, 94, 31);
+            Icon(sheet, "Coin icon", AlbumKit.Mark(2), 458, 143, 26);
+            coins = Label(sheet, "Coin amount", "", hand, 23, MenuPaper.Ink, 491, 141, 58, 31);
+            Line(sheet, 49, 177, 505, MenuPaper.Rule);
 
             var host = Node(sheet, "Inventory area");
-            Place(host, 49, 163, PauseItemPanel.JournalWidth, 303);
+            Place(host, 49, 185, PauseItemPanel.JournalWidth, PauseItemPanel.JournalHeight);
             inventory = new PauseItemPanel(view, host);
             root.gameObject.SetActive(false);
         }
@@ -104,24 +110,32 @@ namespace FamilyPortrait.Childhood
                 rankedNote.gameObject.SetActive(run.RankedDaily);
                 ArrangeActions();
                 floorName.text = run.FloorTitle;
+                roomName.text = run.CurrentRoom != null ? run.CurrentRoom.Title : run.FloorTitle;
                 string difficulty = DifficultyMenuView.Name(run.Difficulty);
-                mode.text = string.IsNullOrEmpty(run.RunModeStatus) ? difficulty : run.RunModeStatus + " · " + difficulty;
+                string rules = string.IsNullOrEmpty(run.RunModeStatus) ? difficulty : run.RunModeStatus;
                 if (run.Floor != null)
+                {
+                    mode.text = $"{rules} · {TimeCaption(run.ElapsedRunSeconds)} · Зачищено: {run.ClearedCombatRooms}";
                     seed.text = $"Сид: {run.CampaignSeed}";
+                }
                 else
-                    seed.text = "CHILDHOOD";
+                {
+                    mode.text = rules;
+                    seed.text = string.Empty;
+                }
                 health.text = run.Health == null ? "—" : $"{run.Health.Current:0.#}/{run.Health.Max:0.#}";
                 coins.text = run.Player == null ? "—" : run.Player.Coins.ToString();
                 stats.gameObject.SetActive(AccessibilitySettings.ShowStats && run.Player != null);
                 if (stats.gameObject.activeSelf)
                 {
                     var value = run.Player.Stats;
-                    statValues[0].text = value.Damage.ToString("0.##");
-                    statValues[1].text = value.MoveSpeed.ToString("0.##");
-                    statValues[2].text = value.FireRate.ToString("0.##");
-                    statValues[3].text = value.Range.ToString("0.##");
-                    statValues[4].text = value.Radius.ToString("0.##");
-                    statValues[5].text = value.Impulses.ToString();
+                    var basis = run.Player.HudBase;
+                    Stat(0, value.Damage, basis.Damage);
+                    Stat(1, value.MoveSpeed, basis.MoveSpeed);
+                    Stat(2, value.FireRate, basis.FireRate);
+                    Stat(3, value.Range, basis.Range);
+                    Stat(4, value.Radius, basis.Radius);
+                    Stat(5, value.Impulses, basis.Impulses);
                 }
                 EventSystem.current?.SetSelectedGameObject(resume.gameObject);
             }
@@ -144,6 +158,25 @@ namespace FamilyPortrait.Childhood
             root.anchoredPosition = new Vector2(0f, -6f * (1f - reveal) * effects);
         }
 
+        internal static string TimeCaption(int seconds)
+        {
+            seconds = Mathf.Max(0, seconds);
+            return seconds >= 3600 ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}" :
+                $"{seconds / 60:00}:{seconds % 60:00}";
+        }
+
+        private void Stat(int index, float value, float basis)
+        {
+            bool equal = Mathf.Approximately(value, basis);
+            bool more = value > basis;
+            var label = statValues[index];
+            label.text = value.ToString("0.##") + (equal ? "" : more ? " +" : " −");
+            bool standard = AccessibilitySettings.ColorMode == AccessibilityColorMode.Standard;
+            label.color = equal ? MenuPaper.Ink : more ?
+                standard ? MenuPaper.Success : new Color32(38, 72, 106, 255) :
+                standard ? MenuPaper.Accent : new Color32(120, 71, 23, 255);
+        }
+
         internal void Hide()
         {
             if (!Visible) return;
@@ -161,7 +194,7 @@ namespace FamilyPortrait.Childhood
             foreach (Button button in actions)
             {
                 if (!button.gameObject.activeSelf) continue;
-                Place((RectTransform)button.transform, 80, 175 + row++ * 59f, 328, 52);
+                Place((RectTransform)button.transform, 80, 144 + row++ * 49f, 328, 44);
                 MenuPaper.Link(button, up: previous);
                 if (previous != null)
                 {
@@ -186,7 +219,7 @@ namespace FamilyPortrait.Childhood
             fill.sprite = AlbumKit.Art.brush;
             var button = box.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;
-            var caption = Label(box, "Caption", title, hand, 30, MenuPaper.Ink, 19, 0, 290, 52);
+            var caption = Label(box, "Caption", title, hand, 30, MenuPaper.Ink, 19, 0, 290, 44);
             // Share the authored menu's brush, colour states and pencil-focus animation.
             MenuPaper.Button(button, caption, primary);
             button.onClick.AddListener(() =>

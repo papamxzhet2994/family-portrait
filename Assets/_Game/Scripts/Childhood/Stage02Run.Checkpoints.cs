@@ -12,6 +12,9 @@ namespace FamilyPortrait.Childhood
         private float nextTimerFlush;
         private bool checkpointDirty, checkpointDisabled, checkpointFailureLogged;
         private float checkpointSeconds, checkpointRetryAfter;
+        // Read-only values for the paused run's journal; use the existing checkpoint clock.
+        internal int ElapsedRunSeconds => Mathf.Max(0, Mathf.FloorToInt(checkpointSeconds));
+        internal int ClearedCombatRooms => WholeRunCombatClears;
 
         private void PrepareRunCheckpoint()
         {

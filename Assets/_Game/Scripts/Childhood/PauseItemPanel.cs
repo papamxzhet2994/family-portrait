@@ -11,7 +11,8 @@ namespace FamilyPortrait.Childhood
     {
         private const float LegacyWidth = 386f, Gap = 30f, RowHeight = 64f, ModifierHeight = 63f;
         internal const float JournalWidth = 505f;
-        private const float JournalHeight = 303f;
+        internal const float JournalHeight = 284f;
+        private const float JournalRowWidth = JournalWidth - 19f;
         private readonly bool embedded;
         private readonly float width;
         private const int VisibleRows = 4;
@@ -21,6 +22,7 @@ namespace FamilyPortrait.Childhood
         private readonly ItemRewardCatalog catalog;
         private readonly Sprite microphone;
         private readonly ScrollRect scroll;
+        private readonly Scrollbar journalScrollbar;
         private readonly Text caption, scrollHint, emptyLabel;
         private FloorModifier shownModifiers;
         private int count;
@@ -44,8 +46,11 @@ namespace FamilyPortrait.Childhood
             {
                 Place(page, 0, 0, width, JournalHeight);
                 emptyLabel = Label("Empty inventory", page, detailFont, 17, MenuPaper.Muted);
-                emptyLabel.text = "Пока нет предметов или эффектов.";
-                Place(emptyLabel.rectTransform, 8, 63, width - 16, 55);
+                emptyLabel.text = "Предметов пока нет.\nПодобранные предметы и эффекты появятся здесь.";
+                emptyLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+                emptyLabel.verticalOverflow = VerticalWrapMode.Truncate;
+                emptyLabel.alignment = TextAnchor.MiddleCenter;
+                Place(emptyLabel.rectTransform, 16, 75, width - 40, 100);
             }
             else
             {
@@ -83,7 +88,7 @@ namespace FamilyPortrait.Childhood
             viewport.anchorMin = Vector2.zero;
             viewport.anchorMax = Vector2.one;
             viewport.offsetMin = new Vector2(embedded ? 0f : 9f,8f);
-            viewport.offsetMax = new Vector2(embedded ? 0f : -9f,-42f);
+            viewport.offsetMax = new Vector2(embedded ? -19f : -9f,-42f);
             viewport.gameObject.AddComponent<RectMask2D>();
             var hit = viewport.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
@@ -100,6 +105,31 @@ namespace FamilyPortrait.Childhood
             scroll.vertical = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 22f;
+            if (embedded)
+            {
+                var track = Node("Inventory scrollbar", page);
+                Place(track, width - 14f, 42f, 12f, JournalHeight - 50f);
+                var trackImage = track.gameObject.AddComponent<Image>();
+                trackImage.color = new Color32(124, 77, 60, 38);
+                var sliding = Node("Sliding area", track);
+                sliding.anchorMin = Vector2.zero;
+                sliding.anchorMax = Vector2.one;
+                sliding.offsetMin = new Vector2(2, 2);
+                sliding.offsetMax = new Vector2(-2, -2);
+                var handle = Node("Scrollbar handle", sliding).gameObject.AddComponent<Image>();
+                handle.color = MenuPaper.Accent;
+                handle.rectTransform.anchorMin = Vector2.zero;
+                handle.rectTransform.anchorMax = Vector2.one;
+                handle.rectTransform.offsetMin = handle.rectTransform.offsetMax = Vector2.zero;
+                journalScrollbar = track.gameObject.AddComponent<Scrollbar>();
+                journalScrollbar.direction = Scrollbar.Direction.BottomToTop;
+                journalScrollbar.targetGraphic = handle;
+                journalScrollbar.handleRect = handle.rectTransform;
+                journalScrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
+                scroll.verticalScrollbar = journalScrollbar;
+                scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+                journalScrollbar.gameObject.SetActive(false);
+            }
             page.gameObject.SetActive(false);
         }
 
@@ -139,6 +169,8 @@ namespace FamilyPortrait.Childhood
             if (embedded)
             {
                 emptyLabel.gameObject.SetActive(count == 0);
+                if (journalScrollbar.gameObject.activeSelf != scroll.vertical)
+                    journalScrollbar.gameObject.SetActive(scroll.vertical);
                 return;
             }
             if (count == 0)
@@ -171,7 +203,7 @@ namespace FamilyPortrait.Childhood
             foreach (var modifier in FloorModifierRules.Definitions)
                 if ((modifiers & modifier.Id) != 0)
                     Row(modifier.Id.ToString(), modifier.Title, modifier.Description,
-                        FloorModifierIcons.Icon(modifier.Id), false, true);
+                        FloorModifierIcons.Icon(modifier.Id), false, true, modifier.Tone);
             if (loadout.ActiveItem != null)
                 Row(loadout.ActiveItem.Id, loadout.ActiveItem.Title + $"  {loadout.ActiveCharges}/{loadout.ActiveItem.Capacity}",
                     loadout.ActiveItem.Description, loadout.ActiveItem.Icon, false);
@@ -189,17 +221,19 @@ namespace FamilyPortrait.Childhood
                         loadout.PickupEffect(item.ItemId, item.Effect),item.Icon,spent);
                 }
             content.sizeDelta = new Vector2(0f, rowsHeight);
+            scroll.StopMovement();
             content.anchoredPosition = Vector2.zero;
             scroll.vertical = count > VisibleRows;
             scrollHint.enabled = scroll.vertical;
-            if (scroll.vertical) caption.text += "  ·  " + count;
+            if (embedded || scroll.vertical) caption.text += "  ·  " + count;
         }
 
-        private void Row(string id,string title,string description,Sprite sprite,bool spent,bool modifier = false)
+        private void Row(string id,string title,string description,Sprite sprite,bool spent,bool modifier = false,
+            FloorModifierTone? tone = null)
         {
             var row = Node(id,content);
-            float rowWidth = embedded ? width : width-18f;
-            float height = embedded ? 62f : modifier ? ModifierHeight : RowHeight;
+            float rowWidth = embedded ? JournalRowWidth : width-18f;
+            float height = embedded ? 58f : modifier ? ModifierHeight : RowHeight;
             Place(row, 0, rowsHeight, rowWidth, height - 1f);
             rowsHeight += height;
             if (count < VisibleRows)
@@ -216,27 +250,40 @@ namespace FamilyPortrait.Childhood
             icon.color = sprite == null ? new Color32(102,61,44,82) :
                 modifier ? new Color32(120,58,43,255) :
                 spent ? new Color32(167,142,121,170) : Color.white;
-            Place(icon.rectTransform,8,7,36,36);
+            Place(icon.rectTransform,8,embedded ? 6f : 7f,embedded ? 42f : 36f,embedded ? 42f : 36f);
             if (sprite == null)
             {
                 var mark = Label("Item mark",row,detailFont,20,new Color32(112,67,48,230));
                 mark.text = "×";
                 mark.alignment = TextAnchor.MiddleCenter;
-                Place(mark.rectTransform,8,7,36,36);
+                Place(mark.rectTransform,8,embedded ? 6f : 7f,embedded ? 42f : 36f,embedded ? 42f : 36f);
             }
 
-            var heading = Label("Item title",row,detailFont,17,new Color32(75,41,33,255));
+            Color headingTint = new Color32(75,41,33,255);
+            if (embedded && spent) headingTint = MenuPaper.Muted;
+            if (embedded && modifier)
+                headingTint = tone == FloorModifierTone.Boon ? MenuPaper.Success :
+                    tone == FloorModifierTone.Curse ? MenuPaper.Accent : MenuPaper.Ink;
+            var heading = Label("Item title",row,detailFont,embedded ? 18 : 17,headingTint);
             heading.fontStyle = FontStyle.Bold;
             heading.text = title;
-            Place(heading.rectTransform,52,5,rowWidth-59,20);
-            var detail = Label("Item detail",row,detailFont,13,new Color32(102,69,55,255));
+            if (embedded)
+            {
+                heading.horizontalOverflow = HorizontalWrapMode.Wrap;
+                heading.verticalOverflow = VerticalWrapMode.Truncate;
+                heading.resizeTextForBestFit = true;
+                heading.resizeTextMinSize = 12;
+                heading.resizeTextMaxSize = 18;
+            }
+            Place(heading.rectTransform,embedded ? 60f : 52f,embedded ? 4f : 5f,rowWidth-(embedded ? 68f : 59f),20);
+            var detail = Label("Item detail",row,detailFont,embedded ? 14 : 13,new Color32(102,69,55,255));
             detail.text = description;
             detail.horizontalOverflow = HorizontalWrapMode.Wrap;
             detail.verticalOverflow = VerticalWrapMode.Truncate;
             detail.resizeTextForBestFit = true;
             detail.resizeTextMinSize = 10;
-            detail.resizeTextMaxSize = 13;
-            Place(detail.rectTransform, 52, 25, rowWidth - 60, 35);
+            detail.resizeTextMaxSize = embedded ? 14 : 13;
+            Place(detail.rectTransform, embedded ? 60f : 52f, 25, rowWidth - (embedded ? 68f : 60f), embedded ? 31f : 35f);
             count++;
         }
 

@@ -29,6 +29,20 @@ namespace FamilyPortrait.Tests
             Assert.That(524f * scale + 44f, Is.LessThanOrEqualTo(height + .001f));
         }
 
+        [TestCase(-1, "00:00")]
+        [TestCase(0, "00:00")]
+        [TestCase(59, "00:59")]
+        [TestCase(60, "01:00")]
+        [TestCase(3599, "59:59")]
+        [TestCase(3600, "1:00:00")]
+        [TestCase(7261, "2:01:01")]
+        public void TimeCaptionUsesTheRunClock(int seconds, string expected)
+        {
+            var value = Journal.GetMethod("TimeCaption", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { seconds });
+            Assert.That(value, Is.EqualTo(expected));
+        }
+
         [TestCase(true, true)]
         [TestCase(true, false)]
         [TestCase(false, true)]
@@ -52,7 +66,7 @@ namespace FamilyPortrait.Tests
                     Assert.That(navigation.GetType().GetProperty("selectOnDown").GetValue(navigation),
                         Is.EqualTo(active[(i + 1) % active.Length]));
                     Assert.That(((RectTransform)active[i].transform).anchoredPosition.y,
-                        Is.EqualTo(-175f - i * 59f));
+                        Is.EqualTo(-144f - i * 49f));
                 }
             });
         }
@@ -89,8 +103,12 @@ namespace FamilyPortrait.Tests
                 var viewport = (RectTransform)area.Find("Run item viewport");
                 Assert.That(viewport, Is.Not.Null);
                 Assert.That(viewport.GetComponents<Component>().Any(c => c.GetType().Name == "RectMask2D"), Is.True);
-                Assert.That(((RectTransform)area).sizeDelta, Is.EqualTo(new Vector2(505f, 303f)));
+                Assert.That(((RectTransform)area).sizeDelta, Is.EqualTo(new Vector2(505f, 284f)));
                 Assert.That(root.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Empty inventory"), Is.True);
+                var scrollbar = area.Find("Inventory scrollbar");
+                Assert.That(scrollbar, Is.Not.Null);
+                Assert.That(scrollbar.GetComponents<Component>().Any(c => c.GetType().Name == "Scrollbar"), Is.True);
+                Assert.That(scrollbar.gameObject.activeSelf, Is.False);
                 root.gameObject.SetActive(true);
                 Journal.GetMethod("Hide", Instance).Invoke(journal, null);
                 Assert.That(root.gameObject.activeSelf, Is.False);
