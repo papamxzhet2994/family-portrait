@@ -55,13 +55,33 @@ namespace FamilyPortrait.Tests
             Assert.That(image.height, Is.EqualTo(height));
         }
 
+        [TestCase(960f, 540f)]
+        [TestCase(720f, 540f)]
+        [TestCase(1280f, 720f)]
+        [TestCase(480f, 270f)]
+        public void GuidanceStaysInsideViewportWhenExitIsOffscreen(float width, float height)
+        {
+            var type = Type.GetType("FamilyPortrait.Childhood.MemoryExitGuidance, Assembly-CSharp", true);
+            var place = type.GetMethod("Place", Hidden);
+            var rectangle = new Rect(-width * .5f, -height * .5f, width, height);
+            foreach (float x in new[] { -width * 2f, 0f, width * 2f })
+            foreach (float y in new[] { -height * 2f, 0f, height * 2f })
+            {
+                var position = (Vector2)place.Invoke(null, new object[] { new Vector2(x, y), rectangle });
+                Assert.That(position.x - 103.5f, Is.GreaterThanOrEqualTo(rectangle.xMin));
+                Assert.That(position.x + 103.5f, Is.LessThanOrEqualTo(rectangle.xMax));
+                Assert.That(position.y - 24.5f, Is.GreaterThanOrEqualTo(rectangle.yMin));
+                Assert.That(position.y + 24.5f, Is.LessThanOrEqualTo(rectangle.yMax));
+            }
+        }
+
         [TestCase("ChildhoodI/dinner-arena", false)]
         [TestCase("ChildhoodI/mr-cuddles-arena", false)]
         [TestCase("ChildhoodI/no-signal-arena", false)]
         [TestCase("ChildhoodII/ch2-puppet-master", true)]
         [TestCase("ChildhoodII/ch2-other-me", true)]
         [TestCase("ChildhoodII/ch2-uninvited", true)]
-        public void SharedExitPreservesEachAuthoredMarker(string id, bool school)
+        public void SharedExitCentresAndFacesEachAuthoredMarker(string id, bool school)
         {
             string[] name = id.Split('/');
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + $"Floors/{name[0]}/Rooms/{name[1]}.prefab");
@@ -74,7 +94,7 @@ namespace FamilyPortrait.Tests
             try
             {
                 clone.SetActive(false);
-                var position = clone.transform.position;
+                float originalHeight = clone.transform.localPosition.y;
                 var rotation = clone.transform.rotation;
                 var scale = clone.transform.localScale;
                 var oldChildren = Enumerable.Range(0, clone.transform.childCount)
@@ -84,7 +104,29 @@ namespace FamilyPortrait.Tests
                 Assert.That(first, Is.Not.Null);
                 Assert.That(clone.activeSelf, Is.False);
                 Assert.That(oldChildren.All(child => !child.gameObject.activeSelf), Is.True);
-                Assert.That(clone.transform.position, Is.EqualTo(position));
+                Assert.That(clone.transform.localPosition.x, Is.EqualTo(0f).Within(.0001f));
+                Assert.That(clone.transform.localPosition.y, Is.EqualTo(originalHeight).Within(.0001f));
+                Assert.That(clone.transform.localPosition.z, Is.EqualTo(3.25f).Within(.0001f));
+                var screen = clone.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "MemoryScreen");
+                var lens = clone.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "ProjectorLens");
+                var normal = (Vector3)Presentation.GetMethod("ScreenFront", Hidden).Invoke(null, new object[] { screen, lens });
+                Assert.That(Vector3.Dot(normal, Vector3.back), Is.GreaterThan(.96f));
+                // The photograph must face the projector and the gameplay camera,
+                // and the whole object must stay well inside the upper wall.
+                foreach (Renderer renderer in clone.GetComponentsInChildren<Renderer>(true).Where(r => r.name ==
+                    "MemoryProjectorAssembly" || r.name == "MemoryScreen" || r.name == "ProjectorLens"))
+                {
+                    var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+                    Bounds b = mesh.bounds;
+                    foreach (float x in new[] { b.min.x, b.max.x })
+                    foreach (float y in new[] { b.min.y, b.max.y })
+                    foreach (float z in new[] { b.min.z, b.max.z })
+                    {
+                        Vector3 corner = renderer.transform.TransformPoint(new Vector3(x, y, z));
+                        Assert.That(Mathf.Abs(corner.x), Is.LessThan(1.65f));
+                        Assert.That(corner.z, Is.InRange(1.65f, 4.65f));
+                    }
+                }
                 Assert.That(clone.transform.rotation, Is.EqualTo(rotation));
                 Assert.That(clone.transform.localScale, Is.EqualTo(scale));
                 Assert.That(install.Invoke(null, new object[] { clone, school }), Is.SameAs(first));

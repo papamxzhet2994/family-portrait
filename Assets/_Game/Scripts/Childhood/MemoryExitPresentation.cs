@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace FamilyPortrait.Childhood
 {
     // One visual for all six arena exits. The serialized marker still owns the
-    // old interaction radius, defeated state, checkpoints and progression.
+    // interaction radius, defeated state, checkpoints and progression.
     [DisallowMultipleComponent]
     internal sealed class MemoryExitPresentation : MonoBehaviour
     {
@@ -57,8 +57,14 @@ namespace FamilyPortrait.Childhood
                 Debug.LogWarning("Memory exit renderers missing; keeping the original arena exit.", marker);
                 return null;
             }
+            // All six encounter roots share room-local coordinates: x=0 on the
+            // central axis, z>0 toward the upper wall. Keep a clear strip behind
+            // the screen so an entrance on that wall remains approachable.
+            Vector3 oldPosition = marker.transform.localPosition;
+            marker.transform.localPosition = new Vector3(0f, oldPosition.y, 3.25f);
+            FaceGameplayCamera(instance.transform, display, lens);
             // The marker is inactive when the encounter installs its art.
-            // Only its legacy visual children are hidden; the anchor stays exact.
+            // Only its legacy visual children are hidden; interaction follows the moved anchor.
             for (int i = 0; i < legacyChildren; i++)
                 marker.transform.GetChild(i).gameObject.SetActive(false);
 
@@ -103,6 +109,38 @@ namespace FamilyPortrait.Childhood
                 return renderer.transform.TransformPoint(mesh.sharedMesh.bounds.center);
             return renderer.bounds.center;
         }
+
+        // The FBX importer can change handedness/axis conventions. Derive the
+        // projection side from the thin dimension of the screen and its actual
+        // lens instead of assuming that Blender forward equals Unity forward.
+        internal static Vector3 ScreenFront(Renderer screen, Renderer projectorLens)
+        {
+            var mesh = screen.GetComponent<MeshFilter>();
+            if (mesh == null || mesh.sharedMesh == null) return Vector3.zero;
+            Vector3 size = mesh.sharedMesh.bounds.size;
+            Vector3 axis = size.x <= size.y && size.x <= size.z ? Vector3.right :
+                size.y <= size.z ? Vector3.up : Vector3.forward;
+            Vector3 front = screen.transform.TransformDirection(axis);
+            Vector3 towardsLens = Centre(projectorLens) - Centre(screen);
+            if (Vector3.Dot(front, towardsLens) < 0f) front = -front;
+            return Vector3.ProjectOnPlane(front, Vector3.up).normalized;
+        }
+
+        internal static void FaceGameplayCamera(Transform assembly, Renderer screen, Renderer projectorLens)
+        {
+            // RoomCameraFrame's normal gameplay camera has yaw zero and sits
+            // on the negative-Z side. A small inward turn gives the projector
+            // depth while leaving the image legible, without changing the
+            // interaction radius or the footprint of the assembly.
+            Vector3 front = ScreenFront(screen, projectorLens);
+            if (front.sqrMagnitude < .01f) return;
+            Vector3 target = Quaternion.Euler(0f, 10f, 0f) * Vector3.back;
+            assembly.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(front, target, Vector3.up),
+                Vector3.up) * assembly.rotation;
+        }
+
+        internal Vector3 GuidanceAnchor => display != null ? Centre(display) + Vector3.up * .74f :
+            transform.position + Vector3.up * 2f;
 
         private void MakeLights()
         {

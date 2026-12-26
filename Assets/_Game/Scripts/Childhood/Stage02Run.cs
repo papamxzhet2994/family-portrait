@@ -73,6 +73,7 @@ namespace FamilyPortrait.Childhood
             current?.Boss != null ? current.Boss.Reward : floor.CurrentReward;
         public bool CanTakeItem => started && !storyLocked && !Paused && !Dead && !Completed &&
             CurrentPickup != null && CurrentPickup.InRange(player.transform);
+        internal Camera MemoryExitCamera => frame != null ? frame.GetComponent<Camera>() : null;
         internal bool CanFinishFloor => started && !storyLocked && !leaving && !Paused && !Dead && !Completed &&
             current?.Boss?.NearExit == true;
         internal string NearbyItemName => !CanTakeItem ? string.Empty :

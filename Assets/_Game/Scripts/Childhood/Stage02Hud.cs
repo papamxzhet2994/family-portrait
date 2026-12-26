@@ -41,6 +41,7 @@ namespace FamilyPortrait.Childhood
         private AdamDossierPreview resultPortrait;
         private Text pickupAction, bossIntro, bossCaption;
         private BossHealthGraphic bossHealth;
+        private MemoryExitGuidance exitGuidance;
         private PauseItemPanel items;
         private PauseJournalView pauseJournal;
         private ActiveItemHud activeItemHud;
@@ -176,7 +177,10 @@ namespace FamilyPortrait.Childhood
             bool canTake = run.CanTakeItem;
             bool canFinish = run.CanFinishFloor;
             string propAction = canTake || canFinish ? string.Empty : run.NearbyPropAction;
-            bool showAction = canTake || canFinish || !string.IsNullOrEmpty(propAction);
+            if (exitGuidance == null && run.CurrentRoom?.Boss?.MemoryExit != null)
+                exitGuidance = new MemoryExitGuidance(hudArea);
+            bool exitActionShown = exitGuidance?.Draw(run, map != null && map.Expanded, canTake, canFinish) == true;
+            bool showAction = canTake || (canFinish && !exitActionShown) || !string.IsNullOrEmpty(propAction);
             view.pickupPrompt.SetActive(showAction);
             if (showAction && view.pickupKey != null)
                 view.pickupKey.text = GameControls.Prompt(ControlAction.Interact);
