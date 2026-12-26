@@ -24,6 +24,7 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip combatStrings;
         [SerializeField] private AudioClip combatMachinery;
         [SerializeField] private AudioClip bossMusic;
+        [SerializeField] private AudioClip bossSting, photoRip;
         [SerializeField] private AudioClip bedroomAir;
         [SerializeField, Range(0, 1)] private float musicGain = .31f;
         [SerializeField, Range(0, 1)] private float ambienceGain = .21f;
@@ -58,6 +59,7 @@ namespace FamilyPortrait.Audio
         [SerializeField] private AudioClip uiContact;
 
         private AudioSource bed, strings, machinery, air, boss, ui;
+        private AudioSource sting, rip;
         private const double JoinScreamGap = .13d;
         private AudioSource throatAttack, throatResonance, throatEcho, throatAccent, throatPressure;
         private AudioClip softPressure, roughPressure;
@@ -91,6 +93,10 @@ namespace FamilyPortrait.Audio
             strings = MakeSource("Combat strings", musicOutput, false);
             machinery = MakeSource("Combat machinery", musicOutput, false);
             boss = MakeSource("Boss music", musicOutput, false);
+            sting = MakeSource("Boss introduction", musicOutput, false);
+            sting.clip = bossSting;
+            rip = MakeSource("Torn photograph", effectsOutput, false);
+            rip.clip = photoRip;
             air = MakeSource("Bedroom air", ambienceOutput, false);
             throatAttack = MakeSource("Adam scream - attack", effectsOutput, true);
             throatResonance = MakeSource("Adam scream - resonance", effectsOutput, true);
@@ -144,6 +150,8 @@ namespace FamilyPortrait.Audio
             strings.Stop();
             machinery.Stop();
             boss.Stop();
+            sting.Stop();
+            rip.Stop();
             air.Stop();
             CutScream();
             if (ui != null)
@@ -247,6 +255,8 @@ namespace FamilyPortrait.Audio
 
         private void SwitchFloorBeds(double now)
         {
+            sting.Stop();
+            rip.Stop();
             // Stop only after the floor fade has reached silence. Keep the existing
             // ambience moving underneath the change and reuse all music sources.
             foreach (AudioSource source in new[] { bed, strings, machinery, boss })
@@ -277,7 +287,25 @@ namespace FamilyPortrait.Audio
             requestedBossScore = schoolFirstFloor ? schoolBossMusic : original ? originalBossScore : alternate;
             bossPhase = Mathf.Clamp(phase, 0, 3);
             victorySilence = silence;
+            // This mix is refreshed every frame. Start the pickup only on entry.
+            if (intro && !bossIntro && started && !silence && !fadingOut && sting.clip)
+            {
+                sting.volume = StingGain;
+                sting.Play();
+            }
             bossIntro = intro;
+        }
+
+        private float StingGain => Mathf.Min(1f, 1.65f * musicGain);
+        private const float RipGain = .35f;
+
+        internal void PlayPhotoRip()
+        {
+            if (started && bossIntro && !fadingOut && !victorySilence && rip.clip)
+            {
+                rip.volume = RipGain;
+                rip.Play();
+            }
         }
 
         internal void CutPausedCues()
@@ -317,6 +345,8 @@ namespace FamilyPortrait.Audio
             SetSourcePaused(strings, value);
             SetSourcePaused(machinery, value);
             SetSourcePaused(boss, value);
+            SetSourcePaused(sting, value);
+            SetSourcePaused(rip, value);
             SetSourcePaused(air, value);
             // Do not resume a stale impact or footstep after a long pause.
             if (value)
@@ -610,6 +640,8 @@ namespace FamilyPortrait.Audio
             if (fadingOut)
             {
                 exitMix = Mathf.MoveTowards(exitMix, 0f, 1.65f * dt);
+                sting.volume = StingGain * exitMix;
+                rip.volume = RipGain * exitMix;
             }
             else
             {

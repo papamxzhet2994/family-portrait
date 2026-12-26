@@ -55,6 +55,8 @@ MonoBehaviour:
   combatStrings: {fileID: 8300000, guid: 0111c5b54b7b5ced9555d6fca77872b4, type: 3}
   combatMachinery: {fileID: 8300000, guid: ab4fb577c5495899b5ad7dcbcfc4f7d7, type: 3}
   bossMusic: {fileID: 0}
+  bossSting: {fileID: 8300000, guid: c33fe8c96d7540bbbc5698f3eca9ee3d, type: 3}
+  photoRip: {fileID: 8300000, guid: c7eea2fa6e1c413e8e16b38901938e8d, type: 3}
   bedroomAir: {fileID: 8300000, guid: b6bec08b713e50cfae4e4937f4d306fa, type: 3}
   musicGain: 0.31
   ambienceGain: 0.21

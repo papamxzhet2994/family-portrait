@@ -39,7 +39,8 @@ namespace FamilyPortrait.Childhood
         private Text completionLabel, endingNote, chapterLabel;
         private Text overlayHint, challengeStatus;
         private AdamDossierPreview resultPortrait;
-        private Text pickupAction, bossIntro, bossCaption;
+        private Text pickupAction, bossCaption;
+        private BossIntroduction bossIntro;
         private BossHealthGraphic bossHealth;
         private MemoryExitGuidance exitGuidance;
         private PauseItemPanel items;
@@ -104,6 +105,7 @@ namespace FamilyPortrait.Childhood
 
         private void OnDisable()
         {
+            bossIntro?.Hide();
             ProfileProgress.AchievementUnlocked -= OnAchievement;
             resultPortrait?.Dispose();
             resultPortrait = null;
@@ -130,7 +132,10 @@ namespace FamilyPortrait.Childhood
 
             ApplyHudComfort();
             bool covered = run.Paused || run.Dead || run.Completed;
-            view.gameplay.SetActive(!covered);
+            var boss = run.CurrentRoom?.Boss;
+            bool presenting = bossIntro != null && boss != null && boss.IntroActive && !covered;
+            view.gameplay.SetActive(!covered && !presenting);
+            if (!presenting) bossIntro?.Hide();
             if (covered)
             {
                 view.overlay.gameObject.SetActive(true);
@@ -161,6 +166,11 @@ namespace FamilyPortrait.Childhood
                 view.overlay.gameObject.SetActive(false);
                 EventSystem.current?.SetSelectedGameObject(null);
                 cardVisible = false;
+            }
+            if (presenting)
+            {
+                bossIntro.Draw(boss, BossIndex(boss.EncounterId) - 16, BossName(boss));
+                return;
             }
             UpdateMap();
 
@@ -196,7 +206,7 @@ namespace FamilyPortrait.Childhood
                 pickupAction.resizeTextMaxSize = pickupAction.fontSize;
             }
             DrawRoom();
-            DrawBoss();
+            DrawBoss(boss);
             DrawNotice();
             DrawAchievement();
             DrawDebug();
@@ -436,32 +446,27 @@ namespace FamilyPortrait.Childhood
             view.debugReadout.text = run.Player.DebugText + $"  ·  {1f / averageFrame:0} FPS  ·  Врагов {run.EnemyCount}";
         }
 
-        private void DrawBoss()
+        // Match the Russian bestiary without changing encounter identifiers or save data.
+        private static string BossName(BossEncounter encounter) => encounter.EncounterId switch
+        {
+            "puppet_master" => "КУКЛОВОД",
+            "other_me" => "ДРУГОЙ Я",
+            "uninvited" => "НЕЗВАНЫЙ",
+            _ => encounter.EncounterName
+        };
+
+        private void DrawBoss(BossEncounter encounter)
         {
             if (bossHealth == null)
                 return;
-            var encounter = run.CurrentRoom?.Boss;
             if (encounter != null)
             {
-                bossCaption.text = bossIntro.text = encounter.EncounterName;
-                bossStamp.sprite = bossSketch.sprite = AlbumKit.Mark(BossIndex(encounter.EncounterId));
+                bossCaption.text = BossName(encounter);
+                bossStamp.sprite = AlbumKit.Mark(BossIndex(encounter.EncounterId));
                 bossHealth.SetInk(encounter.EncounterId);
             }
-            bool intro = encounter?.IntroActive == true;
-            bool showHealth = encounter != null && !intro && !encounter.Cleared;
-            bossIntro.gameObject.SetActive(intro);
+            bool showHealth = encounter != null && !encounter.IntroActive && !encounter.Cleared;
             bossHealth.gameObject.SetActive(showHealth);
-            if (intro)
-            {
-                float progress = encounter.IntroProgress;
-                Color tint = bossIntro.color;
-                tint.a = Mathf.Min(Mathf.Clamp01((progress - .11f) * 5f), Mathf.Clamp01((1f - progress) * 8f));
-                bossIntro.color = tint;
-                bossSketch.color = new Color(1, 1, 1, tint.a);
-                float settle = 1 - Mathf.SmoothStep(0, 1, progress * 3);
-                bossSketch.rectTransform.localRotation = Quaternion.Euler(0, 0,
-                    8 + settle * 16 * AccessibilitySettings.EffectsIntensity);
-            }
             if (showHealth)
                 bossHealth.Draw(Mathf.Clamp01(encounter.Health.Current / encounter.Health.Max));
         }
@@ -482,11 +487,8 @@ namespace FamilyPortrait.Childhood
             bossCaption.text = BigMouthEncounter.DisplayName;
             bossStamp = AlbumKit.Paste(bar, "Boss stamp", AlbumKit.Mark(16), -22, 8, 58, 58, 9);
             bossStamp.rectTransform.anchorMin = bossStamp.rectTransform.anchorMax = new Vector2(0, .5f);
-            bossIntro = BossLabel(view.gameplay.transform, 43, new Vector2(.5f, .78f), Vector2.zero);
-            bossIntro.text = BigMouthEncounter.DisplayName;
-            bossSketch = AlbumKit.Paste(bossIntro.transform, "Nightmare", AlbumKit.Mark(16), -240, 2, 112, 112, 11);
+            bossIntro = new BossIntroduction((RectTransform)view.transform);
             bossHealth.gameObject.SetActive(false);
-            bossIntro.gameObject.SetActive(false);
         }
 
         private Text BossLabel(Transform parent, int size, Vector2 anchor, Vector2 offset)

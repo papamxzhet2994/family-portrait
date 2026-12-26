@@ -1,0 +1,43 @@
+# Встречи с боссами
+
+Рабочие иллюстрации для FAMILY PORTRAIT, 26 декабря 2026 года. Все три PNG созданы встроенным ImageGen для этой сцены. Исходные файлы используются в Unity напрямую. На обоях нет текста. Подписи, красный крест и разрыв бумаги собираются в [BossIntroduction.cs](../../Assets/_Game/Scripts/Childhood/BossIntroduction.cs) из ресурсов игры и материалов [TornPaper](../../Assets/_Game/Resources/BossIntro/TornPaper.mat) и [Charcoal](../../Assets/_Game/Resources/BossIntro/Charcoal.mat). Шейдер создан для этой заставки. Звуки страницы и карандаша, шрифт и следы кисти взяты из игрового альбома.
+
+## Звук встречи
+
+Две рабочие записи созданы для FAMILY PORTRAIT инструментом Sound в инструментальном режиме. Подготовлены в FFmpeg, в Unity импортируются как стерео PCM 16 бит, 48 кГц. Оба клипа можно заменить в инспекторе [Stage02Audio](../../Assets/_Game/Audio/Stage02/Stage02Audio.prefab).
+
+- [Boss Sting](../../Assets/_Game/Audio/Stage02/Boss%20Sting.wav) — музыкальный акцент на появление портретов. Оставлены первые 2,15 с с плавным затуханием за последние 0,22 с. Начало с коротким нарастанием сохранено для синхронизации удара с появлением красного креста. Громкость зависит от регулятора музыки.
+- [Photo Rip](../../Assets/_Game/Audio/Stage02/Photo%20Rip.wav) — разрыв плотной бумаги. Из исходной секунды оставлен фрагмент от 0,13 до 0,81 с, сглажены начало и хвост. Срабатывает при раскрытии листа на 59% вступления. Громкость зависит от регулятора эффектов.
+
+Музыкальная фраза общая для шести встреч. Короткий хвост может звучать поверх начала боя на втором этаже. Темы боссов, голоса и длительность вступлений не менялись.
+
+## [Кошмары](../../Assets/_Game/Resources/BossIntro/Nightmares.png)
+
+Генерация с прозрачностью по описаниям боссов игры. В атласе шесть ячеек 512 × 512. В верхнем ряду слева направо идут Большой Рот, Мистер Обнимашка и Нет сигнала. В нижнем ряду расположены Кукловод, Другой Я и Незваный. Для замены рисунка сохраните расположение ячеек и прозрачный отступ у края.
+
+```text
+FAMILY PORTRAIT. Главный визуальный референс — Little Nightmares. Сделай единый игровой атлас иллюстраций для авторского психологического хоррора. ONLY six independent highly detailed painted enemy portrait cutouts on a fully transparent background. Wide landscape exactly 3:2, a regular sprite sheet of 3 equal columns x 2 equal rows, invisible grid, six square cells, one subject centered in EACH cell, even gutters. Every character with a dramatic pose leans LEFT and faces toward the LEFT, three quarter profiles. Exaggerated monumental silhouettes, cropped upper bodies with the lower edge dissolving into frayed black charcoal brush streaks. No overlap, keep all parts including brush strokes safely within each cell leaving 6% inner margin on each side. No scene, no panels, no borders, no labels, no text whatsoever. Style of a hand-painted nightmare in an old family album: graphic, expressive traditional dark ink and dry gouache editorial illustration, charcoal hatching, textured coarse brush shadows, muted sepia umber, dirty ivory, tiny touches of dried red paint. Strong, very bright warm ivory highlights on LEFT edges, dramatic deep ink chiaroscuro, readable at a glance. Scary not cute. Original designs.
+Top left: an enormous hunched creature, massive bald wrinkled human-like head with sparse short black bangs fused into shoulders, ragged brown sleeves, terrible huge wide OPEN dark mouth with a few crooked square milk teeth, tiny pale eyes, lurching left.
+Top middle: a looming battered beige teddy bear, two round ears, a sewn black button eye and one red X stitched eye, frayed cloth with long coarse stitches, arms reaching left for a hug.
+Top right: old rectangular heavy wooden CRT television with two bent rabbit-ear antennae for a head, sickly glowing mint green static on screen and a pair of ghostly eyes in the static, two chitinous long crab legs protruding, facing left.
+Bottom left: hanging articulated carved wooden skeleton marionette, large ivory skull-like mechanical puppet mask with one red glass eye, bared slats for teeth, red cloth at shoulders, visible strings to a wood controller crossbar directly overhead.
+Bottom middle: sinister dark double of a young man in red over-ear headphones and charcoal t-shirt, messy short dark hair, face almost entire black shadow EXCEPT two narrow ivory lit eyes and a wide broken ivory grin of cracked mirror shards, left-facing profile.
+Bottom right: grotesque conjoined single creature made of two middle-aged human dinner guests sharing one wide silhouette, two distinctly separate heads, gaunt man with receding black hair, long face and small moustache in a faded teal dress shirt leaning far forward, his plump grim wife in faded maroon purple behind his shoulder, small glowing blank eyes, both facing left.
+ALL SIX EXTREMELY CLEAR, fully separate. Nothing else.
+```
+
+## [Адам](../../Assets/_Game/Resources/BossIntro/Adam.png)
+
+Генерация с прозрачностью по [видам игровой модели](../../Docs/Images/AdamPlayable/Headphones-and-expression.jpg) и готовому атласу боссов.
+
+```text
+FAMILY PORTRAIT. Главный визуальный референс — Little Nightmares. Use the first reference (four views) for the appearance and costume of our original young man Adam and the second reference (six portraits on a sheet) for the hand painted ink and dry gouache art direction and brushwork ONLY. Create ONE bust portrait cutout of Adam, square 1:1, transparent background. No grid. Dramatic profile facing RIGHT, his head on right half of picture looking upward at a terrifying tall adversary, shouting defiantly. Mouth open at the moment of screaming, realistic strain in his neck. Fragile, sickly, slightly hunched, human, intense, vulnerable. Tousled angular long brown fringe falling over one eye, pale gaunt face with dark under-eye circles as reference, his iconic worn brick RED over-ear wired headphones worn ON ears with visible looping cable and a stained loose tattered dark charcoal grunge t-shirt with a faded printed graphic. One hand clutching the headphone earcup, fingers anatomically clear as he braces to scream. High detail, cinematic, dark fairytale concept illustration in an old album. Deep expressive charcoal and crosshatch shading and etched brushwork, muted brown sepia and charcoal ink shadows, ivory skin, vivid red headphones, a fine glowing cold pale rim light from upper RIGHT on the face. Strong chiaroscuro. Compose a single isolated dynamic shape, full head, shoulders, forearm, chest dissolving at lower LEFT into frayed black drybrush slashes like the reference paintings. Fit hair and shoulders in frame with a little transparent room all around. Don't draw any background at all, no other characters, no scene, no panel frame, no symbols or text. NOT a photograph or a 3D render.
+```
+
+## [Обои](../../Assets/_Game/Resources/BossIntro/Wallpaper.png)
+
+Генерация непрозрачного фона по тексту. Материал разрезает общую текстуру на две части вдоль одной и той же кромки.
+
+```text
+FAMILY PORTRAIT. Главный визуальный референс — Little Nightmares. Create an original beautiful, tactile, unsettling PAINTED BACKGROUND TEXTURE for an illustrated psychological horror video game, ultra-wide 16:9 horizontal landscape, edge-to-edge. A flat straight-on view of an old, very dark, worn apartment wallpaper as a charcoal and gouache painting on rough scratched and bruised paper. Faded tiny repeating 1970s eastern european damask floral motifs, rubbed dark stains, distressed scuffed paper grain, small cracked folds, deep black ink halftones. Big graphic two-toned composition: LEFT half cool deep petrol blue-grey and desaturated smoky teal with a cold soft diffused pale light stain at the left third. RIGHT half dried dark blood-red faded carmine wallpaper with a warm rusty soft diffused light stain at right third. THE TWO HUES BLEND organically through BLACK IN THE CENTER. Lots of dark negative space. Heavy charcoal and black brushed vignette, top and bottom fade into almost black rough drybrush. On far outer left edge, ghostly eroded faded childish scratchy chalk drawings of a tiny crooked house and a few thin stick figures. On far outer right edge, threatening frantic faint red crayon tangled scribbles and tally scratches, like a distressed child's memory. Very restrained, dim and nostalgic atmosphere, cinematic dark fantasy art, tactile and sophisticated, most detail concentrated on outer left and right edges. No illustration of characters, no faces, no objects, no torn edges in the center, NO typography, NO words or writing, no titles, no frames, no perspective, no floor. The entire image is a close-up of this old two-tone patterned paper used behind foreground characters.
+```

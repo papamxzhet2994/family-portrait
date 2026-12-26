@@ -2071,12 +2071,28 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<bool>(encounter, "IntroActive"), Is.True);
             Assert.That(Prop<bool>(player, "CanControl"), Is.False);
             Assert.That(Call(health, "ApplyDamage", 1f, Vector3.zero, player.gameObject), Is.False);
+            const string introduction = "Встреча с боссом";
+            yield return WaitFor(() => GameObject.Find(introduction) != null);
+            var audio = Find("FamilyPortrait.Audio.Stage02Audio");
+            var sting = audio.transform.Find("Boss introduction").GetComponent<AudioSource>();
+            var rip = audio.transform.Find("Torn photograph").GetComponent<AudioSource>();
+            Assert.That(sting.outputAudioMixerGroup.name, Is.EqualTo("Music"));
+            Assert.That(rip.outputAudioMixerGroup.name, Is.EqualTo("SFX"));
+            Assert.That(sting.loop || sting.ignoreListenerPause || rip.loop || rip.ignoreListenerPause, Is.False);
+            yield return WaitFor(() => sting.timeSamples > 0);
             yield return WaitFor(() => Camera.main.transform.eulerAngles.x < 34.8f);
             Call(run, "SetPaused", true);
+            int pausedAt = sting.timeSamples;
             yield return new WaitForSecondsRealtime(.32f);
             Assert.That(Prop<bool>(encounter, "IntroActive"), Is.True);
+            Assert.That(GameObject.Find(introduction), Is.Null);
+            Assert.That(sting.timeSamples, Is.EqualTo(pausedAt).Within(2048));
             Call(run, "SetPaused", false);
+            yield return WaitFor(() => GameObject.Find(introduction) != null);
+            yield return WaitFor(() => rip.isPlaying);
+            Assert.That(sting.time, Is.GreaterThan(1f), "Resuming must not restart the music pickup.");
             yield return WaitFor(() => Prop<bool>(player, "CanControl"));
+            Assert.That(GameObject.Find(introduction), Is.Null);
             yield return WaitFor(() => Camera.main.transform.eulerAngles.x > 40f);
 
             Component playerHealth = Prop<Component>(run, "Health");
@@ -2120,6 +2136,8 @@ namespace FamilyPortrait.Tests
             yield return Cross(FloorGrid.Opposite(route[^1].side), previous);
             yield return Cross(route[^1].side, bossRoom);
             Assert.That(Prop<bool>(encounter, "IntroActive"), Is.False);
+            Assert.That(GameObject.Find(introduction), Is.Null);
+            Assert.That(sting.isPlaying || rip.isPlaying, Is.False);
             Assert.That(State(boss), Is.EqualTo("Defeated"));
             Assert.That(reward.gameObject.activeSelf, Is.False);
 

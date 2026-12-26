@@ -9,7 +9,7 @@ namespace FamilyPortrait.Childhood
         internal enum Mood { Everyday, Rare, Curse, Memory }
 
         private MarginNotes margin;
-        private Image bossStamp, bossSketch, reaction, rewardLine, rewardSeal, endingSketch;
+        private Image bossStamp, reaction, rewardLine, rewardSeal, endingSketch;
         private Sprite expression;
         private Text aside;
         private RectTransform toast, vitalStrip;
