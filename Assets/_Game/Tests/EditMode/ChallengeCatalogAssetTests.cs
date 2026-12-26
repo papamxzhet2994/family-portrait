@@ -57,6 +57,49 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void ChallengeArtRefreshPreservesAllowedArchetypesOrderAndBaseCombatTuning()
+        {
+            var enemyType = RuntimeType("Enemies.Stage02Enemy");
+            var refresh = RuntimeType("Floors.FloorSession").GetMethod("RefreshChallengeArt",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(refresh, Is.Not.Null);
+            string[] names = { "Whisper", "Watcher", "Toy", "Crawler", "Mockery", "Tantrum" };
+            var old = names.Select(name => AssetDatabase.LoadAssetAtPath<GameObject>(
+                $"Assets/_Game/Prefabs/Characters/Stage02/{name}.prefab").GetComponent(enemyType)).ToArray();
+            var modern = names.Select(name => Resources.Load<GameObject>(
+                $"ChildhoodIClassic/{name}").GetComponent(enemyType)).ToArray();
+
+            // Validate every nonempty subset in reverse order, including restricted trials.
+            for (int mask = 1; mask < (1 << names.Length); mask++)
+            {
+                var indices = Enumerable.Range(0, names.Length).Reverse().Where(i => (mask & (1 << i)) != 0).ToArray();
+                var permitted = Array.CreateInstance(enemyType, indices.Length);
+                for (int i = 0; i < indices.Length; i++)
+                    permitted.SetValue(old[indices[i]], i);
+                var actual = (Array)refresh.Invoke(null, new object[] { permitted });
+                Assert.That(actual.Cast<Component>(), Is.EqualTo(indices.Select(i => modern[i])), "Allowed mask " + mask);
+            }
+
+            // The challenge uses the same legacy rules, not the campaign's revised combat tuning.
+            string[] profile = { "health", "move", "reach", "warning", "dash", "attack", "recovery",
+                "damage", "knockback", "shotSpeed", "impactRadius", "staggerThreshold", "staggerInterval", "releaseDelay" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                var before = new SerializedObject(old[i]);
+                var after = new SerializedObject(modern[i]);
+                Assert.That(after.FindProperty("overrideTuning").boolValue, Is.EqualTo(before.FindProperty("overrideTuning").boolValue));
+                foreach (string field in profile)
+                    Assert.That(after.FindProperty("tuning." + field).floatValue,
+                        Is.EqualTo(before.FindProperty("tuning." + field).floatValue), names[i] + "/" + field);
+                var oldBody = old[i].GetComponent<CharacterController>();
+                var newBody = modern[i].GetComponent<CharacterController>();
+                Assert.That(newBody.radius, Is.EqualTo(oldBody.radius), names[i]);
+                Assert.That(newBody.height, Is.EqualTo(oldBody.height), names[i]);
+                Assert.That(newBody.center, Is.EqualTo(oldBody.center), names[i]);
+            }
+        }
+
+        [Test]
         public void EveryTrialHasRequiredRoomTemplateCoverageAndKnownStartingLoadouts()
         {
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");

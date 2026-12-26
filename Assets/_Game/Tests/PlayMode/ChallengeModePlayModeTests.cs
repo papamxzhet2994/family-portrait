@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -10,6 +11,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace FamilyPortrait.Tests
 {
@@ -89,7 +91,33 @@ namespace FamilyPortrait.Tests
             Assert.That(fired, Is.Zero);
 
             var floor = (Component)Read(run, "Floor");
+            // The live challenge must use the modern shared journal, not the result card.
+            Invoke(run, "SetPaused", true);
+            yield return WaitFor(() => GameObject.Find("Pause journal") != null);
+            var journal = GameObject.Find("Pause journal");
+            var view = UnityEngine.Object.FindFirstObjectByType(TypeOf("Childhood.Stage02HudView"));
+            var oldCard = (GameObject)view.GetType().GetField("overlayCard", Members).GetValue(view);
+            Assert.That(oldCard.activeSelf, Is.False);
+            StringAssert.Contains((string)Read(Read(run, "Challenge"), "Title"),
+                journal.transform.Find("Run notebook/Run mode").GetComponent<Text>().text);
+            journal.transform.Find("Continue").GetComponent<Button>().onClick.Invoke();
+            yield return WaitFor(() => !(bool)Read(run, "Paused") && !journal.activeSelf);
+
+            // The recipe and challenge multipliers are unchanged; only the chosen prefab is new.
+            Assert.That(floor.GetType().GetField("encounterVersion", Members).GetValue(floor), Is.EqualTo(0));
             Assert.That(Invoke(floor, "PreviewEnterCombat"), Is.True);
+            var room = (Component)Read(run, "CurrentRoom");
+            var enemies = room.GetComponentsInChildren(TypeOf("Enemies.Stage02Enemy"), true).Cast<Component>().ToArray();
+            Assert.That(enemies.Length, Is.GreaterThan(0));
+            foreach (var enemy in enemies)
+            {
+                string kind = Read(enemy, "EnemyType").ToString();
+                var expected = Resources.Load<GameObject>("ChildhoodIClassic/" + kind);
+                Assert.That(expected, Is.Not.Null, kind);
+                var newMesh = expected.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh;
+                Assert.That(enemy.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(m => m.sharedMesh == newMesh),
+                    Is.True, "Challenge still uses legacy art: " + kind);
+            }
             // Do not fire again: the companion must clear the initial mandatory combat on its own.
             yield return WaitFor(() => (int)Read(run, "EnemyCount") == 0);
             yield return WaitFor(() => File.ReadAllText(trial).Contains("\"status\":2"));

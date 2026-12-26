@@ -21,11 +21,21 @@ namespace FamilyPortrait.Floors
                 challenge.AllowsEnemy(prefab.EnemyType.ToString().ToLowerInvariant())).ToArray();
             if (permitted.Length == 0)
                 return false;
-            enemyPrefabs = permitted;
+            // Challenge (including Daily) intentionally keeps the legacy encounter recipe.
+            // Refresh the presentation only after filtering the allowed archetypes, retaining
+            // their order and the authored base tuning used by that recipe.
+            enemyPrefabs = IsChildhoodStart ? RefreshChallengeArt(permitted) : permitted;
             challengeConfiguration = configuration.WithChallengeRules(
                 template => challenge.AllowsRoom(template.Identifier), challenge.NoShops, challenge.NoCoinEarnings);
             configuration = challengeConfiguration;
             return true;
+        }
+
+        private static Stage02Enemy[] RefreshChallengeArt(Stage02Enemy[] permitted)
+        {
+            var refreshed = Resources.LoadAll<GameObject>("ChildhoodIClassic")
+                .Select(prefab => prefab.GetComponent<Stage02Enemy>()).Where(enemy => enemy != null).ToArray();
+            return permitted.Select(prefab => EnemyEncounter.Find(refreshed, prefab.EnemyType) ?? prefab).ToArray();
         }
 
         private Stage02Enemy ChallengeRosterFallback(int offset) =>
