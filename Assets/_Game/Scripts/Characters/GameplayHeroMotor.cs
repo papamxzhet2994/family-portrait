@@ -29,6 +29,7 @@ namespace FamilyPortrait.Characters
         private CharacterController controller;
         private PlayerCombat combat;
         private Vector3 knockback;
+        internal const float BossPullSpeedLimit = 1.20f;
         private Vector3 bossPull;
         private int bossPullFrame = -2;
 
@@ -140,7 +141,7 @@ namespace FamilyPortrait.Characters
             fallSpeed = controller.isGrounded ? -1.5f : Mathf.Max(-18f, fallSpeed - 23f * delta);
             Vector3 before = transform.position;
             Vector3 pull = control && Time.frameCount - bossPullFrame <= 1
-                ? Vector3.ClampMagnitude(bossPull, maximumSpeed * .70f) : Vector3.zero;
+                ? Vector3.ClampMagnitude(bossPull, maximumSpeed * BossPullSpeedLimit) : Vector3.zero;
             if (!control || Time.frameCount - bossPullFrame > 1)
                 ClearBossPull();
             CollisionFlags contacts = controller.Move((velocity + knockback + pull + Vector3.up * fallSpeed) * delta);

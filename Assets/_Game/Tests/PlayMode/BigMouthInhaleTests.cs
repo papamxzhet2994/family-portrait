@@ -80,7 +80,7 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
-        public void PullCurveRespectsPlanarDirectionRangeSoftEdgesAndResistableCap()
+        public void PullCurveRespectsPlanarDirectionRangeSoftEdgesAndBoundedCap()
         {
             MethodInfo velocity = TypeOf("Enemies.BigMouth").GetMethod("InhaleVelocity", Members);
             Vector3 Pull(Vector3 offset, float progress, float speed, int phase) =>
@@ -97,7 +97,7 @@ namespace FamilyPortrait.Tests
                     Assert.That(actual.y, Is.EqualTo(0f));
                     Assert.That(Vector3.Cross(actual, offset).magnitude, Is.LessThan(.0001f));
                     Assert.That(Vector3.Dot(actual, offset), Is.LessThan(0f));
-                    Assert.That(actual.magnitude, Is.LessThanOrEqualTo(speed * .70f + .00001f));
+                    Assert.That(actual.magnitude, Is.LessThanOrEqualTo(speed * (phase >= 3 ? 1.20f : 1.10f) + .00001f));
                 }
                 foreach (Vector3 outside in new[] { Vector3.zero, Vector3.forward * 1.5f,
                     Vector3.forward * 7.3f, Vector3.right * 4f, Vector3.back * 4f })
@@ -107,6 +107,10 @@ namespace FamilyPortrait.Tests
                 Assert.That(Pull(Vector3.forward * 4f, 1f, speed, phase), Is.EqualTo(Vector3.zero));
                 Assert.That(Pull(Vector3.forward * 2.5f, .5f, speed, phase).magnitude,
                     Is.GreaterThan(Pull(Vector3.forward * 5.5f, .5f, speed, phase).magnitude));
+                Assert.That(Pull(Vector3.forward * 2.15f, .5f, speed, phase).magnitude,
+                    Is.GreaterThan(speed), "Standing close and retreating straight back should be risky.");
+                Assert.That(Pull(Vector3.forward * 4f, .5f, speed, phase).magnitude,
+                    Is.GreaterThan(speed * .80f), "Midrange pressure is substantial.");
             }
         }
 
@@ -180,6 +184,20 @@ namespace FamilyPortrait.Tests
             arena.Pad(Vector2.up);
             yield return UntilState(arena.Boss, "Recovery");
             Assert.That(arena.Life, Is.EqualTo(20f), "Resisting should avoid any contact hit.");
+            arena.Pad(Vector2.zero);
+        }
+
+        [UnityTest]
+        public IEnumerator SideStepEscapesStrongerInnerSuction()
+        {
+            using var arena = new Arena();
+            arena.Place(new Vector3(0f, .03f, 2.4f));
+            Begin(arena.Boss);
+            yield return UntilState(arena.Boss, "Attack");
+            arena.Pad(Vector2.right);
+            yield return UntilState(arena.Boss, "Recovery");
+            Assert.That(arena.Life, Is.EqualTo(20f), "Sideways movement must still avoid the final snap.");
+            Assert.That(Read<bool>(arena.Combat, "CanControl"), Is.True);
             arena.Pad(Vector2.zero);
         }
 

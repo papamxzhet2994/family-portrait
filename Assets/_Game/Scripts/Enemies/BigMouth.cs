@@ -22,7 +22,7 @@ namespace FamilyPortrait.Enemies
         private const float ShoutAngle = 25f;
         private const float BiteWidth = 1.16f;
         internal const float InhaleRange = 7.2f, InhaleAngle = 48f;
-        internal const float InhaleStop = 1.60f, InhaleSnapRadius = 1.90f, InhaleSnapAngle = 30f;
+        internal const float InhaleStop = 1.60f, InhaleSnapRadius = 2.10f, InhaleSnapAngle = 30f;
         internal const float InhaleSnapAt = .90f;
         private const float DeathTime = 2.2f;
         private const float BurstAt = .90f;
@@ -617,7 +617,7 @@ namespace FamilyPortrait.Enemies
 
         internal static float InhaleEnvelope(float progress)
         {
-            float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.02f, .23f, progress));
+            float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.02f, .16f, progress));
             float release = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.68f, .82f, progress));
             return rise * release;
         }
@@ -633,12 +633,14 @@ namespace FamilyPortrait.Enemies
             float bearing = Vector3.Angle(forward, offset);
             if (bearing >= InhaleAngle)
                 return Vector3.zero;
-            // Keep the outside edge and the inner stop soft; never overpower full movement away.
+            // A strong inner current can briefly outpace retreat; the soft cone edge,
+            // stop near the boss and final release still allow a lateral escape.
             float edge = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((InhaleAngle - bearing) / 9f));
             float remote = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((InhaleRange - distance) / 1.1f));
             float close = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((distance - InhaleStop) / .32f));
             float nearness = Mathf.Clamp01((InhaleRange - distance) / (InhaleRange - InhaleStop));
-            float pace = Mathf.Lerp(.27f, phase >= 3 ? .70f : .65f, nearness);
+            float pace = Mathf.Lerp(phase >= 3 ? .61f : .53f,
+                phase >= 3 ? GameplayHeroMotor.BossPullSpeedLimit : 1.10f, nearness);
             return -offset / distance * (Mathf.Max(0f, moveSpeed) * pace * edge * remote * close *
                 InhaleEnvelope(progress));
         }
