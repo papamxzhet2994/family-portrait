@@ -12,10 +12,6 @@ namespace FamilyPortrait.Childhood
     internal sealed class PauseJournalView
     {
         internal const float Width = 1040f, Height = 524f;
-        private static readonly Color32 Cream = new(239, 220, 187, 255);
-        private static readonly Color32 Soft = new(181, 166, 145, 255);
-        private static readonly Color32 Red = new(123, 53, 46, 255);
-        internal static readonly Color Backdrop = new Color(.065f, .059f, .053f, .79f);
         private readonly RectTransform root, overlay, stats;
         private readonly CanvasGroup group;
         private readonly Button resume, settings, retry, menu;
@@ -40,9 +36,19 @@ namespace FamilyPortrait.Childhood
             root.sizeDelta = new Vector2(Width, Height);
             group = root.gameObject.AddComponent<CanvasGroup>();
 
-            Label(root, "Pause title", "Пауза", hand, 78, Cream, 12, 14, 390, 98);
-            floorName = Label(root, "Current chapter", "", plain, 21, Soft, 18, 106, 375, 31);
-            Line(root, 18, 148, 330, new Color32(145, 110, 82, 155));
+            // One existing album sheet and the same ink palette as the rest of the UI.
+            var background = Node(root, "Album paper").gameObject.AddComponent<Image>();
+            Place(background.rectTransform, 0, 0, Width, Height);
+            AlbumKit.Sheet(background);
+            background.raycastTarget = false;
+
+            Label(root, "Pause title", "Пауза", hand, 64, MenuPaper.Accent, 80, 18, 328, 88);
+            floorName = Label(root, "Current chapter", "", hand, 28, MenuPaper.Ink, 80, 106, 328, 36);
+            Line(root, 80, 148, 328, MenuPaper.Rule);
+            var divider = Node(root, "Column rule").gameObject.AddComponent<Image>();
+            divider.raycastTarget = false;
+            divider.color = MenuPaper.Rule;
+            Place(divider.rectTransform, 432, 40, 1, 438);
 
             resume = Action("Continue", "Продолжить", view.resume, true);
             settings = Action("Settings", "Настройки", view.openSettings);
@@ -50,31 +56,28 @@ namespace FamilyPortrait.Childhood
             menu = Action("Main menu", "В главное меню", view.menu);
 
             rankedNote = Label(root, "Ranked run note", "Зачётный забег нельзя начать заново.", plain,
-                13, Soft, 23, 365, 350, 28);
+                13, MenuPaper.Muted, 84, 365, 324, 28);
             stats = Node(root, "Player stats");
-            Place(stats, 20, 417, 350, 62);
+            Place(stats, 80, 417, 328, 62);
             string[] names = { "Damage", "Movement", "Frequency", "Range", "Radius", "Impulses" };
             for (int i = 0; i < statValues.Length; i++)
             {
-                float x = i % 3 * 119f, y = i / 3 * 29f;
+                float x = i % 3 * 109f, y = i / 3 * 29f;
                 Icon(stats, names[i] + " icon", AlbumKit.Mark(i + 4), x, y, 24);
-                statValues[i] = Label(stats, names[i] + " value", "", plain, 16, Cream, x + 31, y - 1, 80, 27);
+                statValues[i] = Label(stats, names[i] + " value", "", hand, 22, MenuPaper.Ink, x + 31, y - 1, 68, 27);
             }
-            hint = Label(root, "Pause controls", "", plain, 14, Soft, 18, 482, 376, 28);
+            hint = Label(root, "Pause controls", "", plain, 13, MenuPaper.Muted, 112, 482, 296, 28);
 
             var sheet = Node(root, "Run notebook");
             Place(sheet, 427, 18, 595, 488);
-            var paper = sheet.gameObject.AddComponent<Image>();
-            AlbumKit.Sheet(paper);
-            paper.raycastTarget = false;
             Label(sheet, "Notebook heading", "Текущий забег", hand, 39, MenuPaper.Ink, 48, 23, 470, 48);
             mode = Label(sheet, "Run mode", "", plain, 16, MenuPaper.Muted, 50, 75, 490, 44);
             mode.horizontalOverflow = HorizontalWrapMode.Wrap;
             seed = Label(sheet, "Run seed", "", plain, 15, MenuPaper.Muted, 50, 121, 272, 25);
             Icon(sheet, "Health icon", AlbumKit.Mark(0), 321, 118, 26);
-            health = Label(sheet, "Health amount", "", plain, 17, MenuPaper.Ink, 355, 116, 94, 31);
+            health = Label(sheet, "Health amount", "", hand, 23, MenuPaper.Ink, 355, 116, 94, 31);
             Icon(sheet, "Coin icon", AlbumKit.Mark(2), 458, 118, 26);
-            coins = Label(sheet, "Coin amount", "", plain, 17, MenuPaper.Ink, 491, 116, 58, 31);
+            coins = Label(sheet, "Coin amount", "", hand, 23, MenuPaper.Ink, 491, 116, 58, 31);
             Line(sheet, 49, 151, 505, MenuPaper.Rule);
 
             var host = Node(sheet, "Inventory area");
@@ -158,7 +161,7 @@ namespace FamilyPortrait.Childhood
             foreach (Button button in actions)
             {
                 if (!button.gameObject.activeSelf) continue;
-                Place((RectTransform)button.transform, 16, 175 + row++ * 59f, 358, 52);
+                Place((RectTransform)button.transform, 80, 175 + row++ * 59f, 328, 52);
                 MenuPaper.Link(button, up: previous);
                 if (previous != null)
                 {
@@ -183,21 +186,9 @@ namespace FamilyPortrait.Childhood
             fill.sprite = AlbumKit.Art.brush;
             var button = box.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;
-            var caption = Label(box, "Caption", title, plain, 25, Cream, 21, 0, 298, 52);
-            // Clear, broad hit boxes, with a visibly different focused/pressed state.
-            button.transition = Selectable.Transition.ColorTint;
-            var colors = button.colors;
-            colors.colorMultiplier = 1f;
-            colors.fadeDuration = .07f;
-            colors.normalColor = primary ? Red : new Color32(123, 105, 85, 24);
-            colors.highlightedColor = colors.selectedColor = primary
-                ? new Color32(164, 77, 58, 255) : new Color32(181, 144, 99, 86);
-            colors.pressedColor = primary ? new Color32(95, 37, 31, 255) : new Color32(181, 144, 99, 135);
-            colors.disabledColor = new Color32(110, 96, 77, 40);
-            button.colors = colors;
-            box.gameObject.AddComponent<PencilFocus>();
-            if (primary)
-                Label(box, "Continue chevron", "›", plain, 34, Cream, 321, 0, 24, 50);
+            var caption = Label(box, "Caption", title, hand, 30, MenuPaper.Ink, 19, 0, 290, 52);
+            // Share the authored menu's brush, colour states and pencil-focus animation.
+            MenuPaper.Button(button, caption, primary);
             button.onClick.AddListener(() =>
             {
                 if (original != null) original.onClick.Invoke();

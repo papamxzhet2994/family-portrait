@@ -43,8 +43,6 @@ namespace FamilyPortrait.Childhood
         private BossHealthGraphic bossHealth;
         private PauseItemPanel items;
         private PauseJournalView pauseJournal;
-        private Image overlayBackdrop;
-        private Color oldBackdrop;
         private ActiveItemHud activeItemHud;
         internal void ShowActiveItemNotice(ActiveItemDefinition item, string reason) => activeItemHud?.ShowNotice(item, reason);
         internal void ClearActiveItemNotice() => activeItemHud?.ClearNotice();
@@ -58,9 +56,6 @@ namespace FamilyPortrait.Childhood
         private void Awake()
         {
             view = Instantiate(viewPrefab, transform, false);
-            overlayBackdrop = view.overlay.GetComponent<Image>();
-            if (overlayBackdrop != null)
-                oldBackdrop = overlayBackdrop.color;
             hudArea = (RectTransform)view.gameplay.transform;
             activeItemHud = new ActiveItemHud(view.gameplay.transform);
             modifierHud = new FloorModifierHud(view.gameplay.transform);
@@ -524,11 +519,6 @@ namespace FamilyPortrait.Childhood
             view.overlay.alpha = completed ? run.CompletionFade : run.Dead ? run.DeathFade : 1f;
             bool pausedInRun = run.Paused && !run.Dead && !completed;
             bool settingsOpen = view.settings != null && view.settings.gameObject.activeSelf;
-            if (overlayBackdrop != null)
-            {
-                Color tint = pausedInRun && !settingsOpen ? PauseJournalView.Backdrop : oldBackdrop;
-                if (overlayBackdrop.color != tint) overlayBackdrop.color = tint;
-            }
             if (pausedInRun && !settingsOpen)
             {
                 view.overlayCard.SetActive(false);
