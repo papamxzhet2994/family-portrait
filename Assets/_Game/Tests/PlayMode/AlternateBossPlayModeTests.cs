@@ -65,6 +65,17 @@ namespace FamilyPortrait.Tests
             Assert.That(((Component)Get(encounter, "Reward")).gameObject.activeSelf, Is.False);
             var hatch = (GameObject)encounter.GetType().GetField("exit", Methods).GetValue(encounter);
             Assert.That(hatch.activeInHierarchy, Is.True);
+            Assert.That((bool)Get(encounter, "NearExit"), Is.False);
+            var reels = hatch.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("FilmReel")).ToArray();
+            Assert.That(reels.Length, Is.EqualTo(2));
+            Vector3 stand = (reels[0].position + reels[1].position) * .5f;
+            stand.y = actor.transform.position.y;
+            actor.transform.position = stand + Vector3.back * .8f;
+            Assert.That((bool)Get(encounter, "NearExit"), Is.True, "In front of the projector controls");
+            actor.transform.position = stand + Vector3.back * 1.3f;
+            Assert.That((bool)Get(encounter, "NearExit"), Is.False);
+            actor.transform.position = hatch.transform.position;
+            Assert.That((bool)Get(encounter, "NearExit"), Is.True, "Original interaction point");
             Assert.That(events, Is.Zero);
         }
 

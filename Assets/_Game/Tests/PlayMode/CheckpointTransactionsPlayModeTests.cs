@@ -223,6 +223,26 @@ namespace FamilyPortrait.Tests
             yield return WaitUntil(() => Prop<bool>(boss, "Cleared"));
             yield return null;
             Assert.That(ReadSlot().currentRoomId, Is.EqualTo(Id(arena)));
+            var projector = (GameObject)boss.GetType().GetField("exit", Members).GetValue(boss);
+            var reel = projector.GetComponentsInChildren<Transform>().Single(t => t.name == "FilmReelLeft");
+            var startRotation = reel.localRotation;
+            Place(projector.transform.position + Vector3.back * 7.7f);
+            yield return new WaitForSeconds(1.35f);
+            Assert.That(GameObject.Find("Memory exit · guidance"), Is.Not.Null, "Offscreen exit needs a pointer");
+            Place(projector.transform.position + Vector3.back * 2.45f);
+            yield return new WaitForSeconds(1.65f);
+            Assert.That(Prop<bool>(run, "CanFinishFloor"), Is.False);
+            Assert.That(GameObject.Find("Memory exit · guidance"), Is.Null, "The visible screen needs no label");
+            var effects = Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp", true);
+            if ((float)effects.GetProperty("EffectsIntensity").GetValue(null) > .1f)
+                Assert.That(Quaternion.Angle(startRotation, reel.localRotation), Is.GreaterThan(.1f));
+            var pool = projector.GetComponentsInChildren<Light>().Single(l => l.type == LightType.Spot);
+            float idle = pool.intensity;
+            Place(projector.transform.position + Vector3.back * .95f);
+            yield return new WaitForSeconds(.45f);
+            Assert.That(Prop<bool>(run, "CanFinishFloor"), Is.True);
+            Assert.That(pool.intensity, Is.GreaterThanOrEqualTo(idle));
+            Assert.That(Prop<bool>(run, "Completed"), Is.False, "Approach alone must not end the run");
 
             var statsType = Type.GetType("FamilyPortrait.Progression.ProfileProgress, Assembly-CSharp", true);
             object statistics = statsType.GetProperty("Statistics", BindingFlags.Static | BindingFlags.NonPublic)

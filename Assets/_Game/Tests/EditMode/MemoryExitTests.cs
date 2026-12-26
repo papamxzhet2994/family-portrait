@@ -68,10 +68,11 @@ namespace FamilyPortrait.Tests
             foreach (float y in new[] { -height * 2f, 0f, height * 2f })
             {
                 var position = (Vector2)place.Invoke(null, new object[] { new Vector2(x, y), rectangle });
-                Assert.That(position.x - 103.5f, Is.GreaterThanOrEqualTo(rectangle.xMin));
-                Assert.That(position.x + 103.5f, Is.LessThanOrEqualTo(rectangle.xMax));
-                Assert.That(position.y - 24.5f, Is.GreaterThanOrEqualTo(rectangle.yMin));
-                Assert.That(position.y + 24.5f, Is.LessThanOrEqualTo(rectangle.yMax));
+                // Include the outward arrow as well as the 72 x 28 label.
+                Assert.That(Mathf.Abs(position.x) + 52f, Is.LessThanOrEqualTo(width * .5f));
+                Assert.That(Mathf.Abs(position.y) + 30f, Is.LessThanOrEqualTo(height * .5f));
+                if (y > rectangle.yMax) Assert.That(position.y, Is.GreaterThan(0));
+                if (x != 0f) Assert.That(Mathf.Sign(position.x), Is.EqualTo(Mathf.Sign(x)));
             }
         }
 
@@ -109,6 +110,15 @@ namespace FamilyPortrait.Tests
                 Assert.That(clone.transform.localPosition.z, Is.EqualTo(3.25f).Within(.0001f));
                 var screen = clone.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "MemoryScreen");
                 var lens = clone.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "ProjectorLens");
+                var beam = clone.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "ProjectorBeam");
+                var properties = new MaterialPropertyBlock();
+                beam.GetPropertyBlock(properties);
+                var toBeam = properties.GetMatrix("_ObjectToBeam") * beam.worldToLocalMatrix;
+                Vector3 Centre(Renderer r) => r.transform.TransformPoint(r.GetComponent<MeshFilter>().sharedMesh.bounds.center);
+                Assert.That(toBeam.MultiplyPoint3x4(Centre(lens)).magnitude, Is.LessThan(.001f));
+                Assert.That(Vector3.Distance(toBeam.MultiplyPoint3x4(Centre(screen)), Vector3.forward), Is.LessThan(.001f));
+                Assert.That(ShaderUtil.ShaderHasError(beam.sharedMaterial.shader), Is.False);
+                Assert.That(ShaderUtil.ShaderHasError(screen.sharedMaterial.shader), Is.False);
                 var normal = (Vector3)Presentation.GetMethod("ScreenFront", Hidden).Invoke(null, new object[] { screen, lens });
                 Assert.That(Vector3.Dot(normal, Vector3.back), Is.GreaterThan(.96f));
                 // The photograph must face the projector and the gameplay camera,

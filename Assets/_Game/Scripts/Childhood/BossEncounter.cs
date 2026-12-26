@@ -15,8 +15,16 @@ namespace FamilyPortrait.Childhood
         internal bool HardPatterns { get; private set; }
         internal MemoryExitPresentation MemoryExit { get; private set; }
 
-        protected void PrepareMemoryExit(GameObject marker, bool schoolMemory = false) =>
+        protected void PrepareMemoryExit(GameObject marker, bool schoolMemory = false)
+        {
             MemoryExit = MemoryExitPresentation.Install(marker, schoolMemory);
+            if (MemoryExit != null) MemoryExit.Encounter = this;
+        }
+
+        protected bool WithinExit(Transform actor, GameObject marker, float radius) =>
+            Cleared && actor != null && marker != null && marker.activeInHierarchy &&
+            (RunPickup.Within(actor, marker.transform.position, radius) ||
+             MemoryExit != null && MemoryExit.BesideProjector(actor));
 
         internal void SetHardPatterns(bool hard) => HardPatterns = hard;
         internal abstract void RestoreCheckpoint(Transform player, bool rewardTaken);

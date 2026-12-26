@@ -56,8 +56,7 @@ namespace FamilyPortrait.Childhood
         public override RunPickup Reward => reward != null ? reward : fallbackReward;
         public override bool IntroActive => introducing;
         public override bool Cleared => cleared;
-        public override bool NearExit => cleared && actor != null && exit != null && exit.activeInHierarchy &&
-            RunPickup.Within(actor, exit.transform.position, 1.18f);
+        public override bool NearExit => WithinExit(actor, exit, 1.18f);
         internal override float IntroProgress => Mathf.Clamp01(1f - (introEnd - Time.time) / IntroLengths[variant]);
         internal override float IntroPitch => 34f;
         internal override Bounds IntroFrame => new(body.position + Vector3.up * 1.45f, new Vector3(6.6f, 3.85f, 4.65f));

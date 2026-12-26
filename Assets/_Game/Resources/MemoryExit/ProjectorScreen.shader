@@ -47,11 +47,14 @@ Shader "FamilyPortrait/MemoryProjectorScreen"
                 half2 coverage = smoothstep(0,.012,uv)*smoothstep(0,.012,1-uv);
                 half mask = coverage.x * coverage.y;
                 half3 photo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, saturate(uv)).rgb;
-                half vignette = 1.-.16*saturate(dot(i.uv-.5,i.uv-.5)*2.);
-                half weave = .985 + .015*sin(i.uv.x*1250)*sin(i.uv.y*950);
-                half3 darkCloth = half3(.15,.115,.08);
-                half3 projected = lerp(darkCloth, photo*half3(1,.93,.78),mask);
-                return half4(lerp(darkCloth, projected*vignette*weave, saturate(_Glow)) + projected*max(0,_Glow-1),1);
+                float2 offset = i.uv-.5;
+                half falloff = exp2(-2.6*dot(offset,offset));
+                half folds = 1 + .035*sin(i.uv.x*47+i.uv.y*2) + .024*cos(i.uv.x*83);
+                half3 cloth = half3(.063,.047,.03);
+                half3 light = half3(1,.79,.51) * falloff * folds;
+                // Lift the dark pencil drawings like a backlit print, retaining ink blacks.
+                half3 print = .06 + photo * 3.8;
+                return half4(cloth + light * lerp(.1,print,mask) * _Glow,1);
             }
             ENDHLSL
         }

@@ -18,16 +18,20 @@ namespace FamilyPortrait.Childhood
         private static readonly int ImageAspect = Shader.PropertyToID("_ImageAspect");
         private static readonly int Glow = Shader.PropertyToID("_Glow");
         private static readonly int Intensity = Shader.PropertyToID("_Intensity");
+        private static readonly int ObjectToBeam = Shader.PropertyToID("_ObjectToBeam");
+        private static readonly int Age = Shader.PropertyToID("_Age");
         private static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         private static GameObject model;
 
         private Renderer display, beam, lens;
         private Transform reelLeft, reelRight;
+        private Vector3 leftAxis, rightAxis;
         private MaterialPropertyBlock displayBlock, beamBlock, lensBlock;
         private Light projectionLight, bounce;
         private Texture2D picture;
-        private float age, transitionAge;
+        private float age, transitionAge, approach, motion;
         private bool entering;
+        internal BossEncounter Encounter { private get; set; }
 
         internal static MemoryExitPresentation Install(GameObject marker, bool schoolMemory)
         {
@@ -75,6 +79,8 @@ namespace FamilyPortrait.Childhood
             result.lens = lens;
             result.reelLeft = FindPart(instance, "FilmReelLeft");
             result.reelRight = FindPart(instance, "FilmReelRight");
+            result.leftAxis = Axle(result.reelLeft);
+            result.rightAxis = Axle(result.reelRight);
             result.displayBlock = new MaterialPropertyBlock();
             result.beamBlock = new MaterialPropertyBlock();
             result.lensBlock = new MaterialPropertyBlock();
@@ -101,6 +107,14 @@ namespace FamilyPortrait.Childhood
             foreach (Transform part in root.GetComponentsInChildren<Transform>(true))
                 if (part.name == name) return part;
             return null;
+        }
+
+        private static Vector3 Axle(Transform reel)
+        {
+            if (!reel) return Vector3.zero;
+            Vector3 size = reel.GetComponent<MeshFilter>().sharedMesh.bounds.size;
+            return size.x < size.y && size.x < size.z ? Vector3.right :
+                size.y < size.z ? Vector3.up : Vector3.forward;
         }
 
         private static Vector3 Centre(Renderer renderer)
@@ -139,21 +153,37 @@ namespace FamilyPortrait.Childhood
                 Vector3.up) * assembly.rotation;
         }
 
-        internal Vector3 GuidanceAnchor => display != null ? Centre(display) + Vector3.up * .74f :
-            transform.position + Vector3.up * 2f;
+        internal Vector3 GuidanceAnchor => display != null ? Centre(display) : transform.position;
+
+        // The stand is offset from the old marker. A player approaching its
+        // controls from below should be able to stop in front of the table.
+        internal bool BesideProjector(Transform actor) => reelLeft && reelRight &&
+            RunPickup.Within(actor, (reelLeft.position + reelRight.position) * .5f, .92f);
 
         private void MakeLights()
         {
             Vector3 from = Centre(lens), to = Centre(display);
             Vector3 ray = to - from;
             if (ray.sqrMagnitude < .01f) return;
-            projectionLight = NewLight("Лампа проектора", from + ray.normalized * .035f, LightType.Spot);
-            projectionLight.transform.rotation = Quaternion.LookRotation(ray);
-            projectionLight.spotAngle = 65f;
-            projectionLight.innerSpotAngle = 39f;
-            projectionLight.range = ray.magnitude + .28f;
-            bounce = NewLight("Отражённый свет экрана", to - ray.normalized * .43f, LightType.Point);
-            bounce.range = 2.45f;
+            // Match the corners of the inclined canvas in build.py. Keep the
+            // mapping local so moving a generated room cannot detach the beam.
+            Vector3 front = ScreenFront(display, lens);
+            Vector3 right = Vector3.Cross(front, Vector3.up);
+            Vector3 up = (Vector3.up - front * .29f) * .69f;
+            var basis = new Matrix4x4(right, up, ray, new Vector4(from.x, from.y, from.z, 1));
+            beamBlock.SetMatrix(ObjectToBeam, basis.inverse * beam.localToWorldMatrix);
+
+            // The screen and shaft shade themselves. Spend the two local
+            // lights on the floor, Adam and the silhouette of the machine.
+            Vector3 foot = transform.position + Vector3.back * .72f;
+            projectionLight = NewLight("Свет с полотна", to + Vector3.up * .35f, LightType.Spot);
+            projectionLight.transform.rotation = Quaternion.LookRotation(foot - projectionLight.transform.position);
+            projectionLight.spotAngle = 87f;
+            projectionLight.innerSpotAngle = 32f;
+            projectionLight.range = 4.65f;
+            bounce = NewLight("Свет лампы на катушках", from + Vector3.up * .89f + front * 1.12f, LightType.Point);
+            bounce.color = new Color(1f, .66f, .32f);
+            bounce.range = 2.35f;
         }
 
         private Light NewLight(string caption, Vector3 position, LightType type)
@@ -171,7 +201,7 @@ namespace FamilyPortrait.Childhood
 
         private void OnEnable()
         {
-            age = transitionAge = 0f;
+            age = transitionAge = approach = motion = 0f;
             entering = false;
             if (display != null) Apply(AccessibilitySettings.EffectsIntensity < .01f ? 1f : 0f);
         }
@@ -182,16 +212,17 @@ namespace FamilyPortrait.Childhood
             age += Time.deltaTime;
             if (entering) transitionAge += Time.deltaTime;
             float intensity = AccessibilitySettings.EffectsIntensity;
-            float warm = intensity < .01f ? 1f : Mathf.SmoothStep(0f, 1f, age / .55f);
-            // Slow lamp warming, no strobing or screen shake. Reuse the
-            // existing accessibility setting to suppress decorative variation.
-            float gentle = 1f + Mathf.Sin(age * 1.7f) * .018f * intensity;
-            float bloom = entering ? .23f * Mathf.SmoothStep(0f, 1f, transitionAge / .55f) * intensity : 0f;
-            // Each spool is a real articulated mesh with its origin at the hub.
-            float spin = Time.deltaTime * (entering ? 72f : 34f) * warm * intensity;
-            if (reelLeft) reelLeft.Rotate(Vector3.up, spin, Space.World);
-            if (reelRight) reelRight.Rotate(Vector3.up, -spin * .78f, Space.World);
-            Apply(warm * gentle + bloom);
+            motion += Time.deltaTime * intensity;
+            bool near = Encounter != null && Encounter.NearExit;
+            approach = Mathf.MoveTowards(approach, near ? 1f : 0f, Time.deltaTime * 3.5f);
+            float warm = Mathf.Lerp(1f, Mathf.SmoothStep(0f, 1f, age / .58f), intensity);
+            float settle = 1f - Mathf.SmoothStep(0f, 1f, (age - .58f) / .95f);
+            float gentle = Mathf.Sin(age * 2.15f) * .065f * (1f - approach);
+            float bloom = entering ? .45f * Mathf.SmoothStep(0f, 1f, transitionAge / .45f) : 0f;
+            float spin = Time.deltaTime * (entering ? 128f : 46f + 32f * approach) * warm * intensity;
+            if (reelLeft) reelLeft.Rotate(leftAxis, spin, Space.Self);
+            if (reelRight) reelRight.Rotate(rightAxis, spin * 1.45f, Space.Self);
+            Apply(warm * (1f + intensity * (settle * .36f + gentle + approach * .28f + bloom)));
         }
 
         private void Apply(float strength)
@@ -205,13 +236,14 @@ namespace FamilyPortrait.Childhood
             displayBlock.SetFloat(Glow, strength);
             display.SetPropertyBlock(displayBlock);
 
-            beamBlock.SetFloat(Intensity, .12f * strength);
+            beamBlock.SetFloat(Intensity, strength);
+            beamBlock.SetFloat(Age, motion);
             beam.SetPropertyBlock(beamBlock);
-            lensBlock.SetColor(Emission, new Color(.8f, .42f, .12f) * strength);
+            lensBlock.SetColor(Emission, new Color(5f, 2.65f, .82f) * strength);
             lens.SetPropertyBlock(lensBlock);
 
-            if (projectionLight) projectionLight.intensity = 2.5f * strength;
-            if (bounce) bounce.intensity = 1.65f * strength;
+            if (projectionLight) projectionLight.intensity = 7.5f * strength;
+            if (bounce) bounce.intensity = .96f * strength;
         }
 
         // Called only after LoadChapter has synchronously accepted the checkpoint.
@@ -226,12 +258,12 @@ namespace FamilyPortrait.Childhood
             }
             entering = true;
             transitionAge = 0f;
-            Apply(1f);
+            Apply(1f + .28f * approach * AccessibilitySettings.EffectsIntensity);
             if (frame == null || AccessibilitySettings.EffectsIntensity < .01f)
                 return;
             // A small push into the very frame which the existing movie will open on.
             // No additional wait, actor lock, sound, save, or transition sequence.
-            frame.FrameRoom(new Bounds(Centre(display), new Vector3(1.63f, 1.12f, .12f)),
+            frame.FrameRoom(new Bounds(Centre(display), new Vector3(2.15f, 1.49f, .42f)),
                 .1f, false, false, 18f);
         }
     }

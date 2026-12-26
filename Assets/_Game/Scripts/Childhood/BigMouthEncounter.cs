@@ -33,8 +33,7 @@ namespace FamilyPortrait.Childhood
         internal override float IntroPitch => introPitch;
         internal override Bounds IntroFrame => new(boss.transform.position + Vector3.up * 1.65f,
             new Vector3(6.7f, 3.6f, 4.7f));
-        public override bool NearExit => Cleared && actor != null && exit.activeInHierarchy &&
-            RunPickup.Within(actor, exit.transform.position, exitRadius);
+        public override bool NearExit => WithinExit(actor, exit, exitRadius);
         internal override int MusicPhase => actor == null || Cleared || boss.Health.IsDead ? 0 : boss.Phase;
         internal override bool VictorySilence => actor != null && boss.Health.IsDead && !aborted &&
             (!Cleared || Time.time < resumeMusicAt);

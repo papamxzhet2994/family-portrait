@@ -2,13 +2,14 @@
  Blender axes: X right, Y toward screen, Z up. Only the prop meshes export.
 """
 import bpy, math, sys, os, random
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from pathlib import Path
 from math import sin,cos,pi
 out=Path(sys.argv[sys.argv.index('--')+1]); out.mkdir(parents=True,exist_ok=True)
 ref=Path(sys.argv[sys.argv.index('--')+2])
 preview=Path(sys.argv[sys.argv.index('--')+3])
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
+bpy.context.preferences.view.use_translate_new_dataname=False
 parts=[]; reel_groups=[]
 def mat(name, color, rough=.42, metal=0,emit=None):
  m=bpy.data.materials.new(name);m.use_nodes=True;m.diffuse_color=(*color,1)
@@ -75,17 +76,22 @@ def profile(name,levels,k):
  return o
 # Screen rail, tension fabric and tripod. Feet spread behind the picture, where Adam does not need to walk.
 Y=.64
-cyl('Telescopic steel screen column',(0,Y+.18,.10),(0,Y+.18,1.96),.035,2,verts=24)
+centre=1.48
+def plane(z):return Y+.29*(z-centre)
+cyl('Telescopic steel screen column',(0,Y+.22,.10),(0,Y+.32,2.25),.035,2,verts=24)
 cyl('Lower enamel sleeve',(0,Y+.18,.04),(0,Y+.18,.73),.052,1,verts=28)
 for a in [0,2*pi/3,4*pi/3]:
- tip=(.46*cos(a),Y+.18+.34*sin(a),.045)
+ tip=(.54*cos(a),Y+.18+.28*sin(a),.045)
  cyl('Folding tripod leg',(0,Y+.18,.46),tip,.027,1,.022,24)
  cyl('Rubber tripod foot',(tip[0],tip[1],.012),(tip[0],tip[1],.065),.052,6,.044,24)
 box('Screen height locking knob',(.041,Y+.18,.84),(.084,.045,.045),6,.01)
-for z in [.63,1.83]:
- cyl('Screen roller casing',(-.87,Y,z),(.87,Y,z),.045,1,verts=36)
+for z in [.70,2.26]:
+ y=plane(z)
+ cyl('Screen roller casing',(-1.11,y,z),(1.11,y,z),.052,1,verts=32)
+ cyl('Roller clamp',(0,y,z),(0,Y+.32,z),.041,2,verts=16)
  for sign in [-1,1]:
-  cyl('Roller plated cap',(sign*.86,Y,z),(sign*.91,Y,z),.052,2,verts=28)
+  cyl('Roller plated cap',(sign*1.10,y,z),(sign*1.16,y,z),.062,2,verts=20)
+  cyl('Worn binding',(sign*.94,y,z),(sign*1.01,y,z),.056,5,verts=20)
 # Slightly bowed actual cloth mesh, folded hem behind the projection.
 def cloth_grid(name,w,h,zc,y,k,proj=None):
  nx,nz=20,16;v=[];faces=[]
@@ -93,8 +99,8 @@ def cloth_grid(name,w,h,zc,y,k,proj=None):
   zz=(j/nz-.5)*h
   for i in range(nx+1):
    xx=(i/nx-.5)*w
-   wave=.012*(cos(xx/w*2*pi)+.31*sin(3*pi*zz/h))* (1-.7*abs(2*zz/h))
-   v.append((xx,y+wave,zc+zz))
+   wave=(.016*cos(xx*3)+.008*sin(xx*22+zz*3)+.008*sin(xx*37-zz))*sin(pi*j/nz)
+   v.append((xx,y+wave+.29*zz,zc+zz-.024*(1-xx*xx)*sin(pi*j/nz)))
  for j in range(nz):
   for i in range(nx):
    q=j*(nx+1)+i;faces.append((q,q+1,q+nx+2,q+nx+1))
@@ -109,12 +115,14 @@ def cloth_grid(name,w,h,zc,y,k,proj=None):
   mod=o.modifiers.new('Canvas thickness','SOLIDIFY');mod.thickness=.006
   bpy.context.view_layer.objects.active=o;bpy.ops.object.modifier_apply(modifier=mod.name)
  return o
-cloth=cloth_grid('Cotton cloth with soft tension folds',1.68,1.16,1.23,Y,4)
+cloth=cloth_grid('Cotton cloth with soft tension folds',2.16,1.56,centre,Y,4)
 for sign in [-1,1]:
- box('Stitched dark edge', (sign*.82,Y-.004,1.23),(.025,.024,1.16),1,.003)
-picture=cloth_grid('MemoryScreen',1.52,1.045,1.23,Y-.009,None,screenmat)
+ box('Stitched dark edge',(sign*1.072,Y-.004,centre),(.025,.024,1.61),1,.003,(-math.atan(.29),0,0))
+for x,z,skew in [(-1.01,2.16,.65),(1.02,.82,.78),(-1.02,2.09,.65)]:
+ box('Frayed corner repair',(x,plane(z)-.024,z),(.183,.009,.047),3,.002,(-math.atan(.29),skew,0))
+picture=cloth_grid('MemoryScreen',2.02,1.39,centre,Y-.018,None,screenmat)
 # Low portable folding projector stand, shaped plywood platform and three braces.
-px,py=-.44,-.61
+px,py=-.61,-.77
 stand_top=.56
 table=profile('Worn shaped plywood table',[(.52,.68,.49,.065,0),(.535,.72,.52,.072,0),(.58,.72,.52,.072,0),(.59,.68,.49,.065,0)],3)
 table.location=(px,py,0)
@@ -143,18 +151,19 @@ def curve_tube(name,pts,radius,k):
  bpy.ops.object.select_all(action='DESELECT');o.select_set(True);bpy.context.view_layer.objects.active=o;bpy.ops.object.convert(target='MESH');return reg(o,k)
 curve_tube('Curved insulated carry grip',[(-.135,-.045,.32),(-.12,-.045,.405),(0,-.045,.425),(.12,-.045,.405),(.135,-.045,.32)],.019,1)
 # Front glass: profiled mechanical focus barrel.
-lens=(.018,.205,.152)
+barrel_start=len(parts)
 cyl('Lens seat',(.018,.19,.152),(.018,.24,.152),.098,2,.099,48)
 cyl('Focus barrel',(.018,.239,.152),(.018,.325,.152),.079,1,.087,48)
 for y in (.243,.269,.318):
  ring('Machined lens rib',(.018,y,.152),(0,1,0),.087,.006,2)
-for i in range(34):
- a=i*2*pi/34
- box('Focus ring fluting',(.018+.086*cos(a),.291,.152+.086*sin(a)),(.011,.026,.008),1,.002,rot=(0,-a,0))
+for i in range(18):
+ a=i*2*pi/18
+ box('Focus ring fluting',(.018+.086*cos(a),.291,.152+.086*sin(a)),(.011,.026,.008),1,0,rot=(0,-a,0))
 cyl('Front retaining collar',(.018,.318,.152),(.018,.337,.152),.083,2,.080,48)
 bpy.ops.mesh.primitive_uv_sphere_add(segments=28,ring_count=12,radius=1,location=(.018,.333,.152))
 glass=bpy.context.object;glass.name='ProjectorLens';glass.scale=(.069,.013,.069);apply(glass);glass.data.materials.append(lensmat)
 for face in glass.data.polygons:face.use_smooth=True
+barrel=[o for o,_,_ in parts[barrel_start:]]+[glass]
 # Side cooling aperture as dark inset with many separate louvres.
 for sign in [-1,1]:
  box('Pressed cooling recess',(sign*.254,-.014,.14),(.012,.22,.115),1,.009)
@@ -167,37 +176,47 @@ for sign in [-1,1]:
 box('Rear power panel',(0,-.183,.118),(.27,.015,.09),1,.007)
 box('Red rocker',(-.071,-.194,.118),(.054,.025,.048),5,.008)
 cyl('Cable strain collar',(.083,-.18,.075),(.083,-.207,.075),.027,6,verts=20)
-curve_tube('Short wound cable',[(.083,-.205,.075),(.12,-.25,.04),(.22,-.28,.035),(.26,-.21,.035),(.18,-.21,.04)],.009,6)
+curve_tube('Hanging power cable',[(.083,-.205,.075),(.15,-.31,.04),(.19,-.32,-.24),(.22,-.27,-.474),(.41,-.26,-.49),(.56,-.11,-.49),(.51,-.04,-.49),(.38,-.16,-.49),(.15,.43,-.49),(.56,.91,-.49),(.21,1.32,-.49),(0,1.405,-.48)],.012,6)
+for x in [-.17,-.135,.135,.17]:
+ box('Rear vent',(x,-.168,.218),(.02,.012,.063),1,.002)
+box('Ivory rocker',(.002,-.194,.118),(.048,.025,.048),4,.005)
 box('Model plate',(-.15,.198,.071),(.12,.008,.036),2,.004)
 for x in [-.198,-.104]:
  cyl('Plate screw',(x,.199,.071),(x,.207,.071),.005,1,verts=12,bev=.001)
-# Film shuttle, two distinct spools with pierced spokes and a visible strip.
-for x,r in [(-.18,.09),(.18,.075)]:
- cyl('Film spool post',(x,-.055,.287),(x,-.055,.349),.024,2,verts=24)
+# Two large pitched reels. Model both in XY, with local Z through the axle.
+scale=1.19
+tilt=Matrix.Rotation(math.radians(65),4,'X')
+for x,r in [(-.205,.18),(.197,.155)]:
+ pivot=Vector((x,-.026,.523))
+ cyl('Pressed support arm',(x*.48,.062,.28),pivot+tilt@Vector((0,0,-.055)),.028,1,.022,16)
+ cyl('Reel spindle',pivot+tilt@Vector((0,0,-.07)),pivot,.022,2,verts=16)
  reel_start=len(parts)
- cyl('Spool centre',(x,-.055,.349),(x,-.055,.364),.025,1,verts=32)
- for z in [.345,.375]:
-  ring('Spool rim',(x,-.055,z),(0,0,1),r,.008,2)
-  for a in range(6):
-   t=a*pi/3
-   box('Spool pierced spoke',(x+cos(t)*r*.58,-.055+sin(t)*r*.58,z),(.012,r*.74,.008),2,.002,rot=(0,0,t-pi/2))
- cyl('Film wound on reel',(x,-.055,.349),(x,-.055,.370),r*.57,5,verts=40)
- reel_groups.append((x,[o for o,_,_ in parts[reel_start:]]))
-# A narrow ribbon feeds through the top gate, visually separate from motor handle.
-box('Slide carrier',(0,.048,.282),(.26,.083,.045),1,.01)
-box('Film strip between reels',(0,-.055,.359),(.25,.023,.005),5,.001)
-for i in range(12):
- for sign in [-1,1]:
-  box('Film perforation',(-.12+i*.02,-.055+sign*.009,.362),(.007,.003,.001),2,.0002)
-# Apply the projector's pose as a rigid group on its stand and point toward screen.
-projector_objs=[o for o,_,_ in parts[part_start:]]+[glass]
-from mathutils import Matrix
+ cyl('Film wound on reel',(0,0,-.022),(0,0,.022),r*(.73 if x<0 else .49),6,verts=32)
+ for z in [-.025,.025]:
+  ring('Spool rim',(0,0,z),(0,0,1),r,.012,2)
+  for a in range(5):
+   t=a*2*pi/5
+   box('Stamped spoke',(.56*r*cos(t),.56*r*sin(t),z),(.88*r,.036,.012),4,.003,rot=(0,0,t))
+ cyl('Bakelite hub',(0,0,-.032),(0,0,.038),.047,1,verts=24)
+ cyl('Keyed brass nut',(0,0,.036),(0,0,.051),.029,2,verts=6)
+ box('Red threading mark',(r*.78,0,.032),(.047,.036,.005),5,0)
+ reel_groups.append((pivot,[o for o,_,_ in parts[reel_start:]]))
+for sign in [-1,1]:
+ cyl('Film guide',(sign*.068,-.14,.28),(sign*.068,-.14,.34),.023,2,verts=16)
+ curve_tube('Film loop',[(sign*.18,-.08,.423),(sign*.09,-.13,.37),(sign*.068,-.152,.322),(0,-.131,.315)],.009,5)
+# Point the whole lamp barrel at the centre of the inclined canvas.
 yaw=-math.atan2(-px,Y-py)
 R=Matrix.Rotation(yaw,4,'Z')
 location=Vector((px,py,stand_top+.04))
-for o in projector_objs:
- o.matrix_world=Matrix.Translation(location)@R@o.matrix_world
-lens_point=location+R@Vector((.018,.35,.152))
+base=Matrix.Translation(location)@R@Matrix.Scale(scale,4)
+seat=Vector((.018,.19,.152))
+target=base.inverted()@Vector((0,Y-.018,centre))
+aim=Matrix.Translation(seat)@(target-seat).to_track_quat('Y','Z').to_matrix().to_4x4()@Matrix.Translation(-seat)
+bpy.context.view_layer.update()
+for o in [o for o,_,_ in parts[part_start:]]+[glass]:
+ o.matrix_world=base@(aim if o in barrel else Matrix.Identity(4))@o.matrix_world
+lens_point=base@aim@Vector((.018,.35,.152))
+bpy.context.view_layer.update()
 # Apply UVs on each mesh projected in its own local coordinates, avoid repeated material seams.
 for o,k,grain in parts:
  m=o.data
@@ -214,14 +233,13 @@ for o,k,grain in parts:
 # Keep both reels articulated around their own physical hubs. Everything
 # else becomes one opaque renderer; screen, lens and beam remain separable.
 reels=[]
-for x,group in reel_groups:
+for hub,group in reel_groups:
  bpy.ops.object.select_all(action='DESELECT')
  for o in group:o.select_set(True)
  bpy.context.view_layer.objects.active=group[-1];bpy.ops.object.join();reel=bpy.context.object
- pivot=location+R@Vector((x,-.055,.36))
- reel.data.transform(Matrix.Translation(-pivot)@reel.matrix_world)
- reel.matrix_world=Matrix.Translation(pivot)
- reel.name='FilmReelLeft' if x<0 else 'FilmReelRight'
+ reel.data.transform(Matrix.Scale(scale,4)@base.inverted()@reel.matrix_world)
+ reel.matrix_world=Matrix.Translation(base@hub)@R@tilt
+ reel.name='FilmReelLeft' if hub.x<0 else 'FilmReelRight'
  reels.append(reel)
 opaque=[o for o in bpy.context.scene.objects if o.type=='MESH' and o not in [picture,glass,*reels]]
 bpy.ops.object.select_all(action='DESELECT')
@@ -249,12 +267,38 @@ for o in (shell,picture,glass,*reels):
 # A volume frustum in the exported asset extends from the real lens to the four screen corners.
 # Runtime uses a shared lightweight transparent shader; preview uses a real volume material.
 beam_surface=mat('MemoryExitBeam',(.8,.52,.24))
-l0=lens_point;far=[(-.745,Y-.025,.72),(.745,Y-.025,.72),(.745,Y-.025,1.74),(-.745,Y-.025,1.74)]
+l0=lens_point;far=[(x,plane(z)-.045,z) for x,z in [(-1,.79),(1,.79),(1,2.17),(-1,2.17)]]
 near=[tuple(l0+Vector((sx*.018,0,sz*.014))) for sx,sz in [(-1,-1),(1,-1),(1,1),(-1,1)]]
-beam=mesh('ProjectorBeam',near+far,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(3,2,1,0),(4,5,6,7)],None,beam_surface)
+vertices=near+far
+faces=[(4,5,1,0),(5,6,2,1),(6,7,3,2),(7,4,0,3),(0,1,2,3),(7,6,5,4)]
+# UV bands select the frustum, glass halo, canvas spill and individual dust motes.
+# Keep them in the same transparent draw and inside the prop's authored bounds.
+def card(c,w,h,slope=.72,rise=.69):
+ i=len(vertices)
+ vertices.extend([Vector(c)+Vector((x*w,z*h*slope,z*h*rise)) for x,z in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+ faces.append((i,i+1,i+2,i+3))
+card(l0+Vector((0,-.018,.115)),.47,.45)
+card((0,Y-.11,centre),1.58,1.36,.29,1)
+rng=random.Random(652)
+for i in range(38):
+ t=rng.uniform(.15,.96)
+ target=Vector((rng.uniform(-.91,.91),Y-.06,centre+rng.uniform(-.55,.55)))
+ r=rng.uniform(.008,.023)
+ card(l0.lerp(target,t),r,r)
+# Separate UV band for soft contact shadows beneath the feet.
+shadow_start=len(faces)
+card((px,py,.012),.76,.49,1,0)
+card((0,Y+.18,.012),.88,.45,1,0)
+for sx in [-1,1]:
+ for sy in [-1,1]:card((px+sx*.34,py+sy*.23,.013),.116,.085,1,0)
+for a in [0,2*pi/3,4*pi/3]:card((.54*cos(a),Y+.18+.28*sin(a),.013),.14,.095,1,0)
+beam=mesh('ProjectorBeam',vertices,faces,None,beam_surface)
 uv=beam.data.uv_layers.new(name='BeamUV')
 for poly in beam.data.polygons:
- for j,li in enumerate(poly.loop_indices):uv.data[li].uv=[(0,0),(1,0),(1,1),(0,1)][j%4]
+ band=64 if poly.index>=shadow_start else max(0,poly.index-5)
+ for j,li in enumerate(poly.loop_indices):
+  u,v=[(0,0),(1,0),(1,1),(0,1)][j%4]
+  uv.data[li].uv=(u+2*band,v)
 # Export only original prop; environment, lights and camera are render-only.
 bpy.ops.object.select_all(action='DESELECT')
 for o in (shell,picture,glass,beam,*reels):o.select_set(True)
@@ -263,6 +307,9 @@ bpy.ops.export_scene.fbx(filepath=str(out/'ProjectorAssembly.fbx'),use_selection
 bpy.ops.wm.save_as_mainfile(filepath=str(preview/'MemoryExit.blend'))
 if '--no-preview' in sys.argv: sys.exit(0)
 # Preview: a camera at the same elevated angle, moody apartment colour, plus a detail view.
+beam.data.clear_geometry()
+beam.data.from_pydata(near+far,[],faces[:6])
+beam.data.update()
 beam_surface.node_tree.nodes.clear()
 n=beam_surface.node_tree.nodes;l=beam_surface.node_tree.links
 vol=n.new('ShaderNodeVolumeScatter');vol.inputs['Color'].default_value=(.78,.53,.26,1);vol.inputs['Density'].default_value=.26;vol.inputs['Anisotropy'].default_value=.35
@@ -284,14 +331,14 @@ def light(name,kind,loc,power,col,size,direction=None):
  return o
 light('Soft amber desk light','AREA',(-3,-3,4),360,(1,.73,.44),3,(0,0,1))
 light('Cool window rim','AREA',(2,1.6,3),290,(.44,.63,.79),2.5,(0,0,1))
-light('Projector bulb','SPOT',lens_point,120,(1,.75,.48),1.0,(0,Y,1.23))
+light('Projector bulb','SPOT',lens_point,120,(1,.75,.48),1.0,(0,Y,centre))
 light('Screen spill','AREA',(0,-.15,1.3),35,(1,.73,.48),1.15,(px,-.4,.4))
 scene=bpy.context.scene
-scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=True
 scene.world.color=(.08,.08,.08)
 scene.view_settings.view_transform='AgX'
 scene.render.resolution_x=1100;scene.render.resolution_y=900;scene.render.resolution_percentage=100
-bpy.ops.object.camera_add(location=(1.9,-4.8,6.65));cam=bpy.context.object;cam.rotation_euler=(Vector((0,.05,.97))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type='ORTHO';cam.data.ortho_scale=3.65;scene.camera=cam
+bpy.ops.object.camera_add(location=(-.88,-4.95,6.65));cam=bpy.context.object;cam.rotation_euler=(Vector((0,.05,1.08))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.type='ORTHO';cam.data.ortho_scale=4.2;scene.camera=cam
 scene.render.filepath=str(preview/'preview.png');bpy.ops.render.render(write_still=True)
-cam.location=(2.0,-3.3,2.1);cam.rotation_euler=(Vector((px,py,.78))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.ortho_scale=1.94
+cam.location=(2.0,-3.3,2.1);cam.rotation_euler=(Vector((px,py,.90))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.ortho_scale=1.94
 scene.render.resolution_x=1000;scene.render.resolution_y=900;scene.render.filepath=str(preview/'detail.png');bpy.ops.render.render(write_still=True)
