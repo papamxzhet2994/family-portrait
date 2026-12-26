@@ -72,17 +72,41 @@ namespace FamilyPortrait.Environment
                     bool wallDecoration = slot.kind == SlotKind.WallDecoration &&
                         (choice.name == "WallRadiator" || choice.name == "WallCoatRack");
                     bool smallProp = ChildhoodIFurnitureArt.IsElectronic(choice.name) ||
-                        ChildhoodIFurnitureArt.IsToy(choice.name) || ChildhoodIFurnitureArt.IsHousehold(choice.name);
+                        ChildhoodIFurnitureArt.IsToy(choice.name) || ChildhoodIFurnitureArt.IsHousehold(choice.name) ||
+                        ChildhoodIFurnitureArt.IsPersonal(choice.name) || ChildhoodIFurnitureArt.IsPaperAndFabric(choice.name) ||
+                        ChildhoodIFurnitureArt.IsUtilityFlexible(choice.name);
                     bool smallPropSlot = slot.kind == SlotKind.Surface || slot.kind == SlotKind.Floor;
                     bool lamp = ChildhoodIFurnitureArt.IsLamp(choice.name);
-                    bool wallArt = ChildhoodIFurnitureArt.IsWallArt(choice.name);
+                    bool wallArt = ChildhoodIFurnitureArt.IsWallArt(choice.name) ||
+                        ChildhoodIFurnitureArt.IsPersonalWall(choice.name);
                     // Preserve authored sibling point lights: replace only the inert model
                     // in the exact existing Light/WallDecoration slot.
+                    bool thinFloor = ChildhoodIFurnitureArt.IsThinFloor(choice.name);
+                    bool thinSurface = ChildhoodIFurnitureArt.IsThinSurface(choice.name);
+                    bool storageBox = ChildhoodIFurnitureArt.IsStorageBox(choice.name);
+                    bool utilityFloor = ChildhoodIFurnitureArt.IsUtilityFloor(choice.name);
+                    bool utilitySurface = ChildhoodIFurnitureArt.IsUtilitySurface(choice.name);
+                    // A storage-room ClosedBox is the intact child of a breakable anchor.
+                    // Install below the selected child, not on its parent collider or debris.
                     if (lamp ? slot.kind == SlotKind.Light :
                         wallArt ? slot.kind == SlotKind.WallDecoration :
+                        thinFloor || storageBox || utilityFloor ? slot.kind == SlotKind.Floor :
+                        thinSurface || utilitySurface ? slot.kind == SlotKind.Surface :
                         smallProp ? smallPropSlot : furniture || coffeeTable || wallDecoration)
                         ChildhoodIFurnitureArt.TryInstall(choice);
                 }
+            }
+
+            // The hand-authored electrical fault owns its own warning/discharge
+            // renderer and all gameplay timing. Replace only the named, inert child
+            // model, never the hazard host or its mesh/filter, audio or lights.
+            Transform fault = transform.Find("Damaged extension cord");
+            if (fault != null && fault.gameObject.activeSelf &&
+                fault.TryGetComponent<ChildhoodElectricalFault>(out _))
+            {
+                Transform strip = fault.Find("PowerStrip");
+                if (strip != null)
+                    ChildhoodIFurnitureArt.TryInstall(strip.gameObject);
             }
 
             // The first-floor rehearsal bell is a hand-authored drummer prop,

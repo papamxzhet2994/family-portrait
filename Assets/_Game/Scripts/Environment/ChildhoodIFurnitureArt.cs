@@ -14,6 +14,10 @@ namespace FamilyPortrait.Environment
         internal const string ToyVisualName = "Authored toy visual";
         internal const string HouseholdVisualName = "Authored household visual";
         internal const string DecorVisualName = "Authored lighting and wall visual";
+        internal const string PersonalVisualName = "Authored personal visual";
+        internal const string ThinPropVisualName = "Authored textile and small detail visual";
+        internal const string StoragePropVisualName = "Authored storage and paper visual";
+        internal const string UtilityVisualName = "Authored utility visual";
         // Stage04's legacy single-mesh roots use Z-up geometry under a -90° X
         // import rotation. Convert the normal Unity Y-up imported asset into that
         // parent's local basis, keeping the authored slot's yaw and world position.
@@ -33,7 +37,11 @@ namespace FamilyPortrait.Environment
             "WoodBuildingBlocks" or "TinToyRobot" or "ToyDrum" or "ToyPiano" or "PlushFox" or "StackingRings" or
             "RagDoll" or "SockRabbit" or "WoodToyTrain" or "ToyDumpTruck" or "BoardGame" or
             "EnamelKettle" or "SoupPot" or "LaundryHamper" or "PottedAloe" or "EnamelMug" or
-            "PleatedFloorLamp" or "AngleDeskLamp" or "MountedFamilyPhoto" or "PendulumClock" or "WallCalendar" => Root + name + "/Model",
+            "PleatedFloorLamp" or "AngleDeskLamp" or "MountedFamilyPhoto" or "PendulumClock" or "WallCalendar" or
+            "FamilyAlbum" or "OpenDiary" or "Satchel" or "SplitPhotoFrame" or "EmptyPictureFrame" or
+            "BraidedRoundMat" or "LivingRoomRug" or "EntryRunner" or "NewspaperSheets" or "Eyeglasses" or
+            "KenneyOpenBox" or "KenneyClosedBox" or "KenneySchoolbooks" or "HairBow" or "RecordSleeve" or
+            "PowerStrip" or "FoldedBlankets" or "FlowerJar" or "AddressBook" or "Flashlight" => Root + name + "/Model",
             _ => null
         };
 
@@ -55,6 +63,37 @@ namespace FamilyPortrait.Environment
         internal static bool IsWallArt(string name) =>
             name is "MountedFamilyPhoto" or "PendulumClock" or "WallCalendar";
 
+        internal static bool IsPersonal(string name) =>
+            name is "FamilyAlbum" or "OpenDiary" or "Satchel";
+
+        internal static bool IsPersonalWall(string name) =>
+            name is "SplitPhotoFrame" or "EmptyPictureFrame";
+
+        internal static bool IsThinFloor(string name) =>
+            name is "BraidedRoundMat" or "LivingRoomRug" or "EntryRunner" or "NewspaperSheets";
+
+        internal static bool IsThinSurface(string name) => name == "Eyeglasses";
+
+        internal static bool IsStorageBox(string name) =>
+            name is "KenneyOpenBox" or "KenneyClosedBox";
+
+        internal static bool IsPaperAndFabric(string name) =>
+            name is "KenneySchoolbooks" or "HairBow" or "RecordSleeve";
+
+        internal static bool IsUtilityFloor(string name) => name == "PowerStrip";
+
+        internal static bool IsUtilitySurface(string name) => name is "FlowerJar" or "AddressBook";
+
+        internal static bool IsUtilityFlexible(string name) => name is "FoldedBlankets" or "Flashlight";
+
+        // The record sleeve is genuinely 19 mm thick; explicitly permit 15 mm
+        // for it alone. These five other props measure 23–42 mm in depth.
+        // The 31 mm wall calendar has the same existing explicit exception.
+        internal static float MinimumExtent(string name) =>
+            name == "RecordSleeve" ? .015f :
+            name is "WallCalendar" or "PowerStrip" or "AddressBook" ||
+            IsThinFloor(name) || IsThinSurface(name) ? .02f : .05f;
+
         internal static bool TryInstall(GameObject original)
         {
             if (original == null || !original.activeSelf)
@@ -67,9 +106,14 @@ namespace FamilyPortrait.Environment
             bool toy = IsToy(original.name);
             bool household = IsHousehold(original.name);
             bool decor = IsLamp(original.name) || IsWallArt(original.name);
-            bool smallProp = electronics || toy || household || decor;
+            bool personal = IsPersonal(original.name) || IsPersonalWall(original.name);
+            bool thin = IsThinFloor(original.name) || IsThinSurface(original.name);
+            bool storage = IsStorageBox(original.name) || IsPaperAndFabric(original.name);
+            bool utility = IsUtilityFloor(original.name) || IsUtilitySurface(original.name) || IsUtilityFlexible(original.name);
+            bool smallProp = electronics || toy || household || decor || personal || thin || storage || utility;
             string visualName = electronics ? ElectronicsVisualName : toy ? ToyVisualName :
-                household ? HouseholdVisualName : decor ? DecorVisualName : VisualName;
+                household ? HouseholdVisualName : decor ? DecorVisualName : personal ? PersonalVisualName :
+                thin ? ThinPropVisualName : storage ? StoragePropVisualName : utility ? UtilityVisualName : VisualName;
             if (legacy.Find(visualName) != null)
                 return true;
 
@@ -102,7 +146,7 @@ namespace FamilyPortrait.Environment
                 // Validate only inert meshes, then fit to the original collider (or
                 // a specifically approved non-solid prop mesh).
                 if (!Populate(holder, asset, out Bounds imported) ||
-                    !TryFitWithMinimumExtent(imported, target, original.name == "WallCalendar" ? .02f : .05f,
+                    !TryFitWithMinimumExtent(imported, target, MinimumExtent(original.name),
                         out Vector3 scale, out Vector3 position))
                 {
                     Discard(holder);
@@ -134,9 +178,10 @@ namespace FamilyPortrait.Environment
                 return false;
             bool wardrobe = original.name == "TallWardrobe" && resource == "TallWardrobeOpen";
             bool trunk = original.name == "ToyTrunk" && resource == "ToyTrunkOpen";
-            if (!wardrobe && !trunk)
+            bool album = original.name == "FamilyAlbum" && resource == "FamilyAlbumOpen";
+            if (!wardrobe && !trunk && !album)
                 return false;
-            Transform closed = original.Find(VisualName);
+            Transform closed = original.Find(album ? PersonalVisualName : VisualName);
             if (closed == null)
                 return false; // Other floors and legacy fallback keep their current behavior.
             if (original.Find(resource) != null)
@@ -147,8 +192,10 @@ namespace FamilyPortrait.Environment
 
             // The authored open model is compared to the physical extents of the
             // existing open resource, re-imported in Blender in the legacy Z-up basis.
-            Vector3 min = wardrobe ? new Vector3(-.750f, -.320f, 0f) : new Vector3(-.445f, -.26672217f, .005f);
-            Vector3 max = wardrobe ? new Vector3(.750f, .93424368f, 2.110f) : new Vector3(.445f, .3022812f, .92829955f);
+            Vector3 min = album ? new Vector3(-.245f, -.1415f, .000499977f) :
+                wardrobe ? new Vector3(-.750f, -.320f, 0f) : new Vector3(-.445f, -.26672217f, .005f);
+            Vector3 max = album ? new Vector3(.245f, .1415f, .056500006f) :
+                wardrobe ? new Vector3(.750f, .93424368f, 2.110f) : new Vector3(.445f, .3022812f, .92829955f);
             var expected = new Bounds((min + max) * .5f, max - min);
             GameObject holder = null;
             try
@@ -209,8 +256,8 @@ namespace FamilyPortrait.Environment
         internal static bool TryFit(Bounds source, Bounds target, out Vector3 scale, out Vector3 position) =>
             TryFitWithMinimumExtent(source, target, .05f, out scale, out position);
 
-        // A wall calendar genuinely measures 31 mm in depth. Keep the existing
-        // rejection tolerance for every other asset, with one explicit thin-prop exception.
+        // Keep the existing rejection tolerance for ordinary assets; only approved
+        // thin source geometry uses a lower minimum. Scale/axis checks are unchanged.
         private static bool TryFitWithMinimumExtent(Bounds source, Bounds target, float minimumExtent,
             out Vector3 scale, out Vector3 position)
         {

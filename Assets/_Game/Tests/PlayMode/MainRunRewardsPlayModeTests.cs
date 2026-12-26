@@ -136,6 +136,9 @@ namespace FamilyPortrait.Tests
             var obstruction=(Collider)Field(cardboard,"obstruction");
             var hp=cardboard.GetComponent(GameType("FamilyPortrait.Combat.Health"));
             Assert.That(intact.activeSelf && obstruction.enabled && !debris.activeSelf,Is.True);
+            var authoredBox=intact.transform.Find("Authored storage and paper visual");
+            Assert.That(authoredBox,Is.Not.Null,"The updated intact box must be used in the actual room.");
+            Assert.That(authoredBox.gameObject.activeInHierarchy,Is.True);
             Vector3 center=obstruction.bounds.center;
             Put(player,new Vector3(center.x+2.10f,.03f,center.z));
             var view=(Camera)Field(player,"aimCamera");
@@ -148,6 +151,7 @@ namespace FamilyPortrait.Tests
             yield return Until(() => debris.activeSelf,"A second scream breaks the box.");
             Queue();
             Assert.That(!intact.activeSelf && !obstruction.enabled,Is.True);
+            Assert.That(authoredBox.gameObject.activeInHierarchy,Is.False);
             Assert.That(debris.GetComponentsInChildren<Collider>(),Is.Empty);
             Assert.That(debris.GetComponentsInChildren<Rigidbody>(),Is.Empty);
 
@@ -210,6 +214,11 @@ namespace FamilyPortrait.Tests
 
             var room=(Component)Read(run,"CurrentRoom");
             var fault=room.GetComponentsInChildren(GameType("FamilyPortrait.Environment.ChildhoodElectricalFault"),true).Single();
+            var strip=fault.transform.Find("PowerStrip");
+            Assert.That(strip,Is.Not.Null);
+            var authoredStrip=strip.Find("Authored utility visual");
+            Assert.That(authoredStrip,Is.Not.Null,"The hazard has the updated visual under its original model child.");
+            Assert.That(authoredStrip.gameObject.activeInHierarchy,Is.True);
             var actors=((Array)Field(room,"enemies")).Cast<Component>().ToArray();
             Assert.That(actors,Is.Not.Empty);
             // Keep the real enemy Health and subscriptions, but isolate this test from unrelated hitboxes.
@@ -236,6 +245,7 @@ namespace FamilyPortrait.Tests
             Assert.That(Read(foeHealth,"Current"),Is.EqualTo(foeBefore));
             Assert.That(Read(playerHealth,"Current"),Is.EqualTo(playerBefore));
             Assert.That(fault.GetComponent<MeshFilter>().sharedMesh.vertexCount,Is.GreaterThan(48));
+            Assert.That(authoredStrip.gameObject.activeInHierarchy,Is.True,"The warning mesh is separate from the strip art.");
             CaptureRoomFrame("FP_HAZARD_CAPTURE_DIR","childhood-electrical-warning.png");
 
             yield return Until(() => Phase()=="Discharge","The mark becomes electrical arcs.");

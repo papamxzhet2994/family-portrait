@@ -182,6 +182,94 @@ namespace FamilyPortrait.Tests
             prop.name is "PleatedFloorLamp" or "AngleDeskLamp" or "MountedFamilyPhoto" or
                 "PendulumClock" or "WallCalendar";
 
+        private static bool IsPersonal(Transform prop) =>
+            prop.name is "FamilyAlbum" or "OpenDiary" or "Satchel" or "SplitPhotoFrame" or "EmptyPictureFrame";
+
+        private static bool IsThinProp(Transform prop) =>
+            prop.name is "BraidedRoundMat" or "LivingRoomRug" or "EntryRunner" or "NewspaperSheets" or "Eyeglasses";
+
+        private static bool IsStorageProp(Transform prop) =>
+            prop.name is "KenneyOpenBox" or "KenneyClosedBox" or "KenneySchoolbooks" or "HairBow" or "RecordSleeve";
+
+        private static bool IsUtilityProp(Transform prop) =>
+            prop.name is "PowerStrip" or "FoldedBlankets" or "FlowerJar" or "AddressBook" or "Flashlight";
+
+        [TestCase("curse-faded-mirror", 1, "utility")]
+        [TestCase("gift-room", 3, "utility")]
+        [TestCase("hall-clock", 1, "utility")]
+        [TestCase("hall-shoes", 1, "utility")]
+        [TestCase("keepsake-room", 3, "utility")]
+        [TestCase("living-set", 1, "utility")]
+        [TestCase("lost-corner", 1, "utility")]
+        [TestCase("photo-event", 2, "utility")]
+        [TestCase("photographs-wall", 3, "utility")]
+        [TestCase("playroom-rabbit", 2, "utility")]
+        [TestCase("playroom-truck", 2, "utility")]
+        [TestCase("sonya-stacks", 3, "utility")]
+        [TestCase("sonya-window", 4, "utility")]
+        [TestCase("storage-paper", 1, "utility")]
+        [TestCase("storage-stacks", 2, "utility")]
+        [TestCase("televisions-single", 4, "utility")]
+        [TestCase("televisions-twins", 4, "utility")]
+        [TestCase("wardrobes", 3, "utility")]
+        [TestCase("curse-faded-mirror", 4, "storage")]
+        [TestCase("exchange", 2, "storage")]
+        [TestCase("gift-room", 4, "storage")]
+        [TestCase("hall-clock", 1, "storage")]
+        [TestCase("hall-shoes", 2, "storage")]
+        [TestCase("keepsake-room", 2, "storage")]
+        [TestCase("living-after", 2, "storage")]
+        [TestCase("living-set", 3, "storage")]
+        [TestCase("lost-corner", 4, "storage")]
+        [TestCase("photo-event", 3, "storage")]
+        [TestCase("photographs-wall", 5, "storage")]
+        [TestCase("playroom-rabbit", 4, "storage")]
+        [TestCase("playroom-truck", 3, "storage")]
+        [TestCase("sonya-stacks", 5, "storage")]
+        [TestCase("sonya-window", 3, "storage")]
+        [TestCase("storage-paper", 2, "storage")]
+        [TestCase("storage-stacks", 2, "storage")]
+        [TestCase("televisions-single", 4, "storage")]
+        [TestCase("televisions-twins", 5, "storage")]
+        [TestCase("toys-corner", 3, "storage")]
+        [TestCase("wardrobes", 4, "storage")]
+        [TestCase("challenge-rehearsal", 2, "thin")]
+        [TestCase("curse-faded-mirror", 2, "thin")]
+        [TestCase("exchange", 3, "thin")]
+        [TestCase("gift-room", 3, "thin")]
+        [TestCase("hall-clock", 4, "thin")]
+        [TestCase("hall-shoes", 2, "thin")]
+        [TestCase("keepsake-room", 4, "thin")]
+        [TestCase("living-after", 3, "thin")]
+        [TestCase("living-set", 3, "thin")]
+        [TestCase("lost-corner", 2, "thin")]
+        [TestCase("photo-event", 4, "thin")]
+        [TestCase("photographs-wall", 6, "thin")]
+        [TestCase("playroom-rabbit", 3, "thin")]
+        [TestCase("playroom-truck", 1, "thin")]
+        [TestCase("sonya-stacks", 3, "thin")]
+        [TestCase("sonya-window", 2, "thin")]
+        [TestCase("storage-paper", 5, "thin")]
+        [TestCase("storage-stacks", 3, "thin")]
+        [TestCase("televisions-single", 3, "thin")]
+        [TestCase("televisions-twins", 5, "thin")]
+        [TestCase("toys-corner", 2, "thin")]
+        [TestCase("wardrobes", 3, "thin")]
+        [TestCase("curse-faded-mirror", 3, "personal")]
+        [TestCase("gift-room", 1, "personal")]
+        [TestCase("hall-clock", 2, "personal")]
+        [TestCase("hall-shoes", 2, "personal")]
+        [TestCase("keepsake-room", 4, "personal")]
+        [TestCase("living-after", 2, "personal")]
+        [TestCase("living-set", 3, "personal")]
+        [TestCase("lost-corner", 3, "personal")]
+        [TestCase("photo-event", 4, "personal")]
+        [TestCase("photographs-wall", 9, "personal")]
+        [TestCase("sonya-stacks", 2, "personal")]
+        [TestCase("sonya-window", 2, "personal")]
+        [TestCase("televisions-single", 1, "personal")]
+        [TestCase("televisions-twins", 1, "personal")]
+        [TestCase("wardrobes", 2, "personal")]
         [TestCase("exchange", 1, "decor")]
         [TestCase("hall-clock", 1, "decor")]
         [TestCase("hall-shoes", 1, "decor")]
@@ -243,9 +331,14 @@ namespace FamilyPortrait.Tests
                 var measure = Art.GetMethod("TryBounds", Internal);
                 string visualName = category == "toy" ? "Authored toy visual" : category == "household" ?
                     "Authored household visual" : category == "decor" ? "Authored lighting and wall visual" :
-                    "Authored electronics visual";
+                    category == "personal" ? "Authored personal visual" : category == "thin" ?
+                    "Authored textile and small detail visual" : category == "storage" ?
+                    "Authored storage and paper visual" : category == "utility" ?
+                    "Authored utility visual" : "Authored electronics visual";
                 var props = layout.GetComponentsInChildren<Transform>(true).Where(t => category == "toy" ? IsToy(t) :
-                    category == "household" ? IsHousehold(t) : category == "decor" ? IsDecor(t) : IsElectronics(t)).ToArray();
+                    category == "household" ? IsHousehold(t) : category == "decor" ? IsDecor(t) :
+                    category == "personal" ? IsPersonal(t) : category == "thin" ? IsThinProp(t) :
+                    category == "storage" ? IsStorageProp(t) : category == "utility" ? IsUtilityProp(t) : IsElectronics(t)).ToArray();
                 Assert.That(props.Length, Is.EqualTo(candidates));
                 var original = props.ToDictionary(t => t, t =>
                 {
@@ -306,6 +399,206 @@ namespace FamilyPortrait.Tests
                     }
                 }
                 Assert.That(seen.Count, Is.EqualTo(candidates), "All candidate models should be seen across seeds.");
+            }
+            finally { Object.DestroyImmediate(holder); }
+        }
+
+        [TestCase("televisions-single")]
+        [TestCase("televisions-twins")]
+        public void NewElectricalFaultVisualLeavesItsOriginalWarningHostUntouched(string room)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Floors/ChildhoodI/Rooms/" + room + ".prefab");
+            Assert.That(prefab, Is.Not.Null);
+            var holder = new GameObject("Inactive cord test");
+            holder.SetActive(false);
+            try
+            {
+                var layout = Object.Instantiate(prefab, holder.transform);
+                Type dressingType = Art.Assembly.GetType("FamilyPortrait.Environment.RoomDressing", true);
+                Component dressing = layout.GetComponentInChildren(dressingType, true);
+                Type faultType = Art.Assembly.GetType("FamilyPortrait.Environment.ChildhoodElectricalFault", true);
+                Component fault = layout.GetComponentsInChildren(faultType, true).Single();
+                Assert.That(fault.name, Is.EqualTo("Damaged extension cord"));
+                Transform strip = fault.transform.Find("PowerStrip");
+                Assert.That(strip, Is.Not.Null);
+                var meshFilter = fault.GetComponent<MeshFilter>();
+                var renderer = fault.GetComponent<MeshRenderer>();
+                Assert.That(meshFilter, Is.Not.Null);
+                Assert.That(renderer, Is.Not.Null);
+                var originalMesh = meshFilter.sharedMesh;
+                var originalMaterials = renderer.sharedMaterials;
+                bool rendererEnabled = renderer.enabled;
+                var savedFault = EditorJsonUtility.ToJson(fault);
+                var position = fault.transform.localPosition;
+                var rotation = fault.transform.localRotation;
+                var stripPosition = strip.localPosition;
+                var stripScale = strip.localScale;
+                var stripRotation = strip.localRotation;
+                int colliderCount = layout.GetComponentsInChildren<Collider>(true).Length;
+                int lightCount = layout.GetComponentsInChildren<Light>(true).Length;
+                int hostComponents = fault.GetComponents<Component>().Length;
+                var old = strip.GetComponentsInChildren<MeshRenderer>(true);
+                var install = dressingType.GetMethod("InstallChildhoodIFurniture",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                install.Invoke(dressing, null);
+                Transform art = strip.Find("Authored utility visual");
+                Assert.That(art, Is.Not.Null);
+                Assert.That(old.All(r => !r.enabled), Is.True);
+                Assert.That(art.GetComponentsInChildren<Collider>(true), Is.Empty);
+                int children = strip.childCount;
+                install.Invoke(dressing, null);
+                Assert.That(strip.childCount, Is.EqualTo(children));
+                Assert.That(strip.Find("Authored utility visual"), Is.SameAs(art));
+                Assert.That(layout.GetComponentsInChildren(faultType, true).Single(), Is.SameAs(fault));
+                Assert.That(fault.GetComponent<MeshFilter>(), Is.SameAs(meshFilter));
+                Assert.That(meshFilter.sharedMesh, Is.SameAs(originalMesh));
+                Assert.That(fault.GetComponent<MeshRenderer>(), Is.SameAs(renderer));
+                Assert.That(renderer.sharedMaterials, Is.EqualTo(originalMaterials));
+                Assert.That(renderer.enabled, Is.EqualTo(rendererEnabled));
+                Assert.That(fault.GetComponents<Component>().Length, Is.EqualTo(hostComponents));
+                Assert.That(EditorJsonUtility.ToJson(fault), Is.EqualTo(savedFault));
+                Assert.That(fault.transform.localPosition, Is.EqualTo(position));
+                Assert.That(fault.transform.localRotation, Is.EqualTo(rotation));
+                Assert.That(strip.localPosition, Is.EqualTo(stripPosition));
+                Assert.That(strip.localScale, Is.EqualTo(stripScale));
+                Assert.That(strip.localRotation, Is.EqualTo(stripRotation));
+                Assert.That(faultType.GetProperty("CurrentPhase").GetValue(fault).ToString(), Is.EqualTo("Off"));
+                Assert.That(layout.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(colliderCount));
+                Assert.That(layout.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(lightCount));
+            }
+            finally { Object.DestroyImmediate(holder); }
+        }
+
+        [TestCase("storage-paper")]
+        [TestCase("storage-stacks")]
+        public void NewClosedBoxRemainsTheOriginalBreakableIntactChild(string room)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Floors/ChildhoodI/Rooms/" + room + ".prefab");
+            Assert.That(prefab, Is.Not.Null);
+            var holder = new GameObject("Inactive cardboard checkpoint test");
+            holder.SetActive(false);
+            try
+            {
+                var layout = Object.Instantiate(prefab, holder.transform);
+                Type dressingType = Art.Assembly.GetType("FamilyPortrait.Environment.RoomDressing", true);
+                Component dressing = layout.GetComponentInChildren(dressingType, true);
+                Type targetType = Art.Assembly.GetType("FamilyPortrait.Combat.BreakableTarget", true);
+                Type healthType = Art.Assembly.GetType("FamilyPortrait.Combat.Health", true);
+                const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+                var target = layout.GetComponentsInChildren(targetType, true)
+                    .Single(t => t.name.Contains("KenneyClosedBox"));
+                var intact = (GameObject)targetType.GetField("intact", instance).GetValue(target);
+                var shards = (GameObject)targetType.GetField("broken", instance).GetValue(target);
+                var obstruction = (BoxCollider)targetType.GetField("obstruction", instance).GetValue(target);
+                var health = target.GetComponent(healthType);
+                Assert.That(intact.name, Is.EqualTo("KenneyClosedBox"));
+                Assert.That(intact.transform.parent, Is.SameAs(target.transform));
+                Assert.That(health, Is.Not.Null);
+                var center = obstruction.center;
+                var size = obstruction.size;
+                var scale = intact.transform.localScale;
+                var shardParent = shards.transform.parent;
+                var install = dressingType.GetMethod("InstallChildhoodIFurniture", instance);
+                install.Invoke(dressing, null);
+                Transform art = intact.transform.Find("Authored storage and paper visual");
+                Assert.That(art, Is.Not.Null);
+                Assert.That(art.GetComponentsInChildren<Collider>(true), Is.Empty);
+                Assert.That(targetType.GetField("intact", instance).GetValue(target), Is.SameAs(intact));
+                Assert.That(targetType.GetField("obstruction", instance).GetValue(target), Is.SameAs(obstruction));
+                Assert.That(target.GetComponent(healthType), Is.SameAs(health));
+                Assert.That(obstruction.center, Is.EqualTo(center));
+                Assert.That(obstruction.size, Is.EqualTo(size));
+                Assert.That(intact.transform.localScale, Is.EqualTo(scale));
+                Assert.That(shards.transform.parent, Is.SameAs(shardParent));
+                int children = intact.transform.childCount;
+                var restore = targetType.GetMethod("RestoreCheckpointBroken", instance);
+                restore.Invoke(target, null);
+                Assert.That(targetType.GetProperty("CheckpointBroken", instance).GetValue(target), Is.EqualTo(true));
+                Assert.That(healthType.GetProperty("Current").GetValue(health), Is.EqualTo(0f));
+                Assert.That(intact.activeSelf, Is.False);
+                Assert.That(shards.activeSelf, Is.True);
+                Assert.That(obstruction.enabled, Is.False);
+                install.Invoke(dressing, null);
+                restore.Invoke(target, null);
+                Assert.That(intact.activeSelf, Is.False);
+                Assert.That(intact.transform.childCount, Is.EqualTo(children));
+                Assert.That(intact.transform.Find("Authored storage and paper visual"), Is.SameAs(art));
+            }
+            finally { Object.DestroyImmediate(holder); }
+        }
+
+        [TestCase("keepsake-room", 2)]
+        [TestCase("photographs-wall", 4)]
+        public void ReadingOrRestoringAlbumKeepsTheOriginalAnchorAndOnlyOpensSelectedAlbum(string room, int expected)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Floors/ChildhoodI/Rooms/" + room + ".prefab");
+            Assert.That(prefab, Is.Not.Null);
+            var holder = new GameObject("Inactive album restore test");
+            holder.SetActive(false);
+            try
+            {
+                var layout = Object.Instantiate(prefab, holder.transform);
+                Type dressingType = Art.Assembly.GetType("FamilyPortrait.Environment.RoomDressing", true);
+                Component dressing = layout.GetComponentInChildren(dressingType, true);
+                var apply = dressingType.GetMethod("Apply");
+                var install = dressingType.GetMethod("InstallChildhoodIFurniture",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                apply.Invoke(dressing, new object[] { 42, "FamilyAlbum" });
+                install.Invoke(dressing, null);
+                var albums = layout.GetComponentsInChildren<Transform>(true)
+                    .Where(t => t.name == "FamilyAlbum" && t.gameObject.activeSelf).ToArray();
+                Assert.That(albums.Length, Is.EqualTo(expected));
+                // Matches FloorSession's first active candidate instead of assuming
+                // the story room contains a single album.
+                Transform selected = albums[0];
+                var closed = selected.Find("Authored personal visual");
+                Assert.That(closed, Is.Not.Null);
+                var position = selected.localPosition;
+                var rotation = selected.localRotation;
+                var scale = selected.localScale;
+                var neighborRenderers = albums.Skip(1).SelectMany(a =>
+                    a.Find("Authored personal visual").GetComponentsInChildren<MeshRenderer>(true)).ToArray();
+                int colliders = layout.GetComponentsInChildren<Collider>(true).Length;
+                Type albumType = Art.Assembly.GetType("FamilyPortrait.Childhood.OldPhotoAlbum", true);
+                const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+                var album = Activator.CreateInstance(albumType, instance, null, new object[] { selected }, null);
+                var restore = albumType.GetMethod("RestoreRead", instance);
+                var read = albumType.GetProperty("Read", instance);
+                Assert.That(read.GetValue(album), Is.EqualTo(false));
+                restore.Invoke(album, null);
+                Assert.That(read.GetValue(album), Is.EqualTo(true));
+                var opened = selected.Find("FamilyAlbumOpen");
+                Assert.That(opened, Is.Not.Null);
+                Assert.That(opened.Find("Imported furniture geometry"), Is.Not.Null);
+                Assert.That(opened.localPosition, Is.EqualTo(closed.localPosition));
+                Assert.That(opened.localScale, Is.EqualTo(closed.localScale));
+                var measure = Art.GetMethod("TryBounds", Internal);
+                var actual = new object[] { selected, default(Bounds) };
+                Assert.That(measure.Invoke(null, actual), Is.EqualTo(true));
+                var openBounds = (Bounds)actual[1];
+                var expectedMin = new Vector3(-.245f, -.1415f, .000499977f);
+                var expectedMax = new Vector3(.245f, .1415f, .056500006f);
+                Assert.That(Vector3.Distance(openBounds.min,
+                    Vector3.Scale(expectedMin, closed.localScale) + closed.localPosition), Is.LessThan(.001f));
+                Assert.That(Vector3.Distance(openBounds.max,
+                    Vector3.Scale(expectedMax, closed.localScale) + closed.localPosition), Is.LessThan(.001f));
+                Assert.That(closed.GetComponentsInChildren<MeshRenderer>(true).All(r => !r.enabled), Is.True);
+                Assert.That(opened.GetComponentsInChildren<MeshRenderer>(true).Any(r => r.enabled), Is.True);
+                Assert.That(albums.Skip(1).All(a => a.Find("FamilyAlbumOpen") == null), Is.True);
+                Assert.That(neighborRenderers.All(r => r.enabled), Is.True);
+                Assert.That(layout.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(colliders));
+                Assert.That(selected.localPosition, Is.EqualTo(position));
+                Assert.That(selected.localRotation, Is.EqualTo(rotation));
+                Assert.That(selected.localScale, Is.EqualTo(scale));
+                int childCount = selected.childCount;
+                restore.Invoke(album, null);
+                install.Invoke(dressing, null);
+                Assert.That(selected.childCount, Is.EqualTo(childCount));
+                Assert.That(selected.Find("FamilyAlbumOpen"), Is.SameAs(opened));
+                Assert.That(closed.GetComponentsInChildren<MeshRenderer>(true).All(r => !r.enabled), Is.True);
             }
             finally { Object.DestroyImmediate(holder); }
         }
@@ -636,6 +929,28 @@ namespace FamilyPortrait.Tests
             Assert.That(Fit(new Bounds(Vector3.zero, target.size * 100f)), Is.False);
             Assert.That(Fit(new Bounds(target.center, new Vector3(.83f, 1.66f, .855f))), Is.False);
             Assert.That(Fit(new Bounds(target.center + Vector3.right * 2f, target.size)), Is.False);
+        }
+
+        [TestCase("BraidedRoundMat", .02f)]
+        [TestCase("LivingRoomRug", .02f)]
+        [TestCase("EntryRunner", .02f)]
+        [TestCase("NewspaperSheets", .02f)]
+        [TestCase("Eyeglasses", .02f)]
+        [TestCase("WallCalendar", .02f)]
+        [TestCase("PowerStrip", .02f)]
+        [TestCase("AddressBook", .02f)]
+        [TestCase("Flashlight", .05f)]
+        [TestCase("FoldedBlankets", .05f)]
+        [TestCase("FlowerJar", .05f)]
+        [TestCase("RecordSleeve", .015f)]
+        [TestCase("KenneyClosedBox", .05f)]
+        [TestCase("FamilyAlbum", .05f)]
+        [TestCase("LowDivan", .05f)]
+        [TestCase("Unknown", .05f)]
+        public void MinimumExtentIsNarrowlyScopedToMeasuredThinProps(string name, float minimum)
+        {
+            var method = Art.GetMethod("MinimumExtent", Internal);
+            Assert.That((float)method.Invoke(null, new object[] { name }), Is.EqualTo(minimum));
         }
 
         [Test]

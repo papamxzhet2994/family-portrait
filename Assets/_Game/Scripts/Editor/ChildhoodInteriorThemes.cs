@@ -152,7 +152,8 @@ namespace FamilyPortrait.Editor
                     c.Put(Slot.Floor, "LivingRoomRug", .02f, .25f, yaw: 6, scale: 1.22f);
                     Living(c, -4.75f, -3.85f, 174);
                     Memory(c, 4.64f, -4.07f);
-                    c.Put(Slot.Surface, "FilmCamera", 4.64f, -4.10f, .953f, 18);
+                    // Keep the fixed camera off the neighboring album on the dresser.
+                    c.Put(Slot.Surface, "FilmCamera", 4.67f, -4.10f, .953f, 18);
                     c.Lamp("PleatedFloorLamp", 5.86f, -4.23f, 0, 1.55f, "D0BB91", 1.9f, 5.6f);
                     c.Lamp("HallSconce", 2.40f, 5.87f, 1.96f, 2.13f, "FFE2A9", 2.65f, 5.3f);
                     return new("BedroomParquet", "C5AC93", .87f);
@@ -331,7 +332,8 @@ namespace FamilyPortrait.Editor
             c.Put(Slot.Wall, "Sideboard", 0, 0, group: g);
             c.Put(Slot.Surface, "TapeBoombox", -.20f, .015f, .966f, 6, g);
             c.Put(Slot.Surface, "CassetteRecorder", .30f, -.127f, .966f, -13, g);
-            c.Put(Slot.Surface, "RecordSleeve", .51f, .060f, .966f, 20, g);
+            // Fixed sleeve rests beside the recorder without crossing its casing.
+            c.Put(Slot.Surface, "RecordSleeve", .56f, .060f, .966f, 20, g);
             c.Put(Slot.Floor, "StereoSpeaker", -.99f, -.045f, yaw: 18, group: g);
             c.Put(Slot.Floor, "StereoSpeaker", .99f, -.02f, yaw: -14, group: g);
             c.Vary(Slot.Surface, .18f, .147f, .966f, -12, g, "CordlessHandset", "PocketRadio", "Eyeglasses");
