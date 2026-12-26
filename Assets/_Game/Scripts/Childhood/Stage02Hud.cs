@@ -42,6 +42,9 @@ namespace FamilyPortrait.Childhood
         private Text pickupAction, bossIntro, bossCaption;
         private BossHealthGraphic bossHealth;
         private PauseItemPanel items;
+        private PauseJournalView pauseJournal;
+        private Image overlayBackdrop;
+        private Color oldBackdrop;
         private ActiveItemHud activeItemHud;
         internal void ShowActiveItemNotice(ActiveItemDefinition item, string reason) => activeItemHud?.ShowNotice(item, reason);
         internal void ClearActiveItemNotice() => activeItemHud?.ClearNotice();
@@ -55,6 +58,9 @@ namespace FamilyPortrait.Childhood
         private void Awake()
         {
             view = Instantiate(viewPrefab, transform, false);
+            overlayBackdrop = view.overlay.GetComponent<Image>();
+            if (overlayBackdrop != null)
+                oldBackdrop = overlayBackdrop.color;
             hudArea = (RectTransform)view.gameplay.transform;
             activeItemHud = new ActiveItemHud(view.gameplay.transform);
             modifierHud = new FloorModifierHud(view.gameplay.transform);
@@ -113,6 +119,7 @@ namespace FamilyPortrait.Childhood
             if (health != null)
                 health.Changed -= DrawVitals;
             CloseSettings();
+            pauseJournal?.Hide();
         }
 
         public void Announce(string title, string body, float seconds, Sprite icon = null) =>
@@ -138,17 +145,20 @@ namespace FamilyPortrait.Childhood
                     UiNavigation.Tick(null);
                 else if (view.settings != null && view.settings.gameObject.activeSelf)
                     UiNavigation.Tick(view.settings.transform, view.settings.First);
+                else if (pauseJournal != null && pauseJournal.Visible)
+                {
+                    UiNavigation.Tick(pauseJournal.Root, pauseJournal.First);
+                    pauseJournal.Scroll(InventoryScrollAxis());
+                }
                 else if (cardVisible)
                 {
                     UiNavigation.Tick(view.overlayCard.transform, OverlayFirst());
-                    var keys = UnityEngine.InputSystem.Keyboard.current;
-                    float axis = GameControls.UsingGamepad ? GameControls.Pad?.rightStick.ReadValue().y ?? 0 :
-                        keys?.pageUpKey.isPressed == true ? 1 : keys?.pageDownKey.isPressed == true ? -1 : 0;
-                    items?.Scroll(axis);
+                    items?.Scroll(InventoryScrollAxis());
                 }
                 return;
             }
 
+            pauseJournal?.Hide();
             items?.Show(false, null);
             if (view.overlay.gameObject.activeSelf)
             {
@@ -501,10 +511,34 @@ namespace FamilyPortrait.Childhood
             return label;
         }
 
+        private static float InventoryScrollAxis()
+        {
+            var keys = UnityEngine.InputSystem.Keyboard.current;
+            return GameControls.UsingGamepad ? GameControls.Pad?.rightStick.ReadValue().y ?? 0 :
+                keys?.pageUpKey.isPressed == true ? 1 : keys?.pageDownKey.isPressed == true ? -1 : 0;
+        }
+
         private void DrawOverlay()
         {
             bool completed = run.Completed;
             view.overlay.alpha = completed ? run.CompletionFade : run.Dead ? run.DeathFade : 1f;
+            bool pausedInRun = run.Paused && !run.Dead && !completed;
+            bool settingsOpen = view.settings != null && view.settings.gameObject.activeSelf;
+            if (overlayBackdrop != null)
+            {
+                Color tint = pausedInRun && !settingsOpen ? PauseJournalView.Backdrop : oldBackdrop;
+                if (overlayBackdrop.color != tint) overlayBackdrop.color = tint;
+            }
+            if (pausedInRun && !settingsOpen)
+            {
+                view.overlayCard.SetActive(false);
+                items?.Show(false, null);
+                cardVisible = false;
+                pauseJournal ??= new PauseJournalView(view);
+                pauseJournal.Show(run, view.settings != null && view.openSettings != null && preferences != null);
+                return;
+            }
+            pauseJournal?.Hide();
             bool showCard = (run.Paused || run.ShowDeath || run.ShowCompletion) &&
                 (view.settings == null || !view.settings.gameObject.activeSelf);
             view.overlayCard.SetActive(showCard);
@@ -720,6 +754,7 @@ namespace FamilyPortrait.Childhood
             if (!run.Paused)
                 return;
             view.overlayCard.SetActive(false);
+            pauseJournal?.Hide();
             items?.Show(false, null);
             cardVisible = false;
             view.settings.Open(preferences);
@@ -734,7 +769,11 @@ namespace FamilyPortrait.Childhood
             if (isActiveAndEnabled && run.Paused)
             {
                 DrawOverlay();
-                EventSystem.current?.SetSelectedGameObject(view.openSettings.gameObject);
+                var target = pauseJournal?.Settings;
+                if (target != null && target.IsActive())
+                    EventSystem.current?.SetSelectedGameObject(target.gameObject);
+                else if (view.openSettings != null && view.openSettings.IsActive())
+                    EventSystem.current?.SetSelectedGameObject(view.openSettings.gameObject);
             }
             return true;
         }
