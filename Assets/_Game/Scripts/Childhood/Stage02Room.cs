@@ -31,6 +31,10 @@ namespace FamilyPortrait.Childhood
         internal bool HasRangedThreats { get; private set; }
         public float CameraPadding => cameraPadding;
         public Bounds CameraBounds => new(transform.position + focusOffset, size);
+        // Generated arenas keep taller encounter bounds for boss gameplay.
+        // The playable camera uses the same authored height as any regular room.
+        internal Bounds GameplayCameraBounds => new(transform.position + focusOffset,
+            TrackPlayerWithCamera ? new Vector3(size.x, 3f, size.z) : size);
         public Progress State { get; private set; }
         public int Remaining { get; private set; }
         public bool ChallengePending => bell != null && State == Progress.Unvisited;

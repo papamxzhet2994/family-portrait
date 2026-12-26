@@ -203,8 +203,25 @@ namespace FamilyPortrait.Environment
                 low = Vector2.Min(low, point);
                 high = Vector2.Max(high, point);
             }
+            // A boss is an encounter subject, not a reason to change the lens
+            // orientation or detach the camera from Adam. Use the existing
+            // moving body focus; never include dead/reward-only arenas.
+            var boss = Encounter.Boss;
+            bool activeBoss = Encounter.State == Stage02Room.Progress.Active &&
+                boss && boss.isActiveAndEnabled && !boss.IntroActive && !boss.Cleared &&
+                boss.Health != null && !boss.Health.IsDead;
+            if (activeBoss)
+            {
+                Vector2 subject = inverse * boss.IntroFrame.center;
+                low = Vector2.Min(low, subject);
+                high = Vector2.Max(high, subject);
+            }
             if (low == high) return;
 
+            // Both the player and major threats need to read in the same shot.
+            // Reuse the normal ranged-threat framing for boss telegraphs; no
+            // special angle, fixed arena target or full-room lens is required.
+            bool preserveThreat = Encounter.HasRangedThreats || activeBoss;
             float intensity = AccessibilitySettings.EffectsIntensity;
             Vector2 desired = trackingCenter;
             Vector2 margin = new(.85f, 1.05f);
@@ -215,7 +232,7 @@ namespace FamilyPortrait.Environment
             // Hold the wider shot for the wave instead of pumping the lens
             // every time a melee enemy advances or falls back.
             extraZoom = Mathf.Max(extraZoom, Mathf.Min(previousZoom, combatExpansion * intensity));
-            if (Encounter.HasRangedThreats)
+            if (preserveThreat)
             {
                 // Preserve both ends of a shot even in a long room.
                 Vector2 extent = (high - low) * .5f + margin;
@@ -225,7 +242,7 @@ namespace FamilyPortrait.Environment
             Vector2 safe = new Vector2(MovingZoom * fittedAspect, MovingZoom) - margin;
             Vector2 push = Vector2.Max(Vector2.zero, high - desired - safe)
                 - Vector2.Max(Vector2.zero, desired - low - safe);
-            combatOffset = Encounter.HasRangedThreats ? push :
+            combatOffset = preserveThreat ? push :
                 Vector2.ClampMagnitude(push, combatPan) * intensity;
         }
 
@@ -235,6 +252,11 @@ namespace FamilyPortrait.Environment
             Quaternion.Angle(transform.rotation, orientation) <= 4f;
 
         public Bounds EntryBounds => new((boundsMinimum + boundsMaximum) * .5f, boundsMaximum - boundsMinimum);
+
+        // Use this entry point for every ordinary playable room, including boss arenas.
+        // FrameRoom's arena angle and pitch override are reserved for introductions/cinematics.
+        public void FrameGameplayRoom(Bounds room, float cameraPadding, bool trackPlayer) =>
+            FrameRoom(room, cameraPadding, trackPlayer);
 
         public void FrameRoom(Bounds room, float cameraPadding, bool trackPlayer, bool useArenaAngle = false,
             float? pitchOverride = null)

@@ -216,10 +216,10 @@ namespace FamilyPortrait.Editor
                 bool boss = (kind & RoomKind.Boss) != 0;
                 follow.localPosition = Vector3.zero;
                 // This is the runtime's regular post-intro room framing, using the authored dimensions.
-                Bounds bounds = new Bounds(Vector3.up, new Vector3(template.RoomSize.x, boss ? 3.75f : 3f, template.RoomSize.y));
-                frame.FrameRoom(bounds, .45f, !boss, boss);
+                Bounds bounds = new Bounds(Vector3.up, new Vector3(template.RoomSize.x, 3f, template.RoomSize.y));
+                frame.FrameGameplayRoom(bounds, .45f, true);
                 SetCamera(frame, camera);
-                WriteFrame(id, sample, kind, exits, boss ? "arena" : "tracked-center",
+                WriteFrame(id, sample, kind, exits, boss ? "boss-tracked-center" : "tracked-center",
                     camera, target, texture, output, manifest);
             }
             finally
@@ -231,9 +231,13 @@ namespace FamilyPortrait.Editor
 
         private static void SetCamera(RoomCameraFrame frame, Camera camera)
         {
-            Vector3 position = (Vector3)typeof(RoomCameraFrame).GetMethod("RoomTarget", Hidden).Invoke(frame, null);
-            camera.transform.SetPositionAndRotation(position, (Quaternion)Member("orientation").GetValue(frame));
-            camera.orthographicSize = (float)Member("destinationZoom").GetValue(frame);
+            // Match the runtime settling pose even in an editor-only render.
+            typeof(RoomCameraFrame).GetMethod("UpdateTrackingCenter", Hidden).Invoke(frame, null);
+            Vector3 pivot = (Vector3)typeof(RoomCameraFrame).GetMethod("RoomTarget", Hidden).Invoke(frame, null);
+            Quaternion angle = (Quaternion)Member("orientation").GetValue(frame);
+            float distance = (float)Member("distance").GetValue(frame);
+            camera.transform.SetPositionAndRotation(pivot - angle * Vector3.forward * distance, angle);
+            camera.orthographicSize = (float)typeof(RoomCameraFrame).GetProperty("MovingZoom", Hidden).GetValue(frame);
         }
 
         private static void WriteFrame(string id, Sample sample, RoomKind kind, RoomExits exits, string projection,
