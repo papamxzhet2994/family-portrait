@@ -7,9 +7,10 @@ import struct
 
 from SchoolIAuthor import StageMesh, MATERIALS, ROOMS, ROOT, guid
 from SchoolILibrary import dimensions, make_prop, cross, sub
+from SchoolIMeshIndex import vertex_count, decode_native_mesh
 
 
-def stats(mesh):
+def stats(mesh, indexed=False):
     vertices=triangles=0
     data=hashlib.sha256()
     for material, faces in mesh.by_material.items():
@@ -22,21 +23,15 @@ def stats(mesh):
             for i in range(1,len(face)-1):
                 area=cross(sub(face[i][:3],v0[:3]),sub(face[i+1][:3],v0[:3]))
                 assert sum(x*x for x in area)>1e-14 and sum(a*b for a,b in zip(area,v0[3:6]))<0, (material,face)
-            vertices+=len(face)
             triangles+=len(face)-2
             data.update(b''.join(struct.pack('<8f',*v) for v in face))
+        vertices+=vertex_count(faces,indexed)
     return vertices,triangles,data.hexdigest()
 
 
 def asset_metrics(path):
-    s=path.read_text()
-    n=int(re.search(r'^    m_VertexCount: (\d+)',s,re.M)[1])
-    counts=[int(c) for c in re.findall(r'^    indexCount: (\d+)',s,re.M)]
-    block=re.search(r'^  m_IndexBuffer: ([\da-f]+)',s,re.M)[1]
-    vertex=re.search(r'^    _typelessdata: ([\da-f]+)',s,re.M)[1]
-    assert len(vertex)==n*64 and len(block)==sum(counts)*4 and max(struct.unpack('<'+'H'*sum(counts),bytes.fromhex(block)))<n, path.name
-    assert len(counts)>0 and all(c%3==0 for c in counts)
-    return n,sum(counts)//3,len(counts)
+    mesh=decode_native_mesh(path.read_text())
+    return mesh.vertex_count,len(mesh.indices)//3,len(mesh.submeshes)
 
 
 def validate():

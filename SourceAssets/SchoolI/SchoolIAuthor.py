@@ -13,6 +13,7 @@ import re
 import struct
 
 from SchoolILibrary import SurfaceMesh, export
+from SchoolIMeshIndex import encode_faces, STRIDE
 from SchoolITextures import SURFACES, pixels
 from SchoolIFinishes import PROFILES, ROOM_PROFILE, finish
 
@@ -287,15 +288,18 @@ class StageMesh(SurfaceMesh):
     def save(self,path):
         original=MESH_EXAMPLE.read_text()
         vertex,index,sub=[],[],[]
+        # Only runtime room bakes are indexed. Keep standalone Library bytes
+        # unchanged, and preserve the original source precision for AABBs.
+        deduplicate=path.startswith("Art/")
+        source_points=[]
         for material, faces in self.by_material.items():
             first, idx_start=len(vertex),len(index)
-            for face in faces:
-                start=len(vertex)
-                vertex.extend(face)
-                for k in range(1,len(face)-1):
-                    index.extend((start,start+k,start+k+1))
-            points = vertex[first:]
-            bounds = self.bounds(points)
+            rows,indices=encode_faces(faces,first,deduplicate)
+            vertex.extend(rows)
+            index.extend(indices)
+            points=[point for face in faces for point in face]
+            source_points.extend(points)
+            bounds=self.bounds(points)
             sub.append(f"""  - serializedVersion: 2
     firstByte: {idx_start*2}
     indexCount: {len(index)-idx_start}
@@ -307,15 +311,15 @@ class StageMesh(SurfaceMesh):
 {bounds}""")
         assert len(vertex)<65536
         data = struct.pack("<" + "H"*len(index), *index).hex()
-        vdata = b"".join(struct.pack("<8f",*v) for v in vertex).hex()
+        vdata = b"".join(vertex).hex()
         original = original.replace("m_Name: Chipped joint profile", "m_Name: " + Path(path).stem)
         original = re.sub(r"(?s)(  m_SubMeshes:\n).*?(?=  m_Shapes:)", lambda m:m[1]+"".join(sub), original)
         original = re.sub(r"(?m)(  m_IndexBuffer: ).*", lambda m:m[1]+data, original)
         original = re.sub(r"(?m)(    m_VertexCount: )\d+",lambda m:m[1]+str(len(vertex)),original)
-        original = re.sub(r"(?m)(    m_DataSize: )\d+",lambda m:m[1]+str(len(vertex)*32),original)
+        original = re.sub(r"(?m)(    m_DataSize: )\d+",lambda m:m[1]+str(len(vertex)*STRIDE),original)
         original = re.sub(r"(?m)(    _typelessdata: ).*",lambda m:m[1]+vdata,original)
         original = re.sub(r"(?m)(^  m_LocalAABB:\n)(    m_Center: .*\n    m_Extent: .*\n)",
-                          lambda m:m[1]+self.bounds(vertex).replace("      m_","    m_"),original)
+                          lambda m:m[1]+self.bounds(source_points).replace("      m_","    m_"),original)
         write(path, original, "NativeFormatImporter", 4300000)
 
     @staticmethod

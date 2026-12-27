@@ -5,6 +5,7 @@ from SchoolICompositions import build
 from SchoolIFinishes import ROOM_PROFILE, PROFILES, finish
 from SchoolIValidate import stats
 from SchoolILibrary import dimensions
+from SchoolIMeshIndex import vertex_count
 
 
 def check():
@@ -47,7 +48,7 @@ def check():
                 dx = max(0, abs(tx-x)-w/2)
                 dz = max(0, abs(tz-z)-d/2)
                 assert dx*dx+dz*dz >= .65**2, (room, label, tx, tz)
-        count = sum(len(f) for faces in mesh.by_material.values() for f in faces)
+        count = sum(vertex_count(faces,True) for faces in mesh.by_material.values())
         assert count < 65536, (room, count)
         vertices[room] = count
     assert 60 <= len(used) <= 80, len(used)

@@ -5,6 +5,7 @@ import numpy as np
 import SchoolIAuthor as a
 from SchoolILibrary import _blender_furniture,make_prop,_catalog
 from SchoolIValidate import stats,asset_metrics
+from SchoolIMeshIndex import decode_native_mesh
 
 BASE=sys.argv[1] if len(sys.argv)>1 else 'b2c36986f6b2bca8cf8f9629888e1d0d0525da17'
 TARGET=set(_blender_furniture())
@@ -39,9 +40,10 @@ def verify_save(mesh,path):
     if not path.startswith('Art/'):return
     file=a.ROOT/path;prefab=a.ROOT/'Rooms'/(file.stem+'.prefab')
     assert [a.MAT_GUIDS[n] for n in mesh.by_material]==material_ids(prefab,True),(file.stem,list(mesh.by_material))
-    n,t,_=stats(mesh);n0,t0,s=asset_metrics(file)
+    n,t,_=stats(mesh,indexed=True);n0,t0,s=asset_metrics(file)
     assert (n,t,len(mesh.by_material))==(n0,t0,s) and n<65536 and t<45000
-    old_s=old(file);changed=old_s!=file.read_text()
+    old_s=old(file);changed=(decode_native_mesh(old_s).expanded_submeshes()!=
+        decode_native_mesh(file.read_text()).expanded_submeshes())
     counts=collections.Counter(p for p in mesh.placements if p in TARGET)
     assert changed==bool(counts),path
     assert old(file.with_suffix('.asset.meta'))==file.with_suffix('.asset.meta').read_text()
