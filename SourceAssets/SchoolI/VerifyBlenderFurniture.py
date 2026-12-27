@@ -1,0 +1,51 @@
+"""Audit exact prop bounds, ordered material slots, changed room bakes and budgets."""
+from pathlib import Path
+import collections, json, math, re, struct, subprocess
+import numpy as np
+import SchoolIAuthor as a
+from SchoolILibrary import _blender_furniture,make_prop,_catalog
+from SchoolIValidate import stats,asset_metrics
+
+BASE='b2c36986f6b2bca8cf8f9629888e1d0d0525da17'
+def old(p):
+    rel=p.relative_to(a.ROOT.parents[3])
+    return subprocess.check_output(['git','show',BASE+':'+rel.as_posix()],cwd=a.ROOT.parents[3],text=True)
+def points(t):
+    return np.frombuffer(bytes.fromhex(re.search(r'_typelessdata: ([0-9a-f]+)',t)[1]),'<f4').reshape(-1,8)
+def material_ids(prefab,room=False):
+    s=prefab.read_text()
+    if room:s=re.search(r'--- !u!23 &10006\n(.*?)(?=\n--- !u!|\Z)',s,re.S)[1]
+    return re.findall(r'fileID: 2100000, guid: (\w+)',s)
+props=[]
+for name in _blender_furniture():
+    m=make_prop(a.StageMesh,name);n,t,_=stats(m)
+    file=a.ROOT/'Library/Meshes'/f'{name}.asset';prefab=a.ROOT/'Library/Prefabs'/f'{name}.prefab'
+    previous=points(old(file));current=points(file.read_text())
+    err=max(np.max(abs(previous[:,:3].min(0)-current[:,:3].min(0))),np.max(abs(previous[:,:3].max(0)-current[:,:3].max(0))))
+    assert err<2e-6,(name,err)
+    assert np.isfinite(current).all()
+    assert np.max(abs(np.linalg.norm(current[:,3:6],axis=1)-1))<.00005,(name,err)
+    assert [a.MAT_GUIDS[n] for n in m.by_material]==material_ids(prefab)
+    assert old(prefab)==prefab.read_text()
+    assert old(file.with_suffix('.asset.meta'))==file.with_suffix('.asset.meta').read_text()
+    props.append(dict(name=name,old_vertices=len(previous),vertices=n,triangles=t,max_bounds_error_m=float(err)))
+room_report=[]
+def verify_save(mesh,path):
+    if not path.startswith('Art/'):return
+    file=a.ROOT/path;prefab=a.ROOT/'Rooms'/(file.stem+'.prefab')
+    assert [a.MAT_GUIDS[n] for n in mesh.by_material]==material_ids(prefab,True),(file.stem,list(mesh.by_material))
+    n,t,_=stats(mesh);n0,t0,s=asset_metrics(file)
+    assert (n,t,len(mesh.by_material))==(n0,t0,s) and n<65536 and t<45000
+    old_s=old(file);changed=old_s!=file.read_text()
+    counts=collections.Counter(p for p in mesh.placements if p in _blender_furniture())
+    assert changed==bool(counts),path
+    assert old(file.with_suffix('.asset.meta'))==file.with_suffix('.asset.meta').read_text()
+    room_report.append(dict(room=file.stem,vertices=n,triangles=t,slots=s,changed=changed,refined=counts))
+a.StageMesh.save=verify_save
+a.write=lambda *args:None
+a.extraction=lambda *args:""
+for i,(room,_,kind,*_) in enumerate(a.ROOMS):a.art(room,i,kind)
+assert len(room_report)==29
+print(json.dumps(dict(props=props,rooms=room_report,changed_runtime_rooms=sum(x['changed'] for x in room_report),
+    refined_placements=sum(sum(x['refined'].values()) for x in room_report),max_vertices=max(x['vertices'] for x in room_report),
+    max_triangles=max(x['triangles'] for x in room_report),max_material_slots=max(x['slots'] for x in room_report)),indent=2))

@@ -132,11 +132,25 @@ def _catalog():
 def dimensions():
     return {name:data[0] for name,data in _catalog().items()}
 
+@lru_cache(maxsize=1)
+def _blender_furniture():
+    import gzip, json
+    from pathlib import Path
+    with gzip.open(Path(__file__).with_name("BlenderFurnitureFaces.json.gz"), "rt") as source:
+        return json.load(source)
+
 @lru_cache(maxsize=100)
 def make_prop(mesh_type,name):
     _,build=_catalog()[name]
     m=mesh_type()
-    build(name,m)
+    # Blender furniture retains the historical material slot order and visual envelope.
+    # These faces also feed the room-level static bake, not only Library prefabs.
+    refined=_blender_furniture().get(name)
+    if refined is None:
+        build(name,m)
+    else:
+        m.by_material={mat:[list(map(tuple,face)) for face in faces]
+                       for mat,faces in refined.items()}
     if not m.by_material or m.colliders:
         raise ValueError(f"School library prop must be visual geometry, not a collider: {name}")
     return m
