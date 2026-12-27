@@ -177,10 +177,16 @@ def library():
         x+=ww+.011
 builders={'pupil-desk':lambda:desk(False),'double-desk':lambda:desk(True),'pupil-chair':chair,
           'teacher-desk':teacher,'tall-cupboard':cupboard,'library-shelf':library}
-BATCH=os.environ.get('FP_SCHOOL_FACILITIES','')
+BATCH=os.environ.get('FP_SCHOOL_FIXTURES','') or os.environ.get('FP_SCHOOL_FACILITIES','')
+PREFIX='BlenderFurniture'
 if BATCH:
     sys.path.insert(0,str(pathlib.Path(__file__).parent))
-    from BlenderFacilitiesModels import build_set
+    if os.environ.get('FP_SCHOOL_FIXTURES'):
+        from BlenderFixturesModels import build_set
+        PREFIX='BlenderFixtures'
+    else:
+        from BlenderFacilitiesModels import build_set
+        PREFIX='BlenderFacilities'
     builders=build_set(globals())
 guidm={re.search(r'^guid: (\w+)',p.read_text(),re.M)[1]:p.name.removesuffix('.mat.meta') for p in (ROOT/'Materials').glob('*.mat.meta')}
 def original(name):
@@ -202,6 +208,7 @@ def original(name):
     lo=Vector([min(p[k] for p in pts) for k in range(3)]);hi=Vector([max(p[k] for p in pts) for k in range(3)])
     return o,mats,lo,hi
 def assign_uv(o):
+    if o.get('custom_uv'):return
     mesh=o.data
     while mesh.uv_layers:mesh.uv_layers.remove(mesh.uv_layers[0])
     uv=mesh.uv_layers.new(name='Original material projection')
@@ -246,7 +253,7 @@ for name,fn in builders.items():
     export[name]=data
     print(name,tris,'triangles',sum(len(f) for fs in data.values() for f in fs),'faces',flush=True)
     pairs[name]=(collection(name+' original',[old]),collection(name+' Blender refined',objs),lo,hi)
-with gzip.GzipFile(filename='',mode='wb',fileobj=open(pathlib.Path(__file__).with_name('BlenderFacilitiesFaces.json.gz' if BATCH else 'BlenderFurnitureFaces.json.gz'),'wb'),mtime=0) as f:
+with gzip.GzipFile(filename='',mode='wb',fileobj=open(pathlib.Path(__file__).with_name(PREFIX+'Faces.json.gz'),'wb'),mtime=0) as f:
     f.write(json.dumps(export,separators=(',',':')).encode())
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=560;scene.render.resolution_y=480;scene.render.resolution_percentage=100
@@ -273,4 +280,4 @@ for i,(name,(old,new,_,_)) in enumerate(pairs.items()):
         if o!=pivot:o.parent=pivot
     pivot.location.x=i*2.7
 for o in [ground,cam,*lights]:bpy.data.objects.remove(o,do_unlink=True)
-bpy.ops.wm.save_as_mainfile(filepath=str(pathlib.Path(__file__).with_name('BlenderFacilitiesPass.blend' if BATCH else 'BlenderFurniturePass.blend')),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(pathlib.Path(__file__).with_name(PREFIX+'Pass.blend')),compress=True)
