@@ -9,6 +9,10 @@ namespace FamilyPortrait.Floors
         [SerializeField] private string identifier;
         [SerializeField] private string title;
         [SerializeField] private GameObject environment;
+        // School format presentation is opt-in. The original prefab and dimensions
+        // remain authoritative for legacy checkpoints and logical generation.
+        [SerializeField] private GameObject schoolFormatEnvironment;
+        [SerializeField] private Vector2 schoolFormatSize;
         [SerializeField] private RoomKind roomKinds;
         [SerializeField] private RoomExits supportedExits;
         [SerializeField] private Vector2 roomSize = new Vector2(16f, 12f);
@@ -23,6 +27,8 @@ namespace FamilyPortrait.Floors
         public string Identifier => identifier;
         public string Title => title;
         public GameObject Environment => environment;
+        public GameObject SchoolFormatEnvironment => schoolFormatEnvironment;
+        public Vector2 SchoolFormatSize => schoolFormatSize;
         public RoomKind RoomKinds => roomKinds;
         public RoomExits SupportedExits => supportedExits;
         public Vector2 RoomSize => roomSize;

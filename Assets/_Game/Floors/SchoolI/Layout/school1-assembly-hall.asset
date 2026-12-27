@@ -15,6 +15,8 @@ MonoBehaviour:
   identifier: school1-assembly-hall
   title: "\u0410\u043a\u0442\u043e\u0432\u044b\u0439 \u0437\u0430\u043b"
   environment: {fileID: 10001, guid: 781fdcbd6d9a6f4f73bd1c310eb87ca2, type: 3}
+  schoolFormatEnvironment: {fileID: 10001, guid: b20a5cd01da67d82bb574837f44dbc38, type: 3}
+  schoolFormatSize: {x: 20, y: 15.2}
   roomKinds: 64
   supportedExits: 15
   roomSize: {x: 16, y: 12}

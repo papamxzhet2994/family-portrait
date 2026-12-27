@@ -381,11 +381,13 @@ namespace FamilyPortrait.Childhood
             if (room == floor.RevealedPsycheRoom && RememberDetails(room))
                 return Vector2.one * step * .88f;
             Vector2 ordinary = new(.68f, .56f);
-            if (room.Kind != RoomKind.Combat)
-                return ordinary * step;
-
             Vector2 authored = room.Template.RoomSize;
             Vector2 effective = floor.RoomDimensions(room);
+            // School's authored hall/closet variants also need to read at their
+            // actual proportions, including the boss and the supply room.
+            if (room.Kind != RoomKind.Combat &&
+                (!room.Template.SchoolFormatEnvironment || effective == authored))
+                return ordinary * step;
             float xRatio = authored.x > 0f ? effective.x / authored.x : 1f;
             float yRatio = authored.y > 0f ? effective.y / authored.y : 1f;
             // Keep each drawing inside its logical cell so doors and nearby rooms stay separate.

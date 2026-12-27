@@ -8,6 +8,9 @@ namespace FamilyPortrait.Floors
     public static class RoomFormatPlan
     {
         public const int CurrentVersion = 1;
+        // Distinct from apartment geometry: the new School uses individually
+        // authored variant interiors, not stretched apartment furnishings.
+        public const int SchoolVersion = 2;
 #if UNITY_EDITOR
         public const string PreviewLegacyKey = "FamilyPortrait.FloorPreview.LegacyGeometry";
 #endif

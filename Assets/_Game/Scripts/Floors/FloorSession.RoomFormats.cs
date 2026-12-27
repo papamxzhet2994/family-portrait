@@ -10,8 +10,20 @@ namespace FamilyPortrait.Floors
         private int roomFormatVersion;
 
         public Vector2 RoomDimensions(FloorRoom room) => room == null ? Vector2.zero :
-            IsThirdFloor ? room.Template.RoomSize : RoomFormatPlan.Size(roomFormats != null && room.Id >= 0 && room.Id < roomFormats.Length
+            IsThirdFloor ? (UsesSchoolFormat(room) ? room.Template.SchoolFormatSize : room.Template.RoomSize) : RoomFormatPlan.Size(roomFormats != null && room.Id >= 0 && room.Id < roomFormats.Length
                 ? roomFormats[room.Id] : RoomFormat.Standard, room.Template.RoomSize);
+
+        private bool UsesSchoolFormat(FloorRoom room) => IsThirdFloor &&
+            roomFormatVersion == RoomFormatPlan.SchoolVersion && room.Template.SchoolFormatEnvironment &&
+            room.Template.SchoolFormatSize.x >= 10f && room.Template.SchoolFormatSize.x <= 20f &&
+            room.Template.SchoolFormatSize.y >= 8.5f && room.Template.SchoolFormatSize.y <= 16f &&
+            HasSchoolFormatShell(room.Template.SchoolFormatEnvironment.transform);
+
+        private GameObject EnvironmentFor(FloorRoom room) => UsesSchoolFormat(room)
+            ? room.Template.SchoolFormatEnvironment : room.Template.Environment;
+
+        private Vector3 SchoolRoomPoint(FloorRoom room, Vector3 authored) => UsesSchoolFormat(room)
+            ? RoomPoint(room, authored) : authored;
 
         private Vector3 RoomPoint(FloorRoom room, Vector3 authored)
         {
@@ -41,11 +53,12 @@ namespace FamilyPortrait.Floors
 
         private void ApplyRoomFormat(FloorRoom room, Transform environment)
         {
-            // SCHOOL I has a single baked architecture/furniture mesh and a separate
-            // inherited shell. Keep its authored dimensions, including restored
-            // older checkpoints with a nonzero room-format version.
+            // School variant interiors already have their final proportions. Only
+            // adjust the inherited shell; never stretch furnishings or door hinges.
             if (IsThirdFloor)
             {
+                if (UsesSchoolFormat(room))
+                    ResizeSchoolShell(environment, room.Template.RoomSize, RoomDimensions(room));
                 HardenSchoolShell(environment);
                 DressSchoolDoorVisuals(environment);
                 return;
@@ -118,6 +131,55 @@ namespace FamilyPortrait.Floors
                 node.position = environment.TransformPoint(p);
             }
         }
+        private static bool HasSchoolFormatShell(Transform environment)
+        {
+            Transform shell = environment.Find("School shell");
+            Transform walls = shell ? shell.Find("Walls and openings") : null;
+            return walls && shell.Find("Floor · 16 × 12 m") &&
+                walls.Find("North") && walls.Find("East") && walls.Find("South") && walls.Find("West");
+        }
+
+        internal static void ResizeSchoolShell(Transform environment, Vector2 authored, Vector2 size)
+        {
+            if (!HasSchoolFormatShell(environment) || authored == size)
+                return;
+            Transform shell = environment.Find("School shell");
+            Transform walls = shell.Find("Walls and openings");
+            Transform floor = shell.Find("Floor · 16 × 12 m");
+            floor.localScale = Vector3.Scale(floor.localScale,
+                new Vector3(size.x / authored.x, 1f, size.y / authored.y));
+            ResizeSide(walls.Find("North"), true, 1f);
+            ResizeSide(walls.Find("South"), true, -1f);
+            ResizeSide(walls.Find("East"), false, 1f);
+            ResizeSide(walls.Find("West"), false, -1f);
+
+            void ResizeSide(Transform side, bool northSouth, float sign)
+            {
+                // Move the entire doorway and leaf by translation only. Their
+                // local width, depth, pivots, trigger and 102-degree swing stay exact.
+                Vector3 p = side.localPosition;
+                if (northSouth) p.z += sign * (size.y - authored.y) * .5f;
+                else p.x += sign * (size.x - authored.x) * .5f;
+                side.localPosition = p;
+                // The inherited wall modules start at x=±1 in side-local space.
+                // Fit them to the new corners around the unchanged two-meter opening.
+                float oldHalf = (northSouth ? authored.x : authored.y) * .5f;
+                float newHalf = (northSouth ? size.x : size.y) * .5f;
+                float factor = (newHalf - 1f) / (oldHalf - 1f);
+                foreach (Transform segment in side)
+                {
+                    if (segment.name is not ("WallStraight" or "WallStraightCut"))
+                        continue;
+                    Vector3 local = segment.localPosition;
+                    local.x = Mathf.Sign(local.x) * (1f + (Mathf.Abs(local.x) - 1f) * factor);
+                    segment.localPosition = local;
+                    Vector3 scale = segment.localScale;
+                    scale.x *= factor;
+                    segment.localScale = scale;
+                }
+            }
+        }
+
         // A cutaway is a camera presentation, not a low physical room boundary.
         // Only this room instance is modified: Childhood I/II shared assets stay
         // untouched, and a real door still rotates, yields and locks normally.

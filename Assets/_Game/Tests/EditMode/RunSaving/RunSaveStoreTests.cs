@@ -56,6 +56,35 @@ namespace FamilyPortrait.Tests
             Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(school).Status);
         }
 
+        [TestCase(0, RunSaveStatus.Saved)]
+        [TestCase(1, RunSaveStatus.Saved)]
+        [TestCase(2, RunSaveStatus.Saved)]
+        [TestCase(3, RunSaveStatus.InvalidSnapshot)]
+        public void SchoolRoomFormatsRoundTripWithoutChangingApartmentRecipes(int version, RunSaveStatus expected)
+        {
+            var school = ThirdFloor(9514, 3113);
+            school.roomFormatVersion = version;
+            Assert.AreEqual(expected, store.Save(school).Status);
+            if (expected == RunSaveStatus.Saved)
+            {
+                var restored = store.Load(school.layoutSignature).Snapshot;
+                Assert.IsTrue(restored.IsThirdFloor);
+                Assert.AreEqual(version, restored.roomFormatVersion);
+                Assert.AreEqual(school.currentRoomId, restored.currentRoomId);
+                Assert.AreEqual(school.checkpointAnchorId, restored.checkpointAnchorId);
+                Assert.AreEqual(0, restored.encounterVersion);
+                Assert.AreEqual(0, restored.hazardVersion);
+            }
+            var first = Example(9514);
+            var second = SecondFloor(9514, 7219);
+            foreach (var legacy in new[] { first, second })
+            {
+                legacy.roomFormatVersion = version;
+                Assert.AreEqual(version <= 1 ? RunSaveStatus.Saved : RunSaveStatus.InvalidSnapshot,
+                    store.Save(legacy).Status, legacy.floorId);
+            }
+        }
+
         [TestCase(3)]
         [TestCase(4)]
         [TestCase(5)]

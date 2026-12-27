@@ -45,7 +45,7 @@ namespace FamilyPortrait.Floors
             if (environmentWarmup != null && !environmentWarmup.isDone)
                 return;
 
-            GameObject prefab = room.Template.Environment;
+            GameObject prefab = EnvironmentFor(room);
             // Only project assets can safely defer serialization: a live source might be edited.
             if (!prefab || prefab.scene.IsValid())
                 return;
@@ -84,7 +84,7 @@ namespace FamilyPortrait.Floors
             // Do not stall at a door waiting for a speculative operation.
             DiscardEnvironmentWarmup();
             using (CloneEnvironmentSample.Auto())
-                return Instantiate(room.Template.Environment, parent);
+                return Instantiate(EnvironmentFor(room), parent);
         }
 
         private void DiscardEnvironmentWarmup()

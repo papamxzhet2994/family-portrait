@@ -18,6 +18,7 @@ namespace FamilyPortrait.Floors
             private readonly bool[] free;
             private readonly Vector3[] doorEntries;
             private readonly bool seededVariation;
+            private readonly Vector3 schoolAnchorScale;
             private bool[] enemyEntranceCells;
             private RoomOpening[] arrivalOpenings;
             private readonly Vector3?[] resolvedArrivals = new Vector3?[4];
@@ -29,6 +30,9 @@ namespace FamilyPortrait.Floors
                 this.seededVariation = seededVariation;
                 doorEntries = entryPoints ?? room.Template.EntryPoints.ToArray();
                 Vector2 dimensions = roomSize ?? room.Template.RoomSize;
+                schoolAnchorScale = room.Template.SchoolFormatEnvironment && dimensions != room.Template.RoomSize
+                    ? new Vector3(dimensions.x / room.Template.RoomSize.x, 1f, dimensions.y / room.Template.RoomSize.y)
+                    : Vector3.one;
                 min = -.5f * dimensions + Vector2.one * .63f;
                 width = Mathf.Max(1, Mathf.FloorToInt(-min.x * 2f / Step) + 1);
                 height = Mathf.Max(1, Mathf.FloorToInt(-min.y * 2f / Step) + 1);
@@ -224,7 +228,7 @@ namespace FamilyPortrait.Floors
                             continue;
                         float authored = 10f;
                         foreach (var anchor in room.Template.EnemySpawns)
-                            authored = Mathf.Min(authored, (anchor - point).magnitude);
+                            authored = Mathf.Min(authored, (Vector3.Scale(anchor, schoolAnchorScale) - point).magnitude);
                         candidates[i] = new SpawnCell(point, distance, authored);
                     }
                     if (plan.IsMinorPack)

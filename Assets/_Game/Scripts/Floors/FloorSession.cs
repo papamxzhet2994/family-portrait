@@ -422,7 +422,7 @@ namespace FamilyPortrait.Floors
 
             run = owner;
             roomFormatVersion = replayRecipe?.roomFormatVersion ??
-                pendingCheckpoint?.roomFormatVersion ?? (IsThirdFloor ? 0 : RoomFormatPlan.CurrentVersion);
+                pendingCheckpoint?.roomFormatVersion ?? (IsThirdFloor ? RoomFormatPlan.SchoolVersion : RoomFormatPlan.CurrentVersion);
 #if UNITY_EDITOR
             if (IsChildhoodStart && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
@@ -920,7 +920,7 @@ namespace FamilyPortrait.Floors
         private EncounterSpace BuildSpawnSpace(FloorRoom room, RoomInstance instance)
         {
             var space = new EncounterSpace(instance.Root.transform, room, RoomDimensions(room),
-                EntryPointsFor(room), roomFormatVersion != 0);
+                EntryPointsFor(room), roomFormatVersion != 0 && roomFormatVersion != RoomFormatPlan.SchoolVersion);
             space.ProtectEnemyEntrances(instance.Openings);
             return space;
         }
@@ -945,7 +945,7 @@ namespace FamilyPortrait.Floors
             if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone"))
             {
                 result.Reward = Instantiate(rewardSource, root.transform);
-                result.Reward.transform.localPosition = room.Template.RewardPoint;
+                result.Reward.transform.localPosition = SchoolRoomPoint(room, room.Template.RewardPoint);
                 result.Reward.gameObject.SetActive(true);
             }
             if (catalog != null && catalog.Ready && (room.Kind == RoomKind.Treasure || room.Id == bonusCombatId))
@@ -1003,7 +1003,7 @@ namespace FamilyPortrait.Floors
                 if (prize != null)
                 {
                     var pickup = Instantiate(prize, root.transform);
-                    pickup.transform.localPosition = room.Template.RewardPoint;
+                    pickup.transform.localPosition = SchoolRoomPoint(room, room.Template.RewardPoint);
                     secondBoss.SetBossReward(pickup);
                 }
             }
@@ -1055,7 +1055,7 @@ namespace FamilyPortrait.Floors
                 if (prize != null)
                 {
                     result.Bonus = Instantiate(prize, root.transform);
-                    result.Bonus.transform.localPosition = room.Template.RewardPoint;
+                    result.Bonus.transform.localPosition = SchoolRoomPoint(room, room.Template.RewardPoint);
                     result.Bonus.gameObject.SetActive(false);
                 }
             }
@@ -1275,7 +1275,7 @@ namespace FamilyPortrait.Floors
                 result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance));
             result.Combat.ChallengeWaveStarted += run.OnChallengeWaveStarted;
             result.Bonus = Instantiate(prize, root);
-            result.Bonus.transform.localPosition = room.Template.RewardPoint;
+            result.Bonus.transform.localPosition = SchoolRoomPoint(room, room.Template.RewardPoint);
             result.Bonus.gameObject.SetActive(false);
         }
 

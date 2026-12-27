@@ -15,6 +15,8 @@ MonoBehaviour:
   identifier: school1-gym
   title: "\u0421\u043f\u043e\u0440\u0442\u0437\u0430\u043b \u0431\u0435\u0437 \u0441\u0432\u0438\u0441\u0442\u043a\u0430"
   environment: {fileID: 10001, guid: a5bd7d8caf8324b5071df6b1e54f792f, type: 3}
+  schoolFormatEnvironment: {fileID: 10001, guid: ce10965686c903ef4b601d27859d5287, type: 3}
+  schoolFormatSize: {x: 20, y: 15.2}
   roomKinds: 2
   supportedExits: 15
   roomSize: {x: 16, y: 12}
