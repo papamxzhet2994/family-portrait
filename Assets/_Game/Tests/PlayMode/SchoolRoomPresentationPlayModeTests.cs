@@ -64,6 +64,7 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<int>(Prop<Component>(run, "Player"), "Coins"), Is.EqualTo(7));
             Assert.That(Prop<float>(Prop<Component>(run, "Health"), "Current"), Is.EqualTo(4f));
             Assert.That(Prop<FloorRoom>(floor, "Current").Id, Is.Zero);
+            AssertRuntimeSchoolLighting(Prop<FloorRoom>(floor, "Current"));
         }
 
         [UnityTest]
@@ -124,12 +125,27 @@ namespace FamilyPortrait.Tests
                 var health = Prop<Component>(run, "Health");
                 health.GetType().GetProperty("DamageEnabled", Instance).SetValue(health, false);
                 yield return new WaitForSecondsRealtime(room.Kind == RoomKind.Boss ? 4.5f : 1.55f);
+                AssertRuntimeSchoolLighting(room);
                 string name = (i + 1).ToString("D2") + "-" + room.Template.Identifier + ".png";
                 thumbnails[i] = Capture(Camera.main, Path.Combine(target, name));
                 index.AppendLine($"{name}\t{room.Template.Title}\t{seed}");
             }
             File.WriteAllText(Path.Combine(target, "rooms.tsv"), index.ToString());
             WriteContactSheet(thumbnails, Path.Combine(target, "school-i-contact-sheet.png"));
+        }
+
+        private static void AssertRuntimeSchoolLighting(FloorRoom room)
+        {
+            if (room.Template.Identifier == Boss) return;
+            var activeLights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+            var fixtures = activeLights.Where(l => l.enabled && l.name == "Fluorescent spill")
+                .OrderBy(l => l.transform.localPosition.x).ToArray();
+            Assert.That(fixtures.Length, Is.EqualTo(2), room.Template.Identifier);
+            Assert.That(fixtures.All(l => l.shadows == LightShadows.None && l.range > 8f && l.range <= 9f), Is.True);
+            var fill = activeLights.Single(l => l.enabled && l.name == "Room fill");
+            Assert.That(fill.intensity, Is.EqualTo(11.8f));
+            Assert.That(fill.color, Is.EqualTo(Color.Lerp(room.Template.FillColor,
+                Color.Lerp(fixtures[0].color, fixtures[1].color, .5f), .7f)));
         }
 
         private IEnumerator ContinueFromMenu()

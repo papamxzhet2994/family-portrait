@@ -903,7 +903,9 @@ namespace FamilyPortrait.Floors
             fill.shadows = LightShadows.None;
             var lightRig = environment.GetComponentInChildren<RoomLightRig>(true);
             if (lightRig) lightRig.ConfigureFill(fill, motor.transform);
-            else if (!IsThirdFloor && apartmentLook)
+            else if (IsThirdFloor)
+                SchoolInteriorLighting.Configure(environment.transform, fill, room.Template.Identifier, RoomDimensions(room));
+            else if (apartmentLook)
                 apartmentLook.Apply(environment.transform, room.Template.Identifier, RoomDimensions(room), fill, motor.transform);
 
             return (result, environment, activeDoors, title);
