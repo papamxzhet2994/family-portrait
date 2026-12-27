@@ -78,7 +78,8 @@ namespace FamilyPortrait.Editor
                         {
                             AnimationUtility.SetKeyLeftTangentMode(curve,k,AnimationUtility.TangentMode.ClampedAuto);
                             AnimationUtility.SetKeyRightTangentMode(curve,k,
-                                beats[k].Hold && k<beats.Length-1?AnimationUtility.TangentMode.Constant:AnimationUtility.TangentMode.ClampedAuto);
+                                performer==Performer.Doll && beats[k].Hold && k<beats.Length-1
+                                    ? AnimationUtility.TangentMode.Constant : AnimationUtility.TangentMode.ClampedAuto);
                         }
                         AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve(path,typeof(Transform),property),curve);
                     }

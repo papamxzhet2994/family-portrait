@@ -1,17 +1,17 @@
 using FamilyPortrait.Combat;
 using UnityEngine;
-using static FamilyPortrait.Combat.AttackEffectMesh;
 
 namespace FamilyPortrait.Childhood
 {
     public sealed partial class Stage04BossEncounter
     {
-        private enum Flourish { Hand, Thread, Voice, Wave, Summon, Phase, Fall }
+        private enum Flourish { Hand, Thread, Voice, Wave, Summon, Phase }
         private struct Mark
         {
             public Flourish Kind;
             public Vector3 Position, Heading;
-            public float Start, Length, Opacity, Salt;
+            public float Start, Length, Opacity, Salt, Reach;
+            public Transform Wrist;
         }
 
         private readonly Mark[] impactMarks = new Mark[12];
@@ -22,16 +22,22 @@ namespace FamilyPortrait.Childhood
         private static readonly Color[] Surface = { new(.82f, .52f, .23f), new(.54f, .73f, .94f), new(.91f, .53f, .37f) };
         private static readonly Color[] Inner = { new(.98f, .77f, .46f), new(.92f, .81f, 1f), new(.94f, .77f, .64f) };
 
-        private void Burst(Flourish kind, Vector3 position, Vector3 heading, float strength = 1f)
+        private void Burst(Flourish kind, Vector3 position, Vector3 heading, float strength = 1f, float reach = 0f)
         {
             int index = impactCursor;
             impactCursor = (impactCursor + 1) % impactMarks.Length;
+            Transform wrist = null;
+            if (kind == Flourish.Hand && rig is UninvitedSkin guest)
+            {
+                float side = Vector3.Dot(body.right,heading);
+                wrist = guest.Wrist(Mathf.Abs(side)<.1f ? guest.LeadingSide : side<0 ? -1 : 1);
+            }
             impactMarks[index] = new Mark
             {
-                Kind = kind, Position = position, Heading = heading.sqrMagnitude < .01f ? Vector3.forward : heading.normalized,
-                Start = Time.time, Length = kind switch { Flourish.Fall => .69f, Flourish.Phase => .50f,
+                Kind = kind, Wrist = wrist, Position = position, Heading = heading.sqrMagnitude < .01f ? Vector3.forward : heading.normalized,
+                Start = Time.time, Length = kind switch { Flourish.Phase => .50f,
                     Flourish.Wave => .39f, Flourish.Voice => .28f, Flourish.Thread => .31f, _ => .37f },
-                Opacity = Mathf.Clamp01(strength), Salt = (index + 1) * 2.399963f
+                Opacity = Mathf.Clamp01(strength), Salt = (index + 1) * 2.399963f, Reach = reach
             };
         }
 
@@ -69,123 +75,117 @@ namespace FamilyPortrait.Childhood
                 float age = Mathf.Clamp01((now - mark.Start) / mark.Length);
                 float alpha = mark.Opacity * (1f - age) * (.28f + .32f * density);
                 Vector3 p = mark.Position, forward = mark.Heading;
-                Vector3 side = Vector3.Cross(Vector3.up, forward);
                 var edge = CombatVisuals.Informative(AttackEffectMesh.Ink(Surface[variant], alpha * .72f));
                 var vein = CombatVisuals.Informative(AttackEffectMesh.Ink(Inner[variant], alpha));
-                switch (mark.Kind)
+                if (density <= .001f) continue;
+                var frame = impactRoot.worldToLocalMatrix * Matrix4x4.TRS(p,Quaternion.LookRotation(forward),Vector3.one);
+                var shape = impactArt.Solids(frame,alpha*CombatVisuals.Flash(.4f));
+                float size = (1f-age*age)*Mathf.Lerp(.48f,1f,density);
+                if (variant == 2)
                 {
-                    case Flourish.Thread:
-                        // Short recoil at the source. The live strand below alone shows where damage is.
-                        for (int j = -1; j <= 1; j++)
+                    if (mark.Kind == Flourish.Hand)
+                    {
+                        float reach = mark.Reach > 0 ? mark.Reach : 1.36f;
+                        Vector3 anchor = mark.Wrist ? Quaternion.Inverse(Quaternion.LookRotation(forward)) *
+                            (mark.Wrist.position-p) : new Vector3(0,1.33f,.54f);
+                        // The three finger ridges collapse back along the committed lane.
+                        for (int finger=-1; finger<=1; finger++)
                         {
-                            Vector3 from = p + Vector3.up * (.47f + .32f * (j + 1));
-                            Vector3 to = from + forward * (.31f + .63f * age) + side * (.18f * j);
-                            Ribbon(from, to, .045f, .014f, vein, edge, Brush.Ink);
+                            float lane = finger*.155f;
+                            Vector3 wrist = anchor+Vector3.right*(lane*.34f);
+                            Vector3 knuckle = new(lane*.87f+anchor.x*.31f,.85f-.48f*age,reach*.68f);
+                            Vector3 nail = new(lane,.084f,reach-.11f*Mathf.Abs(finger));
+                            shape.Arc(Vector3.Lerp(wrist,knuckle,age),knuckle,nail,.079f*size,
+                                new Color(.36f,.134f,.091f),vein,.73f);
                         }
-                        Flecks(p + Vector3.up * .74f, forward, side, age, mark.Salt, vein, edge, CombatVisuals.Details(6, 2), .72f);
-                        break;
-                    case Flourish.Voice:
-                        // Angled glass contours rise from the same mouth as the actual projectile.
-                        for (int row = 0; row < CombatVisuals.Details(3, 1); row++)
+                        shape.Debris(Vector3.forward*reach*.86f,age,.53f,.48f,.073f,mark.Salt,
+                            CombatVisuals.Details(10,3),edge,vein);
+                    }
+                    else
+                    {
+                        float lift = mark.Kind switch
                         {
-                            Vector3 center = p + Vector3.up * (.87f + row * .07f) + forward * (.23f + age * .66f + row * .14f);
-                            float span = .22f + .36f * age + row * .035f;
-                            float height = span * .69f;
-                            Vector3 last = center + side * span;
-                            for (int i = 1; i <= 6; i++)
-                            {
-                                float x = i * Mathf.PI / 3f;
-                                Vector3 next = center + side * (Mathf.Cos(x) * span) + Vector3.up * (Mathf.Sin(x) * height);
-                                if ((i + row) % 4 != 0)
-                                    Ribbon(last, next, .033f, .046f, edge, vein, Brush.Ink);
-                                last = next;
-                            }
-                        }
-                        Flecks(p + Vector3.up * .84f, forward, side, age, mark.Salt, vein, edge, CombatVisuals.Details(6, 2), .66f);
-                        break;
-                    case Flourish.Wave:
-                        // Departure only. Never draw a fake traveling wave where Dead Pixels may
-                        // already have frozen the real projectile.
-                        float away = .27f + .73f * age;
-                        Vector3 head = p + forward * away + Vector3.up * .085f;
-                        float width = .20f + .23f * age;
-                        Ribbon(head - side * width - forward * .12f, head, .095f, .052f, edge, vein, Brush.Dust);
-                        Ribbon(head, head + side * width - forward * .12f, .052f, .095f, vein, edge, Brush.Dust);
-                        if (density > .3f)
-                            Flecks(head, forward, side, age, mark.Salt, vein, edge, 2, .38f);
-                        break;
-                    case Flourish.Hand:
-                        // Broad motion consequence close to the impact line, without adding a fake hazard.
-                        float length = .57f + .64f * age;
-                        Vector3 hand = p + Vector3.up * (.61f - .32f * age);
-                        float spread = .31f + .26f * age;
-                        Ribbon(hand - side * spread, hand + forward * length, .08f, .036f, edge, vein, Brush.Ink);
-                        Ribbon(hand + side * spread, hand + forward * length, .08f, .036f, edge, vein, Brush.Ink);
-                        Flecks(hand, forward, side, age, mark.Salt, vein, edge, CombatVisuals.Details(8, 3), 1f);
-                        break;
-                    case Flourish.Summon:
-                        Flecks(p + Vector3.up * .24f, forward, side, age, mark.Salt, vein, edge, CombatVisuals.Details(8, 3), .66f);
-                        break;
-                    case Flourish.Phase:
-                        Flecks(p + Vector3.up * .97f, forward, side, age, mark.Salt, vein, edge,
-                            CombatVisuals.Details(10, 4), 1.05f);
-                        break;
-                    case Flourish.Fall:
-                        // Source fragments, then a smaller contact puff as the knees give.
-                        // Preserve the character silhouette instead of filling the arena.
-                        Flecks(p + Vector3.up * (.92f - .53f * age), forward, side, age, mark.Salt,
-                            vein, edge, CombatVisuals.Details(variant == 2 ? 10 : 8, 2), 1.12f);
-                        if (age > .38f && density > .2f)
+                            Flourish.Wave => .09f, Flourish.Phase => .92f, _ => .21f
+                        };
+                        shape.Debris(Vector3.up*lift,age,.84f,.51f,.079f,mark.Salt,
+                            CombatVisuals.Details(mark.Kind==Flourish.Wave ? 4 : 11,2),edge,vein);
+                    }
+                    continue;
+                }
+                Vector3 up = Vector3.up, right = Vector3.right, outwards = Vector3.forward;
+                if (mark.Kind==Flourish.Hand)
+                {
+                    float reach = mark.Reach > 0 ? mark.Reach : 1.24f;
+                    var start = up*1.14f+outwards*.38f;
+                    var tip = outwards*reach+up*.115f;
+                    if (variant == 0)
+                    {
+                        // Three hinged hooks catch the boards and pull back towards the yoke.
+                        for (int j=-1; j<=1; j++)
                         {
-                            float drift = Mathf.InverseLerp(.38f, 1f, age);
-                            Flecks(p + Vector3.up * .13f, forward, side, drift, mark.Salt + 1.1f,
-                                edge, edge, CombatVisuals.Details(5, 1), .63f);
+                            var offset = right*(j*.16f);
+                            var joint = up*(.54f+.44f*age)+outwards*(reach*.72f)+offset;
+                            var toe = Vector3.Lerp(tip+offset,joint,age*age);
+                            shape.Arc(start,joint+up*.31f,joint,.079f*size,edge,vein,1,7);
+                            shape.Arc(joint,joint+outwards*.84f,toe,.107f*size,edge,vein,.72f,7);
                         }
-                        break;
+                    }
+                    else
+                    {
+                        for (int j=0; j<7; j++)
+                        {
+                            float u = (j+1)/7f;
+                            Vector3 pike = Vector3.Lerp(start,tip,u)+up*(.44f*Mathf.Sin(Mathf.PI*u));
+                            Vector3 blade = Quaternion.Euler(0,0,66f*j+age*90f)*right;
+                            shape.Chip(pike,blade*(size*.18f),Vector3.Cross(outwards,blade)*(.077f*size),
+                                outwards*(size*.42f),edge,vein);
+                        }
+                    }
+                    shape.Debris(tip,age,.78f,.51f,.071f,mark.Salt,CombatVisuals.Details(10,3),edge,vein);
+                }
+                else if (mark.Kind==Flourish.Voice)
+                {
+                    var center = up*.89f+outwards*(.29f+age*.64f);
+                    for (int j=0; j<6; j++)
+                    {
+                        var spoke = Quaternion.Euler(0,0,j*60f+age*39f)*up;
+                        var cross = Vector3.Cross(outwards,spoke);
+                        var shard = center+spoke*(.16f+.33f*age);
+                        shape.Chip(shard,cross*(.095f*size),spoke*(.14f*size),outwards*(.27f*size),edge,vein);
+                    }
+                }
+                else if (mark.Kind==Flourish.Thread)
+                {
+                    for (int j=-1; j<=1; j++)
+                    {
+                        var from = up*(.93f+.27f*j);
+                        var knot = from+right*(.17f*j)+outwards*(.36f+age*.59f);
+                        shape.Arc(from,from+right*(.36f*j)-up*(.51f*age),knot,.057f*size,edge,vein);
+                    }
+                }
+                else
+                {
+                    float y = mark.Kind==Flourish.Phase ? 1.1f : .26f;
+                    shape.Debris(up*y,age,.98f,.7f,.092f,mark.Salt,CombatVisuals.Details(14,3),edge,vein);
                 }
             }
 
             if (thread)
             {
-                float t = threadProgress;
-                Vector3 head = Vector3.Lerp(threadLane.From, threadLane.To, t);
-                Vector3 tail = Vector3.Lerp(threadLane.From, threadLane.To, Mathf.Max(0f, t - .27f));
-                Vector3 facing = Direction(tail, threadLane.To), side = Vector3.Cross(Vector3.up, facing);
-                var hot = CombatVisuals.Hazard(AttackEffectMesh.Ink(Inner[0], .86f));
-                var cool = CombatVisuals.Hazard(AttackEffectMesh.Ink(Surface[0], .29f));
-                Vector3 lift = Vector3.up * .095f;
-                Ribbon(tail + lift, head + lift, .025f, .10f, cool, hot, Brush.Flat);
-                Ribbon(head + lift - side * (threadLane.Width * .5f) - facing * .15f,
-                    head + lift, .047f, .059f, cool, hot, Brush.Flat);
-                Ribbon(head + lift, head + lift + side * (threadLane.Width * .5f) - facing * .15f,
-                    .059f, .047f, hot, cool, Brush.Flat);
+                var form = impactArt.Solids(impactRoot.worldToLocalMatrix,CombatVisuals.Flash(.6f));
+                var axis = Direction(threadLane.From,threadLane.To);
+                var edge = Vector3.Cross(Vector3.up,axis)*(threadLane.Width*.5f);
+                var hot = CombatVisuals.Hazard(Inner[0]);
+                var cool = CombatVisuals.Hazard(Surface[0]);
+                var head = Vector3.Lerp(threadLane.From,threadLane.To,threadProgress)+Vector3.up*.164f;
+                var tail = Vector3.Lerp(threadLane.From,threadLane.To,Mathf.Max(0,threadProgress-.4f))+Vector3.up*.27f;
+                for (int j=-1;j<=1;j++)
+                {
+                    form.Arc(tail,(tail+head)*.5f+edge*j+Vector3.up*.13f,head,.052f,cool,hot,1,6);
+                    form.Arc(head-axis*.32f+edge*j,head+edge*j,head+axis*.08f,.072f,cool,hot,1,5);
+                }
             }
-
             impactArt.Upload();
-        }
-
-        private void Flecks(Vector3 p, Vector3 forward, Vector3 side, float t, float salt, Color bright, Color dim,
-            int count, float scale)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                float a = salt + i * 2.399963f;
-                float weight = .33f + (i % 5) * .17f;
-                Vector3 along = side * Mathf.Sin(a) + forward * Mathf.Cos(a);
-                Vector3 center = p + along * (scale * weight * t) + Vector3.up * (Mathf.Sin(Mathf.PI * t) * weight * .6f - t * t * .16f);
-                Vector3 edge = along * (.043f + weight * .063f);
-                Vector3 cross = (Vector3.up + side * Mathf.Sin(a * 2f)) * (.03f + weight * .054f);
-                impactArt.Triangle(ArtLocal(center - edge), ArtLocal(center + edge), ArtLocal(center + cross), dim, bright);
-            }
-        }
-
-        private Vector3 ArtLocal(Vector3 at) => impactRoot.InverseTransformPoint(at);
-
-        private void Ribbon(Vector3 a, Vector3 b, float w0, float w1, Color near, Color far, Brush brush)
-        {
-            Vector3 from = ArtLocal(a), to = ArtLocal(b);
-            Vector3 diff = (to - from).normalized;
-            impactArt.Ribbon(from, to, w0, w1, near, far, Mathf.Abs(diff.y) > .72f ? Vector3.forward : Vector3.up, brush);
         }
     }
 }

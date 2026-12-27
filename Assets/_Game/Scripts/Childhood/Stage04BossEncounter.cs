@@ -1,6 +1,7 @@
 using System;
 using FamilyPortrait.Combat;
 using FamilyPortrait.Environment;
+using FamilyPortrait.Enemies;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -17,6 +18,7 @@ namespace FamilyPortrait.Childhood
     public sealed partial class Stage04BossEncounter : BossEncounter
     {
         [SerializeField] private int variant;
+        [SerializeField] private GameObject uninvitedModel;
         [SerializeField] private SilencedPickup fallbackReward;
         [SerializeField] private GameObject exit;
         private RunPickup reward;
@@ -35,6 +37,7 @@ namespace FamilyPortrait.Childhood
             public Quaternion Rotation;
         }
         private LocalPose[] deathFrom;
+        private BossFinale finale;
         private float gaitPhase, gaitWeight, visualHurt;
         private bool introducing, running, aborted, cleared, dying;
         private float clock, introEnd, nextAttack, hurtTime, hurtCue, deathAt, resumeMusicAt, slowedUntil;
@@ -100,8 +103,13 @@ namespace FamilyPortrait.Childhood
             hurtbox.radius = variant == 2 ? .92f : variant == 1 ? .57f : .69f;
             hurtbox.isTrigger = true; // Player motion stays free; existing projectile sweeps include triggers.
             hurtbox.enabled = false;
-            rig = variant switch { 0 => Stage04PuppetArt.Build(body),
-                1 => Stage04OtherMeArt.Build(body), _ => Stage04UninvitedArt.Build(body) };
+            rig = variant switch
+            {
+                0 => Stage04PuppetArt.Build(body),
+                1 => Stage04OtherMeArt.Build(body),
+                _ when uninvitedModel => new UninvitedSkin(Instantiate(uninvitedModel,body,false).transform),
+                _ => Stage04UninvitedArt.Build(body)
+            };
             rig.Pose(0, 0, -1, 0, 0, 0, 0);
             Transform[] joints = body.GetComponentsInChildren<Transform>(true);
             deathFrom = new LocalPose[joints.Length - 1];
@@ -156,6 +164,8 @@ namespace FamilyPortrait.Childhood
         internal override void Abort()
         {
             aborted = true;
+            finale?.Release();
+            finale = null;
             introducing = running = dying = false;
             health.DamageEnabled = false;
             hurtbox.enabled = false;
@@ -211,7 +221,8 @@ namespace FamilyPortrait.Childhood
             ClearMechanics();
             shots?.Clear(hostileOnly: true);
             Stage04BossAudio.Play(variant, 5, 0, body.position);
-            Burst(Flourish.Fall, body.position, body.forward);
+            var kind = variant == 0 ? Breakup.Puppet : variant == 1 ? Breakup.Mirror : Breakup.Guest;
+            finale = new BossFinale(kind, transform, body, body.position, arena);
         }
 
         private void Update()
@@ -220,21 +231,25 @@ namespace FamilyPortrait.Childhood
                 return;
             if (dying)
             {
-                float death = Mathf.Clamp01((Time.time - deathAt) / .72f);
-                rig.Pose(clock + death, phase, -1, 0, 0, 0, death);
-                // The lethal hit may arrive in the middle of any attack. Start the fall
-                // at that silhouette without dragging live colliders into the animation.
-                float settle = DeathPoseBlend(death);
-                if (settle < 1f)
-                    foreach (LocalPose pose in deathFrom)
-                    {
-                        Transform joint = pose.Joint;
-                        joint.localPosition = Vector3.LerpUnclamped(pose.Position, joint.localPosition, settle);
-                        joint.localRotation = Quaternion.SlerpUnclamped(pose.Rotation, joint.localRotation, settle);
-                        joint.localScale = Vector3.LerpUnclamped(pose.Scale, joint.localScale, settle);
-                    }
-                DrawBossArt();
-                if (death >= 1f && actorHealth != null && !actorHealth.IsDead)
+                float elapsed = Time.time - deathAt;
+                if (body.gameObject.activeSelf)
+                {
+                    float death = Mathf.Clamp01(elapsed / .86f);
+                    rig.Pose(clock + death, phase, -1, 0, 0, 0, death);
+                    // The lethal hit may arrive in the middle of any attack. Start the fall
+                    // at that silhouette without dragging live colliders into the animation.
+                    float settle = DeathPoseBlend(death);
+                    if (settle < 1f)
+                        foreach (LocalPose pose in deathFrom)
+                        {
+                            Transform joint = pose.Joint;
+                            joint.localPosition = Vector3.LerpUnclamped(pose.Position, joint.localPosition, settle);
+                            joint.localRotation = Quaternion.SlerpUnclamped(pose.Rotation, joint.localRotation, settle);
+                            joint.localScale = Vector3.LerpUnclamped(pose.Scale, joint.localScale, settle);
+                        }
+                }
+                if (finale.Draw(elapsed)) cameraFeedback?.Shake(variant == 2 ? .14f : .103f);
+                if (elapsed >= 1.83f && actorHealth != null && !actorHealth.IsDead)
                 {
                     dying = false;
                     cleared = true;
@@ -278,6 +293,7 @@ namespace FamilyPortrait.Childhood
         private void OnDestroy()
         {
             if (health != null) { health.Hit -= Hit; health.Died -= Die; }
+            finale?.Release();
             warningMesh?.Release();
             impactArt?.Release();
         }

@@ -5,13 +5,26 @@ namespace FamilyPortrait.Enemies
     public sealed partial class Stage02Enemy
     {
         // Used by both the existing hit code and the pose sampler. Never gate a hit on animation.
-        private float SecondContactAt => continuousCombat && !SecondRanged ? .21f : .10f;
-        private const float SecondEchoAt = .56f;
+        private float SecondContactAt => SecondRanged ? secondMove == SecondMove.Fork ? .28f : .23f :
+            continuousCombat ? archetype == Archetype.Grudge ? .31f : .21f : .10f;
+        private const float SecondEchoAt = .60f;
+        private const float ScissorGap = .145f;
+        private FoeRig firstSkin, partnerSkin;
+        private FoeRig LiveSkin => twinSecondary ? partnerSkin : firstSkin;
         private AnimationState floorAccent, floorAttack, floorTell, floorRest, floorGait;
-        private float floorAccentWeight, dollStride;
+        private float floorAccentWeight, dollStride, skinStride, skinDelta;
 
         private void BindSecondFloorMotion()
         {
+            if (visual && archetype != Archetype.BrokenDoll)
+            {
+                var stage = visual.Find("Acting root");
+                if (stage && stage.childCount > 0 && stage.GetChild(0).Find("Hips"))
+                {
+                    firstSkin = new FoeRig(stage.GetChild(0));
+                    if (stage.childCount > 1) partnerSkin = new FoeRig(stage.GetChild(1));
+                }
+            }
             Animation rig = legacyAnimation ? legacyAnimation : visual ? visual.GetComponentInChildren<Animation>(true) : null;
             if (!rig) return;
             floorAccent = rig["Body accent"];
@@ -51,6 +64,12 @@ namespace FamilyPortrait.Enemies
 
         private void SampleSecondFloorMotion(float travelledSpeed, float dt)
         {
+            if (LiveSkin != null)
+            {
+                skinDelta = dt;
+                float weight = CurrentState == State.Chase ? Mathf.Clamp01(travelledSpeed / Mathf.Max(.1f,Speed)) : 0f;
+                skinStride = Mathf.Lerp(skinStride,weight,1f-Mathf.Exp(-16f*dt));
+            }
             // Chase height comes from the foot plant, scaled by *travelled* speed.
             // A doll pushing into furniture must not keep bouncing on the spot.
             if (archetype == Archetype.BrokenDoll && visual)
@@ -108,11 +127,21 @@ namespace FamilyPortrait.Enemies
                     if (secondMove == SecondMove.Repeat && stateAge >= (contact + SecondEchoAt) * .5f)
                     {
                         float reset = (contact + SecondEchoAt) * .5f;
+                        float second = stateAge <= SecondEchoAt
+                            ? Mathf.Lerp(0,key,Mathf.InverseLerp(reset,SecondEchoAt,stateAge))
+                            : Mathf.Lerp(key,1,Mathf.InverseLerp(SecondEchoAt,duration,stateAge));
+                        AlignSecondClip(floorAttack, second);
                         pose = SecondAccentPhase(stateAge - reset, SecondEchoAt - reset, duration - reset, 0f);
                     }
                     else
                     {
                         float end = secondMove == SecondMove.Repeat ? (contact + SecondEchoAt) * .5f : duration;
+                        if (secondMove == SecondMove.Repeat && stateAge > contact)
+                            AlignSecondClip(floorAttack,Mathf.Lerp(key,1,Mathf.InverseLerp(contact,end,stateAge)));
+                        if (secondMove == SecondMove.Scissor && stateAge > contact)
+                            AlignSecondClip(floorAttack,stateAge <= contact + ScissorGap
+                                ? Mathf.Lerp(key,.37f,(stateAge-contact)/ScissorGap)
+                                : Mathf.Lerp(.37f,1,Mathf.InverseLerp(contact+ScissorGap,end,stateAge)));
                         pose = SecondAccentPhase(stateAge, contact, end, start);
                     }
                     strength = secondMove is SecondMove.Scissor or SecondMove.Fork or SecondMove.Repeat ? 1f : .78f;

@@ -90,6 +90,7 @@ namespace FamilyPortrait.Enemies
                     echo = CombatVisuals.Hazard(echo);
                     Cable(origin, echoEnd, cableWidth, echo, new Color(echo.r, echo.g, echo.b, echo.a * .29f), true);
                 }
+
             }
             CommitGeometry();
         }
@@ -122,19 +123,7 @@ namespace FamilyPortrait.Enemies
             CableCap(end, heading, width, ink, fill);
             Line(origin - side, end - side, .044f, ink);
             Line(origin + side, end + side, .044f, ink);
-            if (conducting)
-            {
-                Vector2 previous = origin;
-                int bends = CombatVisuals.Details(14, 3);
-                for (int i = 1; i <= bends; i++)
-                {
-                    float u = i / (float)bends;
-                    Vector2 next = origin + span * u + side * (.48f * Mathf.Sin(u * 30f)) * Mathf.Sin(Mathf.PI * u);
-                    Line(previous, next, .14f * (1f - .6f * u), ink);
-                    previous = next;
-                }
-            }
-            else
+            if (!conducting)
             {
                 for (int i = 1; i < 9; i++)
                 {

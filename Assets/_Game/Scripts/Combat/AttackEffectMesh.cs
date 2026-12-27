@@ -17,6 +17,18 @@ namespace FamilyPortrait.Combat
         private readonly MeshRenderer surface;
         private readonly bool hazard;
         private bool safe;
+        private AttackSolids solids;
+        internal AttackSolids Solids(Matrix4x4 frame, float strength)
+        {
+            if (solids == null)
+            {
+                solids = new AttackSolids(vertices,colors,coordinates,new List<int>(4096));
+                surface.sharedMaterials = new[] { warning, AttackSolids.Finish };
+            }
+            solids.Frame = frame;
+            solids.Strength = strength;
+            return solids;
+        }
 
         internal AttackEffectMesh(Component owner, string name, int capacity = 512, bool hazard = false)
         {
@@ -45,11 +57,12 @@ namespace FamilyPortrait.Combat
             colors.Clear();
             coordinates.Clear();
             indices.Clear();
+            solids?.Indices.Clear();
         }
 
         internal void Upload()
         {
-            if (indices.Count == 0 || surface.sharedMaterial == null)
+            if ((indices.Count == 0 && (solids == null || solids.Indices.Count == 0)) || surface.sharedMaterial == null)
             {
                 Hide();
                 return;
@@ -58,7 +71,9 @@ namespace FamilyPortrait.Combat
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetUVs(0, coordinates);
-            mesh.SetTriangles(indices, 0);
+            mesh.subMeshCount = solids == null ? 1 : 2;
+            mesh.SetTriangles(indices, 0, solids == null);
+            if (solids != null) mesh.SetTriangles(solids.Indices,1,true);
             surface.enabled = true;
         }
 

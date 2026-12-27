@@ -15,6 +15,8 @@ namespace FamilyPortrait.Childhood
 
         private const float CopyDelay = .42f, CopyExpires = 1.65f;
         private const float RushDuration = .34f;
+        // The guest's .56 m sweep must clear the floor at both planning and travel time.
+        private static readonly Vector3 RushProbe = Vector3.up*.68f;
         internal const float ThreadTravel = .28f;
         private Lane threadLane;
         private float threadAt, threadProgress;
@@ -230,6 +232,7 @@ namespace FamilyPortrait.Childhood
                 offset = (int)(entropy % 20u);
             }
             attack = AttackFor(variant, phase, sequence++ + offset);
+            if (rig is UninvitedSkin guest) guest.LeadingSide = (sequence & 1) == 0 ? 1 : -1;
             startAttack = clock;
             attackPoint = body.position;
             facing = Direction(attackPoint, actor.position);
@@ -247,7 +250,14 @@ namespace FamilyPortrait.Childhood
             if (variant == 0)
                 switch (attack)
                 {
-                    case 0: for (int i = -1; i <= 1; i++) Ray(attackPoint, facing, 23 * i, 3.75f, .66f, Beat.Strike); break;
+                    case 0:
+                        for (int i=-1; i<=1; i++) Ray(attackPoint,facing,23*i,3.75f,.66f,Beat.Strike);
+                        if (phase>0)
+                        {
+                            int hand = (sequence&1)==0 ? 1 : -1;
+                            Ray(attackPoint+side*(.81f*hand),facing,-21f*hand,6.65f,.51f,Beat.Thread,follow:true);
+                        }
+                        break;
                     case 1:
                         int threadHand = (sequence & 1) == 0 ? 1 : -1;
                         Ray(attackPoint + side * (.72f * threadHand), facing, -15f * threadHand, 7.3f, .39f, Beat.Thread);
@@ -268,6 +278,8 @@ namespace FamilyPortrait.Childhood
                         facing = DelayedReturn(facing);
                         body.rotation = Quaternion.LookRotation(facing);
                         Ray(attackPoint, facing, 0, 9.2f, .35f, Beat.Shot);
+                        // Preserve the copied shot axis as the escape lane on the reply.
+                        if (phase>0) Fan(attackPoint,facing,2,56f,8.35f,follow:true);
                         break;
                     case 1: Fan(attackPoint, facing, phase > 0 ? 5 : 3, 19f, 9f); break;
                     case 2:
@@ -290,7 +302,16 @@ namespace FamilyPortrait.Childhood
             else
                 switch (attack)
                 {
-                    case 0: PlanRush(4.15f, 1.12f); break;
+                    case 0:
+                        PlanRush(4.15f, 1.12f);
+                        if (phase>0 && laneCount==1)
+                        {
+                            // Two bony hands tear back along the sides of the rush.
+                            var shoulder = lanes[0].To;
+                            for (int s=-1; s<=1; s+=2)
+                                Ray(shoulder,-facing,42f*s,6.3f,.48f,Beat.Wave,follow:true);
+                        }
+                        break;
                     case 1:
                         int limb = (sequence & 1) == 0 ? 1 : -1;
                         Ray(attackPoint, facing, 0, 3.1f, .57f, Beat.Strike);
@@ -353,7 +374,7 @@ namespace FamilyPortrait.Childhood
         private void PlanRush(float range, float width)
         {
             Vector3 end = Clamp(ArenaEnd(attackPoint, facing, range), 1.12f);
-            if (ClearPath(attackPoint + Vector3.up * .54f, end + Vector3.up * .54f, width * .5f))
+            if (ClearPath(attackPoint + RushProbe, end + RushProbe, width * .5f))
                 Add(attackPoint, end, width, Beat.Rush);
         }
 
@@ -380,6 +401,7 @@ namespace FamilyPortrait.Childhood
         {
             // Each beat reuses the originally locked geometry. An animated return never re-aims.
             Stage04BossAudio.Play(variant, 2, follow ? 5 : attack, attackPoint);
+            if (follow && attack==0) cameraFeedback?.Shake(.057f);
             if (!follow && variant == 2 && (attack == 0 || attack == 2))
                 cameraFeedback?.Shake(.063f);
 
@@ -400,7 +422,8 @@ namespace FamilyPortrait.Childhood
                         Burst(Flourish.Thread, lane.From, heading);
                         break;
                     case Beat.Strike:
-                        Burst(Flourish.Hand, lane.From, heading, .69f);
+                        Burst(Flourish.Hand, lane.From, heading, .69f,
+                            Vector3.Distance(lane.From,lane.To));
                         // Same locked endpoints and width as the warning; bodies do not shield Adam.
                         if (!landedContact && TouchesAttack(actor.position, lane.From, lane.To, lane.Width) &&
                             ClearPath(lane.From + Vector3.up * .68f, actor.position + Vector3.up * .68f, .035f))
@@ -512,9 +535,10 @@ namespace FamilyPortrait.Childhood
             Vector3 from = body.position;
             float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((clock - rushStart) / RushDuration));
             Vector3 to = Vector3.Lerp(rushFrom, rushTo, t);
-            if (!ClearPath(from + Vector3.up * .54f, to + Vector3.up * .54f, rushWidth * .5f))
+            if (!ClearPath(from + RushProbe, to + RushProbe, rushWidth * .5f))
             {
                 rushing = false;
+                if (variant==2 && attack==0) hasFollow=false;
                 return;
             }
 
@@ -616,15 +640,15 @@ namespace FamilyPortrait.Childhood
                 for (int i = 0; i < laneCount; i++)
                 {
                     Lane lane = lanes[i];
-                    if (lane.Follow != secondBeat || lane.Kind is Beat.Shot or Beat.Rush) continue;
+                    if (lane.Follow != secondBeat) continue;
+                    if (lane.Kind is Beat.Shot or Beat.Rush or Beat.Wave)
+                    {
+                        DrawDeparture(lane,t,ink);
+                        continue;
+                    }
                     if (lane.Kind == Beat.Figure)
                     {
                         Ring(lane.To, .34f, .56f, ink);
-                        continue;
-                    }
-                    if (lane.Kind == Beat.Wave)
-                    {
-                        DrawWaveTell(lane, t, ink);
                         continue;
                     }
                     if (lane.Kind == Beat.Thread)
@@ -706,19 +730,35 @@ namespace FamilyPortrait.Childhood
             mesh.Upload();
         }
 
-        private void DrawWaveTell(Lane lane, float t, Color ink)
+        private void DrawDeparture(Lane lane, float t, Color ink)
         {
-            // Compact broken rim: visible departures and gaps, not seven long rails across the room.
-            Vector3 head = Direction(lane.From, lane.To), side = Vector3.Cross(Vector3.up, head);
-            float reach = Flat(lane.To - lane.From).magnitude;
-            float radius = Mathf.Min(reach, Mathf.Lerp(.83f, 1.56f, t));
-            Vector3 tip = lane.From + head * radius;
-            Vector3 wingBase = tip - head * Mathf.Min(.28f, radius * .4f);
-            ink.a = Mathf.Lerp(.47f, .9f, t);
-            Stroke(wingBase - side * .22f, tip, .079f, ink);
-            Stroke(tip, wingBase + side * .22f, .079f, ink);
-            if (radius > .55f)
-                Stroke(wingBase - side * .15f - head * .14f, tip - head * .15f, .044f, ink);
+            var form = warningMesh.Solids(warningRoot.worldToLocalMatrix,CombatVisuals.Flash(.61f));
+            var head = Direction(lane.From,lane.To);
+            var side = Vector3.Cross(Vector3.up,head);
+            var up = Vector3.up;
+            var ground = lane.From + up*.092f;
+            float reach = Flat(lane.To-lane.From).magnitude;
+            if (lane.Kind==Beat.Rush)
+            {
+                for (int i=-1;i<=1;i+=2)
+                {
+                    var edge = side*(i*.5f*lane.Width);
+                    for (int j=0;j<6;j++)
+                    {
+                        var a = ground+edge+head*(reach*j/6);
+                        var b = a+head*(reach*.13f);
+                        form.Arc(a,a+up*(.11f+t*.13f),b,.062f,Surface[variant],ink,1,4);
+                    }
+                }
+            }
+            // Short departures keep sight of the gaps. The live projectile alone travels downrange.
+            float r = Mathf.Min(reach, lane.Kind==Beat.Rush ? reach : Mathf.Lerp(1.02f,1.8f,t));
+            Vector3 p = ground+head*r;
+            var tint = CombatVisuals.Hazard(Inner[variant]);
+            if (lane.Kind==Beat.Wave)
+                form.Arc(p-side*.24f,p+up*(.28f+.24f*t)+head*.15f,p+side*.24f,.084f,ink,tint,1,7);
+            else
+                form.Chip(p+up*.06f,side*(.085f+.045f*t),up*.137f,head*.31f,ink,tint);
         }
 
         private void DrawThreadTell(Lane lane, float t, Color ink)

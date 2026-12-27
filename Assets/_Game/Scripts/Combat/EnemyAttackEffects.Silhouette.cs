@@ -158,42 +158,27 @@ namespace FamilyPortrait.Combat
 
         private void CableCrown(Matrix4x4 frame, float t, float length, float fade, float seed, bool reduced, bool echo)
         {
+            if (CombatVisuals.Density <= .001f) return;
+            var wire = inkMesh.Solids(frame,fade);
             int steps = Mathf.Clamp(Mathf.CeilToInt(length * 4.8f), 5, 35);
-            Color edge = echo ? new Color(.73f, .47f, 1f) : CrtBlue;
-            Color core = echo ? new Color(.96f, .78f, 1f) : CrtWhite;
-            float hotAge = 1f - Mathf.SmoothStep(0f, 1f, t / .52f);
-            float scale = Mathf.Min(1f, length * 1.25f) * (reduced ? .62f : 1f);
-            Vector3 last = CableSpine(0f, length, t, seed, reduced);
-            for (int i = 1; i <= steps; i++)
+            Color edge = echo ? new Color(.73f,.47f,1f) : CrtBlue;
+            Color core = echo ? new Color(.96f,.78f,1f) : CrtWhite;
+            float radius = (.017f+.041f*(1f-t))*(reduced ? .78f : 1f)*(1f-t*t);
+            for (int i=0;i<=steps;i++)
             {
-                float u = i / (float)steps;
-                Vector3 point = CableSpine(u, length, t, seed, reduced);
-                float mid = (i - .5f) / steps;
-                float running = Mathf.Clamp01(1f - Mathf.Abs(mid - t * 9f) * 2.8f) * hotAge;
-                float width = scale * (.046f + .107f * hotAge + .068f * running);
-                Color blue = Ink(edge, fade * (.19f + .28f * hotAge));
-                Color hot = Ink(core, fade * (.49f + .47f * hotAge));
-                Ribbon(frame, last, point, width * 2.35f, width * 2.15f, blue, blue, Vector3.up);
-                Ribbon(frame, last, point, width * .78f, width * .70f, hot, hot, Vector3.up, Brush.Flat);
-                Ribbon(frame, last, point, width * 1.38f, width * 1.15f, blue, hot, Vector3.right);
-
-                if (i % (reduced ? 5 : 3) == 1 && i < steps)
-                {
-                    Vector3 foot = new(0f, .014f, point.z);
-                    float spill = scale * .29f;
-                    Stamp(frame, foot, Vector3.right * spill, Vector3.forward * (length / steps * 1.16f),
-                        Ink(edge, .58f * fade * hotAge), Brush.Dust);
-                    if (!reduced && t < .85f)
-                    {
-                        float sign = Mathf.Sin(i * 5.79f + seed) < 0f ? -1f : 1f;
-                        Vector3 chip = point + new Vector3(sign * scale * (.08f + .16f * t),
-                            .13f + .31f * Mathf.Sin(Mathf.PI * t), 0f);
-                        FacetedChip(frame, chip, Vector3.right * .046f, Vector3.forward * .026f,
-                            (Vector3.up + Vector3.right * sign * .35f) * (.075f + .14f * hotAge),
-                            blue, Ink(core, fade * (.34f + hotAge * .61f)));
-                    }
-                }
-                last = point;
+                float u = (float)i/steps;
+                Vector3 p = CableSpine(u,length,t,seed,reduced);
+                float pulse = Mathf.Clamp01(1f-Mathf.Abs(u-5.5f*t)*3.1f);
+                wire.Ring(p,Vector3.forward,radius*(1f+.4f*pulse),
+                    i%3==0 ? edge : Color.Lerp(core,edge,.24f*t),i==0,i==steps);
+            }
+            for (int i=2;i<steps;i+=reduced ? 6 : 3)
+            {
+                float u=(float)i/steps;
+                Vector3 p=CableSpine(u,length,t,seed,reduced);
+                var foot=new Vector3(.21f*Mathf.Sin(3.9f*i+seed),.021f,p.z);
+                wire.Arc(p,Vector3.Lerp(p,foot,.54f)+Vector3.forward*.14f,foot,
+                    radius*.54f,core,edge,1f,4);
             }
         }
 

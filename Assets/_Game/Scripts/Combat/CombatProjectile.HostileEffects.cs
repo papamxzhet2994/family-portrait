@@ -16,6 +16,7 @@ namespace FamilyPortrait.Combat
             deadPixelsSince = Time.time;
             deadPixelsUntil = deadPixelsSince + Mathf.Clamp(seconds, .35f, 3f);
             deadPixelsFrame = 0;
+            if (familyShot != FamilyShot.None) SetRibbonMaterial();
             Draw();
             return true;
         }

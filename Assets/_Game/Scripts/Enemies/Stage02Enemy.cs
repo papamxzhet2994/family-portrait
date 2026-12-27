@@ -265,8 +265,9 @@ namespace FamilyPortrait.Enemies
             body = new EnemyBody(controller, obstacleMask);
             if (IsSecondFloorMinor) InitializeSecondMinorArt();
             BindStrikeJoints();
+            if (IsChildhoodII) BindSecondFloorMotion();
             presentation = new EnemyPresentation(transform, visual, animator, legacyAnimation, visualYaw, archetype, windupTint,
-                strikeMesh && !IsSecondFloorMinor, IsSecondFloorMinor && toyModel != null);
+                firstSkin != null || strikeMesh && !IsSecondFloorMinor, IsSecondFloorMinor && toyModel != null);
             cue = AddCue("Attack cue");
             hurtCue = AddCue("Impact flecks");
             BuildVariant();
@@ -1081,7 +1082,7 @@ namespace FamilyPortrait.Enemies
                 if (IsMinorEnemy) Stage02Audio.Active?.PlayMinorTexture(sound.spawn, transform.position, .34f, true);
                 else PlayCue(sound.spawn, .44f);
             }
-            else if (next == State.Attack && archetype != Archetype.Toy)
+            else if (next == State.Attack && archetype != Archetype.Toy && (!IsChildhoodII || SecondRush || SecondLeap))
                 PlayStrike();
             else if (next == State.Frenzy)
             {
@@ -1157,6 +1158,8 @@ namespace FamilyPortrait.Enemies
 
         private void LateUpdate()
         {
+            if (activated && !IsDefeated && LiveSkin != null && Time.deltaTime > 0f)
+                PoseSecondSkin(LiveSkin);
             if (activated && SolidStrikes) DrawPhysicalStrike();
             if (activated && !IsDefeated && Time.deltaTime > 0f)
                 presentation.TrackEye(CurrentState is State.Telegraph or State.Attack ? lockedAim : trackedDirection);

@@ -17,7 +17,10 @@ namespace FamilyPortrait.Tests
         [TestCase(19.8f, 15.2f)]
         [TestCase(16.8f, 7.8f)]
         [TestCase(9.2f, 14.2f)]
-        public void InitialGroupsAndReinforcementsAvoidEveryEntrance(float width, float height)
+        [TestCase(16f, 12f, "Puppet", "Hollow", "Reflection")]
+        [TestCase(16f, 12f, "Twins", "Twins", "Grudge")]
+        public void InitialGroupsAndReinforcementsAvoidEveryEntrance(float width, float height,
+            string first = "Whisper", string second = "Watcher", string third = "Toy")
         {
             var root = new GameObject("Enemy placement QA");
             root.transform.position = new Vector3(150f, 0f, 185f);
@@ -59,15 +62,15 @@ namespace FamilyPortrait.Tests
                 var plan = Activator.CreateInstance(planType, true);
                 var archetype = Game("Enemies.Stage02Enemy").GetNestedType("Archetype", Members);
                 var roster = Array.CreateInstance(archetype, 3);
-                roster.SetValue(Enum.Parse(archetype, "Whisper"), 0);
-                roster.SetValue(Enum.Parse(archetype, "Watcher"), 1);
-                roster.SetValue(Enum.Parse(archetype, "Toy"), 2);
+                roster.SetValue(Enum.Parse(archetype, first), 0);
+                roster.SetValue(Enum.Parse(archetype, second), 1);
+                roster.SetValue(Enum.Parse(archetype, third), 2);
                 Set(plan, "Roster", roster);
 
                 for (int side = 0; side < 4; side++)
                 {
                     var start = (Vector3)Call(space, "PlayerEntry", side);
-                    var positions = (List<Vector3>)Call(space, "Select", plan, side, 2f);
+                    var positions = (List<Vector3>)Call(space, "Select", plan, side, 2f, 0u);
                     Assert.That(positions.Count, Is.EqualTo(3), $"room {width} x {height}, entry {side}");
                     foreach (Vector3 position in positions)
                         AssertPosition(position, start);

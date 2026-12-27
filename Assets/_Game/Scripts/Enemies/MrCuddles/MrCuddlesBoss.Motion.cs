@@ -1,0 +1,86 @@
+using FamilyPortrait.Combat;
+using UnityEngine;
+using static FamilyPortrait.Enemies.FoeRig;
+
+namespace FamilyPortrait.Enemies
+{
+    public sealed partial class MrCuddlesBoss
+    {
+        private FoeRig plush;
+        private Vector3 hipRest;
+        private float hurt, breathing;
+
+        private void Flinch(DamageHit _) => hurt = 1f;
+
+        // All impacts read the same slowed attack clock as the damage checks.
+        private void PosePlush(float age, float phase, float dt)
+        {
+            breathing += dt*(1.9f+.25f*Phase);
+            hurt = Mathf.MoveTowards(hurt,0,dt*6);
+            bool walking = state is State.Ready or State.Rest;
+            float walk = walking ? shuffleWeight : 0;
+            float step = walk*Mathf.Sin(shufflePhase);
+            float inhale = Mathf.Sin(breathing);
+            float intro = state==State.Intro ? Beat(phase,.03f,.52f,1f) : 0;
+            float roar = state==State.Transition ? Beat(phase,0,.37f,1) : 0;
+            float faint = state==State.Dying ? Ease(.02f,.62f,phase) : 0;
+            float rest = state==State.Rest ? 1-Ease(.02f,.56f,phase) : 0;
+            float attack = state==State.Attack ? age : -1;
+            float load = state==State.Warn ? Ease(0,.88f,phase) :
+                state==State.Attack ? 1-Ease(0,move==CuddlesAttack.Hug ? .28f : .155f,age) : 0;
+            float hug = move==CuddlesAttack.Hug ? load : 0;
+            float squeeze = move==CuddlesAttack.Hug ? Beat(attack,.12f,.32f,.66f) : 0;
+            float coil = move==CuddlesAttack.Leap ? load : 0;
+            float flight = move==CuddlesAttack.Leap ? Mathf.Clamp01(attack/CuddlesTiming.LeapImpact) : 0;
+            float tuck = Beat(flight,.01f,.51f,1);
+            float land = move==CuddlesAttack.Leap ? Beat(attack,.49f,CuddlesTiming.LeapImpact,.68f) : 0;
+            if (state==State.Rest && move==CuddlesAttack.Leap) land=.48f*(1-Ease(0,.18f,age));
+            float raise = move==CuddlesAttack.Stomp ? load : 0;
+            float stamp = move==CuddlesAttack.Stomp ? Beat(attack,.10f,CuddlesTiming.StompImpact,.37f) : 0;
+            float answer = move==CuddlesAttack.Stomp ? Beat(attack,.36f,CuddlesTiming.StompOuterImpact,.81f) : 0;
+            float secondWind = move==CuddlesAttack.Stomp ? Beat(attack,.22f,.41f,.56f) : 0;
+            float leftPull = move==CuddlesAttack.Stitch ? load : 0;
+            float rightPull = move==CuddlesAttack.Stitch ? Beat(attack,FirstRip,.69f,SecondRip) : 0;
+            float leftSnap = move==CuddlesAttack.Stitch ? Beat(attack,.03f,FirstRip,.53f) : 0;
+            float rightSnap = move==CuddlesAttack.Stitch ? Beat(attack,.68f,SecondRip,1.24f) : 0;
+            float twist = leftPull-leftSnap-rightPull+rightSnap;
+            float weight = land+stamp+answer+.64f*(leftSnap+rightSnap);
+            float fold = coil + .72f*weight + .37f*rest + 1.15f*faint;
+            float drag = move==CuddlesAttack.Hug ? Beat(attack,.21f,.43f,.66f) :
+                move==CuddlesAttack.Leap ? Beat(flight,.23f,.76f,1) : secondWind;
+            float tilt = -12*raise+12*secondWind+7*stamp-6*answer;
+            if (state is State.Warn or State.Transition)
+            {
+                visual.localRotation = visualBind;
+                visual.localPosition = Vector3.zero;
+            }
+            plush["Hips"].localPosition = hipRest+new Vector3(.045f*step,-.19f*fold+.032f*inhale,.075f*squeeze);
+            plush.Turn("Torso",17*fold+13*squeeze-9*hug-14*roar-8*intro-5*hurt,
+                8*step+9*raise-13*secondWind+24*twist,tilt+8*twist-4*step+5*inhale);
+            plush.Turn("Head",4*inhale-18*coil+21*weight-24*roar-12*hurt+27*faint,
+                -13*intro-7*step+11*drag,-13+6*inhale-9*drag-9*hurt);
+            float flap = 24*weight-13*drag+14*hurt;
+            plush.Turn("EarL",flap+8*step,0,8*inhale+15*roar);
+            plush.Turn("EarR",-flap-6*step,0,-12*inhale-19*roar);
+            Limb(-1,"ArmL","ElbowL","HandL","LegL","KneeL","FootL");
+            Limb(1,"ArmR","ElbowR","HandR","LegR","KneeR","FootR");
+            plush.Settle(dt,Mathf.Max(weight,squeeze));
+            if (state!=State.Dying && flight<=0 && tuck==0) plush.Plant(baseY,.92f);
+
+            void Limb(int side,string arm,string elbow,string hand,string thigh,string shin,string foot)
+            {
+                float lift = side<0 ? raise : secondWind;
+                float high = side<0 ? secondWind+leftPull : raise+rightPull;
+                float pull = side<0 ? leftSnap : rightSnap;
+                float lag = Mathf.Sin(shufflePhase-.6f)*walk*side;
+                plush.Turn(arm,17*step*side-37*hug-82*squeeze+28*coil-63*tuck-54*high-21*lift-22*weight-28*intro-71*pull,
+                    -side*(52*squeeze+17*drag+31*pull),side*(37*hug+23*tuck+21*high+8*inhale+33*roar-11*rest-14*faint));
+                plush.Turn(elbow,-10-14*roar-23*high+21*pull-25*drag-19*tuck+8*lag,side*(-16*squeeze+9*coil));
+                plush.Turn(hand,14*lag+27*drag-23*weight-13*hug-18*faint,side*(15*hug-24*squeeze));
+                plush.Turn(thigh,-23*side*step-26*fold-58*lift-46*tuck-12*squeeze,0,side*(7*coil+10*tuck));
+                plush.Turn(shin,35*fold+28*lift+52*tuck+20*Mathf.Max(0,side*step));
+                plush.Turn(foot,-12*fold+19*lift+16*weight-9*tuck);
+            }
+        }
+    }
+}

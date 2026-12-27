@@ -30,7 +30,7 @@ AnimationClip:
         time: 0.48719996
         value: {x: 34, y: 0, z: -2}
         inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: Infinity, y: Infinity, z: Infinity}
+        outSlope: {x: 0, y: 0, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -82,7 +82,7 @@ AnimationClip:
         time: 0.48719996
         value: {x: 18, y: 0, z: 0}
         inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: Infinity, y: Infinity, z: Infinity}
+        outSlope: {x: 0, y: 0, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -134,7 +134,7 @@ AnimationClip:
         time: 0.48719996
         value: {x: -6.999998, y: 0, z: 12}
         inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: Infinity, y: Infinity, z: Infinity}
+        outSlope: {x: 0, y: 0, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -186,7 +186,7 @@ AnimationClip:
         time: 0.48719996
         value: {x: -25, y: 0, z: -20}
         inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: Infinity, y: Infinity, z: Infinity}
+        outSlope: {x: 0, y: 0, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -238,7 +238,7 @@ AnimationClip:
         time: 0.48719996
         value: {x: -29, y: 0, z: 20}
         inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: Infinity, y: Infinity, z: Infinity}
+        outSlope: {x: 0, y: 0, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -290,7 +290,7 @@ AnimationClip:
         time: 0.48719996
         value: {x: -31, y: 0, z: 0}
         inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: Infinity, y: Infinity, z: Infinity}
+        outSlope: {x: 0, y: 0, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -342,7 +342,7 @@ AnimationClip:
         time: 0.48719996
         value: {x: -31, y: 0, z: 0}
         inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: Infinity, y: Infinity, z: Infinity}
+        outSlope: {x: 0, y: 0, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -474,7 +474,7 @@ AnimationClip:
         time: 0.48719996
         value: {x: 0, y: -0.19, z: 0.032}
         inSlope: {x: 0, y: 0, z: 0}
-        outSlope: {x: Infinity, y: Infinity, z: Infinity}
+        outSlope: {x: 0, y: 0, z: 0}
         tangentMode: 0
         weightedMode: 0
         inWeight: {x: 0.33333334, y: 0.33333334, z: 0.33333334}
@@ -638,8 +638,8 @@ AnimationClip:
         time: 0.48719996
         value: 34
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -695,8 +695,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -752,8 +752,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -809,8 +809,8 @@ AnimationClip:
         time: 0.48719996
         value: -0.19
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -866,8 +866,8 @@ AnimationClip:
         time: 0.48719996
         value: -2
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -923,8 +923,8 @@ AnimationClip:
         time: 0.48719996
         value: 0.032
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -980,8 +980,8 @@ AnimationClip:
         time: 0.48719996
         value: 18
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1037,8 +1037,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1094,8 +1094,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1151,8 +1151,8 @@ AnimationClip:
         time: 0.48719996
         value: -6.999998
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1208,8 +1208,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1265,8 +1265,8 @@ AnimationClip:
         time: 0.48719996
         value: 12
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1322,8 +1322,8 @@ AnimationClip:
         time: 0.48719996
         value: -25
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1379,8 +1379,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1436,8 +1436,8 @@ AnimationClip:
         time: 0.48719996
         value: -20
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1493,8 +1493,8 @@ AnimationClip:
         time: 0.48719996
         value: -29
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1550,8 +1550,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1607,8 +1607,8 @@ AnimationClip:
         time: 0.48719996
         value: 20
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1664,8 +1664,8 @@ AnimationClip:
         time: 0.48719996
         value: -31
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1721,8 +1721,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1778,8 +1778,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1835,8 +1835,8 @@ AnimationClip:
         time: 0.48719996
         value: -31
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1892,8 +1892,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -1949,8 +1949,8 @@ AnimationClip:
         time: 0.48719996
         value: 0
         inSlope: 0
-        outSlope: Infinity
-        tangentMode: 105
+        outSlope: 0
+        tangentMode: 137
         weightedMode: 0
         inWeight: 0.33333334
         outWeight: 0.33333334
@@ -2501,7 +2501,43 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
+    attribute: m_LocalEulerAngles.z
+    path: Acting root/Grudge/Torso/Coat fold
+    classID: 4
+    script: {fileID: 0}
+    flags: 0
+  - serializedVersion: 2
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    attribute: m_LocalEulerAngles.y
+    path: Acting root/Grudge/Torso/Coat fold
+    classID: 4
+    script: {fileID: 0}
+    flags: 0
+  - serializedVersion: 2
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
     attribute: m_LocalEulerAngles.x
+    path: Acting root/Grudge/Torso/Coat fold
+    classID: 4
+    script: {fileID: 0}
+    flags: 0
+  - serializedVersion: 2
+    curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    attribute: m_LocalEulerAngles.z
     path: Acting root/Grudge
     classID: 4
     script: {fileID: 0}
@@ -2525,7 +2561,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.z
+    attribute: m_LocalEulerAngles.x
     path: Acting root/Grudge
     classID: 4
     script: {fileID: 0}
@@ -2537,7 +2573,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.x
+    attribute: m_LocalEulerAngles.z
     path: Acting root/Grudge/Torso
     classID: 4
     script: {fileID: 0}
@@ -2561,7 +2597,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.z
+    attribute: m_LocalEulerAngles.x
     path: Acting root/Grudge/Torso
     classID: 4
     script: {fileID: 0}
@@ -2573,7 +2609,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.x
+    attribute: m_LocalEulerAngles.z
     path: Acting root/Grudge/Head
     classID: 4
     script: {fileID: 0}
@@ -2597,7 +2633,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.z
+    attribute: m_LocalEulerAngles.x
     path: Acting root/Grudge/Head
     classID: 4
     script: {fileID: 0}
@@ -2609,7 +2645,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.x
+    attribute: m_LocalEulerAngles.z
     path: Acting root/Grudge/ArmL
     classID: 4
     script: {fileID: 0}
@@ -2633,7 +2669,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.z
+    attribute: m_LocalEulerAngles.x
     path: Acting root/Grudge/ArmL
     classID: 4
     script: {fileID: 0}
@@ -2645,7 +2681,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.x
+    attribute: m_LocalEulerAngles.z
     path: Acting root/Grudge/ArmR
     classID: 4
     script: {fileID: 0}
@@ -2669,7 +2705,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.z
+    attribute: m_LocalEulerAngles.x
     path: Acting root/Grudge/ArmR
     classID: 4
     script: {fileID: 0}
@@ -2681,7 +2717,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.x
+    attribute: m_LocalEulerAngles.z
     path: Acting root/Grudge/LegL
     classID: 4
     script: {fileID: 0}
@@ -2705,7 +2741,7 @@ AnimationClip:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.z
+    attribute: m_LocalEulerAngles.x
     path: Acting root/Grudge/LegL
     classID: 4
     script: {fileID: 0}
@@ -2743,42 +2779,6 @@ AnimationClip:
       m_RotationOrder: 4
     attribute: m_LocalEulerAngles.z
     path: Acting root/Grudge/LegR
-    classID: 4
-    script: {fileID: 0}
-    flags: 0
-  - serializedVersion: 2
-    curve:
-      serializedVersion: 2
-      m_Curve: []
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.x
-    path: Acting root/Grudge/Torso/Coat fold
-    classID: 4
-    script: {fileID: 0}
-    flags: 0
-  - serializedVersion: 2
-    curve:
-      serializedVersion: 2
-      m_Curve: []
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.y
-    path: Acting root/Grudge/Torso/Coat fold
-    classID: 4
-    script: {fileID: 0}
-    flags: 0
-  - serializedVersion: 2
-    curve:
-      serializedVersion: 2
-      m_Curve: []
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    attribute: m_LocalEulerAngles.z
-    path: Acting root/Grudge/Torso/Coat fold
     classID: 4
     script: {fileID: 0}
     flags: 0

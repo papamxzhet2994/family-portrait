@@ -3,7 +3,7 @@ using UnityEngine;
 namespace FamilyPortrait.Enemies
 {
     // Cosmetic rig.  The combat body never reads the strings or their attachment points.
-    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(80), DisallowMultipleComponent]
     public sealed class PuppetStrings : MonoBehaviour
     {
         private const int Samples = 7;

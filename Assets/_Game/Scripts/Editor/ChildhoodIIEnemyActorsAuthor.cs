@@ -46,6 +46,8 @@ namespace FamilyPortrait.Editor
             var characters = new List<Stage02Enemy>();
             for (int i = 0; i < Roster.Length; i++)
                 characters.Add(BakeEnemy(Roster[i], (Stage02Enemy.Archetype)((int)Stage02Enemy.Archetype.Puppet + i)));
+            // The original controls remain the source of the editable base takes.
+            FamilyFoeBuilder.BindActors();
             const string assetPath = Root+"Resources/ChildhoodII/ChildhoodIIEnemies.asset";
             var asset=AssetDatabase.LoadAssetAtPath<ChildhoodIIEnemyRoster>(assetPath);
             if (asset == null)

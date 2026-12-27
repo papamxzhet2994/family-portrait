@@ -27,6 +27,8 @@ namespace FamilyPortrait.Combat
             internal readonly List<Color> Colors = new(320);
             internal readonly List<Vector4> Refraction = new(320);
             internal readonly List<int> Triangles = new(1200);
+            internal readonly AttackSolids Solids;
+            internal DrawingBuffer() => Solids = new AttackSolids(Vertices,Colors,Refraction,Triangles);
         }
 
         private DrawingBuffer drawBuffer;
@@ -121,6 +123,7 @@ namespace FamilyPortrait.Combat
             bouncesLeft = enemy ? 0 : Mathf.Clamp(wallBounces, 0, 3);
             hostileStyle = style;
             BindMouthProjectile();
+            BindFamilyShot();
             arcHeight = Mathf.Max(0f, arc);
             overloaded = overdrive;
             origin = at;
@@ -188,6 +191,7 @@ namespace FamilyPortrait.Combat
             attribution = default;
             orbit = false;
             hostile = false;
+            familyShot = FamilyShot.None;
             ResetMouthProjectile();
             SetRibbonMaterial();
             distorted = false;
@@ -525,7 +529,11 @@ namespace FamilyPortrait.Combat
             colors.Clear();
             refraction.Clear();
             triangles.Clear();
-            if (motion == Motion.Surge)
+            if (familyShot != FamilyShot.None && deadPixelsUntil <= 0f)
+            {
+                DrawFamilyShot();
+            }
+            else if (motion == Motion.Surge)
             {
                 DrawSurge();
             }

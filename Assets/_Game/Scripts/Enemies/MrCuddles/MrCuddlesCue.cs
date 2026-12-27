@@ -5,14 +5,24 @@ using UnityEngine.Rendering;
 
 namespace FamilyPortrait.Enemies
 {
-    internal enum CuddlesAttack { Hug, Leap, Stomp }
+    internal enum CuddlesAttack { Hug, Leap, Stomp, Stitch }
 
     internal static class CuddlesTiming
     {
         internal const float LeapImpact = .56f, StompImpact = .21f, StompOuterImpact = .56f;
-        internal const float StompInnerRadius = 2.25f, StompOuterRadius = 4.18f, HugSegmentEpsilon = .001f;
-        private const float HugStart = .16f, HugEnd = .56f, HugRamp = .075f;
+        internal const float StompInnerRadius = 2.25f, StompOuterRadius = 4.18f;
+        internal const float HugStart = .16f, HugEnd = .56f;
+        private const float HugRamp = .075f;
         private const float HugPeakSpeed = (HugEnd - HugStart) * 11.6f / (HugEnd - HugStart - HugRamp);
+
+        internal static bool InHug(Vector2 from, Vector2 to, Vector2 aim, Vector2 player, float radius)
+        {
+            Vector2 delta = player-from;
+            float along = Vector2.Dot(delta,aim);
+            float reach = Vector2.Dot(to-from,aim) + 1.16f;
+            if (along < 0f || along > reach) return false;
+            return (delta - aim*along).sqrMagnitude <= radius*radius;
+        }
 
         // Cumulative movement budget: smooth first/last frames, same total reach,
         // and no dropped travel when a frame straddles either end of the lunge.
@@ -73,6 +83,7 @@ namespace FamilyPortrait.Enemies
             var b = new Vector2(end.x, end.z);
             switch (attack)
             {
+                case CuddlesAttack.Stitch:
                 case CuddlesAttack.Hug:
                     Clear();
                     return;

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace FamilyPortrait.Enemies
 {
     [DisallowMultipleComponent, RequireComponent(typeof(Health), typeof(CharacterController))]
-    public sealed class MrCuddlesBoss : MonoBehaviour
+    public sealed partial class MrCuddlesBoss : MonoBehaviour
     {
         private enum State { Idle, Intro, Ready, Warn, Attack, Rest, Transition, Dying, Off }
         [SerializeField] private GameObject model;
@@ -18,6 +18,8 @@ namespace FamilyPortrait.Enemies
         private Health health;
         private Health target;
         private ProjectilePool shots;
+        private Bounds arena;
+        private BossFinale finale;
         private CharacterController body;
         private Transform visual;
         private Animation motions;
@@ -48,6 +50,7 @@ namespace FamilyPortrait.Enemies
             health.Configure(hitPoints, .04f);
             health.DamageEnabled = false;
             health.Died += Die;
+            health.Hit += Flinch;
             baseY = transform.position.y;
             if (model != null)
             {
@@ -56,6 +59,11 @@ namespace FamilyPortrait.Enemies
                 visualBind = Quaternion.Euler(0f, visualYaw, 0f) * visual.localRotation;
                 visual.localRotation = visualBind;
                 motions = visual.GetComponentInChildren<Animation>();
+                if (visual.Find("Hips"))
+                {
+                    plush = new FoeRig(visual,"Hips");
+                    hipRest = plush["Hips"].localPosition;
+                }
             }
             PlayMotion("Idle", 1f, true);
         }
@@ -66,6 +74,7 @@ namespace FamilyPortrait.Enemies
                 return;
             target = player.GetComponent<Health>();
             shots = projectiles;
+            arena = room;
             usable = Rect.MinMaxRect(room.min.x + 1.65f, room.min.z + 1.65f, room.max.x - 1.65f, room.max.z - 1.65f);
             seedOffset = (int)(unchecked((uint)seed) % 4u);
             Face(player.position - transform.position, 360f);
@@ -86,9 +95,12 @@ namespace FamilyPortrait.Enemies
         {
             if (state == State.Off)
                 return;
+            finale?.Release();
+            finale = null;
             health.DamageEnabled = false;
             cue?.Clear();
             shots?.ClearHostile(gameObject);
+            threads?.Clear();
             if (visual != null)
             {
                 visual.localPosition = Vector3.zero;
@@ -159,7 +171,8 @@ namespace FamilyPortrait.Enemies
                     }
                     break;
                 case State.Dying:
-                    if (visual != null)
+                    if (finale.Draw(age)) CameraFeedback?.Shake(.125f);
+                    if (visual != null && visual.gameObject.activeSelf)
                     {
                         float catchWeight = Mathf.SmoothStep(0f, 1f, age / .25f);
                         float knees = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.10f, .71f, age));
@@ -180,6 +193,9 @@ namespace FamilyPortrait.Enemies
 
             float currentAge = Mathf.Max(0f, Time.time - since);
             float progress = currentAge / Mathf.Max(.01f, until - since);
+            if (plush != null && visual.gameObject.activeSelf && state != State.Off)
+                PosePlush(currentAge,Mathf.Clamp01(progress),delta);
+            DrawThreads(currentAge, progress);
             if (state is State.Warn or State.Attack)
                 cue?.Draw(move, origin, locked, radius, state == State.Attack, first, second, progress, currentAge);
             else if (state == State.Rest)
@@ -192,7 +208,8 @@ namespace FamilyPortrait.Enemies
         {
             int next = (index++ + seedOffset) % 4;
             move = Phase == 1 ? (next == 1 || next == 3 ? CuddlesAttack.Leap : CuddlesAttack.Hug) :
-                next == 0 ? CuddlesAttack.Stomp : next == 2 ? CuddlesAttack.Hug : CuddlesAttack.Leap;
+                next == 0 ? CuddlesAttack.Stomp : next == 2 ? CuddlesAttack.Hug :
+                next == 3 ? CuddlesAttack.Stitch : CuddlesAttack.Leap;
             rebound = false;
             reboundQueued = HardPatterns && Phase >= 2 && move == CuddlesAttack.Leap && leapCount++ % 2 == 0;
             origin = transform.position;
@@ -201,9 +218,11 @@ namespace FamilyPortrait.Enemies
             if (aim.sqrMagnitude < .5f)
                 aim = transform.forward;
             Face(aim, 360f);
-            float duration = move == CuddlesAttack.Hug ? .40f : move == CuddlesAttack.Leap ? 1.20f : 1.11f;
+            float duration = move == CuddlesAttack.Hug ? .61f : move == CuddlesAttack.Leap ? 1.20f : 1.11f;
             radius = move == CuddlesAttack.Hug ? 1.03f : move == CuddlesAttack.Leap ? 1.80f : 1.91f;
-            if (move == CuddlesAttack.Leap)
+            if (move == CuddlesAttack.Stitch)
+                PinStitches(position);
+            else if (move == CuddlesAttack.Leap)
             {
                 Vector3 travel = Vector3.ClampMagnitude(position - origin, Phase == 3 ? 6.7f : 5.85f);
                 locked = Clamp(origin + travel);
@@ -237,7 +256,7 @@ namespace FamilyPortrait.Enemies
 
         private void Engage()
         {
-            float duration = move == CuddlesAttack.Hug ? .66f : move == CuddlesAttack.Leap ? .62f : .82f;
+            float duration = move == CuddlesAttack.Hug ? .66f : move == CuddlesAttack.Leap ? .62f : move == CuddlesAttack.Stitch ? 1.24f : .82f;
             if (move == CuddlesAttack.Leap)
             {
                 leapPosition = origin;
@@ -275,8 +294,22 @@ namespace FamilyPortrait.Enemies
                     Impact(locked, .099f, EnemyAttackFx.CuddlesLanding, radius * .59f);
                 }
             }
+            else if (move == CuddlesAttack.Stitch)
+            {
+                if (!first && age >= FirstRip)
+                {
+                    first = true;
+                    Rip(0);
+                }
+                if (!second && age >= SecondRip)
+                {
+                    second = true;
+                    Rip(1);
+                }
+            }
             else if (move == CuddlesAttack.Hug)
             {
+                Vector3 before = transform.position;
                 float strideBudget = CuddlesTiming.HugDistanceAt(age) - CuddlesTiming.HugDistanceAt(age - dt);
                 if (strideBudget > 0f)
                 {
@@ -284,13 +317,12 @@ namespace FamilyPortrait.Enemies
                     remaining.y = 0f;
                     body.Move(Vector3.ClampMagnitude(remaining, strideBudget));
                 }
-                if (!first && age >= .27f)
+                // Sweep only the distance the arms actually covered this frame. A stopped
+                // bear must not grab somebody standing at the far end of the planned lunge.
+                if (!first && age >= CuddlesTiming.HugStart && age - dt < CuddlesTiming.HugEnd)
                 {
-                    Vector2 start = Flat(origin), finish = Flat(locked), player = Flat(target.transform.position);
-                    Vector2 span = finish - start;
-                    float t = span.sqrMagnitude < CuddlesTiming.HugSegmentEpsilon ? 0f :
-                        Vector2.Dot(player - start, span) / span.sqrMagnitude;
-                    if (t >= 0f && t <= 1f && (player - Vector2.Lerp(start, finish, t)).sqrMagnitude <= radius * radius)
+                    if (CuddlesTiming.InHug(Flat(before),Flat(transform.position),Flat(aim),
+                        Flat(target.transform.position),radius))
                     {
                         first = true;
                         target.ApplyDamage(1f, aim * 3.35f, gameObject);
@@ -398,10 +430,12 @@ namespace FamilyPortrait.Enemies
 
         private void Die(Health sender)
         {
+            finale = new BossFinale(Breakup.Plush, transform, visual, transform.position, arena);
             health.DamageEnabled = false;
             body.enabled = false;
             cue?.Clear();
             shots?.ClearHostile(gameObject);
+            threads?.Clear();
             if (visual != null)
             {
                 deathPosition = visual.localPosition;
@@ -414,8 +448,13 @@ namespace FamilyPortrait.Enemies
 
         private void OnDestroy()
         {
+            threads?.Release();
+            finale?.Release();
             if (health != null)
+            {
                 health.Died -= Die;
+                health.Hit -= Flinch;
+            }
         }
 
         private static Vector2 Flat(Vector3 value) => new(value.x, value.z);

@@ -7333,7 +7333,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b3354709e35f440bb6f56cde4100050a, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Enemies.NoSignalBoss
-  model: {fileID: 919132149155446097, guid: b3354709e35f440bb6f56cde41000505, type: 3}
+  model: {fileID: 9192889522409145029, guid: d5af811daa0b34c4e9b1d342008b0819, type: 3}
   cue: {fileID: 8063210334567111755}
   tuning: {fileID: 8300000, guid: b3354709e35f440bb6f56cde41000520, type: 3}
   staticCharge: {fileID: 8300000, guid: b3354709e35f440bb6f56cde41000521, type: 3}

@@ -423,7 +423,7 @@ namespace FamilyPortrait.Childhood
                 float mirrorOpen = attack == 2 ? RiseAndFall(t, .53f, .65f, .90f) : 0f;
                 float windBack = attack == 3 ? RiseAndFall(t, .13f, .49f, .635f) : 0f;
                 float tear = attack == 4 ? Mathf.Max(gather * .82f, jerk) : 0f;
-                float returnRecoil = attack == 4 && !echo ? RiseAndFall(t, .84f, .89f, .985f) : 0f;
+                float returnRecoil = (attack == 4 || attack == 0 && phase > 0) && !echo ? RiseAndFall(t, .84f, .89f, .985f) : 0f;
                 float jaw = (attack is 0 or 1 or 4 ? jerk : 0f) * (attack == 1 ? 1f : .73f) + .43f * returnRecoil;
 
                 for (int i = 0; i < bones.Length; i++)

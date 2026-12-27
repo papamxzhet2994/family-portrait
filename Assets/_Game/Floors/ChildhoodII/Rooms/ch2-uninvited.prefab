@@ -81,6 +81,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Childhood.Stage04BossEncounter
   alternateTheme: {fileID: 0}
   variant: 2
+  uninvitedModel: {fileID: 1044510709682605523, guid: e169274b07d9f1349a899b90b32bd2db, type: 3}
   fallbackReward: {fileID: 4033174563490671814}
   exit: {fileID: 6244393909221071311}
 --- !u!1 &504992105877573017

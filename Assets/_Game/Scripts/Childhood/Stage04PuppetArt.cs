@@ -174,6 +174,12 @@ namespace FamilyPortrait.Childhood
                         lean += 8f * anticipation + 14f * stroke;
                         right = -35f * anticipation + 118f * stroke;
                         left = 30f * anticipation + 17f * lash;
+                        if (phase>0)
+                        {
+                            left += 78f*secondBeat;
+                            turn -= 38f*secondBeat;
+                            lean += 14f*secondBeat;
+                        }
                         steer = 43f * stroke;
                         billow = .65f * anticipation * (1f - .55f * brace);
                         grip = contact;

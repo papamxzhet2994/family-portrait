@@ -13,7 +13,8 @@ namespace FamilyPortrait.Combat
         IIPuppetCut, IIHollowPulse, IITwinStriker, IITwinReceiver, IIGrudgeWake, IIReflectionBreak, IIDollSpring, IIDollMark
     }
 
-    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
+    // Sample wrist and cable sockets after the actors have settled their poses in LateUpdate.
+    [DefaultExecutionOrder(90), RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     internal sealed partial class EnemyAttackEffects : MonoBehaviour
     {
         private struct Burst
@@ -25,6 +26,7 @@ namespace FamilyPortrait.Combat
             public float Size, Span, Age, Duration, Variation;
             public bool FlashAdmitted;
             public LightningStrike Bolt;
+            public Transform Socket;
         }
 
         private static readonly Color Soot = new(.25f, .12f, .08f);
@@ -66,15 +68,16 @@ namespace FamilyPortrait.Combat
             => Enqueue(EnemyAttackFx.SignalCable, owner, position, direction, length, echo ? 1f : 0f);
 
         internal void PlayChildhoodII(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward,
-            float size, float span)
+            float size, float span, Transform socket = null)
         {
             if (kind < EnemyAttackFx.IIPuppetCut || kind > EnemyAttackFx.IIDollMark)
                 return;
-            Enqueue(kind, owner, position, forward, Mathf.Clamp(size, .12f, 1.1f), Mathf.Clamp(span, 0f, 4.7f));
+            Enqueue(kind, owner, position, forward, Mathf.Clamp(size, .12f, 1.1f), Mathf.Clamp(span, 0f, 4.7f),socket);
             if (kind == EnemyAttackFx.IIHollowPulse) PlayHollowDistortion(owner, position, forward.sqrMagnitude > .0001f ? forward.normalized : Vector3.forward, size, span);
         }
 
-        private void Enqueue(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size, float span)
+        private void Enqueue(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size, float span,
+            Transform socket = null)
         {
             Vector3 direction = kind == EnemyAttackFx.ResonanceLink ? forward :
                 Vector3.ProjectOnPlane(forward, Vector3.up);
@@ -95,6 +98,7 @@ namespace FamilyPortrait.Combat
             bursts[slot] = new Burst
             {
                 Owner = owner,
+                Socket = socket,
                 Kind = kind,
                 Position = position,
                 Rotation = Quaternion.LookRotation(direction),
@@ -119,6 +123,8 @@ namespace FamilyPortrait.Combat
                 Variation = (++serial % 47) * .513f,
                 FlashAdmitted = kind < EnemyAttackFx.IIPuppetCut && CombatVisuals.TryFlash(Time.time, ref nextFlash)
             };
+            if (kind == EnemyAttackFx.SignalCable && owner && owner.TryGetComponent<Enemies.NoSignalBoss>(out var tv))
+                bursts[slot].Socket = tv.CablePlug;
             if (kind == EnemyAttackFx.SignalCable && AccessibilitySettings.FlashIntensity > 0f)
             {
                 var generator = new LightningGenerator(23, 3.8f, .22f, 1, serial);
@@ -193,24 +199,40 @@ namespace FamilyPortrait.Combat
                 alpha *= .55f;
             float size = burst.Size;
             float variation = burst.Variation;
-            // Layer this impact once. The older ring/FBX is a second silhouette and reads as
-            // a colored effect over the floor, hiding the short contact and late dust.
-            if (burst.Kind is EnemyAttackFx.BossSlam or EnemyAttackFx.ToyLanding or EnemyAttackFx.CuddlesLanding
-                or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.TantrumFrenzy)
+            if (burst.Kind is EnemyAttackFx.BossSlam or EnemyAttackFx.ToyLanding or EnemyAttackFx.TantrumFrenzy)
             {
-                meshPack?.Hide(index); // Slots can have held another attack.
-                bool plush = burst.Kind is EnemyAttackFx.CuddlesLanding or EnemyAttackFx.CuddlesStomp;
-                ImpactCrown(frame, t, size, alpha, variation, reduced, burst.FlashAdmitted || drawnFlash >= .999f, plush);
+                meshPack?.Hide(index);
+                ImpactCrown(frame,t,size,alpha,variation,reduced,burst.FlashAdmitted || drawnFlash >= .999f,false);
                 if (burst.Kind == EnemyAttackFx.ToyLanding && CombatVisuals.Density > .03f)
-                    PorcelainScatter(frame, t, size, alpha, variation, reduced);
+                    PorcelainScatter(frame,t,size,alpha,variation,reduced);
                 return;
             }
             if (burst.Kind == EnemyAttackFx.SignalCable)
             {
                 meshPack?.Hide(index);
                 CableCrown(frame, t, size, alpha, variation, reduced, burst.Span > 0f);
+                if (burst.Socket && t<.32f && CombatVisuals.Density>.001f)
+                {
+                    Vector3 pin = burst.Socket.TransformPoint(new Vector3(.10f,-.27f,0f));
+                    Vector3 from = Quaternion.Inverse(burst.Rotation)*(pin-burst.Position);
+                    Vector3 to = CableSpine(Mathf.Min(1,1.08f/size),size,t,variation,reduced);
+                    var coil = inkMesh.Solids(frame,alpha);
+                    for (int j=0;j<=12;j++)
+                    {
+                        float u=j/12f;
+                        Vector3 bend = new Vector3(.14f*Mathf.Sin(7.7f*j+t*13f),.25f+.11f*Mathf.Cos(j*2.7f),0);
+                        var p=Vector3.Lerp(from,to,u)+bend*Mathf.Sin(Mathf.PI*u);
+                        coil.Ring(p,to-from,.038f*(1-t/.32f),j%3==0 ? CrtBlue : CrtWhite,j==0,j==12);
+                    }
+                }
                 if (burst.Bolt != null && !reduced && CombatVisuals.Density > .5f && burst.FlashAdmitted)
                     DrawImportedBolt(frame, burst.Bolt, t, size, alpha, variation);
+                return;
+            }
+            if (burst.Kind is >= EnemyAttackFx.CuddlesHug and <= EnemyAttackFx.SignalSwitch)
+            {
+                meshPack?.Hide(index);
+                RenderFamilyBoss(frame,burst,t,alpha);
                 return;
             }
             if (burst.Span != 0f && burst.Kind is (EnemyAttackFx.WhisperRush or EnemyAttackFx.CrawlerClaw or
@@ -259,19 +281,6 @@ namespace FamilyPortrait.Combat
                 alpha *= .38f; // The old brush marks are texture, not the attack silhouette.
             switch (burst.Kind)
             {
-                case EnemyAttackFx.SignalStatic:
-                case EnemyAttackFx.SignalSwitch:
-                    ScuffedRing(frame, size * Mathf.Lerp(.25f, .85f, t), .068f, variation, Ink(Jade, .65f * alpha));
-                    break;
-                case EnemyAttackFx.SignalBroadcast:
-                    Muzzle(frame, t, size, alpha, variation, new Color(.56f, .83f, 1f), Jade, 2);
-                    break;
-                case EnemyAttackFx.CuddlesOuterStomp:
-                    ScuffedRing(frame, size * Mathf.Lerp(.90f, 1f, t), .112f, variation, Ink(Copper, .71f * alpha));
-                    break;
-                case EnemyAttackFx.CuddlesHug:
-                    Swipe(frame, t, size, alpha, Ceramic, 2);
-                    break;
                 case EnemyAttackFx.SpeakerBurst:
                     SpeakerRing(frame, t, size, alpha, variation);
                     break;
@@ -327,10 +336,9 @@ namespace FamilyPortrait.Combat
                 for (int i = 1; i < branch.Points.Count; i++)
                 {
                     Vector3 b = ForkPoint(branch.Points[i], anchor, length, t, seed);
-                    Ribbon(frame, a, b, width * 2.35f, width * 1.75f,
-                        Ink(CrtBlue, .69f * strength), Ink(CrtBlue, .48f * strength), Vector3.up);
-                    Ribbon(frame, a, b, width * .72f, width * .45f,
-                        Ink(CrtWhite, .91f * strength), Ink(CrtBlue, .59f * strength), Vector3.up, Brush.Flat);
+                    var fork = inkMesh.Solids(frame,strength);
+                    fork.Ring(a,b-a,width*.54f,CrtWhite,true,false);
+                    fork.Ring(b,b-a,width*.31f,CrtBlue,false,true);
                     a = b;
                 }
             }

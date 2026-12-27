@@ -155,6 +155,13 @@ namespace FamilyPortrait.Enemies
         {
             gaitPhase = Mathf.Repeat(spawnPhase, 1f);
             wingPhase = gaitPhase;
+            // Room placement can turn a newly instantiated actor after Awake. Start
+            // inertia from that orientation instead of swinging through the prefab yaw.
+            if (kind is >= Stage02Enemy.Archetype.Puppet and <= Stage02Enemy.Archetype.Reflection)
+            {
+                facingYaw = root.eulerAngles.y;
+                facingVelocity = 0f;
+            }
         }
 
         internal void Enter(Stage02Enemy.State state, float duration, float moveSpeed, bool fitDuration = false)

@@ -72,8 +72,8 @@ namespace FamilyPortrait.Enemies
             bool live = linkedTwin && !twinSecondary && !IsDefeated && !TwinEnraged && twin.gameObject.activeInHierarchy;
             twinCord.enabled = live;
             if (!live) return;
-            Vector3 a = transform.position + Vector3.up * .74f;
-            Vector3 b = twin.transform.position + Vector3.up * .74f;
+            Vector3 a = LiveSkin != null ? LiveSkin["HandR"].position : transform.position + Vector3.up * .74f;
+            Vector3 b = twin.LiveSkin != null ? twin.LiveSkin["HandL"].position : twin.transform.position + Vector3.up * .74f;
             Vector3 d = b - a;
             float sag = Mathf.Min(.41f, d.magnitude * .11f);
             twinCord.SetPosition(0, a);
@@ -95,7 +95,6 @@ namespace FamilyPortrait.Enemies
 
         private void InitializeSecondFloorCombat()
         {
-            BindSecondFloorMotion();
             secondCue = VariantMark("Floor II committed warning");
             if (archetype is Archetype.Hollow or Archetype.Twins or Archetype.Puppet or Archetype.Reflection)
                 secondFlankCue = VariantMark("Floor II second direction");
@@ -162,7 +161,7 @@ namespace FamilyPortrait.Enemies
         private void UpdateSecondFloorCombat(float dt, Vector3 toward, float distance)
         {
             if (HostileActionsReady) TickDollMarks(dt);
-            if (archetype == Archetype.Twins) UpdateTwinCord();
+            if (archetype == Archetype.Twins && LiveSkin == null) UpdateTwinCord();
             Vector3 start = transform.position;
             Vector3 velocity = Vector3.zero;
             if (CurrentState is State.Idle or State.Spawn or State.Hurt)
@@ -225,7 +224,7 @@ namespace FamilyPortrait.Enemies
             else if (CurrentState == State.Attack && SecondRanged)
             {
                 // Room attacks and echoed shots keep their original heading.
-                if (!continuousCombat && !secondResolved && !(archetype == Archetype.Reflection && secondMove == SecondMove.Repeat))
+                if (!continuousCombat && stateAge < .08f && secondMove != SecondMove.Repeat)
                     lockedAim = toward;
                 velocity = SecondAdvance(toward, distance, dt, .76f);
                 Face(lockedAim, dt, true);
@@ -390,6 +389,8 @@ namespace FamilyPortrait.Enemies
             if (SecondRanged || continuousCombat)
             {
                 warningTime = 0f;
+                if (SecondRanged || !SecondRush && !SecondLeap)
+                    PlayCue(sound.tell,.52f);
                 if (SecondLeap) body.SetPlayerPassThrough(true);
                 if (continuousCombat) Face(lockedAim, Time.deltaTime, true);
                 ChangeState(State.Attack, secondDuration);
@@ -475,6 +476,7 @@ namespace FamilyPortrait.Enemies
             if (!secondResolved && stateAge >= SecondContactAt)
             {
                 secondResolved = true;
+                PlayStrike();
                 if (SecondRanged)
                 {
                     secondOrigin = transform.position;
@@ -483,9 +485,7 @@ namespace FamilyPortrait.Enemies
                 else if (secondMove == SecondMove.Scissor)
                 {
                     TrySecondSweep(secondOrigin, SideRay(-1) * secondLane, secondWidth, true);
-                    TrySecondSweep(secondOrigin, SideRay(1) * secondLane, secondWidth, true);
                     DrawSecondSweep(SideRay(-1));
-                    DrawSecondSweep(SideRay(1));
                 }
                 else
                 {
@@ -493,10 +493,22 @@ namespace FamilyPortrait.Enemies
                     DrawSecondSweep(lockedAim);
                 }
             }
+            // Both blades share attackSpent. Stepping into the second arc is dangerous,
+            // but crossing the overlap cannot cost two hits.
+            if (secondMove == SecondMove.Scissor && secondResolved && !secondEchoSpent &&
+                stateAge >= SecondContactAt + ScissorGap)
+            {
+                secondEchoSpent = true;
+                var right = SideRay(1);
+                TrySecondSweep(secondOrigin,right * secondLane,secondWidth,true);
+                DrawSecondSweep(right);
+                PlayCue(sound.strike,.46f);
+            }
             if (secondMove == SecondMove.Repeat && secondResolved && !secondEchoSpent && stateAge >= SecondEchoAt)
             {
                 secondEchoSpent = true;
                 secondOrigin = transform.position;
+                PlayCue(sound.strike,.51f);
                 FireSecondRay(lockedAim, .75f);
             }
             if (timeLeft <= 0f)
@@ -563,9 +575,11 @@ namespace FamilyPortrait.Enemies
                 Archetype.Grudge => EnemyAttackFx.IIGrudgeWake,
                 _ => EnemyAttackFx.IITwinStriker
             };
+            var socket = LiveSkin != null && archetype != Archetype.Grudge
+                ? LiveSkin[secondEchoSpent ? "HandR" : "HandL"] : null;
             projectiles.Effects.PlayChildhoodII(kind, gameObject,
                 secondOrigin + Vector3.up * (archetype == Archetype.Grudge ? .035f : .44f),
-                direction, secondWidth, clear);
+                direction, secondWidth, clear, socket);
         }
 
         private void TrySecondSweep(Vector3 start, Vector3 displacement, float radius, bool directional)

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace FamilyPortrait.Enemies
 {
     [DisallowMultipleComponent, RequireComponent(typeof(Health), typeof(CharacterController))]
-    public sealed class NoSignalBoss : MonoBehaviour
+    public sealed partial class NoSignalBoss : MonoBehaviour
     {
         private enum State { Idle, Intro, Ready, Warn, Attack, Recover, Switching, RasterWarn, RasterPass, Dying, Off }
         private static readonly int ColorId = Shader.PropertyToID("_EmissionColor");
@@ -22,6 +22,8 @@ namespace FamilyPortrait.Enemies
         private Health target;
         private CharacterController body;
         private ProjectilePool shots;
+        private Bounds arena;
+        private BossFinale finale;
         private Transform visual, cabinet, cableLeft, cableRight, screen, port;
         private Quaternion visualHeading, cabinetBind, cableLeftBind, cableRightBind;
         private Renderer screenSurface;
@@ -82,10 +84,13 @@ namespace FamilyPortrait.Enemies
                         visualHeading = Quaternion.FromToRotation(front, Vector3.forward) * visualHeading;
                 }
                 visual.localRotation = visualHeading;
+                if (visual.Find("Cabinet"))
+                    receiver = new FoeRig(visual,"Cabinet");
                 cabinetBind = cabinet != null ? cabinet.localRotation : Quaternion.identity;
                 cableLeftBind = cableLeft != null ? cableLeft.localRotation : Quaternion.identity;
                 cableRightBind = cableRight != null ? cableRight.localRotation : Quaternion.identity;
-                screenSurface = screen != null ? screen.GetComponent<Renderer>() : null;
+                screenSurface = receiver != null ? visual.GetComponentInChildren<SkinnedMeshRenderer>() :
+                    screen != null ? screen.GetComponent<Renderer>() : null;
                 screenState = new MaterialPropertyBlock();
             }
             if (cue == null)
@@ -101,6 +106,7 @@ namespace FamilyPortrait.Enemies
 
             target = player.GetComponent<Health>();
             shots = projectiles;
+            arena = room;
             Bounds bounds = room;
             usable = Rect.MinMaxRect(bounds.min.x + .65f, bounds.min.z + .65f,
                 bounds.max.x - .65f, bounds.max.z - .65f);
@@ -135,8 +141,11 @@ namespace FamilyPortrait.Enemies
         {
             if (state == State.Off)
                 return;
+            finale?.Release();
+            finale = null;
             health.DamageEnabled = false;
             shots?.ClearHostile(gameObject);
+            voltage?.Clear();
             cue?.Clear();
             RestoreLights();
             Go(State.Off, 0f);
@@ -159,6 +168,7 @@ namespace FamilyPortrait.Enemies
                 float loss = dt * (1f - target.BossClockScale);
                 started += loss;
                 due += loss;
+                lastKick += loss;
                 dt -= loss;
             }
             float age = Time.time - started;
@@ -184,13 +194,16 @@ namespace FamilyPortrait.Enemies
                 case State.Warn:
                     if (next)
                     {
-                        Go(State.Attack, mode == NoSignalAttack.Broadcast && Channel == 3 ? .49f :
+                        Go(State.Attack, mode == NoSignalAttack.Scan ? RetraceAt+SweepTime+.15f :
+                            mode == NoSignalAttack.Broadcast && Channel == 3 ? .49f :
                             mode == NoSignalAttack.Static ? .68f : Channel == 3 && mode == NoSignalAttack.Cable ? .58f : .31f);
                         Emit();
                     }
                     break;
                 case State.Attack:
-                    if (mode == NoSignalAttack.Static)
+                    if (mode == NoSignalAttack.Scan)
+                        StepScan(age);
+                    else if (mode == NoSignalAttack.Static)
                         StrikeTiles();
                     else if (mode == NoSignalAttack.Broadcast && Channel == 3 && emitted == 1 && age >= .30f)
                         Broadcast(true);
@@ -242,6 +255,7 @@ namespace FamilyPortrait.Enemies
                         EndRasterPass();
                     break;
                 case State.Dying:
+                    if (finale.Draw(age)) CameraFeedback?.Shake(.108f);
                     if (next)
                     {
                         Go(State.Off, 0f);
@@ -251,6 +265,8 @@ namespace FamilyPortrait.Enemies
                     break;
             }
 
+            UpdatePresentation(dt);
+            DrawVoltage();
             if (cue != null)
             {
                 float fraction = (Time.time - started) / Mathf.Max(.01f, due - started);
@@ -261,7 +277,7 @@ namespace FamilyPortrait.Enemies
                     cue.DrawRecovery(NoSignalPattern.Ground(transform.position), stageFloor, fraction);
                 else if (state is State.Warn or State.Attack)
                 {
-                    if (mode == NoSignalAttack.Broadcast)
+                    if (mode is NoSignalAttack.Broadcast or NoSignalAttack.Scan)
                         cue.Clear();
                     else
                         cue.Draw(mode, usable, NoSignalPattern.Ground(attackOrigin), cableEnd,
@@ -270,7 +286,6 @@ namespace FamilyPortrait.Enemies
                 else
                     cue.Clear();
             }
-            UpdatePresentation(dt);
         }
 
         private bool RasterReverse => ((rasterPass + offset) & 1) != 0;
@@ -281,6 +296,7 @@ namespace FamilyPortrait.Enemies
             rasterPass = 0;
             rasterFirstLane = NoSignalPattern.RasterStart(broadcastBounds, target.transform.position.x, flip);
             shots?.ClearHostile(gameObject);
+            voltage?.Clear();
             Go(State.RasterWarn, NoSignalPattern.RasterFirstTell);
             Play(tuning, .65f, .73f);
         }
@@ -347,8 +363,9 @@ namespace FamilyPortrait.Enemies
             cableEnd = NoSignalPattern.ClampInside(usable, start + NoSignalPattern.Ground(facing) * 7.25f);
             Vector2 echo = NoSignalPattern.Rotate(NoSignalPattern.Ground(facing), ((index + offset) & 1) == 0 ? 34f : -34f);
             echoCableEnd = NoSignalPattern.ClampInside(usable, start + echo * 7.25f);
+            if (mode == NoSignalAttack.Scan) TuneLines();
             // Lock all geometry here; do not track the player during the warning.
-            Go(State.Warn, mode == NoSignalAttack.Static ? 1.24f : mode == NoSignalAttack.Cable ? 1.13f : .34f);
+            Go(State.Warn, mode == NoSignalAttack.Static ? 1.24f : mode == NoSignalAttack.Broadcast ? .55f : 1.14f);
             Play(mode == NoSignalAttack.Cable ? cable : staticCharge, .46f);
         }
 
@@ -357,6 +374,10 @@ namespace FamilyPortrait.Enemies
             emitted = 0;
             switch (mode)
             {
+                case NoSignalAttack.Scan:
+                    LaunchScan(false);
+                    StepScan(0);
+                    break;
                 case NoSignalAttack.Static:
                     lastKick = Time.time;
                     for (int i = 0; i < 4; i++)
@@ -392,7 +413,7 @@ namespace FamilyPortrait.Enemies
             CameraFeedback?.Shake(echo ? .064f : .093f);
             Play(cable, echo ? .61f : .82f);
             Vector2 player = NoSignalPattern.Ground(target.transform.position);
-            if (NoSignalPattern.DistanceSquaredToSegment(player, NoSignalPattern.Ground(attackOrigin), end)
+            if (ArenaLine.DistanceSquaredToSegment(player, NoSignalPattern.Ground(attackOrigin), end)
                 <= cableWidth * cableWidth)
                 DamagePlayer(echo ? 2.8f : 3.2f);
         }
@@ -459,6 +480,7 @@ namespace FamilyPortrait.Enemies
         {
             cue?.Clear();
             shots?.ClearHostile(gameObject);
+            voltage?.Clear();
             Channel = number;
             Go(State.Switching, 1.41f);
             Fx(EnemyAttackFx.SignalSwitch, transform.position + Vector3.up * .092f, transform.forward, 1.29f);
@@ -499,8 +521,11 @@ namespace FamilyPortrait.Enemies
 
         private void Die(Health sender)
         {
+            finale = new BossFinale(Breakup.Receiver, transform, visual, transform.position, arena);
+            health.DamageEnabled = false;
             cue?.Clear();
             shots?.ClearHostile(gameObject);
+            voltage?.Clear();
             body.enabled = false;
             Play(powerOff, .74f);
             Go(State.Dying, 1.76f);
@@ -526,7 +551,7 @@ namespace FamilyPortrait.Enemies
                         practical[i].intensity = practicalBase[i] * dim;
 
             damageResponse = Mathf.MoveTowards(damageResponse, 0f, dt * 1.3f);
-            if (visual == null)
+            if (visual == null || !visual.gameObject.activeSelf)
                 return;
             // Pose the authored pivots. Root/collider stays in the simulation's hands.
             float stride = (transform.position - previousPosition).magnitude;
@@ -556,10 +581,14 @@ namespace FamilyPortrait.Enemies
             float cableSnap = snapPose = Mathf.Lerp(snapPose, cableAttack && !raster ? kick * snapSide : 0f, impactBlend);
             float crouch = crouchPose = Mathf.Lerp(crouchPose, mode == NoSignalAttack.Static ? anticipation : 0f, poseBlend);
             float rear = leanPose = Mathf.Lerp(leanPose, mode == NoSignalAttack.Broadcast ? anticipation : 0f, poseBlend);
-            float antennaTarget = state == State.RasterWarn ? Mathf.SmoothStep(0f, 1f, fraction) :
+            bool scanning = mode == NoSignalAttack.Scan && state is State.Warn or State.Attack;
+            float antennaTarget = scanning ? (state == State.Warn ? anticipation : 1f-kick*.7f) :
+                state == State.RasterWarn ? Mathf.SmoothStep(0f, 1f, fraction) :
                 state == State.RasterPass ? 1f - .28f * fraction : 0f;
             float antenna = antennaPose = Mathf.Lerp(antennaPose, antennaTarget, poseBlend);
-            float scanTarget = state == State.RasterPass ? (RasterReverse ? -1f : 1f) *
+            float scanTarget = scanning && state == State.Attack ?
+                19f*(emitted==1 ? 1f : -1f)*Mathf.Sin(Mathf.PI*Mathf.Clamp01((elapsed-(emitted==1?0:RetraceAt))/SweepTime)) :
+                state == State.RasterPass ? (RasterReverse ? -1f : 1f) *
                 Mathf.Lerp(-11f, 11f, fraction) : 0f;
             float scanTilt = scanPose = Mathf.Lerp(scanPose, scanTarget, poseBlend);
             kick = recoilPose = Mathf.Lerp(recoilPose, kick, impactBlend);
@@ -570,6 +599,11 @@ namespace FamilyPortrait.Enemies
             visual.localRotation = visualHeading * Quaternion.Euler(5f * walk + 11f * crouch - 18f * kick - 7f * springFail,
                 12f * cableCoil + 10f * tuningPose * Mathf.Sin(fraction * 7f),
                 step * 9f - 14f * cableCoil + 18f * cableSnap + 38f * depth);
+            if (receiver != null)
+            {
+                PoseReceiver(step,breath,crouch,rear,cableCoil,cableSnap,antenna,scanTilt,kick,sag,tuningPose,depth);
+                receiver.Settle(dt,kick);
+            }
             if (cabinet != null)
                 cabinet.localRotation = cabinetBind * Quaternion.Euler(
                     15f * rear - 21f * antenna - 16f * crouch - 23f * kick + 12f * sag - 13f * tuningPose + 17f * depth - 7f * hitPose,
@@ -594,9 +628,10 @@ namespace FamilyPortrait.Enemies
                     channel = new Color(.53f, .91f, .88f);
                 lamp = lamp * (1f - powerDip * comfort) +
                     (anticipation * .16f + kick * .43f + antenna * .32f) * comfort;
-                screenSurface.GetPropertyBlock(screenState);
+                int glass = receiver != null ? 1 : 0;
+                screenSurface.GetPropertyBlock(screenState,glass);
                 screenState.SetColor(ColorId, channel * lamp * Mathf.Lerp(.65f, 1f, comfort));
-                screenSurface.SetPropertyBlock(screenState);
+                screenSurface.SetPropertyBlock(screenState,glass);
             }
         }
 
@@ -612,6 +647,8 @@ namespace FamilyPortrait.Enemies
 
         private void OnDestroy()
         {
+            voltage?.Release();
+            finale?.Release();
             RestoreLights();
             if (health != null)
             {

@@ -350,6 +350,52 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ScissorsResolveOnTwoSeparateBeatsAndSpendOnlyOneHit()
+        {
+            Time.captureDeltaTime = 1f/60f;
+            CreateArena();
+            PlaceTarget(Vector3.forward*1.35f);
+            var puppet = CreateEnemy("Puppet",Vector3.up*.03f);
+            var type = puppet.GetType();
+            type.GetField("attackCount",Members).SetValue(puppet,1);
+            bool Flag(string key) => (bool)type.GetField(key,Members).GetValue(puppet);
+            Call(puppet,"SetProjectilePool",pool);
+            Physics.SyncTransforms();
+            float initial = Prop<float>(targetHealth,"Current");
+            Call(puppet,"ActivateInRoom",target.transform);
+            yield return Until(()=> Flag("secondResolved"),"first blade");
+            Assert.That(Flag("secondEchoSpent"),Is.False);
+            float first = Time.time;
+            float after = Prop<float>(targetHealth,"Current");
+            Assert.That(after,Is.LessThan(initial));
+            yield return Until(()=>Flag("secondEchoSpent"),"return blade");
+            Assert.That(Time.time-first,Is.GreaterThan(.1f));
+            Assert.That(Prop<float>(targetHealth,"Current"),Is.EqualTo(after));
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatedShotHasASecondReleaseAndKeepsTheOriginalAxis()
+        {
+            Time.captureDeltaTime = 1f/60f;
+            CreateArena();
+            PlaceTarget(Vector3.forward*4f);
+            var mirror = CreateEnemy("Reflection",Vector3.up*.03f);
+            var type = mirror.GetType();
+            type.GetField("rememberedShot",Members).SetValue(mirror,Vector3.right);
+            type.GetField("observedAt",Members).SetValue(mirror,Time.time);
+            type.GetField("attackCount",Members).SetValue(mirror,1);
+            Call(mirror,"SetProjectilePool",pool);
+            Physics.SyncTransforms();
+            Call(mirror,"ActivateInRoom",target.transform);
+            yield return Until(()=>OwnedShots(mirror.gameObject)==1,"first return shot");
+            float first = Time.time;
+            PlaceTarget(Vector3.left*3f);
+            yield return Until(()=>OwnedShots(mirror.gameObject)==2,"second return shot");
+            Assert.That(Time.time-first,Is.GreaterThan(.3f));
+            Assert.That((Vector3)type.GetField("lockedAim",Members).GetValue(mirror),Is.EqualTo(Vector3.right));
+        }
+
+        [UnityTest]
         public IEnumerator CommittingPuppetDoesNotCrossAFurnitureColliderOrHurtThroughIt()
         {
             CreateArena();
@@ -483,6 +529,49 @@ namespace FamilyPortrait.Tests
             return room;
         }
 
+        private static void AssertClosedMesh(Mesh mesh,int submesh,string name)
+        {
+            int[] triangles = mesh.GetTriangles(submesh);
+            Assert.That(triangles.Length,Is.GreaterThan(12),name);
+            var edges = new Dictionary<(int,int),int>();
+            for (int i=0; i<triangles.Length; i+=3)
+                for (int j=0; j<3; j++)
+                {
+                    int a = triangles[i+j], b = triangles[i+(j+1)%3];
+                    var edge = (Math.Min(a,b),Math.Max(a,b));
+                    edges.TryGetValue(edge,out int count);
+                    edges[edge] = count+1;
+                }
+            Assert.That(edges.Values.All(count=>count==2),Is.True,name+" has open edges");
+        }
+
+        [Test]
+        public void FamilyProjectilesKeepTheirVolumeAndReleaseTheirMaterialOnReuse()
+        {
+            CreateArena();
+            var type = GameType("Combat.CombatProjectile");
+            var style = GameType("Combat.HostileShot");
+            var shot = pool.GetComponentsInChildren(type,true)[0];
+            var mesh = shot.GetComponent<MeshFilter>().sharedMesh;
+            var view = shot.GetComponent<MeshRenderer>();
+            void Launch(GameObject source,string shape) =>
+                Call(shot,"Launch",ArenaOrigin+Vector3.up,Vector3.forward,source,
+                    1f,4f,9f,.18f,2f,true,false,0,Enum.Parse(style,shape),0f,0,
+                    false,false,false,false,false,false);
+            foreach (var kind in new[] {"Hollow","Twins","Reflection"})
+            {
+                var enemy = CreateEnemy(kind,Vector3.zero);
+                Launch(enemy.gameObject,kind=="Reflection" ? "Shockwave" : "Shard");
+                Assert.That(view.sharedMaterial.name,Is.EqualTo("FamilyAttack"));
+                AssertClosedMesh(mesh,0,kind);
+                Assert.That(mesh.bounds.size.y,Is.GreaterThan(.12f));
+                Assert.That(Call(shot,"TryFreezeDeadPixels",.6f),Is.True);
+                Assert.That(view.sharedMaterial.name,Is.Not.EqualTo("FamilyAttack"));
+                Launch(arena,"Shard");
+                Assert.That(view.sharedMaterial.name,Is.Not.EqualTo("FamilyAttack"));
+            }
+        }
+
         [UnityTest]
         public IEnumerator ChildhoodIIVolumesRenderAndRespectTheEffectsSlider()
         {
@@ -516,6 +605,9 @@ namespace FamilyPortrait.Tests
                         "Three-dimensional mesh for "+names[i]);
                     Assert.That(filter.sharedMesh.bounds.size.y,Is.GreaterThan(.09f),names[i]+" is not a flat stamp");
                     Assert.That(filter.sharedMesh.bounds.size.z,Is.GreaterThan(.10f),names[i]);
+                    Assert.That(filter.sharedMesh.subMeshCount,Is.EqualTo(2));
+                    Assert.That(filter.sharedMesh.GetIndexCount(0),Is.Zero,names[i]+" has flat overlays");
+                    AssertClosedMesh(filter.sharedMesh,1,names[i]);
                     if (subject!=null)
                     {
                         yield return new WaitForSeconds(.10f);

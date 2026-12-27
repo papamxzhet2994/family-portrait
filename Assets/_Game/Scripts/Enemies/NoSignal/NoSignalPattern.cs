@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace FamilyPortrait.Enemies
 {
-    internal enum NoSignalAttack { Static, Broadcast, Cable }
+    internal enum NoSignalAttack { Static, Broadcast, Cable, Scan }
 
     internal static class NoSignalPattern
     {
@@ -13,9 +13,9 @@ namespace FamilyPortrait.Enemies
                 return slot == 1 || slot == 3 ? NoSignalAttack.Broadcast : NoSignalAttack.Static;
             if (channel == 2)
                 return slot switch { 0 => NoSignalAttack.Cable, 1 => NoSignalAttack.Static,
-                    2 => NoSignalAttack.Broadcast, _ => NoSignalAttack.Cable };
+                    2 => NoSignalAttack.Broadcast, _ => NoSignalAttack.Scan };
             return slot switch { 0 => NoSignalAttack.Broadcast, 1 => NoSignalAttack.Cable,
-                2 => NoSignalAttack.Static, _ => NoSignalAttack.Broadcast };
+                2 => NoSignalAttack.Static, _ => NoSignalAttack.Scan };
         }
 
         internal const float BroadcastRange = 11f, BroadcastRadius = .16f, CableEchoDelay = .34f;
@@ -33,21 +33,6 @@ namespace FamilyPortrait.Enemies
             float angle = degrees * Mathf.Deg2Rad;
             float c = Mathf.Cos(angle), s = Mathf.Sin(angle);
             return new Vector2(c * value.x + s * value.y, -s * value.x + c * value.y);
-        }
-
-        // Stop an actual ray at the first wall, rather than bending it by clamping its far endpoint.
-        internal static float BroadcastTravel(Rect area, Vector2 start, Vector2 heading)
-        {
-            float distance = BroadcastRange;
-            if (heading.x > .0001f)
-                distance = Mathf.Min(distance, (area.xMax - start.x) / heading.x);
-            else if (heading.x < -.0001f)
-                distance = Mathf.Min(distance, (area.xMin - start.x) / heading.x);
-            if (heading.y > .0001f)
-                distance = Mathf.Min(distance, (area.yMax - start.y) / heading.y);
-            else if (heading.y < -.0001f)
-                distance = Mathf.Min(distance, (area.yMin - start.y) / heading.y);
-            return Mathf.Max(0f, distance);
         }
 
         // Rectangular patches, centred on one of two interleaved rows. A 3+ metre safe lane remains open.
@@ -92,15 +77,6 @@ namespace FamilyPortrait.Enemies
             float b = RasterCenter(area, reverse, current);
             return Rect.MinMaxRect(area.xMin, Mathf.Max(area.yMin, Mathf.Min(a, b) - RasterHalfBand),
                 area.xMax, Mathf.Min(area.yMax, Mathf.Max(a, b) + RasterHalfBand));
-        }
-
-        internal static float DistanceSquaredToSegment(Vector2 point, Vector2 start, Vector2 end)
-        {
-            Vector2 delta = end - start;
-            if (delta.sqrMagnitude < .00001f)
-                return (point - start).sqrMagnitude;
-            float along = Mathf.Clamp01(Vector2.Dot(point - start, delta) / delta.sqrMagnitude);
-            return (point - (start + along * delta)).sqrMagnitude;
         }
 
         internal static Vector2 ClampInside(Rect area, Vector2 value)
