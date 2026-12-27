@@ -127,17 +127,22 @@ namespace FamilyPortrait.Enemies
                     }
                 }
             }
-            else if (state==State.Warn)
+            else
             {
-                int count = NoSignalPattern.BroadcastCount(Channel,false);
-                var origin = new Vector3(broadcastOrigin.x,stageFloor+.14f,broadcastOrigin.z);
-                for (int i=0;i<count;i++)
+                if (state==State.Warn)
                 {
-                    var aim = NoSignalPattern.BroadcastDirection(NoSignalPattern.Ground(facing),count,i,false);
-                    var ray = new Vector3(aim.x,0,aim.y);
-                    var tip = origin+ray*(1.16f+.84f*t);
-                    form.Chip(tip,Vector3.Cross(up,ray)*.085f,up*.15f,ray*.34f,Socket,hot);
+                    int count = NoSignalPattern.BroadcastCount(Channel,false);
+                    var origin = new Vector3(broadcastOrigin.x,stageFloor+.14f,broadcastOrigin.z);
+                    for (int i=0;i<count;i++)
+                    {
+                        var aim = NoSignalPattern.BroadcastDirection(NoSignalPattern.Ground(facing),count,i,false);
+                        var ray = new Vector3(aim.x,0,aim.y);
+                        var tip = origin+ray*(1.16f+.84f*t);
+                        form.Chip(tip,Vector3.Cross(up,ray)*.085f,up*.15f,ray*.34f,Socket,hot);
+                    }
                 }
+                // Compact muzzle effect. It does NOT signal a new area of damage.
+                DrawBroadcastAperture(form, hot, t);
             }
             if (!raster && receiver!=null && CombatVisuals.Density>.01f &&
                 (state==State.Warn || mode==NoSignalAttack.Scan && emitted==1))
@@ -149,6 +154,55 @@ namespace FamilyPortrait.Enemies
                 form.Arc(left,midpoint+up*.24f,right,.035f,hot,hot);
             }
             voltage.Upload();
+        }
+
+        private void DrawBroadcastAperture(AttackSolids form, Color hot, float warning)
+        {
+            if (CombatVisuals.Density <= .01f || facing.sqrMagnitude < .01f)
+                return;
+            Vector3 axis = facing.normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, axis).normalized;
+            bool fired = state == State.Attack;
+            float age = Time.time - started - (fired && emitted > 1 ? .30f : 0f);
+            float travel = fired ? Mathf.Clamp01(age / .26f) : 0f;
+            float envelope = fired ? (1f - travel) : Mathf.SmoothStep(.35f, 1f, warning);
+            if (envelope <= .015f)
+                return;
+            float flash = AccessibilitySettings.FlashIntensity;
+            int arcs = CombatVisuals.Details(3, 1);
+            // The arc occupies a short distance in front of the screen and
+            // remains distinct from the on-floor projectile direction markers.
+            float size = fired ? Mathf.Lerp(.32f, .82f, travel) : Mathf.Lerp(.76f, .29f, warning);
+            float distance = fired ? Mathf.Lerp(.06f, .78f, travel) : Mathf.Lerp(.30f, .07f, warning);
+            float strength = Mathf.Lerp(.50f, 1f, flash);
+            Color warm = CombatVisuals.Hazard(new Color(.82f, .68f, .40f));
+            for (int arc = 0; arc < arcs; arc++)
+            {
+                float radius = size * (1f - arc * .17f);
+                Vector3 center = broadcastOrigin + axis * (distance + arc * .13f);
+                center.y = Mathf.Max(stageFloor + radius * .65f + .12f, center.y);
+                // Open horizontal gaps make the silhouette read like a broadcast
+                // from the CRT rather than a solid expanding damage circle.
+                for (int half = 0; half < 2; half++)
+                {
+                    float baseAngle = half * Mathf.PI + .20f + arc * .12f;
+                    const int steps = 9;
+                    for (int j = 0; j <= steps; j++)
+                    {
+                        float u = j / (float)steps;
+                        float theta = baseAngle + u * (Mathf.PI - .40f);
+                        Vector3 point = center + side * (radius * Mathf.Cos(theta)) +
+                            Vector3.up * (radius * .63f * Mathf.Sin(theta));
+                        Vector3 tangent = -side * Mathf.Sin(theta) +
+                            Vector3.up * (.63f * Mathf.Cos(theta));
+                        float thickness = (.014f + .019f * Mathf.Sin(Mathf.PI * u)) *
+                            envelope * strength;
+                        form.Ring(point, tangent, thickness,
+                            Color.Lerp(Socket, arc == 0 ? hot : warm, Mathf.Sin(Mathf.PI * u) * .85f),
+                            j == 0, j == steps, .72f);
+                    }
+                }
+            }
         }
 
         private static void Discharge(AttackSolids form, Vector3 a, Vector3 b, Color hot, float age, float height)

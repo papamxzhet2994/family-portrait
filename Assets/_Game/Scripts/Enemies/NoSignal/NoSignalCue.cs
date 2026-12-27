@@ -10,9 +10,9 @@ namespace FamilyPortrait.Enemies
     public sealed class NoSignalCue : MonoBehaviour
     {
         [SerializeField] private Material ribbon;
-        private readonly List<Vector3> vertices = new(480);
-        private readonly List<int> indices = new(720);
-        private readonly List<Color> colors = new(480);
+        private readonly List<Vector3> vertices = new(1536);
+        private readonly List<int> indices = new(2304);
+        private readonly List<Color> colors = new(1536);
         private Mesh mesh;
         private MeshRenderer surface;
         private Material temporary;
@@ -68,11 +68,7 @@ namespace FamilyPortrait.Enemies
                     if (channel == 1 && (i == 0 || i == 3))
                         continue;
                     Patch(tile, ink, fill);
-                    for (int z = 1; z < 5; z++)
-                    {
-                        float dz = Mathf.Lerp(tile.yMin, tile.yMax, z / 5f);
-                        Line(new Vector2(tile.xMin + .12f, dz), new Vector2(tile.xMax - .12f, dz), .027f, ink * .61f);
-                    }
+                    StaticInterference(tile, ink, t, conducting, i);
                 }
             }
             else
@@ -94,6 +90,111 @@ namespace FamilyPortrait.Enemies
             }
             CommitGeometry();
         }
+
+        // CRT phosphor builds from the far edge of the locked tile, then lifts out of
+        // the floor as broken scanlines. The existing Patch stays the damage boundary.
+        // Never place elevated geometry outside the tile, including on reduced effects.
+        private void StaticInterference(Rect tile, Color ink, float t, bool conducting, int tileIndex)
+        {
+            if (tile.width <= .25f || tile.height <= .25f)
+                return;
+            float density = CombatVisuals.Density;
+            float flash = AccessibilitySettings.FlashIntensity;
+            float inset = Mathf.Min(.16f, Mathf.Min(tile.width, tile.height) * .10f);
+            float left = tile.xMin + inset, right = tile.xMax - inset;
+            float bottom = tile.yMin + inset, top = tile.yMax - inset;
+            Color guide = StaticTint(ink, .30f);
+            int rows = CombatVisuals.Details(8, 4);
+            for (int row = 1; row <= rows; row++)
+            {
+                float z = Mathf.Lerp(bottom, top, row / (rows + 1f));
+                Line(new Vector2(left, z), new Vector2(right, z), .024f, guide);
+            }
+
+            // Stable corner marks and a progressive scan head show direction and timing
+            // without relying on colour, flicker or decorative particles.
+            float bracket = Mathf.Min(.33f, (right - left) * .20f);
+            float tick = Mathf.Min(.22f, (top - bottom) * .15f);
+            Color bracketInk = StaticTint(ink, .77f);
+            for (int corner = 0; corner < 4; corner++)
+            {
+                bool onRight = (corner & 1) != 0, onTop = (corner & 2) != 0;
+                Vector2 pin = new(onRight ? right : left, onTop ? top : bottom);
+                Line(pin, pin + new Vector2(onRight ? -bracket : bracket, 0), .052f, bracketInk);
+                Line(pin, pin + new Vector2(0, onTop ? -tick : tick), .052f, bracketInk);
+            }
+
+            if (!conducting)
+            {
+                float scan = Mathf.Lerp(bottom, top, t);
+                float tail = Mathf.Max(bottom, scan - Mathf.Min(.48f, (top - bottom) * .16f));
+                Quad(new Vector2(left, tail), new Vector2(right, tail), new Vector2(right, scan),
+                    new Vector2(left, scan), StaticTint(ink, .16f));
+                Line(new Vector2(left, scan), new Vector2(right, scan), .085f, StaticTint(ink, .93f));
+                return;
+            }
+
+            // Continuous rise and decay rather than a full-screen flash. At zero
+            // effects the original floor outline and the solid strike remain readable.
+            float burst = Mathf.SmoothStep(0f, 1f, t / .13f) *
+                (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.30f, .98f, t)));
+            float sweep = Mathf.Lerp(bottom, top, t);
+            float breadth = Mathf.Min(.45f, (top - bottom) * .16f);
+            for (int row = -1; row <= 1; row++)
+            {
+                float z = Mathf.Clamp(sweep + row * breadth, bottom, top);
+                Line(new Vector2(left, z), new Vector2(right, z),
+                    row == 0 ? .12f : .042f, StaticTint(ink, row == 0 ? .93f : .48f));
+            }
+
+            if (density <= .01f || burst <= .01f)
+                return;
+            int columns = CombatVisuals.Details(7, 2);
+            float width = right - left, depth = top - bottom;
+            float liftScale = Mathf.Lerp(.38f, 1f, flash);
+            Color shadow = StaticTint(ink, .29f * burst, .24f);
+            Color glass = StaticTint(ink, .48f * burst, .63f);
+            Color edge = StaticTint(ink, .83f * burst);
+            for (int i = 0; i < columns; i++)
+            {
+                // Inset each panel in its own cell. A deterministic phase offsets
+                // the torn strips; no random calls or per-frame particle objects.
+                float n = (i + .5f) / columns;
+                float center = Mathf.Lerp(left, right, n);
+                float half = Mathf.Min(.24f, width / columns * .30f);
+                float phase = tileIndex * 1.77f + i * 2.19f;
+                float z = Mathf.Clamp(sweep + Mathf.Sin(phase + t * 2.1f) * depth * .17f,
+                    bottom + depth * .10f, top - depth * .10f);
+                float zBack = Mathf.Min(top, z + Mathf.Min(.13f, depth * .055f));
+                float h = (.44f + .27f * (Mathf.Sin(phase) * .5f + .5f)) *
+                    burst * liftScale;
+                float lean = half * .32f;
+                Vector3 a = new(center - half, 0f, z), b = new(center + half, 0f, z);
+                Vector3 c = new(center + half - lean, h, zBack);
+                Vector3 d = new(center - half + lean, h * .76f, zBack);
+                RasterFace(a, b, c, shadow, glass);
+                RasterFace(a, c, d, glass, edge);
+                for (int stripe = 1; stripe <= 3; stripe++)
+                {
+                    float f = stripe / 4f;
+                    Vector3 stripeL = Vector3.Lerp(a, d, f), stripeR = Vector3.Lerp(b, c, f);
+                    RasterEdge(stripeL, stripeR, Mathf.Min(.025f, h * .075f), edge);
+                }
+                // A detached phosphor fragment lifts behind the panel, stays
+                // inside the same danger rectangle and dissolves with the strike.
+                if (density > .62f && flash > .25f && i % 2 == 0)
+                {
+                    float pixelZ = Mathf.Clamp(zBack + depth * .065f, bottom, top);
+                    float pixel = half * .35f;
+                    Vector3 p = new(center, h + .18f * burst, pixelZ);
+                    RasterFace(p + new Vector3(-pixel, 0f, 0f), p + new Vector3(pixel, 0f, 0f),
+                        p + new Vector3(0f, .11f * burst, 0f), glass, edge);
+                }
+            }
+        }
+
+        private static Color StaticTint(Color ink, float alpha, float shade = 1f) =>
+            new Color(ink.r * shade, ink.g * shade, ink.b * shade, ink.a * alpha);
 
         private void CableDashed(Vector2 origin, Vector2 end, float width, Color ink)
         {

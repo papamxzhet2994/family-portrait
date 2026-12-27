@@ -91,6 +91,110 @@ namespace FamilyPortrait.Tests
                 "Only the recovery marker remains; the wall is gone.");
         }
 
+        [Test]
+        public void StaticInterferenceNeverFillsSafeTilesAndKeepsLowEffectsReadable()
+        {
+            environment = new GameObject("Static cue test");
+            var cue = environment.AddComponent(GameType("Enemies.NoSignalCue"));
+            var pattern = GameType("Enemies.NoSignalPattern");
+            var tileFn = pattern.GetMethod("Tile", BindingFlags.Static | BindingFlags.NonPublic);
+            var mode = Enum.Parse(GameType("Enemies.NoSignalAttack"), "Static");
+            var stage = Enum.Parse(GameType("Enemies.CableCueStage"), "Single");
+            var settings = GameType("AccessibilitySettings");
+            var effects = settings.GetProperty("EffectsIntensity", BindingFlags.Static | BindingFlags.Public);
+            var flashes = settings.GetProperty("FlashIntensity", BindingFlags.Static | BindingFlags.Public);
+            object oldEffects = effects.GetValue(null), oldFlash = flashes.GetValue(null);
+            var area = Rect.MinMaxRect(-7.35f, -5.35f, 7.35f, 5.35f);
+            try
+            {
+                foreach (float density in new[] { 0f, .55f, 1f })
+                foreach (float comfort in new[] { 0f, 1f })
+                foreach (bool flip in new[] { false, true })
+                foreach (int channel in new[] { 1, 2, 3 })
+                {
+                    effects.SetValue(null, density);
+                    flashes.SetValue(null, comfort);
+                    var tiles = Enumerable.Range(0, 4)
+                        .Where(i => channel != 1 || i == 1 || i == 2)
+                        .Select(i => (Rect)tileFn.Invoke(null, new object[] { area, i, flip })).ToArray();
+                    foreach (float progress in new[] { .18f, .30f, .68f })
+                    {
+                        Call(cue, "Draw", mode, area, Vector2.zero, Vector2.zero,
+                            0f, progress, true, flip, .58f, channel, Vector2.zero, stage);
+                        var mesh = environment.GetComponent<MeshFilter>().sharedMesh;
+                        Assert.That(mesh.vertexCount, Is.GreaterThan(0));
+                        Assert.That(environment.GetComponent<MeshRenderer>().enabled, Is.True);
+                        var raised = mesh.vertices.Select(cue.transform.TransformPoint)
+                            .Where(v => v.y > .075f).ToArray();
+                        if (density == 0f)
+                            Assert.That(raised, Is.Empty);
+                        else
+                            Assert.That(raised, Is.Not.Empty);
+                        Assert.That(raised.All(v => tiles.Any(tile => v.x >= tile.xMin - .001f &&
+                            v.x <= tile.xMax + .001f && v.z >= tile.yMin - .001f && v.z <= tile.yMax + .001f)),
+                            Is.True, "Raised phosphor must stay within the true damaging tiles.");
+                    }
+                    Call(cue, "Draw", mode, area, Vector2.zero, Vector2.zero,
+                        0f, .7f, false, flip, .58f, channel, Vector2.zero, stage);
+                    Assert.That(environment.GetComponent<MeshFilter>().sharedMesh.vertices.All(v => v.y < .075f),
+                        Is.True, "Warning is flat and never looks like an active strike.");
+                }
+            }
+            finally
+            {
+                effects.SetValue(null, oldEffects);
+                flashes.SetValue(null, oldFlash);
+            }
+            Call(cue, "Clear");
+            Assert.That(environment.GetComponent<MeshRenderer>().enabled, Is.False);
+        }
+
+        [Test]
+        public void BroadcastApertureAppearsOnShotAndClearsInRecovery()
+        {
+            environment = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Floors/ChildhoodI/Rooms/no-signal-arena.prefab"));
+            var boss = environment.GetComponentInChildren(GameType("Enemies.NoSignalBoss"));
+            var settings = GameType("AccessibilitySettings");
+            var effects = settings.GetProperty("EffectsIntensity", BindingFlags.Static | BindingFlags.Public);
+            object previous = effects.GetValue(null);
+            try
+            {
+                effects.SetValue(null, 1f);
+                SetEnum(boss, "state", "Attack");
+                SetEnum(boss, "mode", "Broadcast");
+                SetField(boss, "stageFloor", 0f);
+                SetField(boss, "facing", Vector3.forward);
+                SetField(boss, "broadcastOrigin", new Vector3(0f, 1.2f, 0f));
+                SetField(boss, "emitted", 1);
+                SetField(boss, "started", Time.time - .10f);
+                SetField(boss, "due", Time.time + .21f);
+                Call(boss, "DrawVoltage");
+                var visual = boss.GetComponentsInChildren<MeshFilter>(true)
+                    .FirstOrDefault(m => m.gameObject.name == "NO SIGNAL / line transformer");
+                Assert.That(visual, Is.Not.Null);
+                Assert.That(visual.sharedMesh.vertexCount, Is.GreaterThan(0));
+                SetEnum(boss, "state", "Recover");
+                Call(boss, "DrawVoltage");
+                Assert.That(visual.GetComponent<MeshRenderer>().enabled, Is.False);
+            }
+            finally
+            {
+                // Prevent a test-only uninitialised combat state from surviving to later tests.
+                SetEnum(boss, "state", "Idle");
+                effects.SetValue(null, previous);
+            }
+        }
+
+        private static void SetField(Component item, string name, object value) =>
+            item.GetType().GetField(name, Members).SetValue(item, value);
+
+        private static void SetEnum(Component item, string name, string value)
+        {
+            var field = item.GetType().GetField(name, Members);
+            field.SetValue(item, Enum.Parse(field.FieldType, value));
+        }
+
         private static IEnumerator WaitFor(Func<bool> ready, string condition)
         {
             float until = Time.realtimeSinceStartup + 7f;
