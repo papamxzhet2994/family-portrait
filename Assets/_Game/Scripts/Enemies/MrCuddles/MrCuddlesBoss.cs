@@ -33,6 +33,7 @@ namespace FamilyPortrait.Enemies
         private float since, until, baseY, radius;
         private int index, seedOffset;
         private bool first, second, outerHit;
+        private float hugContactAt;
         private float poseDelta, poseAge, poseProgress;
         private bool reboundQueued, rebound;
         private int leapCount;
@@ -103,6 +104,7 @@ namespace FamilyPortrait.Enemies
             cue?.Clear();
             shots?.ClearHostile(gameObject);
             threads?.Clear();
+            ResetContactEffects();
             if (visual != null)
             {
                 visual.localPosition = Vector3.zero;
@@ -220,6 +222,7 @@ namespace FamilyPortrait.Enemies
             if (plush != null && visual != null && visual.gameObject.activeSelf)
                 PosePlush(poseAge, poseProgress, poseDelta);
             DrawThreads(poseAge, poseProgress);
+            FlushContactEffects();
         }
 
 #if UNITY_EDITOR
@@ -265,6 +268,8 @@ namespace FamilyPortrait.Enemies
             else
                 locked = Clamp(origin + aim * 5.32f);
             first = second = outerHit = false;
+            hugContactAt = -1f;
+            ResetContactEffects();
             Stage02Audio.Active?.PlayEnemyTell(origin, 2);
             PlayMotion("Windup", Mathf.Min(1.75f, .73f / duration));
             Go(State.Warn, duration);
@@ -295,6 +300,7 @@ namespace FamilyPortrait.Enemies
             if (move == CuddlesAttack.Leap)
             {
                 leapPosition = origin;
+                pendingContacts |= 3; // soles push off together
                 health.DamageEnabled = false;
                 body.enabled = false;
             }
@@ -332,6 +338,7 @@ namespace FamilyPortrait.Enemies
                     health.DamageEnabled = true;
                     PlayMotion("Slam", 1f, offset: .19f);
                     HurtInRing(0f, radius, locked, 3.8f);
+                    pendingContacts |= 3;
                     Impact(locked, .119f, EnemyAttackFx.CuddlesLanding, radius * .72f);
                 }
             }
@@ -359,6 +366,7 @@ namespace FamilyPortrait.Enemies
                     Vector3 remaining = locked - transform.position;
                     remaining.y = 0f;
                     body.Move(Vector3.ClampMagnitude(remaining, strideBudget));
+                    AddHugScuffs(Vector2.Distance(Flat(before), Flat(transform.position)));
                 }
                 // Sweep only the distance the arms actually covered this frame. A stopped
                 // bear must not grab somebody standing at the far end of the planned lunge.
@@ -368,12 +376,15 @@ namespace FamilyPortrait.Enemies
                         Flat(target.transform.position),radius))
                     {
                         first = true;
+                        hugContactAt = age;
                         target.ApplyDamage(1f, aim * 3.35f, gameObject);
                         // The squeeze effect belongs to contact, not an arbitrary frame mid-lunge.
                         if (!second)
                         {
                             second = true;
-                            Impact(transform.position, .070f, EnemyAttackFx.CuddlesHug, .83f);
+                            pendingContacts |= 12;
+                            CameraFeedback?.Shake(.070f);
+                            Stage02Audio.Active?.PlayEnemyAttack(transform.position, 2);
                         }
                     }
                 }
@@ -381,7 +392,9 @@ namespace FamilyPortrait.Enemies
                 {
                     // A missed grab still closes the paws, but never produces a second hit.
                     second = true;
-                    Impact(transform.position, .037f, EnemyAttackFx.CuddlesHug, .64f);
+                    pendingContacts |= 12;
+                    CameraFeedback?.Shake(.037f);
+                    Stage02Audio.Active?.PlayEnemyAttack(transform.position, 2);
                 }
             }
             else
@@ -390,12 +403,14 @@ namespace FamilyPortrait.Enemies
                 {
                     first = true;
                     HurtInRing(0f, radius, origin, 3.1f);
+                    pendingContacts |= 1;
                     Impact(origin, .091f, EnemyAttackFx.CuddlesStomp, radius * .70f);
                 }
                 if (!second && age >= CuddlesTiming.StompOuterImpact)
                 {
                     second = true;
                     PlayMotion("Slam", 1f, offset: .19f);
+                    pendingContacts |= 2;
                     Impact(origin, .061f, EnemyAttackFx.CuddlesOuterStomp, CuddlesTiming.StompOuterRadius);
                 }
                 if (second && !outerHit && CuddlesTiming.OuterWaveCrosses(age - dt, age,
@@ -491,6 +506,7 @@ namespace FamilyPortrait.Enemies
             cue?.Clear();
             shots?.ClearHostile(gameObject);
             threads?.Clear();
+            ResetContactEffects();
             if (visual != null)
             {
                 deathPosition = visual.localPosition;

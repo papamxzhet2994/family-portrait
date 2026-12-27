@@ -10,8 +10,8 @@ namespace FamilyPortrait.Enemies
         private BossCueMesh threads;
         private readonly Vector3[] stitchFrom = new Vector3[2], stitchTo = new Vector3[2];
         private bool snagged;
-        private static readonly Color Wool = new(.97f,.81f,.56f);
-        private static readonly Color Cotton = new(.64f,.095f,.074f);
+        private static readonly Color Wool = new(.76f,.63f,.44f);
+        private static readonly Color Cotton = new(.35f,.13f,.10f);
 
         private void PinStitches(Vector3 targetPoint)
         {

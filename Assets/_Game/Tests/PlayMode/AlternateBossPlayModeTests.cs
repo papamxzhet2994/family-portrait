@@ -126,6 +126,24 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void CuddlesContactMotionUsesPhysicalDistanceAndAClosingGrip()
+        {
+            var timing = GameType("FamilyPortrait.Enemies.CuddlesTiming");
+            var scuffs = timing.GetMethod("ScuffCount",BindingFlags.Static|BindingFlags.NonPublic);
+            var grip = timing.GetMethod("Grip",BindingFlags.Static|BindingFlags.NonPublic);
+            int Scuffs(float d) => (int)scuffs.Invoke(null,new object[]{d});
+            float Grip(float t,float contact) => (float)grip.Invoke(null,new object[]{t,contact});
+            Assert.That(Scuffs(0f),Is.Zero);
+            Assert.That(Scuffs(4.64f),Is.EqualTo(4));
+            Assert.That(Scuffs(100f),Is.EqualTo(4));
+            Assert.That(Grip(.13f,.20f),Is.Zero);
+            Assert.That(Grip(.28f,.20f),Is.EqualTo(1f).Within(.0001f));
+            Assert.That(Grip(.40f,-1f),Is.Zero);
+            Assert.That(Grip(.56f,-1f),Is.EqualTo(1f).Within(.0001f));
+            Assert.That(Grip(.72f,.20f),Is.Zero.Within(.0001f));
+        }
+
+        [Test]
         public void CuddlesHugEasesAtBothEndsAndKeepsItsTravelAcrossFrameRates()
         {
             var distanceAt = GameType("FamilyPortrait.Enemies.CuddlesTiming").GetMethod(

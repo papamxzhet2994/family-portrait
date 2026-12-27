@@ -55,6 +55,22 @@ namespace FamilyPortrait.Enemies
                 distance <= OuterWaveRadius(to - StompOuterImpact);
         }
 
+        internal static int ScuffCount(float distance) => Mathf.Clamp(Mathf.FloorToInt(Mathf.Max(0f,distance) / 1.08f),0,4);
+
+        internal static float Recoil(float age) => age <= 0f ? 0f :
+            Mathf.Sin(age*24f)*Mathf.Exp(-age*10f);
+
+        internal static float Grip(float age,float contact)
+        {
+            // In a miss the paws shut at full reach. On contact they close immediately,
+            // then hold for a short moment instead of playing an unrelated swing.
+            float start = contact >= 0f ? contact : HugEnd-.10f;
+            float peak = contact >= 0f ? Mathf.Min(.60f,contact+.07f) : HugEnd;
+            float release = Mathf.Min(.71f,Mathf.Max(peak+.10f, .52f));
+            return Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(start,peak,age)) *
+                (1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(release,.72f,age)));
+        }
+
         private const float HugPeakSpeed = (HugEnd - HugStart) * 11.6f / (HugEnd - HugStart - HugRamp);
 
         internal static bool InHug(Vector2 from, Vector2 to, Vector2 aim, Vector2 player, float radius)

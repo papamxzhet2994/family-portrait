@@ -64,6 +64,9 @@ namespace FamilyPortrait.Combat
             Enqueue(kind, owner, position, forward, size, Mathf.Clamp(path, -.50f, 1.45f));
         }
 
+        internal void PlayCuddlesContact(GameObject owner,Vector3 position,Vector3 forward,float size,bool cloth)
+            => Enqueue(EnemyAttackFx.CuddlesHug,owner,position,forward,size,cloth ? 2f : 1f);
+
         internal void PlaySignalCable(GameObject owner, Vector3 position, Vector3 direction, float length, bool echo)
             => Enqueue(EnemyAttackFx.SignalCable, owner, position, direction, length, echo ? 1f : 0f);
 
@@ -108,6 +111,8 @@ namespace FamilyPortrait.Combat
                 {
                     EnemyAttackFx.BossSlam or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.CuddlesOuterStomp => .94f,
                     EnemyAttackFx.CuddlesLanding or EnemyAttackFx.ToyLanding => .86f,
+                    EnemyAttackFx.CuddlesHug when span == 1f => .38f,
+                    EnemyAttackFx.CuddlesHug when span == 2f => .58f,
                     EnemyAttackFx.SignalStatic or EnemyAttackFx.SignalSwitch or EnemyAttackFx.BossPhase => .81f,
                     EnemyAttackFx.SignalCable => .57f,
                     EnemyAttackFx.TantrumFrenzy => .72f,
@@ -121,7 +126,8 @@ namespace FamilyPortrait.Combat
                     _ => .49f
                 },
                 Variation = (++serial % 47) * .513f,
-                FlashAdmitted = kind < EnemyAttackFx.IIPuppetCut && CombatVisuals.TryFlash(Time.time, ref nextFlash)
+                FlashAdmitted = !(kind == EnemyAttackFx.CuddlesHug && span > 0f) &&
+                    kind < EnemyAttackFx.IIPuppetCut && CombatVisuals.TryFlash(Time.time, ref nextFlash)
             };
             if (kind == EnemyAttackFx.SignalCable && owner && owner.TryGetComponent<Enemies.NoSignalBoss>(out var tv))
                 bursts[slot].Socket = tv.CablePlug;

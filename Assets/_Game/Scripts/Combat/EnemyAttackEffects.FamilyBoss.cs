@@ -5,6 +5,36 @@ namespace FamilyPortrait.Combat
 {
     internal sealed partial class EnemyAttackEffects
     {
+        // Small actual-material bursts in world space, spawned from animated soles/paws.
+        // No emissive geometry, not tied to flash settings and no fixed chest offset.
+        private void RenderCuddlesContact(Matrix4x4 frame,float t,float size,float seed,bool cloth)
+        {
+            float fade = Mathf.SmoothStep(0f,1f,t/.12f) *
+                (1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.25f,1f,t))) * CombatVisuals.Density;
+            float drift = 1f-(1f-t)*(1f-t);
+            Color dust = new(.60f,.53f,.44f), lint = new(.91f,.86f,.72f);
+            int count = CombatVisuals.Details(cloth ? 6 : 4,1);
+            for (int j=0;j<count;j++)
+            {
+                float a = seed+j*2.39996f, jitter = .7f+.3f*Mathf.Sin(j*4.11f+seed);
+                Vector3 ray = Ray(a);
+                float rise = cloth ? .32f*Mathf.Sin(Mathf.PI*t)-.22f*t*t : .17f*drift;
+                Vector3 center = ray*(size*(.07f+.62f*drift)*jitter) + Vector3.up*rise;
+                if (!cloth) center += Vector3.back*(size*.56f*drift);
+                float x = size*(.14f+.27f*drift)*jitter;
+                float y = size*(cloth ? .12f+.09f*drift : .09f+.18f*drift);
+                Vector3 tangent = Vector3.Cross(Vector3.up,ray);
+                Stamp(frame,center,tangent*x,Vector3.up*y,Ink(cloth ? lint : dust,fade*.65f),Brush.Dust);
+                Stamp(frame,center+Vector3.up*y*.2f,ray*x*.9f,Vector3.up*y,Ink(cloth ? lint : Soot,fade*.30f),Brush.PackSmoke);
+                if (cloth && j%2==0 && CombatVisuals.Density>.45f)
+                {
+                    Vector3 bend = center+ray*.10f+Vector3.up*.055f;
+                    Ribbon(frame,center-ray*.07f,bend,.009f,.013f,Ink(lint,fade*.70f),Ink(lint,fade*.85f),Vector3.up);
+                    Ribbon(frame,bend,bend+tangent*.08f-Vector3.up*.04f,.013f,.004f,Ink(lint,fade*.85f),Ink(dust,0f),Vector3.up);
+                }
+            }
+        }
+
         private void RenderFamilyBoss(Matrix4x4 frame, in Burst burst, float t, float alpha)
         {
             if (CombatVisuals.Density <= .001f) return;
@@ -14,6 +44,11 @@ namespace FamilyPortrait.Combat
             float width = (1-t*t)*Mathf.Lerp(.48f,1f,CombatVisuals.Density);
             if (burst.Kind == EnemyAttackFx.CuddlesHug)
             {
+                if (burst.Span > 0f)
+                {
+                    RenderCuddlesContact(frame,t,size,seed,burst.Span > 1f);
+                    return;
+                }
                 // Cotton and floor dust are released at the physical squeeze/stop, not
                 // decorative chest arcs. The two small banks follow the closing paws.
                 float rise = Mathf.SmoothStep(0f, 1f, t / .22f);
@@ -45,17 +80,24 @@ namespace FamilyPortrait.Combat
                 int count = CombatVisuals.Details(15, 5);
                 for (int i = 0; i < count; i++)
                 {
-                    float angle = seed + i * (2f * Mathf.PI / count);
+                    float angle = seed + i * (2f * Mathf.PI / count) + .11f * Mathf.Sin(i*7.31f+seed);
                     Vector3 ray = Ray(angle);
                     Vector3 tangent = Vector3.Cross(Vector3.up, ray);
                     float r = Mathf.Clamp(FamilyPortrait.Enemies.CuddlesTiming.OuterWaveRadius(elapsed), inner + .22f, outer - .22f);
                     float spread = Mathf.Min(.31f, Mathf.Min(r - inner, outer - r) * .75f);
-                    float height = (.18f + .26f * drift) * (.78f + .22f * Mathf.Sin(i * 2.4f));
+                    float settle = Mathf.InverseLerp(.21f,.94f,t);
+                    float height = (.18f + .26f * drift) * (.78f + .22f * Mathf.Sin(i * 2.4f)) * (1f-.62f*settle);
                     Vector3 p = ray * r + Vector3.up * height;
                     Stamp(frame, p, tangent * (.35f + .20f * drift), Vector3.up * height,
                         Ink(Soot, opacity * .67f), Brush.PackSmoke);
                     Stamp(frame, ray * r + Vector3.up * .03f, tangent * .42f, ray * spread,
                         Ink(Ash, opacity * .56f), Brush.Dust);
+                    if (drift > .25f && i % 2 == 0)
+                    {
+                        float trail = Mathf.Max(inner+.18f,r-(.25f+.22f*drift));
+                        Stamp(frame, ray*trail+Vector3.up*(height*.49f), tangent*(.4f+.22f*settle),
+                            Vector3.up*height*.7f, Ink(Ash,opacity*.28f),Brush.PackSmoke);
+                    }
                     if (CombatVisuals.Density > .50f && i % 3 == 0)
                     {
                         var spin = Quaternion.Euler(t * 128f, i * 31f, t * 71f);

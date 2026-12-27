@@ -9,8 +9,51 @@ namespace FamilyPortrait.Enemies
         private FoeRig plush;
         private Vector3 hipRest;
         private float hurt, breathing;
+        private int pendingContacts, scuffCount;
+        private float scuffDistance;
 
         private void Flinch(DamageHit _) => hurt = 1f;
+
+        private void ResetContactEffects()
+        {
+            pendingContacts = scuffCount = 0;
+            scuffDistance = 0f;
+        }
+
+        private void AddHugScuffs(float distance)
+        {
+            scuffDistance += distance;
+            int next = CuddlesTiming.ScuffCount(scuffDistance);
+            if (next > scuffCount)
+            {
+                // A maximum of four actual foot plants, even if a single long frame
+                // crosses several sample points. Stops against walls do not shed dust.
+                for (int i = scuffCount; i < next; ++i)
+                    pendingContacts |= (i & 1) == 0 ? 1 : 2;
+                scuffCount = next;
+            }
+        }
+
+        private void FlushContactEffects()
+        {
+            int contacts = pendingContacts;
+            pendingContacts = 0;
+            if (contacts == 0 || state is State.Off or State.Dying || shots == null)
+                return;
+            for (int i = 0; i < 4; ++i)
+            {
+                if ((contacts & (1 << i)) == 0)
+                    continue;
+                bool cloth = i >= 2;
+                string joint = cloth ? (i == 2 ? "HandL" : "HandR") : (i == 0 ? "FootL" : "FootR");
+                Vector3 p = plush != null ? plush[joint].position :
+                    transform.position + transform.right * ((i & 1) == 0 ? -.48f : .48f) +
+                    (cloth ? transform.forward * .9f + Vector3.up : Vector3.zero);
+                if (!cloth)
+                    p.y = baseY + .05f;
+                shots.Effects?.PlayCuddlesContact(gameObject,p,aim,cloth ? .64f : .54f,cloth);
+            }
+        }
 
         // All impacts read the same slowed attack clock as the damage checks.
         private void PosePlush(float age, float phase, float dt)
@@ -29,8 +72,10 @@ namespace FamilyPortrait.Enemies
             float load = state==State.Warn ? Ease(0,.88f,phase) :
                 state==State.Attack ? 1-Ease(0,move==CuddlesAttack.Hug ? .28f : .155f,age) : 0;
             float hug = move==CuddlesAttack.Hug ? load : 0;
-            float squeeze = move==CuddlesAttack.Hug ? Beat(attack,.12f,.44f,.72f) : 0;
-            float lunge = move==CuddlesAttack.Hug ? Beat(attack,.12f,.32f,.58f) : 0;
+            float squeeze = move==CuddlesAttack.Hug && attack >= 0f ?
+                CuddlesTiming.Grip(attack,hugContactAt) : 0;
+            float lunge = move==CuddlesAttack.Hug ? Beat(attack,.05f,.28f,.61f) : 0;
+            float reach = move==CuddlesAttack.Hug ? Beat(attack,.02f,.19f,.43f)*(1f-squeeze) : 0;
             float coil = move==CuddlesAttack.Leap ? load : 0;
             float flight = move==CuddlesAttack.Leap ? Mathf.Clamp01(attack/CuddlesTiming.LeapImpact) : 0;
             float tuck = Beat(flight,.01f,.51f,1);
@@ -45,6 +90,11 @@ namespace FamilyPortrait.Enemies
             float leftSnap = move==CuddlesAttack.Stitch ? Beat(attack,.03f,FirstRip,.53f) : 0;
             float rightSnap = move==CuddlesAttack.Stitch ? Beat(attack,.68f,SecondRip,1.24f) : 0;
             float twist = leftPull-leftSnap-rightPull+rightSnap;
+            float aftershock = move == CuddlesAttack.Leap ? CuddlesTiming.Recoil(attack-CuddlesTiming.LeapImpact) :
+                move == CuddlesAttack.Stomp ? CuddlesTiming.Recoil(attack-CuddlesTiming.StompImpact) +
+                    CuddlesTiming.Recoil(attack-CuddlesTiming.StompOuterImpact) :
+                move == CuddlesAttack.Stitch ? .75f*(CuddlesTiming.Recoil(attack-FirstRip)+CuddlesTiming.Recoil(attack-SecondRip)) :
+                .65f*CuddlesTiming.Recoil(attack-(hugContactAt >= 0f ? hugContactAt : CuddlesTiming.HugEnd));
             float weight = land+stamp+answer+.64f*(leftSnap+rightSnap);
             float fold = 1.37f*coil + .96f*weight + .26f*hug + .37f*rest + 1.15f*faint;
             float drag = move==CuddlesAttack.Hug ? Beat(attack,.21f,.43f,.66f) :
@@ -58,12 +108,12 @@ namespace FamilyPortrait.Enemies
                 visual.localRotation = visualBind * Quaternion.Euler(8f*lunge,0,0);
                 visual.localPosition = Vector3.zero;
             }
-            plush["Hips"].localPosition = hipRest+new Vector3(.045f*step,-.23f*fold+.026f*inhale,.075f*squeeze);
-            plush.Turn("Torso",19*fold+17*squeeze+14*lunge-9*hug-14*roar-8*intro-5*hurt,
+            plush["Hips"].localPosition = hipRest+new Vector3(.045f*step,-.23f*fold+.026f*inhale-.045f*aftershock,.075f*squeeze+.11f*reach);
+            plush.Turn("Torso",19*fold+17*squeeze+14*lunge-9*hug+8*reach+7*aftershock-14*roar-8*intro-5*hurt,
                 8*step+9*raise-13*secondWind+24*twist,tilt+8*twist-4*step+5*inhale);
             plush.Turn("Head",4*inhale-18*coil+21*weight-24*roar-12*hurt+27*faint,
                 -13*intro-7*step+11*drag,-13+6*inhale-9*drag-9*hurt);
-            float flap = 24*weight-13*drag+14*hurt;
+            float flap = 24*weight-13*drag+14*hurt+27*aftershock;
             plush.Turn("EarL",flap+8*step,0,8*inhale+15*roar);
             plush.Turn("EarR",-flap-6*step,0,-12*inhale-19*roar);
             Limb(-1,"ArmL","ElbowL","HandL","LegL","KneeL","FootL");
@@ -79,10 +129,10 @@ namespace FamilyPortrait.Enemies
                 float pull = side<0 ? leftSnap : rightSnap;
                 float lag = Mathf.Sin(shufflePhase-.6f)*walk*side;
                 float runningLeg = lunge * side * Mathf.Sin(attack * 22f);
-                plush.Turn(arm,17*step*side-37*hug-82*squeeze+28*coil-63*tuck-54*high-21*lift-22*weight-28*land-28*intro-71*pull,
-                    -side*(52*squeeze+17*drag+31*pull),side*(37*hug+23*tuck+21*high+8*inhale+33*roar-11*rest-14*faint));
+                plush.Turn(arm,17*step*side-37*hug-82*squeeze-63*reach+28*coil-63*tuck-54*high-21*lift-22*weight-28*land-28*intro-71*pull,
+                    -side*(52*squeeze+17*drag+31*pull),side*(37*hug+26*reach+23*tuck+21*high+8*inhale+33*roar-11*rest-14*faint));
                 plush.Turn(elbow,-10-14*roar-23*high+21*pull-25*drag-19*tuck-17*land+8*lag,side*(-16*squeeze+9*coil));
-                plush.Turn(hand,14*lag+27*drag-23*weight-13*hug-18*faint,side*(15*hug-24*squeeze));
+                plush.Turn(hand,14*lag+27*drag-23*weight-13*hug-18*faint-17*aftershock,side*(15*hug-24*squeeze));
                 plush.Turn(thigh,-23*side*step-26*fold-58*lift-46*tuck-12*squeeze-30*runningLeg,0,side*(7*coil+10*tuck));
                 plush.Turn(shin,35*fold+28*lift+52*tuck+20*Mathf.Max(0,side*step)+26*Mathf.Max(0,runningLeg));
                 plush.Turn(foot,-12*fold+19*lift+16*weight-9*tuck);
