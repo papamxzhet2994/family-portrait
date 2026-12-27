@@ -13,6 +13,27 @@ namespace FamilyPortrait.Enemies
         internal const float StompInnerRadius = 2.25f, StompOuterRadius = 4.18f;
         internal const float HugStart = .16f, HugEnd = .56f;
         private const float HugRamp = .075f;
+        internal const float LeapPeakHeight = 1.72f;
+
+        // Short bodily anticipation rather than a separate ground targeting stage.
+        internal static float Windup(CuddlesAttack attack) => attack switch
+        {
+            CuddlesAttack.Hug => .24f,
+            CuddlesAttack.Leap => .39f,
+            CuddlesAttack.Stitch => .36f,
+            _ => .33f
+        };
+
+        // Continuous, asymmetric arc: quick lift, zero vertical velocity at the
+        // apex, accelerating drop to the exact impact frame.
+        internal static float LeapHeight(float progress)
+        {
+            float t = Mathf.Clamp01(progress);
+            const float apex = .40f;
+            float u = t <= apex ? 1f - t / apex : (t - apex) / (1f - apex);
+            return LeapPeakHeight * (1f - u * u);
+        }
+
         private const float HugPeakSpeed = (HugEnd - HugStart) * 11.6f / (HugEnd - HugStart - HugRamp);
 
         internal static bool InHug(Vector2 from, Vector2 to, Vector2 aim, Vector2 player, float radius)

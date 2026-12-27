@@ -1,4 +1,5 @@
 using UnityEngine;
+using static FamilyPortrait.Combat.AttackEffectMesh;
 
 namespace FamilyPortrait.Combat
 {
@@ -13,40 +14,53 @@ namespace FamilyPortrait.Combat
             float width = (1-t*t)*Mathf.Lerp(.48f,1f,CombatVisuals.Density);
             if (burst.Kind == EnemyAttackFx.CuddlesHug)
             {
-                // Cotton wadding and loose stitches close in front of the chest.
-                for (int i=-1;i<=1;i+=2)
+                // Cotton and floor dust are released at the physical squeeze/stop, not
+                // decorative chest arcs. The two small banks follow the closing paws.
+                float rise = Mathf.SmoothStep(0f, 1f, t / .22f);
+                float fade = alpha * rise;
+                for (int i = -1; i <= 1; i += 2)
                 {
-                    Vector3 paw = new(i*.89f,1.31f-.3f*t,.69f);
-                    Vector3 fold = new(i*.67f,1.07f-.41f*t,1.39f);
-                    Vector3 knot = new(i*(.05f+.21f*t),1.2f-.9f*t*t,1.2f);
-                    form.Arc(paw,fold,knot,.031f*width,Ash,Ivory);
-                    form.Debris(knot,t,.52f,.29f,.062f,seed+i,CombatVisuals.Details(6,2),Ash,Ivory,.43f);
+                    Vector3 paw = new(i * (.62f + .13f * t), .92f - .51f * t, .85f + .27f * t);
+                    Stamp(frame, paw, Vector3.right * (.18f + .17f * t),
+                        Vector3.up * (.15f + .14f * t), Ink(Ivory, fade * .66f), Brush.Dust);
+                    Vector3 foot = new(i * (.47f + .18f * t), .12f + .11f * t, .25f - .50f * t);
+                    Stamp(frame, foot, Vector3.right * (.22f + .22f * t),
+                        Vector3.up * (.12f + .14f * t), Ink(Ash, fade * .51f), Brush.PackSmoke);
+                    form.Debris(paw, t, .33f, .26f, .034f, seed + i,
+                        CombatVisuals.Details(4, 1), Ash, Ivory, .10f);
                 }
                 return;
             }
-            if (burst.Kind is EnemyAttackFx.CuddlesLanding or EnemyAttackFx.CuddlesStomp or EnemyAttackFx.CuddlesOuterStomp)
+            if (burst.Kind == EnemyAttackFx.CuddlesOuterStomp)
             {
-                bool outer = burst.Kind == EnemyAttackFx.CuddlesOuterStomp;
-                bool leap = burst.Kind == EnemyAttackFx.CuddlesLanding;
-                int count = CombatVisuals.Details(outer ? 33 : 25,8);
-                // Lift floor splinters where the impact actually happened. The outer stomp
-                // leaves the safe centre free for the entire lifetime of the burst.
-                for (int i=0;i<count;i++)
+                // The second stomp rolls a bank of dust through its actual annulus.
+                // Keep the safe centre free; no bright painted circle or floating blocks.
+                float drift = 1f - (1f - t) * (1f - t);
+                float opacity = Mathf.SmoothStep(0f, 1f, t / .19f) * alpha;
+                float inner = FamilyPortrait.Enemies.CuddlesTiming.StompInnerRadius;
+                float outer = FamilyPortrait.Enemies.CuddlesTiming.StompOuterRadius;
+                int count = CombatVisuals.Details(15, 5);
+                for (int i = 0; i < count; i++)
                 {
-                    float a = seed+2.39996f*i;
-                    Vector3 radial = Ray(a);
-                    float u = Mathf.Clamp01(t*(1.06f+.14f*Mathf.Cos(3.1f*i)));
-                    float h = (.44f+.32f*Mathf.Sin(a*4.68f))*(leap ? 1.48f : 1f);
-                    float r = outer ? size*(.72f+.19f*u+.06f*Mathf.Cos(a*4)) :
-                        size*(.32f+.65f*u+.14f*Mathf.Cos(a*3));
-                    Vector3 p = radial*r+Vector3.up*(.021f+4*u*(1-u)*h);
-                    var spin = Quaternion.Euler(167*u+33*i,a*57.3f,94*u+81*i);
-                    float s = (.061f+.034f*Mathf.Sin(i*2))*width;
-                    form.Chip(p,spin*Vector3.right*s,spin*Vector3.up*s*.38f,spin*Vector3.forward*s*2.7f,Soot,
-                        (i%4==0) ? Ceramic : Ash);
+                    float angle = seed + i * (2f * Mathf.PI / count);
+                    Vector3 ray = Ray(angle);
+                    Vector3 tangent = Vector3.Cross(Vector3.up, ray);
+                    float r = Mathf.Lerp(inner + .30f, outer - .36f, drift);
+                    float spread = Mathf.Min(.31f, Mathf.Min(r - inner, outer - r) * .75f);
+                    float height = (.18f + .26f * drift) * (.78f + .22f * Mathf.Sin(i * 2.4f));
+                    Vector3 p = ray * r + Vector3.up * height;
+                    Stamp(frame, p, tangent * (.35f + .20f * drift), Vector3.up * height,
+                        Ink(Soot, opacity * .67f), Brush.PackSmoke);
+                    Stamp(frame, ray * r + Vector3.up * .03f, tangent * .42f, ray * spread,
+                        Ink(Ash, opacity * .56f), Brush.Dust);
+                    if (CombatVisuals.Density > .50f && i % 3 == 0)
+                    {
+                        var spin = Quaternion.Euler(t * 128f, i * 31f, t * 71f);
+                        form.Chip(ray * r + Vector3.up * (.09f + .30f * Mathf.Sin(Mathf.PI * t)),
+                            spin * Vector3.right * .04f * width, spin * Vector3.up * .028f * width,
+                            spin * Vector3.forward * .085f * width, Soot, Ash);
+                    }
                 }
-                if (!outer) form.Debris(Vector3.up*.29f,t,size*1.1f,.77f,.073f,seed,
-                    CombatVisuals.Details(13,2),Ash,Ivory);
                 return;
             }
 

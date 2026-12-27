@@ -205,12 +205,9 @@ namespace FamilyPortrait.Enemies
             if (plush != null && visual.gameObject.activeSelf && state != State.Off)
                 PosePlush(currentAge,Mathf.Clamp01(progress),delta);
             DrawThreads(currentAge, progress);
-            if (state is State.Warn or State.Attack)
-                cue?.Draw(move, origin, locked, radius, state == State.Attack, first, second, progress, currentAge);
-            else if (state == State.Rest)
-                cue?.DrawRecovery(transform.position, baseY, progress);
-            else
-                cue?.Clear();
+            // The bear communicates the attack through its body; no targeting paint,
+            // countdown rings or artificial recovery reticles underneath the model.
+            cue?.Clear();
         }
 
 #if UNITY_EDITOR
@@ -244,7 +241,7 @@ namespace FamilyPortrait.Enemies
             if (aim.sqrMagnitude < .5f)
                 aim = transform.forward;
             Face(aim, 360f);
-            float duration = move == CuddlesAttack.Hug ? .61f : move == CuddlesAttack.Leap ? 1.20f : 1.11f;
+            float duration = CuddlesTiming.Windup(move);
             radius = move == CuddlesAttack.Hug ? 1.03f : move == CuddlesAttack.Leap ? 1.80f : 1.91f;
             if (move == CuddlesAttack.Stitch)
                 PinStitches(position);
@@ -257,7 +254,7 @@ namespace FamilyPortrait.Enemies
                 locked = Clamp(origin + aim * 5.32f);
             first = second = false;
             Stage02Audio.Active?.PlayEnemyTell(origin, 2);
-            PlayMotion("Windup", .73f / duration);
+            PlayMotion("Windup", Mathf.Min(1.75f, .73f / duration));
             Go(State.Warn, duration);
         }
 
@@ -274,15 +271,15 @@ namespace FamilyPortrait.Enemies
             locked = Clamp(origin + Vector3.ClampMagnitude(toward, 5.65f));
             radius = 1.80f;
             first = second = false;
-            const float warning = 1.19f;
+            const float warning = .40f;
             Stage02Audio.Active?.PlayEnemyTell(origin, 2);
-            PlayMotion("Windup", .73f / warning);
+            PlayMotion("Windup", Mathf.Min(1.75f, .73f / warning));
             Go(State.Warn, warning);
         }
 
         private void Engage()
         {
-            float duration = move == CuddlesAttack.Hug ? .66f : move == CuddlesAttack.Leap ? .62f : move == CuddlesAttack.Stitch ? 1.24f : .82f;
+            float duration = move == CuddlesAttack.Hug ? .72f : move == CuddlesAttack.Leap ? .78f : move == CuddlesAttack.Stitch ? 1.24f : .82f;
             if (move == CuddlesAttack.Leap)
             {
                 leapPosition = origin;
@@ -305,10 +302,16 @@ namespace FamilyPortrait.Enemies
                     transform.position = leapPosition;
                 if (visual != null)
                 {
-                    float lift = t < 1f ? Mathf.Sin(Mathf.PI * t) : 0f;
-                    visual.localPosition = Vector3.up * (1.38f * lift);
-                    // Tilt into takeoff, then pitch forward into the same marked landing.
-                    visual.localRotation = visualBind * Quaternion.Euler(24f * (t - .36f) * lift, 0f, 0f);
+                    float height = CuddlesTiming.LeapHeight(t);
+                    float lift = height / CuddlesTiming.LeapPeakHeight;
+                    visual.localPosition = Vector3.up * height;
+                    // Takeoff leads with the shoulders; gravity brings the heavy torso down.
+                    // Root travel and the landing hit point are still exactly the locked endpoint.
+                    float fallPitch = Mathf.Lerp(-22f, 37f, Mathf.SmoothStep(0f, 1f, t));
+                    float settle = 1f - Mathf.SmoothStep(0f, 1f,
+                        Mathf.InverseLerp(CuddlesTiming.LeapImpact, CuddlesTiming.LeapImpact + .22f, age));
+                    visual.localRotation = visualBind * Quaternion.Euler(
+                        fallPitch * lift + (t >= 1f ? 5f * settle : 0f), 0f, 0f);
                 }
                 if (!first && age >= CuddlesTiming.LeapImpact)
                 {
@@ -317,7 +320,7 @@ namespace FamilyPortrait.Enemies
                     health.DamageEnabled = true;
                     PlayMotion("Slam", 1f, offset: .19f);
                     HurtInRing(0f, radius, locked, 3.8f);
-                    Impact(locked, .099f, EnemyAttackFx.CuddlesLanding, radius * .59f);
+                    Impact(locked, .119f, EnemyAttackFx.CuddlesLanding, radius * .72f);
                 }
             }
             else if (move == CuddlesAttack.Stitch)
@@ -352,12 +355,19 @@ namespace FamilyPortrait.Enemies
                     {
                         first = true;
                         target.ApplyDamage(1f, aim * 3.35f, gameObject);
+                        // The squeeze effect belongs to contact, not an arbitrary frame mid-lunge.
+                        if (!second)
+                        {
+                            second = true;
+                            Impact(transform.position, .070f, EnemyAttackFx.CuddlesHug, .83f);
+                        }
                     }
                 }
-                if (!second && age >= .28f)
+                if (!second && age >= CuddlesTiming.HugEnd)
                 {
+                    // A missed grab still closes the paws, but never produces a second hit.
                     second = true;
-                    Impact(transform.position, .057f, EnemyAttackFx.CuddlesHug, .83f);
+                    Impact(transform.position, .037f, EnemyAttackFx.CuddlesHug, .64f);
                 }
             }
             else
@@ -366,7 +376,7 @@ namespace FamilyPortrait.Enemies
                 {
                     first = true;
                     HurtInRing(0f, radius, origin, 3.1f);
-                    Impact(origin, .075f, EnemyAttackFx.CuddlesStomp, radius * .59f);
+                    Impact(origin, .091f, EnemyAttackFx.CuddlesStomp, radius * .70f);
                 }
                 if (!second && age >= CuddlesTiming.StompOuterImpact)
                 {

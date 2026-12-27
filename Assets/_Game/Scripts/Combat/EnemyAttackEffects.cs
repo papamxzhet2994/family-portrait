@@ -199,10 +199,14 @@ namespace FamilyPortrait.Combat
                 alpha *= .55f;
             float size = burst.Size;
             float variation = burst.Variation;
-            if (burst.Kind is EnemyAttackFx.BossSlam or EnemyAttackFx.ToyLanding or EnemyAttackFx.TantrumFrenzy)
+            if (burst.Kind is EnemyAttackFx.BossSlam or EnemyAttackFx.ToyLanding or EnemyAttackFx.TantrumFrenzy
+                or EnemyAttackFx.CuddlesLanding or EnemyAttackFx.CuddlesStomp)
             {
                 meshPack?.Hide(index);
-                ImpactCrown(frame,t,size,alpha,variation,reduced,burst.FlashAdmitted || drawnFlash >= .999f,false);
+                bool plush = burst.Kind is EnemyAttackFx.CuddlesLanding or EnemyAttackFx.CuddlesStomp;
+                // Reuse the grounded Big Mouth impact renderer; the bear breaks loose cotton
+                // instead of the large geometric pieces used by the earlier pass.
+                ImpactCrown(frame,t,size,alpha,variation,reduced,burst.FlashAdmitted || drawnFlash >= .999f,plush);
                 if (burst.Kind == EnemyAttackFx.ToyLanding && CombatVisuals.Density > .03f)
                     PorcelainScatter(frame,t,size,alpha,variation,reduced);
                 return;

@@ -80,6 +80,26 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void CuddlesLeapStartsAndLandsOnFloorWithAnEarlyHeavyArc()
+        {
+            var timing = GameType("Enemies.CuddlesTiming");
+            var height = timing.GetMethod("LeapHeight", BindingFlags.Static | BindingFlags.NonPublic);
+            float At(float t) => (float)height.Invoke(null, new object[] { t });
+            Assert.That(At(0f), Is.Zero.Within(.0001f));
+            Assert.That(At(1f), Is.Zero.Within(.0001f));
+            Assert.That(At(.40f), Is.EqualTo(1.72f).Within(.0001f));
+            Assert.That(At(.2f), Is.GreaterThan(At(.1f)));
+            Assert.That(At(.7f), Is.GreaterThan(At(.9f)));
+            Assert.That(At(.5f), Is.LessThan(At(.4f)));
+            var windup = timing.GetMethod("Windup", BindingFlags.Static | BindingFlags.NonPublic);
+            foreach (object attack in Enum.GetValues(GameType("Enemies.CuddlesAttack")))
+            {
+                float duration = (float)windup.Invoke(null, new[] { attack });
+                Assert.That(duration, Is.InRange(.20f, .40f));
+            }
+        }
+
+        [Test]
         public void CuddlesHugEasesAtBothEndsAndKeepsItsTravelAcrossFrameRates()
         {
             var distanceAt = GameType("FamilyPortrait.Enemies.CuddlesTiming").GetMethod(
