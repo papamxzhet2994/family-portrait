@@ -15,6 +15,10 @@ MonoBehaviour:
   identifier: hall-clock
   title: "\u041A\u043E\u0440\u0438\u0434\u043E\u0440 \xB7 \u0447\u0430\u0441\u044B"
   environment: {fileID: 939475464421904887, guid: ca588013a8cec9c46a1dc9a70e73d9a9, type: 3}
+  shapeEnvironment: {fileID: 939475464421904887, guid: afc4860a8e1e9ae24bdfd72d4bab7778, type: 3}
+  shapeCutouts:
+  - {x: -8, y: -6, z: -4, w: -2.75}
+  - {x: 4, y: -6, z: 8, w: -2.75}
   roomKinds: 2
   supportedExits: 15
   roomSize: {x: 16, y: 12}

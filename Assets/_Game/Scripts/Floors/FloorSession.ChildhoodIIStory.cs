@@ -14,6 +14,7 @@ namespace FamilyPortrait.Floors
             // never consider visited status, unlocks, consumed rewards or the arrival door as salt.
             var host = entry.Root.transform;
             var space = entry.SpawnSpace ?? new EncounterSpace(host, room, RoomDimensions(room), EntryPointsFor(room));
+            space.ExcludeCutouts(RoomCutouts(room));
             space.ProtectEnemyEntrances(entry.Openings);
             var reward = RoomPoint(room, room.Template.RewardPoint);
             var bonus = room.Kind == RoomKind.Combat ? RoomPoint(room, CombatRewardPoint(room.Template)) : reward;

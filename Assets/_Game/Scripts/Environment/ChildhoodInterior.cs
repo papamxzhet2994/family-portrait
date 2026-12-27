@@ -29,7 +29,10 @@ namespace FamilyPortrait.Environment
         public Arrangement[] rooms;
         public GameObject threshold;
 
-        internal GameObject Dress(Transform parent, FloorRoom room, Vector2 size)
+        internal GameObject Dress(Transform parent, FloorRoom room, Vector2 size) =>
+            DressShaped(parent, room, size, default);
+
+        internal GameObject DressShaped(Transform parent, FloorRoom room, Vector2 size, ReadOnlySpan<Vector4> cutouts)
         {
             if (rooms == null) return null;
             Arrangement plan = Array.Find(rooms, item => item != null && item.room == room.Template.Identifier);
@@ -41,10 +44,10 @@ namespace FamilyPortrait.Environment
             for (int side = -1; side <= 1; side += 2)
             {
                 var set = side < 0 ? plan.left : plan.right;
-                Place(set, stage, new Vector3(side*(1.17f+span*.5f), 0, north-.17f),
-                    new Vector3(span/6.7f, 1, 1), 0);
+                KeepDecoration(Place(set, stage, new Vector3(side*(1.17f+span*.5f), 0, north-.17f),
+                    new Vector3(span/6.7f, 1, 1), 0), parent, cutouts);
             }
-            Place(plan.hanging, stage, new Vector3(0, 0, north-.59f), new Vector3(size.x/16f, 1, 1), 0);
+            KeepDecoration(Place(plan.hanging, stage, new Vector3(0, 0, north-.59f), new Vector3(size.x/16f, 1, 1), 0), parent, cutouts);
             Vector2 factor = new(size.x / 16, size.y / 12);
             Vector2 carpet = Vector2.Scale(plan.carpetSize, factor);
             Vector2 offset = Vector2.Scale(plan.carpetOffset, factor);
@@ -53,7 +56,8 @@ namespace FamilyPortrait.Environment
                 // Below RoomLightRig's contact shadows and the footprints left by Adam.
                 var rug = Place(plan.textile, stage, new Vector3(offset.x,.004f,offset.y),
                     new Vector3(carpet.x,1,carpet.y), plan.angle);
-                parent.GetComponentInChildren<RoomDressing>(true)?.ClearUnderCarpet(rug);
+                if (KeepDecoration(rug, parent, cutouts))
+                    parent.GetComponentInChildren<RoomDressing>(true)?.ClearUnderCarpet(rug);
             }
             foreach (RoomOpening entrance in parent.GetComponentsInChildren<RoomOpening>(true))
             {
@@ -79,7 +83,7 @@ namespace FamilyPortrait.Environment
                 Vector3 extent = Abs(rotation * Vector3.right * box.size.x) +
                     Abs(rotation * Vector3.forward * box.size.z) + Vector3.up * box.size.y;
                 var area = new Bounds(p + rotation * box.center, extent);
-                if (!Available(parent, area, size, room.Template, solids)) continue;
+                if (RoomShapeShell.Outside(area, cutouts) || !Available(parent, area, size, room.Template, solids)) continue;
                 if (!obstacles)
                 {
                     obstacles = new GameObject("Detours").transform;
@@ -88,6 +92,27 @@ namespace FamilyPortrait.Environment
                 Place(item.prefab, obstacles, p, Vector3.one, item.yaw);
             }
             return obstacles ? obstacles.gameObject : null;
+        }
+
+        // A shape variant has an individually authored perimeter. Do not retain
+        // the optional rectangular cornice/rug when its visual mesh crosses a recess.
+        private static bool KeepDecoration(Transform node, Transform root, ReadOnlySpan<Vector4> cutouts)
+        {
+            if (!node) return false;
+            if (cutouts.Length == 0) return true;
+            foreach (var filter in node.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!filter.sharedMesh) continue;
+                Bounds local = filter.sharedMesh.bounds;
+                Matrix4x4 toRoom = root.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                Vector3 e = local.extents;
+                Vector3 extent = Abs(toRoom.MultiplyVector(Vector3.right * e.x)) +
+                    Abs(toRoom.MultiplyVector(Vector3.up * e.y)) + Abs(toRoom.MultiplyVector(Vector3.forward * e.z));
+                if (!RoomShapeShell.Outside(new Bounds(toRoom.MultiplyPoint3x4(local.center), extent * 2f), cutouts)) continue;
+                node.gameObject.SetActive(false);
+                return false;
+            }
+            return true;
         }
 
         private static bool Available(Transform root, Bounds area, Vector2 size, RoomTemplate template,

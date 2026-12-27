@@ -15,6 +15,10 @@ MonoBehaviour:
   identifier: school1-reading-room
   title: "\u0427\u0438\u0442\u0430\u043b\u044c\u043d\u044b\u0439 \u0437\u0430\u043b"
   environment: {fileID: 10001, guid: 009a5738d546f95e6110c2467d0218ac, type: 3}
+  shapeEnvironment: {fileID: 10001, guid: 259eda1952111e31f49063bab4e9e67f, type: 3}
+  shapeCutouts:
+  - {x: -8, y: 2.75, z: -4, w: 6}
+  - {x: 4, y: -6, z: 8, w: -2.75}
   roomKinds: 2
   supportedExits: 15
   roomSize: {x: 16, y: 12}

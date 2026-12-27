@@ -422,7 +422,8 @@ namespace FamilyPortrait.Floors
 
             run = owner;
             roomFormatVersion = replayRecipe?.roomFormatVersion ??
-                pendingCheckpoint?.roomFormatVersion ?? (IsThirdFloor ? RoomFormatPlan.SchoolVersion : RoomFormatPlan.CurrentVersion);
+                pendingCheckpoint?.roomFormatVersion ?? RoomFormatPlan.CampaignVersion(IsThirdFloor,
+                    challenge != null, handoff?.roomFormatVersion);
 #if UNITY_EDITOR
             if (IsChildhoodStart && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool(RoomFormatPlan.PreviewLegacyKey, false))
@@ -774,6 +775,7 @@ namespace FamilyPortrait.Floors
             // Calm and shop rooms don't need an enemy grid. Build one only for an
             // authored arrival that is inside the actual moving leaf's footprint.
             var clearSpace = new EncounterSpace(entry.Root.transform, room, RoomDimensions(room), authored);
+            clearSpace.ExcludeCutouts(RoomCutouts(room));
             clearSpace.SetArrivalOpenings(entry.Openings);
             return anchor + clearSpace.PlayerEntry(side);
         }
@@ -881,7 +883,9 @@ namespace FamilyPortrait.Floors
                 root.AddComponent<RoomFootprints>().Bind(motor, size);
                 if (original && apartmentLook && apartmentLook.interior)
                 {
-                    var obstacles = apartmentLook.interior.Dress(environment.transform, room, size);
+                    var obstacles = UsesShape(room)
+                        ? apartmentLook.interior.DressShaped(environment.transform, room, size, RoomCutouts(room))
+                        : apartmentLook.interior.Dress(environment.transform, room, size);
                     if (obstacles)
                     {
                         var space = BuildSpawnSpace(room, result);
@@ -912,7 +916,12 @@ namespace FamilyPortrait.Floors
                     SchoolInteriorLighting.Configure(environment.transform, fill, room.Template.Identifier, RoomDimensions(room));
             }
             else if (apartmentLook)
-                apartmentLook.Apply(environment.transform, room.Template.Identifier, RoomDimensions(room), fill, motor.transform);
+            {
+                if (UsesShape(room)) apartmentLook.ApplyShaped(environment.transform, room.Template.Identifier,
+                    RoomDimensions(room), fill, motor.transform);
+                else apartmentLook.Apply(environment.transform, room.Template.Identifier,
+                    RoomDimensions(room), fill, motor.transform);
+            }
 
             return (result, environment, activeDoors, title);
         }
@@ -920,7 +929,9 @@ namespace FamilyPortrait.Floors
         private EncounterSpace BuildSpawnSpace(FloorRoom room, RoomInstance instance)
         {
             var space = new EncounterSpace(instance.Root.transform, room, RoomDimensions(room),
-                EntryPointsFor(room), roomFormatVersion != 0 && roomFormatVersion != RoomFormatPlan.SchoolVersion);
+                EntryPointsFor(room), roomFormatVersion != 0 && roomFormatVersion != RoomFormatPlan.SchoolVersion &&
+                    !(IsThirdFloor && roomFormatVersion == RoomFormatPlan.ShapeVersion));
+            space.ExcludeCutouts(RoomCutouts(room));
             space.ProtectEnemyEntrances(instance.Openings);
             return space;
         }
@@ -945,7 +956,7 @@ namespace FamilyPortrait.Floors
             if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone"))
             {
                 result.Reward = Instantiate(rewardSource, root.transform);
-                result.Reward.transform.localPosition = SchoolRoomPoint(room, room.Template.RewardPoint);
+                result.Reward.transform.localPosition = VariantRoomPoint(room, room.Template.RewardPoint);
                 result.Reward.gameObject.SetActive(true);
             }
             if (catalog != null && catalog.Ready && (room.Kind == RoomKind.Treasure || room.Id == bonusCombatId))
@@ -1003,7 +1014,7 @@ namespace FamilyPortrait.Floors
                 if (prize != null)
                 {
                     var pickup = Instantiate(prize, root.transform);
-                    pickup.transform.localPosition = SchoolRoomPoint(room, room.Template.RewardPoint);
+                    pickup.transform.localPosition = VariantRoomPoint(room, room.Template.RewardPoint);
                     secondBoss.SetBossReward(pickup);
                 }
             }
@@ -1055,7 +1066,7 @@ namespace FamilyPortrait.Floors
                 if (prize != null)
                 {
                     result.Bonus = Instantiate(prize, root.transform);
-                    result.Bonus.transform.localPosition = SchoolRoomPoint(room, room.Template.RewardPoint);
+                    result.Bonus.transform.localPosition = VariantRoomPoint(room, room.Template.RewardPoint);
                     result.Bonus.gameObject.SetActive(false);
                 }
             }
@@ -1275,7 +1286,7 @@ namespace FamilyPortrait.Floors
                 result.SpawnSpace.PlaceReinforcements(actors, target, configuration.Encounters.EntryClearance));
             result.Combat.ChallengeWaveStarted += run.OnChallengeWaveStarted;
             result.Bonus = Instantiate(prize, root);
-            result.Bonus.transform.localPosition = SchoolRoomPoint(room, room.Template.RewardPoint);
+            result.Bonus.transform.localPosition = VariantRoomPoint(room, room.Template.RewardPoint);
             result.Bonus.gameObject.SetActive(false);
         }
 

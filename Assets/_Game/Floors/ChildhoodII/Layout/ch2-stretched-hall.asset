@@ -15,6 +15,12 @@ MonoBehaviour:
   identifier: ch2-stretched-hall
   title: "\u0422\u0440\u0438 \u0432\u044B\u0441\u043E\u043A\u0438\u0435 \u0434\u0432\u0435\u0440\u0438"
   environment: {fileID: 4990003062985596815, guid: c1b6b70b69789a74687a59f416f1730a, type: 3}
+  shapeEnvironment: {fileID: 4990003062985596815, guid: 37803501ac5d18f371346575c4c6540e, type: 3}
+  shapeCutouts:
+  - {x: -8, y: 2.75, z: -4, w: 6}
+  - {x: 4, y: 2.75, z: 8, w: 6}
+  - {x: -8, y: -6, z: -4, w: -2.75}
+  - {x: 4, y: -6, z: 8, w: -2.75}
   roomKinds: 2
   supportedExits: 15
   roomSize: {x: 16, y: 12}

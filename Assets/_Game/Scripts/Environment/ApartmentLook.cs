@@ -40,7 +40,14 @@ namespace FamilyPortrait.Environment
         [Header("Детство I · свет в квартире")]
         public NightLighting night = new();
 
-        public RoomLightRig Apply(Transform room, string id, Vector2 dimensions, Light fill, Transform hero)
+        public RoomLightRig Apply(Transform room, string id, Vector2 dimensions, Light fill, Transform hero) =>
+            ApplyInterior(room, id, dimensions, fill, hero, false);
+
+        public RoomLightRig ApplyShaped(Transform room, string id, Vector2 dimensions, Light fill, Transform hero) =>
+            ApplyInterior(room, id, dimensions, fill, hero, true);
+
+        private RoomLightRig ApplyInterior(Transform room, string id, Vector2 dimensions, Light fill, Transform hero,
+            bool shapedInterior)
         {
             // The school uses the same optical rig but never the apartment's
             // wall, hardware, ornaments or furniture-footprint authoring pass.
@@ -122,7 +129,9 @@ namespace FamilyPortrait.Environment
                 if (label is "TallWardrobe" or "DrawerChest" or "Sideboard")
                     Hardware(surface, label == "TallWardrobe");
             }
-            if (!start) DressWall(room, surfaces, scheme, dimensions);
+            // A corner-void interior has its own recessed wall dressing. The
+            // rectangular north cornice/hanging would float across a cutout.
+            if (!start && !shapedInterior) DressWall(room, surfaces, scheme, dimensions);
             return lights;
         }
 

@@ -87,6 +87,17 @@ namespace FamilyPortrait.Floors
                 }
             }
 
+            internal void ExcludeCutouts(System.ReadOnlySpan<Vector4> cutouts)
+            {
+                if (cutouts.IsEmpty) return;
+                // The physical floor and recessed walls enforce real boundaries;
+                // also reserve voids explicitly so all grid-based placement is safe
+                // even if an inactive render/collider has not awakened yet.
+                for (int i = 0; i < free.Length; i++)
+                    if (free[i] && RoomTemplate.IsShapeVoid(Point(i), cutouts, .46f))
+                        free[i] = false;
+            }
+
             private bool AuthoredActive(Transform node)
             {
                 for (; node != null && node != root; node = node.parent)

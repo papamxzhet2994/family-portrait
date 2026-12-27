@@ -577,10 +577,13 @@ def templates():
     base=(C2 / "Layout/ch2-stretched-hall.asset").read_text()
     out=[]
     import SchoolIRoomFormats
+    import SchoolIRoomShapes
     for i,(id_,label,kind,difficulty,weight) in enumerate(ROOMS):
         art(id_,i,kind)
         if id_ in SchoolIRoomFormats.FORMATS:
             SchoolIRoomFormats.export(id_)
+        if id_ in SchoolIRoomShapes.CUTOUTS:
+            SchoolIRoomShapes.export(id_)
         ident="school1-"+id_
         template=re.sub("(?m)^  m_Name: .+","  m_Name: "+ident,base)
         template=re.sub("(?m)^  identifier: .+","  identifier: "+ident,template)
@@ -589,6 +592,8 @@ def templates():
         if id_ in SchoolIRoomFormats.FORMATS:
             w,d=SchoolIRoomFormats.FORMATS[id_]
             template=re.sub(r"(?m)^  environment: .+$",lambda m:m[0]+"\n  schoolFormatEnvironment: "+fref(10001,guid("Rooms/"+ident+"-format.prefab"))+"\n  schoolFormatSize: "+vec((w,d)),template)
+        if id_ in SchoolIRoomShapes.CUTOUTS:
+            template=re.sub(r"(?m)^  environment: .+$",lambda m:m[0]+SchoolIRoomShapes.shape_field(id_),template)
         template=re.sub("(?m)^  roomKinds: .+","  roomKinds: "+str(kind),template)
         template=re.sub("(?m)^  supportedExits: .+","  supportedExits: "+str(8 if kind==1 else 15),template)
         template=re.sub("(?m)^  difficulty: .+","  difficulty: "+str(difficulty),template)

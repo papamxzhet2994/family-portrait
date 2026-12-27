@@ -13,7 +13,8 @@ namespace FamilyPortrait.Floors
 
         private EnemyEncounter.Plan[] MakeEncounterPlans(FloorModifier modifiers,int pressure)
         {
-            var size=roomFormatVersion==0 || roomFormatVersion==RoomFormatPlan.SchoolVersion ? null : (System.Func<FloorRoom, Vector2>)RoomDimensions;
+            var size=roomFormatVersion==0 || roomFormatVersion==RoomFormatPlan.SchoolVersion ||
+                IsThirdFloor && roomFormatVersion == RoomFormatPlan.ShapeVersion ? null : (System.Func<FloorRoom, Vector2>)RoomDimensions;
             EnemyEncounter.Plan[] baseline;
             if (!IsSecondFloor)
                 baseline = EnemyEncounter.PlanFloorForGeometry(Layout, enemyPrefabs, configuration.Encounters,

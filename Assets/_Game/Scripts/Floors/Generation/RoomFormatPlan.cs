@@ -11,6 +11,20 @@ namespace FamilyPortrait.Floors
         // Distinct from apartment geometry: the new School uses individually
         // authored variant interiors, not stretched apartment furnishings.
         public const int SchoolVersion = 2;
+        // All three floors opt into individually authored corner-void rooms.
+        // Versions 0/1/2 preserve the exact previous geometry.
+        public const int ShapeVersion = 3;
+
+        // A run chooses its geometry policy at campaign start. Old campaigns
+        // that advance after the update keep the previous release's rectangle
+        // policy for the next floor; v3 campaigns keep shapes across handoffs.
+        public static int CampaignVersion(bool school, bool challenge, int? previousVersion)
+        {
+            if (challenge) return CurrentVersion;
+            if (previousVersion.HasValue && previousVersion.Value != ShapeVersion)
+                return school ? SchoolVersion : CurrentVersion;
+            return ShapeVersion;
+        }
 #if UNITY_EDITOR
         public const string PreviewLegacyKey = "FamilyPortrait.FloorPreview.LegacyGeometry";
 #endif
@@ -18,14 +32,14 @@ namespace FamilyPortrait.Floors
         public static RoomFormat[] Select(FloorLayout floor, int version)
         {
             var result = new RoomFormat[floor.Rooms.Count];
-            if (version != CurrentVersion || floor.UsedFallback)
+            if (version != CurrentVersion && version != ShapeVersion || floor.UsedFallback)
                 return result;
 
             FloorRoom corridor = null, great = null;
             uint corridorRank = 0, greatRank = 0;
             foreach (var room in floor.Rooms)
             {
-                if (!Eligible(room))
+                if (!Eligible(room) || version == ShapeVersion && room.Template.HasValidShape)
                     continue;
                 uint roll = Roll(floor, room, 0x4C8E102Bu);
                 bool axial = HasPair(room.Exits, RoomExits.East | RoomExits.West) ||
@@ -39,7 +53,7 @@ namespace FamilyPortrait.Floors
             }
             foreach (var room in floor.Rooms)
             {
-                if (!Eligible(room) || room == corridor)
+                if (!Eligible(room) || room == corridor || version == ShapeVersion && room.Template.HasValidShape)
                     continue;
                 uint roll = Roll(floor, room, 0x18C926EDu);
                 var id = room.Template.Identifier;

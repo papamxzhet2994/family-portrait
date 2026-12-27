@@ -68,13 +68,14 @@ namespace FamilyPortrait.Tests
                             Does.EndWith(template.Identifier + "-format.prefab"));
                     }
                     else size = template.RoomSize;
-                    foreach (int recipe in new[] { 0, 1, RoomFormatPlan.SchoolVersion })
+                    foreach (int recipe in new[] { 0, 1, RoomFormatPlan.SchoolVersion, RoomFormatPlan.ShapeVersion })
                     {
                         version.SetValue(session, recipe);
-                        bool useVariant = variant && recipe == RoomFormatPlan.SchoolVersion;
+                        bool useShape = template.HasValidShape && room.Kind == RoomKind.Combat && recipe == RoomFormatPlan.ShapeVersion;
+                        bool useVariant = variant && !useShape && (recipe is RoomFormatPlan.SchoolVersion or RoomFormatPlan.ShapeVersion);
                         Vector2 effective = useVariant ? size : template.RoomSize;
                         Assert.That(Call(session, "RoomDimensions", room), Is.EqualTo(effective), template.Identifier);
-                        Assert.That(Call(session, "EnvironmentFor", room), Is.SameAs(useVariant ?
+                        Assert.That(Call(session, "EnvironmentFor", room), Is.SameAs(useShape ? template.ShapeEnvironment : useVariant ?
                             template.SchoolFormatEnvironment : template.Environment));
                         var points = (Vector3[])Call(session, "EntryPointsFor", room);
                         for (int i = 0; i < 4; ++i)

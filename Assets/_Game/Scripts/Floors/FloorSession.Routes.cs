@@ -311,7 +311,7 @@ namespace FamilyPortrait.Floors
                     0x63AA0573u) is CatalogPickup prize)
             {
                 entry.Reward = Instantiate(prize, entry.Root.transform);
-                entry.Reward.transform.localPosition = SchoolRoomPoint(Current, Current.Template.RewardPoint);
+                entry.Reward.transform.localPosition = VariantRoomPoint(Current, Current.Template.RewardPoint);
                 entry.Reward.gameObject.SetActive(true);
                 Changed?.Invoke();
                 return "Из лотка проектора выпал предмет";

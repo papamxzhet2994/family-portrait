@@ -247,7 +247,8 @@ namespace FamilyPortrait.Saving
                 run.encounterVersion == 7 && !run.IsSecondFloor ||
                 run.encounterVersion is > 1 and < 7 && run.IsSecondFloor ||
                 run.hazardVersion is < 0 or > 1 || run.hazardVersion != 0 && !run.IsSecondFloor ||
-                run.roomFormatVersion < 0 || run.roomFormatVersion > (run.IsThirdFloor ? 2 : 1) || !ValidModifierEnvelope(run) || !IsId(run.floorId) ||
+                run.roomFormatVersion < 0 || run.roomFormatVersion > 3 || run.roomFormatVersion == 2 && !run.IsThirdFloor ||
+                run.roomFormatVersion == 3 && !string.IsNullOrEmpty(run.challengeId) || !ValidModifierEnvelope(run) || !IsId(run.floorId) ||
                 !IsId(run.currentRoomId) || (!string.IsNullOrEmpty(run.checkpointAnchorId) && !IsId(run.checkpointAnchorId)) ||
                 !IsSignature(run.layoutSignature) || !IsFinite(run.elapsedSeconds) ||
                 run.elapsedSeconds < 0 || !ValidatePlayer(run.player) || !ValidateBoss(run.boss) ||

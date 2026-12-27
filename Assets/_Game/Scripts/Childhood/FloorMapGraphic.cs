@@ -299,8 +299,15 @@ namespace FamilyPortrait.Childhood
                     DrawPsycheSeal(mesh, special, center, size.x * .5f, current, floor.PsycheChoiceMade);
                     continue;
                 }
-                Quad(mesh, tile, inside);
-                Outline(mesh, tile, current ? 2f : 1f, current ? outInk : Graphite);
+                var cutouts = rememberDetails ? floor.RoomCutouts(room) : default;
+                if (cutouts.IsEmpty)
+                {
+                    Quad(mesh, tile, inside);
+                    Outline(mesh, tile, current ? 2f : 1f, current ? outInk : Graphite);
+                }
+                else
+                    DrawShapeTile(mesh, tile, room.Template.RoomSize, cutouts, inside,
+                        current ? outInk : Graphite, current ? 2f : 1f);
                 float markSize = Mathf.Min(step * .14f, Mathf.Min(size.x, size.y) * .29f);
                 if (special != ChildhoodIISpecialRoomKind.None && rememberDetails && visit != FloorSession.Visit.Unvisited)
                     DrawSpecialMark(mesh, special, center, markSize, current);
@@ -311,17 +318,64 @@ namespace FamilyPortrait.Childhood
                 {
                     float radius = Mathf.Min(Mathf.Clamp(step * .12f, 1.3f, 4.2f),
                         Mathf.Min(size.x, size.y) * .24f);
-                    Vector2 stamp = new(tile.xMax - radius - .65f, tile.yMax - radius - .65f);
+                    Vector2 stamp = new(cutouts.IsEmpty ? tile.xMax - radius - .65f : center.x,
+                        tile.yMax - radius - .65f);
                     Quad(mesh, stamp + Vector2.up * radius, stamp + Vector2.right * radius,
                         stamp + Vector2.down * radius, stamp + Vector2.left * radius, RewardInk);
                 }
                 if (visit == FloorSession.Visit.Cleared && step > 12 && Mathf.Min(size.x, size.y) > 5.5f)
                 {
-                    Vector2 v = new(tile.xMax - 4.5f, tile.yMin + 3.4f);
+                    Vector2 v = new(cutouts.IsEmpty ? tile.xMax - 4.5f : center.x - 1f, tile.yMin + 3.4f);
                     Stroke(mesh, v + new Vector2(-2, 0), v + new Vector2(0, -1.6f), 1.1f, clearInk);
                     Stroke(mesh, v + new Vector2(0, -1.6f), v + new Vector2(3.2f, 3f), 1.1f, clearInk);
                 }
             }
+        }
+
+        // The shape uses the same logical cell and cardinal connectors as every
+        // other room. Subdivide only at authored corner boundaries, then trace
+        // the exposed edges so there are no internal "wall" lines on the map.
+        private static void DrawShapeTile(VertexHelper mesh, Rect tile, Vector2 size,
+            System.ReadOnlySpan<Vector4> cutouts, Color32 fill, Color32 ink, float width)
+        {
+            var xs = new System.Collections.Generic.List<float>(6) { -size.x * .5f, size.x * .5f };
+            var zs = new System.Collections.Generic.List<float>(6) { -size.y * .5f, size.y * .5f };
+            foreach (Vector4 cut in cutouts)
+            {
+                if (!xs.Contains(cut.x)) xs.Add(cut.x);
+                if (!xs.Contains(cut.z)) xs.Add(cut.z);
+                if (!zs.Contains(cut.y)) zs.Add(cut.y);
+                if (!zs.Contains(cut.w)) zs.Add(cut.w);
+            }
+            xs.Sort(); zs.Sort();
+            int nx = xs.Count - 1, nz = zs.Count - 1;
+            var playable = new bool[nx,nz];
+            for (int x = 0; x < nx; x++)
+                for (int z = 0; z < nz; z++)
+                    playable[x,z] = !RoomTemplate.IsShapeVoid(
+                        new Vector3((xs[x]+xs[x+1])*.5f, 0f, (zs[z]+zs[z+1])*.5f), cutouts);
+
+            Vector2 ToMap(float x, float z) => tile.center +
+                new Vector2(x / size.x * tile.width, z / size.y * tile.height);
+            bool Live(int x, int z) => x >= 0 && x < nx && z >= 0 && z < nz && playable[x,z];
+            for (int x = 0; x < nx; x++)
+                for (int z = 0; z < nz; z++)
+                {
+                    if (!playable[x,z]) continue;
+                    Vector2 a = ToMap(xs[x], zs[z]), b = ToMap(xs[x+1], zs[z+1]);
+                    Quad(mesh, new Rect(a,b-a), fill);
+                }
+            for (int x = 0; x < nx; x++)
+                for (int z = 0; z < nz; z++)
+                {
+                    if (!playable[x,z]) continue;
+                    Vector2 a = ToMap(xs[x],zs[z]), b = ToMap(xs[x+1],zs[z+1]);
+                    Vector2 c = new(a.x,b.y), d = new(b.x,a.y);
+                    if (!Live(x-1,z)) Stroke(mesh,a,c,width,ink);
+                    if (!Live(x+1,z)) Stroke(mesh,d,b,width,ink);
+                    if (!Live(x,z-1)) Stroke(mesh,a,d,width,ink);
+                    if (!Live(x,z+1)) Stroke(mesh,c,b,width,ink);
+                }
         }
 
         private static float EdgeDistance(Vector2 size, Vector2 toward) =>

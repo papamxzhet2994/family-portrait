@@ -21,7 +21,8 @@ namespace FamilyPortrait.Childhood
                 string.IsNullOrEmpty(record.bossTemplateId) ||
                 System.Array.IndexOf(record.eligibleBossTemplateIds, record.bossTemplateId) < 0 ||
                 record.routeVersion is < 0 or > 1 ||
-                record.roomFormatVersion is < 0 or > 1)
+                record.roomFormatVersion is < 0 or 2 or > 3 ||
+                record.roomFormatVersion == 3 && !string.IsNullOrEmpty(record.challengeId))
                 return false;
             return string.IsNullOrEmpty(record.challengeId) ||
                 ChallengeCatalog.Find(record.challengeId)?.Revision == record.challengeRevision;

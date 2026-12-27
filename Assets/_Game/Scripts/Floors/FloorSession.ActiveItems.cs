@@ -135,6 +135,7 @@ namespace FamilyPortrait.Floors
             Vector3 first = entry.Reward != null ? entry.Reward.transform.localPosition : reward;
             Vector3 second = entry.Bonus != null ? entry.Bonus.transform.localPosition : reward;
             var space = entry.SpawnSpace ?? new EncounterSpace(entry.Root.transform, room);
+            space.ExcludeCutouts(RoomCutouts(room));
             var position = space.ItemLocation(entryIndex, reward + new Vector3(-1.6f, 0, -.55f), first, second);
             // Do not block a path or put an offer inside a solid prop.
             if (!position.HasValue)

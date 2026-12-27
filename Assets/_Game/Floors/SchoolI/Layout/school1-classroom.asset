@@ -15,6 +15,9 @@ MonoBehaviour:
   identifier: school1-classroom
   title: "\u041a\u043b\u0430\u0441\u0441 204"
   environment: {fileID: 10001, guid: d488c29d1dc84faf38873d53176b54b2, type: 3}
+  shapeEnvironment: {fileID: 10001, guid: 5aea68e593729a2ea4e97e3471263480, type: 3}
+  shapeCutouts:
+  - {x: -8, y: 2.75, z: -4, w: 6}
   roomKinds: 2
   supportedExits: 15
   roomSize: {x: 16, y: 12}

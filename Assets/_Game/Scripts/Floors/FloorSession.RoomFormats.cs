@@ -10,26 +10,44 @@ namespace FamilyPortrait.Floors
         private int roomFormatVersion;
 
         public Vector2 RoomDimensions(FloorRoom room) => room == null ? Vector2.zero :
+            UsesShape(room) ? room.Template.RoomSize :
             IsThirdFloor ? (UsesSchoolFormat(room) ? room.Template.SchoolFormatSize : room.Template.RoomSize) : RoomFormatPlan.Size(roomFormats != null && room.Id >= 0 && room.Id < roomFormats.Length
                 ? roomFormats[room.Id] : RoomFormat.Standard, room.Template.RoomSize);
 
+        private readonly Dictionary<RoomTemplate, bool> shapeShellSupport = new();
+
+        private bool UsesShape(FloorRoom room)
+        {
+            if (room == null || roomFormatVersion != RoomFormatPlan.ShapeVersion ||
+                room.Kind != RoomKind.Combat || !room.Template.HasValidShape ||
+                Layout != null && SpecialKind(room) != ChildhoodIISpecialRoomKind.None)
+                return false;
+            if (!shapeShellSupport.TryGetValue(room.Template, out bool valid))
+                shapeShellSupport[room.Template] = valid = RoomShapeShell.CanApply(room.Template.ShapeEnvironment.transform);
+            return valid;
+        }
+
+        public System.ReadOnlySpan<Vector4> RoomCutouts(FloorRoom room) =>
+            UsesShape(room) ? room.Template.ShapeCutouts : default;
+
         private bool UsesSchoolFormat(FloorRoom room) => IsThirdFloor &&
-            roomFormatVersion == RoomFormatPlan.SchoolVersion && room.Template.SchoolFormatEnvironment &&
+            (roomFormatVersion is RoomFormatPlan.SchoolVersion or RoomFormatPlan.ShapeVersion) && !UsesShape(room) && room.Template.SchoolFormatEnvironment &&
             room.Template.SchoolFormatSize.x >= 10f && room.Template.SchoolFormatSize.x <= 20f &&
             room.Template.SchoolFormatSize.y >= 8.5f && room.Template.SchoolFormatSize.y <= 16f &&
             HasSchoolFormatShell(room.Template.SchoolFormatEnvironment.transform);
 
-        private GameObject EnvironmentFor(FloorRoom room) => UsesSchoolFormat(room)
+        private GameObject EnvironmentFor(FloorRoom room) => UsesShape(room) ? room.Template.ShapeEnvironment : UsesSchoolFormat(room)
             ? room.Template.SchoolFormatEnvironment : room.Template.Environment;
 
-        private Vector3 SchoolRoomPoint(FloorRoom room, Vector3 authored) => UsesSchoolFormat(room)
+        private Vector3 VariantRoomPoint(FloorRoom room, Vector3 authored) => UsesShape(room) || UsesSchoolFormat(room)
             ? RoomPoint(room, authored) : authored;
 
         private Vector3 RoomPoint(FloorRoom room, Vector3 authored)
         {
             Vector2 size = RoomDimensions(room);
             Vector2 basis = room.Template.RoomSize;
-            return new Vector3(authored.x * size.x / basis.x, authored.y, authored.z * size.y / basis.y);
+            var point = new Vector3(authored.x * size.x / basis.x, authored.y, authored.z * size.y / basis.y);
+            return UsesShape(room) ? RoomTemplate.ClampShapePoint(point, RoomCutouts(room), .65f) : point;
         }
 
         private Vector3[] EntryPointsFor(FloorRoom room)
@@ -53,6 +71,16 @@ namespace FamilyPortrait.Floors
 
         private void ApplyRoomFormat(FloorRoom room, Transform environment)
         {
+            if (UsesShape(room))
+            {
+                RoomShapeShell.Apply(environment, RoomCutouts(room));
+                if (IsThirdFloor)
+                {
+                    HardenSchoolShell(environment);
+                    DressSchoolDoorVisuals(environment);
+                }
+                return;
+            }
             // School variant interiors already have their final proportions. Only
             // adjust the inherited shell; never stretch furnishings or door hinges.
             if (IsThirdFloor)

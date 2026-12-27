@@ -59,7 +59,8 @@ namespace FamilyPortrait.Tests
         [TestCase(0, RunSaveStatus.Saved)]
         [TestCase(1, RunSaveStatus.Saved)]
         [TestCase(2, RunSaveStatus.Saved)]
-        [TestCase(3, RunSaveStatus.InvalidSnapshot)]
+        [TestCase(3, RunSaveStatus.Saved)]
+        [TestCase(4, RunSaveStatus.InvalidSnapshot)]
         public void SchoolRoomFormatsRoundTripWithoutChangingApartmentRecipes(int version, RunSaveStatus expected)
         {
             var school = ThirdFloor(9514, 3113);
@@ -80,7 +81,7 @@ namespace FamilyPortrait.Tests
             foreach (var legacy in new[] { first, second })
             {
                 legacy.roomFormatVersion = version;
-                Assert.AreEqual(version <= 1 ? RunSaveStatus.Saved : RunSaveStatus.InvalidSnapshot,
+                Assert.AreEqual(version <= 1 || version == 3 ? RunSaveStatus.Saved : RunSaveStatus.InvalidSnapshot,
                     store.Save(legacy).Status, legacy.floorId);
             }
         }
