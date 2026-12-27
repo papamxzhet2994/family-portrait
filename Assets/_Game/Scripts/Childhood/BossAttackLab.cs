@@ -154,14 +154,16 @@ namespace FamilyPortrait.Childhood
                 encounter = room.GetComponentInChildren<BossEncounter>(true);
                 if (encounter == null) throw new InvalidOperationException("На арене нет контроллера босса.");
                 encounter.gameObject.SetActive(true);
-                mouth = encounter.GetComponentInChildren<BigMouth>(true);
-                signal = encounter.GetComponentInChildren<NoSignalBoss>(true);
-                bear = encounter.GetComponentInChildren<MrCuddlesBoss>(true);
+                mouth = room.GetComponentInChildren<BigMouth>(true);
+                signal = room.GetComponentInChildren<NoSignalBoss>(true);
+                bear = room.GetComponentInChildren<MrCuddlesBoss>(true);
                 childhood = encounter as Stage04BossEncounter;
-                if (mouth != null) mouth.PreviewLabHold = true;
-                if (signal != null) signal.PreviewLabHold = true;
-                if (bear != null) bear.PreviewLabHold = true;
+                if (mouth != null) { mouth.gameObject.SetActive(true); mouth.PreviewLabHold = true; }
+                if (signal != null) { signal.gameObject.SetActive(true); signal.PreviewLabHold = true; }
+                if (bear != null) { bear.gameObject.SetActive(true); bear.PreviewLabHold = true; }
                 if (childhood != null) childhood.PreviewLabHold = true;
+                if (mouth == null && signal == null && bear == null && childhood == null)
+                    throw new InvalidOperationException("Не найден поддерживаемый контроллер босса.");
 
                 var authored = room.GetComponentInChildren<Stage02Room>(true);
                 Vector3 center = authored != null ? authored.CameraBounds.center : room.transform.position;
