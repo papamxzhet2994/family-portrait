@@ -207,6 +207,33 @@ namespace FamilyPortrait.Childhood
                     f.Panel(center + vv * .131f + Vector3.right * .249f + front * .116f, front, .064f, .065f, .024f, gleam);
                     break;
                 }
+                case 12:
+                {
+                    // A pair of concertina lungs on a wooden stand, sharing a brass mouthpiece.
+                    f.Bevel(P(0, .04f, 0), P(.64f, .08f, .34f), Wood, .04f);
+                    f.Rod(P(0, .06f, 0), P(0, .64f, 0), .039f, 10, Brass);
+                    f.Cylinder(P(0, .62f, 0), P(0, .69f, .04f), .047f, .087f, 12, Bone);
+                    f.Rod(P(0, .69f, .04f), P(0, .698f, .045f), .059f, 12, Black);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector3 foot = P(side * .173f, .105f, .02f);
+                        Vector3 tip = P(side * .103f, .491f, -.01f);
+                        f.Rod(tip, P(0, .573f, 0), .033f, 9, Brass);
+                        f.Cylinder(foot, tip, .116f, .074f, 12, rim);
+                        for (int j = 0; j < 6; j++)
+                        {
+                            float t = j / 6f;
+                            float r = Mathf.Lerp(.144f, .091f, t);
+                            Vector3 a = Vector3.Lerp(foot, tip, t);
+                            Vector3 b = Vector3.Lerp(foot, tip, t + 1f / 6f);
+                            f.Cylinder(a, (a + b) * .5f, r * .78f, r, 12, ink);
+                            f.Cylinder((a + b) * .5f, b, r, r * .78f, 12, rim);
+                        }
+                        f.Torus(foot, Up, .112f, .016f, 14, 5, Brass);
+                        f.Torus(tip, Up, .073f, .015f, 12, 5, Bone);
+                    }
+                    break;
+                }
                 default:
                 {
                     Vector3 center = P(0f, .323f, .011f);

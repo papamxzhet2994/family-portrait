@@ -820,11 +820,12 @@ namespace FamilyPortrait.Childhood
 
         private void Fired(bool overloaded)
         {
-            Stage02Audio.Active?.PlayItemScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate,
-                combat.RoomAmplifierOn || combat.OwnsItem(RunItemLoadout.Chorus),
-                combat.OwnsItem(RunItemLoadout.Distortion) || combat.OwnsItem(RunItemLoadout.Fuzz),
-                combat.LastShotCharged || combat.LastShotAfterSilence || combat.LastShotStoredScream >= .2f,
-                combat.OwnsItem(RunItemLoadout.Octaver));
+            if (!combat.HasDeepBreath)
+                Stage02Audio.Active?.PlayItemScream(combat.LastShotOrigin, overloaded, 1f / combat.Stats.FireRate,
+                    combat.RoomAmplifierOn || combat.OwnsItem(RunItemLoadout.Chorus),
+                    combat.OwnsItem(RunItemLoadout.Distortion) || combat.OwnsItem(RunItemLoadout.Fuzz),
+                    combat.LastShotCharged || combat.LastShotAfterSilence || combat.LastShotStoredScream >= .2f,
+                    combat.OwnsItem(RunItemLoadout.Octaver));
             if (combat.LastShotWhiteNoise)
                 Stage02Audio.Active?.PlayWhiteNoiseBurst(combat.LastShotOrigin);
             if (combat.LastShotCharged || combat.LastShotWhiteNoise)
@@ -873,6 +874,10 @@ namespace FamilyPortrait.Childhood
                 ResupplyFromBackpack();
                 if (!roomTookDamage && combat.GrantPerfectClear())
                     hud.Announce("Без царапин", "+20% к темпу атаки на 12 с", 2.4f);
+                if (floor.ResolvePsycheRoom(roomTookDamage))
+                    hud.Announce(roomTookDamage ? "Срыв" : "Утешение",
+                        roomTookDamage ? "За дверью заело плёнку. За силу придётся заплатить." :
+                        "Ни царапины. Под одеялом ещё горит ночник.", 3f);
             }
             MarkCheckpointDirty();
             if (room.Boss != null)

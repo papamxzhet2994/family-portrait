@@ -36,6 +36,7 @@ namespace FamilyPortrait.Floors
             public List<SecretPassage> SecretPassages;
             public List<RouteFixture> RouteFixtures;
             public bool RouteDangerCleared, RouteTrialWon, RouteEventUsed;
+            public PsycheInterior Psyche;
             public bool SpecialUsed;
             public string SpecialTradedAway;
             public Vector3? SpecialActionPoint;
@@ -300,7 +301,8 @@ namespace FamilyPortrait.Floors
                     (rewardSource != null || catalog != null && catalog.Ready);
             return entry.ActivePickup != null && entry.ActivePickup.gameObject.activeSelf ||
                 IsUntaken(entry.Reward) || IsUntaken(entry.Bonus) ||
-                !entry.SpecialUsed && entry.SpecialActionPoint.HasValue && HasSpecialCombatReserve(entry, SpecialKind(room)) ||
+                !entry.SpecialUsed && entry.SpecialActionPoint.HasValue &&
+                    (entry.Psyche != null && entry.Psyche.HasOffer || HasSpecialCombatReserve(entry, SpecialKind(room))) ||
                 entry.Combat.Boss?.Cleared == true && IsUntaken(entry.Combat.Boss.Reward);
         }
 
@@ -493,6 +495,7 @@ namespace FamilyPortrait.Floors
                         earliest = candidate;
                 bonusCombatId = earliest?.Id ?? -1;
             }
+            PreparePsycheRoom();
             PlanActiveOffers();
             RefreshModifierCombat();
             if (IsChildhoodStart && extension.transform.Find("Tutorial") is Transform tutorial)
@@ -716,6 +719,7 @@ namespace FamilyPortrait.Floors
             bool returningCleared = next.State == Visit.Cleared;
             run.BeginDoorTravel(adjacent && exit && entrance ? previous.Root.transform : null, join, departure);
             run.EnterRoom(next.Combat);
+            PresentPsycheRoom(next, next.State == Visit.Unvisited);
             if (next.State == Visit.Unvisited)
                 next.State = next.Combat.State == Stage02Room.Progress.Active ? Visit.Active :
                     destination.Kind == RoomKind.Combat && next.Combat.State == Stage02Room.Progress.Cleared
@@ -865,6 +869,11 @@ namespace FamilyPortrait.Floors
                 if (routeGate != null) AddRouteFixture(result, opening, routeGate);
                 activeDoors.Add(opening.Door);
             }
+
+            if (PsycheRoomPlan.IsPsyche(special))
+                DressPsycheDoor(result, room, psychePlan.Host, false);
+            else if (room == psychePlan?.Host && PsycheRoomPlan.IsPsyche(psycheKind))
+                DressPsycheDoor(result, room, psychePlan.Site, false);
 
             if (IsChildhoodStart)
             {

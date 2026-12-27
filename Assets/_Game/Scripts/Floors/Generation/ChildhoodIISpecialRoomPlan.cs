@@ -5,7 +5,9 @@ namespace FamilyPortrait.Floors
     public enum ChildhoodIISpecialRoomKind : byte
     {
         None, LostAndFound, TheBargain, WrongDoor, TheCollector, BehindTheWall, DoubleTrouble,
-        SecondChance, QuietRoom
+        SecondChance, QuietRoom,
+        // Dynamic campaign leaves use the same presentation and interaction hooks.
+        Consolation, Breakdown
     }
 
     /// <summary>
@@ -38,6 +40,8 @@ namespace FamilyPortrait.Floors
             ChildhoodIISpecialRoomKind.DoubleTrouble => "Double Trouble",
             ChildhoodIISpecialRoomKind.SecondChance => "Second Chance",
             ChildhoodIISpecialRoomKind.QuietRoom => "Quiet Room",
+            ChildhoodIISpecialRoomKind.Consolation => "Утешение",
+            ChildhoodIISpecialRoomKind.Breakdown => "Срыв",
             _ => null
         };
 
@@ -133,7 +137,7 @@ namespace FamilyPortrait.Floors
             return count == 0 ? Empty : new ChildhoodIISpecialRoomPlan(assignments, count);
         }
 
-        private static bool IsFromSecondFloor(FloorRoom room) =>
+        internal static bool IsFromSecondFloor(FloorRoom room) =>
             room.Template.Identifier.StartsWith("ch2-", StringComparison.Ordinal);
     }
 }

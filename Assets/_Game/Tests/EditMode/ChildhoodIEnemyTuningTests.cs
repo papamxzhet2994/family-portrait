@@ -14,15 +14,18 @@ namespace FamilyPortrait.Tests
             return ((float, float, float, float, float, float))method.Invoke(null, new[] { kind });
         }
 
-        [TestCase("Whisper", 2)]
+        private static object BaseStats => CombatType("PlayerStatValues").GetProperty("Defaults").GetValue(null);
+        private static float BaseDamage => (float)CombatType("PlayerStatValues").GetField("Damage").GetValue(BaseStats);
+
+        [TestCase("Whisper", 3)]
         [TestCase("Watcher", 3)]
         [TestCase("Toy", 4)]
         [TestCase("Crawler", 2)]
-        [TestCase("Mockery", 3)]
-        [TestCase("Tantrum", 4)]
+        [TestCase("Mockery", 4)]
+        [TestCase("Tantrum", 5)]
         [TestCase("Mite", 1)]
         [TestCase("Fly", 2)]
-        [TestCase("Dustling", 1)]
+        [TestCase("Dustling", 2)]
         [TestCase("WindUp", 2)]
         [TestCase("Tick", 2)]
         [TestCase("Spitter", 2)]
@@ -32,7 +35,7 @@ namespace FamilyPortrait.Tests
         public void NormalBaseScreamBreakpointsAndReactionTime(string kind, int baseHits)
         {
             var e = Read(kind);
-            Assert.That(Math.Ceiling(e.hp / 3.5f), Is.EqualTo(baseHits));
+            Assert.That(Math.Ceiling(e.hp / BaseDamage), Is.EqualTo(baseHits));
             Assert.That(e.speed, Is.InRange(.85f, 3f));
             Assert.That(e.tell, Is.InRange(.35f, .85f));
             Assert.That(e.rest, Is.GreaterThanOrEqualTo(.5f));
@@ -40,10 +43,10 @@ namespace FamilyPortrait.Tests
             Assert.That(e.impulse, Is.InRange(.65f, 1.25f));
         }
 
-        [TestCase("", 3.5f, 2.2f, 32)]
-        [TestCase("mothers_sweater,old_backpack,unsent_message", 3.5f, 2.2f, 32)]
-        [TestCase("broken_microphone", 4.2f, 2.2f, 30)]
-        [TestCase("broken_microphone,distortion,delay", 4.62f, 2.2f, 28)]
+        [TestCase("", 3.2f, 2f, 36)]
+        [TestCase("mothers_sweater,old_backpack,unsent_message", 3.2f, 2f, 36)]
+        [TestCase("broken_microphone", 3.84f, 2f, 32)]
+        [TestCase("broken_microphone,distortion,delay", 4.422f, 2.1f, 29)]
         [TestCase("broken_microphone,distortion,fuzz,mute", 7.945f, 1.276f, 18)]
         public void PrimaryScreamBreakpointsAcrossTheFullUntieredRoster(string items, float damage, float rate, int hits)
         {
@@ -52,8 +55,7 @@ namespace FamilyPortrait.Tests
             object loadout = Activator.CreateInstance(type, nonPublic: true);
             foreach (string item in items.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                 Assert.That(type.GetMethod("TryEquip", Instance).Invoke(loadout, new object[] { item }), Is.True, item);
-            var baseline = CombatType("PlayerStatValues").GetProperty("Defaults").GetValue(null);
-            object stats = type.GetMethod("Resolve", Instance).Invoke(loadout, new[] { baseline,
+            object stats = type.GetMethod("Resolve", Instance).Invoke(loadout, new[] { BaseStats,
                 Activator.CreateInstance(CombatType("StatModifiers")), Activator.CreateInstance(CombatType("RunItemContext")) });
             float shot = (float)stats.GetType().GetField("Damage").GetValue(stats);
             Assert.That(shot, Is.EqualTo(damage).Within(.0001f));
@@ -71,8 +73,10 @@ namespace FamilyPortrait.Tests
             float near = (float)eardrum.Invoke(null, new object[] { .60f });
             float far = (float)eardrum.Invoke(null, new object[] { 8f });
             float maxFocus = (float)pressure.Invoke(null, new object[] { 3, false });
-            Assert.That(HitsAcrossRoster(3.5f * near), Is.EqualTo(23));
-            Assert.That(HitsAcrossRoster(3.5f * far), Is.EqualTo(32));
+            Assert.That(HitsAcrossRoster(BaseDamage * near), Is.EqualTo(26));
+            Assert.That(near, Is.EqualTo(1.62f).Within(.0001f));
+            Assert.That(far, Is.EqualTo(.75f).Within(.0001f));
+            Assert.That(HitsAcrossRoster(BaseDamage * far), Is.EqualTo(47));
             Assert.That(maxFocus, Is.EqualTo(1.345f).Within(.0001f));
             Assert.That(pressure.Invoke(null, new object[] { 0, false }), Is.EqualTo(1f));
         }

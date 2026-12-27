@@ -27,7 +27,12 @@ namespace FamilyPortrait.Combat
         internal void SetRoomBattle(bool active)
         {
             if (!active)
+            {
+                if (breathing || BreathActive)
+                    CancelPendingShot();
+                ResetToothPulse();
                 ClearExpansionRoomEffects();
+            }
             if (roomFight == active)
                 return;
             roomFight = active;
@@ -58,10 +63,14 @@ namespace FamilyPortrait.Combat
 
         private void ReleaseWhiteNoise(Vector3 aimDirection, PlayerStatValues wave)
         {
-            LastShotWhiteNoise = roomFight && noiseClock >= WhiteNoisePeriod;
+            bool discharge = LastShotStoredScream > 0f && loadout.Has(RunItemLoadout.ScreamingInside);
+            LastShotWhiteNoise = roomFight && loadout.Has(RunItemLoadout.WhiteNoise) &&
+                (discharge || noiseClock >= WhiteNoisePeriod);
             if (!LastShotWhiteNoise)
                 return;
             noiseClock = 0f;
+            if (discharge)
+                projectilePool.ClearHostileAt(transform.position, 1.65f);
 
             // These are supplemental short pulses, not six new scream events.
             // They use the normal pool and collision masks, without chaining on hit.

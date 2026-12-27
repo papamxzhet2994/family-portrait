@@ -78,6 +78,149 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator DeepBreathChargesWithoutAutoFireReleasesOnceAndCancels()
+        {
+            yield return OpenChildhood();
+            yield return Until(() => Prop<bool>(player, "CanControl"), "Adam must be playable.");
+            Assert.That(Call(player, "EquipItem", "deep_breath"), Is.True);
+            Assert.That(Call(player, "EquipItem", "overdrive"), Is.True);
+            var held = new GamepadState { rightTrigger = 1f, rightStick = Vector2.right };
+            Pad(held);
+            yield return Until(() => Prop<float>(player, "BreathCharge") >= 1f, "No full inhale");
+            yield return new WaitForSeconds(.2f);
+            Assert.That(firedCount, Is.Zero);
+            Assert.That(Prop<bool>(player, "BreathActive"), Is.False);
+            Vector3 direction = Camera.main.transform.right;
+            Pad(default);
+            yield return Until(() => firedCount > 0, "Letting go must fire");
+            Assert.That(Prop<bool>(player, "LastShotCharged"), Is.True);
+            Assert.That(Vector3.Dot(Prop<Vector3>(player, "LastPrimaryHeading"), direction), Is.GreaterThan(.94f));
+            Assert.That(Prop<bool>(player, "BreathActive"), Is.True);
+            yield return new WaitForSeconds(.61f);
+            Assert.That(Prop<bool>(player, "BreathActive"), Is.False);
+            Assert.That(firedCount, Is.EqualTo(1));
+            Pad(held);
+            yield return Until(() => Prop<float>(player, "BreathCharge") > .12f, "Second inhale");
+            Call(player, "SetControlEnabled", false);
+            Pad(default);
+            yield return null;
+            Call(player, "SetControlEnabled", true);
+            yield return null;
+            Assert.That(Prop<float>(player, "BreathCharge"), Is.Zero);
+            Assert.That(firedCount, Is.EqualTo(1));
+            yield return TriggerTap(false);
+            Assert.That(firedCount, Is.EqualTo(2));
+            Assert.That(Prop<float>(player, "LastBreathCharge"), Is.LessThan(.5f));
+            Assert.That(Prop<bool>(player, "LastShotCharged"), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator DeepBreathTriggerReleasesWhileAimingAndPauseDisarms()
+        {
+            yield return OpenChildhood();
+            Assert.That(Call(player, "EquipItem", "deep_breath"), Is.True);
+            Pad(new GamepadState { rightTrigger = 1f, rightStick = Vector2.left });
+            yield return Until(() => Prop<float>(player, "BreathCharge") > .30f, "Inhale");
+            Pad(new GamepadState { rightStick = Vector2.left });
+            yield return Until(() => firedCount == 1, "Trigger release should not require recentering");
+            yield return new WaitForSeconds(.65f);
+            Assert.That(Prop<float>(player, "BreathCharge"), Is.Zero, "Aim alone cannot retrigger it");
+            Pad(default);
+            yield return null;
+            Pad(new GamepadState { rightStick = Vector2.left });
+            yield return Until(() => Prop<float>(player, "BreathCharge") > .1f, "Stick-only inhale");
+            Call(run, "SetPaused", true);
+            Assert.That(Prop<float>(player, "BreathCharge"), Is.Zero);
+            Pad(default);
+            yield return null;
+            Call(run, "SetPaused", false);
+            yield return null;
+            yield return null;
+            Assert.That(firedCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator DeepBreathToggleReleasesOnSecondPress()
+        {
+            ToggleAttack.SetValue(null, true);
+            yield return OpenChildhood();
+            Assert.That(Call(player, "EquipItem", "deep_breath"), Is.True);
+            yield return TriggerTap(false);
+            yield return Until(() => Prop<float>(player, "BreathCharge") > .24f, "Toggle should hold the inhale");
+            Assert.That(firedCount, Is.Zero);
+            yield return TriggerTap(false);
+            yield return null;
+            Assert.That(firedCount, Is.EqualTo(1));
+            Assert.That(Prop<float>(player, "BreathCharge"), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator StockScreamStartsPromptlyAndCanBeHeldWhileMoving()
+        {
+            yield return OpenChildhood();
+            yield return Until(() => Prop<bool>(player, "CanControl"), "Adam must be playable.");
+            float previousStep = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = 1f / 60f;
+                yield return null;
+                Vector3 start = player.transform.position;
+                float pressed = Time.time;
+                float NextStat(string field)
+                {
+                    var stats = Prop<object>(player, "Stats");
+                    return (float)stats.GetType().GetField(field).GetValue(stats);
+                }
+                Pad(new GamepadState { rightTrigger = 1f, leftStick = Vector2.left });
+                while (firedCount == 0 && Time.time - pressed < .20f)
+                    yield return null;
+                Assert.That(firedCount, Is.EqualTo(1));
+                Assert.That(Time.time - pressed, Is.LessThan(.20f), "First shot includes the turn and windup only.");
+                Assert.That(Vector3.Distance(start, player.transform.position), Is.GreaterThan(.01f));
+                Assert.That(NextStat("Damage"), Is.EqualTo(3.2f).Within(.001f));
+
+                Pad(new GamepadState { rightTrigger = 1f });
+                for (int shot = 2; shot <= 13; shot++)
+                {
+                    float last = Time.time;
+                    while (firedCount < shot && Time.time - last < .60f)
+                        yield return null;
+                    Assert.That(firedCount, Is.EqualTo(shot));
+                    Assert.That(Time.time - last, Is.InRange(.499f, .55f), $"Shot {shot}");
+                    if (shot == 3)
+                    {
+                        Assert.That(NextStat("Damage"), Is.EqualTo(2.8f).Within(.001f));
+                        Assert.That(NextStat("Range"), Is.EqualTo(7f).Within(.001f));
+                    }
+                    if (shot >= 6)
+                    {
+                        Assert.That(NextStat("Damage"), Is.EqualTo(1.6f).Within(.001f));
+                        Assert.That(NextStat("Range"), Is.EqualTo(4f).Within(.001f));
+                    }
+                }
+                Pad(default);
+                yield return new WaitForSeconds(.65f);
+                Assert.That(firedCount, Is.EqualTo(13));
+                Assert.That(NextStat("Damage"), Is.EqualTo(1.6f).Within(.001f));
+                yield return new WaitForSeconds(.30f);
+                Assert.That(NextStat("Damage"), Is.EqualTo(3.2f).Within(.001f));
+
+                Pad(new GamepadState { rightTrigger = 1f });
+                yield return new WaitForSeconds(1.35f);
+                Assert.That(NextStat("Damage"), Is.LessThan(3.2f));
+                Pad(new GamepadState { rightTrigger = 1f, leftStick = Vector2.left });
+                yield return new WaitForSeconds(.70f);
+                Assert.That(NextStat("Damage"), Is.EqualTo(3.2f).Within(.001f));
+                Assert.That(NextStat("Range"), Is.EqualTo(8f));
+                Pad(default);
+            }
+            finally
+            {
+                Time.captureDeltaTime = previousStep;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OpposingSticksKeepMovementIndependentAndOverlappingAttackSourcesDoNotDoubleFire()
         {
             yield return OpenChildhood();
@@ -306,7 +449,8 @@ namespace FamilyPortrait.Tests
             Assert.That(archive, Is.Not.Null);
             Assert.That(EventSystem.current.currentSelectedGameObject.name, Is.EqualTo("Предметы"));
 
-            yield return PadTap(GamepadButton.DpadRight);
+            // Album tabs are vertical. Right enters the current page or its paging controls.
+            yield return PadTap(GamepadButton.DpadDown);
             Assert.That(EventSystem.current.currentSelectedGameObject.name, Is.EqualTo("Бестиарий"));
             yield return PadTap(GamepadButton.South);
             var bossNext = archive.GetComponentsInChildren<Button>().Single(b => b.name == "Следующая");

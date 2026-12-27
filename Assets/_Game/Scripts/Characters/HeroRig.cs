@@ -52,6 +52,13 @@ namespace FamilyPortrait.Characters
         private HeroExpression manualExpression;
         private float screamAge = -1f;
         private float hurtAge = -1f;
+        private float breathIntake, breathPush;
+        internal void SetBreathPose(float intake, float push)
+        {
+            breathIntake = intake;
+            breathPush = push;
+        }
+
         private float impulseAge = -1f;
         private float impulseRelease;
         private float mouthAtIntake;
@@ -389,6 +396,17 @@ namespace FamilyPortrait.Characters
                 {
                     expression = HeroExpression.Blink;
                     weight = Mathf.Sin(blink * Mathf.PI);
+                }
+            }
+
+            if (!fallen && !longScream && (breathIntake > 0f || breathPush > 0f))
+            {
+                if (delta > 0f)
+                    momentum?.Breathe(breathIntake, breathPush);
+                if (expression != HeroExpression.Hurt)
+                {
+                    expression = HeroExpression.Scream;
+                    weight = Mathf.Max(.38f * breathIntake, breathPush);
                 }
             }
 

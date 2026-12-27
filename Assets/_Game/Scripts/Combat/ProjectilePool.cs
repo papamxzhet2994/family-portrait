@@ -33,6 +33,7 @@ namespace FamilyPortrait.Combat
 
         internal CombatProjectile.DrawingBuffer Geometry { get; } = new();
         internal Material ActiveItemRibbonMaterial => friendlyRibbonMaterial != null ? friendlyRibbonMaterial : ribbonMaterial;
+        internal int PressureMask => blockingMask.value;
         internal Material RibbonFor(bool hostile) => hostile ? ribbonMaterial : ActiveItemRibbonMaterial;
         internal float ActiveItemHostileClock { get; set; } = 1f;
         internal EnemyAttackEffects Effects { get; private set; }
@@ -139,6 +140,20 @@ namespace FamilyPortrait.Combat
                     speaker: speaker, tooth: tooth, wavering: wavering);
         }
 
+        internal void SpawnPedalVoice(Vector3 origin, Vector3 direction, GameObject owner, PlayerStatValues values,
+            bool overloaded, LayerMask mask, PedalVoice voice, int bounces, bool bass = false, bool primary = false,
+            bool resonance = false, bool speaker = false, bool tooth = false, bool wavering = false)
+        {
+            var slot = Rent();
+            if (slot == null) return;
+            slot.SetExpansionLaunchMode(primary, false);
+            slot.SetPedalVoice(voice);
+            slot.Launch(origin, direction, owner, values.Damage, values.ProjectileSpeed, values.Range, values.Radius,
+                values.Knockback, false, overloaded, blockingMask.value & mask.value, wallBounces: bounces,
+                distort: voice.Signal.Has(Pedal.Distortion | Pedal.Fuzz), bass: bass, resonance: resonance,
+                speaker: speaker, tooth: tooth, wavering: wavering);
+        }
+
         internal void SpawnExpansionPrimary(Vector3 origin, Vector3 direction, GameObject owner, PlayerStatValues values,
             bool overloaded, LayerMask mask, int wallBounces, bool distorted, bool resonates, bool speaker,
             bool tooth, bool wavering)
@@ -211,7 +226,7 @@ namespace FamilyPortrait.Combat
         }
 
         internal void ResolveScreamImpact(Health original, Vector3 start, GameObject owner, float damage,
-            int mask, bool resonance, bool speaker)
+            int mask, bool resonance, bool speaker, bool bankLink = false)
         {
             if (owner == null || !(damage > 0) || original.GetComponent<Stage02Enemy>() == null)
                 return;
@@ -222,7 +237,7 @@ namespace FamilyPortrait.Combat
                 Stage02Audio.Active?.PlaySpeakerBurst(start);
             }
 
-            float reach = resonance ? ResonanceReach : SpeakerReach;
+            float reach = resonance ? ResonanceReach + (bankLink ? 1.15f : 0f) : SpeakerReach;
             int count = CollectImpactRecipients(original, start, reach, mask);
             int linked = -1;
             float best = reach * reach;
@@ -257,7 +272,10 @@ namespace FamilyPortrait.Combat
                 bool damaged = recipient.Health.ApplyDirectedDamage(damage * fraction,
                     direction * (inBurst ? 1f : .65f), owner, direction);
                 if (damaged && link)
+                {
                     Effects?.Play(EnemyAttackFx.ResonanceLink, owner, start, direction, recipient.Offset.magnitude);
+                    Stage02Audio.Active?.PedalContact(start, true);
+                }
             }
         }
 

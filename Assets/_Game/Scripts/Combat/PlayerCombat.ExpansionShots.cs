@@ -38,6 +38,7 @@ namespace FamilyPortrait.Combat
                 return value;
             value.FireRate = Mathf.Clamp(value.FireRate * (1f + nerves * ExpansionNerveRateBonus) *
                 (angry ? 1.16f : 1f), .1f, 20f);
+            value.Range = Mathf.Max(.2f, value.Range * (1f - .30f * nerves));
             if (angry)
             {
                 value.Damage *= 1.23f;

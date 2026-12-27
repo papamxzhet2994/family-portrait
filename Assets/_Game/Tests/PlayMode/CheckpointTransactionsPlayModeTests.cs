@@ -18,7 +18,7 @@ using UnityEngine.UI;
 
 namespace FamilyPortrait.Tests
 {
-    public sealed class CheckpointTransactionsPlayModeTests
+    public sealed partial class CheckpointTransactionsPlayModeTests
     {
         private const string OverrideRoot = "FP_TEST_RUN_CHECKPOINT_ROOT";
         private const string HasSeed = "FamilyPortrait.FloorPreview.HasSeed";
@@ -39,7 +39,7 @@ namespace FamilyPortrait.Tests
             public Journal history;
             public BossSlot boss;
             public SavedRoom[] rooms;
-            public int seed, campaignSeed, specialRoomVersion, hazardVersion, difficulty, handoffCombatClears;
+            public int seed, campaignSeed, psyche, specialRoomVersion, hazardVersion, difficulty, handoffCombatClears;
             public bool advanceToSecondFloor, advanceToThirdFloor;
             public int initialModifierFlags, activeModifierFlags;
         }
@@ -299,23 +299,23 @@ namespace FamilyPortrait.Tests
             Assert.That((int)finished.GetValue(statistics), Is.EqualTo(beforeExit + 1));
         }
 
+        private static FloorLayout PreviewSecondFloor(FloorConfiguration config, int i)
+        {
+            int secondSeed = unchecked((int)FloorRoutePlan.RollForRoom(i, 0, 0xC8192A6Du));
+            return FloorGenerator.Generate(config, secondSeed, t => t.Identifier is
+                "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited", FloorModifier.None, true)
+                .WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
+        }
+
         [UnityTest]
         public IEnumerator ChildhoodIISpecialTradeConsumesExactlyOnceAndRestoresThroughContinue()
         {
             var config = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
             int seed = Enumerable.Range(1, 200).First(i =>
             {
-                FloorLayout plan = Pick(i);
+                FloorLayout plan = PreviewSecondFloor(config, i);
                 return plan.Rooms.Any(r => plan.SpecialRooms.KindFor(r.Id) == ChildhoodIISpecialRoomKind.LostAndFound);
             });
-            FloorLayout Pick(int i)
-            {
-                int secondSeed = unchecked((int)FloorRoutePlan.RollForRoom(i, 0, 0xC8192A6Du));
-                return FloorGenerator.Generate(config, secondSeed, t => t.Identifier is
-                    "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited", FloorModifier.None, true)
-                    .WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
-            }
-
             yield return StartRun(RoomKind.Boss, fixedSeed: seed);
             Call(player, "EquipItem", "distortion");
             Enter(RoomKind.Boss);
@@ -829,7 +829,7 @@ namespace FamilyPortrait.Tests
         private Slot ReadSlot() => JsonUtility.FromJson<Slot>(File.ReadAllText(SlotPath));
         private static string Id(FloorRoom room) => room.Id.ToString(CultureInfo.InvariantCulture);
 
-        private IEnumerator StartRun(RoomKind needed, Func<FloorModifier, bool> filter = null, int? fixedSeed = null)
+        private IEnumerator StartRun(RoomKind needed, Func<FloorModifier, bool> filter = null, int? fixedSeed = null, bool modern = false)
         {
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
             int seed = fixedSeed ?? Enumerable.Range(1, 400).First(i =>
@@ -841,7 +841,7 @@ namespace FamilyPortrait.Tests
             });
             SessionState.SetInt(FloorModifierRules.PreviewOverrideKey, filter == null ? 0 : -1);
             SessionState.SetInt(SeedKey, seed);
-            UnityEditor.SessionState.SetBool(FamilyPortrait.Floors.RoomFormatPlan.PreviewLegacyKey, true);
+            UnityEditor.SessionState.SetBool(FamilyPortrait.Floors.RoomFormatPlan.PreviewLegacyKey, !modern);
             SessionState.SetBool(HasSeed, true);
             yield return SceneManager.LoadSceneAsync("Childhood");
             yield return WaitUntil(() => File.Exists(SlotPath));

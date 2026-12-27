@@ -87,6 +87,10 @@ namespace FamilyPortrait.Combat
             bool resonance = false, bool speaker = false, bool tooth = false, bool wavering = false)
         {
             ResetDeadPixels();
+            voice = enemy ? default : nextVoice;
+            nextVoice = default;
+            clippedEnemy = null;
+            reflected = spentClip = false;
             expansionPrimary = !enemy && nextExpansionPrimary;
             expansionExtra = !enemy && nextExpansionExtra;
             nextExpansionPrimary = nextExpansionExtra = false;
@@ -233,7 +237,7 @@ namespace FamilyPortrait.Combat
                 return;
             }
             float step = Mathf.Min(range - travel, speed * dt);
-            if (wavering)
+            if (wavering || voice.Side != 0 && voice.Signal.Has(Pedal.Chorus) || voice.Signal.Has(Pedal.Fuzz))
             {
                 // Approximate the wave by short swept chords, not by jumping the collider
                 // sideways. Bound casts during a hitch and stop this frame on a collision.
@@ -242,7 +246,12 @@ namespace FamilyPortrait.Combat
                 for (int i = 0; i < count; i++)
                 {
                     float t = (travel - curveLegStart + part * .5f) * (2f * Mathf.PI / 2.8f);
-                    forward = Quaternion.AngleAxis(16f * Mathf.Sin(t), Vector3.up) * curveAxis;
+                    float bend = wavering ? 16f * Mathf.Sin(t) : 0f;
+                    if (voice.Signal.Has(Pedal.Chorus))
+                        bend += voice.Side * 8f * Mathf.Cos(t * .6f);
+                    if (voice.Signal.Has(Pedal.Fuzz))
+                        bend += 5.5f * voice.Signal.Detune * Mathf.Sin(3.1f * t);
+                    forward = Quaternion.AngleAxis(bend, Vector3.up) * curveAxis;
                     transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
                     if (AdvanceFlight(part))
                         break;
@@ -275,6 +284,9 @@ namespace FamilyPortrait.Combat
                     Mathf.Lerp(origin.y, castPosition.y + .15f, Mathf.Clamp01(travel / 2.1f)), castPosition.z);
             if (contact)
             {
+                // Only the first surface of the central wave branches. Feedback still reflects it.
+                if (target == null && expansionPrimary && wavering && curveLegStart == 0f && travel > 0f)
+                    SplitAlongSurface(normal, radius);
                 if (target != null || !TryReflect(normal))
                     Impact(target, normal, radius);
             }
@@ -284,6 +296,21 @@ namespace FamilyPortrait.Combat
                 return true;
             }
             return contact;
+        }
+
+        private void SplitAlongSurface(Vector3 normal, float radius)
+        {
+            if (pool == null || source == null || Mathf.Abs(normal.y) > .6f)
+                return;
+            Vector3 tangent = Vector3.Cross(Vector3.up, normal).normalized;
+            var fragment = new PlayerStatValues
+            {
+                Damage = power * .45f, Range = 2.8f, Radius = radius * .75f,
+                ProjectileSpeed = speed, Knockback = impulse * .35f
+            };
+            // Start at the swept sphere's center, on the incident side of the obstacle.
+            pool.SpawnExpansionPulse(castPosition, tangent, source, fragment, surfaces);
+            pool.SpawnExpansionPulse(castPosition, -tangent, source, fragment, surfaces);
         }
 
         private void AdvanceOrbit()
@@ -335,6 +362,9 @@ namespace FamilyPortrait.Combat
             curveAxis = forward;
             curveLegStart = travel;
             bouncesLeft--;
+            reflected = true;
+            if (voice.Signal.Has(Pedal.Feedback))
+                Audio.Stage02Audio.Active?.PedalContact(castPosition, false);
             power *= .82f;
             transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
             return true;
@@ -431,9 +461,14 @@ namespace FamilyPortrait.Combat
                     hero.OnExpansionDefeat(target);
             }
             if (toothTarget && source != null && source.TryGetComponent<PlayerCombat>(out var player))
-                player.TryQueueToothPulse(target, start, hitPower);
+                player.TryQueueToothPulse(target, start, dealt);
             if ((resonates || speakerBurst) && pool != null)
-                pool.ResolveScreamImpact(target, start, source, dealt, surfaces, resonates, speakerBurst);
+                pool.ResolveScreamImpact(target, start, source, dealt, surfaces, resonates, speakerBurst,
+                    reflected && voice.Signal.BankLink);
+            if (hero != null && dealt > 0f && voice.Signal.Has(Pedal.Distortion) && !spentClip &&
+                (target.IsDead || voice.StrongClip) && target.TryGetComponent<Stage02Enemy>(out _) &&
+                travel + .1f < range && gameObject.activeSelf)
+                ContinueClippedWave(target);
         }
 
         private void MarkDefeatAccent(Health target, bool hit)
@@ -452,7 +487,7 @@ namespace FamilyPortrait.Combat
 
             target = collider.GetComponentInParent<Health>();
             if (target != null)
-                return !target.IsDead && (target.GetComponent<PlayerCombat>() != null) == hostile;
+                return target != clippedEnemy && !target.IsDead && (target.GetComponent<PlayerCombat>() != null) == hostile;
             return !collider.isTrigger;
         }
 

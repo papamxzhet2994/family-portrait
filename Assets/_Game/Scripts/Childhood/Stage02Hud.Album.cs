@@ -172,6 +172,7 @@ namespace FamilyPortrait.Childhood
 
         internal void Reward(string title, string body, float seconds, Sprite icon, Mood mood, string itemId = null)
         {
+            showingPsychePreview = false;
             bool illustrated = icon != null;
             aside.text = PickupNotes.For(itemId);
             aside.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(aside.text));

@@ -145,6 +145,8 @@ namespace FamilyPortrait.Floors
 
             return kind switch
             {
+                ChildhoodIISpecialRoomKind.Consolation or ChildhoodIISpecialRoomKind.Breakdown =>
+                    entry.Psyche.Nearby(hero.transform)?.PreviewPrompt(this),
                 ChildhoodIISpecialRoomKind.TheBargain when hero.CanPaySpecialMaxHealth(SpecialBargainHealthPrice) =>
                     SpecialOfferPrompt(kind, room, entry, hero),
                 ChildhoodIISpecialRoomKind.TheCollector when hero.Coins >= CollectorCoinPrice =>
@@ -164,12 +166,29 @@ namespace FamilyPortrait.Floors
             message = tradedAway = null;
             PlayerCombat hero = run?.Player;
             if (hero == null || !hero.CanControl || room != Current || !CanCaptureCheckpoint ||
-                instances[room.Id] != entry || Layout.SpecialRooms.KindFor(room.Id) != kind)
+                instances[room.Id] != entry || SpecialKind(room) != kind)
                 return false;
 
             CatalogPickup prize;
             switch (kind)
             {
+                case ChildhoodIISpecialRoomKind.Consolation:
+                case ChildhoodIISpecialRoomKind.Breakdown:
+                    var offer = entry.Psyche.Nearby(hero.transform);
+                    if (offer == null)
+                        return false;
+                    prize = offer.Item;
+                    if (!hero.TryClaimSpecialPassive(prize.ItemId, null, offer.Coins, offer.Health))
+                    {
+                        message = hero.Coins < offer.Coins ? "Не хватает монет" :
+                            !hero.CanPaySpecialMaxHealth(offer.Health) ? "Нужно оставить хотя бы 1 макс. ОЗ" :
+                            "Этот предмет уже у тебя";
+                        return false;
+                    }
+                    entry.Psyche.Accept(offer);
+                    message = kind == ChildhoodIISpecialRoomKind.Consolation ? $"На память · {prize.ItemName}" : offer.Prompt;
+                    break;
+
                 case ChildhoodIISpecialRoomKind.LostAndFound:
                     CatalogPickup exchange = SelectChildhoodIIPassive(room, LostSourceSalt, rare: false, ownedTrade: true);
                     if (exchange == null)

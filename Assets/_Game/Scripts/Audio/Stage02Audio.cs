@@ -313,8 +313,37 @@ namespace FamilyPortrait.Audio
             }
         }
 
+        private AudioSource deepBreath;
+        private AudioClip inhaleClip, releaseClip;
+
+        internal void PlayDeepBreath(Vector3 position, bool inhale, float charge, float duration)
+        {
+            if (!CanPlayScream)
+                return;
+            if (deepBreath == null)
+            {
+                deepBreath = MakeSource("Adam · Deep breath", effectsOutput, true);
+                inhaleClip = Resources.Load<AudioClip>("FP_DeepBreathInhale");
+                releaseClip = Resources.Load<AudioClip>("FP_DeepBreathRelease");
+            }
+            deepBreath.Stop();
+            deepBreath.transform.position = position;
+            deepBreath.clip = inhale ? inhaleClip : releaseClip;
+            deepBreath.volume = inhale ? .38f : Mathf.Lerp(.43f, .82f, charge);
+            deepBreath.pitch = inhale ? Mathf.Clamp(.95f / duration, .78f, 1.38f) : Mathf.Lerp(1.31f, .97f, charge);
+            if (deepBreath.clip != null)
+                deepBreath.Play();
+        }
+
+        internal void StopDeepBreath()
+        {
+            if (deepBreath != null)
+                deepBreath.Stop();
+        }
+
         internal void CutPausedCues()
         {
+            StopDeepBreath();
             StopBossInhale();
             CutScream();
             foreach (AudioSource source in voices)

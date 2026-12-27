@@ -20,6 +20,7 @@ namespace FamilyPortrait.Combat
 
     internal sealed class RunItemLoadout
     {
+        internal const string DeepBreath = "deep_breath";
         internal const string Microphone = "broken_microphone";
         internal const string Silenced = "silenced";
         internal const string Feedback = "feedback";
@@ -55,19 +56,31 @@ namespace FamilyPortrait.Combat
         internal bool GiftSpent { get; private set; }
         internal int Revision { get; private set; }
 
-        // Stable IDs and ordinal ordering are independent of pickup order and display language.
+        // Permanent stat composition stays commutative. Only the pedal routing is ordered.
+        internal readonly PedalBoard Board = new();
         private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
+        private int voiceUpgrades;
+        internal bool HasStockVoice => voiceUpgrades == 0;
+
+        private static bool ChangesScream(string id) => id is DeepBreath or Microphone or Silenced or Feedback or Delay or
+            Chorus or SecondVoice or Distortion or Overdrive or Octaver or Resonance or BrokenSpeaker or
+            LooseTooth or Fuzz or Mute or BrokenJaw or UnstableFrequency or UnsentMessage or WhiteNoise or
+            ScreamingInside or BrokenGlasses or "sound_collapse" or "screaming_mirror" or "broken_frequency" or
+            "nervous_system" or "dead_channel" or "pressure_point" or "damaged_eardrum" or "aftershock";
 
         internal string[] ItemIds()
         {
             var result = new string[equipped.Count];
             equipped.CopyTo(result);
+            Board.WriteOrder(result);
             return result;
         }
 
         internal void ClearForCheckpoint()
         {
             equipped.Clear();
+            Board.Clear();
+            voiceUpgrades = 0;
             GiftSpent = false;
             Revision++;
         }
@@ -77,6 +90,9 @@ namespace FamilyPortrait.Combat
         {
             if (!IsKnownPassive(id) || !equipped.Add(id))
                 return false;
+            Board.Add(id);
+            if (ChangesScream(id))
+                voiceUpgrades++;
             Revision++;
             return true;
         }
@@ -91,23 +107,16 @@ namespace FamilyPortrait.Combat
             if (!CanRelinquishForSpecialRoom(from) || !Has(from) || !TryEquip(to))
                 return false;
             equipped.Remove(from);
+            Board.Remove(from);
+            if (ChangesScream(from))
+                voiceUpgrades--;
             return true;
         }
 
-        internal static bool IsKnownPassive(string id) =>
-            id == Microphone || id == Silenced || id == Feedback || id == Delay ||
-                id == Chorus || id == SecondVoice || id == Distortion || id == Overdrive ||
-                id == SisterGift || id == LastCookie || id == Octaver || id == Resonance || id == BrokenSpeaker ||
-                id == MothersSweater || id == OldBackpack || id == LooseTooth || id == Fuzz || id == Mute ||
-                id == BrokenJaw || id == UnstableFrequency || id == UnsentMessage || id == NotGoodEnough ||
-                id == WhiteNoise || id == ScreamingInside || id == Tinnitus || id == FamilyPortrait ||
-                id == PerfectChild || id == EmptyChair || id == BrokenGlasses || id == Independence ||
-                id == HappyBirthday || id == ChildhoodPhotograph || IsExpansionPassive(id);
-
-        private static bool IsExpansionPassive(string id) => id is
-            "sound_collapse" or "screaming_mirror" or "broken_frequency" or "nervous_system" or
-            "dead_channel" or "inner_demons" or "pressure_point" or "damaged_eardrum" or
-            "aftershock" or "uncontrolled_anger";
+        internal static bool IsKnownPassive(string id) => ChangesScream(id) || id is
+            SisterGift or LastCookie or MothersSweater or OldBackpack or NotGoodEnough or Tinnitus or
+            FamilyPortrait or PerfectChild or EmptyChair or Independence or HappyBirthday or
+            ChildhoodPhotograph or "inner_demons" or "uncontrolled_anger";
 
         internal bool TrySpendGift()
         {
@@ -119,6 +128,18 @@ namespace FamilyPortrait.Combat
 
         internal PlayerStatValues Resolve(PlayerStatValues basis, StatModifiers temporary, RunItemContext context = default)
         {
+            // Phase out the starter reduction as voice effects stack. Keep the original
+            // four-effect output, including challenge scaling, before applying item ratios.
+            if (voiceUpgrades >= 3)
+            {
+                float weight = voiceUpgrades == 3 ? .5f : 1f;
+                var stock = PlayerStatValues.Defaults;
+                basis.Damage *= 1f + weight * (3.5f / stock.Damage - 1f);
+                basis.FireRate *= 1f + weight * (2.2f / stock.FireRate - 1f);
+                basis.Radius *= 1f + weight * (.33f / stock.Radius - 1f);
+                basis.Knockback *= 1f + weight * (3.1f / stock.Knockback - 1f);
+            }
+
             // Sum the item's rates within the permanent layer; multiply independent temporary rates.
             // Clamp exactly once after both layers, so a temporary effect cannot depend on equip order.
             float itemDamage = (Has(Microphone) ? .20f : 0f) + (Has(Silenced) ? .30f : 0f) +

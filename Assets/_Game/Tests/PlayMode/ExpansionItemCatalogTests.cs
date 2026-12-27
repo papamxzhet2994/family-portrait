@@ -18,13 +18,13 @@ namespace FamilyPortrait.Tests
         private static readonly string[] Passives =
         {
             "sound_collapse", "screaming_mirror", "broken_frequency", "nervous_system", "dead_channel",
-            "inner_demons", "pressure_point", "damaged_eardrum", "aftershock", "uncontrolled_anger"
+            "inner_demons", "pressure_point", "damaged_eardrum", "aftershock", "uncontrolled_anger", "deep_breath"
         };
         private static readonly string[] SecondFloorOnly =
             { "sound_collapse", "screaming_mirror", "inner_demons", "uncontrolled_anger", "memory_loss" };
 
         [Test]
-        public void TenPassiveDefinitionsCloneIntoOrdinaryVisibleRewardsAndAppearInTheArchive()
+        public void ExpandedPassiveDefinitionsCloneIntoOrdinaryVisibleRewardsAndAppearInTheArchive()
         {
             var catalog = Catalog();
             var items = ((IEnumerable)Call(catalog, "Entries")).Cast<Component>()
@@ -34,7 +34,7 @@ namespace FamilyPortrait.Tests
             var album = GameType("Progression.ProfileAlbumEntries");
             var archiveItems = ((IEnumerable)album.GetMethod("Items", Members).Invoke(null, null)).Cast<object>();
             string[] archiveIds = archiveItems.Select(item => (string)item.GetType().GetField("Id", Members).GetValue(item)).ToArray();
-            Assert.That(archiveIds.Intersect(Passives.Append("dead_pixels").Append("memory_loss")).Count(), Is.EqualTo(12));
+            Assert.That(archiveIds.Intersect(Passives.Append("dead_pixels").Append("memory_loss")).Count(), Is.EqualTo(13));
             var stage = new GameObject("Reward test");
             var textures = new HashSet<Texture2D>();
             var cues = new HashSet<AudioClip>();
@@ -71,6 +71,7 @@ namespace FamilyPortrait.Tests
             var pickPassive = expansion.GetMethod("Pick", Members);
             var activeSource = Enum.Parse(GameType("Childhood.ActiveItemSource"), "Treasure");
             var excluded = new HashSet<string>();
+            var earlyRares = new HashSet<string>();
             var tierOne = new HashSet<string>();
             var tierTwo = new HashSet<string>();
             for (int seed = -128; seed < 128; seed++)
@@ -85,15 +86,45 @@ namespace FamilyPortrait.Tests
                 {
                     var first = pickPassive.Invoke(null, new object[] { seed, seed * 31, 1, rare, true, null });
                     var second = pickPassive.Invoke(null, new object[] { seed, seed * 31, 2, rare, true, null });
-                    tierOne.Add(Read<string>(first, "ItemId"));
+                    string id = Read<string>(first, "ItemId");
+                    tierOne.Add(id);
+                    if (rare)
+                        earlyRares.Add(id);
+                    else
+                        Assert.That(id, Is.Not.EqualTo("nervous_system").And.Not.EqualTo("aftershock").And.Not.EqualTo("deep_breath"));
+                    Assert.That(Call(catalog, "IsRarePassive", second), Is.EqualTo(rare));
                     tierTwo.Add(Read<string>(second, "ItemId"));
                     Assert.That(second, Is.SameAs(pickPassive.Invoke(null,
                         new object[] { seed, seed * 31, 2, rare, true, null })));
                 }
             }
+            Assert.That(earlyRares, Is.EquivalentTo(new[] { "nervous_system", "aftershock", "deep_breath" }));
             Assert.That(tierOne.Intersect(SecondFloorOnly), Is.Empty);
             Assert.That(tierOne.Contains("dead_pixels"), Is.True);
             Assert.That(Passives.All(tierTwo.Contains) && SecondFloorOnly.All(tierTwo.Contains), Is.True);
+        }
+
+        [TestCase("cassette-rewind", 3, 1)]
+        [TestCase("broken-megaphone", 4, 1)]
+        [TestCase("emergency-battery", 5, 2)]
+        public void ShopPricesReflectUsesFromFullCharge(string id, int price, int uses)
+        {
+            var definition = Call(Catalog(), "FindActive", id);
+            Assert.That(Read<int>(definition, "Price"), Is.EqualTo(price));
+            Assert.That(Read<int>(definition, "StartingCharges") / Read<int>(definition, "UseCost"), Is.EqualTo(uses));
+        }
+
+        [Test]
+        public void CommonRollCannotLeakALegacyRareWhenPreviewingWithoutHero()
+        {
+            var catalog = Catalog();
+            foreach (bool treasure in new[] { false, true })
+            for (int seed = 0; seed < 256; seed++)
+            {
+                var item = Call(catalog, "PickAvailableCommon", seed, seed * 31, treasure, null);
+                Assert.That(item, Is.Not.Null);
+                Assert.That(Call(catalog, "IsRarePassive", item), Is.False);
+            }
         }
 
         private static Type GameType(string name) => Type.GetType("FamilyPortrait." + name + ", Assembly-CSharp", true);

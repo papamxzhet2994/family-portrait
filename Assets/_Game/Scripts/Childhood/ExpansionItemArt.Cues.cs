@@ -10,7 +10,7 @@ namespace FamilyPortrait.Childhood
         private static readonly AudioClip[] Voices = new AudioClip[ItemCount];
         private static readonly double[] LastAudio = new double[ItemCount];
         private static double nextMinor, nextImpact, lastDsp;
-        private static readonly float[] Seconds = { .46f, .32f, .29f, .27f, .43f, .38f, .24f, .28f, .38f, .32f, .45f, .48f };
+        private static readonly float[] Seconds = { .46f, .32f, .29f, .27f, .43f, .38f, .24f, .28f, .38f, .32f, .45f, .48f, .52f };
 
         internal static AudioClip Cue(string id)
         {
@@ -90,6 +90,8 @@ namespace FamilyPortrait.Childhood
                         .23f * Ring(688f - 1151f * t, t) * (.51f + .49f * Ring(57f, t)) * Fall(t, 13f),
                     10 => .31f * Chime(1109f, t, .005f, 20f) + .25f * Chime(736f, t, .084f, 22f) +
                         .20f * Chime(442f, t, .177f, 19f) + .47f * hiss * Bump(t, .018f, 12f),
+                    12 => (.94f * chest + .14f * hiss) * Bump(t, .21f, 10f) +
+                        .34f * Chime(383f, t, .28f, 19f) + .18f * Chime(576f, t, .31f, 17f),
                     _ => .21f * Chime(554f, t, .035f, 10f) + .19f * Chime(821f, t, .107f, 12f) +
                         .32f * chest * Bump(t, .013f, 11f) + .30f * hiss * (Bump(t, .197f, 20f) + Bump(t, .258f, 16f))
                 };

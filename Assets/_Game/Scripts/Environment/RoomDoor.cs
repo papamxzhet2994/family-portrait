@@ -15,6 +15,8 @@ namespace FamilyPortrait.Environment
         [SerializeField, Min(1f)] private float degreesPerSecond = 170f;
         [SerializeField] private AudioSource hingeSound;
 
+        internal BoxCollider Leaf => leaf;
+
         private readonly Collider[] sweep = new Collider[16];
         private float angle;
         private bool accessLocked;

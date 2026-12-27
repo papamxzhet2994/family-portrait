@@ -26,7 +26,8 @@ namespace FamilyPortrait.Combat
         private const float EchoDelay = .21f;
         private float echoAt = -1f, echoOffset;
         private Vector3 echoDirection;
-        private const float ToothChance = .33f, ToothDelay = .15f;
+        private const float ToothDelay = .15f;
+        private int toothHits;
         private float toothAt = -1f, toothDamage;
         private Health toothTarget;
         private Vector3 toothPoint;
@@ -36,13 +37,21 @@ namespace FamilyPortrait.Combat
         private const float ChargeSeconds = 1.15f;
         private const float SilenceSeconds = 1.10f;
         private float chargeTime, silenceTime;
-        private bool echoOverloaded, echoRearVoice, echoDistorted, echoWavering;
+        private bool echoOverloaded, echoRearVoice, echoCharged, echoWavering;
+        private PedalSignal echoSignal, echoBass;
+        private float echoBassDamage;
         private Vector3 aim, stickAim;
         private InputDevice lastAimPad;
         private PadAimMode lastAimMode;
         private bool hasAim, hadStickDirection, shotPending, waitingForFireRelease;
+        // Keep short taps near the end of the longer stock interval.
+        private const float AttackBuffer = .17f;
         private float bufferedUntil = -1f;
         private float canFireAt, releaseAt, aimPoseUntil;
+        private const float RepositionDistance = 1.25f, VolleyGap = .90f;
+        private Vector3 volleyOrigin;
+        private float volleyUntil;
+        private int shotsFromOrigin;
         private int toggleInputContext;
         private bool attackToggleOn, lastAttackMode, waitingForToggleRelease;
 
@@ -69,6 +78,13 @@ namespace FamilyPortrait.Combat
             {
                 var value = loadout.Resolve(ChallengeBase(),
                     temporary, ItemContext);
+                if (loadout.HasStockVoice && ContinuingVolley)
+                {
+                    float fade = Mathf.InverseLerp(2, 6, shotsFromOrigin);
+                    value.Damage *= 1f - .5f * fade;
+                    value.Range *= 1f - .5f * fade;
+                    value.Radius *= 1f - .25f * fade;
+                }
                 value = ApplyActiveItemModifiers(value);
                 value = ApplyExpansionShotStats(value);
                 if (insomniaFireRate)
@@ -92,6 +108,7 @@ namespace FamilyPortrait.Combat
             return true;
         }
         internal PlayerStatValues HudBase => ChallengeBase();
+        internal PedalBoard Board => loadout.Board;
         internal int InventoryRevision => loadout.Revision;
         public bool Overloaded => loadout.Has(RunItemLoadout.Microphone);
         public bool Silenced => loadout.Has(RunItemLoadout.Silenced);
@@ -175,15 +192,23 @@ namespace FamilyPortrait.Combat
 
         internal void CancelPendingShot()
         {
+            shotsFromOrigin = 0;
             ResetAttackToggle();
             CancelScreamWindup();
             echoAt = -1f;
+            ResetToothPulse();
+        }
+
+        private void ResetToothPulse()
+        {
+            toothHits = 0;
             toothAt = -1f;
             toothTarget = null;
         }
 
         private void CancelScreamWindup()
         {
+            CancelBreath();
             shotPending = false;
             aimPoseUntil = 0f;
             bufferedUntil = -1f;
@@ -219,7 +244,7 @@ namespace FamilyPortrait.Combat
                 return false;
 
             attackToggleOn = !attackToggleOn;
-            if (!attackToggleOn)
+            if (!attackToggleOn && !HasDeepBreath)
                 CancelScreamWindup();
             return attackToggleOn;
         }
@@ -236,8 +261,9 @@ namespace FamilyPortrait.Combat
 
         public bool TryGetAim(out Vector3 direction)
         {
-            direction = aim;
-            return hasAim && CanControl;
+            bool locked = BreathActive || (shotPending && HasDeepBreath);
+            direction = locked ? breathHeading : aim;
+            return (locked || hasAim) && CanControl;
         }
 
         // Permanent for the current run. The same pickup cannot stack with itself.
@@ -254,6 +280,8 @@ namespace FamilyPortrait.Combat
 
         private void ApplyAcquiredPassive(string id)
         {
+            if (id == RunItemLoadout.DeepBreath)
+                CancelPendingShot();
             Health.SetMaximum(Stats.MaxHealth);
             if (id == RunItemLoadout.LastCookie)
                 Health.Heal(2f);
@@ -292,6 +320,8 @@ namespace FamilyPortrait.Combat
             if (!CanControl || Time.deltaTime <= 0f)
                 return;
 
+            if (shotsFromOrigin > 0 && !ContinuingVolley)
+                shotsFromOrigin = 0;
             TickActiveItemEffects();
             TickWhiteNoise(Time.deltaTime);
             TickTinnitus(Time.deltaTime);
@@ -308,6 +338,7 @@ namespace FamilyPortrait.Combat
             if (ScreamDisabled)
             {
                 ResetAttackToggle();
+                CancelBreath();
                 UpdateAim();
                 return;
             }
@@ -321,10 +352,15 @@ namespace FamilyPortrait.Combat
                 return;
             }
             bool held = ScreamInputHeld;
+            if (HasDeepBreath)
+            {
+                UpdateBreath(pressed, held);
+                return;
+            }
             chargeTime = HasOverdrive && held
                 ? Mathf.Min(ChargeSeconds, chargeTime + Time.deltaTime) : 0f;
             if (pressed)
-                bufferedUntil = Time.time + .12f;
+                bufferedUntil = Time.time + AttackBuffer;
             if (HasUnsentMessage && !held && !shotPending && Time.time > bufferedUntil)
                 silenceTime = Mathf.Min(SilenceSeconds, silenceTime + Time.deltaTime);
             if (projectilePool == null || shotPending || !held && Time.time > bufferedUntil)
@@ -343,10 +379,18 @@ namespace FamilyPortrait.Combat
             hero?.BeginImpulse(releaseAt - Time.time);
         }
 
+        // Only released primaries count. Neither input edges nor turning in place
+        // restart the volley, and the next release is never delayed by it.
+        private bool ContinuingVolley => shotsFromOrigin > 0 && Time.time < volleyUntil &&
+            Vector3.ProjectOnPlane(transform.position - volleyOrigin, Vector3.up).sqrMagnitude <
+            RepositionDistance * RepositionDistance;
+
         private void LateUpdate()
         {
             if (ScreamDisabled)
                 return;
+            if (Time.deltaTime > 0f)
+                TickBreath();
             ReleaseToothPulse();
             if (echoAt >= 0f && Time.time >= echoAt && Time.deltaTime > 0f)
             {
@@ -355,7 +399,9 @@ namespace FamilyPortrait.Combat
                 {
                     Vector3 echoOrigin = MouthOrigin();
                     SpawnAttack(echoOrigin, echoDirection, echoOffset, echoValues, echoOverloaded,
-                        echoBounces, echoRearVoice, echoDistorted, echoFuzzSeed, echoWavering);
+                        echoBounces, echoRearVoice, echoSignal, echoFuzzSeed, echoWavering, true, echoCharged);
+                    if (echoSignal.Has(Pedal.Octaver))
+                        SpawnSubPulse(echoOrigin, echoDirection, echoValues, echoBassDamage, echoBass, true);
                     Echoed?.Invoke(echoOrigin);
                 }
             }
@@ -363,27 +409,39 @@ namespace FamilyPortrait.Combat
             if (Time.deltaTime <= 0f || !shotPending || Time.time < releaseAt)
                 return;
             shotPending = false;
-            if (!CanControl || projectilePool == null || AccessibilitySettings.ToggleAttack && !ScreamInputHeld)
+            if (!CanControl || projectilePool == null || (!HasDeepBreath && AccessibilitySettings.ToggleAttack && !ScreamInputHeld))
+            {
+                CancelBreath();
                 return;
+            }
             aimPoseUntil = Time.time + .12f;
 
-            Vector3 direct = hasAim ? aim : transform.forward;
+            Vector3 direct = HasDeepBreath ? breathHeading : hasAim ? aim : transform.forward;
             Vector3 origin = MouthOrigin();
             LastShotOrigin = origin;
             LastPrimaryHeading = direct;
             PrimaryShotSerial = unchecked(PrimaryShotSerial + 1u);
 
-
             PlayerStatValues values = Stats;
+            if (loadout.HasStockVoice)
+            {
+                if (!ContinuingVolley)
+                {
+                    volleyOrigin = transform.position;
+                    shotsFromOrigin = 0;
+                }
+                shotsFromOrigin = Mathf.Min(6, shotsFromOrigin + 1);
+                volleyUntil = Time.time + VolleyGap;
+            }
             var noiseValues = values;
             canFireAt = Time.time + 1f / values.FireRate;
             float offset = values.Impulses == 1 ? UnityEngine.Random.Range(-values.Spread, values.Spread) : 0f;
             int bounces = WallBounceBudget;
             float primaryDamage = values.Damage;
             if (loadout.Fans)
-                values.Damage *= .50f;
+                values.Damage *= HasDeepBreath ? .84f : .50f;
             bool rearVoice = loadout.RearVoice;
-            LastShotCharged = HasOverdrive && chargeTime >= ChargeSeconds && IsScreamHeld;
+            LastShotCharged = HasOverdrive && (HasDeepBreath ? BreathCharge >= 1f : chargeTime >= ChargeSeconds && IsScreamHeld);
             if (LastShotCharged)
             {
                 chargeTime = 0f;
@@ -403,14 +461,16 @@ namespace FamilyPortrait.Combat
             TakeStoredScream(ref values, ref primaryDamage);
             bool vivid = MegaphoneBoostActive || Overloaded || LastShotCharged || LastShotAfterSilence || LastShotStoredScream >= .2f;
             uint fuzzSeed = loadout.Has(RunItemLoadout.Fuzz) ? (uint)UnityEngine.Random.Range(1, int.MaxValue) : 0u;
-            bool distorted = loadout.Has(RunItemLoadout.Distortion) || fuzzSeed != 0u;
+            PedalSignal signal = Board.Main;
             bool wavering = loadout.Has(RunItemLoadout.UnstableFrequency);
-            SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, distorted, fuzzSeed, wavering,
-                loadout.Has(RunItemLoadout.Resonance), loadout.Has(RunItemLoadout.BrokenSpeaker),
-                loadout.Has(RunItemLoadout.LooseTooth), expansionLead: true);
+            if (HasDeepBreath)
+                ReleaseBreath(origin, direct, ref values, ref primaryDamage);
+            else
+                SpawnAttack(origin, direct, offset, values, vivid, bounces, rearVoice, signal, fuzzSeed, wavering,
+                    false, LastShotCharged);
             FireExpansionExtras(origin, direct, values);
             if (loadout.Has(RunItemLoadout.Octaver))
-                SpawnSubPulse(origin, direct, values, primaryDamage);
+                SpawnSubPulse(origin, direct, values, primaryDamage, Board.Bass, false);
 
             // One bounded echo. It uses the original attack snapshot and never queues another attack.
             if (loadout.Echo && echoAt < 0f)
@@ -418,13 +478,29 @@ namespace FamilyPortrait.Combat
                 echoAt = Time.time + EchoDelay;
                 echoDirection = direct;
                 echoOffset = offset;
-                echoBounces = bounces;
+                echoSignal = Board.Echo;
+                echoBass = Board.Bass;
+                echoBounces = (RoomAmplifierOn ? 1 : 0) + (echoSignal.Has(Pedal.Feedback) ? 2 : 0);
                 echoFuzzSeed = fuzzSeed;
                 echoWavering = wavering;
-                echoOverloaded = vivid;
+                echoCharged = LastShotCharged && echoSignal.Has(Pedal.Overdrive);
+                echoOverloaded = vivid && (!LastShotCharged || echoCharged);
                 echoRearVoice = rearVoice;
-                echoDistorted = distorted;
                 echoValues = values;
+                if (loadout.Fans && !echoSignal.Has(Pedal.Chorus))
+                {
+                    echoValues.Impulses = Mathf.Max(1, values.Impulses - 2);
+                    echoValues.Damage = primaryDamage;
+                }
+                float recordedDamage = primaryDamage;
+                if (LastShotCharged && !echoCharged)
+                {
+                    echoValues.Damage /= 1.55f;
+                    recordedDamage /= 1.55f;
+                    echoValues.Radius /= 1.28f;
+                    echoValues.Knockback /= 1.22f;
+                }
+                echoBassDamage = recordedDamage * .48f;
                 echoValues.Damage *= .48f;
                 echoValues.Knockback *= .50f;
                 echoValues.Radius *= .86f;
@@ -437,8 +513,11 @@ namespace FamilyPortrait.Combat
 
         internal void TryQueueToothPulse(Health target, Vector3 hitPoint, float damage)
         {
-            if (!CanControl || toothAt >= 0f || !(damage > 0f) || UnityEngine.Random.value >= ToothChance)
+            if (!roomFight || !CanControl || target == null || target.IsDead || !(damage > 0f))
                 return;
+            if (++toothHits < 3 || toothAt >= 0f)
+                return;
+            toothHits = 0;
             toothTarget = target;
             toothPoint = hitPoint;
             toothDamage = damage * .40f;
@@ -472,40 +551,41 @@ namespace FamilyPortrait.Combat
                 blockingMask, distorted: true);
         }
 
-        private void SpawnSubPulse(Vector3 origin, Vector3 direct, PlayerStatValues values, float mainDamage)
+        private void SpawnSubPulse(Vector3 origin, Vector3 direct, PlayerStatValues values,
+            float mainDamage, PedalSignal input, bool echo)
         {
-            // A single close-range bass band per primary attack. Extra emitters,
-            // delayed copies and reflected waves cannot trigger another sub pulse.
+            // One low voice at the octave tap, regardless of fan size. Only a downstream
+            // delay can record it. Neither the low band nor the recording emits children.
             values.Damage = mainDamage * .38f;
             values.ProjectileSpeed *= .68f;
             values.Range *= .62f;
-            values.Radius *= 1.32f;
+            values.Radius *= input.Has(Pedal.Chorus) ? 1.64f : 1.32f;
             values.Knockback *= 1.55f;
-            projectilePool.SpawnPlayer(origin + direct * .045f, direct, gameObject, values, false,
-                blockingMask, subPulse: true);
+            projectilePool.SpawnPedalVoice(origin + direct * .045f, direct, gameObject, values, false,
+                blockingMask, new PedalVoice(input, echo, false, 0), input.Has(Pedal.Feedback) ? 1 : 0,
+                bass: true, resonance: input.Has(Pedal.Resonance));
         }
 
         private Vector3 MouthOrigin() => hero != null && hero.TryGetSocket(HeroSocket.Mouth, out var mouth)
             ? mouth.position : transform.position + Vector3.up * 1.43f;
 
         private void SpawnAttack(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool rearVoice, bool distorted, uint fuzzSeed, bool wavering,
-            bool resonance = false, bool speaker = false, bool tooth = false, bool expansionLead = false)
+            bool overloaded, int bounces, bool rearVoice, PedalSignal signal, uint fuzzSeed, bool wavering,
+            bool echo, bool charged)
         {
-            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, distorted, fuzzSeed, wavering,
-                resonance, speaker, tooth, expansionLead);
-            if (!rearVoice)
-                return;
+            SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, signal, fuzzSeed, wavering,
+                echo, charged, false);
+            if (!rearVoice) return;
             values.Damage *= .70f;
             values.Knockback *= .58f;
             values.Radius *= .86f;
-            SpawnBurst(origin, -direction, -singleOffset, values, overloaded, bounces, distorted,
-                fuzzSeed == 0u ? 0u : fuzzSeed ^ 0x9E3779B9u, wavering);
+            SpawnBurst(origin, -direction, -singleOffset, values, overloaded, bounces, signal,
+                fuzzSeed == 0u ? 0u : fuzzSeed ^ 0x9E3779B9u, wavering, echo, charged, true);
         }
 
         private void SpawnBurst(Vector3 origin, Vector3 direction, float singleOffset, PlayerStatValues values,
-            bool overloaded, int bounces, bool distorted, uint fuzzSeed, bool wavering,
-            bool resonance = false, bool speaker = false, bool tooth = false, bool expansionLead = false)
+            bool overloaded, int bounces, PedalSignal signal, uint fuzzSeed, bool wavering,
+            bool echo, bool charged, bool rear)
         {
             for (int i = 0; i < values.Impulses; i++)
             {
@@ -513,22 +593,23 @@ namespace FamilyPortrait.Combat
                     ? Mathf.Lerp(-values.Spread, values.Spread, i / (float)(values.Impulses - 1))
                     : singleOffset;
                 var wave = values;
-                if (fuzzSeed != 0u)
+                if (fuzzSeed != 0u && signal.Has(Pedal.Fuzz))
                 {
-                    uint sample = FuzzSample(fuzzSeed, i);
-                    offset += Mathf.Lerp(-4f, 4f, (sample & 0xFFFFu) / 65535f);
+                    uint sample = FuzzSample(fuzzSeed, signal.SharedDetune ? 0 : i);
+                    offset += Mathf.Lerp(-4f, 4f, (sample & 0xFFFFu) / 65535f) * signal.Detune;
                     wave.Radius *= Mathf.Lerp(.84f, 1.28f, (sample >> 16) / 65535f);
                 }
-                bool lead = i == values.Impulses / 2;
-                Vector3 start = origin + direction * .045f;
+                int side = System.Math.Sign(i - values.Impulses / 2);
+                bool lead = !rear && side == 0;
+                bool primary = lead && !echo;
+                if (side != 0 && signal.Has(Pedal.Chorus))
+                    wave.ProjectileSpeed *= .93f;
                 Vector3 shot = Quaternion.AngleAxis(offset, Vector3.up) * direction;
-                if (expansionLead && lead)
-                    projectilePool.SpawnExpansionPrimary(start, shot, gameObject, wave, overloaded, blockingMask,
-                        bounces, distorted, resonance, speaker, tooth, wavering);
-                else
-                    projectilePool.SpawnPlayer(start, shot, gameObject, wave, overloaded, blockingMask,
-                        bounces, distorted, resonates: resonance && lead, speaker: speaker && lead, tooth: tooth && lead,
-                        wavering: wavering);
+                projectilePool.SpawnPedalVoice(origin + direction * .045f, shot, gameObject, wave, overloaded,
+                    blockingMask, new PedalVoice(signal, echo, charged, side), bounces,
+                    primary: primary, resonance: lead && signal.Has(Pedal.Resonance),
+                    speaker: primary && loadout.Has(RunItemLoadout.BrokenSpeaker),
+                    tooth: primary && loadout.Has(RunItemLoadout.LooseTooth), wavering: wavering);
             }
         }
 

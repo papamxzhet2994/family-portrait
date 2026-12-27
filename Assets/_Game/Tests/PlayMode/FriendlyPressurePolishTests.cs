@@ -167,7 +167,8 @@ namespace FamilyPortrait.Tests
                     impact.Invoke(shot, new object[] { target, Vector3.back, .25f });
                     draw.Invoke(shot, null);
                     float remaining = (float)healthType.GetProperty("Current", Flags).GetValue(target);
-                    Assert.That(remaining, Is.EqualTo(Mathf.Max(0f, hp - 3.5f)).Within(.01f));
+                    float damage = (float)stats.GetType().GetField("Damage").GetValue(stats);
+                    Assert.That(remaining, Is.EqualTo(Mathf.Max(0f, hp - damage)).Within(.01f));
                     return (shot, remaining <= 0f);
                 }
 

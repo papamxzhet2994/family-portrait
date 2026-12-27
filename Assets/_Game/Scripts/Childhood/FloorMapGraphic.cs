@@ -24,7 +24,8 @@ namespace FamilyPortrait.Childhood
         internal bool Expanded => expanded;
         private RectTransform paper;
         private Text title;
-        private Text legend;
+        private Text legend, psycheKey;
+        private bool showPsycheKey;
         private bool hintPad;
         private int hintRevision = -1;
         private string floorTitle;
@@ -46,6 +47,11 @@ namespace FamilyPortrait.Childhood
             title = Label("Заголовок схемы", font, 16, true);
             title.text = floorTitle ?? "План квартиры";
             legend = Label("Подпись карты", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 11, false);
+            psycheKey = Label("Пометка на полях", legend.font, 14, false);
+            psycheKey.rectTransform.offsetMin = new Vector2(48, 23);
+            psycheKey.rectTransform.offsetMax = new Vector2(-14, 45);
+            psycheKey.alignment = TextAnchor.MiddleLeft;
+            psycheKey.fontStyle = FontStyle.Bold;
             RefreshBindingHint();
             floor.Changed += OnFloorChanged;
             OnFloorChanged();
@@ -102,6 +108,8 @@ namespace FamilyPortrait.Childhood
         private bool DrawCell(FloorRoom room) => floor.IsVisible(room) &&
             (!MemoryLost || room == floor.Current || floor.Status(room) != FloorSession.Visit.Unvisited);
 
+        private bool RememberDetails(FloorRoom room) => room == floor.Current || !MemoryLost || (room.ContentSeed & 3) == 0;
+
         private void OnFloorChanged()
         {
             if (title != null)
@@ -109,12 +117,23 @@ namespace FamilyPortrait.Childhood
                 string mapTitle = MemoryLost ? (floorTitle == null ? "План по памяти" : floorTitle + " · по памяти") :
                     floorTitle ?? "План квартиры";
                 string roomTitle = expanded && floor.Current != null
-                    ? ChildhoodIISpecialRoomPlan.Title(floor.Layout.SpecialRooms.KindFor(floor.Current.Id)) ??
+                    ? ChildhoodIISpecialRoomPlan.Title(floor.CurrentSpecialRoom) ??
                         floor.Current.Template.Title
                     : null;
                 title.text = roomTitle != null
                     ? (floorTitle ?? "План квартиры") + "   /   " + roomTitle
                     : mapTitle;
+            }
+            var hiddenRoom = floor.RevealedPsycheRoom;
+            showPsycheKey = expanded && hiddenRoom != null && DrawCell(hiddenRoom) && RememberDetails(hiddenRoom);
+            psycheKey.gameObject.SetActive(showPsycheKey);
+            if (showPsycheKey)
+            {
+                bool comfort = floor.SpecialKind(hiddenRoom) == ChildhoodIISpecialRoomKind.Consolation;
+                string status = floor.PsycheChoiceMade ? "выбор сделан" :
+                    floor.Status(hiddenRoom) != FloorSession.Visit.Unvisited && !floor.HasUnclaimedReward(hiddenRoom)
+                        ? "все предметы уже есть" : comfort ? "один подарок" : "макс. ОЗ или монеты";
+                psycheKey.text = ChildhoodIISpecialRoomPlan.Title(floor.SpecialKind(hiddenRoom)) + "   ·   " + status;
             }
             if (legend != null)
             {
@@ -187,6 +206,14 @@ namespace FamilyPortrait.Childhood
             Stroke(mesh, new Vector2(panel.xMin + 6, panel.yMax - 22f),
                 new Vector2(panel.xMax - 6, panel.yMax - 23f), .9f, new Color32(137, 65, 50, 140));
 
+            if (showPsycheKey)
+            {
+                Stroke(mesh, new Vector2(panel.xMin + 12, panel.yMin + 47),
+                    new Vector2(panel.xMax - 12, panel.yMin + 48), .9f, new Color32(137, 65, 50, 140));
+                DrawPsycheSeal(mesh, floor.SpecialKind(floor.RevealedPsycheRoom),
+                    new Vector2(panel.xMin + 31, panel.yMin + 34), 10f, false, false);
+                panel.yMin += 24f;
+            }
             Vector2Int low = floor.Current.Cell;
             Vector2Int high = low;
             foreach (FloorRoom room in floor.Layout.Rooms)
@@ -212,7 +239,7 @@ namespace FamilyPortrait.Childhood
                     if (!floor.Layout.TryGetNeighbor(room, side, out var adjacent))
                         continue;
                     RouteMapStyle route = floor.RouteStyle(room, side);
-                    var specialNeighbor = floor.Layout.SpecialRooms.KindFor(adjacent.Id);
+                    var specialNeighbor = floor.SpecialKind(adjacent);
                     bool undisclosedSpecial = (specialNeighbor is ChildhoodIISpecialRoomKind.WrongDoor or
                         ChildhoodIISpecialRoomKind.BehindTheWall) && !floor.IsVisible(adjacent);
                     if (route == RouteMapStyle.Hidden || undisclosedSpecial ||
@@ -265,11 +292,16 @@ namespace FamilyPortrait.Childhood
                     else if (visit == FloorSession.Visit.Cleared)
                         inside = Color.Lerp(Paper, clearInk, .17f);
                 }
+                bool rememberDetails = RememberDetails(room);
+                var special = floor.SpecialKind(room);
+                if (rememberDetails && PsycheRoomPlan.IsPsyche(special))
+                {
+                    DrawPsycheSeal(mesh, special, center, size.x * .5f, current, floor.PsycheChoiceMade);
+                    continue;
+                }
                 Quad(mesh, tile, inside);
                 Outline(mesh, tile, current ? 2f : 1f, current ? outInk : Graphite);
-                bool rememberDetails = current || !MemoryLost || (room.ContentSeed & 3) == 0;
                 float markSize = Mathf.Min(step * .14f, Mathf.Min(size.x, size.y) * .29f);
-                var special = floor.Layout.SpecialRooms.KindFor(room.Id);
                 if (special != ChildhoodIISpecialRoomKind.None && rememberDetails && visit != FloorSession.Visit.Unvisited)
                     DrawSpecialMark(mesh, special, center, markSize, current);
                 else
@@ -346,6 +378,8 @@ namespace FamilyPortrait.Childhood
 
         private Vector2 TileSize(FloorRoom room, float step)
         {
+            if (room == floor.RevealedPsycheRoom && RememberDetails(room))
+                return Vector2.one * step * .88f;
             Vector2 ordinary = new(.68f, .56f);
             if (room.Kind != RoomKind.Combat)
                 return ordinary * step;
@@ -357,6 +391,43 @@ namespace FamilyPortrait.Childhood
             // Keep each drawing inside its logical cell so doors and nearby rooms stay separate.
             return new Vector2(Mathf.Clamp(ordinary.x * xRatio, .26f, .87f),
                 Mathf.Clamp(ordinary.y * yRatio, .24f, .81f)) * step;
+        }
+
+        // The same fabric canopy and torn cassette are inlaid in the physical thresholds.
+        // Keep both silhouettes legible on the small plan without relying on ink colour.
+        private static void DrawPsycheSeal(VertexHelper mesh, ChildhoodIISpecialRoomKind kind,
+            Vector2 center, float r, bool current, bool taken)
+        {
+            bool comfort = kind == ChildhoodIISpecialRoomKind.Consolation;
+            Color32 ink = comfort ? new Color32(43, 74, 73, 255) : new Color32(102, 39, 43, 255);
+            if (AccessibilitySettings.ColorMode != AccessibilityColorMode.Standard) ink = Graphite;
+            if (taken) ink = new Color32(115, 99, 81, 255);
+            Color32 light = comfort ? new Color32(255, 227, 144, 255) : new Color32(255, 205, 182, 255);
+            Vector2 P(float x, float y) => center + new Vector2(x, y) * r;
+            void Line(float a, float b, float c, float d, float width) =>
+                Stroke(mesh, P(a, b), P(c, d), Mathf.Max(1f, r * width), light);
+            if (current)
+                Outline(mesh, new Rect(P(-1, -1), Vector2.one * (r * 2)), Mathf.Max(1, r * .14f), SemanticInk(Seal, true));
+            if (comfort)
+            {
+                Quad(mesh, P(-.95f, -.77f), P(-.80f, .4f), P(0, .98f), P(0, -.77f), ink);
+                Quad(mesh, P(0, -.77f), P(0, .98f), P(.80f, .4f), P(.95f, -.77f), ink);
+                Line(-.58f, -.48f, 0, .55f, .24f);
+                Line(0, .55f, .58f, -.48f, .24f);
+                if (r > 7) Line(-.12f, -.36f, .12f, -.36f, .25f);
+            }
+            else
+            {
+                Quad(mesh, P(-1, 0), P(0, 1), P(1, 0), P(0, -1), ink);
+                Line(.12f, .7f, -.25f, -.03f, .24f);
+                Line(-.34f, -.03f, .32f, .09f, .23f);
+                Line(.24f, .14f, -.14f, -.69f, .24f);
+            }
+            if (taken)
+            {
+                Stroke(mesh, P(-.85f, -.8f), P(.85f, .8f), Mathf.Max(2, r * .32f), Paper);
+                Stroke(mesh, P(-.85f, -.8f), P(.85f, .8f), Mathf.Max(1, r * .15f), Graphite);
+            }
         }
 
         private static void DrawSpecialMark(VertexHelper mesh, ChildhoodIISpecialRoomKind kind,

@@ -9,7 +9,8 @@ namespace FamilyPortrait.Childhood
         internal static void Play(string id, Vector3 position, Vector3 direction, float radius = 1f, bool playAudio = true)
         {
             int index = Index(id);
-            if (index < 0)
+            // The breath owns a persistent mesh. Slot 12 here is the aftershock warning.
+            if (index < 0 || id == RunItemLoadout.DeepBreath)
                 return;
             Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
             var heading = Quaternion.LookRotation(flat.sqrMagnitude < .0001f ? Vector3.forward : flat);

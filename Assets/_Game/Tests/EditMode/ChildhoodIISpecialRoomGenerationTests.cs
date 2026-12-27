@@ -72,7 +72,7 @@ namespace FamilyPortrait.Tests
             }
 
             var supported = Enum.GetValues(typeof(ChildhoodIISpecialRoomKind)).Cast<ChildhoodIISpecialRoomKind>()
-                .Where(kind => kind != ChildhoodIISpecialRoomKind.None);
+                .Where(kind => kind != ChildhoodIISpecialRoomKind.None && !PsycheRoomPlan.IsPsyche(kind));
             CollectionAssert.AreEquivalent(supported, variantsSeen);
             Assert.That(shapesSeen.Count, Is.GreaterThan(32), "Room types should vary across runs.");
         }

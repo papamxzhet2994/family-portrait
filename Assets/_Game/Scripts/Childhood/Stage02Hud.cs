@@ -123,6 +123,9 @@ namespace FamilyPortrait.Childhood
         public void Announce(string title, string body, float seconds, Sprite icon = null) =>
             Reward(title, body, seconds, icon, Mood.Everyday);
 
+        private CatalogPickup psychePreview;
+        private bool showingPsychePreview;
+
         private void Update()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -204,6 +207,22 @@ namespace FamilyPortrait.Childhood
                 pickupAction.resizeTextForBestFit = true;
                 pickupAction.resizeTextMinSize = 10;
                 pickupAction.resizeTextMaxSize = pickupAction.fontSize;
+            }
+            var preview = !string.IsNullOrEmpty(propAction) ? run.Floor?.NearbyPsycheItem : null;
+            if (preview != psychePreview)
+            {
+                psychePreview = preview;
+                if (preview != null)
+                {
+                    Reward(preview.ItemName, preview.Effect, 6f, preview.Icon,
+                        run.Floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.Consolation ? Mood.Memory : Mood.Curse);
+                    showingPsychePreview = true;
+                }
+                else if (showingPsychePreview)
+                {
+                    showingPsychePreview = false;
+                    until = 0f;
+                }
             }
             DrawRoom();
             DrawBoss(boss);
@@ -319,7 +338,9 @@ namespace FamilyPortrait.Childhood
             view.roomName.text = room.Title;
             bool ordinaryChoice = run.Floor?.Current?.Kind == RoomKind.Choice &&
                 run.Floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.None;
-            view.roomState.text = ordinaryChoice && unclaimed ? "Можно взять только один предмет" :
+            view.roomState.text = unclaimed && run.Floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.Consolation
+                ? "Один подарок на память" : unclaimed && run.Floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.Breakdown
+                ? "Одна сделка. Можно уйти." : ordinaryChoice && unclaimed ? "Можно взять только один предмет" :
                 room.ChallengePending ? (room.WaveCount == 1 ? "Два противника за награду. Дверь закроется." :
                     "Две волны за предмет. Дверь закроется.") :
                 room.AmbushPending ? "Засада" :
@@ -374,7 +395,6 @@ namespace FamilyPortrait.Childhood
                 autoAttackLabel.alignment = TextAnchor.MiddleLeft;
                 autoAttackLabel.color = new Color32(239, 213, 166, 255);
                 autoAttackLabel.raycastTarget = false;
-                autoAttackLabel.text = "Автоатака";
                 RectTransform box = autoAttackLabel.rectTransform;
                 box.anchorMin = box.anchorMax = Vector2.up;
                 box.pivot = new Vector2(0f, .5f);
@@ -383,6 +403,8 @@ namespace FamilyPortrait.Childhood
                 var shadow = autoAttackLabel.gameObject.AddComponent<Shadow>();
                 shadow.effectColor = new Color(.13f, .06f, .06f, .9f);
             }
+            if (armed)
+                autoAttackLabel.text = run.Player.HasDeepBreath ? "Вдох" : "Автоатака";
             if (autoAttackLabel != null && autoAttackLabel.gameObject.activeSelf != armed)
                 autoAttackLabel.gameObject.SetActive(armed);
         }
@@ -390,8 +412,8 @@ namespace FamilyPortrait.Childhood
         private void DrawCharge()
         {
             var player = run.Player;
-            bool silence = player.HasUnsentMessage && (player.UnsentCharge >= 1f || !player.IsScreamHeld);
-            float value = silence ? player.UnsentCharge : player.OverdriveCharge;
+            bool silence = player.BreathCharge <= 0f && player.HasUnsentMessage && (player.UnsentCharge >= 1f || !player.IsScreamHeld);
+            float value = silence ? player.UnsentCharge : player.HasDeepBreath ? player.BreathCharge : player.OverdriveCharge;
             bool stored = value <= 0f && player.StoredScreamCharge > 0f;
             bool noise = value <= 0f && !stored && player.WhiteNoiseCharge > 0f;
             if (stored || noise)

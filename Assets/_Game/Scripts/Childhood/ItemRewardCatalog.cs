@@ -230,8 +230,7 @@ namespace FamilyPortrait.Childhood
         internal CatalogPickup PickAvailableCommon(int seed, int contentSeed, bool treasure, PlayerCombat hero)
         {
             CatalogPickup planned = Pick(seed, treasure);
-            if (planned == null || hero == null ||
-                (!hero.OwnsItem(planned.ItemId) && !IsRarePassive(planned)))
+            if (planned == null || (!IsRarePassive(planned) && hero?.OwnsItem(planned.ItemId) != true))
                 return planned;
 
             string reserved = Pick(seed, !treasure)?.ItemId;
@@ -239,7 +238,7 @@ namespace FamilyPortrait.Childhood
             uint score = 0;
             foreach (CatalogPickup item in BaseEntries())
             {
-                if (item == null || item.ItemId == reserved || IsRarePassive(item) || hero.OwnsItem(item.ItemId))
+                if (item == null || item.ItemId == reserved || IsRarePassive(item) || hero?.OwnsItem(item.ItemId) == true)
                     continue;
 
                 uint salt = treasure ? 0x18CD434Du : 0x01E863ABu;

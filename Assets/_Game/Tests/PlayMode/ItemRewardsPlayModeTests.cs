@@ -302,6 +302,7 @@ namespace FamilyPortrait.Tests
             Assert.That(Call(player,"EquipItem","sister_gift"),Is.EqualTo(true));
             Assert.That(Call(player,"EquipItem","chorus"),Is.EqualTo(true));
             Assert.That(Call(player,"EquipBrokenMicrophone"),Is.EqualTo(true));
+            Assert.That(Call(player,"EquipItem","screaming_inside"),Is.True);
             Assert.That(Call(health,"ApplyDamage",999f,Vector3.zero,null),Is.EqualTo(true));
             Assert.That(Read(run,"Dead"),Is.EqualTo(false));
             pad=InputSystem.AddDevice<Gamepad>();
@@ -313,18 +314,25 @@ namespace FamilyPortrait.Tests
             GameObject page=GameObject.Find("Run items");
             Assert.That(page,Is.Not.Null);
             Transform rows=page.transform.Find("Run item viewport/Run item rows");
-            Assert.That(rows.childCount,Is.EqualTo(3));
+            Assert.That(rows.childCount,Is.EqualTo(4));
             Assert.That(rows.Find("sister_gift/Item detail").GetComponent<Text>().text,Does.StartWith("Потрачен"));
             Assert.That(rows.Find("chorus/Item icon").GetComponent<Image>().sprite,Is.Not.Null);
             Assert.That(rows.Find("broken_microphone"),Is.Not.Null);
             Assert.That(rows.Find("overdrive"),Is.Null);
-            Assert.That(GameObject.Find("Overlay card").activeInHierarchy,Is.True);
+            var journal = GameObject.Find("Pause journal");
+            Assert.That(journal, Is.Not.Null);
+            Assert.That(page.transform.IsChildOf(journal.transform), Is.True);
+            Assert.That(GameObject.Find("Overlay card"), Is.Null, "The result card stays hidden during pause.");
             Canvas.ForceUpdateCanvases();
-            var card = (RectTransform)GameObject.Find("Overlay card").transform;
-            var panel = (RectTransform)page.transform;
-            float clearX = Mathf.Abs(panel.anchoredPosition.x-card.anchoredPosition.x)-(panel.rect.width+card.rect.width)*.5f;
-            float clearY = Mathf.Abs(panel.anchoredPosition.y-card.anchoredPosition.y)-(panel.rect.height+card.rect.height)*.5f;
-            Assert.That(Mathf.Max(clearX,clearY),Is.GreaterThan(4f),"The readout cannot cover pause controls.");
+            var detail = rows.Find("screaming_inside/Item detail").GetComponent<Text>();
+            Assert.That(detail.text, Does.Contain("Белым шумом"));
+            var panel = RectTransformUtility.CalculateRelativeRectTransformBounds(journal.transform, page.transform);
+            foreach (Button button in journal.GetComponentsInChildren<Button>())
+            {
+                var control = RectTransformUtility.CalculateRelativeRectTransformBounds(journal.transform, button.transform);
+                Assert.That(panel.min.x - control.max.x, Is.GreaterThan(4f),
+                    "The readout cannot cover " + button.name);
+            }
 
             if(CaptureEnabled)
             {

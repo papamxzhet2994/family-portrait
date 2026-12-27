@@ -55,7 +55,7 @@ namespace FamilyPortrait.Combat
             return damage;
         }
 
-        internal static float EardrumMultiplier(float distance) => Mathf.Lerp(1.62f, 1f,
+        internal static float EardrumMultiplier(float distance) => Mathf.Lerp(1.62f, .75f,
             Mathf.InverseLerp(.60f, 7.7f, distance));
 
         internal static float PressureMultiplier(int stacks, bool boss) =>

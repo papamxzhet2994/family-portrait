@@ -5,17 +5,17 @@ namespace FamilyPortrait.Childhood
 {
     internal static partial class ExpansionItemArt
     {
-        private const int ItemCount = 12;
+        private const int ItemCount = 13;
         private static readonly string[] Ids = {
             "sound_collapse", "screaming_mirror", "broken_frequency", "nervous_system", "dead_channel",
             "inner_demons", "pressure_point", "damaged_eardrum", "aftershock", "uncontrolled_anger",
-            "dead_pixels", "memory_loss"
+            "dead_pixels", "memory_loss", "deep_breath"
         };
         private static readonly Color32[] Accent = {
             new(83, 171, 183, 255), new(141, 196, 209, 255), new(215, 164, 79, 255),
             new(230, 169, 79, 255), new(101, 173, 165, 255), new(164, 131, 173, 255),
             new(203, 158, 109, 255), new(189, 113, 132, 255), new(215, 166, 98, 255),
-            new(216, 92, 54, 255), new(115, 182, 198, 255), new(223, 204, 160, 255)
+            new(216, 92, 54, 255), new(115, 182, 198, 255), new(223, 204, 160, 255), new(114, 175, 161, 255)
         };
         private static readonly Mesh[] Meshes = new Mesh[Ids.Length];
         private static readonly Sprite[] Icons = new Sprite[Ids.Length];
@@ -30,6 +30,8 @@ namespace FamilyPortrait.Childhood
             int index = Index(id);
             if (index < 0)
                 return null;
+            if (id == "deep_breath" && BellowsModel() is GameObject bellows)
+                return UnityEngine.Object.Instantiate(bellows, parent, false).transform;
             var instance = new GameObject("Item art · " + id);
             instance.transform.SetParent(parent, false);
             instance.AddComponent<MeshFilter>().sharedMesh = ItemMesh(index);
@@ -73,10 +75,15 @@ namespace FamilyPortrait.Childhood
             return Icons[index] = icon;
         }
 
+        private static GameObject BellowsModel() => Resources.Load<GameObject>("PsycheRooms/DeepBreath");
+
         private static Mesh ItemMesh(int index)
         {
             if (Meshes[index] != null)
                 return Meshes[index];
+            if (Ids[index] == "deep_breath" && BellowsModel()?.GetComponentInChildren<MeshFilter>() is MeshFilter filter &&
+                filter.sharedMesh != null && filter.sharedMesh.isReadable)
+                return Meshes[index] = filter.sharedMesh;
             return Meshes[index] = Sculpt(index).Build("Collectible · " + Ids[index]);
         }
 

@@ -4,6 +4,7 @@ using System.Reflection;
 using FamilyPortrait.Floors;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEditor;
 using Object = UnityEngine.Object;
 
 namespace FamilyPortrait.Tests
@@ -53,8 +54,39 @@ namespace FamilyPortrait.Tests
             Assert.That(selection.Count, Is.GreaterThanOrEqualTo(8), "Test unique template and entry combinations.");
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PsycheFurnitureKeepsBothItemsReachableFromEverySide(bool second)
+        {
+            var configuration = second ? Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor") :
+                AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            var runtime = Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp", true);
+            var probe = runtime.GetNestedType("EncounterSpace", BindingFlags.NonPublic);
+            var openings = Type.GetType("FamilyPortrait.Environment.RoomOpening, Assembly-CSharp", true);
+            var dressing = Type.GetType("FamilyPortrait.Environment.RoomDressing, Assembly-CSharp", true);
+            var variants = new HashSet<(string, RoomExits, ChildhoodIISpecialRoomKind)>();
+            var directions = new HashSet<RoomExits>();
+            for (int seed = 0; seed < 512; seed++)
+            {
+                var layout = FloorGenerator.Generate(configuration, seed, null, FloorModifier.None, true)
+                    .WithChildhoodIISpecialRooms(second ? ChildhoodIISpecialRoomPlan.CurrentVersion : 0);
+                var plan = PsycheRoomPlan.Find(layout);
+                if (plan == null) continue;
+                foreach (bool hurt in new[] { false, true })
+                {
+                    var kind = plan.Resolve(hurt);
+                    if (!PsycheRoomPlan.IsPsyche(kind) ||
+                        !variants.Add((plan.Site.Template.Identifier, plan.Site.Exits, kind))) continue;
+                    directions.Add(plan.Site.Exits);
+                    RunPrefabCase(probe, plan.Site, openings, dressing, false, 0, kind);
+                }
+            }
+            Debug.Log($"Psyche furniture II={second} variants={variants.Count} orientations={directions.Count}");
+            Assert.That(directions.Count, Is.EqualTo(4));
+        }
+
         private static void RunPrefabCase(Type probe, FloorRoom room, Type openingType,
-            Type dressingType, bool trial, float clearance)
+            Type dressingType, bool trial, float clearance, ChildhoodIISpecialRoomKind psyche = ChildhoodIISpecialRoomKind.None)
         {
             var root = new GameObject("Special fight placement test");
             root.SetActive(false);
@@ -84,6 +116,20 @@ namespace FamilyPortrait.Tests
                 object space = probe.GetConstructors(Instance)[0].Invoke(new object[] { root.transform, room, null, null, true });
                 probe.GetMethod("ProtectEnemyEntrances", Instance).Invoke(space, new object[] { openings });
                 Vector3 arrival = (Vector3)probe.GetMethod("PlayerEntry", Instance).Invoke(space, new object[] { side });
+                if (PsycheRoomPlan.IsPsyche(psyche))
+                {
+                    object[] sites = {side, room.Template.RewardPoint, psyche, null, null};
+                    probe.GetMethod("ChooseSpecialSites", Instance).Invoke(space, sites);
+                    string details = $"{room.Template.Identifier} from {room.Exits}";
+                    Assert.That(sites[3], Is.Not.Null, details);
+                    Assert.That(sites[4], Is.Not.Null, details);
+                    object[] path = {side, sites[3], sites[4], null, null};
+                    Assert.That(probe.GetMethod("TryPsycheApproaches", Instance).Invoke(space, path), Is.True, details);
+                    Assert.That(Vector3.Distance((Vector3)sites[3], (Vector3)sites[4]), Is.GreaterThanOrEqualTo(3f), details);
+                    for (int j = 0; j < 2; j++)
+                        Assert.That(Vector3.Distance((Vector3)sites[3+j], (Vector3)path[3+j]), Is.InRange(1.34f,1.48f), details);
+                    return;
+                }
                 Vector3 origin = arrival;
                 if (trial)
                 {

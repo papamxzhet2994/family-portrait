@@ -39,8 +39,8 @@ namespace FamilyPortrait.Tests
             foreach (float hp in bossHealth)
             {
                 // Screen for excessive/insufficient raw health, not an assertion about actual kill times.
-                Assert.That(hp / (dps * .50f), Is.InRange(19f, 35f), "base build, 50% shooting uptime");
-                Assert.That(hp / (dps * .80f * .35f), Is.LessThan(60f), "weak build, 35% shooting uptime");
+                Assert.That(hp / (dps * .50f), Is.InRange(30f, 36f), "base build, 50% shooting uptime");
+                Assert.That(hp / (dps * .80f * .35f), Is.InRange(55f, 65f), "weak build, 35% shooting uptime");
                 Assert.That(hp / (dps * 4f * .75f), Is.LessThan(6f), "strong build, 75% shooting uptime");
             }
         }

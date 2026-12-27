@@ -14,8 +14,8 @@ namespace FamilyPortrait.Floors
         private const string SpecialExchangePrefix = "childhood-ii-special.exchange.";
         private int specialRoomVersion;
 
-        private ChildhoodIISpecialRoomKind SpecialKind(FloorRoom room) => room == null
-            ? ChildhoodIISpecialRoomKind.None : Layout.SpecialRooms.KindFor(room.Id);
+        internal ChildhoodIISpecialRoomKind SpecialKind(FloorRoom room) => room == null
+            ? ChildhoodIISpecialRoomKind.None : room == psychePlan?.Site ? psycheKind : Layout.SpecialRooms.KindFor(room.Id);
 
         private bool IsHiddenWing(FloorRoom room) => room.Kind == RoomKind.Secret ||
             SpecialKind(room) == ChildhoodIISpecialRoomKind.WrongDoor;
@@ -30,6 +30,8 @@ namespace FamilyPortrait.Floors
             ChildhoodIISpecialRoomKind.DoubleTrouble => "ii_double_trouble",
             ChildhoodIISpecialRoomKind.SecondChance => "ii_second_chance",
             ChildhoodIISpecialRoomKind.QuietRoom => "ii_quiet_room",
+            ChildhoodIISpecialRoomKind.Consolation => "psyche_consolation",
+            ChildhoodIISpecialRoomKind.Breakdown => "psyche_breakdown",
             _ => null
         };
 
@@ -47,6 +49,20 @@ namespace FamilyPortrait.Floors
             entry.SpecialActionPoint = station;
             if (offer.HasValue)
                 entry.SpecialOfferPoint = offer.Value;
+
+            if (PsycheRoomPlan.IsPsyche(kind))
+            {
+                foreach (var mirror in environment.GetComponentsInChildren<CurseMirror>(true))
+                    mirror.gameObject.SetActive(false);
+                bool solid = entry.SpawnSpace.TryPsycheApproaches(side, station, offer, out var first, out var second);
+                if (solid)
+                {
+                    entry.SpecialActionPoint = first;
+                    entry.SpecialOfferPoint = second;
+                }
+                entry.Psyche = PsycheInterior.Build(entry.Root.transform, kind, station, offer, solid, RoomDimensions(room));
+                return;
+            }
 
             // Authored and custom layouts can be missing floor space; decorations don't create
             // collision and a failed optional placement never closes a door.
@@ -74,8 +90,12 @@ namespace FamilyPortrait.Floors
                 float stationScore = float.PositiveInfinity, offerScore = float.PositiveInfinity;
                 var inward = -arrival.normalized;
                 var across = Vector3.Cross(Vector3.up, inward);
+                bool psyche = PsycheRoomPlan.IsPsyche(kind);
+                if (psyche) desiredOffer = new Vector3(2.15f, 0f, .35f);
                 var desiredStation = kind switch
                 {
+                    ChildhoodIISpecialRoomKind.Consolation or ChildhoodIISpecialRoomKind.Breakdown =>
+                        new Vector3(-2.15f, 0f, .35f),
                     ChildhoodIISpecialRoomKind.LostAndFound => across * -2.35f + inward * .82f,
                     ChildhoodIISpecialRoomKind.TheBargain => across * 2.05f + inward * .52f,
                     ChildhoodIISpecialRoomKind.TheCollector => across * -1.75f - inward * 1.22f,
@@ -106,7 +126,7 @@ namespace FamilyPortrait.Floors
                         offerScore = score;
                     }
                 }
-                if (kind == ChildhoodIISpecialRoomKind.SecondChance && offerIndex < 0 && stationIndex >= 0)
+                if ((psyche || kind == ChildhoodIISpecialRoomKind.SecondChance) && offerIndex < 0 && stationIndex >= 0)
                 {
                     int bestStation = -1;
                     float bestPair = float.PositiveInfinity;
@@ -149,7 +169,8 @@ namespace FamilyPortrait.Floors
         private bool SpecialRoomReach(RoomInstance entry) => entry.Root.activeInHierarchy && run.Player.CanControl &&
             entry.State != Visit.Active && entry.Combat.State != Stage02Room.Progress.Active &&
             !entry.SpecialUsed && entry.SpecialActionPoint is Vector3 station &&
-            RunPickup.Within(run.Player.transform, entry.Root.transform.TransformPoint(station), 1.38f);
+            (entry.Psyche != null ? entry.Psyche.Nearby(run.Player.transform) != null :
+                RunPickup.Within(run.Player.transform, entry.Root.transform.TransformPoint(station), 1.38f));
 
         internal string NearbySpecialRoomAction
         {
@@ -283,7 +304,7 @@ namespace FamilyPortrait.Floors
             if (kind == ChildhoodIISpecialRoomKind.SecondChance)
                 return Array.Exists(state.rewards, reward => reward.slotId == RewardPrimary &&
                     FindCheckpointPickup(reward.itemId) is CatalogPickup);
-            return kind is ChildhoodIISpecialRoomKind.TheBargain or ChildhoodIISpecialRoomKind.TheCollector or
+            return PsycheRoomPlan.IsPsyche(kind) || kind is ChildhoodIISpecialRoomKind.TheBargain or ChildhoodIISpecialRoomKind.TheCollector or
                 ChildhoodIISpecialRoomKind.BehindTheWall or ChildhoodIISpecialRoomKind.QuietRoom;
         }
     }

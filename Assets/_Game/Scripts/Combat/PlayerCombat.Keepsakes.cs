@@ -61,7 +61,10 @@ namespace FamilyPortrait.Combat
             return true;
         }
 
-        internal string PickupEffect(string id, string fallback) => id == RunItemLoadout.HappyBirthday
+        internal string PickupEffect(string id, string fallback) =>
+            id == RunItemLoadout.DeepBreath && AccessibilitySettings.ToggleAttack
+                ? "Нажми атаку для вдоха. Нажми снова, чтобы выпустить поток сквозь врагов до первой стены."
+            : id == RunItemLoadout.HappyBirthday
             ? (birthday switch { 0 => "+1 к максимальному здоровью и лечение на 1 ОЗ",
                 1 => "+20% к базовому урону крика", _ => "+18% к частоте атаки" })
             : fallback;

@@ -138,7 +138,7 @@ def prefab():
     tag,s=blocks[pickup]
     s=s[:s.index("  itemId:")]+(
         '  itemId: old_backpack\n  title: "Старый рюкзак"\n'
-        '  description: "После зачистки обычной боевой комнаты восстанавливает до 0,5 ОЗ"\n'
+        '  description: "Возвращает до 0,5 ОЗ за обычную зачистку. На Hard — за каждую вторую"\n'
         f'  icon: {{fileID: 21300000, guid: {sprite}, type: 3}}\n'
     )
     blocks[pickup]=(tag,s)

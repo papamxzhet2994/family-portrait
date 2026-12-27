@@ -15,12 +15,12 @@ MonoBehaviour:
   values:
     MaxHealth: 6
     MoveSpeed: 3.4
-    Damage: 3.5
-    FireRate: 2.2
+    Damage: 3.2
+    FireRate: 2
     ProjectileSpeed: 10
     Range: 8
     Impulses: 1
-    Radius: 0.33
+    Radius: 0.29
     Spread: 1.2
-    Knockback: 3.1
+    Knockback: 2.1
     Invulnerability: 0.8

@@ -85,6 +85,7 @@ namespace FamilyPortrait.Floors
                 hazardVersion = hazardVersion,
                 routeVersion = routeVersion,
                 specialRoomVersion = specialRoomVersion,
+                psyche = psycheState,
                 modifierStateVersion = ModifierStateVersion,
                 initialModifierFlags = (int)InitialModifiers,
                 activeModifierFlags = (int)ActiveModifiers,
@@ -187,6 +188,9 @@ namespace FamilyPortrait.Floors
                     (state.status == SavedRoomStatus.Cleared) != (saved.boss.status == SavedBossStatus.Defeated))
                     return false;
             }
+            if (saved.psyche != psycheState || PsycheRoomPlan.IsPsyche(psycheKind) &&
+                savedById[CheckpointId(psychePlan.Host)].status != SavedRoomStatus.Cleared)
+                return false;
             if (destination == null || entryIndex < 0 && destination.Kind != RoomKind.Start ||
                 entryIndex >= 0 && (destination.Exits & FloorGrid.Direction(entryIndex)) == 0)
                 return false;
@@ -241,6 +245,7 @@ namespace FamilyPortrait.Floors
                 if (state.status == SavedRoomStatus.Cleared)
                     entry.Combat.RestoreCleared(motor.transform, room.Kind == RoomKind.Boss && saved.boss.rewardClaimed);
                 ApplyCheckpointActions(entry, state);
+                PresentPsycheRoom(entry, false);
                 RestoreHazards(entry, state.hazards);
                 RestoreRouteActions(room, entry, state);
                 RestoreCheckpointRewards(room, entry, state);
@@ -310,6 +315,9 @@ namespace FamilyPortrait.Floors
                 return false;
             }
 
+            // Psyche choices persist as a single consumed action, never as loose pickups.
+            if (entry.Psyche != null && state.rewards.Length != 0)
+                return false;
             foreach (RoomRewardSnapshot reward in state.rewards)
             {
                 if (reward.taken && reward.itemId != tradedAway && !player.itemIds.Contains(reward.itemId, StringComparer.Ordinal))

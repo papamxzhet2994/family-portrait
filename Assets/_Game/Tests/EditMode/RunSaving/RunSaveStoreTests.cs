@@ -23,6 +23,39 @@ namespace FamilyPortrait.Tests
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
 
+        [TestCase(SavedPsyche.Eligible)]
+        [TestCase(SavedPsyche.Consolation)]
+        [TestCase(SavedPsyche.Breakdown)]
+        public void PsycheOutcomePersistsOnlyOnCurrentChildhoodRoutes(SavedPsyche state)
+        {
+            RunSnapshot first = Example(9514);
+            Assert.AreEqual(SavedPsyche.Legacy, first.psyche);
+            first.psyche = state;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(first).Status);
+            first.routeVersion = first.roomFormatVersion = 1;
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(first).Status);
+            Assert.AreEqual(state, store.Load().Snapshot.psyche);
+            first.psyche = (SavedPsyche)4;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(first).Status);
+            first.psyche = state;
+            first.challengeId = "test-run";
+            first.challengeRevision = 1;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(first).Status);
+
+            RunSnapshot second = SecondFloor(9514, 7219);
+            second.psyche = state;
+            second.routeVersion = second.roomFormatVersion = 1;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(second).Status);
+            second.specialRoomVersion = 1;
+            Assert.AreEqual(RunSaveStatus.Saved, store.Save(second).Status);
+            Assert.AreEqual(state, store.Load().Snapshot.psyche);
+
+            RunSnapshot school = ThirdFloor(9514, 3113);
+            school.psyche = state;
+            school.routeVersion = school.roomFormatVersion = 1;
+            Assert.AreEqual(RunSaveStatus.InvalidSnapshot, store.Save(school).Status);
+        }
+
         [TestCase(3)]
         [TestCase(4)]
         [TestCase(5)]

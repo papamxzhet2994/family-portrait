@@ -10,6 +10,7 @@ namespace FamilyPortrait.Saving
     // Do not reorder or reuse persisted enum values. Make schema changes explicit.
     public enum SavedRoomStatus { Unvisited = 0, Visited = 1, Cleared = 2 }
     public enum SavedBossStatus { NotEncountered = 0, Defeated = 1 }
+    public enum SavedPsyche { Legacy = 0, Eligible = 1, Consolation = 2, Breakdown = 3 }
     public enum RunDifficulty { Normal = 0, Hard = 1 }
 
     [Flags]
@@ -50,6 +51,7 @@ namespace FamilyPortrait.Saving
         public int encounterVersion; // 0: legacy, 1: weighted, 2: minor enemies, 3: packs, 4: second wave, 5: refreshed first-floor roster, 6: first-floor balance, 7: second-floor small opponents.
         public int hazardVersion; // 0: legacy encounters; 1: CHILDHOOD II environmental encounters.
         public int routeVersion;
+        public SavedPsyche psyche;
         public int specialRoomVersion; // 0: existing rooms; 1: CHILDHOOD II special spaces.
         public int modifierStateVersion;
         public int initialModifierFlags;
@@ -236,6 +238,10 @@ namespace FamilyPortrait.Saving
                 !ValidDifficulty(run.difficulty, run.difficultyRevision) ||
                 run.hardRewardUnlock && run.difficulty != RunDifficulty.Hard ||
                 run.routeVersion < 0 || run.routeVersion > 1 ||
+                (uint)run.psyche > (uint)SavedPsyche.Breakdown ||
+                run.psyche != SavedPsyche.Legacy && (run.floorId != RunSnapshot.ChildhoodFirstFloor && !run.IsSecondFloor ||
+                    !string.IsNullOrEmpty(run.challengeId) ||
+                    run.routeVersion == 0 || run.roomFormatVersion == 0 || run.IsSecondFloor && run.specialRoomVersion == 0) ||
                 run.specialRoomVersion is < 0 or > 1 || run.specialRoomVersion != 0 && !run.IsSecondFloor ||
                 run.encounterVersion is < 0 or > 7 || run.encounterVersion != 0 && run.IsThirdFloor ||
                 run.encounterVersion == 7 && !run.IsSecondFloor ||

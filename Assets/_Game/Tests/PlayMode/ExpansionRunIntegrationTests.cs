@@ -14,7 +14,7 @@ namespace FamilyPortrait.Tests
             BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly string[] Passives = { "sound_collapse", "screaming_mirror", "broken_frequency",
             "nervous_system", "dead_channel", "inner_demons", "pressure_point", "damaged_eardrum",
-            "aftershock", "uncontrolled_anger" };
+            "aftershock", "uncontrolled_anger", "deep_breath" };
         private GameObject fixture;
 
         [TearDown]
@@ -84,6 +84,182 @@ namespace FamilyPortrait.Tests
             Assert.That(Field(player, "pressureTarget"), Is.SameAs(health));
             Call(player, "SetRoomBattle", false);
             Assert.That(Field(player, "pressureStacks"), Is.EqualTo(0), "Room trackers cannot escape to the next floor.");
+        }
+
+        [TestCase(0f, 2.176f, 3.6f, .18f)]
+        [TestCase(1f, 12.32f, 10.08f, .52f)]
+        public void DeepBreathPiercesOncePerTargetAndRespectsWalls(float charge, float damage, float range, float duration)
+        {
+            var player = Player("Player", Vector3.zero);
+            var pool = Place("Pool", Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            Call(player, "ConfigureStage", pool, null);
+            Call(player, "EquipItem", "deep_breath");
+            Call(player, "SetRoomBattle", true);
+            Component Target(float z)
+            {
+                var body = Place("Enemy", Vector3.forward * z + Vector3.up * .63f);
+                body.AddComponent<SphereCollider>().radius = .16f;
+                body.AddComponent<BoxCollider>().size = Vector3.one * .23f;
+                var hp = body.AddComponent(Game("Combat.Health"));
+                Call(hp, "Configure", 50f, 0f);
+                return hp;
+            }
+
+            var first = Target(1.3f);
+            var second = Target(2.5f);
+            var behind = Target(3.55f);
+            var atLimit = Target(range - .15f);
+            var outside = Target(range + 1.4f);
+            var wall = Place("Wall", Vector3.forward * 3f);
+            wall.AddComponent<BoxCollider>().size = new Vector3(3f, 4f, .12f);
+            Physics.SyncTransforms();
+
+            Call(player, "UpdateBreath", true, true);
+            player.GetType().GetProperty("BreathCharge", Members).SetValue(player, charge);
+            Call(player, "UpdateBreath", false, false);
+            Call(player, "LateUpdate");
+            Assert.That((float)Field(player, "breathDuration"), Is.EqualTo(duration).Within(.001f));
+            var stream = Field(player, "breath");
+            Assert.That((float)Field(Field(stream, "wave"), "Range"), Is.EqualTo(range).Within(.001f));
+            void Flow() => Call(stream, "Flow", player.transform.position + Vector3.up, .5f, ~0);
+            float Lost(Component victim) => 50f - (float)Property(victim, "Current");
+            Flow();
+            Flow();
+            Assert.That(Lost(first), Is.EqualTo(damage).Within(.001f));
+            Assert.That(Lost(second), Is.EqualTo(damage).Within(.001f));
+            Assert.That(Lost(behind), Is.Zero, "A collider inside the end cap but behind cover must be safe.");
+            wall.SetActive(false);
+            Physics.SyncTransforms();
+            Flow();
+            Assert.That(Lost(atLimit), Is.EqualTo(damage).Within(.001f));
+            Assert.That(Lost(outside), Is.Zero);
+            Assert.That(Lost(first), Is.EqualTo(damage).Within(.001f));
+            Assert.That(Active((Array)Field(pool, "projectiles")), Is.Zero, "No regular bullet on release.");
+            Call(player, "SetRoomBattle", false);
+            Assert.That(Property(player, "BreathActive"), Is.False);
+        }
+
+        [Test]
+        public void ToothCountsSurvivingHitsInThisFightAndUsesDamageDealt()
+        {
+            var player = Player("Player", Vector3.zero);
+            var target = Place("Target", Vector3.forward * 3f).AddComponent(Game("Combat.Health"));
+            Call(target, "Configure", 50f, 0f);
+            Call(player, "EquipItem", "loose_tooth");
+            Call(player, "SetRoomBattle", true);
+            void Hit() => Call(player, "TryQueueToothPulse", target, target.transform.position, 5f);
+            Hit();
+            Hit();
+            Assert.That((float)Field(player, "toothAt"), Is.Negative);
+            Call(player, "SetRoomBattle", false);
+            Call(player, "SetRoomBattle", true);
+            Hit();
+            Hit();
+            Assert.That((float)Field(player, "toothAt"), Is.Negative);
+            Hit();
+            Assert.That((float)Field(player, "toothAt"), Is.GreaterThan(Time.time));
+            Assert.That(Field(player, "toothDamage"), Is.EqualTo(2f));
+            Call(player, "SetRoomBattle", false);
+            Assert.That((float)Field(player, "toothAt"), Is.Negative);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void NervesTradeReachForCadenceInEitherEquipOrder(bool reversed)
+        {
+            var player = Player("Player", Vector3.zero);
+            var pool = Place("Pool", Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            Call(player, "ConfigureStage", pool, null);
+            Call(player, "EquipItem", reversed ? "broken_jaw" : "nervous_system");
+            Call(player, "EquipItem", "broken_glasses");
+            Call(player, "EquipItem", reversed ? "nervous_system" : "broken_jaw");
+            Call(player, "SetRoomBattle", true);
+            float Stat(string name) => (float)Field(Property(player, "Stats"), name);
+            float rate = Stat("FireRate");
+            Assert.That(Stat("Range"), Is.EqualTo(7f).Within(.001f));
+            for (int i = 0; i < 10; i++)
+                Call(player, "FireExpansionExtras", player.transform.position, Vector3.forward, Property(player, "Stats"));
+            Assert.That(Stat("Range"), Is.EqualTo(4.9f).Within(.001f));
+            Assert.That(Stat("FireRate"), Is.EqualTo(rate * 1.42f).Within(.001f));
+            Call(player, "SetRoomBattle", false);
+            Assert.That(Stat("FireRate"), Is.EqualTo(rate));
+            Assert.That(Stat("Range"), Is.EqualTo(7f).Within(.001f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StoredScreamDischargesNoiseOnceAndOnlyClearsNearbyHostiles(bool timerReady)
+        {
+            var player = Player("Player", Vector3.zero);
+            var health = Property(player, "Health");
+            var pool = Place("Pool", Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            Call(player, "ConfigureStage", pool, null);
+            Call(player, "EquipItem", "white_noise");
+            Call(player, "EquipItem", "screaming_inside");
+            Call(player, "SetRoomBattle", true);
+            var foe = Place("Shooter", Vector3.forward * 5f);
+            var shot = Enum.Parse(Game("Combat.HostileShot"), "Shard");
+            foreach (float distance in new[] { 1f, 2f })
+                Call(pool, "SpawnEnemy", player.transform.position + Vector3.forward * distance, Vector3.back,
+                    foe, 1f, 4f, 8f, 1f, shot, .18f, 0f);
+            void Fire()
+            {
+                object stats = Property(player, "Stats");
+                Call(player, "TakeStoredScream", stats, Field(stats, "Damage"));
+                Call(player, "ReleaseWhiteNoise", Vector3.forward, stats);
+            }
+            Assert.That(Call(health, "TrySpendHealth", 1f, 1f), Is.True);
+            Fire();
+            Assert.That(Property(player, "LastShotWhiteNoise"), Is.False);
+            if (timerReady)
+                Call(player, "TickWhiteNoise", 5f);
+            Assert.That(Call(health, "ApplyDamage", 1f, Vector3.zero, foe), Is.True);
+            Assert.That(Call(health, "ApplyDamage", 1f, Vector3.zero, foe), Is.False);
+            Fire();
+            Assert.That(Property(player, "LastShotStoredScream"), Is.EqualTo(.2f));
+            Assert.That(Property(player, "WhiteNoiseCharge"), Is.EqualTo(0f));
+            var slots = (Array)Field(pool, "projectiles");
+            Assert.That(Active(slots), Is.EqualTo(7), "Six pulses plus the distant projectile.");
+            Assert.That(Call(pool, "ClearHostileAt", player.transform.position, 1.65f), Is.EqualTo(0));
+            Fire();
+            Assert.That(Property(player, "LastShotWhiteNoise"), Is.False);
+            Assert.That(Active(slots), Is.EqualTo(7));
+        }
+
+        [Test]
+        public void WaveringLeadSplitsAtFirstWallWithoutSpendingAnExtraReflection()
+        {
+            var player = Player("Player", Vector3.zero);
+            var pool = Place("Pool", Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            foreach (float z in new[] { 2f, -1f })
+                Place("Wall", Vector3.forward * z).AddComponent<BoxCollider>().size = new Vector3(8f, 3f, .2f);
+            Physics.SyncTransforms();
+            var stats = Property(player, "Stats");
+            Call(pool, "SpawnExpansionPrimary", player.transform.position + Vector3.up, Vector3.forward,
+                player.gameObject, stats, false, (LayerMask)(~0), 2, false, false, false, false, true);
+            var shots = (Array)Field(pool, "projectiles");
+            foreach (Component lead in shots)
+            {
+                if (!lead.gameObject.activeSelf)
+                    continue;
+                Assert.That(Call(lead, "AdvanceFlight", 3f), Is.True);
+                Assert.That(Field(lead, "bouncesLeft"), Is.EqualTo(1));
+                var extras = (Array)Field(pool, "expansionProjectiles");
+                Assert.That(Active(extras), Is.EqualTo(2));
+                foreach (Component pulse in extras)
+                {
+                    if (!pulse.gameObject.activeSelf)
+                        continue;
+                    Assert.That(Field(pulse, "expansionPrimary"), Is.False);
+                    Assert.That((float)Field(pulse, "power"), Is.EqualTo(.45f * (float)Field(stats, "Damage")).Within(.001f));
+                    Assert.That(Mathf.Abs(((Vector3)Field(pulse, "forward")).x), Is.GreaterThan(.99f));
+                }
+                Assert.That(Call(lead, "AdvanceFlight", 4f), Is.True);
+                Assert.That(Field(lead, "bouncesLeft"), Is.EqualTo(0));
+                Assert.That(Active(extras), Is.EqualTo(2));
+                return;
+            }
+            Assert.Fail("No primary was fired.");
         }
 
         [Test]

@@ -132,7 +132,7 @@ def prefab():
     tag,s=blocks[pickup]
     s=s[:s.index("  itemId:")]+(
         '  itemId: loose_tooth\n  title: "Шатающийся зуб"\n'
-        '  description: "Центральная волна с шансом 33% выбивает короткий повторный импульс"\n'
+        '  description: "Каждое третье несмертельное попадание центральной волны даёт повтор на 40% урона"\n'
         f'  icon: {{fileID: 21300000, guid: {sprite}, type: 3}}\n'
     )
     blocks[pickup]=(tag,s)

@@ -141,7 +141,7 @@ MonoBehaviour:
   visual: {fileID: 7091623988724859010}
   itemId: unstable_frequency
   title: "Нестабильная частота"
-  description: "Импульсы идут плавной волной, сохраняя скорость и урон"
+  description: "Крик петляет. При первом ударе о стену от основной волны расходятся две боковые по 45% урона"
   icon: {fileID: 21300000, guid: ab83a1672e95592bb3e4115b887bf8c1, type: 3}
 --- !u!1 &6070847142938896656
 GameObject:

@@ -97,6 +97,16 @@ namespace FamilyPortrait.Characters
             right.Apply(basis, inverse, response, blend);
         }
 
+        // Applied after locomotion, in character space. No root motion or accumulated scale.
+        internal void Breathe(float intake, float push)
+        {
+            spine.rotation = Quaternion.AngleAxis(-12f * intake + 13f * push, root.right) * spine.rotation;
+            neck.rotation = Quaternion.AngleAxis(6f * intake - 9f * push, root.right) * neck.rotation;
+            float lift = 19f * intake + 9f * push;
+            left.Lift(root, -lift);
+            right.Lift(root, lift);
+        }
+
         private sealed class Arm
         {
             private readonly Transform upper, forearm, hand;
@@ -108,6 +118,14 @@ namespace FamilyPortrait.Characters
                 upper = chest.Find("Clavicle_" + suffix + "/UpperArm_" + suffix);
                 forearm = upper.Find("Forearm_" + suffix);
                 hand = forearm.Find("Hand_" + suffix);
+            }
+
+            internal void Lift(Transform root, float angle)
+            {
+                Transform clavicle = upper.parent;
+                clavicle.rotation = Quaternion.AngleAxis(angle * .54f, root.forward) * clavicle.rotation;
+                upper.rotation = Quaternion.AngleAxis(angle, root.forward) * upper.rotation;
+                forearm.rotation = Quaternion.AngleAxis(Mathf.Abs(angle) * .78f, root.right) * forearm.rotation;
             }
 
             internal void Apply(Quaternion basis, Quaternion inverse, float response, float blend)

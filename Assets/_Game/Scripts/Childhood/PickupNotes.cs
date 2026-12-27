@@ -45,6 +45,7 @@ namespace FamilyPortrait.Childhood
             "inner_demons" => "Идите за мной.",
             "pressure_point" => "Вот тут болит.",
             "damaged_eardrum" => "Повернись другим ухом.",
+            "deep_breath" => "Соседи тоже услышат.",
             "aftershock" => "Ещё один стук.",
             "uncontrolled_anger" => "Я не хотел.",
             "panic-button" => "А если нажать?",
