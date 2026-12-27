@@ -1,3 +1,4 @@
+using FamilyPortrait.Audio;
 using FamilyPortrait.Combat;
 using UnityEngine;
 using static FamilyPortrait.Enemies.FoeRig;
@@ -9,15 +10,15 @@ namespace FamilyPortrait.Enemies
         private FoeRig plush;
         private Vector3 hipRest;
         private float hurt, breathing;
-        private int pendingContacts, scuffCount;
-        private float scuffDistance;
+        private int pendingContacts, pendingStepSounds, scuffCount, walkFoot;
+        private float scuffDistance, walkDistance;
 
         private void Flinch(DamageHit _) => hurt = 1f;
 
         private void ResetContactEffects()
         {
-            pendingContacts = scuffCount = 0;
-            scuffDistance = 0f;
+            pendingContacts = pendingStepSounds = scuffCount = 0;
+            scuffDistance = walkDistance = 0f;
         }
 
         private void AddHugScuffs(float distance)
@@ -29,20 +30,32 @@ namespace FamilyPortrait.Enemies
                 // A maximum of four actual foot plants, even if a single long frame
                 // crosses several sample points. Stops against walls do not shed dust.
                 for (int i = scuffCount; i < next; ++i)
-                    pendingContacts |= (i & 1) == 0 ? 1 : 2;
+                {
+                    int foot = (i & 1) == 0 ? 1 : 2;
+                    pendingContacts |= foot;
+                    pendingStepSounds |= foot;
+                }
                 scuffCount = next;
             }
         }
 
+        private void AddWalkStep(float distance)
+        {
+            walkDistance += Mathf.Max(0f,distance);
+            if (walkDistance < .86f) return;
+            walkDistance %= .86f;
+            pendingStepSounds |= (walkFoot++ & 1) == 0 ? 1 : 2;
+        }
+
         private void FlushContactEffects()
         {
-            int contacts = pendingContacts;
-            pendingContacts = 0;
-            if (contacts == 0 || state is State.Off or State.Dying || shots == null)
+            int contacts = pendingContacts, steps = pendingStepSounds;
+            pendingContacts = pendingStepSounds = 0;
+            if ((contacts | steps) == 0 || state is State.Off or State.Dying)
                 return;
             for (int i = 0; i < 4; ++i)
             {
-                if ((contacts & (1 << i)) == 0)
+                if (((contacts | steps) & (1 << i)) == 0)
                     continue;
                 bool cloth = i >= 2;
                 string joint = cloth ? (i == 2 ? "HandL" : "HandR") : (i == 0 ? "FootL" : "FootR");
@@ -51,7 +64,10 @@ namespace FamilyPortrait.Enemies
                     (cloth ? transform.forward * .9f + Vector3.up : Vector3.zero);
                 if (!cloth)
                     p.y = baseY + .05f;
-                shots.Effects?.PlayCuddlesContact(gameObject,p,aim,cloth ? .64f : .54f,cloth);
+                if ((contacts & (1 << i)) != 0)
+                    shots?.Effects?.PlayCuddlesContact(gameObject,p,aim,cloth ? .64f : .54f,cloth);
+                if ((steps & (1 << i)) != 0)
+                    Stage02Audio.Active?.PlayCuddlesCue(i == 0 ? CuddlesSound.StepLeft : CuddlesSound.StepRight,p);
             }
         }
 

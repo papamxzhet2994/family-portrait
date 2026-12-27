@@ -144,6 +144,20 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void CuddlesHasElevenDedicatedFoleyResources()
+        {
+            var names = Enum.GetNames(GameType("FamilyPortrait.Audio.CuddlesSound"));
+            Assert.That(names.Length,Is.EqualTo(11));
+            foreach (string cue in names)
+            {
+                var clip = Resources.Load<AudioClip>("CuddlesFoley/"+cue);
+                Assert.That(clip,Is.Not.Null,cue);
+                Assert.That(clip.channels,Is.EqualTo(1),cue);
+                Assert.That(clip.length,Is.InRange(.20f,1.10f),cue);
+            }
+        }
+
+        [Test]
         public void CuddlesHugEasesAtBothEndsAndKeepsItsTravelAcrossFrameRates()
         {
             var distanceAt = GameType("FamilyPortrait.Enemies.CuddlesTiming").GetMethod(

@@ -29,8 +29,8 @@ namespace FamilyPortrait.Enemies
 
         private void Rip(int index)
         {
-            var a = stitchFrom[index];
-            Stage02Audio.Active?.PlayToyChestCue(a,true);
+            Stage02Audio.Active?.PlayCuddlesCue(index == 0 ? CuddlesSound.RipLeft : CuddlesSound.RipRight,
+                Paw(index));
             CameraFeedback?.Shake(index==0 ? .057f : .082f);
         }
 

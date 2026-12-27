@@ -7,6 +7,54 @@ namespace FamilyPortrait.Combat
     {
         // Small actual-material bursts in world space, spawned from animated soles/paws.
         // No emissive geometry, not tied to flash settings and no fixed chest offset.
+        // Closed, thin, deformed cloth pieces, not emissive planes or geometric rubble.
+        // Tumble, bend and settle in 3D through the same pooled renderer as the rest of combat.
+        private static void FoldedFabric(AttackSolids form,Vector3 center,Quaternion spin,float scale,float phase)
+        {
+            Color rim = new(.42f,.31f,.20f), thread = new(.77f,.66f,.49f);
+            const int count = 6;
+            for (int k=0;k<=count;k++)
+            {
+                float u = k/(float)count;
+                float arch = Mathf.Sin(u*Mathf.PI);
+                float bend = .28f*Mathf.Sin(u*5.7f+phase)+.42f*arch;
+                Vector3 p = center+spin*new Vector3(scale*.16f*Mathf.Sin(u*4.2f+phase),
+                    scale*bend,scale*(u-.5f)*2.8f);
+                Vector3 axis = spin*new Vector3(.10f*Mathf.Cos(u*4.2f+phase),
+                    .45f*Mathf.Cos(u*5.7f+phase),1f);
+                float width = scale*(.09f+.58f*arch)*(1f+.12f*Mathf.Sin(k*3.1f+phase));
+                form.Ring(p,axis,width,Color.Lerp(rim,thread,.28f+.50f*arch),
+                    k==0,k==count,.16f);
+            }
+        }
+
+        private void RenderCuddlesFabricImpact(Matrix4x4 frame,float t,float size,float seed,bool landing)
+        {
+            if (CombatVisuals.Density <= .001f) return;
+            float fade = 1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.58f,1f,t));
+            var form = inkMesh.Solids(frame,fade*CombatVisuals.Density);
+            int count=CombatVisuals.Details(landing ? 8 : 5,2);
+            for (int j=0;j<count;j++)
+            {
+                float a=seed+j*2.399963f,r=.73f+.27f*Mathf.Sin(j*3.7f+seed);
+                float land=.54f+.18f*r;
+                float air=Mathf.Clamp01(t/land);
+                float skid=Mathf.Clamp01((t-land)/(1f-land));
+                Vector3 ray=Ray(a);
+                float radius=size*(.18f+(landing ? 1.22f : .84f)*air*r+.16f*skid);
+                float height=size*(landing ? .56f : .36f)*r*4f*air*(1f-air);
+                float flutter=.075f*size*Mathf.Sin(skid*Mathf.PI)*(1f-skid);
+                float clothSize=size*(.062f+.028f*r);
+                Vector3 location=ray*radius+Vector3.up*(height+flutter+clothSize*.56f);
+                Quaternion airborne=Quaternion.Euler(a*57.3f+air*420f,a*35f+air*210f,air*320f+j*26f);
+                Quaternion settled=Quaternion.Euler(6f,a*57.3f,3f*Mathf.Sin(j));
+                Quaternion spin=Quaternion.Slerp(airborne,settled,Mathf.SmoothStep(0f,1f,skid));
+                FoldedFabric(form,location,spin,clothSize*(.62f+.38f*fade),air*6f+a);
+                Stamp(frame,ray*radius+Vector3.up*.015f,Vector3.right*clothSize*1.6f,
+                    Vector3.forward*clothSize,Ink(Soot,fade*.33f),Brush.Dust);
+            }
+        }
+
         private void RenderCuddlesContact(Matrix4x4 frame,float t,float size,float seed,bool cloth)
         {
             float fade = Mathf.SmoothStep(0f,1f,t/.12f) *
@@ -14,6 +62,7 @@ namespace FamilyPortrait.Combat
             float drift = 1f-(1f-t)*(1f-t);
             Color dust = new(.60f,.53f,.44f), lint = new(.91f,.86f,.72f);
             int count = CombatVisuals.Details(cloth ? 6 : 4,1);
+            var fragments = cloth ? inkMesh.Solids(frame,fade) : null;
             for (int j=0;j<count;j++)
             {
                 float a = seed+j*2.39996f, jitter = .7f+.3f*Mathf.Sin(j*4.11f+seed);
@@ -28,6 +77,8 @@ namespace FamilyPortrait.Combat
                 Stamp(frame,center+Vector3.up*y*.2f,ray*x*.9f,Vector3.up*y,Ink(cloth ? lint : Soot,fade*.30f),Brush.PackSmoke);
                 if (cloth && j%2==0 && CombatVisuals.Density>.45f)
                 {
+                    FoldedFabric(fragments,center,Quaternion.Euler(j*63f+t*195f,a*57.3f,t*220f),
+                        size*.065f*(1f-.62f*t),a+t*7f);
                     Vector3 bend = center+ray*.10f+Vector3.up*.055f;
                     Ribbon(frame,center-ray*.07f,bend,.009f,.013f,Ink(lint,fade*.70f),Ink(lint,fade*.85f),Vector3.up);
                     Ribbon(frame,bend,bend+tangent*.08f-Vector3.up*.04f,.013f,.004f,Ink(lint,fade*.85f),Ink(dust,0f),Vector3.up);

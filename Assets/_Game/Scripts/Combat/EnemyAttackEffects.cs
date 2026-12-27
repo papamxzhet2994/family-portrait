@@ -218,6 +218,8 @@ namespace FamilyPortrait.Combat
                 // Reuse the grounded Big Mouth impact renderer; the bear breaks loose cotton
                 // instead of the large geometric pieces used by the earlier pass.
                 ImpactCrown(frame,t,size,alpha,variation,reduced,burst.FlashAdmitted || drawnFlash >= .999f,plush);
+                if (plush)
+                    RenderCuddlesFabricImpact(frame,t,size,variation,burst.Kind == EnemyAttackFx.CuddlesLanding);
                 if (burst.Kind == EnemyAttackFx.ToyLanding && CombatVisuals.Density > .03f)
                     PorcelainScatter(frame,t,size,alpha,variation,reduced);
                 return;

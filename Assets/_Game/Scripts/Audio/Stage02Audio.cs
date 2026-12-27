@@ -4,6 +4,11 @@ using UnityEngine.Audio;
 
 namespace FamilyPortrait.Audio
 {
+    internal enum CuddlesSound
+    {
+        Windup, StepLeft, StepRight, Grip, GripMiss, Landing, Stomp, OuterStomp, RipLeft, RipRight, Collapse
+    }
+
     /// <summary>Mixer-routed cues and synchronized music beds for the Childhood floors.</summary>
     [DisallowMultipleComponent]
     public sealed class Stage02Audio : MonoBehaviour
@@ -76,6 +81,8 @@ namespace FamilyPortrait.Audio
         private double nextDoorOpenCue, nextDoorCloseCue;
         private double nextMinorTextureCue, minorTellUntil;
         private AudioClip telephoneLine, cassetteLatch, whiteNoiseBurst, toyChestWindup, toyChestSnap;
+        private AudioClip[] cuddlesSounds;
+        private const string CuddlesSoundRoot = "CuddlesFoley/";
         private AudioSource[] voices;
         private double[] ends;
         private int lastScream = -1, lastOverloaded = -1, lastStep = -1;
@@ -582,6 +589,40 @@ namespace FamilyPortrait.Audio
         public void PlayEnemyTell(Vector3 position, int enemyKind = 0) => Play(Index(enemyTells, enemyKind), position, .74f, .96f, 1.05f);
         public void PlayEnemyAttack(Vector3 position, int enemyKind = 0) => Play(Index(enemyAttacks, enemyKind), position, .66f, .95f, 1.06f);
         public void PlayEnemyDeath(Vector3 position) => Play(enemyDeath, position, .71f, .88f, 1.11f);
+        // Preload only upon entering the bear encounter; no generic enemy squeak or toy box click.
+        internal void PrepareCuddlesSounds()
+        {
+            if (cuddlesSounds != null) return;
+            var ids = (CuddlesSound[])System.Enum.GetValues(typeof(CuddlesSound));
+            cuddlesSounds = new AudioClip[ids.Length];
+            foreach (var id in ids)
+                cuddlesSounds[(int)id] = Resources.Load<AudioClip>(CuddlesSoundRoot + id);
+        }
+
+        internal void PlayCuddlesCue(CuddlesSound cue, Vector3 position)
+        {
+            if (!started || paused || fadingOut || AudioListener.pause) return;
+            PrepareCuddlesSounds();
+            AudioClip clip = cuddlesSounds[(int)cue];
+            if (!clip) return;
+            float gain = cue switch
+            {
+                CuddlesSound.Windup => .50f,
+                CuddlesSound.StepLeft or CuddlesSound.StepRight => .49f,
+                CuddlesSound.GripMiss => .48f,
+                CuddlesSound.Grip => .76f,
+                CuddlesSound.Landing => .84f,
+                CuddlesSound.Stomp => .77f,
+                CuddlesSound.OuterStomp => .83f,
+                CuddlesSound.RipLeft or CuddlesSound.RipRight => .70f,
+                _ => .78f
+            };
+            if (cue is CuddlesSound.StepLeft or CuddlesSound.StepRight)
+                PlayAccent(clip,position,gain,.96f,1.04f);
+            else
+                Play(clip,position,gain,.98f,1.02f);
+        }
+
         public void PlayEnemyCue(AudioClip clip, Vector3 position, float gain, float minPitch = .96f, float maxPitch = 1.05f) =>
             Play(clip, position, gain, minPitch, maxPitch);
         // A dedicated, interruptible spatial effect; the long inhale must never occupy

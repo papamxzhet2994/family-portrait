@@ -32,7 +32,7 @@ namespace FamilyPortrait.Enemies
         private float shufflePhase, shuffleWeight;
         private float since, until, baseY, radius;
         private int index, seedOffset;
-        private bool first, second, outerHit;
+        private bool first, second, outerHit, deathSoundPlayed;
         private float hugContactAt;
         private float poseDelta, poseAge, poseProgress;
         private bool reboundQueued, rebound;
@@ -76,6 +76,7 @@ namespace FamilyPortrait.Enemies
             if (state != State.Idle || player == null)
                 return;
             target = player.GetComponent<Health>();
+            Stage02Audio.Active?.PrepareCuddlesSounds();
             shots = projectiles;
             arena = room;
             usable = Rect.MinMaxRect(room.min.x + 1.65f, room.min.z + 1.65f, room.max.x - 1.65f, room.max.z - 1.65f);
@@ -185,6 +186,11 @@ namespace FamilyPortrait.Enemies
                     }
                     break;
                 case State.Dying:
+                    if (!deathSoundPlayed && age >= .43f)
+                    {
+                        deathSoundPlayed=true;
+                        Stage02Audio.Active?.PlayCuddlesCue(CuddlesSound.Collapse,transform.position);
+                    }
                     if (finale.Draw(age)) CameraFeedback?.Shake(.125f);
                     if (visual != null && visual.gameObject.activeSelf)
                     {
@@ -270,7 +276,7 @@ namespace FamilyPortrait.Enemies
             first = second = outerHit = false;
             hugContactAt = -1f;
             ResetContactEffects();
-            Stage02Audio.Active?.PlayEnemyTell(origin, 2);
+            Stage02Audio.Active?.PlayCuddlesCue(CuddlesSound.Windup,origin);
             PlayMotion("Windup", Mathf.Min(1.75f, .73f / duration));
             Go(State.Warn, duration);
         }
@@ -289,7 +295,7 @@ namespace FamilyPortrait.Enemies
             radius = 1.80f;
             first = second = outerHit = false;
             const float warning = .40f;
-            Stage02Audio.Active?.PlayEnemyTell(origin, 2);
+            Stage02Audio.Active?.PlayCuddlesCue(CuddlesSound.Windup,origin);
             PlayMotion("Windup", Mathf.Min(1.75f, .73f / warning));
             Go(State.Warn, warning);
         }
@@ -384,7 +390,7 @@ namespace FamilyPortrait.Enemies
                             second = true;
                             pendingContacts |= 12;
                             CameraFeedback?.Shake(.070f);
-                            Stage02Audio.Active?.PlayEnemyAttack(transform.position, 2);
+                            Stage02Audio.Active?.PlayCuddlesCue(CuddlesSound.Grip,transform.position);
                         }
                     }
                 }
@@ -394,7 +400,7 @@ namespace FamilyPortrait.Enemies
                     second = true;
                     pendingContacts |= 12;
                     CameraFeedback?.Shake(.037f);
-                    Stage02Audio.Active?.PlayEnemyAttack(transform.position, 2);
+                    Stage02Audio.Active?.PlayCuddlesCue(CuddlesSound.GripMiss,transform.position);
                 }
             }
             else
@@ -438,7 +444,12 @@ namespace FamilyPortrait.Enemies
         {
             shots?.Effects?.Play(effect, gameObject, position + Vector3.up * .075f, aim, size);
             CameraFeedback?.Shake(magnitude);
-            Stage02Audio.Active?.PlayEnemyAttack(position, 2);
+            Stage02Audio.Active?.PlayCuddlesCue(effect switch
+            {
+                EnemyAttackFx.CuddlesLanding => CuddlesSound.Landing,
+                EnemyAttackFx.CuddlesOuterStomp => CuddlesSound.OuterStomp,
+                _ => CuddlesSound.Stomp
+            },position);
         }
 
         private void HurtInRing(float inner, float outer, Vector3 center, float strength)
@@ -462,6 +473,7 @@ namespace FamilyPortrait.Enemies
         {
             if (visual == null)
                 return;
+            AddWalkStep(travel);
             shufflePhase = Mathf.Repeat(shufflePhase + travel * 5.1f, Mathf.PI * 2f);
             shuffleWeight = Mathf.Lerp(shuffleWeight, Mathf.Clamp01(travel / Mathf.Max(.001f, 1.38f * delta)),
                 1f - Mathf.Exp(-delta * 14f));
@@ -513,7 +525,7 @@ namespace FamilyPortrait.Enemies
                 deathRotation = visual.localRotation;
             }
             PlayMotion("Stagger", .74f);
-            Stage02Audio.Active?.PlayEnemyDeath(transform.position);
+            deathSoundPlayed = false;
             Go(State.Dying, 1.9f);
         }
 

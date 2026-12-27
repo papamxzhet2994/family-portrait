@@ -1,0 +1,23 @@
+fileFormatVersion: 2
+guid: 8e95ba84bbf471fc95cafc4b2c305cfb
+AudioImporter:
+  externalObjects: {}
+  serializedVersion: 8
+  defaultSettings:
+    serializedVersion: 2
+    loadType: 0
+    sampleRateSetting: 0
+    sampleRateOverride: 32000
+    compressionFormat: 0
+    quality: 0.88
+    conversionMode: 0
+    preloadAudioData: 1
+  platformSettingOverrides: {}
+  forceToMono: 0
+  normalize: 0
+  loadInBackground: 0
+  ambisonic: 0
+  3D: 1
+  userData: Mr Cuddles CC0 recorded Foley edit; SourceAssets/Boss/CuddlesFoley/Sources.md
+  assetBundleName: ''
+  assetBundleVariant: ''
