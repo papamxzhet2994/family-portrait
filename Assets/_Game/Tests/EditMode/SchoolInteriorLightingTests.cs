@@ -143,18 +143,21 @@ namespace FamilyPortrait.Tests
                     var motes = (MeshRenderer)setup.FindProperty("motes").objectReferenceValue;
                     Assert.That(window.cookie, Is.Not.Null);
                     Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
-                    Assert.That(window.intensity, Is.InRange(250f, 320f));
-                    Assert.That(window.spotAngle, Is.EqualTo(64f));
+                    Assert.That(window.intensity, Is.InRange(320f, 400f));
+                    Assert.That(window.spotAngle, Is.EqualTo(62f));
                     Assert.That(fill.type, Is.EqualTo(LightType.Point));
                     Assert.That(fill.shadows, Is.EqualTo(LightShadows.None));
-                    Assert.That(fill.intensity, Is.InRange(6f, 6.7f));
-                    Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .42f)));
+                    Assert.That(fill.intensity, Is.InRange(5.8f, 6.9f));
+                    Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .34f)));
                     Assert.That(setup.FindProperty("haze").floatValue, Is.Positive);
                     Assert.That(setup.FindProperty("dust").floatValue, Is.Positive);
                     Assert.That(new[] { air.sharedMaterial, motes.sharedMaterial }, Is.EquivalentTo(sharedMaterials));
                     foreach (var material in sharedMaterials)
                         Assert.That(ShaderUtil.ShaderHasError(material.shader), Is.False);
-                    Assert.That(rig.GetComponentsInChildren<Component>(true).Any(c => c && c.GetType().Name == "Volume"), Is.True);
+                    var grade = rig.GetComponentsInChildren<Component>(true).Single(c => c && c.GetType().Name == "Volume");
+                    var schoolGrade = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/AfterDinner/Blue Hour School I.asset");
+                    Assert.That(grade.GetType().GetField("sharedProfile").GetValue(grade), Is.EqualTo(schoolGrade));
+                    Assert.That(grade.GetType().GetMethod("HasInstantiatedProfile").Invoke(grade, null), Is.EqualTo(false));
                     // Refresh applies the existing projected cookie & volume payload; it may
                     // disable the air pass on a pipeline without a depth texture, as before.
                     rig.GetType().GetMethod("Refresh", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(rig, null);

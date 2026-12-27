@@ -53,27 +53,27 @@ internal static class ChildhoodIIRoomSetAuthor
         Make("Scuffed marble shelf",p=>{ Case(p,3,1.24f,.94f,.57f);Part(p,"Uneven counter",4,new(.072f,.97f,0),new(1.44f,.083f,.71f),4); });
         Room("ch2-missing-water","Ванная без воды",new(.63f,.85f,.95f),1,new[]{
           P("Hollow enamel bath",-4.65f,3.55f,0,1.28f,true),P("Crooked basin",4.91f,3.74f,20,1.19f,true),
-          P("Looped water pipe",-5.65f,4.92f,0,1.4f),P("Drain plate",-.8f,1.27f,17,1.23f),P("Buckled curtain",-4.7f,5.13f,0,1.21f),P("Glass medicine shelf",3.2f,4.95f,0,1.13f),P("Scuffed marble shelf",-5.62f,-2.61f,66,1.08f,true)});
+          P("Looped water pipe",-5.65f,4.92f,0,1.4f),P("Drain plate",-4.45f,0.85f,17f,1.23f,false,0.015f),P("Buckled curtain",-4.7f,5.13f,0,1.21f),P("Glass medicine shelf",3.2f,4.95f,0,1.13f),P("Scuffed marble shelf",-5.62f,-2.61f,66,1.08f,true)});
         Room("ch2-double-bedroom","Детская с чужой кроватью",new(.72f,.78f,.93f),1,new[]{
-          P("Wonky armoire",4.8f,4.4f,0,1.13f,true),P("Narrow sprung cot",-4.8f,2.95f,0,1.43f,true),P("Misshapen headboard",-4.8f,4.47f,0,1.29f),P("Hollow nightstand",-6.02f,3.95f,0,1.02f),P("Soft toy loop",-3.15f,2.25f,0,1.35f),P("Heavy rug with turned edge",2.01f,-2.42f,25,1.58f),P("Clock with no numbers",2.65f,5.1f,0,1.18f,false,1.35f)});
+          P("Wonky armoire",4.8f,4.4f,0,1.13f,true),P("Narrow sprung cot",-4.8f,2.95f,0,1.43f,true),P("Misshapen headboard",-4.8f,4.47f,0,1.29f),P("Hollow nightstand",-6.02f,3.95f,0,1.02f),P("Soft toy loop",-4.8f,2.25f,-15f,1.05f,false,1.028f),P("Heavy rug with turned edge",-4.5f,1.38f,4f,1.85f),P("Clock with no numbers",2.65f,5.1f,0,1.18f,false,1.35f)});
         Room("ch2-overgrown-frames","Семья в полный рост",new(.67f,.77f,.99f),2,new[]{
-          P("Swollen photograph frame",-4.65f,4.85f,0,1.54f),P("Swollen photograph frame",4.85f,5.05f,0,1.26f),
-          P("Splintered triple frame",-3.31f,-1.47f,115,1.16f),P("Wall mirror splinter",2.6f,4.75f,0,1.16f),P("Collapsed sideboard",-4.61f,3.4f,11,1.24f,true),P("Scuffed marble shelf",4.8f,-2.56f,-29,.98f,true),P("Glass medicine shelf",5.91f,2.13f,-82,.9f)});
+          P("Swollen photograph frame",-4.65f,4.85f,0,1.54f),P("Swollen photograph frame",4.85f,5.05f,0,1.08f),
+          P("Splintered triple frame",-2.7f,4.68f,-6f,1.1f),P("Wall mirror splinter",2.6f,4.75f,0,1.16f),P("Collapsed sideboard",-4.61f,3.4f,11,1.24f,true),P("Scuffed marble shelf",4.8f,-2.56f,-29,.98f,true),P("Glass medicine shelf",5.91f,2.13f,-82,.9f)});
         Room("ch2-stretched-hall","Три высокие двери",new(.66f,.78f,.87f),1,new[]{
           P("Door frame that stretches",-4.92f,4.54f,-9,1.16f),P("Door frame that stretches",-2.88f,4.87f,7,.96f),P("Door frame that stretches",4.65f,4.88f,14,1.18f),
           P("Hall sequence meter",-5.62f,2.94f,68,1.03f),P("Accordion radiator",4.92f,2.13f,-84,1.23f),P("Soft toy loop",4.55f,2.75f,20f,1.02f),P("Heavy rug with turned edge",-3.23f,-2.21f,19,1.40f)});
         Room("ch2-turning-table","Обратная сторона гостиной",new(.64f,.82f,.83f),3,new[]{
           P("Inverted table",-4.55f,2.5f,12f,1.36f,true),P("Inverted armchair",4.65f,3.1f,-10f,1.51f,true),
-          P("Collapsed sideboard",-4.94f,-2.48f,13,1.16f,true),P("Chair without back",3.4f,-1.85f,15f,1.21f),P("Swollen photograph frame",4.14f,4.94f,13,1.05f),P("Heavy rug with turned edge",2.48f,2.12f,-39,1.51f)});
+          P("Collapsed sideboard",-4.94f,-2.48f,13,1.16f,true),P("Chair without back",3.4f,-1.85f,15f,1.21f),P("Swollen photograph frame",4.14f,4.94f,13,1.05f),P("Heavy rug with turned edge",4.15f,2.6f,-12f,1.7f)});
         Room("ch2-drawing-wall","Комната зачёркнутых рисунков",new(.71f,.85f,.92f),2,new[]{
-          P("Pinboard of erasures",-3.75f,5.05f,0,1.48f,false,0.95f),P("Pinboard of erasures",3.35f,5.05f,0,1.62f,false,0.95f),P("Hollow nightstand",-4.72f,2.69f,26,1.27f,true),
-          P("Stack of school notebooks",-4.72f,2.69f,26f,1.36f,false,0.99f),P("Stack of school notebooks",2.79f,-2.21f,15,1.43f),P("Splintered triple frame",-5.73f,3.50f,46,1.15f),P("Chair without back",5.32f,-2.50f,-34,1.11f,true)});
+          P("Pinboard of erasures",-5.3f,5.05f,0,1.48f,false,0.95f),P("Pinboard of erasures",-2.78f,5.05f,0,1.3f,false,1.1f),P("Hollow nightstand",-4.72f,2.69f,26,1.27f,true),
+          P("Stack of school notebooks",-4.72f,2.69f,26f,1.36f,false,0.99f),P("Stack of school notebooks",4.45f,-1.95f,15f,1.43f,false,0.015f),P("Splintered triple frame",-5.73f,3.50f,46,1.15f),P("Chair without back",5.32f,-2.50f,-34,1.11f,true)});
         Room("ch2-crooked-clockwall","Несовпадающие часы",new(.69f,.76f,.93f),2,new[]{
           P("Tall pendulum cabinet",-4.81f,4.29f,-13,1.29f,true),P("Tall pendulum cabinet",4.25f,4.63f,12,1.12f,true),P("Clock with no numbers",-3.25f,5.05f,0,1.46f,false,1.5f),
           P("Clock with no numbers",5.45f,5.1f,0,1.15f,false,1.35f),P("Wall mirror splinter",-6.6f,2.14f,52,1.40f,false,.39f),P("Wall mirror splinter",3.5f,-3.7f,0,1.27f),P("Splintered triple frame",4.6f,-3.85f,0,1.04f),P("Accordion radiator",-3.48f,-3.03f,23,1.33f)});
         Room("ch2-unwound-toyroom","Игрушки без завода",new(.65f,.77f,.95f),3,new[]{
-          P("Toy wind-up snail",-4.6f,1.85f,25f,1.67f),P("Railway ramp segments",-3.2f,3.9f,0,1.72f),P("Small toy chest lid",4.45f,2.25f,0,1.64f,true),
-          P("Rounded CRT with mute dial",-4.83f,4.53f,11,1.42f),P("Long tuning receiver",-2.95f,4.85f,0,1.15f),P("Soft toy loop",2.99f,-3.42f,-30,1.38f),P("Chair without back",-5.03f,-2.48f,-20,1.35f,true)});
+          P("Toy wind-up snail",-4.6f,1.85f,25f,1.67f),P("Railway ramp segments",-2.95f,3.75f,18f,1.72f),P("Small toy chest lid",4.45f,2.25f,0,1.64f,true),
+          P("Rounded CRT with mute dial",-4.83f,4.53f,11,1.42f),P("Long tuning receiver",-2.95f,4.85f,0,1.15f),P("Soft toy loop",3.05f,1.2f,-25f,1.15f),P("Chair without back",-5.03f,-2.48f,-20,1.35f,true)});
         AssetDatabase.SaveAssets();
     }
     static void Make(string name, Action<Transform> sculpt)

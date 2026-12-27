@@ -16,6 +16,9 @@ namespace FamilyPortrait.Environment
         [SerializeField, Range(0, 1)] private float dust = .85f;
         [SerializeField] private Color bounce = new(.53f,.66f,.81f);
         [SerializeField, Min(0)] private float bouncePower = 5.5f;
+        [SerializeField] private VolumeProfile childhoodIIGrade;
+        [SerializeField] private VolumeProfile schoolGrade;
+        private VolumeProfile originalGrade;
         private MaterialPropertyBlock block;
         private Matrix4x4 lastWindowTransform;
         private float lastWindowCone;
@@ -74,6 +77,30 @@ namespace FamilyPortrait.Environment
                 }
             }
             ArrangeWindow(look, scale, bedroom, night, distortedInterior || schoolInterior, schoolInterior);
+            // CHII boss arenas retain their deliberately staged keys and colours,
+            // but share the late-floor contrast rather than the very desaturated default.
+            ArrangeGrade(schoolInterior || look.room != null && look.room.StartsWith("ch2-", System.StringComparison.Ordinal),
+                schoolInterior);
+        }
+
+        private void ArrangeGrade(bool later, bool schoolInterior)
+        {
+            // Two immutable imported profiles are reused by every late room, so
+            // no VolumeProfile/component is allocated during the run. The Volume
+            // belongs to this instantiated room and is disabled/destroyed with it.
+            if (!later && !originalGrade) return;
+            var volume = GetComponent<Volume>();
+            // Respect a custom/externally-instantiated volume instead of replacing it.
+            if (!volume || volume.HasInstantiatedProfile() || !volume.sharedProfile) return;
+            if (!originalGrade)
+            {
+                if (volume.sharedProfile.name != "Blue Hour") return;
+                originalGrade = volume.sharedProfile;
+            }
+            if (volume.sharedProfile != originalGrade && volume.sharedProfile != childhoodIIGrade &&
+                volume.sharedProfile != schoolGrade) return;
+            var selected = later ? (schoolInterior ? schoolGrade : childhoodIIGrade) : originalGrade;
+            if (selected) volume.sharedProfile = selected;
         }
 
         private void ArrangeFixtures(Light[] fixtures, bool bedroom, ApartmentLook.NightLighting night)
@@ -115,6 +142,52 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Preserve the authored hue families, but stop the white fill and the
+        // common desaturating grade from turning blue/green/red rooms into the
+        // same pale grey. Saturation is bounded, especially on the school floor.
+        private static Color RicherColor(Color source, float multiplier, float extra, float ceiling)
+        {
+            Color.RGBToHSV(source, out float hue, out float saturation, out float value);
+            return Color.HSVToRGB(hue, Mathf.Min(ceiling, saturation * multiplier + extra), value);
+        }
+
+        // A richer hue can have much lower luminance at the same numerical
+        // light intensity (especially the red darkroom). Compensate in the
+        // project's linear colour space, bounded to avoid overexposing any key.
+        private static float BalanceColorPower(Color before, Color after)
+        {
+            float Luminance(Color color)
+            {
+                Color linear = color.linear;
+                return .2126f * linear.r + .7152f * linear.g + .0722f * linear.b;
+            }
+            return Mathf.Clamp(Luminance(before) / Mathf.Max(.001f, Luminance(after)), .85f, 1.30f);
+        }
+
+        private static Color LateKey(ApartmentLook.Scheme look, bool schoolInterior) =>
+            RicherColor(look.daylight, schoolInterior ? 1.18f : 1.22f, schoolInterior ? .045f : .07f,
+                schoolInterior ? .65f : .88f);
+
+        private static Color LateAccent(ApartmentLook.Scheme look, bool schoolInterior)
+        {
+            if (schoolInterior)
+            {
+                // Paper, food and stage rooms get a worn warm accent. Laboratories,
+                // halls and washrooms retain a colder institutional fluorescent feel.
+                bool warm = look.room is "school1-reading-room" or "school1-locked-library" or "school1-yearbook" or
+                    "school1-principal" or "school1-canteen" or "school1-counter" or "school1-staff-room" or
+                    "school1-assembly-hall";
+                return RicherColor(Color.Lerp(look.lamp, new Color(1f,.70f,.42f), warm ? .42f : .18f),
+                    1.12f, .035f, .65f);
+            }
+            // The darkroom's red window is deliberate, so give it a cool counter-key
+            // rather than colouring every distorted memory with orange tungsten.
+            Color opposite = look.daylight.r > look.daylight.b + .12f
+                ? Color.Lerp(look.lamp, new Color(.43f,.64f,.86f), .70f)
+                : Color.Lerp(look.lamp, new Color(1f,.58f,.29f), .43f);
+            return RicherColor(opposite, 1.20f, .055f, .84f);
+        }
+
         private static void ArrangeDistortedLight(Light source, Vector3 scale, ApartmentLook.Scheme look, bool schoolInterior)
         {
             // Reuse the seven authored lights: two shadow-casting keys, broad
@@ -129,38 +202,45 @@ namespace FamilyPortrait.Environment
             }
 
             float side = Mathf.Sign(look.source.x);
+            Color key = LateKey(look, schoolInterior);
+            Color accent = LateAccent(look, schoolInterior);
             switch (source.name)
             {
                 case "Landing spill":
                     Aim(new(0,4.8f,.2f), new(0,.15f,1.8f), 110, 67);
-                    source.color = Color.Lerp(look.lamp, Color.white, .56f);
-                    source.intensity *= .78f;
+                    source.color = Color.Lerp(look.lamp, Color.white, schoolInterior ? .40f : .34f);
+                    source.intensity *= .90f * BalanceColorPower(Color.Lerp(look.lamp, Color.white, .56f), source.color);
                     break;
                 case "Floor bounce":
                     Aim(new(0,4.2f,-.8f), new(0,.15f,-2.5f), 100, 60);
-                    source.intensity *= .82f;
-                    if (schoolInterior) source.color = Color.Lerp(look.lamp, Color.white, .44f);
+                    Color previousBounce = schoolInterior ? Color.Lerp(look.lamp, Color.white, .44f) : source.color;
+                    source.color = Color.Lerp(look.lamp, Color.white, .32f);
+                    source.intensity *= .82f * BalanceColorPower(previousBounce, source.color);
                     break;
                 case "Cold rim":
-                    Aim(new(side*2f,4f,5.4f), new(side*3.5f,.9f,1.6f), 88, 46);
-                    source.color = Color.Lerp(look.daylight, Color.white, .22f);
-                    source.intensity *= .85f;
+                    // Graze the visible rear wall and front faces of furniture,
+                    // rather than spending this rim entirely on the arena floor.
+                    Aim(new(side*1.5f,4.3f,3.0f), new(side*3.3f,1.0f,4.4f), 103, 59);
+                    source.color = Color.Lerp(key, Color.white, .18f);
+                    source.intensity *= .92f * BalanceColorPower(Color.Lerp(look.daylight, Color.white, .22f), source.color);
                     break;
                 case "Tungsten from hallway":
-                    Aim(new(-side*6.4f,4f,-5.15f), new(-side*2.7f,.45f,-1.15f), 74, 34);
-                    source.color = schoolInterior
+                    Aim(new(-side*6.4f,4f,-5.15f), new(-side*2.7f,.45f,-1.15f), 74, 36);
+                    Color previousAccent = schoolInterior
                         ? Color.Lerp(look.lamp, new Color(.86f,.91f,.80f), .20f)
                         : Color.Lerp(look.lamp, new Color(1f,.70f,.45f), .38f);
-                    source.intensity *= .9f;
-                    source.shadowStrength = .84f;
+                    source.color = accent;
+                    source.intensity *= (schoolInterior ? .96f : .98f) * BalanceColorPower(previousAccent, accent);
+                    source.shadowStrength = schoolInterior ? .88f : .91f;
                     break;
                 case "Light under nursery door":
                 case "Light across chairs":
                     float edge = source.name == "Light under nursery door" ? -1f : 1f;
                     Aim(new(edge*7.4f,3.8f,-.4f), new(edge*5.5f,.3f,.2f), 100, 58);
-                    source.color = Color.Lerp(edge == side ? look.daylight : look.lamp, Color.white, .42f);
+                    source.color = Color.Lerp(edge == side ? key : accent, Color.white, .33f);
                     source.range = 8f;
-                    source.intensity = 22f * look.exposure;
+                    source.intensity = (schoolInterior ? 27f : 27.5f) * look.exposure *
+                        BalanceColorPower(Color.Lerp(edge == side ? look.daylight : look.lamp, Color.white, .42f), source.color);
                     break;
             }
         }
@@ -236,31 +316,27 @@ namespace FamilyPortrait.Environment
                 Vector3 referenceFocus = new(look.focus.x,.24f,look.focus.y);
                 float referenceDistance = (look.source-referenceFocus).magnitude;
                 float ratio = distance / Mathf.Max(.1f, referenceDistance);
-                window.color = look.daylight;
-                window.intensity = 318f * look.exposure * ratio * ratio;
-                window.spotAngle = 64f;
-                window.innerSpotAngle = 41f;
-                window.shadowStrength = .91f;
-                // Keep the new textured models visible instead of washing them
-                // with opaque volumetric colour; neutral fill retains enemy readability.
-                haze *= .68f * look.exposure;
-                dust *= .62f;
+                window.color = LateKey(look, schoolInterior);
+                window.intensity = (schoolInterior ? 350f : 355f) * look.exposure * ratio * ratio *
+                    BalanceColorPower(look.daylight, window.color);
+                window.spotAngle = 62f;
+                window.innerSpotAngle = 42f;
+                window.shadowStrength = schoolInterior ? .93f : .95f;
+                // Keep the volumetric key visible without flattening the textured
+                // models, and retain the neutral component of gameplay floor fill.
+                haze *= (schoolInterior ? .78f : .86f) * look.exposure;
+                dust *= schoolInterior ? .68f : .72f;
                 shaftScale = 1f / Mathf.Max(.01f, ratio * ratio);
-                bounce = Color.Lerp(look.daylight, Color.white, .42f);
-                bouncePower *= schoolInterior ? 1.25f : 1.1f;
-                if (schoolInterior)
-                {
-                    // The shared air shader already provides cookie-projected shafts,
-                    // depth haze and dust. Tint that same volume with the school's
-                    // window colour and keep a restrained near-window depth layer.
-                    block ??= new MaterialPropertyBlock();
-                    block.SetColor(Shaft, window.color.linear);
-                    // DustInLight's default includes a fixed orange glow in the
-                    // old apartment corner. Use its authored optical-tint branch.
-                    block.SetVector("_NightTint", window.color.linear);
-                    block.SetVector("_WindowDepth", new Vector4(.52f,
-                        1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
-                }
+                bounce = Color.Lerp(window.color, Color.white, schoolInterior ? .34f : .30f);
+                bouncePower *= (schoolInterior ? 1.12f : 1f) *
+                    BalanceColorPower(Color.Lerp(look.daylight, Color.white, .42f), bounce);
+                // Both later floors need a correctly-tinted volume rather than
+                // DustInLight's fixed apartment-corner orange glow.
+                block ??= new MaterialPropertyBlock();
+                block.SetColor(Shaft, window.color.linear);
+                block.SetVector("_NightTint", window.color.linear);
+                block.SetVector("_WindowDepth", new Vector4(schoolInterior ? .58f : .68f,
+                    1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
                 return;
             }
             if (night == null)

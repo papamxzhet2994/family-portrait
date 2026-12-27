@@ -400,6 +400,7 @@ namespace FamilyPortrait.Tests
             Slot landed = ReadSlot();
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
             Assert.That(Current.Template.Identifier, Is.EqualTo("ch2-landing"));
+            AssertActiveRoomGrade("Blue Hour Childhood II");
             var second = Prop<FloorLayout>(floor, "Layout");
             Assert.That(second.Rooms.All(r => r.Template.Identifier.StartsWith("ch2-", StringComparison.Ordinal)), Is.True);
             Assert.That(landed.boss.eligibleTemplateIds, Does.Contain(landed.boss.templateId));
@@ -420,6 +421,7 @@ namespace FamilyPortrait.Tests
 
             yield return ContinueThroughMainMenu();
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
+            AssertActiveRoomGrade("Blue Hour Childhood II");
             Assert.That(ReadSlot().layoutSignature, Is.EqualTo(landed.layoutSignature));
             Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(landed.player.health));
             FloorRoom inspected = Enter(RoomKind.Combat);
@@ -483,6 +485,7 @@ namespace FamilyPortrait.Tests
             Bind();
             yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
             Assert.That(Prop<bool>(run, "IsThirdFloor"), Is.True);
+            AssertActiveRoomGrade("Blue Hour School I");
             Assert.That(ReadSlot().history.priorFloorCombatClears, Is.GreaterThanOrEqualTo(1));
             Assert.That(Call(player, "OwnsItem", prizeId), Is.True);
 
@@ -503,8 +506,22 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.False);
             Assert.That(Prop<bool>(run, "IsThirdFloor"), Is.False);
             Assert.That(ReadSlot().floorId, Is.EqualTo("childhood-i"));
+            yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
+            AssertActiveRoomGrade("Blue Hour");
             Assert.That(ReadSlot().history.id, Is.Not.EqualTo(before.history.id));
             Assert.That(Prop<int>(player, "Coins"), Is.Zero);
+        }
+
+        private static void AssertActiveRoomGrade(string expected)
+        {
+            var grades = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+                .Where(c => c && c.isActiveAndEnabled && c.GetType().Name == "RoomLightRig")
+                .SelectMany(c => c.GetComponents<Component>())
+                .Where(c => c && c.GetType().Name == "Volume")
+                .Select(c => (UnityEngine.Object)c.GetType().GetField("sharedProfile").GetValue(c))
+                .Where(profile => profile).Select(profile => profile.name).ToArray();
+            Assert.That(grades, Is.Not.Empty);
+            Assert.That(grades, Has.All.EqualTo(expected), "A prior floor's global volume must never survive the transition.");
         }
 
         [UnityTest]

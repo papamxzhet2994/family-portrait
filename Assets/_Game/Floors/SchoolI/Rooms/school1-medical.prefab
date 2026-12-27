@@ -37,6 +37,7 @@ Transform:
   - {fileID: 20004}
   - {fileID: 20007}
   - {fileID: 20010}
+  - {fileID: 20013}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &18001
@@ -130,16 +131,18 @@ MeshRenderer:
   - {fileID: 2100000, guid: 69afad64d979bab50c10ad8afb744d4c, type: 2}
   - {fileID: 2100000, guid: cb0f75f80b291e85048f6371cca9f2d9, type: 2}
   - {fileID: 2100000, guid: 47dc18c194493392316476ab76613830, type: 2}
+  - {fileID: 2100000, guid: 2c34aee53e4e6ac55ba464479b891dc3, type: 2}
+  - {fileID: 2100000, guid: 8fb8dff03085b142a85a8a9d83da1474, type: 2}
   - {fileID: 2100000, guid: a32afe224741cadea838b3f8af27d7b0, type: 2}
   - {fileID: 2100000, guid: 6d8f0624ed912df7370d25b6dda1a2f7, type: 2}
   - {fileID: 2100000, guid: fd4c78529e02d2820528a27b47061b4d, type: 2}
   - {fileID: 2100000, guid: 534c1bb3d23cb0a4abc1cab976f583f8, type: 2}
   - {fileID: 2100000, guid: 853aab87965863e175bb3020e29ec4d4, type: 2}
   - {fileID: 2100000, guid: 71722ce9629525793328911ba20ddc17, type: 2}
-  - {fileID: 2100000, guid: 8fb8dff03085b142a85a8a9d83da1474, type: 2}
   - {fileID: 2100000, guid: 22e34b359860c54cbbd6afa8e548e00b, type: 2}
   - {fileID: 2100000, guid: 0f0da4337153eb65578541acc66449e5, type: 2}
   - {fileID: 2100000, guid: 0a532bca4b09dcab07bb2f0801431cb0, type: 2}
+  - {fileID: 2100000, guid: 83a3940875175eff2ae35e5a156ef069, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -568,4 +571,57 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 1.40165, y: 0.78, z: 0.796453}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &20012
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 20013}
+  - component: {fileID: 20014}
+  m_Layer: 8
+  m_Name: "School prop: glass-cupboard"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &20013
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 20012}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3.12, y: 0.864, z: 5.25}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 10002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &20014
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 20012}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.9024, y: 1.728, z: 0.3744}
   m_Center: {x: 0, y: 0, z: 0}

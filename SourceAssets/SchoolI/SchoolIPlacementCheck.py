@@ -2,6 +2,7 @@
 from math import cos, radians, sin
 from SchoolIAuthor import StageMesh, ROOMS, ENTRIES, SPAWNS, architecture, lane_inlay, wall_details
 from SchoolICompositions import build
+from SchoolICompositionPolish import finishes, stage
 from SchoolIFinishes import ROOM_PROFILE, PROFILES, finish
 from SchoolIValidate import stats
 from SchoolILibrary import dimensions
@@ -23,6 +24,7 @@ def check():
         assert all(max(g,b) > r for r,g,b in colors)
         wall_details(mesh, i, panel)
         finish(mesh, room)
+        finishes(mesh,room,ROOM_PROFILE[room])
         _, triangles, _ = stats(mesh)
         assert not mesh.colliders and triangles < 2000, room
 
@@ -37,6 +39,7 @@ def check():
 
         build(room, prop, lambda *args: lane_inlay(mesh, *args),
               lambda *args: architecture(mesh, *args))
+        stage(mesh,room)
         ends = ENTRIES if kind != 1 else [ENTRIES[-1]]
         safe = list(ends)
         if kind in (2, 128):

@@ -513,10 +513,13 @@ def art(id_, serial, kind):
     wall_details(stage,serial,panel)
     finish(stage,id_)
     import SchoolICompositions
+    import SchoolICompositionPolish
+    SchoolICompositionPolish.finishes(stage,id_,ROOM_PROFILE[id_])
 
     SchoolICompositions.build(id_, stage.prop,
         lambda *args: lane_inlay(stage, *args),
         lambda *args: architecture(stage, *args))
+    SchoolICompositionPolish.stage(stage,id_)
     resources_anchor=None
     component=None
     if id_ == "counter":

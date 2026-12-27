@@ -130,9 +130,10 @@ MeshRenderer:
   - {fileID: 2100000, guid: 69afad64d979bab50c10ad8afb744d4c, type: 2}
   - {fileID: 2100000, guid: cb0f75f80b291e85048f6371cca9f2d9, type: 2}
   - {fileID: 2100000, guid: 47dc18c194493392316476ab76613830, type: 2}
+  - {fileID: 2100000, guid: 2c34aee53e4e6ac55ba464479b891dc3, type: 2}
+  - {fileID: 2100000, guid: 8fb8dff03085b142a85a8a9d83da1474, type: 2}
   - {fileID: 2100000, guid: a32afe224741cadea838b3f8af27d7b0, type: 2}
   - {fileID: 2100000, guid: 6d8f0624ed912df7370d25b6dda1a2f7, type: 2}
-  - {fileID: 2100000, guid: 8fb8dff03085b142a85a8a9d83da1474, type: 2}
   - {fileID: 2100000, guid: 853aab87965863e175bb3020e29ec4d4, type: 2}
   - {fileID: 2100000, guid: fd4c78529e02d2820528a27b47061b4d, type: 2}
   - {fileID: 2100000, guid: 71722ce9629525793328911ba20ddc17, type: 2}

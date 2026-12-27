@@ -32,10 +32,13 @@ def mat(name):
         m.node_tree.links.new(t.outputs['Color'],p.inputs['Base Color'])
     materials[name]=m;return m
 f=ROOT/f'Art/school1-{ROOM}.asset'
-prefab=(ROOT/f'Rooms/school1-{ROOM}.prefab').read_text()
-block=re.search(r'--- !u!23 &10006\n(.*?)(?=\n--- !u!|\Z)',prefab,re.S)[1]
-mats=[guidm[g] for g in re.findall(r'fileID: 2100000, guid: (\w+)',block)]
-def mesh(text,tag):
+prefab_path=ROOT/f'Rooms/school1-{ROOM}.prefab'
+def slots(prefab):
+    block=re.search(r'--- !u!23 &10006\n(.*?)(?=\n--- !u!|\Z)',prefab,re.S)[1]
+    return [guidm[g] for g in re.findall(r'fileID: 2100000, guid: (\w+)',block)]
+old_slots=slots(subprocess.check_output(['git','show',BASE+':'+str(prefab_path.relative_to(P))],cwd=P,text=True))
+new_slots=slots(prefab_path.read_text())
+def mesh(text,tag,mats):
     v=list(struct.iter_unpack('<8f',bytes.fromhex(re.search(r'_typelessdata: ([0-9a-f]+)',text)[1])))
     ix=bytes.fromhex(re.search(r'm_IndexBuffer: ([0-9a-f]+)',text)[1]);idx=struct.unpack('<'+'H'*(len(ix)//2),ix)
     data=bpy.data.meshes.new(tag+' '+ROOM+' Art mesh');data.from_pydata([(a,c,b) for a,b,c,*_ in v],[],[idx[i:i+3] for i in range(0,len(idx),3)]);data.update()
@@ -49,17 +52,18 @@ def mesh(text,tag):
     data.normals_split_custom_set_from_vertices([(a,c,b) for _,_,_,a,b,c,_,_ in v])
     o=bpy.data.objects.new(tag,data);scene.collection.objects.link(o);o.hide_render=True
     return o
-old=mesh(subprocess.check_output(['git','show',BASE+':'+str(f.relative_to(P))],cwd=P,text=True),'before')
-new=mesh(f.read_text(),'after')
+old=mesh(subprocess.check_output(['git','show',BASE+':'+str(f.relative_to(P))],cwd=P,text=True),'before',old_slots)
+new=mesh(f.read_text(),'after',new_slots)
 # Neutral floor slab to show authored furniture relative to game-sized room; no fake Unity shell.
 bpy.ops.mesh.primitive_cube_add(size=1,location=(0,0,-.045));floor=bpy.context.object;floor.dimensions=(15.4,11.6,.09)
 floor.data.materials.append(mat('lino'))
 def light(n,pos,power,col,size):
     data=bpy.data.lights.new(n,'AREA');data.energy=power;data.color=col;data.size=size
     o=bpy.data.objects.new(n,data);scene.collection.objects.link(o);o.location=pos;o.rotation_euler=(-o.location).to_track_quat('-Z','Y').to_euler()
-light('Cool classroom ceiling',(0,0,9),3600,(.82,.94,1),8)
-light('Window illumination',(-5,-6,7),2800,(1,.85,.67),5)
-light('Dim backfill',(5,5,6),1800,(.69,.86,1),5)
+light('Cool classroom ceiling',(0,0,8),1350,(.77,.91,1),6)
+light('Warm peripheral fixture',(-5,3.8,5.5),1650,(1,.79,.53),3.7)
+light('Dim backfill',(5,4,5.7),900,(.56,.75,1),4)
+light('Front reflected fill',(0,-7,4.2),650,(.79,.86,1),7)
 data=bpy.data.cameras.new('Elevated classroom view');cam=bpy.data.objects.new('Camera',data);scene.collection.objects.link(cam);scene.camera=cam
 cam.location=(3,-16,18);cam.rotation_euler=(Vector((0,0,.7))-cam.location).to_track_quat('-Z','Y').to_euler();data.type='ORTHO';data.ortho_scale=20
 for tag,o in [('before',old),('after',new)]:

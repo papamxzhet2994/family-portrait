@@ -144,10 +144,28 @@ namespace FamilyPortrait.Editor
                 var basis=room.transform.Find("Cold apartment shell");
                 if(basis!=null)
                 {
-                    string wall=id=="ch2-missing-water"?"Discoloured bath tile":
-                        id is "ch2-stretched-hall" or "ch2-overgrown-frames" or "ch2-crooked-clockwall" or "ch2-negative-darkroom" ? "Wet hallway plaster" : null;
-                    string floor=id=="ch2-missing-water"?"Soap stained mosaic":
-                        id is "ch2-landing" or "ch2-television-tide" or "ch2-drawing-wall" ? "Cracked linoleum" : null;
+                    // Each memory room uses a specific warm/cool material pair rather than
+                    // washing all interiors in the same blue-grey. Existing PBR maps are shared.
+                    string wall=id switch {
+                        "ch2-missing-water" => "Ivory bath enamel tile",
+                        "ch2-double-bedroom" => "Faded blue nursery paper",
+                        "ch2-television-tide" => "Petrol radio paper",
+                        "ch2-overgrown-frames" => "Tobacco gallery plaster",
+                        "ch2-unwound-toyroom" => "Dusty rose toy paper",
+                        "ch2-turning-table" or "ch2-drawing-wall" => "Olive living paper",
+                        "ch2-stretched-hall" or "ch2-crooked-clockwall" or "ch2-negative-darkroom" => "Wet hallway plaster",
+                        _ => null
+                    };
+                    string floor=id switch {
+                        "ch2-missing-water" => "Deep petrol mosaic",
+                        "ch2-double-bedroom" or "ch2-unwound-toyroom" => "Amber memory parquet",
+                        "ch2-television-tide" => "Nicotine radio linoleum",
+                        "ch2-overgrown-frames" => "Walnut gallery parquet",
+                        "ch2-turning-table" => "Warm living parquet",
+                        "ch2-drawing-wall" => "Drawing desk linoleum",
+                        "ch2-landing" => "Cracked linoleum",
+                        _ => null
+                    };
                     foreach(var r in basis.GetComponentsInChildren<Renderer>(true))
                     {
                         var mats=r.sharedMaterials;
@@ -155,7 +173,15 @@ namespace FamilyPortrait.Editor
                         for(var i=0;i<mats.Length;i++)
                         {
                             var oldName=BaseName(mats[i]);
-                            string replacement=oldName=="Torn silver wallpaper"?wall:oldName=="Watermarked parquet"?floor:null;
+                            string replacement=oldName switch {
+                                "Torn silver wallpaper" or "Wet hallway plaster" or "Discoloured bath tile"
+                                    or "Ivory bath enamel tile" or "Faded blue nursery paper" or "Petrol radio paper"
+                                    or "Tobacco gallery plaster" or "Dusty rose toy paper" or "Olive living paper" => wall,
+                                "Watermarked parquet" or "Cracked linoleum" or "Soap stained mosaic"
+                                    or "Deep petrol mosaic" or "Amber memory parquet" or "Nicotine radio linoleum"
+                                    or "Walnut gallery parquet" or "Warm living parquet" or "Drawing desk linoleum" => floor,
+                                _ => null
+                            };
                             if(replacement!=null && Get(replacement)!=null)
                             { mats[i]=Get(replacement);changed=true; }
                         }

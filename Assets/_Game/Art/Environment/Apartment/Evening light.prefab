@@ -435,6 +435,8 @@ MonoBehaviour:
   dust: 0.85
   bounce: {r: 0.53, g: 0.66, b: 0.81, a: 1}
   bouncePower: 5.5
+  childhoodIIGrade: {fileID: 11400000, guid: 0e9fb92d67f84ce391c58e57cb4c491e, type: 2}
+  schoolGrade: {fileID: 11400000, guid: 26d08190b5ad4a9ea13616d6ba5ae4d8, type: 2}
 --- !u!114 &8860289229016736859
 MonoBehaviour:
   m_ObjectHideFlags: 0

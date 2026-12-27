@@ -271,7 +271,12 @@ namespace FamilyPortrait.Tests
                     Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(originalColliders));
                     var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
                     Assert.That(window.cookie, Is.Not.Null);
-                    Assert.That(window.spotAngle, Is.EqualTo(64f));
+                    Assert.That(window.spotAngle, Is.EqualTo(62f));
+                    var rim = lights.Single(l => l.name == "Cold rim");
+                    Vector3 rear = new(Mathf.Sign(window.transform.localPosition.x) * size.x * 3.3f / 16f,
+                        1.4f, size.y * .5f - .2f);
+                    Assert.That(Vector3.Angle(rim.transform.localRotation * Vector3.forward,
+                        rear - rim.transform.localPosition), Is.LessThan(rim.innerSpotAngle * .5f), format.ToString());
                     float distance = (window.transform.localPosition.y - .24f) / -window.transform.forward.y;
                     Assert.That(distance, Is.InRange(.1f, window.range));
                     float power = window.intensity / (distance * distance);
@@ -295,6 +300,97 @@ namespace FamilyPortrait.Tests
                 }
                 finally { UnityEngine.Object.DestroyImmediate(room); }
             }
+        }
+
+        [Test]
+        public void LateFloorColorGradesAreImmutableAndLeaveChildhoodAndExternalVolumeAlone()
+        {
+            const string apartment = Root + "Art/Environment/Apartment/Evening light.prefab";
+            const string directory = Root + "Art/Environment/AfterDinner/";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(apartment);
+            var blue = AssetDatabase.LoadMainAssetAtPath(directory + "Blue Hour.asset");
+            var childhoodII = AssetDatabase.LoadMainAssetAtPath(directory + "Blue Hour Childhood II.asset");
+            var school = AssetDatabase.LoadMainAssetAtPath(directory + "Blue Hour School I.asset");
+            Assert.That(new[] { blue, childhoodII, school }, Has.All.Not.Null);
+            Assert.That(new[] { blue, childhoodII, school }, Is.Unique);
+            // These are imported assets, not a per-room profile clone. Read values
+            // without referencing the URP override types from the test assembly.
+            float Read(UnityEngine.Object profile, string component, string parameter)
+            {
+                var components = new SerializedObject(profile).FindProperty("components");
+                for (int i = 0; i < components.arraySize; i++)
+                {
+                    var effect = components.GetArrayElementAtIndex(i).objectReferenceValue;
+                    if (effect.name == component)
+                        return new SerializedObject(effect).FindProperty(parameter + ".m_Value").floatValue;
+                }
+                Assert.Fail(component + " missing"); return 0f;
+            }
+            Assert.That(Read(blue, "ColorAdjustments", "contrast"), Is.EqualTo(12f));
+            Assert.That(Read(blue, "ColorAdjustments", "saturation"), Is.EqualTo(-16f));
+            Assert.That(Read(childhoodII, "ColorAdjustments", "contrast"), Is.EqualTo(17f));
+            Assert.That(Read(childhoodII, "ColorAdjustments", "saturation"), Is.EqualTo(-6f));
+            Assert.That(Read(school, "ColorAdjustments", "contrast"), Is.EqualTo(16f));
+            Assert.That(Read(school, "ColorAdjustments", "saturation"), Is.EqualTo(-8f));
+            // Reuse is defensive: normally ApartmentLook instantiates a rig per
+            // room and FloorSession deactivates/destroys that room on transitions.
+            var instance = UnityEngine.Object.Instantiate(prefab);
+            instance.SetActive(false);
+            var other = ScriptableObject.CreateInstance(blue.GetType());
+            try
+            {
+                var rig = instance.GetComponents<Component>().Single(c => c && c.GetType().Name == "RoomLightRig");
+                var volume = instance.GetComponents<Component>().Single(c => c && c.GetType().Name == "Volume");
+                var field = volume.GetType().GetField("sharedProfile");
+                var method = rig.GetType().GetMethod("ArrangeGrade", System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance);
+                void Select(bool later, bool classroom) => method.Invoke(rig, new object[] { later, classroom });
+                Select(false, false);
+                Assert.That(field.GetValue(volume), Is.EqualTo(blue));
+                Select(true, false);
+                Assert.That(field.GetValue(volume), Is.EqualTo(childhoodII));
+                Select(true, true);
+                Assert.That(field.GetValue(volume), Is.EqualTo(school));
+                Select(false, false);
+                Assert.That(field.GetValue(volume), Is.EqualTo(blue));
+                Assert.That(volume.GetType().GetMethod("HasInstantiatedProfile").Invoke(volume, null), Is.EqualTo(false));
+                field.SetValue(volume, other);
+                Select(true, true);
+                Assert.That(field.GetValue(volume), Is.EqualTo(other));
+                var prefabVolume = prefab.GetComponents<Component>().Single(c => c && c.GetType().Name == "Volume");
+                Assert.That(field.GetValue(prefabVolume), Is.EqualTo(blue));
+                Assert.That(Read(blue, "ColorAdjustments", "saturation"), Is.EqualTo(-16f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(instance); UnityEngine.Object.DestroyImmediate(other); }
+        }
+
+        [TestCase("playroom-rabbit", "ChildhoodI", "Blue Hour")]
+        [TestCase("challenge-rehearsal", "ChildhoodI", "Blue Hour")]
+        [TestCase("ch2-double-bedroom", "ChildhoodII", "Blue Hour Childhood II")]
+        [TestCase("ch2-overgrown-frames", "ChildhoodII", "Blue Hour Childhood II")]
+        public void ActualApartmentRoomApplyKeepsFloorSpecificImportedGrade(string id, string floor, string expected)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath(Root + "Art/Environment/Apartment/Evening.asset");
+            var room = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
+                Root + "Floors/" + floor + "/Rooms/" + id + ".prefab"));
+            try
+            {
+                room.SetActive(false);
+                var rig = (Component)look.GetType().GetMethod("Apply").Invoke(look,
+                    new object[] { room.transform, id, new Vector2(16, 12), null, null });
+                var volume = rig.GetComponents<Component>().Single(c => c && c.GetType().Name == "Volume");
+                var grade = (UnityEngine.Object)volume.GetType().GetField("sharedProfile").GetValue(volume);
+                Assert.That(grade.name, Is.EqualTo(expected));
+                Assert.That(grade, Is.EqualTo(AssetDatabase.LoadMainAssetAtPath(
+                    Root + "Art/Environment/AfterDinner/" + expected + ".asset")));
+                Assert.That(volume.GetType().GetMethod("HasInstantiatedProfile").Invoke(volume, null), Is.EqualTo(false));
+                // The separate original cinematic rig retains its pre-existing profile.
+                var cinematic = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Art/Environment/AfterDinner/AfterDinner.prefab");
+                var cinematicVolume = cinematic.GetComponentsInChildren<Component>(true).Single(c => c && c.GetType().Name == "Volume");
+                Assert.That(((UnityEngine.Object)cinematicVolume.GetType().GetField("sharedProfile").GetValue(cinematicVolume)).name,
+                    Is.EqualTo("Blue Hour"));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(room); }
         }
 
         [TestCase("ch2-double-bedroom", false)]

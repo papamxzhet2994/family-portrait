@@ -76,8 +76,10 @@ def build(room, prop, floor, architecture):
 
     if room in ("classroom","two-blackboards","computer-lab","chemistry","biology"):
         reverse=room=="two-blackboards"
-        for x in (-3.76,3.76):
-            long_line(x, "blue" if reverse else "wood")
+        # Continuous classroom floor needs no painted parallel stripes.
+        if room in ('computer-lab','chemistry'):
+            for x in (-3.76,3.76):
+                long_line(x,"blue")
         put("green-board", -3.58, 5.57, 1.13, 0, 1.28 if reverse else 1)
         if reverse:
             put("grid-board", 3.66, -5.57, 1.41, 180, 1.31)
@@ -188,9 +190,6 @@ def build(room, prop, floor, architecture):
             for x in (3.77,4.84,5.91):
                 floor(x,2.01,.5,.055,"chalk")
             floor(4.84,3.08,.055,2.12,"chalk")
-        else:
-            for i in range(-2,3):
-                floor(i*.45,-3.35,.17,4.1,"chalk")
         return
 
     if room in ("gym","gym-trial","assembly-hall"):
@@ -236,8 +235,6 @@ def build(room, prop, floor, architecture):
                 ("workshop-vice-bench",5.82,-3.69,0,169,1,True),
                 ("workshop-toolboard",-5.78,5.65,1.35),("workshop-timber-rack",6.11,3.76,0,-72,1,True),
                 ("workshop-plane",-5.97,3.60,.91,17),("workshop-hand-drill",5.79,-3.73,.91,169)])
-            for x in (-4.37,4.38):
-                long_line(x,"wood")
         elif room=="records-cage":
             architecture("grille",-6.52,4.30)
             architecture("grille",6.52,-4.30)

@@ -1,4 +1,5 @@
 using System.Linq;
+using FamilyPortrait.Floors;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -170,6 +171,54 @@ namespace FamilyPortrait.Tests
                 Assert.That(Mathf.Abs(box.center.z-visual.center.z),Is.LessThan(.10f),name);
                 Assert.That(box.center.y-box.size.y*.5f,Is.LessThan(.18f),name);
             }
+        }
+
+        [TestCase("double-bedroom", "Amber memory parquet", "Faded blue nursery paper")]
+        [TestCase("television-tide", "Nicotine radio linoleum", "Petrol radio paper")]
+        [TestCase("missing-water", "Deep petrol mosaic", "Ivory bath enamel tile")]
+        [TestCase("overgrown-frames", "Walnut gallery parquet", "Tobacco gallery plaster")]
+        [TestCase("unwound-toyroom", "Amber memory parquet", "Dusty rose toy paper")]
+        [TestCase("turning-table", "Warm living parquet", "Olive living paper")]
+        [TestCase("drawing-wall", "Drawing desk linoleum", "Olive living paper")]
+        public void MemoryRoomUsesItsOwnContrastingPbrShellFinish(string id, string floorName, string wallName)
+        {
+            var floorCatalog=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            Assert.That(floorCatalog,Is.Not.Null);
+            var room=floorCatalog.Templates.Single(t=>t.Identifier=="ch2-"+id).Environment;
+            var shell=room.transform.Find("Cold apartment shell");
+            Assert.That(shell,Is.Not.Null);
+            var materials=shell.GetComponentsInChildren<MeshRenderer>(true).SelectMany(r=>r.sharedMaterials).ToArray();
+            var floor=AssetDatabase.LoadAssetAtPath<Material>(Root+"RoomSurfaces/"+floorName+".mat");
+            var wall=AssetDatabase.LoadAssetAtPath<Material>(Root+"RoomSurfaces/"+wallName+".mat");
+            Assert.That(floor,Is.Not.Null);Assert.That(wall,Is.Not.Null);
+            // Every original nested tile and full-height wall surface in this shell
+            // is assigned the room-local palette, even when its door infill is inactive.
+            Assert.That(materials.Count(m=>m==floor),Is.EqualTo(48));
+            Assert.That(materials.Count(m=>m==wall),Is.EqualTo(18));
+            foreach(var finish in new[]{floor,wall})
+            {
+                Assert.That(finish.GetTexture("_BaseMap"),Is.Not.Null);
+                Assert.That(finish.GetTexture("_BumpMap"),Is.Not.Null);
+                Assert.That(finish.GetTexture("_MetallicGlossMap"),Is.Not.Null);
+            }
+        }
+
+        [Test]
+        public void BedroomMemoriesBelongToCotAndDrawingBoardsShareAQuietWall()
+        {
+            var bedroom=AssetDatabase.LoadAssetAtPath<GameObject>(Root+"Rooms/ch2-double-bedroom.prefab");
+            Transform Find(GameObject room,string name)=>room.GetComponentsInChildren<Transform>(true).Single(t=>t.name==name);
+            var cot=Find(bedroom,"Narrow sprung cot");var toy=Find(bedroom,"Soft toy loop");var rug=Find(bedroom,"Heavy rug with turned edge");
+            Assert.That(Mathf.Abs(cot.position.x-toy.position.x),Is.LessThan(.05f));
+            Assert.That(toy.position.y,Is.InRange(.95f,1.10f));
+            Assert.That(cot.position.z-toy.position.z,Is.InRange(.50f,1f));
+            Assert.That(Mathf.Abs(cot.position.x-rug.position.x),Is.LessThan(.6f));
+            Assert.That(rug.GetComponentsInChildren<Collider>(true),Is.Empty);
+            Assert.That(toy.GetComponentsInChildren<Collider>(true),Is.Empty);
+            var drawings=AssetDatabase.LoadAssetAtPath<GameObject>(Root+"Rooms/ch2-drawing-wall.prefab");
+            var boards=drawings.GetComponentsInChildren<Transform>(true).Where(t=>t.name=="Pinboard of erasures").ToArray();
+            Assert.That(boards.Length,Is.EqualTo(2));
+            Assert.That(boards.All(t=>t.position.x<-2.5f&&t.position.z>4.5f),Is.True);
         }
 
         [TestCase("ch2-crooked-clockwall", "Pendulum", "Tall pendulum cabinet", 6f)]

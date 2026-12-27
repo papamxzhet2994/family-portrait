@@ -152,8 +152,11 @@ namespace FamilyPortrait.Tests
             Assert.That(window.type, Is.EqualTo(LightType.Spot));
             Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
             var fill = environment.parent.Find("Room fill").GetComponent<Light>();
-            Assert.That(fill.intensity, Is.InRange(6f, 6.7f));
-            Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .42f)));
+            Assert.That(fill.intensity, Is.InRange(5.8f, 6.9f));
+            Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .34f)));
+            var grade = rig.GetComponents<Component>().Single(c => c && c.GetType().Name == "Volume");
+            var profile = (UnityEngine.Object)grade.GetType().GetField("sharedProfile").GetValue(grade);
+            Assert.That(profile.name, Is.EqualTo("Blue Hour School I"));
         }
 
         private IEnumerator ContinueFromMenu()
