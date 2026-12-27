@@ -88,43 +88,43 @@ namespace FamilyPortrait.Editor
                 }
                 if(id=="ch2-landing")
                 {
-                    Add("Accordion radiator",new(-4.65f,0f,4.35f),4,1.22f);
-                    Add("Hall sequence meter",new(2.62f,.62f,4.52f),-4,1.3f);
-                    Add("Splintered triple frame",new(-3.23f,1.11f,4.54f),7,1.3f);
+                    Add("Accordion radiator",new(-5.45f,0,4.82f),0,1.22f);
+                    Add("Hall sequence meter",new(2.7f,0.95f,5.1f),0,1.3f);
+                    Add("Splintered triple frame",new(-5.45f,1.55f,5.1f),0,1.3f);
                     Add("Door frame that stretches",new(4.32f,0f,4.72f),-3,.93f);
                     Add("Heavy rug with turned edge",new(-2.87f,.027f,-1.92f),23,1.41f);
                 }
                 if(id=="ch2-unclaimed-gifts")
                 {
-                    Add("Small toy chest lid",new(4.5f,0,3.98f),-19,1.39f);
-                    Add("Swollen photograph frame",new(4.02f,.39f,5.08f),11,1.05f);
-                    Add("Railway ramp segments",new(-5.3f,0,.4f),63,1.27f);
-                    Add("Pinboard of erasures",new(-4f,.6f,4.7f),8,1.08f);
+                    Add("Small toy chest lid",new(3.08f,0,4.6f),0,1.39f);
+                    Add("Swollen photograph frame",new(4.8f,0.65f,5.22f),0,1.05f);
+                    Add("Railway ramp segments",new(-4.75f,0,-3.5f),15f,1.27f);
+                    Add("Pinboard of erasures",new(-4.05f,1.6f,5.1f),0,1.08f);
                 }
                 if(id=="ch2-television-tide")
                 {
-                    Add("Long tuning receiver",new(-4.13f,0,4.48f),15,1.49f);
-                    Add("Rounded CRT with mute dial",new(4.4f,.68f,4.3f),-14,1.48f);
+                    Add("Long tuning receiver",new(-2.95f,0,4.85f),0,1.49f);
+                    Add("Rounded CRT with mute dial",new(4.4f,1.34f,4.47f),-11f,1.48f);
                     Add("Collapsed sideboard",new(4.4f,0,4.47f),-11,1.21f);
                 }
                 if(id=="ch2-faded-projection")
                 {
-                    Add("Splintered triple frame",new(-4.3f,.6f,4.78f),8,1.3f);
-                    Add("Scuffed marble shelf",new(4.05f,0f,4.42f),-7,1.25f);
+                    Add("Splintered triple frame",new(-4.15f,1.45f,5.08f),0,1.3f);
+                    Add("Scuffed marble shelf",new(4.75f,0,4.52f),0,1.25f);
                     var board=room.GetComponentsInChildren<Transform>(true).First(t=>t.name=="Blank projection patch");
                     board.localPosition=new(3.90f,1.25f,5.04f);
                 }
                 if(id=="ch2-disconnected-room")
                 {
                     Add("Accordion radiator",new(-4.29f,0f,4.55f),12,1.22f);
-                    Add("Pinboard of erasures",new(3.64f,.67f,4.78f),-8,1.12f);
+                    Add("Pinboard of erasures",new(4.45f,0.95f,5.1f),0,1.12f);
                     Add("Splintered triple frame",new(-2.01f,.70f,4.65f),-6,1.15f);
                 }
                 if(id=="ch2-folded-luggage")
                 {
                     Add("Wonky armoire",new(-4.84f,0f,3.98f),-16,.93f);
                     Add("Glass medicine shelf",new(4.61f,0f,4.21f),8,.9f);
-                    Add("Splintered triple frame",new(4.9f,.42f,2.1f),-37,.83f);
+                    Add("Splintered triple frame",new(3.5f,0.9f,5.05f),0,.83f);
                 }
                 if(id=="ch2-overgrown-frames")
                 {

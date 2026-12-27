@@ -1,0 +1,224 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class ChildhoodIIFurnitureArtTests
+    {
+        private const string Root = "Assets/_Game/Floors/ChildhoodII/";
+        private const string Kit = Root + "InteriorKitRooms/";
+        [TestCase("Wonky armoire", 2, 1, "Furniture")]
+        [TestCase("Collapsed sideboard", 3, 1, "Furniture")]
+        [TestCase("Narrow sprung cot", 1, 1, "Furniture")]
+        [TestCase("Tall pendulum cabinet", 2, 2, "Furniture")]
+        [TestCase("Inverted table", 1, 1, "Furniture")]
+        [TestCase("Inverted armchair", 1, 1, "Furniture")]
+        [TestCase("Accordion radiator", 4, 1, "BathMedia")]
+        [TestCase("Crooked basin", 1, 1, "BathMedia")]
+        [TestCase("Glass medicine shelf", 3, 2, "BathMedia")]
+        [TestCase("Scuffed marble shelf", 3, 1, "BathMedia")]
+        [TestCase("Rounded CRT with mute dial", 2, 2, "BathMedia")]
+        [TestCase("Long tuning receiver", 2, 1, "BathMedia")]
+        [TestCase("Splintered triple frame", 7, 4, "Story")]
+        [TestCase("Swollen photograph frame", 4, 3, "Story")]
+        [TestCase("Pinboard of erasures", 4, 8, "Story")]
+        [TestCase("Heavy rug with turned edge", 4, 1, "Story")]
+        [TestCase("Door frame that stretches", 4, 1, "Story")]
+        [TestCase("Chair without back", 3, 1, "Story")]
+        [TestCase("Clock with no numbers", 3, 1, "Fragments")]
+        [TestCase("Wall mirror splinter", 3, 1, "Fragments")]
+        [TestCase("Soft toy loop", 3, 1, "Fragments")]
+        [TestCase("Small toy chest lid", 2, 1, "Fragments")]
+        [TestCase("Hollow nightstand", 2, 1, "Fragments")]
+        [TestCase("Buckled curtain", 1, 1, "Fragments")]
+        [TestCase("Drain plate", 1, 1, "Furniture")]
+        [TestCase("Hall sequence meter", 2, 1, "Furniture")]
+        [TestCase("Looped water pipe", 1, 1, "Furniture")]
+        [TestCase("Misshapen headboard", 1, 1, "Furniture")]
+        [TestCase("Railway ramp segments", 2, 1, "Furniture")]
+        [TestCase("Stack of school notebooks", 2, 1, "Furniture")]
+        [TestCase("Toy wind-up snail", 1, 1, "Furniture")]
+        public void RefinedPropRetainsAuthoredEnvelopeAndAppearsInExistingRooms(string name, int count,
+            int rendererCount, string materialName)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Kit + name + ".prefab");
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Kit + "Detailed/" + name + ".asset");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(Kit + "Detailed/" + materialName + ".mat");
+            Assert.That(prefab, Is.Not.Null, name);
+            Assert.That(mesh, Is.Not.Null, name);
+            Assert.That(mat, Is.Not.Null);
+            var form = prefab.transform.Find("Authored mesh arrangement");
+            Assert.That(form, Is.Not.Null, name);
+            var refined = form.GetComponent<MeshRenderer>();
+            Assert.That(refined, Is.Not.Null, name);
+            Assert.That(refined.enabled, Is.True, name);
+            Assert.That(form.GetComponent<MeshFilter>().sharedMesh, Is.EqualTo(mesh));
+            Assert.That(refined.sharedMaterial, Is.EqualTo(mat));
+            Assert.That(mat.GetTexture("_BaseMap"), Is.Not.Null);
+            Assert.That(mat.GetTexture("_MetallicGlossMap"), Is.Not.Null);
+            Assert.That(form.GetComponentsInChildren<MeshRenderer>(true).Count(r => r.enabled), Is.EqualTo(rendererCount));
+            Assert.That(form.GetComponentsInChildren<Collider>(true), Is.Empty);
+            Assert.That(mesh.subMeshCount, Is.EqualTo(1));
+            Assert.That(mesh.GetIndexCount(0), Is.InRange(3000u, 60000u));
+
+            // Historical parts keep their IDs and transform matrices, invisible,
+            // because nested room prefab overrides reference them. Compare their
+            // actual vertex envelope to the union of rendered detailed meshes.
+            // Auxiliary moving parts and glass have a second enabled renderer.
+            var expectedMin = Vector3.one * float.PositiveInfinity;
+            var expectedMax = Vector3.one * float.NegativeInfinity;
+            var actualMin = Vector3.one * float.PositiveInfinity;
+            var actualMax = Vector3.one * float.NegativeInfinity;
+            foreach (var filter in form.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var t = form.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                bool enabled = filter.GetComponent<MeshRenderer>().enabled;
+                bool detailed = AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith(Kit + "Detailed/");
+                if (detailed) Assert.That(enabled, Is.True);
+                foreach (var v in filter.sharedMesh.vertices)
+                {
+                    var p = t.MultiplyPoint3x4(v);
+                    if (enabled)
+                    {
+                        actualMin = Vector3.Min(actualMin, p);
+                        actualMax = Vector3.Max(actualMax, p);
+                    }
+                    // Historical meshes still establish the authored envelope.
+                    if (!detailed)
+                    {
+                        expectedMin = Vector3.Min(expectedMin, p);
+                        expectedMax = Vector3.Max(expectedMax, p);
+                    }
+                }
+                if (AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith(Kit + "Detailed/StoryPaper/"))
+                {
+                    var renderer = filter.GetComponent<MeshRenderer>();
+                    int profile = filter.name == "Print missing its centre" ? 1 :
+                        filter.name == "Folded drawing" && renderer.sharedMaterial.name == "Rust under paint" ? 0 : 2;
+                    var historical = AssetDatabase.LoadAssetAtPath<Mesh>(Kit + "Inexact profile " + profile + ".asset");
+                    foreach (var v in historical.vertices)
+                    {
+                        var p = t.MultiplyPoint3x4(v);
+                        expectedMin = Vector3.Min(expectedMin,p);
+                        expectedMax = Vector3.Max(expectedMax,p);
+                    }
+                }
+            }
+            Assert.That(Vector3.Distance(actualMin, expectedMin), Is.LessThan(.00002f), name);
+            Assert.That(Vector3.Distance(actualMax, expectedMax), Is.LessThan(.00002f), name);
+
+            // Actual room templates still instantiate this mesh without any
+            // separate editor construction step or room-catalog edit.
+            var placements = AssetDatabase.FindAssets("t:Prefab", new[] { Root + "Rooms" })
+                .Select(guid => AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Where(room => room != null)
+                .SelectMany(room => room.GetComponentsInChildren<MeshFilter>(true))
+                .Where(f => f.sharedMesh == mesh).ToArray();
+            Assert.That(placements.Length, Is.EqualTo(count), name);
+            Assert.That(placements.All(f => f.GetComponent<MeshRenderer>().enabled), Is.True, name);
+        }
+
+        [TestCase("ch2-crooked-clockwall", "Pendulum", "Tall pendulum cabinet", 6f)]
+        [TestCase("ch2-television-tide", "Mute dial", "Rounded CRT with mute dial", 8f)]
+        public void ExistingRoomCueStillMovesItsNewVisibleDetail(string roomName, string targetName,
+            string propName, float swing)
+        {
+            var room = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Rooms/" + roomName + ".prefab");
+            // Instantiate only in the temporary Edit Mode scene; never mutate the prefab asset.
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(room);
+            try
+            {
+                // This named test assembly cannot reference the predefined Assembly-CSharp directly.
+                var cueType = System.Type.GetType("FamilyPortrait.Environment.ChildhoodIIRoomMotion, Assembly-CSharp", true);
+                var cue = instance.GetComponentsInChildren(cueType, true).Single();
+                var target = new SerializedObject(cue).FindProperty("movingDetail").objectReferenceValue as Transform;
+                Assert.That(target, Is.Not.Null);
+                Assert.That(target.name, Is.EqualTo(targetName));
+                var detail = target.Find("Refined " + targetName);
+                Assert.That(detail, Is.Not.Null);
+                Assert.That(target.GetComponent<MeshRenderer>().enabled, Is.False);
+                var draw = detail.GetComponent<MeshRenderer>();
+                Assert.That(draw.enabled, Is.True);
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Kit + "Detailed/" + propName + " - moving " + targetName + ".asset");
+                Assert.That(detail.GetComponent<MeshFilter>().sharedMesh, Is.EqualTo(mesh));
+                var rest = target.localRotation;
+                target.localRotation = rest * Quaternion.Euler(0, 0, -swing);
+                var first = detail.TransformPoint(mesh.bounds.center);
+                target.localRotation = rest * Quaternion.Euler(0, 0, swing);
+                Assert.That(Vector3.Distance(first, detail.TransformPoint(mesh.bounds.center)), Is.GreaterThan(.0001f));
+            }
+            finally { Object.DestroyImmediate(instance); }
+        }
+
+        [Test]
+        public void CabinetPanesAreClearAndSeparateFromTheOpaqueBottlesAndFrame()
+        {
+            var cabinet = AssetDatabase.LoadAssetAtPath<GameObject>(Kit + "Glass medicine shelf.prefab");
+            var pane = cabinet.transform.Find("Authored mesh arrangement/Clear cabinet panes");
+            Assert.That(pane, Is.Not.Null);
+            var draw = pane.GetComponent<MeshRenderer>();
+            Assert.That(draw.enabled, Is.True);
+            Assert.That(draw.shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
+            Assert.That(draw.sharedMaterial.renderQueue, Is.EqualTo(3000));
+            Assert.That(draw.sharedMaterial.GetFloat("_ZWrite"), Is.EqualTo(0f));
+            Assert.That(draw.sharedMaterial.GetColor("_BaseColor").a, Is.LessThanOrEqualTo(.1f));
+        }
+
+        [Test]
+        public void BothOriginalFamilyPhotographsRemainVisibleWithRoomOverrides()
+        {
+            var room = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Rooms/ch2-overgrown-frames.prefab");
+            var pictures = room.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.name == "Print missing its centre").ToArray();
+            Assert.That(pictures.Length, Is.EqualTo(2));
+            Assert.That(pictures.All(r => r.enabled), Is.True);
+            Assert.That(pictures.Select(r => r.sharedMaterial.name),
+                Is.EquivalentTo(new[] { "Family Photograph A", "Family Photograph B" }));
+            foreach (var r in pictures)
+            {
+                Assert.That(r.sharedMaterial.GetTexture("_BaseMap"), Is.Not.Null);
+                var mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(AssetDatabase.GetAssetPath(mesh), Does.StartWith(Kit + "Detailed/StoryPaper/StoryPaper_Photo.asset"));
+                Assert.That(mesh.uv.Length, Is.EqualTo(mesh.vertexCount));
+                var uv = mesh.uv; var triangles = mesh.GetIndices(0);
+                Assert.That(uv.All(p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1), Is.True);
+                float area = 0;
+                for (int i=0;i<triangles.Length;i+=3)
+                {
+                    var a=uv[triangles[i+1]]-uv[triangles[i]];
+                    var b=uv[triangles[i+2]]-uv[triangles[i]];
+                    area+=Mathf.Abs(a.x*b.y-a.y*b.x)*.5f;
+                }
+                Assert.That(area, Is.EqualTo(1f).Within(.0001f));
+            }
+        }
+
+        [Test]
+        public void ExistingDrawingPaperAndCorkboardMaterialOverridesRemainVisible()
+        {
+            var room = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Rooms/ch2-drawing-wall.prefab");
+            var paper = room.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.name == "Folded drawing").ToArray();
+            Assert.That(paper.Length, Is.EqualTo(14));
+            Assert.That(paper.All(r => r.enabled), Is.True);
+            Assert.That(paper.Count(r => r.sharedMaterial.name == "School paper and chalk"), Is.EqualTo(8));
+            Assert.That(paper.All(r => AssetDatabase.GetAssetPath(r.GetComponent<MeshFilter>().sharedMesh)
+                .StartsWith(Kit + "Detailed/StoryPaper/StoryPaper_Note")), Is.True);
+        }
+
+        [Test]
+        public void RugHasBroadContactWithFloorAndOnlyLocalRaisedEdges()
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Kit + "Detailed/Heavy rug with turned edge.asset");
+            var normal = mesh.normals;
+            var bottom = mesh.vertices.Where((v, i) => Mathf.Abs(v.x) < .55f && Mathf.Abs(v.z) < .30f
+                && normal[i].y < -.5f).ToArray();
+            Assert.That(bottom.Length, Is.GreaterThan(500));
+            Assert.That(bottom.Min(v => v.y), Is.LessThan(.001f));
+            Assert.That(bottom.Max(v => v.y), Is.LessThan(.006f));
+        }
+    }
+}

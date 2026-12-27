@@ -52,34 +52,87 @@ internal static class ChildhoodIIRoomSetAuthor
         Make("Heavy rug with turned edge",p=>{ Part(p,"Rug centre",7,O,new(1.90f,.045f,1.13f),3);for(int i=0;i<5;i++)Part(p,"Turned seam",7,new(-.81f+i*.41f,.060f,-.54f),new(.34f,.03f,.10f),i*9); });
         Make("Scuffed marble shelf",p=>{ Case(p,3,1.24f,.94f,.57f);Part(p,"Uneven counter",4,new(.072f,.97f,0),new(1.44f,.083f,.71f),4); });
         Room("ch2-missing-water","Ванная без воды",new(.63f,.85f,.95f),1,new[]{
-          P("Hollow enamel bath",-4.37f,3.43f,-13,1.28f,true),P("Crooked basin",4.91f,3.74f,20,1.19f,true),
-          P("Looped water pipe",-4.9f,4.78f,15,1.4f),P("Drain plate",-.8f,1.27f,17,1.23f),P("Buckled curtain",-4.20f,4.95f,-12,1.21f),P("Glass medicine shelf",4.14f,4.92f,3,1.13f),P("Scuffed marble shelf",-5.62f,-2.61f,66,1.08f,true)});
+          P("Hollow enamel bath",-4.65f,3.55f,0,1.28f,true),P("Crooked basin",4.91f,3.74f,20,1.19f,true),
+          P("Looped water pipe",-5.65f,4.92f,0,1.4f),P("Drain plate",-.8f,1.27f,17,1.23f),P("Buckled curtain",-4.7f,5.13f,0,1.21f),P("Glass medicine shelf",3.2f,4.95f,0,1.13f),P("Scuffed marble shelf",-5.62f,-2.61f,66,1.08f,true)});
         Room("ch2-double-bedroom","Детская с чужой кроватью",new(.72f,.78f,.93f),1,new[]{
-          P("Wonky armoire",4.02f,4.49f,-18,1.13f,true),P("Narrow sprung cot",-4.81f,2.24f,29,1.43f,true),P("Misshapen headboard",-4.10f,3.25f,22,1.29f),P("Hollow nightstand",-5.62f,4.35f,22,1.02f),P("Soft toy loop",-2.58f,2.24f,-20,1.35f),P("Heavy rug with turned edge",2.01f,-2.42f,25,1.58f),P("Clock with no numbers",4.37f,4.91f,6,1.18f)});
+          P("Wonky armoire",4.8f,4.4f,0,1.13f,true),P("Narrow sprung cot",-4.8f,2.95f,0,1.43f,true),P("Misshapen headboard",-4.8f,4.47f,0,1.29f),P("Hollow nightstand",-6.02f,3.95f,0,1.02f),P("Soft toy loop",-3.15f,2.25f,0,1.35f),P("Heavy rug with turned edge",2.01f,-2.42f,25,1.58f),P("Clock with no numbers",2.65f,5.1f,0,1.18f,false,1.35f)});
         Room("ch2-overgrown-frames","Семья в полный рост",new(.67f,.77f,.99f),2,new[]{
-          P("Swollen photograph frame",-4.33f,4.47f,-10,1.54f),P("Swollen photograph frame",4.88f,4.51f,11,1.26f),
-          P("Splintered triple frame",-3.31f,-1.47f,115,1.16f),P("Wall mirror splinter",3.17f,3.83f,-18,1.16f),P("Collapsed sideboard",-4.61f,3.4f,11,1.24f,true),P("Scuffed marble shelf",4.8f,-2.56f,-29,.98f,true),P("Glass medicine shelf",5.91f,2.13f,-82,.9f)});
+          P("Swollen photograph frame",-4.65f,4.85f,0,1.54f),P("Swollen photograph frame",4.85f,5.05f,0,1.26f),
+          P("Splintered triple frame",-3.31f,-1.47f,115,1.16f),P("Wall mirror splinter",2.6f,4.75f,0,1.16f),P("Collapsed sideboard",-4.61f,3.4f,11,1.24f,true),P("Scuffed marble shelf",4.8f,-2.56f,-29,.98f,true),P("Glass medicine shelf",5.91f,2.13f,-82,.9f)});
         Room("ch2-stretched-hall","Три высокие двери",new(.66f,.78f,.87f),1,new[]{
           P("Door frame that stretches",-4.92f,4.54f,-9,1.16f),P("Door frame that stretches",-2.88f,4.87f,7,.96f),P("Door frame that stretches",4.65f,4.88f,14,1.18f),
-          P("Hall sequence meter",-5.62f,2.94f,68,1.03f),P("Accordion radiator",4.92f,2.13f,-84,1.23f),P("Soft toy loop",3.1f,3.68f,22,1.02f),P("Heavy rug with turned edge",-3.23f,-2.21f,19,1.40f)});
+          P("Hall sequence meter",-5.62f,2.94f,68,1.03f),P("Accordion radiator",4.92f,2.13f,-84,1.23f),P("Soft toy loop",4.55f,2.75f,20f,1.02f),P("Heavy rug with turned edge",-3.23f,-2.21f,19,1.40f)});
         Room("ch2-turning-table","Обратная сторона гостиной",new(.64f,.82f,.83f),3,new[]{
-          P("Inverted table",-4.16f,2.33f,37,1.36f,true),P("Inverted armchair",4.61f,2.99f,-15,1.51f,true),
-          P("Collapsed sideboard",-4.94f,-2.48f,13,1.16f,true),P("Chair without back",3.28f,-2.31f,47,1.21f),P("Swollen photograph frame",4.14f,4.94f,13,1.05f),P("Heavy rug with turned edge",2.48f,2.12f,-39,1.51f)});
+          P("Inverted table",-4.55f,2.5f,12f,1.36f,true),P("Inverted armchair",4.65f,3.1f,-10f,1.51f,true),
+          P("Collapsed sideboard",-4.94f,-2.48f,13,1.16f,true),P("Chair without back",3.4f,-1.85f,15f,1.21f),P("Swollen photograph frame",4.14f,4.94f,13,1.05f),P("Heavy rug with turned edge",2.48f,2.12f,-39,1.51f)});
         Room("ch2-drawing-wall","Комната зачёркнутых рисунков",new(.71f,.85f,.92f),2,new[]{
-          P("Pinboard of erasures",-3.74f,4.74f,-7,1.48f),P("Pinboard of erasures",3.21f,4.91f,11,1.62f),P("Hollow nightstand",-4.72f,2.69f,26,1.27f,true),
-          P("Stack of school notebooks",-4.47f,2.68f,-17,1.36f,false,.93f),P("Stack of school notebooks",2.79f,-2.21f,15,1.43f),P("Splintered triple frame",-5.73f,3.50f,46,1.15f),P("Chair without back",5.32f,-2.50f,-34,1.11f,true)});
+          P("Pinboard of erasures",-3.75f,5.05f,0,1.48f,false,0.95f),P("Pinboard of erasures",3.35f,5.05f,0,1.62f,false,0.95f),P("Hollow nightstand",-4.72f,2.69f,26,1.27f,true),
+          P("Stack of school notebooks",-4.72f,2.69f,26f,1.36f,false,0.99f),P("Stack of school notebooks",2.79f,-2.21f,15,1.43f),P("Splintered triple frame",-5.73f,3.50f,46,1.15f),P("Chair without back",5.32f,-2.50f,-34,1.11f,true)});
         Room("ch2-crooked-clockwall","Несовпадающие часы",new(.69f,.76f,.93f),2,new[]{
-          P("Tall pendulum cabinet",-4.81f,4.29f,-13,1.29f,true),P("Tall pendulum cabinet",4.25f,4.63f,12,1.12f,true),P("Clock with no numbers",-3.62f,4.76f,13,1.46f,false,1.0f),
-          P("Clock with no numbers",4.92f,4.63f,-14,1.15f,false,1.35f),P("Wall mirror splinter",-6.6f,2.14f,52,1.40f,false,.39f),P("Wall mirror splinter",3.94f,-2.58f,-19,1.27f),P("Splintered triple frame",4.93f,-3.02f,18,1.04f),P("Accordion radiator",-3.48f,-3.03f,23,1.33f)});
+          P("Tall pendulum cabinet",-4.81f,4.29f,-13,1.29f,true),P("Tall pendulum cabinet",4.25f,4.63f,12,1.12f,true),P("Clock with no numbers",-3.25f,5.05f,0,1.46f,false,1.5f),
+          P("Clock with no numbers",5.45f,5.1f,0,1.15f,false,1.35f),P("Wall mirror splinter",-6.6f,2.14f,52,1.40f,false,.39f),P("Wall mirror splinter",3.5f,-3.7f,0,1.27f),P("Splintered triple frame",4.6f,-3.85f,0,1.04f),P("Accordion radiator",-3.48f,-3.03f,23,1.33f)});
         Room("ch2-unwound-toyroom","Игрушки без завода",new(.65f,.77f,.95f),3,new[]{
-          P("Toy wind-up snail",-3.32f,2.03f,37,1.67f),P("Railway ramp segments",-.83f,3.17f,6,1.72f),P("Small toy chest lid",4.35f,2.95f,21,1.64f,true),
-          P("Rounded CRT with mute dial",-4.83f,4.53f,11,1.42f),P("Long tuning receiver",-4.80f,4.38f,-6,1.15f),P("Soft toy loop",2.99f,-3.42f,-30,1.38f),P("Chair without back",-5.03f,-2.48f,-20,1.35f,true)});
+          P("Toy wind-up snail",-4.6f,1.85f,25f,1.67f),P("Railway ramp segments",-3.2f,3.9f,0,1.72f),P("Small toy chest lid",4.45f,2.25f,0,1.64f,true),
+          P("Rounded CRT with mute dial",-4.83f,4.53f,11,1.42f),P("Long tuning receiver",-2.95f,4.85f,0,1.15f),P("Soft toy loop",2.99f,-3.42f,-30,1.38f),P("Chair without back",-5.03f,-2.48f,-20,1.35f,true)});
         AssetDatabase.SaveAssets();
     }
     static void Make(string name, Action<Transform> sculpt)
     {
         var g=new GameObject(name);var form=new GameObject("Authored mesh arrangement").transform;form.SetParent(g.transform,false);
-        try {sculpt(form);Props[name]=PrefabUtility.SaveAsPrefabAsset(g,K+name+".prefab");} finally {Object.DestroyImmediate(g);}
+        try {sculpt(form);ApplyDetailed(form,name);Props[name]=PrefabUtility.SaveAsPrefabAsset(g,K+name+".prefab");} finally {Object.DestroyImmediate(g);}
+    }
+    // Keep the historical child structure/IDs (used by room instance overrides),
+    // but author the refined Blender surface as one shared-atlas renderer.
+    static void ApplyDetailed(Transform form,string name)
+    {
+        var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(K+"Detailed/"+name+".asset");
+        bool bath=name is "Accordion radiator" or "Crooked basin" or "Glass medicine shelf"
+            or "Scuffed marble shelf" or "Rounded CRT with mute dial" or "Long tuning receiver";
+        bool story=name is "Splintered triple frame" or "Swollen photograph frame" or "Pinboard of erasures"
+            or "Heavy rug with turned edge" or "Door frame that stretches" or "Chair without back";
+        bool fragments=name is "Clock with no numbers" or "Wall mirror splinter" or "Soft toy loop"
+            or "Small toy chest lid" or "Hollow nightstand" or "Buckled curtain";
+        var material=AssetDatabase.LoadAssetAtPath<Material>(K+"Detailed/"+(bath?"BathMedia":story?"Story":fragments?"Fragments":"Furniture")+".mat");
+        if(mesh==null || material==null) return;
+        // Original material and renderer identities survive all room overrides.
+        // The replacement surface is a thin paper with one front image UV.
+        foreach(var group in form.GetComponentsInChildren<MeshRenderer>(true).GroupBy(r=>r.name))
+        {
+            string[] paper=group.Key switch {
+                "Frame paper" when name=="Splintered triple frame"=>new[]{"Blank_A","Blank_B","Blank_C"},
+                "Portrait mount" when name=="Swollen photograph frame"=>new[]{"Mount"},
+                "Print missing its centre" when name=="Swollen photograph frame"=>new[]{"Photo"},
+                "Folded drawing" when name=="Pinboard of erasures"=>new[]{"Note_A","Note_B","Note_C"},
+                _=>null
+            };
+            int index=0;
+            foreach(var old in group.OrderBy(r=>r.transform.localPosition.x))
+            {
+                if(paper==null){old.enabled=false;continue;}
+                var paperMesh=AssetDatabase.LoadAssetAtPath<Mesh>(K+"Detailed/StoryPaper/StoryPaper_"+paper[index++%paper.Length]+".asset");
+                if(paperMesh!=null)old.GetComponent<MeshFilter>().sharedMesh=paperMesh;
+            }
+        }
+        form.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+        form.gameObject.AddComponent<MeshRenderer>().sharedMaterial=material;
+        // The room cue's serialized target remains the original named child,
+        // never the visual mesh arrangement as a whole.
+        string moving=name=="Tall pendulum cabinet"?"Pendulum":
+            name=="Rounded CRT with mute dial"?"Mute dial":null;
+        if(moving!=null)
+            Detail(form.Find(moving),"Refined "+moving,name+" - moving "+moving,material,false);
+        if(name=="Glass medicine shelf")
+            Detail(form,"Clear cabinet panes",name+" - glass",
+                AssetDatabase.LoadAssetAtPath<Material>(K+"Detailed/CabinetGlass.mat"),true);
+    }
+    static void Detail(Transform parent,string label,string meshName,Material material,bool glass)
+    {
+        var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(K+"Detailed/"+meshName+".asset");
+        if(parent==null || mesh==null || material==null)return;
+        var g=new GameObject(label);g.transform.SetParent(parent,false);
+        g.AddComponent<MeshFilter>().sharedMesh=mesh;
+        var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=material;
+        if(glass){r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;}
     }
     static (string name,Vector3 position,float yaw,float scale,bool solid) P(string name,float x,float z,float yaw,float scale,bool solid=false,float y=0) => (name,new(x,y,z),yaw,scale,solid);
     static void Room(string id,string title,Color fill,int rank,(string name,Vector3 position,float yaw,float scale,bool solid)[] list)
