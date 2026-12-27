@@ -167,7 +167,12 @@ namespace FamilyPortrait.Combat
                 ref Burst burst = ref bursts[i];
                 if (burst.Duration <= 0f)
                     continue;
-                burst.Age += delta;
+                float clock = delta;
+                if ((burst.Kind is EnemyAttackFx.CuddlesHug or EnemyAttackFx.CuddlesLanding or
+                    EnemyAttackFx.CuddlesStomp or EnemyAttackFx.CuddlesOuterStomp) &&
+                    burst.Owner && burst.Owner.TryGetComponent<Enemies.MrCuddlesBoss>(out var bear))
+                    clock *= bear.EffectClockScale;
+                burst.Age += clock;
                 if (burst.Age >= burst.Duration)
                 {
                     burst = default;

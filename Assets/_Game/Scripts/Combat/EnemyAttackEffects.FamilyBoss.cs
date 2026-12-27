@@ -35,8 +35,11 @@ namespace FamilyPortrait.Combat
             {
                 // The second stomp rolls a bank of dust through its actual annulus.
                 // Keep the safe centre free; no bright painted circle or floating blocks.
-                float drift = 1f - (1f - t) * (1f - t);
-                float opacity = Mathf.SmoothStep(0f, 1f, t / .19f) * alpha;
+                // The physical dust front reaches the outer edge in the same interval
+                // as the actual damage wave; afterwards it hangs and disperses.
+                float elapsed = t * burst.Duration;
+                float drift = Mathf.Clamp01(elapsed / FamilyPortrait.Enemies.CuddlesTiming.OuterWaveDuration);
+                float opacity = Mathf.SmoothStep(0f, 1f, elapsed / .055f) * alpha;
                 float inner = FamilyPortrait.Enemies.CuddlesTiming.StompInnerRadius;
                 float outer = FamilyPortrait.Enemies.CuddlesTiming.StompOuterRadius;
                 int count = CombatVisuals.Details(15, 5);
@@ -45,7 +48,7 @@ namespace FamilyPortrait.Combat
                     float angle = seed + i * (2f * Mathf.PI / count);
                     Vector3 ray = Ray(angle);
                     Vector3 tangent = Vector3.Cross(Vector3.up, ray);
-                    float r = Mathf.Lerp(inner + .30f, outer - .36f, drift);
+                    float r = Mathf.Clamp(FamilyPortrait.Enemies.CuddlesTiming.OuterWaveRadius(elapsed), inner + .22f, outer - .22f);
                     float spread = Mathf.Min(.31f, Mathf.Min(r - inner, outer - r) * .75f);
                     float height = (.18f + .26f * drift) * (.78f + .22f * Mathf.Sin(i * 2.4f));
                     Vector3 p = ray * r + Vector3.up * height;

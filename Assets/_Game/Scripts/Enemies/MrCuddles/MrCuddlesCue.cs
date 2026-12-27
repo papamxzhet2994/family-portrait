@@ -34,6 +34,27 @@ namespace FamilyPortrait.Enemies
             return LeapPeakHeight * (1f - u * u);
         }
 
+        internal const float OuterWaveDuration = .18f;
+        internal const float StitchExtension = .16f;
+
+        internal static float StitchReach(float age)
+        {
+            float t = Mathf.Clamp01(age / StitchExtension);
+            return 1f - (1f - t) * (1f - t);
+        }
+
+        internal static float OuterWaveRadius(float age) => Mathf.Lerp(StompInnerRadius, StompOuterRadius,
+            Mathf.Clamp01(age / OuterWaveDuration));
+
+        internal static bool OuterWaveCrosses(float from, float to, float distance)
+        {
+            if (to < StompOuterImpact || from > StompOuterImpact + OuterWaveDuration ||
+                distance < StompInnerRadius || distance > StompOuterRadius)
+                return false;
+            return distance >= OuterWaveRadius(from - StompOuterImpact) &&
+                distance <= OuterWaveRadius(to - StompOuterImpact);
+        }
+
         private const float HugPeakSpeed = (HugEnd - HugStart) * 11.6f / (HugEnd - HugStart - HugRamp);
 
         internal static bool InHug(Vector2 from, Vector2 to, Vector2 aim, Vector2 player, float radius)

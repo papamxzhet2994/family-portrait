@@ -29,7 +29,8 @@ namespace FamilyPortrait.Enemies
             float load = state==State.Warn ? Ease(0,.88f,phase) :
                 state==State.Attack ? 1-Ease(0,move==CuddlesAttack.Hug ? .28f : .155f,age) : 0;
             float hug = move==CuddlesAttack.Hug ? load : 0;
-            float squeeze = move==CuddlesAttack.Hug ? Beat(attack,.16f,.50f,.72f) : 0;
+            float squeeze = move==CuddlesAttack.Hug ? Beat(attack,.12f,.44f,.72f) : 0;
+            float lunge = move==CuddlesAttack.Hug ? Beat(attack,.12f,.32f,.58f) : 0;
             float coil = move==CuddlesAttack.Leap ? load : 0;
             float flight = move==CuddlesAttack.Leap ? Mathf.Clamp01(attack/CuddlesTiming.LeapImpact) : 0;
             float tuck = Beat(flight,.01f,.51f,1);
@@ -49,13 +50,16 @@ namespace FamilyPortrait.Enemies
             float drag = move==CuddlesAttack.Hug ? Beat(attack,.21f,.43f,.66f) :
                 move==CuddlesAttack.Leap ? Beat(flight,.23f,.76f,1) : secondWind;
             float tilt = -12*raise+12*secondWind+7*stamp-6*answer;
-            if (state is State.Warn or State.Transition)
+            if (state is State.Warn or State.Transition ||
+                state == State.Attack && move != CuddlesAttack.Leap)
             {
-                visual.localRotation = visualBind;
+                // Start every grounded pose at its bind height before foot planting;
+                // never let the previous correction accumulate into hovering.
+                visual.localRotation = visualBind * Quaternion.Euler(8f*lunge,0,0);
                 visual.localPosition = Vector3.zero;
             }
             plush["Hips"].localPosition = hipRest+new Vector3(.045f*step,-.23f*fold+.026f*inhale,.075f*squeeze);
-            plush.Turn("Torso",19*fold+17*squeeze-9*hug-14*roar-8*intro-5*hurt,
+            plush.Turn("Torso",19*fold+17*squeeze+14*lunge-9*hug-14*roar-8*intro-5*hurt,
                 8*step+9*raise-13*secondWind+24*twist,tilt+8*twist-4*step+5*inhale);
             plush.Turn("Head",4*inhale-18*coil+21*weight-24*roar-12*hurt+27*faint,
                 -13*intro-7*step+11*drag,-13+6*inhale-9*drag-9*hurt);
@@ -64,7 +68,7 @@ namespace FamilyPortrait.Enemies
             plush.Turn("EarR",-flap-6*step,0,-12*inhale-19*roar);
             Limb(-1,"ArmL","ElbowL","HandL","LegL","KneeL","FootL");
             Limb(1,"ArmR","ElbowR","HandR","LegR","KneeR","FootR");
-            plush.Settle(dt,Mathf.Max(weight,squeeze));
+            plush.Settle(dt,Mathf.Clamp01(Mathf.Max(weight,squeeze)));
             if (state!=State.Dying && (flight<=0 || flight>=.999f) && tuck==0)
                 plush.Plant(baseY,.92f);
 
@@ -74,12 +78,13 @@ namespace FamilyPortrait.Enemies
                 float high = side<0 ? secondWind+leftPull : raise+rightPull;
                 float pull = side<0 ? leftSnap : rightSnap;
                 float lag = Mathf.Sin(shufflePhase-.6f)*walk*side;
+                float runningLeg = lunge * side * Mathf.Sin(attack * 22f);
                 plush.Turn(arm,17*step*side-37*hug-82*squeeze+28*coil-63*tuck-54*high-21*lift-22*weight-28*land-28*intro-71*pull,
                     -side*(52*squeeze+17*drag+31*pull),side*(37*hug+23*tuck+21*high+8*inhale+33*roar-11*rest-14*faint));
                 plush.Turn(elbow,-10-14*roar-23*high+21*pull-25*drag-19*tuck-17*land+8*lag,side*(-16*squeeze+9*coil));
                 plush.Turn(hand,14*lag+27*drag-23*weight-13*hug-18*faint,side*(15*hug-24*squeeze));
-                plush.Turn(thigh,-23*side*step-26*fold-58*lift-46*tuck-12*squeeze,0,side*(7*coil+10*tuck));
-                plush.Turn(shin,35*fold+28*lift+52*tuck+20*Mathf.Max(0,side*step));
+                plush.Turn(thigh,-23*side*step-26*fold-58*lift-46*tuck-12*squeeze-30*runningLeg,0,side*(7*coil+10*tuck));
+                plush.Turn(shin,35*fold+28*lift+52*tuck+20*Mathf.Max(0,side*step)+26*Mathf.Max(0,runningLeg));
                 plush.Turn(foot,-12*fold+19*lift+16*weight-9*tuck);
             }
         }

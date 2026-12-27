@@ -82,7 +82,7 @@ namespace FamilyPortrait.Tests
         [Test]
         public void CuddlesLeapStartsAndLandsOnFloorWithAnEarlyHeavyArc()
         {
-            var timing = GameType("Enemies.CuddlesTiming");
+            var timing = GameType("FamilyPortrait.Enemies.CuddlesTiming");
             var height = timing.GetMethod("LeapHeight", BindingFlags.Static | BindingFlags.NonPublic);
             float At(float t) => (float)height.Invoke(null, new object[] { t });
             Assert.That(At(0f), Is.Zero.Within(.0001f));
@@ -92,11 +92,37 @@ namespace FamilyPortrait.Tests
             Assert.That(At(.7f), Is.GreaterThan(At(.9f)));
             Assert.That(At(.5f), Is.LessThan(At(.4f)));
             var windup = timing.GetMethod("Windup", BindingFlags.Static | BindingFlags.NonPublic);
-            foreach (object attack in Enum.GetValues(GameType("Enemies.CuddlesAttack")))
+            foreach (object attack in Enum.GetValues(GameType("FamilyPortrait.Enemies.CuddlesAttack")))
             {
                 float duration = (float)windup.Invoke(null, new[] { attack });
                 Assert.That(duration, Is.InRange(.20f, .40f));
             }
+        }
+
+        [Test]
+        public void CuddlesStitchesAndOuterStompAdvanceInsteadOfDamagingAheadOfTheirEffects()
+        {
+            var timing = GameType("FamilyPortrait.Enemies.CuddlesTiming");
+            var reach = timing.GetMethod("StitchReach", BindingFlags.Static | BindingFlags.NonPublic);
+            var crosses = timing.GetMethod("OuterWaveCrosses", BindingFlags.Static | BindingFlags.NonPublic);
+            float Reach(float age) => (float)reach.Invoke(null, new object[] { age });
+            bool Cross(float a, float b, float r) => (bool)crosses.Invoke(null, new object[] { a,b,r });
+            Assert.That(Reach(-1f), Is.Zero);
+            Assert.That(Reach(.08f), Is.InRange(.73f,.77f));
+            Assert.That(Reach(.16f), Is.EqualTo(1f).Within(.0001f));
+            Assert.That(Cross(.50f,.60f,4f), Is.False);
+            Assert.That(Cross(.50f,.60f,2.4f), Is.True);
+            Assert.That(Cross(.60f,.76f,4f), Is.True);
+            Assert.That(Cross(.50f,.80f,2f), Is.False);
+            Assert.That(Cross(.50f,.80f,4.3f), Is.False);
+            foreach (float dt in new[] { 1f/15f,1f/30f,1f/60f,1f/144f })
+                for (float radius = 2.26f; radius < 4.17f; radius += .047f)
+                {
+                    bool hit = false;
+                    for (float age = .43f; age < .85f; age += dt)
+                        hit |= Cross(age,age+dt,radius);
+                    Assert.That(hit, Is.True, $"dt={dt} radius={radius}");
+                }
         }
 
         [Test]

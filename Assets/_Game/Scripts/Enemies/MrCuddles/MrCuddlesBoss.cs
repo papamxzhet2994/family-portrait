@@ -32,11 +32,13 @@ namespace FamilyPortrait.Enemies
         private float shufflePhase, shuffleWeight;
         private float since, until, baseY, radius;
         private int index, seedOffset;
-        private bool first, second;
+        private bool first, second, outerHit;
+        private float poseDelta, poseAge, poseProgress;
         private bool reboundQueued, rebound;
         private int leapCount;
 
         internal bool HardPatterns { get; set; }
+        internal float EffectClockScale => target != null ? Mathf.Clamp01(target.BossClockScale) : 1f;
 
         public Health Health => health != null ? health : GetComponent<Health>();
         public int Phase { get; private set; } = 1;
@@ -114,6 +116,7 @@ namespace FamilyPortrait.Enemies
         private void Update()
         {
             float delta = Time.deltaTime;
+            poseDelta = 0f;
             if (delta <= 0f)
                 return;
             if (state != State.Idle && state != State.Off && (target == null || target.IsDead))
@@ -200,14 +203,23 @@ namespace FamilyPortrait.Enemies
                     break;
             }
 
-            float currentAge = Mathf.Max(0f, Time.time - since);
-            float progress = currentAge / Mathf.Max(.01f, until - since);
-            if (plush != null && visual.gameObject.activeSelf && state != State.Off)
-                PosePlush(currentAge,Mathf.Clamp01(progress),delta);
-            DrawThreads(currentAge, progress);
+            poseAge = Mathf.Max(0f, Time.time - since);
+            poseProgress = Mathf.Clamp01(poseAge / Mathf.Max(.01f, until - since));
+            poseDelta = delta;
             // The bear communicates the attack through its body; no targeting paint,
             // countdown rings or artificial recovery reticles underneath the model.
             cue?.Clear();
+        }
+
+        // Legacy animation samples its tracks after Update. Apply the authored physical
+        // pose and sample the paw sockets only after those tracks have been sampled.
+        private void LateUpdate()
+        {
+            if (poseDelta <= 0f || state == State.Off)
+                return;
+            if (plush != null && visual != null && visual.gameObject.activeSelf)
+                PosePlush(poseAge, poseProgress, poseDelta);
+            DrawThreads(poseAge, poseProgress);
         }
 
 #if UNITY_EDITOR
@@ -252,7 +264,7 @@ namespace FamilyPortrait.Enemies
             }
             else
                 locked = Clamp(origin + aim * 5.32f);
-            first = second = false;
+            first = second = outerHit = false;
             Stage02Audio.Active?.PlayEnemyTell(origin, 2);
             PlayMotion("Windup", Mathf.Min(1.75f, .73f / duration));
             Go(State.Warn, duration);
@@ -270,7 +282,7 @@ namespace FamilyPortrait.Enemies
             Face(aim, 360f);
             locked = Clamp(origin + Vector3.ClampMagnitude(toward, 5.65f));
             radius = 1.80f;
-            first = second = false;
+            first = second = outerHit = false;
             const float warning = .40f;
             Stage02Audio.Active?.PlayEnemyTell(origin, 2);
             PlayMotion("Windup", Mathf.Min(1.75f, .73f / warning));
@@ -297,7 +309,7 @@ namespace FamilyPortrait.Enemies
             {
                 float t = Mathf.Clamp01(age / CuddlesTiming.LeapImpact);
                 leapPosition = Vector3.Lerp(origin, locked, Mathf.SmoothStep(0f, 1f, t));
-                // Keep the hurtbox in place where the landing marker was shown; the art alone lifts.
+                // The root travels to the physical landing point; the art alone lifts.
                 if (!first)
                     transform.position = leapPosition;
                 if (visual != null)
@@ -330,11 +342,13 @@ namespace FamilyPortrait.Enemies
                     first = true;
                     Rip(0);
                 }
+                SweepStitch(0, age, dt);
                 if (!second && age >= SecondRip)
                 {
                     second = true;
                     Rip(1);
                 }
+                SweepStitch(1, age, dt);
             }
             else if (move == CuddlesAttack.Hug)
             {
@@ -382,8 +396,13 @@ namespace FamilyPortrait.Enemies
                 {
                     second = true;
                     PlayMotion("Slam", 1f, offset: .19f);
-                    HurtInRing(CuddlesTiming.StompInnerRadius, CuddlesTiming.StompOuterRadius, origin, 3.4f);
                     Impact(origin, .061f, EnemyAttackFx.CuddlesOuterStomp, CuddlesTiming.StompOuterRadius);
+                }
+                if (second && !outerHit && CuddlesTiming.OuterWaveCrosses(age - dt, age,
+                    Vector2.Distance(Flat(target.transform.position), Flat(origin))))
+                {
+                    outerHit = true;
+                    target.ApplyDamage(1f, Direction(target.transform.position - origin) * 3.4f, gameObject);
                 }
             }
 
