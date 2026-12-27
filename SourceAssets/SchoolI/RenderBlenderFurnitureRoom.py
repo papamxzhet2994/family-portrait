@@ -1,11 +1,15 @@
-"""Render actual before/after School I classroom Art mesh (not Unity gameplay)."""
+"""Render actual before/after School I room Art mesh (not Unity gameplay).
+Optional arguments after output directory: room ID and baseline git revision.
+"""
 from pathlib import Path
 import bpy,re,struct,subprocess,sys
 from mathutils import Vector
 P=Path(__file__).resolve().parents[2]
 ROOT=P/'Assets/_Game/Floors/SchoolI'
 PRE=Path(sys.argv[sys.argv.index('--')+1]);PRE.mkdir(parents=True,exist_ok=True)
-BASE='b2c36986f6b2bca8cf8f9629888e1d0d0525da17'
+ARGS=sys.argv[sys.argv.index('--')+1:]
+ROOM=ARGS[1] if len(ARGS)>1 else 'classroom'
+BASE=ARGS[2] if len(ARGS)>2 else 'b2c36986f6b2bca8cf8f9629888e1d0d0525da17'
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
 scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=False
@@ -27,14 +31,14 @@ def mat(name):
             m.node_tree.links.new(uv.outputs['UV'],node.inputs[0]);m.node_tree.links.new(node.outputs['Vector'],t.inputs['Vector'])
         m.node_tree.links.new(t.outputs['Color'],p.inputs['Base Color'])
     materials[name]=m;return m
-f=ROOT/'Art/school1-classroom.asset'
-prefab=(ROOT/'Rooms/school1-classroom.prefab').read_text()
+f=ROOT/f'Art/school1-{ROOM}.asset'
+prefab=(ROOT/f'Rooms/school1-{ROOM}.prefab').read_text()
 block=re.search(r'--- !u!23 &10006\n(.*?)(?=\n--- !u!|\Z)',prefab,re.S)[1]
 mats=[guidm[g] for g in re.findall(r'fileID: 2100000, guid: (\w+)',block)]
 def mesh(text,tag):
     v=list(struct.iter_unpack('<8f',bytes.fromhex(re.search(r'_typelessdata: ([0-9a-f]+)',text)[1])))
     ix=bytes.fromhex(re.search(r'm_IndexBuffer: ([0-9a-f]+)',text)[1]);idx=struct.unpack('<'+'H'*(len(ix)//2),ix)
-    data=bpy.data.meshes.new(tag+' classroom Art mesh');data.from_pydata([(a,c,b) for a,b,c,*_ in v],[],[idx[i:i+3] for i in range(0,len(idx),3)]);data.update()
+    data=bpy.data.meshes.new(tag+' '+ROOM+' Art mesh');data.from_pydata([(a,c,b) for a,b,c,*_ in v],[],[idx[i:i+3] for i in range(0,len(idx),3)]);data.update()
     uv=data.uv_layers.new(name='Exact baked Unity UV')
     for l in data.loops:uv.data[l.index].uv=v[l.vertex_index][6:8]
     ranges=re.findall(r'firstByte: (\d+)\n    indexCount: (\d+)',text)
@@ -59,4 +63,4 @@ light('Dim backfill',(5,5,6),1800,(.69,.86,1),5)
 data=bpy.data.cameras.new('Elevated classroom view');cam=bpy.data.objects.new('Camera',data);scene.collection.objects.link(cam);scene.camera=cam
 cam.location=(3,-16,18);cam.rotation_euler=(Vector((0,0,.7))-cam.location).to_track_quat('-Z','Y').to_euler();data.type='ORTHO';data.ortho_scale=20
 for tag,o in [('before',old),('after',new)]:
-    o.hide_render=False;scene.render.filepath=str(PRE/f'classroom-{tag}.png');bpy.ops.render.render(write_still=True);o.hide_render=True
+    o.hide_render=False;scene.render.filepath=str(PRE/f'{ROOM}-{tag}.png');bpy.ops.render.render(write_still=True);o.hide_render=True

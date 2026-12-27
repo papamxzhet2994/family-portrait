@@ -47,6 +47,7 @@ namespace FamilyPortrait.Floors
             if (IsThirdFloor)
             {
                 HardenSchoolShell(environment);
+                DressSchoolDoorVisuals(environment);
                 return;
             }
             Vector2 authored = room.Template.RoomSize;
@@ -152,6 +153,63 @@ namespace FamilyPortrait.Floors
                 center.y = bottom + target * .5f;
                 box.size = size;
                 box.center = center;
+            }
+        }
+
+        // A School-only visual swap: preserve authored hinge, animation, lock,
+        // wall/door activation, prefab instance IDs and collision shapes.
+        internal static void DressSchoolDoorVisuals(Transform environment)
+        {
+            Transform shell = environment.Find("School shell");
+            if (shell == null)
+                return;
+            const string path = "SchoolI/Doors/";
+            var models = new Dictionary<string, GameObject>();
+            foreach (RoomOpening opening in shell.GetComponentsInChildren<RoomOpening>(true))
+            foreach (MeshFilter filter in opening.GetComponentsInChildren<MeshFilter>(true))
+            {
+                string key = filter.name switch
+                {
+                    "Door Mesh" => "SchoolDoorLeaf",
+                    "DoorCut Mesh" => "SchoolDoorLeafCut",
+                    "DoorFrame Mesh" => "SchoolDoorFrame",
+                    "DoorFrameCut Mesh" => "SchoolDoorFrameCut",
+                    "WallPlinth Mesh" when IsInfill(filter.transform, opening.transform) => "SchoolWallInfillPlinth",
+                    "WallStraight Mesh" when IsInfill(filter.transform, opening.transform) => "SchoolWallInfillUpper",
+                    _ => null
+                };
+                if (key == null || filter.sharedMesh == null)
+                    continue;
+                if (!models.TryGetValue(key, out var model))
+                    models[key] = model = Resources.Load<GameObject>(path + key);
+                if (!model)
+                    continue;
+                var replacement = model.GetComponentInChildren<MeshFilter>(true);
+                var oldRenderer = filter.GetComponent<MeshRenderer>();
+                var newRenderer = replacement != null ? replacement.GetComponent<MeshRenderer>() : null;
+                if (replacement == null || replacement.sharedMesh == null || oldRenderer == null || newRenderer == null)
+                    continue;
+                // FBX exporter/importer axes and units are deliberately copied from
+                // the predecessor. Refuse an incorrectly imported envelope, instead
+                // of changing a transform or letting geometry jump from its hinge.
+                Bounds previous = filter.sharedMesh.bounds, next = replacement.sharedMesh.bounds;
+                if (Vector3.Distance(previous.center, next.center) > .005f ||
+                    Vector3.Distance(previous.size, next.size) > .005f ||
+                    newRenderer.sharedMaterials.Length != replacement.sharedMesh.subMeshCount)
+                {
+                    Debug.LogWarning("School doorway visual bounds mismatch: " + key, filter);
+                    continue;
+                }
+                filter.sharedMesh = replacement.sharedMesh;
+                oldRenderer.sharedMaterials = newRenderer.sharedMaterials;
+            }
+
+            static bool IsInfill(Transform part, Transform opening)
+            {
+                for (Transform node = part; node != null && node != opening; node = node.parent)
+                    if (node.name == "Wall infill")
+                        return true;
+                return false;
             }
         }
 

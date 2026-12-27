@@ -136,8 +136,14 @@ def dimensions():
 def _blender_furniture():
     import gzip, json
     from pathlib import Path
-    with gzip.open(Path(__file__).with_name("BlenderFurnitureFaces.json.gz"), "rt") as source:
-        return json.load(source)
+    refined = {}
+    for batch in ("BlenderFurnitureFaces.json.gz", "BlenderFacilitiesFaces.json.gz"):
+        with gzip.open(Path(__file__).with_name(batch), "rt") as source:
+            models = json.load(source)
+        if set(refined).intersection(models):
+            raise ValueError(f"Duplicate Blender School prop in {batch}")
+        refined.update(models)
+    return refined
 
 @lru_cache(maxsize=100)
 def make_prop(mesh_type,name):

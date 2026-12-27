@@ -3,7 +3,7 @@
 blender -b --python SourceAssets/SchoolI/BlenderFurniturePass.py -- /tmp/school-previews
 Writes editable Blender scene and deterministic compressed face source for SchoolILibrary.
 """
-import bpy, math, mathutils, pathlib, re, struct, gzip, json, sys
+import bpy, math, mathutils, pathlib, re, struct, gzip, json, sys, os
 from mathutils import Vector
 from math import sin,cos,pi
 P=pathlib.Path(__file__).resolve().parents[2]
@@ -177,6 +177,11 @@ def library():
         x+=ww+.011
 builders={'pupil-desk':lambda:desk(False),'double-desk':lambda:desk(True),'pupil-chair':chair,
           'teacher-desk':teacher,'tall-cupboard':cupboard,'library-shelf':library}
+BATCH=os.environ.get('FP_SCHOOL_FACILITIES','')
+if BATCH:
+    sys.path.insert(0,str(pathlib.Path(__file__).parent))
+    from BlenderFacilitiesModels import build_set
+    builders=build_set(globals())
 guidm={re.search(r'^guid: (\w+)',p.read_text(),re.M)[1]:p.name.removesuffix('.mat.meta') for p in (ROOT/'Materials').glob('*.mat.meta')}
 def original(name):
     t=(ROOT/'Library/Meshes'/f'{name}.asset').read_text()
@@ -241,7 +246,7 @@ for name,fn in builders.items():
     export[name]=data
     print(name,tris,'triangles',sum(len(f) for fs in data.values() for f in fs),'faces',flush=True)
     pairs[name]=(collection(name+' original',[old]),collection(name+' Blender refined',objs),lo,hi)
-with gzip.GzipFile(filename='',mode='wb',fileobj=open(pathlib.Path(__file__).with_name('BlenderFurnitureFaces.json.gz'),'wb'),mtime=0) as f:
+with gzip.GzipFile(filename='',mode='wb',fileobj=open(pathlib.Path(__file__).with_name('BlenderFacilitiesFaces.json.gz' if BATCH else 'BlenderFurnitureFaces.json.gz'),'wb'),mtime=0) as f:
     f.write(json.dumps(export,separators=(',',':')).encode())
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=560;scene.render.resolution_y=480;scene.render.resolution_percentage=100
@@ -268,4 +273,4 @@ for i,(name,(old,new,_,_)) in enumerate(pairs.items()):
         if o!=pivot:o.parent=pivot
     pivot.location.x=i*2.7
 for o in [ground,cam,*lights]:bpy.data.objects.remove(o,do_unlink=True)
-bpy.ops.wm.save_as_mainfile(filepath=str(pathlib.Path(__file__).with_name('BlenderFurniturePass.blend')),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(pathlib.Path(__file__).with_name('BlenderFacilitiesPass.blend' if BATCH else 'BlenderFurniturePass.blend')),compress=True)

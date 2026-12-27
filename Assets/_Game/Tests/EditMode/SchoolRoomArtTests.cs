@@ -359,6 +359,53 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [Test]
+        public void RealSchoolDoorVisualsReplaceOnlyRenderedMeshesAndPreserveLocalEnvelopes()
+        {
+            var controller=Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp",true);
+            var dress=controller.GetMethod("DressSchoolDoorVisuals",BindingFlags.Static|BindingFlags.NonPublic);
+            var resource=LoadCatalog().Templates.Single(t=>t.Identifier=="school1-classroom").Environment;
+            var env=UnityEngine.Object.Instantiate(resource);
+            try
+            {
+                var shell=env.transform.Find("School shell");
+                var all=shell.GetComponentsInChildren<MeshFilter>(true);
+                var old=all.ToDictionary(filter=>filter,filter=>filter.sharedMesh);
+                var oldTransforms=shell.GetComponentsInChildren<Transform>(true).ToDictionary(t=>t,t=>
+                    (position:t.localPosition,rotation:t.localRotation,scale:t.localScale,active:t.gameObject.activeSelf));
+                var oldColliders=shell.GetComponentsInChildren<BoxCollider>(true).ToDictionary(box=>box,box=>
+                    (center:box.center,size:box.size,enabled:box.enabled,isTrigger:box.isTrigger));
+                dress.Invoke(null,new object[]{env.transform});
+                var changed=all.Where(f=>f.sharedMesh!=old[f]).ToArray();
+                Assert.That(changed.Length,Is.EqualTo(14),"Four leaves, four frames, four wall plinths, two full wall infills.");
+                foreach(var filter in changed)
+                {
+                    var original=old[filter].bounds;var replacement=filter.sharedMesh.bounds;
+                    Assert.That(Vector3.Distance(original.center,replacement.center),Is.LessThan(.005f),filter.name);
+                    Assert.That(Vector3.Distance(original.size,replacement.size),Is.LessThan(.005f),filter.name);
+                    Assert.That(AssetDatabase.GetAssetPath(filter.sharedMesh),Does.StartWith(SchoolRoot+"Resources/SchoolI/Doors/"));
+                    var renderer=filter.GetComponent<MeshRenderer>();
+                    Assert.That(renderer.sharedMaterials.Length,Is.EqualTo(filter.sharedMesh.subMeshCount));
+                    Assert.That(renderer.sharedMaterials.All(m=>m!=null&&AssetDatabase.GetAssetPath(m).StartsWith(SchoolRoot+"Materials/",StringComparison.Ordinal)),Is.True);
+                }
+                foreach(var pair in oldTransforms)
+                {
+                    Assert.That(pair.Key.localPosition,Is.EqualTo(pair.Value.position));
+                    Assert.That(pair.Key.localRotation,Is.EqualTo(pair.Value.rotation));
+                    Assert.That(pair.Key.localScale,Is.EqualTo(pair.Value.scale));
+                    Assert.That(pair.Key.gameObject.activeSelf,Is.EqualTo(pair.Value.active));
+                }
+                foreach(var pair in oldColliders)
+                {
+                    Assert.That(pair.Key.center,Is.EqualTo(pair.Value.center));
+                    Assert.That(pair.Key.size,Is.EqualTo(pair.Value.size));
+                    Assert.That(pair.Key.enabled,Is.EqualTo(pair.Value.enabled));
+                    Assert.That(pair.Key.isTrigger,Is.EqualTo(pair.Value.isTrigger));
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(env); }
+        }
+
         private static bool FromSharedShellOrTemporaryEncounter(Component component, Transform root)
         {
             // Door blockers and wall fillers occupy the threshold by design; room-specific furniture must not.

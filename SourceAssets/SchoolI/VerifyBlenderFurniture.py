@@ -1,12 +1,17 @@
 """Audit exact prop bounds, ordered material slots, changed room bakes and budgets."""
 from pathlib import Path
-import collections, json, math, re, struct, subprocess
+import collections, gzip, json, math, re, struct, subprocess, sys
 import numpy as np
 import SchoolIAuthor as a
 from SchoolILibrary import _blender_furniture,make_prop,_catalog
 from SchoolIValidate import stats,asset_metrics
 
-BASE='b2c36986f6b2bca8cf8f9629888e1d0d0525da17'
+BASE=sys.argv[1] if len(sys.argv)>1 else 'b2c36986f6b2bca8cf8f9629888e1d0d0525da17'
+TARGET=set(_blender_furniture())
+if len(sys.argv)>2:
+    with gzip.open(Path(__file__).with_name(sys.argv[2]),'rt') as source:
+        TARGET=set(json.load(source))
+    assert TARGET and TARGET<=set(_blender_furniture())
 def old(p):
     rel=p.relative_to(a.ROOT.parents[3])
     return subprocess.check_output(['git','show',BASE+':'+rel.as_posix()],cwd=a.ROOT.parents[3],text=True)
@@ -17,7 +22,7 @@ def material_ids(prefab,room=False):
     if room:s=re.search(r'--- !u!23 &10006\n(.*?)(?=\n--- !u!|\Z)',s,re.S)[1]
     return re.findall(r'fileID: 2100000, guid: (\w+)',s)
 props=[]
-for name in _blender_furniture():
+for name in sorted(TARGET):
     m=make_prop(a.StageMesh,name);n,t,_=stats(m)
     file=a.ROOT/'Library/Meshes'/f'{name}.asset';prefab=a.ROOT/'Library/Prefabs'/f'{name}.prefab'
     previous=points(old(file));current=points(file.read_text())
@@ -37,9 +42,11 @@ def verify_save(mesh,path):
     n,t,_=stats(mesh);n0,t0,s=asset_metrics(file)
     assert (n,t,len(mesh.by_material))==(n0,t0,s) and n<65536 and t<45000
     old_s=old(file);changed=old_s!=file.read_text()
-    counts=collections.Counter(p for p in mesh.placements if p in _blender_furniture())
+    counts=collections.Counter(p for p in mesh.placements if p in TARGET)
     assert changed==bool(counts),path
     assert old(file.with_suffix('.asset.meta'))==file.with_suffix('.asset.meta').read_text()
+    # The current incremental pass must not touch any room prefab.
+    if len(sys.argv)>2:assert old(prefab)==prefab.read_text(),prefab
     room_report.append(dict(room=file.stem,vertices=n,triangles=t,slots=s,changed=changed,refined=counts))
 a.StageMesh.save=verify_save
 a.write=lambda *args:None
