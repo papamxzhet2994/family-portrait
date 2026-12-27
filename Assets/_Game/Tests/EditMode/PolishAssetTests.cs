@@ -199,6 +199,14 @@ namespace FamilyPortrait.Tests
                         var rig = (Component)apply.Invoke(look, new object[] {
                             room.transform, id, new Vector2(16, 12), null, null });
                         Assert.That(rig, Is.Not.Null, id);
+                        var breathingRim = (Light)rig.GetType().GetField("breathingRim", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rig);
+                        if (id is "ch2-television-tide" or "ch2-stretched-hall" or "ch2-negative-darkroom")
+                        {
+                            Assert.That(breathingRim, Is.Not.Null, id);
+                            Assert.That(breathingRim.name, Is.EqualTo("Cold rim"));
+                            Assert.That(breathingRim.shadows, Is.EqualTo(LightShadows.None));
+                        }
+                        else Assert.That(breathingRim, Is.Null, id);
                         Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(colliders), id);
                         foreach (var mesh in rig.GetComponentsInChildren<MeshRenderer>(true))
                         {

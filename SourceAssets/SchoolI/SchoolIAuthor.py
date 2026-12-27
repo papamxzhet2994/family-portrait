@@ -95,6 +95,9 @@ def make_materials():
             doc = doc.replace("m_ValidKeywords: []", "m_ValidKeywords:\n  - _EMISSION")
             doc = re.sub(r"(?m)(- _EmissionColor: )[^\n]+",r"\g<1>{r: 0.21, g: 0.27, b: 0.22, a: 1}",doc)
         write(f"Materials/{name}.mat", doc, "NativeFormatImporter", 2100000)
+    # Strengthen original surface maps without altering any mesh vertex streams.
+    import SchoolIPBR
+    SchoolIPBR.run()
 
 
 def documents(path):

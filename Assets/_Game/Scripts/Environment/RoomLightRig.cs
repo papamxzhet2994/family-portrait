@@ -32,14 +32,22 @@ namespace FamilyPortrait.Environment
         private static readonly int Monster = Shader.PropertyToID("_MonsterFoot");
         private static readonly int Arms = Shader.PropertyToID("_Arms");
         private Mesh footprints;
+        private bool schoolContactInstalled;
         private Transform player;
         private Transform monster;
+        // A tired fluorescent circuit affects only the existing non-shadowed
+        // rear rim. Gameplay keys, door lighting and the fill never fluctuate.
+        private Light breathingRim;
+        private float breathingBase, breathingClock;
+        private uint breathingSeed;
 
         // Positions are authored in the standard 16 x 12 m shell. Light ranges stay in world units.
         internal void Arrange(ApartmentLook.Scheme look, Vector2 size, bool bedroom,
             ApartmentLook.NightLighting night, Light[] fixtures, bool distortedInterior = false,
             bool schoolInterior = false)
         {
+            ClearAmbientBreath();
+            Light peripheral = null;
             // School fixtures were authored as a temporary point-light substitute.
             // Do not boost them or the boss's existing reward cues before retiring
             // only the two replacement spills in ApartmentLook.ApplySchool.
@@ -74,6 +82,17 @@ namespace FamilyPortrait.Environment
                     source.spotAngle = 104;
                     source.range = 6;
                     source.intensity *= 1.6f;
+                }
+                if (source.name == "Cold rim" && source.shadows == LightShadows.None && source.enabled)
+                    peripheral = source;
+            }
+            if (!bedroom && night == null && (distortedInterior || schoolInterior) && peripheral)
+            {
+                breathingSeed = AmbientBreathSeed(look.room);
+                if (breathingSeed != 0)
+                {
+                    breathingRim = peripheral;
+                    breathingBase = peripheral.intensity;
                 }
             }
             ArrangeWindow(look, scale, bedroom, night, distortedInterior || schoolInterior, schoolInterior);
@@ -374,7 +393,15 @@ namespace FamilyPortrait.Environment
         }
 
         // One batch of soft footprints. Only static, grounded furniture contributes.
-        internal void GroundFurniture(Transform room, MeshRenderer[] surfaces, Material shade)
+        internal void GroundFurniture(Transform room, MeshRenderer[] surfaces, Material shade) =>
+            GroundFurnitureCore(room, surfaces, shade, default);
+
+        internal void GroundShapedFurniture(Transform room, MeshRenderer[] surfaces, Material shade,
+            System.ReadOnlySpan<Vector4> cutouts) =>
+            GroundFurnitureCore(room, surfaces, shade, cutouts);
+
+        private void GroundFurnitureCore(Transform room, MeshRenderer[] surfaces, Material shade,
+            System.ReadOnlySpan<Vector4> cutouts)
         {
             var vertices = new List<Vector3>();
             var uv = new List<Vector2>();
@@ -390,6 +417,11 @@ namespace FamilyPortrait.Environment
                 Vector3 size = b.size;
                 if (p.y-size.y*.5f > .15f || p.y < .13f || size.y < .28f ||
                     size.x < .32f || size.z < .30f || Mathf.Max(size.x,size.z) > 4.3f) continue;
+                if (!cutouts.IsEmpty)
+                {
+                    AppendShapedContact(room, b.center, size, cutouts, vertices, uv, triangles);
+                    continue;
+                }
                 p.y = .008f;
                 Vector3 x = Vector3.right*(.55f*size.x+.16f);
                 Vector3 z = Vector3.forward*(.55f*size.z+.16f);
@@ -411,6 +443,73 @@ namespace FamilyPortrait.Environment
             renderer.sharedMaterial = shade;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+        }
+
+        // Preserve the original footprint UV gradient but remove the pieces
+        // over corner voids. The standard apartment path is byte-for-byte the
+        // same as before; only the four opted-in shape variants use clipping.
+        private void AppendShapedContact(Transform room, Vector3 worldCenter, Vector3 size,
+            System.ReadOnlySpan<Vector4> cutouts, List<Vector3> vertices, List<Vector2> uv, List<int> triangles)
+        {
+            Vector3 p = room.InverseTransformPoint(worldCenter);
+            float hx = .55f * size.x + .16f, hz = .55f * size.z + .16f;
+            float loX = Mathf.Max(p.x-hx, -8f), hiX = Mathf.Min(p.x+hx, 8f);
+            float loZ = Mathf.Max(p.z-hz, -6f), hiZ = Mathf.Min(p.z+hz, 6f);
+            if (hiX <= loX || hiZ <= loZ) return;
+            var xs = new List<float> { loX, hiX };
+            var zs = new List<float> { loZ, hiZ };
+            foreach (Vector4 cut in cutouts)
+            {
+                AddBoundary(xs, cut.x, loX, hiX);
+                AddBoundary(xs, cut.z, loX, hiX);
+                AddBoundary(zs, cut.y, loZ, hiZ);
+                AddBoundary(zs, cut.w, loZ, hiZ);
+            }
+            xs.Sort(); zs.Sort();
+            Matrix4x4 toRig = transform.worldToLocalMatrix * room.localToWorldMatrix;
+            for (int i=1; i<xs.Count; i++)
+            for (int j=1; j<zs.Count; j++)
+            {
+                float a=xs[i-1], b=xs[i], c=zs[j-1], d=zs[j];
+                if (FamilyPortrait.Floors.RoomTemplate.IsShapeVoid(new Vector3((a+b)*.5f,0f,(c+d)*.5f), cutouts))
+                    continue;
+                int start=vertices.Count;
+                Add(a,c); Add(b,c); Add(a,d); Add(b,d);
+                triangles.Add(start); triangles.Add(start+2); triangles.Add(start+1);
+                triangles.Add(start+1); triangles.Add(start+2); triangles.Add(start+3);
+            }
+            static void AddBoundary(List<float> positions, float value, float lo, float hi)
+            {
+                if (value > lo && value < hi && !positions.Contains(value)) positions.Add(value);
+            }
+            void Add(float x,float z)
+            {
+                vertices.Add(toRig.MultiplyPoint3x4(new Vector3(x,.008f,z)));
+                uv.Add(new Vector2((x-p.x)/hx,(z-p.z)/hz));
+            }
+        }
+
+        internal void GroundSchoolFurniture(Transform room, Material shade)
+        {
+            // Warmup builds the same room rig as immediate entry. Reapplying
+            // its fill or grade must not duplicate the mesh or material.
+            if (schoolContactInstalled || !shade) return;
+            Mesh authored = SchoolContactGrounding.Find(room);
+            if (!authored) return; // A missing cosmetic asset never blocks gameplay.
+            schoolContactInstalled = true;
+            var plane = new GameObject("School furniture contact", typeof(MeshFilter), typeof(MeshRenderer));
+            // Vertices are in room-local coordinates. Keep that world pose
+            // even if a future optical rig is offset from the room origin.
+            plane.transform.SetParent(room, false);
+            plane.transform.SetParent(transform, true);
+            plane.GetComponent<MeshFilter>().sharedMesh = authored;
+            var renderer = plane.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = shade;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            var contact = new MaterialPropertyBlock();
+            contact.SetFloat("_ContactOpacity", .52f);
+            renderer.SetPropertyBlock(contact);
         }
 
         private void OnDestroy()
@@ -440,6 +539,7 @@ namespace FamilyPortrait.Environment
         internal void StageProjection(Vector3 size, Vector3 source, Vector3 target, Color key,
             Texture2D mask, float power, float cone)
         {
+            ClearAmbientBreath();
             foreach (var light in GetComponentsInChildren<Light>(true))
                 if (light != window) light.enabled = false;
             window.shadows = LightShadows.None;
@@ -474,6 +574,7 @@ namespace FamilyPortrait.Environment
         internal void FilmTime(float clock)
         {
             filmClock = clock;
+            if (clock >= 0f) RestoreAmbientBreath();
             if (isActiveAndEnabled) Refresh();
         }
 
@@ -485,7 +586,100 @@ namespace FamilyPortrait.Environment
 
         private void LateUpdate()
         {
-            if (filmClock < 0) Refresh();
+            if (filmClock < 0)
+            {
+                Refresh();
+                UpdateAmbientBreath();
+            }
+        }
+
+        // Stable art-only allowlist: unusual electrical/memory interiors, not
+        // every room and never a boss arena. No seed or gameplay RNG is consumed.
+        internal static uint AmbientBreathSeed(string id)
+        {
+            if (id is not ("ch2-television-tide" or "ch2-stretched-hall" or "ch2-negative-darkroom" or
+                "school1-long-corridor" or "school1-returning-corridor" or
+                "school1-computer-lab" or "school1-chemistry")) return 0;
+            uint seed = 2166136261u;
+            unchecked { foreach (char c in id) seed = (seed ^ c) * 16777619u; }
+            return seed == 0 ? 1u : seed;
+        }
+
+        private static float BreathUnit(uint seed)
+        {
+            unchecked
+            {
+                seed ^= seed >> 16;
+                seed *= 0x7feb352du;
+                seed ^= seed >> 15;
+                seed *= 0x846ca68bu;
+                seed ^= seed >> 16;
+            }
+            return (seed >> 8) * (1f / 16777216f);
+        }
+
+        // One broad, smooth sag in a long interval, with varying depth and
+        // duration. Zero slope at both ends, no flashing, no rise above baseline.
+        internal static float AmbientBreathMultiplier(uint seed, float elapsed, float effects)
+        {
+            if (seed == 0 || effects <= 0f) return 1f;
+            float period = 14f + 6f * BreathUnit(seed);
+            float start = 6f + 5f * BreathUnit(seed ^ 0x5ca7a1edu);
+            float time = elapsed - start;
+            if (time < 0f) return 1f;
+            int cycle = Mathf.FloorToInt(time / period);
+            float phase = time - cycle * period;
+            uint variation = unchecked(seed + (uint)cycle * 0x9e3779b9u);
+            float duration = .8f + .6f * BreathUnit(variation ^ 0x68b332b9u);
+            if (phase >= duration) return 1f;
+            float dip = Mathf.Sin(Mathf.PI * phase / duration);
+            float depth = .06f + .06f * BreathUnit(variation ^ 0xb5e1b995u);
+            return 1f - depth * dip * dip * Mathf.Clamp01(effects);
+        }
+
+        private void UpdateAmbientBreath()
+        {
+            if (!breathingRim || breathingSeed == 0 || !Application.IsPlaying(gameObject)) return;
+            float effects = AccessibilitySettings.EffectsIntensity;
+            if (breathingRim.shadows != LightShadows.None)
+            {
+                // A custom rig that enables shadow casting opts out entirely.
+                // Never write to its now-shadowed light.
+                ClearAmbientBreath();
+                return;
+            }
+            if (!breathingRim.enabled || Time.timeScale <= 0f || effects <= 0f)
+            {
+                RestoreAmbientBreath();
+                return;
+            }
+            breathingClock += Mathf.Min(Time.deltaTime, .05f);
+            float power = breathingBase * AmbientBreathMultiplier(breathingSeed, breathingClock, effects);
+            // During the long rests there are no Light updates at all. The
+            // sole writes during a dip affect only this shadowless source.
+            if (Mathf.Abs(breathingRim.intensity - power) > .0001f)
+                breathingRim.intensity = power;
+        }
+
+        private void RestoreAmbientBreath()
+        {
+            breathingClock = 0f;
+            if (breathingRim && breathingRim.shadows == LightShadows.None &&
+                Mathf.Abs(breathingRim.intensity - breathingBase) > .0001f)
+                breathingRim.intensity = breathingBase;
+        }
+
+        private void ClearAmbientBreath()
+        {
+            RestoreAmbientBreath();
+            breathingRim = null;
+            breathingSeed = 0;
+        }
+
+        private void OnDisable()
+        {
+            // An unvisited/prewarmed/paused or revisited room starts stable.
+            RestoreAmbientBreath();
         }
 
         private static Vector4 Foot(Transform actor)

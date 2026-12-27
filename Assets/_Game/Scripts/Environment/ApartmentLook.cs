@@ -43,11 +43,12 @@ namespace FamilyPortrait.Environment
         public RoomLightRig Apply(Transform room, string id, Vector2 dimensions, Light fill, Transform hero) =>
             ApplyInterior(room, id, dimensions, fill, hero, false);
 
-        public RoomLightRig ApplyShaped(Transform room, string id, Vector2 dimensions, Light fill, Transform hero) =>
-            ApplyInterior(room, id, dimensions, fill, hero, true);
+        public RoomLightRig ApplyShaped(Transform room, string id, Vector2 dimensions, Light fill, Transform hero,
+            ReadOnlySpan<Vector4> cutouts) =>
+            ApplyInterior(room, id, dimensions, fill, hero, true, cutouts);
 
         private RoomLightRig ApplyInterior(Transform room, string id, Vector2 dimensions, Light fill, Transform hero,
-            bool shapedInterior)
+            bool shapedInterior, ReadOnlySpan<Vector4> cutouts = default)
         {
             // The school uses the same optical rig but never the apartment's
             // wall, hardware, ornaments or furniture-footprint authoring pass.
@@ -87,7 +88,8 @@ namespace FamilyPortrait.Environment
             lights.Arrange(scheme, dimensions, start, useNight ? night : null, fixtures, distortedInterior);
             lights.ConfigureFill(fill, hero);
 
-            lights.GroundFurniture(room, surfaces, shade);
+            if (shapedInterior) lights.GroundShapedFurniture(room, surfaces, shade, cutouts);
+            else lights.GroundFurniture(room, surfaces, shade);
             var slots = new List<Material>(4);
             foreach (MeshRenderer surface in surfaces)
             {
@@ -142,6 +144,7 @@ namespace FamilyPortrait.Environment
             if (existing)
             {
                 existing.ConfigureFill(fill, hero);
+                existing.GroundSchoolFurniture(room, shade);
                 return existing;
             }
             var fixtures = room.GetComponentsInChildren<Light>(true);
@@ -152,6 +155,9 @@ namespace FamilyPortrait.Environment
             lights.Arrange(scheme, dimensions, false, null, fixtures, schoolInterior: true);
             SchoolInteriorLighting.RetireFluorescentSpills(fixtures);
             lights.ConfigureFill(fill, hero);
+            // The school room mesh is baked into one renderer, so its per-prop
+            // contact footprints are authored separately from that huge AABB.
+            lights.GroundSchoolFurniture(room, shade);
             return lights;
         }
 

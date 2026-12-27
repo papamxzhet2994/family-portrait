@@ -120,10 +120,25 @@ namespace FamilyPortrait.Tests
                     Assert.That(rigLights.Length, Is.EqualTo(7));
                     Assert.That(rigLights.All(l => l.enabled && l.type == LightType.Spot), Is.True);
                     Assert.That(rigLights.Count(l => l.shadows == LightShadows.Soft), Is.EqualTo(2));
+                    var breathingRim = (Light)rig.GetType().GetField("breathingRim", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rig);
+                    bool unstable = template.Identifier is "school1-long-corridor" or "school1-returning-corridor" or
+                        "school1-computer-lab" or "school1-chemistry";
+                    if (unstable)
+                    {
+                        Assert.That(breathingRim, Is.Not.Null, template.Identifier);
+                        Assert.That(breathingRim.name, Is.EqualTo("Cold rim"));
+                        Assert.That(breathingRim.shadows, Is.EqualTo(LightShadows.None));
+                        float stable = breathingRim.intensity;
+                        breathingRim.intensity *= .9f;
+                        rig.GetType().GetMethod("FilmTime", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(rig, new object[] { 0f });
+                        Assert.That(breathingRim.intensity, Is.EqualTo(stable));
+                        rig.GetType().GetMethod("FilmTime", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(rig, new object[] { -1f });
+                    }
+                    else Assert.That(breathingRim, Is.Null, template.Identifier);
                     Assert.That(room.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(originalLights.Length + 7));
                     Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(blockers));
-                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 2));
-                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 2));
+                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 3));
+                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 3));
                     for (int i = 0; i < originalRenderers.Length; i++)
                         Assert.That(originalRenderers[i].sharedMaterials, Is.EqualTo(originalMaterials[i]));
                     Assert.That(originalMeshes.Select(f => f.sharedMesh), Is.EqualTo(originalMeshAssets));
@@ -182,6 +197,127 @@ namespace FamilyPortrait.Tests
             Assert.That(roomsChecked, Is.EqualTo(29));
             Assert.That(keyColors.Count, Is.GreaterThanOrEqualTo(5));
             Assert.That(cookies.Count, Is.GreaterThanOrEqualTo(3));
+        }
+
+        [Test]
+        public void AmbientElectricalDipsAreRareSmoothBoundedAndDeterministic()
+        {
+            var type=Type.GetType("FamilyPortrait.Environment.RoomLightRig, Assembly-CSharp", true);
+            var seedFor=type.GetMethod("AmbientBreathSeed",BindingFlags.Static | BindingFlags.NonPublic);
+            var evaluate=type.GetMethod("AmbientBreathMultiplier",BindingFlags.Static | BindingFlags.NonPublic);
+            float Power(uint seed,float time,float effects) => (float)evaluate.Invoke(null,new object[]{seed,time,effects});
+            var rooms=new[]{"ch2-television-tide","ch2-stretched-hall","ch2-negative-darkroom",
+                "school1-long-corridor","school1-returning-corridor","school1-computer-lab","school1-chemistry"};
+            var hashes=new System.Collections.Generic.HashSet<uint>();
+            foreach (string room in rooms)
+            {
+                uint seed=(uint)seedFor.Invoke(null,new object[]{room});
+                Assert.That(seed, Is.Not.Zero); Assert.That(hashes.Add(seed),Is.True);
+                int dips=0;bool dipping=false;float previous=1f, first=-1f, min=1f;
+                for(int i=0;i<12000;i++)
+                {
+                    float time=i*.01f,value=Power(seed,time,1f);
+                    Assert.That(value,Is.InRange(.87999f,1f),room);
+                    Assert.That(Mathf.Abs(value-previous),Is.LessThanOrEqualTo(.005f),room+" sharp flash");
+                    bool active=value<.99999f;
+                    if(active && !dipping){dips++;if(first<0f)first=time;}
+                    dipping=active;previous=value;min=Mathf.Min(min,value);
+                    if (i%37==0)
+                    {
+                        Assert.That(Power(seed,time,0f),Is.EqualTo(1f));
+                        Assert.That(Power(seed,time,.5f),Is.EqualTo(1f-(1f-value)*.5f).Within(.00001f));
+                        Assert.That(Power(seed,time,1f),Is.EqualTo(value));
+                    }
+                }
+                Assert.That(dips,Is.InRange(5,9),room);
+                Assert.That(first,Is.InRange(6f,11.1f),room);
+                Assert.That(min,Is.InRange(.87999f,.94001f),room);
+            }
+            foreach (string id in new[]{"bedroom","hall-clock","televisions-single","school1-assembly-hall",
+                "school1-classroom","ch2-mr-cuddles-arena","ch2-puppet-master","ch2-other-me","ch2-uninvited"})
+            {
+                uint seed=(uint)seedFor.Invoke(null,new object[]{id});
+                Assert.That(seed,Is.Zero,id);
+                Assert.That(Power(seed,8f,1f),Is.EqualTo(1f),id);
+            }
+        }
+
+        [Test]
+        public void SchoolContactGroundingUsesOneSharedClippedMeshForEveryVariant()
+        {
+            var catalog = Resources.Load<FloorConfiguration>("SchoolI/SchoolIFloor");
+            var look = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var apply = look.GetType().GetMethod("Apply");
+            var shade = (Material)look.GetType().GetField("shade").GetValue(look);
+            Assert.That(shade.GetFloat("_ContactOpacity"), Is.EqualTo(1f), "Apartment strength remains unchanged");
+            Assert.That(ShaderUtil.ShaderHasError(shade.shader), Is.False);
+            int checkedRooms = 0;
+            foreach (var template in catalog.Templates)
+            {
+                var variants = new System.Collections.Generic.List<(GameObject prefab, Vector2 size, bool shaped)>
+                {
+                    (template.Environment, template.RoomSize, false)
+                };
+                if (template.SchoolFormatEnvironment != null)
+                    variants.Add((template.SchoolFormatEnvironment, template.SchoolFormatSize, false));
+                if (template.ShapeEnvironment != null)
+                    variants.Add((template.ShapeEnvironment, template.RoomSize, true));
+                foreach (var variant in variants)
+                {
+                    var room = UnityEngine.Object.Instantiate(variant.prefab);
+                    room.SetActive(false); // Same dormant instance as room warmup.
+                    var fill = new GameObject("Test contact fill").AddComponent<Light>();
+                    fill.transform.SetParent(room.transform, false);
+                    Mesh asset = null;
+                    try
+                    {
+                        asset = Resources.Load<Mesh>("SchoolI/Contacts/" + variant.prefab.name);
+                        Assert.That(asset, Is.Not.Null, variant.prefab.name);
+                        Assert.That(asset.vertexCount, Is.InRange(3, 108));
+                        Assert.That(asset.subMeshCount, Is.EqualTo(1));
+                        Assert.That((int)asset.GetIndexCount(0) / 3, Is.InRange(1, 36));
+                        var vertices=asset.vertices;
+                        foreach (var v in vertices)
+                        {
+                            Assert.That(Mathf.Abs(v.x), Is.LessThanOrEqualTo(variant.size.x * .5f));
+                            Assert.That(Mathf.Abs(v.z), Is.LessThanOrEqualTo(variant.size.y * .5f));
+                            Assert.That(v.y, Is.InRange(.007f,.10f));
+                            if (variant.shaped)
+                                Assert.That(RoomTemplate.IsShapeVoid(v, template.ShapeCutouts, -.00002f), Is.False, variant.prefab.name);
+                        }
+                        if (variant.shaped)
+                        {
+                            var indices = asset.triangles;
+                            for (int i=0; i<indices.Length; i+=3)
+                            {
+                                Vector3 center = (vertices[indices[i]]+vertices[indices[i+1]]+vertices[indices[i+2]])/3f;
+                                Assert.That(RoomTemplate.IsShapeVoid(center, template.ShapeCutouts), Is.False, variant.prefab.name);
+                            }
+                        }
+                        var rig=(Component)apply.Invoke(look, new object[] {room.transform,
+                            template.Identifier, variant.size, fill, null});
+                        Assert.That(rig, Is.Not.Null);
+                        var contact=rig.GetComponentsInChildren<MeshRenderer>(true).Single(r=>r.name=="School furniture contact");
+                        Assert.That(contact.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(asset));
+                        Assert.That(contact.sharedMaterial, Is.SameAs(shade));
+                        Assert.That(contact.shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
+                        Assert.That(contact.receiveShadows, Is.False);
+                        var block=new MaterialPropertyBlock();
+                        contact.GetPropertyBlock(block);
+                        Assert.That(block.GetFloat("_ContactOpacity"), Is.EqualTo(.52f));
+                        Assert.That(rig.GetComponentsInChildren<Light>(true).Count(l=>l.shadows == LightShadows.Soft), Is.EqualTo(2));
+                        Assert.That(apply.Invoke(look, new object[] {room.transform,template.Identifier,variant.size,fill,null}), Is.SameAs(rig));
+                        Assert.That(rig.GetComponentsInChildren<MeshRenderer>(true).Count(r=>r.name=="School furniture contact"), Is.EqualTo(1));
+                        checkedRooms++;
+                    }
+                    finally { UnityEngine.Object.DestroyImmediate(room); }
+                    // Warmup room may never have activated. Its imported shared
+                    // mesh must remain valid, with no transient mesh to leak.
+                    Assert.That(asset, Is.Not.Null, variant.prefab.name);
+                    Assert.That(Resources.Load<Mesh>("SchoolI/Contacts/" + variant.prefab.name), Is.SameAs(asset));
+                }
+            }
+            Assert.That(checkedRooms, Is.EqualTo(40));
         }
 
         // A conservative scalar direct-light proxy at actor-floor height. Actual

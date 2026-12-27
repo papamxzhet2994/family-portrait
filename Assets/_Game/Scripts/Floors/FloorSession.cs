@@ -918,7 +918,7 @@ namespace FamilyPortrait.Floors
             else if (apartmentLook)
             {
                 if (UsesShape(room)) apartmentLook.ApplyShaped(environment.transform, room.Template.Identifier,
-                    RoomDimensions(room), fill, motor.transform);
+                    RoomDimensions(room), fill, motor.transform, RoomCutouts(room));
                 else apartmentLook.Apply(environment.transform, room.Template.Identifier,
                     RoomDimensions(room), fill, motor.transform);
             }
