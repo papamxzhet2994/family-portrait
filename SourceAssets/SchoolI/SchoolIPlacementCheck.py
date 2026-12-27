@@ -41,7 +41,7 @@ def check():
         if kind in (2, 128):
             safe += SPAWNS
         safe += [(0, 0, 0), (0, 0, .33), (-1.85, 0, -.95)]
-        for label, (x, _, z), (w, _, d) in mesh.colliders:
+        for label, (x, _, z), (w, _, d) in mesh.colliders + mesh.fixture_colliders:
             assert abs(x) - w/2 >= 1.65 and abs(z) - d/2 >= .85, (room, label)
             for tx, _, tz in safe:
                 dx = max(0, abs(tx-x)-w/2)

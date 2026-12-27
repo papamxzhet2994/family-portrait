@@ -243,6 +243,7 @@ class StageMesh(SurfaceMesh):
     def __init__(self):
         self.by_material = {}
         self.colliders = []
+        self.fixture_colliders = []
         self.placements = []
 
     def box(self, material,x,y,z,w,h,d,yaw=0):
@@ -278,6 +279,10 @@ class StageMesh(SurfaceMesh):
 
     def solid(self,name,x,y,z,w,h,d):
         self.colliders.append((name,(x,y,z),(w,h,d)))
+
+    def fixture_solid(self,name,x,y,z,w,h,d):
+        # Append these architecture-only blockers after existing furniture IDs.
+        self.fixture_colliders.append((name,(x,y,z),(w,h,d)))
 
     def save(self,path):
         original=MESH_EXAMPLE.read_text()
@@ -383,6 +388,9 @@ def architecture(m, kind, x, z, number=None, yaw=0, scale=1):
             plate(m,number,x,face_z,2.31*scale)
         handle_x=x+(.32*scale if yaw==180 else -.32*scale)
         m.box("chrome",handle_x,1.05*scale,face_z,.105,.032,.066)
+        # This is a fixed decorative panel, never a traversable RoomOpening.
+        # Its face is nearly .4m in front of the inherited shell wall.
+        m.fixture_solid("Fixed false door panel",x,1.10*scale,z,1.02*scale,2.20*scale,.13)
     elif kind == "steps":
         for i in range(5):
             m.box("floorTile",x,.055*(i+1),z+i*.29,1.60,.11*(i+1),.29)
@@ -419,11 +427,13 @@ def architecture(m, kind, x, z, number=None, yaw=0, scale=1):
         m.box("mint",x,1.04,z,1.15,1.94,.075)
         for offset in (-.53,.53):
             m.box("metal",x+offset,.93,z,.065,1.86,.09)
+        m.fixture_solid("Fixed toilet partition",x,1.04,z,1.15,1.94,.09)
     elif kind == "grille":
         for i in range(8):
             m.box("metal",x+.12*i,.99,z,.026,1.83,.026)
         for h in (.18,1.76):
             m.box("metal",x+.42,h,z,.91,.041,.039)
+        m.fixture_solid("Fixed archive grille",x+.42,.99,z,.91,1.83,.08)
     elif kind == "dais":
         m.box("varnish",x,.12,z,2.14,.24,1.42)
         m.box("rustRed",x,.105,z-.71,2.14,.21,.062)
@@ -437,6 +447,8 @@ def architecture(m, kind, x, z, number=None, yaw=0, scale=1):
         m.box("wood",x,1.04,z,1.02,1.79,.12)
         m.box("glassGreen",x,.99,z-.068,.87,1.56,.027,-2)
         m.box("ink",x+.14,1.58,z-.089,.113,.22,.025,11)
+        # The offer interaction remains in front of the glass, where Adam can stand.
+        m.fixture_solid("Fixed mirror back",x,1.04,z,1.02,1.79,.15)
     else:
         raise ValueError(f"Unknown architecture fixture {kind}")
 
@@ -518,6 +530,7 @@ def art(id_, serial, kind):
         component=("ca087b0abd8946f6ac0d69a689565739","CurseMirror","  interactionRadius: 1.65\n  price: 2\n  offerLight: {fileID: 0}\n")
     path=f"Art/school1-{id_}.asset"
     stage.save(path)
+    stage.colliders.extend(stage.fixture_colliders)
     shell_mod=""
     nested = nest(SHELL_GUID,SCHOOL_SHELL_TRANSFORM, modifications=shell_mod)
     children = [18002,10004,31001,31004] + [20001+3*i for i in range(len(stage.colliders))]

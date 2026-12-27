@@ -239,6 +239,126 @@ namespace FamilyPortrait.Tests
             Assert.That(solids, Is.GreaterThanOrEqualTo(10), "Furniture should not all be ghosted to pass the route check.");
         }
 
+        [Test]
+        public void FixedFalseDoorsAndInteriorPartitionsHaveBodiesButAreNotTransitions()
+        {
+            var fixedBodies = LoadCatalog().Templates.SelectMany(room =>
+                room.Environment.GetComponentsInChildren<BoxCollider>(true))
+                .Where(box => box.name.StartsWith("Fixed ", StringComparison.Ordinal)).ToArray();
+            Assert.That(fixedBodies.Count(box => box.name == "Fixed false door panel"), Is.EqualTo(24));
+            Assert.That(fixedBodies.Count(box => box.name == "Fixed toilet partition"), Is.EqualTo(4));
+            Assert.That(fixedBodies.Count(box => box.name == "Fixed archive grille"), Is.EqualTo(2));
+            Assert.That(fixedBodies.Count(box => box.name == "Fixed mirror back"), Is.EqualTo(1));
+            var openingType = Type.GetType("FamilyPortrait.Environment.RoomOpening, Assembly-CSharp", true);
+            foreach (BoxCollider box in fixedBodies)
+            {
+                Assert.That(box.enabled && !box.isTrigger, Is.True, box.name);
+                Assert.That(box.gameObject.layer, Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")), box.name);
+                Assert.That(box.GetComponent(openingType), Is.Null, box.name);
+                Assert.That(box.size.y, Is.GreaterThan(1.7f), box.name);
+            }
+        }
+
+        [Test]
+        public void SchoolCutawayCollisionIsFullHeightAndRealDoorsKeepTheirSwingAndInfill()
+        {
+            const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
+            var runtime = Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp", true);
+            var openingType = Type.GetType("FamilyPortrait.Environment.RoomOpening, Assembly-CSharp", true);
+            var resource = LoadCatalog().Templates.Single(t => t.Identifier == "school1-classroom").Environment;
+            var env = UnityEngine.Object.Instantiate(resource);
+            try
+            {
+                var shell = env.transform.Find("School shell");
+                Assert.That(shell, Is.Not.Null);
+                var low = shell.GetComponentsInChildren<BoxCollider>(true).Where(box =>
+                    box.size.y >= .35f && box.size.y <= .60f && box.gameObject.layer == LayerMask.NameToLayer("EnvironmentSolid") &&
+                    (box.name is "WallStraightCut" or "WallCornerCut" or "WallWithDoorCut" or "DoorRecessCut" or "Wall infill"))
+                    .Select(box => (box, size:box.size, center:box.center)).ToArray();
+                Assert.That(low.Length, Is.GreaterThan(0));
+                runtime.GetMethod("HardenSchoolShell", Static).Invoke(null, new object[] { env.transform });
+                foreach (var (box, size, center) in low)
+                {
+                    Assert.That(box.size.y, Is.EqualTo(3f), box.name);
+                    Assert.That(box.size.x, Is.EqualTo(size.x), box.name);
+                    Assert.That(box.size.z, Is.EqualTo(size.z), box.name);
+                    Assert.That(box.center.x, Is.EqualTo(center.x), box.name);
+                    Assert.That(box.center.z, Is.EqualTo(center.z), box.name);
+                    Assert.That(box.center.y-box.size.y*.5f, Is.EqualTo(center.y-size.y*.5f).Within(.00001f), box.name);
+                }
+                var openings = shell.GetComponentsInChildren(openingType,true);
+                Assert.That(openings.Length, Is.EqualTo(4));
+                foreach (Component opening in openings)
+                {
+                    var setEnabled = openingType.GetMethod("SetDoorEnabled", Instance);
+                    var door = (Component)openingType.GetProperty("Door", Instance).GetValue(opening);
+                    var leaf = (BoxCollider)door.GetType().GetProperty("Leaf", Instance).GetValue(door);
+                    var pose = door.GetType().GetMethod("SetPose", Instance);
+                    setEnabled.Invoke(opening, new object[] { true });
+                    pose.Invoke(door, new object[] { 0f });
+                    Physics.SyncTransforms();
+                    var ray = new Ray(opening.transform.TransformPoint(new Vector3(0,1.2f,-1f)),opening.transform.forward);
+                    Assert.That(leaf.size.y, Is.GreaterThan(2.4f), opening.name);
+                    Assert.That(leaf.Raycast(ray,out _,2f), Is.True, opening.name+" closed leaf");
+                    pose.Invoke(door, new object[] { 102f });
+                    Physics.SyncTransforms();
+                    Assert.That(leaf.Raycast(ray,out _,2f), Is.False, opening.name+" swung leaf");
+                    setEnabled.Invoke(opening, new object[] { false });
+                    Physics.SyncTransforms();
+                    var infill = (GameObject)new SerializedObject(opening).FindProperty("wall").objectReferenceValue;
+                    Assert.That(infill.activeSelf, Is.True, opening.name);
+                    Assert.That(infill.GetComponentsInChildren<BoxCollider>(true).Any(box=>box.Raycast(ray,out _,2f)),
+                        Is.True, opening.name+" closed wall infill");
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(env); }
+        }
+
+        [Test]
+        public void EverySchoolTemplateCanReachEverySupportedOpenDoorAfterCollisionHardening()
+        {
+            const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var controller = Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp", true);
+            var space = controller.GetNestedType("EncounterSpace",BindingFlags.NonPublic);
+            var canWalk = space.GetMethod("HasUsableDoorRoutes",Instance);
+            var harden = controller.GetMethod("HardenSchoolShell",BindingFlags.Static|BindingFlags.NonPublic);
+            var roomType = typeof(FloorRoom).GetConstructors(Instance).Single();
+            var spaceType = space.GetConstructors(Instance).Single();
+            var openingType = Type.GetType("FamilyPortrait.Environment.RoomOpening, Assembly-CSharp", true);
+            var setDoor = openingType.GetMethod("SetDoorEnabled",Instance);
+            foreach (var template in LoadCatalog().Templates)
+            {
+                var stage = new GameObject("School clearance QA");
+                try
+                {
+                    var env = UnityEngine.Object.Instantiate(template.Environment,stage.transform);
+                    harden.Invoke(null,new object[]{env.transform});
+                    var openings=env.GetComponentsInChildren(openingType,true).Cast<Component>()
+                        .Where(x=>Enum.TryParse<RoomExits>(x.name,out _)).ToArray();
+                    Assert.That(openings.Length,Is.EqualTo(4),template.Identifier);
+                    RoomKind kind=(template.RoomKinds&RoomKind.Combat)!=0?RoomKind.Combat:template.RoomKinds;
+                    for(int mask=1;mask<=15;++mask)
+                    {
+                        var exits=(RoomExits)mask;
+                        if((exits&template.SupportedExits)!=exits)continue;
+                        foreach(var opening in openings)
+                        {
+                            var side=(RoomExits)Enum.Parse(typeof(RoomExits),opening.name);
+                            bool open=(exits&side)!=0;
+                            setDoor.Invoke(opening,new object[]{open});
+                            var door=(Component)openingType.GetProperty("Door",Instance).GetValue(opening);
+                            door.GetType().GetMethod("SetPose",Instance).Invoke(door,new object[]{open?102f:0f});
+                        }
+                        var room=roomType.Invoke(new object[]{0,Vector2Int.zero,kind,exits,3,template,754});
+                        var probe=spaceType.Invoke(new object[]{stage.transform,room,template.RoomSize,null,false});
+                        Assert.That(canWalk.Invoke(probe,null),Is.True,template.Identifier+" / "+exits);
+                    }
+                }
+                finally { UnityEngine.Object.DestroyImmediate(stage); }
+            }
+        }
+
         private static bool FromSharedShellOrTemporaryEncounter(Component component, Transform root)
         {
             // Door blockers and wall fillers occupy the threshold by design; room-specific furniture must not.

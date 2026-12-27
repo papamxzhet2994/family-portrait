@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FamilyPortrait.Environment;
 using UnityEngine;
 
 namespace FamilyPortrait.Floors
@@ -9,7 +10,7 @@ namespace FamilyPortrait.Floors
         private int roomFormatVersion;
 
         public Vector2 RoomDimensions(FloorRoom room) => room == null ? Vector2.zero :
-            RoomFormatPlan.Size(roomFormats != null && room.Id >= 0 && room.Id < roomFormats.Length
+            IsThirdFloor ? room.Template.RoomSize : RoomFormatPlan.Size(roomFormats != null && room.Id >= 0 && room.Id < roomFormats.Length
                 ? roomFormats[room.Id] : RoomFormat.Standard, room.Template.RoomSize);
 
         private Vector3 RoomPoint(FloorRoom room, Vector3 authored)
@@ -40,6 +41,14 @@ namespace FamilyPortrait.Floors
 
         private void ApplyRoomFormat(FloorRoom room, Transform environment)
         {
+            // SCHOOL I has a single baked architecture/furniture mesh and a separate
+            // inherited shell. Keep its authored dimensions, including restored
+            // older checkpoints with a nonzero room-format version.
+            if (IsThirdFloor)
+            {
+                HardenSchoolShell(environment);
+                return;
+            }
             Vector2 authored = room.Template.RoomSize;
             Vector2 size = RoomDimensions(room);
             if (size == authored)
@@ -108,6 +117,44 @@ namespace FamilyPortrait.Floors
                 node.position = environment.TransformPoint(p);
             }
         }
+        // A cutaway is a camera presentation, not a low physical room boundary.
+        // Only this room instance is modified: Childhood I/II shared assets stay
+        // untouched, and a real door still rotates, yields and locks normally.
+        internal static void HardenSchoolShell(Transform environment)
+        {
+            Transform shell = environment.Find("School shell");
+            if (shell == null)
+                return;
+            int solid = LayerMask.NameToLayer("EnvironmentSolid");
+            foreach (BoxCollider box in shell.GetComponentsInChildren<BoxCollider>(true))
+            {
+                if (box.gameObject.layer != solid || box.isTrigger)
+                    continue;
+                if (box.name is "WallStraightCut" or "WallCornerCut" or "WallWithDoorCut"
+                    or "DoorRecessCut" or "Wall infill")
+                    RaiseCutaway(box, 3f);
+            }
+            // Restore the physical height of the cutaway door leaf as well,
+            // preserving its pivot, thickness, swing and enabled state.
+            foreach (RoomOpening opening in shell.GetComponentsInChildren<RoomOpening>(true))
+                if (opening.Door != null && opening.Door.Leaf != null)
+                    RaiseCutaway(opening.Door.Leaf, 2.506f);
+
+            static void RaiseCutaway(BoxCollider box, float target)
+            {
+                // The inherited low cutaways are .431/.452m. Ignore unrelated
+                // thin floors, sills, upper lintels and already full-height walls.
+                Vector3 size = box.size, center = box.center;
+                float bottom = center.y - size.y * .5f;
+                if (box.isTrigger || size.y < .35f || size.y > .60f || Mathf.Abs(bottom) > .08f)
+                    return;
+                size.y = target;
+                center.y = bottom + target * .5f;
+                box.size = size;
+                box.center = center;
+            }
+        }
+
         private sealed partial class EncounterSpace
         {
             internal bool HasUsableDoorRoutes()
