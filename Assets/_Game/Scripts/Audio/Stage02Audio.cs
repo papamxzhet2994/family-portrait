@@ -72,7 +72,7 @@ namespace FamilyPortrait.Audio
         private AudioChorusFilter throatChorus;
         private AudioLowPassFilter throatLowPass;
         private bool screamPhrase, screamOverloaded;
-        private double lastScreamPulse, screamUntil, nextSpeakerCue;
+        private double lastScreamPulse, screamUntil, nextSpeakerCue, nextPedalCue;
         private double nextDoorOpenCue, nextDoorCloseCue;
         private double nextMinorTextureCue, minorTellUntil;
         private AudioClip telephoneLine, cassetteLatch, whiteNoiseBurst, toyChestWindup, toyChestSnap;
@@ -473,6 +473,18 @@ namespace FamilyPortrait.Audio
         {
             if (CanPlayScream)
                 PlayVoiceAccent(throatEcho, delayTap, position, .47f);
+        }
+
+        // Use the existing short effect accents. Do not interrupt a voice or a hostile tell,
+        // and avoid a stack of contact sounds when a fan reflects in the same frame.
+        internal void PedalContact(Vector3 position, bool resonance)
+        {
+            double now = AudioSettings.dspTime;
+            if (!CanPlayScream || now < nextPedalCue || now < minorTellUntil)
+                return;
+            AudioClip cue = resonance ? (chargeAccent ?? hit) : (delayTap ?? hit);
+            if (PlayAccent(cue, position, resonance ? .38f : .32f, .97f, 1.03f))
+                nextPedalCue = now + .12d;
         }
 
         private static void PlayVoiceAccent(AudioSource source, AudioClip clip, Vector3 position, float gain)

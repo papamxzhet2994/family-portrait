@@ -262,6 +262,67 @@ namespace FamilyPortrait.Tests
             Assert.Fail("No primary was fired.");
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ChargedPedalClipIsBoundedAndReusedSlotsDoNotKeepVoice(bool wallAfterFirst)
+        {
+            var player = Player("Player", Vector3.zero);
+            var pool = Place("Pool", Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            Call(player, "ConfigureStage", pool, null);
+            Call(player, "EquipItem", "overdrive");
+            Call(player, "EquipItem", "distortion");
+            var signal = Property(Property(player, "Board"), "Main");
+            var voice = Activator.CreateInstance(Game("Combat.PedalVoice"), Members, null,
+                new object[] { signal, false, true, 0 }, null);
+            Assert.That(Field(voice, "StrongClip"), Is.True);
+
+            Component Target(float z)
+            {
+                var enemy = Place("Target", Vector3.forward * z).AddComponent(Game("Enemies.Stage02Enemy"));
+                ((Behaviour)enemy).enabled = false;
+                var health = (Component)Property(enemy, "EnemyHealth");
+                Call(health, "Configure", 50f, 0f);
+                return health;
+            }
+            var first = Target(2f);
+            var second = Target(4f);
+            var third = Target(6f);
+            if (wallAfterFirst)
+                Place("Wall", Vector3.forward * 3f).AddComponent<BoxCollider>().size = new Vector3(8f, 3f, .16f);
+            Physics.SyncTransforms();
+            var at = player.transform.position + Vector3.up;
+            var stats = Property(player, "Stats");
+            float damage = (float)Field(stats, "Damage");
+            var mask = (LayerMask)(~0);
+            Call(pool, "SpawnPedalVoice", at, Vector3.forward, player.gameObject, stats, false, mask,
+                voice, 0, false, true, false, false, false, false);
+            var slots = (Array)Field(pool, "projectiles");
+            Component lead = null;
+            foreach (Component shot in slots)
+                if (shot.gameObject.activeSelf) { lead = shot; break; }
+            Assert.That(lead, Is.Not.Null);
+
+            Assert.That(Call(lead, "AdvanceFlight", 3f), Is.True);
+            Assert.That(Field(lead, "spentClip"), Is.True);
+            Assert.That(Field(lead, "clippedEnemy"), Is.SameAs(first));
+            Assert.That(Field(lead, "motion").ToString(), Is.EqualTo("Flight"));
+            Assert.That(Property(first, "Current"), Is.EqualTo(50f - damage).Within(.001f));
+            Assert.That(Call(lead, "AdvanceFlight", 5f), Is.True);
+            Assert.That(Field(lead, "motion").ToString(), Is.EqualTo("Impact"));
+            Assert.That(Property(first, "Current"), Is.EqualTo(50f - damage).Within(.001f));
+            Assert.That(Property(second, "Current"), Is.EqualTo(wallAfterFirst ? 50f : 50f - damage * .60f).Within(.001f));
+            Assert.That(Property(third, "Current"), Is.EqualTo(50f));
+
+            // Reuse the exact object, not just another pool slot.
+            lead.gameObject.SetActive(false);
+            var hostileStyle = Enum.Parse(Game("Combat.HostileShot"), "Shard");
+            Call(lead, "Launch", at, Vector3.forward, player.gameObject, damage, 10f, 8f, .2f, 0f,
+                false, false, 0, hostileStyle, 0f, 0, false, false, false, false, false, false);
+            Assert.That(Field(lead, "spentClip"), Is.False);
+            Assert.That(Field(lead, "clippedEnemy"), Is.Null);
+            Assert.That(Field(Field(lead, "voice"), "StrongClip"), Is.False);
+        }
+
         [Test]
         public void CrowdedSecondaryPulsesCannotReserveExistingScreamOrEnemySlots()
         {

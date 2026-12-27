@@ -53,6 +53,11 @@ namespace FamilyPortrait.Combat
         private bool hostile, overloaded, distorted, subPulse, resonates, speakerBurst, toothProc, hitBody, admitImpactFlash;
         private bool secondaryEmitter, balancedBodyContact, defeatAccent;
         private bool expansionPrimary, expansionExtra, nextExpansionPrimary, nextExpansionExtra;
+        private PedalVoice voice, nextVoice;
+        private Health clippedEnemy;
+        private bool reflected, spentClip;
+
+        internal void SetPedalVoice(PedalVoice value) => nextVoice = value;
         internal bool BelongsToExpansionExtra(GameObject owner) => expansionExtra && source == owner;
 
         internal void SetExpansionLaunchMode(bool primary, bool extra)
@@ -149,6 +154,8 @@ namespace FamilyPortrait.Combat
                 Vector3 contact = body + toMuzzle * (contactDistance / muzzleDistance);
                 transform.position = hostile ? contact : contact + Vector3.up * (origin.y - body.y);
                 Impact(target, normal, launchRadius);
+                if (motion == Motion.Flight && spentClip)
+                    castPosition = contact;
             }
             if (hostile && motion == Motion.Flight)
             {
@@ -173,6 +180,9 @@ namespace FamilyPortrait.Combat
         public void Surge(Vector3 at, Light glow, float peak)
         {
             source = null;
+            voice = nextVoice = default;
+            clippedEnemy = null;
+            reflected = spentClip = false;
             expansionPrimary = expansionExtra = nextExpansionPrimary = nextExpansionExtra = false;
             ResetDeadPixels();
             attribution = default;
@@ -469,6 +479,19 @@ namespace FamilyPortrait.Combat
                 (target.IsDead || voice.StrongClip) && target.TryGetComponent<Stage02Enemy>(out _) &&
                 travel + .1f < range && gameObject.activeSelf)
                 ContinueClippedWave(target);
+        }
+
+        // A clipped primary may continue through just one enemy. Keep the same swept
+        // collision position and remaining range, so it cannot jump over a nearby wall.
+        private void ContinueClippedWave(Health target)
+        {
+            clippedEnemy = target;
+            spentClip = true;
+            power *= .60f;
+            phase = flightAge;
+            motion = Motion.Flight;
+            hitBody = balancedBodyContact = defeatAccent = false;
+            transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
         }
 
         private void MarkDefeatAccent(Health target, bool hit)
