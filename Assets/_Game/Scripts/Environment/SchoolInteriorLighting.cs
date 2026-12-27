@@ -2,9 +2,9 @@ using UnityEngine;
 
 namespace FamilyPortrait.Environment
 {
-    // SCHOOL I has its own restrained fluorescent light. Configure the existing
-    // three static, shadowless sources while the room is still dormant; no new
-    // lights, scene effects, materials, geometry or collisions are installed.
+    // SCHOOL I has its own restrained fluorescent optical palette. The shared
+    // rig supplies projected light in the normal campaign. Configure below is
+    // retained as a safe point-only fallback if the optical library is absent.
     internal static class SchoolInteriorLighting
     {
         private readonly struct Profile
@@ -15,6 +15,75 @@ namespace FamilyPortrait.Environment
                 this.x = x; this.z = z; this.height = height;
                 this.range = range; this.boost = boost;
             }
+        }
+
+        // A school scheme deliberately carries no apartment wall material or
+        // hanging. Its cookie comes from the already-loaded optical library and
+        // its two colours come from the room's authored fluorescent fixtures.
+        internal static ApartmentLook.Scheme VolumeScheme(ApartmentLook library, string id, Light[] fixtures)
+        {
+            if (!library || library.rooms == null || !TryGetSpills(fixtures, out Light first, out Light second))
+                return null;
+            var (reference, exposure) = id switch
+            {
+                "school1-vestibule" or "school1-long-corridor" or "school1-returning-corridor" or
+                    "school1-glass-corridor" or "school1-back-stairs" or "school1-cloakroom" => ("hall-clock", .90f),
+                "school1-classroom" or "school1-two-blackboards" or "school1-biology" or "school1-staff-room" =>
+                    ("bedroom", .94f),
+                "school1-computer-lab" or "school1-chemistry" => ("televisions-single", .92f),
+                "school1-medical" or "school1-toilets" => ("bedroom", .92f),
+                "school1-canteen" or "school1-counter" or "school1-gym" or "school1-gym-trial" => ("bedroom", .94f),
+                "school1-reading-room" or "school1-locked-library" or "school1-yearbook" or "school1-principal" or
+                    "school1-mirror" => ("photographs-wall", .90f),
+                "school1-assembly-hall" => ("mr-cuddles-arena", .96f),
+                _ => ("storage-paper", .88f)
+            };
+            Texture2D cookie = null;
+            foreach (var item in library.rooms)
+            {
+                if (item == null || !item.window) continue;
+                if (!cookie) cookie = item.window;
+                if (item.room == reference) { cookie = item.window; break; }
+            }
+            if (!cookie) return null;
+            Color cooler = first.color, warmer = second.color;
+            if (warmer.b - warmer.r > cooler.b - cooler.r)
+                (cooler, warmer) = (warmer, cooler);
+            // Stable art variation only; never consume the run's procedural RNG.
+            uint salt = 2166136261;
+            unchecked { foreach (char symbol in id) salt = (salt ^ symbol) * 16777619; }
+            float side = (salt & 1u) == 0 ? -1f : 1f;
+            float depth = 1f + 1.8f * ((salt >> 1) % 3u);
+            if (id == "school1-assembly-hall") { side = -1f; depth = 4.6f; }
+            return new ApartmentLook.Scheme
+            {
+                room = id,
+                window = cookie,
+                daylight = Color.Lerp(cooler, new Color(.58f,.78f,.96f), .28f),
+                lamp = Color.Lerp(warmer, Color.white, .10f),
+                source = new Vector3(side * 8.15f, 6.6f, depth),
+                focus = new Vector2(-side * .65f, -.3f),
+                exposure = exposure
+            };
+        }
+
+        internal static void RetireFluorescentSpills(Light[] fixtures)
+        {
+            if (!TryGetSpills(fixtures, out Light first, out Light second)) return;
+            first.enabled = second.enabled = false;
+        }
+
+        private static bool TryGetSpills(Light[] fixtures, out Light first, out Light second)
+        {
+            first = second = null;
+            int count = 0;
+            foreach (Light lamp in fixtures)
+            {
+                if (!lamp || !lamp.enabled || lamp.name != "Fluorescent spill" || lamp.type != LightType.Point) continue;
+                if (++count == 1) first = lamp;
+                else if (count == 2) second = lamp;
+            }
+            return count == 2;
         }
 
         internal static void Configure(Transform room, Light fill, string id, Vector2 dimensions)

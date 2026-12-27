@@ -34,10 +34,14 @@ namespace FamilyPortrait.Environment
 
         // Positions are authored in the standard 16 x 12 m shell. Light ranges stay in world units.
         internal void Arrange(ApartmentLook.Scheme look, Vector2 size, bool bedroom,
-            ApartmentLook.NightLighting night, Light[] fixtures, bool distortedInterior = false)
+            ApartmentLook.NightLighting night, Light[] fixtures, bool distortedInterior = false,
+            bool schoolInterior = false)
         {
-            ArrangeFixtures(fixtures, bedroom, night);
-            if (distortedInterior) SeparateInteriorFixtures(fixtures);
+            // School fixtures were authored as a temporary point-light substitute.
+            // Do not boost them or the boss's existing reward cues before retiring
+            // only the two replacement spills in ApartmentLook.ApplySchool.
+            if (!schoolInterior) ArrangeFixtures(fixtures, bedroom, night);
+            if (distortedInterior && !schoolInterior) SeparateInteriorFixtures(fixtures);
             Vector3 scale = new(size.x / 16, 1, size.y / 12);
             air.transform.localScale = new Vector3(size.x + .4f, 5.1f, size.y + .4f);
             motes.transform.localScale = scale;
@@ -54,8 +58,8 @@ namespace FamilyPortrait.Environment
                 source.color = Color.Lerp(source.color, look.lamp, .42f);
                 if (night != null)
                     ArrangeNightLight(source, scale, look, night);
-                else if (distortedInterior)
-                    ArrangeDistortedLight(source, scale, look);
+                else if (distortedInterior || schoolInterior)
+                    ArrangeDistortedLight(source, scale, look, schoolInterior);
                 else if (source.name == "Landing spill")
                 {
                     source.transform.localPosition = Vector3.Scale(new Vector3(0,4.7f,-1.7f),scale);
@@ -69,7 +73,7 @@ namespace FamilyPortrait.Environment
                     source.intensity *= 1.6f;
                 }
             }
-            ArrangeWindow(look, scale, bedroom, night, distortedInterior);
+            ArrangeWindow(look, scale, bedroom, night, distortedInterior || schoolInterior, schoolInterior);
         }
 
         private void ArrangeFixtures(Light[] fixtures, bool bedroom, ApartmentLook.NightLighting night)
@@ -111,7 +115,7 @@ namespace FamilyPortrait.Environment
             }
         }
 
-        private static void ArrangeDistortedLight(Light source, Vector3 scale, ApartmentLook.Scheme look)
+        private static void ArrangeDistortedLight(Light source, Vector3 scale, ApartmentLook.Scheme look, bool schoolInterior)
         {
             // Reuse the seven authored lights: two shadow-casting keys, broad
             // readable floor fill and low-power accents at all four entrances.
@@ -135,6 +139,7 @@ namespace FamilyPortrait.Environment
                 case "Floor bounce":
                     Aim(new(0,4.2f,-.8f), new(0,.15f,-2.5f), 100, 60);
                     source.intensity *= .82f;
+                    if (schoolInterior) source.color = Color.Lerp(look.lamp, Color.white, .44f);
                     break;
                 case "Cold rim":
                     Aim(new(side*2f,4f,5.4f), new(side*3.5f,.9f,1.6f), 88, 46);
@@ -143,7 +148,9 @@ namespace FamilyPortrait.Environment
                     break;
                 case "Tungsten from hallway":
                     Aim(new(-side*6.4f,4f,-5.15f), new(-side*2.7f,.45f,-1.15f), 74, 34);
-                    source.color = Color.Lerp(look.lamp, new Color(1f,.70f,.45f), .38f);
+                    source.color = schoolInterior
+                        ? Color.Lerp(look.lamp, new Color(.86f,.91f,.80f), .20f)
+                        : Color.Lerp(look.lamp, new Color(1f,.70f,.45f), .38f);
                     source.intensity *= .9f;
                     source.shadowStrength = .84f;
                     break;
@@ -204,7 +211,7 @@ namespace FamilyPortrait.Environment
         }
 
         private void ArrangeWindow(ApartmentLook.Scheme look, Vector3 scale, bool bedroom,
-            ApartmentLook.NightLighting night, bool distortedInterior)
+            ApartmentLook.NightLighting night, bool distortedInterior, bool schoolInterior)
         {
             Vector3 origin = Vector3.Scale(look.source, scale);
             Vector3 focus = Vector3.Scale(new Vector3(look.focus.x,.24f,look.focus.y), scale);
@@ -240,7 +247,20 @@ namespace FamilyPortrait.Environment
                 dust *= .62f;
                 shaftScale = 1f / Mathf.Max(.01f, ratio * ratio);
                 bounce = Color.Lerp(look.daylight, Color.white, .42f);
-                bouncePower *= 1.1f;
+                bouncePower *= schoolInterior ? 1.25f : 1.1f;
+                if (schoolInterior)
+                {
+                    // The shared air shader already provides cookie-projected shafts,
+                    // depth haze and dust. Tint that same volume with the school's
+                    // window colour and keep a restrained near-window depth layer.
+                    block ??= new MaterialPropertyBlock();
+                    block.SetColor(Shaft, window.color.linear);
+                    // DustInLight's default includes a fixed orange glow in the
+                    // old apartment corner. Use its authored optical-tint branch.
+                    block.SetVector("_NightTint", window.color.linear);
+                    block.SetVector("_WindowDepth", new Vector4(.52f,
+                        1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
+                }
                 return;
             }
             if (night == null)

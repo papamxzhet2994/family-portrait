@@ -42,6 +42,10 @@ namespace FamilyPortrait.Environment
 
         public RoomLightRig Apply(Transform room, string id, Vector2 dimensions, Light fill, Transform hero)
         {
+            // The school uses the same optical rig but never the apartment's
+            // wall, hardware, ornaments or furniture-footprint authoring pass.
+            if (id != null && id.StartsWith("school1-", StringComparison.Ordinal))
+                return ApplySchool(room, id, dimensions, fill, hero);
             Scheme scheme = Array.Find(rooms, item => item.room == id);
             if (scheme == null) return null;
             bool start = id == "bedroom";
@@ -119,6 +123,26 @@ namespace FamilyPortrait.Environment
                     Hardware(surface, label == "TallWardrobe");
             }
             if (!start) DressWall(room, surfaces, scheme, dimensions);
+            return lights;
+        }
+
+        private RoomLightRig ApplySchool(Transform room, string id, Vector2 dimensions, Light fill, Transform hero)
+        {
+            if (!rig) return null;
+            var existing = room.GetComponentInChildren<RoomLightRig>(true);
+            if (existing)
+            {
+                existing.ConfigureFill(fill, hero);
+                return existing;
+            }
+            var fixtures = room.GetComponentsInChildren<Light>(true);
+            var scheme = SchoolInteriorLighting.VolumeScheme(this, id, fixtures);
+            if (scheme == null) return null;
+            var lights = Instantiate(rig, room, false);
+            lights.transform.localPosition = Vector3.zero;
+            lights.Arrange(scheme, dimensions, false, null, fixtures, schoolInterior: true);
+            SchoolInteriorLighting.RetireFluorescentSpills(fixtures);
+            lights.ConfigureFill(fill, hero);
             return lights;
         }
 

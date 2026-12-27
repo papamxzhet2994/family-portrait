@@ -904,7 +904,13 @@ namespace FamilyPortrait.Floors
             var lightRig = environment.GetComponentInChildren<RoomLightRig>(true);
             if (lightRig) lightRig.ConfigureFill(fill, motor.transform);
             else if (IsThirdFloor)
-                SchoolInteriorLighting.Configure(environment.transform, fill, room.Template.Identifier, RoomDimensions(room));
+            {
+                // The normal campaign/Continue path uses the same projected light rig as
+                // CHILDHOOD I/II. Keep the point-only profile as a graceful missing-asset fallback.
+                if (!apartmentLook || !apartmentLook.Apply(environment.transform, room.Template.Identifier,
+                    RoomDimensions(room), fill, motor.transform))
+                    SchoolInteriorLighting.Configure(environment.transform, fill, room.Template.Identifier, RoomDimensions(room));
+            }
             else if (apartmentLook)
                 apartmentLook.Apply(environment.transform, room.Template.Identifier, RoomDimensions(room), fill, motor.transform);
 

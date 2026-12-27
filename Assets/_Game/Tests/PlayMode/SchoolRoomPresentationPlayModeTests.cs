@@ -136,16 +136,24 @@ namespace FamilyPortrait.Tests
 
         private static void AssertRuntimeSchoolLighting(FloorRoom room)
         {
-            if (room.Template.Identifier == Boss) return;
-            var activeLights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
-            var fixtures = activeLights.Where(l => l.enabled && l.name == "Fluorescent spill")
-                .OrderBy(l => l.transform.localPosition.x).ToArray();
+            var rig = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+                .Single(c => c && c.GetType().Name == "RoomLightRig" &&
+                    c.transform.parent.name.StartsWith(room.Template.Identifier, StringComparison.Ordinal));
+            var environment = rig.transform.parent;
+            var fixtures = environment.GetComponentsInChildren<Light>(true)
+                .Where(l => l.name == "Fluorescent spill").ToArray();
             Assert.That(fixtures.Length, Is.EqualTo(2), room.Template.Identifier);
-            Assert.That(fixtures.All(l => l.shadows == LightShadows.None && l.range > 8f && l.range <= 9f), Is.True);
-            var fill = activeLights.Single(l => l.enabled && l.name == "Room fill");
-            Assert.That(fill.intensity, Is.EqualTo(11.8f));
-            Assert.That(fill.color, Is.EqualTo(Color.Lerp(room.Template.FillColor,
-                Color.Lerp(fixtures[0].color, fixtures[1].color, .5f), .7f)));
+            Assert.That(fixtures.All(l => !l.enabled), Is.True, "The old temporary spills must not duplicate the shared rig.");
+            var sources = rig.GetComponentsInChildren<Light>(true);
+            Assert.That(sources.Length, Is.EqualTo(7));
+            Assert.That(sources.Count(l => l.enabled && l.shadows == LightShadows.Soft), Is.EqualTo(2));
+            var window = (Light)rig.GetType().GetField("window", Instance).GetValue(rig);
+            Assert.That(window.cookie, Is.Not.Null);
+            Assert.That(window.type, Is.EqualTo(LightType.Spot));
+            Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
+            var fill = environment.parent.Find("Room fill").GetComponent<Light>();
+            Assert.That(fill.intensity, Is.InRange(6f, 6.7f));
+            Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .42f)));
         }
 
         private IEnumerator ContinueFromMenu()
