@@ -47,6 +47,47 @@ namespace FamilyPortrait.Childhood
             impactArt?.Hide();
         }
 
+        // Render only the portion of the thread that the swept damage test has reached.
+        // Nothing leads the live hit, including at a clipped wall or short lane.
+        private static void DrawTravelingThread(AttackSolids form, Lane lane, float progress)
+        {
+            Vector3 axis = Direction(lane.From, lane.To);
+            Vector3 side = Vector3.Cross(Vector3.up, axis);
+            float span = Flat(lane.To - lane.From).magnitude;
+            float half = lane.Width * .5f;
+            float traveled = span * Mathf.Clamp01(progress);
+            if (traveled < .025f || half <= .01f) return;
+            Color dark = CombatVisuals.Hazard(new Color(.30f, .12f, .095f));
+            Color silk = CombatVisuals.Hazard(new Color(.85f, .43f, .26f));
+            Color bright = CombatVisuals.Hazard(Inner[0]);
+            float thickness = Mathf.Min(.041f, Mathf.Min(half * .22f, traveled * .14f));
+            float tail = Mathf.Max(thickness, traveled - span * .46f);
+            float tip = traveled - thickness;
+            if (tip <= tail) return;
+            int strands = CombatVisuals.Details(3, 1);
+            for (int strand = 0; strand < strands; strand++)
+            {
+                float offset = strands == 1 ? 0f : (strand / (float)(strands - 1) - .5f) * half * .78f;
+                const int steps = 18;
+                for (int i = 0; i <= steps; i++)
+                {
+                    float u = i / (float)steps;
+                    float wave = Mathf.Sin(u * Mathf.PI * 10f + strand * 2.09f + progress * 9f);
+                    float lateral = offset + wave * half * .18f * Mathf.Sin(Mathf.PI * u);
+                    Vector3 p = lane.From + axis * Mathf.Lerp(tail, tip, u) + side * lateral +
+                        Vector3.up * (.105f + .15f * Mathf.Sin(Mathf.PI * u) + .05f * wave * (1f - u));
+                    float r = thickness * Mathf.Lerp(.38f, 1f, u);
+                    form.Ring(p, axis, r, Color.Lerp(dark, strand % 2 == 0 ? bright : silk, .2f + .8f * u),
+                        i == 0, i == steps, .86f);
+                }
+            }
+            // An elongated snag at the swept head reads as the cutting thread itself, not another shot.
+            float needle = Mathf.Min(.085f, traveled * .18f);
+            Vector3 head = lane.From + axis * (traveled - needle) + Vector3.up * .13f;
+            form.Chip(head, side * half * .48f, Vector3.up * Mathf.Min(.085f, half * .55f),
+                axis * needle, dark, bright);
+        }
+
         private void DrawBossArt()
         {
             float now = Time.time;
@@ -173,17 +214,7 @@ namespace FamilyPortrait.Childhood
             if (thread)
             {
                 var form = impactArt.Solids(impactRoot.worldToLocalMatrix,CombatVisuals.Flash(.6f));
-                var axis = Direction(threadLane.From,threadLane.To);
-                var edge = Vector3.Cross(Vector3.up,axis)*(threadLane.Width*.5f);
-                var hot = CombatVisuals.Hazard(Inner[0]);
-                var cool = CombatVisuals.Hazard(Surface[0]);
-                var head = Vector3.Lerp(threadLane.From,threadLane.To,threadProgress)+Vector3.up*.164f;
-                var tail = Vector3.Lerp(threadLane.From,threadLane.To,Mathf.Max(0,threadProgress-.4f))+Vector3.up*.27f;
-                for (int j=-1;j<=1;j++)
-                {
-                    form.Arc(tail,(tail+head)*.5f+edge*j+Vector3.up*.13f,head,.052f,cool,hot,1,6);
-                    form.Arc(head-axis*.32f+edge*j,head+edge*j,head+axis*.08f,.072f,cool,hot,1,5);
-                }
+                DrawTravelingThread(form, threadLane, threadProgress);
             }
             impactArt.Upload();
         }

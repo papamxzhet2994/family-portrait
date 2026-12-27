@@ -311,6 +311,58 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator PuppetThreadMeshDoesNotLeadTheLiveSweptHit()
+        {
+            Fixture f = Create(0);
+            Component boss = f.Encounter;
+            f.Player.transform.position = f.Center + Vector3.forward * 3f;
+            Start(f, SeedForFirstStrike(0, 1));
+            yield return Until(() => (bool)Call(boss, "FinishIntro"), "intro");
+            yield return Until(() => Read<int>(boss, "CurrentAttack") >= 0, "locked thread");
+            f.Player.transform.position = f.Center - Vector3.forward * 4f;
+            Time.timeScale = 1f;
+            var type = boss.GetType();
+            yield return Until(() => (bool)type.GetField("threadLive", Members).GetValue(boss) &&
+                (float)type.GetField("threadProgress", Members).GetValue(boss) > .12f, "visible traveling thread");
+            object lane = type.GetField("threadLane", Members).GetValue(boss);
+            var lt = lane.GetType();
+            Vector3 from = (Vector3)lt.GetField("From", Members).GetValue(lane);
+            Vector3 to = (Vector3)lt.GetField("To", Members).GetValue(lane);
+            Vector3 axis = Vector3.ProjectOnPlane(to - from, Vector3.up).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, axis);
+            float half = (float)lt.GetField("Width", Members).GetValue(lane) * .5f;
+            float traveled = Vector3.ProjectOnPlane(to - from, Vector3.up).magnitude *
+                (float)type.GetField("threadProgress", Members).GetValue(boss);
+            Call(boss, "ClearBossArt"); // isolate the thread's geometry from the original impact accents.
+            Call(boss, "DrawBossArt");
+            var effect = boss.GetComponentsInChildren<MeshFilter>(true)
+                .Single(x => x.name == "Boss impact effects");
+            var points = effect.sharedMesh.vertices.Select(effect.transform.TransformPoint).ToArray();
+            Assert.That(points, Is.Not.Empty);
+            Assert.That(points.All(v => Vector3.Dot(v - from, axis) >= -.01f &&
+                Vector3.Dot(v - from, axis) <= traveled + .01f &&
+                Mathf.Abs(Vector3.Dot(v - from, side)) <= half + .01f), Is.True,
+                "The visual thread must stay inside the locked lane and behind the current hit.");
+        }
+
+        [UnityTest]
+        public IEnumerator OtherMeUsesBossMirrorProjectileWithoutChangingCollisionStats()
+        {
+            Fixture f = Create(1);
+            Component boss = f.Encounter;
+            Start(f, 9413);
+            yield return Until(() => (bool)Call(boss, "FinishIntro"), "intro");
+            Call(boss, "Fire", f.Center, f.Center + Vector3.forward * 5f, 7.35f);
+            var shot = f.Pool.GetComponentsInChildren(Game("Combat.CombatProjectile"), false).Single();
+            var type = shot.GetType();
+            Assert.That((bool)type.GetField("bossMirrorShot", Members).GetValue(shot), Is.True);
+            Assert.That(type.GetField("hostileStyle", Members).GetValue(shot).ToString(), Is.EqualTo("Broadcast"));
+            Assert.That((float)type.GetField("size", Members).GetValue(shot), Is.EqualTo(.16f).Within(.0001f));
+            Assert.That((float)type.GetField("power", Members).GetValue(shot), Is.EqualTo(1f).Within(.0001f));
+            Assert.That(shot.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.GreaterThan(0));
+        }
+
+        [UnityTest]
         public IEnumerator SummonUsesTwoArticulatedModelsAndDefeatClearsThem()
         {
             for (int kind = 0; kind <= 2; kind += 2)

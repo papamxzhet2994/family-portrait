@@ -694,6 +694,8 @@ namespace FamilyPortrait.Childhood
                     }
                     for (int j = 0; j < 3; j++)
                         Stroke(a + Vector3.up * ((j - 1) * .37f), b + Vector3.up * ((j - 1) * .37f), .057f, barrier, true);
+                    if (variant == 0 && CombatVisuals.Density > .01f)
+                        DrawTrellisStitches(a, b, barrier);
                 }
 
             if (echoesUntil > 0)
@@ -708,7 +710,10 @@ namespace FamilyPortrait.Childhood
             if (echoesUntil > 0)
                 for (int i = 0; i < echoes.Length; i++)
                     if (echoBodies[i].gameObject.activeSelf)
+                    {
                         echoes[i].Pose(clock + .11f * i, phase, 2, ActionProgress * .9f, 0, 0, 0);
+                        if (variant == 1) DrawEchoGlass(echoBodies[i]);
+                    }
 
             for (int i = 0; i < figures.Length; i++)
             {
@@ -773,6 +778,106 @@ namespace FamilyPortrait.Childhood
             {
                 Vector3 knot = Vector3.Lerp(lane.From, lane.To, i * .235f);
                 Stroke(knot - edge - heading * .07f, knot + edge + heading * .07f, .053f, ink);
+            }
+            if (CombatVisuals.Density > .01f)
+                DrawThreadTension(lane, t, ink);
+        }
+
+        // Two physical-looking twisted sewing threads tighten in the exact locked lane.
+        // Ground edges remain the only hit-width instruction; no new collider or light.
+        private void DrawThreadTension(Lane lane, float t, Color ink)
+        {
+            Vector3 axis = Direction(lane.From, lane.To);
+            Vector3 side = Vector3.Cross(Vector3.up, axis);
+            float length = Flat(lane.To - lane.From).magnitude;
+            float half = lane.Width * .5f;
+            float inset = Mathf.Min(.06f, length * .09f);
+            float span = Mathf.Max(0f, length - 2f * inset);
+            if (span < .04f || half <= .01f) return;
+            var form = warningMesh.Solids(warningRoot.worldToLocalMatrix,
+                Mathf.Lerp(.38f, .68f, AccessibilitySettings.FlashIntensity));
+            Color dark = CombatVisuals.Hazard(new Color(.29f, .16f, .095f));
+            Color twine = CombatVisuals.Hazard(new Color(.84f, .58f, .35f));
+            float thickness = Mathf.Min(.032f, half * .16f);
+            float slack = Mathf.Lerp(.13f, .018f, Mathf.SmoothStep(0f, 1f, t));
+            int strands = CombatVisuals.Details(3, 1);
+            for (int strand = 0; strand < strands; strand++)
+            {
+                float offset = strands == 1 ? 0f : (strand / (float)(strands - 1) - .5f) * half * .74f;
+                const int segments = 14;
+                for (int j = 0; j <= segments; j++)
+                {
+                    float u = j / (float)segments;
+                    float belly = Mathf.Sin(Mathf.PI * u);
+                    float twist = Mathf.Sin(u * Mathf.PI * 8f + strand * 2.094f);
+                    Vector3 p = lane.From + axis * (inset + span * u) +
+                        side * (offset + half * .15f * twist * belly) +
+                        Vector3.up * (.09f + slack * belly);
+                    form.Ring(p, axis, thickness, Color.Lerp(dark, twine, .46f + twist * .22f),
+                        j == 0, j == segments, .82f);
+                }
+            }
+            // The cord's tension visibly travels toward the old target, not Adam's current position.
+            Vector3 knot = lane.From + axis * (inset + span * Mathf.Lerp(.06f, .94f, t)) +
+                Vector3.up * (.17f + .06f * (1f - t));
+            form.Chip(knot, side * half * .36f, Vector3.up * .065f,
+                axis * Mathf.Min(.085f, span * .045f), dark, twine);
+        }
+
+        private void DrawTrellisStitches(Vector3 a, Vector3 b, Color barrier)
+        {
+            // Crossed taut stitches and a wooden peg at each anchor make the
+            // temporary collider look like a real handmade thread fence.
+            Vector3 axis = Direction(a, b);
+            Vector3 side = Vector3.Cross(Vector3.up, axis);
+            Color cord = CombatVisuals.Hazard(new Color(.92f, .70f, .43f, barrier.a * .72f));
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 l = Vector3.Lerp(a, b, i * .25f), r = Vector3.Lerp(a, b, (i + 1) * .25f);
+                Stroke(l - Vector3.up * .32f, r + Vector3.up * .34f, .032f, cord, true);
+                Stroke(l + Vector3.up * .34f, r - Vector3.up * .32f, .026f, cord, true);
+            }
+            var form = warningMesh.Solids(warningRoot.worldToLocalMatrix, CombatVisuals.Flash(.5f));
+            Color wood = new(.28f, .13f, .07f);
+            for (int i = 0; i <= 1; i++)
+            {
+                Vector3 p = Vector3.Lerp(a, b, i);
+                // Keep both posts within the original .30 m wide collider.
+                form.Chip(p, side * .10f, Vector3.up * .33f, axis * .07f, wood, cord);
+                form.Chip(p + Vector3.up * .37f, side * .10f, Vector3.up * .055f,
+                    axis * .075f, wood, cord);
+            }
+        }
+
+        private void DrawEchoGlass(Transform echo)
+        {
+            // The cold copies are framed by broken reflections rather than a hazard circle.
+            // Their fragments are purely decorative; the real boss keeps the warm underline.
+            if (CombatVisuals.Density <= .01f) return;
+            float fade = Mathf.Clamp01((echoesUntil - clock) / .30f);
+            Color dark = CombatVisuals.Informative(new Color(.16f, .22f, .31f));
+            Color silver = CombatVisuals.Informative(new Color(.56f, .76f, .91f));
+            Color edge = new(silver.r, silver.g, silver.b, .47f * fade);
+            Vector3 right = echo.right, forward = echo.forward;
+            Vector3 at = echo.position;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 outer = at + right * (.70f * side);
+                Stroke(outer - forward * .50f, outer - forward * .13f, .033f, edge);
+                Stroke(outer + forward * .15f, outer + forward * .52f, .033f, edge);
+            }
+            var form = warningMesh.Solids(warningRoot.worldToLocalMatrix,
+                fade * Mathf.Lerp(.27f, .50f, AccessibilitySettings.FlashIntensity));
+            int count = CombatVisuals.Details(5, 2);
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * 2.399963f + clock * .42f;
+                Vector3 radial = right * Mathf.Cos(angle) + forward * Mathf.Sin(angle);
+                Vector3 tangent = Vector3.Cross(Vector3.up, radial);
+                Vector3 p = at + radial * (.60f + .12f * Mathf.Sin(i * 3.1f)) +
+                    Vector3.up * (.33f + .24f * Mathf.Sin(angle * .9f + i));
+                form.Chip(p, tangent * .095f, Vector3.up * (.13f + .045f * (i % 3)),
+                    radial * .045f, dark, silver);
             }
         }
 

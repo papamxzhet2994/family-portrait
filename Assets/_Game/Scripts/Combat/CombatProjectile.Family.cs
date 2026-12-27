@@ -8,10 +8,12 @@ namespace FamilyPortrait.Combat
     {
         private enum FamilyShot { None, Porcelain, Bobbin, Mirror, VacuumTube, Knuckle }
         private FamilyShot familyShot;
+        private bool bossMirrorShot;
 
         private void BindFamilyShot()
         {
             familyShot = FamilyShot.None;
+            bossMirrorShot = false;
             if (!hostile || usesMouthArt || pool == null) return;
             if (source.TryGetComponent<Stage02Enemy>(out var actor))
             {
@@ -25,6 +27,7 @@ namespace FamilyPortrait.Combat
             }
             else if (source.TryGetComponent<NoSignalBoss>(out _)) familyShot = FamilyShot.VacuumTube;
             else if (source.GetComponentInParent<Stage04BossEncounter>() is { } boss)
+            {
                 familyShot = boss.Variant switch
                 {
                     0 => FamilyShot.Bobbin,
@@ -32,6 +35,8 @@ namespace FamilyPortrait.Combat
                     2 => FamilyShot.Knuckle,
                     _ => FamilyShot.None
                 };
+                bossMirrorShot = boss.Variant == 1;
+            }
             if (familyShot != FamilyShot.None) meshView.sharedMaterial = AttackSolids.Finish;
         }
 
@@ -57,6 +62,11 @@ namespace FamilyPortrait.Combat
             Color light = CombatVisuals.Hazard(ink.Edge);
             float detail = CombatVisuals.Density;
             float radius = size*(1f+.09f*CombatVisuals.DangerEdge);
+            if (bossMirrorShot)
+            {
+                DrawBossMirror(form, radius, dark, mid, light);
+                return;
+            }
             if (motion == Motion.Impact)
             {
                 float t = Mathf.Clamp01(phase/ImpactTime);
@@ -133,5 +143,56 @@ namespace FamilyPortrait.Combat
                     form.Chip(p,right*s,up*s,nose*(s*2.3f),mid,light);
                 }
         }
+        // The boss throws a broad, faceted mirror splinter with a bright fracture line.
+        // Its opaque core stays at the swept collision centre; secondary glass is decorative.
+        private void DrawBossMirror(AttackSolids form, float r, Color dark, Color mid, Color light)
+        {
+            Vector3 right = Vector3.right * r, up = Vector3.up * r, forward = Vector3.forward * r;
+            if (motion == Motion.Impact)
+            {
+                float t = Mathf.Clamp01(phase / ImpactTime);
+                form.Strength *= Mathf.Lerp(1f, .08f, t);
+                float spread = Mathf.Lerp(.42f, 2.65f, 1f - (1f - t) * (1f - t));
+                int count = CombatVisuals.Details(9, 3);
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = i * 2.399963f + .37f;
+                    Vector3 dir = new(Mathf.Cos(angle), .34f + .16f * (i % 3), Mathf.Sin(angle));
+                    Vector3 spinAxis = Vector3.Cross(Vector3.up, dir).normalized;
+                    Quaternion spin = Quaternion.AngleAxis((76f + i * 22f) * t, spinAxis);
+                    Vector3 p = dir * (r * spread * (.66f + .10f * (i % 4))) +
+                        up * (2.7f * t * (1f - t) - .62f * t * t);
+                    float shrink = 1f - .74f * t;
+                    form.Chip(p, spin * right * (.24f * shrink), spin * up * (.12f * shrink),
+                        spin * forward * ((.42f + .12f * (i % 3)) * shrink), dark, light);
+                }
+                return;
+            }
+
+            // Restrained roll, rather than a flicker or unreadable spinning pixel.
+            float roll = Mathf.Sin(phase * (ReducedFlashes ? 3f : 5f)) * 21f;
+            Quaternion tilt = Quaternion.AngleAxis(roll, Vector3.forward);
+            Vector3 across = tilt * right, ridge = tilt * up;
+            form.Chip(Vector3.zero, across * 1.06f, ridge * .49f, forward * 1.38f, dark, light);
+            form.Chip(across * .23f + ridge * .23f - forward * .12f,
+                across * .36f, ridge * .15f, forward * 1.01f, mid, light);
+            form.Arc(-across * .61f + ridge * .31f - forward * .78f,
+                across * .16f + ridge * .36f, across * .63f + ridge * .15f + forward * .70f,
+                r * .052f, mid, light, .7f, 5);
+            // Jagged glints trail only behind the actual shot and never behind its muzzle.
+            int flecks = CombatVisuals.Details(4);
+            for (int i = 0; i < flecks; i++)
+            {
+                float back = r * (1.55f + i * .88f);
+                if (back > travel) continue;
+                float sign = (i & 1) == 0 ? -1f : 1f;
+                Vector3 p = -Vector3.forward * back + across * (sign * (.46f + .09f * i)) +
+                    ridge * (.18f * Mathf.Sin(i * 2.4f + phase * 3f));
+                float fade = 1f - i / 5f;
+                form.Chip(p, across * (.18f * fade), ridge * (.09f * fade),
+                    forward * (.34f * fade), dark, mid);
+            }
+        }
+
     }
 }
