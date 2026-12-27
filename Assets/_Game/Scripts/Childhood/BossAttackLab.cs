@@ -55,7 +55,7 @@ namespace FamilyPortrait.Childhood
         private float floorY;
         private float oldTimeScale, rate = 1f;
         private bool phaseRequested, paused, close, hard;
-        private bool oldClockSaved;
+        private bool oldClockSaved, oldAudioPause;
         private int selectedBoss, selectedPhase = 1, lastMove = -1, queuedMove = -1;
         private Vector2 scroll;
         private string error;
@@ -92,8 +92,10 @@ namespace FamilyPortrait.Childhood
         private void Awake()
         {
             oldTimeScale = Time.timeScale;
+            oldAudioPause = AudioListener.pause;
             oldClockSaved = true;
             Time.timeScale = 1f;
+            AudioListener.pause = false;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.32f, .29f, .28f);
             var cameraObject = new GameObject("Boss Lab · camera");
@@ -139,6 +141,7 @@ namespace FamilyPortrait.Childhood
             target = null; pool = null;
             paused = false;
             Time.timeScale = rate;
+            AudioListener.pause = false;
 
             try
             {
@@ -343,6 +346,7 @@ namespace FamilyPortrait.Childhood
             {
                 hard = nextHard;
                 SelectBoss(nextBoss, nextPhase);
+                GUIUtility.ExitGUI(); // The selected boss changes the number of IMGUI controls.
             }
             GUILayout.Space(8);
             if (error != null) GUILayout.Label("Ошибка: " + error, EditorStyles.wordWrappedLabel);
@@ -361,7 +365,7 @@ namespace FamilyPortrait.Childhood
                     if (GUILayout.Button(MoveNames[selectedBoss][i] +
                         (allowed ? "" : $" · фаза {EarliestPhase[selectedBoss][i]}"), GUILayout.Height(26f)))
                     {
-                        paused = false; Time.timeScale = rate;
+                        paused = false; Time.timeScale = rate; AudioListener.pause = false;
                         PlayAttack(i);
                     }
             }
@@ -377,7 +381,7 @@ namespace FamilyPortrait.Childhood
                 !encounter.Health.DamageEnabled))
                 if (GUILayout.Button("Просмотреть гибель босса"))
                 {
-                    paused = false; Time.timeScale = rate;
+                    paused = false; Time.timeScale = rate; AudioListener.pause = false;
                     encounter.Health.ApplyDamage(encounter.Health.Max * 2f, Vector3.zero);
                 }
             GUILayout.Space(6);
@@ -386,6 +390,7 @@ namespace FamilyPortrait.Childhood
             {
                 paused = !paused;
                 Time.timeScale = paused ? 0f : rate;
+                AudioListener.pause = paused;
             }
             int rateIndex = rate < .4f ? 0 : rate < .8f ? 1 : 2;
             int pickedRate = GUILayout.SelectionGrid(rateIndex, new[] { "×0.25", "×0.5", "×1" }, 3);
@@ -407,7 +412,11 @@ namespace FamilyPortrait.Childhood
 
         private void OnDestroy()
         {
-            if (oldClockSaved) Time.timeScale = oldTimeScale;
+            if (oldClockSaved)
+            {
+                Time.timeScale = oldTimeScale;
+                AudioListener.pause = oldAudioPause;
+            }
             if (targetMaterial != null) Destroy(targetMaterial);
         }
     }

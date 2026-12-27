@@ -5,7 +5,9 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -76,6 +78,36 @@ namespace FamilyPortrait.Tests
                 Set(boss,"phase",1);
                 Set(boss,"offset",kind==4 ? 3 : 2);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator BossLabOpensAllSixRealArenasAndPlaysChosenThirdPhaseAttack()
+        {
+            const string scenePath = "Assets/_Game/Scenes/Development/BossAttackLab.unity";
+            Assert.That(AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath), Is.Not.Null);
+            Assert.That(EditorBuildSettings.scenes.Any(s => s.path == scenePath && s.enabled), Is.False);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(scenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            var labType = Type.GetType("FamilyPortrait.Childhood.BossAttackLab, Assembly-CSharp", true);
+            var lab = (Component)Object.FindFirstObjectByType(labType);
+            Assert.That(lab, Is.Not.Null);
+            var runType = Type.GetType("FamilyPortrait.Childhood.Stage02Run, Assembly-CSharp", true);
+            Assert.That(Object.FindFirstObjectByType(runType), Is.Null, "The laboratory is not a campaign run.");
+            int[] attacks = { 7, 4, 3, 1, 1, 2 }; // inhale, raster, stitch, thread, mirror fan, waves
+            for (int kind = 0; kind < attacks.Length; kind++)
+            {
+                Call(lab, "SelectBoss", kind, 3);
+                Time.timeScale = 4f;
+                yield return Until(() => (bool)Read(lab, "Ready"));
+                Assert.That(Read(lab, "CurrentPhase"), Is.EqualTo(3), "Actual boss phase");
+                Assert.That((bool)Call(lab, "PlayAttack", attacks[kind]), Is.True, "Manual attack " + kind);
+                Assert.That((bool)Read(lab, "Ready"), Is.False);
+                yield return Until(() => (bool)Read(lab, "Ready"));
+                // The normal attack cycle must not start another move by itself.
+                yield return new WaitForSeconds(1.3f);
+                Assert.That((bool)Read(lab, "Ready"), Is.True);
+            }
+            yield return SceneManager.LoadSceneAsync("MainMenu");
         }
 
         [UnityTest]
