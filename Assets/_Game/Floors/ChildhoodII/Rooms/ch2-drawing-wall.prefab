@@ -1193,8 +1193,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.66, y: 0.82, z: 0.62}
-  m_Center: {x: 0, y: 0.42, z: 0}
+  m_Size: {x: 0.7, y: 0.76, z: 0.72}
+  m_Center: {x: 0, y: 0.39, z: -0.1}
 --- !u!4 &4070232204442671969 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7125486247851498338, guid: dd49d2c16c804204f8eb492560f22ac1, type: 3}
@@ -1325,8 +1325,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.66, y: 0.82, z: 0.62}
-  m_Center: {x: 0, y: 0.42, z: 0}
+  m_Size: {x: 0.56, y: 0.9, z: 0.61}
+  m_Center: {x: 0, y: 0.45, z: 0}
 --- !u!1001 &8452743312217544159
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -77,6 +77,7 @@ namespace FamilyPortrait.Editor
                   var prop=(GameObject)PrefabUtility.InstantiatePrefab(source,group);
                   prop.transform.localPosition=position;prop.transform.localRotation=Quaternion.Euler(0,yaw,0);
                   prop.transform.localScale=Vector3.one*scale;
+                  ChildhoodIIRoomSetAuthor.ConfigureFurnitureFootprint(prop,name);
                 }
                 if(id=="ch2-missing-water")
                 {

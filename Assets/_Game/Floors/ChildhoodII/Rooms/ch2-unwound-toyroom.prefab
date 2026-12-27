@@ -399,10 +399,17 @@ PrefabInstance:
       propertyPath: m_Name
       value: Rounded CRT with mute dial
       objectReference: {fileID: 0}
+    - target: {fileID: 6081351060277518020, guid: d79ef2e2f2f35454087f6082a3ad93ee, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6081351060277518020, guid: d79ef2e2f2f35454087f6082a3ad93ee, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 460491842718392705}
   m_SourcePrefab: {fileID: 100100000, guid: d79ef2e2f2f35454087f6082a3ad93ee, type: 3}
 --- !u!4 &3605921219263875261 stripped
 Transform:
@@ -784,8 +791,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.66, y: 0.82, z: 0.62}
-  m_Center: {x: 0, y: 0.42, z: 0}
+  m_Size: {x: 0.56, y: 0.9, z: 0.61}
+  m_Center: {x: 0, y: 0.45, z: 0}
 --- !u!1001 &4136827119820156073
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1124,8 +1131,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.66, y: 0.82, z: 0.62}
-  m_Center: {x: 0, y: 0.42, z: 0}
+  m_Size: {x: 1.32, y: 0.66, z: 0.88}
+  m_Center: {x: 0.015, y: 0.34, z: 0.1}
 --- !u!4 &8238946009639958084 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3434108559824547849, guid: b50dea7f8fa83d947aee5004fbc4b44d, type: 3}
@@ -1353,3 +1360,29 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6167629850205338188, guid: f368688c1ff230141b5b8be05dc52059, type: 3}
   m_PrefabInstance: {fileID: 8901324618531223235}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &506910875871753215 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6081351060277518020, guid: d79ef2e2f2f35454087f6082a3ad93ee, type: 3}
+  m_PrefabInstance: {fileID: 302785987158570552}
+  m_PrefabAsset: {fileID: 0}
+--- !u!65 &460491842718392705
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 506910875871753215}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.93, y: 0.74, z: 0.7}
+  m_Center: {x: 0.018, y: 0.38, z: -0.016}

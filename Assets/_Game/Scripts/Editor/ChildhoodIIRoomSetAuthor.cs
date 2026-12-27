@@ -146,11 +146,8 @@ internal static class ChildhoodIIRoomSetAuthor
         {
           var g=(GameObject)PrefabUtility.InstantiatePrefab(Props[f.name],set);
           g.transform.localPosition=f.position;g.transform.localRotation=Quaternion.Euler(0,f.yaw,0);g.transform.localScale=Vector3.one*f.scale;
-          if(f.solid)
-          {
-            g.layer=LayerMask.NameToLayer("EnvironmentSolid");
-            var b=g.AddComponent<BoxCollider>();b.center=new(0,.42f,0);b.size=new(.66f,.82f,.62f);
-          }
+          if(!ConfigureFurnitureFootprint(g,f.name) && f.solid)
+            throw new InvalidOperationException("Missing Childhood II furniture footprint: "+f.name);
         }
         var lamp=new GameObject("Local bluish reflection").AddComponent<Light>();lamp.transform.SetParent(set,false);
         lamp.transform.localPosition=new(-4.3f,2.2f,3.57f);lamp.type=LightType.Point;lamp.range=6.5f;
@@ -165,6 +162,35 @@ internal static class ChildhoodIIRoomSetAuthor
         so.FindProperty("fillColor").colorValue=fill;so.ApplyModifiedPropertiesWithoutUndo();
       }
       finally{Object.DestroyImmediate(root);}
+    }
+    // Root-local conservative body footprints; keep visual meshes, trigger volumes and small clutter separate.
+    // Large furniture can block movement; an elevated CRT relies on the cabinet underneath.
+    internal static bool ConfigureFurnitureFootprint(GameObject prop,string name)
+    {
+        if(prop.transform.localPosition.y>.12f)return false;
+        (Vector3 center,Vector3 size) footprint=name switch
+        {
+            "Hollow enamel bath" => (new Vector3(0f,0.35f,0f),new Vector3(1.96f,0.66f,0.8f)),
+            "Crooked basin" => (new Vector3(0.13f,0.53f,0f),new Vector3(1.1f,1.02f,0.82f)),
+            "Glass medicine shelf" => (new Vector3(-0.01f,0.67f,0.015f),new Vector3(1.14f,1.3f,0.46f)),
+            "Wonky armoire" => (new Vector3(-0.02f,0.93f,-0.035f),new Vector3(1.64f,1.82f,0.81f)),
+            "Narrow sprung cot" => (new Vector3(-0.007f,0.4f,0f),new Vector3(1.16f,0.8f,1.92f)),
+            "Hollow nightstand" => (new Vector3(0f,0.39f,-0.1f),new Vector3(0.7f,0.76f,0.72f)),
+            "Inverted table" => (new Vector3(0.014f,0.51f,0f),new Vector3(1.8f,1.02f,1.16f)),
+            "Inverted armchair" => (new Vector3(-0.002f,0.4f,0.007f),new Vector3(1.12f,0.8f,0.8f)),
+            "Chair without back" => (new Vector3(0f,0.45f,0f),new Vector3(0.56f,0.9f,0.61f)),
+            "Collapsed sideboard" => (new Vector3(-0.02f,0.54f,-0.09f),new Vector3(1.88f,1.04f,0.89f)),
+            "Tall pendulum cabinet" => (new Vector3(-0.006f,0.92f,-0.024f),new Vector3(0.57f,1.8f,0.44f)),
+            "Rounded CRT with mute dial" => (new Vector3(0.018f,0.38f,-0.016f),new Vector3(0.93f,0.74f,0.7f)),
+            "Small toy chest lid" => (new Vector3(0.015f,0.34f,0.1f),new Vector3(1.32f,0.66f,0.88f)),
+            "Scuffed marble shelf" => (new Vector3(0.058f,0.51f,-0.006f),new Vector3(1.36f,1f,0.69f)),
+            _ => (Vector3.zero,Vector3.zero)
+        };
+        if(footprint.size==Vector3.zero)return false;
+        prop.layer=LayerMask.NameToLayer("EnvironmentSolid");
+        var box=prop.GetComponent<BoxCollider>() ?? prop.AddComponent<BoxCollider>();
+        box.center=footprint.center;box.size=footprint.size;box.isTrigger=false;
+        return true;
     }
     static void Case(Transform p,int mat,float w,float h,float z)
     {

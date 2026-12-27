@@ -121,6 +121,57 @@ namespace FamilyPortrait.Tests
             Assert.That(placements.All(f => f.GetComponent<MeshRenderer>().enabled), Is.True, name);
         }
 
+        [TestCase("Crooked basin", 1)]
+        [TestCase("Glass medicine shelf", 3)]
+        [TestCase("Wonky armoire", 2)]
+        [TestCase("Narrow sprung cot", 1)]
+        [TestCase("Hollow nightstand", 2)]
+        [TestCase("Inverted table", 1)]
+        [TestCase("Inverted armchair", 1)]
+        [TestCase("Chair without back", 3)]
+        [TestCase("Collapsed sideboard", 3)]
+        [TestCase("Tall pendulum cabinet", 2)]
+        [TestCase("Rounded CRT with mute dial", 2)]
+        [TestCase("Small toy chest lid", 2)]
+        [TestCase("Scuffed marble shelf", 3)]
+        public void LargeFurnitureHasAConservativeRootLocalCollisionFootprint(string name, int count)
+        {
+            var placements=AssetDatabase.FindAssets("t:Prefab",new[]{Root+"Rooms"})
+                .Select(guid=>AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Where(room=>room!=null).SelectMany(room=>room.GetComponentsInChildren<Transform>(true))
+                .Where(t=>t.name==name && t.Find("Authored mesh arrangement")!=null).ToArray();
+            Assert.That(placements.Length,Is.EqualTo(count),name);
+            foreach(var prop in placements)
+            {
+                var boxes=prop.GetComponents<BoxCollider>();
+                if(prop.localPosition.y>.12f)
+                {
+                    Assert.That(boxes,Is.Empty,"Elevated TV relies on the cabinet, not a floating blocker.");
+                    continue;
+                }
+                Assert.That(boxes.Length,Is.EqualTo(1),name);
+                var box=boxes[0];
+                Assert.That(box.enabled && !box.isTrigger,Is.True,name);
+                Assert.That(prop.gameObject.layer,Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")),name);
+                var form=prop.Find("Authored mesh arrangement");
+                var model=form.GetComponent<MeshFilter>().sharedMesh.bounds;
+                var toProp=prop.worldToLocalMatrix*form.localToWorldMatrix;
+                var visual=new Bounds(toProp.MultiplyPoint3x4(model.center),Vector3.zero);
+                for(int i=0;i<8;i++)
+                {
+                    var corner=model.center+Vector3.Scale(model.extents,new Vector3(
+                        (i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1));
+                    visual.Encapsulate(toProp.MultiplyPoint3x4(corner));
+                }
+                // Furniture may have protruding trim, but the body should not be walk-through.
+                Assert.That(box.size.x/visual.size.x,Is.InRange(.75f,1.05f),name+" X footprint");
+                Assert.That(box.size.z/visual.size.z,Is.InRange(.75f,1.05f),name+" Z footprint");
+                Assert.That(Mathf.Abs(box.center.x-visual.center.x),Is.LessThan(.10f),name);
+                Assert.That(Mathf.Abs(box.center.z-visual.center.z),Is.LessThan(.10f),name);
+                Assert.That(box.center.y-box.size.y*.5f,Is.LessThan(.18f),name);
+            }
+        }
+
         [TestCase("ch2-crooked-clockwall", "Pendulum", "Tall pendulum cabinet", 6f)]
         [TestCase("ch2-television-tide", "Mute dial", "Rounded CRT with mute dial", 8f)]
         public void ExistingRoomCueStillMovesItsNewVisibleDetail(string roomName, string targetName,
