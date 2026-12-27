@@ -136,6 +136,9 @@ namespace FamilyPortrait.Enemies
                 case State.Ready:
                 case State.Rest:
                     Vector3 from = transform.position;
+#if UNITY_EDITOR
+                    if (!PreviewLabHold)
+#endif
                     if (state == State.Ready || !reboundQueued && age > .48f)
                         Shuffle(delta);
                     PoseShuffle((Flat(transform.position) - Flat(from)).magnitude, delta);
@@ -152,6 +155,12 @@ namespace FamilyPortrait.Enemies
                         }
                         else if (reboundQueued)
                             WarnRebound();
+#if UNITY_EDITOR
+                        else if (PreviewLabHold)
+                        {
+                            if (state == State.Rest) Go(State.Ready, 0f);
+                        }
+#endif
                         else
                             Telegraph();
                     }
@@ -204,12 +213,29 @@ namespace FamilyPortrait.Enemies
                 cue?.Clear();
         }
 
-        private void Telegraph()
+#if UNITY_EDITOR
+        internal bool PreviewLabHold { get; set; }
+        internal bool PreviewLabReady => target != null && !target.IsDead && health.DamageEnabled &&
+            (state is State.Ready or State.Rest) && Time.time >= until && !reboundQueued &&
+            (Phase == 3 || health.Current / health.Max > (Phase == 1 ? .57f : .26f));
+
+        internal bool PreviewLabAttack(CuddlesAttack selected)
+        {
+            if (!PreviewLabReady || (selected is CuddlesAttack.Stomp or CuddlesAttack.Stitch) && Phase < 2)
+                return false;
+            TelegraphAttack(selected);
+            return true;
+        }
+#endif
+
+        private void Telegraph() => TelegraphAttack(null);
+
+        private void TelegraphAttack(CuddlesAttack? forced)
         {
             int next = (index++ + seedOffset) % 4;
-            move = Phase == 1 ? (next == 1 || next == 3 ? CuddlesAttack.Leap : CuddlesAttack.Hug) :
+            move = forced ?? (Phase == 1 ? (next == 1 || next == 3 ? CuddlesAttack.Leap : CuddlesAttack.Hug) :
                 next == 0 ? CuddlesAttack.Stomp : next == 2 ? CuddlesAttack.Hug :
-                next == 3 ? CuddlesAttack.Stitch : CuddlesAttack.Leap;
+                next == 3 ? CuddlesAttack.Stitch : CuddlesAttack.Leap);
             rebound = false;
             reboundQueued = HardPatterns && Phase >= 2 && move == CuddlesAttack.Leap && leapCount++ % 2 == 0;
             origin = transform.position;

@@ -178,6 +178,9 @@ namespace FamilyPortrait.Enemies
                 case State.Ready:
                 case State.Recover:
                 {
+#if UNITY_EDITOR
+                    if (!PreviewLabHold)
+#endif
                     if (state == State.Recover && age > .22f)
                         Slide(dt);
                     if (next)
@@ -186,6 +189,12 @@ namespace FamilyPortrait.Enemies
                         int desired = ratio <= .29f ? 3 : ratio <= .64f ? 2 : 1;
                         if (desired > Channel)
                             SwitchChannel(Channel + 1);
+#if UNITY_EDITOR
+                        else if (PreviewLabHold)
+                        {
+                            if (state == State.Recover) Go(State.Ready, 0f);
+                        }
+#endif
                         else
                             Telegraph();
                     }
@@ -232,6 +241,11 @@ namespace FamilyPortrait.Enemies
                 case State.Switching:
                     if (next)
                     {
+#if UNITY_EDITOR
+                        if (PreviewLabHold)
+                            Go(State.Ready, .65f);
+                        else
+#endif
                         if (Channel == 3 && !playedRaster)
                             StartRaster();
                         else
@@ -343,9 +357,12 @@ namespace FamilyPortrait.Enemies
             return Time.time - started < .13f ? CableCueStage.FirstStrike : CableCueStage.EchoWarn;
         }
 
-        private void Telegraph()
+        private void Telegraph() => TelegraphAttack(null);
+
+        private void TelegraphAttack(NoSignalAttack? forced)
         {
-            mode = NoSignalPattern.Choose(Channel, index++, offset);
+            var selected = NoSignalPattern.Choose(Channel, index++, offset);
+            mode = forced ?? selected;
             staticEcho = staticEchoPending = false;
             if (mode == NoSignalAttack.Static)
             {
@@ -659,6 +676,21 @@ namespace FamilyPortrait.Enemies
 
         private static Vector3 Planar(Vector3 value) => new Vector3(value.x, 0f, value.z).normalized;
 #if UNITY_EDITOR
+        internal bool PreviewLabHold { get; set; }
+        internal bool PreviewLabReady => PreviewCanStartOrdinaryAttack &&
+            Time.time >= due && (Channel == 3 || health.Current / health.Max > (Channel == 1 ? .64f : .29f));
+
+        private bool PreviewCanStartOrdinaryAttack => target != null && !target.IsDead &&
+            health.DamageEnabled && (state is State.Ready or State.Recover);
+
+        internal bool PreviewLabAttack(NoSignalAttack selected)
+        {
+            if (!PreviewLabReady || (selected is NoSignalAttack.Cable or NoSignalAttack.Scan) && Channel < 2)
+                return false;
+            TelegraphAttack(selected);
+            return true;
+        }
+
         public bool PreviewCanSetChannel => target != null && !target.IsDead && health.DamageEnabled &&
             (state is State.Ready or State.Recover or State.Warn or State.Attack);
         public bool PreviewCanStartRaster => PreviewCanSetChannel && Channel == 3 &&

@@ -274,6 +274,18 @@ namespace FamilyPortrait.Enemies
 
         private void Move(float delta)
         {
+#if UNITY_EDITOR
+            if (PreviewLabHold)
+            {
+                if (TryPhaseTransition()) return;
+                if (!previewLabIdle)
+                {
+                    Play("Idle", 1f);
+                    previewLabIdle = true;
+                }
+                return;
+            }
+#endif
             Vector3 aim = Aim();
             if (time >= limit)
             {
@@ -328,6 +340,9 @@ namespace FamilyPortrait.Enemies
 
         private void BeginMove(float seconds)
         {
+#if UNITY_EDITOR
+            previewLabIdle = false;
+#endif
             followingUp = previewAttack = false;
             nextAttack = null;
             orbitSide = random.NextDouble() <= .5d ? -1f : 1f;
@@ -921,6 +936,11 @@ namespace FamilyPortrait.Enemies
         private static Vector3 Flatten(Vector3 value) => new(value.x, 0f, value.z);
 
 #if UNITY_EDITOR
+        internal bool PreviewLabHold { get; set; }
+        private bool previewLabIdle;
+        internal bool PreviewLabReady => CurrentState == State.Move && !PhaseThreshold &&
+            target != null && !target.IsDead;
+
         public bool PreviewAttack(BigMouthAttack attack)
         {
             if (CurrentState is not (State.Move or State.Recovery) || target == null || target.IsDead)

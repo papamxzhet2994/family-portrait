@@ -119,6 +119,9 @@ namespace FamilyPortrait.Childhood
                 HideEchoes();
             TickFigures();
 
+#if UNITY_EDITOR
+            if (!PreviewLabHold)
+#endif
             if (attack < 0 && clock >= Mathf.Max(nextAttack, nextAfterFigures))
                 PlanAttack();
 
@@ -160,7 +163,12 @@ namespace FamilyPortrait.Childhood
                 }
             }
             else
-                stride = Reposition(dt);
+            {
+#if UNITY_EDITOR
+                if (!PreviewLabHold)
+#endif
+                    stride = Reposition(dt);
+            }
 
             DrawWarning();
             return stride;
@@ -223,7 +231,26 @@ namespace FamilyPortrait.Childhood
         internal static float RecoveryWindow(int boss, int phase, bool hard) =>
             Mathf.Max(hard ? .70f : .78f, (boss == 2 ? 1.02f : .91f) - .06f * phase - (hard ? .08f : 0f));
 
-        private void PlanAttack()
+#if UNITY_EDITOR
+        internal bool PreviewLabHold { get; set; }
+        internal bool PreviewLabReady => running && !dying && !aborted && !cleared &&
+            actorHealth != null && !actorHealth.IsDead && attack < 0 && !threadLive && !rushing &&
+            !figures[0].Active && !figures[1].Active;
+
+        internal bool PreviewLabAttack(int selected)
+        {
+            if (!PreviewLabReady || selected < 0 || selected >= (phase == 2 ? 5 : 4))
+                return false;
+            ClearMechanics();
+            shots?.Clear(hostileOnly: true);
+            PlanAttackCore(selected);
+            return true;
+        }
+#endif
+
+        private void PlanAttack() => PlanAttackCore(-1);
+
+        private void PlanAttackCore(int forced)
         {
             if (offset < 0)
             {
@@ -231,7 +258,8 @@ namespace FamilyPortrait.Childhood
                 entropy = unchecked(entropy * 0x7FEB352Du);
                 offset = (int)(entropy % 20u);
             }
-            attack = AttackFor(variant, phase, sequence++ + offset);
+            int selected = AttackFor(variant, phase, sequence++ + offset);
+            attack = forced >= 0 ? forced : selected;
             if (rig is UninvitedSkin guest) guest.LeadingSide = (sequence & 1) == 0 ? 1 : -1;
             startAttack = clock;
             attackPoint = body.position;
