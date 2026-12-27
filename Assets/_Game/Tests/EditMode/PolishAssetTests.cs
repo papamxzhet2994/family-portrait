@@ -247,6 +247,111 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [TestCase("ch2-double-bedroom")]
+        [TestCase("ch2-television-tide")]
+        [TestCase("ch2-overgrown-frames")]
+        public void DistortedApartmentKeysRetainPowerAndDoorCoverageAcrossFormats(string id)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath(Root + "Art/Environment/Apartment/Evening.asset");
+            var apply = look.GetType().GetMethod("Apply");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Floors/ChildhoodII/Rooms/" + id + ".prefab");
+            float reference = 0f;
+            foreach (RoomFormat format in Enum.GetValues(typeof(RoomFormat)))
+            {
+                Vector2 size = RoomFormatPlan.Size(format, new Vector2(16, 12));
+                var room = UnityEngine.Object.Instantiate(prefab);
+                try
+                {
+                    room.SetActive(false);
+                    var originalColliders = room.GetComponentsInChildren<Collider>(true);
+                    var rig = (Component)apply.Invoke(look, new object[] { room.transform, id, size, null, null });
+                    var lights = rig.GetComponentsInChildren<Light>(true);
+                    Assert.That(lights.Length, Is.EqualTo(7), id);
+                    Assert.That(lights.Count(l => l.enabled && l.shadows != LightShadows.None), Is.EqualTo(2), id);
+                    Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(originalColliders));
+                    var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
+                    Assert.That(window.cookie, Is.Not.Null);
+                    Assert.That(window.spotAngle, Is.EqualTo(64f));
+                    float distance = (window.transform.localPosition.y - .24f) / -window.transform.forward.y;
+                    Assert.That(distance, Is.InRange(.1f, window.range));
+                    float power = window.intensity / (distance * distance);
+                    if (reference == 0f) reference = power;
+                    Assert.That(power, Is.EqualTo(reference).Within(.001f), format.ToString());
+                    foreach (var door in lights.Where(l => l.name is "Light under nursery door" or "Light across chairs"
+                        or "Landing spill" or "Floor bounce"))
+                    {
+                        Vector3 target = door.name switch
+                        {
+                            "Light under nursery door" => new(-size.x * .5f + 1.35f, .5f, 0f),
+                            "Light across chairs" => new(size.x * .5f - 1.35f, .5f, 0f),
+                            "Landing spill" => new(0f, .5f, size.y * .5f - 1.35f),
+                            _ => new(0f, .5f, -size.y * .5f + 1.35f)
+                        };
+                        Vector3 offset = target - door.transform.localPosition;
+                        Assert.That(offset.magnitude, Is.LessThan(door.range));
+                        Assert.That(Vector3.Angle(door.transform.localRotation * Vector3.forward, offset),
+                            Is.LessThan(door.innerSpotAngle * .5f), format.ToString());
+                    }
+                }
+                finally { UnityEngine.Object.DestroyImmediate(room); }
+            }
+        }
+
+        [TestCase("ch2-double-bedroom", false)]
+        [TestCase("ch2-missing-water", false)]
+        [TestCase("ch2-turning-table", false)]
+        [TestCase("ch2-overgrown-frames", false)]
+        [TestCase("ch2-crooked-clockwall", false)]
+        [TestCase("ch2-stretched-hall", true)]
+        [TestCase("ch2-drawing-wall", true)]
+        [TestCase("ch2-unwound-toyroom", true)]
+        public void DistortedApartmentKeepsOnlyDistinctLocalFixturePairs(string id, bool separate)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath(Root + "Art/Environment/Apartment/Evening.asset");
+            var room = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
+                Root + "Floors/ChildhoodII/Rooms/" + id + ".prefab"));
+            try
+            {
+                room.SetActive(false);
+                var original = room.GetComponentsInChildren<Light>(true);
+                var reading = original.Single(l => l.name == "Local reading light");
+                var reflection = original.Single(l => l.name == "Local bluish reflection");
+                look.GetType().GetMethod("Apply").Invoke(look,
+                    new object[] { room.transform, id, new Vector2(16, 12), null, null });
+                Assert.That(reading.enabled, Is.True);
+                Assert.That(reflection.enabled, Is.EqualTo(separate));
+                Assert.That(reflection.shadows, Is.EqualTo(LightShadows.None));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(room); }
+        }
+
+        [TestCase("ch2-double-bedroom", "Torn silver wallpaper", "Watermarked parquet")]
+        [TestCase("ch2-stretched-hall", "Wet hallway plaster", "Watermarked parquet")]
+        [TestCase("ch2-missing-water", "Discoloured bath tile", "Soap stained mosaic")]
+        [TestCase("ch2-television-tide", "Torn silver wallpaper", "Cracked linoleum")]
+        public void DistortedApartmentRetainsAuthoredWallAndFloorFinishes(string id, string wall, string floor)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath(Root + "Art/Environment/Apartment/Evening.asset");
+            var room = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
+                Root + "Floors/ChildhoodII/Rooms/" + id + ".prefab"));
+            try
+            {
+                room.SetActive(false);
+                var surfaces = room.GetComponentsInChildren<MeshRenderer>(true);
+                Material[] Slots(string finish) => surfaces.Where(r => r.enabled && r.sharedMaterials.Length > 1 &&
+                    r.sharedMaterials[1] && r.sharedMaterials[1].name == finish).Select(r => r.sharedMaterials[1]).ToArray();
+                var oldWalls = Slots(wall);
+                var oldFloors = Slots(floor);
+                Assert.That(oldWalls, Is.Not.Empty);
+                Assert.That(oldFloors, Is.Not.Empty);
+                look.GetType().GetMethod("Apply").Invoke(look,
+                    new object[] { room.transform, id, new Vector2(16, 12), null, null });
+                Assert.That(Slots(wall), Is.EquivalentTo(oldWalls));
+                Assert.That(Slots(floor), Is.EquivalentTo(oldFloors));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(room); }
+        }
+
         [Test]
         public void BigMouthArenaHasWindowProjectionAndFinishedSurfaces()
         {

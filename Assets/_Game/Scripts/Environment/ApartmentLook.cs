@@ -70,7 +70,10 @@ namespace FamilyPortrait.Environment
             var fixtures = room.GetComponentsInChildren<Light>(true);
             var lights = Instantiate(rig, room, false);
             lights.transform.localPosition = center;
-            lights.Arrange(scheme, dimensions, start, useNight ? night : null, fixtures);
+            // The distorted apartment has a separate lighting balance. Bosses keep
+            // their deliberately staged arenas, and the first-floor night rig is unchanged.
+            bool distortedInterior = upstairs && id is not ("ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited");
+            lights.Arrange(scheme, dimensions, start, useNight ? night : null, fixtures, distortedInterior);
             lights.ConfigureFill(fill, hero);
 
             lights.GroundFurniture(room, surfaces, shade);
@@ -93,7 +96,9 @@ namespace FamilyPortrait.Environment
                     var current = slots[i];
                     if (!current) continue;
                     Material next = null;
-                    if (wall && i == 1) next = scheme.paper;
+                    bool authoredDistortion = distortedInterior && current.name is
+                        ("Torn silver wallpaper" or "Wet hallway plaster" or "Discoloured bath tile");
+                    if (wall && i == 1 && !authoredDistortion) next = scheme.paper;
                     else if (floor && i == 1) next = current.name switch
                     {
                         "Stage04 Floor HallLinoleum" => linoleum,

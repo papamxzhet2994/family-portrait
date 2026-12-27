@@ -34,9 +34,10 @@ namespace FamilyPortrait.Environment
 
         // Positions are authored in the standard 16 x 12 m shell. Light ranges stay in world units.
         internal void Arrange(ApartmentLook.Scheme look, Vector2 size, bool bedroom,
-            ApartmentLook.NightLighting night, Light[] fixtures)
+            ApartmentLook.NightLighting night, Light[] fixtures, bool distortedInterior = false)
         {
             ArrangeFixtures(fixtures, bedroom, night);
+            if (distortedInterior) SeparateInteriorFixtures(fixtures);
             Vector3 scale = new(size.x / 16, 1, size.y / 12);
             air.transform.localScale = new Vector3(size.x + .4f, 5.1f, size.y + .4f);
             motes.transform.localScale = scale;
@@ -53,6 +54,8 @@ namespace FamilyPortrait.Environment
                 source.color = Color.Lerp(source.color, look.lamp, .42f);
                 if (night != null)
                     ArrangeNightLight(source, scale, look, night);
+                else if (distortedInterior)
+                    ArrangeDistortedLight(source, scale, look);
                 else if (source.name == "Landing spill")
                 {
                     source.transform.localPosition = Vector3.Scale(new Vector3(0,4.7f,-1.7f),scale);
@@ -66,7 +69,7 @@ namespace FamilyPortrait.Environment
                     source.intensity *= 1.6f;
                 }
             }
-            ArrangeWindow(look, scale, bedroom, night);
+            ArrangeWindow(look, scale, bedroom, night, distortedInterior);
         }
 
         private void ArrangeFixtures(Light[] fixtures, bool bedroom, ApartmentLook.NightLighting night)
@@ -83,6 +86,75 @@ namespace FamilyPortrait.Environment
                 if (point.color.r > point.color.b)
                     point.color = Color.Lerp(point.color, new Color(1f, .55f, .24f), .55f);
                 if (lamps < 2) SetLamp(point, lamps++, desk);
+            }
+        }
+
+        private static void SeparateInteriorFixtures(Light[] fixtures)
+        {
+            // Some room authors placed both a reading light and the old bluish
+            // reflection at virtually the same position. Keep the deliberate reading
+            // accent, but do not double-light the same furnishing or consume another
+            // per-object light slot. Distinct local fixtures remain intact.
+            foreach (Light reflection in fixtures)
+            {
+                if (!reflection.enabled || reflection.type != LightType.Point ||
+                    reflection.name != "Local bluish reflection") continue;
+                foreach (Light reading in fixtures)
+                {
+                    if (!reading.enabled || reading.type != LightType.Point ||
+                        reading.name != "Local reading light") continue;
+                    if ((reflection.transform.position - reading.transform.position).sqrMagnitude > 1.65f * 1.65f)
+                        continue;
+                    reflection.enabled = false;
+                    break;
+                }
+            }
+        }
+
+        private static void ArrangeDistortedLight(Light source, Vector3 scale, ApartmentLook.Scheme look)
+        {
+            // Reuse the seven authored lights: two shadow-casting keys, broad
+            // readable floor fill and low-power accents at all four entrances.
+            // Aim both ends after scaling so corridor variants retain the same intent.
+            void Aim(Vector3 from, Vector3 to, float angle, float inner)
+            {
+                source.transform.SetLocalPositionAndRotation(Vector3.Scale(from, scale),
+                    Quaternion.LookRotation(Vector3.Scale(to-from, scale)));
+                source.spotAngle = angle;
+                source.innerSpotAngle = inner;
+            }
+
+            float side = Mathf.Sign(look.source.x);
+            switch (source.name)
+            {
+                case "Landing spill":
+                    Aim(new(0,4.8f,.2f), new(0,.15f,1.8f), 110, 67);
+                    source.color = Color.Lerp(look.lamp, Color.white, .56f);
+                    source.intensity *= .78f;
+                    break;
+                case "Floor bounce":
+                    Aim(new(0,4.2f,-.8f), new(0,.15f,-2.5f), 100, 60);
+                    source.intensity *= .82f;
+                    break;
+                case "Cold rim":
+                    Aim(new(side*2f,4f,5.4f), new(side*3.5f,.9f,1.6f), 88, 46);
+                    source.color = Color.Lerp(look.daylight, Color.white, .22f);
+                    source.intensity *= .85f;
+                    break;
+                case "Tungsten from hallway":
+                    Aim(new(-side*6.4f,4f,-5.15f), new(-side*2.7f,.45f,-1.15f), 74, 34);
+                    source.color = Color.Lerp(look.lamp, new Color(1f,.70f,.45f), .38f);
+                    source.intensity *= .9f;
+                    source.shadowStrength = .84f;
+                    break;
+                case "Light under nursery door":
+                case "Light across chairs":
+                    float edge = source.name == "Light under nursery door" ? -1f : 1f;
+                    Aim(new(edge*7.4f,3.8f,-.4f), new(edge*5.5f,.3f,.2f), 100, 58);
+                    source.color = Color.Lerp(edge == side ? look.daylight : look.lamp, Color.white, .42f);
+                    source.range = 8f;
+                    source.intensity = 22f * look.exposure;
+                    break;
             }
         }
 
@@ -132,7 +204,7 @@ namespace FamilyPortrait.Environment
         }
 
         private void ArrangeWindow(ApartmentLook.Scheme look, Vector3 scale, bool bedroom,
-            ApartmentLook.NightLighting night)
+            ApartmentLook.NightLighting night, bool distortedInterior)
         {
             Vector3 origin = Vector3.Scale(look.source, scale);
             Vector3 focus = Vector3.Scale(new Vector3(look.focus.x,.24f,look.focus.y), scale);
@@ -149,6 +221,28 @@ namespace FamilyPortrait.Environment
             window.range = bedroom ? 7 : Mathf.Max(20, distance + 9);
             bounce = Color.Lerp(look.daylight, Color.white, .18f);
             bouncePower *= look.exposure;
+            if (distortedInterior)
+            {
+                // The old fixed 318 power made the same motif far brighter in
+                // narrow corridors than in great rooms. Preserve the authored
+                // standard-room irradiance at the actual focus, for every format.
+                Vector3 referenceFocus = new(look.focus.x,.24f,look.focus.y);
+                float referenceDistance = (look.source-referenceFocus).magnitude;
+                float ratio = distance / Mathf.Max(.1f, referenceDistance);
+                window.color = look.daylight;
+                window.intensity = 318f * look.exposure * ratio * ratio;
+                window.spotAngle = 64f;
+                window.innerSpotAngle = 41f;
+                window.shadowStrength = .91f;
+                // Keep the new textured models visible instead of washing them
+                // with opaque volumetric colour; neutral fill retains enemy readability.
+                haze *= .68f * look.exposure;
+                dust *= .62f;
+                shaftScale = 1f / Mathf.Max(.01f, ratio * ratio);
+                bounce = Color.Lerp(look.daylight, Color.white, .42f);
+                bouncePower *= 1.1f;
+                return;
+            }
             if (night == null)
             {
                 window.color = look.daylight;

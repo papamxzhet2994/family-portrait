@@ -459,6 +459,9 @@ namespace FamilyPortrait.Editor
                 mesh.CombineMeshes(surfaces.Select(r=>new CombineInstance {
                     mesh=r.GetComponent<MeshFilter>().sharedMesh,subMeshIndex=0,transform=root.worldToLocalMatrix*r.localToWorldMatrix
                 }).ToArray(),true,true);
+                // The shared parquet uses a tangent-space normal map. This one
+                // consolidated mesh needs tangents just like the imported shell.
+                if (material.name == "Watermarked parquet") mesh.RecalculateTangents();
                 mesh.RecalculateBounds();
                 var stored=AssetDatabase.LoadAssetAtPath<Mesh>(path);
                 if(stored==null){AssetDatabase.CreateAsset(mesh,path);stored=mesh;}

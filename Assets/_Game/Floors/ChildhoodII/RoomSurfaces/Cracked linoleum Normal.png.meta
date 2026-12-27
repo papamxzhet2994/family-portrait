@@ -1,0 +1,24 @@
+fileFormatVersion: 2
+guid: a03e889ab5195d039c778b42a4113512
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 1
+    sRGBTexture: 0
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 2
+    aniso: 8
+    mipBias: 0
+    wrapU: 0
+    wrapV: 0
+    wrapW: 0
+  textureType: 1
+  textureShape: 1
+  maxTextureSize: 1024
+  textureCompression: 1
+  alphaIsTransparency: 0
+  isReadable: 0
