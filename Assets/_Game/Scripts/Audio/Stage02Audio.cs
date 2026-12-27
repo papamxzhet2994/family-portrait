@@ -806,7 +806,10 @@ namespace FamilyPortrait.Audio
 
             // Complementary envelopes for tracks with no shared beat grid. Neither
             // exploration nor combat beds are stopped or reset at any door.
-            float gain = startMix * exitMix * musicGain * (1f - silenceMix);
+            // The quieter school recordings need more gain than the Childhood score.
+            // Keep the existing music mixer, room crossfades and player volume controls.
+            float floorMusicGain = schoolFirstFloor ? Mathf.Min(.80f, musicGain * 1.7f) : musicGain;
+            float gain = startMix * exitMix * floorMusicGain * (1f - silenceMix);
             float bossEnvelope = Mathf.SmoothStep(0f, 1f, bossMix);
             boss.volume = gain * bossEnvelope * (.90f + .05f * bossIntensity);
             gain *= (1f - bossEnvelope) * Mathf.Lerp(1f, .32f, introDuck);

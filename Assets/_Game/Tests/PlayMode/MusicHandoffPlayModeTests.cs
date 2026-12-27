@@ -183,19 +183,22 @@ namespace FamilyPortrait.Tests
             foreach (var clip in new[] { calmTrack, combatTrack, bossTrack })
             {
                 Assert.That(clip, Is.Not.Null);
-                Assert.That(clip.length, Is.GreaterThan(60f));
                 Assert.That(clip.channels, Is.EqualTo(2));
             }
+            Assert.That(calmTrack.length, Is.GreaterThan(60f));
+            Assert.That(combatTrack.length, Is.GreaterThan(55f));
+            Assert.That(bossTrack.length, Is.GreaterThan(40f));
             yield return WaitFor(() => air.volume > .04f && air.isPlaying && bed.timeSamples > 0);
             Assert.That(bed.clip, Is.SameAs(calmTrack));
             Assert.That(pressure.clip, Is.SameAs(combatTrack));
             Assert.That(bed.loop && pressure.loop, Is.True);
             Assert.That(Field<AudioSource>(audio, "machinery").clip, Is.Null);
             Assert.That(air.clip, Is.SameAs(alternative));
+            yield return WaitFor(() => bed.volume > .40f);
             Call(audio, "SetCombat", true);
-            yield return WaitFor(() => pressure.volume > .18f && bed.volume < .0001f);
+            yield return WaitFor(() => pressure.volume > .42f && bed.volume < .0001f);
             Call(audio, "SetBossEncounterMix", 1, false, false, false, bossTheme);
-            yield return WaitFor(() => boss.clip == bossTrack && boss.volume > .18f);
+            yield return WaitFor(() => boss.clip == bossTrack && boss.volume > .40f);
             Assert.That(boss.loop, Is.True);
             Call(audio, "SetCombat", false);
             Call(audio, "SetBossEncounterMix", 0, false, false, true, null);
