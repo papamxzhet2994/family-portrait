@@ -137,7 +137,7 @@ def _blender_furniture():
     import gzip, json
     from pathlib import Path
     refined = {}
-    for batch in ("BlenderFurnitureFaces.json.gz", "BlenderFacilitiesFaces.json.gz", "BlenderFixturesFaces.json.gz"):
+    for batch in ("BlenderFurnitureFaces.json.gz", "BlenderFacilitiesFaces.json.gz", "BlenderFixturesFaces.json.gz", "BlenderServiceFaces.json.gz"):
         with gzip.open(Path(__file__).with_name(batch), "rt") as source:
             models = json.load(source)
         if set(refined).intersection(models):

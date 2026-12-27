@@ -177,11 +177,14 @@ def library():
         x+=ww+.011
 builders={'pupil-desk':lambda:desk(False),'double-desk':lambda:desk(True),'pupil-chair':chair,
           'teacher-desk':teacher,'tall-cupboard':cupboard,'library-shelf':library}
-BATCH=os.environ.get('FP_SCHOOL_FIXTURES','') or os.environ.get('FP_SCHOOL_FACILITIES','')
+BATCH=os.environ.get('FP_SCHOOL_SERVICE','') or os.environ.get('FP_SCHOOL_FIXTURES','') or os.environ.get('FP_SCHOOL_FACILITIES','')
 PREFIX='BlenderFurniture'
 if BATCH:
     sys.path.insert(0,str(pathlib.Path(__file__).parent))
-    if os.environ.get('FP_SCHOOL_FIXTURES'):
+    if os.environ.get('FP_SCHOOL_SERVICE'):
+        from BlenderServiceModels import build_set
+        PREFIX='BlenderService'
+    elif os.environ.get('FP_SCHOOL_FIXTURES'):
         from BlenderFixturesModels import build_set
         PREFIX='BlenderFixtures'
     else:
