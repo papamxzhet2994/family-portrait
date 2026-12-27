@@ -160,6 +160,15 @@ namespace FamilyPortrait.Tests
             Set(audio, "combatStrings", combat);
             Set(audio, "bossMusic", bossTheme);
             Set(audio, "bedroomAir", alternative);
+            // A missing serialized AudioClip may still be a managed Unity object.
+            // Reproduce that detached state instead of testing only a raw C# null.
+            var detached = TestClip("Missing serialized school score");
+            UnityEngine.Object.DestroyImmediate(detached);
+            Assert.That(detached == null, Is.True);
+            Assert.That(ReferenceEquals(detached, null), Is.False);
+            Set(audio, "schoolExplorationMusic", detached);
+            Set(audio, "schoolCombatMusic", detached);
+            Set(audio, "schoolBossMusic", detached);
             Call(audio, "SetSchoolFirstFloor", true);
             emitter.SetActive(true);
             Call(audio, "Begin", 0f);

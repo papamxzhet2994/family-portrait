@@ -216,10 +216,17 @@ namespace FamilyPortrait.Audio
 
         private void LoadSchoolScore()
         {
-            // Lazy resource loading keeps the tracks out of Childhood runs and allows authored scene overrides.
-            schoolExplorationMusic ??= Resources.Load<AudioClip>(SchoolScoreRoot + "EmptyClassroom");
-            schoolCombatMusic ??= Resources.Load<AudioClip>(SchoolScoreRoot + "BetweenDesks");
-            schoolBossMusic ??= Resources.Load<AudioClip>(SchoolScoreRoot + "LastBell");
+            // Serialized Unity objects can be detached ("fake null") in the Editor.
+            // Use Unity's equality operator instead of C# null-coalescing assignment.
+            if (schoolExplorationMusic == null)
+                schoolExplorationMusic = Resources.Load<AudioClip>(SchoolScoreRoot + "EmptyClassroom");
+            if (schoolCombatMusic == null)
+                schoolCombatMusic = Resources.Load<AudioClip>(SchoolScoreRoot + "BetweenDesks");
+            if (schoolBossMusic == null)
+                schoolBossMusic = Resources.Load<AudioClip>(SchoolScoreRoot + "LastBell");
+
+            if (schoolExplorationMusic == null || schoolCombatMusic == null || schoolBossMusic == null)
+                Debug.LogWarning("SCHOOL I: one or more soundtrack resources are missing. Check SchoolIScore AudioClip imports.", this);
         }
 
         private void ScheduleFloorBeds()
