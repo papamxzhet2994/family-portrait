@@ -1,0 +1,18 @@
+FAMILY PORTRAIT — SCHOOL I
+Music / Музыка
+
+Kevin MacLeod (incompetech.com)
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Night of Chaos — exploration
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300042
+Simplex — combat
+https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1200024
+Noise Attack — boss
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100629
+
+Source recordings provided by the project owner. Adapted for the game:
+trimmed and crossfaded loop boundaries, adjusted constant gain, converted
+to stereo Ogg Vorbis at 48 kHz. No new musical material was added.
+Original compositions and recordings remain attributed to Kevin MacLeod.

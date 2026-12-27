@@ -13,6 +13,7 @@ namespace FamilyPortrait.Editor
         private const string DemoDefine = "FAMILY_PORTRAIT_CHILDHOOD_DEMO";
         private const string SecondFloor = "Assets/_Game/Floors/ChildhoodII/Resources/";
         private const string VideoRoot = SecondFloor + "FloorTransitions/";
+        private const string SchoolScoreRoot = "Assets/_Game/Floors/SchoolI/Score/Resources/SchoolIScore/";
         private const string FileName = "FamilyPortrait.exe";
         private static readonly string[] Scenes =
         {
@@ -24,6 +25,7 @@ namespace FamilyPortrait.Editor
         private static readonly (string path, string name)[] Notices =
         {
             ("SourceAssets/Licenses/DemoThirdPartyNotices.txt", "THIRD-PARTY-NOTICES.txt"),
+            ("SourceAssets/Licenses/SchoolMusicNotices.txt", "SCHOOL-MUSIC-NOTICES.txt"),
             ("SourceAssets/UI/FamilyAlbum/Caveat-OFL.txt", "Caveat-OFL.txt"),
             ("Assets/_Game/Scripts/Combat/ThirdPartyLightning/LICENSE.txt", "Lightning-MIT.txt"),
             ("SourceAssets/Environment/ClutterPass/EverydayClutter-LICENSE.txt", "EverydayClutter-LICENSE.txt")
@@ -97,6 +99,8 @@ namespace FamilyPortrait.Editor
             {
                 SecondFloor + "ChildhoodII/ChildhoodIIFloor.asset",
                 "Assets/_Game/Floors/SchoolI/Resources/SchoolI/SchoolIFloor.asset",
+                SchoolScoreRoot + "EmptyClassroom.ogg", SchoolScoreRoot + "BetweenDesks.ogg",
+                SchoolScoreRoot + "LastBell.ogg",
                 VideoRoot + "Catalog.json", VideoRoot + "TheSpaceBetween.wav",
                 VideoRoot + "dont-leave.mp4", VideoRoot + "happy-birthday.mp4", VideoRoot + "grow-up.mp4",
                 VideoRoot + "the-promise.mp4", VideoRoot + "family-portrait.mp4", VideoRoot + "first-day.mp4",

@@ -1,0 +1,47 @@
+{
+  "EmptyClassroom": {
+    "source_sha256": "f485f167190714de2347235f9e088e6257316e7ab77db4c30fe85268327f1ae6",
+    "title": "Night of Chaos",
+    "start_seconds": 4.0,
+    "end_seconds": 198.8,
+    "crossfade_seconds": 4.0,
+    "gain_db": 4.05,
+    "duration_seconds": 190.8,
+    "samples": 9158400,
+    "integrated_lufs": "-20.01",
+    "true_peak_dbtp": "-4.05",
+    "loop_sample_jump": 0.005862,
+    "adjacent_p95": 0.01045,
+    "encoded_bytes": 2772786
+  },
+  "BetweenDesks": {
+    "source_sha256": "fb3f59a6d43cd363b4b417c2b56a77b104fdb393bca011dec72c95060b5cf295",
+    "title": "Simplex",
+    "start_seconds": 0.0,
+    "end_seconds": 176.62,
+    "crossfade_seconds": 1.7391304347826086,
+    "gain_db": -5.02,
+    "duration_seconds": 174.8809,
+    "samples": 8394282,
+    "integrated_lufs": "-18.99",
+    "true_peak_dbtp": "-4.33",
+    "loop_sample_jump": 0.000947,
+    "adjacent_p95": 0.027758,
+    "encoded_bytes": 2895758
+  },
+  "LastBell": {
+    "source_sha256": "47df692318b7d8a0a1e0641a3930399e10556f55f07f00ddaa371801457529b6",
+    "title": "Noise Attack",
+    "start_seconds": 0.0,
+    "end_seconds": 142.16,
+    "crossfade_seconds": 1.846,
+    "gain_db": -8.61,
+    "duration_seconds": 140.314,
+    "samples": 6735072,
+    "integrated_lufs": "-18.20",
+    "true_peak_dbtp": "-6.07",
+    "loop_sample_jump": 0.013645,
+    "adjacent_p95": 0.053916,
+    "encoded_bytes": 2217294
+  }
+}

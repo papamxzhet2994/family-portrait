@@ -29,7 +29,7 @@ namespace FamilyPortrait.Audio
         [SerializeField, Range(0, 1)] private float musicGain = .31f;
         [SerializeField, Range(0, 1)] private float ambienceGain = .21f;
 
-        [Header("SCHOOL I score • intentionally empty until authored")]
+        [Header("SCHOOL I score • optional scene overrides")]
         [SerializeField] private AudioClip schoolExplorationMusic;
         [SerializeField] private AudioClip schoolCombatMusic;
         [SerializeField] private AudioClip schoolBossMusic;
@@ -83,6 +83,7 @@ namespace FamilyPortrait.Audio
         private bool childhoodSecondFloor, schoolFirstFloor, switchingFloorScore;
         private AudioClip warpedLullaby, dungeonNostalgia, coldApartment, secondFloorPressure;
         private const string SecondFloorScoreRoot = "ChildhoodIIScore/";
+        private const string SchoolScoreRoot = "SchoolIScore/";
         private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
         private AudioClip originalBossScore, requestedBossScore;
         private float introDuck;
@@ -209,7 +210,16 @@ namespace FamilyPortrait.Audio
             if (schoolFirstFloor == value)
                 return;
             schoolFirstFloor = value;
+            if (value) LoadSchoolScore();
             switchingFloorScore = started;
+        }
+
+        private void LoadSchoolScore()
+        {
+            // Lazy resource loading keeps the tracks out of Childhood runs and allows authored scene overrides.
+            schoolExplorationMusic ??= Resources.Load<AudioClip>(SchoolScoreRoot + "EmptyClassroom");
+            schoolCombatMusic ??= Resources.Load<AudioClip>(SchoolScoreRoot + "BetweenDesks");
+            schoolBossMusic ??= Resources.Load<AudioClip>(SchoolScoreRoot + "LastBell");
         }
 
         private void ScheduleFloorBeds()

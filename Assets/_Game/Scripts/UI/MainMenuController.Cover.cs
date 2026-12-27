@@ -59,7 +59,11 @@ namespace FamilyPortrait.UI
                 AlbumKit.StyleSlider(slider);
             var menu = home.GetComponent<MenuPanel>();
             AlbumKit.Paste(settingsPanel.transform, "Sound", AlbumKit.Mark(33), 366, 207, 100, 100, 9);
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
             AlbumKit.Paste(creditsPanel.transform, "Family sketch", AlbumKit.Mark(35), 185, -100, 133, 133, 7);
+#else
+            AlbumKit.Paste(creditsPanel.transform, "Family sketch", AlbumKit.Mark(35), 337, -189, 133, 133, 7);
+#endif
             foreach (Transform child in home.transform)
             {
                 if (child.name == "Rust rule") child.gameObject.SetActive(false);
@@ -285,6 +289,31 @@ namespace FamilyPortrait.UI
             Show(page, selected, true);
         }
 
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        private void AddSchoolMusicCredits()
+        {
+            // Leave all existing environment and font attributions intact.
+            var existing = creditsPanel.transform.Find("Album / Attribution") as RectTransform;
+            if (existing != null)
+            {
+                existing.anchoredPosition = new Vector2(0, 44);
+                existing.sizeDelta = new Vector2(398, 80);
+            }
+            var music = MenuPaper.Text(creditsPanel.transform, "School music credits",
+                "Музыка SCHOOL I: Kevin MacLeod\n" +
+                "Night of Chaos · Simplex · Noise Attack\n" +
+                "incompetech.com — CC BY 4.0\n" +
+                "creativecommons.org/licenses/by/4.0/\n" +
+                "Адаптация для игры: громкость и зацикливание.",
+                Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 17, 0, 0, 410, 111);
+            var rect = music.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, .5f);
+            rect.pivot = new Vector2(0f, .5f);
+            rect.anchoredPosition = new Vector2(0, -61);
+            music.color = MenuPaper.Muted;
+        }
+#endif
+
         private void StyleSettingsPages(Font font, Button back, Button controls, Button accessibility)
         {
             foreach (GameObject page in new[] { settingsPanel, creditsPanel })
@@ -311,7 +340,16 @@ namespace FamilyPortrait.UI
                 lastSetting.navigation = nav;
             }
             if (creditsPanel.transform.Find("Project")?.GetComponent<Text>() is Text creditsProject)
+            {
+#if FAMILY_PORTRAIT_CHILDHOOD_DEMO
                 creditsProject.text = "FAMILY PORTRAIT — CHILDHOOD Demo";
+#else
+                creditsProject.text = "FAMILY PORTRAIT — SCHOOL I";
+#endif
+            }
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            AddSchoolMusicCredits();
+#endif
             if (firstCreditsControl is Button creditsBack)
                 MenuPaper.Button(creditsBack, creditsBack.GetComponentInChildren<Text>(true));
         }

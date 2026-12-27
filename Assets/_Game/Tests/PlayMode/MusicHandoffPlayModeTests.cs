@@ -145,7 +145,7 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator SchoolDoesNotBorrowChildhoodMusicAndKeepsAmbienceReady()
+        public IEnumerator SchoolPlaysOwnThreeTracksAndKeepsAmbienceReady()
         {
             calm = TestClip("Inherited childhood calm");
             combat = TestClip("Inherited childhood pressure");
@@ -166,15 +166,36 @@ namespace FamilyPortrait.Tests
 
             var air = Field<AudioSource>(audio, "air");
             var boss = Field<AudioSource>(audio, "boss");
-            yield return WaitFor(() => air.volume > .04f && air.isPlaying);
-            Call(audio, "SetCombat", true);
-            Call(audio, "SetBossEncounterMix", 1, false, false, false, bossTheme);
-            yield return null;
-            Assert.That(Field<AudioSource>(audio, "bed").clip, Is.Null);
-            Assert.That(Field<AudioSource>(audio, "strings").clip, Is.Null);
+            var bed = Field<AudioSource>(audio, "bed");
+            var pressure = Field<AudioSource>(audio, "strings");
+            var calmTrack = Resources.Load<AudioClip>("SchoolIScore/EmptyClassroom");
+            var combatTrack = Resources.Load<AudioClip>("SchoolIScore/BetweenDesks");
+            var bossTrack = Resources.Load<AudioClip>("SchoolIScore/LastBell");
+            foreach (var clip in new[] { calmTrack, combatTrack, bossTrack })
+            {
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(clip.length, Is.GreaterThan(60f));
+                Assert.That(clip.channels, Is.EqualTo(2));
+            }
+            yield return WaitFor(() => air.volume > .04f && air.isPlaying && bed.timeSamples > 0);
+            Assert.That(bed.clip, Is.SameAs(calmTrack));
+            Assert.That(pressure.clip, Is.SameAs(combatTrack));
+            Assert.That(bed.loop && pressure.loop, Is.True);
             Assert.That(Field<AudioSource>(audio, "machinery").clip, Is.Null);
-            Assert.That(boss.clip, Is.Null);
             Assert.That(air.clip, Is.SameAs(alternative));
+            Call(audio, "SetCombat", true);
+            yield return WaitFor(() => pressure.volume > .18f && bed.volume < .0001f);
+            Call(audio, "SetBossEncounterMix", 1, false, false, false, bossTheme);
+            yield return WaitFor(() => boss.clip == bossTrack && boss.volume > .18f);
+            Assert.That(boss.loop, Is.True);
+            Call(audio, "SetCombat", false);
+            Call(audio, "SetBossEncounterMix", 0, false, false, true, null);
+            yield return WaitFor(() => bed.volume > .18f && !boss.isPlaying);
+            Assert.That(bed.clip, Is.SameAs(calmTrack));
+            Call(audio, "FadeOut");
+            Call(audio, "SetSchoolFirstFloor", false);
+            yield return WaitFor(() => bed.clip != calmTrack && bed.volume > .14f);
+
         }
 
         [UnityTest]
