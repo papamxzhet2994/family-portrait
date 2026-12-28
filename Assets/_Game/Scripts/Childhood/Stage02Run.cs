@@ -294,7 +294,8 @@ namespace FamilyPortrait.Childhood
                 bounds.min = new Vector3(Floor.BedroomThreshold, bounds.min.y, bounds.min.z);
             // The boss introduction may use its own shot, but fighting and
             // exploring the arena use exactly the regular gameplay camera.
-            frame.FrameGameplayRoom(bounds, current.CameraPadding, current.TrackPlayerWithCamera);
+            frame.FrameTemplateGameplayRoom(bounds, current.CameraPadding, current.TrackPlayerWithCamera,
+                Floor?.Current?.Template?.Identifier);
         }
 
         internal bool TryActivateEquippedItem()

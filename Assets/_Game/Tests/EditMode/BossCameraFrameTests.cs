@@ -163,6 +163,65 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [Test]
+        public void ReadingRoomPitchIsLocalToOrdinaryGameplay()
+        {
+            var owner = new GameObject("Reading room perspective QA", typeof(Camera));
+            var actor = new GameObject("Adam tracking anchor");
+            try
+            {
+                var frame = owner.AddComponent(FrameType);
+                var view = owner.GetComponent<Camera>();
+                Field("follow").SetValue(frame, actor.transform);
+                Bounds bounds = new Bounds(Vector3.up, new Vector3(16f, 3f, 12f));
+                var template = FrameType.GetMethod("FrameTemplateGameplayRoom", Hidden);
+                var ordinary = FrameType.GetMethod("FrameGameplayRoom");
+                var cinematic = FrameType.GetMethod("FrameRoom");
+                var settle = FrameType.GetMethod("FrameSettledPreview");
+                void CheckAngle(float expected)
+                {
+                    settle.Invoke(frame,null);
+                    Assert.That(view.orthographic, Is.False);
+                    Assert.That(view.fieldOfView, Is.EqualTo(30f).Within(.001f));
+                    Assert.That(Quaternion.Angle(view.transform.rotation, Quaternion.Euler(expected,0,0)),
+                        Is.LessThan(.001f));
+                }
+                foreach(float aspect in new[]{4f/3f,16f/9f,21f/9f})
+                {
+                    view.aspect=aspect;
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-reading-room"});
+                    CheckAngle(52f);
+                    Assert.That(Field("framePitch").GetValue(frame),Is.Null,
+                        "Do not turn this ordinary gameplay room into a cinematic (also controls depth of field).");
+                    Assert.That((bool)Field("arenaAngle").GetValue(frame),Is.False);
+                    Assert.That((bool)Field("trackInRoom").GetValue(frame),Is.True);
+                    // The matching word "library" is not sufficient. Only
+                    // the exact reading-room identity, including reshaped copies, opts in.
+                    var reshaped = new Bounds(Vector3.up, new Vector3(20f,3f,8.5f));
+                    template.Invoke(frame,new object[]{reshaped,.45f,true,"school1-reading-room"});
+                    CheckAngle(52f);
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-locked-library"});
+                    CheckAngle(60f);
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-classroom"});
+                    CheckAngle(60f);
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-reading-room"});
+                    CheckAngle(52f);
+                    ordinary.Invoke(frame,new object[]{bounds,.45f,true});
+                    CheckAngle(60f); // Generic preview and non-campaign tests are unchanged.
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-reading-room"});
+                    cinematic.Invoke(frame,new object[]{bounds,.45f,false,false,(float?)34f});
+                    CheckAngle(34f);
+                    template.Invoke(frame,new object[]{bounds,.45f,true,null});
+                    CheckAngle(60f);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(actor);
+            }
+        }
+
         private static FieldInfo Field(string name) => FrameType.GetField(name, Hidden);
     }
 }

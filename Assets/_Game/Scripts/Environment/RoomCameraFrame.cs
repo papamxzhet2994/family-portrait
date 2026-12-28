@@ -48,6 +48,7 @@ namespace FamilyPortrait.Environment
         private Vector2 projectedRoomExtents;
         private bool trackInRoom, arenaAngle;
         private float? framePitch;
+        private float? roomGameplayPitch;
         private Quaternion orientation;
         private Quaternion inverse;
         private Vector2 lower;
@@ -298,10 +299,21 @@ namespace FamilyPortrait.Environment
         // Use this entry point for every ordinary playable room, including boss arenas.
         // FrameRoom's arena angle and pitch override are reserved for introductions/cinematics.
         public void FrameGameplayRoom(Bounds room, float cameraPadding, bool trackPlayer) =>
-            FrameRoom(room, cameraPadding, trackPlayer);
+            ApplyRoomFrame(room, cameraPadding, trackPlayer, false, null, null);
+
+        // Only this authored reading room has the quieter, lower perspective.
+        // Its camera is still a normal gameplay frame (not a cinematic/intro),
+        // so combat widening, door blending and the existing Bokeh gate remain unchanged.
+        internal void FrameTemplateGameplayRoom(Bounds room, float cameraPadding, bool trackPlayer, string templateId) =>
+            ApplyRoomFrame(room, cameraPadding, trackPlayer, false, null,
+                trackPlayer && templateId == "school1-reading-room" ? 52f : (float?)null);
 
         public void FrameRoom(Bounds room, float cameraPadding, bool trackPlayer, bool useArenaAngle = false,
-            float? pitchOverride = null)
+            float? pitchOverride = null) =>
+            ApplyRoomFrame(room, cameraPadding, trackPlayer, useArenaAngle, pitchOverride, null);
+
+        private void ApplyRoomFrame(Bounds room, float cameraPadding, bool trackPlayer, bool useArenaAngle,
+            float? pitchOverride, float? gameplayPitch)
         {
             if (view == null)
                 view = GetComponent<Camera>();
@@ -319,6 +331,7 @@ namespace FamilyPortrait.Environment
             trackInRoom = trackPlayer && follow != null;
             arenaAngle = useArenaAngle;
             framePitch = pitchOverride;
+            roomGameplayPitch = gameplayPitch;
             CalculateRoomTarget();
         }
 
@@ -373,7 +386,7 @@ namespace FamilyPortrait.Environment
 
         private void CalculateRoomTarget()
         {
-            float tilt = framePitch ?? (arenaAngle && !trackInRoom ? explorationPitch : pitch);
+            float tilt = framePitch ?? (arenaAngle && !trackInRoom ? explorationPitch : roomGameplayPitch ?? pitch);
             orientation = Quaternion.Euler(tilt, arenaAngle && !trackInRoom ? explorationYaw : 0f, 0f);
             inverse = Quaternion.Inverse(orientation);
             resetTracking = true;

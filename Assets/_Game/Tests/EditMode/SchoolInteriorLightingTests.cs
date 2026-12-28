@@ -185,8 +185,16 @@ namespace FamilyPortrait.Tests
                     var motes = (MeshRenderer)setup.FindProperty("motes").objectReferenceValue;
                     Assert.That(window.cookie, Is.Not.Null);
                     Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
-                    Assert.That(window.intensity, Is.InRange(330f, 575f));
-                    Assert.That(window.spotAngle, Is.InRange(52f, 59f));
+                    if (template.Identifier == "school1-reading-room")
+                    {
+                        Assert.That(window.intensity, Is.InRange(330f * .70f, 575f * .70f));
+                        Assert.That(window.spotAngle, Is.EqualTo(44f));
+                    }
+                    else
+                    {
+                        Assert.That(window.intensity, Is.InRange(330f, 575f));
+                        Assert.That(window.spotAngle, Is.InRange(52f, 59f));
+                    }
                     Assert.That(fill.type, Is.EqualTo(LightType.Point));
                     Assert.That(fill.shadows, Is.EqualTo(LightShadows.None));
                     Assert.That(fill.intensity, Is.InRange(4.5f, 5.4f));
@@ -280,6 +288,79 @@ namespace FamilyPortrait.Tests
                 }
                 finally { UnityEngine.Object.DestroyImmediate(room); }
             }
+        }
+
+
+        [TestCase("school1-reading-room", false, true)]
+        [TestCase("school1-reading-room", true, true)]
+        [TestCase("school1-locked-library", false, false)]
+        public void ReadingWindowAndDeskPoolAreLocalToTheirAuthoredRoom(string id, bool shaped, bool reading)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var catalog = Resources.Load<FloorConfiguration>("SchoolI/SchoolIFloor");
+            var template = catalog.Templates.Single(room => room.Identifier == id);
+            var prefab = shaped ? template.ShapeEnvironment : template.Environment;
+            Assert.That(prefab, Is.Not.Null);
+            var room = UnityEngine.Object.Instantiate(prefab);
+            room.SetActive(false);
+            try
+            {
+                const BindingFlags Methods = BindingFlags.Static | BindingFlags.NonPublic;
+                var profileType = Type.GetType("FamilyPortrait.Environment.SchoolInteriorLighting, Assembly-CSharp",true);
+                var scheme = profileType.GetMethod("VolumeScheme",Methods).Invoke(null,
+                    new object[] {look,id,room.GetComponentsInChildren<Light>(true)});
+                Assert.That(scheme, Is.Not.Null);
+                var exposure = (float)scheme.GetType().GetField("exposure").GetValue(scheme);
+                var daylight = (Color)scheme.GetType().GetField("daylight").GetValue(scheme);
+                var rig = (Component)look.GetType().GetMethod("Apply").Invoke(look,
+                    new object[] {room.transform,id,template.RoomSize,null,null});
+                var lights = rig.GetComponentsInChildren<Light>(true);
+                var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
+                var warm = lights.Single(l => l.name == "Tungsten from hallway");
+                Assert.That(lights.Length, Is.EqualTo(7));
+                AssertRoomShadowKey(rig);
+                // Both rooms use the original Archive power/exposure calculation.
+                float balance = (float)rig.GetType().GetMethod("BalanceColorPower",Methods)
+                    .Invoke(null,new object[] {daylight,window.color});
+                Assert.That(window.intensity, Is.EqualTo(405f * exposure * balance * (reading ? .7f : 1f)).Within(.01f));
+                Assert.That(window.spotAngle, Is.EqualTo(reading ? 44f : 52f));
+                Assert.That(window.innerSpotAngle, Is.EqualTo(window.spotAngle * .67f).Within(.0001f));
+                var setup = new SerializedObject(rig);
+                // The independent _WindowDepth halo remains unchanged on purpose;
+                // the existing shader multiplies projected brightness by _Air.w.
+                var motes = (MeshRenderer)setup.FindProperty("motes").objectReferenceValue;
+                var block = new MaterialPropertyBlock();
+                motes.GetPropertyBlock(block);
+                Assert.That(block.GetVector(Shader.PropertyToID("_Air")).w,
+                    Is.EqualTo(window.intensity / 390f).Within(.001f));
+                Assert.That(block.GetVector(Shader.PropertyToID("_WindowDepth")).x, Is.EqualTo(.72f).Within(.0001f));
+                Assert.That(warm.shadows, Is.EqualTo(LightShadows.None));
+                if (!reading)
+                {
+                    Assert.That(warm.range, Is.GreaterThanOrEqualTo(15f));
+                    Assert.That(warm.spotAngle, Is.EqualTo(61f));
+                    Assert.That(warm.intensity, Is.EqualTo(112f * exposure).Within(.01f));
+                    return;
+                }
+                // The actual prop collider in both meshes proves this is above the
+                // existing right desk, not a floating pool in the aisle or cutout.
+                var desk = room.GetComponentsInChildren<BoxCollider>(true)
+                    .Single(c => c.name == "School prop: double-desk" && c.transform.localPosition.x > 0);
+                Assert.That(warm.transform.localPosition, Is.EqualTo(
+                    desk.transform.localPosition + 2f * Vector3.up));
+                Vector3 target = rig.transform.TransformPoint(new Vector3(4.42f,.77f,4.05f));
+                Assert.That(Vector3.Angle(warm.transform.forward,target - warm.transform.position),
+                    Is.LessThan(.05f));
+                Assert.That(warm.color, Is.EqualTo(new Color(1f,.68f,.36f)));
+                Assert.That(warm.type, Is.EqualTo(LightType.Spot));
+                Assert.That(warm.spotAngle, Is.EqualTo(55f));
+                Assert.That(warm.innerSpotAngle, Is.EqualTo(35f));
+                Assert.That(warm.intensity, Is.EqualTo(10f * exposure).Within(.01f));
+                Assert.That(warm.range, Is.InRange(2.9f,3.1f));
+                Assert.That(Vector3.Distance(warm.transform.position, rig.transform.position),
+                    Is.GreaterThan(warm.range));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(room); }
         }
 
         [Test]

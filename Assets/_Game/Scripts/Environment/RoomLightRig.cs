@@ -379,6 +379,25 @@ namespace FamilyPortrait.Environment
                         11f, Color.Lerp(key, Color.white, .12f));
                     break;
                 case "Tungsten from hallway":
+                    if (look.room == "school1-reading-room")
+                    {
+                        // This desk exists at the same authored position in both the
+                        // rectangular and Z-shaped reading-room meshes. Reuse the
+                        // broad warm counter-key as one compact reading lamp, so no
+                        // light is added to the room or mobile per-object budget.
+                        Vector3 above = new(4.83f,2.38f,4.18f);
+                        Vector3 desk = new(4.42f,.77f,4.05f);
+                        Vector3 ray = Vector3.Scale(desk - above, scale);
+                        float ratio = ray.magnitude / (desk - above).magnitude;
+                        source.transform.SetLocalPositionAndRotation(Vector3.Scale(above, scale), Quaternion.LookRotation(ray));
+                        source.spotAngle = 55f;
+                        source.innerSpotAngle = 35f;
+                        source.range = ray.magnitude + 1.35f;
+                        source.color = new Color(1f,.68f,.36f);
+                        source.intensity = 10f * look.exposure * ratio * ratio;
+                        source.shadows = LightShadows.None;
+                        break;
+                    }
                     // Warm reflected door/reading lamp; in the laboratory use
                     // the colder, slightly green practical instead.
                     Pool(new(-side*6.2f,3.65f,-4.75f),
@@ -534,6 +553,15 @@ namespace FamilyPortrait.Environment
                     SchoolInteriorLighting.Mood.Stage => (460f, 52f, 4.75f, .98f),
                     _ => (395f, 54f, 4.65f, .81f)
                 };
+                // Keep this experiment confined to the reading room. RefreshProjector
+                // derives the cookie lens directly from spotAngle and the WindowAir
+                // _Air.w gain directly from intensity, so both the Unity spot and its
+                // projected shafts narrow/dim together, without changing shared assets.
+                if (look.room == "school1-reading-room")
+                {
+                    power *= .70f;
+                    angle = 44f;
+                }
                 float referenceDistance = (look.source - new Vector3(look.focus.x,.24f,look.focus.y)).magnitude;
                 float ratio = distance / Mathf.Max(.1f, referenceDistance);
                 window.color = LateKey(look, true);
