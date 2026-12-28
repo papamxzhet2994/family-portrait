@@ -112,7 +112,8 @@ namespace FamilyPortrait.Environment
 
         internal float DoorProgress => doorProgress;
 
-        internal void BeginDoorTravel(Transform outgoing, Vector3 join, Vector3 departure)
+        internal void BeginDoorTravel(Transform outgoing, Vector3 join, Vector3 departure,
+            RoomOpening exitOpening, RoomOpening entryOpening)
         {
             if (!fixedRoom.HasValue || !view || !isActiveAndEnabled) return;
             passage?.Finish();
@@ -120,7 +121,7 @@ namespace FamilyPortrait.Environment
             if (throughDoor)
             {
                 passage ??= new DoorwayPassage(view, follow);
-                passage.Begin(outgoing, join, departure, distance);
+                passage.Begin(outgoing, join, departure, distance, exitOpening, entryOpening);
                 roomPosition += join;
                 transform.position += join;
             }

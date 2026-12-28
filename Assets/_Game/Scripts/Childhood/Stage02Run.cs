@@ -226,8 +226,9 @@ namespace FamilyPortrait.Childhood
         private bool tookDamage, roomTookDamage;
 
         internal bool CrossingDoor => frame && frame.isActiveAndEnabled && frame.DoorProgress < 1f;
-        internal void BeginDoorTravel(Transform outgoing, Vector3 join, Vector3 departure) =>
-            frame.BeginDoorTravel(outgoing, join, departure);
+        internal void BeginDoorTravel(Transform outgoing, Vector3 join, Vector3 departure,
+            RoomOpening exitOpening, RoomOpening entryOpening) =>
+            frame.BeginDoorTravel(outgoing, join, departure, exitOpening, entryOpening);
         private bool roomCombatViewReady;
         internal bool RoomEnemiesMayAttack(Stage02Room room)
         {

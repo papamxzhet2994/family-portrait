@@ -1863,6 +1863,96 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ChildhoodIDoorsKeepTheirWorldHingeAcrossThePan()
+        {
+            yield return OpenPreview(41, false);
+            var start = Current;
+            Assert.That(layout.TryGetNeighbor(start, RoomExits.West, out var first), Is.True);
+            yield return Cross(RoomExits.West, first);
+            yield return CheckGeneratedDoorJoin(true);
+        }
+
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [UnityTest]
+        public IEnumerator ChildhoodIIDoorsKeepTheirWorldHingeAcrossThePan()
+        {
+            yield return OpenLaterFloor(1, "ch2-", "CHILDHOOD II");
+            yield return CheckGeneratedDoorJoin(false);
+        }
+
+        [UnityTest]
+        public IEnumerator SchoolIDoorsKeepTheirWorldHingeAcrossThePan()
+        {
+            yield return OpenLaterFloor(2, "school1-", "SCHOOL I");
+            yield return CheckGeneratedDoorJoin(false);
+        }
+#endif
+
+        private IEnumerator CheckGeneratedDoorJoin(bool skipBedroom)
+        {
+            yield return ClearCombat();
+            yield return new WaitForSeconds(1.1f);
+            var previous = Current;
+            var previousRoot = Prop<Component>(run, "CurrentRoom");
+            Component Opening(Component root, RoomExits side) => root.GetComponentsInChildren<MonoBehaviour>(true)
+                .Single(c => c.GetType().Name == "RoomOpening" && c.name == side.ToString());
+            var route = Enumerable.Range(0, 4).Select(FloorGrid.Direction)
+                .Select(side => (side, neighbor: layout.TryGetNeighbor(previous, side, out var room) ? room : null))
+                .Where(hop => hop.neighbor != null && hop.neighbor.Kind != RoomKind.Secret &&
+                    (!skipBedroom || hop.neighbor.Kind != RoomKind.Start))
+                .First(hop => (bool)CallPrivate(Prop<Component>(Opening(previousRoot, hop.side), "Door"),
+                    "get_Passable"));
+            var exit = Opening(previousRoot, route.side);
+            var exitDoor = Prop<Component>(exit, "Door");
+            var exitLeaf = (BoxCollider)CallPrivate(exitDoor, "get_Leaf");
+            var oldOffset = exitLeaf.transform.position - exit.transform.position;
+            var oldRotation = exitLeaf.transform.rotation;
+
+            // Enter via the actual generated doorway (not the preview's room shortcut).
+            Place(exit.transform.TransformPoint(0f, .02f, -.50f));
+            CallPrivate(session, "Tick");
+            Assert.That(Current, Is.SameAs(route.neighbor));
+            var newRoot = Prop<Component>(run, "CurrentRoom");
+            var entry = Opening(newRoot, FloorGrid.Opposite(route.side));
+            var entryLeaf = (BoxCollider)CallPrivate(Prop<Component>(entry, "Door"), "get_Leaf");
+            Assert.That(Vector3.Distance(oldOffset, entryLeaf.transform.position - entry.transform.position),
+                Is.LessThan(.025f), "One physical jamb, regardless of which room owns the view.");
+            Assert.That(Quaternion.Angle(oldRotation, entryLeaf.transform.rotation), Is.LessThan(.1f),
+                "The moving leaf cannot flip when Adam crosses the threshold.");
+
+            var duplicates = ((Renderer[])CallPrivate(exit, "JoinedDoorwayRenderers"))
+                .Concat((Renderer[])CallPrivate(entry, "PassageEndRenderers")).ToArray();
+            Assert.That(duplicates.Length, Is.Positive);
+            var before = duplicates.Select(r => r.forceRenderingOff).ToArray();
+            var view = Camera.main;
+            var surface = new RenderTexture(320, 180, 24);
+            var oldTarget = view.targetTexture;
+            bool singleDoorway = false;
+            void Inspect(ScriptableRenderContext _, Camera camera)
+            {
+                if (camera == view)
+                    singleDoorway = duplicates.All(r => r.forceRenderingOff) &&
+                        exitLeaf.enabled && entryLeaf.enabled;
+            }
+            RenderPipelineManager.beginCameraRendering += Inspect;
+            try
+            {
+                view.targetTexture = surface;
+                view.Render();
+            }
+            finally
+            {
+                RenderPipelineManager.beginCameraRendering -= Inspect;
+                view.targetTexture = oldTarget;
+                Object.Destroy(surface);
+            }
+            Assert.That(singleDoorway, Is.True,
+                "The joined camera shot hides duplicate doorway geometry, not the physical leaves.");
+            Assert.That(duplicates.Select(r => r.forceRenderingOff).ToArray(), Is.EqualTo(before),
+                "Renderer flags are restored even before the next game update.");
+        }
+
+        [UnityTest]
         public IEnumerator DoorPanKeepsItsPivotAcrossPauseAndSettlesBeforeCombat()
         {
             yield return OpenPreview(41, false);

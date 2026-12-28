@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,6 +16,8 @@ namespace FamilyPortrait.Environment
         private bool posed;
         private float remaining;
         private int childCount;
+        private readonly List<Renderer> duplicateRenderers = new();
+        private readonly List<bool> rendererWasHidden = new();
 
         internal Vector3 CrossingPoint { get; private set; }
         internal Vector3 StartPivot { get; private set; }
@@ -27,10 +30,19 @@ namespace FamilyPortrait.Environment
             this.actor = actor;
         }
 
-        internal void Begin(Transform room, Vector3 join, Vector3 departure, float distance)
+        internal void Begin(Transform room, Vector3 join, Vector3 departure, float distance,
+            RoomOpening exitOpening, RoomOpening entryOpening)
         {
             Finish();
             outgoing = room;
+            // Each shell owns a doorway in the standalone view. After joining,
+            // render only the destination's assembly and omit the opaque stop;
+            // drawing both creates coincident frames, sills and duplicate leaves.
+            if (exitOpening && entryOpening && exitOpening.HasDoor && entryOpening.HasDoor)
+            {
+                duplicateRenderers.AddRange(exitOpening.JoinedDoorwayRenderers());
+                duplicateRenderers.AddRange(entryOpening.PassageEndRenderers());
+            }
             roomDelta = join;
             CrossingPoint = departure + join;
             stride = CrossingPoint - actor.position;
@@ -51,6 +63,12 @@ namespace FamilyPortrait.Environment
         private void Pose(ScriptableRenderContext context, Camera view)
         {
             if (view != camera || posed || !outgoing || !actor) return;
+            rendererWasHidden.Clear();
+            foreach (Renderer item in duplicateRenderers)
+            {
+                rendererWasHidden.Add(!item || item.forceRenderingOff);
+                if (item) item.forceRenderingOff = true;
+            }
             roomRest = outgoing.localPosition;
             outgoing.position += roomDelta;
             // Shift the animated model, never the character controller or aim origin.
@@ -70,6 +88,10 @@ namespace FamilyPortrait.Environment
         {
             if (view != camera || !posed) return;
             if (outgoing) outgoing.localPosition = roomRest;
+            for (int i = 0; i < duplicateRenderers.Count; i++)
+                if (duplicateRenderers[i])
+                    duplicateRenderers[i].forceRenderingOff = rendererWasHidden[i];
+            rendererWasHidden.Clear();
             if (actor)
                 for (int i = 0; i < Mathf.Min(actor.childCount, childCount); i++)
                     actor.GetChild(i).localPosition = childRest[i];
@@ -82,6 +104,7 @@ namespace FamilyPortrait.Environment
             RenderPipelineManager.beginCameraRendering -= Pose;
             RenderPipelineManager.endCameraRendering -= Restore;
             outgoing = null;
+            duplicateRenderers.Clear();
         }
     }
 }
