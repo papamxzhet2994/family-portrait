@@ -8,6 +8,7 @@ namespace FamilyPortrait.Environment
     // One static lit layer of actual edge wear, not damage planes or gameplay props.
     // The school native room mesh is readable; use its own tabletop triangles so
     // rotated desks, resized shells and Tetris cutouts need no guessed positions.
+    [ExecuteAlways, DisallowMultipleComponent]
     internal sealed class RoomFurnitureWear : MonoBehaviour
     {
         private Mesh generated;

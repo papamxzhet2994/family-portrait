@@ -3,6 +3,7 @@ using UnityEngine;
 namespace FamilyPortrait.Environment
 {
     // Own only the generated mesh; shared palette is a persistent project asset.
+    [ExecuteAlways, DisallowMultipleComponent]
     public sealed class RoomObjectHistoryMesh : MonoBehaviour
     {
         private Mesh generated;

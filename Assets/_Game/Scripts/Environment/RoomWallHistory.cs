@@ -194,6 +194,7 @@ namespace FamilyPortrait.Environment
             public readonly float Width,Height;
             readonly List<Facet>[] faces={new List<Facet>(),new List<Facet>()};
             readonly List<Vector4>[] unknown={new List<Vector4>(),new List<Vector4>()};
+            readonly List<Facet> candidateFaces=new(128);
             private readonly struct Facet
             {
                 public readonly Vector3 A,B,C;
@@ -285,10 +286,16 @@ namespace FamilyPortrait.Environment
                 foreach(var b in unknown[side])
                     if(u+w*.5f>b.x && u-w*.5f<b.z && y+h*.5f>b.y && y-h*.5f<b.w)
                         return false;
+                candidateFaces.Clear();
+                float minX=u-w*.5f-.001f,maxX=u+w*.5f+.001f,minY=y-h*.5f-.001f,maxY=y+h*.5f+.001f;
+                foreach(var facet in faces[side])
+                    if(facet.MaxU>=minX && facet.MinU<=maxX && facet.MaxY>=minY && facet.MinY<=maxY)
+                        candidateFaces.Add(facet);
+                if(candidateFaces.Count==0)return false;
                 for(int a=-2;a<=2;a++)for(int b=-1;b<=1;b++)
                 {
                     float x=u+a*w*.25f, yy=y+b*h*.5f, front=float.NegativeInfinity;
-                    foreach(var tri in faces[side])
+                    foreach(var tri in candidateFaces)
                         if(tri.Hit(x,yy,out float hit))front=Mathf.Max(front,hit);
                     // Candidates must be flush to existing plaster, not a
                     // chair, protruding frame, door recess or pipe casing.
