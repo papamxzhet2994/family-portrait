@@ -47,6 +47,10 @@ namespace FamilyPortrait.Environment
                 id.StartsWith("ch2-",System.StringComparison.Ordinal) ? 2 : 1;
             staging = new Vector4(size.x,size.y,(seed & 255)/255f,floor);
             new RoomRelief().Build(relief,size,cutouts,seed,floor);
+            RoomFloorHistory.Build(transform,id,size,cutouts);
+            RoomWallHistory.Build(transform,id,size,cutouts);
+            RoomObjectHistory.Build(transform,id,size,cutouts);
+            RoomFurnitureWear.Build(transform,id,size,cutouts);
             DressCinematicSurfaces(id);
             Refresh();
         }

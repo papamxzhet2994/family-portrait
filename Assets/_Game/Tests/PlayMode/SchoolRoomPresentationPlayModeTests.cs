@@ -171,6 +171,18 @@ namespace FamilyPortrait.Tests
                     .SelectMany(renderer => renderer.sharedMaterials)
                     .First(m => m && m.shader.name == "FamilyPortrait/School Surface");
                 Assert.That(surface.shader.isSupported, Is.True);
+                foreach (string label in new[] { "Room floor history", "Room wall history",
+                    "Room object history", "Room furniture wear" })
+                {
+                    var history = rig.transform.Find(label);
+                    if (!history) continue;
+                    foreach (var renderer in history.GetComponentsInChildren<MeshRenderer>(true))
+                    foreach (var material in renderer.sharedMaterials)
+                    {
+                        Assert.That(material && material.shader.isSupported, Is.True, label);
+                        Assert.That(UnityEditor.ShaderUtil.ShaderHasError(material.shader), Is.False, label);
+                    }
+                }
                 var threshold = environment.GetComponentsInChildren<MeshRenderer>(true)
                     .SelectMany(renderer => renderer.sharedMaterials)
                     .FirstOrDefault(m => m && m.shader.name == "FamilyPortrait/Threshold Depth");

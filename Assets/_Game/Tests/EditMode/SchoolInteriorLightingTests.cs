@@ -140,8 +140,23 @@ namespace FamilyPortrait.Tests
                     Assert.That(room.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(originalLights.Length + 7));
                     Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(blockers));
                     int hardware = room.transform.Find("School - period wall hardware") ? 1 : 0;
-                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 5 + hardware));
-                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 5 + hardware));
+                    // Every contextual history group is one independently owned,
+                    // batched mesh, with no change to fixtures or existing geometry.
+                    var history = new[] { "Room floor history", "Room wall history",
+                        "Room object history", "Room furniture wear" }
+                        .Select(label => rig.transform.Find(label)).Where(node => node != null).ToArray();
+                    Assert.That(history.Length, Is.LessThanOrEqualTo(4));
+                    foreach (var node in history)
+                    {
+                        Assert.That(node.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(1));
+                        Assert.That(node.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(1));
+                        Assert.That(node.GetComponentsInChildren<Collider>(true), Is.Empty);
+                        Assert.That(node.GetComponentsInChildren<Light>(true), Is.Empty);
+                        var renderer = node.GetComponentInChildren<MeshRenderer>(true);
+                        Assert.That(renderer.sharedMaterials.All(m => m && !ShaderUtil.ShaderHasError(m.shader)), Is.True);
+                    }
+                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 5 + hardware + history.Length));
+                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 5 + hardware + history.Length));
                     var relief = rig.transform.Find("Wall returns and service lines").GetComponent<MeshFilter>();
                     Assert.That(relief.sharedMesh.vertexCount, Is.InRange(100, 8000));
                     Assert.That(relief.GetComponent<Collider>(), Is.Null);
