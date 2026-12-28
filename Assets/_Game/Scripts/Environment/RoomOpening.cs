@@ -11,19 +11,6 @@ namespace FamilyPortrait.Environment
 
         public bool HasDoor => doorway != null && doorway.activeSelf;
         public RoomDoor Door => door;
-        internal Renderer[] JoinedDoorwayRenderers() => doorway != null
-            ? doorway.GetComponentsInChildren<Renderer>(true) : System.Array.Empty<Renderer>();
-
-        // The recess is the black stop at the edge of a standalone room. The
-        // actual adjacent room replaces this stop during a joined camera shot.
-        internal Renderer[] PassageEndRenderers()
-        {
-            if (doorway != null)
-                foreach (Transform child in doorway.GetComponentsInChildren<Transform>(true))
-                    if (child.name == "Opaque passage end")
-                        return child.GetComponentsInChildren<Renderer>(true);
-            return System.Array.Empty<Renderer>();
-        }
 
         // The room is on the negative local-Z side of the opening. Read the
         // solid infill's authored box geometry even before the room is loaded.

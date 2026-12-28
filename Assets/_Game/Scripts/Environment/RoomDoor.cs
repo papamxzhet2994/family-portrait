@@ -19,38 +19,6 @@ namespace FamilyPortrait.Environment
 
         private readonly Collider[] sweep = new Collider[16];
         private float angle;
-        private Quaternion closedRotation = Quaternion.identity;
-        private bool pairedSideConfigured;
-
-        // A generated connection is viewed from two rooms facing opposite ways.
-        // Turn the opposite room's moving assembly, not its frame, so the hinge
-        // belongs to the same physical jamb and swings towards the same room.
-        // No negative scales or collider size changes are needed.
-        internal void ConfigurePairedSide(bool reverse)
-        {
-            if (pairedSideConfigured || !leaf)
-                return;
-            pairedSideConfigured = true;
-            if (!reverse)
-                return;
-            closedRotation = Quaternion.Euler(0f, 180f, 0f);
-            leaf.transform.localPosition = closedRotation * leaf.transform.localPosition;
-            hasSwingSpace = false;
-            SetPose(angle);
-        }
-
-        // A previously visited room may still be opening its counterpart. Start
-        // the joined shot at the departing angle, but never override a route or
-        // combat lock; the destination still owns its state.
-        internal void MatchOpenPose(RoomDoor departing)
-        {
-            if (departing == null || !departing.Passable || EffectiveState != DoorState.Open)
-                return;
-            SetPose(Mathf.Clamp01(departing.angle / departing.swingAngle) * swingAngle);
-        }
-
-        private Quaternion RotationAt(float value) =>
-            closedRotation * Quaternion.Euler(0f, value, 0f);
         private bool accessLocked;
         private bool pendingStageCue;
         private CharacterController protectedActor;
@@ -73,7 +41,7 @@ namespace FamilyPortrait.Environment
             var bounds = new Bounds(hinge.localPosition, Vector3.zero);
             for (int i = 0; i <= samples; i++)
             {
-                var swing = RotationAt(swingAngle * i / samples);
+                var swing = Quaternion.Euler(0, swingAngle * i / samples, 0);
                 for (int corner = 0; corner < 8; corner++)
                 {
                     Vector3 p = leaf.center + new Vector3((corner & 1) == 0 ? -half.x : half.x,
@@ -225,7 +193,7 @@ namespace FamilyPortrait.Environment
         private bool OverlapsPlayer(float testAngle)
         {
             Transform hinge = leaf.transform;
-            Quaternion orientation = hinge.parent.rotation * RotationAt(testAngle);
+            Quaternion orientation = hinge.parent.rotation * Quaternion.Euler(0f, testAngle, 0f);
             Vector3 center = hinge.position + orientation * Vector3.Scale(leaf.center, hinge.lossyScale);
             Vector3 extents = Vector3.Scale(leaf.size, hinge.lossyScale) * .5f;
             int count = Physics.OverlapBoxNonAlloc(center, extents, sweep, orientation, ~0,
@@ -239,7 +207,7 @@ namespace FamilyPortrait.Environment
         private void SetPose(float value)
         {
             angle = value;
-            leaf.transform.localRotation = RotationAt(angle);
+            leaf.transform.localRotation = Quaternion.Euler(0, angle, 0);
             UpdateLock();
         }
 

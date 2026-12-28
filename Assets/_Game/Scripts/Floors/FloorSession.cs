@@ -695,10 +695,8 @@ namespace FamilyPortrait.Floors
             if (retiring != null && retiring != next)
                 retiring.Root.SetActive(false);
             retiring = previous != next ? previous : null;
-            RoomOpening exitOpening = previous.Openings[IndexOf(heading)];
-            RoomOpening entryOpening = next.Openings[sideIndex];
-            Transform exit = exitOpening?.transform;
-            Transform entrance = entryOpening?.transform;
+            Transform exit = previous.Openings[IndexOf(heading)]?.transform;
+            Transform entrance = next.Openings[sideIndex]?.transform;
             if (IsChildhoodStart && Current.Kind == RoomKind.Start) exit = bedroomExit;
             if (IsChildhoodStart && destination.Kind == RoomKind.Start) entrance = bedroomExit;
             bool adjacent = Layout.TryGetNeighbor(Current, heading, out var neighbor) && neighbor == destination;
@@ -719,13 +717,9 @@ namespace FamilyPortrait.Floors
             run.Player.CancelPendingShot();
             shots?.Clear();
             next.Root.SetActive(true);
-            bool joined = adjacent && exit && entrance;
-            if (joined && exitOpening && entryOpening && exitOpening.HasDoor && entryOpening.HasDoor)
-                entryOpening.Door?.MatchOpenPose(exitOpening.Door);
             motor.CrossDoorway(position, new Vector3(side.x, 0f, side.y));
             bool returningCleared = next.State == Visit.Cleared;
-            run.BeginDoorTravel(joined ? previous.Root.transform : null, join, departure,
-                exitOpening, entryOpening);
+            run.BeginDoorTravel(adjacent && exit && entrance ? previous.Root.transform : null, join, departure);
             run.EnterRoom(next.Combat);
             PresentPsycheRoom(next, next.State == Visit.Unvisited);
             if (next.State == Visit.Unvisited)
@@ -859,7 +853,6 @@ namespace FamilyPortrait.Floors
                 if (!Enum.TryParse(opening.name, out RoomExits direction))
                     continue;
                 result.Openings[IndexOf(direction)] = opening;
-                opening.Door?.ConfigurePairedSide(direction is RoomExits.South or RoomExits.West);
                 opening.Door?.ProtectActor(motor.GetComponent<CharacterController>());
                 bool connected = Layout.TryGetNeighbor(room, direction, out var neighbor);
                 bool hiddenSecret = connected && IsHiddenWing(neighbor);
