@@ -106,7 +106,7 @@ Shader "FamilyPortrait/Room Floor History"
                 // Unit multiply exactly on every edge; there is no rectangular
                 // transparent slab or alpha halo beyond the actual ink pattern.
                 float edge=(1-smoothstep(.90,1,abs(p.x)))*(1-smoothstep(.90,1,abs(p.y)));
-                half amount=saturate(mask*edge*i.data.z);
+                half amount=saturate(mask*edge*i.data.z*1.22);
                 return half4(1-pigment*amount,1);
             }
             ENDHLSL

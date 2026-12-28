@@ -85,7 +85,8 @@ namespace FamilyPortrait.Tests
                 new[] { "cloakroom", "locker" }, new[] { "canteen", "counter" },
                 new[] { "gym", "gym-trial" }, new[] { "reading-room", "chemistry", "medical", "locked-library", "records-cage" },
                 new[] { "assembly-hall" }, new[] { "medical", "toilets" },
-                new[] { "chemistry" }, new[] { "counter" }, new[] { "locked-library" }
+                new[] { "chemistry" }, new[] { "counter" }, new[] { "locked-library" }, new[] { "classroom" },
+                new[] { "toilets" }, new[] { "staff-room" }, new[] { "workshop" }
             };
             var planned = Enumerable.Range(1, 512).Select(seed => (seed, layout: Layout(catalog, seed))).ToArray();
             var selected = new (int seed, FloorLayout layout, FloorRoom room)[families.Length];
@@ -105,7 +106,7 @@ namespace FamilyPortrait.Tests
                 Assert.That(selected[i].room, Is.Not.Null, string.Join(" / ", families[i]));
             }
 
-            var index = new StringBuilder("shot\troom\tseed\n");
+            var index = new StringBuilder("shot\troom\tseed\tfloor vertices\twall vertices\tobjects vertices\tfurniture vertices\n");
             var thumbnails = new Color32[families.Length][];
             for (int i = 0; i < selected.Length; ++i)
             {
@@ -133,7 +134,17 @@ namespace FamilyPortrait.Tests
                 string name = (i + 1).ToString("D2") + "-" + room.Template.Identifier + ".png";
                 thumbnails[i] = Capture(Camera.main, Path.Combine(target, name));
                 CheckCameraMotion(Camera.main, thumbnails[i]);
-                index.AppendLine($"{name}\t{room.Template.Title}\t{seed}");
+                var historyRig = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+                    .Single(c => c && c.GetType().Name == "RoomLightRig" &&
+                        c.transform.parent.name.StartsWith(room.Template.Identifier, StringComparison.Ordinal));
+                var historyCounts = new[] { "Room floor history", "Room wall history",
+                    "Room object history", "Room furniture wear" }.Select(label =>
+                {
+                    var history = historyRig.transform.Find(label);
+                    var filter = history ? history.GetComponent<MeshFilter>() : null;
+                    return filter && filter.sharedMesh && history.gameObject.activeSelf ? filter.sharedMesh.vertexCount : 0;
+                });
+                index.AppendLine($"{name}\t{room.Template.Title}\t{seed}\t{string.Join("\t", historyCounts)}");
                 if (room.Template.Identifier == "school1-computer-lab")
                 {
                     // Capture one actual open doorway, not an inaccessible black
