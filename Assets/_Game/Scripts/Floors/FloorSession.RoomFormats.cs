@@ -181,6 +181,22 @@ namespace FamilyPortrait.Floors
             ResizeSide(walls.Find("East"), false, 1f);
             ResizeSide(walls.Find("West"), false, -1f);
 
+            // Corner caps belong directly to the wall container, not to the
+            // four side modules. Keep their wall-thickness offset and move
+            // them with both new edges; otherwise the old posts remain inside
+            // wider rooms or outside narrower ones, leaving open shell corners.
+            Vector2 cornerShift = (size - authored) * .5f;
+            foreach (Transform corner in walls)
+            {
+                if (corner.name is not ("WallCorner" or "WallCornerCut"))
+                    continue;
+
+                Vector3 p = corner.localPosition;
+                p.x += Mathf.Sign(p.x) * cornerShift.x;
+                p.z += Mathf.Sign(p.z) * cornerShift.y;
+                corner.localPosition = p;
+            }
+
             void ResizeSide(Transform side, bool northSouth, float sign)
             {
                 // Move the entire doorway and leaf by translation only. Their

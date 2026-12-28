@@ -1,4 +1,4 @@
-"""Rebuild editable School I scenes, materials, and catalog; Python 3, no dependencies.
+"""Rebuild editable School I scenes, materials, and catalog; Python 3 with NumPy (Blender bundled Python).
 
 The settled Childhood door/physics shell and Big Mouth encounter are reused without
 changes to their source assets. The school meshes, palette and texture tiles are original
@@ -98,6 +98,9 @@ def make_materials():
     # Strengthen original surface maps without altering any mesh vertex streams.
     import SchoolIPBR
     SchoolIPBR.run()
+    # Replace the legacy base maps with the complete original V2 school set.
+    from RegenerateSchoolTexturesV2 import run as regenerate_v2
+    regenerate_v2(ROOT / 'Materials')
 
 
 def documents(path):
@@ -361,22 +364,20 @@ def lane_inlay(m, x,z,w,d, material="blue"):
 
 
 def wall_details(m, variant, panel):
-    # Lower painted panel, against the perimeter, kept outside all four opening widths.
+    from SchoolIWallBands import dado, spans
+    # The inherited camera-facing walls are South/East cutaways (.431m),
+    # North/West are full-height. Attach the finish to the actual inner face.
     for sign in (-1, 1):
-        for offset in (-4.65,4.65):
+        for offset,length in spans(8):
             material = "blue" if panel == "mint" and (variant+sign)%3 == 0 else panel
-            m.box(material,offset,.62,sign*5.81,5.75,1.22,.08)
-            m.box("metal",offset,.067,sign*5.72,5.75,.13,.07)
-            m.box("chalk",offset,1.23,sign*5.74,5.75,.054,.064)
-        for offset in (-3.5, 3.5):
+            dado(m, 'x', sign*6, -sign, offset, length, sign>0, material, 'metal', 'chalk')
+        for offset,length in spans(6):
             material = "blue" if panel == "mint" and variant%2 else panel
-            m.box(material,sign*7.79,.62,offset,.08,1.22,3.55)
-            m.box("metal",sign*7.73,.064,offset,.07,.13,3.55)
-    # Visible open-sided cutaway: tubes attach to the walls and only narrow strips of
-    # ceiling remain at the outside, so the cover never crosses the gameplay camera.
-    for sign in (-1, 1):
-        m.prop("wall-tube-light", sign*7.58, sign*3.23, y=2.06, yaw=-90*sign, scale=1.30)
-        m.prop("ceiling-panel-strip", sign*7.56, -sign*3.35, y=2.77, yaw=90)
+            dado(m, 'z', sign*8, -sign, offset, length, sign<0, material, 'metal', 'metal')
+    # A fixture cannot hang from the absent upper half of the east wall.
+    # Retain the western pair and seat their rear envelopes at x=-8.
+    m.prop("wall-tube-light", -7.87, -3.23, y=2.06, yaw=90, scale=1.30)
+    m.prop("ceiling-panel-strip", -7.6725, 3.35, y=2.77, yaw=90)
 
 
 

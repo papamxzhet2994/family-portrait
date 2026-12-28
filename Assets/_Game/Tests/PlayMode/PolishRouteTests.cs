@@ -361,7 +361,65 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator MovingDoorYieldsToAStopAndAReversalWithoutUnlockingCombat()
+        public IEnumerator BothPairsOfOppositeDoorsShareTheirHingesAtEveryAngle()
+        {
+            var full = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Prefabs/Environment/Modules/Door.prefab");
+            var cut = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Prefabs/Environment/Modules/DoorCut.prefab");
+            Assert.That(full && cut, Is.True);
+            var host = new GameObject("Paired door QA");
+            host.SetActive(false);
+            host.transform.position = new Vector3(90f, 4f, 90f);
+            const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            try
+            {
+                foreach (float yaw in new[] { 0f, 90f })
+                {
+                    var first = UnityEngine.Object.Instantiate(full, host.transform, false);
+                    var other = UnityEngine.Object.Instantiate(yaw == 0f ? cut : full, host.transform, false);
+                    first.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    other.transform.localRotation = Quaternion.Euler(0f, yaw + 180f, 0f);
+                    var a = first.GetComponents<Component>().Single(c => c.GetType().Name == "RoomDoor");
+                    var b = other.GetComponents<Component>().Single(c => c.GetType().Name == "RoomDoor");
+                    var type = a.GetType();
+                    var leafA = (BoxCollider)type.GetProperty("Leaf", members).GetValue(a);
+                    var leafB = (BoxCollider)type.GetProperty("Leaf", members).GetValue(b);
+                    Vector3 sizeA = leafA.size, sizeB = leafB.size;
+                    type.GetMethod("ConfigurePairedSide", members).Invoke(a, new object[] { false });
+                    type.GetMethod("ConfigurePairedSide", members).Invoke(b, new object[] { true });
+                    foreach (float angle in new[] { 0f, 26f, 82f, 102f })
+                    {
+                        type.GetMethod("SetPose", members).Invoke(a, new object[] { angle });
+                        type.GetMethod("SetPose", members).Invoke(b, new object[] { angle });
+                        Assert.That(Vector3.Distance(leafA.transform.position, leafB.transform.position),
+                            Is.LessThan(.001f));
+                        Assert.That(Quaternion.Angle(leafA.transform.rotation, leafB.transform.rotation),
+                            Is.LessThan(.1f));
+                        Vector3 FlatCenter(BoxCollider leaf) => Vector3.ProjectOnPlane(
+                            leaf.transform.TransformPoint(leaf.center), Vector3.up);
+                        Assert.That(Vector3.Distance(FlatCenter(leafA), FlatCenter(leafB)), Is.LessThan(.001f));
+                        Assert.That(leafA.size, Is.EqualTo(sizeA));
+                        Assert.That(leafB.size, Is.EqualTo(sizeB));
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(host);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator MovingDoorYieldsToAStopAndAReversalWithoutUnlockingCombat() =>
+            CheckDoorSafety(false);
+
+        [UnityTest]
+        public IEnumerator OppositeDoorYieldsToAStopAndAReversalWithoutUnlockingCombat() =>
+            CheckDoorSafety(true);
+
+        private IEnumerator CheckDoorSafety(bool reverse)
         {
             var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/_Game/Prefabs/Environment/Modules/Door.prefab");
@@ -388,12 +446,13 @@ namespace FamilyPortrait.Tests
             void PlaceActor(float z)
             {
                 controller.enabled = false;
-                actor.transform.position = instance.transform.TransformPoint(new Vector3(.04f, .02f, z));
+                actor.transform.position = instance.transform.TransformPoint(new Vector3(reverse ? -.04f : .04f, .02f, reverse ? -z : z));
                 controller.enabled = true;
             }
 
             try
             {
+                type.GetMethod("ConfigurePairedSide", members).Invoke(door, new object[] { reverse });
                 set.Invoke(door, new object[] { Enum.Parse(state, "Open"), false });
                 type.GetMethod("ProtectActor", members).Invoke(door, new object[] { controller });
                 PlaceActor(-.64f);
@@ -413,7 +472,7 @@ namespace FamilyPortrait.Tests
                 yield return WaitUntil(() => (float)angle.GetValue(door) > open - .05f, "safety reopening");
                 Assert.That(passable.GetValue(door), Is.EqualTo(false));
                 Vector3 before = actor.transform.position;
-                controller.Move(instance.transform.TransformVector(new Vector3(0f, 0f, -2.2f)));
+                controller.Move(instance.transform.TransformVector(new Vector3(0f, 0f, reverse ? 2.2f : -2.2f)));
                 Assert.That(Vector3.Distance(before, actor.transform.position), Is.GreaterThan(1.5f),
                     "The capsule can actually move away without an invisible door collision.");
                 yield return WaitUntil(() => leaf.enabled && (float)angle.GetValue(door) < .05f, "clean closure after Adam clears the sweep");

@@ -381,7 +381,8 @@ namespace FamilyPortrait.Floors
                     bossUnlocks = (ChildhoodBossUnlocks)previewRoll;
             }
 
-            if (IsChildhoodStart && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+            if ((IsChildhoodStart || gameObject.scene.name == ChildhoodBossPool.PreviewSceneName) &&
+                replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
             {
                 seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);
@@ -694,8 +695,10 @@ namespace FamilyPortrait.Floors
             if (retiring != null && retiring != next)
                 retiring.Root.SetActive(false);
             retiring = previous != next ? previous : null;
-            Transform exit = previous.Openings[IndexOf(heading)]?.transform;
-            Transform entrance = next.Openings[sideIndex]?.transform;
+            RoomOpening exitOpening = previous.Openings[IndexOf(heading)];
+            RoomOpening entryOpening = next.Openings[sideIndex];
+            Transform exit = exitOpening?.transform;
+            Transform entrance = entryOpening?.transform;
             if (IsChildhoodStart && Current.Kind == RoomKind.Start) exit = bedroomExit;
             if (IsChildhoodStart && destination.Kind == RoomKind.Start) entrance = bedroomExit;
             bool adjacent = Layout.TryGetNeighbor(Current, heading, out var neighbor) && neighbor == destination;
@@ -716,9 +719,13 @@ namespace FamilyPortrait.Floors
             run.Player.CancelPendingShot();
             shots?.Clear();
             next.Root.SetActive(true);
+            bool joined = adjacent && exit && entrance;
+            if (joined && exitOpening && entryOpening && exitOpening.HasDoor && entryOpening.HasDoor)
+                entryOpening.Door?.MatchOpenPose(exitOpening.Door);
             motor.CrossDoorway(position, new Vector3(side.x, 0f, side.y));
             bool returningCleared = next.State == Visit.Cleared;
-            run.BeginDoorTravel(adjacent && exit && entrance ? previous.Root.transform : null, join, departure);
+            run.BeginDoorTravel(joined ? previous.Root.transform : null, join, departure,
+                exitOpening, entryOpening);
             run.EnterRoom(next.Combat);
             PresentPsycheRoom(next, next.State == Visit.Unvisited);
             if (next.State == Visit.Unvisited)
@@ -852,6 +859,7 @@ namespace FamilyPortrait.Floors
                 if (!Enum.TryParse(opening.name, out RoomExits direction))
                     continue;
                 result.Openings[IndexOf(direction)] = opening;
+                opening.Door?.ConfigurePairedSide(direction is RoomExits.South or RoomExits.West);
                 opening.Door?.ProtectActor(motor.GetComponent<CharacterController>());
                 bool connected = Layout.TryGetNeighbor(room, direction, out var neighbor);
                 bool hiddenSecret = connected && IsHiddenWing(neighbor);
@@ -917,9 +925,15 @@ namespace FamilyPortrait.Floors
             {
                 // The normal campaign/Continue path uses the same projected light rig as
                 // CHILDHOOD I/II. Keep the point-only profile as a graceful missing-asset fallback.
-                if (!apartmentLook || !apartmentLook.Apply(environment.transform, room.Template.Identifier,
-                    RoomDimensions(room), fill, motor.transform))
-                    SchoolInteriorLighting.Configure(environment.transform, fill, room.Template.Identifier, RoomDimensions(room));
+                var dimensions = RoomDimensions(room);
+                RoomLightRig schoolRig = null;
+                if (apartmentLook)
+                    schoolRig = UsesShape(room)
+                        ? apartmentLook.ApplyShaped(environment.transform, room.Template.Identifier,
+                            dimensions, fill, motor.transform, RoomCutouts(room))
+                        : apartmentLook.Apply(environment.transform, room.Template.Identifier, dimensions, fill, motor.transform);
+                if (!schoolRig)
+                    SchoolInteriorLighting.Configure(environment.transform, fill, room.Template.Identifier, dimensions);
             }
             else if (apartmentLook)
             {

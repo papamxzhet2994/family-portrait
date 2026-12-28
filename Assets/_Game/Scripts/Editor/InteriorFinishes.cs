@@ -128,7 +128,9 @@ namespace FamilyPortrait.Editor
                 {
                     var mat = AssetDatabase.LoadAssetAtPath<Material>(Root+folder+"/"+name+".mat");
                     if (!mat) throw new FileNotFoundException(folder+"/"+name);
-                    Apply(mat,bump,mask);
+                    // School I native baked meshes deliberately omit tangents. The authored
+                    // SchoolIPBR masks already use the correct channels and UVs.
+                    Apply(mat,bump,mask,folder != "Floors/SchoolI/Materials");
                 }
             }
             const string apartment = "Art/Environment/Apartment", school = "Floors/SchoolI/Materials";
@@ -189,11 +191,17 @@ namespace FamilyPortrait.Editor
             }
         }
 
-        private static void Apply(Material mat, Texture2D normal, Texture2D mask)
+        private static void Apply(Material mat, Texture2D normal, Texture2D mask, bool normalSupported = true)
         {
             bool Own(string slot) => !mat.GetTexture(slot) ||
                 AssetDatabase.GetAssetPath(mat.GetTexture(slot)).StartsWith(Output,System.StringComparison.Ordinal);
-            if (Own("_BumpMap"))
+            if (!normalSupported)
+            {
+                mat.SetTexture("_BumpMap",null);
+                mat.SetFloat("_BumpScale",1f);
+                mat.DisableKeyword("_NORMALMAP");
+            }
+            else if (Own("_BumpMap"))
             {
                 mat.SetTexture("_BumpMap",normal);
                 mat.SetFloat("_BumpScale",.8f);

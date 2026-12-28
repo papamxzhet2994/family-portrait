@@ -189,6 +189,47 @@ namespace FamilyPortrait.Tests
         private static IEnumerable<string> VariantIds => Sizes.Keys;
 
         [TestCaseSource(nameof(VariantIds))]
+        public void ResizedShellMovesCornerCapsWithBothEdgesWithoutScaling(string id)
+        {
+            var template = GetTemplate(id);
+            var stage = new GameObject("School corner geometry QA");
+            try
+            {
+                var env = Object.Instantiate(template.SchoolFormatEnvironment, stage.transform);
+                Transform walls = env.transform.Find("School shell/Walls and openings");
+                Assert.That(walls, Is.Not.Null);
+                var corners = walls.Cast<Transform>()
+                    .Where(node => node.name is "WallCorner" or "WallCornerCut").ToArray();
+                Assert.That(corners.Length, Is.EqualTo(4), id);
+                Physics.SyncTransforms();
+                var original = corners.ToDictionary(node => node, node => (
+                    position: node.localPosition, rotation: node.localRotation, scale: node.localScale,
+                    collider: node.GetComponent<BoxCollider>(), bounds: node.GetComponent<BoxCollider>().bounds));
+
+                Vector2 shift = (Sizes[id] - template.RoomSize) * .5f;
+                SessionType.GetMethod("ResizeSchoolShell", Static).Invoke(null,
+                    new object[] { env.transform, template.RoomSize, Sizes[id] });
+                Physics.SyncTransforms();
+
+                foreach (var corner in corners)
+                {
+                    var before = original[corner];
+                    var delta = new Vector3(Mathf.Sign(before.position.x) * shift.x, 0,
+                        Mathf.Sign(before.position.z) * shift.y);
+                    Assert.That(Vector3.Distance(corner.localPosition, before.position + delta), Is.LessThan(.001f),
+                        id + "/" + corner.name + " cap must follow both resized edges");
+                    Assert.That(Mathf.Abs(corner.localPosition.x), Is.EqualTo(Sizes[id].x * .5f + .11f).Within(.001f));
+                    Assert.That(Mathf.Abs(corner.localPosition.z), Is.EqualTo(Sizes[id].y * .5f + .11f).Within(.001f));
+                    Assert.That(Quaternion.Angle(corner.localRotation, before.rotation), Is.LessThan(.001f));
+                    Assert.That(corner.localScale, Is.EqualTo(before.scale));
+                    Assert.That(Vector3.Distance(before.collider.bounds.center, before.bounds.center + delta), Is.LessThan(.001f));
+                    Assert.That(Vector3.Distance(before.collider.bounds.size, before.bounds.size), Is.LessThan(.001f));
+                }
+            }
+            finally { Object.DestroyImmediate(stage); }
+        }
+
+        [TestCaseSource(nameof(VariantIds))]
         public void GeneratedRoomAndGameplayCameraUseActualFormatBounds(string id)
         {
             Vector2 size = Sizes[id];

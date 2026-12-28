@@ -17,8 +17,6 @@ namespace FamilyPortrait.Tests
         [TestCase("Art/Materials/Intro/ModernSet/Burgundy wool")]
         [TestCase("Art/Materials/Cold Concrete")]
         [TestCase("Floors/ChildhoodII/RoomSurfaces/Washed ash veneer")]
-        [TestCase("Floors/SchoolI/Materials/lino")]
-        [TestCase("Floors/SchoolI/Materials/metal")]
         public void LitSurfaceUsesImportedMaps(string path)
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(Root + path + ".mat");
@@ -31,6 +29,51 @@ namespace FamilyPortrait.Tests
             Assert.That(Map("_BumpMap").textureType, Is.EqualTo(TextureImporterType.NormalMap));
             Assert.That(Map("_MetallicGlossMap").sRGBTexture, Is.False);
             Assert.That(Map("_OcclusionMap").sRGBTexture, Is.False);
+        }
+
+        [Test]
+        public void SchoolNativeArtNeverSamplesAnUnsupportedTangentSpaceMap()
+        {
+            var folder = Root + "Floors/SchoolI/";
+            string[] assets = AssetDatabase.FindAssets("t:Material", new[] { folder + "Materials" });
+            Assert.That(assets.Length, Is.GreaterThanOrEqualTo(25));
+            foreach (string guid in assets)
+            {
+                var material = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+                Assert.That(material.IsKeywordEnabled("_NORMALMAP"), Is.False, material.name);
+                Assert.That(material.GetTexture("_BumpMap"), Is.Null, material.name);
+            }
+            // The baked room meshes have position, normal, UV0; no expensive additional
+            // tangent vertex stream. Tangented independent props may still use relief.
+            var art = AssetDatabase.FindAssets("t:Mesh", new[] { folder + "Art" })
+                .Select(guid => AssetDatabase.LoadAssetAtPath<Mesh>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Where(mesh => mesh != null).ToArray();
+            Assert.That(art.Length, Is.GreaterThanOrEqualTo(29));
+            foreach (var mesh in art)
+                Assert.That(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent),
+                    Is.False, mesh.name);
+        }
+
+        [TestCase("lino")]
+        [TestCase("metal")]
+        [TestCase("stageWood")]
+        [TestCase("serviceTile")]
+        public void SchoolAuthoredMasksUseLinearInputAndMatchingAlbedoTiling(string name)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(Root + "Floors/SchoolI/Materials/" + name + ".mat");
+            var diffuse = material.GetTexture("_BaseMap");
+            Assert.That(diffuse, Is.Not.Null);
+            var mask = material.GetTexture("_MetallicGlossMap");
+            Assert.That(mask, Is.Not.Null);
+            Assert.That(material.GetTexture("_OcclusionMap"), Is.SameAs(mask));
+            foreach (string keyword in new[] { "_METALLICSPECGLOSSMAP", "_OCCLUSIONMAP" })
+                Assert.That(material.IsKeywordEnabled(keyword), Is.True, keyword);
+            TextureImporter Importer(Texture map) => (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(map));
+            Assert.That(Importer(diffuse).sRGBTexture, Is.True);
+            Assert.That(Importer(mask).sRGBTexture, Is.False);
+            Assert.That(Importer(mask).alphaSource, Is.EqualTo(TextureImporterAlphaSource.FromInput));
+            Assert.That(material.GetTextureScale("_BaseMap"), Is.EqualTo(material.GetTextureScale("_MetallicGlossMap")));
+            Assert.That(material.GetTextureScale("_BaseMap"), Is.EqualTo(material.GetTextureScale("_OcclusionMap")));
         }
 
         [TestCase("Settings/Dining Room Look")]
