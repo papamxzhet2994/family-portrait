@@ -58,25 +58,12 @@ def finishes(mesh, room, profile):
             surface('stageWood',side*6.63,0,2.20,11.38)
     # Paper and stage rooms already have wood floors and individually authored
     # textile zones. Keep these unique arrangements without further overlays.
-    # Make the rear wall read as rooms, rather than a single bare pale band.
-    # Existing baseboards, furniture, signs and doors are all in front of this
-    # surface. The actual centred wall aperture is never covered.
-    for side in (-1,1):
-        x=side*4.64
-        mesh.box(frame,x,1.94,5.804,5.75,1.29,.032)
-        mesh.box(inner,x,1.99,5.778,5.48,1.08,.014)
-        mesh.box(frame,x,2.54,5.758,5.75,.11,.045)
-        mesh.box(frame,x,1.36,5.756,5.75,.10,.045)
-        # Two shallow structural perimeter mullions, above the old dado.
-        for dx in (-2.72,2.72):
-            mesh.box(frame,x+dx,1.95,5.756,.13,1.13,.045)
-        # Continue the architecture on both side walls. No protrusion beyond
-        # inherited shell/dado envelope, and no panel in a real door gap.
-        for z in (-3.50,3.50):
-            mesh.box(frame,side*7.814,1.94,z,.028,1.29,3.52)
-            mesh.box(inner,side*7.792,1.99,z,.014,1.08,3.31)
-            mesh.box(frame,side*7.772,2.54,z,.042,.11,3.52)
-            mesh.box(frame,side*7.772,1.36,z,.042,.10,3.52)
+    # Upper decorative panels belong only to the actual tall walls.
+    # No rectangular freestanding wall sheets on the low east cutaway.
+    from SchoolIWallBands import upper, spans
+    for center,length in spans(8):upper(mesh, 'x', 6, -1, center, length, frame, inner, mullions=True)
+    for center,length in spans(6):upper(mesh, 'z', -8, 1, center, length, frame, inner)
+
 
 
 def stage(mesh, room):

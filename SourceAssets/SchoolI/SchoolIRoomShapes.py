@@ -6,6 +6,7 @@ import math,re
 import SchoolIAuthor as a
 from SchoolILibrary import dimensions
 from SchoolIValidate import stats
+from SchoolIWallBands import DOOR_CLEARANCE
 NW=(-8,2.75,-4,6);NE=(4,2.75,8,6);SW=(-8,-6,-4,-2.75);SE=(4,-6,8,-2.75)
 CUTOUTS={'classroom':(NW,), 'workshop':(NW,NE), 'reading-room':(NW,SE)}
 SIZE=dimensions();XS=(-8,-4,4,8);ZS=(-6,-2.75,2.75,6)
@@ -37,22 +38,17 @@ def build(room):
     # North/west full height; south/east camera-facing cutaway only .43m.
     def band(axis,bound,start,end,n):
         intervals=[(start,end)]
-        if abs(bound)==(8 if axis=='z' else 6) and start<1.20 and end> -1.20:
-            intervals=[(start,min(end,-1.20)),(max(start,1.20),end)]
+        if abs(bound)==(8 if axis=='z' else 6) and start<DOOR_CLEARANCE and end> -DOOR_CLEARANCE:
+            intervals=[(start,min(end,-DOOR_CLEARANCE)),(max(start,DOOR_CLEARANCE),end)]
         full=(axis=='x' and n<0) or (axis=='z' and n>0)
         for A,B in intervals:
             if B-A<.05:continue
             length=B-A-.025;u=(A+B)/2
-            def strip(mat,y,height,inset,thick,width=length):
-                c=bound+n*inset
-                if axis=='x':mesh.box(mat,u,y,c,width,height,thick)
-                else:mesh.box(mat,c,y,u,thick,height,width)
-            if full:
-                strip(panel,.61,1.20,.04,.045);strip(trim,.065,.11,.07,.045)
-                strip(trim,1.24,.09,.07,.04);strip(trim,1.94,1.28,.026,.032)
-                strip(upper,1.99,1.06,.049,.015,max(.02,length-.13));strip(trim,2.54,.1,.058,.035)
-            else:
-                strip(panel,.205,.405,.04,.04);strip(trim,.425,.045,.065,.035)
+            from SchoolIWallBands import dado, upper as upper_panel
+            # A shaped return's backing is exactly on its polygon boundary;
+            # a tiny positive inset keeps all decoration out of the removed cells.
+            dado(mesh, axis, bound, n, u, length, full, panel, trim, trim, shaped=True)
+            if full:upper_panel(mesh, axis, bound, n, u, length, trim, upper, shaped=True)
     for i,j in sorted(cells):
         if (i-1,j) not in cells:band('z',XS[i],ZS[j],ZS[j+1],+1)
         if (i+1,j) not in cells:band('z',XS[i+1],ZS[j],ZS[j+1],-1)

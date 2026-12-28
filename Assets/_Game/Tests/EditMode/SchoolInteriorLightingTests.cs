@@ -166,11 +166,14 @@ namespace FamilyPortrait.Tests
                     var motes = (MeshRenderer)setup.FindProperty("motes").objectReferenceValue;
                     Assert.That(window.cookie, Is.Not.Null);
                     Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
-                    Assert.That(window.intensity, Is.InRange(330f, 575f));
+                    Assert.That(window.intensity, Is.InRange(255f, 490f));
+                    Assert.That(window.shadowStrength, Is.EqualTo(.86f));
                     Assert.That(window.spotAngle, Is.InRange(52f, 59f));
                     Assert.That(fill.type, Is.EqualTo(LightType.Point));
                     Assert.That(fill.shadows, Is.EqualTo(LightShadows.None));
-                    Assert.That(fill.intensity, Is.InRange(4.5f, 5.4f));
+                    Assert.That(fill.intensity, Is.InRange(9.9f, 11.3f));
+                    Assert.That(fill.range, Is.EqualTo(11f));
+                    Assert.That(fill.transform.localPosition.y, Is.EqualTo(5.1f));
                     Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .50f)));
                     Assert.That(setup.FindProperty("haze").floatValue, Is.Positive);
                     Assert.That(setup.FindProperty("dust").floatValue, Is.Positive);
@@ -180,6 +183,8 @@ namespace FamilyPortrait.Tests
                     var grade = rig.GetComponentsInChildren<Component>(true).Single(c => c && c.GetType().Name == "Volume");
                     var schoolGrade = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/AfterDinner/Blue Hour School I.asset");
                     Assert.That(grade.GetType().GetField("sharedProfile").GetValue(grade), Is.EqualTo(schoolGrade));
+                    Assert.That(rig.GetType().GetField("shadeStrength", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .GetValue(rig), Is.EqualTo(.50f));
                     Assert.That(grade.GetType().GetMethod("HasInstantiatedProfile").Invoke(grade, null), Is.EqualTo(false));
                     // Refresh applies the existing projected cookie & volume payload; it may
                     // disable the air pass on a pipeline without a depth texture, as before.
@@ -188,6 +193,7 @@ namespace FamilyPortrait.Tests
                     motes.GetPropertyBlock(block);
                     Assert.That(block.GetTexture(Shader.PropertyToID("_Window")), Is.EqualTo(window.cookie));
                     Assert.That(block.GetVector(Shader.PropertyToID("_NightTint")).w, Is.GreaterThan(0f));
+                    Assert.That(block.GetVector(Shader.PropertyToID("_WindowDepth")).x, Is.EqualTo(.38f));
                     var payload = block.GetVector(Shader.PropertyToID("_Air"));
                     Assert.That(payload.y, Is.Positive);
                     Assert.That(payload.z, Is.Positive);
@@ -209,6 +215,26 @@ namespace FamilyPortrait.Tests
             Assert.That(cookies.Count, Is.GreaterThanOrEqualTo(3));
             Assert.That(cones.Count, Is.GreaterThanOrEqualTo(4));
             Assert.That(fills.Count, Is.GreaterThanOrEqualTo(5));
+        }
+
+        [Test]
+        public void SchoolGradeControlsHdrHotspotsWithoutDisablingBloom()
+        {
+            var profile = new SerializedObject(AssetDatabase.LoadMainAssetAtPath(
+                "Assets/_Game/Art/Environment/AfterDinner/Blue Hour School I.asset"));
+            var list = profile.FindProperty("components");
+            var parts = Enumerable.Range(0, list.arraySize)
+                .Select(i => list.GetArrayElementAtIndex(i).objectReferenceValue).ToArray();
+            var bloom = new SerializedObject(parts.Single(p => p.GetType().Name == "Bloom"));
+            var color = new SerializedObject(parts.Single(p => p.GetType().Name == "ColorAdjustments"));
+            Assert.That(bloom.FindProperty("active").boolValue, Is.True);
+            Assert.That(bloom.FindProperty("clamp.m_OverrideState").boolValue, Is.True);
+            Assert.That(bloom.FindProperty("clamp.m_Value").floatValue, Is.EqualTo(1.8f));
+            Assert.That(bloom.FindProperty("threshold.m_Value").floatValue, Is.GreaterThan(1.1f));
+            Assert.That(bloom.FindProperty("intensity.m_Value").floatValue, Is.InRange(.05f, .15f));
+            Assert.That(bloom.FindProperty("scatter.m_Value").floatValue, Is.LessThan(.4f));
+            Assert.That(color.FindProperty("postExposure.m_Value").floatValue, Is.InRange(.08f,.2f));
+            Assert.That(color.FindProperty("contrast.m_Value").floatValue, Is.InRange(8f,14f));
         }
 
         [TestCase("school1-classroom", 16f, 12f)]

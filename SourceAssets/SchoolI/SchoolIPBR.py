@@ -170,4 +170,7 @@ def run():
         packed=folder/f'{name}-Surface.png';packed.write_bytes(mask);g=a.guid(f'Materials/{name}-Surface.png')
         packed.with_name(packed.name+'.meta').write_text(importer(old,g,True))
         p=folder/f'{name}.mat';p.write_text(bind(p.read_text(),g,SURFACES[name][3]));print('512px PBR',name)
-if __name__=='__main__':run()
+if __name__=='__main__':
+    run()
+    from RegenerateSchoolTexturesV2 import run as regenerate_v2
+    regenerate_v2()

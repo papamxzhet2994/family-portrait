@@ -14,21 +14,17 @@ def build(room):
     corridor='corridor' in room or room=='back-stairs';gym=room=='gym';stage=room=='assembly-hall'
     panel='blue' if gym else 'rustRed' if stage else 'mint' if corridor else 'metal'
     inner='varnish' if gym else 'wood' if stage or not corridor else 'enamel';frame='varnish' if stage else 'metal'
-    X=7.79*w/16;Z=5.81*d/12;XE=7.814*w/16;ZE=5.804*d/12
-    gx=max(1.95,1.85*w/16);gz=max(1.9,1.85*d/12)
-    def band(side,start,end,axis):
-        n=end-start;u=(start+end)/2
-        def box(mat,y,offset,h,depth,width=n):
-            if axis=='x':m.box(mat,u,y,side*(ZE-offset),width,h,depth)
-            else:m.box(mat,side*(XE-offset),y,u,depth,h,width)
-        box(panel,.61,.025,1.20,.043);box(frame,.065,.052,.11,.050);box(frame,1.24,.055,.09,.047)
-        # Preserve the low camera-facing cutaway wall of the legacy School rooms.
-        if axis=='x' and side<0:return
-        box(frame,1.94,.008,1.28,.028);box(inner,1.99,.034,1.06,.013,n-.18);box(frame,2.54,.050,.10,.043);box(frame,1.36,.051,.09,.043)
-    # Conservative opening gaps on every cardinal side; no art in real door lanes.
+    from SchoolIWallBands import dado, upper, spans
+    def band(side,u,n,axis):
+        bound=side*(mz if axis=='x' else mx)
+        full=(axis=='x' and side>0) or (axis=='z' and side<0)
+        dado(m, axis, bound, -side, u, n, full, panel, frame, frame)
+        if full:upper(m, axis, bound, -side, u, n, frame, inner)
+    # Preserve the two-metre opening plus casing margin; use metre-sized offsets
+    # from the real resized edges instead of scaling a freestanding panel.
     for side in (-1,1):
-        for start,end in ((-X,-gx),(gx,X)):band(side,start,end,'x')
-        for start,end in ((-Z,-gz),(gz,Z)):band(side,start,end,'z')
+        for center,length in spans(mx):band(side,center,length,'x')
+        for center,length in spans(mz):band(side,center,length,'z')
     def prop(name,x,z,y=0,yaw=0,scale=1,solid=False):
         W,D,H=SIZE[name];c=abs(math.cos(math.radians(yaw)));s=abs(math.sin(math.radians(yaw)))
         assert abs(x)+(c*W+s*D)*scale/2<=mx-.11,(room,name,x)
@@ -43,7 +39,10 @@ def build(room):
         for p in (-.48,.48):part('metal',p,1.10,0,.071,2.20,.13)
         part('metal',0,2.20,0,1.02,.075,.13);part('enamel',0,2.31,-.06,.35,.15,.035);part('chrome',-.32,1.05,-.07,.105,.032,.066)
         m.fixture_solid('Fixed decorative door',x,1.10,z,abs(c)*1.02+abs(s)*.13,2.20,abs(s)*1.02+abs(c)*.13)
-    def light(x,z,yaw):prop('wall-tube-light',x,z,2.19,yaw,1.20)
+    def light(x,z,yaw):
+        # Only the northern and western walls have upper geometry to mount on.
+        if yaw==0 and z>0:m.prop('wall-tube-light',x,mz-.106*1.2,2.19,yaw,1.20)
+        elif yaw==90 and x<0:m.prop('wall-tube-light',-mx+.104*1.2,z,2.19,yaw,1.20)
     if corridor:
         surface('lino',0,0,w-.48,d-.48)
         for side in (-1,1):
