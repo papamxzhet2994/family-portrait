@@ -337,7 +337,7 @@ namespace FamilyPortrait.Editor
             string path = $"{Materials}/Door Recess.mat";
             var ready = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (ready != null) return ready;
-            var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            var material = new Material(Shader.Find("FamilyPortrait/Threshold Depth") ?? Shader.Find("Universal Render Pipeline/Unlit"));
             material.SetColor("_BaseColor", PrototypeArt.Hex("#131815"));
             AssetDatabase.CreateAsset(material, path);
             return material;

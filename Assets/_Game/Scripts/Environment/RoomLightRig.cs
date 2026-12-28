@@ -20,6 +20,11 @@ namespace FamilyPortrait.Environment
         private Vector4 staging;
         private static readonly int Staging = Shader.PropertyToID("_Staging");
         private static readonly int Thresholds = Shader.PropertyToID("_Thresholds");
+        private static readonly int DampFinish = Shader.PropertyToID("_DampFinish");
+        private static readonly int PracticalA = Shader.PropertyToID("_PracticalA");
+        private static readonly int PracticalB = Shader.PropertyToID("_PracticalB");
+        private static readonly int PracticalAxisA = Shader.PropertyToID("_PracticalAxisA");
+        private static readonly int PracticalAxisB = Shader.PropertyToID("_PracticalAxisB");
         [SerializeField, Range(0, 1)] private float airVariation = .42f;
         private Mesh pages;
 
@@ -42,7 +47,57 @@ namespace FamilyPortrait.Environment
                 id.StartsWith("ch2-",System.StringComparison.Ordinal) ? 2 : 1;
             staging = new Vector4(size.x,size.y,(seed & 255)/255f,floor);
             new RoomRelief().Build(relief,size,cutouts,seed,floor);
+            DressCinematicSurfaces(id);
             Refresh();
+        }
+
+        // Only rooms with an actual tile/wet finish receive a restrained specular
+        // echo. Do not make carpets, gym boards, other arenas or dry classrooms wet.
+        internal static float DampFinishFor(string id) => id switch
+        {
+            "ch2-missing-water" or "school1-toilets" => .90f,
+            "ch2-sideways-kitchen" or "school1-medical" => .62f,
+            "school1-chemistry" or "school1-canteen" or "school1-counter" => .44f,
+            _ => 0f
+        };
+
+        // Authored metre positions from SchoolICompositions.py: the north pair
+        // of CRTs' convex front glass, and the staff-room lamp's lower opening.
+        // Both room layouts are rectangular; do not attach a ghost glow to generic
+        // desk locations elsewhere. W encodes gain; axis.w selects warm tint.
+        internal static void PracticalFor(string id, int index, out Vector4 point, out Vector4 axis)
+        {
+            point = axis = Vector4.zero;
+            if (id == "school1-computer-lab")
+            {
+                if (index == 0)
+                {
+                    point = new Vector4(3.504f,1.097f,4.150f,.82f);
+                    axis = new Vector4(-.156f,-.28f,-.988f,0f);
+                }
+                else if (index == 1)
+                {
+                    point = new Vector4(5.648f,1.097f,4.048f,.70f);
+                    axis = new Vector4(.174f,-.28f,-.985f,0f);
+                }
+            }
+            else if (id == "school1-staff-room" && index == 0)
+            {
+                point = new Vector4(-5.906f,1.125f,3.320f,.95f);
+                axis = new Vector4(-.075f,-.93f,-.25f,1f);
+            }
+        }
+
+        private void DressCinematicSurfaces(string id)
+        {
+            block ??= new MaterialPropertyBlock();
+            block.SetFloat(DampFinish,DampFinishFor(id));
+            PracticalFor(id,0,out var a,out var axisA);
+            PracticalFor(id,1,out var b,out var axisB);
+            block.SetVector(PracticalA,a);
+            block.SetVector(PracticalB,b);
+            block.SetVector(PracticalAxisA,axisA);
+            block.SetVector(PracticalAxisB,axisB);
         }
 
         private Vector4 DoorLight()
@@ -924,6 +979,9 @@ namespace FamilyPortrait.Environment
         private void Refresh()
         {
             if (!air || !motes || !window) return;
+            // Inactive rooms can be dressed without OnEnable ever running
+            // (including the EditMode authoring/collision checks).
+            block ??= new MaterialPropertyBlock();
             var pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             float density = Application.IsPlaying(gameObject) ? AccessibilitySettings.EffectsIntensity : 1f;
             air.enabled = pipeline && pipeline.supportsCameraDepthTexture;

@@ -27,6 +27,8 @@ Shader "FamilyPortrait/Window Air"
                 float4 _Air;
                 float4 _AirFlow;
                 float4 _Staging, _Thresholds;
+                float4 _PracticalA, _PracticalB, _PracticalAxisA, _PracticalAxisB;
+                float _DampFinish;
                 float _ShadowDepth;
                 float4 _WindowDepth;
                 float4 _PlayerFoot;
@@ -93,6 +95,42 @@ Shader "FamilyPortrait/Window Air"
                 tree = max(tree,Twig(q,float2(2.78,-.7),float2(-1.16,-1.47),.095));
                 return tree;
             }
+            // Direct soft bounce at an actual emitter, sampled at the opaque
+            // surface instead of integrated through air: no white billboard/halo,
+            // no extra shadow-casting Unity lights, and no global exposure change.
+            half3 PracticalBounce(float3 p, float3 n, float4 source, float4 axis)
+            {
+                float3 d = p-source.xyz;
+                float r2 = dot(d,d);
+                float3 ray = d*rsqrt(max(.0025,r2));
+                float cone = smoothstep(.10,.78,dot(ray,normalize(axis.xyz)));
+                float facing = saturate(dot(n,-ray)*.85+.15);
+                float bounce = cone*facing*exp2(-r2*(axis.w>.5 ? 2.4 : 1.65));
+                // A tiny local source-face term makes the glass/shade readable
+                // without a ray-marched luminous ball or opaque fake sprite.
+                float face = .38*exp2(-r2*110);
+                half3 tint = lerp(half3(.27,.79,.53),half3(1,.63,.24),axis.w);
+                return tint*(source.w*.17*min(1,bounce+face));
+            }
+
+            // Rough damp finish: a broad, shifted window-shaped reflection rather
+            // than mirror-like SSR on every material. Sampling the room cookie
+            // keeps the translucent panes consistent with that room's light.
+            half3 DampReflection(float2 xy, float3 projected, float3 view)
+            {
+                float2 lens = projected.xy/max(.05,projected.z);
+                // View-dependent elongation, plus gentle unevenness from old mop
+                // strokes; no hard puddle boundaries or gameplay warning shapes.
+                float stroke = sin(xy.x*1.6+sin(xy.y*.52)*1.3);
+                float2 mirrorLens = lens*float2(.84,1.13) + view.xz*.052 + float2(stroke*.013,0);
+                float halo = saturate((.27-dot(mirrorLens,mirrorLens))*12)*saturate(projected.z*.27);
+                float pane = SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,mirrorLens+.5,2.7).r;
+                float wear = smoothstep(.15,.80,.52+.24*sin(xy.x*.64+xy.y*.45)
+                    +.21*sin(xy.y*1.17+xy.x*.26));
+                float broad = .23+.77*pane;
+                return _Shaft.rgb*(.18 * halo * broad * (.25+.75*wear));
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 uv = GetNormalizedScreenSpaceUV(i.pos);
@@ -222,6 +260,31 @@ Shader "FamilyPortrait/Window Air"
                     transmission *= 1-strength*min(.68,dim);
                     half3 tint = _Staging.w==2 ? half3(.28,.62,.80) : half3(1,.51,.19);
                     fog += strength*(threshold*.34*tint + pockets*half3(.001,.003,.006));
+
+                    // Reconstruct a local surface normal only in opted-in rooms.
+                    // Gate depth discontinuities so objects don't receive a bright
+                    // outline from neighbouring floor pixels in the depth buffer.
+                    [branch] if (_DampFinish > 0 || _PracticalA.w > 0)
+                    {
+                        float3 surface = float3(xy.x,height,xy.y);
+                        float3 dx = ddx(surface), dy = ddy(surface);
+                        float3 normal = cross(dy,dx);
+                        normal *= rsqrt(max(1e-10,dot(normal,normal)));
+                        float3 view = normalize(dir*float3(_Staging.x+.4,5.1,_Staging.y+.4));
+                        if (dot(normal,view)<0) normal = -normal;
+                        float stable = 1-smoothstep(.22,.40,length(dx)+length(dy));
+                        [branch] if (_DampFinish > 0 && _AirFlow.w > 0)
+                        {
+                            float floorOnly = (1-smoothstep(.045,.13,abs(height))) *
+                                smoothstep(.82,.98,normal.y);
+                            fog += strength*stable*floorOnly*_DampFinish*
+                                   DampReflection(xy,projected,view);
+                        }
+                        if (_PracticalA.w > 0)
+                            fog += stable*strength*PracticalBounce(surface,normal,_PracticalA,_PracticalAxisA);
+                        if (_PracticalB.w > 0)
+                            fog += stable*strength*PracticalBounce(surface,normal,_PracticalB,_PracticalAxisB);
+                    }
                 }
                 return half4(fog * (1-.6*occlusion), transmission * (1-.85*occlusion));
             }

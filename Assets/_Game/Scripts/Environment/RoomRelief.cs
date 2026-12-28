@@ -12,6 +12,10 @@ namespace FamilyPortrait.Environment
 
         internal void Build(Mesh mesh, Vector2 size, System.ReadOnlySpan<Vector4> holes, int seed, int floor)
         {
+            vertices.Clear();
+            uv.Clear();
+            wood.Clear();
+            metal.Clear();
             float x = size.x * .5f, z = size.y * .5f;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -26,12 +30,25 @@ namespace FamilyPortrait.Environment
                 }
                 int variant = (seed >> (side > 0 ? 3 : 7)) & 3;
                 if (extent > 2.45f) Bay(side, extent, z, variant, floor, side == ((seed&1)==0 ? 1 : -1));
+                // Side walls are independent of the north/south faces. Terminate before
+                // any cut corner and never cross the east/west central door.
+                if (x > 3.1f && z > 3.0f)
+                    EdgeWall(side, x, z, holes, variant, floor);
                 if (front < 2.8f) continue;
                 // Low stepped cap and iron sockets on the near parapet.
                 float length = Mathf.Min(front - 1.8f, 1.35f + .38f * variant);
                 float mid = side * (front - length * .5f);
                 Box(new(mid,.48f,-z+.08f), new(length,.13f,.29f));
                 Box(new(mid,.57f,-z+.08f), new(length+.08f,.055f,.34f));
+                // One heavier foreground pier instead of another matching pair.
+                // Its footprint is within the existing parapet strip.
+                if (side == ((seed & 2) == 0 ? -1 : 1))
+                {
+                    float end = side * (front - .25f);
+                    Box(new(end,.27f,-z+.17f),new(.38f,.54f,.34f));
+                    Box(new(end,.60f,-z+.17f),new(.47f,.12f,.40f));
+                    Box(new(end,.70f,-z+.17f),new(.52f,.08f,.43f));
+                }
                 for (int k = 0; k < 2; k++)
                 {
                     float end = side * (front - .12f - k * (length-.24f));
@@ -57,11 +74,16 @@ namespace FamilyPortrait.Environment
             float back = depth-.31f;
             float start = 1.50f + variant*.09f;
             float span = extent-start;
-            float mid = side*(extent+start)*.5f;
             float post = side*(extent-.20f);
             float width = floor == 3 ? .36f : .26f;
-            Box(new(mid,2.88f,back),new(span,.24f,.37f));
-            Box(new(mid,2.73f,back-.045f),new(span,.07f,.43f));
+            // A continuous, subtly bowed beam creates a silhouette and coherent
+            // shadow across the bay without a row of overlapping/coplanar boxes.
+            float bend = floor == 2 ? .17f + variant*.025f : floor == 3 ? .045f + variant*.016f : .07f + variant*.015f;
+            BowedBeam(side, start, extent, back, bend);
+            // The framing is deliberately uneven, but keeps all added surfaces
+            // anchored to the existing wall and out of the doorway.
+            if (!service && span >= 2.65f)
+                Recess(side, start, extent, depth, variant, floor);
             Box(new(post,1.39f,back),new(width,2.78f,.36f));
             Box(new(post,.29f,back-.04f),new(width+.12f,.58f,.44f));
             Box(new(post,2.61f,back-.04f),new(width+.11f,.17f,.44f));
@@ -116,6 +138,117 @@ namespace FamilyPortrait.Environment
                         back-.33f-bend*(.14f+strand*.085f));
                     if (i>0) Rod(last,point,strand==0 ? .022f : .014f);
                     last = point;
+                }
+            }
+        }
+
+        // A shallow architectural recess, not a fictional open passage. The
+        // existing solid wall remains at the back; no new collider or doorway.
+        void Recess(int side, float start, float extent, float depth, int variant, int floor)
+        {
+            float available = extent-start-.68f;
+            float width = Mathf.Min(available,.98f + .24f*variant);
+            if (width < 1.15f) return;
+            float center = side*(start+.52f + width*.5f + (available-width)*.74f);
+            float left = center-width*.5f, right = center+width*.5f;
+            float yBottom = floor==3 ? 1.21f : 1.13f;
+            const float top = 2.37f;
+            float height = top-yBottom;
+            float y = (yBottom+top)*.5f;
+            float back = depth-.18f;
+            // Flat backing inset behind the thick posts. Offsets intentionally
+            // separate each front surface to avoid z-fighting with dado.
+            Box(new(center,y,back),new(width,height,.12f));
+            const float jamb = .21f;
+            for (int j=-1;j<=1;j+=2)
+            {
+                float p = j<0 ? left+jamb*.5f : right-jamb*.5f;
+                Box(new(p,y,depth-.34f),new(jamb,height,.42f));
+                Box(new(p,y-.04f,depth-.52f),new(jamb+.04f,height-.16f,.12f));
+            }
+            Box(new(center,top-.10f,depth-.34f),new(width,.20f,.44f));
+            Box(new(center,top-.10f,depth-.535f),new(width+.06f,.11f,.13f));
+            Box(new(center,yBottom,depth-.36f),new(width+.10f,.13f,.46f));
+            // Broad projecting stone/timber sill. The deepest plane is still
+            // behind the pipes and never extends >.7 m into the arena.
+            Box(new(center,yBottom+.08f,depth-.43f),new(width+.18f,.09f,.48f));
+        }
+
+        // Curved underside of a sagging, continuous four-sided lintel.
+        void BowedBeam(int side,float start,float end,float back,float bend)
+        {
+            const int segments = 8;
+            const float hy = .125f, hz = .23f;
+            Vector3 Center(float t) => new(side*Mathf.Lerp(start,end,t),
+                2.85f-bend*4*t*(1-t),back-.045f);
+            Vector3 Offset(int index)
+            {
+                float y = index is 0 or 1 ? -hy : hy;
+                float z = index is 0 or 3 ? -hz : hz;
+                return new(0,y,z);
+            }
+            for (int i=0;i<segments;i++)
+            {
+                Vector3 a=Center(i/(float)segments), b=Center((i+1)/(float)segments);
+                for (int j=0;j<4;j++)
+                {
+                    Vector3 p=Offset(j),q=Offset((j+1)%4);
+                    if (side>0) Quad(a+q,a+p,b+p,b+q,wood);
+                    else Quad(a+p,a+q,b+q,b+p,wood);
+                }
+            }
+            Vector3 first=Center(0),last=Center(1);
+            // Cross-section order has a -X normal. Cap the two exposed ends.
+            if (side>0)
+            {
+                Quad(first+Offset(0),first+Offset(1),first+Offset(2),first+Offset(3),wood);
+                Quad(last+Offset(3),last+Offset(2),last+Offset(1),last+Offset(0),wood);
+            }
+            else
+            {
+                Quad(first+Offset(3),first+Offset(2),first+Offset(1),first+Offset(0),wood);
+                Quad(last+Offset(0),last+Offset(1),last+Offset(2),last+Offset(3),wood);
+            }
+        }
+
+        void EdgeWall(int side,float x,float z,System.ReadOnlySpan<Vector4> holes,int variant,int floor)
+        {
+            // West has a full wall. East is a camera-side cutaway, so its
+            // details are always low. Both are attached to the perimeter,
+            // not solid objects occupying the floor's movement area.
+            for (int end=-1;end<=1;end+=2)
+            {
+                float usable=z-.30f;
+                foreach (var cut in holes)
+                {
+                    if (side>0 ? cut.z < x-.85f : cut.x > -x+.85f) continue;
+                    float far=end>0 ? cut.w : -cut.y;
+                    float edge=end>0 ? cut.y : -cut.w;
+                    if (far>0) usable=Mathf.Min(usable,edge-.16f);
+                }
+                float length=Mathf.Min(1.48f+variant*.14f,usable-1.66f);
+                if (length<.72f) continue;
+                float mid=end*(usable-length*.5f);
+                float edgeX=side*(x-.19f);
+                // One low, partly worn-away wall plinth and projecting bracket.
+                Box(new(edgeX,.22f,mid),new(.28f,.42f,length));
+                Box(new(edgeX-side*.07f,.47f,mid),new(.38f,.11f,length+.04f));
+                if (side<0 && end>0 && length>1.18f)
+                {
+                    // Taller service column only on the distant half of the
+                    // full-height western wall; avoids all foreground occlusion.
+                    float shaft=end*(usable-.24f);
+                    Box(new(edgeX,1.42f,shaft),new(.34f,2.83f,.38f));
+                    Box(new(edgeX-side*.03f,.26f,shaft),new(.44f,.52f,.50f));
+                    Box(new(edgeX-side*.06f,2.55f,shaft),new(.49f,.22f,.48f));
+                    if (floor>1)
+                      Rod(new(edgeX-side*.25f,2.39f,shaft),new(edgeX-side*.25f, .57f,shaft),.042f);
+                }
+                else
+                {
+                    float post=end*(usable-.15f);
+                    Box(new(edgeX-side*.035f,.56f,post),new(.32f,.14f,.22f),true);
+                    Box(new(edgeX-side*.035f,.66f,post),new(.13f,.08f,.13f),true);
                 }
             }
         }
