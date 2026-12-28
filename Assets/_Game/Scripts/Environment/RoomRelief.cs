@@ -78,8 +78,8 @@ namespace FamilyPortrait.Environment
             float width = floor == 3 ? .36f : .26f;
             // A continuous, subtly bowed beam creates a silhouette and coherent
             // shadow across the bay without a row of overlapping/coplanar boxes.
-            float bend = floor == 2 ? .17f + variant*.025f : floor == 3 ? .045f + variant*.016f : .07f + variant*.015f;
-            BowedBeam(side, start, extent, back, bend);
+            float beamSag = floor == 2 ? .17f + variant*.025f : floor == 3 ? .045f + variant*.016f : .07f + variant*.015f;
+            BowedBeam(side, start, extent, back, beamSag);
             // The framing is deliberately uneven, but keeps all added surfaces
             // anchored to the existing wall and out of the doorway.
             if (!service && span >= 2.65f)
