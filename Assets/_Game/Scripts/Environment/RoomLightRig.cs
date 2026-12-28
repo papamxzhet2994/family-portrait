@@ -78,8 +78,10 @@ namespace FamilyPortrait.Environment
                 source.color = Color.Lerp(source.color, look.lamp, .42f);
                 if (night != null)
                     ArrangeNightLight(source, scale, look, night);
-                else if (distortedInterior || schoolInterior)
-                    ArrangeDistortedLight(source, scale, look, schoolInterior);
+                else if (schoolInterior)
+                    ArrangeSchoolLight(source, scale, look);
+                else if (distortedInterior)
+                    ArrangeDistortedLight(source, scale, look, false);
                 else if (source.name == "Landing spill")
                 {
                     source.transform.localPosition = Vector3.Scale(new Vector3(0,4.7f,-1.7f),scale);
@@ -216,6 +218,74 @@ namespace FamilyPortrait.Environment
             return RicherColor(opposite, 1.20f, .055f, .84f);
         }
 
+        private static void ArrangeSchoolLight(Light source, Vector3 scale, ApartmentLook.Scheme look)
+        {
+            // The broad apartment fill used to flatten whole classrooms. Use
+            // pools of light instead: separate the rear wall, the doorways and
+            // the playing area. Retain the same seven lights and two shadows.
+            var mood = SchoolInteriorLighting.MoodFor(look.room);
+            bool passage = mood == SchoolInteriorLighting.Mood.Passage;
+            bool lab = mood == SchoolInteriorLighting.Mood.Laboratory;
+            bool archive = mood == SchoolInteriorLighting.Mood.Archive;
+            bool hall = mood == SchoolInteriorLighting.Mood.Hall;
+            bool stage = mood == SchoolInteriorLighting.Mood.Stage;
+            Color key = LateKey(look, true);
+            Color accent = LateAccent(look, true);
+            float side = Mathf.Sign(look.source.x);
+
+            void Pool(Vector3 from, Vector3 to, float angle, float inner, float power, float range, Color color)
+            {
+                Vector3 ray = Vector3.Scale(to - from, scale);
+                float distance = ray.magnitude;
+                float ratio = distance / Mathf.Max(.1f, (to - from).magnitude);
+                source.transform.SetLocalPositionAndRotation(Vector3.Scale(from, scale), Quaternion.LookRotation(ray));
+                source.spotAngle = angle;
+                source.innerSpotAngle = inner;
+                source.color = color;
+                source.intensity = power * look.exposure * ratio * ratio;
+                source.range = Mathf.Max(range, distance + 3.6f);
+            }
+
+            switch (source.name)
+            {
+                case "Landing spill":
+                    // Rear fluorescent pool; keep the end door legible even in a long hall.
+                    Pool(new(0,4.5f,1.9f), new(0,.35f,4.65f),
+                        passage ? 71f : 82f, 49f, lab ? 48f : hall ? 46f : 36f,
+                        11f, Color.Lerp(key, Color.white, .38f));
+                    break;
+                case "Floor bounce":
+                    // A distinct entrance pool instead of the full-room wash.
+                    Pool(new(0,4.2f,-1.85f), new(0,.45f,-4.65f), 78f, 48f,
+                        passage ? 39f : hall ? 36f : 27f, 10.5f, Color.Lerp(accent, Color.white, .52f));
+                    break;
+                case "Cold rim":
+                    // Graze the back wall and the tops of desks; the cool rim
+                    // is still the only electrical dip, never a gameplay key.
+                    Pool(new(side*2.7f,4.0f,2.4f), new(side*3.4f,1.35f,5.25f),
+                        hall || stage ? 92f : 78f, 49f, stage ? 63f : lab ? 57f : 51f,
+                        11f, Color.Lerp(key, Color.white, .12f));
+                    break;
+                case "Tungsten from hallway":
+                    // Warm reflected door/reading lamp; in the laboratory use
+                    // the colder, slightly green practical instead.
+                    Pool(new(-side*6.2f,3.65f,-4.75f),
+                        new(-side*(archive ? 3.3f : 2.0f),.65f,stage ? 1.15f : -.6f),
+                        stage ? 57f : archive ? 61f : 67f, archive ? 39f : 43f,
+                        stage ? 118f : archive ? 112f : lab ? 86f : passage ? 78f : 99f,
+                        15f, accent);
+                    source.shadowStrength = .95f;
+                    break;
+                case "Light under nursery door":
+                case "Light across chairs":
+                    float edge = source.name == "Light under nursery door" ? -1f : 1f;
+                    Pool(new(edge*7.1f,3.35f,-.2f), new(edge*6.5f,.45f,0f),
+                        91f, 60f, passage ? 30f : 26f, 8.5f,
+                        Color.Lerp(edge == side ? key : accent, Color.white, .45f));
+                    break;
+            }
+        }
+
         private static void ArrangeDistortedLight(Light source, Vector3 scale, ApartmentLook.Scheme look, bool schoolInterior)
         {
             // Reuse the seven authored lights: two shadow-casting keys, broad
@@ -336,6 +406,41 @@ namespace FamilyPortrait.Environment
             window.range = bedroom ? 7 : Mathf.Max(20, distance + 9);
             bounce = Color.Lerp(look.daylight, Color.white, .18f);
             bouncePower *= look.exposure;
+            if (schoolInterior)
+            {
+                // Correct the original projected irradiance for stretched rooms,
+                // but use focused school-specific shafts and a restrained fill.
+                var mood = SchoolInteriorLighting.MoodFor(look.room);
+                var (power, angle, fill, atmosphere) = mood switch
+                {
+                    SchoolInteriorLighting.Mood.Passage => (420f, 54f, 4.65f, .86f),
+                    SchoolInteriorLighting.Mood.Classroom => (435f, 57f, 5.0f, .84f),
+                    SchoolInteriorLighting.Mood.Laboratory => (400f, 55f, 4.9f, .73f),
+                    SchoolInteriorLighting.Mood.Archive => (405f, 52f, 4.55f, .91f),
+                    SchoolInteriorLighting.Mood.Hall => (455f, 59f, 5.3f, .82f),
+                    SchoolInteriorLighting.Mood.Stage => (460f, 52f, 4.75f, .98f),
+                    _ => (395f, 54f, 4.65f, .81f)
+                };
+                float referenceDistance = (look.source - new Vector3(look.focus.x,.24f,look.focus.y)).magnitude;
+                float ratio = distance / Mathf.Max(.1f, referenceDistance);
+                window.color = LateKey(look, true);
+                window.intensity = power * look.exposure * ratio * ratio *
+                    BalanceColorPower(look.daylight, window.color);
+                window.spotAngle = angle;
+                window.innerSpotAngle = angle * .67f;
+                window.shadowStrength = .96f;
+                haze *= atmosphere * look.exposure;
+                dust *= .55f;
+                shaftScale = 1f / Mathf.Max(.01f, ratio * ratio);
+                bounce = Color.Lerp(window.color, Color.white, .50f);
+                bouncePower = fill;
+                block ??= new MaterialPropertyBlock();
+                block.SetColor(Shaft, window.color.linear);
+                block.SetVector("_NightTint", window.color.linear);
+                block.SetVector("_WindowDepth", new Vector4(.72f,
+                    1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
+                return;
+            }
             if (distortedInterior)
             {
                 // The old fixed 318 power made the same motif far brighter in
@@ -517,7 +622,7 @@ namespace FamilyPortrait.Environment
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             var contact = new MaterialPropertyBlock();
-            contact.SetFloat("_ContactOpacity", .52f);
+            contact.SetFloat("_ContactOpacity", .60f);
             renderer.SetPropertyBlock(contact);
         }
 

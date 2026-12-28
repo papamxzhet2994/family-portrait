@@ -17,6 +17,24 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Lighting follows the actual use of a room. Keep those looks distinct
+        // without changing the shared optical library or the gameplay RNG.
+        internal enum Mood { Passage, Classroom, Laboratory, Archive, Hall, Stage, Service }
+
+        internal static Mood MoodFor(string id) => id switch
+        {
+            "school1-vestibule" or "school1-long-corridor" or "school1-returning-corridor" or
+                "school1-glass-corridor" or "school1-back-stairs" or "school1-cloakroom" => Mood.Passage,
+            "school1-classroom" or "school1-two-blackboards" or "school1-staff-room" => Mood.Classroom,
+            "school1-computer-lab" or "school1-chemistry" or "school1-biology" or
+                "school1-medical" or "school1-toilets" => Mood.Laboratory,
+            "school1-reading-room" or "school1-locked-library" or "school1-yearbook" or
+                "school1-principal" or "school1-records-cage" or "school1-mirror" => Mood.Archive,
+            "school1-canteen" or "school1-counter" or "school1-gym" or "school1-gym-trial" => Mood.Hall,
+            "school1-assembly-hall" => Mood.Stage,
+            _ => Mood.Service
+        };
+
         // A school scheme deliberately carries no apartment wall material or
         // hanging. Its cookie comes from the already-loaded optical library and
         // its two colours come from the room's authored fluorescent fixtures.
@@ -53,16 +71,27 @@ namespace FamilyPortrait.Environment
             uint salt = 2166136261;
             unchecked { foreach (char symbol in id) salt = (salt ^ symbol) * 16777619; }
             float side = (salt & 1u) == 0 ? -1f : 1f;
-            float depth = 1f + 1.8f * ((salt >> 1) % 3u);
-            if (id == "school1-assembly-hall") { side = -1f; depth = 4.6f; }
+            float offset = ((salt >> 1) % 3u - 1f) * .45f;
+            Mood mood = MoodFor(id);
+            var (key, accent, depth, focus, height) = mood switch
+            {
+                Mood.Passage => (new Color(.44f,.72f,.91f), new Color(.91f,.65f,.38f), 4.25f, -.70f, 5.85f),
+                Mood.Classroom => (new Color(.52f,.76f,.97f), new Color(.98f,.80f,.53f), 2.85f, .65f, 6.15f),
+                Mood.Laboratory => (new Color(.46f,.81f,.82f), new Color(.77f,.90f,.69f), 2.15f, .20f, 6.05f),
+                Mood.Archive => (new Color(.52f,.67f,.90f), new Color(1f,.68f,.39f), 3.65f, .90f, 5.95f),
+                Mood.Hall => (new Color(.55f,.76f,.94f), new Color(.99f,.79f,.50f), 4.1f, 1.10f, 6.55f),
+                Mood.Stage => (new Color(.46f,.64f,.94f), new Color(1f,.65f,.36f), 4.6f, 1.65f, 6.5f),
+                _ => (new Color(.48f,.72f,.76f), new Color(.91f,.73f,.45f), 2.45f, .25f, 5.7f)
+            };
+            if (mood == Mood.Stage) side = -1f;
             return new ApartmentLook.Scheme
             {
                 room = id,
                 window = cookie,
-                daylight = Color.Lerp(cooler, new Color(.58f,.78f,.96f), .28f),
-                lamp = Color.Lerp(warmer, Color.white, .10f),
-                source = new Vector3(side * 8.15f, 6.6f, depth),
-                focus = new Vector2(-side * .65f, -.3f),
+                daylight = Color.Lerp(cooler, key, .58f),
+                lamp = Color.Lerp(warmer, accent, .63f),
+                source = new Vector3(side * 8.15f, height, depth + offset),
+                focus = new Vector2(-side * (mood == Mood.Passage ? 1.2f : .65f), focus),
                 exposure = exposure
             };
         }

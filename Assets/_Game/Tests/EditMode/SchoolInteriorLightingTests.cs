@@ -86,6 +86,8 @@ namespace FamilyPortrait.Tests
             Assert.That(sharedMaterials.Length, Is.EqualTo(2));
             var keyColors = new System.Collections.Generic.HashSet<Color>();
             var cookies = new System.Collections.Generic.HashSet<Texture>();
+            var cones = new System.Collections.Generic.HashSet<float>();
+            var fills = new System.Collections.Generic.HashSet<float>();
             int roomsChecked = 0;
             foreach (var template in catalog.Templates)
             {
@@ -163,12 +165,12 @@ namespace FamilyPortrait.Tests
                     var motes = (MeshRenderer)setup.FindProperty("motes").objectReferenceValue;
                     Assert.That(window.cookie, Is.Not.Null);
                     Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
-                    Assert.That(window.intensity, Is.InRange(320f, 400f));
-                    Assert.That(window.spotAngle, Is.EqualTo(62f));
+                    Assert.That(window.intensity, Is.InRange(330f, 575f));
+                    Assert.That(window.spotAngle, Is.InRange(52f, 59f));
                     Assert.That(fill.type, Is.EqualTo(LightType.Point));
                     Assert.That(fill.shadows, Is.EqualTo(LightShadows.None));
-                    Assert.That(fill.intensity, Is.InRange(5.8f, 6.9f));
-                    Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .34f)));
+                    Assert.That(fill.intensity, Is.InRange(4.5f, 5.4f));
+                    Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .50f)));
                     Assert.That(setup.FindProperty("haze").floatValue, Is.Positive);
                     Assert.That(setup.FindProperty("dust").floatValue, Is.Positive);
                     Assert.That(new[] { air.sharedMaterial, motes.sharedMaterial }, Is.EquivalentTo(sharedMaterials));
@@ -194,6 +196,8 @@ namespace FamilyPortrait.Tests
                     Assert.That(repeated, Is.SameAs(rig));
                     Assert.That(room.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(originalLights.Length + 7));
                     keyColors.Add(window.color);
+                    cones.Add(window.spotAngle);
+                    fills.Add(fill.intensity);
                     cookies.Add(window.cookie);
                     roomsChecked++;
                 }
@@ -202,6 +206,60 @@ namespace FamilyPortrait.Tests
             Assert.That(roomsChecked, Is.EqualTo(29));
             Assert.That(keyColors.Count, Is.GreaterThanOrEqualTo(5));
             Assert.That(cookies.Count, Is.GreaterThanOrEqualTo(3));
+            Assert.That(cones.Count, Is.GreaterThanOrEqualTo(4));
+            Assert.That(fills.Count, Is.GreaterThanOrEqualTo(5));
+        }
+
+        [TestCase("school1-classroom", 16f, 12f)]
+        [TestCase("school1-long-corridor", 20f, 8.5f)]
+        [TestCase("school1-back-stairs", 10f, 16f)]
+        [TestCase("school1-gym", 20f, 15.2f)]
+        [TestCase("school1-service-closet", 12f, 10f)]
+        [TestCase("school1-assembly-hall", 20f, 15.2f)]
+        [TestCase("school1-computer-lab", 16f, 12f)]
+        [TestCase("school1-reading-room", 16f, 12f)]
+        public void SchoolLightPoolsProtectEntrancesAndRetainProjectedPowerAcrossFormats(string id, float width, float depth)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var apply = look.GetType().GetMethod("Apply");
+            var catalog = Resources.Load<FloorConfiguration>("SchoolI/SchoolIFloor");
+            var template = catalog.Templates.Single(room => room.Identifier == id);
+            Vector2 size = new(width, depth);
+            float reference = 0f;
+            foreach (Vector2 format in new[] { new Vector2(16f,12f), size })
+            {
+                var room = UnityEngine.Object.Instantiate(template.Environment);
+                room.SetActive(false);
+                try
+                {
+                    var rig = (Component)apply.Invoke(look, new object[] { room.transform, id, format, null, null });
+                    var lights = rig.GetComponentsInChildren<Light>(true);
+                    Assert.That(lights.Length, Is.EqualTo(7));
+                    Assert.That(lights.Count(l => l.shadows == LightShadows.Soft), Is.EqualTo(2));
+                    var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
+                    float distance = (window.transform.localPosition.y - .24f) / -window.transform.forward.y;
+                    Assert.That(distance, Is.InRange(.1f, window.range));
+                    float irradiance = window.intensity / (distance * distance);
+                    if (reference == 0f) reference = irradiance;
+                    Assert.That(irradiance, Is.EqualTo(reference).Within(.001f));
+                    foreach (var source in lights.Where(l => l.name is "Landing spill" or "Floor bounce"
+                        or "Light under nursery door" or "Light across chairs"))
+                    {
+                        Vector3 target = source.name switch
+                        {
+                            "Landing spill" => new(0f,.5f,format.y*.5f-1.35f),
+                            "Floor bounce" => new(0f,.5f,-format.y*.5f+1.35f),
+                            "Light under nursery door" => new(-format.x*.5f+1.35f,.5f,0f),
+                            _ => new(format.x*.5f-1.35f,.5f,0f)
+                        };
+                        Vector3 offset = target - source.transform.localPosition;
+                        Assert.That(offset.magnitude, Is.LessThan(source.range), source.name);
+                        Assert.That(Vector3.Angle(source.transform.localRotation * Vector3.forward, offset),
+                            Is.LessThan(source.innerSpotAngle*.5f), id + " " + source.name);
+                    }
+                }
+                finally { UnityEngine.Object.DestroyImmediate(room); }
+            }
         }
 
         [Test]
