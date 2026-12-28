@@ -11,6 +11,25 @@ from dataclasses import dataclass
 ROW = struct.Struct("<8f")
 STRIDE = ROW.size
 
+def align_winding(vertices, indices):
+    """Keep triangle fronts on the side specified by the authored normals.
+
+    School boxes and imported Blender parts have different source windings.
+    Work on the actual serialized float32 rows, preserving every UV seam.
+    """
+    rows = list(ROW.iter_unpack(vertices))
+    changed = 0
+    for i in range(0,len(indices),3):
+        a,b,c = (rows[indices[i+k]] for k in range(3))
+        ux,uy,uz = b[0]-a[0], b[1]-a[1], b[2]-a[2]
+        vx,vy,vz = c[0]-a[0], c[1]-a[1], c[2]-a[2]
+        x,y,z = uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx
+        facing = x*(a[3]+b[3]+c[3])+y*(a[4]+b[4]+c[4])+z*(a[5]+b[5]+c[5])
+        if facing < -1e-12:
+            indices[i+1],indices[i+2] = indices[i+2],indices[i+1]
+            changed += 1
+    return changed
+
 def encode_faces(faces, first_vertex, deduplicate):
     """Return unique serialized rows and the original face-fan index order."""
     rows=[];indices=[];seen={}

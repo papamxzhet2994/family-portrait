@@ -13,12 +13,50 @@ namespace FamilyPortrait.Environment
         [SerializeField] private MeshRenderer air;
         [SerializeField] private MeshRenderer motes;
         [SerializeField] private Material notebook;
+        [SerializeField] private Material timber, fittings;
+        [SerializeField, Range(0,1)] private float shadowDepth = .76f;
+        private Mesh relief;
+        private RoomOpening[] openings;
+        private Vector4 staging;
+        private static readonly int Staging = Shader.PropertyToID("_Staging");
+        private static readonly int Thresholds = Shader.PropertyToID("_Thresholds");
         [SerializeField, Range(0, 1)] private float airVariation = .42f;
         private Mesh pages;
 
         internal void DressFloor(string id, Vector2 size, System.ReadOnlySpan<Vector4> cutouts = default)
         {
             pages = LoosePages.Build(transform,pages,notebook,id,size,cutouts);
+            if (!timber || !fittings || !transform.parent) return;
+            if (!relief)
+            {
+                var node = new GameObject("Wall returns and service lines",typeof(MeshFilter),typeof(MeshRenderer));
+                node.transform.SetParent(transform,false);
+                relief = new Mesh { name = "Room relief" };
+                node.GetComponent<MeshFilter>().sharedMesh = relief;
+                node.GetComponent<MeshRenderer>().sharedMaterials = new[] { timber, fittings };
+                openings = transform.parent.GetComponentsInChildren<RoomOpening>(true);
+            }
+            int seed = 17;
+            unchecked { foreach (char c in id) seed = seed*31+c; }
+            int floor = id.StartsWith("school1-",System.StringComparison.Ordinal) ? 3 :
+                id.StartsWith("ch2-",System.StringComparison.Ordinal) ? 2 : 1;
+            staging = new Vector4(size.x,size.y,(seed & 255)/255f,floor);
+            new RoomRelief().Build(relief,size,cutouts,seed,floor);
+            Refresh();
+        }
+
+        private Vector4 DoorLight()
+        {
+            Vector4 spill = default;
+            if (openings == null) return spill;
+            foreach (var opening in openings)
+            {
+                if (!opening || !opening.HasDoor || !opening.Door || !opening.Door.isActiveAndEnabled) continue;
+                var p = transform.InverseTransformPoint(opening.transform.position);
+                int index = Mathf.Abs(p.x)>Mathf.Abs(p.z) ? (p.x>0 ? 0 : 1) : (p.z>0 ? 2 : 3);
+                spill[index] = opening.Door.LightOpening;
+            }
+            return spill;
         }
         [SerializeField, Range(0, 1)] private float haze = .65f;
         [SerializeField, Range(0, 1)] private float dust = .85f;
@@ -260,20 +298,20 @@ namespace FamilyPortrait.Environment
             {
                 case "Landing spill":
                     // Rear fluorescent pool; keep the end door legible even in a long hall.
-                    Pool(new(0,4.5f,1.9f), new(0,.35f,4.65f),
-                        passage ? 71f : 82f, 49f, lab ? 52f : hall ? 50f : 41f,
+                    Pool(new(0,4.85f,1.25f), new(0,.55f,4.65f),
+                        passage ? 91f : 97f, 54f, lab ? 54f : hall ? 53f : 46f,
                         11f, Color.Lerp(key, Color.white, .38f));
                     break;
                 case "Floor bounce":
                     // A distinct entrance pool instead of the full-room wash.
-                    Pool(new(0,4.2f,-1.85f), new(0,.45f,-4.65f), 78f, 48f,
-                        passage ? 43f : hall ? 40f : 32f, 10.5f, Color.Lerp(accent, Color.white, .52f));
+                    Pool(new(0,4.45f,-1.45f), new(0,.45f,-4.65f), 96f, 48f,
+                        passage ? 42f : hall ? 41f : 36f, 11f, Color.Lerp(accent, Color.white, .52f));
                     break;
                 case "Cold rim":
                     // Graze the back wall and the tops of desks; the cool rim
                     // is still the only electrical dip, never a gameplay key.
-                    Pool(new(side*2.7f,4.0f,2.4f), new(side*3.4f,1.35f,5.25f),
-                        hall || stage ? 92f : 78f, 49f, stage ? 63f : lab ? 57f : 51f,
+                    Pool(new(side*2.7f,4.0f,1.85f), new(side*3.9f,1.35f,5.25f),
+                        hall || stage ? 99f : 90f, 49f, stage ? 55f : lab ? 49f : 46f,
                         11f, Color.Lerp(key, Color.white, .12f));
                     break;
                 case "Tungsten from hallway":
@@ -284,13 +322,14 @@ namespace FamilyPortrait.Environment
                         stage ? 57f : archive ? 61f : 67f, archive ? 39f : 43f,
                         stage ? 118f : archive ? 112f : lab ? 86f : passage ? 78f : 99f,
                         15f, accent);
-                    source.shadowStrength = .95f;
+                    source.shadowStrength = .80f;
                     break;
                 case "Light under nursery door":
                 case "Light across chairs":
                     float edge = source.name == "Light under nursery door" ? -1f : 1f;
-                    Pool(new(edge*7.1f,3.35f,-.2f), new(edge*6.5f,.45f,0f),
-                        94f, 63f, passage ? 34f : 30f, 8.5f,
+                    // Offset the source towards the camera to light desk fronts.
+                    Pool(new(edge*5.35f,4.15f,-1.28f), new(edge*6.1f,.68f,.84f),
+                        113f, 68f, passage ? 40f : 38f, 10.5f,
                         Color.Lerp(edge == side ? key : accent, Color.white, .45f));
                     break;
             }
@@ -438,8 +477,9 @@ namespace FamilyPortrait.Environment
                     BalanceColorPower(look.daylight, window.color);
                 window.spotAngle = angle;
                 window.innerSpotAngle = angle * .67f;
-                window.shadowStrength = .96f;
-                haze *= atmosphere * look.exposure;
+                window.shadowStrength = .86f;
+                shadeStrength = .49f;
+                haze *= atmosphere * look.exposure * .83f;
                 dust *= .55f;
                 shaftScale = 1f / Mathf.Max(.01f, ratio * ratio);
                 bounce = Color.Lerp(window.color, Color.white, .50f);
@@ -640,6 +680,7 @@ namespace FamilyPortrait.Environment
         {
             Release(footprints);
             Release(pages);
+            Release(relief);
 
             static void Release(Mesh mesh)
             {
@@ -660,8 +701,8 @@ namespace FamilyPortrait.Environment
             schoolReadabilityFill = null;
             if (!schoolReadability || fill.type != LightType.Point || fill.shadows != LightShadows.None) return;
             schoolReadabilityFill = fill;
-            // Reuse rather than add a light: PC and mobile renderers both cap
-            // additional lights per object. A lower, smaller point provides a
+            // Reuse an existing light within the mobile per-object budget.
+            // A lower, smaller point provides a
             // usable value floor close to actors, not a higher ambient exposure.
             fill.range = SchoolFillRange;
             fill.transform.localPosition = new Vector3(.3f, SchoolFillHeight, -.6f);
@@ -719,7 +760,9 @@ namespace FamilyPortrait.Environment
             block ??= new MaterialPropertyBlock();
             block.SetColor(Shaft, key * .78f);
             block.SetVector("_NightTint", new Vector4(key.r,key.g,key.b,1));
-            DressFloor(mask ? mask.name : "Film", new Vector2(size.x,size.z));
+            // These sets have their own proportions, walls and camera paths.
+            pages = LoosePages.Build(transform,pages,notebook,mask ? mask.name : "Film",
+                new Vector2(size.x,size.z),default);
             shadeStrength = .45f;
         }
 
@@ -893,6 +936,9 @@ namespace FamilyPortrait.Environment
             block.SetFloat(Shade, shadeStrength);
             if (air.enabled)
             {
+                block.SetVector(Staging,staging);
+                block.SetVector(Thresholds,DoorLight());
+                block.SetFloat("_ShadowDepth",shadowDepth*density);
                 block.SetVector(Player, Foot(player));
                 block.SetVector(Monster, Foot(monster));
                 if (monster)

@@ -272,12 +272,21 @@ namespace FamilyPortrait.Tests
             {
                 var shell = env.transform.Find("School shell");
                 Assert.That(shell, Is.Not.Null);
-                var low = shell.GetComponentsInChildren<BoxCollider>(true).Where(box =>
-                    box.size.y >= .35f && box.size.y <= .60f && box.gameObject.layer == LayerMask.NameToLayer("EnvironmentSolid") &&
+                var walls = shell.GetComponentsInChildren<BoxCollider>(true).Where(box =>
+                    box.gameObject.layer == LayerMask.NameToLayer("EnvironmentSolid") &&
                     (box.name is "WallStraightCut" or "WallCornerCut" or "WallWithDoorCut" or "DoorRecessCut" or "Wall infill"))
+                    .ToArray();
+                // The apartment shell now ships with 2.8 m collision overrides.
+                // Exercise legacy cutaways too, on this test instance only.
+                var legacy = walls.First(box => box.name == "WallStraightCut");
+                Assert.That(legacy.size.y, Is.GreaterThanOrEqualTo(2.8f));
+                legacy.center += Vector3.up * ((.431f - legacy.size.y) * .5f);
+                legacy.size = new Vector3(legacy.size.x, .431f, legacy.size.z);
+                var low = walls.Where(box => box.size.y >= .35f && box.size.y <= .60f)
                     .Select(box => (box, size:box.size, center:box.center)).ToArray();
                 Assert.That(low.Length, Is.GreaterThan(0));
                 runtime.GetMethod("HardenSchoolShell", Static).Invoke(null, new object[] { env.transform });
+                Assert.That(walls.All(box => box.size.y >= 2.8f), Is.True);
                 foreach (var (box, size, center) in low)
                 {
                     Assert.That(box.size.y, Is.EqualTo(3f), box.name);

@@ -339,7 +339,7 @@ namespace FamilyPortrait.Tests
             Assert.That(Read(blue, "ColorAdjustments", "saturation"), Is.EqualTo(-16f));
             Assert.That(Read(childhoodII, "ColorAdjustments", "contrast"), Is.EqualTo(17f));
             Assert.That(Read(childhoodII, "ColorAdjustments", "saturation"), Is.EqualTo(-6f));
-            Assert.That(Read(school, "ColorAdjustments", "contrast"), Is.EqualTo(21f));
+            Assert.That(Read(school, "ColorAdjustments", "contrast"), Is.EqualTo(16f));
             Assert.That(Read(school, "ColorAdjustments", "saturation"), Is.EqualTo(-5f));
             // Reuse is defensive: normally ApartmentLook instantiates a rig per
             // room and FloorSession deactivates/destroys that room on transitions.

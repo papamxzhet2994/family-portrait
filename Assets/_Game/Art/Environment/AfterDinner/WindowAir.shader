@@ -26,6 +26,8 @@ Shader "FamilyPortrait/Window Air"
                 float4x4 _Projector;
                 float4 _Air;
                 float4 _AirFlow;
+                float4 _Staging, _Thresholds;
+                float _ShadowDepth;
                 float4 _WindowDepth;
                 float4 _PlayerFoot;
                 float4 _MonsterFoot;
@@ -67,6 +69,29 @@ Shader "FamilyPortrait/Window Air"
                 float r2 = dot(d,d);
                 float visible = smoothstep(-.42,.04,depth);
                 return tint * (lamp.w * visible * (.48 * exp2(-r2*17) + .09 * exp2(-r2*1.6)));
+            }
+            // A tapered penumbra cast by bare branches outside the projected window.
+            float Twig(float2 p, float2 a, float2 b, float width)
+            {
+                float2 d = b-a;
+                float t = saturate(dot(p-a,d)/dot(d,d));
+                float r = length(p-a-d*t);
+                return 1-smoothstep(.01,.18,r-width*(1-.82*t));
+            }
+            float Branches(float2 q)
+            {
+                float phase = _Air.x*.54 + _Staging.z*29;
+                q.x *= _Staging.z>.5 ? -1 : 1;
+                q.y += (_Staging.z-.5)*3 + .11*sin(phase+q.x*.47);
+                float2 fork = float2(1.05,.48);
+                float2 tip = float2(-.82,1.43+.09*sin(phase*1.35));
+                float tree = Twig(q,float2(5,-2.2),fork,.22);
+                tree = max(tree,Twig(q,fork,tip,.11));
+                tree = max(tree,Twig(q,tip,float2(-3,1.26),.056));
+                tree = max(tree,Twig(q,tip,float2(-1.85,3.8),.048));
+                tree = max(tree,Twig(q,fork,float2(.54,3.7),.067));
+                tree = max(tree,Twig(q,float2(2.78,-.7),float2(-1.16,-1.47),.095));
+                return tree;
             }
             half4 Frag(Varyings i) : SV_Target
             {
@@ -168,7 +193,37 @@ Shader "FamilyPortrait/Window Air"
                     occlusion = max(occlusion, Contact(hit,_MonsterFoot,.94));
                     occlusion = max(occlusion, .8*max(Contact(hit,left,5),Contact(hit,right,5)));
                 }
-                return half4(fog * (1-.6*occlusion), lerp(1,baseLight,_Shade) * (1-.85*occlusion));
+                float transmission = lerp(1,baseLight,_Shade);
+                [branch] if (_Staging.w > 0 && _ShadowDepth > 0)
+                {
+                    float2 xy = p.xz * (_Staging.xy+.4);
+                    float height = p.y*5.1+2.35;
+                    float2 edgeDist = _Staging.xy*.5-abs(xy);
+                    float2 open = float2(xy.x>0 ? _Thresholds.x : _Thresholds.y,
+                                         xy.y>0 ? _Thresholds.z : _Thresholds.w);
+                    float2 across = abs(xy.yx-edgeDist*.18);
+                    float2 pool = (1-smoothstep(.65,.94+edgeDist*.32,across))
+                                * exp2(-max(0,edgeDist)*1.25)*open;
+                    float threshold = (pool.x+pool.y)*(1-smoothstep(.08,.38,abs(height)));
+                    float foreground = 1-smoothstep(.0,2.4,edgeDist.y);
+                    float pockets = smoothstep(.08,.42,dot(p.xz,p.xz));
+                    float dim = .41*pockets + .23*foreground*step(xy.y,0);
+                    float3 projected = mul(_Projector,float4(hit,1)).xyz;
+                    float2 lens = projected.xy/max(.05,projected.z);
+                    float mask = saturate((.25-dot(lens,lens))*14)*saturate(projected.z);
+                    [branch] if (mask>.001 && _AirFlow.w>0)
+                    {
+                        float aperture = SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,lens+.5,2).r;
+                        float twigShade = Branches(lens*10)*mask*aperture;
+                        dim += .44*twigShade + .14*mask*(1-aperture);
+                        fog *= 1-.27*twigShade*_ShadowDepth;
+                    }
+                    float strength = _ShadowDepth*saturate(span*3);
+                    transmission *= 1-strength*min(.68,dim);
+                    half3 tint = _Staging.w==2 ? half3(.28,.62,.80) : half3(1,.51,.19);
+                    fog += strength*(threshold*.34*tint + pockets*half3(.001,.003,.006));
+                }
+                return half4(fog * (1-.6*occlusion), transmission * (1-.85*occlusion));
             }
             ENDHLSL
         }

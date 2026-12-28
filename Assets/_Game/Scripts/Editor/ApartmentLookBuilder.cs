@@ -30,6 +30,8 @@ namespace FamilyPortrait.Editor
             {
                 rig.name="Evening light";
                 InitialPrototypeBuilder.Configure(rig.GetComponent<RoomLightRig>(),
+                    ("timber",AssetDatabase.LoadAssetAtPath<Material>(Root+"Flaking veneer.mat")),
+                    ("fittings",AssetDatabase.LoadAssetAtPath<Material>(Root+"Old brass.mat")),
                     ("childhoodIIGrade",AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>(Dinner+"Blue Hour Childhood II.asset")),
                     ("schoolGrade",AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>(Dinner+"Blue Hour School I.asset")));
                 Object.DestroyImmediate(rig.transform.Find("Threadbare medallion").gameObject);

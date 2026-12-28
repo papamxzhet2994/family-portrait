@@ -294,8 +294,7 @@ class StageMesh(SurfaceMesh):
     def save(self,path):
         original=MESH_EXAMPLE.read_text()
         vertex,index,sub=[],[],[]
-        # Only runtime room bakes are indexed. Keep standalone Library bytes
-        # unchanged, and preserve the original source precision for AABBs.
+        # Only runtime room bakes are deduplicated. Both exports need outward faces.
         deduplicate=path.startswith("Art/")
         source_points=[]
         for material, faces in self.by_material.items():
@@ -316,6 +315,8 @@ class StageMesh(SurfaceMesh):
     localAABB:
 {bounds}""")
         assert len(vertex)<65536
+        from SchoolIMeshIndex import align_winding
+        align_winding(b"".join(vertex),index)
         data = struct.pack("<" + "H"*len(index), *index).hex()
         vdata = b"".join(vertex).hex()
         original = original.replace("m_Name: Chipped joint profile", "m_Name: " + Path(path).stem)
@@ -359,8 +360,9 @@ def plate(m, number, x,z=5.66, y=2.27):
     segmented(m,number,x-.18,y,z-.03,.21)
 
 
-def lane_inlay(m, x,z,w,d, material="blue"):
-    m.box(material,x,.036,z,w,.018,d)
+def lane_inlay(m, x,z,w,d, material="blue", lift=0):
+    # Mats sit above the painted lines they cover. Keep the bottom embedded.
+    m.box(material,x,.036+lift*.5,z,w,.018+lift,d)
 
 
 def wall_details(m, variant, panel):

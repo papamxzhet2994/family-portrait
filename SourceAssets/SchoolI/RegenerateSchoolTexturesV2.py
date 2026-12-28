@@ -12,6 +12,25 @@ import SchoolPropTexturesV2 as props
 from SchoolITextures import SURFACES
 
 ROOT = Path(__file__).resolve().parents[2] / "Assets/_Game/Floors/SchoolI/Materials"
+SHADER = (ROOT.parent / "SchoolSurface.shader.meta").read_text().split("guid: ")[1].splitlines()[0]
+
+def depth_mm(name):
+    if name in floor.TILES: return 7
+    if name in floor.WOOD: return 5
+    if name == "lino": return 4
+    if name in walls.PALETTE: return 3
+    if name in ("wood", "varnish", "fabric", "stageRunner"): return 2
+    return 1
+
+def bind_relief(folder):
+    for name in sorted(set.union(*groups())):
+        path = folder / (name + ".mat")
+        text, shaders = re.subn(r"(m_Shader: \{fileID: 4800000, guid: )\w+",
+                               lambda m: m[1]+SHADER, path.read_text())
+        text, scales = re.subn(r"(?m)^(    - _BumpScale: ).*$",
+                              lambda m: m[1]+str(depth_mm(name)), text)
+        assert shaders == scales == 1, name
+        path.write_text(text, newline="\n")
 
 def groups():
     names = [set(floor.NAMES), set(walls.PALETTE), set(props.PALETTE)]
@@ -25,6 +44,7 @@ def run(folder=ROOT):
     floor.run(folder)
     walls.run(root=folder)
     props.run(folder, bind=True)
+    bind_relief(folder)
 
 def identifier(meta):
     return re.search(r"(?m)^guid: (\w+)$", meta)[1]
@@ -42,6 +62,8 @@ def verify_pair(folder, name, size, albedo, mask):
             assert "alphaSource: 1" in meta and "alphaIsTransparency: 0" in meta
     base, packed = [identifier(p.with_name(p.name + ".meta").read_text()) for p in paths]
     mat = (folder / (name + ".mat")).read_text()
+    assert "m_Shader: {fileID: 4800000, guid: "+SHADER in mat, name
+    assert f"    - _BumpScale: {depth_mm(name)}\n" in mat, name
     keywords = mat.split("  m_ValidKeywords:", 1)[1].split("  m_InvalidKeywords:", 1)[0]
     assert "_NORMALMAP" not in keywords
     assert "_METALLICSPECGLOSSMAP" in keywords and "_OCCLUSIONMAP" in keywords

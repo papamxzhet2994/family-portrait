@@ -1,7 +1,7 @@
 """School I v2 architectural paint and mineral panel textures.
 
 Original, periodic 1024px albedo + URP packed surfaces (R metallic, G occlusion,
-A smoothness). Deliberately matte, muted, with localized wear rather than large
+B height, A smoothness). Deliberately matte, muted, with localized wear rather than large
 high-contrast turbulence. Run after the school authoring and SchoolIPBR passes.
 Requires NumPy (available in Blender's Python). No external texture sources.
 Native School meshes lack tangent streams; no normal maps are produced.
@@ -109,18 +109,26 @@ def tex(name):
     else:
         q=1.8*broad+1.3*trowel+.65*roller+.75*grain+.40*small-2.8*weather-1.6*pores
     flake,rim,scuffs=paint_marks(rng,mode)
+    if mode in ("paint", "plaster"):
+        # Old runs under the oil paint and bloom where the wash absorbed damp.
+        runs=periodic(rng,61,6)
+        damp=smooth((weather+.25*runs+.16*trowel-.40)/.67)
+        q+=3.8*trowel+2.6*runs-10*damp-2.6*pores
+        flake=np.maximum(flake,smooth((damp+.24*grain+.15*dust-.97)/.31))
     strength=.74 if mode=="plaster" else .62 if mode=="mineral" else .87
     worn=np.clip(flake*strength,0,.9)
     color=np.array(base,dtype=np.float32)[None,None,:]+q[...,None]
     color=color*(1-worn[...,None])+np.array(substrate,dtype=np.float32)[None,None,:]*worn[...,None]
     # Avoid saturated stains under existing cyan room lighting.
-    color+=scuffs[...,None]*np.array([6.5,6.0,4.8])-rim[...,None]*5.5
+    color+=scuffs[...,None]*np.array([12,11,8])-rim[...,None]*13
     color+=weather[...,None]*np.array([.15,-.7,-1.45])
-    rough=np.clip(roughness+.035*roller+.035*weather+.07*pores+.10*flake+.045*scuffs,.55,.95)
+    rough=np.clip(roughness-(.14 if mode=="paint" else 0)+.044*roller+.08*weather+.07*pores+.16*flake+.09*scuffs,.42,.95)
     ao=np.clip(.99-.028*pores-.055*rim-.015*flake,.90,1.)
     rgb=np.round(np.clip(color,0,255)).astype(np.uint8)
     mask=np.zeros((N,N,4),np.uint8)
     mask[:,:,1]=np.round(ao*255).astype(np.uint8)
+    relief=.62+.066*trowel+.041*roller+.03*grain-.13*pores-.38*flake+.10*rim-.16*scuffs
+    mask[:,:,2]=np.round(np.clip(relief,0,1)*255).astype(np.uint8)
     mask[:,:,3]=np.round((1-rough)*255).astype(np.uint8)
     return rgb, mask
 
@@ -176,7 +184,9 @@ def run(root=ROOT, preview=None):
         old=meta.read_text()
         guid=re.search(r"(?m)^guid: (\w+)$",old)[1]
         base.write_bytes(png(rgb))
-        meta.write_text(config(old,guid),newline="\n")
+        settings=config(old,guid)
+        if settings != old:
+            meta.write_text(settings,newline="\n")
         packed=root/(name+"-Surface.png")
         mp=packed.with_name(packed.name+".meta")
         if mp.exists():
@@ -186,7 +196,9 @@ def run(root=ROOT, preview=None):
             packed_meta=old
             packed_guid=uuid.uuid5(uuid.NAMESPACE_URL,"FamilyPortrait/SchoolI/WallV2/"+name+"/Surface").hex
         packed.write_bytes(png(mask))
-        mp.write_text(config(packed_meta,packed_guid,True),newline="\n")
+        settings=config(packed_meta,packed_guid,True)
+        if not mp.exists() or settings != packed_meta:
+            mp.write_text(settings,newline="\n")
         mat=root/(name+".mat")
         mat.write_text(bind(mat.read_text(),packed_guid),newline="\n")
         # Repeat edge/normal neighbor differences must be comparable rather

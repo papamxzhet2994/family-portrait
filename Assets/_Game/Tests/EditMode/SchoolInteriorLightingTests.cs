@@ -140,8 +140,12 @@ namespace FamilyPortrait.Tests
                     Assert.That(room.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(originalLights.Length + 7));
                     Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(blockers));
                     int hardware = room.transform.Find("School - period wall hardware") ? 1 : 0;
-                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 4 + hardware));
-                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 4 + hardware));
+                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 5 + hardware));
+                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 5 + hardware));
+                    var relief = rig.transform.Find("Wall returns and service lines").GetComponent<MeshFilter>();
+                    Assert.That(relief.sharedMesh.vertexCount, Is.InRange(100, 8000));
+                    Assert.That(relief.GetComponent<Collider>(), Is.Null);
+                    Assert.That(relief.sharedMesh.vertices.All(p => Mathf.Abs(p.x)>1.1f), Is.True);
                     var pages = rig.transform.Find("Loose pages").GetComponent<MeshFilter>();
                     Assert.That(pages.sharedMesh.vertexCount, Is.InRange(54, 1512));
                     Assert.That(pages.sharedMesh.tangents.Length, Is.EqualTo(pages.sharedMesh.vertexCount));

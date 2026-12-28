@@ -132,8 +132,55 @@ namespace FamilyPortrait.Tests
             var room = Prop<Component>(run, "CurrentRoom");
             Assert.That(room.GetComponent(Type.GetType(
                 "FamilyPortrait.Environment.RoomFootprints, Assembly-CSharp", true)), Is.Not.Null);
+            yield return null;
+            yield return CheckRoomRendering(index == 1 ? "Blue Hour Childhood II" : "Blue Hour School I");
         }
 #endif
+
+        [UnityTest]
+        public IEnumerator ChildhoodCombatUsesTheSharedRoomEffects()
+        {
+            yield return OpenPreview(41);
+            Assert.That((bool)Call(session, "PreviewEnterCombat"), Is.True);
+            yield return null;
+            yield return CheckRoomRendering("Blue Hour");
+        }
+
+        private IEnumerator CheckRoomRendering(string grade)
+        {
+            yield return null;
+            var room = Prop<Component>(run, "CurrentRoom");
+            var rig = room.GetComponentsInChildren<MonoBehaviour>()
+                .Single(c => c && c.GetType().Name == "RoomLightRig");
+            var volume = rig.GetComponents<Component>().Single(c => c && c.GetType().Name == "Volume");
+            var profile = (Object)volume.GetType().GetField("sharedProfile").GetValue(volume);
+            Assert.That(profile.name, Is.EqualTo(grade));
+            var structure = rig.transform.Find("Wall returns and service lines");
+            Assert.That(structure, Is.Not.Null);
+            Assert.That(structure.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.Positive);
+            Assert.That(structure.GetComponent<Collider>(), Is.Null);
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            string directory = System.Environment.GetEnvironmentVariable("FP_INTERIOR_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(directory) && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                System.IO.Directory.CreateDirectory(directory);
+                yield return new WaitForSecondsRealtime(1.55f);
+                SchoolRoomPresentationPlayModeTests.Capture(Camera.main, System.IO.Path.Combine(directory,grade+".png"));
+            }
+#endif
+            var pages = rig.transform.Find("Loose pages").GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(pages.vertexCount, Is.Positive);
+            Assert.That(pages.tangents.Length, Is.EqualTo(pages.vertexCount));
+            foreach (string name in new[] { "Window air", "Suspended dust" })
+            {
+                var layer = rig.transform.Find(name).GetComponent<MeshRenderer>();
+                Assert.That(ShaderUtil.ShaderHasError(layer.sharedMaterial.shader), Is.False, name);
+                if (!layer.enabled) continue;
+                var block = new MaterialPropertyBlock();
+                layer.GetPropertyBlock(block);
+                Assert.That(block.GetVector("_AirFlow").w, Is.EqualTo(1f), name);
+            }
+        }
 
         [UnityTest]
         public IEnumerator ChildhoodInteriorsLeaveDoorRoutesAndRewardsClear()
@@ -167,12 +214,26 @@ namespace FamilyPortrait.Tests
                         Assert.That(stage, Is.Not.Null, label);
                         var pieces = stage.GetComponentsInChildren<BoxCollider>(true);
                         if (!combat) Assert.That(pieces, Is.Empty, label);
-                        if (pieces.Length > 0 && pieces[0].transform.parent.gameObject.activeSelf)
+                        // RoomDressing fits the current models to the original colliders.
+                        // Extra detours under the interior stage are optional.
+                        bool detours = pieces.Length > 0 && pieces[0].transform.parent.gameObject.activeSelf;
+                        var fittings = env.GetComponentsInChildren<Transform>(true)
+                            .Where(t => t.name == "Authored furniture visual" && t.parent.GetComponent<BoxCollider>())
+                            .ToArray();
+                        if (combat && (detours || fittings.Length > 0))
                         {
                             furnished++;
                             var space = buildSpace.Invoke(session, new[] { room, instance });
                             Assert.That(space.GetType().GetMethod("HasUsableDoorRoutes", flags).Invoke(space, null),
                                 Is.True, label);
+                            foreach (var visual in fittings)
+                            {
+                                Assert.That(visual.GetComponentsInChildren<Renderer>(true), Is.Not.Empty, label);
+                                Assert.That(visual.GetComponentsInChildren<Collider>(true), Is.Empty, label);
+                            }
+                        }
+                        if (detours)
+                        {
                             var size = (Vector2)Call(session, "RoomDimensions", room);
                             Assert.That(pieces.Select(p => p.name).Distinct().Count(), Is.EqualTo(pieces.Length),
                                 label + " repeats a furniture group");
@@ -290,7 +351,7 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
-        public IEnumerator ExplorationIsCloserWithoutChangingTheBedroomOrBossFrame()
+        public IEnumerator ExplorationAndBossGameplayTrackAdamWhileIntroductionsKeepTheirFrame()
         {
             yield return OpenPreview(41);
             var camera = Camera.main;
@@ -347,7 +408,8 @@ namespace FamilyPortrait.Tests
             Assert.That(TargetZoom(), Is.EqualTo(OldTarget()).Within(.001f), "Boss introduction frame");
             var boss = Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");
             yield return WaitFor(() => !Prop<bool>(boss, "IntroActive"));
-            Assert.That(TargetZoom(), Is.EqualTo(OldTarget()).Within(.001f), "Boss arena gameplay frame");
+            Assert.That(TargetZoom() / OldTarget(), Is.EqualTo(.60f / .67f).Within(.001f),
+                "Boss gameplay returns to the same tracking lens as ordinary combat");
         }
 
         [UnityTest]

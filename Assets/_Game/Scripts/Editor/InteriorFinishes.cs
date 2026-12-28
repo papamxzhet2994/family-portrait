@@ -198,7 +198,8 @@ namespace FamilyPortrait.Editor
             if (!normalSupported)
             {
                 mat.SetTexture("_BumpMap",null);
-                mat.SetFloat("_BumpScale",1f);
+                // The school's surface shader uses this scalar for height in millimetres.
+                if (mat.shader.name != "FamilyPortrait/School Surface") mat.SetFloat("_BumpScale",1f);
                 mat.DisableKeyword("_NORMALMAP");
             }
             else if (Own("_BumpMap"))

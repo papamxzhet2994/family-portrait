@@ -1,7 +1,7 @@
 """Original 512px tileable School I furniture material set, authored from
 microstructure rather than baked lighting. Requires NumPy (bundled with Blender).
 No photos, no artificial shadow blobs, no painted highlights. RGB albedo sRGB;
-packed RGBA surface linear: metalness, neutral occlusion, 0, smoothness.
+packed RGBA surface linear: metalness, neutral occlusion, height, smoothness.
 No normal maps: the older baked School native meshes lack tangent streams.
 
 Usage: python SchoolPropTexturesV2.py OUTPUT
@@ -66,6 +66,7 @@ def textures(name):
     R=roughness+.025*low+.025*fine
     M=np.full_like(low,metal); A=np.ones_like(low)
     hue=0
+    height=.56+.035*fine-.18*scratch
     if kind=="wood":
         # Longitudinal oak/birch veneer fibres with small variable spacing.
         # The door FBX maps wall-height to V; grain flows along the full leaf.
@@ -86,11 +87,14 @@ def textures(name):
         delta=4.5*growth+6.0*fibre+4.7*band-7.5*latewood-5.0*narrow-6.0*pores-4.0*pore_streak+1.2*low+8.0*scratch+5.5*rub
         R+=.048*fibre+.06*pores+.13*scratch+.12*rub
         hue=1.7*growth+1.4*band
+        height+=.05*growth+.052*fibre-.095*latewood-.11*pores-.09*pore_streak
+        R-=.055*(1-rub)
     elif kind=="metal":
         brush=field(rng,11,190)
         grain=field(rng,42,110)
         delta+=3.0*brush+1.5*grain+3.0*scratch
         R+=.065*brush+.12*scratch
+        height+=.046*brush+.022*grain
     elif kind=="enamel":
         # Tiny hairline substrate scratches, never random large paint loss.
         delta+=1.3*powder-6.0*scratch
@@ -99,7 +103,7 @@ def textures(name):
         # Finely abraded mineral slate, weak erased-chalk dry streaks.
         erase=field(rng,8,68)*smooth((medium+.55)/1.5)
         residue=smooth((field(rng,13,87)-.35)/.65)*smooth((field(rng,6,9)+.25)/1.25)
-        delta+=4.0*erase+3.1*powder+8.0*residue
+        delta+=7.0*erase+3.1*powder+17.0*residue
         R+=.035*erase+.04*residue
     elif kind=="paper":
         fibres=field(rng,50,195)
@@ -110,6 +114,7 @@ def textures(name):
         dx=np.sin(TAU*74*U); dy=np.sin(TAU*76*V)
         weave=dx*dy
         delta+=3.6*weave+1.4*powder
+        height+=.14*weave
         R+=.035*weave
     elif kind=="felt":
         delta+=3.0*powder+2.8*fine
@@ -123,7 +128,7 @@ def textures(name):
         delta=.8*low+.75*medium+.32*fine
     RGB=np.uint8(np.rint(np.clip(np.stack([color[0]+delta+hue,color[1]+delta,color[2]+delta-hue*.75],axis=-1),0,255)))
     # G is neutral: no fictitious dark cavities in planar painted/albedo pixels.
-    surface=np.uint8(np.rint(np.clip(np.stack([M,A,np.zeros_like(low),1-np.clip(R,.16,.96)],axis=-1)*255,0,255)))
+    surface=np.uint8(np.rint(np.clip(np.stack([M,A,height,1-np.clip(R,.16,.96)],axis=-1)*255,0,255)))
     assert RGB.std(axis=(0,1)).max()<10
     assert RGB.min()>30 and RGB.max()<245
     # Opposite adjacent edge differences should be no greater than internal

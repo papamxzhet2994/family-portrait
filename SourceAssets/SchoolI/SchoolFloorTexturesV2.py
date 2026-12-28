@@ -1,7 +1,7 @@
 """School I floor surfaces, generation V2. Original deterministic materials.
 The native room meshes have UV0 and normals, but no tangents; relief is
-expressed in the physically matched albedo and URP R/G/A surface map, not
-fabricated screen-space normal noise. No lighting baked into the texture.
+stored in the blue channel of the URP surface map for world-space shading.
+No lighting baked into the texture.
 512 px repeated at existing UV scales: more texels than the gameplay camera
 resolves; stable authored GUIDs and importer settings are preserved.
 Run: python SourceAssets/SchoolI/SchoolFloorTexturesV2.py --write
@@ -90,7 +90,7 @@ def texture(name):
     if name in TILES:
         base, grout, nx, ny, rough_base = TILES[name]
         # Close tone variations rather than alternating artificial checkerboards.
-        tiles = [rng.uniform(-6,6) for _ in range(nx*ny)]
+        tiles = [rng.uniform(-10,10) for _ in range(nx*ny)]
     elif name in WOOD:
         base, rough_base, rows, cols = WOOD[name]
         boards = [(rng.uniform(-9,9),rng.uniform(-.4,.4),rng.uniform(-.018,.018)) for _ in range(rows*cols)]
@@ -119,13 +119,24 @@ def texture(name):
                 tile_tone=tiles[i*nx+j]
                 polishing=smooth((broad+.15*m-.18)/.77)
                 small_pits=smooth((-f-.56)/.44)
-                q=tile_tone + 3.6*m + 2.4*f - 2*small_pits + 3*polishing - 1.8*edge+5*s
+                # Worn inset lozenges at the corners of the old foyer tiles.
+                corner = dx+dy+.012*f
+                inlay = 0
+                if name in ("floorTile","mealTile"):
+                    inlay = 1-smooth((corner-.135)/.028)
+                    inlay += .48*(1-smooth(abs(corner-.195)/.021))
+                chip = smooth((edge+.46*m+.42*f-1.10)/.52)
+                q=tile_tone + 5.2*m + 3.5*f - 4*small_pits + 6*polishing - 3*edge+9*s-18*chip
                 clay=(base[0]+q+1.3*m,base[1]+q,base[2]+q-1.6*m)
+                if inlay:
+                    pigment = (47,31,24) if name=="floorTile" else (24,43,38)
+                    clay=tuple(c-inlay*d for c,d in zip(clay,pigment))
                 # Warm grey grout, only dirtier inside the joint itself.
                 concrete = tuple(c + 3*f + 2*m for c in grout)
                 color=tuple(mix(clay[k],concrete[k],grout_weight) for k in range(3))
-                rough=mix(rough_base+.045*m+.10*s-.065*polishing,.92,grout_weight)
-                ao=1-.19*grout_weight-.022*edge
+                rough=mix(rough_base-.07+.065*m+.16*s-.11*polishing+.19*chip,.92,grout_weight)
+                ao=1-.19*grout_weight-.022*edge-.055*chip
+                height=.79-.52*grout_weight-.16*edge-.20*chip+.038*m+.018*f-.07*s
             elif name in WOOD:
                 row=int(v*rows); cross=(v*rows)%1
                 shifted=(u*cols+row*.5)%cols
@@ -147,29 +158,35 @@ def texture(name):
                 # circles or random noise smeared across an assembled board.
                 rings=math.sin(TAU*(v*79+.72*curl+.16*strip+.15*math.sin(TAU*u*2)+phase+warp))
                 pores=math.sin(TAU*(v*173+.5*curl+.27*strip+.10*m+phase+warp))
-                q=tone+4.3*strip+4.8*rings+1.8*pores+4.0*curl+2.5*m+5*wear_strip-20*knot+11*s
+                q=1.35*tone+6*strip+6*rings+2.3*pores+5*curl+3*m+8*wear_strip-23*knot+14*s
                 face=(base[0]+q+5*hue,base[1]+q,base[2]+q-5*hue)
                 recess=(base[0]-36+tone*.4,base[1]-31+tone*.4,base[2]-27+tone*.4)
                 color=tuple(mix(face[k],recess[k],joint) for k in range(3))
-                rough=mix(rough_base+.055*strip+.045*m+.095*s+.065*wear_strip,.91,joint)
+                rough=mix(rough_base-.06+.065*strip+.065*m+.15*s+.14*wear_strip,.91,joint)
                 ao=1-.18*joint-.025*knot
+                height=.68-.48*joint+.052*rings+.034*strip-.039*pores-.15*knot-.19*s
             else:
                 # Fine mineral inclusions in grey sage homogeneous linoleum.
                 # No square noise/stains, no simulated dramatic lighting.
                 mineral=f+0.32*m
                 pellet=smooth((mineral-.43)/.60)-smooth((-mineral-.55)/.43)
                 smooth_wear=smooth((broad-.12)/.80)
-                q=4*m+2.4*f+6.5*pellet+4*smooth_wear+6*s
-                color=(127+q+1.3*m,137+q,119+q-1.4*m)
-                rough=.72+.04*m+.08*s-.04*smooth_wear
+                # Pressed streaks in two welded lengths of mottled linoleum.
+                vein=grain(u,v+.019*broad+.006*m)
+                weld=1-smooth((abs((u*2)%1-.5)-.003)/.008)
+                q=6*m+3*f+10*pellet+8*smooth_wear+10*s+9*vein-19*weld
+                color=(129+q+3*m,137+q,116+q-3*m)
+                rough=.63+.07*m+.17*s-.14*smooth_wear+.09*weld
+                height=.56+.07*pellet+.045*vein+.032*m-.32*weld-.17*s
+                ao=1-.10*weld
             rgb.extend(byte(c) for c in color)
-            mask.extend((0,byte(255*clamp(ao,.74,1)),0,byte(255*(1-clamp(rough,.32,.94)))))
+            mask.extend((0,byte(255*clamp(ao,.74,1)),byte(255*height),byte(255*(1-clamp(rough,.32,.94)))))
     return pack_png(rgb,3),pack_png(mask,4),bytes(rgb),bytes(mask)
 
 def audit(name, a, b, rgb, mask):
     """Check the tangent-free packed mask, seam continuity and output identity."""
     assert len(rgb)==N*N*3 and len(mask)==N*N*4
-    assert max(mask[0::4])==0 and max(mask[2::4])==0
+    assert max(mask[0::4])==0 and max(mask[2::4])-min(mask[2::4])>60
     assert min(mask[1::4])>=189 and max(mask[1::4])<=255
     assert max(mask[3::4])-min(mask[3::4])>=8
     def seam(raw,c):

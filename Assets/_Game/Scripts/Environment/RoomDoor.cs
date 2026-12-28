@@ -97,6 +97,7 @@ namespace FamilyPortrait.Environment
         }
 
         public DoorState State => state;
+        internal float LightOpening => Mathf.SmoothStep(0f,1f,Mathf.Abs(angle)/85f);
         private DoorState EffectiveState => accessLocked ? DoorState.Blocked : state;
         internal bool AccessLocked => accessLocked;
         internal bool Passable => EffectiveState == DoorState.Open && angle >= 82f;

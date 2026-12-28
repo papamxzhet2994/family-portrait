@@ -92,7 +92,7 @@ def build(room, prop, floor, architecture):
             for x,z,turn in [(-5.86,-3.9,88),(3.79,4.36,9),(5.85,4.34,-10),(6.12,-3.64,-91)]:
                 station(x,z,gear,turn)
                 put("DesktopTower",x+.67*math.copysign(1,x),z+.34,0,turn,.85)
-            floor(4.84,4.30,4.12,1.97,"blue")
+            floor(4.84,4.30,4.12,1.97,"blue",.004)
             put("DotMatrixPrinter",-5.92,3.8,.80,-15,.82)
             put("timetable",-6.99,2.50,1.35,90)
             put("certificate",5.45,5.58,1.46)
@@ -137,7 +137,7 @@ def build(room, prop, floor, architecture):
                 put("gym-balance-bench",sign*4.12,-4.69,0,0,.91,True)
                 long_line(sign*3.48)
             for x in (-4.05,4.05):
-                floor(x,4.33,2.77,1.68,"felt")
+                floor(x,4.33,2.77,1.68,"felt",.004)
                 put("gym-balance-bench",x,4.30,0,0,.91,True)
             put("extra-hand-clock",-4.47,5.53,1.75,3)
         if room=="staff-room":
@@ -153,7 +153,7 @@ def build(room, prop, floor, architecture):
                 ("portrait",-4.44,5.62,1.25,8,1.35),("portrait",-5.77,5.63,1.52,23),
                 ("empty-class-frame",-3.26,5.66,1.65,-11),("folded-curtain",4.66,5.48,0,0,1.15),
                 ("extra-hand-clock",3.14,-5.63,1.67,180),("utility-radiator",6.90,-3.78,0,-90)])
-            floor(4.62,3.54,3.07,2.63,"wood")
+            floor(4.62,3.54,3.07,2.63,"wood",.004)
         if room=="medical":
             model_rows([("ExaminationCouch",-6.15,3.76,0,90,1,True),
                 ("MedicalScales",-5.86,-3.85,0,88,1,True),("EnamelSink",6.34,-3.91,0,-90),
@@ -281,7 +281,7 @@ def build(room, prop, floor, architecture):
         if room in ("locked-library", "reading-room"):
             floor(0,-2.41,3.94,2.14,"felt")
         elif room == "yearbook":
-            floor(-4.52,3.76,2.40,1.28,"felt")
+            floor(-4.52,3.76,2.40,1.28,"felt",.004)
         elif room == "supply-trunk":
             floor(0,-2.41,3.94,2.14,"wood")
         return

@@ -110,6 +110,9 @@ namespace FamilyPortrait.Tests
             for (int i = 0; i < selected.Length; ++i)
             {
                 var (seed, layout, room) = selected[i];
+                // The outgoing run can flush its timer during the next async scene load.
+                // Isolate each shot so it cannot overwrite the next room's checkpoint.
+                System.Environment.SetEnvironmentVariable(SaveOverride, Path.Combine(directory, i.ToString()));
                 WriteCheckpoint(seed, layout, 0);
                 yield return ContinueFromMenu();
                 var currentLayout = Prop<FloorLayout>(floor, "Layout");
@@ -129,6 +132,7 @@ namespace FamilyPortrait.Tests
                 AssertRuntimeSchoolLighting(room);
                 string name = (i + 1).ToString("D2") + "-" + room.Template.Identifier + ".png";
                 thumbnails[i] = Capture(Camera.main, Path.Combine(target, name));
+                CheckCameraMotion(Camera.main, thumbnails[i]);
                 index.AppendLine($"{name}\t{room.Template.Title}\t{seed}");
             }
             File.WriteAllText(Path.Combine(target, "rooms.tsv"), index.ToString());
@@ -141,6 +145,15 @@ namespace FamilyPortrait.Tests
                 .Single(c => c && c.GetType().Name == "RoomLightRig" &&
                     c.transform.parent.name.StartsWith(room.Template.Identifier, StringComparison.Ordinal));
             var environment = rig.transform.parent;
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                var surface = environment.GetComponentsInChildren<MeshRenderer>()
+                    .SelectMany(renderer => renderer.sharedMaterials)
+                    .First(m => m && m.shader.name == "FamilyPortrait/School Surface");
+                Assert.That(surface.shader.isSupported, Is.True);
+                Assert.That(surface.FindPass("SCHOOLFORWARD"), Is.GreaterThanOrEqualTo(0),
+                    surface.name + " " + string.Join(", ", Enumerable.Range(0, surface.passCount).Select(surface.GetPassName)));
+            }
             var fixtures = environment.GetComponentsInChildren<Light>(true)
                 .Where(l => l.name == "Fluorescent spill").ToArray();
             Assert.That(fixtures.Length, Is.EqualTo(2), room.Template.Identifier);
@@ -277,13 +290,13 @@ namespace FamilyPortrait.Tests
             }
             Set(snapshot, "rooms", rooms);
             Type storeType = SavingType("RunSaveStore");
-            object store = Activator.CreateInstance(storeType, new object[] { directory });
+            object store = Activator.CreateInstance(storeType, new object[] { System.Environment.GetEnvironmentVariable(SaveOverride) });
             object saved = Call(store, "Save", snapshot);
             Assert.That(Prop<object>(saved, "Status").ToString(), Is.EqualTo("Saved"));
         }
 
         private const int Width = 1280, Height = 720, ThumbWidth = 480, ThumbHeight = 270;
-        private static Color32[] Capture(Camera camera, string output)
+        internal static Color32[] Capture(Camera camera, string output)
         {
             Assert.That(camera, Is.Not.Null);
             var target = RenderTexture.GetTemporary(Width, Height, 24);
@@ -305,7 +318,7 @@ namespace FamilyPortrait.Tests
                 RenderTexture.active = target;
                 image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                 image.Apply();
-                File.WriteAllBytes(output, image.EncodeToPNG());
+                if (output != null) File.WriteAllBytes(output, image.EncodeToPNG());
                 Graphics.Blit(target, thumbnail);
                 RenderTexture.active = thumbnail;
                 thumb.ReadPixels(new Rect(0, 0, ThumbWidth, ThumbHeight), 0, 0);
@@ -325,6 +338,26 @@ namespace FamilyPortrait.Tests
                 UnityEngine.Object.Destroy(image);
                 UnityEngine.Object.Destroy(thumb);
             }
+        }
+
+        private static void CheckCameraMotion(Camera camera, Color32[] reference)
+        {
+            var origin = camera.transform.position;
+            try
+            {
+                // Render within the same simulation tick. A small pan must not
+                // blank the room, expose error shaders or cause a global flash.
+                double Mean(Color32[] frame) => frame.Average(c => (.2126*c.r + .7152*c.g + .0722*c.b));
+                double baseline = Mean(reference);
+                foreach (float offset in new[] { -.12f, .12f })
+                {
+                    camera.transform.position = origin + camera.transform.right * offset;
+                    var frame = Capture(camera, null);
+                    Assert.That(Math.Abs(Mean(frame) - baseline), Is.LessThan(6.0));
+                    Assert.That(frame.Count(c => c.r > 210 && c.b > 210 && c.g < 30), Is.LessThan(12));
+                }
+            }
+            finally { camera.transform.position = origin; }
         }
 
         private static void WriteContactSheet(IReadOnlyList<Color32[]> frames, string output)

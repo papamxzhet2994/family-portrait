@@ -35,6 +35,8 @@ namespace FamilyPortrait.Environment
             var uv = new List<Vector2>(capacity);
             var indices = new List<int>(groups*4*columns*rows*6);
             int side = random.Next(4);
+            // School finishes and painted lines sit above the structural floor.
+            float floor = id.StartsWith("school1-",StringComparison.Ordinal) ? .055f : .012f;
             for (int group = 0; group < groups; group++)
             {
                 // Leave both door axes and recessed corners empty.
@@ -56,7 +58,7 @@ namespace FamilyPortrait.Environment
                     float curl = Range(.06f,.18f);
                     float width = i == 0 ? .73f : Range(.25f,.64f);
                     float offset = .105f*i;
-                    Vector3 origin = new(x+offset*sx*.5f,.012f+i*.002f,z-offset*sz*.72f);
+                    Vector3 origin = new(x+offset*sx*.5f,floor+i*.002f,z-offset*sz*.72f);
                     Quaternion rotation = Quaternion.Euler(0,angle+Range(-38,38),0);
                     int first = points.Count;
                     for (int r = 0; r <= rows; r++)

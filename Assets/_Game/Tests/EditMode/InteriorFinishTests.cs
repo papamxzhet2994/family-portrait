@@ -37,12 +37,20 @@ namespace FamilyPortrait.Tests
             var folder = Root + "Floors/SchoolI/";
             string[] assets = AssetDatabase.FindAssets("t:Material", new[] { folder + "Materials" });
             Assert.That(assets.Length, Is.GreaterThanOrEqualTo(25));
+            int surfaces = 0;
             foreach (string guid in assets)
             {
                 var material = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
                 Assert.That(material.IsKeywordEnabled("_NORMALMAP"), Is.False, material.name);
                 Assert.That(material.GetTexture("_BumpMap"), Is.Null, material.name);
+                if (!material.GetTexture("_MetallicGlossMap")) continue;
+                Assert.That(material.shader.name, Is.EqualTo("FamilyPortrait/School Surface"), material.name);
+                Assert.That(ShaderUtil.ShaderHasError(material.shader), Is.False, material.name);
+                // Active URP passes are validated after the gameplay camera renders in PlayMode.
+                Assert.That(material.GetFloat("_BumpScale"), Is.InRange(1f, 7f), material.name);
+                surfaces++;
             }
+            Assert.That(surfaces, Is.EqualTo(27));
             // The baked room meshes have position, normal, UV0; no expensive additional
             // tangent vertex stream. Tangented independent props may still use relief.
             var art = AssetDatabase.FindAssets("t:Mesh", new[] { folder + "Art" })
