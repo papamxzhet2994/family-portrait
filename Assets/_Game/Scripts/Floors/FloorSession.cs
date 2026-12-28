@@ -877,10 +877,12 @@ namespace FamilyPortrait.Floors
             else if (room == psychePlan?.Host && PsycheRoomPlan.IsPsyche(psycheKind))
                 DressPsycheDoor(result, room, psychePlan.Site, false);
 
+            // All generated floors share liquid remains and Adam's existing shoe prints.
+            // Apartment-specific furniture must stay scoped to CHILDHOOD I.
+            root.AddComponent<RoomFootprints>().Bind(motor, RoomDimensions(room));
             if (IsChildhoodStart)
             {
                 var size = RoomDimensions(room);
-                root.AddComponent<RoomFootprints>().Bind(motor, size);
                 if (original && apartmentLook && apartmentLook.interior)
                 {
                     var obstacles = UsesShape(room)

@@ -543,6 +543,7 @@ namespace FamilyPortrait.Tests
                 Type.GetType("FamilyPortrait.Childhood.ItemRewardCatalog, Assembly-CSharp", true));
             Call(player, "EquipActiveItem", Call(catalog, "FindActive", "old-photograph"), 1);
             Enter(RoomKind.Boss);
+            AssertFootprintsBoundToCurrentRoom();
             var boss = CurrentBoss();
             yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
             Assert.That(Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f,
@@ -562,6 +563,7 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
 
             Enter(RoomKind.Boss);
+            AssertFootprintsBoundToCurrentRoom();
             boss = CurrentBoss();
             yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
             Assert.That(Call(Prop<Component>(boss, "Health"), "ApplyDamage", 1000f,
@@ -642,6 +644,7 @@ namespace FamilyPortrait.Tests
             Assert.That(recovered.history.cleared, Is.EqualTo(landed.history.cleared));
 
             Enter(RoomKind.Boss);
+            AssertFootprintsBoundToCurrentRoom();
             boss = CurrentBoss();
             Assert.That(Current.Template.Identifier, Is.EqualTo("school1-assembly-hall"));
             yield return WaitUntil(() => !Prop<bool>(boss, "IntroActive") && Prop<bool>(player, "CanControl"));
@@ -661,6 +664,22 @@ namespace FamilyPortrait.Tests
                 Is.EqualTo(new[] { "childhood-i", "childhood-ii", "school-i" }));
             Assert.That(report.GetType().GetField("outcome").GetValue(report).ToString(), Is.EqualTo("Victory"));
             Assert.That(SchoolAchievement("school_i_completed"), Is.True);
+        }
+
+        private void AssertFootprintsBoundToCurrentRoom()
+        {
+            var room = Prop<Component>(run, "CurrentRoom");
+            var type = Type.GetType("FamilyPortrait.Environment.RoomFootprints, Assembly-CSharp", true);
+            var prints = room.GetComponent(type);
+            Assert.That(prints, Is.Not.Null, Current.Template.Identifier);
+            Assert.That(room.GetComponents(type).Length, Is.EqualTo(1));
+            Assert.That(type.GetField("motor", Members).GetValue(prints),
+                Is.SameAs(player.GetComponent(Type.GetType(
+                    "FamilyPortrait.Characters.GameplayHeroMotor, Assembly-CSharp", true))));
+            Assert.That(type.GetField("limits", Members).GetValue(prints),
+                Is.EqualTo((Vector2)Call(floor, "RoomDimensions", Current) * .5f));
+            Assert.That(((Behaviour)prints).enabled, Is.False,
+                "No footprint updates before the first liquid pool.");
         }
 
         private static bool SchoolAchievement(string id) =>
