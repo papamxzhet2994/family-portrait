@@ -73,30 +73,31 @@ namespace FamilyPortrait.Environment
             bool wet=id.Contains("water")||id.Contains("toilets")||id.Contains("medical")||id.Contains("chemistry");
             // Story clue first; chips around newer interventions are a smaller
             // supporting mark, never wallpaper strips repeated in every bay.
-            if(child && Find(probe,cutouts,used,hash,1.43f,.78f,.60f,out var clue))
+            if(child && (Find(probe,cutouts,used,hash,floor==3?.78f:1.55f,.78f,.60f,out var clue) ||
+                floor==3 && Find(probe,cutouts,used,hash,1.88f,.78f,.60f,out clue)))
             {
                 used.Add(clue); art.Drawing(clue,floor,hash);
             }
-            else if(floor==3 && corridor && Find(probe,cutouts,used,hash,1.38f,.46f,.37f,out var tally))
+            else if(floor==3 && corridor && Find(probe,cutouts,used,hash,1.83f,.46f,.37f,out var tally))
             {
                 used.Add(tally); art.Tally(tally,hash);
             }
 
             float chipWidth=floor==2?1.12f:floor==3?.94f:.72f;
             float chipHeight=floor==2?.61f:floor==3?.48f:.44f;
-            if(Find(probe,cutouts,used,hash^0x21A13,wet?1.02f:1.55f,chipWidth,chipHeight,out var chip))
+            if(Find(probe,cutouts,used,hash^0x21A13,wet?.86f:floor==3?1.86f:1.57f,chipWidth,chipHeight,out var chip))
             {
                 used.Add(chip); art.Tear(chip,floor,hash,wet);
             }
 
-            if((socket||corridor||floor==2&&!child) && Find(probe,cutouts,used,hash^0x7351, socket?.52f:1.08f,
+            if((socket||corridor||floor==2&&!child) && Find(probe,cutouts,used,hash^0x7351, socket?.52f:.94f,
                     .34f,.36f,out var switchSpot))
             {
                 used.Add(switchSpot); art.Hardware(switchSpot,socket,floor);
             }
             // Baseboard scuffs use the actual lower strip plane. A taller
             // skirting or a nearby chair causes the mark to be skipped.
-            if(Find(probe,cutouts,used,hash^0x953, .18f,.76f,.19f,out var scuff))
+            if(Find(probe,cutouts,used,hash^0x953, .095f,.76f,.09f,out var scuff))
                 art.Skirt(scuff,hash,floor);
 
             if(art.Count==0)
@@ -222,6 +223,9 @@ namespace FamilyPortrait.Environment
             {
                 Width=size.x*.5f;Height=size.y*.5f;
                 Transform room=root.parent;
+                var schoolArt=room.Find("School architecture and furniture");
+                bool nativeSchool=schoolArt && schoolArt.TryGetComponent<MeshFilter>(out var baked) &&
+                    baked.sharedMesh && baked.sharedMesh.isReadable;
                 var verts=new List<Vector3>(8192);
                 var indices=new List<int>(12288);
                 foreach(var filter in room.GetComponentsInChildren<MeshFilter>(true))
@@ -252,8 +256,29 @@ namespace FamilyPortrait.Environment
                     if(!north&&!west)continue;
                     if(!mesh.isReadable)
                     {
-                        if(north)unknown[0].Add(new Vector4(lo.x,lo.y,hi.x,hi.y));
-                        if(west)unknown[1].Add(new Vector4(lo.z,lo.y,hi.z,hi.y));
+                        // Imported, axis-aligned WallStraight FBXs are deliberately
+                        // not CPU-readable in a player build. Their AABBs are
+                        // backing walls, *not* furniture occluders. Only the exact
+                        // plain shell modules (no doors, frames or props) are
+                        // permitted this fallback. School has its own readable
+                        // native wall finish mesh, so rely exclusively on its
+                        // actual paint/dado triangles there, not the backing.
+                        bool plain=IsPlainBacking(filter.transform,room);
+                        if(plain)
+                        {
+                            if(!nativeSchool)
+                            {
+                                if(north && hi.z-lo.z<.42f && hi.x-lo.x>.20f)
+                                    AddPlane(0,lo.x,hi.x,lo.y,hi.y,Height-lo.z);
+                                if(west && hi.x-lo.x<.42f && hi.z-lo.z>.20f)
+                                    AddPlane(1,lo.z,hi.z,lo.y,hi.y,Width+hi.x);
+                            }
+                        }
+                        else
+                        {
+                            if(north)unknown[0].Add(new Vector4(lo.x,lo.y,hi.x,hi.y));
+                            if(west)unknown[1].Add(new Vector4(lo.z,lo.y,hi.z,hi.y));
+                        }
                         continue;
                     }
                     verts.Clear();mesh.GetVertices(verts);
@@ -270,6 +295,22 @@ namespace FamilyPortrait.Environment
                         }
                     }
                 }
+            }
+            private static bool IsPlainBacking(Transform visual,Transform room)
+            {
+                if(visual.name is not ("WallStraight Mesh" or "WallPlinth Mesh" or "Baseboard Mesh"))return false;
+                for(var t=visual.parent;t && t!=room;t=t.parent)
+                    if(t.name is "WallStraight" or "WallStraightCut")return true;
+                return false;
+            }
+            private void AddPlane(int side,float a,float b,float loY,float hiY,float depth)
+            {
+                // Inset from the measured planar module perimeter; adjacent
+                // modules physically meet and have matching face depths.
+                if(depth<-.04f||depth>.36f||hiY-loY<.04f)return;
+                Vector3 p=new(a,loY,depth),q=new(b,loY,depth),
+                    r=new(b,hiY,depth),s=new(a,hiY,depth);
+                Add(side,p,q,r);Add(side,p,r,s);
             }
             private void Add(int side,Vector3 a,Vector3 b,Vector3 c)
             {
@@ -461,9 +502,9 @@ namespace FamilyPortrait.Environment
             {
                 for(int i=0;i<5;i++)
                 {
-                    float x=(i-2)*.13f;float y=(i%2==0?-.029f:.033f);
-                    Face(m, floor==2?1:11,.002f,new(x-.052f,y),new(x+.027f,y-.014f),
-                        new(x+.056f,y+.013f),new(x-.021f,y+.025f));
+                    float x=(i-2)*.13f;float y=(i%2==0?-.012f:.012f);
+                    Face(m, floor==2?1:11,.002f,new(x-.052f,y),new(x+.027f,y-.010f),
+                        new(x+.056f,y+.006f),new(x-.021f,y+.018f));
                     Stroke(m,4,.004f,.009f,new(x-.063f,y-.016f),new(x+.058f,y+.012f));
                 }
             }

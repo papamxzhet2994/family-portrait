@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
@@ -84,6 +85,44 @@ namespace FamilyPortrait.Tests
                 Assert.That(rig.Find("Room wall history"),Is.Null);
             }
             finally {Object.DestroyImmediate(room);}
+        }
+        [TestCase("SchoolI","school1-classroom")]
+        [TestCase("SchoolI","school1-reading-room")]
+        [TestCase("SchoolI","school1-long-corridor")]
+        [TestCase("ChildhoodI","playroom-rabbit")]
+        [TestCase("ChildhoodII","ch2-drawing-wall")]
+        public void ActualAuthoredPrefabProvidesVisibleWallHistory(string floor,string id)
+        {
+            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Floors/"+floor+"/Rooms/"+id+".prefab");
+            Assert.That(prefab,Is.Not.Null,id);
+            var room=Object.Instantiate(prefab);
+            room.SetActive(false);
+            Mesh generated=null;
+            try
+            {
+                var look=AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+                Assert.That(look,Is.Not.Null);
+                var fill=new GameObject("Test fill").AddComponent<Light>();
+                fill.transform.SetParent(room.transform,false);
+                fill.type=LightType.Point;
+                fill.intensity=10f;fill.range=15f;
+                var apply=look.GetType().GetMethod("Apply");
+                var rig=(Component)apply.Invoke(look,new object[]{room.transform,id,new Vector2(16,12),fill,null});
+                Assert.That(rig,Is.Not.Null,id);
+                var node=rig.transform.Find("Room wall history");
+                Assert.That(node,Is.Not.Null,id+" did not generate any wall traces");
+                Assert.That(node.gameObject.activeSelf,Is.True,id);
+                generated=node.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(generated.vertexCount,Is.GreaterThanOrEqualTo(20),id);
+                Assert.That(generated.vertices.All(p=> (p.z>5.5f&&Mathf.Abs(p.x)>1.1f) ||
+                    (p.x< -7.5f&&Mathf.Abs(p.z)>1.1f)),Is.True,id);
+                Assert.That(node.GetComponentsInChildren<Collider>(true),Is.Empty,id);
+            }
+            finally
+            {
+                Object.DestroyImmediate(room);
+                if(generated)Object.DestroyImmediate(generated);
+            }
         }
     }
 }
