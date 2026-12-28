@@ -11,7 +11,44 @@ namespace FamilyPortrait.Editor
 {
     internal static class ChildhoodFloorPreview
     {
-        internal const string ScenePath = "Assets/_Game/Scenes/Development/ChildhoodFloorPreview.unity";
+        internal const string ScenePath = Stage02Run.EditorPreviewScenePath;
+
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [MenuItem("Family Portrait/Тестирование/Открыть CHILDHOOD II (этаж 2)", false, 10)]
+        private static void PlaySecond() => PlayFloor(1);
+
+        [MenuItem("Family Portrait/Тестирование/Открыть SCHOOL I (этаж 3)", false, 11)]
+        private static void PlaySchool() => PlayFloor(2);
+
+        [MenuItem("Family Portrait/Тестирование/Открыть CHILDHOOD II (этаж 2)", true)]
+        [MenuItem("Family Portrait/Тестирование/Открыть SCHOOL I (этаж 3)", true)]
+        private static bool CanPlayFloor() => !EditorApplication.isPlayingOrWillChangePlaymode &&
+            !EditorApplication.isCompiling && AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null;
+
+        private static void PlayFloor(int floor)
+        {
+            if (!CanPlayFloor() || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+            EditorSceneManager.OpenScene(ScenePath);
+            // Do not let a previous CHILDHOOD I preview leak a seed/version into this launch.
+            SessionState.EraseBool("FamilyPortrait.FloorPreview.HasSeed");
+            SessionState.EraseBool(RoomFormatPlan.PreviewLegacyKey);
+            SessionState.EraseInt(FloorModifierRules.PreviewOverrideKey);
+            SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
+            SessionState.SetInt(Stage02Run.EditorPreviewFloorKey, floor);
+            EditorApplication.isPlaying = true;
+        }
+
+        [InitializeOnLoadMethod]
+        private static void ClearCancelledRequest()
+        {
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredEditMode)
+                    SessionState.EraseInt(Stage02Run.EditorPreviewFloorKey);
+            };
+        }
+#endif
 
         public static void Build()
         {

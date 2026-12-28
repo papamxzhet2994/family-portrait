@@ -42,6 +42,7 @@ namespace FamilyPortrait.Tests
         public IEnumerator LeavePreview()
         {
             SessionState.EraseBool(HasSeed);
+            SessionState.EraseInt("FamilyPortrait.FloorPreview.CampaignFloor");
             SessionState.EraseBool("FamilyPortrait.TestSingleFloor");
             SessionState.EraseInt(EncounterVersionKey);
             SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
@@ -50,6 +51,50 @@ namespace FamilyPortrait.Tests
                 InputSystem.RemoveDevice(pad);
             yield return SceneManager.LoadSceneAsync("MainMenu");
         }
+
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [UnityTest]
+        public IEnumerator DirectSchoolPreviewStartsInRealSchoolWithoutACheckpoint()
+        {
+            yield return OpenLaterFloor(2, "school1-", "SCHOOL I");
+        }
+
+        [UnityTest]
+        public IEnumerator DirectChildhoodIIPreviewStartsInRealSecondFloorWithoutACheckpoint()
+        {
+            yield return OpenLaterFloor(1, "ch2-", "CHILDHOOD II");
+        }
+
+        private IEnumerator OpenLaterFloor(int index, string prefix, string title)
+        {
+            const string key = "FamilyPortrait.FloorPreview.CampaignFloor";
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic;
+            SessionState.SetInt(key, index);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            Bind();
+            Assert.That(SessionState.GetInt(key, 0), Is.Zero, "A launch request is consumed once.");
+            Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.EqualTo(index == 1));
+            Assert.That(Prop<bool>(run, "IsThirdFloor"), Is.EqualTo(index == 2));
+            Assert.That(run.GetType().GetProperty("FloorTitle", f).GetValue(run), Is.EqualTo(title));
+            Assert.That(Current.Kind, Is.EqualTo(RoomKind.Start));
+            Assert.That(Current.Template.Identifier, Does.StartWith(prefix));
+            Assert.That(run.GetType().GetField("checkpointDisabled", f).GetValue(run), Is.True);
+            Assert.That(run.GetType().GetField("checkpointStore", f).GetValue(run), Is.Null);
+            Assert.That(run.GetType().GetProperty("HistoryPractice", f).GetValue(run), Is.True);
+            var profile = Type.GetType("FamilyPortrait.Progression.ProfileProgress, Assembly-CSharp", true);
+            Assert.That(profile.GetProperty("SuppressOrdinaryRunStats", f).GetValue(null), Is.True);
+            Assert.That((bool)Call(session, "PreviewEnterCombat"), Is.True);
+            Assert.That(Current.Kind, Is.EqualTo(RoomKind.Combat));
+            Assert.That(Current.Template.Identifier, Does.StartWith(prefix));
+            var room = Prop<Component>(run, "CurrentRoom");
+            Assert.That(room.GetComponent(Type.GetType(
+                "FamilyPortrait.Environment.RoomFootprints, Assembly-CSharp", true)), Is.Not.Null);
+        }
+#endif
 
         [UnityTest]
         public IEnumerator ChildhoodInteriorsLeaveDoorRoutesAndRewardsClear()

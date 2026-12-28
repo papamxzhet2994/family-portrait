@@ -1,6 +1,7 @@
 using FamilyPortrait.Saving;
 using FamilyPortrait.Challenges;
 using FamilyPortrait.Progression;
+using FamilyPortrait.Floors;
 using UnityEngine;
 
 namespace FamilyPortrait.Childhood
@@ -16,12 +17,31 @@ namespace FamilyPortrait.Childhood
         internal int ElapsedRunSeconds => Mathf.Max(0, Mathf.FloorToInt(checkpointSeconds));
         internal int ClearedCombatRooms => WholeRunCombatClears;
 
+#if UNITY_EDITOR
+        public const string EditorPreviewFloorKey = "FamilyPortrait.FloorPreview.CampaignFloor";
+        public const string EditorPreviewScenePath = "Assets/_Game/Scenes/Development/ChildhoodFloorPreview.unity";
+#endif
+
         private void PrepareRunCheckpoint()
         {
             bool inChildhood = gameObject.scene.path == PendingRunCheckpoint.ChildhoodScene;
             RunDifficulty launchMode = inChildhood ? PendingRunDifficulty.Consume() : RunDifficulty.Normal;
             if (!inChildhood)
                 MarkDebugRun();
+#if UNITY_EDITOR && !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            // A one-shot request from the developer menu. It can only select a
+            // later floor in the isolated preview scene, never in the campaign
+            // or Continue. No pending checkpoint or profile reward is consumed.
+            int previewFloor = UnityEditor.SessionState.GetInt(EditorPreviewFloorKey, 0);
+            UnityEditor.SessionState.EraseInt(EditorPreviewFloorKey);
+            if (!inChildhood && gameObject.scene.path == EditorPreviewScenePath && previewFloor is 1 or 2)
+            {
+                campaignFloor = previewFloor;
+                campaignConfiguration = Resources.Load<FloorConfiguration>(previewFloor == 2
+                    ? ChildhoodCampaign.ThirdConfiguration : ChildhoodCampaign.SecondConfiguration);
+                checkpointDisabled = true;
+            }
+#endif
             if (inChildhood)
             {
                 ReplayRecipe = RunHistoryReplay.Consume();
