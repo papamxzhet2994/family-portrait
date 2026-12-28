@@ -211,7 +211,8 @@ namespace FamilyPortrait.Environment
                 for (int i=0; i<p.Length; i++)
                 {
                     Vector3 q=p[i];
-                    normals.Add(n.normalized);
+                    // Vector3.normalized returns zero for tiny but valid screw faces.
+                    normals.Add(n / Mathf.Sqrt(Mathf.Max(1e-20f, n.sqrMagnitude)));
                     uv.Add(Mathf.Abs(n.z)>=Mathf.Max(Mathf.Abs(n.x),Mathf.Abs(n.y)) ? new Vector2(q.x,q.y) :
                         Mathf.Abs(n.x)>Mathf.Abs(n.y) ? new Vector2(q.z,q.y) : new Vector2(q.x,q.z));
                 }

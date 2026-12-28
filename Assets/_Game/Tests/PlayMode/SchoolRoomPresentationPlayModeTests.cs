@@ -151,6 +151,14 @@ namespace FamilyPortrait.Tests
                     .SelectMany(renderer => renderer.sharedMaterials)
                     .First(m => m && m.shader.name == "FamilyPortrait/School Surface");
                 Assert.That(surface.shader.isSupported, Is.True);
+                var threshold = environment.GetComponentsInChildren<MeshRenderer>(true)
+                    .SelectMany(renderer => renderer.sharedMaterials)
+                    .FirstOrDefault(m => m && m.shader.name == "FamilyPortrait/Threshold Depth");
+                Assert.That(threshold, Is.Not.Null, "Doorway backing material");
+                Assert.That(threshold.shader.isSupported, Is.True);
+                Assert.That(Enumerable.Range(0, threshold.passCount).Any(i =>
+                    string.Equals(threshold.GetPassName(i), "ThresholdDepth", StringComparison.OrdinalIgnoreCase)),
+                    Is.True, string.Join(", ", Enumerable.Range(0, threshold.passCount).Select(threshold.GetPassName)));
                 Assert.That(surface.FindPass("SCHOOLFORWARD"), Is.GreaterThanOrEqualTo(0),
                     surface.name + " " + string.Join(", ", Enumerable.Range(0, surface.passCount).Select(surface.GetPassName)));
             }
