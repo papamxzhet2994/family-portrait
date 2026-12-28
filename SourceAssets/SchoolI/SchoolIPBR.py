@@ -11,14 +11,16 @@ N=512
 # Existing art palette remains recognisable, with distinctly less chalky wood
 # and grounded warm/cool tile/paint finishes. Tile counts are calibrated to
 # existing authored BaseMap tiling (and no UVs or mesh bytes are changed).
+# Preserve readable diffuse shading on worn painted steel, and lift only the
+# deepest service/stage surfaces: keep the rest of the palette unchanged.
 TARGETS={
- 'lino':((110,122,105),'lino',0.61,0),
+ 'lino':((114,126,108),'lino',0.66,0),
  'gym':((151,108,66),'parquet',0.47,0),
- 'stageWood':((109,77,51),'parquet',0.67,0),
+ 'stageWood':((119,87,58),'parquet',0.67,0),
  'floorTile':((147,156,147),'tile',0.54,0),
  'labTile':((124,143,150),'tile',0.52,0),
  'mealTile':((157,140,111),'tile',0.54,0),
- 'serviceTile':((78,102,94),'tile',0.56,0),
+ 'serviceTile':((86,110,101),'tile',0.56,0),
  'wash':((180,179,156),'paint',0.80,0),
  'mint':((86,126,101),'paint',0.71,0),
  'blue':((77,111,132),'paint',0.69,0),
@@ -26,7 +28,7 @@ TARGETS={
  'wood':((140,99,65),'wood',0.63,0),
  'varnish':((122,76,48),'wood',0.51,0),
  'enamel':((181,175,148),'enamel',0.46,0),
- 'metal':((73,85,79),'metal',0.60,0.64),
+ 'metal':((84,96,88),'metal',0.66,0.28),
  'chrome':((149,155,153),'metal',0.43,0.82),
 }
 TILES={'floorTile':(8,8),'labTile':(6,6),'mealTile':(4,4),'serviceTile':(4,3)}

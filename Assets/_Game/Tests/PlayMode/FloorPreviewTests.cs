@@ -54,6 +54,45 @@ namespace FamilyPortrait.Tests
 
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
         [UnityTest]
+        public IEnumerator ShapedSchoolRoomsKeepLoosePagesOnTheRealFloor()
+        {
+            var config = Resources.Load<FloorConfiguration>("SchoolI/SchoolIFloor");
+            int seed = Enumerable.Range(1, 200).First(value =>
+                new[] { FloorModifier.None, FloorModifierRules.ForSeed(value) }.All(modifier =>
+                    FloorGenerator.Generate(config, value, template => template.Identifier == "school1-assembly-hall", modifier, true)
+                        .Rooms.Any(room => room.Kind == RoomKind.Combat && room.Template.HasValidShape)));
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor", 2);
+            SessionState.SetInt(SeedKey, seed);
+            SessionState.SetBool(HasSeed, true);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return null;
+            Bind();
+            Assert.That(layout.Seed, Is.EqualTo(seed));
+            var shaped = layout.Rooms.First(room => room.Kind == RoomKind.Combat && room.Template.HasValidShape);
+            var side = Enumerable.Range(0, 4).Select(FloorGrid.Direction)
+                .First(s => layout.TryGetNeighbor(shaped, s, out FloorRoom adjacent) && adjacent.Kind != RoomKind.Secret);
+            CallPrivate(session, "Enter", shaped, FloorGrid.Opposite(side));
+            Assert.That(Current.Id, Is.EqualTo(shaped.Id));
+            var roomRoot = Prop<Component>(run, "CurrentRoom").transform;
+            var rig = roomRoot.GetComponentsInChildren<MonoBehaviour>(true)
+                .Single(c => c && c.GetType().Name == "RoomLightRig");
+            Assert.That(rig.transform.parent.name, Does.StartWith(shaped.Template.ShapeEnvironment.name));
+            Assert.That(roomRoot.GetComponentsInChildren<Transform>(true)
+                .Any(t => t.name == "Shaped floor collision"), Is.True);
+            var pages = rig.transform.Find("Loose pages");
+            Assert.That(pages, Is.Not.Null);
+            var mesh = pages.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.vertexCount, Is.Positive);
+            foreach (Vector3 vertex in mesh.vertices)
+            {
+                Vector3 p = rig.transform.parent.InverseTransformPoint(pages.TransformPoint(vertex));
+                Assert.That(RoomTemplate.IsShapeVoid(p, shaped.Template.ShapeCutouts), Is.False,
+                    "No torn notebook pages over a missing corner tile.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DirectSchoolPreviewStartsInRealSchoolWithoutACheckpoint()
         {
             yield return OpenLaterFloor(2, "school1-", "SCHOOL I");

@@ -381,7 +381,8 @@ namespace FamilyPortrait.Floors
                     bossUnlocks = (ChildhoodBossUnlocks)previewRoll;
             }
 
-            if (IsChildhoodStart && replayRecipe == null && challenge == null && pendingCheckpoint == null &&
+            if ((IsChildhoodStart || gameObject.scene.name == ChildhoodBossPool.PreviewSceneName) &&
+                replayRecipe == null && challenge == null && pendingCheckpoint == null &&
                 UnityEditor.SessionState.GetBool("FamilyPortrait.FloorPreview.HasSeed", false))
             {
                 seed = UnityEditor.SessionState.GetInt("FamilyPortrait.FloorPreview.Seed", seed);
@@ -917,9 +918,15 @@ namespace FamilyPortrait.Floors
             {
                 // The normal campaign/Continue path uses the same projected light rig as
                 // CHILDHOOD I/II. Keep the point-only profile as a graceful missing-asset fallback.
-                if (!apartmentLook || !apartmentLook.Apply(environment.transform, room.Template.Identifier,
-                    RoomDimensions(room), fill, motor.transform))
-                    SchoolInteriorLighting.Configure(environment.transform, fill, room.Template.Identifier, RoomDimensions(room));
+                var dimensions = RoomDimensions(room);
+                RoomLightRig schoolRig = null;
+                if (apartmentLook)
+                    schoolRig = UsesShape(room)
+                        ? apartmentLook.ApplyShaped(environment.transform, room.Template.Identifier,
+                            dimensions, fill, motor.transform, RoomCutouts(room))
+                        : apartmentLook.Apply(environment.transform, room.Template.Identifier, dimensions, fill, motor.transform);
+                if (!schoolRig)
+                    SchoolInteriorLighting.Configure(environment.transform, fill, room.Template.Identifier, dimensions);
             }
             else if (apartmentLook)
             {

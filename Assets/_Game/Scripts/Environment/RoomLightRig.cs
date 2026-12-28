@@ -44,6 +44,13 @@ namespace FamilyPortrait.Environment
         private bool schoolContactInstalled;
         private Transform player;
         private Transform monster;
+        // School reuses the already allocated Room fill as a compact, shadowless
+        // safety net around Adam. Static keys continue to define the room mood.
+        private bool schoolReadability;
+        private Vector2 schoolReadabilitySize;
+        private Light schoolReadabilityFill;
+        private const float SchoolFillHeight = 3.15f;
+        private const float SchoolFillRange = 7.25f;
         // A tired fluorescent circuit affects only the existing non-shadowed
         // rear rim. Gameplay keys, door lighting and the fill never fluctuate.
         private Light breathingRim;
@@ -56,6 +63,9 @@ namespace FamilyPortrait.Environment
             bool schoolInterior = false)
         {
             ClearAmbientBreath();
+            schoolReadability = schoolInterior;
+            schoolReadabilitySize = size;
+            schoolReadabilityFill = null;
             Light peripheral = null;
             // School fixtures were authored as a temporary point-light substitute.
             // Do not boost them or the boss's existing reward cues before retiring
@@ -251,13 +261,13 @@ namespace FamilyPortrait.Environment
                 case "Landing spill":
                     // Rear fluorescent pool; keep the end door legible even in a long hall.
                     Pool(new(0,4.5f,1.9f), new(0,.35f,4.65f),
-                        passage ? 71f : 82f, 49f, lab ? 48f : hall ? 46f : 36f,
+                        passage ? 71f : 82f, 49f, lab ? 52f : hall ? 50f : 41f,
                         11f, Color.Lerp(key, Color.white, .38f));
                     break;
                 case "Floor bounce":
                     // A distinct entrance pool instead of the full-room wash.
                     Pool(new(0,4.2f,-1.85f), new(0,.45f,-4.65f), 78f, 48f,
-                        passage ? 39f : hall ? 36f : 27f, 10.5f, Color.Lerp(accent, Color.white, .52f));
+                        passage ? 43f : hall ? 40f : 32f, 10.5f, Color.Lerp(accent, Color.white, .52f));
                     break;
                 case "Cold rim":
                     // Graze the back wall and the tops of desks; the cool rim
@@ -280,7 +290,7 @@ namespace FamilyPortrait.Environment
                 case "Light across chairs":
                     float edge = source.name == "Light under nursery door" ? -1f : 1f;
                     Pool(new(edge*7.1f,3.35f,-.2f), new(edge*6.5f,.45f,0f),
-                        91f, 60f, passage ? 30f : 26f, 8.5f,
+                        94f, 63f, passage ? 34f : 30f, 8.5f,
                         Color.Lerp(edge == side ? key : accent, Color.white, .45f));
                     break;
             }
@@ -647,6 +657,34 @@ namespace FamilyPortrait.Environment
             if (!fill) return;
             fill.color = bounce;
             fill.intensity = bouncePower;
+            schoolReadabilityFill = null;
+            if (!schoolReadability || fill.type != LightType.Point || fill.shadows != LightShadows.None) return;
+            schoolReadabilityFill = fill;
+            // Reuse rather than add a light: PC and mobile renderers both cap
+            // additional lights per object. A lower, smaller point provides a
+            // usable value floor close to actors, not a higher ambient exposure.
+            fill.range = SchoolFillRange;
+            fill.transform.localPosition = new Vector3(.3f, SchoolFillHeight, -.6f);
+            UpdateSchoolReadabilityFill();
+        }
+
+        private void UpdateSchoolReadabilityFill()
+        {
+            if (!schoolReadabilityFill || !schoolReadabilityFill.enabled ||
+                schoolReadabilityFill.shadows != LightShadows.None || !player ||
+                !player.gameObject.activeInHierarchy) return;
+            // The fill is parented to the actual room root, not to the moving
+            // hero. A prewarmed or retiring room must not chase Adam into the
+            // next room. The local X/Z bounds also support enlarged school formats.
+            var anchor = schoolReadabilityFill.transform.parent;
+            if (!anchor) return;
+            Vector3 local = anchor.InverseTransformPoint(player.position);
+            Vector2 half = schoolReadabilitySize * .5f;
+            if (Mathf.Abs(local.x) > half.x || Mathf.Abs(local.z) > half.y ||
+                local.y < -1f || local.y > 4f) return;
+            Vector3 target = new Vector3(local.x, SchoolFillHeight, local.z);
+            if ((schoolReadabilityFill.transform.localPosition - target).sqrMagnitude > .0004f)
+                schoolReadabilityFill.transform.localPosition = target;
         }
 
         // The film reuses the room projector on smaller sets. Its clock also drives dust while scrubbing.
@@ -660,6 +698,8 @@ namespace FamilyPortrait.Environment
             Texture2D mask, float power, float cone)
         {
             ClearAmbientBreath();
+            schoolReadability = false;
+            schoolReadabilityFill = null;
             foreach (var light in GetComponentsInChildren<Light>(true))
                 if (light != window) light.enabled = false;
             window.shadows = LightShadows.None;
@@ -712,6 +752,7 @@ namespace FamilyPortrait.Environment
             {
                 Refresh();
                 UpdateAmbientBreath();
+                if (Application.IsPlaying(gameObject)) UpdateSchoolReadabilityFill();
             }
         }
 

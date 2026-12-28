@@ -65,6 +65,7 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<float>(Prop<Component>(run, "Health"), "Current"), Is.EqualTo(4f));
             Assert.That(Prop<FloorRoom>(floor, "Current").Id, Is.Zero);
             AssertRuntimeSchoolLighting(Prop<FloorRoom>(floor, "Current"));
+            AssertRoomLocalFill(Prop<FloorRoom>(floor, "Current"));
         }
 
         [UnityTest]
@@ -153,10 +154,65 @@ namespace FamilyPortrait.Tests
             Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
             var fill = environment.parent.Find("Room fill").GetComponent<Light>();
             Assert.That(fill.intensity, Is.InRange(4.5f, 5.4f));
-            Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .34f)));
+            Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .50f)));
+            Assert.That(fill.type, Is.EqualTo(LightType.Point));
+            Assert.That(fill.shadows, Is.EqualTo(LightShadows.None));
+            Assert.That(fill.range, Is.EqualTo(7.25f).Within(.001f));
             var grade = rig.GetComponents<Component>().Single(c => c && c.GetType().Name == "Volume");
             var profile = (UnityEngine.Object)grade.GetType().GetField("sharedProfile").GetValue(grade);
             Assert.That(profile.name, Is.EqualTo("Blue Hour School I"));
+        }
+
+        // Exercise the real campaign-created component with a controlled actor
+        // transform; no gameplay teleport, new light or camera workaround.
+        private static void AssertRoomLocalFill(FloorRoom room)
+        {
+            var rig = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+                .Single(c => c && c.GetType().Name == "RoomLightRig" &&
+                    c.transform.parent.name.StartsWith(room.Template.Identifier, StringComparison.Ordinal));
+            var root = rig.transform.parent.parent;
+            var fill = root.Find("Room fill").GetComponent<Light>();
+            var type = rig.GetType();
+            var actor = (Transform)type.GetField("player", Instance).GetValue(rig);
+            var moving = new GameObject("Test only · fill tracking");
+            var fixedLights = rig.GetComponentsInChildren<Light>(true);
+            var positions = fixedLights.Select(l => l.transform.position).ToArray();
+            var strengths = fixedLights.Select(l => l.intensity).ToArray();
+            Color color = fill.color;
+            float intensity = fill.intensity;
+            try
+            {
+                moving.transform.position = root.TransformPoint(new Vector3(1f, 0f, -2f));
+                Call(rig, "ConfigureFill", fill, moving.transform);
+                Assert.That((fill.transform.localPosition - new Vector3(1f, 3.15f, -2f)).magnitude, Is.LessThan(.001f));
+
+                moving.transform.position = root.TransformPoint(new Vector3(-2f, 0f, 1f));
+                Call(rig, "UpdateSchoolReadabilityFill");
+                var inside = fill.transform.localPosition;
+                Assert.That((inside - new Vector3(-2f, 3.15f, 1f)).magnitude, Is.LessThan(.001f));
+
+                moving.transform.position = root.TransformPoint(new Vector3(22f, 0f, 0f));
+                Call(rig, "UpdateSchoolReadabilityFill");
+                Assert.That(fill.transform.localPosition, Is.EqualTo(inside), "A retiring room cannot follow Adam.");
+
+                moving.SetActive(false);
+                moving.transform.position = root.TransformPoint(Vector3.zero);
+                Call(rig, "UpdateSchoolReadabilityFill");
+                Assert.That(fill.transform.localPosition, Is.EqualTo(inside), "An inactive actor cannot move the fill.");
+                Assert.That(fill.color, Is.EqualTo(color));
+                Assert.That(fill.intensity, Is.EqualTo(intensity));
+                Assert.That(rig.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(fixedLights.Length));
+                for (int i = 0; i < fixedLights.Length; ++i)
+                {
+                    Assert.That(fixedLights[i].transform.position, Is.EqualTo(positions[i]), fixedLights[i].name);
+                    Assert.That(fixedLights[i].intensity, Is.EqualTo(strengths[i]), fixedLights[i].name);
+                }
+            }
+            finally
+            {
+                Call(rig, "ConfigureFill", fill, actor);
+                UnityEngine.Object.Destroy(moving);
+            }
         }
 
         private IEnumerator ContinueFromMenu()

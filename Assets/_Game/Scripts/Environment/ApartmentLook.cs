@@ -53,7 +53,10 @@ namespace FamilyPortrait.Environment
             // The school uses the same optical rig but never the apartment's
             // wall, hardware, ornaments or furniture-footprint authoring pass.
             if (id != null && id.StartsWith("school1-", StringComparison.Ordinal))
-                return ApplySchool(room, id, dimensions, fill, hero);
+            {
+                SchoolWallHardware.Apply(room, id, dimensions, shapedInterior || room.name.Contains("-shape", StringComparison.Ordinal));
+                return ApplySchool(room, id, dimensions, fill, hero, cutouts);
+            }
             Scheme scheme = Array.Find(rooms, item => item.room == id);
             if (scheme == null) return null;
             bool start = id == "bedroom";
@@ -138,13 +141,15 @@ namespace FamilyPortrait.Environment
             return lights;
         }
 
-        private RoomLightRig ApplySchool(Transform room, string id, Vector2 dimensions, Light fill, Transform hero)
+        private RoomLightRig ApplySchool(Transform room, string id, Vector2 dimensions, Light fill, Transform hero,
+            ReadOnlySpan<Vector4> cutouts)
         {
             if (!rig) return null;
             var existing = room.GetComponentInChildren<RoomLightRig>(true);
             if (existing)
             {
                 existing.ConfigureFill(fill, hero);
+                if (!cutouts.IsEmpty) existing.DressFloor(id, dimensions, cutouts);
                 existing.GroundSchoolFurniture(room, shade);
                 return existing;
             }
@@ -154,7 +159,7 @@ namespace FamilyPortrait.Environment
             var lights = Instantiate(rig, room, false);
             lights.transform.localPosition = Vector3.zero;
             lights.Arrange(scheme, dimensions, false, null, fixtures, schoolInterior: true);
-            lights.DressFloor(id, dimensions);
+            lights.DressFloor(id, dimensions, cutouts);
             SchoolInteriorLighting.RetireFluorescentSpills(fixtures);
             lights.ConfigureFill(fill, hero);
             // The school room mesh is baked into one renderer, so its per-prop

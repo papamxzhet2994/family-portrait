@@ -139,8 +139,9 @@ namespace FamilyPortrait.Tests
                     else Assert.That(breathingRim, Is.Null, template.Identifier);
                     Assert.That(room.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(originalLights.Length + 7));
                     Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(blockers));
-                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 4));
-                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 4));
+                    int hardware = room.transform.Find("School - period wall hardware") ? 1 : 0;
+                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 4 + hardware));
+                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 4 + hardware));
                     var pages = rig.transform.Find("Loose pages").GetComponent<MeshFilter>();
                     Assert.That(pages.sharedMesh.vertexCount, Is.InRange(54, 1512));
                     Assert.That(pages.sharedMesh.tangents.Length, Is.EqualTo(pages.sharedMesh.vertexCount));
@@ -367,7 +368,7 @@ namespace FamilyPortrait.Tests
                         Assert.That(contact.receiveShadows, Is.False);
                         var block=new MaterialPropertyBlock();
                         contact.GetPropertyBlock(block);
-                        Assert.That(block.GetFloat("_ContactOpacity"), Is.EqualTo(.52f));
+                        Assert.That(block.GetFloat("_ContactOpacity"), Is.EqualTo(.60f));
                         Assert.That(rig.GetComponentsInChildren<Light>(true).Count(l=>l.shadows == LightShadows.Soft), Is.EqualTo(2));
                         Assert.That(apply.Invoke(look, new object[] {room.transform,template.Identifier,variant.size,fill,null}), Is.SameAs(rig));
                         Assert.That(rig.GetComponentsInChildren<MeshRenderer>(true).Count(r=>r.name=="School furniture contact"), Is.EqualTo(1));
