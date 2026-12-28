@@ -44,7 +44,8 @@ namespace FamilyPortrait.Editor
                 air.transform.localScale = new Vector3(16.4f,5.1f,12.4f);
                 var motes = Surface(root,"Suspended dust",Dust(),"DustInLight");
                 var rig = root.AddComponent<RoomLightRig>();
-                InitialPrototypeBuilder.Configure(rig,("window",window),("air",air),("motes",motes));
+                InitialPrototypeBuilder.Configure(rig,("window",window),("air",air),("motes",motes),
+                    ("notebook",AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Environment/Finishes/Notebook.mat")));
                 var volume = root.AddComponent<Volume>();
                 volume.isGlobal = true;
                 volume.priority = 6;
@@ -146,11 +147,11 @@ namespace FamilyPortrait.Editor
             var split=look.Add<SplitToning>();
             split.shadows.Override(new Color(.37f,.48f,.56f));
             split.highlights.Override(new Color(.59f,.51f,.41f));
-            split.balance.Override(-20);
+            split.balance.Override(-18);
             var glow=look.Add<Bloom>();
-            glow.intensity.Override(.24f);
-            glow.threshold.Override(.92f);
-            glow.scatter.Override(.59f);
+            glow.intensity.Override(.27f);
+            glow.threshold.Override(.89f);
+            glow.scatter.Override(.62f);
             var vignette=look.Add<Vignette>();
             vignette.intensity.Override(.29f);
             vignette.smoothness.Override(.58f);

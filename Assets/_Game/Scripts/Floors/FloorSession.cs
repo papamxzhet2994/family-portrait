@@ -906,7 +906,11 @@ namespace FamilyPortrait.Floors
                 ? new Color(.83f, .77f, .67f) : room.Template.FillColor;
             fill.shadows = LightShadows.None;
             var lightRig = environment.GetComponentInChildren<RoomLightRig>(true);
-            if (lightRig) lightRig.ConfigureFill(fill, motor.transform);
+            if (lightRig)
+            {
+                lightRig.ConfigureFill(fill, motor.transform);
+                lightRig.DressFloor(room.Template.Identifier, RoomDimensions(room), RoomCutouts(room));
+            }
             else if (IsThirdFloor)
             {
                 // The normal campaign/Continue path uses the same projected light rig as

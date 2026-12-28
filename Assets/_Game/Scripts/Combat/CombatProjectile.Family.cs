@@ -30,7 +30,6 @@ namespace FamilyPortrait.Combat
             {
                 familyShot = boss.Variant switch
                 {
-                    0 => FamilyShot.Bobbin,
                     1 => FamilyShot.Mirror,
                     2 => FamilyShot.Knuckle,
                     _ => FamilyShot.None

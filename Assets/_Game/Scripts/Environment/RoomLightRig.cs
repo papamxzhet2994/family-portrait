@@ -12,6 +12,14 @@ namespace FamilyPortrait.Environment
         [SerializeField] private Light window;
         [SerializeField] private MeshRenderer air;
         [SerializeField] private MeshRenderer motes;
+        [SerializeField] private Material notebook;
+        [SerializeField, Range(0, 1)] private float airVariation = .42f;
+        private Mesh pages;
+
+        internal void DressFloor(string id, Vector2 size, System.ReadOnlySpan<Vector4> cutouts = default)
+        {
+            pages = LoosePages.Build(transform,pages,notebook,id,size,cutouts);
+        }
         [SerializeField, Range(0, 1)] private float haze = .65f;
         [SerializeField, Range(0, 1)] private float dust = .85f;
         [SerializeField] private Color bounce = new(.53f,.66f,.81f);
@@ -26,6 +34,7 @@ namespace FamilyPortrait.Environment
         private bool projectorSet, cookieSet;
         private static readonly int Projector = Shader.PropertyToID("_Projector");
         private static readonly int Air = Shader.PropertyToID("_Air");
+        private static readonly int AirFlow = Shader.PropertyToID("_AirFlow");
         private static readonly int Opening = Shader.PropertyToID("_Window");
 
         private static readonly int Player = Shader.PropertyToID("_PlayerFoot");
@@ -514,9 +523,15 @@ namespace FamilyPortrait.Environment
 
         private void OnDestroy()
         {
-            if (!footprints) return;
-            if (Application.isPlaying) Destroy(footprints);
-            else DestroyImmediate(footprints);
+            Release(footprints);
+            Release(pages);
+
+            static void Release(Mesh mesh)
+            {
+                if (!mesh) return;
+                if (Application.isPlaying) Destroy(mesh);
+                else DestroyImmediate(mesh);
+            }
         }
 
         public void ConfigureFill(Light fill, Transform hero)
@@ -558,6 +573,8 @@ namespace FamilyPortrait.Environment
             shaftScale = 1080f / power;
             block ??= new MaterialPropertyBlock();
             block.SetColor(Shaft, key * .78f);
+            block.SetVector("_NightTint", new Vector4(key.r,key.g,key.b,1));
+            DressFloor(mask ? mask.name : "Film", new Vector2(size.x,size.z));
             shadeStrength = .45f;
         }
 
@@ -724,6 +741,8 @@ namespace FamilyPortrait.Environment
             motes.enabled = density * dust > .001f;
             RefreshProjector();
             float clock = filmClock < 0 ? Time.time : filmClock;
+            block.SetVector(AirFlow, new Vector4(airVariation,window.range,
+                air.enabled ? 1f : 0f, window.isActiveAndEnabled ? 1f : 0f));
             block.SetVector(Air, new Vector4(clock, density * haze, density * dust, window.intensity * shaftScale / 390f));
             block.SetFloat(Shade, shadeStrength);
             if (air.enabled)

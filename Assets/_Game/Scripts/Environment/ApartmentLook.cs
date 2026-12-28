@@ -86,6 +86,7 @@ namespace FamilyPortrait.Environment
             // their deliberately staged arenas, and the first-floor night rig is unchanged.
             bool distortedInterior = upstairs && id is not ("ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited");
             lights.Arrange(scheme, dimensions, start, useNight ? night : null, fixtures, distortedInterior);
+            lights.DressFloor(id, dimensions, cutouts);
             lights.ConfigureFill(fill, hero);
 
             if (shapedInterior) lights.GroundShapedFurniture(room, surfaces, shade, cutouts);
@@ -153,6 +154,7 @@ namespace FamilyPortrait.Environment
             var lights = Instantiate(rig, room, false);
             lights.transform.localPosition = Vector3.zero;
             lights.Arrange(scheme, dimensions, false, null, fixtures, schoolInterior: true);
+            lights.DressFloor(id, dimensions);
             SchoolInteriorLighting.RetireFluorescentSpills(fixtures);
             lights.ConfigureFill(fill, hero);
             // The school room mesh is baked into one renderer, so its per-prop

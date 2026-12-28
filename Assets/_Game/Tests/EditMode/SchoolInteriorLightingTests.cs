@@ -137,8 +137,13 @@ namespace FamilyPortrait.Tests
                     else Assert.That(breathingRim, Is.Null, template.Identifier);
                     Assert.That(room.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(originalLights.Length + 7));
                     Assert.That(room.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(blockers));
-                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 3));
-                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 3));
+                    Assert.That(room.GetComponentsInChildren<MeshRenderer>(true).Length, Is.EqualTo(originalRenderers.Length + 4));
+                    Assert.That(room.GetComponentsInChildren<MeshFilter>(true).Length, Is.EqualTo(originalMeshes.Length + 4));
+                    var pages = rig.transform.Find("Loose pages").GetComponent<MeshFilter>();
+                    Assert.That(pages.sharedMesh.vertexCount, Is.InRange(54, 1512));
+                    Assert.That(pages.sharedMesh.tangents.Length, Is.EqualTo(pages.sharedMesh.vertexCount));
+                    Assert.That(pages.GetComponent<MeshRenderer>().sharedMaterial.name, Is.EqualTo("Notebook"));
+                    Assert.That(pages.GetComponent<Collider>(), Is.Null);
                     for (int i = 0; i < originalRenderers.Length; i++)
                         Assert.That(originalRenderers[i].sharedMaterials, Is.EqualTo(originalMaterials[i]));
                     Assert.That(originalMeshes.Select(f => f.sharedMesh), Is.EqualTo(originalMeshAssets));

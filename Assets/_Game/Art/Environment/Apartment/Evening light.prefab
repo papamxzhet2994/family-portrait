@@ -431,6 +431,8 @@ MonoBehaviour:
   window: {fileID: 7720659809871269643}
   air: {fileID: 1751129226579092858}
   motes: {fileID: 3536179482874691}
+  notebook: {fileID: 2100000, guid: 91417f8ae66846aab960a31f81cb6015, type: 2}
+  airVariation: 0.42
   haze: 0.65
   dust: 0.85
   bounce: {r: 0.53, g: 0.66, b: 0.81, a: 1}

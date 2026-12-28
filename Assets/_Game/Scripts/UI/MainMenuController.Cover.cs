@@ -13,6 +13,8 @@ namespace FamilyPortrait.UI
         private Button firstMode, lastModeFocus;
 
         private Image binding, shade;
+        [SerializeField] private Material albumLamp;
+        private Material coverLight;
         private RectTransform headphones;
         private float nextDrift;
 
@@ -30,6 +32,12 @@ namespace FamilyPortrait.UI
             desk.color = new Color32(40, 31, 29, 255);
             desk.transform.SetAsFirstSibling();
             binding.sprite = AlbumKit.Art.spread;
+            if (albumLamp)
+            {
+                coverLight = new Material(albumLamp);
+                coverLight.SetFloat("_Strength",AccessibilitySettings.EffectsIntensity);
+                binding.material = coverLight;
+            }
             binding.color = Color.white;
             binding.raycastTarget = false;
             var frame = binding.rectTransform;
@@ -101,6 +109,7 @@ namespace FamilyPortrait.UI
             if (Time.unscaledTime < nextDrift || !binding) return;
             nextDrift = Time.unscaledTime + .095f;
             float amount = AccessibilitySettings.EffectsIntensity;
+            if (coverLight) coverLight.SetFloat("_Strength",amount);
             float phase = Time.unscaledTime;
             if (headphones && currentPanel == home)
                 headphones.localRotation = Quaternion.Euler(0, 0, -10 + amount * 1.8f * Mathf.Sin(phase * 2));

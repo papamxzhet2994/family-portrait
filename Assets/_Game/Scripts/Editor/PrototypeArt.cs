@@ -85,6 +85,11 @@ namespace FamilyPortrait.Editor
             colors.saturation.value = -13f;
             colors.colorFilter.value = Hex("#F4EADB");
 
+            var glow = profile.Add<Bloom>();
+            glow.threshold.Override(1.02f);
+            glow.intensity.Override(.18f);
+            glow.scatter.Override(.56f);
+
             var vignetteSettings = profile.Add<Vignette>(true);
             vignetteSettings.intensity.value = vignette;
             vignetteSettings.smoothness.value = 0.45f;

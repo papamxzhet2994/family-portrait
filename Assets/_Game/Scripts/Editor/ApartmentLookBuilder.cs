@@ -29,6 +29,9 @@ namespace FamilyPortrait.Editor
             try
             {
                 rig.name="Evening light";
+                InitialPrototypeBuilder.Configure(rig.GetComponent<RoomLightRig>(),
+                    ("childhoodIIGrade",AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>(Dinner+"Blue Hour Childhood II.asset")),
+                    ("schoolGrade",AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>(Dinner+"Blue Hour School I.asset")));
                 Object.DestroyImmediate(rig.transform.Find("Threadbare medallion").gameObject);
                 look.rig=PrefabUtility.SaveAsPrefabAsset(rig,Root+"Evening light.prefab").GetComponent<RoomLightRig>();
             }
@@ -131,6 +134,7 @@ namespace FamilyPortrait.Editor
             Group(stripe,cable,crack,"9FC1F0","EDA06A",1f,"ch2-landing");
             Group(iris,stars,blinds,"8BBAF6","FF7B5F",1.04f,"ch2-empty-stage","ch2-puppet-master","ch2-uninvited");
             look.rooms=list.ToArray();
+            InteriorFinishes.Bake();
             EditorUtility.SetDirty(look);
             AssetDatabase.SaveAssets();
         }

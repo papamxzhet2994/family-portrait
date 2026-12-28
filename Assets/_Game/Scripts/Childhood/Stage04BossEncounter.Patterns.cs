@@ -6,7 +6,7 @@ namespace FamilyPortrait.Childhood
 {
     public sealed partial class Stage04BossEncounter
     {
-        private enum Beat { Strike, Shot, Bar, Figure, Rush, Thread }
+        private enum Beat { Strike, Shot, Figure, Rush, Thread }
         private struct CopiedShot
         {
             public Vector3 Heading;
@@ -51,7 +51,6 @@ namespace FamilyPortrait.Childhood
         private readonly Lane[] lanes = new Lane[8];
         private readonly Figure[] figures = new Figure[2];
         private readonly Stage04BossMinionArt[] minions = new Stage04BossMinionArt[2];
-        private readonly BoxCollider[] bars = new BoxCollider[2];
         private readonly RaycastHit[] pathHits = new RaycastHit[24];
         private Stage04BossRig[] echoes;
         private Transform[] echoBodies;
@@ -60,7 +59,7 @@ namespace FamilyPortrait.Childhood
         private int laneCount, offset = -1;
         private bool impact, rushing, landedContact, mirrorReady, hasFollow, followReleased, followAnnounced;
         private float followAt;
-        private float startAttack, attackDuration, barsUntil, echoesUntil, rushStart, rushWidth, nextAfterFigures;
+        private float startAttack, attackDuration, echoesUntil, rushStart, rushWidth, nextAfterFigures;
         private Vector3 facing, attackPoint, rushFrom, rushTo, previousActor, strafe;
         private readonly CopiedShot[] copied = new CopiedShot[32];
         private int copyIndex, copyCount;
@@ -113,12 +112,9 @@ namespace FamilyPortrait.Childhood
                 motionHistory[historyCursor] = delta.sqrMagnitude < .24f ? delta : Vector3.zero;
                 historyCursor = (historyCursor + 1) % motionHistory.Length;
             }
-            if (barsUntil > 0f && clock >= barsUntil)
-                HideBars();
             if (echoesUntil > 0f && clock >= echoesUntil)
                 HideEchoes();
             if (variant==2) TickCrawlers(dt);
-            else TickFigures();
 
 #if UNITY_EDITOR
             if (!PreviewLabHold)
@@ -135,7 +131,7 @@ namespace FamilyPortrait.Childhood
             if (GuestSpecial)
                 TickGuestSpecial(dt);
             else if (PuppetSpecial)
-                TickClockwork(dt);
+                TickClockwork();
             else if (attack >= 0)
             {
                 float progress = ActionProgress;
@@ -156,7 +152,8 @@ namespace FamilyPortrait.Childhood
                     else if (!followAnnounced && clock >= followAt - .31f)
                     {
                         followAnnounced = true;
-                        Stage04BossAudio.Play(variant, 1, 5, attackPoint);
+                        if (variant == 0) PuppetFoley.Play(PuppetFoley.Cue.Tension,attackPoint,.45f);
+                        else Stage04BossAudio.Play(variant, 1, 5, attackPoint);
                     }
                 }
                 if (rushing)
@@ -238,8 +235,9 @@ namespace FamilyPortrait.Childhood
 
         internal static float PrimaryDuration(int boss, int move, int phase, bool hard)
         {
-            if (boss==0 && move==Pendulum) return 2.26f;
-            if (boss==0 && move==SpoolPress) return 2.15f;
+            if (boss == 0 && move >= Shears)
+                return move switch { Shears => 1.58f, FlyingDolls => 2.35f,
+                    HookDash => 1.73f, Pendulum => 2.26f, _ => 2.15f };
             if (boss==2 && move==SleeveGrab) return GrabDuration;
             if (boss==2 && move==Procession) return ProcessionDuration;
             if (boss==2 && move==Clap) return ClapDuration;
@@ -315,14 +313,7 @@ namespace FamilyPortrait.Childhood
                         Ray(attackPoint + side * (.72f * threadHand), facing, -15f * threadHand, 7.3f, .39f, Beat.Thread);
                         Ray(attackPoint - side * (.72f * threadHand), facing, 15f * threadHand, 7.3f, .39f, Beat.Thread, follow: true);
                         break;
-                    case 2:
-                        HideBars();
-                        BarSite(-1f); BarSite(1f);
-                        if (laneCount == 0) { attack = 1; goto case 1; }
-                        break;
-                    case 3: FiguresAt(side, 2f); break;
-                    case 4: Ray(attackPoint, facing, -28f, 4.15f, .86f, Beat.Strike);
-                            Fan(attackPoint, facing, 3, 31f, 7.3f, follow: true); break;
+                    default: PlanClockwork(); break;
                 }
             else if (variant == 1)
                 switch (attack)
@@ -371,16 +362,9 @@ namespace FamilyPortrait.Childhood
                         PlanGuestSpecial();
                         break;
                 }
-            Stage04BossAudio.Play(variant, 1, attack, attackPoint);
+            if (variant == 0) PuppetFoley.Begin(attack,attackPoint);
+            else Stage04BossAudio.Play(variant, 1, attack, attackPoint);
 
-            void BarSite(float sign)
-            {
-                Vector3 center = attackPoint + side * (sign * 2.12f) + facing * .58f;
-                Vector3 a = center - facing * 1.06f, b = center + facing * 1.06f;
-                if (Within(a, 2.05f) && Within(b, 2.05f) &&
-                    ClearPath(a + Vector3.up * .44f, b + Vector3.up * .44f, .31f))
-                    Add(a, b, .34f, Beat.Bar);
-            }
             void FiguresAt(Vector3 across, float width)
             {
                 for (int i = -1; i <= 1; i += 2)
@@ -441,7 +425,9 @@ namespace FamilyPortrait.Childhood
         private void ReleaseAttack(bool follow = false)
         {
             // Each beat reuses the originally locked geometry. An animated return never re-aims.
-            Stage04BossAudio.Play(variant, 2, follow ? 5 : attack, attackPoint);
+            if (variant == 0)
+                PuppetFoley.Play(attack == 0 && !follow ? PuppetFoley.Cue.Rake : PuppetFoley.Cue.Slash,attackPoint);
+            else Stage04BossAudio.Play(variant, 2, follow ? 5 : attack, attackPoint);
             if (follow && variant==2 && attack==0)
             {
                 HeelDrop();
@@ -451,7 +437,7 @@ namespace FamilyPortrait.Childhood
             if (!follow && variant == 2 && attack == 0)
                 cameraFeedback?.Shake(.063f);
 
-            int barIndex = 0, figureIndex = 0;
+            int figureIndex = 0;
             if (!follow) landedContact = false;
             for (int i = 0; i < laneCount; i++)
             {
@@ -489,17 +475,10 @@ namespace FamilyPortrait.Childhood
                     case Beat.Shot:
                         Fire(lane.From, lane.To, variant == 1 ? 7.35f : 6.8f);
                         break;
-                    case Beat.Bar:
-                        if (barIndex < bars.Length && DistanceToLane(actor.position, lane.From, lane.To) > .84f &&
-                            DistanceToLane(body.position, lane.From, lane.To) > .94f)
-                        {
-                            RaiseBar(barIndex++, lane);
-                        }
-                        break;
                     case Beat.Figure:
                         if (figureIndex < figures.Length)
                         {
-                            Vector3 target = ArenaEnd(lane.To, Direction(lane.To, variant==2 ? crawlerFocus : attackPoint + facing * 5.2f), 5.8f);
+                            Vector3 target = ArenaEnd(lane.To, Direction(lane.To,crawlerFocus), 5.8f);
                             figures[figureIndex] = new Figure { Origin = lane.From, Position = lane.To,
                                 Target = target, Start = clock, End = clock + 1.36f + .25f * figureIndex, Active = true };
                             if (variant==2) Burst(Flourish.Summon, lane.From, heading, .69f);
@@ -518,32 +497,12 @@ namespace FamilyPortrait.Childhood
             if (distance < .5f)
                 return;
             Vector3 direction = displacement / distance;
-            if (variant!=0) Burst(variant == 2 ? Flourish.Wave : Flourish.Voice, start, direction,
+            Burst(variant == 2 ? Flourish.Wave : Flourish.Voice, start, direction,
                 distance < 1.1f ? .4f : .62f);
             shots?.SpawnEnemy(start + Vector3.up * (variant == 2 ? .43f : .83f) + direction * .22f,
                 direction, body.gameObject, 1f, speed, distance - .16f, 1.7f,
-                variant == 2 ? HostileShot.Shockwave : variant == 1 ? HostileShot.Broadcast : HostileShot.Shard,
+                variant == 2 ? HostileShot.Shockwave : HostileShot.Broadcast,
                 variant == 2 ? .225f : .16f);
-        }
-
-        private void TickFigures()
-        {
-            for (int i = 0; i < figures.Length; i++)
-            {
-                ref Figure figure = ref figures[i];
-                if (!figure.Active) continue;
-                if (!figure.Fired && clock >= figure.End - .34f)
-                {
-                    figure.Fired = true;
-                    Stage04BossAudio.Play(variant, 2, 5, figure.Position);
-                    Fire(figure.Position, figure.Target, 5.55f);
-                }
-                if (clock >= figure.End)
-                {
-                    figure.Active = false;
-                    minions[i]?.Hide();
-                }
-            }
         }
 
         internal static float ThreadFraction(float elapsed) => Mathf.Clamp01(elapsed / ThreadTravel);
@@ -599,29 +558,6 @@ namespace FamilyPortrait.Childhood
         internal static bool TouchesAttack(Vector3 player, Vector3 from, Vector3 to, float width)
             => DistanceToLane(player, from, to) <= width * .5f + .18f;
 
-        private void RaiseBar(int index, Lane lane)
-        {
-            if (bars[index] == null)
-            {
-                var bar = new GameObject("Temporary thread trellis");
-                bar.transform.SetParent(transform, true);
-                bars[index] = bar.AddComponent<BoxCollider>();
-            }
-            var item = bars[index];
-            item.transform.SetPositionAndRotation((lane.From + lane.To) * .5f + Vector3.up * .46f,
-                Quaternion.LookRotation(Direction(lane.From, lane.To)));
-            item.size = new Vector3(.3f, .92f, Flat(lane.To - lane.From).magnitude);
-            item.enabled = true;
-            barsUntil = clock + 2.65f;
-        }
-
-        private void HideBars()
-        {
-            barsUntil = 0f;
-            foreach (BoxCollider bar in bars)
-                if (bar != null) bar.enabled = false;
-        }
-
         private void ShowEchoes(Vector3 side)
         {
             if (!mirrorReady)
@@ -671,7 +607,7 @@ namespace FamilyPortrait.Childhood
         {
             bool secondBeat = impact && hasFollow && !followReleased;
             bool tell = attack >= 0 && (!impact || secondBeat);
-            if (!tell && !rushing && barsUntil == 0 && echoesUntil == 0 && !figures[0].Active && !figures[1].Active)
+            if (!tell && !rushing && echoesUntil == 0 && !figures[0].Active && !figures[1].Active)
             {
                 warningMesh?.Hide();
                 return;
@@ -804,7 +740,6 @@ namespace FamilyPortrait.Childhood
 
         private void ClearMechanics()
         {
-            HideBars();
             HideEchoes();
             figures[0] = figures[1] = default;
             foreach (Stage04BossMinionArt minion in minions) minion?.Hide();
@@ -842,7 +777,6 @@ namespace FamilyPortrait.Childhood
             return from + direction * Mathf.Max(0f, distance);
         }
 
-        private bool Within(Vector3 p, float border) => (Flat(Clamp(p, border) - p)).sqrMagnitude <= .0001f;
         private Vector3 Clamp(Vector3 p, float border) => new(Mathf.Clamp(p.x, arena.min.x + border, arena.max.x - border),
             transform.position.y, Mathf.Clamp(p.z, arena.min.z + border, arena.max.z - border));
 

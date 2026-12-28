@@ -1,4 +1,4 @@
-"""Original procedural 2k atlas for the Clockmaker. Run from build.py in Blender."""
+"""PBR / second edition. Original procedural 2k atlas for the Clockmaker. Run from build.py in Blender."""
 import numpy as np
 import struct,zlib
 from math import pi
@@ -21,43 +21,74 @@ def atlas(out):
         u,v=x*t-i,y*s-j
         u=u*u*(3-2*u);v=v*v*(3-2*v)
         return (a[j,i]*(1-u)+a[j,i+1]*u)*(1-v)+(a[j+1,i]*(1-u)+a[j+1,i+1]*u)*v
-    # sRGB base, metalness and smoothness
-    colors=[('6d3420',0,.42),('b57a44',0,.38),('e7d4ad',0,.54),('b48646',.93,.64),
-        ('77202b',0,.23),('203637',0,.26),('191619',.06,.53),('aa4233',0,.43),
-        ('d3b88a',0,.19),('473026',0,.32),('c3b38b',.86,.71),('49362b',.64,.42),
-        ('284c49',.48,.31),('f9edcf',0,.62),('260d13',0,.25),('c89150',0,.49)]
+    # Each tile corresponds to one physical finish. Tile 2 is the unrolled mask.
+    colors=[('64341d',.02,.46), ('381b16',.02,.5), ('e6ccaa',0,.52), ('956235',.77,.505),
+        ('4b161c',0,.16),('202327',0,.24),('101010',.18,.87),('842f26',.01,.44),
+        ('c2a179',0,.15),('391f14',0,.4),('b8ad96',.92,.74),('4c3021',.62,.37),
+        ('160d10',0,.14),('dec5a1',0,.48),('390f18',0,.21),('b78d59',.54,.58)]
     maps=[np.zeros((n*4,n*4,c),np.uint8) for c in (3,3,4)]
     for k,(hexcode,m,s) in enumerate(colors):
         base=np.array(list(bytes.fromhex(hexcode)))
-        cloud=noise(5)*.57+noise(17)*.32+noise(57)*.23
+        cloud=noise(4)*.58+noise(17)*.4+noise(45)*.26+noise(98)*.16+noise(160)*.09
         grit=rng.standard_normal((n,n))
-        stain=np.clip(-cloud-.4,0,1)
-        tint=cloud*.097+grit*.031
-        h=cloud*.44+grit*.04
-        if k in (0,1,9,15):
-            phase=x*255+7*noise(4)+3*noise(10,21)
+        stain=np.clip(-cloud-.22,0,1)
+        tint=cloud*.225+grit*.075
+        h=cloud*.57+grit*.075
+        oxide=np.zeros_like(x)
+        if k in (0,1,9):
+            phase=x*262+9*noise(4)+4*noise(16,6)
             grain=np.sin(phase)+.47*np.cos(phase*3.13)+noise(5,134)
-            tint+=grain*.084;h+=grain*.22
+            tint+=grain*.12;h+=grain*.36
         if k in (4,5,8,14):
             cloth=np.sin(643*x+2*np.sin(360*y))*.65+np.cos(634*y+3*np.cos(418*x))*.6
-            tint+=cloth*.067+grit*.033;h+=cloth*.205
+            tint+=cloth*.112+grit*.086;h+=cloth*.37+grit*.16
+            # A worn woven lozenge with four leaves in the cut velvet.
+            u=(x*9+.1*cloud)%1-.5;v=(y*11+.07*cloud)%1-.5
+            edge=np.abs(u)+np.abs(v)
+            damask=np.exp(-((edge-.43)*29)**2)+.55*np.exp(-((np.hypot(abs(u)-.095,abs(v)-.095)-.089)*42)**2)
+            if k in (4,5,14):
+                tint+=damask*.24;h+=damask*.32
+                tint-=.37*stain**2
+            if k==8:
+                holes=np.exp(-((np.hypot(u,v)-.34)*12)**2)
+                tint-=.37*holes;h-=.19*holes
         if k in (2,7,13):
-            crack=np.clip(1-np.abs(noise(6)+noise(23)*.12+noise(114)*.025)*46,0,1)
-            tint-=.28*crack+.05*cloud+.035*stain
-            h-=crack*.59
+            # Fine network of firing cracks under the clear glaze.
+            a=x*12+noise(18)*.14+noise(64)*.061+grit*.008
+            b=y*10+noise(20)*.17+noise(66)*.051+grit*.008
+            ix=np.floor(a).astype(int);iy=np.floor(b).astype(int)
+            ux=rng.random((24,24));uy=rng.random((24,24))
+            d1=np.full_like(x,20);d2=d1.copy()
+            for dx in [-1,0,1]:
+                for dy in [-1,0,1]:
+                    i=ix+dx;j=iy+dy
+                    dd=(a-i-ux[i,j])**2+(b-j-uy[i,j])**2
+                    d2=np.minimum(d2,np.maximum(dd,d1));d1=np.minimum(dd,d1)
+            cracks=np.exp(-43*(d2-d1))*(.47+.53*stain)
+            tint=tint*.62-.43*cracks-.29*stain**2;h-=cracks*.87
+            if k==2:
+                theta=(x-.5)*2*pi/.93
+                xx=np.sin(theta)*.39;yy=(y-.035)/.93*.714-.311
+                front=np.maximum(0,np.cos(theta))
+                socket=np.exp(-((abs(xx)-.159)/.138)**2-((yy-.029)/.118)**2)
+                mouth=np.exp(-((yy+.14-.07*(xx/.246)**2)/.048)**2)*(abs(xx)<.28)
+                streak=np.exp(-((abs(xx)-.19+noise(9)*.004)/.028)**2-((yy+.05)/.1)**2)
+                tint-=front*(.76*socket+.24*streak+.57*mouth)
+        if k==6:
+            tint*=.05;h*=.025
         if m>.4:
-            wear=noise(8,157)
+            wear=noise(7,149)
             scratch=np.maximum(0,wear-1.6)
-            tint+=scratch*.26-stain*.16
+            tint+=scratch*.26-stain*.29
             h-=scratch*.39
+            oxide=np.clip(stain*1.18-.31,0,.78)
         dye=base*(1+tint[...,None])
-        if k in (3,10,11):
-            oxide=np.clip(stain*1.52-.6,0,.81)[...,None]
-            dye=dye*(1-oxide)+np.array([44,79,67])*oxide
+        if k in (3,10,11,15):
+            dye=dye*(1-oxide[...,None])+np.array([41,68,59])*oxide[...,None]
         dy,dx=np.gradient(h)
         normal=np.stack([-dx,-dy,np.ones_like(h)],axis=-1)
         normal/=np.linalg.norm(normal,axis=-1,keepdims=True)
-        surface=np.stack([m*(1-.56*stain),1-.26*stain,np.zeros_like(x),s+.075*cloud-.06*grit],axis=-1)
+        surface=np.stack([m*(1-.83*oxide),1-.26*stain,np.zeros_like(x),s+(.066*cloud-.05*grit)*(.12 if k==6 else 1)],axis=-1)
         for data,pixels in zip(maps,(dye,127.5*(1+normal),surface*255)):
             u=k%4*n;v=k//4*n
             data[v:v+n,u:u+n]=np.clip(pixels,0,255).astype('uint8')
@@ -66,8 +97,8 @@ def atlas(out):
 
 def finish(out):
     import bpy
-    atlas(out)
-    m=bpy.data.materials.new('Clockmaker | aged porcelain, walnut and oxblood')
+    if publish or not all((out/('Clockmaker'+tag+'.png')).exists() for tag in ('Color','Normal','Surface')):atlas(out)
+    m=bpy.data.materials.new('Clockmaker | Craquelure, velvet and oxidised brass')
     m.use_nodes=True
     nodes=m.node_tree.nodes; link=m.node_tree.links.new
     bs=next(a for a in nodes if a.type=='BSDF_PRINCIPLED')
@@ -79,10 +110,11 @@ def finish(out):
         if i: im.colorspace_settings.name='Non-Color'
         if i==2: im.alpha_mode='CHANNEL_PACKED'
         im.pack();tex.image=im
+        im.filepath="//Clockmaker"+tag+".png"
         if i==0:link(tex.outputs[0],bs.inputs['Base Color'])
         if i==1:
             normal=node('ShaderNodeNormalMap',-520,90)
-            normal.inputs['Strength'].default_value=.73
+            normal.inputs['Strength'].default_value=.9
             link(tex.outputs[0],normal.inputs['Color']);link(normal.outputs[0],bs.inputs['Normal'])
         if i==2:
             sep=node('ShaderNodeSeparateColor',-510,-210)

@@ -114,13 +114,13 @@ MonoBehaviour:
     m_Value: 1
   threshold:
     m_OverrideState: 1
-    m_Value: 0.92
+    m_Value: 0.91
   intensity:
     m_OverrideState: 1
-    m_Value: 0.19
+    m_Value: 0.23
   scatter:
     m_OverrideState: 1
-    m_Value: 0.59
+    m_Value: 0.64
   clamp:
     m_OverrideState: 0
     m_Value: 65472
@@ -185,4 +185,4 @@ MonoBehaviour:
     m_Value: {r: 0.64, g: 0.52, b: 0.4, a: 1}
   balance:
     m_OverrideState: 1
-    m_Value: -14
+    m_Value: -16

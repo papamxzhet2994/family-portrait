@@ -140,6 +140,7 @@ namespace FamilyPortrait.Editor
             var transition = ui.Curtain(canvas);
             var controller = canvas.gameObject.AddComponent<MainMenuController>();
             Configure(controller, ("transition", transition), ("introScene", IntroScene),
+                ("albumLamp", AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Environment/AfterDinner/AlbumLamp.mat")),
                 ("settings", audioSettings), ("navigationSound", navigationSound),
                 ("home", home.gameObject), ("settingsPanel", settings.gameObject), ("creditsPanel", credits.gameObject),
                 ("firstHomeControl", newGame), ("firstSettingsControl", master), ("firstCreditsControl", closeCredits),
@@ -168,6 +169,9 @@ namespace FamilyPortrait.Editor
         private static void BuildPrototypeRoom(PrototypeArt art, ApartmentSet set, PrototypeSound sound, PrototypeUI ui)
         {
             Transform room = Group(null, "Prototype room · blockout");
+            Configure(room.gameObject.AddComponent<Environment.ServiceRoomLight>(),
+                ("look", ApartmentLookBuilder.Library()),
+                ("grille", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Environment/Apartment/Landing grille.png")));
             Box(room, "Concrete slab", 0, -0.16f, 0, 7.3f, 0.32f, 6.7f, art.CorridorPaint);
             Box(room, "Far wall", 0, 1.32f, 3.28f, 7.3f, 2.64f, 0.18f, art.HallPaint);
             Box(room, "Side wall", 3.56f, 1.32f, 0, 0.18f, 2.64f, 6.7f, art.HallPaint);

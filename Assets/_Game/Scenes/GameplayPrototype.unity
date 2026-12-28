@@ -3150,6 +3150,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1639691397}
+  - component: {fileID: 1639691398}
   m_Layer: 0
   m_Name: "Prototype room \xB7 blockout"
   m_TagString: Untagged
@@ -3157,6 +3158,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1639691398
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1639691396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a6843f8f32d4d37995f00a515cbaede, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Environment.ServiceRoomLight
+  look: {fileID: 11400000, guid: 69068520948a2de46a4ed62ae483c5d6, type: 2}
+  grille: {fileID: 2800000, guid: cfd40b865fc9c6249a959951f1e53943, type: 3}
 --- !u!4 &1639691397
 Transform:
   m_ObjectHideFlags: 0

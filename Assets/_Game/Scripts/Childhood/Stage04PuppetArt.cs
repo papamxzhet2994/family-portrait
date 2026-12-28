@@ -110,12 +110,12 @@ namespace FamilyPortrait.Childhood
                 Transform pin = Joint(skull, "Crown pull ring", P(-.052f, .455f, -.046f));
                 Transform back = Joint(ribs, "Back pull ring", P(.08f, .43f, -.26f));
                 MakeLine(0, pin, P(0, -.014f, .22f));
-                MakeLine(1, arms[0].Tip, P(-1.119f, -.134f, 0f));
-                MakeLine(2, arms[1].Tip, P(1.119f, -.134f, 0f));
-                MakeLine(3, arms[0].Elbow, P(-.686f, -.134f, 0f));
-                MakeLine(4, arms[1].Elbow, P(.686f, -.134f, 0f));
-                MakeLine(5, legs[0].Shin, P(-.439f, -.134f, 0f));
-                MakeLine(6, legs[1].Shin, P(.439f, -.134f, 0f));
+                MakeLine(1, arms[0].Tip, P(-1.088f, -.13f, 0f));
+                MakeLine(2, arms[1].Tip, P(1.088f, -.13f, 0f));
+                MakeLine(3, arms[0].Elbow, P(-.655f, -.13f, 0f));
+                MakeLine(4, arms[1].Elbow, P(.655f, -.13f, 0f));
+                MakeLine(5, legs[0].Shin, P(-.488f, -.13f, -.04f));
+                MakeLine(6, legs[1].Shin, P(.488f, -.13f, -.04f));
                 MakeLine(7, back, P(0f, -.04f, -.38f));
                 motion = new FoeRig(carriage, includeNamedHinges: true);
                 cords = new BossCueMesh(carriage, "Waxed flax / eight suspension cords", true);
@@ -152,6 +152,9 @@ namespace FamilyPortrait.Childhood
                 float panic = Mathf.Lerp(.25f, 1f, fractured);
                 float breath = Mathf.Sin(time * 2.8f);
                 float gait = Mathf.Clamp01(stride);
+                // A suspended rush travels several metres in a single stride.
+                if (attack == 4 || attack == 6)
+                    gait *= 1f - Smooth(Mathf.InverseLerp(0f, .14f, action));
                 float cadence = FootPhase(time * 8.3f);
                 float alive = 1f - death;
                 float dropped = attack == -2 ? 1f - Smooth(Mathf.InverseLerp(.06f, .81f, action)) : 0f;
@@ -173,6 +176,7 @@ namespace FamilyPortrait.Childhood
                 float stroke = .72f * contact + .28f * Contact(action, .54f, .74f, .79f, 1f);
                 float secondBeat = Contact(action, .80f, .89f, .92f, 1f);
                 float grip = 0f, flutter = 0f;
+                float tuck = 0f, kneeBend = 0f, split = 0f, lunge = 0f;
                 switch (attack)
                 {
                     case -2:
@@ -215,34 +219,43 @@ namespace FamilyPortrait.Childhood
                         flutter = billow * (1f - grip);
                         break;
                     case 2:
-                        turn += 12f * anticipation;
-                        left = 49f * anticipation + 21f * lash;
-                        right = 48f * anticipation + 17f * lash;
-                        steer = 27f * anticipation;
-                        billow = anticipation;
-                        grip = .27f * contact;
-                        flutter = .41f * anticipation;
+                        float open = Contact(action,.025f,.4f,.42f,.71f);
+                        float snap = Contact(action,.44f,.701f,.76f,.99f);
+                        lean += 26f*snap-16f*open;
+                        left = right = 62f*open+89f*snap;
+                        steer = -42f*open+51f*snap;
+                        billow = flutter = open;
+                        grip = snap;
                         break;
                     case 3:
-                        cant += 22f * anticipation;
-                        left = 90f * anticipation;
-                        right = 26f * anticipation + 37f * lash;
-                        steer = 12f * anticipation;
-                        billow = .52f * anticipation;
-                        grip = contact * .42f;
-                        flutter = anticipation * .71f * (1f - contact);
+                        float first = Contact(action,.03f,.3f,.34f,.59f);
+                        float next = Contact(action,.24f,.5f,.53f,.78f);
+                        float toss = Contact(action,.33f,.43f,.48f,.64f);
+                        float retoss = Contact(action,.52f,.62f,.67f,.83f);
+                        cant += 14f*(next-first);
+                        turn += 31f*(toss-retoss);
+                        left = 64f*first+42f*toss;
+                        right = 64f*next+42f*retoss;
+                        steer = 23f*(toss-retoss);
+                        billow = Mathf.Max(first,next);
+                        grip = Mathf.Max(toss,retoss);
                         break;
                     case 4:
-                        // A broken hand lunges independently: the still-tethered side is dragged
-                        // backwards before both rebound in opposite directions.
-                        turn += 31f * anticipation - 67f * stroke + 10f * shake + 36f * secondBeat;
-                        lean += 19f * brace - 21f * anticipation - 12f * secondBeat;
-                        left = 79f * anticipation - 21f * stroke + 62f * secondBeat;
-                        right = 122f * stroke + 17f * anticipation - 29f * secondBeat;
-                        steer = 33f * stroke - 18f * anticipation - 20f * secondBeat;
-                        billow = Mathf.Clamp01(.90f * anticipation + .32f * secondBeat);
-                        grip = Mathf.Clamp01(contact + .94f * secondBeat);
-                        flutter = .83f * anticipation * (1f - grip);
+                        float wind = Contact(action,0f,.26f,.31f,.52f);
+                        float dash = Contact(action,.24f,.39f,.55f,.71f);
+                        float cut = Contact(action,.5f,.74f,.79f,1f);
+                        lean += 38f*dash-19f*wind+14f*cut;
+                        turn += 29f*wind-54f*cut;
+                        cant += 16f*dash-12f*cut;
+                        left = 55f*wind-22f*dash+27f*cut;
+                        right = 38f*wind+87f*dash+79f*cut;
+                        steer = -41f*dash+49f*cut;
+                        billow = wind;
+                        grip = cut;
+                        flutter = dash;
+                        lunge = Contact(action, .18f, .36f, .58f, .86f);
+                        split = 34f*lunge - 13f*cut;
+                        kneeBend = 24f*lunge + 13f*cut;
                         break;
                     case 5:
                         float swing = Mathf.Cos(Mathf.PI * Smooth(Mathf.InverseLerp(.38f, .84f, action)));
@@ -256,13 +269,24 @@ namespace FamilyPortrait.Childhood
                         billow = grip = weight;
                         break;
                     case 6:
-                        float crank = Contact(action, 0f, .34f, .55f, .78f);
-                        float crush = Contact(action, .56f, .77f, .82f, 1f);
-                        lean += 32f * crush - 21f * crank;
-                        left = right = 95f * crank + 72f * crush;
-                        steer = -37f * crank + 54f * crush;
-                        billow = flutter = crank;
-                        grip = crush;
+                        float airborne = Contact(action,.045f,.265f,.325f,.49f);
+                        float slam = Contact(action,.34f,.49f,.56f,.76f);
+                        float pulled = Contact(action,.76f,.88f,.91f,1f);
+                        // The wires first yank the body up. The yoke hangs behind
+                        // for the drop, then hauls the puppet back out of the dust.
+                        carriage.localPosition += Up*(1.55f*airborne+.49f*pulled);
+                        hips.localPosition += Up*(.12f*airborne-.31f*slam);
+                        lean += 48f*slam-22f*airborne-19f*pulled;
+                        cant += 13f*airborne-11f*slam;
+                        left = 79f*airborne+53f*slam+32f*pulled;
+                        right = 96f*airborne+67f*slam+41f*pulled;
+                        steer = -24f*airborne+21f*slam;
+                        billow = Mathf.Max(airborne,pulled);
+                        flutter = airborne;
+                        grip = slam;
+                        tuck = 35f*airborne + 59f*slam + 17f*pulled;
+                        kneeBend = 71f*airborne + 87f*slam + 46f*pulled;
+                        split = 18f*airborne - 7f*slam - 12f*pulled;
                         break;
                 }
 
@@ -298,6 +322,7 @@ namespace FamilyPortrait.Childhood
                     float release = Smooth(Mathf.InverseLerp(i == 0 ? .31f : .07f, i == 0 ? .98f : .72f, deathTime));
                     float lift = i == 0 ? left + 10f * loose : right - 12f * loose + 18f * springBack;
                     float lagged = Mathf.Sin(cadence + i * 2.1f) * gait;
+                    if (deathTime <= 0f) lift = Mathf.Min(lift,93f);
                     arms[i].Shoulder.localRotation = Quaternion.Euler(
                         (-lift + lagged * 13f + recoil * 8f) * (1f - release) - (i == 0 ? 71f : 39f) * release,
                         sign * (-9f - steer + shake * 11f) * alive,
@@ -305,10 +330,25 @@ namespace FamilyPortrait.Childhood
                     arms[i].Elbow.localRotation = Quaternion.Euler(
                         (-28f + lift * .32f - lash * 17f - 11f * lagged) * alive + (i == 0 ? 25f : 12f) * death,
                         sign * (17f * shake + lift * .16f) * alive, sign * (7f + 9f * anticipation) * alive);
-                    arms[i].Claw.localRotation = Quaternion.Euler(
-                        (9f + 19f * anticipation + 21f * lash + 11f * shake + (i == 0 ? -15f : 17f) * grip) *
-                        (1f - release) + (i == 0 ? 47f : 28f) * release,
-                        sign * (8f + 17f * load) * (1f - release), 15f * shake * (1f - release));
+                    if (deathTime > 0f)
+                    {
+                        // On release the broken arms tumble with their parent joints.
+                        arms[i].Claw.localRotation = Quaternion.Euler(
+                            (9f + 19f * anticipation + 21f * lash + 11f * shake + (i == 0 ? -15f : 17f) * grip) *
+                            (1f - release) + (i == 0 ? 47f : 28f) * release,
+                            sign * (8f + 17f * load) * (1f - release), 15f * shake * (1f - release));
+                    }
+                    else
+                    {
+                        // A suspended wrist follows gravity. Do not accumulate the
+                        // shoulder, elbow and finger curl into an upside-down hand.
+                        float reach = Smooth(Mathf.InverseLerp(12f,93f,lift));
+                        float pitch = i == 1 ? 17f-24f*reach : 6f-23f*reach;
+                        float wristRoll = sign*(6f+7f*gait)+3f*breath;
+                        float yaw = sign*(11f-13f*reach)+.27f*turn;
+                        arms[i].Claw.rotation = carriage.rotation *
+                            Quaternion.Euler(pitch+2.5f*lagged,yaw,wristRoll);
+                    }
 
                     if (i == 1)
                     {
@@ -317,25 +357,28 @@ namespace FamilyPortrait.Childhood
                         {
                             float side = digit - 1f;
                             float lag = Mathf.Sin(time * (7.4f + digit * 1.53f)) * loose * (1f - grip);
+                            if (deathTime <= 0f) lag *= .48f;
                             claw.Hooks[digit].localRotation = Quaternion.Euler(
-                                (-44f * grip + 9f * flutter - 11f * lag) * (1f - release) - 16f * release,
+                                (-11f * grip + 7f * flutter - 11f * lag) * (1f - release) - 16f * release,
                                 -side * (19f * flutter - 13f * grip) * (1f - release),
                                 side * (-18f * flutter + 9f * grip) * (1f - release) + side * 4f * release);
                             claw.HookJoints[digit].localRotation = Quaternion.Euler(
-                                (-59f * grip + 15f * flutter + 12f * lag) * (1f - release) - (22f + 8f * digit) * release,
+                                (-13f * grip + 8f * flutter + 12f * lag) * (1f - release) - (22f + 8f * digit) * release,
                                 0f, 0f);
                         }
                     }
 
                     float foot = Mathf.Sin(cadence + i * Mathf.PI) * gait;
-                    legs[i].Thigh.localRotation = Quaternion.Euler((foot * 29f + 7f * anticipation) * alive - 33f * death,
+                    float thigh = foot * 29f + 7f * anticipation - tuck + sign * split;
+                    legs[i].Thigh.localRotation = Quaternion.Euler(thigh * alive - 33f * death,
                         sign * (4f + 6f * shake), sign * (11f * alive + 29f * death));
-                    legs[i].Shin.localRotation = Quaternion.Euler((Mathf.Max(0f, foot) * 29f + 8f * panic) * alive + 55f * death,
+                    legs[i].Shin.localRotation = Quaternion.Euler((Mathf.Max(0f, foot) * 29f + 8f * panic + kneeBend) * alive + 55f * death,
                         sign * 2f, sign * 4f * alive);
-                    legs[i].Shoe.localRotation = Quaternion.Euler(-foot * 21f * alive - 23f * death, sign * 4f, 0f);
+                    legs[i].Shoe.localRotation = Quaternion.Euler((-foot * 21f - .43f*kneeBend - sign*9f*lunge) * alive - 23f * death,
+                        sign * 4f, 0f);
                 }
 
-                motion.Settle(Time.deltaTime, Mathf.Max(contact, secondBeat));
+                motion.Settle(Time.deltaTime, Mathf.Max(Mathf.Max(contact, secondBeat), grip));
                 DrawThreads(time, billow, loose, deathTime, dropped);
             }
 

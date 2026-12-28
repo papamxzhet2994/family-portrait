@@ -3704,6 +3704,7 @@ MonoBehaviour:
   - {fileID: 304411047}
   - {fileID: 1165919993}
   - {fileID: 558884410}
+  albumLamp: {fileID: 2100000, guid: 036cd244cf2c48d280f5a8183f5405b6, type: 2}
   home: {fileID: 467245727}
   settingsPanel: {fileID: 1016797639}
   creditsPanel: {fileID: 1710357775}

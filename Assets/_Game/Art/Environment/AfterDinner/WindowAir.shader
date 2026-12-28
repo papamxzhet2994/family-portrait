@@ -25,6 +25,7 @@ Shader "FamilyPortrait/Window Air"
             CBUFFER_START(UnityPerMaterial)
                 float4x4 _Projector;
                 float4 _Air;
+                float4 _AirFlow;
                 float4 _WindowDepth;
                 float4 _PlayerFoot;
                 float4 _MonsterFoot;
@@ -93,16 +94,33 @@ Shader "FamilyPortrait/Window Air"
                 float nearWindow = 0;
                 // Behind the projector, every sample has zero weight. The ray is
                 // linear in projector Z; leave a small margin for float rounding.
-                [branch] if (_Air.y > .001 && max(source.z, source.z + 12 * delta.z) > -.001)
+                [branch] if (_Air.y > .001 && _AirFlow.w > 0 && max(source.z, source.z + 12 * delta.z) > -.001)
                 {
+                    // Integrate a moving density wave in world space. Advance sin/cos
+                    // by a fixed angle per step instead of evaluating noise per sample.
+                    const float3 wave = float3(1.47,2.1,-.83);
+                    float stepAngle = dot(eye,wave)*span/12;
+                    float s,c,ds,dc;
+                    sincos(dot(hit,wave)+stepAngle*dither+_Air.x*.19,s,c);
+                    sincos(stepAngle,ds,dc);
                     [unroll] for (int j=0; j<12; ++j)
                     {
                         float2 aperture = source.xy / max(.05,source.z) + .5;
-                        float light = SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,aperture,2).r * saturate(source.z*.22);
+                        float2 lens = aperture-.5;
+                        float cone = saturate((.25-dot(lens,lens))*20);
+                        float fade = saturate((_AirFlow.y-source.z)*.65);
+                        float density = 1+_AirFlow.x*(.46*s+.21*s*c);
+                        float light = SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,aperture,2).r *
+                            saturate(source.z*.22)*cone*fade*density;
                         shafts += light;
                         nearWindow += light * saturate(1.04 - source.z * _WindowDepth.y);
                         source += delta;
+                        float next = s*dc+c*ds;
+                        c = c*dc-s*ds;
+                        s = next;
                     }
+                    float forward = saturate(-dot(eye,normalize(_Projector[2].xyz)));
+                    shafts *= 1+.85*forward*forward*forward;
                 }
                 float2 floorPos = p.xz * float2(16.4,12.4);
                 float2 roomEdge = saturate((.50-abs(p.xz))*float2(7.7,7.1));

@@ -377,6 +377,7 @@ namespace FamilyPortrait.UI
 
         private void OnDestroy()
         {
+            if (coverLight) Destroy(coverLight);
             IntroLoadingOverlay.ReleasePrint();
             history?.Hide();
         }
