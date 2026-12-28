@@ -185,10 +185,17 @@ namespace FamilyPortrait.Tests
                     var motes = (MeshRenderer)setup.FindProperty("motes").objectReferenceValue;
                     Assert.That(window.cookie, Is.Not.Null);
                     Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
-                    if (template.Identifier == "school1-reading-room")
+                    float pilotCone = template.Identifier switch
+                    {
+                        "school1-reading-room" => 44f,
+                        "school1-computer-lab" => 47f,
+                        "school1-gym" => 51f,
+                        _ => 0f
+                    };
+                    if (pilotCone > 0f)
                     {
                         Assert.That(window.intensity, Is.InRange(330f * .70f, 575f * .70f));
-                        Assert.That(window.spotAngle, Is.EqualTo(44f));
+                        Assert.That(window.spotAngle, Is.EqualTo(pilotCone));
                     }
                     else
                     {
@@ -359,6 +366,56 @@ namespace FamilyPortrait.Tests
                 Assert.That(warm.range, Is.InRange(2.9f,3.1f));
                 Assert.That(Vector3.Distance(warm.transform.position, rig.transform.position),
                     Is.GreaterThan(warm.range));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(room); }
+        }
+
+        [TestCase("school1-computer-lab",16f,12f,400f,47f,5.85f,.77f,4.34f)]
+        [TestCase("school1-gym",16f,12f,455f,51f,-6.15f,.48f,-3.42f)]
+        [TestCase("school1-gym",20f,15.2f,455f,51f,-7.15f,.42f,5.10f)]
+        public void PilotWindowAndPracticalKeepTheirOwnRoomScale(string id, float width, float depth,
+            float power, float cone, float x, float y, float z)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var catalog = Resources.Load<FloorConfiguration>("SchoolI/SchoolIFloor");
+            var template = catalog.Templates.Single(room => room.Identifier == id);
+            var room = UnityEngine.Object.Instantiate(template.Environment);
+            room.SetActive(false);
+            try
+            {
+                const BindingFlags Methods = BindingFlags.Static | BindingFlags.NonPublic;
+                var profileType = Type.GetType("FamilyPortrait.Environment.SchoolInteriorLighting, Assembly-CSharp",true);
+                var scheme = profileType.GetMethod("VolumeScheme",Methods).Invoke(null,
+                    new object[] {look,id,room.GetComponentsInChildren<Light>(true)});
+                var schemeType = scheme.GetType();
+                var exposure = (float)schemeType.GetField("exposure").GetValue(scheme);
+                var daylight = (Color)schemeType.GetField("daylight").GetValue(scheme);
+                var source = (Vector3)schemeType.GetField("source").GetValue(scheme);
+                var focus = (Vector2)schemeType.GetField("focus").GetValue(scheme);
+                Vector3 referenceFocus = new(focus.x,.24f,focus.y);
+                Vector3 scale = new(width/16f,1f,depth/12f);
+                float ratio = Vector3.Scale(source-referenceFocus,scale).magnitude /
+                    (source-referenceFocus).magnitude;
+                var rig = (Component)look.GetType().GetMethod("Apply").Invoke(look,
+                    new object[] {room.transform,id,new Vector2(width,depth),null,null});
+                var lights = rig.GetComponentsInChildren<Light>(true);
+                Assert.That(lights.Length, Is.EqualTo(7));
+                AssertRoomShadowKey(rig);
+                var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
+                float balance = (float)rig.GetType().GetMethod("BalanceColorPower",Methods)
+                    .Invoke(null,new object[] {daylight,window.color});
+                Assert.That(window.intensity, Is.EqualTo(power*.70f*exposure*ratio*ratio*balance).Within(.02f));
+                Assert.That(window.spotAngle, Is.EqualTo(cone));
+                Assert.That(window.innerSpotAngle, Is.EqualTo(cone*.67f).Within(.001f));
+                var warm = lights.Single(l => l.name == "Tungsten from hallway");
+                Vector3 target = rig.transform.TransformPoint(new Vector3(x,y,z));
+                Vector3 ray = target-warm.transform.position;
+                Assert.That(warm.shadows, Is.EqualTo(LightShadows.None));
+                Assert.That(warm.color, Is.EqualTo(new Color(1f,.68f,.36f)));
+                Assert.That(Vector3.Angle(warm.transform.forward,ray), Is.LessThan(.05f));
+                Assert.That(warm.range, Is.EqualTo(ray.magnitude + 1.35f).Within(.01f));
+                Assert.That(Vector3.Distance(warm.transform.position,rig.transform.position),
+                    Is.GreaterThan(warm.range), "The compact practical must not light the room center.");
             }
             finally { UnityEngine.Object.DestroyImmediate(room); }
         }

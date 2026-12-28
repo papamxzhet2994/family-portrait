@@ -50,30 +50,43 @@ namespace FamilyPortrait.Childhood
         private System.Action<Stage02Enemy[]> refreshCrowd;
         private Transform combatTarget;
 
-        // A single, broad cold side light for the reading hall's enemy bodies only.
-        // Bit 7 is reserved locally for this experiment; keep existing light layer
-        // bits on actors so the window and Adam's existing fill still affect them.
+        // Two broad, shadowless side fills for the approved school pilot rooms.
+        // Bit 7 is reserved locally; keep the other rendering layer bits on
+        // enemy bodies so the window and Adam's existing fill still affect them.
         internal const uint ReadingRoomEnemyLayer = 1u << 7;
         private Light readingRoomEnemyLight;
 
         internal void ConfigureReadingRoomEnemyLight(string templateId)
         {
-            if (templateId != "school1-reading-room" || readingRoomEnemyLight)
+            if (!RoomLightRig.UsesSchoolPilotLook(templateId) || readingRoomEnemyLight)
                 return;
-            var node = new GameObject("Reading hall enemy rim");
-            node.transform.SetParent(transform, false);
-            node.transform.localPosition = new Vector3(-4.2f, 5.6f, -4.8f);
-            node.transform.localRotation = Quaternion.LookRotation(
-                new Vector3(0f, .85f, 0f) - node.transform.localPosition);
-            readingRoomEnemyLight = node.AddComponent<Light>();
-            readingRoomEnemyLight.type = LightType.Spot;
-            readingRoomEnemyLight.color = new Color(.56f, .75f, 1f);
-            readingRoomEnemyLight.intensity = 160f;
-            readingRoomEnemyLight.range = 22f;
-            readingRoomEnemyLight.spotAngle = 116f;
-            readingRoomEnemyLight.innerSpotAngle = 100f;
-            readingRoomEnemyLight.shadows = LightShadows.None;
-            readingRoomEnemyLight.GetUniversalAdditionalLightData().renderingLayers = ReadingRoomEnemyLayer;
+            Vector3 scale = new(Mathf.Max(1f, size.x / 16f), 1f, Mathf.Max(1f, size.z / 12f));
+            var target = new Vector3(0f, .85f, 0f);
+
+            Light SideFill(string label, Vector3 standard, float power)
+            {
+                var node = new GameObject(label);
+                node.transform.SetParent(transform, false);
+                Vector3 from = Vector3.Scale(standard, scale);
+                float ratio = (target - from).magnitude / (target - standard).magnitude;
+                node.transform.SetLocalPositionAndRotation(from, Quaternion.LookRotation(target - from));
+                var light = node.AddComponent<Light>();
+                light.type = LightType.Spot;
+                light.color = new Color(.56f, .75f, 1f);
+                light.intensity = power * ratio * ratio;
+                light.range = 22f * Mathf.Max(scale.x, scale.z);
+                light.spotAngle = 116f;
+                light.innerSpotAngle = 100f;
+                light.shadows = LightShadows.None;
+                light.GetUniversalAdditionalLightData().renderingLayers = ReadingRoomEnemyLayer;
+                return light;
+            }
+
+            // Preserve the approved left key and balance the far/right enemy with a
+            // weaker opposing fill. Both are body-only, never an aura or floor wash.
+            string prefix = templateId == "school1-reading-room" ? "Reading hall" : "School pilot";
+            readingRoomEnemyLight = SideFill(prefix + " enemy rim", new(-4.2f, 5.6f, -4.8f), 160f);
+            SideFill(prefix + " enemy counter-rim", new(4.2f, 5.6f, -4.8f), 82f);
         }
 
         private void ActivateRoomEnemy(Stage02Enemy enemy, Transform actor)

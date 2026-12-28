@@ -330,6 +330,11 @@ namespace FamilyPortrait.Environment
             return RicherColor(opposite, 1.20f, .055f, .84f);
         }
 
+        // Exact template identifiers only; the two pilot rooms share the approved
+        // reading-hall direction without affecting the rest of the floor.
+        internal static bool UsesSchoolPilotLook(string id) =>
+            id is "school1-reading-room" or "school1-computer-lab" or "school1-gym";
+
         private static void ArrangeSchoolLight(Light source, Vector3 scale, ApartmentLook.Scheme look)
         {
             // The broad apartment fill used to flatten whole classrooms. Use
@@ -379,14 +384,37 @@ namespace FamilyPortrait.Environment
                         11f, Color.Lerp(key, Color.white, .12f));
                     break;
                 case "Tungsten from hallway":
-                    if (look.room == "school1-reading-room")
+                    if (UsesSchoolPilotLook(look.room))
                     {
-                        // This desk exists at the same authored position in both the
-                        // rectangular and Z-shaped reading-room meshes. Reuse the
-                        // broad warm counter-key as one compact reading lamp, so no
-                        // light is added to the room or mobile per-object budget.
+                        // Reuse the broad warm counter-key as one compact practical.
+                        // Use the actual authored desk or visible wall luminaire (the
+                        // gym format has its own metre-sized furniture and fixture).
                         Vector3 above = new(4.83f,2.38f,4.18f);
                         Vector3 desk = new(4.42f,.77f,4.05f);
+                        float practicalPower = 10f;
+                        if (look.room == "school1-computer-lab")
+                        {
+                            above = new(6.00f,2.38f,4.28f);
+                            desk = new(5.85f,.77f,4.34f);
+                        }
+                        else if (look.room == "school1-gym")
+                        {
+                            if (scale.x > 1.1f && scale.z > 1.1f)
+                            {
+                                // SchoolIRoomFormats: northern tube at (-8.25, 2.19, 7.47),
+                                // the adjacent vault horse and crash mat below it.
+                                above = new(-8.25f / 1.25f,2.19f,7.44f / (15.2f / 12f));
+                                desk = new(-7.15f / 1.25f,.42f,5.10f / (15.2f / 12f));
+                                practicalPower = 20f;
+                            }
+                            else
+                            {
+                                // Standard gym: west-wall tube and balance bench.
+                                above = new(-7.65f,2.06f,-3.23f);
+                                desk = new(-6.15f,.48f,-3.42f);
+                                practicalPower = 13f;
+                            }
+                        }
                         Vector3 ray = Vector3.Scale(desk - above, scale);
                         float ratio = ray.magnitude / (desk - above).magnitude;
                         source.transform.SetLocalPositionAndRotation(Vector3.Scale(above, scale), Quaternion.LookRotation(ray));
@@ -394,7 +422,7 @@ namespace FamilyPortrait.Environment
                         source.innerSpotAngle = 35f;
                         source.range = ray.magnitude + 1.35f;
                         source.color = new Color(1f,.68f,.36f);
-                        source.intensity = 10f * look.exposure * ratio * ratio;
+                        source.intensity = practicalPower * look.exposure * ratio * ratio;
                         source.shadows = LightShadows.None;
                         break;
                     }
@@ -553,14 +581,13 @@ namespace FamilyPortrait.Environment
                     SchoolInteriorLighting.Mood.Stage => (460f, 52f, 4.75f, .98f),
                     _ => (395f, 54f, 4.65f, .81f)
                 };
-                // Keep this experiment confined to the reading room. RefreshProjector
-                // derives the cookie lens directly from spotAngle and the WindowAir
-                // _Air.w gain directly from intensity, so both the Unity spot and its
-                // projected shafts narrow/dim together, without changing shared assets.
-                if (look.room == "school1-reading-room")
+                // The three approved pilot rooms dim the real spot and projector
+                // together. Keep the gym's wider beam and lab's different mood;
+                // adjust the relative cone rather than forcing identical windows.
+                if (UsesSchoolPilotLook(look.room))
                 {
                     power *= .70f;
-                    angle = 44f;
+                    angle -= 8f;
                 }
                 float referenceDistance = (look.source - new Vector3(look.focus.x,.24f,look.focus.y)).magnitude;
                 float ratio = distance / Mathf.Max(.1f, referenceDistance);

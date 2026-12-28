@@ -278,7 +278,8 @@ def build(room, prop, floor, architecture):
             station(4.83,4.18,(("stacked-books",-.17,.04,.86),),180)
             put("pupil-chair",4.36,3.11,0,157)
             put("library-cart",-6.43,4.90,0,103,1,True)
-        if room in ("locked-library", "reading-room"):
+        # Reading room rug is authored separately in ReadingRoomFixtures.py.
+        if room == "locked-library":
             floor(0,-2.41,3.94,2.14,"felt")
         elif room == "yearbook":
             floor(-4.52,3.76,2.40,1.28,"felt",.004)

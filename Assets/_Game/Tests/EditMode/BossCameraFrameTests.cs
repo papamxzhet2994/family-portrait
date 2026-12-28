@@ -164,7 +164,7 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
-        public void ReadingRoomPitchIsLocalToOrdinaryGameplay()
+        public void SchoolPilotPitchIsLocalToOrdinaryGameplay()
         {
             var owner = new GameObject("Reading room perspective QA", typeof(Camera));
             var actor = new GameObject("Adam tracking anchor");
@@ -196,10 +196,21 @@ namespace FamilyPortrait.Tests
                     Assert.That((bool)Field("arenaAngle").GetValue(frame),Is.False);
                     Assert.That((bool)Field("trackInRoom").GetValue(frame),Is.True);
                     // The matching word "library" is not sufficient. Only
-                    // the exact reading-room identity, including reshaped copies, opts in.
+                    // exact approved pilot identities, including reshaped copies, opt in.
                     var reshaped = new Bounds(Vector3.up, new Vector3(20f,3f,8.5f));
                     template.Invoke(frame,new object[]{reshaped,.45f,true,"school1-reading-room"});
                     CheckAngle(52f);
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-computer-lab"});
+                    CheckAngle(52f);
+                    var gym = new Bounds(Vector3.up, new Vector3(20f,3f,15.2f));
+                    template.Invoke(frame,new object[]{gym,.45f,true,"school1-gym"});
+                    CheckAngle(52f);
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-gym-trial"});
+                    CheckAngle(60f);
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-assembly-hall"});
+                    CheckAngle(60f);
+                    template.Invoke(frame,new object[]{bounds,.45f,true,"school1-chemistry"});
+                    CheckAngle(60f);
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-locked-library"});
                     CheckAngle(60f);
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-classroom"});

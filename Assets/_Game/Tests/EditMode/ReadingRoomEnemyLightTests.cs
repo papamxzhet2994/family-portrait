@@ -11,11 +11,16 @@ namespace FamilyPortrait.Tests
         private const uint EnemyRimLayer = 1u << 7;
 
         [TestCase("school1-reading-room", true)]
+        [TestCase("school1-computer-lab", true)]
+        [TestCase("school1-gym", true)]
+        [TestCase("school1-gym-trial", false)]
+        [TestCase("school1-assembly-hall", false)]
+        [TestCase("school1-chemistry", false)]
         [TestCase("school1-locked-library", false)]
         [TestCase("school1-classroom", false)]
         [TestCase("ch2-unwound-toyroom", false)]
         [TestCase(null, false)]
-        public void ColdFillIsCreatedOnlyForTheReadingRoom(string templateId, bool expected)
+        public void ColdFillIsCreatedOnlyForTheApprovedSchoolPilots(string templateId, bool expected)
         {
             var owner = new GameObject("Temporary room");
             owner.SetActive(false);
@@ -23,19 +28,31 @@ namespace FamilyPortrait.Tests
             {
                 var roomType = Type.GetType("FamilyPortrait.Childhood.Stage02Room, Assembly-CSharp", true);
                 var room = owner.AddComponent(roomType);
+                var dimensions = templateId == "school1-gym" ? new Vector3(20f,3f,15.2f) : new Vector3(16f,3f,12f);
+                roomType.GetField("size", Instance).SetValue(room, dimensions);
                 var setup = roomType.GetMethod("ConfigureReadingRoomEnemyLight", Instance);
                 setup.Invoke(room, new object[] { templateId });
                 // Configure again (both shell variants share the same template ID).
                 setup.Invoke(room, new object[] { templateId });
                 var lights = owner.GetComponentsInChildren<Light>(true);
-                Assert.That(lights.Length, Is.EqualTo(expected ? 1 : 0));
+                Assert.That(lights.Length, Is.EqualTo(expected ? 2 : 0));
                 if (!expected) return;
-                var lamp = lights[0];
-                Assert.That(lamp.type, Is.EqualTo(LightType.Spot));
-                Assert.That(lamp.shadows, Is.EqualTo(LightShadows.None));
-                Assert.That((uint)lamp.renderingLayerMask, Is.EqualTo(EnemyRimLayer));
-                Assert.That(lamp.color.b, Is.GreaterThan(lamp.color.r));
-                Assert.That(lamp.intensity, Is.GreaterThan(0f));
+                foreach (var lamp in lights)
+                {
+                    Assert.That(lamp.type, Is.EqualTo(LightType.Spot));
+                    Assert.That(lamp.shadows, Is.EqualTo(LightShadows.None));
+                    Assert.That((uint)lamp.renderingLayerMask, Is.EqualTo(EnemyRimLayer));
+                    Assert.That(lamp.color.b, Is.GreaterThan(lamp.color.r));
+                    Assert.That(lamp.intensity, Is.GreaterThan(0f));
+                    Assert.That(lamp.range, Is.GreaterThanOrEqualTo(22f));
+                }
+                Light left = lights[0].transform.localPosition.x < 0f ? lights[0] : lights[1];
+                Light right = left == lights[0] ? lights[1] : lights[0];
+                Assert.That(left.transform.localPosition.x, Is.EqualTo(-right.transform.localPosition.x).Within(.0001f));
+                Assert.That(left.transform.localPosition.y, Is.EqualTo(right.transform.localPosition.y));
+                Assert.That(left.transform.localPosition.z, Is.EqualTo(right.transform.localPosition.z));
+                Assert.That(right.intensity/left.intensity, Is.EqualTo(82f/160f).Within(.0001f));
+                Assert.That(Mathf.Abs(left.transform.localPosition.x), Is.EqualTo(4.2f * dimensions.x/16f).Within(.0001f));
                 Assert.That(owner.GetComponentsInChildren<Collider>(true), Is.Empty);
             }
             finally

@@ -301,12 +301,12 @@ namespace FamilyPortrait.Environment
         public void FrameGameplayRoom(Bounds room, float cameraPadding, bool trackPlayer) =>
             ApplyRoomFrame(room, cameraPadding, trackPlayer, false, null, null);
 
-        // Only this authored reading room has the quieter, lower perspective.
+        // Only the approved authored school pilot rooms use the lower perspective.
         // Its camera is still a normal gameplay frame (not a cinematic/intro),
         // so combat widening, door blending and the existing Bokeh gate remain unchanged.
         internal void FrameTemplateGameplayRoom(Bounds room, float cameraPadding, bool trackPlayer, string templateId) =>
             ApplyRoomFrame(room, cameraPadding, trackPlayer, false, null,
-                trackPlayer && templateId == "school1-reading-room" ? 52f : (float?)null);
+                trackPlayer && RoomLightRig.UsesSchoolPilotLook(templateId) ? 52f : (float?)null);
 
         public void FrameRoom(Bounds room, float cameraPadding, bool trackPlayer, bool useArenaAngle = false,
             float? pitchOverride = null) =>

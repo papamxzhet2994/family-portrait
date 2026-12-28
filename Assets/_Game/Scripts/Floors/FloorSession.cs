@@ -461,6 +461,10 @@ namespace FamilyPortrait.Floors
                 ? Resources.LoadAll<GameObject>("ChildhoodIClassic")
                     .Select(prefab => prefab.GetComponent<Stage02Enemy>()).Where(enemy => enemy != null).ToArray()
                 : null;
+            // School borrows only the refreshed mesh/rig; its combat recipe stays legacy.
+            schoolMockeryArt = IsThirdFloor
+                ? Resources.Load<GameObject>("SchoolI/Enemies/Mockery")?.GetComponent<Stage02Enemy>()
+                : null;
             encounterPlans = MakeEncounterPlans(FloorModifier.None, 0);
 #if UNITY_EDITOR
             // The editor lazily resolves imported material and animation references
@@ -1333,9 +1337,13 @@ namespace FamilyPortrait.Floors
         }
 
         private Stage02Enemy[] refreshedFirstFloorArt;
+        private Stage02Enemy schoolMockeryArt;
 
         private Stage02Enemy FindEncounterEnemy(Stage02Enemy.Archetype kind)
         {
+            if (IsThirdFloor && kind == Stage02Enemy.Archetype.Mockery && schoolMockeryArt != null &&
+                schoolMockeryArt.EnemyType == kind)
+                return schoolMockeryArt;
             if (refreshedFirstFloorArt != null)
             {
                 Stage02Enemy refreshed = EnemyEncounter.Find(refreshedFirstFloorArt, kind);
