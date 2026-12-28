@@ -49,9 +49,8 @@ namespace FamilyPortrait.Environment
         private bool schoolReadability;
         private Vector2 schoolReadabilitySize;
         private Light schoolReadabilityFill;
-        private const float SchoolFillHeight = 5.1f;
-        private const float SchoolFillRange = 11f;
-        private const float SchoolFillWallInset = 1.6f;
+        private const float SchoolFillHeight = 3.15f;
+        private const float SchoolFillRange = 7.25f;
         // A tired fluorescent circuit affects only the existing non-shadowed
         // rear rim. Gameplay keys, door lighting and the fill never fluctuate.
         private Light breathingRim;
@@ -67,7 +66,6 @@ namespace FamilyPortrait.Environment
             schoolReadability = schoolInterior;
             schoolReadabilitySize = size;
             schoolReadabilityFill = null;
-            if (schoolInterior) shadeStrength = .50f;
             Light peripheral = null;
             // School fixtures were authored as a temporary point-light substitute.
             // Do not boost them or the boss's existing reward cues before retiring
@@ -262,37 +260,37 @@ namespace FamilyPortrait.Environment
             {
                 case "Landing spill":
                     // Rear fluorescent pool; keep the end door legible even in a long hall.
-                    Pool(new(0,5.8f,.65f), new(0,.35f,4.65f),
-                        passage ? 68f : 76f, 47f, lab ? 40f : hall ? 38f : 32f,
+                    Pool(new(0,4.5f,1.9f), new(0,.35f,4.65f),
+                        passage ? 71f : 82f, 49f, lab ? 52f : hall ? 50f : 41f,
                         11f, Color.Lerp(key, Color.white, .38f));
                     break;
                 case "Floor bounce":
                     // A distinct entrance pool instead of the full-room wash.
-                    Pool(new(0,5.1f,-.8f), new(0,.45f,-4.65f), 82f, 55f,
-                        passage ? 37f : hall ? 34f : 28f, 10.5f, Color.Lerp(accent, Color.white, .52f));
+                    Pool(new(0,4.2f,-1.85f), new(0,.45f,-4.65f), 78f, 48f,
+                        passage ? 43f : hall ? 40f : 32f, 10.5f, Color.Lerp(accent, Color.white, .52f));
                     break;
                 case "Cold rim":
                     // Graze the back wall and the tops of desks; the cool rim
                     // is still the only electrical dip, never a gameplay key.
-                    Pool(new(side*2.7f,5.5f,1.3f), new(side*3.4f,.85f,4.8f),
-                        hall || stage ? 72f : 64f, 42f, stage ? 30f : lab ? 28f : 24f,
+                    Pool(new(side*2.7f,4.0f,2.4f), new(side*3.4f,1.35f,5.25f),
+                        hall || stage ? 92f : 78f, 49f, stage ? 63f : lab ? 57f : 51f,
                         11f, Color.Lerp(key, Color.white, .12f));
                     break;
                 case "Tungsten from hallway":
                     // Warm reflected door/reading lamp; in the laboratory use
                     // the colder, slightly green practical instead.
-                    Pool(new(-side*5.7f,5.2f,-4.2f),
+                    Pool(new(-side*6.2f,3.65f,-4.75f),
                         new(-side*(archive ? 3.3f : 2.0f),.65f,stage ? 1.15f : -.6f),
                         stage ? 57f : archive ? 61f : 67f, archive ? 39f : 43f,
-                        stage ? 90f : archive ? 85f : lab ? 68f : passage ? 62f : 76f,
+                        stage ? 118f : archive ? 112f : lab ? 86f : passage ? 78f : 99f,
                         15f, accent);
                     source.shadowStrength = .95f;
                     break;
                 case "Light under nursery door":
                 case "Light across chairs":
                     float edge = source.name == "Light under nursery door" ? -1f : 1f;
-                    Pool(new(edge*6f,4.8f,-.2f), new(edge*6.5f,.45f,0f),
-                        85f, 52f, passage ? 29f : 26f, 8.5f,
+                    Pool(new(edge*7.1f,3.35f,-.2f), new(edge*6.5f,.45f,0f),
+                        94f, 63f, passage ? 34f : 30f, 8.5f,
                         Color.Lerp(edge == side ? key : accent, Color.white, .45f));
                     break;
             }
@@ -425,13 +423,13 @@ namespace FamilyPortrait.Environment
                 var mood = SchoolInteriorLighting.MoodFor(look.room);
                 var (power, angle, fill, atmosphere) = mood switch
                 {
-                    SchoolInteriorLighting.Mood.Passage => (345f, 54f, 10.1f, .72f),
-                    SchoolInteriorLighting.Mood.Classroom => (355f, 57f, 10.5f, .70f),
-                    SchoolInteriorLighting.Mood.Laboratory => (325f, 55f, 10.35f, .61f),
-                    SchoolInteriorLighting.Mood.Archive => (330f, 52f, 10f, .76f),
-                    SchoolInteriorLighting.Mood.Hall => (370f, 59f, 11.2f, .68f),
-                    SchoolInteriorLighting.Mood.Stage => (375f, 52f, 10.2f, .80f),
-                    _ => (320f, 54f, 10.1f, .68f)
+                    SchoolInteriorLighting.Mood.Passage => (420f, 54f, 4.65f, .86f),
+                    SchoolInteriorLighting.Mood.Classroom => (435f, 57f, 5.0f, .84f),
+                    SchoolInteriorLighting.Mood.Laboratory => (400f, 55f, 4.9f, .73f),
+                    SchoolInteriorLighting.Mood.Archive => (405f, 52f, 4.55f, .91f),
+                    SchoolInteriorLighting.Mood.Hall => (455f, 59f, 5.3f, .82f),
+                    SchoolInteriorLighting.Mood.Stage => (460f, 52f, 4.75f, .98f),
+                    _ => (395f, 54f, 4.65f, .81f)
                 };
                 float referenceDistance = (look.source - new Vector3(look.focus.x,.24f,look.focus.y)).magnitude;
                 float ratio = distance / Mathf.Max(.1f, referenceDistance);
@@ -440,7 +438,7 @@ namespace FamilyPortrait.Environment
                     BalanceColorPower(look.daylight, window.color);
                 window.spotAngle = angle;
                 window.innerSpotAngle = angle * .67f;
-                window.shadowStrength = .86f;
+                window.shadowStrength = .96f;
                 haze *= atmosphere * look.exposure;
                 dust *= .55f;
                 shaftScale = 1f / Mathf.Max(.01f, ratio * ratio);
@@ -449,7 +447,7 @@ namespace FamilyPortrait.Environment
                 block ??= new MaterialPropertyBlock();
                 block.SetColor(Shaft, window.color.linear);
                 block.SetVector("_NightTint", window.color.linear);
-                block.SetVector("_WindowDepth", new Vector4(.38f,
+                block.SetVector("_WindowDepth", new Vector4(.72f,
                     1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
                 return;
             }
@@ -663,9 +661,8 @@ namespace FamilyPortrait.Environment
             if (!schoolReadability || fill.type != LightType.Point || fill.shadows != LightShadows.None) return;
             schoolReadabilityFill = fill;
             // Reuse rather than add a light: PC and mobile renderers both cap
-            // additional lights per object. Keep the existing point above the
-            // wall tops: a low roaming point can come within centimetres of
-            // opaque wall caps and become a blown-out circular HDR hotspot.
+            // additional lights per object. A lower, smaller point provides a
+            // usable value floor close to actors, not a higher ambient exposure.
             fill.range = SchoolFillRange;
             fill.transform.localPosition = new Vector3(.3f, SchoolFillHeight, -.6f);
             UpdateSchoolReadabilityFill();
@@ -685,12 +682,7 @@ namespace FamilyPortrait.Environment
             Vector2 half = schoolReadabilitySize * .5f;
             if (Mathf.Abs(local.x) > half.x || Mathf.Abs(local.z) > half.y ||
                 local.y < -1f || local.y > 4f) return;
-            // Provide a soft actor-following fill without bringing the light
-            // against a wall (or out of a narrow room) when Adam hugs an edge.
-            float xLimit = Mathf.Max(0f, half.x - SchoolFillWallInset);
-            float zLimit = Mathf.Max(0f, half.y - SchoolFillWallInset);
-            Vector3 target = new Vector3(Mathf.Clamp(local.x, -xLimit, xLimit),
-                SchoolFillHeight, Mathf.Clamp(local.z - .65f, -zLimit, zLimit));
+            Vector3 target = new Vector3(local.x, SchoolFillHeight, local.z);
             if ((schoolReadabilityFill.transform.localPosition - target).sqrMagnitude > .0004f)
                 schoolReadabilityFill.transform.localPosition = target;
         }

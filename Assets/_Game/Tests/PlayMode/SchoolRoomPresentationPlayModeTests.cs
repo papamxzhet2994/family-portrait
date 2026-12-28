@@ -153,11 +153,11 @@ namespace FamilyPortrait.Tests
             Assert.That(window.type, Is.EqualTo(LightType.Spot));
             Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
             var fill = environment.parent.Find("Room fill").GetComponent<Light>();
-            Assert.That(fill.intensity, Is.InRange(9.9f, 11.3f));
+            Assert.That(fill.intensity, Is.InRange(4.5f, 5.4f));
             Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .50f)));
             Assert.That(fill.type, Is.EqualTo(LightType.Point));
             Assert.That(fill.shadows, Is.EqualTo(LightShadows.None));
-            Assert.That(fill.range, Is.EqualTo(11f).Within(.001f));
+            Assert.That(fill.range, Is.EqualTo(7.25f).Within(.001f));
             var grade = rig.GetComponents<Component>().Single(c => c && c.GetType().Name == "Volume");
             var profile = (UnityEngine.Object)grade.GetType().GetField("sharedProfile").GetValue(grade);
             Assert.That(profile.name, Is.EqualTo("Blue Hour School I"));
@@ -184,21 +184,12 @@ namespace FamilyPortrait.Tests
             {
                 moving.transform.position = root.TransformPoint(new Vector3(1f, 0f, -2f));
                 Call(rig, "ConfigureFill", fill, moving.transform);
-                Assert.That((fill.transform.localPosition - new Vector3(1f, 5.1f, -2.65f)).magnitude, Is.LessThan(.001f));
+                Assert.That((fill.transform.localPosition - new Vector3(1f, 3.15f, -2f)).magnitude, Is.LessThan(.001f));
 
                 moving.transform.position = root.TransformPoint(new Vector3(-2f, 0f, 1f));
                 Call(rig, "UpdateSchoolReadabilityFill");
                 var inside = fill.transform.localPosition;
-                Assert.That((inside - new Vector3(-2f, 5.1f, .35f)).magnitude, Is.LessThan(.001f));
-
-                Vector2 size = (Vector2)type.GetField("schoolReadabilitySize", Instance).GetValue(rig);
-                moving.transform.position = root.TransformPoint(new Vector3(size.x*.5f-.1f, 0f, size.y*.5f-.1f));
-                Call(rig, "UpdateSchoolReadabilityFill");
-                var nearWall = fill.transform.localPosition;
-                Assert.That(nearWall.x, Is.EqualTo(size.x*.5f-1.6f).Within(.001f));
-                Assert.That(nearWall.z, Is.EqualTo(size.y*.5f-1.6f).Within(.001f));
-                Assert.That(nearWall.y, Is.EqualTo(5.1f));
-                inside = nearWall;
+                Assert.That((inside - new Vector3(-2f, 3.15f, 1f)).magnitude, Is.LessThan(.001f));
 
                 moving.transform.position = root.TransformPoint(new Vector3(22f, 0f, 0f));
                 Call(rig, "UpdateSchoolReadabilityFill");
