@@ -155,11 +155,9 @@ namespace FamilyPortrait.Environment
             const float top = 2.37f;
             float height = top-yBottom;
             float y = (yBottom+top)*.5f;
-            float back = depth-.18f;
-            // Flat backing inset behind the thick posts. Offsets intentionally
-            // separate each front surface to avoid z-fighting with dado.
-            Box(new(center,y,back),new(width,height,.12f));
-            const float jamb = .21f;
+            // Keep the authentic painted wall as the inset backing. A new flat
+            // timber plate reads as a black rectangle from the gameplay camera.
+            const float jamb = .15f;
             for (int j=-1;j<=1;j+=2)
             {
                 float p = j<0 ? left+jamb*.5f : right-jamb*.5f;
