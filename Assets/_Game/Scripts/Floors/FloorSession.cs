@@ -1035,6 +1035,7 @@ namespace FamilyPortrait.Floors
                 Debug.LogError($"{CheckpointFloorId}: boss encounter is missing from {room.Template.Identifier}.", environment);
             result.Combat.ConfigureFloorRoom(title, RoomDimensions(room), activeDoors.ToArray(), enemies,
                 boss, shots, room.ContentSeed);
+            result.Combat.ConfigureReadingRoomEnemyLight(room.Template.Identifier);
             if (encounterVersion != 0)
                 result.Combat.SetEnemyOpeningGate(() => run.RoomEnemiesMayAttack(result.Combat));
             if (plan != null)

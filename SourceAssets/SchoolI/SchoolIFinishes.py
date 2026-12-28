@@ -72,7 +72,7 @@ def finish(mesh, room):
         for side in (-1,1):
             for z in (-3.92,3.42):
                 quad(mesh,"courtPaint",side*4.82,z,1.46,.050)
-    elif profile == "paper":
+    elif profile == "paper" and room != "reading-room":
         # Edge inlay on varnished strips behind the desks and book carts.
         for side in (-1,1):
             quad(mesh,"stageTrim",side*3.46,0,.044,8.35)

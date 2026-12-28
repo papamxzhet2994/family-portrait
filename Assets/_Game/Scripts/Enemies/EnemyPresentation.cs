@@ -126,6 +126,15 @@ namespace FamilyPortrait.Enemies
             wingLoop.enabled = true;
         }
 
+        // Only the original mesh/skinned body receives the reading hall's fill.
+        // Do not tint damage cues, trails, projectiles, materials or physics.
+        internal void AddBodyLightLayer(uint layer)
+        {
+            foreach (Renderer renderer in originalBodyRenderers)
+                if (renderer != null && (renderer is MeshRenderer or SkinnedMeshRenderer))
+                    renderer.renderingLayerMask |= layer;
+        }
+
         internal void HideBody()
         {
             // Do not disable the enemy root: encounter accounting and the physical

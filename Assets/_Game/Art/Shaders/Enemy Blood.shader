@@ -15,6 +15,7 @@ Shader "Family Portrait/Enemy Blood"
             #pragma fragment Fragment
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -137,7 +138,10 @@ Shader "Family Portrait/Enemy Blood"
                 uint count = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(count)
                     Light source = GetAdditionalLight(lightIndex,p,half4(1,1,1,1));
-                    result += Illuminate(source,n,view,dye,gloss,specular);
+                    #ifdef _LIGHT_LAYERS
+                    if (IsMatchingLightLayer(source.layerMask, GetMeshRenderingLayer()))
+                    #endif
+                        result += Illuminate(source,n,view,dye,gloss,specular);
                 LIGHT_LOOP_END
                 half grazing = 1-saturate(dot(n,view));
                 half3 sky = half3(.44,.67,.95)*specular;

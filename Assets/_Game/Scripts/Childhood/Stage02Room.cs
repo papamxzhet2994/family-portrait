@@ -5,6 +5,7 @@ using FamilyPortrait.Enemies;
 using FamilyPortrait.Floors;
 using FamilyPortrait.Environment;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace FamilyPortrait.Childhood
 {
@@ -48,6 +49,39 @@ namespace FamilyPortrait.Childhood
         private System.Func<Stage02Enemy, Stage02Enemy[], Stage02Enemy[]> splitChildren;
         private System.Action<Stage02Enemy[]> refreshCrowd;
         private Transform combatTarget;
+
+        // A single, broad cold side light for the reading hall's enemy bodies only.
+        // Bit 7 is reserved locally for this experiment; keep existing light layer
+        // bits on actors so the window and Adam's existing fill still affect them.
+        internal const uint ReadingRoomEnemyLayer = 1u << 7;
+        private Light readingRoomEnemyLight;
+
+        internal void ConfigureReadingRoomEnemyLight(string templateId)
+        {
+            if (templateId != "school1-reading-room" || readingRoomEnemyLight)
+                return;
+            var node = new GameObject("Reading hall enemy rim");
+            node.transform.SetParent(transform, false);
+            node.transform.localPosition = new Vector3(-4.2f, 5.6f, -4.8f);
+            node.transform.localRotation = Quaternion.LookRotation(
+                new Vector3(0f, .85f, 0f) - node.transform.localPosition);
+            readingRoomEnemyLight = node.AddComponent<Light>();
+            readingRoomEnemyLight.type = LightType.Spot;
+            readingRoomEnemyLight.color = new Color(.56f, .75f, 1f);
+            readingRoomEnemyLight.intensity = 160f;
+            readingRoomEnemyLight.range = 22f;
+            readingRoomEnemyLight.spotAngle = 116f;
+            readingRoomEnemyLight.innerSpotAngle = 100f;
+            readingRoomEnemyLight.shadows = LightShadows.None;
+            readingRoomEnemyLight.GetUniversalAdditionalLightData().renderingLayers = ReadingRoomEnemyLayer;
+        }
+
+        private void ActivateRoomEnemy(Stage02Enemy enemy, Transform actor)
+        {
+            enemy.ActivateInRoom(actor);
+            if (readingRoomEnemyLight)
+                enemy.AddReadingRoomLightLayer(ReadingRoomEnemyLayer);
+        }
 
         internal void ConfigureSplitter(System.Func<Stage02Enemy, Stage02Enemy[], Stage02Enemy[]> spawn,
             System.Action<Stage02Enemy[]> crowd)
@@ -164,7 +198,7 @@ namespace FamilyPortrait.Childhood
                 if (Boss == null)
                     enemy.StageEntryApproach(actor.position, i);
                 RecordEnemy(enemy, false);
-                enemy.ActivateInRoom(actor);
+                ActivateRoomEnemy(enemy, actor);
             }
             foreach (var fault in electricalFaults)
                 fault.Begin(actor, enemies);
@@ -340,7 +374,7 @@ namespace FamilyPortrait.Childhood
                     enemy.StageEntryApproach(challenger.transform.position, i);
                 enemy.Defeated += EnemyDefeated;
                 RecordEnemy(enemy, false);
-                enemy.ActivateInRoom(challenger.transform);
+                ActivateRoomEnemy(enemy, challenger.transform);
             }
             ChallengeWaveStarted?.Invoke(ChallengeWave);
         }
@@ -386,7 +420,7 @@ namespace FamilyPortrait.Childhood
                         child.SetAttackPermission(TryCommitAttack);
                         if (!child.IsSecondFloorMinor) child.EnableFirstFloorPressure();
                         child.StageEntryApproach(combatTarget.position, i);
-                        child.ActivateInRoom(combatTarget);
+                        ActivateRoomEnemy(child, combatTarget);
                     }
                 }
             }

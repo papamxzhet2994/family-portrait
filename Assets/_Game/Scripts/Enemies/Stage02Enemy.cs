@@ -153,6 +153,8 @@ namespace FamilyPortrait.Enemies
             offenseOrigin = attackPoint;
         }
 
+        internal void AddReadingRoomLightLayer(uint layer) => presentation?.AddBodyLightLayer(layer);
+
         internal void SetProjectilePool(ProjectilePool pool) => projectiles = pool;
         private System.Func<Stage02Enemy, bool> attackPermission;
         internal void SetAttackPermission(System.Func<Stage02Enemy, bool> allows) => attackPermission = allows;

@@ -16,6 +16,7 @@ Shader "FamilyPortrait/Attack fragments"
             #pragma multi_compile_fog
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ _LIGHT_LAYERS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Input { float4 position : POSITION; half4 color : COLOR; float4 surface : TEXCOORD0; };
@@ -66,7 +67,10 @@ Shader "FamilyPortrait/Attack fragments"
                     uint count = GetAdditionalLightsCount();
                     LIGHT_LOOP_BEGIN(count)
                         Light lamp = GetAdditionalLight(lightIndex, i.world);
-                        light += Illuminate(lamp,n,eye,tint,strength);
+                        #ifdef _LIGHT_LAYERS
+                        if (IsMatchingLightLayer(lamp.layerMask, GetMeshRenderingLayer()))
+                        #endif
+                            light += Illuminate(lamp,n,eye,tint,strength);
                     LIGHT_LOOP_END
                 #endif
                 // Leave a low, steady edge even in rooms with no directional light.
