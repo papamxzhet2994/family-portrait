@@ -86,9 +86,44 @@ namespace FamilyPortrait.Combat
             }
         }
 
+        // Splinters lift in sequence at the live wavefront. Their trailing ends
+        // stay behind it so the quiet centre remains visually empty.
+        private static void LiftFloor(AttackSolids form,float age,float seed,float inner,float outer)
+        {
+            const float duration = Enemies.CuddlesTiming.OuterWaveDuration;
+            int count = CombatVisuals.Details(38,19);
+            for (int i=0; i<count; i++)
+            {
+                float a = seed+6.283185f*(i+.22f*Mathf.Sin(2.94f*i))/count;
+                var radial = Ray(a);
+                var edge = Vector3.Cross(Vector3.up,radial);
+                float variation = .5f+.5f*Mathf.Sin(5.41f*i+seed);
+                float fall = Mathf.Clamp01((age-duration)/(.21f+.31f*variation));
+                if (fall>=1) continue;
+                float live = Mathf.Clamp01(age/duration);
+                float lift = (.11f+.27f*variation+.19f*Mathf.Sin(Mathf.PI*live))*(1-fall*fall);
+                float size = (.13f+.1f*variation)*(1-fall);
+                float r = Mathf.Lerp(inner+.09f,outer-.16f,live)-.16f*fall;
+                var basePoint = radial*(r-Mathf.Min(.43f*live,.13f+.26f*variation));
+                var tip = radial*r+Vector3.up*lift;
+                var axis = (tip-basePoint).normalized;
+                Color grain = new(.52f,.31f,.18f);
+                Color torn = new(.85f,.67f,.46f);
+                form.Ring(basePoint,axis,size*.84f,grain*.54f,true,false,.28f);
+                form.Ring(Vector3.Lerp(basePoint,tip,.72f),axis,size,grain,false,false,.35f);
+                form.Ring(tip,axis,size*.57f,torn,false,true,.18f);
+                if (i%2==0)
+                {
+                    var arc = tip+edge*.09f+Vector3.up*(.1f+.29f*variation)*Mathf.Sin((live+fall)*1.57f);
+                    var spin = Quaternion.AngleAxis(variation*185f+fall*240,edge);
+                    form.Chip(arc,edge*(.47f*size),spin*Vector3.up*size*.29f,spin*radial*size,grain,torn);
+                }
+            }
+        }
+
         private void RenderFamilyBoss(Matrix4x4 frame, in Burst burst, float t, float alpha)
         {
-            if (CombatVisuals.Density <= .001f) return;
+            if (CombatVisuals.Density <= .001f && burst.Kind!=EnemyAttackFx.CuddlesOuterStomp) return;
             var form = inkMesh.Solids(frame,alpha);
             float size = burst.Size;
             float seed = burst.Variation;
@@ -128,6 +163,8 @@ namespace FamilyPortrait.Combat
                 float opacity = Mathf.SmoothStep(0f, 1f, elapsed / .055f) * alpha;
                 float inner = FamilyPortrait.Enemies.CuddlesTiming.StompInnerRadius;
                 float outer = FamilyPortrait.Enemies.CuddlesTiming.StompOuterRadius;
+                LiftFloor(form,elapsed,seed,inner,outer);
+                if (CombatVisuals.Density <= .001f) return;
                 int count = CombatVisuals.Details(15, 5);
                 for (int i = 0; i < count; i++)
                 {

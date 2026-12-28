@@ -18,26 +18,29 @@ namespace FamilyPortrait.Combat
         private readonly bool hazard;
         private bool safe;
         private AttackSolids solids;
+        private readonly Material solidFinish;
         internal AttackSolids Solids(Matrix4x4 frame, float strength)
         {
             if (solids == null)
             {
                 solids = new AttackSolids(vertices,colors,coordinates,new List<int>(4096));
-                surface.sharedMaterials = new[] { warning, AttackSolids.Finish };
+                surface.sharedMaterials = new[] { warning, solidFinish ? solidFinish : AttackSolids.Finish };
             }
             solids.Frame = frame;
             solids.Strength = strength;
             return solids;
         }
 
-        internal AttackEffectMesh(Component owner, string name, int capacity = 512, bool hazard = false)
+        internal AttackEffectMesh(Component owner, string name, int capacity = 512, bool hazard = false,
+            Material solidFinish = null, Mesh reuse = null)
         {
+            this.solidFinish = solidFinish;
             this.hazard = hazard;
             vertices = new List<Vector3>(capacity);
             colors = new List<Color>(capacity);
             coordinates = new List<Vector4>(capacity);
             indices = new List<int>(capacity * 2);
-            mesh = new Mesh { name = name };
+            mesh = reuse ? reuse : new Mesh { name = name };
             mesh.MarkDynamic();
             owner.GetComponent<MeshFilter>().sharedMesh = mesh;
             surface = owner.GetComponent<MeshRenderer>();
@@ -46,7 +49,7 @@ namespace FamilyPortrait.Combat
             if (!warning) warning = Resources.Load<Material>("Stage02EnemyWarning");
             surface.sharedMaterial = warning;
             surface.shadowCastingMode = ShadowCastingMode.Off;
-            surface.receiveShadows = false;
+            surface.receiveShadows = solidFinish != null;
             Hide();
         }
 
@@ -74,6 +77,7 @@ namespace FamilyPortrait.Combat
             mesh.subMeshCount = solids == null ? 1 : 2;
             mesh.SetTriangles(indices, 0, solids == null);
             if (solids != null) mesh.SetTriangles(solids.Indices,1,true);
+            if (solidFinish) mesh.RecalculateNormals();
             surface.enabled = true;
         }
 

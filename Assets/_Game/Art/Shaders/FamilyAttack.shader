@@ -18,13 +18,14 @@ Shader "FamilyPortrait/Attack fragments"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Input { float4 position : POSITION; half4 color : COLOR; };
+            struct Input { float4 position : POSITION; half4 color : COLOR; float4 surface : TEXCOORD0; };
             struct Output
             {
                 float4 position : SV_POSITION;
                 float3 world : TEXCOORD0;
                 half4 pigment : COLOR;
                 half fog : TEXCOORD1;
+                half glow : TEXCOORD2;
             };
 
             Output Vert(Input v)
@@ -33,6 +34,7 @@ Shader "FamilyPortrait/Attack fragments"
                 o.world = TransformObjectToWorld(v.position.xyz);
                 o.position = TransformWorldToHClip(o.world);
                 o.pigment = v.color;
+                o.glow = max(0,-v.surface.z);
                 o.fog = ComputeFogFactor(o.position.z);
                 return o;
             }
@@ -70,8 +72,29 @@ Shader "FamilyPortrait/Attack fragments"
                 // Leave a low, steady edge even in rooms with no directional light.
                 half3 body = tint * (0.14h + 0.23h*strength + SampleSH(n)*0.32h);
                 body += min(light,1.14h) * 0.62h + tint*rim*(0.12h+0.27h*strength);
+                body += tint*i.glow*strength;
                 return half4(MixFog(body,i.fog),1);
             }
+            ENDHLSL
+        }
+        // Only solid props opt in to casting. The dynamic meshes have no vertex
+        // normals, so use a depth-only silhouette with no normal displacement.
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ColorMask 0
+            ZWrite On
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Cast
+            #pragma fragment Depth
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            float4 Cast(float3 p : POSITION) : SV_POSITION
+            {
+                return TransformObjectToHClip(p);
+            }
+            half4 Depth() : SV_Target { return 0; }
             ENDHLSL
         }
     }

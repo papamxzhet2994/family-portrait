@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace FamilyPortrait.Enemies
 {
-    internal enum CuddlesAttack { Hug, Leap, Stomp, Stitch }
+    internal enum CuddlesAttack { Hug, Leap, Stomp, Stitch, Button, Yarn, Carousel }
 
     internal static class CuddlesTiming
     {
@@ -21,6 +21,9 @@ namespace FamilyPortrait.Enemies
             CuddlesAttack.Hug => .24f,
             CuddlesAttack.Leap => .39f,
             CuddlesAttack.Stitch => .36f,
+            CuddlesAttack.Button => .39f,
+            CuddlesAttack.Yarn => .36f,
+            CuddlesAttack.Carousel => .40f,
             _ => .33f
         };
 

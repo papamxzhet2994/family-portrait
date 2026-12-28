@@ -17,6 +17,7 @@ namespace FamilyPortrait.Enemies
 
         private Health health;
         private Health target;
+        private Collider targetBody;
         private ProjectilePool shots;
         private Bounds arena;
         private BossFinale finale;
@@ -27,7 +28,7 @@ namespace FamilyPortrait.Enemies
         private State state;
         private CuddlesAttack move;
         private Vector3 origin, locked, aim, leapPosition;
-        private Quaternion visualBind, deathRotation;
+        private Quaternion visualBind, deathRotation, turnFrom;
         private Vector3 deathPosition;
         private float shufflePhase, shuffleWeight;
         private float since, until, baseY, radius;
@@ -64,7 +65,9 @@ namespace FamilyPortrait.Enemies
                 motions = visual.GetComponentInChildren<Animation>();
                 if (visual.Find("Hips"))
                 {
-                    plush = new FoeRig(visual,"Hips");
+                    // This boss turns the whole controller during anticipation. A second
+                    // steering pass on the pelvis would also rotate the sampled pose.
+                    plush = new FoeRig(visual);
                     hipRest = plush["Hips"].localPosition;
                 }
             }
@@ -76,8 +79,10 @@ namespace FamilyPortrait.Enemies
             if (state != State.Idle || player == null)
                 return;
             target = player.GetComponent<Health>();
+            targetBody = player.GetComponent<Collider>();
             Stage02Audio.Active?.PrepareCuddlesSounds();
             shots = projectiles;
+            AttachButton();
             arena = room;
             usable = Rect.MinMaxRect(room.min.x + 1.65f, room.min.z + 1.65f, room.max.x - 1.65f, room.max.z - 1.65f);
             seedOffset = (int)(unchecked((uint)seed) % 4u);
@@ -105,6 +110,8 @@ namespace FamilyPortrait.Enemies
             cue?.Clear();
             shots?.ClearHostile(gameObject);
             threads?.Clear();
+            buttonView?.Clear();
+            sewingView?.Clear();
             ResetContactEffects();
             if (visual != null)
             {
@@ -120,7 +127,7 @@ namespace FamilyPortrait.Enemies
         {
             float delta = Time.deltaTime;
             poseDelta = 0f;
-            if (delta <= 0f)
+            if (delta <= 0f || Time.timeScale<=0f)
                 return;
             if (state != State.Idle && state != State.Off && (target == null || target.IsDead))
             {
@@ -155,6 +162,8 @@ namespace FamilyPortrait.Enemies
                         if (desired > Phase)
                         {
                             Phase++;
+                            // Let the player see the signature cast even on a short final phase.
+                            if (Phase==3) index=4-seedOffset;
                             reboundQueued = false;
                             PlayMotion("Stagger", .95f);
                             Go(State.Transition, 1.08f);
@@ -172,6 +181,8 @@ namespace FamilyPortrait.Enemies
                     }
                     break;
                 case State.Warn:
+                    float turn = FoeRig.Ease(0f,(until-since)*.82f,age);
+                    transform.rotation = Quaternion.Slerp(turnFrom,Quaternion.LookRotation(aim),turn);
                     if (next)
                         Engage();
                     break;
@@ -191,20 +202,19 @@ namespace FamilyPortrait.Enemies
                         deathSoundPlayed=true;
                         Stage02Audio.Active?.PlayCuddlesCue(CuddlesSound.Collapse,transform.position);
                     }
-                    if (finale.Draw(age)) CameraFeedback?.Shake(.125f);
                     if (visual != null && visual.gameObject.activeSelf)
                     {
-                        float catchWeight = Mathf.SmoothStep(0f, 1f, age / .25f);
-                        float knees = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.10f, .71f, age));
-                        float fall = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.40f, 1.23f, age));
-                        float cloth = Mathf.Sin((age - 1.04f) * 17f) * Mathf.Exp(-5.4f * Mathf.Max(0f, age - 1.04f)) * fall;
-                        visual.localPosition = Vector3.Lerp(deathPosition,
-                            new Vector3(.055f * fall, -.18f * knees - .24f * fall, -.07f * fall), catchWeight);
-                        visual.localRotation = Quaternion.Slerp(deathRotation,
-                            visualBind * Quaternion.Euler(10f * knees - 7f * fall, 3f * fall, -34f * fall + 3f * cloth), catchWeight);
+                        float knees = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.08f,.46f,age));
+                        float snap = FoeRig.Beat(age,.41f,.68f,.9f);
+                        float sag = Mathf.SmoothStep(0f,1f,age/.32f);
+                        visual.localPosition = Vector3.Lerp(deathPosition,new Vector3(-.085f*knees,
+                            -.18f*knees+.079f*snap,-.12f*knees),sag);
+                        visual.localRotation = Quaternion.Slerp(deathRotation,visualBind *
+                            Quaternion.Euler(13*knees-21*snap,7*snap,-13*knees+9*snap),sag);
                     }
                     if (next)
                     {
+                        finale.Draw(age);
                         Go(State.Off, 0f);
                         Defeated?.Invoke();
                     }
@@ -223,11 +233,21 @@ namespace FamilyPortrait.Enemies
         // pose and sample the paw sockets only after those tracks have been sampled.
         private void LateUpdate()
         {
-            if (poseDelta <= 0f || state == State.Off)
+            // A pause can arrive between Update and LateUpdate. The cached
+            // delta still describes the preceding, unpaused part of the frame.
+            if (Time.timeScale<=0f || poseDelta <= 0f || state == State.Off)
                 return;
             if (plush != null && visual != null && visual.gameObject.activeSelf)
                 PosePlush(poseAge, poseProgress, poseDelta);
-            DrawThreads(poseAge, poseProgress);
+            DrawThreads(poseAge);
+            DrawButton(poseAge,poseProgress);
+            DrawSewing(poseAge,poseProgress);
+            if (state==State.Dying && finale.Draw(poseAge))
+            {
+                buttonView?.Clear();
+                CameraFeedback?.Shake(.125f);
+                Stage02Audio.Active?.PlayCuddlesCue(CuddlesSound.RipRight,transform.position);
+            }
             FlushContactEffects();
         }
 
@@ -239,7 +259,8 @@ namespace FamilyPortrait.Enemies
 
         internal bool PreviewLabAttack(CuddlesAttack selected)
         {
-            if (!PreviewLabReady || (selected is CuddlesAttack.Stomp or CuddlesAttack.Stitch) && Phase < 2)
+            if (!PreviewLabReady || selected == CuddlesAttack.Button && Phase < 3 ||
+                (selected is CuddlesAttack.Stomp or CuddlesAttack.Stitch or CuddlesAttack.Carousel) && Phase < 2)
                 return false;
             TelegraphAttack(selected);
             return true;
@@ -248,12 +269,19 @@ namespace FamilyPortrait.Enemies
 
         private void Telegraph() => TelegraphAttack(null);
 
+        private static readonly CuddlesAttack[][] Patterns =
+        {
+            new[] { CuddlesAttack.Hug, CuddlesAttack.Leap, CuddlesAttack.Yarn },
+            new[] { CuddlesAttack.Stomp, CuddlesAttack.Leap, CuddlesAttack.Hug, CuddlesAttack.Stitch,
+                CuddlesAttack.Carousel, CuddlesAttack.Yarn },
+            new[] { CuddlesAttack.Stomp, CuddlesAttack.Yarn, CuddlesAttack.Hug, CuddlesAttack.Stitch,
+                CuddlesAttack.Button, CuddlesAttack.Leap, CuddlesAttack.Carousel }
+        };
+
         private void TelegraphAttack(CuddlesAttack? forced)
         {
-            int next = (index++ + seedOffset) % 4;
-            move = forced ?? (Phase == 1 ? (next == 1 || next == 3 ? CuddlesAttack.Leap : CuddlesAttack.Hug) :
-                next == 0 ? CuddlesAttack.Stomp : next == 2 ? CuddlesAttack.Hug :
-                next == 3 ? CuddlesAttack.Stitch : CuddlesAttack.Leap);
+            var pattern = Patterns[Phase-1];
+            move = forced ?? pattern[(index++ + seedOffset) % pattern.Length];
             rebound = false;
             reboundQueued = HardPatterns && Phase >= 2 && move == CuddlesAttack.Leap && leapCount++ % 2 == 0;
             origin = transform.position;
@@ -261,15 +289,19 @@ namespace FamilyPortrait.Enemies
             aim = Direction(position - origin);
             if (aim.sqrMagnitude < .5f)
                 aim = transform.forward;
-            Face(aim, 360f);
+            turnFrom = transform.rotation;
             float duration = CuddlesTiming.Windup(move);
             radius = move == CuddlesAttack.Hug ? 1.03f : move == CuddlesAttack.Leap ? 1.80f : 1.91f;
-            if (move == CuddlesAttack.Stitch)
+            if (move is CuddlesAttack.Yarn or CuddlesAttack.Carousel)
+                PinSewing(position);
+            else if (move == CuddlesAttack.Button)
+                PinButton();
+            else if (move == CuddlesAttack.Stitch)
                 PinStitches(position);
             else if (move == CuddlesAttack.Leap)
             {
                 Vector3 travel = Vector3.ClampMagnitude(position - origin, Phase == 3 ? 6.7f : 5.85f);
-                locked = Clamp(origin + travel);
+                LockLanding(travel);
             }
             else
                 locked = Clamp(origin + aim * 5.32f);
@@ -281,6 +313,15 @@ namespace FamilyPortrait.Enemies
             Go(State.Warn, duration);
         }
 
+        private void LockLanding(Vector3 travel)
+        {
+            locked = Clamp(origin + travel);
+            // Near a wall the reachable landing can differ from the player bearing.
+            Vector3 flight = locked-origin;
+            flight.y = 0f;
+            if (flight.sqrMagnitude > .0001f) aim = flight.normalized;
+        }
+
         private void WarnRebound()
         {
             reboundQueued = false;
@@ -290,8 +331,8 @@ namespace FamilyPortrait.Enemies
             Vector3 toward = target.transform.position - origin;
             toward.y = 0f;
             aim = toward.sqrMagnitude > .025f ? toward.normalized : transform.forward;
-            Face(aim, 360f);
-            locked = Clamp(origin + Vector3.ClampMagnitude(toward, 5.65f));
+            turnFrom = transform.rotation;
+            LockLanding(Vector3.ClampMagnitude(toward, 5.65f));
             radius = 1.80f;
             first = second = outerHit = false;
             const float warning = .40f;
@@ -302,7 +343,16 @@ namespace FamilyPortrait.Enemies
 
         private void Engage()
         {
-            float duration = move == CuddlesAttack.Hug ? .72f : move == CuddlesAttack.Leap ? .78f : move == CuddlesAttack.Stitch ? 1.24f : .82f;
+            float duration = move switch
+            {
+                CuddlesAttack.Hug => .72f,
+                CuddlesAttack.Leap => .78f,
+                CuddlesAttack.Stitch => 1.24f,
+                CuddlesAttack.Button => ButtonEnd,
+                CuddlesAttack.Yarn => YarnEnd,
+                CuddlesAttack.Carousel => CarouselEnd,
+                _ => .82f
+            };
             if (move == CuddlesAttack.Leap)
             {
                 leapPosition = origin;
@@ -348,6 +398,10 @@ namespace FamilyPortrait.Enemies
                     Impact(locked, .119f, EnemyAttackFx.CuddlesLanding, radius * .72f);
                 }
             }
+            else if (move == CuddlesAttack.Button)
+                RollButton(age,dt);
+            else if (move is CuddlesAttack.Yarn or CuddlesAttack.Carousel)
+                StrikeSewing(age,dt);
             else if (move == CuddlesAttack.Stitch)
             {
                 if (!first && age >= FirstRip)
@@ -367,7 +421,7 @@ namespace FamilyPortrait.Enemies
             {
                 Vector3 before = transform.position;
                 float strideBudget = CuddlesTiming.HugDistanceAt(age) - CuddlesTiming.HugDistanceAt(age - dt);
-                if (strideBudget > 0f)
+                if (!first && strideBudget > 0f)
                 {
                     Vector3 remaining = locked - transform.position;
                     remaining.y = 0f;
@@ -378,8 +432,16 @@ namespace FamilyPortrait.Enemies
                 // bear must not grab somebody standing at the far end of the planned lunge.
                 if (!first && age >= CuddlesTiming.HugStart && age - dt < CuddlesTiming.HugEnd)
                 {
-                    if (CuddlesTiming.InHug(Flat(before),Flat(transform.position),Flat(aim),
-                        Flat(target.transform.position),radius))
+                    // Controllers stop at the two capsule surfaces. Test the near side
+                    // of Adam along the reach axis, keeping the original lateral limit.
+                    Vector3 grip = target.transform.position;
+                    if (targetBody && targetBody.enabled)
+                    {
+                        var bounds = targetBody.bounds;
+                        float reach = Mathf.Min(.42f,Mathf.Min(bounds.extents.x,bounds.extents.z));
+                        grip -= aim * Mathf.Min(reach,Mathf.Max(0,Vector3.Dot(grip-before,aim)));
+                    }
+                    if (CuddlesTiming.InHug(Flat(before),Flat(transform.position),Flat(aim),Flat(grip),radius))
                     {
                         first = true;
                         hugContactAt = age;
@@ -506,18 +568,23 @@ namespace FamilyPortrait.Enemies
         private void Go(State step, float time)
         {
             state = step;
+            // A lethal hit or a lab command can arrive after Update but before
+            // LateUpdate. Never sample the new state with the old recovery clock.
+            poseAge = poseProgress = 0f;
             since = Time.time;
             until = since + time;
         }
 
         private void Die(Health sender)
         {
+            SaveLastPose();
             finale = new BossFinale(Breakup.Plush, transform, visual, transform.position, arena);
             health.DamageEnabled = false;
             body.enabled = false;
             cue?.Clear();
             shots?.ClearHostile(gameObject);
             threads?.Clear();
+            sewingView?.Clear();
             ResetContactEffects();
             if (visual != null)
             {
@@ -526,12 +593,14 @@ namespace FamilyPortrait.Enemies
             }
             PlayMotion("Stagger", .74f);
             deathSoundPlayed = false;
-            Go(State.Dying, 1.9f);
+            Go(State.Dying, 2.24f);
         }
 
         private void OnDestroy()
         {
+            buttonView?.Release();
             threads?.Release();
+            sewingView?.Release();
             finale?.Release();
             if (health != null)
             {

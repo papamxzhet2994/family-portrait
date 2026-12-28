@@ -248,7 +248,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 95b32eb6bd8592247ae6920c5fdc1c82, type: 2}
+  - {fileID: 2100000, guid: f3321787a6574691b9ee4f4cd131cedc, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -284,7 +284,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b3354709e35f440bb6f56cde4100050b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Enemies.NoSignalCue
-  ribbon: {fileID: 2100000, guid: 95b32eb6bd8592247ae6920c5fdc1c82, type: 2}
 --- !u!1 &504992105877573017
 GameObject:
   m_ObjectHideFlags: 0

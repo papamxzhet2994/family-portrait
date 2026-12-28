@@ -13,7 +13,7 @@ namespace FamilyPortrait.Enemies
         {
             int id = (int)kind;
             if (Clips[id]) return Clips[id];
-            var samples = new float[Rate];
+            var samples = new float[kind is Breakup.Guest or Breakup.Plush or Breakup.Receiver or Breakup.Puppet ? Rate*6/5 : Rate];
             uint seed = 0x7f31u + (uint)id;
             double low = 0, mid = 0, phase = 0;
             for (int i = 0; i < samples.Length; i++)
@@ -47,7 +47,56 @@ namespace FamilyPortrait.Enemies
                     texture += (.19*Math.Sin(2*Math.PI*pitch*(1+.29*(j%3))*a) + .4*mid) *
                         Math.Exp(-a*(kind==Breakup.Mirror ? 22 : 61)-.29*j);
                 }
-                samples[i] = (float)(Math.Tanh(thump+texture)*Math.Min(1,t*900)*Math.Min(1,20*(1-t)));
+                if (kind is Breakup.Guest or Breakup.Plush)
+                {
+                    // The seven-tenths landing coincides with the flying prop,
+                    // followed by a much smaller contact on its first rebound.
+                    double first=kind==Breakup.Guest ? 1138 : 563;
+                    double ring=kind==Breakup.Guest ? 14 : 42;
+                    for (int j=0;j<2;j++)
+                    {
+                        double a=t-.69-j*(kind==Breakup.Guest ? .31 : .32);
+                        if (a<=0) break;
+                        double p=2*Math.PI*first*a;
+                        texture+=(.29*Math.Sin(p)+.15*Math.Sin(2.71*p)+.55*(mid-low))*
+                            Math.Exp(-a*ring)*Math.Min(1,a*2000)*(j==0 ? 1 : .38);
+                    }
+                }
+                if (kind==Breakup.Puppet)
+                {
+                    // Enamel strikes the boards, then the loose axle ticks to a stop.
+                    double tap = t-.73;
+                    if (tap>0)
+                        texture += (.27*Math.Sin(7430*tap)+.15*Math.Sin(12330*tap)+.74*mid)*
+                            Math.Exp(-tap*21)*Math.Min(1,tap*1200);
+                    for (int j=0;j<5;j++)
+                    {
+                        double tick = t-.52-.072*j-.017*j*j;
+                        if (tick<0) break;
+                        texture += (.19*Math.Sin(4670*tick)+.28*(n-mid))*Math.Exp(-92*tick-.25*j);
+                    }
+                }
+                if (kind==Breakup.Receiver)
+                {
+                    // The valve rings on its first contact. The heavier plug
+                    // follows, with a much quieter knock when it settles.
+                    double glass=t-.56;
+                    if (glass>0)
+                    {
+                        double tap=2*Math.PI*1383*glass;
+                        texture+=(.21*Math.Sin(tap)+.12*Math.Sin(tap*2.39)+.32*(n-mid))*
+                            Math.Exp(-glass*21)*Math.Min(1,glass*1800);
+                    }
+                    for (int j=0;j<2;j++)
+                    {
+                        double hit=t-.69-.28*j;
+                        if (hit<=0) break;
+                        texture+=(.32*Math.Sin(2*Math.PI*324*hit)+.82*(mid-low)+.14*Math.Sin(14026*hit))*
+                            Math.Exp(-hit*45)*Math.Min(1,hit*1600)*(j==0 ? 1 : .39);
+                    }
+                }
+                double remaining=(samples.Length-i)/(double)Rate;
+                samples[i] = (float)(Math.Tanh(thump+texture)*Math.Min(1,t*900)*Math.Min(1,20*remaining));
             }
             var clip = AudioClip.Create("Rupture / "+kind, samples.Length, 1, Rate, false);
             clip.SetData(samples,0);

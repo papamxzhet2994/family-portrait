@@ -49,9 +49,15 @@ namespace FamilyPortrait.Combat
         private float nextFlash, drawnFlash, drawnDensity;
         private bool occupied;
 
-        private void Awake()
+        private void OnEnable()
         {
-            inkMesh = new AttackEffectMesh(this, "Pooled enemy attack effects", 18432);
+            if (inkMesh != null) return;
+            // Script reload retains the filter and child renderers, but discards the
+            // managed drawing buffers along with the active burst array.
+            const string meshName = "Pooled enemy attack effects";
+            var previous = GetComponent<MeshFilter>().sharedMesh;
+            inkMesh = new AttackEffectMesh(this, meshName, 18432,
+                reuse: previous && previous.name == meshName ? previous : null);
             meshPack = new CombatMeshPack(transform, bursts.Length);
         }
 

@@ -27,9 +27,14 @@ namespace FamilyPortrait.Combat
             pool = new (MeshFilter, MeshRenderer)[slots];
             for (int i = 0; i < slots; i++)
             {
-                var slot = new GameObject("Imported attack mesh " + (i + 1), typeof(MeshFilter), typeof(MeshRenderer));
-                slot.layer = root.gameObject.layer;
-                slot.transform.SetParent(root, false);
+                string name = "Imported attack mesh " + (i + 1);
+                var existing = root.Find(name);
+                var slot = existing ? existing.gameObject : new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+                if (!existing)
+                {
+                    slot.layer = root.gameObject.layer;
+                    slot.transform.SetParent(root, false);
+                }
                 var renderer = slot.GetComponent<MeshRenderer>();
                 renderer.sharedMaterial = material;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;

@@ -70,6 +70,11 @@ namespace FamilyPortrait.Combat
             if (motion == Motion.Impact)
             {
                 float t = Mathf.Clamp01(phase/ImpactTime);
+                if (familyShot==FamilyShot.VacuumTube)
+                {
+                    ReceiverParts.BurstTube(form,t,radius,hitBody,mid,light);
+                    return;
+                }
                 float floor = -Mathf.Min(.35f,radius*.85f);
                 form.Debris(Vector3.zero,t,radius*2.9f,radius*1.95f,radius*.36f,flightAge*7.9f,
                     CombatVisuals.Details(10,3),dark,light,floor);
@@ -82,24 +87,31 @@ namespace FamilyPortrait.Combat
             float rotation = phase*(ReducedFlashes ? 3f : 7f);
             if (familyShot == FamilyShot.Knuckle)
             {
-                // Three curled knuckles push out of the boards, shedding small chips.
-                for (int i=-1; i<=1; i++)
+                // A disembodied hand claws along the floor. Its palm is the swept core.
+                float curl=.49f+.42f*Mathf.Sin(phase*18f);
+                UninvitedProps.Hand(form,Vector3.zero,Vector3.forward,Vector3.right,radius,curl,1);
+                if (detail>.01f)
                 {
-                    float lift = .19f*Mathf.Sin(phase*17f+i*1.2f);
-                    var p = right*(i*.62f)+up*lift;
-                    form.Arc(p-nose*1.23f-up*.48f,p+up*1.47f,p+nose*(1f-.21f*Mathf.Abs(i))-up*.34f,
-                        radius*.39f,dark,light,1.14f,7);
+                    for (int i=0;i<CombatVisuals.Details(7);i++)
+                    {
+                        float t=Mathf.Repeat(phase*4.6f+i*.273f,1);
+                        var p=right*((i%2==0?1:-1)*(.68f+t*.47f))-nose*(.3f+t*3.4f)+up*(3.25f*t*(1-t)-.86f);
+                        form.Chip(p,right*(.23f*(1-t)),up*.14f,nose*.38f,dark,light);
+                    }
                 }
+                return;
             }
             else if (familyShot == FamilyShot.VacuumTube)
             {
-                form.Ring(-nose*1.44f,Vector3.forward,radius*.48f,dark,true,false);
-                form.Ring(-nose*.73f,Vector3.forward,radius*.87f,mid,false,false);
-                form.Ring(nose*.41f,Vector3.forward,radius*.93f,light,false,false);
-                form.Ring(nose*1.06f,Vector3.forward,radius*.49f,mid,false,true);
-                for (int i=-1;i<=1;i++)
-                    form.Arc(right*i*.33f-nose, right*i*.6f-nose*1.73f, right*i*.63f-nose*2.5f,
-                        radius*.12f,light,mid,1f,4);
+                var spin=Quaternion.AngleAxis(70+rotation*48f,Vector3.forward);
+                ReceiverParts.Tube(form,Vector3.zero,spin,radius,mid,light);
+                if (detail>.01f)
+                {
+                    var cathode=spin*right*.52f;
+                    ReceiverParts.Spark(form,-nose*1.72f-cathode,-nose*1.72f+cathode,
+                        phase*29,radius*.116f,light);
+                }
+                return;
             }
             else
             {

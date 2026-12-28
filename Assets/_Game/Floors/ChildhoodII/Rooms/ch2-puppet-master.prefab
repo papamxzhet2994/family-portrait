@@ -81,6 +81,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Childhood.Stage04BossEncounter
   alternateTheme: {fileID: 0}
   variant: 0
+  puppetModel: {fileID: 919132149155446097, guid: 132dc5442ca84c8fae84d2bc89391d9a, type: 3}
+  puppetFinish: {fileID: 2100000, guid: 42962a157f434be38889e00db60c9b29, type: 2}
   fallbackReward: {fileID: 4033174563490671814}
   exit: {fileID: 6244393909221071311}
 --- !u!1 &504992105877573017

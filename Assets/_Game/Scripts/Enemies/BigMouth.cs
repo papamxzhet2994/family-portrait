@@ -106,7 +106,6 @@ namespace FamilyPortrait.Enemies
             Health = GetComponent<Health>();
             Health.Configure(maximumHealth, 0f);
             Health.DamageEnabled = false;
-            flash = new MaterialPropertyBlock();
             surfaces = GetComponentsInChildren<Renderer>(true);
             if (phaseWounds != null)
                 phaseWounds.SetActive(false);
@@ -846,6 +845,7 @@ namespace FamilyPortrait.Enemies
 
         private void PaintFlash()
         {
+            flash ??= new MaterialPropertyBlock();
             float remaining = Mathf.Clamp01((flashUntil - Time.time) / .085f);
             float strength = .48f * remaining * remaining * AccessibilitySettings.FlashIntensity;
             foreach (Renderer surface in surfaces)

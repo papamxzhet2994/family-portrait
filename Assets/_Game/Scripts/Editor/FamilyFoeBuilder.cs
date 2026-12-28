@@ -72,6 +72,14 @@ namespace FamilyPortrait.Editor
                     m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
                     AssetDatabase.CreateAsset(m, file);
                 }
+                if (glass && id=="NoSignal")
+                {
+                    m.shader=Asset<Shader>("Assets/_Game/Art/Shaders/ReceiverGlass.shader");
+                    m.SetTexture("_BaseMap",color);
+                    m.SetColor("_EmissionColor",new Color(.36f,.51f,.54f));
+                    EditorUtility.SetDirty(m);
+                    return m;
+                }
                 m.SetTexture("_BaseMap",color);
                 m.SetTexture("_BumpMap",normal);
                 m.SetTexture("_MetallicGlossMap",surface);

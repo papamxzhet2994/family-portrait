@@ -28,7 +28,7 @@ namespace FamilyPortrait.Enemies
         private float lastPose = float.NegativeInfinity;
         private float facing, angularVelocity;
 
-        internal FoeRig(Transform root, string steeringJoint = null)
+        internal FoeRig(Transform root, string steeringJoint = null, bool includeNamedHinges = false)
         {
             Root = root;
             var controls = new List<Pose>();
@@ -36,7 +36,7 @@ namespace FamilyPortrait.Enemies
             {
                 joints[t.name] = new Joint(t);
                 // Skin_* transforms contain the FBX bind orientation and never move locally.
-                if (t.name.StartsWith("Skin_") || t.name.Contains(" ") || t.name == "Skin") continue;
+                if (t.name.StartsWith("Skin_") || (!includeNamedHinges && t.name.Contains(" ")) || t.name == "Skin") continue;
                 controls.Add(new Pose { Joint = t, Follows = t.name is "EarL" or "EarR" or
                     "AntennaL" or "AntennaR" or "Loop" or "Plug" or "Wires" or "Jaw" or "Witness" });
             }

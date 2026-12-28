@@ -11,6 +11,7 @@ namespace FamilyPortrait.Childhood
         internal float GaitPhase { get; set; } = float.NaN;
         protected float FootPhase(float authoredPhase) => float.IsNaN(GaitPhase) ? authoredPhase : GaitPhase;
 
+        internal virtual void Release() { }
         internal abstract void Pose(float time, int phase, int attack, float action, float stride, float hurt, float death);
     }
 
@@ -19,6 +20,8 @@ namespace FamilyPortrait.Childhood
     {
         [SerializeField] private int variant;
         [SerializeField] private GameObject uninvitedModel;
+        [SerializeField] private GameObject puppetModel;
+        [SerializeField] private Material puppetFinish;
         [SerializeField] private SilencedPickup fallbackReward;
         [SerializeField] private GameObject exit;
         private RunPickup reward;
@@ -105,7 +108,7 @@ namespace FamilyPortrait.Childhood
             hurtbox.enabled = false;
             rig = variant switch
             {
-                0 => Stage04PuppetArt.Build(body),
+                0 => Stage04PuppetArt.Build(body, puppetModel, puppetFinish),
                 1 => Stage04OtherMeArt.Build(body),
                 _ when uninvitedModel => new UninvitedSkin(Instantiate(uninvitedModel,body,false).transform),
                 _ => Stage04UninvitedArt.Build(body)
@@ -227,14 +230,14 @@ namespace FamilyPortrait.Childhood
 
         private void Update()
         {
-            if (Time.deltaTime <= 0f || cleared || aborted)
+            if (Time.deltaTime <= 0f || Time.timeScale<=0f || cleared || aborted)
                 return;
             if (dying)
             {
                 float elapsed = Time.time - deathAt;
                 if (body.gameObject.activeSelf)
                 {
-                    float death = Mathf.Clamp01(elapsed / .86f);
+                    float death = Mathf.Clamp01(elapsed / (variant==2 ? .98f : variant==0 ? 1.04f : .86f));
                     rig.Pose(clock + death, phase, -1, 0, 0, 0, death);
                     // The lethal hit may arrive in the middle of any attack. Start the fall
                     // at that silhouette without dragging live colliders into the animation.
@@ -247,9 +250,10 @@ namespace FamilyPortrait.Childhood
                             joint.localRotation = Quaternion.SlerpUnclamped(pose.Rotation, joint.localRotation, settle);
                             joint.localScale = Vector3.LerpUnclamped(pose.Scale, joint.localScale, settle);
                         }
+                    if (rig is UninvitedSkin skin) finale.FollowGuest(skin.Collar,skin.BackHand);
                 }
                 if (finale.Draw(elapsed)) cameraFeedback?.Shake(variant == 2 ? .14f : .103f);
-                if (elapsed >= 1.83f && actorHealth != null && !actorHealth.IsDead)
+                if (elapsed >= (variant==2 ? 2.12f : variant==0 ? 2.54f : 1.83f) && actorHealth != null && !actorHealth.IsDead)
                 {
                     dying = false;
                     cleared = true;
@@ -284,6 +288,8 @@ namespace FamilyPortrait.Childhood
             float wantedHurt = Mathf.Clamp01(1f - (Time.time - hurtTime) * 5.5f);
             visualHurt = Mathf.Lerp(visualHurt, wantedHurt, 1f - Mathf.Exp(-Time.deltaTime * 35f));
             rig.Pose(clock, phase, attack, ActionProgress, gaitWeight, visualHurt, 0);
+            if (variant==2) DrawGuest();
+            else if (variant==0) DrawPuppet();
             DrawBossArt();
         }
 
@@ -294,6 +300,8 @@ namespace FamilyPortrait.Childhood
         {
             if (health != null) { health.Hit -= Hit; health.Died -= Die; }
             finale?.Release();
+            rig?.Release();
+            guestArt?.Release();
             warningMesh?.Release();
             impactArt?.Release();
         }

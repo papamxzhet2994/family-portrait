@@ -27,12 +27,13 @@ namespace FamilyPortrait.Combat
             Indices = indices;
         }
 
-        private void Point(Vector3 p, Color color)
+        private void Point(Vector3 p, Color color, float glow=0f)
         {
             vertices.Add(Frame.MultiplyPoint3x4(p));
             color.a = Strength;
             colors.Add(color);
-            uv.Add(Vector4.zero);
+            // Positive z selects a surface finish, negative z stores filament emission.
+            uv.Add(new Vector4(0,0,-glow,0));
         }
 
         private void Triangle(int a, int b, int c)
@@ -40,6 +41,36 @@ namespace FamilyPortrait.Combat
             Indices.Add(a);
             Indices.Add(b);
             Indices.Add(c);
+        }
+
+        // The remains material reads continuous surface coordinates and a finish
+        // index. Ordinary attack meshes retain their existing zero UVs.
+        internal enum FinishType { Textile = 1, Wadding, Liquid, Bone, Glass, Veneer }
+
+        internal int Sample(Vector3 p, Color color, FinishType type, float u, float v)
+        {
+            int index=vertices.Count;
+            vertices.Add(Frame.MultiplyPoint3x4(p));
+            color.a=Strength;
+            colors.Add(color);
+            uv.Add(new Vector4(u,v,(float)type,0));
+            return index;
+        }
+
+        internal void Join(int a,int b,int c,int d)
+        {
+            Triangle(a,b,c);
+            Triangle(c,b,d);
+        }
+
+        internal void Fan(int center,int start,int sides,bool reverse=false)
+        {
+            for (int i=0;i<sides;i++)
+            {
+                int a=start+i, b=start+(i+1)%sides;
+                if (reverse) Triangle(center,b,a);
+                else Triangle(center,a,b);
+            }
         }
 
         private void Cap(int start, bool reverse)
@@ -52,7 +83,7 @@ namespace FamilyPortrait.Combat
         }
 
         internal void Ring(Vector3 center, Vector3 tangent, float radius, Color tint,
-            bool first, bool end, float thickness = 1f)
+            bool first, bool end, float thickness = 1f, float glow = 0f)
         {
             Vector3 axis = tangent.sqrMagnitude < .000001f ? Vector3.forward : tangent.normalized;
             if (first) normal = Mathf.Abs(axis.y) > .91f ? Vector3.right : Vector3.up;
@@ -64,7 +95,7 @@ namespace FamilyPortrait.Combat
             for (int i=0; i<Sides; i++)
             {
                 float a = i * (2f*Mathf.PI/Sides);
-                Point(center + radius*(Mathf.Cos(a)*across + thickness*Mathf.Sin(a)*normal),tint);
+                Point(center + radius*(Mathf.Cos(a)*across + thickness*Mathf.Sin(a)*normal),tint,glow);
             }
             if (first) Cap(start,true);
             else for (int i=0; i<Sides; i++)
@@ -105,6 +136,68 @@ namespace FamilyPortrait.Combat
                 int next = k+(i+1)%4;
                 Triangle(k+4,next,k+i);
                 Triangle(k+5,k+i,next);
+            }
+        }
+
+        // Connect consecutive circular sections around a common axis. Use a
+        // finer profile for machined wooden parts than for a loose thread.
+        internal void Lathe(Vector3 center, Vector3 x, Vector3 y, float radius, Color tint, bool first=false)
+        {
+            const int count=20;
+            int root=vertices.Count;
+            for (int i=0;i<count;i++)
+            {
+                float a=i*(Mathf.PI*2/count);
+                Point(center+(x*Mathf.Cos(a)+y*Mathf.Sin(a))*radius,tint);
+                if (first) continue;
+                int k=root+i, n=root+(i+1)%count;
+                Triangle(k-count,n-count,k);
+                Triangle(k,n-count,n);
+            }
+        }
+
+        // Turn a recessed button with a rolled lip. The same profile is used for
+        // the sewn prop, the rolling attack and the piece that survives the fight.
+        internal void SewnButton(Vector3 p, Quaternion rotation, float radius, Color shell, Color yarn)
+        {
+            const int count = 18;
+            Vector3 x = rotation*Vector3.right*radius, y = rotation*Vector3.up*radius;
+            Vector3 z = rotation*Vector3.forward*radius;
+            int root = vertices.Count;
+            Point(p-z*.14f,shell*.74f);
+            Point(p+z*.14f,shell);
+            for (int i=0; i<count; i++)
+            {
+                float a = i*(Mathf.PI*2/count);
+                var radial = x*Mathf.Cos(a)+y*Mathf.Sin(a);
+                Color wear = Color.Lerp(shell,yarn,i is 2 or 3 or 11 ? .36f : .13f);
+                Point(p+radial*.84f-z*.14f,shell*.66f);
+                Point(p+radial*.89f-z*.23f,wear);
+                Point(p+radial-z*.13f,shell*.85f);
+                Point(p+radial+z*.12f,shell*.62f);
+                Point(p+radial*.93f+z*.24f,wear);
+                Point(p+radial*.78f+z*.22f,shell*1.14f);
+                Point(p+radial*.73f+z*.14f,shell*.69f);
+                int k = root+2+i*7, n = root+2+((i+1)%count)*7;
+                Triangle(root,n,k);
+                for (int j=0; j<6; j++)
+                {
+                    Triangle(k+j,n+j,k+j+1);
+                    Triangle(k+j+1,n+j,n+j+1);
+                }
+                Triangle(root+1,k+6,n+6);
+            }
+            for (int s=-1; s<=1; s+=2)
+            {
+                var cord = (x+y*s)*.31f;
+                for (int j=-1; j<=1; j+=2)
+                {
+                    var hole = p+cord*j;
+                    Ring(hole-z*.15f,z,radius*.14f,shell*.16f,true,false);
+                    Ring(hole+z*.15f,z,radius*.14f,shell*.16f,false,true);
+                    Arc(p-cord+j*z*.14f,p+j*z*(.37f+s*.06f),p+cord+j*z*.14f,
+                        radius*.092f,yarn*.74f,yarn,1,6);
+                }
             }
         }
 

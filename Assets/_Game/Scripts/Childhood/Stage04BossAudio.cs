@@ -8,7 +8,7 @@ namespace FamilyPortrait.Childhood
     // These are played through the existing SFX mixer and never touch music.
     internal static class Stage04BossAudio
     {
-        private const int Hz = 24000, BossCount = 3, CueCount = 6, Variations = 6;
+        private const int Hz = 24000, BossCount = 3, CueCount = 6, Variations = 7;
         private static readonly AudioClip[,,] Cache = new AudioClip[BossCount, CueCount, Variations];
         private static readonly string[] Names = { "Puppet Master", "Other Me", "Uninvited" };
         private static readonly string[] Labels = { "entrance", "tell", "release", "phase crack", "hurt", "defeat" };
@@ -16,7 +16,7 @@ namespace FamilyPortrait.Childhood
         private static readonly float[] Volume = { .64f, .77f, .83f, .71f, .37f, .73f };
         private static readonly double[] HurtAt = { -10d, -10d, -10d };
         private static readonly float[] Peak = { .64f, .74f, .77f, .68f, .50f, .72f };
-        private static readonly double[] Ratios = { 1, .84, 1.17, .72, 1.38, .95 };
+        private static readonly double[] Ratios = { 1, .84, 1.17, .72, 1.38, .95, 1.12 };
 
         internal static void Play(int boss, int cue, int attack, Vector3 position)
         {
@@ -88,6 +88,10 @@ namespace FamilyPortrait.Childhood
             {
                 0 => Wood(t, 167, grain) + Wood(t - .162, 228, grain) * .59 +
                     String(t - .235, 169, -.17, grain) * .46,
+                1 when color == 5 => String(t, 136, .52, grain) + Wood(t-.14, 319, grain)*.65 +
+                    Wood(t-.28, 248, grain)*.56,
+                1 when color == 6 => Wood(t, 154, grain) + Wood(t-.071, 197, grain)*.8 +
+                    String(t-.118, 204, .58, grain)*.78,
                 1 => String(t, (182 + color * 23) * key, .39, grain) * .84 +
                     Wood(t - (.101 + .009 * color), 290 * key, grain) * .44 +
                     (color % 2 == 0 ? Wood(t - .216, 259 * key, grain) * .32 : 0),
@@ -98,7 +102,8 @@ namespace FamilyPortrait.Childhood
                 4 => Wood(t, 216, grain) * .74 + Snap(t, 710, hiss) * .26,
                 _ => Snap(t, 981, hiss) * .77 + String(t, 195, -.58, grain) * .44 +
                     Wood(t - .144, 164, grain) * .64 + Wood(t - .329, 112, grain) * .62 +
-                    Wood(t - .47, 88, grain) * .60
+                    Wood(t - .47, 88, grain) * .60 + Snap(t - .25, 1170, hiss)*.47 +
+                    Snap(t - .512, 848, hiss)*.58 + Snap(t - .742, 638, hiss)*.68
             };
         }
 
@@ -123,6 +128,16 @@ namespace FamilyPortrait.Childhood
 
         private static double Uninvited(int cue, int color, double t, double key, double grain, double slow)
         {
+            if (color==Stage04BossEncounter.DoorChain)
+            {
+                double rattle=0;
+                for (int j=0;j<5;j++)
+                {
+                    double time=t-.052*j;
+                    rattle+=Glass(time,736+119*j,.19,grain)*.27+Snap(time,327+j*87,grain)*.41;
+                }
+                return rattle+(cue==1 ? Scrape(t,134,grain,slow)*.56 : Thud(t,73,grain));
+            }
             // Upholstery, a sticky latch and slow footsteps; the release has an audible low-mid edge.
             return cue switch
             {
