@@ -123,14 +123,40 @@ namespace FamilyPortrait.Cinematics
                     target.transform.position + target.transform.forward * targetDepth, t);
                 rotation = Quaternion.LookRotation(focalPoint - position);
                 float depth = Mathf.Max(.25f, Vector3.Distance(focalPoint, position));
-                float height = Mathf.Lerp(startDepth * Mathf.Tan(lens * .5f * Mathf.Deg2Rad), target.orthographicSize, t);
-                view.fieldOfView = 2f * Mathf.Atan(height / depth) * Mathf.Rad2Deg;
-                Matrix4x4 perspective = view.projectionMatrix;
-                Matrix4x4 ortho = target.projectionMatrix;
-                float projectionWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, 1f, t));
-                for (int i = 0; i < 16; ++i)
-                    perspective[i] = Mathf.Lerp(perspective[i] / depth, ortho[i], projectionWeight);
-                view.projectionMatrix = perspective;
+                float startHeight = Mathf.Max(.15f, startDepth * Mathf.Tan(lens * .5f * Mathf.Deg2Rad));
+                float targetHeight = Mathf.Max(.15f, targetDepth * Mathf.Tan(target.fieldOfView * .5f * Mathf.Deg2Rad));
+                float height = Mathf.Lerp(startHeight, targetHeight, t);
+                view.fieldOfView = Mathf.Clamp(2f * Mathf.Atan(height / depth) * Mathf.Rad2Deg, 1f, 75f);
+                if (t >= 1f)
+                {
+                    // Both cameras are now perspective; end on precisely the
+                    // same native lens and transform before gameplay takes over.
+                    position = target.transform.position;
+                    rotation = target.transform.rotation;
+                    view.fieldOfView = target.fieldOfView;
+                    view.ResetProjectionMatrix();
+                }
+                else
+                {
+                    // Keep the actor's screen anchor moving smoothly during
+                    // the lift without mixing incompatible projection types.
+                    Vector3 marker = Quaternion.Inverse(start.rotation) * (face - start.position);
+                    Vector2 startMarker = new(.5f + marker.x / (2f * startHeight * view.aspect),
+                        .5f + marker.y / (2f * startHeight));
+                    Vector2 endMarker = target.WorldToViewportPoint(face);
+                    Vector2 desired = Vector2.Lerp(startMarker, endMarker, t);
+                    transform.SetPositionAndRotation(position, rotation);
+                    Matrix4x4 projection = view.projectionMatrix;
+                    Vector3 eye = view.worldToCameraMatrix.MultiplyPoint3x4(face);
+                    Vector4 clip = projection * new Vector4(eye.x, eye.y, eye.z, 1f);
+                    if (eye.z < -.25f && clip.w > .001f)
+                    {
+                        Vector4 homogeneous = projection.GetRow(3);
+                        projection.SetRow(0, projection.GetRow(0) + (2f*desired.x-1f-clip.x/clip.w) * homogeneous);
+                        projection.SetRow(1, projection.GetRow(1) + (2f*desired.y-1f-clip.y/clip.w) * homogeneous);
+                    }
+                    view.projectionMatrix = projection;
+                }
             }
 
             transform.SetPositionAndRotation(position, rotation);

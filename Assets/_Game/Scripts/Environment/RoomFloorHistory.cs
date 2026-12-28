@@ -18,7 +18,7 @@ namespace FamilyPortrait.Environment
         private readonly List<Vector4> attributes = new(StampLimit*4);
         private readonly List<int> indices = new(StampLimit*6);
 
-        internal enum Mark { Drag, Shoe, Mop, Radiator }
+        internal enum Mark { Drag, Shoe, Mop, Radiator, SettledWear }
 
         internal static void Build(Transform parent,string id,Vector2 size,ReadOnlySpan<Vector4> cutouts)
         {
@@ -129,6 +129,23 @@ namespace FamilyPortrait.Environment
             if(school) SchoolRadiator(id,size,height,cutouts);
             else if(parent.parent)
                 AddRadiators(parent.parent,parent,size,height,cutouts,0);
+
+            // A broad, feathered patch of settled dirt/wear gives the floor
+            // metre-scale shape rather than another fine repeating tile/grid.
+            // Deliberately keep this outside combat lanes and all corner voids.
+            // Sparse two-patch ceiling even in a large room; arenas stay clean.
+            if (!arena)
+            {
+                int placed=0;
+                for (int n=0;n<4 && placed<(passage?1:2);n++)
+                {
+                    int corner=(first+n*3)%4;
+                    Vector2 c=Corner(corner,half.x*Range(.66f,.78f),half.y*Range(.64f,.76f));
+                    Vector2 scale=new(Range(1.40f,2.25f),Range(.88f,1.35f));
+                    if (Add(c,scale,Range(-16,16)+(corner%2==0?90:0),Mark.SettledWear,
+                        school?Range(.16f,.24f):Range(.12f,.18f),height,size,cutouts,Range(0,1))) placed++;
+                }
+            }
 
             mesh.SetVertices(vertices);
             mesh.SetUVs(0,uv);

@@ -398,9 +398,18 @@ namespace FamilyPortrait.Tests
                     Assert.That(head.x, Is.InRange(.035f, .965f));
                     Assert.That(head.y, Is.InRange(.035f, .965f));
                     Assert.That(head.z, Is.GreaterThan(0f));
-                    float reach = Mathf.Abs(camera.transform.position.x - bounds.center.x) +
-                        camera.orthographicSize * aspect;
-                    Assert.That(reach, Is.LessThan(bounds.extents.x + .24f), "Do not expose the next room.");
+                    Assert.That(camera.orthographic, Is.False);
+                    Assert.That(camera.fieldOfView, Is.EqualTo(30f).Within(.01f));
+                    // In perspective the near floor edge and the distant wall
+                    // have different widths. Intersect the actual bottom rays.
+                    Plane floor = new Plane(Vector3.up, player.transform.position);
+                    foreach(float edge in new[]{0f,1f})
+                    {
+                        Ray ray=camera.ViewportPointToRay(new Vector3(edge,0f));
+                        Assert.That(floor.Raycast(ray,out float hit),Is.True);
+                        float reach=Mathf.Abs(ray.GetPoint(hit).x-bounds.center.x);
+                        Assert.That(reach,Is.LessThan(bounds.extents.x+.55f),"Do not expose the next room at the near floor edge.");
+                    }
                 }
             }
 
@@ -1837,6 +1846,60 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator QuietPerspectiveFocusNeverBlursCombatOrTransition()
+        {
+            var effects = Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp", true).GetProperty("EffectsIntensity");
+            float old = (float)effects.GetValue(null);
+            int quality = QualitySettings.GetQualityLevel();
+            try
+            {
+                int pc = Array.IndexOf(QualitySettings.names, "PC");
+                Assert.That(pc, Is.GreaterThanOrEqualTo(0), "PC profile must exist in the desktop test");
+                QualitySettings.SetQualityLevel(pc);
+                effects.SetValue(null, 1f);
+                yield return OpenPreview(41, false);
+                var frame = Find("FamilyPortrait.Environment.RoomCameraFrame");
+                const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var vf = frame.GetType().GetField("depthVolume", hidden);
+                yield return WaitFor(() => vf.GetValue(frame) is Behaviour b && b.enabled);
+                var volume = (Behaviour)vf.GetValue(frame);
+                var profile = (Object)volume.GetType().GetField("sharedProfile").GetValue(volume);
+                Assert.That(EditorUtility.IsPersistent(profile), Is.False);
+                var depth = (Object)frame.GetType().GetField("depthEffect", hidden).GetValue(frame);
+                string Mode() { var p = depth.GetType().GetField("mode").GetValue(depth); return p.GetType().GetProperty("value").GetValue(p).ToString(); }
+                Assert.That(Mode(), Is.EqualTo("Bokeh"));
+                // Reduced effects never consume the extra pass.
+                effects.SetValue(null, .25f); yield return null; yield return null;
+                Assert.That(volume.enabled, Is.False);
+                effects.SetValue(null, 1f); yield return WaitFor(() => volume.enabled);
+                int mobile = Array.IndexOf(QualitySettings.names, "Mobile");
+                if (mobile >= 0)
+                {
+                    QualitySettings.SetQualityLevel(mobile); yield return null; yield return null;
+                    Assert.That(volume.enabled, Is.False, "Mobile quality keeps its previous post-processing budget");
+                    QualitySettings.SetQualityLevel(pc); yield return WaitFor(() => volume.enabled);
+                }
+                var start = Current; MoveToThreshold(RoomExits.West);
+                yield return WaitFor(() => Current != start); yield return null;
+                Assert.That((float)frame.GetType().GetProperty("DoorProgress",hidden).GetValue(frame), Is.LessThan(1f));
+                Assert.That(volume.enabled, Is.False, "Door travel stays sharp");
+                if (Progress(Current) != "Active") Assert.That(Call(session, "PreviewEnterCombat"), Is.True);
+                yield return null; yield return null;
+                Assert.That(volume.enabled, Is.False, "Combat stays sharp");
+                yield return ClearCombat(); yield return WaitFor(() => volume.enabled);
+                var room = Prop<Component>(run, "CurrentRoom");
+                var bounds = Prop<Bounds>(room,"CameraBounds");
+                Call(frame,"FrameRoom",bounds,.2f,false,true,(float?)34f); yield return null; yield return null;
+                Assert.That(volume.enabled, Is.False, "Cinematic frames keep their authored focus");
+                ((Behaviour)frame).enabled=false;
+                Assert.That(volume.enabled, Is.False);
+                yield return SceneManager.LoadSceneAsync("MainMenu"); yield return null; yield return null;
+                Assert.That(volume == null && profile == null && depth == null, Is.True, "Camera-owned runtime volume/profile must be destroyed");
+            }
+            finally { effects.SetValue(null,old); QualitySettings.SetQualityLevel(quality); }
+        }
+
+        [UnityTest]
         public IEnumerator CameraHoldsForShortReversalsAndTracksLongStrides()
         {
             yield return OpenPreview(41, false);
@@ -1856,7 +1919,7 @@ namespace FamilyPortrait.Tests
                 Call(frame, "Fit");
                 yield return new WaitForSeconds(2f);
                 Vector3 start = camera.transform.position;
-                float size = camera.orthographicSize;
+                float size = Prop<float>(frame, "ViewHalfHeight");
                 for (int i = 0; i < 60; i++)
                 {
                     float side = i % 12 < 6 ? 1f : -1f;
@@ -1864,16 +1927,16 @@ namespace FamilyPortrait.Tests
                     Place(center + new Vector3(.18f, 0f, .12f) * side);
                     yield return null;
                     Assert.That(Vector3.Distance(camera.transform.position, start), Is.LessThan(.02f));
-                    Assert.That(camera.orthographicSize, Is.EqualTo(size).Within(.01f));
+                    Assert.That(Prop<float>(frame, "ViewHalfHeight"), Is.EqualTo(size).Within(.01f));
                 }
                 Send(default);
                 for (int i = 1; i <= 30; i++)
                 {
                     Place(center + Vector3.forward * (i * .085f));
                     yield return null;
-                    Assert.That(Quaternion.Angle(camera.transform.rotation, Quaternion.Euler(48f, 0f, 0f)),
+                    Assert.That(Quaternion.Angle(camera.transform.rotation, Quaternion.Euler(60f, 0f, 0f)),
                         Is.LessThan(.08f));
-                    Assert.That(camera.orthographicSize, Is.EqualTo(size).Within(.01f));
+                    Assert.That(Prop<float>(frame, "ViewHalfHeight"), Is.EqualTo(size).Within(.01f));
                 }
                 Assert.That(Vector3.Dot(camera.transform.position - start, camera.transform.up), Is.GreaterThan(.3f));
             }
@@ -1911,12 +1974,12 @@ namespace FamilyPortrait.Tests
                 Place(center - Vector3.forward * (bounds.extents.z - 1.2f));
                 enemy.transform.position = center + Vector3.forward * (bounds.extents.z - 1.2f);
                 yield return new WaitForSeconds(.4f);
-                Assert.That(view.orthographicSize, Is.InRange(baseSize * 1.04f, baseSize * 1.23f));
+                Assert.That(Prop<float>(frame,"ViewHalfHeight"), Is.InRange(baseSize * 1.04f, baseSize * 1.23f));
                 Vector3 head = view.WorldToViewportPoint(player.transform.position + 1.3f * Vector3.up);
                 Assert.That(head.y, Is.InRange(.035f, .965f));
                 yield return ClearCombat();
                 yield return new WaitForSeconds(1.2f);
-                Assert.That(view.orthographicSize, Is.EqualTo(baseSize).Within(.035f));
+                Assert.That(Prop<float>(frame,"ViewHalfHeight"), Is.EqualTo(baseSize).Within(.035f));
             }
             finally
             {
@@ -1981,13 +2044,13 @@ namespace FamilyPortrait.Tests
                 Assert.That(player.transform.position, Is.EqualTo(controller));
                 var position = camera.transform.position;
                 var rotation = camera.transform.rotation;
-                float zoom = camera.orthographicSize, pausedAt = Travel();
+                float zoom = Prop<float>(frame, "ViewHalfHeight"), pausedAt = Travel();
                 yield return null;
                 yield return null;
                 Assert.That(Travel(), Is.EqualTo(pausedAt));
                 Assert.That(camera.transform.position, Is.EqualTo(position));
                 Assert.That(camera.transform.rotation, Is.EqualTo(rotation));
-                Assert.That(camera.orthographicSize, Is.EqualTo(zoom));
+                Assert.That(Prop<float>(frame, "ViewHalfHeight"), Is.EqualTo(zoom));
                 Call(run, "SetPaused", false);
 
                 for (int i = 0; i < 21; i++)

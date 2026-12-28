@@ -1,5 +1,7 @@
 using FamilyPortrait.Childhood;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace FamilyPortrait.Environment
 {
@@ -15,7 +17,12 @@ namespace FamilyPortrait.Environment
         [SerializeField] private Vector3 focusOffset = new(0f, .62f, .85f);
         [SerializeField] private Vector2 deadZone = new(.42f, .28f);
         [SerializeField, Min(.01f)] private float followTime = .21f;
-        [SerializeField, Min(8f)] private float distance = 24f;
+        // Lens height is expressed at the focus plane, not in orthographic projection units.
+        public const float GameplayFieldOfView = 30f;
+        private static readonly float LensTangent = Mathf.Tan(GameplayFieldOfView * .5f * Mathf.Deg2Rad);
+        public static float DistanceForHalfHeight(float height) => Mathf.Max(.2f, height) / LensTangent;
+        public float ViewHalfHeight { get; private set; }
+        public float ViewDistance => DistanceForHalfHeight(ViewHalfHeight);
 
         [SerializeField, Range(.3f, .8f)] private float doorSlideSeconds = .54f;
         [SerializeField, Min(.01f)] private float zoomTransitionTime = .55f;
@@ -48,7 +55,16 @@ namespace FamilyPortrait.Environment
         private Vector2 center;
         private Vector2 goal;
         private Vector2 velocity;
-        private float depth;
+        private float entryHalfHeight;
+        private bool keepThreatInFrame;
+        private Vector2 threatLow, threatHigh;
+        private float threatNearDepth;
+        private Volume depthVolume;
+        private VolumeProfile depthProfile;
+        private DepthOfField depthEffect;
+        private UniversalAdditionalCameraData depthCamera;
+        private LayerMask previousVolumeMask;
+        private const int CameraDepthLayer = 2; // Ignore Raycast; no visible or collidable objects.
         private float fittedAspect;
 
         // Keep the new room's tracking independent of the pan, so a moving Adam
@@ -63,7 +79,7 @@ namespace FamilyPortrait.Environment
         private Vector3 kick, kickVelocity;
         private Vector2 combatOffset;
         private float extraZoom;
-        private float MovingZoom => Mathf.Min(widthLimit,
+        private float MovingZoom => Mathf.Min(keepThreatInFrame ? float.PositiveInfinity : widthLimit,
             destinationZoom * (1f + extraZoom));
 
         private void OnEnable() => Fit();
@@ -72,6 +88,15 @@ namespace FamilyPortrait.Environment
         {
             passage?.Finish();
             doorProgress = 1f;
+            if (depthVolume) depthVolume.enabled = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (depthCamera) depthCamera.volumeLayerMask = previousVolumeMask;
+            if (depthEffect) Destroy(depthEffect);
+            if (depthProfile) Destroy(depthProfile);
+            if (depthVolume) Destroy(depthVolume.gameObject);
         }
 
         private void LateUpdate()
@@ -81,6 +106,7 @@ namespace FamilyPortrait.Environment
                 // A comfort change in the pause menu should take effect even with the simulation frozen.
                 if (fixedRoom.HasValue)
                     transform.position = roomPosition + ShakeOffset();
+                UpdateDepthOfField(0f);
                 return;
             }
 
@@ -108,6 +134,7 @@ namespace FamilyPortrait.Environment
             if (next.y != center.y)
                 velocity.y = 0f;
             ApplyPose();
+            UpdateDepthOfField(Time.deltaTime);
         }
 
         internal float DoorProgress => doorProgress;
@@ -120,7 +147,7 @@ namespace FamilyPortrait.Environment
             if (throughDoor)
             {
                 passage ??= new DoorwayPassage(view, follow);
-                passage.Begin(outgoing, join, departure, distance);
+                passage.Begin(outgoing, join, departure, ViewHalfHeight, ViewDistance);
                 roomPosition += join;
                 transform.position += join;
             }
@@ -161,12 +188,13 @@ namespace FamilyPortrait.Environment
                 // bedroom and the destination have very different framing.
                 zoom = passage.StartSize * Mathf.Pow(lens / passage.StartSize, t);
                 Vector3 anchor = passage.CrossingPoint;
-                pivot = anchor + zoom * Vector3.Lerp((passage.StartPivot - anchor) / passage.StartSize,
-                    (focus - anchor) / lens, t);
+                pivot = BlendDoorPivot(anchor, passage.StartPivot, passage.StartAngle, passage.StartSize,
+                    focus, orientation, lens, rotation, zoom, t);
             }
-            view.orthographicSize = zoom;
-            roomPosition = pivot - rotation * Vector3.forward * distance;
+            SetLens(zoom);
+            roomPosition = pivot - rotation * Vector3.forward * ViewDistance;
             transform.SetPositionAndRotation(roomPosition + ShakeOffset(), rotation);
+            UpdateDepthOfField(dt);
         }
 
         private void UpdateTrackingCenter()
@@ -189,19 +217,22 @@ namespace FamilyPortrait.Environment
         {
             float previousZoom = extraZoom;
             extraZoom = 0f;
+            keepThreatInFrame = false;
             combatOffset = Vector2.zero;
             if (!trackInRoom || !Encounter || arenaAngle) return;
 
             // Use the edges of the active wave, not a changing nearest target.
             // Keep the normal follow composition while the fight fits inside it.
-            Vector2 adam = inverse * (follow.position + Vector3.up * .86f);
+            Vector3 adam = inverse * (follow.position + Vector3.up * .86f);
             Vector2 low = adam, high = adam;
+            float nearDepth = adam.z;
             foreach (var enemy in Encounter.CameraSubjects)
             {
                 if (!enemy || !enemy.isActiveAndEnabled || enemy.IsDefeated) continue;
-                Vector2 point = inverse * (enemy.transform.position + Vector3.up * .86f);
-                low = Vector2.Min(low, point);
-                high = Vector2.Max(high, point);
+                Vector3 point = inverse * (enemy.transform.position + Vector3.up * .86f);
+                low = Vector2.Min(low, (Vector2)point);
+                high = Vector2.Max(high, (Vector2)point);
+                nearDepth = Mathf.Min(nearDepth, point.z);
             }
             // A boss is an encounter subject, not a reason to change the lens
             // orientation or detach the camera from Adam. Use the existing
@@ -212,9 +243,10 @@ namespace FamilyPortrait.Environment
                 boss.Health != null && !boss.Health.IsDead;
             if (activeBoss)
             {
-                Vector2 subject = inverse * boss.IntroFrame.center;
-                low = Vector2.Min(low, subject);
-                high = Vector2.Max(high, subject);
+                Vector3 subject = inverse * boss.IntroFrame.center;
+                low = Vector2.Min(low, (Vector2)subject);
+                high = Vector2.Max(high, (Vector2)subject);
+                nearDepth = Mathf.Min(nearDepth, subject.z);
             }
             if (low == high) return;
 
@@ -222,11 +254,18 @@ namespace FamilyPortrait.Environment
             // Reuse the normal ranged-threat framing for boss telegraphs; no
             // special angle, fixed arena target or full-room lens is required.
             bool preserveThreat = Encounter.HasRangedThreats || activeBoss;
+            keepThreatInFrame = preserveThreat;
+            threatLow = low;
+            threatHigh = high;
+            threatNearDepth = nearDepth;
+            // Perspective follows at a constant world height. Estimate the
+            // nearest subject depth relative to the intended tracking pivot.
+            float nearOffset = nearDepth - TrackingDepth(trackingCenter.y);
             float intensity = AccessibilitySettings.EffectsIntensity;
             Vector2 desired = trackingCenter;
             Vector2 margin = new(.85f, 1.05f);
             Vector2 reach = Vector2.Max(high - desired, desired - low) + margin;
-            float size = Mathf.Max((reach.x - combatPan) / fittedAspect, reach.y - combatPan);
+            float size = Mathf.Max((reach.x - combatPan) / fittedAspect, reach.y - combatPan) - nearOffset * LensTangent;
             // Leave a little extra air for incoming shots, closing back in after the last kill.
             extraZoom = Mathf.Clamp(size / destinationZoom - 1f, combatExpansion * .22f, combatExpansion) * intensity;
             // Hold the wider shot for the wave instead of pumping the lens
@@ -236,10 +275,13 @@ namespace FamilyPortrait.Environment
             {
                 // Preserve both ends of a shot even in a long room.
                 Vector2 extent = (high - low) * .5f + margin;
-                float volley = Mathf.Max(extent.x / fittedAspect, extent.y);
+                float volley = Mathf.Max(extent.x / fittedAspect, extent.y) - nearOffset * LensTangent;
                 extraZoom = Mathf.Max(extraZoom, volley / destinationZoom - 1f);
             }
-            Vector2 safe = new Vector2(MovingZoom * fittedAspect, MovingZoom) - margin;
+            // Do not tighten the view around a very large boss just to favor Adam.
+            if (activeBoss) extraZoom = Mathf.Max(extraZoom, 1f / .88f - 1f);
+            float nearHeight = Mathf.Max(.15f, MovingZoom + nearOffset * LensTangent);
+            Vector2 safe = Vector2.Max(Vector2.zero, new Vector2(nearHeight * fittedAspect, nearHeight) - margin);
             Vector2 push = Vector2.Max(Vector2.zero, high - desired - safe)
                 - Vector2.Max(Vector2.zero, desired - low - safe);
             combatOffset = preserveThreat ? push :
@@ -248,7 +290,7 @@ namespace FamilyPortrait.Environment
 
         internal bool CombatViewReady => !fixedRoom.HasValue || view == null ||
             doorProgress >= 1f && (focus - RoomTarget()).sqrMagnitude <= 1.55f * 1.55f &&
-            Mathf.Abs(view.orthographicSize - MovingZoom) <= .22f &&
+            Mathf.Abs(ViewHalfHeight - MovingZoom) <= .22f &&
             Quaternion.Angle(transform.rotation, orientation) <= 4f;
 
         public Bounds EntryBounds => new((boundsMinimum + boundsMaximum) * .5f, boundsMaximum - boundsMinimum);
@@ -266,10 +308,11 @@ namespace FamilyPortrait.Environment
             if (!fixedRoom.HasValue)
             {
                 roomPosition = transform.position;
-                focus = roomPosition + transform.forward * distance;
-                lens = view.orthographicSize;
+                focus = roomPosition + transform.forward * ViewDistance;
+                lens = Mathf.Max(.2f, ViewHalfHeight);
             }
             extraZoom = 0f;
+            keepThreatInFrame = false;
             combatOffset = Vector2.zero;
             fixedRoom = room;
             padding = cameraPadding;
@@ -286,12 +329,12 @@ namespace FamilyPortrait.Environment
             // room dampers. Procedural room framing still supplies the target.
             passage?.Finish();
             doorProgress = 1f;
-            focus = position + rotation * Vector3.forward * distance;
+            focus = position + rotation * Vector3.forward * DistanceForHalfHeight(halfHeight);
             lens = halfHeight;
             roomPosition=position;
             roomVelocity=Vector3.zero;
             zoomVelocity=0f;
-            view.orthographicSize=halfHeight;
+            SetLens(halfHeight);
             transform.SetPositionAndRotation(position,rotation);
         }
 
@@ -330,7 +373,7 @@ namespace FamilyPortrait.Environment
 
         private void CalculateRoomTarget()
         {
-            float tilt = framePitch ?? (trackInRoom || Bedroom ? 48f : arenaAngle ? explorationPitch : pitch);
+            float tilt = framePitch ?? (arenaAngle && !trackInRoom ? explorationPitch : pitch);
             orientation = Quaternion.Euler(tilt, arenaAngle && !trackInRoom ? explorationYaw : 0f, 0f);
             inverse = Quaternion.Inverse(orientation);
             resetTracking = true;
@@ -342,9 +385,13 @@ namespace FamilyPortrait.Environment
                 Mathf.Abs((inverse * Vector3.right).x) * e.x + Mathf.Abs((inverse * Vector3.forward).x) * e.z,
                 Mathf.Abs((inverse * Vector3.right).y) * e.x + Mathf.Abs((inverse * Vector3.up).y) * e.y +
                 Mathf.Abs((inverse * Vector3.forward).y) * e.z);
-            float fullRoomZoom = Mathf.Max(projectedRoomExtents.y + padding,
+            float flatRoomHeight = Mathf.Max(projectedRoomExtents.y + padding,
                 (projectedRoomExtents.x + padding) / fittedAspect);
-            destinationZoom = trackInRoom ? fullRoomZoom * explorationScale : fullRoomZoom;
+            float fullRoomZoom = FitPerspectiveBounds(b, inverse, fittedAspect, padding);
+            // A tracked shot keeps the existing gameplay scale; full-room and cinematic
+            // shots use all eight actual perspective corners rather than a flat rectangle.
+            // Move the ordinary tracked shot closer; ranged threats may still widen it.
+            destinationZoom = trackInRoom ? flatRoomHeight * explorationScale * .88f : fullRoomZoom;
             widthLimit = trackInRoom ? (e.x + .14f) / fittedAspect : float.PositiveInfinity;
             if (Bedroom)
             {
@@ -355,34 +402,201 @@ namespace FamilyPortrait.Environment
 
         private Vector3 RoomTarget()
         {
-            if (!trackInRoom)
-            {
-                if (Bedroom && follow)
-                {
-                    Vector2 local = trackingCenter - (Vector2)projectedRoomCenter;
-                    float vertical = Mathf.Max(0f, projectedRoomExtents.y - MovingZoom);
-                    float horizontal = Mathf.Max(0f, projectedRoomExtents.x - MovingZoom * fittedAspect);
-                    return destinationPosition + orientation * new Vector3(
-                        Mathf.Clamp(local.x, -horizontal - .32f, horizontal),
-                        Mathf.Clamp(local.y, -vertical, vertical), 0f);
-                }
-                return destinationPosition;
-            }
+            if (!trackInRoom && !(Bedroom && follow)) return destinationPosition;
 
-            var viewport = new Vector2(MovingZoom * fittedAspect, MovingZoom);
-            // The level view faces the north wall squarely. The south edge is
-            // open to the lens, so its projected limit is the floor, not the roof.
+            float zoom = MovingZoom;
             Bounds room = fixedRoom.Value;
-            float floor = room.extents.z * Mathf.Sin(orientation.eulerAngles.x * Mathf.Deg2Rad);
-            float sill = room.center.y * Mathf.Cos(orientation.eulerAngles.x * Mathf.Deg2Rad);
-            Vector2 travel = Vector2.Max(Vector2.zero,
-                new Vector2(room.extents.x + .14f, floor + sill) - viewport);
-            Vector3 target = trackingCenter + combatOffset;
-            Vector3 offset = target - projectedRoomCenter;
-            target.x = projectedRoomCenter.x + Mathf.Clamp(offset.x, -travel.x, travel.x);
-            target.y = projectedRoomCenter.y + Mathf.Clamp(offset.y, -travel.y, travel.y);
-            target.z = projectedRoomCenter.z;
+            Vector2 desired = trackingCenter + combatOffset;
+            // Keep tracking at a constant world height so walking north does
+            // not also raise the camera. The south floor edge is nearer than
+            // the opaque north wall: a flat viewport
+            // clamp overestimates the available width at Adam's feet.
+            float tilt = orientation.eulerAngles.x * Mathf.Deg2Rad;
+            float vertical = trackInRoom
+                ? Mathf.Max(0f, room.extents.z * Mathf.Sin(tilt) + room.extents.y * Mathf.Cos(tilt) - zoom)
+                : Mathf.Max(0f, projectedRoomExtents.y - zoom);
+            Vector3 target = new(projectedRoomCenter.x,
+                projectedRoomCenter.y + Mathf.Clamp(desired.y - projectedRoomCenter.y, -vertical, vertical),
+                projectedRoomCenter.z);
+            target.z = TrackingDepth(target.y);
+            float nearSpan = NearFloorSpan(orientation * target, orientation, zoom, room.min.y, fittedAspect);
+            float horizontal = Mathf.Max(0f, room.extents.x + .14f - nearSpan);
+            target.x += Mathf.Clamp(desired.x - projectedRoomCenter.x,
+                -horizontal - (Bedroom ? .32f : 0f), horizontal);
+
+            // Never crop Adam's head or feet, even at the near corners in a
+            // narrow window. Use the actual depth at each subject, not a 2D
+            // approximation of the whole room. Main room geometry/collisions
+            // and the authored cutouts are untouched.
+            if (keepThreatInFrame)
+            {
+                // The center adjustment changes the depth plane. Refine the
+                // projected envelope twice to retain distant ranged enemies.
+                for (int i = 0; i < 2; ++i)
+                {
+                    float nearHeight = Mathf.Max(.15f, zoom + (threatNearDepth - target.z) * LensTangent);
+                    Vector2 safe = Vector2.Max(Vector2.zero,
+                        new Vector2(nearHeight * fittedAspect - .85f, nearHeight - 1.05f));
+                    target.x = ClampBetween(target.x, threatHigh.x - safe.x, threatLow.x + safe.x);
+                    target.y = ClampBetween(target.y, threatHigh.y - safe.y, threatLow.y + safe.y);
+                    target.z = TrackingDepth(target.y);
+                }
+            }
+            if (follow)
+            {
+                Vector3 head = inverse * (follow.position + Vector3.up * 1.45f);
+                Vector3 feet = inverse * follow.position;
+                for (int i = 0; i < 3; ++i)
+                {
+                    Vector2 headSpan = SafeSpan(zoom, head.z - target.z, fittedAspect, .90f);
+                    Vector2 feetSpan = SafeSpan(zoom, feet.z - target.z, fittedAspect, .92f);
+                    target.x = ClampBetween(target.x, Mathf.Max(head.x-headSpan.x, feet.x-feetSpan.x),
+                        Mathf.Min(head.x+headSpan.x, feet.x+feetSpan.x));
+                    target.y = ClampBetween(target.y, Mathf.Max(head.y-headSpan.y, feet.y-feetSpan.y),
+                        Mathf.Min(head.y+headSpan.y, feet.y+feetSpan.y));
+                    target.z = TrackingDepth(target.y);
+                }
+            }
             return orientation * target;
+        }
+
+        private float TrackingDepth(float projectedY)
+        {
+            // With yaw zero, camera-right lies on the floor plane. Solve the
+            // camera-basis Z that keeps our moving pivot at room center height.
+            Vector3 up = orientation * Vector3.up;
+            Vector3 forward = orientation * Vector3.forward;
+            return (fixedRoom.Value.center.y - up.y * projectedY) / Mathf.Min(-.08f, forward.y);
+        }
+
+        private static float ClampBetween(float value, float low, float high) =>
+            low <= high ? Mathf.Clamp(value, low, high) : (low + high) * .5f;
+
+        private static Vector2 SafeSpan(float zoom, float depthOffset, float aspect, float inset)
+        {
+            float height = Mathf.Max(.08f, zoom + depthOffset * LensTangent) * inset;
+            return new Vector2(height * aspect, height);
+        }
+
+        // Half-width on the actual floor at the bottom of the view. This is
+        // where the nearest floor and the foreground wall could otherwise be
+        // cut off. The north wall intentionally supplies the distant backdrop.
+        private static float NearFloorSpan(Vector3 pivot, Quaternion angle, float zoom, float floorY, float aspect)
+        {
+            Vector3 forward = angle * Vector3.forward;
+            Vector3 up = angle * Vector3.up;
+            float cameraY = (pivot - forward * DistanceForHalfHeight(zoom)).y;
+            float descent = -forward.y + up.y * LensTangent;
+            float eyeDepth = (cameraY - floorY) / Mathf.Max(.08f, descent);
+            return Mathf.Max(.08f, eyeDepth) * LensTangent * aspect;
+        }
+
+        private static float FitPerspectiveBounds(Bounds room, Quaternion inverse, float aspect, float padding)
+        {
+            float zoom = .4f;
+            Vector3 e = room.extents;
+            for (int corner = 0; corner != 8; ++corner)
+            {
+                Vector3 point = inverse * Vector3.Scale(e, new Vector3(
+                    (corner & 1) == 0 ? -1f : 1f,
+                    (corner & 2) == 0 ? -1f : 1f,
+                    (corner & 4) == 0 ? -1f : 1f));
+                float requirement = Mathf.Max(Mathf.Abs(point.y) + padding,
+                    (Mathf.Abs(point.x) + padding) / aspect) - point.z * LensTangent;
+                zoom = Mathf.Max(zoom, requirement, (.35f - point.z) * LensTangent);
+            }
+            return zoom;
+        }
+
+        // Door travel is a visual pan only. Match the projected doorway
+        // position at both ends using its depth as well as the focal scale.
+        private static Vector3 BlendDoorPivot(Vector3 anchor, Vector3 start, Quaternion startAngle, float startZoom,
+            Vector3 end, Quaternion endAngle, float endZoom, Quaternion angle, float zoom, float t)
+        {
+            Vector3 a = Quaternion.Inverse(startAngle) * (anchor - start);
+            Vector3 b = Quaternion.Inverse(endAngle) * (anchor - end);
+            float aSpan = Mathf.Max(.08f, startZoom + a.z * LensTangent);
+            float bSpan = Mathf.Max(.08f, endZoom + b.z * LensTangent);
+            Vector2 marker = Vector2.Lerp((Vector2)a / aSpan, (Vector2)b / bSpan, t);
+            Vector3 relative = Quaternion.Inverse(angle) * (anchor - Vector3.Lerp(start, end, t));
+            float span = Mathf.Max(.08f, zoom + relative.z * LensTangent);
+            return anchor - angle * new Vector3(marker.x * span, marker.y * span, relative.z);
+        }
+
+        private void SetLens(float zoom)
+        {
+            ViewHalfHeight = Mathf.Max(.2f, zoom);
+            if (view.orthographic || !Mathf.Approximately(view.fieldOfView, GameplayFieldOfView))
+            {
+                view.orthographic = false;
+                view.fieldOfView = GameplayFieldOfView;
+                view.ResetProjectionMatrix();
+            }
+            // Keep the inspector's legacy size as a diagnostic only; framing
+            // and gameplay read ViewHalfHeight/Distance, never this property.
+            view.orthographicSize = ViewHalfHeight;
+        }
+
+        // Reproduces the settled gameplay pose in editor art-review captures.
+        public void FrameSettledPreview()
+        {
+            if (!fixedRoom.HasValue) { Fit(); return; }
+            UpdateTrackingCenter();
+            Vector3 pivot = RoomTarget();
+            SetLens(MovingZoom);
+            transform.SetPositionAndRotation(pivot - orientation * Vector3.forward * ViewDistance, orientation);
+        }
+
+        // Platform-excluded quality levels are not listed at runtime; PC can be index zero.
+        private static string[] qualityNames;
+        private static bool IsPcQuality()
+        {
+            string[] names = qualityNames ??= QualitySettings.names;
+            int index = QualitySettings.GetQualityLevel();
+            return index >= 0 && index < names.Length && names[index] == "PC";
+        }
+
+        private void UpdateDepthOfField(float dt)
+        {
+            // Reserve soft Bokeh for quiet exploration at PC quality. Combat,
+            // boss intros, memory exits and doorway pans stay entirely sharp;
+            // mobile and reduced-effects accessibility mode skip the pass.
+            bool enabled = Application.isPlaying && view && view.isActiveAndEnabled &&
+                fixedRoom.HasValue && !arenaAngle && !framePitch.HasValue && doorProgress >= 1f &&
+                (!Encounter || Encounter.State != Stage02Room.Progress.Active) &&
+                IsPcQuality() && AccessibilitySettings.EffectsIntensity >= .75f;
+            if (!enabled)
+            {
+                if (depthVolume) depthVolume.enabled = false;
+                return;
+            }
+            if (!depthVolume)
+            {
+                if (!view.TryGetComponent<UniversalAdditionalCameraData>(out depthCamera) ||
+                    !depthCamera.renderPostProcessing) return;
+                previousVolumeMask = depthCamera.volumeLayerMask;
+                depthCamera.volumeLayerMask = previousVolumeMask | (1 << CameraDepthLayer);
+                var owner = new GameObject("Quiet exploration focus") { layer = CameraDepthLayer, hideFlags = HideFlags.DontSave };
+                owner.transform.SetParent(transform, false);
+                depthVolume = owner.AddComponent<Volume>();
+                depthVolume.isGlobal = true;
+                depthVolume.priority = 12f;
+                depthProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                depthProfile.hideFlags = HideFlags.DontSave;
+                depthEffect = depthProfile.Add<DepthOfField>(false);
+                depthEffect.mode.Override(DepthOfFieldMode.Bokeh);
+                depthEffect.aperture.Override(11f);
+                depthEffect.focalLength.Override(70f);
+                depthEffect.focusDistance.Override(ViewDistance);
+                depthVolume.sharedProfile = depthProfile;
+            }
+            float distance = follow ? Vector3.Dot(follow.position + Vector3.up * .86f - transform.position, transform.forward)
+                                    : ViewDistance;
+            distance = Mathf.Max(.5f, distance);
+            depthEffect.focusDistance.value = depthVolume.enabled
+                ? Mathf.Lerp(depthEffect.focusDistance.value, distance, 1f - Mathf.Exp(-8f * dt))
+                : distance;
+            depthVolume.enabled = true;
         }
 
         [ContextMenu("Fit Camera to Room")]
@@ -408,13 +622,14 @@ namespace FamilyPortrait.Environment
             Vector2 available = (Vector2)(northWall - southFloor) * .5f;
             float availableWidth = maximumViewportWidth > 0
                 ? Mathf.Min(available.x, maximumViewportWidth * .5f) : available.x;
-            view.orthographic = true;
-            view.orthographicSize = Mathf.Min(halfHeight, available.y,
-                Mathf.Min(availableWidth, halfHeight * (16f / 9f)) / fittedAspect);
-            Vector2 viewport = new(view.orthographicSize * fittedAspect, view.orthographicSize);
+            entryHalfHeight = Mathf.Max(.2f, Mathf.Min(halfHeight, available.y,
+                Mathf.Min(availableWidth, halfHeight * (16f / 9f)) / fittedAspect));
+            SetLens(entryHalfHeight);
+            float nearSpan = NearFloorSpan(EntryBounds.center, orientation, entryHalfHeight,
+                EntryBounds.min.y, fittedAspect);
+            Vector2 viewport = new(nearSpan, entryHalfHeight);
             lower = (Vector2)southFloor + viewport;
-            upper = (Vector2)northWall - viewport;
-            depth = (southFloor.z + northWall.z) * .5f - distance;
+            upper = Vector2.Max(lower, (Vector2)northWall - viewport);
             goal = center = Clamp(TargetInView());
             velocity = Vector2.zero;
             ApplyPose();
@@ -426,8 +641,14 @@ namespace FamilyPortrait.Environment
         private Vector2 Clamp(Vector2 point) => new(Mathf.Clamp(point.x, lower.x, upper.x),
             Mathf.Clamp(point.y, lower.y, upper.y));
 
-        private void ApplyPose() => transform.SetPositionAndRotation(
-            orientation * new Vector3(center.x, center.y, depth) + ShakeOffset(), orientation);
+        private void ApplyPose()
+        {
+            Vector3 up = orientation * Vector3.up;
+            Vector3 forward = orientation * Vector3.forward;
+            float pivotDepth = (EntryBounds.center.y - up.y * center.y) / Mathf.Min(-.08f, forward.y);
+            transform.SetPositionAndRotation(orientation * new Vector3(center.x, center.y, pivotDepth)
+                - forward * ViewDistance + ShakeOffset(), orientation);
+        }
 
         private static float MoveBeyondDeadZone(float movement, float radius) =>
             Mathf.Sign(movement) * Mathf.Max(0f, Mathf.Abs(movement) - radius);

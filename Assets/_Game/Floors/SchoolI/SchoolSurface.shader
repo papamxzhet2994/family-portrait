@@ -64,13 +64,21 @@ Shader "FamilyPortrait/School Surface"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 half4 packed = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, input.uv);
                 SurfaceData surface = (SurfaceData)0;
-                surface.albedo = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,input.uv).rgb*_BaseColor.rgb;
+                half3 authored = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,input.uv).rgb;
+                // School native floor art occupies Y=0..0.055 in its mesh.
+                // Soften the high-frequency albedo and normal relief only on
+                // those nearly horizontal surfaces, leaving walls / furniture,
+                // material hue, shading and painted court lines intact.
+                float localHeight=TransformWorldToObject(input.positionWS).y;
+                float floorMask=smoothstep(.91,.995,input.normalWS.y)*(1-smoothstep(.06,.12,abs(localHeight)));
+                half3 broad = SAMPLE_TEXTURE2D_LOD(_BaseMap,sampler_BaseMap,input.uv,6).rgb;
+                surface.albedo = lerp(authored,broad,floorMask*.32)*_BaseColor.rgb;
                 surface.metallic = packed.r;
                 surface.occlusion = lerp(1,packed.g,_OcclusionStrength);
                 surface.smoothness = packed.a*_Smoothness;
                 surface.alpha = 1;
                 surface.normalTS = half3(0,0,1);
-                input.normalWS = Relief(input.positionWS,input.normalWS,packed.b*(_BumpScale*.001));
+                input.normalWS = Relief(input.positionWS,input.normalWS,packed.b*(_BumpScale*.001)*lerp(1,.70,floorMask));
                 InputData lighting;
                 InitializeInputData(input,surface.normalTS,lighting);
                 InitializeBakedGIData(input,lighting);

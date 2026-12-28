@@ -27,7 +27,7 @@ namespace FamilyPortrait.Environment
             this.actor = actor;
         }
 
-        internal void Begin(Transform room, Vector3 join, Vector3 departure, float distance)
+        internal void Begin(Transform room, Vector3 join, Vector3 departure, float startSize, float distance)
         {
             Finish();
             outgoing = room;
@@ -36,7 +36,7 @@ namespace FamilyPortrait.Environment
             stride = CrossingPoint - actor.position;
             StartPivot = camera.transform.position + camera.transform.forward * distance + join;
             StartAngle = camera.transform.rotation;
-            StartSize = camera.orthographicSize;
+            StartSize = Mathf.Max(.2f, startSize);
             remaining = 1f;
             RenderPipelineManager.beginCameraRendering += Pose;
             RenderPipelineManager.endCameraRendering += Restore;

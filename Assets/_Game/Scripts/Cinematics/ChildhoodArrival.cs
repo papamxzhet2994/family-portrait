@@ -95,7 +95,7 @@ namespace FamilyPortrait.Cinematics
             hasMatch=true;
             filmPosition=view.transform.position;
             filmRotation=view.transform.rotation;
-            filmHeight=view.orthographicSize;
+            filmHeight=frame.ViewHalfHeight;
         }
 
         public void GiveControl() => BeginGameplay(false);

@@ -621,6 +621,7 @@ namespace FamilyPortrait.Tests
             Vector3 eye=camera.transform.position;
             Quaternion look=camera.transform.rotation;
             float size=camera.orthographicSize;
+            bool orthographic=camera.orthographic;
             RenderTexture prior=camera.targetTexture, active=RenderTexture.active;
             var target=RenderTexture.GetTemporary(900,600,24);
             var image=new Texture2D(900,600,TextureFormat.RGB24,false);
@@ -628,7 +629,10 @@ namespace FamilyPortrait.Tests
             {
                 camera.transform.position=screen.position-facing.forward*3f+facing.right*.56f+Vector3.up*.92f;
                 camera.transform.LookAt(screen.position-Vector3.up*.17f);
+                // Detail-only QA capture uses a deliberate orthographic product shot.
+                camera.orthographic=true;
                 camera.orthographicSize=.78f;
+                camera.ResetProjectionMatrix();
                 camera.targetTexture=target;
                 camera.Render();
                 RenderTexture.active=target;
@@ -640,7 +644,9 @@ namespace FamilyPortrait.Tests
             finally
             {
                 camera.transform.SetPositionAndRotation(eye,look);
+                camera.orthographic=orthographic;
                 camera.orthographicSize=size;
+                camera.ResetProjectionMatrix();
                 camera.targetTexture=prior;
                 RenderTexture.active=active;
                 RenderTexture.ReleaseTemporary(target);

@@ -121,7 +121,7 @@ namespace FamilyPortrait.Tests
                     var rigLights = rig.GetComponentsInChildren<Light>(true);
                     Assert.That(rigLights.Length, Is.EqualTo(7));
                     Assert.That(rigLights.All(l => l.enabled && l.type == LightType.Spot), Is.True);
-                    Assert.That(rigLights.Count(l => l.shadows == LightShadows.Soft), Is.EqualTo(2));
+                    AssertRoomShadowKey(rig);
                     var breathingRim = (Light)rig.GetType().GetField("breathingRim", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(rig);
                     bool unstable = template.Identifier is "school1-long-corridor" or "school1-returning-corridor" or
                         "school1-computer-lab" or "school1-chemistry";
@@ -255,7 +255,7 @@ namespace FamilyPortrait.Tests
                     var rig = (Component)apply.Invoke(look, new object[] { room.transform, id, format, null, null });
                     var lights = rig.GetComponentsInChildren<Light>(true);
                     Assert.That(lights.Length, Is.EqualTo(7));
-                    Assert.That(lights.Count(l => l.shadows == LightShadows.Soft), Is.EqualTo(2));
+                    AssertRoomShadowKey(rig);
                     var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
                     float distance = (window.transform.localPosition.y - .24f) / -window.transform.forward.y;
                     Assert.That(distance, Is.InRange(.1f, window.range));
@@ -388,7 +388,7 @@ namespace FamilyPortrait.Tests
                         var block=new MaterialPropertyBlock();
                         contact.GetPropertyBlock(block);
                         Assert.That(block.GetFloat("_ContactOpacity"), Is.EqualTo(.60f));
-                        Assert.That(rig.GetComponentsInChildren<Light>(true).Count(l=>l.shadows == LightShadows.Soft), Is.EqualTo(2));
+                        AssertRoomShadowKey(rig);
                         Assert.That(apply.Invoke(look, new object[] {room.transform,template.Identifier,variant.size,fill,null}), Is.SameAs(rig));
                         Assert.That(rig.GetComponentsInChildren<MeshRenderer>(true).Count(r=>r.name=="School furniture contact"), Is.EqualTo(1));
                         checkedRooms++;
@@ -401,6 +401,99 @@ namespace FamilyPortrait.Tests
                 }
             }
             Assert.That(checkedRooms, Is.EqualTo(40));
+        }
+
+
+        // Check the actual room prefab/material workflow, not only an arithmetic
+        // proxy. Tests use reflection because the test assembly intentionally does
+        // not reference Assembly-CSharp or the URP assembly directly.
+        private static void AssertRoomShadowKey(Component rig)
+        {
+            var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
+            var lights = rig.GetComponentsInChildren<Light>(true);
+            Assert.That(window, Is.Not.Null);
+            Assert.That(window.enabled && window.type == LightType.Spot, Is.True);
+            Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
+            Assert.That(lights.Where(l => l != window).All(l => l.shadows == LightShadows.None), Is.True);
+            Assert.That(window.shadowStrength, Is.InRange(.78f, .90f));
+            Assert.That(window.shadowBias, Is.EqualTo(.075f).Within(.0001f));
+            Assert.That(window.shadowNormalBias, Is.EqualTo(.30f).Within(.0001f));
+            var settings = window.GetComponents<Component>().Single(c => c &&
+                c.GetType().Name == "UniversalAdditionalLightData");
+            Assert.That(new SerializedObject(settings).FindProperty("m_UsePipelineSettings").boolValue, Is.False);
+        }
+
+        [TestCase("ChildhoodI","playroom-rabbit")]
+        [TestCase("ChildhoodII","ch2-double-bedroom")]
+        public void ChildhoodRoomsShareTheSingleGameplayShadowKey(string floor, string id)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Floors/" + floor + "/Rooms/" + id + ".prefab");
+            Assert.That(prefab, Is.Not.Null);
+            var room = UnityEngine.Object.Instantiate(prefab);
+            room.SetActive(false);
+            try
+            {
+                var rig = (Component)look.GetType().GetMethod("Apply").Invoke(look,
+                    new object[] {room.transform, id, new Vector2(16f,12f), null, null});
+                Assert.That(rig, Is.Not.Null);
+                AssertRoomShadowKey(rig);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(room); }
+        }
+
+        [Test]
+        public void GameplayFillAppliesBudgetWithoutChangingTheCinematicRigAsset()
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var source = (Component)look.GetType().GetField("rig").GetValue(look);
+            var original = source.GetComponentsInChildren<Light>(true);
+            var snapshot = original.Select(l => (l.shadows,l.shadowStrength,l.shadowBias,l.shadowNormalBias)).ToArray();
+            var instance = UnityEngine.Object.Instantiate(source.gameObject);
+            instance.SetActive(false);
+            try
+            {
+                var rig = instance.GetComponent(source.GetType());
+                var lights = rig.GetComponentsInChildren<Light>(true);
+                var method = source.GetType().GetMethod("ConfigureFill");
+                // AlbumEvening hands off the bedroom without a fill during filming.
+                method.Invoke(rig, new object[] {null,null});
+                Assert.That(lights.Select(l => (l.shadows,l.shadowStrength,l.shadowBias,l.shadowNormalBias)), Is.EqualTo(snapshot));
+                var fill = new GameObject("Gameplay room fill").AddComponent<Light>();
+                fill.transform.SetParent(instance.transform,false);
+                fill.type = LightType.Point;
+                fill.shadows = LightShadows.None;
+                method.Invoke(rig, new object[] {fill,null});
+                AssertRoomShadowKey(rig);
+                Assert.That(fill.shadows, Is.EqualTo(LightShadows.None));
+                Assert.That(original.Select(l => (l.shadows,l.shadowStrength,l.shadowBias,l.shadowNormalBias)), Is.EqualTo(snapshot));
+                method.Invoke(rig, new object[] {fill,null});
+                AssertRoomShadowKey(rig);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(instance); }
+        }
+
+        [Test]
+        public void PcContactOcclusionIsStrongerWithoutIncreasingMobileOrShadowBudgets()
+        {
+            var pc = new SerializedObject(AssetDatabase.LoadMainAssetAtPath("Assets/Settings/PC_Renderer.asset"));
+            var mobile = new SerializedObject(AssetDatabase.LoadMainAssetAtPath("Assets/Settings/Mobile_Renderer.asset"));
+            var ao = pc.FindProperty("m_RendererFeatures");
+            Assert.That(ao.arraySize, Is.EqualTo(1));
+            var settings = new SerializedObject(ao.GetArrayElementAtIndex(0).objectReferenceValue);
+            Assert.That(settings.FindProperty("m_Active").boolValue, Is.True);
+            Assert.That(settings.FindProperty("m_Settings.Intensity").floatValue, Is.EqualTo(.8f).Within(.001f));
+            Assert.That(settings.FindProperty("m_Settings.Radius").floatValue, Is.EqualTo(.3f).Within(.001f));
+            Assert.That(settings.FindProperty("m_Settings.DirectLightingStrength").floatValue, Is.EqualTo(.25f).Within(.001f));
+            Assert.That(mobile.FindProperty("m_RendererFeatures").arraySize, Is.Zero);
+            var pcPipeline = new SerializedObject(AssetDatabase.LoadMainAssetAtPath("Assets/Settings/PC_RPAsset.asset"));
+            var mobilePipeline = new SerializedObject(AssetDatabase.LoadMainAssetAtPath("Assets/Settings/Mobile_RPAsset.asset"));
+            Assert.That(pcPipeline.FindProperty("m_AdditionalLightShadowsSupported").boolValue, Is.True);
+            Assert.That(pcPipeline.FindProperty("m_SoftShadowsSupported").boolValue, Is.True);
+            Assert.That(pcPipeline.FindProperty("m_AdditionalLightsShadowmapResolution").intValue, Is.EqualTo(2048));
+            Assert.That(pcPipeline.FindProperty("m_AdditionalLightsShadowResolutionTierHigh").intValue, Is.EqualTo(512));
+            Assert.That(mobilePipeline.FindProperty("m_AdditionalLightShadowsSupported").boolValue, Is.False);
+            Assert.That(mobilePipeline.FindProperty("m_SoftShadowsSupported").boolValue, Is.False);
         }
 
         // A conservative scalar direct-light proxy at actor-floor height. Actual

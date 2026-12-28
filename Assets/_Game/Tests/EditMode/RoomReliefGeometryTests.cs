@@ -59,6 +59,28 @@ namespace FamilyPortrait.Tests
             finally { Object.DestroyImmediate(mesh); }
         }
 
+        [Test]
+        public void NearParapetCableIsAnAsymmetricLowSolidProfile()
+        {
+            var type=Type.GetType("FamilyPortrait.Environment.RoomRelief, Assembly-CSharp",true);
+            var target=Activator.CreateInstance(type,true);
+            var build=(BuildRelief)type.GetMethod("Build",BindingFlags.Instance|BindingFlags.NonPublic)
+                .CreateDelegate(typeof(BuildRelief),target);
+            var mesh=new Mesh();
+            try
+            {
+                // Metal lead under the near parapet head: both sides of the
+                // doorway remain clear and no cable rises into the gameplay view.
+                build(mesh,new Vector2(16,12),Array.Empty<Vector4>(),137,2);
+                var vertices=mesh.vertices;
+                var nearLead=mesh.GetTriangles(1).Select(i=>vertices[i]).Where(p=>p.z<-5.55f&&p.z>-5.80f&&p.y>.20f&&p.y<.47f).ToArray();
+                Assert.That(nearLead.Length,Is.GreaterThan(24));
+                Assert.That(nearLead.All(p=>Mathf.Abs(p.x)>1.1f),Is.True);
+                Assert.That(nearLead.Select(p=>Mathf.Sign(p.x)).Distinct().Count(),Is.EqualTo(1));
+            }
+            finally { Object.DestroyImmediate(mesh); }
+        }
+
         private static void VerifyClear(Mesh mesh, Vector2 size, Vector4[] cutouts)
         {
             Assert.That(mesh.vertexCount, Is.InRange(100, 8000));

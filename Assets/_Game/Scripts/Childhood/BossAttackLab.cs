@@ -107,7 +107,8 @@ namespace FamilyPortrait.Childhood
             labCamera = cameraObject.AddComponent<Camera>();
             labCamera.clearFlags = CameraClearFlags.SolidColor;
             labCamera.backgroundColor = new Color(.035f, .038f, .043f);
-            labCamera.orthographic = true;
+            labCamera.orthographic = false;
+            labCamera.fieldOfView = RoomCameraFrame.GameplayFieldOfView;
             labCamera.nearClipPlane = .1f;
             labCamera.farClipPlane = 100f;
             cameraObject.AddComponent<AudioListener>();

@@ -45,7 +45,7 @@ namespace FamilyPortrait.Tests
                     gameplay.Invoke(frame, new object[] { room, .45f, true });
                     var ordinaryAngle = (Quaternion)Field("orientation").GetValue(frame);
                     float ordinarySize = (float)FrameType.GetProperty("MovingZoom", Hidden).GetValue(frame);
-                    Assert.That(Quaternion.Angle(ordinaryAngle, Quaternion.Euler(48f, 0f, 0f)), Is.LessThan(.001f));
+                    Assert.That(Quaternion.Angle(ordinaryAngle, Quaternion.Euler(60f, 0f, 0f)), Is.LessThan(.001f));
                     // A cinematic close-up may still introduce each boss.
                     FrameType.GetMethod("FrameRoom").Invoke(frame, new object[]
                     {
@@ -92,6 +92,75 @@ namespace FamilyPortrait.Tests
                 Assert.That((Bounds)RoomType.GetProperty("GameplayCameraBounds", Hidden).GetValue(room), Is.EqualTo(encounter));
             }
             finally { Object.DestroyImmediate(owner); }
+        }
+
+        [TestCase(16f, 12f)]
+        [TestCase(20f, 8.5f)]
+        [TestCase(10f, 16f)]
+        [TestCase(20f, 15.2f)]
+        [TestCase(12f, 10f)]
+        public void PerspectiveFitsActualRoomAndKeepsAdamVisibleAtEveryCorner(float width, float depth)
+        {
+            var owner = new GameObject("Perspective frame QA", typeof(Camera));
+            var actor = new GameObject("Adam camera anchor");
+            try
+            {
+                var camera = owner.GetComponent<Camera>();
+                var frame = owner.AddComponent(FrameType);
+                Field("follow").SetValue(frame, actor.transform);
+                var room = new Bounds(Vector3.up, new Vector3(width, 3f, depth));
+                foreach (float aspect in new[] { 4f/3f, 16f/9f, 21f/9f })
+                {
+                    camera.aspect = aspect;
+                    // Every corner of a fixed presentation (e.g. introductory
+                    // shot or reward room) fits its actual perspective depth.
+                    FrameType.GetMethod("FrameGameplayRoom").Invoke(frame,new object[]{ room, .45f, false });
+                    FrameType.GetMethod("FrameSettledPreview").Invoke(frame, null);
+                    Assert.That(camera.orthographic, Is.False);
+                    Assert.That(camera.fieldOfView, Is.EqualTo(30f).Within(.001f));
+                    for (int corner=0; corner<8; ++corner)
+                    {
+                        Vector3 point = room.center + Vector3.Scale(room.extents, new Vector3(
+                            (corner & 1)==0 ? -1f:1f, (corner & 2)==0 ? -1f:1f, (corner & 4)==0 ? -1f:1f));
+                        var marker = camera.WorldToViewportPoint(point);
+                        Assert.That(marker.z, Is.GreaterThan(camera.nearClipPlane));
+                        Assert.That(marker.x, Is.InRange(.001f,.999f));
+                        Assert.That(marker.y, Is.InRange(.001f,.999f));
+                    }
+                    // Ordinary tracked geometry is the same at every floor
+                    // format and screen aspect including narrow corridors.
+                    foreach (float x in new[] { -1f, 1f })
+                    foreach (float z in new[] { -1f, 1f })
+                    {
+                        actor.transform.position = room.center + new Vector3(x*(width*.5f-1.1f), -.97f, z*(depth*.5f-1.1f));
+                        FrameType.GetMethod("FrameGameplayRoom").Invoke(frame,new object[]{ room, .45f, true });
+                        FrameType.GetMethod("FrameSettledPreview").Invoke(frame, null);
+                        foreach(float height in new[] { 0f, 1.3f })
+                        {
+                            var marker = camera.WorldToViewportPoint(actor.transform.position + Vector3.up*height);
+                            Assert.That(marker.z, Is.GreaterThan(camera.nearClipPlane));
+                            Assert.That(marker.x, Is.InRange(.035f,.965f));
+                            Assert.That(marker.y, Is.InRange(.035f,.965f));
+                        }
+                        float halfHeight=(float)FrameType.GetProperty("ViewHalfHeight").GetValue(frame);
+                        float distance=(float)FrameType.GetProperty("ViewDistance").GetValue(frame);
+                        Assert.That(halfHeight/distance, Is.EqualTo(Mathf.Tan(15f*Mathf.Deg2Rad)).Within(.0001f));
+                        var floor = new Plane(Vector3.up, actor.transform.position);
+                        foreach(float edge in new[] { 0f,1f })
+                        {
+                            var ray=camera.ViewportPointToRay(new Vector3(edge,0f));
+                            Assert.That(floor.Raycast(ray,out float hit), Is.True);
+                            Assert.That(Mathf.Abs(ray.GetPoint(hit).x-room.center.x),
+                                Is.LessThanOrEqualTo(room.extents.x+.55f), "Nearest visible floor must not extend into a neighbouring room.");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(actor);
+            }
         }
 
         private static FieldInfo Field(string name) => FrameType.GetField(name, Hidden);

@@ -139,6 +139,7 @@ namespace FamilyPortrait.Environment
         private static readonly int Arms = Shader.PropertyToID("_Arms");
         private Mesh footprints;
         private bool schoolContactInstalled;
+        private bool gameplayShadowsConfigured, stagedProjection;
         private Transform player;
         private Transform monster;
         // School reuses the already allocated Room fill as a compact, shadowless
@@ -160,6 +161,7 @@ namespace FamilyPortrait.Environment
             bool schoolInterior = false)
         {
             ClearAmbientBreath();
+            gameplayShadowsConfigured = stagedProjection = false;
             schoolReadability = schoolInterior;
             schoolReadabilitySize = size;
             schoolReadabilityFill = null;
@@ -214,6 +216,9 @@ namespace FamilyPortrait.Environment
                 }
             }
             ArrangeWindow(look, scale, bedroom, night, distortedInterior || schoolInterior, schoolInterior);
+            // Bedroom lighting also serves the album film. It switches to the gameplay
+            // budget when the actual room fill is attached, never while staging a shot.
+            if (!bedroom) ConfigureGameplayShadows();
             // CHII boss arenas retain their deliberately staged keys and colours,
             // but share the late-floor contrast rather than the very desaturated default.
             ArrangeGrade(schoolInterior || look.room != null && look.room.StartsWith("ch2-", System.StringComparison.Ordinal),
@@ -329,7 +334,7 @@ namespace FamilyPortrait.Environment
         {
             // The broad apartment fill used to flatten whole classrooms. Use
             // pools of light instead: separate the rear wall, the doorways and
-            // the playing area. Retain the same seven lights and two shadows.
+            // the playing area. Retain all seven lights, with only the key casting shadows.
             var mood = SchoolInteriorLighting.MoodFor(look.room);
             bool passage = mood == SchoolInteriorLighting.Mood.Passage;
             bool lab = mood == SchoolInteriorLighting.Mood.Laboratory;
@@ -478,7 +483,7 @@ namespace FamilyPortrait.Environment
                     source.intensity *= .77f;
                     break;
                 case "Tungsten from hallway":
-                    // A low cross-light casts a long shadow away from the warm side.
+                    // A low cross-light keeps the warm side legible without a second shadow map.
                     Aim(new(-6.1f*side,3.5f,-5.5f), new(-2.7f*side,.6f,-.8f), 64, 29);
                     source.color = Color.Lerp(look.lamp, new Color(1f,.51f,.21f), .68f);
                     source.shadowStrength = .92f;
@@ -749,12 +754,36 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Gameplay owns only one additional-light shadow map. Keep the existing
+        // window beam as the dominant key and leave its warm counter-key, practicals,
+        // rear rim and actor fill unshadowed. This avoids stacking hard occlusion on
+        // combat paths. PC already supports soft additional-light shadows; Mobile
+        // keeps its separate shadowless additional-light pipeline. No quality asset is
+        // mutated here, and the original cinematic projection/prefab is untouched.
+        private void ConfigureGameplayShadows()
+        {
+            if (gameplayShadowsConfigured || stagedProjection || !window || !window.enabled || window.type != LightType.Spot)
+                return;
+            foreach (var source in GetComponentsInChildren<Light>(true))
+                if (source != window) source.shadows = LightShadows.None;
+            window.shadows = LightShadows.Soft;
+            window.shadowStrength = Mathf.Clamp(window.shadowStrength, .78f, .90f);
+            // The PC pipeline defaults (.1/.5) detach the shadow from small feet
+            // and desk legs. A modest local bias reduction anchors the key without
+            // changing the shadow settings of any other room light or cinematic.
+            window.shadowBias = .075f;
+            window.shadowNormalBias = .30f;
+            window.GetUniversalAdditionalLightData().usePipelineSettings = false;
+            gameplayShadowsConfigured = true;
+        }
+
         public void ConfigureFill(Light fill, Transform hero)
         {
             player = hero;
             var boss = transform.parent ? transform.parent.GetComponentInChildren<Enemies.BigMouth>(true) : null;
             monster = boss ? boss.transform : null;
             if (!fill) return;
+            ConfigureGameplayShadows();
             fill.color = bounce;
             fill.intensity = bouncePower;
             schoolReadabilityFill = null;
@@ -798,6 +827,8 @@ namespace FamilyPortrait.Environment
             Texture2D mask, float power, float cone)
         {
             ClearAmbientBreath();
+            stagedProjection = true;
+            gameplayShadowsConfigured = false;
             schoolReadability = false;
             schoolReadabilityFill = null;
             foreach (var light in GetComponentsInChildren<Light>(true))

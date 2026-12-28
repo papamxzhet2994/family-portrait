@@ -513,11 +513,11 @@ namespace FamilyPortrait.Cinematics
             var target=arrival.GameplayCamera;
             float w=Ease(401.62f,404.63f);
             if(w<=0f)return;
-            view.orthographicSize=target.orthographicSize;
+            view.orthographic=false;
             if(w>=1f)
             {
                 view.transform.SetPositionAndRotation(target.transform.position,target.transform.rotation);
-                view.orthographic=true;
+                view.fieldOfView=target.fieldOfView;
                 view.ResetProjectionMatrix();
                 arrival.RememberAlbumFrame(view);
                 return;
@@ -535,7 +535,8 @@ namespace FamilyPortrait.Cinematics
             float far=Mathf.Max(1f,endMarker.z);
             Vector3 gaze=Vector3.Lerp(start+view.transform.forward*near,finish+target.transform.forward*far,w);
             Quaternion rotation=Quaternion.LookRotation(gaze-position,Vector3.up);
-            float height=Mathf.Lerp(near*Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad),target.orthographicSize,w);
+            float height=Mathf.Lerp(near*Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad),
+                far*Mathf.Tan(target.fieldOfView*.5f*Mathf.Deg2Rad),w);
             view.transform.SetPositionAndRotation(position,rotation);
             float depth=Mathf.Max(.30f,Vector3.Dot(actor-position,view.transform.forward));
             view.fieldOfView=Mathf.Clamp(2f*Mathf.Atan(height/depth)*Mathf.Rad2Deg,1f,75f);

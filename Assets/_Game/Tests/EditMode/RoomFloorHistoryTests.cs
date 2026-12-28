@@ -44,7 +44,7 @@ namespace FamilyPortrait.Tests
                 var attributes=new List<Vector4>();
                 mesh.GetUVs(1,attributes);
                 Assert.That(attributes.Count,Is.EqualTo(before.Length));
-                Assert.That(attributes.All(a=>a.z>0 && a.z<=.34f && a.x>=0 && a.x<=3),Is.True);
+                Assert.That(attributes.All(a=>a.z>0 && a.z<=.34f && a.x>=0 && a.x<=4),Is.True);
                 Assert.That(before.All(v=>Mathf.Abs(v.y-height)<.00001f &&
                     Mathf.Abs(v.x)<=width*.5f-.179f && Mathf.Abs(v.z)<=depth*.5f-.179f &&
                     Mathf.Abs(v.x)>=1.379f && Mathf.Abs(v.z)>=1.379f),Is.True);
@@ -74,6 +74,31 @@ namespace FamilyPortrait.Tests
                 UnityEngine.Object.DestroyImmediate(room);
             }
             Assert.That(!mesh,Is.True);
+        }
+
+        [TestCase("school1-classroom",true)]
+        [TestCase("hall-clock",true)]
+        [TestCase("school1-assembly-hall",false)]
+        public void BroadWearStaysInPerimeterAndOutOfBossArena(string id,bool expected)
+        {
+            var room=new GameObject("Floor wear composition");
+            try
+            {
+                Build(room.transform,id,new Vector2(16,12),default);
+                var mesh=room.transform.Find("Room floor history").GetComponent<MeshFilter>().sharedMesh;
+                var attrs=new List<Vector4>(); mesh.GetUVs(1,attrs);
+                var broad=Enumerable.Range(0,attrs.Count).Where(i=>attrs[i].x==4).ToArray();
+                Assert.That(broad.Length>0,Is.EqualTo(expected));
+                Assert.That(broad.Length,Is.LessThanOrEqualTo(8));
+                var vertices=mesh.vertices;
+                foreach(int i in broad)
+                {
+                    Assert.That(Mathf.Abs(vertices[i].x),Is.GreaterThanOrEqualTo(1.379f));
+                    Assert.That(Mathf.Abs(vertices[i].z),Is.GreaterThanOrEqualTo(1.379f));
+                    Assert.That(attrs[i].z,Is.InRange(.12f,.24f));
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(room); }
         }
 
         [TestCase("school1-vestibule",16,12,true)]

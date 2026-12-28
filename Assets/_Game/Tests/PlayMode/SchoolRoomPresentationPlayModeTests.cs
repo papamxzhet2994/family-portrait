@@ -211,11 +211,15 @@ namespace FamilyPortrait.Tests
             Assert.That(fixtures.All(l => !l.enabled), Is.True, "The old temporary spills must not duplicate the shared rig.");
             var sources = rig.GetComponentsInChildren<Light>(true);
             Assert.That(sources.Length, Is.EqualTo(7));
-            Assert.That(sources.Count(l => l.enabled && l.shadows == LightShadows.Soft), Is.EqualTo(2));
+            Assert.That(sources.Count(l => l.enabled && l.shadows == LightShadows.Soft), Is.EqualTo(1));
             var window = (Light)rig.GetType().GetField("window", Instance).GetValue(rig);
             Assert.That(window.cookie, Is.Not.Null);
             Assert.That(window.type, Is.EqualTo(LightType.Spot));
             Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
+            Assert.That(sources.Where(l => l != window).All(l => l.shadows == LightShadows.None), Is.True);
+            Assert.That(window.shadowStrength, Is.InRange(.78f, .90f));
+            Assert.That(window.shadowBias, Is.EqualTo(.075f).Within(.0001f));
+            Assert.That(window.shadowNormalBias, Is.EqualTo(.30f).Within(.0001f));
             var fill = environment.parent.Find("Room fill").GetComponent<Light>();
             Assert.That(fill.intensity, Is.InRange(4.5f, 5.4f));
             Assert.That(fill.color, Is.EqualTo(Color.Lerp(window.color, Color.white, .50f)));

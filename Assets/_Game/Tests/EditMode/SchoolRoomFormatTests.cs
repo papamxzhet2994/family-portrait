@@ -258,7 +258,7 @@ namespace FamilyPortrait.Tests
                     camera.aspect = aspect;
                     frameType.GetMethod("FrameGameplayRoom").Invoke(frame, new object[] { bounds, .45f, true });
                     Assert.That((bool)frameType.GetField("trackInRoom", Instance).GetValue(frame), Is.True);
-                    Assert.That(Quaternion.Angle((Quaternion)frameType.GetField("orientation", Instance).GetValue(frame), Quaternion.Euler(48f, 0f, 0f)), Is.LessThan(.001f));
+                    Assert.That(Quaternion.Angle((Quaternion)frameType.GetField("orientation", Instance).GetValue(frame), Quaternion.Euler(60f, 0f, 0f)), Is.LessThan(.001f));
                     float zoom = (float)frameType.GetProperty("MovingZoom", Instance).GetValue(frame);
                     Assert.That(zoom, Is.GreaterThan(0f).And.LessThan(float.PositiveInfinity));
                 }

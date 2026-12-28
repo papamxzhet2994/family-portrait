@@ -77,6 +77,19 @@ Shader "FamilyPortrait/Room Floor History"
                 return saturate(pool*(.45*exp2(-t*5.1)+lines*(1-t)*(.53+.47*sin(p.y*12+seed*11))));
             }
 
+            // Broad dry abrasion/dust near furniture. Uneven lobes with soft
+            // broken contours, no dark puddle boundary or repeating noise tile.
+            float SettledWear(float2 p,float seed)
+            {
+                float angle=seed*6.2831853;
+                float2 q=p+float2(.13*sin(p.y*4.1+angle),.11*sin(p.x*3.1-angle));
+                float lobe=1-smoothstep(.22,1.00,dot(q/float2(.92,.79),q/float2(.92,.79)));
+                float2 t=(p+float2(.31,-.23))/float2(.62,.54);
+                float secondary=.68*(1-smoothstep(.17,1.00,dot(t,t)));
+                float variation=.62+.24*sin(p.x*3.8+p.y*2.7+angle)+.14*sin(p.y*9.1-p.x*6.2-angle);
+                return saturate(max(lobe,secondary)*variation);
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 p=i.uv;
@@ -98,10 +111,15 @@ Shader "FamilyPortrait/Room Floor History"
                     mask=Mop(p,seed);
                     pigment=half3(.69,.58,.54);
                 }
-                else
+                else if(kind<3.5)
                 {
                     mask=Radiator(p,seed);
                     pigment=half3(.52,.70,.79);
+                }
+                else
+                {
+                    mask=SettledWear(p,seed);
+                    pigment=half3(.55,.57,.60);
                 }
                 // Unit multiply exactly on every edge; there is no rectangular
                 // transparent slab or alpha halo beyond the actual ink pattern.

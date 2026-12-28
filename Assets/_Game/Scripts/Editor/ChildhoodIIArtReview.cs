@@ -75,7 +75,6 @@ namespace FamilyPortrait.Editor
                 var camera = replica.GetComponent<Camera>();
                 var frame = replica.GetComponent<RoomCameraFrame>();
                 camera.enabled = true;
-                camera.orthographic = true;
                 camera.aspect = (float)Width / Height;
                 follow = new GameObject("Review actor anchor");
                 Member("follow").SetValue(frame, follow.transform);
@@ -231,13 +230,8 @@ namespace FamilyPortrait.Editor
 
         private static void SetCamera(RoomCameraFrame frame, Camera camera)
         {
-            // Match the runtime settling pose even in an editor-only render.
-            typeof(RoomCameraFrame).GetMethod("UpdateTrackingCenter", Hidden).Invoke(frame, null);
-            Vector3 pivot = (Vector3)typeof(RoomCameraFrame).GetMethod("RoomTarget", Hidden).Invoke(frame, null);
-            Quaternion angle = (Quaternion)Member("orientation").GetValue(frame);
-            float distance = (float)Member("distance").GetValue(frame);
-            camera.transform.SetPositionAndRotation(pivot - angle * Vector3.forward * distance, angle);
-            camera.orthographicSize = (float)typeof(RoomCameraFrame).GetProperty("MovingZoom", Hidden).GetValue(frame);
+            // The same distance and perspective lens as the live gameplay camera.
+            frame.FrameSettledPreview();
         }
 
         private static void WriteFrame(string id, Sample sample, RoomKind kind, RoomExits exits, string projection,
@@ -266,7 +260,7 @@ namespace FamilyPortrait.Editor
             manifest.Add(string.Join(",", id, ((int)kind).ToString(CultureInfo.InvariantCulture),
                 ((int)exits).ToString(CultureInfo.InvariantCulture),
                 sample.Room == null ? "" : sample.Seed.ToString(CultureInfo.InvariantCulture),
-                projection, camera.orthographicSize.ToString("F3", CultureInfo.InvariantCulture)));
+                projection, camera.GetComponent<RoomCameraFrame>().ViewHalfHeight.ToString("F3", CultureInfo.InvariantCulture)));
         }
     }
 }

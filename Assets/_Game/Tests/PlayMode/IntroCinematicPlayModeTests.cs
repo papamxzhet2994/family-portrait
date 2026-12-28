@@ -383,10 +383,10 @@ namespace FamilyPortrait.Tests
                     position = camera.transform.position;
                     lens = camera.fieldOfView;
                     marker = camera.WorldToViewportPoint(spawn + Vector3.up);
-                    if (camera.orthographic && seconds > 404 && seconds < duration)
+                    if (!camera.orthographic && seconds >= 404.63f && seconds < duration)
                     {
                         lastFilmMarker = marker;
-                        lastFilmHeight = camera.orthographicSize;
+                        lastFilmHeight = marker.z*Mathf.Tan(camera.fieldOfView*.5f*Mathf.Deg2Rad);
                     }
                     // Batch Game view can be 4:3. Bind the 16:9 destination before layout
                     // so Unity sizes the screen-space mattes and flash to the actual frame.
@@ -414,10 +414,10 @@ namespace FamilyPortrait.Tests
                     Assert.That(captures, Is.EqualTo(i + 1), "missed late camera pass");
                     if (!transferred && seconds >= duration)
                     {
-                        Assert.That(lastFilmMarker.HasValue, Is.True, "missing orthographic lead-in");
+                        Assert.That(lastFilmMarker.HasValue, Is.True, "missing perspective lead-in");
                         Assert.That(Vector2.Distance(lastFilmMarker.Value, marker), Is.LessThan(.035f),
                             "spawn moved across the screen at handoff");
-                        Assert.That(Mathf.Abs(camera.orthographicSize-lastFilmHeight),Is.LessThan(.15f),
+                        Assert.That(Mathf.Abs(marker.z*Mathf.Tan(camera.fieldOfView*.5f*Mathf.Deg2Rad)-lastFilmHeight),Is.LessThan(.15f),
                             "procedural room zoom must not snap on the first gameplay frame");
                         transferred = true;
                     }
@@ -515,7 +515,8 @@ namespace FamilyPortrait.Tests
             }
             Debug.Log("FP_ALBUM_CAPTURE voice cues: " + string.Join(", ", seen.OrderBy(x => x)));
             yield return Until(GameplayReady, 20f, "actual handoff after final cinematic frame");
-            Assert.That(Camera.main.orthographic, Is.True);
+            Assert.That(Camera.main.orthographic, Is.False);
+            Assert.That(Camera.main.fieldOfView, Is.EqualTo(30f).Within(.01f));
             Assert.That(GameObject.Find("Floor map"), Is.Not.Null);
         }
 #endif
@@ -1444,7 +1445,8 @@ namespace FamilyPortrait.Tests
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();
-            Assert.That(Camera.main.orthographic,Is.True);
+            Assert.That(Camera.main.orthographic,Is.False);
+            Assert.That(Camera.main.fieldOfView,Is.EqualTo(30f).Within(.01f));
             Assert.That(Vector4.Distance(RenderSettings.ambientSkyColor, matchedAmbient), Is.LessThan(.002f));
             Assert.That(Vector4.Distance(RenderSettings.ambientEquatorColor, matchedEquator), Is.LessThan(.002f));
             Assert.That(Vector4.Distance(RenderSettings.ambientGroundColor, matchedGround), Is.LessThan(.002f));
@@ -1515,8 +1517,9 @@ namespace FamilyPortrait.Tests
                     before=now;
                     elevation=cut.transform.position.y;
                 }
-                Assert.That(cut.orthographic, Is.True);
-                Assert.That(cut.orthographicSize,Is.EqualTo(live.orthographicSize).Within(.0001f));
+                Assert.That(cut.orthographic, Is.False);
+                Assert.That(live.orthographic, Is.False);
+                Assert.That(cut.fieldOfView,Is.EqualTo(live.fieldOfView).Within(.0001f));
                 Assert.That(Vector3.Distance(cut.transform.position,live.transform.position),Is.LessThan(.001f));
                 Assert.That(Quaternion.Angle(cut.transform.rotation,live.transform.rotation),Is.LessThan(.01f));
             }
@@ -1584,7 +1587,8 @@ namespace FamilyPortrait.Tests
 
         private static void AssertAlbumUnloaded()
         {
-            Assert.That(Camera.main.orthographic, Is.True);
+            Assert.That(Camera.main.orthographic, Is.False);
+            Assert.That(Camera.main.fieldOfView, Is.EqualTo(30f).Within(.01f));
             Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null);
             var remaining=UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None);
             Assert.That(remaining.Any(t=>t.name.StartsWith("Album hero /") ||
@@ -2105,7 +2109,8 @@ namespace FamilyPortrait.Tests
                 yield return ObserveContinuousPlayback(director);
             else
                 yield return Until(GameplayReady, 20f, "natural Intro-to-Childhood handoff");
-            Assert.That(Camera.main.orthographic, Is.True);
+            Assert.That(Camera.main.orthographic, Is.False);
+            Assert.That(Camera.main.fieldOfView, Is.EqualTo(30f).Within(.01f));
             Assert.That(Time.timeScale, Is.EqualTo(1f));
             Assert.That(GameObject.Find("Floor map"), Is.Not.Null);
         }

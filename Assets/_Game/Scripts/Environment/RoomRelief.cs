@@ -49,6 +49,12 @@ namespace FamilyPortrait.Environment
                     Box(new(end,.60f,-z+.17f),new(.47f,.12f,.40f));
                     Box(new(end,.70f,-z+.17f),new(.52f,.08f,.43f));
                 }
+                // Let a sagging old lead silhouette cross just the near parapet,
+                // not the floor or fight. At perspective distances its narrow
+                // curved outline gives parallax against the room instead of an
+                // opaque screen-space slab. One asymmetric cable group only.
+                if (side == ((seed & 2) == 0 ? -1 : 1))
+                    ParapetLead(side, front, length, z, variant, floor);
                 for (int k = 0; k < 2; k++)
                 {
                     float end = side * (front - .12f - k * (length-.24f));
@@ -66,6 +72,26 @@ namespace FamilyPortrait.Environment
             {
                 mesh.RecalculateNormals();
                 mesh.RecalculateTangents();
+            }
+        }
+
+        void ParapetLead(int side,float front,float length,float depth,int variant,int floor)
+        {
+            float start=front-length+.14f, end=front-.14f;
+            if(end-start<.50f) return;
+            int strands=floor==2 ? 2 : 1;
+            for(int j=0;j<strands;j++)
+            {
+                Vector3 last=default;
+                for(int i=0;i<=12;i++)
+                {
+                    float t=i/12f,bend=4*t*(1-t);
+                    Vector3 p=new(side*Mathf.Lerp(start,end,t),
+                        .635f-j*.045f-bend*(.25f+variant*.023f),
+                        -depth+.275f+bend*(.12f+j*.018f));
+                    if(i>0) Rod(last,p,j==0 ? .022f : .012f);
+                    last=p;
+                }
             }
         }
 

@@ -42,7 +42,7 @@ namespace FamilyPortrait.Editor
             if (room == null)
                 room = CreateRoom();
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(room, scene);
-            var camera = InitialPrototypeBuilder.CameraFor("Childhood · orthographic camera", new Vector3(6, 18, -12),
+            var camera = InitialPrototypeBuilder.CameraFor("Childhood · perspective camera", new Vector3(6, 18, -12),
                 new Vector3(0, .70f, 0), 39f);
             camera.backgroundColor = PrototypeArt.Hex("#171B19");
             camera.allowHDR = true;
