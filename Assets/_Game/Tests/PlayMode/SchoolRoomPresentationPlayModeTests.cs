@@ -134,6 +134,26 @@ namespace FamilyPortrait.Tests
                 thumbnails[i] = Capture(Camera.main, Path.Combine(target, name));
                 CheckCameraMotion(Camera.main, thumbnails[i]);
                 index.AppendLine($"{name}\t{room.Template.Title}\t{seed}");
+                if (room.Template.Identifier == "school1-computer-lab")
+                {
+                    // Capture one actual open doorway, not an inaccessible black
+                    // rectangle. Only this diagnostic test changes door state.
+                    var rig = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+                        .Single(c => c && c.GetType().Name == "RoomLightRig" &&
+                            c.transform.parent.name.StartsWith(room.Template.Identifier, StringComparison.Ordinal));
+                    var door = rig.transform.parent.GetComponentsInChildren<MonoBehaviour>()
+                        .Where(c => c && c.GetType().Name == "RoomDoor")
+                        .OrderByDescending(c => c.transform.position.z).FirstOrDefault();
+                    if (door)
+                    {
+                        var stateType = door.GetType().GetProperty("State").PropertyType;
+                        door.GetType().GetMethod("SetState", new[] { stateType, typeof(bool) })
+                            .Invoke(door, new[] { Enum.Parse(stateType, "Open"), (object)false });
+                        yield return new WaitForSecondsRealtime(1.0f);
+                        if ((float)door.GetType().GetProperty("LightOpening", Instance).GetValue(door) > .85f)
+                            Capture(Camera.main, Path.Combine(target, "open-threshold.png"));
+                    }
+                }
             }
             File.WriteAllText(Path.Combine(target, "rooms.tsv"), index.ToString());
             WriteContactSheet(thumbnails, Path.Combine(target, "school-i-contact-sheet.png"));
