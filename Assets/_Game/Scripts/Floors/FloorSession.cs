@@ -996,6 +996,12 @@ namespace FamilyPortrait.Floors
                     RoomDimensions(room), fill, motor.transform);
             }
 
+            // Sconces follow the actual, finalized room lighting/geometry.
+            // Only floor I receives the visible domestic practicals.
+            if (IsChildhoodStart && original && dressing != null)
+                dressing.InstallVisibleChildhoodISconces(environment.transform,
+                    room.Template.Identifier, RoomDimensions(room));
+
             // The one pilot riser is authored by DressFloor, after the other room
             // furniture footprints. Guard it with the same cutout/reward/route checks.
             // If rejected, disable only its visual+colliders, never the light rig.

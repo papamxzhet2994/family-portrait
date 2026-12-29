@@ -175,6 +175,38 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Upgrade both normal and formerly bent first-floor wall fixtures after
+        // the complete lighting rig and wall dressings have been installed.
+        internal void InstallVisibleChildhoodISconces(Transform room, string template, Vector2 dimensions)
+        {
+            Light[] lights = GetComponentsInChildren<Light>(true);
+            foreach (Slot slot in slots)
+            {
+                if (slot.kind != SlotKind.Light || slot.anchor == null || slot.choices == null ||
+                    !ActiveBelow(slot.anchor, transform))
+                    continue;
+                foreach (GameObject choice in slot.choices)
+                {
+                    if (!choice || !choice.activeSelf ||
+                        choice.name is not ("HallSconce" or "BentSconce"))
+                        continue;
+                    Light source = null;
+                    float best = .85f * .85f;
+                    foreach (var light in lights)
+                    {
+                        if (!light || !light.name.StartsWith(choice.name + " ", System.StringComparison.Ordinal))
+                            continue;
+                        float distance = (light.transform.position - slot.anchor.position).sqrMagnitude;
+                        if (distance >= best) continue;
+                        source = light;
+                        best = distance;
+                    }
+                    if (source)
+                        ChildhoodWallSconce.Install(choice.transform, slot.anchor, source, room, template, dimensions);
+                }
+            }
+        }
+
         // Only objects with a meaningful physical footprint should obstruct walking.
         // Overhead cabinets, curtains above the floor, glass, pictures and loose clutter
         // stay decorative. Work with the selected, fitted mesh, not a prefab's stale bounds.
