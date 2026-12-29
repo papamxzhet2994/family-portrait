@@ -18,6 +18,7 @@ namespace FamilyPortrait.Environment
         internal const string PersonalVisualName = "Authored personal visual";
         internal const string ThinPropVisualName = "Authored textile and small detail visual";
         internal const string StoragePropVisualName = "Authored storage and paper visual";
+        internal const string FloorBodyVisualName = "Authored floor body visual";
         internal const string UtilityVisualName = "Authored utility visual";
         // Stage04's legacy single-mesh roots use Z-up geometry under a -90° X
         // import rotation. Convert the normal Unity Y-up imported asset into that
@@ -49,6 +50,7 @@ namespace FamilyPortrait.Environment
             "BraidedRoundMat" or "LivingRoomRug" or "EntryRunner" or "NewspaperSheets" or "Eyeglasses" or
             "KenneyOpenBox" or "KenneyClosedBox" or "KenneySchoolbooks" or "HairBow" or "RecordSleeve" or
             "PowerStrip" or "FoldedBlankets" or "FlowerJar" or "AddressBook" or "Flashlight" => Root + name + "/Model",
+            "KenneyFicus" or "KenneyWasteBasket" or "RockingHorse" or "EnamelBucket" => Root + name + "/Model",
             "TwistedChildBed" => Root + "IronChildBed/Model",
             "BentSconce" => Root + "HallSconce/Model",
             _ => null
@@ -89,6 +91,9 @@ namespace FamilyPortrait.Environment
         internal static bool IsPaperAndFabric(string name) =>
             name is "KenneySchoolbooks" or "HairBow" or "RecordSleeve";
 
+        internal static bool IsFloorBody(string name) =>
+            name is "KenneyFicus" or "KenneyWasteBasket" or "RockingHorse" or "EnamelBucket";
+
         internal static bool IsUtilityFloor(string name) => name == "PowerStrip";
 
         internal static bool IsUtilitySurface(string name) => name is "FlowerJar" or "AddressBook";
@@ -122,8 +127,11 @@ namespace FamilyPortrait.Environment
             bool thin = IsThinFloor(original.name) || IsThinSurface(original.name);
             bool storage = IsStorageBox(original.name) || IsPaperAndFabric(original.name);
             bool utility = IsUtilityFloor(original.name) || IsUtilitySurface(original.name) || IsUtilityFlexible(original.name);
-            bool smallProp = electronics || toy || household || decor || personal || thin || storage || utility;
-            string visualName = electronics ? ElectronicsVisualName : toy ? ToyVisualName :
+            // These legacy floor roots are visual-only; their collision proxies
+            // are authored independently from the fitted mesh after replacement.
+            bool floorBody = IsFloorBody(original.name);
+            bool smallProp = electronics || toy || household || decor || personal || thin || storage || utility || floorBody;
+            string visualName = floorBody ? FloorBodyVisualName : electronics ? ElectronicsVisualName : toy ? ToyVisualName :
                 household ? HouseholdVisualName : ordinarySconce ? OrdinarySconceVisualName : decor ? DecorVisualName : personal ? PersonalVisualName :
                 thin ? ThinPropVisualName : storage ? StoragePropVisualName : utility ? UtilityVisualName : VisualName;
             if (legacy.Find(visualName) != null)

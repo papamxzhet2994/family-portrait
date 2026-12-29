@@ -122,7 +122,8 @@ namespace FamilyPortrait.Environment
                     bool thinFloor = ChildhoodIFurnitureArt.IsThinFloor(choice.name);
                     bool thinSurface = ChildhoodIFurnitureArt.IsThinSurface(choice.name);
                     bool storageBox = ChildhoodIFurnitureArt.IsStorageBox(choice.name);
-                    bool utilityFloor = ChildhoodIFurnitureArt.IsUtilityFloor(choice.name);
+                    bool utilityFloor = ChildhoodIFurnitureArt.IsUtilityFloor(choice.name) ||
+                        ChildhoodIFurnitureArt.IsFloorBody(choice.name);
                     bool utilitySurface = ChildhoodIFurnitureArt.IsUtilitySurface(choice.name);
                     // A storage-room ClosedBox is the intact child of a breakable anchor.
                     // Install below the selected child, not on its parent collider or debris.
