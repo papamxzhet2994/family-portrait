@@ -254,6 +254,86 @@ namespace FamilyPortrait.Tests
             Assert.That(missing, Is.Empty, "Both real living rooms must have finished windows.");
         }
 
+        [UnityTest]
+        public IEnumerator ChildhoodPhysicalGroundedPropsInRealRooms()
+        {
+            var tested = new HashSet<string>();
+            int curtainCount = 0, propCount = 0;
+            bool checkedController = false;
+            foreach (int seed in new[] { 41, 63, 23, 81, 97, 125 })
+            {
+                yield return OpenPreview(seed, false);
+                foreach (var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat &&
+                    !tested.Contains(r.Template.Identifier)).ToArray())
+                {
+                    if (room.Exits == RoomExits.None) continue;
+                    var side = Enumerable.Range(0,4).Select(FloorGrid.Direction).First(d => (room.Exits & d) != 0);
+                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                    yield return new WaitForSecondsRealtime(1.3f);
+                    var current = Prop<Component>(run, "CurrentRoom");
+                    Physics.SyncTransforms();
+                    foreach (var box in current.GetComponentsInChildren<BoxCollider>()
+                        .Where(b => b.name.StartsWith("Physical curtain hem") || b.name.StartsWith("Physical footprint")))
+                    {
+                        Assert.That(box.gameObject.layer, Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")));
+                        Assert.That(box.isTrigger, Is.False);
+                        Assert.That(box.enabled, Is.True);
+                        // Cast at the active collision body from its open-floor side.
+                        Vector3 center = box.transform.TransformPoint(box.center);
+                        Vector3 approach = box.transform.forward;
+                        float reach = box.bounds.extents.magnitude + 1f;
+                        Assert.That(box.Raycast(new Ray(center + approach*reach, -approach), out _, reach*2f), Is.True,
+                            "Actor movement must meet the real solid: " + box.name);
+                        if (box.name.StartsWith("Physical curtain hem")) curtainCount++;
+                        else propCount++;
+                    }
+                    var pane = current.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Window courtyard glass");
+                    if (pane != null) Assert.That(pane.parent.GetComponentsInChildren<Collider>(), Is.Empty,
+                        "Do not fill the optical window with a solid wall.");
+                    if (!checkedController)
+                    {
+                        var controller = player.GetComponent<CharacterController>();
+                        int solid = LayerMask.NameToLayer("EnvironmentSolid");
+                        Assert.That(Physics.GetIgnoreLayerCollision(player.gameObject.layer, solid), Is.False);
+                        var saved = player.transform.position;
+                        foreach (var curtain in current.GetComponentsInChildren<BoxCollider>()
+                            .Where(b => b.name.StartsWith("Physical curtain hem")))
+                        {
+                            Vector3 towardRoom = -curtain.transform.forward;
+                            Vector3 center = curtain.transform.TransformPoint(curtain.center);
+                            float reach = curtain.bounds.extents.z + controller.radius + .9f;
+                            Vector3 approach = center + towardRoom * reach;
+                            approach.y = saved.y;
+                            Vector3 capsuleCenter = approach + player.transform.TransformVector(controller.center);
+                            float radius = controller.radius * .95f;
+                            float height = Mathf.Max(0,controller.height*.5f-radius);
+                            if (Physics.CheckCapsule(capsuleCenter+Vector3.up*height,
+                                capsuleCenter-Vector3.up*height, radius, 1<<solid, QueryTriggerInteraction.Ignore))
+                                continue;
+                            Place(approach);
+                            Physics.SyncTransforms();
+                            CollisionFlags flags = controller.Move(-towardRoom*(reach+.45f));
+                            Assert.That((flags & CollisionFlags.Sides) != 0, Is.True,
+                                "Adam's actual controller must collide with the new curtain footprint.");
+                            Assert.That(Vector3.Dot(player.transform.position-center,towardRoom), Is.GreaterThan(.02f),
+                                "Adam must remain on the room side rather than passing into the window.");
+                            Place(saved);
+                            Physics.SyncTransforms();
+                            checkedController = true;
+                            break;
+                        }
+                    }
+                    tested.Add(room.Template.Identifier);
+                    yield return ClearCombat();
+                }
+                if (curtainCount > 0 && propCount > 0 && tested.Count >= 6 && checkedController) break;
+                if (pad != null) InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+            Assert.That(curtainCount, Is.GreaterThan(0), "Expected actual floor-reaching curtains.");
+            Assert.That(propCount, Is.GreaterThan(0), "Expected actual grounded physical props.");
+            Assert.That(checkedController, Is.True, "An actual Adam controller approach must be checked.");
+        }
         private IEnumerator OpenLaterFloor(int index, string prefix, string title)
         {
             const string key = "FamilyPortrait.FloorPreview.CampaignFloor";

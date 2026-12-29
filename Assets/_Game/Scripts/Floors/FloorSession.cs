@@ -909,6 +909,48 @@ namespace FamilyPortrait.Floors
                     }
                 }
             }
+            if (IsChildhoodStart && original && room.Kind != RoomKind.Start && room.Kind != RoomKind.Boss)
+            {
+                var physical = new List<GameObject>();
+                RoomDressing.InstallChildhoodCurtainCollisions(environment.transform, physical);
+                dressing?.InstallChildhoodICollisions(physical);
+                if (physical.Count > 0)
+                {
+                    var cutouts = RoomCutouts(room);
+                    var reward = RoomPoint(room, room.Template.RewardPoint);
+                    var bonus = RoomPoint(room, CombatRewardPoint(room.Template));
+                    foreach (var group in physical)
+                    {
+                        foreach (var box in group.GetComponents<BoxCollider>())
+                        {
+                            Matrix4x4 m = root.transform.worldToLocalMatrix * group.transform.localToWorldMatrix;
+                            var area = new Bounds(m.MultiplyPoint3x4(box.center), Vector3.zero);
+                            for (int corner = 0; corner < 8; corner++)
+                                area.Encapsulate(m.MultiplyPoint3x4(box.center + Vector3.Scale(box.size*.5f,
+                                    new Vector3((corner&1)==0?-1:1, (corner&2)==0?-1:1, (corner&4)==0?-1:1))));
+                            if (RoomShapeShell.Outside(area, cutouts) ||
+                                area.SqrDistance(new Vector3(reward.x, area.center.y, reward.z)) < .42f*.42f ||
+                                area.SqrDistance(new Vector3(bonus.x, area.center.y, bonus.z)) < .42f*.42f)
+                            {
+                                group.SetActive(false);
+                                break;
+                            }
+                        }
+                    }
+                    var space = BuildSpawnSpace(room, result);
+                    // The same solver used to place opponents guards every connected
+                    // doorway. In an unusually constrained seed, drop optional props
+                    // in reverse order instead of blocking a route.
+                    for (int i = physical.Count - 1; i >= 0 && !space.HasUsableDoorRoutes(); i--)
+                    {
+                        if (!physical[i].activeSelf) continue;
+                        physical[i].SetActive(false);
+                        space = BuildSpawnSpace(room, result);
+                    }
+                    if (result.SpawnSpace != null)
+                        result.SpawnSpace = space;
+                }
+            }
             var fill = new GameObject("Room fill").AddComponent<Light>();
             fill.transform.SetParent(root.transform, false);
             fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);

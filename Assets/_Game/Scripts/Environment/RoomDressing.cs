@@ -144,6 +144,141 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Only objects with a meaningful physical footprint should obstruct walking.
+        // Overhead cabinets, curtains above the floor, glass, pictures and loose clutter
+        // stay decorative. Work with the selected, fitted mesh, not a prefab's stale bounds.
+        internal void InstallChildhoodICollisions(System.Collections.Generic.List<GameObject> groups)
+        {
+            foreach (Slot slot in slots)
+            {
+                if (!slot.anchor || slot.choices == null || !ActiveBelow(slot.anchor, transform))
+                    continue;
+                foreach (GameObject choice in slot.choices)
+                {
+                    if (!choice || !choice.activeSelf) continue;
+                    bool lamp = choice.name == "PleatedFloorLamp";
+                    bool plant = choice.name == "KenneyFicus";
+                    bool radiator = choice.name == "WallRadiator";
+                    bool floorProp = choice.name is "RockingHorse" or "KenneyOpenBox" or "KenneyClosedBox" or
+                        "DesktopTower" or "StereoSpeaker";
+                    if (!lamp && !plant && !radiator && !floorProp) continue;
+                    if (choice.GetComponentsInChildren<Collider>(true).Length != 0 ||
+                        HasPhysicalOwner(choice.transform, transform))
+                        continue;
+                    if (!VisibleBounds(choice.transform, slot.anchor, out Bounds box)) continue;
+                    // Inactive room prewarm has empty Collider.bounds; use local mesh geometry.
+                    float baseY = transform.InverseTransformPoint(slot.anchor.TransformPoint(
+                        new Vector3(box.center.x, box.min.y, box.center.z))).y;
+                    if (baseY > (radiator ? .45f : .16f) || baseY < -.25f) continue;
+                    if (box.size.x < .20f || box.size.z < .15f || box.size.y < .18f) continue;
+                    var group = NewCollisionGroup(slot.anchor, "Physical footprint · " + choice.name);
+                    if (lamp)
+                    {
+                        // The shade is broad but suspended; the base and stem, not a
+                        // rectangular column the width of the entire shade, occupy the floor.
+                        Vector3 size = box.size;
+                        AddFootBox(group, new Bounds(new Vector3(box.center.x, box.min.y + .10f, box.center.z),
+                            new Vector3(size.x*.69f, .20f, size.z*.69f)));
+                        float stem = size.y*.78f;
+                        AddFootBox(group, new Bounds(new Vector3(box.center.x, box.min.y+stem*.5f, box.center.z),
+                            new Vector3(size.x*.11f, stem, size.z*.11f)));
+                    }
+                    else if (plant)
+                    {
+                        // Leaves are non-rigid. Only the flowerpot is solid.
+                        float pot = Mathf.Min(.36f, box.size.y*.32f);
+                        AddFootBox(group, new Bounds(new Vector3(box.center.x, box.min.y+pot*.5f, box.center.z),
+                            new Vector3(box.size.x*.54f, pot, box.size.z*.54f)));
+                    }
+                    else
+                    {
+                        // Mild inset prevents empty bevel corners from snagging Adam.
+                        box.size = new Vector3(box.size.x*.92f, box.size.y, box.size.z*.92f);
+                        AddFootBox(group, box);
+                    }
+                    groups.Add(group);
+                }
+            }
+        }
+
+        internal static void InstallChildhoodCurtainCollisions(Transform environment,
+            System.Collections.Generic.List<GameObject> groups)
+        {
+            foreach (Transform wall in environment.GetComponentsInChildren<Transform>(true))
+            {
+                string name = wall.name.Replace("(Clone)", "");
+                if (name is not ("Port velvet" or "Teal velvet") || !ActiveBelow(wall, environment))
+                    continue;
+                // Two independent cloth hems, not a wall across the opening. The authored
+                // curtain mesh reaches the floor near x=±.61..2.99, z=-.43..-.64.
+                // Keep the new physical proxies separate from the optical window subtree.
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var group = NewCollisionGroup(wall.parent, "Physical curtain hem " + (side < 0 ? "left" : "right"));
+                    group.transform.SetLocalPositionAndRotation(wall.localPosition, wall.localRotation);
+                    group.transform.localScale = wall.localScale;
+                    AddFootBox(group, new Bounds(new Vector3(side*1.80f, .33f, -.53f),
+                        new Vector3(2.30f, .58f, .25f)));
+                    groups.Add(group);
+                }
+            }
+        }
+
+        private static bool ActiveBelow(Transform part, Transform root)
+        {
+            for (; part && part != root; part = part.parent)
+                if (!part.gameObject.activeSelf) return false;
+            return part == root;
+        }
+
+        private static bool HasPhysicalOwner(Transform part, Transform root)
+        {
+            for (; part && part != root; part = part.parent)
+                if (part.TryGetComponent<Collider>(out _) ||
+                    part.TryGetComponent<FamilyPortrait.Combat.BreakableTarget>(out _) ||
+                    part.TryGetComponent<FamilyPortrait.Combat.Health>(out _))
+                    return true;
+            return false;
+        }
+
+        private static GameObject NewCollisionGroup(Transform parent, string name)
+        {
+            var group = new GameObject(name);
+            group.layer = LayerMask.NameToLayer("EnvironmentSolid");
+            group.transform.SetParent(parent, false);
+            return group;
+        }
+
+        private static void AddFootBox(GameObject group, Bounds bounds)
+        {
+            var collider = group.AddComponent<BoxCollider>();
+            collider.center = bounds.center;
+            collider.size = bounds.size;
+        }
+
+        private static bool VisibleBounds(Transform choice, Transform frame, out Bounds box)
+        {
+            box = default;
+            bool found = false;
+            foreach (var mesh in choice.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!mesh.sharedMesh || !mesh.TryGetComponent<MeshRenderer>(out var renderer) ||
+                    !renderer.enabled || renderer.forceRenderingOff || !ActiveBelow(mesh.transform, choice))
+                    continue;
+                Matrix4x4 toFrame = frame.worldToLocalMatrix * mesh.transform.localToWorldMatrix;
+                Bounds bounds = mesh.sharedMesh.bounds;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 p = toFrame.MultiplyPoint3x4(new Vector3(
+                        (c & 1) == 0 ? bounds.min.x : bounds.max.x,
+                        (c & 2) == 0 ? bounds.min.y : bounds.max.y,
+                        (c & 4) == 0 ? bounds.min.z : bounds.max.z));
+                    if (!found) { box = new Bounds(p, Vector3.zero); found = true; }
+                    else box.Encapsulate(p);
+                }
+            }
+            return found;
+        }
         // The themed chest's loose toys sit on the closed lid. Once the chest opens,
         // its authored open model contains the toys instead. Hide only that lid's
         // decorative surface props; do not touch any floor toys, rewards, rigid bodies
