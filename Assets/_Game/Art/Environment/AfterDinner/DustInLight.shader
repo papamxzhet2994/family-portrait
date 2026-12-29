@@ -19,6 +19,7 @@ Shader "FamilyPortrait/Dust In Light"
                 float4x4 _Projector;
                 float4 _Air;
                 float4 _AirFlow;
+                float4 _PhysicalWindow;
                 float4 _LampA, _LampB;
                 half4 _LampColorA, _LampColorB;
                 half4 _NightTint;
@@ -40,7 +41,7 @@ Shader "FamilyPortrait/Dust In Light"
                 p += _AirFlow.x * draft * float3(.37,.13,.21);
                 float3 world = TransformObjectToWorld(p);
                 float3 beam = mul(_Projector,float4(world,1)).xyz;
-                float2 lens = beam.xy/max(.05,beam.z);
+                float2 lens = beam.xy/max(.05,beam.z+_PhysicalWindow.x);
                 float shine = SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,lens+.5,2).r;
                 shine *= saturate((.25-dot(lens,lens))*20)*saturate(beam.z)*saturate((_AirFlow.y-beam.z)*.65)*_AirFlow.w;
                 float warmth = saturate(1-length(p-float3(6,2.1,4.2))*.29);

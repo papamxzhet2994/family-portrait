@@ -92,6 +92,7 @@ namespace FamilyPortrait.Environment
             // their deliberately staged arenas, and the first-floor night rig is unchanged.
             bool distortedInterior = upstairs && id is not ("ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited");
             lights.Arrange(scheme, dimensions, start, useNight ? night : null, fixtures, distortedInterior);
+            if (!start && !upstairs) lights.AlignChildhoodWindow(room, dimensions);
             lights.DressFloor(id, dimensions, cutouts);
             lights.ConfigureFill(fill, hero);
 

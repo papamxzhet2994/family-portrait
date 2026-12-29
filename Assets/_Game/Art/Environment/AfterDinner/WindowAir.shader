@@ -31,6 +31,7 @@ Shader "FamilyPortrait/Window Air"
                 float _DampFinish;
                 float _ShadowDepth;
                 float4 _WindowDepth;
+                float4 _PhysicalWindow;
                 float4 _PlayerFoot;
                 float4 _MonsterFoot;
                 float4 _Arms;
@@ -168,13 +169,13 @@ Shader "FamilyPortrait/Window Air"
                     sincos(stepAngle,ds,dc);
                     [unroll] for (int j=0; j<12; ++j)
                     {
-                        float2 aperture = source.xy / max(.05,source.z) + .5;
+                        float2 aperture = source.xy / max(.05,source.z + _PhysicalWindow.x) + .5;
                         float2 lens = aperture-.5;
                         float cone = saturate((.25-dot(lens,lens))*20);
                         float fade = saturate((_AirFlow.y-source.z)*.65);
                         float density = 1+_AirFlow.x*(.46*s+.21*s*c);
                         float light = SAMPLE_TEXTURE2D_LOD(_Window,sampler_Window,aperture,2).r *
-                            saturate(source.z*.22)*cone*fade*density;
+                            lerp(saturate(source.z*.22),smoothstep(-.02,.36,source.z),_PhysicalWindow.y)*cone*fade*density;
                         shafts += light;
                         nearWindow += light * saturate(1.04 - source.z * _WindowDepth.y);
                         source += delta;

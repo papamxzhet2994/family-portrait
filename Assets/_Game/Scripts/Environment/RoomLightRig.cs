@@ -128,7 +128,7 @@ namespace FamilyPortrait.Environment
         private Matrix4x4 lastWindowTransform;
         private float lastWindowCone;
         private Texture lastCookie;
-        private bool projectorSet, cookieSet;
+        private bool projectorSet, cookieSet, childhoodWindowAligned;
         private static readonly int Projector = Shader.PropertyToID("_Projector");
         private static readonly int Air = Shader.PropertyToID("_Air");
         private static readonly int AirFlow = Shader.PropertyToID("_AirFlow");
@@ -1050,6 +1050,58 @@ namespace FamilyPortrait.Environment
         // A room's window usually does not move after dressing. Snapshot actual
         // engine values rather than using Transform.hasChanged (other components may
         // also read it, and editor scrubbing can change a parent, angle or cookie).
+        // The procedural decor has real glazed openings, but the original
+        // lighting recipe was authored before the actual placement of those
+        // sets. Its side-wall key could therefore cast light through a bookcase.
+        // Use the nearest visible sash, not the old guessed position. Both the
+        // Unity spot and the optical projector follow the same transform.
+        internal void AlignChildhoodWindow(Transform room, Vector2 size)
+        {
+            if (!window || childhoodWindowAligned || !room) return;
+            Transform chosen = null;
+            float best = float.PositiveInfinity;
+            foreach (Transform candidate in room.GetComponentsInChildren<Transform>(true))
+            {
+                if (candidate.name != ChildhoodWindowView.PaneName) continue;
+                Transform ancestor = candidate;
+                while (ancestor != room && ancestor.gameObject.activeSelf) ancestor = ancestor.parent;
+                if (ancestor != room) continue;
+                float distance = (candidate.parent.TransformPoint(new Vector3(0, ChildhoodWindowView.CenterY, ChildhoodWindowView.FaceZ))
+                    - window.transform.position).sqrMagnitude;
+                if (distance < best) { best = distance; chosen = candidate.parent; }
+            }
+            if (!chosen) return;
+            childhoodWindowAligned = true;
+            Vector3 old = room.InverseTransformPoint(window.transform.position);
+            Vector3 oldDirection = room.InverseTransformDirection(window.transform.forward);
+            float oldDistance = Mathf.Max(1f, (old.y - .24f) / Mathf.Max(.12f, -oldDirection.y));
+            // The light starts on the inside of the actual upper pane, not
+            // outside a side wall or somewhere above the ceiling.
+            Vector3 source = chosen.TransformPoint(new Vector3(0, ChildhoodWindowView.CenterY + .47f, ChildhoodWindowView.FaceZ - .11f));
+            Vector3 local = room.InverseTransformPoint(source);
+            Vector3 focus = room.TransformPoint(new Vector3(local.x * .60f, .24f,
+                size.y * .5f - Mathf.Min(5.1f, size.y * .42f)));
+            float newDistance = Mathf.Max(1f, Vector3.Distance(source, focus));
+            float ratio = newDistance / oldDistance;
+            window.transform.SetPositionAndRotation(source, Quaternion.LookRotation(focus - source));
+            window.intensity *= ratio * ratio;
+            shaftScale /= Mathf.Max(.01f, ratio * ratio);
+            window.range = newDistance + 5.2f;
+            window.spotAngle = 65f;
+            window.innerSpotAngle = 43f;
+            block ??= new MaterialPropertyBlock();
+            Vector4 depth = block.GetVector("_WindowDepth");
+            depth.y = 1f / newDistance;
+            depth.z = Mathf.Sign(local.x);
+            // The real glass opening has finite width. In the optical volume
+            // allow scattering immediately inside it rather than fading in
+            // metres away from the aperture like the old imaginary key.
+            block.SetVector("_PhysicalWindow", new Vector4(1.12f, .65f, 0, 0));
+            block.SetVector("_WindowDepth", depth);
+            projectorSet = false;
+            Refresh();
+        }
+
         private void RefreshProjector()
         {
             Matrix4x4 current = window.transform.worldToLocalMatrix;

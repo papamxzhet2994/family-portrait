@@ -123,6 +123,7 @@ namespace FamilyPortrait.Editor
                 AssetDatabase.CreateAsset(kit,Root+"Apartment.asset");
             }
             kit.threshold = entry;
+            kit.windowBackdrop = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Art/Environment/IntroNight/Night street.png");
             ChildhoodInterior.Furnishing At(GameObject prefab, float x, float z, float yaw) =>
                 new() { prefab = prefab, position = new Vector2(x, z), yaw = yaw };
             ChildhoodInterior.Arrangement Plan(string id,GameObject left,GameObject right,GameObject line,

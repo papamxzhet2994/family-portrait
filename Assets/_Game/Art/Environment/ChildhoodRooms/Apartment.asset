@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0613cfb63c9442d480692baf9a49e889, type: 3}
   m_Name: Apartment
   m_EditorClassIdentifier: Assembly-CSharp::FamilyPortrait.Environment.ChildhoodInterior
+  windowBackdrop: {fileID: 2800000, guid: 988404c629f731e489f06eeefa624592, type: 3}
   rooms:
   - room: living-after
     left: {fileID: 6010530455938785905, guid: 783f080dc5a7c974586062ec5c22f4d7, type: 3}

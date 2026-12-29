@@ -921,6 +921,8 @@ namespace FamilyPortrait.Floors
             var lightRig = environment.GetComponentInChildren<RoomLightRig>(true);
             if (lightRig)
             {
+                if (IsChildhoodStart && original && room.Template.Identifier != "bedroom")
+                    lightRig.AlignChildhoodWindow(environment.transform, RoomDimensions(room));
                 lightRig.ConfigureFill(fill, motor.transform);
                 lightRig.DressFloor(room.Template.Identifier, RoomDimensions(room), RoomCutouts(room));
             }

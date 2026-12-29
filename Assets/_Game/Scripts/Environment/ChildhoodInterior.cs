@@ -28,6 +28,7 @@ namespace FamilyPortrait.Environment
 
         public Arrangement[] rooms;
         public GameObject threshold;
+        public Texture2D windowBackdrop;
 
         internal GameObject Dress(Transform parent, FloorRoom room, Vector2 size) =>
             DressShaped(parent, room, size, default);
@@ -44,8 +45,10 @@ namespace FamilyPortrait.Environment
             for (int side = -1; side <= 1; side += 2)
             {
                 var set = side < 0 ? plan.left : plan.right;
-                KeepDecoration(Place(set, stage, new Vector3(side*(1.17f+span*.5f), 0, north-.17f),
-                    new Vector3(span/6.7f, 1, 1), 0), parent, cutouts);
+                Transform wallSet = Place(set, stage, new Vector3(side*(1.17f+span*.5f), 0, north-.17f),
+                    new Vector3(span/6.7f, 1, 1), 0);
+                if (KeepDecoration(wallSet, parent, cutouts))
+                    ChildhoodWindowView.Install(wallSet, set, plan.room, side, windowBackdrop);
             }
             Transform hanging = Place(plan.hanging, stage, new Vector3(0, 0, north-.59f), new Vector3(size.x/16f, 1, 1), 0);
             if (KeepDecoration(hanging, parent, cutouts))

@@ -198,6 +198,62 @@ namespace FamilyPortrait.Tests
             Assert.That(missing, Is.Empty, "Both furnished living rooms must have a visible photo strand.");
         }
 
+        [UnityTest]
+        public IEnumerator ChildhoodWindowsShowCourtyardInRealLivingRooms()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_WINDOW_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            var missing = new HashSet<string> { "living-after", "living-set" };
+            foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17, 1, 2, 3 })
+            {
+                yield return OpenPreview(seed, false);
+                foreach (var room in layout.Rooms.Where(r => missing.Contains(r.Template.Identifier)).ToArray())
+                {
+                    if (room.Exits == RoomExits.None) continue;
+                    var side = Enumerable.Range(0, 4).Select(FloorGrid.Direction).First(s => (room.Exits & s) != 0);
+                    CallPrivate(session, "Enter", room, FloorGrid.Opposite(side));
+                    yield return new WaitForSecondsRealtime(1.30f);
+                    var current = Prop<Component>(run, "CurrentRoom");
+                    var pane = current.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Window courtyard glass");
+                    if (pane == null) { yield return ClearCombat(); continue; }
+                    Assert.That(pane.GetComponent<MeshRenderer>().enabled, Is.True);
+                    Assert.That(pane.GetComponent<MeshRenderer>().sharedMaterial.shader.name,
+                        Is.EqualTo("FamilyPortrait/Environment/CourtyardGlass"));
+                    Assert.That(pane.parent.Find("Window cold spill").GetComponent<Light>().intensity, Is.GreaterThan(0));
+                    Assert.That(pane.parent.GetComponentsInChildren<Collider>(), Is.Empty);
+                    var block = new MaterialPropertyBlock();
+                    pane.GetComponent<MeshRenderer>().GetPropertyBlock(block);
+                    Assert.That(block.GetTexture("_Backdrop"),
+                        Is.SameAs(AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Art/Environment/IntroNight/Night street.png")));
+                    var rig = current.GetComponentsInChildren<MonoBehaviour>().Single(c => c && c.GetType().Name == "RoomLightRig");
+                    const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                    var key = (Light)rig.GetType().GetField("window",f).GetValue(rig);
+                    var at = pane.parent.InverseTransformPoint(key.transform.position);
+                    Assert.That(at.x,Is.EqualTo(0f).Within(.02f));
+                    Assert.That(at.y,Is.EqualTo(2.45f).Within(.02f));
+                    Assert.That(at.z,Is.EqualTo(-.306f).Within(.02f));
+                    var air = (MeshRenderer)rig.GetType().GetField("air",f).GetValue(rig);
+                    air.GetPropertyBlock(block);
+                    if (air.enabled)
+                    {
+                        Vector4 projected = block.GetMatrix("_Projector") * new Vector4(key.transform.position.x,
+                            key.transform.position.y,key.transform.position.z,1);
+                        Assert.That(new Vector3(projected.x,projected.y,projected.z).magnitude,Is.LessThan(.02f),
+                            "The optical volume must begin at the same actual light as the real pane.");
+                    }
+
+                    if (!string.IsNullOrEmpty(target))
+                        SchoolRoomPresentationPlayModeTests.Capture(Camera.main, System.IO.Path.Combine(target, room.Template.Identifier + "-" + seed + ".png"));
+                    missing.Remove(room.Template.Identifier);
+                    yield return ClearCombat();
+                }
+                if (missing.Count == 0) break;
+                if (pad != null) InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+            Assert.That(missing, Is.Empty, "Both real living rooms must have finished windows.");
+        }
+
         private IEnumerator OpenLaterFloor(int index, string prefix, string title)
         {
             const string key = "FamilyPortrait.FloorPreview.CampaignFloor";
