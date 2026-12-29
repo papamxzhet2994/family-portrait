@@ -184,6 +184,14 @@ namespace FamilyPortrait.Tests
                     var air = (MeshRenderer)setup.FindProperty("air").objectReferenceValue;
                     var motes = (MeshRenderer)setup.FindProperty("motes").objectReferenceValue;
                     Assert.That(window.cookie, Is.Not.Null);
+                    var mask = template.Identifier switch
+                    {
+                        "school1-computer-lab" => "Lab shutters",
+                        "school1-gym" => "Gym panes",
+                        _ => null
+                    };
+                    if (mask != null) Assert.That(window.cookie.name, Is.EqualTo(mask));
+                    else Assert.That(window.cookie.name is "Lab shutters" or "Gym panes", Is.False);
                     Assert.That(window.shadows, Is.EqualTo(LightShadows.Soft));
                     float pilotCone = template.Identifier switch
                     {
@@ -194,7 +202,8 @@ namespace FamilyPortrait.Tests
                     };
                     if (pilotCone > 0f)
                     {
-                        Assert.That(window.intensity, Is.InRange(330f * .70f, 575f * .70f));
+                        float scale = mask == null ? .70f : .70f * .78f * .80f;
+                        Assert.That(window.intensity, Is.InRange(330f * scale, 575f * scale));
                         Assert.That(window.spotAngle, Is.EqualTo(pilotCone));
                     }
                     else
@@ -404,7 +413,8 @@ namespace FamilyPortrait.Tests
                 var window = (Light)new SerializedObject(rig).FindProperty("window").objectReferenceValue;
                 float balance = (float)rig.GetType().GetMethod("BalanceColorPower",Methods)
                     .Invoke(null,new object[] {daylight,window.color});
-                Assert.That(window.intensity, Is.EqualTo(power*.70f*exposure*ratio*ratio*balance).Within(.02f));
+                float previous = power * .70f * .78f * exposure * ratio * ratio * balance;
+                Assert.That(window.intensity, Is.EqualTo(previous * .80f).Within(.02f));
                 Assert.That(window.spotAngle, Is.EqualTo(cone));
                 Assert.That(window.innerSpotAngle, Is.EqualTo(cone*.67f).Within(.001f));
                 var warm = lights.Single(l => l.name == "Tungsten from hallway");

@@ -94,17 +94,19 @@ namespace FamilyPortrait.Enemies
         private float VariantRest => variant == EnemyVariant.Aggressive ? .76f : variant == EnemyVariant.Elite ? .90f : 1f;
         private float VariantDeathTime => variant == EnemyVariant.Unstable ? CorpseWarning + CorpseBurstLength : DeathTime;
 
+        private void BindVariantMesh()
+        {
+            if (CanCounter) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Counter");
+            if (variant == EnemyVariant.Unstable) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Popper");
+            if (variant == EnemyVariant.Infected) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Infection");
+        }
+
         private void BuildVariant()
         {
             if (variantReady || variant == EnemyVariant.None)
                 return;
             variantReady = true;
-            if (SolidStrikes)
-            {
-                if (CanCounter) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Counter");
-                if (variant == EnemyVariant.Unstable) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Popper");
-                if (variant == EnemyVariant.Infected) variantMesh = Resources.Load<Mesh>("ChildhoodStrikes/Infection");
-            }
+            if (SolidStrikes) BindVariantMesh();
             if (variant == EnemyVariant.Elite)
                 health.Configure(health.Max * 1.18f, .05f);
             if (variant == EnemyVariant.Armored)

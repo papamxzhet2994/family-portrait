@@ -71,6 +71,7 @@ namespace FamilyPortrait.Combat
         private float drawnFlash, drawnDensity, drawnContrast;
         private AccessibilityColorMode drawnPalette;
         private HostileShot hostileStyle;
+        private bool schoolPilotShot;
         private float arcHeight, shotHeight, muzzleLift;
 
         public bool IsHostile => hostile;
@@ -119,6 +120,8 @@ namespace FamilyPortrait.Combat
             impulse = knockback;
             surfaces = mask;
             hostile = enemy;
+            // Resolve once per launch, including when a pooled slot changes rooms or sides.
+            schoolPilotShot = enemy && owner.GetComponentInParent<Stage02Room>() is { UsesSchoolPilotLook: true };
             SetRibbonMaterial();
             bouncesLeft = enemy ? 0 : Mathf.Clamp(wallBounces, 0, 3);
             hostileStyle = style;

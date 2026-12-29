@@ -45,7 +45,8 @@ namespace FamilyPortrait.Editor
 
         private static float Length(float x, float y) => Sqrt(x*x+y*y);
 
-        private static Texture2D Texture(string name, System.Func<float,float,float,Color> paint, bool cookie=false)
+        private static Texture2D Texture(string name, System.Func<float,float,float,Color> paint, bool cookie=false,
+            string folder=Root)
         {
             var random = new System.Random(1536);
             var pixels = new Color32[Size*Size];
@@ -54,7 +55,7 @@ namespace FamilyPortrait.Editor
                 float u = (i%Size+.5f)/Size, v = (i/Size+.5f)/Size;
                 pixels[i] = paint(u,v,(float)random.NextDouble());
             }
-            var image = ParquetFinish.Map(name,pixels,false,Root);
+            var image = ParquetFinish.Map(name,pixels,false,folder);
             if (cookie)
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(image));
@@ -65,24 +66,37 @@ namespace FamilyPortrait.Editor
             return image;
         }
 
-        private static Texture2D Window(string name, int mask)
+        [MenuItem("Family Portrait/Школа/Собрать оконные маски класса и спортзала")]
+        public static void BuildSchoolWindows()
+        {
+            var look = Library();
+            look.computerLabShutters = Window("Lab shutters", 3, true);
+            look.gymPanes = Window("Gym panes", 0, true);
+            EditorUtility.SetDirty(look);
+            AssetDatabase.SaveAssetIfDirty(look);
+        }
+
+        private static Texture2D Window(string name, int mask, bool school=false)
         {
             return Texture(name,(u,v,n) =>
             {
                 float a = Abs(u-.5f), b = Abs(v-.5f);
-                float edge = Min(.287f-a,.26f-b);
+                float edge = Min((mask == 3 ? .20f : .287f)-a,.26f-b);
                 float bars = mask switch
                 {
                     0 => Min(a-.011f,Abs(b-.114f)-.009f),
                     1 => Min(Abs(Repeat(u*9,1)-.5f)*.11f-.009f,b-.014f),
                     2 => Min(.048f-a, .32f-b),
-                    _ => Min(Abs(Repeat(v*9,1)-.5f)*.11f-.014f, .20f-a)
+                    _ => Abs(Repeat(v*9,1)-.5f)*.11f-.014f
                 };
                 if (mask==2) edge=.36f-b;
-                float light = SmoothStep(0,1,(Min(edge,bars)+.012f)/.024f);
+                // Feather the window reveal independently so the narrow bars stay legible.
+                float light = school
+                    ? SmoothStep(0,1,(edge+.032f)/.064f) * SmoothStep(0,1,(bars+.014f)/.028f)
+                    : SmoothStep(0,1,(Min(edge,bars)+.012f)/.024f);
                 float p = PerlinNoise(u*6,v*8);
                 return Color.white * light * (.59f+.31f*p+.1f*n);
-            },true);
+            },true,school ? "Assets/_Game/Floors/SchoolI/Materials/" : Root);
         }
 
         private static Color Flooring(float u,float v,float n,int style)

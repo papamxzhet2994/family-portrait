@@ -163,7 +163,7 @@ namespace FamilyPortrait.Combat
                     WatcherSplinter(ink, light);
                     break;
             }
-            if (CombatVisuals.DangerEdge > 0f)
+            if (!schoolPilotShot && CombatVisuals.DangerEdge > 0f)
                 DrawThreatBrackets(ink);
         }
 

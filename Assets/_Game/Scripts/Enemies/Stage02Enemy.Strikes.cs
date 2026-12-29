@@ -16,6 +16,25 @@ namespace FamilyPortrait.Enemies
         private Transform jaw, leftFist, rightFist;
         private Transform strikeAnchor, secondAnchor;
 
+        // Bind only the visual assets on the live school instance, after Awake has
+        // configured the original rig and profile. Dormant waves use the same path.
+        internal void UseSchoolAttackArt()
+        {
+            strikeMesh = Resources.Load<Mesh>($"ChildhoodStrikes/{archetype}");
+            strikeMaterial = Resources.Load<Material>("ChildhoodStrikes/Surface");
+            if (!SolidStrikes) return;
+            BindStrikeJoints();
+            BindVariantMesh();
+            shotMesh = archetype switch
+            {
+                Archetype.Mockery => Resources.Load<Mesh>("SchoolI/Enemies/SchoolSmile"),
+                Archetype.Watcher => Resources.Load<Mesh>("SchoolI/Enemies/SchoolEye"),
+                Archetype.Spitter => Resources.Load<Mesh>("ChildhoodStrikes/Spittle"),
+                _ => shotMesh
+            };
+            if (shotMesh) shotMaterial = strikeMaterial;
+        }
+
         private void BindStrikeJoints()
         {
             if (!strikeMesh || !visual || archetype is not (Archetype.Tantrum or Archetype.Whisper or

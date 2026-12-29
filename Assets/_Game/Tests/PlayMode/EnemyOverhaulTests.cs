@@ -96,6 +96,82 @@ namespace FamilyPortrait.Tests
             return (area, target, targetHealth, pool);
         }
 
+        [UnityTest]
+        public IEnumerator SchoolPilotKeepsLegacyCombatAndDrawsPhysicalAttacksWithoutMarkers()
+        {
+            var (area, target, _, pool) = CreatureArena();
+            var roomType = GameType("Childhood.Stage02Room");
+            var shotType = GameType("Combat.CombatProjectile");
+            foreach (string kind in new[] { "Mockery", "Watcher", "Whisper" })
+            {
+                var prefab = kind == "Mockery" ? Resources.Load<GameObject>("SchoolI/Enemies/Mockery")
+                    : AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + kind + ".prefab");
+                target.transform.localPosition = Vector3.forward * (kind == "Whisper" ? 1.53f : 4.1f);
+                object baseline = null;
+                foreach (string id in new[] { "school1-chemistry", "school1-computer-lab" })
+                {
+                    var root = new GameObject(id);
+                    root.transform.SetParent(area.transform, false);
+                    root.SetActive(false);
+                    var room = root.AddComponent(roomType);
+                    var roster = Array.CreateInstance(GameType("Enemies.Stage02Enemy"), 0);
+                    Call(room, "ConfigureFloorRoom", id, new Vector2(16, 12), null, roster, null, pool, 0);
+                    Call(room, "ConfigureReadingRoomEnemyLight", id);
+                    root.SetActive(true);
+                    var actor = Object.Instantiate(prefab, root.transform);
+                    actor.transform.localPosition = Vector3.up * .03f;
+                    var enemy = actor.GetComponent(GameType("Enemies.Stage02Enemy"));
+                    Call(enemy, "SetProjectilePool", pool);
+                    Physics.SyncTransforms();
+                    Call(room, "ActivateRoomEnemy", enemy, target.transform);
+                    if (baseline == null)
+                    {
+                        baseline = Field<object>(enemy, "profile");
+                        Assert.That(Property(enemy, "SolidStrikes"), Is.False);
+                        Object.Destroy(root);
+                        yield return null;
+                        continue;
+                    }
+                    Assert.That(Field<object>(enemy, "profile"), Is.EqualTo(baseline), kind);
+                    Assert.That(Property(enemy, "SolidStrikes"), Is.True, kind);
+                    var cue = actor.transform.Find("Attack cue").GetComponent<MeshRenderer>();
+                    yield return WaitFor(() =>
+                    {
+                        Assert.That(cue.enabled, Is.False, kind);
+                        var strike = actor.transform.Find("Physical strike");
+                        return strike && strike.GetComponent<MeshRenderer>().enabled;
+                    }, kind);
+                    if (kind != "Whisper")
+                    {
+                        var shots = pool.GetComponentsInChildren(shotType)
+                            .Where(s => (bool)Property(s, "IsHostileFlight")).ToArray();
+                        Assert.That(shots, Is.Not.Empty);
+                        foreach (var shot in shots)
+                        {
+                            Assert.That(Field<bool>(shot, "schoolPilotShot"), Is.True);
+                            var model = shot.transform.Find("Mouthful");
+                            Assert.That(model.GetComponent<Renderer>().enabled, Is.True);
+                            Assert.That(shot.GetComponentsInChildren<Collider>(true), Is.Empty);
+                            float radius = Field<float>(shot, "size");
+                            Assert.That(radius, Is.EqualTo(kind == "Mockery" ? .17f : .18f).Within(.0001f));
+                            Assert.That(Vector3.Distance(model.position, Field<Vector3>(shot, "castPosition")),
+                                Is.LessThan(.0001f));
+                            Assert.That(Vector3.Distance(model.lossyScale, Vector3.one * radius), Is.LessThan(.0001f));
+                            var pose = new MaterialPropertyBlock();
+                            model.GetComponent<Renderer>().GetPropertyBlock(pose);
+                            Assert.That(pose.GetFloat("_SchoolShot"), Is.EqualTo(1f));
+                            var mesh = model.GetComponent<MeshFilter>().sharedMesh;
+                            Assert.That(mesh.name, Is.EqualTo(kind == "Mockery" ? "SchoolSmile" : "SchoolEye"));
+                            Assert.That(mesh.bounds.size.y, Is.GreaterThan(.1f));
+                        }
+                    }
+                    Call(pool, "Clear", true);
+                    Object.Destroy(root);
+                    yield return null;
+                }
+            }
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator ChildhoodAttacksUseSolidMeshesWithoutFloorWarnings()
         {

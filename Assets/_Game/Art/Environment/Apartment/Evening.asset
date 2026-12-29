@@ -495,6 +495,8 @@ MonoBehaviour:
     focus: {x: -1.55, y: 0.03999996}
     exposure: 1.04
     hanging: {fileID: 4300000, guid: 70f18c55ee87f9c48b6c61fbb0c31eee, type: 2}
+  computerLabShutters: {fileID: 2800000, guid: 45db91dabecc84843884bc9fee25f50a, type: 3}
+  gymPanes: {fileID: 2800000, guid: 428b69779747dc64992174e721070b1e, type: 3}
   night:
     moonlight: 1.9
     ceilingFill: 0.42

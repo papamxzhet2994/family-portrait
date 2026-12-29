@@ -32,6 +32,7 @@ namespace FamilyPortrait.Tests
                 roomType.GetField("size", Instance).SetValue(room, dimensions);
                 var setup = roomType.GetMethod("ConfigureReadingRoomEnemyLight", Instance);
                 setup.Invoke(room, new object[] { templateId });
+                Assert.That(roomType.GetProperty("UsesSchoolPilotLook", Instance).GetValue(room), Is.EqualTo(expected));
                 // Configure again (both shell variants share the same template ID).
                 setup.Invoke(room, new object[] { templateId });
                 var lights = owner.GetComponentsInChildren<Light>(true);

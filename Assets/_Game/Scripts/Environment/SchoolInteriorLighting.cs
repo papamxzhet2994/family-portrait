@@ -63,6 +63,9 @@ namespace FamilyPortrait.Environment
                 if (!cookie) cookie = item.window;
                 if (item.room == reference) { cookie = item.window; break; }
             }
+            // These masks belong to the two rooms, not to the shared apartment schemes.
+            if (id == "school1-computer-lab" && library.computerLabShutters) cookie = library.computerLabShutters;
+            if (id == "school1-gym" && library.gymPanes) cookie = library.gymPanes;
             if (!cookie) return null;
             Color cooler = first.color, warmer = second.color;
             if (warmer.b - warmer.r > cooler.b - cooler.r)

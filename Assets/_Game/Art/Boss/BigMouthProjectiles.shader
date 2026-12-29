@@ -19,6 +19,7 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                 float4 _LeftHand;
                 float4 _RightHand;
                 float4 _BudOffset;
+                float _SchoolShot;
             CBUFFER_END
 
             struct Vertex
@@ -142,6 +143,17 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                     else if (joint == 13) p.y *= .85 + .49*sin(t*9 + seed);
                 }
 
+                // One local unit is the sweep radius. Ease the moving tips inside it
+                // after the jaw and nerves flex, leaving room for the ink shell.
+                if (_SchoolShot > .5)
+                {
+                    float radius = length(p);
+                    float limit = i.motion.w < 0 ? 1 : .93;
+                    float over = max(0, radius - (limit - .08));
+                    float inset = over * over / (over + .08);
+                    p *= 1 - inset / max(radius, .001);
+                }
+
                 // Separate the islands into tumbling teeth, chips and wet fragments on contact.
                 if (_Flight.y >= 0)
                 {
@@ -169,6 +181,7 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
 
             half4 Frag(Surface i) : SV_Target
             {
+                if (i.material.w < 0) return half4(.009,.004,.014,1); // School inverted hull
                 float3 n = normalize(i.normal);
                 float3 v = GetWorldSpaceNormalizeViewDir(i.world);
                 float3 key = normalize(float3(-.44, .75, -.64));
@@ -187,6 +200,18 @@ Shader "FamilyPortrait/Big Mouth Projectiles"
                 float3 surface = dye * diffuse + _Glint.rgb * (.078 * wet * value + .24 * rim);
                 surface += float3(1,.95,.8) * shine * (1.15 * wet * _Flight.z);
                 float border = 1 - smoothstep(.16, .37, facing);
+                if (_SchoolShot > .5)
+                {
+                    // Keep the enamel and the wet glint distinct from the coloured
+                    // tissue. The silhouette stays dark across both tile and timber.
+                    float enamel = smoothstep(.28, .53, min(i.pigment.r, min(i.pigment.g, i.pigment.b)));
+                    float3 body = lerp(dye, _Glint.rgb * value, .24);
+                    body = lerp(body, float3(1,.93,.79), enamel);
+                    surface = body * (.57 + .74 * diffuse);
+                    surface += float3(1,.96,.89) * (shine * wet * _Flight.z + .18 * enamel);
+                    float outline = 1 - smoothstep(.12, .29 + .09 * _Glint.w, facing);
+                    return half4(lerp(surface, float3(.014,.009,.023), outline), 1);
+                }
                 surface *= 1 - (.57 + .25 * _Glint.w) * border;
                 float keyline = 1 - smoothstep(.075,.235,facing);
                 surface = lerp(surface, lerp(_Glint.rgb, float3(1,.96,.85), .72), keyline * _Glint.w);

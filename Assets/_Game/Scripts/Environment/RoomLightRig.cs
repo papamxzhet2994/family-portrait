@@ -588,6 +588,10 @@ namespace FamilyPortrait.Environment
                 {
                     power *= .70f;
                     angle -= 8f;
+                    // Relative to the existing pilot. RefreshProjector follows this
+                    // same intensity and cookie for the shafts above the floor.
+                    if (look.room is "school1-computer-lab" or "school1-gym")
+                        power *= .78f * .80f;
                 }
                 float referenceDistance = (look.source - new Vector3(look.focus.x,.24f,look.focus.y)).magnitude;
                 float ratio = distance / Mathf.Max(.1f, referenceDistance);

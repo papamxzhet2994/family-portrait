@@ -38,6 +38,20 @@ namespace FamilyPortrait.Editor
             AssetDatabase.SaveAssets();
         }
 
+        [MenuItem("Family Portrait/Школа/Собрать объёмные снаряды пилота")]
+        public static void BuildSchoolShots()
+        {
+            const string folder = "Assets/_Game/Floors/SchoolI/Resources/SchoolI/Enemies/";
+            var smile = new Sculpt();
+            smile.SchoolSmile();
+            smile.Save("SchoolSmile", folder);
+            var eye = new Sculpt();
+            eye.GlassEye();
+            eye.Outline(.115f);
+            eye.Save("SchoolEye", folder);
+            AssetDatabase.SaveAssets();
+        }
+
         private sealed partial class Sculpt
         {
             private static readonly Color Ink = new(.026f, .005f, .009f);
@@ -139,6 +153,47 @@ namespace FamilyPortrait.Editor
                     Loft(6, 5, t => new Vector3(x*(1-.18f*t), .21f+.24f*Sin(t*PI),
                             .43f-.85f*x*x-length*t), t => new Vector2(.171f,.26f)*(1-.9f*t*t),
                         t => Color.Lerp(violet, Bone, Clamp01(3*t)), -1f, .82f, .08f, .32f);
+                }
+            }
+
+            internal void SchoolSmile()
+            {
+                PorcelainSmile();
+                // A dark palate behind the moving row of teeth, with a folded tongue
+                // protruding at the trailing edge. The jaw still hinges independently.
+                Loft(16, 10, t => new Vector3(0, -.77f + 1.05f*t, -.12f),
+                    t => new Vector2(1.02f,.93f) * Sqrt(Max(.004f,4*t*(1-t))),
+                    t => Color.Lerp(Ink, new Color(.37f,.018f,.23f), t), gloss:.32f);
+                for (int side = -1; side <= 1; side += 2)
+                    Loft(8, 7, t => new Vector3(side*(.21f-.11f*t), .08f+.16f*Sin(t*PI), -.19f-.93f*t),
+                        t => new Vector2(.27f,.15f)*(1-.83f*t*t), t => Color.Lerp(Pulp,Lip,t), gloss:.86f);
+                Outline(.105f);
+            }
+
+            // Bake the inverted hull into the same submesh. Keep joint weights and
+            // break-up pivots so the ink edge moves with each fragment in one draw.
+            internal void Outline(float width)
+            {
+                int count = points.Count;
+                var normals = new Vector3[count];
+                int indices = faces.Count;
+                for (int i = 0; i < indices; i += 3)
+                {
+                    int a = faces[i], b = faces[i+1], c = faces[i+2];
+                    Vector3 n = Vector3.Cross(points[b]-points[a], points[c]-points[a]);
+                    normals[a] += n;
+                    normals[b] += n;
+                    normals[c] += n;
+                    Triangle(a+count, c+count, b+count);
+                }
+                for (int i = 0; i < count; ++i)
+                {
+                    points.Add(points[i] + normals[i].normalized * width);
+                    colors.Add(Ink);
+                    Vector4 joint = motion[i];
+                    joint.w = -1f;
+                    motion.Add(joint);
+                    pivots.Add(pivots[i]);
                 }
             }
 

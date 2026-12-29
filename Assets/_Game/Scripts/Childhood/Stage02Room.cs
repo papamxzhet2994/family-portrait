@@ -55,10 +55,12 @@ namespace FamilyPortrait.Childhood
         // enemy bodies so the window and Adam's existing fill still affect them.
         internal const uint ReadingRoomEnemyLayer = 1u << 7;
         private Light readingRoomEnemyLight;
+        internal bool UsesSchoolPilotLook { get; private set; }
 
         internal void ConfigureReadingRoomEnemyLight(string templateId)
         {
-            if (!RoomLightRig.UsesSchoolPilotLook(templateId) || readingRoomEnemyLight)
+            UsesSchoolPilotLook = RoomLightRig.UsesSchoolPilotLook(templateId);
+            if (!UsesSchoolPilotLook || readingRoomEnemyLight)
                 return;
             Vector3 scale = new(Mathf.Max(1f, size.x / 16f), 1f, Mathf.Max(1f, size.z / 12f));
             var target = new Vector3(0f, .85f, 0f);
@@ -92,6 +94,8 @@ namespace FamilyPortrait.Childhood
         private void ActivateRoomEnemy(Stage02Enemy enemy, Transform actor)
         {
             enemy.ActivateInRoom(actor);
+            if (UsesSchoolPilotLook)
+                enemy.UseSchoolAttackArt();
             if (readingRoomEnemyLight)
                 enemy.AddReadingRoomLightLayer(ReadingRoomEnemyLayer);
         }

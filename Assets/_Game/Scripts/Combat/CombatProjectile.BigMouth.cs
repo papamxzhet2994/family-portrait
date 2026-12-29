@@ -10,6 +10,7 @@ namespace FamilyPortrait.Combat
         private static readonly int FlightId = Shader.PropertyToID("_Flight");
         private static readonly int DangerId = Shader.PropertyToID("_Danger");
         private static readonly int GlintId = Shader.PropertyToID("_Glint");
+        private static readonly int SchoolShotId = Shader.PropertyToID("_SchoolShot");
         private MeshFilter mouthShape;
         private MeshRenderer mouthModel;
         private MaterialPropertyBlock mouthPose;
@@ -64,6 +65,7 @@ namespace FamilyPortrait.Combat
             mouthPose.SetVector(FlightId, new Vector4(phase, impact, light, CombatVisuals.Density));
             mouthPose.SetVector(DangerId, dye);
             mouthPose.SetVector(GlintId, glint);
+            mouthPose.SetFloat(SchoolShotId, schoolPilotShot && impact < 0f ? 1f : 0f);
             mouthModel.SetPropertyBlock(mouthPose);
         }
 
@@ -133,6 +135,10 @@ namespace FamilyPortrait.Combat
 
             // Follow the actual vertical arc. Grins shed a split spiral and the eye drips
             // strands of blood from the exposed nerve. The full model stays at zero density.
+            float strandSize = size * (schoolPilotShot ? 1.65f : 1f);
+            float shade = schoolPilotShot ? .86f : .58f;
+            float highlight = schoolPilotShot ? .94f : .80f;
+            int sections = schoolPilotShot ? 7 : 5;
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 Vector3 Point(float f)
@@ -141,25 +147,32 @@ namespace FamilyPortrait.Combat
                     Vector3 wind = eye
                         ? new Vector3(sign * .31f + .16f * Mathf.Cos(a), .21f*Mathf.Sin(a)-f*f, 0)
                         : new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * (sign * (.81f - f * .48f));
-                    return Behind(length * f) + wind * size;
+                    return Behind(length * f) + wind * (size * (schoolPilotShot ? .78f : 1f));
                 }
                 Vector3 previous = Point(0);
                 // Each strand has a lit crest and two shaded flanks. Keep a triangular
                 // section as the camera crosses the flight path.
-                Vector3 crest = Vector3.up * (size * .31f);
-                Vector3 flank = Vector3.right * (size * (eye ? .29f : .23f));
+                Vector3 crest = Vector3.up * (strandSize * .31f);
+                Vector3 flank = Vector3.right * (strandSize * (eye ? .29f : .23f));
                 Vector3 left = -flank - crest * .48f, right = flank - crest * .48f;
-                const int sections = 5;
                 for (int i = 1; i <= sections; i++)
                 {
                     float f = i / (float)sections;
                     Vector3 point = Point(f);
                     float width = 1f-f, before = width + 1f/sections;
-                    Color lit = Ink(sign > 0 || eye ? ink.Core : ink.Edge, light * before * .80f);
-                    Color dark = Ink(ink.Shadow, light * before * .58f);
-                    Color end = Ink(ink.Shadow, light * width * .58f);
+                    if (schoolPilotShot)
+                    {
+                        // Keep substance along the twist, then taper both strands to a point.
+                        width *= 1f + .72f * (1f - width);
+                        before *= 1f + .72f * (1f - before);
+                    }
+                    Color lit = Ink(sign > 0 || eye ? ink.Core : ink.Edge, light * before * highlight);
+                    Color dark = Ink(ink.Shadow, light * before * shade);
                     void Facet(Vector3 a, Vector3 b, Color start)
                     {
+                        // Continue the crest across section boundaries without dark seams.
+                        Color end = schoolPilotShot ? Ink(start, start.a * (width / before))
+                            : Ink(ink.Shadow, light * width * shade);
                         HostileTriangle(previous+a*before, previous+b*before, point+b*width, start, end);
                         HostileTriangle(point+b*width, point+a*width, previous+a*before, end, start);
                     }
