@@ -14,6 +14,9 @@ namespace FamilyPortrait.Tests
         private static Type Art => Type.GetType(
             "FamilyPortrait.Environment.ChildhoodIFurnitureArt, Assembly-CSharp", true);
 
+        [TestCase("storage-stacks", "MetalToolbox")]
+        [TestCase("exchange", "MetalToolbox")]
+        [TestCase("televisions-single", "TapeEditingConsole")]
         [TestCase("storage-stacks", "CanisterVacuum")]
         [TestCase("photo-event", "FamilySlideScreen")]
         [TestCase("photo-event", "SlideProjectorCart")]
@@ -148,7 +151,7 @@ namespace FamilyPortrait.Tests
         }
 
         [TestCase("challenge-rehearsal", 4)]
-        [TestCase("exchange", 9)]
+        [TestCase("exchange", 10)]
         [TestCase("gift-room", 5)]
         [TestCase("hall-shoes", 6)]
         [TestCase("hall-clock", 5)]
@@ -161,9 +164,9 @@ namespace FamilyPortrait.Tests
         [TestCase("playroom-truck", 6)]
         [TestCase("sonya-stacks", 7)]
         [TestCase("sonya-window", 9)]
-        [TestCase("storage-stacks", 5)]
+        [TestCase("storage-stacks", 6)]
         [TestCase("storage-paper", 5)]
-        [TestCase("televisions-single", 5)]
+        [TestCase("televisions-single", 6)]
         [TestCase("televisions-twins", 5)]
         [TestCase("toys-corner", 5)]
         [TestCase("wardrobes", 5)]
