@@ -134,6 +134,71 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator PilotServiceRiserStopsAdamWithoutBlockingDoorRoutes()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_RISER_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            bool checkedController = false;
+            foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17, 1, 2, 3 })
+            {
+                yield return OpenPreview(seed, false);
+                foreach (var room in layout.Rooms.Where(r => r.Template.Identifier == "playroom-rabbit").ToArray())
+                {
+                    if (room.Exits == RoomExits.None) continue;
+                    var side = Enumerable.Range(0, 4).Select(FloorGrid.Direction).First(x => (room.Exits & x) != 0);
+                    CallPrivate(session, "Enter", room, FloorGrid.Opposite(side));
+                    yield return new WaitForSecondsRealtime(1.3f);
+                    var current = Prop<Component>(run, "CurrentRoom");
+                    var group = current.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name == "Physical service riser");
+                    if (group == null) { yield return ClearCombat(); continue; }
+                    var boxes = group.GetComponents<BoxCollider>();
+                    Assert.That(boxes.Length, Is.EqualTo(3));
+                    Assert.That(boxes.All(b => b.enabled && !b.isTrigger), Is.True);
+                    var controller = player.GetComponent<CharacterController>();
+                    int solid = LayerMask.NameToLayer("EnvironmentSolid");
+                    Assert.That(Physics.GetIgnoreLayerCollision(player.gameObject.layer, solid), Is.False);
+                    var baseBox = boxes.OrderBy(b => b.bounds.min.y).First();
+                    var center = baseBox.bounds.center;
+                    var towardRoom = -group.forward;
+                    var saved = player.transform.position;
+                    float reach = baseBox.bounds.extents.z + controller.radius + .9f;
+                    Vector3 approach = center + towardRoom * reach; approach.y = saved.y;
+                    Vector3 capsuleCenter = approach + player.transform.TransformVector(controller.center);
+                    float radius = controller.radius * .95f;
+                    float height = Mathf.Max(0,controller.height*.5f-radius);
+                    if (Physics.CheckCapsule(capsuleCenter+Vector3.up*height,
+                        capsuleCenter-Vector3.up*height, radius, 1<<solid, QueryTriggerInteraction.Ignore))
+                    { yield return ClearCombat(); continue; }
+                    Place(approach);
+                    Physics.SyncTransforms();
+                    CollisionFlags flags = controller.Move(-towardRoom*(reach+.45f));
+                    Assert.That((flags & CollisionFlags.Sides) != 0, Is.True);
+                    Assert.That(Vector3.Dot(player.transform.position-center,towardRoom), Is.GreaterThan(.02f));
+                    if (!string.IsNullOrEmpty(target))
+                    {
+                        var camera = Camera.main;
+                        Vector3 original = camera.transform.position;
+                        Vector3 focus = original + camera.transform.forward *
+                            ((center.y-original.y)/camera.transform.forward.y);
+                        try
+                        {
+                            camera.transform.position = original + center - focus;
+                            SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(target,"riser.png"));
+                        }
+                        finally { camera.transform.position = original; }
+                    }
+                    Place(saved); Physics.SyncTransforms();
+                    checkedController = true;
+                    yield return ClearCombat(); break;
+                }
+                if (checkedController) break;
+                if (pad != null) InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+            Assert.That(checkedController, Is.True, "An active riser must stop the real player controller.");
+        }
+
+        [UnityTest]
         public IEnumerator ApprovedLargeFurnitureAppearsInRealRoomsWithSolidColliders()
         {
             string target = System.Environment.GetEnvironmentVariable("FP_APPROVED_MODEL_CAPTURE_DIR");
@@ -170,7 +235,19 @@ namespace FamilyPortrait.Tests
                         Assert.That(materials.All(m => m != null && m.shader != null &&
                             m.shader.name != "Hidden/InternalErrorShader" && m.name.Contains(name)), Is.True, name);
                         if (!string.IsNullOrEmpty(target))
-                            SchoolRoomPresentationPlayModeTests.Capture(Camera.main, System.IO.Path.Combine(target, name + ".png"));
+                            {
+                            var camera = Camera.main;
+                            Vector3 original = camera.transform.position;
+                            Vector3 center = box.bounds.center;
+                            Vector3 focus = original + camera.transform.forward *
+                                ((center.y - original.y) / camera.transform.forward.y);
+                            try
+                            {
+                                camera.transform.position = original + center - focus;
+                                SchoolRoomPresentationPlayModeTests.Capture(camera, System.IO.Path.Combine(target, name + ".png"));
+                            }
+                            finally { camera.transform.position = original; }
+                        }
                         missing.Remove(name);
                     }
                     yield return ClearCombat();

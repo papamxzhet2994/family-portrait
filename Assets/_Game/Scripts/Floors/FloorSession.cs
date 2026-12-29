@@ -990,6 +990,44 @@ namespace FamilyPortrait.Floors
                     RoomDimensions(room), fill, motor.transform);
             }
 
+            // The one pilot riser is authored by DressFloor, after the other room
+            // furniture footprints. Guard it with the same cutout/reward/route checks.
+            // If rejected, disable only its visual+colliders, never the light rig.
+            if (IsChildhoodStart && original && room.Template.Identifier == "playroom-rabbit")
+            {
+                var riserRig = environment.GetComponentInChildren<RoomLightRig>(true);
+                var riser = riserRig ? riserRig.PhysicalServiceRiser : null;
+                if (riser && riser.activeSelf)
+                {
+                    var cutouts = RoomCutouts(room);
+                    var reward = RoomPoint(room, room.Template.RewardPoint);
+                    var bonus = RoomPoint(room, CombatRewardPoint(room.Template));
+                    foreach (var box in riser.GetComponents<BoxCollider>())
+                    {
+                        Matrix4x4 m = root.transform.worldToLocalMatrix * riser.transform.localToWorldMatrix;
+                        var area = new Bounds(m.MultiplyPoint3x4(box.center), Vector3.zero);
+                        for (int corner = 0; corner < 8; corner++)
+                            area.Encapsulate(m.MultiplyPoint3x4(box.center + Vector3.Scale(box.size*.5f,
+                                new Vector3((corner&1)==0?-1:1, (corner&2)==0?-1:1, (corner&4)==0?-1:1))));
+                        if (RoomShapeShell.Outside(area, cutouts) ||
+                            area.SqrDistance(new Vector3(reward.x, area.center.y, reward.z)) < .42f*.42f ||
+                            area.SqrDistance(new Vector3(bonus.x, area.center.y, bonus.z)) < .42f*.42f)
+                        {
+                            riser.SetActive(false);
+                            break;
+                        }
+                    }
+                    var space = BuildSpawnSpace(room, result);
+                    if (riser.activeSelf && !space.HasUsableDoorRoutes())
+                    {
+                        riser.SetActive(false);
+                        space = BuildSpawnSpace(room, result);
+                    }
+                    if (result.SpawnSpace != null)
+                        result.SpawnSpace = space;
+                }
+            }
+
             return (result, environment, activeDoors, title);
         }
 

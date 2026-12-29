@@ -1,5 +1,5 @@
 import bpy, math, random, numpy as np, os, sys, json
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from math import sin, cos, pi
 random.seed(627)
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
@@ -151,6 +151,9 @@ for o in objs:o.select_set(True)
 bpy.context.view_layer.objects.active=objs[0];bpy.ops.object.join();o=bpy.context.object;o.name='PuppetBooth';bpy.ops.object.origin_set(type='ORIGIN_CURSOR',center='MEDIAN')
 # fix normals
 bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT')
+# Legacy RoomStories mesh faces +Y in Blender (legacy Unity -Z). Bake 180 degree yaw.
+o.data.transform(Matrix.Diagonal((-1.,-1.,1.,1.)))
+o.data.update()
 o.data.calc_loop_triangles()
 coords=[o.matrix_world@v.co for v in o.data.vertices]
 bounds=[[min(v[i] for v in coords),max(v[i] for v in coords)] for i in range(3)]
@@ -174,6 +177,6 @@ area('Warm room practical',(2,-1,2.4),180,(1,.72,.48),1.7)
 area('Soft separation',(0,2.5,2.8),180,(.76,.83,1),2.2)
 bpy.ops.object.camera_add();cam=bpy.context.object;scene.camera=cam;cam.data.type='ORTHO'
 for n,p,scale in [('PuppetBooth_34',(2.7,-4.2,2.15),2.55),('PuppetBooth_gameplay',(1.0,-3.6,4.2),2.7)]:
-    cam.location=p;cam.rotation_euler=(Vector((0,0,.78))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.ortho_scale=scale
+    cam.location=(-p[0],-p[1],p[2]);cam.rotation_euler=(Vector((0,0,.78))-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.ortho_scale=scale
     scene.render.filepath=os.path.join(prev,n+'.png');bpy.ops.render.render(write_still=True)
 print('MODEL_STATS',stats)

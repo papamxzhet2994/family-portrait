@@ -10,8 +10,14 @@ namespace FamilyPortrait.Environment
         readonly List<Vector2> uv = new(2048);
         readonly List<int> wood = new(1536), metal = new(3072);
 
+        // Visual-only service geometry is replaced in the single CHILDHOOD I pilot.
+        // Leave the default Build signature/geometry unchanged for other rooms and tests.
+        internal bool ReplaceChildhoodServiceRiser { get; set; }
+        internal Vector3? ServiceRiserPosition { get; private set; }
+
         internal void Build(Mesh mesh, Vector2 size, System.ReadOnlySpan<Vector4> holes, int seed, int floor)
         {
+            ServiceRiserPosition = null;
             vertices.Clear();
             uv.Clear();
             wood.Clear();
@@ -140,15 +146,23 @@ namespace FamilyPortrait.Environment
                 // A boxed riser frames just one side of the recess. The louvres
                 // project into the light, leaving real gaps against the backing.
                 float x = side*start;
-                Box(new(x,1.39f,back+.02f),new(.44f,2.77f,.36f));
-                Box(new(x,.19f,back-.03f),new(.56f,.37f,.47f));
-                Box(new(x,1.48f,back-.19f),new(.40f,.72f,.09f),true);
-                for (int i=0; i<7; i++)
-                    Box(new(x,1.21f+i*.088f,back-.26f),new(.34f,.035f,.09f));
-                Box(new(x,1.89f,back-.16f),new(.52f,.075f,.32f));
-                Box(new(x,1.08f,back-.16f),new(.52f,.075f,.32f));
-                for (int j=-1;j<=1;j+=2)
-                    Box(new(x+j*.197f,1.45f,back-.17f),new(.046f,2.13f,.067f));
+                if (floor == 1 && ReplaceChildhoodServiceRiser)
+                {
+                    // Center the replacement on the existing shaft/vent footprint.
+                    ServiceRiserPosition = new Vector3(x,0f,back-.0575f);
+                }
+                else
+                {
+                    Box(new(x,1.39f,back+.02f),new(.44f,2.77f,.36f));
+                    Box(new(x,.19f,back-.03f),new(.56f,.37f,.47f));
+                    Box(new(x,1.48f,back-.19f),new(.40f,.72f,.09f),true);
+                    for (int i=0; i<7; i++)
+                        Box(new(x,1.21f+i*.088f,back-.26f),new(.34f,.035f,.09f));
+                    Box(new(x,1.89f,back-.16f),new(.52f,.075f,.32f));
+                    Box(new(x,1.08f,back-.16f),new(.52f,.075f,.32f));
+                    for (int j=-1;j<=1;j+=2)
+                        Box(new(x+j*.197f,1.45f,back-.17f),new(.046f,2.13f,.067f));
+                }
                 // On this side the cable is clipped to the beam.
                 if (floor!=2) return;
                 sag *= .42f;

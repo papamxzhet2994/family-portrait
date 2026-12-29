@@ -16,6 +16,9 @@ namespace FamilyPortrait.Environment
         [SerializeField] private Material timber, fittings;
         [SerializeField, Range(0,1)] private float shadowDepth = .76f;
         private Mesh relief;
+        private GameObject serviceRiser;
+        internal GameObject PhysicalServiceRiser => serviceRiser;
+        internal static bool UsesServiceRiserPilot(string id) => id == "playroom-rabbit";
         private RoomOpening[] openings;
         private Vector4 staging;
         private static readonly int Staging = Shader.PropertyToID("_Staging");
@@ -46,13 +49,46 @@ namespace FamilyPortrait.Environment
             int floor = id.StartsWith("school1-",System.StringComparison.Ordinal) ? 3 :
                 id.StartsWith("ch2-",System.StringComparison.Ordinal) ? 2 : 1;
             staging = new Vector4(size.x,size.y,(seed & 255)/255f,floor);
-            new RoomRelief().Build(relief,size,cutouts,seed,floor);
+            var serviceAsset = UsesServiceRiserPilot(id)
+                ? Resources.Load<GameObject>("ChildhoodIServiceRiser/Model") : null;
+            var architecture = new RoomRelief { ReplaceChildhoodServiceRiser = serviceAsset != null };
+            architecture.Build(relief,size,cutouts,seed,floor);
+            if (serviceAsset && architecture.ServiceRiserPosition is Vector3 position)
+            {
+                if (!serviceRiser)
+                    serviceRiser = CreateServiceRiser(transform, serviceAsset, position);
+                else
+                    serviceRiser.transform.localPosition = position;
+            }
+            else if (serviceRiser)
+                serviceRiser.SetActive(false);
             RoomFloorHistory.Build(transform,id,size,cutouts);
             RoomWallHistory.Build(transform,id,size,cutouts);
             RoomObjectHistory.Build(transform,id,size,cutouts);
             RoomFurnitureWear.Build(transform,id,size,cutouts);
             DressCinematicSurfaces(id);
             Refresh();
+        }
+
+        // Keep visual and collision proxies in a single optional group: route validation
+        // can drop this prop without switching off the room's shared optical rig.
+        internal static GameObject CreateServiceRiser(Transform parent, GameObject asset, Vector3 position)
+        {
+            var group = new GameObject("Physical service riser");
+            group.layer = LayerMask.NameToLayer("EnvironmentSolid");
+            group.transform.SetParent(parent,false);
+            group.transform.localPosition = position;
+            Instantiate(asset,group.transform,false);
+            void Footprint(Vector3 center, Vector3 size)
+            {
+                var box = group.AddComponent<BoxCollider>();
+                box.center = center;
+                box.size = size;
+            }
+            Footprint(new Vector3(0,.1875f,.0275f),new Vector3(.56f,.375f,.47f)); // plinth
+            Footprint(new Vector3(0,1.385f,.0775f),new Vector3(.44f,2.77f,.36f)); // shaft
+            Footprint(new Vector3(0,1.455f,-.187f),new Vector3(.40f,.747f,.150f)); // vent front
+            return group;
         }
 
         // Only rooms with an actual tile/wet finish receive a restrained specular
