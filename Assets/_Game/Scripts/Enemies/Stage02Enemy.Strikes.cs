@@ -8,6 +8,7 @@ namespace FamilyPortrait.Enemies
     {
         [SerializeField] private Mesh strikeMesh;
         [SerializeField] private Material strikeMaterial;
+        private Mesh dutyCompass;
         private bool SolidStrikes => strikeMesh && strikeMaterial && !roomRoleEnabled;
         private StrikeView strike;
         private Vector3 releasePoint;
@@ -23,6 +24,16 @@ namespace FamilyPortrait.Enemies
             strikeMesh = Resources.Load<Mesh>($"ChildhoodStrikes/{archetype}");
             strikeMaterial = Resources.Load<Material>("ChildhoodStrikes/Surface");
             if (!SolidStrikes) return;
+            if (archetype == Archetype.Whisper)
+            {
+                var rulers = Resources.Load<Mesh>("SchoolI/Enemies/DutyRulers");
+                var compass = Resources.Load<Mesh>("SchoolI/Enemies/DutyCompass");
+                if (rulers && compass)
+                {
+                    strikeMesh = rulers;
+                    dutyCompass = compass;
+                }
+            }
             BindStrikeJoints();
             BindVariantMesh();
             shotMesh = archetype switch
@@ -123,6 +134,9 @@ namespace FamilyPortrait.Enemies
             {
                 t = CurrentState == State.Attack ? AttackPhase :
                     followThrough + stateAge / Mathf.Min(.34f, profile.attack);
+                // BeginAttack increments once, before the first frame of the swing.
+                // Keep the same tool for the follow-through after an early collision.
+                if (dutyCompass && (attackCount & 1) == 0) mesh = dutyCompass;
                 if (archetype == Archetype.Tick)
                 {
                     // Barbs extend during descent, then stay planted when the body recovers.

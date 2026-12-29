@@ -469,12 +469,18 @@ namespace FamilyPortrait.Floors
 #if UNITY_EDITOR
             // The editor lazily resolves imported material and animation references
             // on first use. Resolve only the planned roster while the floor is loading.
-            var preparedArt = new HashSet<Stage02Enemy.Archetype>();
-            foreach (var encounter in encounterPlans)
-                if (encounter != null)
-                    foreach (var kind in encounter.Roster)
-                        if (preparedArt.Add(kind))
-                            FindEncounterEnemy(kind)?.ResolvePreviewArt();
+            var preparedArt = new HashSet<Stage02Enemy>();
+            foreach (var room in Layout.Rooms)
+            {
+                var encounter = encounterPlans[room.Id];
+                if (encounter == null) continue;
+                foreach (var kind in encounter.Roster)
+                {
+                    var prefab = FindRoomEnemy(room.Template.Identifier, kind);
+                    if (prefab && preparedArt.Add(prefab))
+                        prefab.ResolvePreviewArt();
+                }
+            }
 #endif
             if (IsChildhoodStart && encounterVersion >= 5)
                 foreach (var encounter in encounterPlans)
@@ -1284,7 +1290,8 @@ namespace FamilyPortrait.Floors
             var bell = environment.GetComponentInChildren<ChallengeBell>(true);
             var prize = catalog != null && catalog.Ready
                 ? ChallengePickup(room, catalog.PickChallenge(Layout.Seed, run.Player), 0xE94A3661u) : null;
-            var first = FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.Puppet : Stage02Enemy.Archetype.Whisper) ?? ChallengeRosterFallback(0);
+            var first = FindRoomEnemy(room.Template.Identifier, IsSecondFloor ? Stage02Enemy.Archetype.Puppet :
+                Stage02Enemy.Archetype.Whisper) ?? ChallengeRosterFallback(0);
             var toy = FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.BrokenDoll : Stage02Enemy.Archetype.Toy) ?? ChallengeRosterFallback(1);
             var watcher = FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.Hollow : Stage02Enemy.Archetype.Watcher) ?? ChallengeRosterFallback(2);
             if (bell == null || prize == null || first == null || toy == null || watcher == null ||
@@ -1338,6 +1345,20 @@ namespace FamilyPortrait.Floors
 
         private Stage02Enemy[] refreshedFirstFloorArt;
         private Stage02Enemy schoolMockeryArt;
+        private Stage02Enemy schoolDutyPupilArt;
+
+        // Keep the original roster for planning and checkpoints. Only the chosen
+        // room's spawned actors (including its reserve wave) use the new art.
+        private Stage02Enemy FindRoomEnemy(string templateId, Stage02Enemy.Archetype kind)
+        {
+            var original = FindEncounterEnemy(kind);
+            if (!original || !IsThirdFloor || kind != Stage02Enemy.Archetype.Whisper ||
+                !RoomLightRig.UsesSchoolPilotLook(templateId))
+                return original;
+            if (!schoolDutyPupilArt)
+                schoolDutyPupilArt = Resources.Load<GameObject>("SchoolI/Enemies/DutyPupil")?.GetComponent<Stage02Enemy>();
+            return schoolDutyPupilArt && schoolDutyPupilArt.EnemyType == kind ? schoolDutyPupilArt : original;
+        }
 
         private Stage02Enemy FindEncounterEnemy(Stage02Enemy.Archetype kind)
         {
@@ -1481,7 +1502,7 @@ namespace FamilyPortrait.Floors
             var result = new Stage02Enemy[positions.Count];
             for (int i = 0; i < result.Length; i++)
             {
-                var enemy = Instantiate(FindEncounterEnemy(plan.Roster[i]), entry.Root.transform);
+                var enemy = Instantiate(FindRoomEnemy(room.Template.Identifier, plan.Roster[i]), entry.Root.transform);
                 enemy.SetVariant(plan.Variants[i]);
                 ScaleChallengeEnemy(enemy);
                 if (plan.HealthScale < 1f)

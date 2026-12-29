@@ -396,6 +396,7 @@ namespace FamilyPortrait.Environment
                         {
                             above = new(6.00f,2.38f,4.28f);
                             desk = new(5.85f,.77f,4.34f);
+                            practicalPower = 3.2f;
                         }
                         else if (look.room == "school1-gym")
                         {
@@ -421,7 +422,9 @@ namespace FamilyPortrait.Environment
                         source.spotAngle = 55f;
                         source.innerSpotAngle = 35f;
                         source.range = ray.magnitude + 1.35f;
-                        source.color = new Color(1f,.68f,.36f);
+                        source.color = look.room == "school1-computer-lab"
+                            ? new Color(.37f,.89f,.68f)
+                            : new Color(1f,.68f,.36f);
                         source.intensity = practicalPower * look.exposure * ratio * ratio;
                         source.shadows = LightShadows.None;
                         break;

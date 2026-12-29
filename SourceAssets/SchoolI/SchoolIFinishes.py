@@ -1,5 +1,48 @@
 """Static architectural finishes, independent of doors, collisions and run RNG."""
 import math
+import random
+
+
+def gym_details(mesh, wide):
+    """Local wear and a caged work light for the two normal gym sizes."""
+    rng = random.Random(729)
+    paint = mesh.by_material['courtPaint']
+    # Each original stripe or arc chord is a box. Split along its longer
+    # edge, leaving irregular gaps and narrowing the surviving paint.
+    tops = [face for face in paint if face[0][4] > .99]
+    assert len(tops)*6 == len(paint)
+    paint.clear()
+    for top in tops:
+        x, y, z = (sum(p[k] for p in top)/4 for k in range(3))
+        edges = [(p[0]-top[0][0],p[2]-top[0][2]) for p in (top[1],top[-1])]
+        short, (dx,dz) = sorted(edges,key=lambda v: math.hypot(*v))
+        length, width = math.hypot(dx,dz), math.hypot(*short)
+        dx /= length
+        dz /= length
+        yaw = -math.degrees(math.atan2(dz,dx))
+        t = rng.uniform(0,.084)
+        while length-t > .035:
+            piece = min(length-t,rng.uniform(.09,.54))
+            u = t + piece*.5 - length*.5
+            wear = rng.uniform(.32,.96)
+            bias = width*(1-wear)*rng.uniform(-.45,.45)
+            mesh.box('courtPaint',x+u*dx-bias*dz,y-.006,z+u*dz+bias*dx,
+                     piece,.012,width*wear,yaw)
+            t += piece + rng.uniform(.005,.15)
+
+    # A bent steel bracket, flared reflector and amber glass inside a guard.
+    # Follow the existing light ray from the wall towards the mat / bench.
+    x,y,z = (-7.92,1.66,6.74) if wide else (-7.06,1.44,-3.31)
+    mount = (x,y+.48,7.36) if wide else (-7.72,y+.48,z)
+    mesh.tube('metal',mount,(x,y+.48,z),.035)
+    mesh.tube('metal',(x,y+.48,z),(x,y+.17,z),.039)
+    mesh.tube('metal',(x,y+.25,z),(x,y+.125,z),.085,16,.255)
+    mesh.cylinder('enamel',x,y+.12,z,.263,.028,16)
+    mesh.cylinder('gymBulb',x,y,z,.171,.224,16)
+    mesh.cylinder('metal',x,y-.125,z,.195,.022,16)
+    for i in range(8):
+        a = i*math.tau/8
+        mesh.cylinder('metal',x+.184*math.cos(a),y,z+.184*math.sin(a),.009,.24,6)
 
 # Profiles separate the room's use from its presentation. Lights stay static,
 # shadowless, and exactly two per room, including the deliberately uneven hall.

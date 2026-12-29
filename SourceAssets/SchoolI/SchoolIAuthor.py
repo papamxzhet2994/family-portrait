@@ -15,7 +15,7 @@ import struct
 from SchoolILibrary import SurfaceMesh, export
 from SchoolIMeshIndex import encode_faces, STRIDE
 from SchoolITextures import SURFACES, pixels
-from SchoolIFinishes import PROFILES, ROOM_PROFILE, finish
+from SchoolIFinishes import PROFILES, ROOM_PROFILE, finish, gym_details
 
 ROOT = Path(__file__).resolve().parents[2] / 'Assets/_Game/Floors/SchoolI'
 FLOORS = ROOT.parent
@@ -76,7 +76,7 @@ def fref(file_id, asset=None, kind=3):
     return f"{{fileID: {file_id}, guid: {asset}, type: {kind}}}" if asset else f"{{fileID: {file_id}}}"
 
 
-MATERIALS = SURFACES
+MATERIALS = {**SURFACES, "gymBulb": (None, '', (1,.79,.48), (1,1))}
 MAT_GUIDS = {name: guid(f"Materials/{name}.mat") for name in MATERIALS}
 
 
@@ -94,6 +94,10 @@ def make_materials():
         if name == "lamp":
             doc = doc.replace("m_ValidKeywords: []", "m_ValidKeywords:\n  - _EMISSION")
             doc = re.sub(r"(?m)(- _EmissionColor: )[^\n]+",r"\g<1>{r: 0.21, g: 0.27, b: 0.22, a: 1}",doc)
+        if name == "gymBulb":
+            doc = doc.replace("m_ValidKeywords: []", "m_ValidKeywords:\n  - _EMISSION")
+            doc = doc.replace("m_LightmapFlags: 4", "m_LightmapFlags: 2")
+            doc = re.sub(r"(?m)(- _EmissionColor: )[^\n]+",r"\g<1>{r: 1.65, g: 0.78, b: 0.24, a: 1}",doc)
         write(f"Materials/{name}.mat", doc, "NativeFormatImporter", 2100000)
     # Strengthen original surface maps without altering any mesh vertex streams.
     import SchoolIPBR
@@ -526,6 +530,8 @@ def art(id_, serial, kind):
         lambda *args: lane_inlay(stage, *args),
         lambda *args: architecture(stage, *args))
     SchoolICompositionPolish.stage(stage,id_)
+    if id_ == 'gym':
+        gym_details(stage, wide=False)
     resources_anchor=None
     component=None
     if id_ == "counter":

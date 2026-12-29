@@ -421,7 +421,12 @@ namespace FamilyPortrait.Tests
                 Vector3 target = rig.transform.TransformPoint(new Vector3(x,y,z));
                 Vector3 ray = target-warm.transform.position;
                 Assert.That(warm.shadows, Is.EqualTo(LightShadows.None));
-                Assert.That(warm.color, Is.EqualTo(new Color(1f,.68f,.36f)));
+                if (id == "school1-computer-lab")
+                {
+                    Assert.That(warm.color, Is.EqualTo(new Color(.37f,.89f,.68f)));
+                    Assert.That(warm.intensity, Is.EqualTo(3.2f * exposure).Within(.005f));
+                }
+                else Assert.That(warm.color, Is.EqualTo(new Color(1f,.68f,.36f)));
                 Assert.That(Vector3.Angle(warm.transform.forward,ray), Is.LessThan(.05f));
                 Assert.That(warm.range, Is.EqualTo(ray.magnitude + 1.35f).Within(.01f));
                 Assert.That(Vector3.Distance(warm.transform.position,rig.transform.position),

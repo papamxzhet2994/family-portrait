@@ -1,5 +1,5 @@
-"""FAMILY PORTRAIT / School I. Original Whisper study. Main reference: Little Nightmares.
-Run with Blender 5.2 in background, --python SchoolWhisper.py -- front side high.
+"""FAMILY PORTRAIT / School I. Duty pupil study. Main reference: Little Nightmares.
+Blender 5.2. Run --python SchoolWhisper.py -- save front side high.
 Only the existing Puppet and its actions are loaded. No game assets are replaced.
 """
 import bpy
@@ -258,6 +258,11 @@ for s in [-1,1]:
     loft([(h-.02,s*.337,-.109,.064,.065),(h-.011,s*.342,-.11,.082,.081),
           (h+.029,s*.342,-.097,.087,.082),(h+.056,s*.339,-.086,.081,.079),
           (h+.068,s*.338,-.082,.067,.068)],facings,wrinkles,34,4)
+    def cuff(a):
+        return wrinkles((s*.342+.088*sin(a),-.097-.083*cos(a),h+.029),a)
+    for i in range(25):
+        if i in (0,1,14,24):continue
+        seam([cuff((i+t)*tau/25) for t in (0,.29,.58)],.00165,hem)
     button((s*.346,-.19,h+.02),.014)
     seam([(s*.16,.042,.874),(s*.261,.043,.868),(s*.343,.034,.795),(s*.364,.015,.71),
           (s*.357,-.043,.608),(s*.381,-.092,h+.05)],.005,facings)
@@ -271,13 +276,14 @@ for s in [-1,1]:
         length=[.119,.157,.148,.11][j]
         x=s*(.355+u)
         z=wrist-.029+.005*(j-1)**2
-        end=(x+s*(u*.2-.014),-.294+.011*j,z-length)
-        tube([(x,-.214,z+.017),(x+s*u*.13,-.229,z-.026),
-              (x+s*(u*.24+.008),-.252,z-length*.54),
-              (x+s*u*.26,-.287+.006*j,z-length*.83),end],
-             [.018,.017,.014,.011,.006],skin,10,3)
-        ball((x+s*u*.13,-.238,z-.026),(.017,.015,.019),flush,n=10,m=7)
-        ball((end[0]+s*.005,end[1]-.008,end[2]+.012),(.007,.005,.014),nail,(0,s*.42,0),10,6)
+        end=V((x+s*(u*.20-.011),-.276+.010*j,z-length))
+        bend=V((x+s*(u*.22+.005),-.277+.006*j,z-length*.59))
+        tip=V((x+s*u*.25,-.290+.007*j,z-length*.82))
+        tube([(x,-.212,z+.021),(x+s*u*.13,-.231,z-.022),bend,
+              tip,tip.lerp(end,.75),end],[.018,.018,.014,.011,.010,.004],skin,12,3)
+        ball((x+s*u*.13,-.235,z-.022),(.016,.015,.018),flush,n=12,m=8)
+        ball(bend,(.015,.014,.016),skin,n=12,m=8)
+        ball(tip.lerp(end,.37)+V((0,-.009,0)),(.0075,.0035,.011),nail,(.47,s*.33,0),12,8)
         tube([(x,-.245,z),(x-s*u*.41,-.239,wrist+.008),(s*.342,-.21,wrist+.049)],[.003,.005,.001],skin,5,3)
     tube([(s*.323,-.212,wrist+.004),(s*.29,-.23,wrist-.019),
           (s*.263,-.257,wrist-.053),(s*.272,-.286,wrist-.09)],[.025,.022,.017,.008],skin,12)
@@ -315,10 +321,14 @@ def sack(a,t,off=0):
     d+=.013*sin(2.5*t+sin(5*a))*G((t-6.2)/2.3)*(.5+.5*sin(a)**2)
     d+=.016*sin(14*a+.57*t)*G((t-13.2)/2.6)
     d+=.009*cos(4*a+t*.43)
+    # Fine compression folds fanning out from the knotted drawstring.
+    d+=.009*sin(25*a+1.23*t)*q*G((t-8.8)/2.6)
+    d-=.007*G((sin(a-ridge_angle(t)))/.078)*G((t-9)/4.3)
     d*=min(1,(17-t)/2)
     x=cx+sin(a)*(w+d+off)-.10*q*u
     z=cz+cos(a)*(h+d+off)-.095*x+.073*q*u+.014*sin(3*a+.26*t)*min(1,17-t)
     return V((x,y-.031*G((t-2.7)/2.3)*G((cos(a)-1)/.32)+(.016*sin(4*a+t*.1)+.022*cos(a))*min(1,17-t)+off*min(1,(t-9)/6),z))
+def ridge_angle(t): return -.19-.026*t+.052*sin(.56*t)
 rows=[[sack(a,j/4) for a in angles(120)] for j in range(69)]
 surface(rows,hood,False)
 for v in [1.75,3.8]:
@@ -328,12 +338,11 @@ for j in range(49):
     if j in [7,21,32,36]:continue
     seam([sack(a,2.1,.005),sack(a+.018,2.55,.009),sack(a+.029,3.23,.006)],.0026,stitch)
 # Prominent stitched ridge running back across the top of the hood.
-def ridge(t): return -.19-.026*t+.052*sin(.56*t)
 for bias in [-.025,.026]:
-    seam([sack(ridge(t)+bias,t,.004) for t in (3.1+i*.25 for i in range(50))],.011,hem)
+    seam([sack(ridge_angle(t)+bias,t,.004) for t in (3.1+i*.25 for i in range(50))],.011,hem)
 for j in range(19):
     t=3.55+j*.605
-    a=ridge(t)
+    a=ridge_angle(t)
     if j in [4,12]:continue
     tube([sack(a-.087,t,.002),sack(a-.036,t+.065,.012),sack(a+.026,t+.13,.012),sack(a+.078,t+.16,.002)],
         [.003,.0055,.0055,.003],stitch,7,2)
@@ -526,40 +535,81 @@ scene.render.film_transparent=False
 scene.render.use_compositing=False
 scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
-scene.view_settings.exposure=-.14
+scene.view_settings.exposure=-.26
 scene.render.resolution_x=592 if 'test' in args else 1184
 scene.render.resolution_y=768 if 'test' in args else 1536
 scene.render.pixel_aspect_x=scene.render.pixel_aspect_y=1
-def pose(view):
-    target=(0,-.076,.814)
-    data.type='ORTHO';data.ortho_scale=1.89
-    if view=='high':
-        data.type='PERSP';data.sensor_fit='VERTICAL';data.angle_y=math.radians(30)
-        target=(-.045,-.134,.93)
-        cam.location=V(target)+V((0,-cos(math.radians(52)),sin(math.radians(52))))*3.59
-    elif view=='side':cam.location=(3,-.076,1.003)
-    elif view=='portrait':cam.location=(1.34,-2.4,1.6);target=(0,-.12,1.14);data.ortho_scale=1.12
-    else:cam.location=(0,-3,1.003)
-    point(cam,target)
-pose('front')
+scene.name='SCHOOL I · Дежурный'
+cam.location=(0,-3,1.003)
+point(cam,(0,-.076,.814))
+cam.name='01 · Спереди'
+def view(name, eye, aim, ortho=1.89):
+    camera=bpy.data.objects.get(name)
+    if not camera:
+        camera=cam.copy();camera.data=cam.data.copy()
+        camera.name=name
+        studio.objects.link(camera)
+    camera.location=V(eye)
+    camera.rotation_euler=(V(aim)-camera.location).to_track_quat('-Z','Y').to_euler()
+    data=camera.data
+    data.type='ORTHO' if ortho else 'PERSP'
+    if ortho:data.ortho_scale=ortho
+    else:
+        data.sensor_fit='VERTICAL'
+        data.angle_y=math.radians(30)
+    data.display_size=.15
+    return camera
+aim=V((-.045,-.134,.93))
+rad=math.radians(52)
+high=view('03 · Сверху 52°',aim+V((0,-math.cos(rad),math.sin(rad)))*3.59,aim,0)
+side=view('02 · Справа',(3,-.076,1.003),(0,-.076,.814))
+hero=view('04 · Три четверти',(1.48,-2.62,1.34),(-.038,-.102,.82),1.86)
+close=view('05 · Детали',(.92,-2.69,1.72),(-.053,-.14,1.125),1.36)
+for o in studio.objects:
+    if o.type in {'LIGHT','CAMERA'}:o.hide_select=True
+scene.camera=hero
+scene.render.filepath="//../../Builds/SchoolWhisper/review.png"
+for area in bpy.context.screen.areas if bpy.context.screen else ():
+    if area.type=='VIEW_3D':
+        v=area.spaces.active
+        v.camera=hero
+        v.region_3d.view_camera_zoom=0
+        v.region_3d.view_perspective='CAMERA'
+        v.shading.show_cavity=False
+        area.tag_redraw()
+scene['Study']='Дежурный. Пробная школьная модель для отдельного просмотра.'
+scene['Rig']='Stage02 / Whisper · 8 костей · 9 исходных клипов'
+scene['Reference']='FAMILY PORTRAIT · Little Nightmares'
+# Slate studio and warm fabric response; leave the game's shaders untouched.
+for m in model.data.materials:
+    tree=m.node_tree
+    bs=next(n for n in tree.nodes if n.type=='BSDF_PRINCIPLED')
+    if m.name[:2] in {'06','07','08'}:
+        bs.inputs["Subsurface Weight"].default_value=.056
+        bs.inputs["Subsurface Scale"].default_value=.011
+    if m.name[:2] in {'01','02','03','04','05','15'}:
+        bs.inputs["Sheen Weight"].default_value=.21
+    if m.name[:2]=='13':
+        bs.inputs["Roughness"].default_value=.085
+bpy.context.view_layer.update()
+
 bpy.ops.object.select_all(action='DESELECT')
 model.select_set(True);bpy.context.view_layer.objects.active=model
 bpy.context.preferences.filepaths.save_version=0
 if 'study' in args:
     rig.select_set(True)
     bpy.context.view_layer.objects.active=rig
-    bpy.ops.export_scene.fbx(filepath=str(out/'DutyPupilStudy.fbx'),use_selection=True,
+    bpy.ops.export_scene.fbx(filepath=str(out/'DutyPupilTri.fbx'),use_selection=True,
         object_types={'ARMATURE','MESH'},axis_forward='-Z',axis_up='Y',
         apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',
         add_leaf_bones=False,use_armature_deform_only=False,
-        use_mesh_modifiers=False,mesh_smooth_type='OFF',bake_anim=False)
+        use_mesh_modifiers=False,mesh_smooth_type='OFF',use_triangles=True,bake_anim=False)
     rig.select_set(False)
     bpy.context.view_layer.objects.active=model
 if 'save' in args:
     bpy.ops.wm.save_as_mainfile(filepath=str(src/'SchoolWhisper.blend'))
-for view in ['front','side','high','portrait']:
-    if view in args:
-        pose(view)
-        scene.render.filepath=str(out/(view+('-test' if 'test' in args else '')+'.png'))
+for label, camera in [('front',cam),('side',side),('high',high),('portrait',close),('hero',hero)]:
+    if label in args:
+        scene.camera=camera
+        scene.render.filepath=str(out/('Duty-'+label+('-test' if 'test' in args else '')+'.png'))
         bpy.ops.render.render(write_still=True)
-

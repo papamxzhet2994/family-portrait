@@ -4,7 +4,7 @@ Runtime fits the inherited shell. Furniture and its colliders stay metre-sized.
 import math,re
 import SchoolIAuthor as a
 from SchoolILibrary import dimensions
-from SchoolIFinishes import painted_arc
+from SchoolIFinishes import painted_arc, gym_details
 from SchoolIValidate import stats
 FORMATS={'long-corridor':(20,8.5),'glass-corridor':(20,8.5),'returning-corridor':(10,16),'back-stairs':(10,16),'gym':(20,15.2),'assembly-hall':(20,15.2),'service-closet':(12,10),'supply-trunk':(12,10)}
 SIZE=dimensions()
@@ -89,6 +89,7 @@ def build(room):
             prop('gym-scoreboard',side*3.95,mz-.35,1.75,0,1)
         prop('gym-vault-horse',-7.5,4.1,0,18,1,True);prop('gym-ball-rack',7.5,4,0,-16,1,True);prop('gym-rope-coil',7.13,-4.77)
         light(-8.25,mz-.35,0);light(8.25,-mz+.35,180)
+        gym_details(m, wide=True)
     elif stage:
         for side in (-1,1):
             x=side*6.58;m.box('stageWood',x,.13,6.19,3.38,.26,1.92);m.box('rustRed',x,.13,5.21,3.38,.26,.055);m.solid('Raised assembly wing',x,.13,6.19,3.38,.26,1.92)

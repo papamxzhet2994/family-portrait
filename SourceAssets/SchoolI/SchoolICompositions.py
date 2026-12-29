@@ -77,7 +77,7 @@ def build(room, prop, floor, architecture):
     if room in ("classroom","two-blackboards","computer-lab","chemistry","biology"):
         reverse=room=="two-blackboards"
         # Continuous classroom floor needs no painted parallel stripes.
-        if room in ('computer-lab','chemistry'):
+        if room == 'chemistry':
             for x in (-3.76,3.76):
                 long_line(x,"blue")
         put("green-board", -3.58, 5.57, 1.13, 0, 1.28 if reverse else 1)
