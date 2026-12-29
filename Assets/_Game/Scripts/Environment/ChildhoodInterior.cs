@@ -47,7 +47,9 @@ namespace FamilyPortrait.Environment
                 KeepDecoration(Place(set, stage, new Vector3(side*(1.17f+span*.5f), 0, north-.17f),
                     new Vector3(span/6.7f, 1, 1), 0), parent, cutouts);
             }
-            KeepDecoration(Place(plan.hanging, stage, new Vector3(0, 0, north-.59f), new Vector3(size.x/16f, 1, 1), 0), parent, cutouts);
+            Transform hanging = Place(plan.hanging, stage, new Vector3(0, 0, north-.59f), new Vector3(size.x/16f, 1, 1), 0);
+            if (KeepDecoration(hanging, parent, cutouts))
+                ChildhoodFairyLights.Install(hanging, plan.hanging);
             Vector2 factor = new(size.x / 16, size.y / 12);
             Vector2 carpet = Vector2.Scale(plan.carpetSize, factor);
             Vector2 offset = Vector2.Scale(plan.carpetOffset, factor);

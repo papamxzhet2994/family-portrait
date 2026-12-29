@@ -133,6 +133,71 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator PhotoGarlandsGlowInRealLivingRoomsAndRespectAccessibility()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_GARLAND_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            var settings = Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp", true);
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+            var flashes = settings.GetProperty("FlashIntensity", f);
+            var details = settings.GetProperty("EffectsIntensity", f);
+            var missing = new HashSet<string> { "living-after", "living-set" };
+            foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17, 1, 2, 3 })
+            {
+                yield return OpenPreview(seed, false);
+                foreach (var room in layout.Rooms.Where(r => missing.Contains(r.Template.Identifier)).ToArray())
+                {
+                    if (room.Exits == RoomExits.None) continue;
+                    var side = Enumerable.Range(0, 4).Select(FloorGrid.Direction).First(s => (room.Exits & s) != 0);
+                    CallPrivate(session, "Enter", room, FloorGrid.Opposite(side));
+                    yield return new WaitForSecondsRealtime(1.30f);
+                    var current = Prop<Component>(run, "CurrentRoom");
+                    var line = current.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name.StartsWith("Contact prints", StringComparison.Ordinal));
+                    if (line == null) { yield return ClearCombat(); continue; }
+                    Assert.That(Camera.main, Is.Not.Null);
+                    if (!string.IsNullOrEmpty(target))
+                        SchoolRoomPresentationPlayModeTests.Capture(Camera.main, System.IO.Path.Combine(target, room.Template.Identifier + "-" + seed + ".png"));
+                    var glass = line.Find("Garland bulbs");
+                    Assert.That(glass, Is.Not.Null, room.Template.Identifier);
+                    var renderer = glass.GetComponent<MeshRenderer>();
+                    Assert.That(renderer.enabled, Is.True);
+                    Assert.That(glass.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.EqualTo(1400));
+                    Assert.That(line.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(2));
+                    Assert.That(line.GetComponentsInChildren<Collider>(true), Is.Empty);
+                    var type = Type.GetType("FamilyPortrait.Environment.ChildhoodFairyLights, Assembly-CSharp", true);
+                    var effect = line.GetComponent(type);
+                    Assert.That(effect, Is.Not.Null);
+                    object previousFlash = flashes.GetValue(null), previousEffects = details.GetValue(null);
+                    try
+                    {
+                        flashes.SetValue(null, 0f);
+                        details.SetValue(null, 0f);
+                        type.GetMethod("Refresh", f).Invoke(effect, null);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var block = new MaterialPropertyBlock();
+                            renderer.GetPropertyBlock(block, i);
+                            Assert.That(block.GetColor("_EmissionColor").maxColorComponent, Is.GreaterThan(2f));
+                        }
+                        Assert.That(line.GetComponentsInChildren<Light>().All(l => l.intensity > 0f), Is.True);
+                    }
+                    finally
+                    {
+                        flashes.SetValue(null, previousFlash);
+                        details.SetValue(null, previousEffects);
+                        type.GetMethod("Refresh", f).Invoke(effect, null);
+                    }
+                    missing.Remove(room.Template.Identifier);
+                    yield return ClearCombat();
+                }
+                if (missing.Count == 0) break;
+                InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+            Assert.That(missing, Is.Empty, "Both furnished living rooms must have a visible photo strand.");
+        }
+
         private IEnumerator OpenLaterFloor(int index, string prefix, string title)
         {
             const string key = "FamilyPortrait.FloorPreview.CampaignFloor";
