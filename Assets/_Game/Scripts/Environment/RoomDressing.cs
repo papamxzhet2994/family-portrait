@@ -90,7 +90,8 @@ namespace FamilyPortrait.Environment
                     if (choice == null || !choice.activeSelf)
                         continue;
                     bool furniture = slot.kind == SlotKind.Corner || slot.kind == SlotKind.Wall;
-                    bool coffeeTable = slot.kind == SlotKind.Obstacle && choice.name == "GlassCoffeeTable";
+                    bool solidObstacle = slot.kind == SlotKind.Obstacle &&
+                        (choice.name is "GlassCoffeeTable" or "KenneyBathtub");
                     bool wallDecoration = slot.kind == SlotKind.WallDecoration &&
                         (choice.name == "WallRadiator" || choice.name == "WallCoatRack");
                     bool smallProp = ChildhoodIFurnitureArt.IsElectronic(choice.name) ||
@@ -114,7 +115,7 @@ namespace FamilyPortrait.Environment
                         wallArt ? slot.kind == SlotKind.WallDecoration :
                         thinFloor || storageBox || utilityFloor ? slot.kind == SlotKind.Floor :
                         thinSurface || utilitySurface ? slot.kind == SlotKind.Surface :
-                        smallProp ? smallPropSlot : furniture || coffeeTable || wallDecoration)
+                        smallProp ? smallPropSlot : furniture || solidObstacle || wallDecoration)
                         ChildhoodIFurnitureArt.TryInstall(choice);
                 }
             }
