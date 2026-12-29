@@ -834,6 +834,8 @@ namespace FamilyPortrait.Floors
             if (IsChildhoodStart && original && room.Kind != RoomKind.Start &&
                 room.Kind != RoomKind.Boss && dressing != null)
                 dressing.InstallChildhoodIFurniture();
+            if (IsChildhoodStart && original && room.Template.Identifier == "photo-event")
+                FamilySlideProjectorLight.Install(environment.transform);
             if (IsSecondFloor && ChildhoodCampaign.IsNewSecondBoss(room.Template.Identifier))
                 ChildhoodIIBossArenaArt.Dress(environment.transform, room.Template.Identifier,
                     RoomDimensions(room), room.Template.RewardPoint);

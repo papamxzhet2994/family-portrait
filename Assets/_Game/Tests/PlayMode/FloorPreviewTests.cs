@@ -607,6 +607,12 @@ namespace FamilyPortrait.Tests
                     CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
                     yield return new WaitForSecondsRealtime(1.3f);
                     var current = Prop<Component>(run,"CurrentRoom");
+                    var projectorEffect = current.GetComponentsInChildren<Transform>()
+                        .SingleOrDefault(x => x.name == "Family slide projection");
+                    Assert.That(projectorEffect, Is.Not.Null, "Generated photo-event includes the active projector beam");
+                    Assert.That(projectorEffect.GetComponentsInChildren<Collider>(), Is.Empty);
+                    if (!string.IsNullOrEmpty(target))
+                        SchoolRoomPresentationPlayModeTests.Capture(Camera.main, System.IO.Path.Combine(target, "PhotoEventProjection.png"));
                     foreach (var prop in current.GetComponentsInChildren<Transform>().Where(x => missing.Contains(x.name) &&
                         x.GetComponent<BoxCollider>() != null).ToArray())
                     {

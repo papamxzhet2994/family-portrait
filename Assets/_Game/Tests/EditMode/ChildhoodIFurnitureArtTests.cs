@@ -14,6 +14,43 @@ namespace FamilyPortrait.Tests
         private static Type Art => Type.GetType(
             "FamilyPortrait.Environment.ChildhoodIFurnitureArt, Assembly-CSharp", true);
 
+        [Test]
+        public void FamilySlideProjectorLightKeepsPhotoAndPhysicalFootprints()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Floors/ChildhoodI/Rooms/photo-event.prefab");
+            Assert.That(prefab, Is.Not.Null);
+            var holder = new GameObject("Photo event projection fixture");
+            holder.SetActive(false);
+            try
+            {
+                var room = Object.Instantiate(prefab, holder.transform);
+                var dressingType = Art.Assembly.GetType("FamilyPortrait.Environment.RoomDressing", true);
+                var dressing = room.GetComponentInChildren(dressingType, true);
+                dressingType.GetMethod("Apply").Invoke(dressing, new object[] { 42, null });
+                dressingType.GetMethod("InstallChildhoodIFurniture", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(dressing, null);
+                int count = room.GetComponentsInChildren<Collider>(true).Length;
+                var screen = room.GetComponentsInChildren<Transform>(true).First(t => t.name == "FamilySlideScreen" &&
+                    t.Find("Authored furniture visual"));
+                var photo = screen.Find("Authored furniture visual").GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
+                var type = Art.Assembly.GetType("FamilyPortrait.Environment.FamilySlideProjectorLight", true);
+                var install = type.GetMethod("Install", Internal);
+                install.Invoke(null, new object[] { room.transform });
+                install.Invoke(null, new object[] { room.transform });
+                var effect = room.transform.Find("Family slide projection");
+                Assert.That(effect, Is.Not.Null);
+                Assert.That(room.GetComponentsInChildren(type, true).Length, Is.EqualTo(1));
+                Assert.That(effect.GetComponent<MeshRenderer>().sharedMaterial.shader.name,
+                    Is.EqualTo("FamilyPortrait/MemoryProjectorBeam"));
+                Assert.That(effect.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.EqualTo(16));
+                Assert.That(room.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(count));
+                Assert.That(effect.GetComponentsInChildren<Light>(true), Is.Empty);
+                Assert.That(screen.Find("Authored furniture visual").GetComponentInChildren<MeshRenderer>(true).sharedMaterial, Is.SameAs(photo));
+            }
+            finally { Object.DestroyImmediate(holder); }
+        }
+
         [TestCase("storage-stacks", "MilkCrate")]
         [TestCase("storage-paper", "MilkCrate")]
         [TestCase("wardrobes", "LeaningWardrobe")]
