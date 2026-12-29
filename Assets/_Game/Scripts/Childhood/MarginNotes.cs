@@ -10,7 +10,7 @@ namespace FamilyPortrait.Childhood
     {
         private readonly Text[] numbers = new Text[6];
         private readonly float[] previous = new float[6];
-        private readonly RectTransform stats, collection, area;
+        private readonly RectTransform stats, collection, area, collectibles;
         private readonly List<Image> stamps = new();
         private readonly Text coins;
         private readonly Image coin, gift;
@@ -23,12 +23,17 @@ namespace FamilyPortrait.Childhood
         internal MarginNotes(RectTransform parent)
         {
             area = parent;
-            coin = AlbumKit.Paste(parent, "Coins", AlbumKit.Mark(2), 0, 0, 32, 32, -8);
-            Top(coin.rectTransform, 35, 96);
-            coins = Number(parent, "Amount", 55, 96, 29);
+            // One dedicated counter group below the complete item/heart row.
+            // New real collectibles (bombs/keys) can become further vertical
+            // rows here without faking inventory that the game does not have.
+            collectibles = MenuPaper.Box(parent, "Collectibles", 17f, 78f, 110f, 34f);
+            coin = AlbumKit.Paste(collectibles, "Coins", AlbumKit.Mark(2), 0, 0, 31, 31, -8);
+            Top(coin.rectTransform, 16, 16);
+            coins = Number(collectibles, "Amount", 37, 16, 27);
+            coins.rectTransform.sizeDelta = new Vector2(70f, 32f);
             gift = AlbumKit.Paste(parent, "Sister reserve", AlbumKit.Mark(3), 0, 0, 29, 29, 7);
-            Top(gift.rectTransform, 117, 96);
-            stats = MenuPaper.Box(parent, "Voice notes", 0, 158, 124, 184);
+            Top(gift.rectTransform, 137, 94);
+            stats = MenuPaper.Box(parent, "Voice notes", 0, 126, 124, 184);
             string[] names = { "Damage", "Movement", "Frequency", "Range", "Radius", "Impulses" };
             for (int i = 0; i < names.Length; ++i)
             {
@@ -61,14 +66,6 @@ namespace FamilyPortrait.Childhood
         {
             if (Time.unscaledTime < refresh) return;
             refresh = Time.unscaledTime + .12f;
-            bool equipped = player.ActiveItem != null;
-            float offset = equipped ? 122 : 0;
-            if (coin.rectTransform.anchoredPosition.x != offset + 35)
-            {
-                Top(coin.rectTransform, offset + 35, 96);
-                Top(coins.rectTransform, offset + 55, 80);
-                Top(gift.rectTransform, offset + 117, 96);
-            }
             if (lastMoney != player.Coins)
             {
                 lastMoney = player.Coins;
@@ -79,7 +76,7 @@ namespace FamilyPortrait.Childhood
             stats.gameObject.SetActive(AccessibilitySettings.ShowStats);
             if (stats.gameObject.activeSelf)
             {
-                stats.anchoredPosition = new Vector2(0, equipped ? -158 : -120);
+                stats.anchoredPosition = new Vector2(0f, -126f);
                 var actual = player.Stats;
                 var basis = player.HudBase;
                 Stat(0, actual.Damage, basis.Damage);

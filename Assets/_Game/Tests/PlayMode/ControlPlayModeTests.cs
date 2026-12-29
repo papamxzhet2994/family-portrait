@@ -78,6 +78,96 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator LiveChargeRingTracksAdamAndHeaderKeepsItsOwnResources()
+        {
+            yield return OpenChildhood();
+            yield return Until(() => Prop<bool>(player, "CanControl"), "Adam must be playable.");
+            EquipPhoto();
+            Assert.That(Call(player, "EquipItem", "deep_breath"), Is.True);
+            yield return null;
+            var hud = (Component)UnityEngine.Object.FindFirstObjectByType(TypeOf("Childhood.Stage02Hud"));
+            var view = (Component)UnityEngine.Object.FindFirstObjectByType(TypeOf("Childhood.Stage02HudView"));
+            var area = ((GameObject)view.GetType().GetField("gameplay", Members).GetValue(view)).GetComponent<RectTransform>();
+            var healthLabel = (Text)view.GetType().GetField("healthCount", Members).GetValue(view);
+            var active = area.Find("\u0421\u043b\u043e\u0442 \u0430\u043a\u0442\u0438\u0432\u043d\u043e\u0433\u043e \u043f\u0440\u0435\u0434\u043c\u0435\u0442\u0430") as RectTransform;
+            var hearts = healthLabel.transform.parent as RectTransform;
+            var resources = area.Find("Collectibles") as RectTransform;
+            Assert.That(active, Is.Not.Null);
+            Assert.That(active.gameObject.activeSelf, Is.True);
+            Assert.That(hearts.anchoredPosition.x, Is.GreaterThanOrEqualTo(active.anchoredPosition.x + active.rect.width));
+            Assert.That(resources.anchoredPosition.y, Is.LessThan(active.anchoredPosition.y - active.rect.height + .01f));
+            Assert.That(healthLabel.enabled, Is.False, "Visible health is represented only by the heart cells.");
+            Assert.That(healthLabel.text, Does.Contain("/"), "The underlying exact health remains available.");
+            var chargeCount = active.Find("Charge count").GetComponent<Text>();
+            Assert.That(chargeCount.enabled, Is.True, "Active-item charge remains separate from health.");
+
+            Pad(new GamepadState { rightTrigger = 1f, rightStick = Vector2.right });
+            yield return Until(() => Prop<float>(player, "BreathCharge") > .30f, "Inhale");
+            yield return null;
+            var meter = (Graphic)hud.GetType().GetField("chargeRing", Members).GetValue(hud);
+            Assert.That(meter, Is.Not.Null);
+            Assert.That(meter.gameObject.activeInHierarchy, Is.True);
+            Assert.That(meter.transform.parent, Is.SameAs(area));
+            Assert.That(meter.raycastTarget, Is.False);
+            Assert.That(Prop<float>(meter,"Fraction"), Is.EqualTo(Prop<float>(player,"BreathCharge")).Within(.035f));
+            Assert.That(hearts.Find("Scream charge meter"), Is.Null, "No old health-row charge bar remains.");
+            var camera = Camera.main;
+            var parentCanvas = area.GetComponentInParent<Canvas>().rootCanvas;
+            Camera uiCamera = parentCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : parentCanvas.worldCamera;
+            Vector3 body = player.GetComponent<CharacterController>().bounds.center;
+            var screen = camera.WorldToScreenPoint(body);
+            Assert.That(RectTransformUtility.ScreenPointToLocalPointInRectangle(area,screen,uiCamera,out Vector2 anchor), Is.True);
+            Vector2 meterPosition = meter.rectTransform.anchoredPosition + area.rect.center;
+            Assert.That(Vector2.Distance(anchor,meterPosition), Is.InRange(20f,65f));
+            Assert.That(area.rect.Contains(meterPosition), Is.True);
+            yield return Until(() => Prop<float>(player, "BreathCharge") >= 1f, "Full inhale");
+            yield return null;
+            Assert.That(Prop<float>(meter, "Fraction"), Is.EqualTo(1f).Within(.001f));
+            using (var mesh = new VertexHelper())
+            {
+                var populate = meter.GetType().GetMethod("OnPopulateMesh", Members, null, new[]{typeof(VertexHelper)}, null);
+                populate.Invoke(meter, new object[]{mesh});
+                Assert.That(mesh.currentVertCount, Is.GreaterThan(500), "The ring is actual arc geometry, not a rectangular bar.");
+            }
+            // Optional real game-camera screenshot for visual review. It does
+            // not alter the player, camera or scene when not explicitly enabled.
+            string capture = System.Environment.GetEnvironmentVariable("FP_HUD_CAPTURE_PNG");
+            if (!string.IsNullOrEmpty(capture))
+            {
+                // The ordinary ScreenCapture API skips frames in batch mode.
+                // For QA only, render the actual HUD canvas with the actual
+                // gameplay camera into the same native render target.
+                var oldMode = parentCanvas.renderMode;
+                var oldCamera = parentCanvas.worldCamera;
+                float oldDistance = parentCanvas.planeDistance;
+                try
+                {
+                    parentCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    parentCanvas.worldCamera = camera;
+                    parentCanvas.planeDistance = Mathf.Max(camera.nearClipPlane + .15f, .35f);
+                    Canvas.ForceUpdateCanvases();
+                    SchoolRoomPresentationPlayModeTests.Capture(camera,capture);
+                }
+                finally
+                {
+                    parentCanvas.renderMode = oldMode;
+                    parentCanvas.worldCamera = oldCamera;
+                    parentCanvas.planeDistance = oldDistance;
+                    Canvas.ForceUpdateCanvases();
+                }
+
+                yield return null;
+            }
+            Pad(default);
+            yield return Until(() => Prop<float>(player,"BreathCharge") == 0f, "Released inhale");
+            yield return null;
+            Assert.That(meter.gameObject.activeSelf, Is.False);
+            Call(run, "SetPaused", true);
+            yield return null;
+            Assert.That(meter.gameObject.activeInHierarchy, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator DeepBreathChargesWithoutAutoFireReleasesOnceAndCancels()
         {
             yield return OpenChildhood();

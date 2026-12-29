@@ -49,8 +49,8 @@ namespace FamilyPortrait.Childhood
         internal void ShowActiveItemNotice(ActiveItemDefinition item, string reason) => activeItemHud?.ShowNotice(item, reason);
         internal void ClearActiveItemNotice() => activeItemHud?.ClearNotice();
         private FloorModifierHud modifierHud;
-        private Image noticeIcon, chargeFill;
-        private RectTransform chargeTrack;
+        private Image noticeIcon;
+        private ScreamChargeRing chargeRing;
         private Text achievementToast, autoAttackLabel;
         private readonly System.Collections.Generic.Queue<string> achievements = new();
         private float achievementUntil;
@@ -185,7 +185,7 @@ namespace FamilyPortrait.Childhood
             activeItemHud.Draw(run.Player);
             margin.Draw(run.Player, map != null && map.Expanded);
             modifierHud.Draw(run.Floor?.ActiveModifiers ?? FloorModifier.None);
-            DrawCharge();
+            LayoutHeader();
             DrawAutoAttack();
             bool canTake = run.CanTakeItem;
             bool canFinish = run.CanFinishFloor && run.PointerCanAim && (map == null || !map.Expanded);
@@ -292,7 +292,7 @@ namespace FamilyPortrait.Childhood
             float filled = Mathf.Max(0, value.Current);
             float step = Mathf.Min(30f, 225f / count);
             var plate = (RectTransform)view.healthCount.transform.parent;
-            plate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 75f + count * step);
+            plate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, count * step);
             view.healthCount.text = $"{value.Current:0.#} / {value.Max:0.#}";
             for (int i = 0; i < stitches.Length; i++)
             {
@@ -388,7 +388,7 @@ namespace FamilyPortrait.Childhood
             if (armed && autoAttackLabel == null)
             {
                 autoAttackLabel = new GameObject("Auto attack status", typeof(RectTransform)).AddComponent<Text>();
-                autoAttackLabel.transform.SetParent(view.healthCount.transform.parent, false);
+                autoAttackLabel.transform.SetParent(hudArea, false);
                 autoAttackLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 autoAttackLabel.fontSize = 14;
                 autoAttackLabel.fontStyle = FontStyle.Bold;
@@ -398,7 +398,7 @@ namespace FamilyPortrait.Childhood
                 RectTransform box = autoAttackLabel.rectTransform;
                 box.anchorMin = box.anchorMax = Vector2.up;
                 box.pivot = new Vector2(0f, .5f);
-                box.anchoredPosition = new Vector2(130f, -121f);
+                box.anchoredPosition = new Vector2(158f, -87f);
                 box.sizeDelta = new Vector2(128f, 26f);
                 var shadow = autoAttackLabel.gameObject.AddComponent<Shadow>();
                 shadow.effectColor = new Color(.13f, .06f, .06f, .9f);
@@ -409,48 +409,85 @@ namespace FamilyPortrait.Childhood
                 autoAttackLabel.gameObject.SetActive(armed);
         }
 
+        private void LayoutHeader()
+        {
+            float x = 17f + (run.Player.ActiveItem != null ? ActiveItemHud.HeartInset : 0f);
+            if (vitalStrip.anchoredPosition.x != x)
+                vitalStrip.anchoredPosition = new Vector2(x, -17f);
+        }
+
+        private void LateUpdate()
+        {
+            if (view == null || hudArea == null || !view.gameplay.activeInHierarchy ||
+                !run.PointerCanAim || (map != null && map.Expanded))
+            {
+                if (chargeRing != null) chargeRing.gameObject.SetActive(false);
+                return;
+            }
+            DrawCharge();
+        }
+
         private void DrawCharge()
         {
             var player = run.Player;
+            if (!player) return;
             bool silence = player.BreathCharge <= 0f && player.HasUnsentMessage && (player.UnsentCharge >= 1f || !player.IsScreamHeld);
             float value = silence ? player.UnsentCharge : player.HasDeepBreath ? player.BreathCharge : player.OverdriveCharge;
             bool stored = value <= 0f && player.StoredScreamCharge > 0f;
             bool noise = value <= 0f && !stored && player.WhiteNoiseCharge > 0f;
             if (stored || noise)
                 value = stored ? player.StoredScreamCharge : player.WhiteNoiseCharge;
-            if (chargeTrack == null)
+
+            if (value <= 0f || !TryChargePosition(player, out Vector2 position))
             {
-                if (value <= 0f)
-                    return;
-                var frame = new GameObject("Scream charge meter", typeof(RectTransform), typeof(CanvasRenderer))
-                    .AddComponent<Image>();
-                frame.transform.SetParent(view.healthCount.transform.parent, false);
-                frame.sprite = AlbumKit.Art.brush;
-                frame.color = new Color32(38, 29, 24, 215);
-                frame.raycastTarget = false;
-                chargeTrack = frame.rectTransform;
-                chargeTrack.anchorMin = chargeTrack.anchorMax = new Vector2(.5f, 0f);
-                chargeTrack.pivot = new Vector2(.5f, 1f);
-                chargeTrack.anchoredPosition = new Vector2(0f, -4f);
-                chargeTrack.sizeDelta = new Vector2(76f, 5f);
-                chargeFill = new GameObject("Charge", typeof(RectTransform), typeof(CanvasRenderer))
-                    .AddComponent<Image>();
-                chargeFill.transform.SetParent(chargeTrack, false);
-                chargeFill.sprite = AlbumKit.Art.brush;
-                chargeFill.raycastTarget = false;
-                chargeFill.rectTransform.offsetMin = chargeFill.rectTransform.offsetMax = Vector2.zero;
+                if (chargeRing != null) chargeRing.gameObject.SetActive(false);
+                return;
             }
-            chargeTrack.gameObject.SetActive(value > 0f);
-            chargeFill.rectTransform.anchorMin = Vector2.zero;
-            chargeFill.rectTransform.anchorMax = new Vector2(value, 1f);
-            chargeFill.rectTransform.offsetMin = chargeFill.rectTransform.offsetMax = Vector2.zero;
-            chargeFill.color = stored
+            if (chargeRing == null)
+            {
+                chargeRing = new GameObject("Adam circular charge", typeof(RectTransform), typeof(CanvasRenderer))
+                    .AddComponent<ScreamChargeRing>();
+                chargeRing.raycastTarget = false;
+                var rect = chargeRing.rectTransform;
+                rect.SetParent(hudArea, false);
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+                rect.sizeDelta = Vector2.one * ScreamChargeRing.Diameter;
+            }
+            chargeRing.rectTransform.anchoredPosition = position - hudArea.rect.center;
+            chargeRing.gameObject.SetActive(true);
+            Color32 tint = stored
                 ? new Color32(206, 132, 140, 250)
                 : noise
-                ? (value >= 1f ? new Color32(218, 223, 229, 255) : new Color32(133, 149, 164, 245))
+                ? (value >= 1f ? new Color32(245, 249, 253, 255) : new Color32(160, 186, 208, 245))
                 : silence
-                ? (value >= 1f ? new Color32(185, 218, 204, 255) : new Color32(104, 151, 141, 245))
-                : (value >= 1f ? new Color32(238, 195, 115, 255) : new Color32(171, 101, 57, 245));
+                ? (value >= 1f ? new Color32(185, 218, 204, 255) : new Color32(119, 183, 170, 245))
+                : (value >= 1f ? new Color32(255, 218, 142, 255) : new Color32(222, 155, 80, 250));
+            chargeRing.Draw(value, tint);
+        }
+
+        private bool TryChargePosition(PlayerCombat player, out Vector2 position)
+        {
+            position = default;
+            Camera worldCamera = run.MemoryExitCamera;
+            if (!worldCamera || !worldCamera.isActiveAndEnabled) return false;
+            Canvas canvas = hudArea.GetComponentInParent<Canvas>().rootCanvas;
+            if (!canvas) return false;
+            Camera uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var controller = player.GetComponent<CharacterController>();
+            Vector3 body = controller ? controller.bounds.center : player.transform.position + Vector3.up * .8f;
+            Vector3 screenPoint = worldCamera.WorldToScreenPoint(body);
+            if (screenPoint.z <= 0f || !worldCamera.pixelRect.Contains(screenPoint)) return false;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(hudArea, screenPoint, uiCamera, out Vector2 anchor))
+                return false;
+            float bodyRadius = controller ? Mathf.Max(controller.bounds.extents.x, controller.bounds.extents.z) : .35f;
+            Vector3 edge = worldCamera.WorldToScreenPoint(body + worldCamera.transform.right * bodyRadius);
+            float separation = 34f;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(hudArea, edge, uiCamera, out Vector2 side))
+                separation = Mathf.Clamp(Mathf.Abs(side.x - anchor.x) + 22f, 32f, 57f);
+            Rect bounds = hudArea.rect;
+            Rect header = Rect.MinMaxRect(bounds.xMin, bounds.yMax - 105f,
+                bounds.xMin + Mathf.Max(160f, vitalStrip.anchoredPosition.x + vitalStrip.rect.width), bounds.yMax);
+            return ScreamChargeRing.Place(anchor, separation, bounds, header, out position);
         }
 
         private void DrawDebug()

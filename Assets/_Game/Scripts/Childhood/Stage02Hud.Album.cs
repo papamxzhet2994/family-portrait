@@ -57,6 +57,9 @@ namespace FamilyPortrait.Childhood
             view.pulseAccent.enabled = false;
             plate.Find("Pulse underline")?.gameObject.SetActive(false);
             var count = view.healthCount;
+            // The authored label retains its exact health text, including half-hearts,
+            // but does not duplicate the visible heart strip.
+            count.enabled = false;
             count.font = AlbumKit.Art.hand;
             count.fontSize = 23;
             count.color = new Color32(252, 227, 183, 255);
@@ -237,8 +240,8 @@ namespace FamilyPortrait.Childhood
             float shift = (1 - reveal) * amount;
             float width = hudArea.rect.width;
             // The accessibility scale can leave less than 1,000 canvas units between the edges.
-            float resources = run.Player.ActiveItem != null ? 268 : 157;
-            float fromLeft = Mathf.Max(vitalStrip.rect.width + 29, resources);
+            float resources = run.Player.IsAutoAttackArmed || activeItemHud.NoticeVisible ? 298f : 167f;
+            float fromLeft = Mathf.Max(vitalStrip.anchoredPosition.x + vitalStrip.rect.width + 12f, resources);
             float fromRight = map != null && map.Expanded ? 440 : 271;
             bool belowHearts = width - fromLeft - fromRight < 333;
             if (belowHearts) fromLeft = resources;
