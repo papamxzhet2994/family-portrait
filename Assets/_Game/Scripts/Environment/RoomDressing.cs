@@ -161,6 +161,121 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Narrow first-floor north/south corridors keep the original furniture scale.
+        // ApplyRoomFormat moves the *composition origins* proportionally, so its
+        // unchanged outermost armchairs/cabinets may protrude through the new side walls.
+        // Work after the fitted art is installed; keep every sibling surface item,
+        // interaction, and original collider attached to its authored composition.
+        internal int FitChildhoodICorridorFurniture(Transform frame, float width, Func<bool> routesClear)
+        {
+            const float edgeMargin = .08f;
+            const float penetrationTolerance = .002f;
+            float half = width * .5f;
+            var groups = new System.Collections.Generic.List<Transform>();
+            foreach (Slot slot in slots)
+            {
+                if (slot.kind is not (SlotKind.Wall or SlotKind.Corner or SlotKind.Obstacle) ||
+                    !slot.anchor || slot.choices == null || !ActiveBelow(slot.anchor, transform))
+                    continue;
+                Transform group = FurnitureGroup(slot.anchor);
+                if (!groups.Contains(group)) groups.Add(group);
+            }
+
+            int moved = 0;
+            foreach (Transform group in groups)
+            {
+                // A composition containing a deliberate wall decoration/window
+                // is outside this floor-furniture pass; never drag it inward.
+                bool wallMounted = false, penetrates = false, haveBounds = false;
+                Bounds footprint = default;
+                foreach (Slot slot in slots)
+                {
+                    if (!slot.anchor || slot.choices == null ||
+                        FurnitureGroup(slot.anchor) != group || !ActiveBelow(slot.anchor, transform))
+                        continue;
+                    if (slot.kind == SlotKind.WallDecoration)
+                    {
+                        wallMounted = true;
+                        break;
+                    }
+                    foreach (GameObject choice in slot.choices)
+                    {
+                        if (!choice || !choice.activeSelf) continue;
+                        // Detached wall lamps/window fixtures are not furniture.
+                        if (choice.name is "HallSconce" or "BentSconce" or "BulkheadLight" or
+                            "WallRadiator" or "WallCoatRack" or "SashWindow" or "WindowCurtain")
+                        {
+                            wallMounted = true;
+                            break;
+                        }
+
+                        bool hasPhysical = false;
+                        foreach (BoxCollider box in choice.GetComponentsInChildren<BoxCollider>(true))
+                        {
+                            if (!box.enabled || box.isTrigger || box.gameObject.layer != LayerMask.NameToLayer("EnvironmentSolid") ||
+                                !ActiveBelow(box.transform, choice.transform))
+                                continue;
+                            hasPhysical = true;
+                            Bounds local = new Bounds(box.center, box.size);
+                            Matrix4x4 toFrame = frame.worldToLocalMatrix * box.transform.localToWorldMatrix;
+                            Bounds physical = ProjectBounds(local, toFrame);
+                            Include(physical);
+                            penetrates |= Outside(physical);
+                        }
+                        if (VisibleBounds(choice.transform, frame, out Bounds visual))
+                        {
+                            Include(visual);
+                            if (hasPhysical) penetrates |= Outside(visual);
+                        }
+                    }
+                    if (wallMounted) break;
+                }
+                // Clamp only an actual solid furniture penetration, not a rug,
+                // or an otherwise legal prop already close to the side wall.
+                if (wallMounted || !penetrates || !haveBounds || footprint.size.x > width - 2f * edgeMargin)
+                    continue;
+                float low = -half + edgeMargin - footprint.min.x;
+                float high = half - edgeMargin - footprint.max.x;
+                if (low > high) continue;
+                float delta = Mathf.Clamp(0f, low, high);
+                Vector3 previous = group.localPosition;
+                group.position += frame.TransformVector(new Vector3(delta, 0f, 0f));
+                if (routesClear != null && !routesClear())
+                    group.localPosition = previous;
+                else
+                    moved++;
+
+                bool Outside(Bounds box) => box.min.x < -half - penetrationTolerance ||
+                    box.max.x > half + penetrationTolerance;
+                void Include(Bounds box)
+                {
+                    if (!haveBounds) { footprint = box; haveBounds = true; }
+                    else footprint.Encapsulate(box);
+                }
+            }
+
+            return moved;
+
+            Transform FurnitureGroup(Transform anchor)
+            {
+                while (anchor.parent && anchor.parent != transform)
+                    anchor = anchor.parent;
+                return anchor;
+            }
+
+            static Bounds ProjectBounds(Bounds local, Matrix4x4 matrix)
+            {
+                Bounds result = new Bounds(matrix.MultiplyPoint3x4(local.center), Vector3.zero);
+                for (int c = 0; c < 8; c++)
+                    result.Encapsulate(matrix.MultiplyPoint3x4(new Vector3(
+                        (c & 1) == 0 ? local.min.x : local.max.x,
+                        (c & 2) == 0 ? local.min.y : local.max.y,
+                        (c & 4) == 0 ? local.min.z : local.max.z)));
+                return result;
+            }
+        }
+
+
         // Ordinary domestic fixture on floor I only, including its legacy boss arenas.
         // Leave the original slot, root, light sibling and all authored gameplay intact.
         internal void InstallOrdinaryChildhoodISconces()

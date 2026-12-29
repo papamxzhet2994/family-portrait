@@ -838,6 +838,14 @@ namespace FamilyPortrait.Floors
             if (IsChildhoodStart && original && room.Kind != RoomKind.Start &&
                 room.Kind != RoomKind.Boss && dressing != null)
                 dressing.InstallChildhoodIFurniture();
+            // Only the confirmed narrow north/south format. Standard rooms, widened
+            // rooms and authored cutout shapes retain their existing placement.
+            if (IsChildhoodStart && original && room.Kind == RoomKind.Combat && dressing != null &&
+                !UsesShape(room) && roomFormats != null && roomFormats[room.Id] == RoomFormat.CorridorNorthSouth)
+                dressing.FitChildhoodICorridorFurniture(root.transform, RoomDimensions(room).x,
+                    () => new EncounterSpace(root.transform, room, RoomDimensions(room), EntryPointsFor(room))
+                        .HasUsableDoorRoutes());
+
             if (IsChildhoodStart && original && dressing != null)
                 dressing.InstallOrdinaryChildhoodISconces();
             if (IsChildhoodStart && original && room.Template.Identifier == "photo-event")

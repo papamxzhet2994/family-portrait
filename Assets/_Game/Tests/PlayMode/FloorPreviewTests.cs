@@ -1236,6 +1236,110 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ChildhoodNorthSouthCorridorFitsSolidFurnitureAndKeepsComposition()
+        {
+            const int seed = -2110988630;
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey,
+                (int)(ChildhoodBossUnlocks.NoSignal | ChildhoodBossUnlocks.MrCuddles));
+            yield return OpenPreview(seed, false);
+            var formats = (RoomFormat[])session.GetType().GetField("roomFormats", flags).GetValue(session);
+            var room = layout.Rooms.First(r => r.Template.Identifier == "living-after" &&
+                formats[r.Id] == RoomFormat.CorridorNorthSouth);
+            Assert.That(room.Id, Is.EqualTo(3));
+            Assert.That(room.ContentSeed, Is.EqualTo(-847142987));
+            var side = Enumerable.Range(0, 4).Select(FloorGrid.Direction).First(s => (room.Exits & s) != 0);
+            CallPrivate(session, "Enter", room, FloorGrid.Opposite(side));
+            Assert.That(Current.Id, Is.EqualTo(room.Id));
+            var instance = ((Array)session.GetType().GetField("instances", flags).GetValue(session)).GetValue(room.Id);
+            var frame = ((GameObject)instance.GetType().GetField("Root",
+                flags | System.Reflection.BindingFlags.Public).GetValue(instance)).transform;
+            Assert.That((Vector2)Call(session, "RoomDimensions", room), Is.EqualTo(new Vector2(9.2f, 14.2f)));
+            var prefab = room.Template.Environment.transform;
+            foreach (string model in new[] { "DeepArmchair", "KenneyFridge", "LowDivan" })
+            {
+                var node = frame.GetComponentsInChildren<Transform>(false).Single(t => t.name == model);
+                var authored = prefab.GetComponentsInChildren<Transform>(true).Single(t => t.name == model);
+                var box = node.GetComponent<BoxCollider>();
+                var authoredBox = authored.GetComponent<BoxCollider>();
+                Assert.That(box.center, Is.EqualTo(authoredBox.center), model);
+                Assert.That(box.size, Is.EqualTo(authoredBox.size), model);
+                Assert.That(node.localScale, Is.EqualTo(authored.localScale), model);
+                // The selected model, its anchor, and the surface props in the same
+                // composition retain local transforms. Only their owning group moves.
+                Assert.That(node.parent.localPosition, Is.EqualTo(authored.parent.localPosition), model);
+                Assert.That(node.parent.localRotation, Is.EqualTo(authored.parent.localRotation), model);
+                var physical = Project(box.center, box.size, box.transform, frame);
+                Assert.That(physical.min.x, Is.GreaterThanOrEqualTo(-4.52f - .005f), model);
+                Assert.That(physical.max.x, Is.LessThanOrEqualTo(4.52f + .005f), model);
+                foreach (var filter in node.GetComponentsInChildren<MeshFilter>(false))
+                {
+                    if (!filter.TryGetComponent<MeshRenderer>(out var renderer) || !renderer.enabled ||
+                        renderer.forceRenderingOff || !filter.sharedMesh) continue;
+                    Bounds visual = Project(filter.sharedMesh.bounds.center, filter.sharedMesh.bounds.size,
+                        filter.transform, frame);
+                    Assert.That(visual.min.x, Is.GreaterThanOrEqualTo(-4.52f - .005f), model);
+                    Assert.That(visual.max.x, Is.LessThanOrEqualTo(4.52f + .005f), model);
+                }
+                var composition = node.parent.parent;
+                var source = authored.parent.parent;
+                foreach (Transform child in composition)
+                {
+                    var previous = source.Find(child.name);
+                    if (previous == null) continue;
+                    Assert.That(child.localPosition, Is.EqualTo(previous.localPosition), child.name);
+                    Assert.That(child.localRotation, Is.EqualTo(previous.localRotation), child.name);
+                }
+            }
+            var space = session.GetType().GetMethod("BuildSpawnSpace", flags).Invoke(session, new[] { (object)room, instance });
+            Assert.That(space.GetType().GetMethod("HasUsableDoorRoutes", flags).Invoke(space, null), Is.True);
+
+            // The corrected grouped layout is idempotent. Standard rooms and
+            // unaffected props never acquire arbitrary spacing translations.
+            var dressing = frame.GetComponentsInChildren<MonoBehaviour>(false)
+                .Single(c => c.GetType().Name == "RoomDressing");
+            var fit = dressing.GetType().GetMethod("FitChildhoodICorridorFurniture", flags);
+            Assert.That(fit.Invoke(dressing, new object[] { frame, 9.2f, (Func<bool>)(() => true) }), Is.EqualTo(0));
+            var control = Object.Instantiate(room.Template.Environment, frame.parent);
+            control.SetActive(false);
+            try
+            {
+                var standardDressing = control.GetComponentsInChildren<MonoBehaviour>(true)
+                    .Single(c => c.GetType().Name == "RoomDressing");
+                standardDressing.GetType().GetMethod("Apply").Invoke(standardDressing, new object[] { room.ContentSeed, null });
+                standardDressing.GetType().GetMethod("InstallChildhoodIFurniture", flags).Invoke(standardDressing, null);
+                var unchanged = control.GetComponentsInChildren<Transform>(true).ToDictionary(t => t, t => t.localPosition);
+                Assert.That(fit.Invoke(standardDressing,
+                    new object[] { control.transform, 16f, (Func<bool>)(() => true) }), Is.EqualTo(0));
+                foreach (var pair in unchanged) Assert.That(pair.Key.localPosition, Is.EqualTo(pair.Value), pair.Key.name);
+            }
+            finally { Object.Destroy(control); }
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            string directory = System.Environment.GetEnvironmentVariable("FP_INTERIOR_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(directory) && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            {
+                System.IO.Directory.CreateDirectory(directory);
+                yield return new WaitForSecondsRealtime(1.55f);
+                SchoolRoomPresentationPlayModeTests.Capture(Camera.main,
+                    System.IO.Path.Combine(directory, "living-after-ns-corridor-after.png"));
+            }
+
+#endif
+            static Bounds Project(Vector3 center, Vector3 size, Transform part, Transform root)
+            {
+                Matrix4x4 toFrame = root.worldToLocalMatrix * part.localToWorldMatrix;
+                Bounds area = new Bounds(toFrame.MultiplyPoint3x4(center), Vector3.zero);
+                for (int c = 0; c < 8; c++)
+                    area.Encapsulate(toFrame.MultiplyPoint3x4(center + Vector3.Scale(size * .5f,
+                        new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1))));
+                return area;
+            }
+        }
+
+
+
         [UnityTest]
         public IEnumerator ChildhoodInteriorsLeaveDoorRoutesAndRewardsClear()
         {
