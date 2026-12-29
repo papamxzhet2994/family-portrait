@@ -881,6 +881,11 @@ namespace FamilyPortrait.Floors
                 result.Openings[IndexOf(direction)] = opening;
                 opening.Door?.ProtectActor(motor.GetComponent<CharacterController>());
                 bool connected = Layout.TryGetNeighbor(room, direction, out var neighbor);
+                // Select the look from the actual graph edge, not the room
+                // template's possible kinds. Closed/secret/route state still
+                // belongs entirely to the existing RoomOpening and RoomDoor.
+                if (IsChildhoodStart && original && connected && opening.Door)
+                    ChildhoodIDoorArt.TryInstall(opening.Door, ChildhoodIDoorArt.ForConnection(room.Kind, neighbor.Kind));
                 bool hiddenSecret = connected && IsHiddenWing(neighbor);
                 RouteGate routeGate = connected ? GateBetween(room, neighbor) : null;
                 opening.SetDoorEnabled(connected && !hiddenSecret);

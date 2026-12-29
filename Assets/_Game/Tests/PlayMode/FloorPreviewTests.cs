@@ -4114,6 +4114,239 @@ namespace FamilyPortrait.Tests
                 pad=null;
             }
         }
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ChildhoodSpecialDoorArtIsVisibleFromTheApproachAndRetainsPhysicalTravel()
+        {
+            string target=System.Environment.GetEnvironmentVariable("FP_CHILDHOOD_DOOR_CAPTURE_DIR");
+            if(!string.IsNullOrEmpty(target))System.IO.Directory.CreateDirectory(target);
+            var config=AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
+            const ChildhoodBossUnlocks unlocks=ChildhoodBossUnlocks.NoSignal|ChildhoodBossUnlocks.MrCuddles;
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance|
+                System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public;
+            var sides=Enumerable.Range(0,4).Select(FloorGrid.Direction).ToArray();
+            string Style(RoomKind a,RoomKind b)=>a==RoomKind.Secret||b==RoomKind.Secret?"Ordinary":
+                a==RoomKind.Boss||b==RoomKind.Boss?"Boss":
+                a==RoomKind.Treasure||b==RoomKind.Treasure?"Treasure":
+                a==RoomKind.Shop||b==RoomKind.Shop?"Shop":"Ordinary";
+            var candidates=new List<(int seed,int source,int destination,RoomExits side,RoomExits arrival,
+                RoomKind kind,bool shape,bool corridor)>();
+            for(int seed=1;seed<=256;seed++)
+            {
+                var plan=FloorGenerator.Generate(config,seed,t=>unlocks.Allows(t),FloorModifier.None,true);
+                var formats=RoomFormatPlan.Select(plan,RoomFormatPlan.ShapeVersion);
+                foreach(var source in plan.Rooms.Where(r=>r.Kind==RoomKind.Combat))
+                foreach(var side in sides)
+                {
+                    if(!plan.TryGetNeighbor(source,side,out var destination)||
+                        destination.Kind is not(RoomKind.Boss or RoomKind.Shop or RoomKind.Treasure))continue;
+                    var arrival=sides.FirstOrDefault(d=>d!=side&&plan.TryGetNeighbor(source,d,out var other)&&
+                        other.Kind is RoomKind.Combat or RoomKind.Start);
+                    if(arrival==RoomExits.None)continue;
+                    candidates.Add((seed,source.Id,destination.Id,side,arrival,destination.Kind,
+                        source.Template.HasValidShape,
+                        formats[source.Id] is RoomFormat.CorridorEastWest or RoomFormat.CorridorNorthSouth));
+                }
+            }
+
+            var usedDirections=new HashSet<RoomExits>();
+            bool sawShape=false,sawCorridor=false;
+            foreach(var kind in new[]{RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure})
+            {
+                // Pick real approach rooms, preferably exercising a shaped shell
+                // and a resized corridor; use different cardinal approaches when available.
+                var candidate=candidates.Where(x=>x.kind==kind)
+                    .OrderByDescending(x=>!sawShape&&x.shape || sawShape&&!sawCorridor&&x.corridor)
+                    .ThenByDescending(x=>!usedDirections.Contains(x.side)).ThenBy(x=>x.seed).First();
+                SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey,(int)unlocks);
+                yield return OpenPreview(candidate.seed,false);
+                var source=layout.Rooms.Single(r=>r.Id==candidate.source);
+                Assert.That(source.Kind,Is.EqualTo(RoomKind.Combat));
+                Assert.That(layout.TryGetNeighbor(source,candidate.side,out var destination),Is.True);
+                Assert.That(destination.Id,Is.EqualTo(candidate.destination));
+                Assert.That(destination.Kind,Is.EqualTo(kind));
+                CallPrivate(session,"Enter",source,FloorGrid.Opposite(candidate.arrival));
+                yield return new WaitForSecondsRealtime(1.3f);
+                Assert.That(Current,Is.SameAs(source));
+
+                Component Opening(RoomExits side)=>Prop<Component>(run,"CurrentRoom")
+                    .GetComponentsInChildren<MonoBehaviour>(true).Single(c=>c&&c.GetType().Name=="RoomOpening"&&
+                        c.name==side.ToString());
+                void VerifySkin(Component opening,string style)
+                {
+                    Assert.That(Prop<bool>(opening,"HasDoor"),Is.True);
+                    var door=Prop<Component>(opening,"Door");
+                    var filters=door.GetComponentsInChildren<MeshFilter>(true);
+                    var leaf=filters.Single(x=>x.name is "Door Mesh" or "DoorCut Mesh");
+                    string suffix=leaf.name=="DoorCut Mesh"?"Cut":"";
+                    var frame=filters.Single(x=>x.name=="DoorFrame"+suffix+" Mesh");
+                    foreach(var part in new[]{(name:"Leaf",filter:leaf),(name:"Frame",filter:frame)})
+                    {
+                        var resource=Resources.Load<GameObject>($"ChildhoodIDoors/{style}/{part.name}{suffix}");
+                        Assert.That(resource,Is.Not.Null);
+                        Assert.That(part.filter.sharedMesh,Is.SameAs(resource.GetComponentInChildren<MeshFilter>(true).sharedMesh),
+                            $"{Current.Template.Identifier} {opening.name}: {style} {part.name}{suffix}");
+                    }
+                }
+                var special=Opening(candidate.side);
+                VerifySkin(special,kind.ToString());
+                VerifySkin(Opening(candidate.arrival),"Ordinary");
+                foreach(var side in sides)
+                {
+                    if(!layout.TryGetNeighbor(source,side,out var adjacent))continue;
+                    var edge=Opening(side);
+                    if(Prop<bool>(edge,"HasDoor"))VerifySkin(edge,Style(source.Kind,adjacent.Kind));
+                    else if(adjacent.Kind==RoomKind.Secret)
+                        Assert.That(Prop<bool>(edge,"HasDoor"),Is.False,"A new skin must not expose a secret passage.");
+                }
+                var specialDoor=Prop<Component>(special,"Door");
+                var hinge=(BoxCollider)specialDoor.GetType().GetProperty("Leaf",f).GetValue(specialDoor);
+                var indicator=(GameObject)specialDoor.GetType().GetField("lockIndicator",f).GetValue(specialDoor);
+                var colliderCenter=hinge.center; var colliderSize=hinge.size;
+                bool Passable()=>(bool)specialDoor.GetType().GetProperty("Passable",f).GetValue(specialDoor);
+                yield return WaitFor(()=>indicator.activeSelf);
+                Assert.That(Prop<object>(specialDoor,"State").ToString(),Is.EqualTo("Blocked"));
+                Assert.That(Passable(),Is.False);
+                Vector3 closedCenter=special.transform.InverseTransformPoint(hinge.transform.TransformPoint(hinge.center));
+
+                // Real CharacterController cannot pass the closed leaf. Position
+                // the test actor on the guaranteed approach lane, not in a prop.
+                Vector3 at=special.transform.TransformPoint(new Vector3(0,.03f,-1.25f));
+                Place(at);
+                Physics.SyncTransforms();
+                var body=player.GetComponent<CharacterController>();
+                CollisionFlags contact=body.Move(special.transform.TransformVector(new Vector3(0,0,1.65f)));
+                Assert.That((contact&CollisionFlags.Sides)!=0,Is.True,kind+" closed physical leaf");
+                Assert.That(special.transform.InverseTransformPoint(player.transform.position).z,Is.LessThan(0f));
+                Assert.That(Current,Is.SameAs(source));
+                Place(special.transform.TransformPoint(new Vector3(0,.03f,-2.05f)));
+                yield return new WaitForSecondsRealtime(.42f);
+                if(!string.IsNullOrEmpty(target))SchoolRoomPresentationPlayModeTests.Capture(Camera.main,
+                    System.IO.Path.Combine(target,$"{kind}-{candidate.seed}-{candidate.side}-blocked.png"));
+
+                yield return ClearCombat();
+                yield return WaitFor(()=>Passable());
+                Assert.That(indicator.activeSelf,Is.False);
+                Assert.That(hinge.center,Is.EqualTo(colliderCenter));
+                Assert.That(hinge.size,Is.EqualTo(colliderSize));
+                Vector3 openedCenter=special.transform.InverseTransformPoint(hinge.transform.TransformPoint(hinge.center));
+                Assert.That(openedCenter.z,Is.LessThan(closedCenter.z-.5f),"Door opens towards the room, not the wall.");
+                if(!string.IsNullOrEmpty(target))SchoolRoomPresentationPlayModeTests.Capture(Camera.main,
+                    System.IO.Path.Combine(target,$"{kind}-{candidate.seed}-{candidate.side}-open.png"));
+
+                // Cross through the real open threshold (actual resized opening,
+                // never a guessed standard-room coordinate) and check the reverse.
+                Place(at);
+                yield return WalkTo(special.transform.TransformPoint(new Vector3(0,.03f,.25f)),
+                    ()=>Current==destination);
+                Assert.That(Current,Is.SameAs(destination));
+                yield return new WaitForSecondsRealtime(1.3f);
+                var opposite=Opening(FloorGrid.Opposite(candidate.side));
+                VerifySkin(opposite,kind.ToString());
+                Assert.That(CallPrivate(Prop<Component>(opposite,"Door"),"ClearsArrival",player.transform.position),
+                    Is.EqualTo(true),"Arrival must clear the same door sweep after crossing.");
+
+                bool shape=(bool)CallPrivate(session,"UsesShape",source);
+                var formats=(RoomFormat[])session.GetType().GetField("roomFormats",f).GetValue(session);
+                sawShape|=shape;
+                sawCorridor|=formats[source.Id] is RoomFormat.CorridorEastWest or RoomFormat.CorridorNorthSouth;
+                usedDirections.Add(candidate.side);
+                Debug.Log($"FP_CHILDHOOD_DOOR {kind} seed={candidate.seed} source={source.Template.Identifier} side={candidate.side} shape={shape} format={formats[source.Id]}");
+                if(pad!=null)InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+            Assert.That(sawShape,Is.True,"The real cutout-shaped first floor must receive the new doorway.");
+            Assert.That(sawCorridor,Is.True,"The real resized corridor must retain its physics and new doorway.");
+        }
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ChildhoodFourDoorTypesRemainReadableInTheActualNorthFacingGameplayView()
+        {
+            string target=System.Environment.GetEnvironmentVariable("FP_CHILDHOOD_DOOR_CAPTURE_DIR");
+            if(!string.IsNullOrEmpty(target))System.IO.Directory.CreateDirectory(target);
+            var config=AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
+            const ChildhoodBossUnlocks unlocks=ChildhoodBossUnlocks.NoSignal|ChildhoodBossUnlocks.MrCuddles;
+            const RoomExits north=RoomExits.North;
+            var directions=Enumerable.Range(0,4).Select(FloorGrid.Direction).Where(d=>d!=north).ToArray();
+            var candidates=new Dictionary<RoomKind,(int seed,int room,RoomExits arrival)>();
+            for(int seed=1;seed<=256&&candidates.Count<4;seed++)
+            {
+                var plan=FloorGenerator.Generate(config,seed,t=>unlocks.Allows(t),FloorModifier.None,true);
+                var formats=RoomFormatPlan.Select(plan,RoomFormatPlan.ShapeVersion);
+                foreach(var source in plan.Rooms.Where(r=>r.Kind==RoomKind.Combat&&!r.Template.HasValidShape&&formats[r.Id]==RoomFormat.Standard))
+                {
+                    if(!plan.TryGetNeighbor(source,north,out var adjacent)||
+                        adjacent.Kind is not(RoomKind.Combat or RoomKind.Boss or RoomKind.Shop or RoomKind.Treasure)||candidates.ContainsKey(adjacent.Kind))continue;
+                    var arrival=directions.FirstOrDefault(d=>plan.TryGetNeighbor(source,d,out var other)&&other.Kind!=RoomKind.Secret);
+                    if(arrival!=RoomExits.None)candidates.Add(adjacent.Kind,(seed,source.Id,arrival));
+                }
+            }
+            Assert.That(candidates.Count,Is.EqualTo(4));
+            foreach(var kind in new[]{RoomKind.Combat,RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure})
+            {
+                var candidate=candidates[kind];
+                string style=kind==RoomKind.Combat?"Ordinary":kind.ToString();
+                SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey,(int)unlocks);
+                yield return OpenPreview(candidate.seed,false);
+                var source=layout.Rooms.Single(r=>r.Id==candidate.room);
+                CallPrivate(session,"Enter",source,FloorGrid.Opposite(candidate.arrival));
+                yield return new WaitForSecondsRealtime(1.3f);
+                Assert.That(Current,Is.SameAs(source));
+                var opening=Prop<Component>(run,"CurrentRoom").GetComponentsInChildren<MonoBehaviour>(true)
+                    .Single(c=>c&&c.GetType().Name=="RoomOpening"&&c.name==north.ToString());
+                Assert.That(Prop<bool>(opening,"HasDoor"),Is.True);
+                var door=Prop<Component>(opening,"Door");
+                var leaf=door.GetComponentsInChildren<MeshFilter>(true).Single(f=>f.name=="Door Mesh");
+                var frame=door.GetComponentsInChildren<MeshFilter>(true).Single(f=>f.name=="DoorFrame Mesh");
+                Assert.That(leaf.sharedMesh,Is.SameAs(Resources.Load<GameObject>($"ChildhoodIDoors/{style}/Leaf").GetComponentInChildren<MeshFilter>(true).sharedMesh));
+                Assert.That(frame.sharedMesh,Is.SameAs(Resources.Load<GameObject>($"ChildhoodIDoors/{style}/Frame").GetComponentInChildren<MeshFilter>(true).sharedMesh));
+                Vector3 at=opening.transform.TransformPoint(new Vector3(0,.03f,-2.05f));
+                Place(at);
+                yield return new WaitForSecondsRealtime(.5f);
+                var camera=Camera.main;
+                Assert.That(camera.transform.eulerAngles.x,Is.EqualTo(52f).Within(.1f));
+                var view=camera.WorldToViewportPoint(leaf.GetComponent<MeshRenderer>().bounds.center);
+                Assert.That(view.z,Is.Positive);
+                Assert.That(view.x,Is.InRange(0f,1f));
+                Assert.That(view.y,Is.InRange(0f,1f),"Door's main visual cue remains in the gameplay view.");
+                if(!string.IsNullOrEmpty(target))SchoolRoomPresentationPlayModeTests.Capture(camera,
+                    System.IO.Path.Combine(target,$"North-{style}-closed.png"));
+                yield return ClearCombat();
+                yield return WaitFor(()=>(bool)door.GetType().GetProperty("Passable",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(door));
+                Place(at);
+                yield return new WaitForSecondsRealtime(.5f);
+                if(!string.IsNullOrEmpty(target))SchoolRoomPresentationPlayModeTests.Capture(camera,
+                    System.IO.Path.Combine(target,$"North-{style}-open.png"));
+                Debug.Log($"FP_CHILDHOOD_DOOR_VIEW {style} seed={candidate.seed} room={source.Template.Identifier} pitch={camera.transform.eulerAngles.x:F2}");
+                if(pad!=null)InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+        }
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ChildhoodIDoorArtDoesNotLeakIntoTheLaterCampaignFloors()
+        {
+            var firstFloorMeshes = new HashSet<Mesh>();
+            foreach (string style in new[] { "Ordinary", "Boss", "Shop", "Treasure" })
+            foreach (string part in new[] { "Leaf", "LeafCut", "Frame", "FrameCut" })
+                firstFloorMeshes.Add(Resources.Load<GameObject>($"ChildhoodIDoors/{style}/{part}")
+                    .GetComponentInChildren<MeshFilter>(true).sharedMesh);
+            foreach (int floor in new[] { 1, 2 })
+            {
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor", floor);
+                yield return OpenPreview(41, false);
+                Assert.That(Call(session, "PreviewEnterCombat"), Is.True);
+                yield return new WaitForSecondsRealtime(1.3f);
+                var openings = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren<MonoBehaviour>(true)
+                    .Where(c => c && c.GetType().Name == "RoomOpening" && Prop<bool>(c, "HasDoor")).ToArray();
+                Assert.That(openings.Length, Is.Positive);
+                foreach (var opening in openings)
+                    foreach (var filter in Prop<Component>(opening, "Door").GetComponentsInChildren<MeshFilter>(true))
+                        Assert.That(firstFloorMeshes.Contains(filter.sharedMesh), Is.False, "Later floor door was replaced.");
+                if (pad != null) InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+        }
+#endif
+
         private IEnumerator OpenPreview(int seed, bool legacy = true, int encounterVersion = -1)
         {
             SessionState.SetInt(EncounterVersionKey, encounterVersion);
