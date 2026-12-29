@@ -465,7 +465,7 @@ namespace FamilyPortrait.Tests
                         var materials = visual.GetComponentsInChildren<MeshRenderer>().SelectMany(r=>r.sharedMaterials).ToArray();
                         Assert.That(materials.Length,Is.Positive);
                         Assert.That(materials.All(m=>m&&m.shader&&m.shader.name!="Hidden/InternalErrorShader"&&
-                            m.name.Contains(prop.name)),Is.True,prop.name);
+                            m.name.Contains("IronChildBed")),Is.True,prop.name);
                         if (!string.IsNullOrEmpty(target))
                         {
                             var camera=Camera.main;

@@ -145,6 +145,21 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // Ordinary domestic fixture on floor I only, including its legacy boss arenas.
+        // Leave the original slot, root, light sibling and all authored gameplay intact.
+        internal void InstallOrdinaryChildhoodISconces()
+        {
+            foreach (Slot slot in slots)
+            {
+                if (slot.kind != SlotKind.Light || slot.anchor == null || slot.choices == null ||
+                    !ActiveBelow(slot.anchor, transform))
+                    continue;
+                foreach (GameObject choice in slot.choices)
+                    if (choice != null && choice.activeSelf && choice.name == "BentSconce")
+                        ChildhoodIFurnitureArt.TryInstall(choice);
+            }
+        }
+
         // Only objects with a meaningful physical footprint should obstruct walking.
         // Overhead cabinets, curtains above the floor, glass, pictures and loose clutter
         // stay decorative. Work with the selected, fitted mesh, not a prefab's stale bounds.

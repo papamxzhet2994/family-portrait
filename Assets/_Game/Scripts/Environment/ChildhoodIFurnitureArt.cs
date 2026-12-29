@@ -13,6 +13,7 @@ namespace FamilyPortrait.Environment
         internal const string ElectronicsVisualName = "Authored electronics visual";
         internal const string ToyVisualName = "Authored toy visual";
         internal const string HouseholdVisualName = "Authored household visual";
+        internal const string OrdinarySconceVisualName = "Ordinary wall sconce visual";
         internal const string DecorVisualName = "Authored lighting and wall visual";
         internal const string PersonalVisualName = "Authored personal visual";
         internal const string ThinPropVisualName = "Authored textile and small detail visual";
@@ -30,7 +31,7 @@ namespace FamilyPortrait.Environment
             "KenneyKitchenSink" or "KenneyKitchenDrawers" or "KenneyStove" or
             "KenneyBathtub" or "KenneyWasher" or "KenneyWashbasin" or
             "KenneyTableclothTable" or "KenneyLowBookcase" or "KenneyLowBench" or
-            "HardshellSuitcase" or "TwistedChildBed" or "SlideProjectorCart" or "CanisterVacuum" or "FamilySlideScreen" or "MetalToolbox" or "TapeEditingConsole" or "MilkCrate" or "LeaningWardrobe" or
+            "HardshellSuitcase" or "SlideProjectorCart" or "CanisterVacuum" or "FamilySlideScreen" or "MetalToolbox" or "TapeEditingConsole" or "MilkCrate" or "LeaningWardrobe" or
             "IronChildBed" or "BedsideCabinet" or "KitchenRoundTable" or "KitchenSpindleChair" or
             "OpenBookcase" or "Sideboard" or "TelevisionStand" or "DeskSwivelChair" or
             "TallWardrobe" or "ToyTrunk" or "GlassCoffeeTable" or "WallRadiator" or
@@ -47,6 +48,8 @@ namespace FamilyPortrait.Environment
             "BraidedRoundMat" or "LivingRoomRug" or "EntryRunner" or "NewspaperSheets" or "Eyeglasses" or
             "KenneyOpenBox" or "KenneyClosedBox" or "KenneySchoolbooks" or "HairBow" or "RecordSleeve" or
             "PowerStrip" or "FoldedBlankets" or "FlowerJar" or "AddressBook" or "Flashlight" => Root + name + "/Model",
+            "TwistedChildBed" => Root + "IronChildBed/Model",
+            "BentSconce" => Root + "HallSconce/Model",
             _ => null
         };
 
@@ -110,14 +113,15 @@ namespace FamilyPortrait.Environment
             bool electronics = IsElectronic(original.name);
             bool toy = IsToy(original.name);
             bool household = IsHousehold(original.name);
-            bool decor = IsLamp(original.name) || IsWallArt(original.name);
+            bool ordinarySconce = original.name == "BentSconce";
+            bool decor = ordinarySconce || IsLamp(original.name) || IsWallArt(original.name);
             bool personal = IsPersonal(original.name) || IsPersonalWall(original.name);
             bool thin = IsThinFloor(original.name) || IsThinSurface(original.name);
             bool storage = IsStorageBox(original.name) || IsPaperAndFabric(original.name);
             bool utility = IsUtilityFloor(original.name) || IsUtilitySurface(original.name) || IsUtilityFlexible(original.name);
             bool smallProp = electronics || toy || household || decor || personal || thin || storage || utility;
             string visualName = electronics ? ElectronicsVisualName : toy ? ToyVisualName :
-                household ? HouseholdVisualName : decor ? DecorVisualName : personal ? PersonalVisualName :
+                household ? HouseholdVisualName : ordinarySconce ? OrdinarySconceVisualName : decor ? DecorVisualName : personal ? PersonalVisualName :
                 thin ? ThinPropVisualName : storage ? StoragePropVisualName : utility ? UtilityVisualName : VisualName;
             if (legacy.Find(visualName) != null)
                 return true;
