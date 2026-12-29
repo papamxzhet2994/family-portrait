@@ -77,6 +77,21 @@ namespace FamilyPortrait.Environment
             }
         }
 
+        // A dedicated first-floor path includes shared boss arenas without
+        // applying the rest of the ordinary furniture catalog to those arenas.
+        internal void InstallChildhoodITelevisions()
+        {
+            foreach (Slot slot in slots)
+            {
+                if (slot.anchor == null || slot.choices == null ||
+                    (slot.kind != SlotKind.Light && slot.kind != SlotKind.Corner))
+                    continue;
+                foreach (GameObject choice in slot.choices)
+                    if (choice && choice.activeSelf && ChildhoodIFurnitureArt.IsTelevision(choice.name))
+                        ChildhoodIFurnitureArt.TryInstall(choice);
+            }
+        }
+
         // Call only from CHILDHOOD I after seed-based variant selection and
         // layout resizing. The room root may be prewarmed while inactive.
         internal void InstallChildhoodIFurniture()

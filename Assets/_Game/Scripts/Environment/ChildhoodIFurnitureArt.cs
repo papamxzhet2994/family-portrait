@@ -26,6 +26,7 @@ namespace FamilyPortrait.Environment
 
         internal static string ModelPath(string name) => name switch
         {
+            "WoodTelevision" or "SaggingTelevision" => Root + "FamilyCRT/Model",
             "LowDivan" or "DeepArmchair" or "WritingDesk" or "DrawerChest" or
             "KenneyFridge" or "KenneyBunkBed" or "PuppetBooth" or
             "KenneyKitchenSink" or "KenneyKitchenDrawers" or "KenneyStove" or
@@ -106,6 +107,8 @@ namespace FamilyPortrait.Environment
         {
             if (original == null || !original.activeSelf)
                 return false;
+            if (IsTelevision(original.name))
+                return TryInstallFamilyCrt(original);
             string path = ModelPath(original.name);
             if (path == null)
                 return false;
@@ -176,6 +179,113 @@ namespace FamilyPortrait.Environment
                 Debug.LogWarning($"CHILDHOOD I: furniture replacement skipped for {original.name}: {problem.Message}", original);
                 return false;
             }
+        }
+
+        internal static bool IsTelevision(string name) =>
+            name is "WoodTelevision" or "SaggingTelevision";
+
+        // The intro CRT is referenced directly, including its mesh/material GUIDs.
+        // Unlike the other replacements it has no aerials and different proportions,
+        // so fit uniformly inside the old footprint, align front and base, not XYZ stretch.
+        private static bool TryInstallFamilyCrt(GameObject original)
+        {
+            Transform legacy = original.transform;
+            const string name = "Authored family CRT visual";
+            if (legacy.Find(name) != null)
+                return true;
+            if (!TryBounds(legacy, out Bounds target))
+                return false;
+            var asset = Resources.Load<GameObject>(Root + "FamilyCRT/Model");
+            if (asset == null)
+                return false;
+            GameObject holder = null;
+            try
+            {
+                var oldRenderers = original.GetComponentsInChildren<MeshRenderer>(true);
+                holder = new GameObject(name);
+                holder.layer = original.layer;
+                holder.transform.SetParent(legacy, false);
+                if (!Populate(holder, asset, out _))
+                {
+                    Discard(holder);
+                    return false;
+                }
+
+                MeshRenderer glass = null, cabinet = null;
+                foreach (var renderer in holder.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (renderer.name == "ScreenGlass") glass = renderer;
+                    if (renderer.name == "Cabinet") cabinet = renderer;
+                }
+                if (glass == null || cabinet == null ||
+                    glass.transform.parent == null || glass.transform.parent != cabinet.transform.parent ||
+                    !glass.TryGetComponent(out MeshFilter glassFilter) ||
+                    !cabinet.TryGetComponent(out MeshFilter cabinetFilter) ||
+                    glassFilter.sharedMesh == null || cabinetFilter.sharedMesh == null)
+                {
+                    Discard(holder);
+                    return false;
+                }
+                // The exact intro asset actually points +Z in its imported Unity
+                // mesh basis. Match IntroVintageCrt's orientation rule, before
+                // uniform fitting, so its physical glass always faces legacy +Y.
+                bool facePositive = glassFilter.sharedMesh.bounds.center.z > cabinetFilter.sharedMesh.bounds.center.z;
+                if (facePositive)
+                    glass.transform.parent.localRotation *= Quaternion.Euler(0f, 180f, 0f);
+                if (!TryBounds(holder.transform, out Bounds imported) ||
+                    !TryFitTelevision(imported, target, out Vector3 scale, out Vector3 position))
+                {
+                    Discard(holder);
+                    return false;
+                }
+                holder.transform.localScale = scale;
+                holder.transform.localPosition = position;
+                Vector3 pane = legacy.InverseTransformPoint(glass.transform.TransformPoint(glassFilter.sharedMesh.bounds.center));
+                Vector3 shell = legacy.InverseTransformPoint(cabinet.transform.TransformPoint(cabinetFilter.sharedMesh.bounds.center));
+                if (pane.y <= shell.y)
+                {
+                    Discard(holder);
+                    return false;
+                }
+
+                var television = legacy.parent ? legacy.parent.GetComponent<ChildhoodTelevision>() : null;
+                // Keep the existing interactive picture GameObject and its original shader,
+                // using the real curved screen mesh and original UVs instead of a flat quad.
+                if (glass == null || (television != null && !television.TryConfigurePictureGlass(glass)))
+                {
+                    Discard(holder);
+                    return false;
+                }
+                foreach (var renderer in oldRenderers)
+                    renderer.enabled = false;
+                return true;
+            }
+            catch (Exception problem)
+            {
+                Discard(holder);
+                Debug.LogWarning($"CHILDHOOD I: Family CRT skipped for {original.name}: {problem.Message}", original);
+                return false;
+            }
+        }
+
+        internal static bool TryFitTelevision(Bounds source, Bounds target, out Vector3 scale, out Vector3 position)
+        {
+            scale = Vector3.one;
+            position = Vector3.zero;
+            if (!Finite(source.size) || !Finite(target.size) ||
+                !Finite(source.center) || !Finite(target.center) ||
+                Mathf.Min(source.size.x, Mathf.Min(source.size.y, source.size.z)) < .05f ||
+                Mathf.Min(target.size.x, Mathf.Min(target.size.y, target.size.z)) < .05f)
+                return false;
+            float factor = Mathf.Min(target.size.x / source.size.x,
+                Mathf.Min(target.size.y / source.size.y, target.size.z / source.size.z));
+            if (factor < .5f || factor > 2.5f || float.IsNaN(factor) || float.IsInfinity(factor))
+                return false;
+            scale = Vector3.one * factor;
+            position = new Vector3(target.center.x - source.center.x * factor,
+                target.max.y - source.max.y * factor,
+                target.min.z - source.min.z * factor);
+            return true;
         }
 
         // A genuine opened view uses the same legacy pivot and the same fit as

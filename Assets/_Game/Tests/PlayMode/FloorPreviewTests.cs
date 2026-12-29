@@ -3456,6 +3456,159 @@ namespace FamilyPortrait.Tests
             target.GetType().GetMethod(name, System.Reflection.BindingFlags.Public |
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(target, args);
 
+        [UnityTest]
+        public IEnumerator ReusedIntroCrtFitsAllTenChildhoodIPlacementsAndKeepsInteractivePicture()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_FAMILY_CRT_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            var expected = new Dictionary<string,int>
+            {
+                {"living-set",1},{"televisions-single",1},{"televisions-twins",2},
+                {"dinner-arena",2},{"mr-cuddles-arena",2},{"no-signal-arena",2}
+            };
+            var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
+            const ChildhoodBossUnlocks unlocks = ChildhoodBossUnlocks.NoSignal | ChildhoodBossUnlocks.MrCuddles;
+            var asset = Resources.Load<GameObject>("ChildhoodIFurniture/FamilyCRT/Model");
+            var tvType = Type.GetType("FamilyPortrait.Environment.ChildhoodTelevision, Assembly-CSharp",true);
+            const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Assert.That(asset, Is.Not.Null);
+            int checkedCount = 0, interactive = 0;
+            float MinY(MeshFilter filter)
+            {
+                Bounds b=filter.sharedMesh.bounds;
+                return Enumerable.Range(0,8).Min(i => filter.transform.TransformPoint(new Vector3(
+                    (i&1)==0?b.min.x:b.max.x,(i&2)==0?b.min.y:b.max.y,(i&4)==0?b.min.z:b.max.z)).y);
+            }
+            foreach (var item in expected)
+            {
+                int seed = Enumerable.Range(1,400).First(value =>
+                    new[]{false,true}.All(routes => FloorGenerator.Generate(config,value,
+                        t => unlocks.Allows(t),FloorModifier.None,routes).Rooms.Any(r=>r.Template.Identifier==item.Key)));
+                SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey,(int)unlocks);
+                yield return OpenPreview(seed,false);
+                var room = layout.Rooms.First(r=>r.Template.Identifier==item.Key);
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>(room.Exits&x)!=0);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                yield return new WaitForSecondsRealtime(1.3f);
+                var current=Prop<Component>(run,"CurrentRoom");
+                var televisions=current.GetComponentsInChildren<Transform>().Where(t=>t.name is "WoodTelevision" or "SaggingTelevision").ToArray();
+                Assert.That(televisions.Length, Is.EqualTo(item.Value),item.Key);
+                foreach(var television in televisions)
+                {
+                    var holder=television.Find("Authored family CRT visual");
+                    Assert.That(holder, Is.Not.Null,item.Key+" "+television.name);
+                    var cabinet=holder.GetComponentsInChildren<MeshFilter>(true).Single(f=>f.name=="Cabinet");
+                    var glass=holder.GetComponentsInChildren<MeshFilter>(true).Single(f=>f.name=="ScreenGlass" && f.transform.name=="ScreenGlass");
+                    Assert.That(cabinet.sharedMesh,Is.SameAs(asset.transform.Find("Cabinet").GetComponent<MeshFilter>().sharedMesh));
+                    Assert.That(glass.sharedMesh,Is.SameAs(asset.transform.Find("ScreenGlass").GetComponent<MeshFilter>().sharedMesh));
+                    CollectionAssert.AreEqual(asset.transform.Find("Cabinet").GetComponent<MeshRenderer>().sharedMaterials,
+                        cabinet.GetComponent<MeshRenderer>().sharedMaterials);
+                    Assert.That(holder.GetComponentsInChildren<Collider>(true),Is.Empty);
+                    var old=television.GetComponent<MeshFilter>();
+                    Assert.That(old,Is.Not.Null);
+                    Assert.That(television.GetComponent<MeshRenderer>().enabled,Is.False);
+                    Assert.That(Mathf.Abs(MinY(cabinet)-MinY(old)),Is.LessThan(.025f),item.Key+" floor support");
+                    var local=holder.localScale;
+                    Assert.That(local.x,Is.EqualTo(local.y).Within(.0001f));
+                    Assert.That(local.x,Is.EqualTo(local.z).Within(.0001f));
+                    Vector3 glassCenter=glass.transform.TransformPoint(glass.sharedMesh.bounds.center);
+                    Vector3 cabinetCenter=cabinet.transform.TransformPoint(cabinet.sharedMesh.bounds.center);
+                    Assert.That(Vector3.Dot(glassCenter-cabinetCenter,-television.parent.forward),Is.GreaterThan(.10f),
+                        item.Key+" screen must face the room, not the wall");
+                    var interaction=television.parent.GetComponent(tvType);
+                    if (interaction != null)
+                    {
+                        interactive++;
+                        var picture=(GameObject)tvType.GetField("picture",Hidden).GetValue(interaction);
+                        var spill=(Light)tvType.GetField("spill",Hidden).GetValue(interaction);
+                        var cue=tvType.GetField("switchClick",Hidden).GetValue(interaction);
+                        Assert.That(picture.name,Is.EqualTo("CRT / Lost channel"));
+                        Assert.That(picture.GetComponent<MeshFilter>().sharedMesh,Is.SameAs(glass.sharedMesh));
+                        Assert.That(picture.GetComponent<MeshRenderer>().sharedMaterial.shader.name,Is.EqualTo("FamilyPortrait/Childhood CRT"));
+                        Assert.That(spill,Is.Not.Null); Assert.That(cue,Is.Not.Null);
+                        Assert.That(picture.transform.parent,Is.SameAs(glass.transform.parent));
+                        Assert.That((picture.transform.localPosition-glass.transform.localPosition).z,Is.EqualTo(glass.sharedMesh.bounds.center.z>cabinet.sharedMesh.bounds.center.z ? .0015f : -.0015f).Within(.0001f));
+                        var front=interaction.transform.position-interaction.transform.forward*1.25f+interaction.transform.right*.70f;
+                        Place(new Vector3(front.x,player.transform.position.y,front.z));
+                        yield return new WaitForSecondsRealtime(.8f);
+                        CallPrivate(interaction,"RestoreCheckpointState",false);
+                        Assert.That(picture.activeSelf,Is.False); Assert.That(spill.enabled,Is.False);
+                        string offPath=null,onPath=null;
+                        float savedAspect=Camera.main.aspect;
+                        if (item.Key=="televisions-single")
+                        {
+                            Camera.main.aspect=16f/9f;
+                            yield return new WaitForSecondsRealtime(.30f);
+                        }
+                        Vector3 marker=Camera.main.WorldToViewportPoint(glassCenter);
+                        if (item.Key=="televisions-single")
+                        {
+                            Assert.That(Vector3.Dot(Camera.main.transform.position-glassCenter,-interaction.transform.forward),Is.Positive);
+                            Assert.That(marker.x,Is.InRange(.02f,.98f)); Assert.That(marker.y,Is.InRange(.02f,.98f));
+                            string dir=string.IsNullOrEmpty(target)?Application.temporaryCachePath:target;
+                            offPath=System.IO.Path.Combine(dir,"crt-off.png");
+                            onPath=System.IO.Path.Combine(dir,"crt-on.png");
+                            SchoolRoomPresentationPlayModeTests.Capture(Camera.main,offPath);
+                        }
+                        CallPrivate(interaction,"Toggle");
+                        yield return null;
+                        Assert.That(picture.activeSelf,Is.True); Assert.That(spill.enabled,Is.True);
+                        if (item.Key=="televisions-single")
+                        {
+                            SchoolRoomPresentationPlayModeTests.Capture(Camera.main,onPath);
+                            var offImage=new Texture2D(2,2); var onImage=new Texture2D(2,2);
+                            try
+                            {
+                                Assert.That(ImageConversion.LoadImage(offImage,System.IO.File.ReadAllBytes(offPath)),Is.True);
+                                Assert.That(ImageConversion.LoadImage(onImage,System.IO.File.ReadAllBytes(onPath)),Is.True);
+                                Color32[] offPixels=offImage.GetPixels32(),onPixels=onImage.GetPixels32();
+                                int width=offImage.width,height=offImage.height;
+                                int cx=Mathf.RoundToInt(marker.x*(width-1)),cy=Mathf.RoundToInt(marker.y*(height-1));
+                                float diff=0f;int samples=0,changed=0;
+                                for(int dy=-7;dy<=7;dy++) for(int dx=-10;dx<=10;dx++)
+                                {
+                                    int xx=Mathf.Clamp(cx+dx,0,width-1),yy=Mathf.Clamp(cy+dy,0,height-1);
+                                    var a=offPixels[yy*width+xx];var b=onPixels[yy*width+xx];
+                                    int delta=Mathf.Max(Mathf.Abs(a.r-b.r),Mathf.Max(Mathf.Abs(a.g-b.g),Mathf.Abs(a.b-b.b)));
+                                    diff+=delta;samples++;if(delta>15)changed++;
+                                }
+                                Debug.Log("FP_CRT_VISIBLE_SCREEN_DELTA "+(diff/samples)+" marker="+marker+" changed="+changed);
+                                Assert.That(diff/samples,Is.GreaterThan(8f),"Visible picture ROI must change on switching the actual screen, not only component state");
+                                Assert.That(changed,Is.GreaterThan(10),"The visible screen must contain multiple altered pixels");
+                            }
+                            finally
+                            {
+                                Object.Destroy(offImage);Object.Destroy(onImage);
+                                if(string.IsNullOrEmpty(target)){System.IO.File.Delete(offPath);System.IO.File.Delete(onPath);}
+                            }
+                            Camera.main.aspect=savedAspect;
+                        }
+                        CallPrivate(interaction,"Toggle");
+                        Assert.That(picture.activeSelf,Is.False); Assert.That(spill.enabled,Is.False);
+                    }
+                    checkedCount++;
+                }
+                if (!string.IsNullOrEmpty(target) && item.Key.EndsWith("-arena",StringComparison.Ordinal))
+                    SchoolRoomPresentationPlayModeTests.Capture(Camera.main,System.IO.Path.Combine(target,item.Key+".png"));
+                if (pad!=null) InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+            Assert.That(checkedCount,Is.EqualTo(10));
+            Assert.That(interactive,Is.EqualTo(3));
+
+            // Actual second-floor preview and a generated combat room must not
+            // receive the first-floor replacement, even for shared templates.
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+            yield return OpenPreview(41,false);
+            var other=layout.Rooms.First(r=>r.Kind==RoomKind.Combat && r.Exits!=RoomExits.None);
+            var nextSide=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>(other.Exits&x)!=0);
+            CallPrivate(session,"Enter",other,FloorGrid.Opposite(nextSide));
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.That(Prop<Component>(run,"CurrentRoom").GetComponentsInChildren<Transform>(true)
+                .Any(t=>t.name=="Authored family CRT visual"),Is.False);
+        }
+
+
         private IEnumerator OpenPreview(int seed, bool legacy = true, int encounterVersion = -1)
         {
             SessionState.SetInt(EncounterVersionKey, encounterVersion);
