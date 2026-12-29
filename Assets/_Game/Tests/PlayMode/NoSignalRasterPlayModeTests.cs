@@ -117,27 +117,37 @@ namespace FamilyPortrait.Tests
                     var tiles = Enumerable.Range(0, 4)
                         .Where(i => channel != 1 || i == 1 || i == 2)
                         .Select(i => (Rect)tileFn.Invoke(null, new object[] { area, i, flip })).ToArray();
-                    foreach (float progress in new[] { .18f, .30f, .68f })
+                    // Preserve the formerly failing moments; also sweep the entire live
+                    // effect, including the end terminals and sparks at the moving front.
+                    var checkpoints = new[] { .18f, .30f, .68f };
+                    foreach (float progress in Enumerable.Range(0, 21).Select(i => i / 20f)
+                        .Concat(checkpoints).Distinct())
                     {
                         Call(cue, "Draw", mode, area, Vector2.zero, Vector2.zero,
                             0f, progress, true, flip, .58f, channel, Vector2.zero, stage);
                         var mesh = environment.GetComponent<MeshFilter>().sharedMesh;
                         Assert.That(mesh.vertexCount, Is.GreaterThan(0));
                         Assert.That(environment.GetComponent<MeshRenderer>().enabled, Is.True);
-                        var raised = mesh.vertices.Select(cue.transform.TransformPoint)
-                            .Where(v => v.y > .075f).ToArray();
+                        var vertices = mesh.vertices.Select(cue.transform.TransformPoint).ToArray();
+                        var raised = vertices.Where(v => v.y > .075f).ToArray();
                         if (density == 0f)
                             Assert.That(raised, Is.Empty);
-                        else
+                        else if (checkpoints.Contains(progress))
                             Assert.That(raised, Is.Not.Empty);
-                        Assert.That(raised.All(v => tiles.Any(tile => v.x >= tile.xMin - .001f &&
+                        Assert.That(vertices.All(v => tiles.Any(tile => v.x >= tile.xMin - .001f &&
                             v.x <= tile.xMax + .001f && v.z >= tile.yMin - .001f && v.z <= tile.yMax + .001f)),
-                            Is.True, "Raised phosphor must stay within the true damaging tiles.");
+                            Is.True, $"All wire geometry must stay within the true damaging tiles: density={density}, " +
+                                $"comfort={comfort}, flip={flip}, channel={channel}, progress={progress}.");
                     }
                     Call(cue, "Draw", mode, area, Vector2.zero, Vector2.zero,
                         0f, .7f, false, flip, .58f, channel, Vector2.zero, stage);
-                    Assert.That(environment.GetComponent<MeshFilter>().sharedMesh.vertices.All(v => v.y < .075f),
+                    var warning = environment.GetComponent<MeshFilter>().sharedMesh.vertices
+                        .Select(cue.transform.TransformPoint).ToArray();
+                    Assert.That(warning.All(v => v.y < .075f),
                         Is.True, "Warning is flat and never looks like an active strike.");
+                    Assert.That(warning.All(v => tiles.Any(tile => v.x >= tile.xMin - .001f &&
+                        v.x <= tile.xMax + .001f && v.z >= tile.yMin - .001f && v.z <= tile.yMax + .001f)),
+                        Is.True, "The flat warning must also stay inside the true tiles.");
                 }
             }
             finally

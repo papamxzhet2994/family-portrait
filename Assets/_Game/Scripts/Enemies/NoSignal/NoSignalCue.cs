@@ -54,7 +54,10 @@ namespace FamilyPortrait.Enemies
                 {
                     float seed=i*7.7f+j*2.39f;
                     float lane=j/(leads-1f);
-                    float x=Mathf.Lerp(tile.xMin+.14f,tile.xMax-.14f,lane);
+                    // Reserve the outer insulation, live bend and terminal arc inside
+                    // the actual damaging tile. The damage geometry itself stays untouched.
+                    const float edgeInset=.22f, tubeClearance=.09f;
+                    float x=Mathf.Lerp(tile.xMin+edgeInset,tile.xMax-edgeInset,lane);
                     float peak=(.79f+.37f*Mathf.Cos(seed))*CombatVisuals.Density;
                     float appear=conducting ? 1 : FoeRig.Ease(.08f*(j%3),.79f,t);
                     if (appear<=.001f) continue;
@@ -73,7 +76,11 @@ namespace FamilyPortrait.Enemies
                         float strain=conducting ? 1-FoeRig.Ease(pulse*.49f,pulse,delta) : 0;
                         float height=peak*strain*(.52f+.48f*bend)*(.76f+.24f*wave);
                         float dx=bend*twist*wander+.026f*Mathf.Sin(seed);
-                        var p=new Vector3(x+dx,floor+.035f+height,z);
+                        // Radius is at most .081m, even with full intensity. Limit the
+                        // centreline as it flexes; the closed tube therefore cannot leak
+                        // into the clear aisle or the neighbouring safe column.
+                        float bentX=Mathf.Clamp(x+dx,tile.xMin+tubeClearance,tile.xMax-tubeClearance);
+                        var p=new Vector3(bentX,floor+.035f+height,z);
                         float charge=conducting ? .13f+.87f*strain : .21f+.49f*FoeRig.Ease(u-.35f,u,t);
                         var dye=Color.Lerp(j%3==0 ? Copper : Rubber,live,charge);
                         var tangent=k==0 ? (far ? Vector3.back : Vector3.forward) : p-last;
