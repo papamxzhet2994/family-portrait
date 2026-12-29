@@ -1,0 +1,21 @@
+[
+  {
+    "enemy": "No Signal",
+    "start": 0.0,
+    "order": [
+      "ChannelTurn",
+      "StaticCharge",
+      "Broadcast",
+      "CableStrike",
+      "PowerDown",
+      "Raster"
+    ]
+  },
+  {
+    "enemy": "Big Mouth",
+    "start": 7.61,
+    "order": [
+      "Knell"
+    ]
+  }
+]

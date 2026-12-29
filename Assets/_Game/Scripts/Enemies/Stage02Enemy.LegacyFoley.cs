@@ -7,6 +7,8 @@ namespace FamilyPortrait.Enemies
     {
         private static readonly Dictionary<string, ResourceRequest> firstFloorLegacyFoley = new();
         private static readonly string[] SharedCues = { "Spawn", "Movement", "Tell", "Strike", "Hurt", "Death" };
+        private static readonly Dictionary<string, AudioClip> resolvedFoley = new();
+        private bool recordedFirstFloorFoley;
 
         internal static void PrepareLegacyFoley(Archetype kind)
         {
@@ -24,47 +26,37 @@ namespace FamilyPortrait.Enemies
             if (kind == Archetype.Tantrum) Request("Frenzy");
         }
 
-        // Direct preview jumps can beat the streaming requests. Keep the default
-        // sounds available and bind each late clip as it arrives, without blocking.
-        private void BindFirstFloorLegacyFoley()
+        // Audio has no dependency on the encounter recipe. Finish binding before
+        // activation, including the tutorial, challenge and older Continue saves.
+        // Even direct preview jumps must never briefly emit the old placeholder.
+        internal void BindFirstFloorLegacyFoley()
         {
+            if (archetype > Archetype.Tantrum || recordedFirstFloorFoley) return;
             PrepareLegacyFoley(archetype);
             string prefix = archetype + "-";
+            AudioClip Resolve(string key)
+            {
+                if (resolvedFoley.TryGetValue(key, out AudioClip cached) && cached) return cached;
+                firstFloorLegacyFoley.TryGetValue(key, out ResourceRequest request);
+                var clip = request != null && request.isDone ? request.asset as AudioClip : null;
+                if (!clip) clip = Resources.Load<AudioClip>("ChildhoodILegacyFoley/" + key);
+                if (clip) resolvedFoley[key] = clip;
+                return clip;
+            }
             AudioClip Pick(string cue, AudioClip fallback)
             {
-                if (!firstFloorLegacyFoley.TryGetValue(prefix + cue, out var request)) return fallback;
-                if (request.isDone) return request.asset as AudioClip ?? fallback;
-                request.completed += _ =>
-                {
-                    if (this && request.asset is AudioClip clip) SetLateCue(cue, clip);
-                };
-                return fallback;
+                return Resolve(prefix + cue) ?? Resolve("Whisper-" + cue) ?? fallback;
             }
             sound.spawn = Pick("Spawn", sound.spawn);
             sound.movement = Pick("Movement", sound.movement);
-            sound.movementAlternate = Pick("MovementAlternate", sound.movementAlternate);
+            sound.movementAlternate = Resolve(prefix + "MovementAlternate") ?? sound.movement;
             sound.tell = Pick("Tell", sound.tell);
             sound.strike = Pick("Strike", sound.strike);
             sound.hurt = Pick("Hurt", sound.hurt);
-            sound.hurtAlternate = Pick("HurtAlternate", sound.hurtAlternate);
+            sound.hurtAlternate = Resolve(prefix + "HurtAlternate") ?? sound.hurt;
             sound.death = Pick("Death", sound.death);
-            sound.frenzy = Pick("Frenzy", sound.frenzy);
-        }
-
-        private void SetLateCue(string cue, AudioClip clip)
-        {
-            switch (cue)
-            {
-                case "Spawn": sound.spawn = clip; break;
-                case "Movement": sound.movement = clip; break;
-                case "MovementAlternate": sound.movementAlternate = clip; break;
-                case "Tell": sound.tell = clip; break;
-                case "Strike": sound.strike = clip; break;
-                case "Hurt": sound.hurt = clip; break;
-                case "HurtAlternate": sound.hurtAlternate = clip; break;
-                case "Death": sound.death = clip; break;
-                case "Frenzy": sound.frenzy = clip; break;
-            }
+            if (archetype == Archetype.Tantrum) sound.frenzy = Pick("Frenzy", sound.frenzy);
+            recordedFirstFloorFoley = true;
         }
     }
 }

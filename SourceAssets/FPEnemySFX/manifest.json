@@ -1,0 +1,1629 @@
+{
+  "count": 48,
+  "format": "32 kHz mono PCM signed 16-bit WAV",
+  "assets": [
+    {
+      "asset": "Assets/_Game/Audio/Boss/BigMouthKnell.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 1.36,
+        "rms_dbfs": -16.4,
+        "peak_dbfs": -3.12,
+        "onset": 0.0011875,
+        "sha256": "9d27f15b0f3d94fc0f4aba9b62e28b01c064f367ec3cf07c3b862c6cfb0e7cf0",
+        "layers": [
+          {
+            "source": "roar",
+            "source_start": 0.44,
+            "source_end": 1.27775,
+            "speed": 0.7,
+            "gain": 0.85,
+            "highpass": 70,
+            "lowpass": 4200,
+            "at": 0.0
+          },
+          {
+            "source": "smash",
+            "source_start": 0.08,
+            "source_end": 0.8345,
+            "speed": 0.73,
+            "gain": 1,
+            "highpass": 55,
+            "lowpass": 5200,
+            "at": 0.19040625
+          },
+          {
+            "source": "fruit",
+            "source_start": 0.0,
+            "source_end": 0.71603125,
+            "speed": 0.81,
+            "gain": 0.62,
+            "highpass": 70,
+            "lowpass": 4200,
+            "at": 0.1088125
+          },
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.4460625,
+            "speed": 0.82,
+            "gain": 0.4,
+            "highpass": 50,
+            "lowpass": 3800,
+            "at": 0.80240625
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Audio/Boss/NoSignal/Resources/FP_NoSignalRaster.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.89,
+        "rms_dbfs": -22.49,
+        "peak_dbfs": -2.67,
+        "onset": 0.00159375,
+        "sha256": "dfe17ea6306c161a34bfc14aeeaad3878f58f9043cce929b259f5d79dbcf0bef",
+        "layers": [
+          {
+            "source": "hiss",
+            "source_start": 1.78,
+            "source_end": 2.728375,
+            "speed": 1.11,
+            "gain": 1,
+            "highpass": 210,
+            "lowpass": 8000,
+            "at": 0.0
+          },
+          {
+            "source": "static",
+            "source_start": 50.62,
+            "source_end": 51.2471875,
+            "speed": 0.87,
+            "gain": 0.48,
+            "highpass": 400,
+            "lowpass": 6900,
+            "at": 0.1156875
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Audio/Boss/NoSignal/PowerDown.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 1.3,
+        "rms_dbfs": -24.47,
+        "peak_dbfs": -1.21,
+        "onset": 0.04934375,
+        "sha256": "55d732b4a1176805bfab08e3d8d5bdc1585dbac7e149eaeccfaa78cf9099b3d8",
+        "layers": [
+          {
+            "source": "crtoff",
+            "source_start": 2.04,
+            "source_end": 3.314,
+            "speed": 1,
+            "gain": 1,
+            "highpass": 70,
+            "lowpass": 7100,
+            "at": 0.0
+          },
+          {
+            "source": "brokentv",
+            "source_start": 5.14,
+            "source_end": 6.1298125,
+            "speed": 0.94,
+            "gain": 0.5,
+            "highpass": 130,
+            "lowpass": 6100,
+            "at": 0.156
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Audio/Boss/NoSignal/CableStrike.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.39,
+        "rms_dbfs": -19.66,
+        "peak_dbfs": -1.21,
+        "onset": 0.0006875,
+        "sha256": "e84cb5d4844468858b301ff47d5213df357cc3f6288c8095cf06caadf431c196",
+        "layers": [
+          {
+            "source": "wetcloth",
+            "source_start": 20.76,
+            "source_end": 21.13125,
+            "speed": 1.36,
+            "gain": 0.95,
+            "highpass": 180,
+            "lowpass": 7000,
+            "at": 0.0
+          },
+          {
+            "source": "wood",
+            "source_start": 0.08,
+            "source_end": 0.431,
+            "speed": 1.2,
+            "gain": 1,
+            "highpass": 80,
+            "lowpass": 5400,
+            "at": 0.0896875
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Audio/Boss/NoSignal/StaticCharge.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.655,
+        "rms_dbfs": -23.06,
+        "peak_dbfs": -11.2,
+        "onset": 0.001625,
+        "sha256": "6b65d8332df85788d1f4e09e9bcfc29054906fee57c0573f6f6e133e3c664687",
+        "layers": [
+          {
+            "source": "static",
+            "source_start": 34.04,
+            "source_end": 34.63696875,
+            "speed": 0.93,
+            "gain": 0.85,
+            "highpass": 160,
+            "lowpass": 7200,
+            "at": 0.0
+          },
+          {
+            "source": "crton",
+            "source_start": 5.38,
+            "source_end": 5.76315625,
+            "speed": 0.9,
+            "gain": 0.65,
+            "highpass": 80,
+            "lowpass": 6900,
+            "at": 0.20959375
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Audio/Boss/NoSignal/ChannelTurn.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 1.125,
+        "rms_dbfs": -21.51,
+        "peak_dbfs": -1.49,
+        "onset": 0.01703125,
+        "sha256": "a055a1a59b16d1ab4b92728738820d74fcb78b201b05ed9d6d3c53c8b3d381a8",
+        "layers": [
+          {
+            "source": "ratchet",
+            "source_start": 2.6,
+            "source_end": 3.329,
+            "speed": 0.8,
+            "gain": 0.76,
+            "highpass": 160,
+            "lowpass": 7200,
+            "at": 0.0
+          },
+          {
+            "source": "crton",
+            "source_start": 5.82,
+            "source_end": 6.194375,
+            "speed": 1.04,
+            "gain": 1,
+            "highpass": 80,
+            "lowpass": 6900,
+            "at": 0.73125
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Tantrum-Frenzy.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.72,
+        "rms_dbfs": -17.46,
+        "peak_dbfs": -2.29,
+        "onset": 0.001125,
+        "sha256": "9a754590cf6479731a872d0aeb2f8eb1eee0aba242c3a9dc05fc65c1cf0e5f94",
+        "layers": [
+          {
+            "source": "roar",
+            "source_start": 0.84,
+            "source_end": 1.44909375,
+            "speed": 0.94,
+            "gain": 0.75,
+            "highpass": 100,
+            "lowpass": 5700,
+            "at": 0.0
+          },
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.2213125,
+            "speed": 1.06,
+            "gain": 1,
+            "highpass": 50,
+            "lowpass": 4200,
+            "at": 0.0
+          },
+          {
+            "source": "wood",
+            "source_start": 0.159375,
+            "source_end": 0.350875,
+            "speed": 0.95,
+            "gain": 0.8,
+            "highpass": 65,
+            "lowpass": 4200,
+            "at": 0.19440625
+          },
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.2591875,
+            "speed": 0.9,
+            "gain": 1.2,
+            "highpass": 50,
+            "lowpass": 4700,
+            "at": 0.4248125
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Tantrum-Death.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.51,
+        "rms_dbfs": -18.72,
+        "peak_dbfs": -2.47,
+        "onset": 0.00125,
+        "sha256": "8505b475f6247e7b64acf92cd4e992f2bd3caac45a37b00f5df9a3b78981fd2f",
+        "layers": [
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.3659375,
+            "speed": 0.78,
+            "gain": 1,
+            "highpass": 50,
+            "lowpass": 4300,
+            "at": 0.0
+          },
+          {
+            "source": "wetcloth",
+            "source_start": 4.7,
+            "source_end": 5.01321875,
+            "speed": 0.83,
+            "gain": 0.56,
+            "highpass": 100,
+            "lowpass": 4200,
+            "at": 0.1121875
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Tantrum-Hurt.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.24,
+        "rms_dbfs": -19.33,
+        "peak_dbfs": -4.86,
+        "onset": 0.00078125,
+        "sha256": "4d22252879e82f80f61e4ba997dff0e3f4d02b77290f237fefe4f9af55ea38e4",
+        "layers": [
+          {
+            "source": "fruit",
+            "source_start": 0.01359375,
+            "source_end": 0.1769375,
+            "speed": 0.83,
+            "gain": 0.8,
+            "highpass": 80,
+            "lowpass": 5400,
+            "at": 0.0
+          },
+          {
+            "source": "bulldog",
+            "source_start": 6.02,
+            "source_end": 6.27715625,
+            "speed": 1.14,
+            "gain": 0.62,
+            "highpass": 110,
+            "lowpass": 5500,
+            "at": 0.012
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Tantrum-Tell.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.6,
+        "rms_dbfs": -18.42,
+        "peak_dbfs": -2.03,
+        "onset": 0.00084375,
+        "sha256": "f25e0a7034cdcb657249ccf8a230c9589564d8537f1ee85603c3642ffd6b01e6",
+        "layers": [
+          {
+            "source": "snarl",
+            "source_start": 6.94,
+            "source_end": 7.38278125,
+            "speed": 0.82,
+            "gain": 1,
+            "highpass": 115,
+            "lowpass": 5200,
+            "at": 0.0
+          },
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.21309375,
+            "speed": 0.96,
+            "gain": 0.45,
+            "highpass": 55,
+            "lowpass": 3800,
+            "at": 0.078
+          },
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.2205,
+            "speed": 1.05,
+            "gain": 0.7,
+            "highpass": 65,
+            "lowpass": 4200,
+            "at": 0.372
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Tantrum-Movement.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.25,
+        "rms_dbfs": -28.12,
+        "peak_dbfs": -10.54,
+        "onset": 0.00115625,
+        "sha256": "93bbe41d536a2727acddd41b467d4d276c43a4aae806b860623d25bbdf7936a2",
+        "layers": [
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.24478125,
+            "speed": 1.02,
+            "gain": 1,
+            "highpass": 55,
+            "lowpass": 3700,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Tantrum-Spawn.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.4,
+        "rms_dbfs": -23.23,
+        "peak_dbfs": -6.19,
+        "onset": 0.0011875,
+        "sha256": "30f5cd135c17b12acfdbfa3db57b0adbe26e4e91ae4680d1ff6cb025b4c0b5db",
+        "layers": [
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.2951875,
+            "speed": 0.82,
+            "gain": 1,
+            "highpass": 60,
+            "lowpass": 4900,
+            "at": 0.0
+          },
+          {
+            "source": "bulldog",
+            "source_start": 8.7,
+            "source_end": 8.9923125,
+            "speed": 0.87,
+            "gain": 0.35,
+            "highpass": 100,
+            "lowpass": 3500,
+            "at": 0.048
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Mockery-Death.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.51,
+        "rms_dbfs": -19.74,
+        "peak_dbfs": -1.21,
+        "onset": 0.00984375,
+        "sha256": "a698605e81464203e191424173c03c80ce249943f1ff3c165c5c65b1717ec142",
+        "layers": [
+          {
+            "source": "glass",
+            "source_start": 0.0,
+            "source_end": 0.24340625,
+            "speed": 0.92,
+            "gain": 0.72,
+            "highpass": 150,
+            "lowpass": 7400,
+            "at": 0.0
+          },
+          {
+            "source": "ceramic",
+            "source_start": 2.86,
+            "source_end": 3.20678125,
+            "speed": 0.8,
+            "gain": 1,
+            "highpass": 120,
+            "lowpass": 6900,
+            "at": 0.051
+          },
+          {
+            "source": "snarl",
+            "source_start": 35.76,
+            "source_end": 36.02925,
+            "speed": 0.8,
+            "gain": 0.3,
+            "highpass": 150,
+            "lowpass": 4700,
+            "at": 0.1631875
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Mockery-Hurt.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.22,
+        "rms_dbfs": -21.09,
+        "peak_dbfs": -1.21,
+        "onset": 0.0109375,
+        "sha256": "1000998c01d0e0e3ff903cfc9c453efb8f4d6e25da94a2cdfa59d6fa38e2646e",
+        "layers": [
+          {
+            "source": "ceramic",
+            "source_start": 1.7,
+            "source_end": 1.9518125,
+            "speed": 1.18,
+            "gain": 1,
+            "highpass": 190,
+            "lowpass": 7500,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Mockery-Tell.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.81,
+        "rms_dbfs": -18.19,
+        "peak_dbfs": -5.41,
+        "onset": 0.000875,
+        "sha256": "a62f10dafa700894b1f7e9f17356debc6ffb9ccf99dac4e9d27c7407b5a41f7f",
+        "layers": [
+          {
+            "source": "roar",
+            "source_start": 0.24,
+            "source_end": 0.8883125,
+            "speed": 0.87,
+            "gain": 1,
+            "highpass": 150,
+            "lowpass": 6200,
+            "at": 0.0
+          },
+          {
+            "source": "plate",
+            "source_start": 0.04,
+            "source_end": 0.321875,
+            "speed": 0.87,
+            "gain": 0.48,
+            "highpass": 220,
+            "lowpass": 6400,
+            "at": 0.0648125
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Mockery-Movement.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.19,
+        "rms_dbfs": -30.04,
+        "peak_dbfs": -11.54,
+        "onset": 0.0043125,
+        "sha256": "c92bf95cf26c119d8a5119d41d8bbe5c04a946d2c4da1bba11f3ceba5f6b9b8b",
+        "layers": [
+          {
+            "source": "plate",
+            "source_start": 0.0385,
+            "source_end": 0.26953125,
+            "speed": 1.28,
+            "gain": 1,
+            "highpass": 400,
+            "lowpass": 7000,
+            "at": 0.0
+          },
+          {
+            "source": "cotton",
+            "source_start": 2.2933125,
+            "source_end": 2.46353125,
+            "speed": 1.12,
+            "gain": 0.25,
+            "highpass": 200,
+            "lowpass": 4300,
+            "at": 0.019
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Mockery-Spawn.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.38,
+        "rms_dbfs": -23.73,
+        "peak_dbfs": -3.29,
+        "onset": 0.00553125,
+        "sha256": "4437e6f136309242a8c87ea0d913695798b716ec5ee9e45c0dc82052923eed80",
+        "layers": [
+          {
+            "source": "ceramic",
+            "source_start": 6.36,
+            "source_end": 6.737,
+            "speed": 1.21,
+            "gain": 1,
+            "highpass": 280,
+            "lowpass": 7600,
+            "at": 0.0
+          },
+          {
+            "source": "wolf",
+            "source_start": 23.72,
+            "source_end": 24.12990625,
+            "speed": 1.24,
+            "gain": 0.27,
+            "highpass": 170,
+            "lowpass": 5200,
+            "at": 0.01140625
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Crawler-Death.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.48,
+        "rms_dbfs": -18.6,
+        "peak_dbfs": -2.54,
+        "onset": 0.00509375,
+        "sha256": "b28b0eb6b1c70d16bf7808c9dbf3c43ca4e7f5000d4bf3db7127d32cca0201f4",
+        "layers": [
+          {
+            "source": "claws",
+            "source_start": 0.66,
+            "source_end": 0.99196875,
+            "speed": 0.76,
+            "gain": 0.7,
+            "highpass": 115,
+            "lowpass": 6300,
+            "at": 0.0
+          },
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.3283125,
+            "speed": 1.14,
+            "gain": 1,
+            "highpass": 100,
+            "lowpass": 5400,
+            "at": 0.17759375
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Crawler-Hurt.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.22,
+        "rms_dbfs": -21.63,
+        "peak_dbfs": -1.21,
+        "onset": 0.00196875,
+        "sha256": "35c8b925ac9e5108b97b787b259a6703c3fa264a3390ae82cf34654b2501c2b4",
+        "layers": [
+          {
+            "source": "scratch",
+            "source_start": 0.6369375,
+            "source_end": 0.81503125,
+            "speed": 0.88,
+            "gain": 1,
+            "highpass": 180,
+            "lowpass": 6100,
+            "at": 0.0
+          },
+          {
+            "source": "snarl",
+            "source_start": 24.16,
+            "source_end": 24.442125,
+            "speed": 1.35,
+            "gain": 0.3,
+            "highpass": 170,
+            "lowpass": 5200,
+            "at": 0.011
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Crawler-Tell.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.46,
+        "rms_dbfs": -18.42,
+        "peak_dbfs": -1.21,
+        "onset": 0.01621875,
+        "sha256": "4bb70898d07ad48ff881aa0064f1d50445903fddaaa7d9bfe80a2289e9890e92",
+        "layers": [
+          {
+            "source": "claws",
+            "source_start": 0.64959375,
+            "source_end": 0.8398125,
+            "speed": 0.88,
+            "gain": 1,
+            "highpass": 170,
+            "lowpass": 6600,
+            "at": 0.0
+          },
+          {
+            "source": "scratch",
+            "source_start": 2.559375,
+            "source_end": 2.76446875,
+            "speed": 0.91,
+            "gain": 0.95,
+            "highpass": 230,
+            "lowpass": 7300,
+            "at": 0.2208125
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Crawler-MovementAlternate.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.21,
+        "rms_dbfs": -28.1,
+        "peak_dbfs": -10.1,
+        "onset": 0.00103125,
+        "sha256": "4a4f0ea4fb440baa5492f092aa68ff5f678fa5d5a8e64b1cb8f55784d3b44316",
+        "layers": [
+          {
+            "source": "claws",
+            "source_start": 2.955,
+            "source_end": 3.17675,
+            "speed": 1.1,
+            "gain": 1,
+            "highpass": 150,
+            "lowpass": 7200,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Crawler-Movement.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.2,
+        "rms_dbfs": -28.13,
+        "peak_dbfs": -6.82,
+        "onset": 0.00146875,
+        "sha256": "05238b593300e2d6d5ceb0e94a7d9245a7590c848fa59e3e8ffcbaf4e5c8a956",
+        "layers": [
+          {
+            "source": "scratch",
+            "source_start": 3.4485,
+            "source_end": 3.6836875,
+            "speed": 1.2,
+            "gain": 1,
+            "highpass": 200,
+            "lowpass": 7400,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Crawler-Spawn.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.34,
+        "rms_dbfs": -24.3,
+        "peak_dbfs": -4.92,
+        "onset": 0.00525,
+        "sha256": "1042903aa0c73f70bc0b3ca29974550307198c318b83f3f8f6ed0846f24891c2",
+        "layers": [
+          {
+            "source": "claws",
+            "source_start": 0.66,
+            "source_end": 0.90734375,
+            "speed": 0.75,
+            "gain": 1,
+            "highpass": 130,
+            "lowpass": 6300,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Toy-Death.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.54,
+        "rms_dbfs": -16.43,
+        "peak_dbfs": -1.96,
+        "onset": 0.00471875,
+        "sha256": "fdec1a1d5523760349c43bed73912f0ab4942bcadeca4b6df392067faacf7a77",
+        "layers": [
+          {
+            "source": "smash",
+            "source_start": 0.04,
+            "source_end": 0.4579375,
+            "speed": 0.86,
+            "gain": 1,
+            "highpass": 65,
+            "lowpass": 7100,
+            "at": 0.0
+          },
+          {
+            "source": "ratchet",
+            "source_start": 1.96,
+            "source_end": 2.356875,
+            "speed": 1.05,
+            "gain": 0.48,
+            "highpass": 190,
+            "lowpass": 6300,
+            "at": 0.15659375
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Toy-Hurt.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.29,
+        "rms_dbfs": -19.26,
+        "peak_dbfs": -5.36,
+        "onset": 0.0008125,
+        "sha256": "fbf4097a61527a5da50c1fab436125e69c8bdf8e15bf7c45f2d1eca50baa2563",
+        "layers": [
+          {
+            "source": "smash",
+            "source_start": 0.16,
+            "source_end": 0.48165625,
+            "speed": 1.18,
+            "gain": 1,
+            "highpass": 100,
+            "lowpass": 6800,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Toy-Tell.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.84,
+        "rms_dbfs": -19.36,
+        "peak_dbfs": -1.21,
+        "onset": 0.01109375,
+        "sha256": "584506a5613bb52b376988d31152c7996ba2327556f89d965b0c87004b362f4f",
+        "layers": [
+          {
+            "source": "ratchet",
+            "source_start": 0.02,
+            "source_end": 0.6335,
+            "speed": 0.88,
+            "gain": 1,
+            "highpass": 140,
+            "lowpass": 6700,
+            "at": 0.0
+          },
+          {
+            "source": "wood",
+            "source_start": 0.54,
+            "source_end": 1.1034375,
+            "speed": 0.86,
+            "gain": 0.58,
+            "highpass": 75,
+            "lowpass": 5000,
+            "at": 0.168
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Toy-MovementAlternate.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.25,
+        "rms_dbfs": -28.03,
+        "peak_dbfs": -13.92,
+        "onset": 0.0014375,
+        "sha256": "d29c44b07eba5968861a7faa812346d1848e37ac30e28853b3a96b0316e575af",
+        "layers": [
+          {
+            "source": "smash",
+            "source_start": 0.1759375,
+            "source_end": 0.3871875,
+            "speed": 1.3,
+            "gain": 0.87,
+            "highpass": 100,
+            "lowpass": 4600,
+            "at": 0.0
+          },
+          {
+            "source": "wood",
+            "source_start": 0.069125,
+            "source_end": 0.2768125,
+            "speed": 1.34,
+            "gain": 0.65,
+            "highpass": 105,
+            "lowpass": 5700,
+            "at": 0.09
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Toy-Movement.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.25,
+        "rms_dbfs": -28.15,
+        "peak_dbfs": -8.42,
+        "onset": 0.0009375,
+        "sha256": "3328d7fd0db63485133e11caed6f8244bda43417312694866670dda9bff9d561",
+        "layers": [
+          {
+            "source": "wood",
+            "source_start": 0.5986875,
+            "source_end": 0.83046875,
+            "speed": 1.22,
+            "gain": 1,
+            "highpass": 90,
+            "lowpass": 5300,
+            "at": 0.0
+          },
+          {
+            "source": "ratchet",
+            "source_start": 3.8818125,
+            "source_end": 4.11359375,
+            "speed": 1.22,
+            "gain": 0.35,
+            "highpass": 210,
+            "lowpass": 6300,
+            "at": 0.05
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Toy-Spawn.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.39,
+        "rms_dbfs": -24.1,
+        "peak_dbfs": -7.64,
+        "onset": 0.00084375,
+        "sha256": "b78d151920d7c96b535fa0b93f2bbc6c6dde2fab9e35f196a51276bb30e6e281",
+        "layers": [
+          {
+            "source": "wood",
+            "source_start": 0.24,
+            "source_end": 0.6549375,
+            "speed": 1.12,
+            "gain": 1,
+            "highpass": 75,
+            "lowpass": 5900,
+            "at": 0.0
+          },
+          {
+            "source": "ratchet",
+            "source_start": 2.62,
+            "source_end": 2.8608125,
+            "speed": 0.95,
+            "gain": 0.5,
+            "highpass": 200,
+            "lowpass": 6000,
+            "at": 0.117
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Watcher-Death.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.48,
+        "rms_dbfs": -19.31,
+        "peak_dbfs": -1.21,
+        "onset": 0.00509375,
+        "sha256": "731fa09986126f3474c0d30e465d4e15dcec7284f7cef5b3c882700f6f25b551",
+        "layers": [
+          {
+            "source": "ceramic",
+            "source_start": 4.9605625,
+            "source_end": 5.1748125,
+            "speed": 0.93,
+            "gain": 0.9,
+            "highpass": 130,
+            "lowpass": 6900,
+            "at": 0.0
+          },
+          {
+            "source": "creature",
+            "source_start": 0.12,
+            "source_end": 0.44946875,
+            "speed": 0.88,
+            "gain": 1,
+            "highpass": 95,
+            "lowpass": 5400,
+            "at": 0.10559375
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Watcher-Hurt.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.23,
+        "rms_dbfs": -19.49,
+        "peak_dbfs": -1.88,
+        "onset": 0.0011875,
+        "sha256": "4c28dbca49223b6f06d7ae1f93c7af12a061a8441a8bbc23a40e9d033385bac8",
+        "layers": [
+          {
+            "source": "fruit",
+            "source_start": 0.09375,
+            "source_end": 0.31896875,
+            "speed": 1.02,
+            "gain": 0.85,
+            "highpass": 120,
+            "lowpass": 6800,
+            "at": 0.0
+          },
+          {
+            "source": "glass",
+            "source_start": 0.0,
+            "source_end": 0.13153125,
+            "speed": 0.88,
+            "gain": 0.46,
+            "highpass": 340,
+            "lowpass": 7000,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Watcher-Tell.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.73,
+        "rms_dbfs": -20.18,
+        "peak_dbfs": -1.21,
+        "onset": 0.04453125,
+        "sha256": "faefd4cff8d0d791e274ae9d61aad88ff713807be468d21703e64208348506e1",
+        "layers": [
+          {
+            "source": "ratchet",
+            "source_start": 1.28,
+            "source_end": 1.80953125,
+            "speed": 0.93,
+            "gain": 0.8,
+            "highpass": 240,
+            "lowpass": 6100,
+            "at": 0.0
+          },
+          {
+            "source": "creature",
+            "source_start": 0.0,
+            "source_end": 0.47725,
+            "speed": 0.9,
+            "gain": 1,
+            "highpass": 150,
+            "lowpass": 5600,
+            "at": 0.073
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Watcher-Movement.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.18,
+        "rms_dbfs": -29.04,
+        "peak_dbfs": -11.24,
+        "onset": 0.00109375,
+        "sha256": "6eb9b01136bb8452444b8c8cd012a89d37f7e384946c4b02f672b439b4cec5f4",
+        "layers": [
+          {
+            "source": "plate",
+            "source_start": 0.04584375,
+            "source_end": 0.2294375,
+            "speed": 1.2,
+            "gain": 0.47,
+            "highpass": 420,
+            "lowpass": 7200,
+            "at": 0.0
+          },
+          {
+            "source": "fruit",
+            "source_start": 0.0,
+            "source_end": 0.20640625,
+            "speed": 1.22,
+            "gain": 0.77,
+            "highpass": 160,
+            "lowpass": 5100,
+            "at": 0.00359375
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Watcher-Spawn.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.34,
+        "rms_dbfs": -24.29,
+        "peak_dbfs": -5.21,
+        "onset": 0.0026875,
+        "sha256": "68f26ad005e74ee48fb5d2e45742b2fbe5442357fc6ae031fdd495d15046a900",
+        "layers": [
+          {
+            "source": "ratchet",
+            "source_start": 0.06,
+            "source_end": 0.34321875,
+            "speed": 1.19,
+            "gain": 0.85,
+            "highpass": 270,
+            "lowpass": 7400,
+            "at": 0.0
+          },
+          {
+            "source": "creature",
+            "source_start": 0.12,
+            "source_end": 0.406375,
+            "speed": 1.08,
+            "gain": 0.7,
+            "highpass": 170,
+            "lowpass": 4900,
+            "at": 0.0611875
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Whisper-Death.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.48,
+        "rms_dbfs": -19.38,
+        "peak_dbfs": -3.14,
+        "onset": 0.00134375,
+        "sha256": "8bb46537b8066edee7f053b74c58bec49674409c38f8440d09ca2a5d0f057c05",
+        "layers": [
+          {
+            "source": "wolf",
+            "source_start": 58.98,
+            "source_end": 59.286,
+            "speed": 0.85,
+            "gain": 0.7,
+            "highpass": 110,
+            "lowpass": 4300,
+            "at": 0.0
+          },
+          {
+            "source": "towel",
+            "source_start": 0.0,
+            "source_end": 0.29325,
+            "speed": 0.94,
+            "gain": 1,
+            "highpass": 90,
+            "lowpass": 4800,
+            "at": 0.168
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Whisper-HurtAlternate.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.26,
+        "rms_dbfs": -20.39,
+        "peak_dbfs": -1.33,
+        "onset": 0.0018125,
+        "sha256": "2d4bac615ff6693dc6bf23f3a37692986e7b6135bff11ecfa10c3af0c990430f",
+        "layers": [
+          {
+            "source": "bulldog",
+            "source_start": 54.54,
+            "source_end": 54.85446875,
+            "speed": 1.26,
+            "gain": 1,
+            "highpass": 170,
+            "lowpass": 5300,
+            "at": 0.0
+          },
+          {
+            "source": "wetcloth",
+            "source_start": 5.06,
+            "source_end": 5.32909375,
+            "speed": 1.15,
+            "gain": 0.2,
+            "highpass": 150,
+            "lowpass": 4700,
+            "at": 0.01559375
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Whisper-Hurt.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.24,
+        "rms_dbfs": -19.46,
+        "peak_dbfs": -3.9,
+        "onset": 0.00125,
+        "sha256": "3ba70857a708fff123c151d9513e60d5b4a318b39ebda3eadba0d704e630330c",
+        "layers": [
+          {
+            "source": "snarl",
+            "source_start": 45.58,
+            "source_end": 45.86221875,
+            "speed": 1.2,
+            "gain": 1,
+            "highpass": 180,
+            "lowpass": 6200,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Whisper-Tell.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.61,
+        "rms_dbfs": -18.63,
+        "peak_dbfs": -1.21,
+        "onset": 0.001375,
+        "sha256": "64bf6238fd039f7d8aee86490cf9af8e26732b280f3b8614dd14939e1350949b",
+        "layers": [
+          {
+            "source": "wolf",
+            "source_start": 17.98,
+            "source_end": 18.58046875,
+            "speed": 1.07,
+            "gain": 1,
+            "highpass": 130,
+            "lowpass": 5700,
+            "at": 0.0
+          },
+          {
+            "source": "cotton",
+            "source_start": 7.42,
+            "source_end": 7.892125,
+            "speed": 0.9,
+            "gain": 0.16,
+            "highpass": 260,
+            "lowpass": 4000,
+            "at": 0.0121875
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Whisper-MovementAlternate.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.23,
+        "rms_dbfs": -29.59,
+        "peak_dbfs": -2.92,
+        "onset": 0.00209375,
+        "sha256": "e89febfff3db73d90ec16a6bc2c8054083acf4b38dca0d656982b82bf8677869",
+        "layers": [
+          {
+            "source": "wetcloth",
+            "source_start": 22.14859375,
+            "source_end": 22.38075,
+            "speed": 1.03,
+            "gain": 1,
+            "highpass": 170,
+            "lowpass": 3800,
+            "at": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Whisper-Movement.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.2,
+        "rms_dbfs": -29.05,
+        "peak_dbfs": -9.35,
+        "onset": 0.00121875,
+        "sha256": "dd984361148f133c934dde6a459053fe3886951304099571ce3b287deb591287",
+        "layers": [
+          {
+            "source": "cotton",
+            "source_start": 3.37025,
+            "source_end": 3.55328125,
+            "speed": 1.04,
+            "gain": 1,
+            "highpass": 180,
+            "lowpass": 5200,
+            "at": 0.0
+          },
+          {
+            "source": "scratch",
+            "source_start": 1.684375,
+            "source_end": 1.828875,
+            "speed": 0.85,
+            "gain": 0.2,
+            "highpass": 270,
+            "lowpass": 4000,
+            "at": 0.022
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Whisper-Spawn.wav",
+      "origin": "new CC0 recorded Foley design",
+      "render": {
+        "duration": 0.37,
+        "rms_dbfs": -24.17,
+        "peak_dbfs": -6.19,
+        "onset": 0.0011875,
+        "sha256": "24aaba13746a27c8935f40b4a56960980a4c81ba1a46ad1f00ba7e7d7c5a4421",
+        "layers": [
+          {
+            "source": "bulldog",
+            "source_start": 55.22,
+            "source_end": 55.55390625,
+            "speed": 0.95,
+            "gain": 1,
+            "highpass": 190,
+            "lowpass": 4300,
+            "at": 0.0
+          },
+          {
+            "source": "wetcloth",
+            "source_start": 20.72,
+            "source_end": 21.08165625,
+            "speed": 1.15,
+            "gain": 0.25,
+            "highpass": 190,
+            "lowpass": 3300,
+            "at": 0.0406875
+          }
+        ]
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Watcher-Strike.wav",
+      "origin": "original ElevenLabs Sound Effects v2",
+      "generation": {
+        "asset": "Watcher-Strike.wav",
+        "provider": "ElevenLabs Sound Effects v2",
+        "generation_id": "V35b1LwfurMiV447SgXK",
+        "source_sha256": "9f4b884715fd2ce4096511af9d031bbf526eea3edde33f3951a17d1b21469cbc",
+        "duration": 0.34,
+        "crop_start": 0.0,
+        "rate": 32000,
+        "peak": 0.5344414582642195,
+        "rms_db": -18.0,
+        "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Toy-Strike.wav",
+      "origin": "original ElevenLabs Sound Effects v2",
+      "generation": {
+        "asset": "Toy-Strike.wav",
+        "provider": "ElevenLabs Sound Effects v2",
+        "generation_id": "yz5ih5fp9tsFik7c9eUk",
+        "source_sha256": "4181758387845772630ffc9f25f28a19f6e37d3d7e8f4a552e44b763fd2cbabe",
+        "duration": 0.49,
+        "crop_start": 0.0,
+        "rate": 32000,
+        "peak": 0.6555158679408444,
+        "rms_db": -21.9,
+        "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Mockery-Strike.wav",
+      "origin": "original ElevenLabs Sound Effects v2",
+      "generation": {
+        "asset": "Mockery-Strike.wav",
+        "provider": "ElevenLabs Sound Effects v2",
+        "generation_id": "MXgc3PrbvFhIu2bOTYOm",
+        "source_sha256": "4529146aacc960512e6776f4647fbebd12b8899c4f049b11a577ec4bb2e02461",
+        "duration": 0.44,
+        "crop_start": 0.1528,
+        "rate": 32000,
+        "peak": 0.32948906453387344,
+        "rms_db": -18.0,
+        "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Tantrum-Strike.wav",
+      "origin": "original ElevenLabs Sound Effects v2",
+      "generation": {
+        "asset": "Tantrum-Strike.wav",
+        "provider": "ElevenLabs Sound Effects v2",
+        "generation_id": "qp8aWIIDqlf8mNpZPGJD",
+        "source_sha256": "de9dde9a244f601b9a9a20060cda8052dc54a08030be7ff4314500a1a878d9b2",
+        "duration": 0.38,
+        "crop_start": 0.0163,
+        "rate": 32000,
+        "peak": 0.2796399401323648,
+        "rms_db": -16.6,
+        "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Whisper-Strike.wav",
+      "origin": "original ElevenLabs Sound Effects v2",
+      "generation": {
+        "asset": "Whisper-Strike.wav",
+        "provider": "ElevenLabs Sound Effects v2",
+        "generation_id": "GyqZ8BPl1MMNM4D2lc90",
+        "source_sha256": "b38d19193a32ee4a92763abf9ce427da291b242adb66269298755c2f7210c41b",
+        "duration": 0.4,
+        "crop_start": 0.0,
+        "rate": 32000,
+        "peak": 0.3244740961983997,
+        "rms_db": -18.0,
+        "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+      }
+    },
+    {
+      "asset": "Assets/_Game/Floors/ChildhoodI/Resources/ChildhoodILegacyFoley/Crawler-Strike.wav",
+      "origin": "original ElevenLabs Sound Effects v2",
+      "generation": {
+        "asset": "Crawler-Strike.wav",
+        "provider": "ElevenLabs Sound Effects v2",
+        "generation_id": "x3uqDsptinmeEGjAhFkJ",
+        "source_sha256": "a334ec598b0cca344c90cb259e28e11534f60f5f1b7aa8f4bfd41a129b10e1bf",
+        "duration": 0.32,
+        "crop_start": 0.6219,
+        "rate": 32000,
+        "peak": 0.44264564875282714,
+        "rms_db": -18.0,
+        "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+      }
+    },
+    {
+      "asset": "Assets/_Game/Audio/Boss/NoSignal/Broadcast.wav",
+      "origin": "original ElevenLabs Sound Effects v2",
+      "generation": {
+        "asset": "NoSignal-Broadcast.wav",
+        "provider": "ElevenLabs Sound Effects v2",
+        "generation_id": "h9jSK45IzkWy3sNQDGO7",
+        "source_sha256": "1cd3dbbeab1195efbe5864dc33766d0ec5899e7e1242790a0ed77de682223b43",
+        "duration": 0.65,
+        "crop_start": 0.0,
+        "rate": 32000,
+        "peak": 0.6994920952862932,
+        "rms_db": -16.6,
+        "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+      }
+    }
+  ],
+  "sources": {
+    "roar": {
+      "title": "Monster roar by colorsCrimsonTears",
+      "author": "colorsCrimsonTears",
+      "url": "https://freesound.org/people/colorsCrimsonTears/sounds/537883/",
+      "preview": "https://cdn.freesound.org/previews/537/537883_11785387-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "wolf": {
+      "title": "Werewolf breathing and sniffing  by kd_jack",
+      "author": "kd_jack",
+      "url": "https://freesound.org/people/kd_jack/sounds/261464/",
+      "preview": "https://cdn.freesound.org/previews/261/261464_1560047-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "bulldog": {
+      "title": "A dog groaning, moaning, sniffing, panting and grunting. Close recording of a French Bulldog in a house in Mexico City by felix.blume",
+      "author": "felix.blume",
+      "url": "https://freesound.org/people/felix.blume/sounds/134820/",
+      "preview": "https://cdn.freesound.org/previews/134/134820_1661766-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "snarl": {
+      "title": "Dog Growling Snarling Grumbling by qubodup",
+      "author": "qubodup",
+      "url": "https://freesound.org/people/qubodup/sounds/122183/",
+      "preview": "https://cdn.freesound.org/previews/122/122183_71257-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "ceramic": {
+      "title": "Ceramic_Break.wav by Brsjak",
+      "author": "Brsjak",
+      "url": "https://freesound.org/people/Brsjak/sounds/623130/",
+      "preview": "https://cdn.freesound.org/previews/623/623130_7243104-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "plate": {
+      "title": "Kitchen Dish Clank by OwlStorm",
+      "author": "OwlStorm",
+      "url": "https://freesound.org/people/OwlStorm/sounds/209009/",
+      "preview": "https://cdn.freesound.org/previews/209/209009_140737-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "glass": {
+      "title": "glass_break_01 by loganzsound",
+      "author": "loganzsound",
+      "url": "https://freesound.org/people/loganzsound/sounds/774250/",
+      "preview": "https://cdn.freesound.org/previews/774/774250_16682330-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "fruit": {
+      "title": "Squish impact by Bertsz",
+      "author": "Bertsz",
+      "url": "https://freesound.org/people/Bertsz/sounds/500912/",
+      "preview": "https://cdn.freesound.org/previews/500/500912_6714882-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "creature": {
+      "title": "Wet Squishy Creature 1_4 by Joao_Janz",
+      "author": "Joao_Janz",
+      "url": "https://freesound.org/people/Joao_Janz/sounds/483813/",
+      "preview": "https://cdn.freesound.org/previews/483/483813_9961300-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "wetcloth": {
+      "title": "Squishing wet Fabric by Sheyvan",
+      "author": "Sheyvan",
+      "url": "https://freesound.org/people/Sheyvan/sounds/523247/",
+      "preview": "https://cdn.freesound.org/previews/523/523247_3248005-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "claws": {
+      "title": "Scratching and Clawing.wav by dannydandanshababaloo",
+      "author": "dannydandanshababaloo",
+      "url": "https://freesound.org/people/dannydandanshababaloo/sounds/593198/",
+      "preview": "https://cdn.freesound.org/previews/593/593198_12165093-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "scratch": {
+      "title": "scratch_short_dry by perspektywa_tn",
+      "author": "perspektywa_tn",
+      "url": "https://freesound.org/people/perspektywa_tn/sounds/844109/",
+      "preview": "https://cdn.freesound.org/previews/844/844109_18419352-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "cotton": {
+      "title": "Foley - Cotton clothes rustling - Fabric movement sound.wav by khenshom",
+      "author": "khenshom",
+      "url": "https://freesound.org/people/khenshom/sounds/481075/",
+      "preview": "https://cdn.freesound.org/previews/481/481075_6652872-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "towel": {
+      "title": "Splat/Squish 1 by mrickey13",
+      "author": "mrickey13",
+      "url": "https://freesound.org/people/mrickey13/sounds/515618/",
+      "preview": "https://cdn.freesound.org/previews/515/515618_6769489-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "wood": {
+      "title": "Wood Creak Single V7 by Rudmer_Rotteveel",
+      "author": "Rudmer_Rotteveel",
+      "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/506662/",
+      "preview": "https://cdn.freesound.org/previews/506/506662_4921277-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "ratchet": {
+      "title": "Ratchet Wrench Fast Multiple by Rudmer_Rotteveel",
+      "author": "Rudmer_Rotteveel",
+      "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/591529/",
+      "preview": "https://cdn.freesound.org/previews/591/591529_4921277-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "smash": {
+      "title": "Smash.ogg by egomassive",
+      "author": "egomassive",
+      "url": "https://freesound.org/people/egomassive/sounds/536777/",
+      "preview": "https://cdn.freesound.org/previews/536/536777_1415754-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "crton": {
+      "title": "Switching a CRT on (2) by LukaCafuka",
+      "author": "LukaCafuka",
+      "url": "https://freesound.org/people/LukaCafuka/sounds/751517/",
+      "preview": "https://cdn.freesound.org/previews/751/751517_16236894-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "crtoff": {
+      "title": "Switching a CRT off by LukaCafuka",
+      "author": "LukaCafuka",
+      "url": "https://freesound.org/people/LukaCafuka/sounds/751516/",
+      "preview": "https://cdn.freesound.org/previews/751/751516_16236894-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "static": {
+      "title": "Analog CRT TV Electronic Static Noise by grcekh",
+      "author": "grcekh",
+      "url": "https://freesound.org/people/grcekh/sounds/546047/",
+      "preview": "https://cdn.freesound.org/previews/546/546047_12206738-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "hiss": {
+      "title": "Static 2 by colorsCrimsonTears",
+      "author": "colorsCrimsonTears",
+      "url": "https://freesound.org/people/colorsCrimsonTears/sounds/607405/",
+      "preview": "https://cdn.freesound.org/previews/607/607405_11785387-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "brokentv": {
+      "title": "Broken TV Noise by qubodup",
+      "author": "qubodup",
+      "url": "https://freesound.org/people/qubodup/sounds/188798/",
+      "preview": "https://cdn.freesound.org/previews/188/188798_71257-hq.mp3",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  }
+}

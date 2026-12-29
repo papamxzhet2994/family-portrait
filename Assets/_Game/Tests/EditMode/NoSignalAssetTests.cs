@@ -12,6 +12,33 @@ namespace FamilyPortrait.Tests
     {
         private const string Root = "Assets/_Game/";
 
+        [TestCase("ChannelTurn", 1.125f)]
+        [TestCase("StaticCharge", .655f)]
+        [TestCase("Broadcast", .650f)]
+        [TestCase("CableStrike", .390f)]
+        [TestCase("PowerDown", 1.300f)]
+        [TestCase("Resources/FP_NoSignalRaster", .890f)]
+        public void RecordedApplianceCuesPreserveOriginalActionDurations(string name, float length)
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "Audio/Boss/NoSignal/" + name + ".wav");
+            Assert.That(clip, Is.Not.Null);
+            Assert.That(clip.channels, Is.EqualTo(1));
+            Assert.That(clip.length, Is.EqualTo(length).Within(.002f));
+        }
+
+        [Test]
+        public void BigMouthHeavyKnellKeepsOriginalCueSlotAndDuration()
+        {
+            var cue = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "Audio/Boss/BigMouthKnell.wav");
+            var boss = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Prefabs/Characters/BigMouth.prefab")
+                .GetComponentsInChildren<MonoBehaviour>(true).Single(c => c && c.GetType().Name == "BigMouth");
+            var data = new SerializedObject(boss);
+            Assert.That(cue, Is.Not.Null);
+            Assert.That(cue.channels, Is.EqualTo(1));
+            Assert.That(cue.length, Is.EqualTo(1.36f).Within(.002f));
+            Assert.That(data.FindProperty("knellSound").objectReferenceValue, Is.SameAs(cue));
+        }
+
         [Test]
         public void AlternativeEncounterImportsWithoutReplacingBigMouth()
         {

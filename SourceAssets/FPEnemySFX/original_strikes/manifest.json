@@ -1,0 +1,86 @@
+[
+  {
+    "asset": "Whisper-Strike.wav",
+    "provider": "ElevenLabs Sound Effects v2",
+    "generation_id": "GyqZ8BPl1MMNM4D2lc90",
+    "source_sha256": "b38d19193a32ee4a92763abf9ce427da291b242adb66269298755c2f7210c41b",
+    "duration": 0.4,
+    "crop_start": 0.0,
+    "rate": 32000,
+    "peak": 0.3244740961983997,
+    "rms_db": -18.0,
+    "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+  },
+  {
+    "asset": "Watcher-Strike.wav",
+    "provider": "ElevenLabs Sound Effects v2",
+    "generation_id": "V35b1LwfurMiV447SgXK",
+    "source_sha256": "9f4b884715fd2ce4096511af9d031bbf526eea3edde33f3951a17d1b21469cbc",
+    "duration": 0.34,
+    "crop_start": 0.0,
+    "rate": 32000,
+    "peak": 0.5344414582642195,
+    "rms_db": -18.0,
+    "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+  },
+  {
+    "asset": "Toy-Strike.wav",
+    "provider": "ElevenLabs Sound Effects v2",
+    "generation_id": "yz5ih5fp9tsFik7c9eUk",
+    "source_sha256": "4181758387845772630ffc9f25f28a19f6e37d3d7e8f4a552e44b763fd2cbabe",
+    "duration": 0.49,
+    "crop_start": 0.0,
+    "rate": 32000,
+    "peak": 0.6555158679408444,
+    "rms_db": -21.9,
+    "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+  },
+  {
+    "asset": "Crawler-Strike.wav",
+    "provider": "ElevenLabs Sound Effects v2",
+    "generation_id": "x3uqDsptinmeEGjAhFkJ",
+    "source_sha256": "a334ec598b0cca344c90cb259e28e11534f60f5f1b7aa8f4bfd41a129b10e1bf",
+    "duration": 0.32,
+    "crop_start": 0.6219,
+    "rate": 32000,
+    "peak": 0.44264564875282714,
+    "rms_db": -18.0,
+    "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+  },
+  {
+    "asset": "Mockery-Strike.wav",
+    "provider": "ElevenLabs Sound Effects v2",
+    "generation_id": "MXgc3PrbvFhIu2bOTYOm",
+    "source_sha256": "4529146aacc960512e6776f4647fbebd12b8899c4f049b11a577ec4bb2e02461",
+    "duration": 0.44,
+    "crop_start": 0.1528,
+    "rate": 32000,
+    "peak": 0.32948906453387344,
+    "rms_db": -18.0,
+    "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+  },
+  {
+    "asset": "Tantrum-Strike.wav",
+    "provider": "ElevenLabs Sound Effects v2",
+    "generation_id": "qp8aWIIDqlf8mNpZPGJD",
+    "source_sha256": "de9dde9a244f601b9a9a20060cda8052dc54a08030be7ff4314500a1a878d9b2",
+    "duration": 0.38,
+    "crop_start": 0.0163,
+    "rate": 32000,
+    "peak": 0.2796399401323648,
+    "rms_db": -16.6,
+    "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+  },
+  {
+    "asset": "NoSignal-Broadcast.wav",
+    "provider": "ElevenLabs Sound Effects v2",
+    "generation_id": "h9jSK45IzkWy3sNQDGO7",
+    "source_sha256": "1cd3dbbeab1195efbe5864dc33766d0ec5899e7e1242790a0ed77de682223b43",
+    "duration": 0.65,
+    "crop_start": 0.0,
+    "rate": 32000,
+    "peak": 0.6994920952862932,
+    "rms_db": -16.6,
+    "notes": "original generated sound, mono conversion, compact action selected; peak ceiling, short RMS balancing and 6/32ms edge fades; no prior game audio reused"
+  }
+]

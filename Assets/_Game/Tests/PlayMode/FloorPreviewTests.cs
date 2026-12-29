@@ -1977,6 +1977,56 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator RecordedEnemyFoleyIsBoundBeforeTutorialAndChallengeActivation()
+        {
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            string[] cues = { "Spawn", "Movement", "Tell", "Strike", "Hurt", "Death" };
+            int seen = 0;
+            void Verify(Component actor)
+            {
+                var type = actor.GetType();
+                string kind = Prop<object>(actor, "EnemyType").ToString();
+                var sounds = type.GetField("sound", f).GetValue(actor);
+                foreach (string cue in cues)
+                {
+                    string field = char.ToLowerInvariant(cue[0]) + cue.Substring(1);
+                    var actual = (AudioClip)sounds.GetType().GetField(field, f).GetValue(sounds);
+                    var expected = Resources.Load<AudioClip>("ChildhoodILegacyFoley/" + kind + "-" + cue);
+                    Assert.That(expected, Is.Not.Null, kind + cue);
+                    Assert.That(actual, Is.SameAs(expected), kind + cue + " has no old placeholder fallback");
+                }
+                seen++;
+            }
+            yield return OpenPreview(41, false, 0);
+            Assert.That((int)session.GetType().GetField("encounterVersion", f).GetValue(session), Is.Zero);
+            var tutorial = layout.Rooms.First(r => r.Kind == RoomKind.Combat && r.Depth == 1);
+            int side = Enumerable.Range(0,4).First(s => (tutorial.Exits & FloorGrid.Direction(s)) != 0);
+            CallPrivate(session,"Enter",tutorial,FloorGrid.Opposite(FloorGrid.Direction(side)));
+            var room = Prop<Component>(run, "CurrentRoom");
+            foreach (var actor in room.GetComponentsInChildren<MonoBehaviour>(true).Where(e => e.GetType().Name == "Stage02Enemy"))
+                Verify(actor);
+            Assert.That(seen, Is.Positive, "Tutorial roster must include recorded legacy enemy");
+            yield return ClearCombat();
+            var challenge = layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Challenge);
+            foreach (int seed in new[] { 63, 23, 81, 97, 125 })
+            {
+                if (challenge != null) break;
+                InputSystem.RemoveDevice(pad);
+                pad = null;
+                yield return OpenPreview(seed, false, 0);
+                challenge = layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Challenge);
+            }
+            Assert.That(challenge, Is.Not.Null, "Generated challenge room");
+            side = Enumerable.Range(0,4).First(s => (challenge.Exits & FloorGrid.Direction(s)) != 0);
+            CallPrivate(session,"Enter",challenge,FloorGrid.Opposite(FloorGrid.Direction(side)));
+            room = Prop<Component>(run, "CurrentRoom");
+            var dormant = room.GetComponentsInChildren<MonoBehaviour>(true).Where(e => e.GetType().Name == "Stage02Enemy").ToArray();
+            Assert.That(dormant.Length, Is.GreaterThanOrEqualTo(3), "Challenge reserve waves");
+            foreach (var actor in dormant) Verify(actor);
+        }
+
         [UnityTest, Timeout(420000)]
         public IEnumerator LiveClassicRefreshFightsAlongsideMinorEnemies()
         {

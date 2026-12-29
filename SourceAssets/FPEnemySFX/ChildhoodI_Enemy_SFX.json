@@ -1,0 +1,79 @@
+[
+  {
+    "enemy": "Whisper",
+    "start": 0.0,
+    "order": [
+      "Spawn",
+      "Movement",
+      "Tell",
+      "Strike",
+      "Hurt",
+      "Death",
+      "MovementAlternate",
+      "HurtAlternate"
+    ]
+  },
+  {
+    "enemy": "Watcher",
+    "start": 5.99,
+    "order": [
+      "Spawn",
+      "Movement",
+      "Tell",
+      "Strike",
+      "Hurt",
+      "Death"
+    ]
+  },
+  {
+    "enemy": "Toy",
+    "start": 10.89,
+    "order": [
+      "Spawn",
+      "Movement",
+      "Tell",
+      "Strike",
+      "Hurt",
+      "Death",
+      "MovementAlternate"
+    ]
+  },
+  {
+    "enemy": "Crawler",
+    "start": 16.84,
+    "order": [
+      "Spawn",
+      "Movement",
+      "Tell",
+      "Strike",
+      "Hurt",
+      "Death",
+      "MovementAlternate"
+    ]
+  },
+  {
+    "enemy": "Mockery",
+    "start": 21.97,
+    "order": [
+      "Spawn",
+      "Movement",
+      "Tell",
+      "Strike",
+      "Hurt",
+      "Death"
+    ]
+  },
+  {
+    "enemy": "Tantrum",
+    "start": 27.12,
+    "order": [
+      "Spawn",
+      "Movement",
+      "Tell",
+      "Strike",
+      "Hurt",
+      "Death",
+      "Frenzy"
+    ]
+  }
+]

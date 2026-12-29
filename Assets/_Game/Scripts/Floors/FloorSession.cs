@@ -482,7 +482,7 @@ namespace FamilyPortrait.Floors
                 }
             }
 #endif
-            if (IsChildhoodStart && encounterVersion >= 5)
+            if (IsChildhoodStart)
                 foreach (var encounter in encounterPlans)
                     if (encounter != null)
                         foreach (var kind in encounter.Roster)
@@ -1501,6 +1501,7 @@ namespace FamilyPortrait.Floors
         private Stage02Enemy MakeDormant(Stage02Enemy prefab, Transform root, Vector3 position, float attackDelay)
         {
             var actor = Instantiate(prefab, root);
+            if (IsChildhoodStart) actor.BindFirstFloorLegacyFoley();
             actor.transform.localPosition = position;
             actor.SetProjectilePool(shots);
             actor.SetOpeningAttackDelay(attackDelay);
@@ -1614,6 +1615,7 @@ namespace FamilyPortrait.Floors
             for (int i = 0; i < result.Length; i++)
             {
                 var enemy = Instantiate(FindRoomEnemy(room.Template.Identifier, plan.Roster[i]), entry.Root.transform);
+                if (IsChildhoodStart) enemy.BindFirstFloorLegacyFoley();
                 enemy.SetVariant(plan.Variants[i]);
                 ScaleChallengeEnemy(enemy);
                 if (plan.HealthScale < 1f)
