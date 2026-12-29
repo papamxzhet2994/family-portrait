@@ -314,6 +314,71 @@ namespace FamilyPortrait.Tests
                 var clips=((AudioSource[])Field(audio,"voices")).Where(x=>x!=null).Select(x=>x.clip);
                 Assert.That(clips.Any(c=>c!=null&&c.name=="ChildhoodPiggyBankBreak"),Is.True,
                     "Material-specific recorded ceramic cue is played on the actual break.");
+                var ceramicType=GameType("FamilyPortrait.Environment.PiggyBankCeramicBurst");
+                var ceramic=instance.GetComponentInChildren(ceramicType);
+                Assert.That(ceramic,Is.Not.Null,"Even a coinless piggy bank fractures into ceramic pieces.");
+                var fragments=ceramic.GetComponentsInChildren<MeshFilter>();
+                var authored=Resources.Load<GameObject>("ChildhoodPiggyBankArt/Fracture").GetComponentsInChildren<MeshFilter>(true)
+                    .Where(x=>x.name.StartsWith("Shard_",StringComparison.Ordinal)).Select(x=>x.sharedMesh).ToArray();
+                Assert.That(authored.Length,Is.InRange(8,16));
+                Assert.That(fragments.Length,Is.EqualTo(authored.Length));
+                Assert.That(fragments.Select(x=>x.sharedMesh).Distinct().Count(),Is.EqualTo(authored.Length));
+                foreach(var fragment in fragments)
+                {
+                    Vector3 size=fragment.sharedMesh.bounds.size;
+                    // FBX local coordinates use importer-dependent units; measure the
+                    // actual transformed local axes in game meters, not mesh units.
+                    Vector3 physical=new(fragment.transform.TransformVector(Vector3.right*size.x).magnitude,
+                        fragment.transform.TransformVector(Vector3.up*size.y).magnitude,
+                        fragment.transform.TransformVector(Vector3.forward*size.z).magnitude);
+                    Debug.Log($"FP_PIGGY_SHARD {fragment.transform.parent.name} vertices={fragment.sharedMesh.vertexCount} local={size} actual={physical} center={fragment.transform.parent.position}");
+                    Assert.That(authored.Contains(fragment.sharedMesh)&&fragment.sharedMesh.vertexCount>16,Is.True);
+                    Assert.That(Mathf.Min(physical.x,Mathf.Min(physical.y,physical.z)),Is.GreaterThan(.003f));
+                    Assert.That(Mathf.Max(physical.x,Mathf.Max(physical.y,physical.z)),Is.LessThan(.32f));
+                }
+                Assert.That(ceramic.GetComponentsInChildren<Collider>(),Is.Empty);
+                Assert.That(ceramic.GetComponentsInChildren<Rigidbody>(),Is.Empty);
+                Assert.That(ceramic.GetComponentsInChildren<SpriteRenderer>(),Is.Empty);
+                Vector3[] fractureStart=fragments.Select(x=>x.transform.parent.position).ToArray();
+                void AssertCeramicFlight()
+                {
+                    Assert.That(fragments.Select((x,i)=>Vector3.Distance(x.transform.parent.position,fractureStart[i])).Max(),Is.GreaterThan(.12f));
+                    AssertCeramicGeometry();
+                }
+                void AssertCeramicGeometry()
+                {
+                    foreach(var fragment in fragments.Where(x=>x.GetComponent<MeshRenderer>().enabled))
+                    {
+                        Assert.That(fragment.sharedMesh.isReadable,Is.True,"The exact support vertices are available.");
+                        var vertices=fragment.sharedMesh.vertices;
+                        float minimum=vertices.Min(v=>fragment.transform.TransformPoint(v).y);
+                        Assert.That(minimum,Is.GreaterThanOrEqualTo(center.y-.006f),"No ceramic passes under the room floor.");
+                        for(int v=0;v<vertices.Length;v+=Mathf.Max(1,vertices.Length/48))
+                        {
+                            Vector3 point=fragment.transform.TransformPoint(vertices[v]);
+                            Assert.That(capsule.bounds.Contains(point),Is.False,"Visible ceramic does not intersect Adam.");
+                            Assert.That(Physics.CheckSphere(point,.0006f,solid,QueryTriggerInteraction.Ignore),Is.False,
+                                "A ceramic surface vertex never penetrates a real furniture/wall collider.");
+                        }
+                    }
+                }
+                void AssertCeramicRest()
+                {
+                    AssertCeramicGeometry();
+                    var pieces=(Array)Field(ceramic,"pieces");
+                    int visibleRest=0;
+                    foreach(var piece in pieces)
+                    {
+                        if(!(bool)Field(piece,"Resting")||(bool)Field(piece,"Hidden")) continue;
+                        var renderer=(MeshRenderer)Field(piece,"Renderer");
+                        var filter=renderer.GetComponent<MeshFilter>();
+                        float low=filter.sharedMesh.vertices.Min(v=>filter.transform.TransformPoint(v).y);
+                        Assert.That(low-(float)Field(piece,"SupportY"),Is.InRange(-.003f,.009f),
+                            "A settled shard really contacts the support plane; no floating on a conservative sweep sphere.");
+                        visibleRest++;
+                    }
+                    Assert.That(visibleRest,Is.GreaterThan(0),"Ceramic pieces genuinely finish their bounce and settle.");
+                }
                 var burstType=GameType("FamilyPortrait.Environment.PiggyBankCoinBurst");
                 var burst=instance.GetComponentInChildren(burstType);
                 if(expected>0)
@@ -322,18 +387,40 @@ namespace FamilyPortrait.Tests
                     var meshes=burst.GetComponentsInChildren<MeshFilter>();
                     Assert.That(meshes.Length,Is.EqualTo(Mathf.Clamp(expected+2,3,5)));
                     Assert.That(meshes.All(m=>m.sharedMesh.vertexCount>100&&m.sharedMesh.bounds.size.y>.01f &&
-                        m.sharedMesh.bounds.size.x<.14f&&m.GetComponent<MeshRenderer>().enabled),Is.True,
+                        m.sharedMesh.bounds.size.x<.161f&&m.sharedMesh.bounds.size.x>.138f&&m.sharedMesh.subMeshCount==3&&
+                        m.GetComponent<MeshRenderer>().sharedMaterials.Length==3&&m.GetComponent<MeshRenderer>().enabled),Is.True,
                         "Each visible token is a tiny genuinely three-dimensional bevelled coin.");
                     Assert.That(burst.GetComponentsInChildren<Collider>(),Is.Empty);
                     Assert.That(burst.GetComponentsInChildren<Rigidbody>(),Is.Empty);
                     Assert.That(burst.GetComponentsInChildren<SpriteRenderer>(),Is.Empty);
                     Vector3[] start=meshes.Select(m=>m.transform.position).ToArray();
-                    yield return new WaitForSeconds(.14f);
+                    yield return WaitPiggyVideo(.14f,prefix,example.reward==1);
                     Assert.That(meshes.Select((m,i)=>Vector3.Distance(m.transform.position,start[i])).Max(),Is.GreaterThan(.12f));
+                    AssertCeramicFlight();
+                    // A distinct metal cue must be spatially visible, not hidden
+                    // inside the ceramic scatter. Measure actual camera projection.
+                    var coinView=Camera.main;
+                    float maxGap=0f;
+                    void CheckCoinView(string moment)
+                    {
+                        foreach(var token in meshes)
+                        {
+                            Vector3 projected=coinView.WorldToViewportPoint(token.transform.position);
+                            float separation=fragments.Where(x=>x.GetComponent<MeshRenderer>().enabled)
+                                .Min(x=>Vector2.Distance(projected,coinView.WorldToViewportPoint(x.transform.parent.position)));
+                            maxGap=Mathf.Max(maxGap,separation);
+                            Debug.Log($"FP_PIGGY_COIN_VIEW {prefix} {moment} {token.name} viewport={projected.x:F4},{projected.y:F4} ceramicGap={separation:F4}");
+                        }
+                    }
+                    CheckCoinView("flight");
                     CapturePiggyBank(prefix+"-flight");
-                    yield return new WaitForSeconds(.26f);
+                    yield return WaitPiggyVideo(.26f,prefix,example.reward==1);
+                    AssertCeramicGeometry();
+                    CheckCoinView("falling");
+                    Assert.That(maxGap,Is.GreaterThan(.018f),"At least one coin visibly separates from nearby ceramic centers in actual view during flight.");
                     CapturePiggyBank(prefix+"-falling");
-                    yield return new WaitForSeconds(.49f);
+                    yield return WaitPiggyVideo(.49f,prefix,example.reward==1);
+                    AssertCeramicRest();
                     CapturePiggyBank(prefix+"-landing");
                     Assert.That((int)Read(burst,"SoundedCount"),Is.GreaterThan(0),"At least one real contact plays a recorded coin drop.");
                     Assert.That((int)Read(burst,"SoundedCount"),Is.LessThanOrEqualTo(3));
@@ -344,7 +431,15 @@ namespace FamilyPortrait.Tests
                 else
                 {
                     Assert.That(burst,Is.Null,"An empty bank or full wallet must not display false credited coins.");
-                    CapturePiggyBank(prefix+"-empty");
+                    yield return new WaitForSeconds(.14f);
+                    AssertCeramicFlight();
+                    CapturePiggyBank(prefix+"-empty-flight");
+                    yield return new WaitForSeconds(.40f);
+                    AssertCeramicGeometry();
+                    CapturePiggyBank(prefix+"-empty-falling");
+                    yield return new WaitForSeconds(.49f);
+                    AssertCeramicRest();
+                    CapturePiggyBank(prefix+"-empty-landing");
                 }
                 Assert.That(Call(hp,"ApplyDamage",100f,Vector3.zero,player.gameObject),Is.False,
                     "A broken bank cannot grant money again.");
@@ -358,6 +453,8 @@ namespace FamilyPortrait.Tests
                 yield return Go(run,floor,player,layout,storage);
                 Assert.That(broken.activeInHierarchy&&!upper.enabled&&table.enabled,Is.True);
                 Assert.That(instance.GetComponentInChildren(burstType),Is.Null);
+                Assert.That(instance.GetComponentInChildren(ceramicType),Is.Null,
+                    "Transient ceramic fragments never replay on room revisit.");
                 Assert.That((int)Read(player,"Coins"),Is.EqualTo(before+expected),"No duplicate coins on revisit.");
                 if(example.reward==1)
                 {
@@ -390,6 +487,24 @@ namespace FamilyPortrait.Tests
 #endif
         }
 
+        private static IEnumerator WaitPiggyVideo(float duration,string prefix,bool enabled)
+        {
+            if(!enabled || System.Environment.GetEnvironmentVariable("FP_PIGGY_VIDEO")!="1" ||
+                string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("FP_PIGGY_CAPTURE_DIR")))
+            {
+                yield return new WaitForSeconds(duration);
+                yield break;
+            }
+            float until=Time.time+duration;
+            do
+            {
+                // Capture actual game time, not an interpolated or retimed state.
+                CapturePiggyBank(prefix+"-movie-"+Mathf.RoundToInt(Time.timeSinceLevelLoad*1000f).ToString("D8"));
+                yield return null;
+                if(Time.time>=until) break;
+                yield return new WaitForSeconds(.035f);
+            } while(Time.time<until);
+        }
         private static void CapturePiggyBank(string label)
         {
 #if UNITY_EDITOR && !FAMILY_PORTRAIT_CHILDHOOD_DEMO

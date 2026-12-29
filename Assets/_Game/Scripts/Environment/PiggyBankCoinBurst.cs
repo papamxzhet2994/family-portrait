@@ -9,8 +9,8 @@ namespace FamilyPortrait.Environment
     // not create collectible objects, gameplay colliders, damage, or new rewards.
     internal sealed class PiggyBankCoinBurst : MonoBehaviour
     {
-        private const float Diameter = .116f;
-        private const float Thickness = .015f;
+        private const float Diameter = .145f;
+        private const float Thickness = .018f;
         private const float Gravity = 9.81f;
         private const float Lifetime = 1.65f;
         private static Mesh coinMesh;
@@ -53,7 +53,7 @@ namespace FamilyPortrait.Environment
             float phase = (hash & 1023u) * (Mathf.PI * 2f / 1024f);
             for (int i = 0; i < count; i++)
             {
-                float angle = phase + i * 2.39996323f;
+                float angle = phase + .97f + i * 2.39996323f;
                 Vector3 ray = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 float scale = .90f + .065f * (i % 3);
                 var token = new GameObject("Piggy bank coin " + (i + 1));
@@ -66,12 +66,12 @@ namespace FamilyPortrait.Environment
                 var piece = new Piece
                 {
                     Body = token.transform,
-                    Position = origin + ray * (.025f + i * .014f) + Vector3.up * (.014f * i),
-                    Velocity = ray * (1.60f + .19f * (i % 4)) + Vector3.up * (1.75f + .25f * (i % 4)),
+                    Position = origin + ray * (.025f + i * .014f) + Vector3.up * (.065f + .020f * i),
+                    Velocity = ray * (1.90f + .21f * (i % 4)) + Vector3.up * (2.24f + .23f * (i % 4)),
                     Axis = new Vector3(Mathf.Sin(angle + .77f), .38f, Mathf.Cos(angle + .77f)).normalized,
-                    Spin = 560f + i * 95f,
+                    Spin = 420f + i * 75f,
                     Scale = scale,
-                    Rotation = Quaternion.Euler(22f + i * 41f, angle * Mathf.Rad2Deg, 47f + i * 29f)
+                    Rotation = Quaternion.Euler(12f + i * 23f, angle * Mathf.Rad2Deg, 15f + i * 7f)
                 };
                 piece.Body.SetPositionAndRotation(piece.Position, piece.Rotation);
                 piece.Body.localScale = Vector3.one * scale;
@@ -172,15 +172,16 @@ namespace FamilyPortrait.Environment
 
         private static bool EnsureArt()
         {
-            if (coinMesh != null && coinMaterials != null && coinMaterials[0] && coinMaterials[1])
+            if (coinMesh != null && coinMaterials != null && coinMaterials.Length == 3 && coinMaterials[0] && coinMaterials[1] && coinMaterials[2])
                 return true;
             Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             if (!shader)
                 return false;
             coinMaterials = new[]
             {
-                Metal(shader, "Piggy coin - tarnished bronze edge", new Color(.43f, .29f, .13f), .75f, .36f),
-                Metal(shader, "Piggy coin - stamped warm face", new Color(.76f, .56f, .27f), .59f, .49f)
+                Metal(shader, "Piggy coin - milled brass rim", new Color(.86f, .60f, .15f), .43f, .44f),
+                Metal(shader, "Piggy coin - golden stamped face", new Color(.97f, .84f, .30f), .28f, .40f),
+                Metal(shader, "Piggy coin - dark recessed stamp", new Color(.26f, .18f, .045f), .32f, .34f)
             };
             // Revolve a proper bevel profile with two recessed faces and raised
             // milled rims. The tiny painted-bronze discs are real thickness,
@@ -191,7 +192,8 @@ namespace FamilyPortrait.Environment
             float[] altitude = { -.70f, -1f, -.68f, -.32f, .32f, .68f, 1f, .70f };
             var verts = new List<Vector3>(rings * segments + 2);
             var edge = new List<int>(segments * (rings - 1) * 6);
-            var face = new List<int>(segments * 6);
+            var face = new List<int>(segments * 30);
+            var stamp = new List<int>(segments * 12);
             for (int ring = 0; ring < rings; ring++)
                 for (int i = 0; i < segments; i++)
                 {
@@ -209,21 +211,44 @@ namespace FamilyPortrait.Environment
                     edge.Add(a); edge.Add(c); edge.Add(d);
                     edge.Add(a); edge.Add(d); edge.Add(b);
                 }
-            int bottom = verts.Count;
-            verts.Add(new Vector3(0f, -h * .70f, 0f));
-            int top = verts.Count;
-            verts.Add(new Vector3(0f, h * .70f, 0f));
-            for (int i = 0; i < segments; i++)
+            // Both sides carry a real recessed annular stamp framed by a broad
+            // golden face and milled rim. The recessed band reads from the stock
+            // elevated camera without sprites or emissive/highlight overlays.
+            void Face(bool upper)
             {
-                int next = (i + 1) % segments;
-                face.Add(bottom); face.Add(i); face.Add(next);
-                face.Add(top); face.Add((rings - 1) * segments + next); face.Add((rings - 1) * segments + i);
+                int outer = upper ? (rings - 1) * segments : 0;
+                float sign = upper ? 1f : -1f;
+                int inner = verts.Count;
+                for (int band = 0; band < 2; band++)
+                    for (int i = 0; i < segments; i++)
+                    {
+                        float a = i * (Mathf.PI * 2f / segments);
+                        float rr = (band == 0 ? .43f : .56f) * r;
+                        verts.Add(new Vector3(Mathf.Cos(a)*rr, sign*h*(band == 0 ? .75f : .61f), Mathf.Sin(a)*rr));
+                    }
+                int center = verts.Count;
+                verts.Add(new Vector3(0f, sign*h*.75f, 0f));
+                void Tri(List<int> list,int a,int b,int c)
+                {
+                    list.Add(a); list.Add(upper ? c : b); list.Add(upper ? b : c);
+                }
+                for (int i = 0; i < segments; i++)
+                {
+                    int next = (i + 1) % segments;
+                    int a = inner+i, b = inner+next, c = inner+segments+i, d = inner+segments+next;
+                    Tri(face,center,a,b);
+                    Tri(stamp,a,c,d); Tri(stamp,a,d,b);
+                    Tri(face,c,outer+i,outer+next); Tri(face,c,outer+next,d);
+                }
             }
+            Face(false);
+            Face(true);
             coinMesh = new Mesh { name = "Bevel-rimmed piggy coin", hideFlags = HideFlags.HideAndDontSave };
             coinMesh.SetVertices(verts);
-            coinMesh.subMeshCount = 2;
+            coinMesh.subMeshCount = 3;
             coinMesh.SetTriangles(edge, 0);
             coinMesh.SetTriangles(face, 1);
+            coinMesh.SetTriangles(stamp, 2);
             coinMesh.RecalculateNormals();
             coinMesh.RecalculateBounds();
             return true;

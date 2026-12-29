@@ -1280,8 +1280,8 @@ namespace FamilyPortrait.Floors
 
         private void ConfigurePiggyBank(FloorRoom room, Transform root)
         {
-            var wholePrefab = Resources.Load<GameObject>("ChildhoodPiggyBank");
-            var shardsPrefab = Resources.Load<GameObject>("ChildhoodPiggyBankBroken");
+            var wholePrefab = Resources.Load<GameObject>("ChildhoodPiggyBankArt/Intact");
+            var shardsPrefab = Resources.Load<GameObject>("ChildhoodPiggyBankArt/Broken");
             int layer = LayerMask.NameToLayer("EnvironmentSolid");
             if (wholePrefab == null || shardsPrefab == null || layer < 0)
                 return;
@@ -1312,12 +1312,15 @@ namespace FamilyPortrait.Floors
             target.GetComponent<Health>().Configure(2f, 0f);
             breakable.ConfigureVisuals(whole, shards, collider);
             breakable.ConfigureRecordedBreak(Resources.Load<AudioClip>("ChildhoodPiggyBankBreak"));
+            var fracture = Resources.Load<GameObject>("ChildhoodPiggyBankArt/Fracture");
+            if (fracture != null) breakable.UseAuthoredDebris();
             uint key = unchecked((uint)room.ContentSeed * 0x846CA68Bu);
             uint roll = (key ^ (key >> 16)) % 6u;
             int reward = roll < 1u ? 0 : roll == 1u ? 1 : 2;
             breakable.BrokenForCheckpoint += () =>
             {
                 int added = run.OnPiggyBankBroken(ModifyOptionalCoins(reward), target.transform.position);
+                PiggyBankCeramicBurst.Emit(root, target.transform, fracture, motor.GetComponent<CharacterController>(), room.ContentSeed);
                 PiggyBankCoinBurst.Emit(root, target.transform.position + Vector3.up * .65f, added, room.ContentSeed);
             };
         }

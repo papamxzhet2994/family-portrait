@@ -13,6 +13,7 @@ namespace FamilyPortrait.Combat
         [SerializeField] private Collider obstruction;
         private Health health;
         private AudioClip recordedBreak;
+        private bool authoredDebris;
         internal event System.Action BrokenForCheckpoint;
         internal bool CheckpointBroken { get; private set; }
 
@@ -28,6 +29,7 @@ namespace FamilyPortrait.Combat
         // Only props with an authored material-specific cue opt out of the
         // existing recorded wood crack. Checkpoint restore never plays a cue.
         internal void ConfigureRecordedBreak(AudioClip clip) => recordedBreak = clip;
+        internal void UseAuthoredDebris() => authoredDebris = true;
 
         internal void RestoreCheckpointBroken()
         {
@@ -66,7 +68,7 @@ namespace FamilyPortrait.Combat
                 bounds = new Bounds(transform.position + Vector3.up * .32f, Vector3.one * .55f);
             var viewOrigin = new Vector3(bounds.center.x, Mathf.Max(bounds.min.y + .14f, bounds.center.y - .30f),
                 bounds.center.z);
-            RoomInteractionAccent.Emit(transform.parent, viewOrigin, RoomInteractionAccent.Kind.Debris,
+            if (!authoredDebris) RoomInteractionAccent.Emit(transform.parent, viewOrigin, RoomInteractionAccent.Kind.Debris,
                 Mathf.Clamp(Mathf.Max(bounds.size.x, bounds.size.z) * .68f, .34f, .98f));
             ApplyBrokenVisual();
             BrokenForCheckpoint?.Invoke();

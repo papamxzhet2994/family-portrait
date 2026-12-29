@@ -1,0 +1,21 @@
+# Childhood I — authored ceramic piggy bank and fracture
+
+The piggy bank in the two storage combat templates uses three original 3D assets with one shared weathered ceramic/wood atlas: `Intact`, `Broken`, `Fracture`. The table stays visible and has the exact old footprint/height; the intact ceramic upper obstacle disappears after the same two-health break. The new `Broken` asset has only a few small chips on the tabletop instead of a duplicate of the flying shell.
+
+The complete actual hollow ceramic shell is partitioned into twelve distinct irregular solid shell meshes with individual centroid pivots, interior glaze-free material and visible clay fracture edges. The meshes match the assembled intact bounding box. Their local transforms and shared material are reused by the game. Cosmetic fragments spread apart, spin, fall under gravity, bounce off room solids, then settle and disappear. Actual readable mesh vertices determine the true lowest surface; no conservative-sphere hovering, and a center support check prevents balancing in midair off the table edge. Fragments have no gameplay colliders, damage, resource value or saved transient state.
+
+The previously approved recorded ceramic break and coin contacts remain unchanged. Golden brass coins use a 0.145m physical mesh diameter, milled bevel and inset dark annular stamp, slightly higher and separate launch to read against warm ceramic from the existing 52-degree camera. The number of gameplay coins, cap and deterministic reward are unchanged; only a positive wallet credit creates visible coins. No coin is awarded by a fragment; the recorded ceramic cue still plays when the wallet is capped or the bank is empty. Continue and room revisits restore the broken bank without replaying either effect.
+
+## Asset source
+
+Original Blender mesh and procedural atlas generators are in `SourceAssets/ChildhoodIFurniture/PiggyBank`. The same asset content was imported by Unity 6000.3.19f1, including readable Fracture mesh import. `import_audit.json` records the Blender reimport check for all 16 real meshes, closed manifold topology, nondegenerate faces, UV bounds, identical intact/broken table and exact assembled pig bounds. No new music or audio asset was generated for this art pass.
+
+Asset regeneration uses Blender 5.2 Python (NumPy for the atlas), then Blender in background for export and verification. Preserve checked-in material/FBX GUIDs when regenerating. See source scripts for arguments. The meta generator takes the existing `Assets/_Game/Resources/ChildhoodIFurniture/IronChildBed` material/import settings directory and the temporary generated piggy asset directory; checked-in metadata is the runtime authority.
+
+## Native regression
+
+`MainRunRewardsPlayModeTests.PiggyBanksBlockWalkingScatterCoinsAndPreserveRewardOnContinue` exercises actual first-floor rooms via the real gameplay entry and attack input, intact and table obstruction, twelve visibly moving distinct source meshes, actual physical mesh extents, sampled mesh vertex contacts against real solid walls/furniture and Adam, actual settled contact plane, camera projection separation for gold coins, audio cue, zero/capped reward, second hit/revisit, saved continue. Seeds cover storage-paper 4 (one coin), storage-stacks 1 (two coins), storage-paper 3 (empty), storage-stacks 1 (wallet cap).
+
+The same native pass also includes the storage room footprint/route test, regular cardboard/television interaction, actual room reward/pause collection and safe checkpoint regression. Actual Unity screenshot capture is opt-in via `FP_PIGGY_CAPTURE_DIR`; `FP_PIGGY_VIDEO=1` additionally captures actual game-time motion samples with ordinary camera rendering. It does not interpolate, replace the game camera or change the gameplay clock.
+
+Final native Windows Unity run: 5/5 PASS, exit 0, 98.05 s. The two positive-reward camera samples showed maximum nearest-ceramic center separations of 0.0552 (storage-paper, seed 4) and 0.1164 (storage-stacks, seed 1) in viewport coordinates, beyond the 0.018 regression threshold. Full-resolution actual camera frames were inspected for gold coin visibility, intact model, fracture scatter and settlement. At zero rewards and wallet cap the ceramic still fractures, but no visual coins are created.
