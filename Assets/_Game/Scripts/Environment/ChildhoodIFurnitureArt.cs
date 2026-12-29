@@ -30,7 +30,7 @@ namespace FamilyPortrait.Environment
             "KenneyKitchenSink" or "KenneyKitchenDrawers" or "KenneyStove" or
             "KenneyBathtub" or "KenneyWasher" or "KenneyWashbasin" or
             "KenneyTableclothTable" or "KenneyLowBookcase" or "KenneyLowBench" or
-            "HardshellSuitcase" or "TwistedChildBed" or
+            "HardshellSuitcase" or "TwistedChildBed" or "SlideProjectorCart" or
             "IronChildBed" or "BedsideCabinet" or "KitchenRoundTable" or "KitchenSpindleChair" or
             "OpenBookcase" or "Sideboard" or "TelevisionStand" or "DeskSwivelChair" or
             "TallWardrobe" or "ToyTrunk" or "GlassCoffeeTable" or "WallRadiator" or
