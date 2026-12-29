@@ -15,6 +15,7 @@ namespace FamilyPortrait.Tests
             "FamilyPortrait.Environment.ChildhoodIFurnitureArt, Assembly-CSharp", true);
 
         [TestCase("storage-stacks", "CanisterVacuum")]
+        [TestCase("photo-event", "FamilySlideScreen")]
         [TestCase("photo-event", "SlideProjectorCart")]
         [TestCase("wardrobes", "TwistedChildBed")]
         [TestCase("hall-shoes", "HardshellSuitcase")]
@@ -154,7 +155,7 @@ namespace FamilyPortrait.Tests
         [TestCase("keepsake-room", 5)]
         [TestCase("living-after", 11)]
         [TestCase("living-set", 6)]
-        [TestCase("photo-event", 4)]
+        [TestCase("photo-event", 5)]
         [TestCase("photographs-wall", 8)]
         [TestCase("playroom-rabbit", 6)]
         [TestCase("playroom-truck", 6)]
