@@ -14,6 +14,12 @@ namespace FamilyPortrait.Tests
         private static Type Art => Type.GetType(
             "FamilyPortrait.Environment.ChildhoodIFurnitureArt, Assembly-CSharp", true);
 
+        [TestCase("living-after", "KenneyStove")]
+        [TestCase("exchange", "KenneyStove")]
+        [TestCase("living-after", "KenneyKitchenSink")]
+        [TestCase("exchange", "KenneyKitchenSink")]
+        [TestCase("living-after", "KenneyKitchenDrawers")]
+        [TestCase("exchange", "KenneyKitchenDrawers")]
         [TestCase("living-after", "KenneyFridge")]
         [TestCase("exchange", "KenneyFridge")]
         [TestCase("toys-corner", "KenneyBunkBed")]
@@ -115,12 +121,12 @@ namespace FamilyPortrait.Tests
         }
 
         [TestCase("challenge-rehearsal", 4)]
-        [TestCase("exchange", 6)]
+        [TestCase("exchange", 9)]
         [TestCase("gift-room", 4)]
         [TestCase("hall-shoes", 4)]
         [TestCase("hall-clock", 4)]
         [TestCase("keepsake-room", 4)]
-        [TestCase("living-after", 8)]
+        [TestCase("living-after", 11)]
         [TestCase("living-set", 5)]
         [TestCase("photo-event", 2)]
         [TestCase("photographs-wall", 6)]

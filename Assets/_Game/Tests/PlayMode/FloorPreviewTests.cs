@@ -234,6 +234,58 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ApprovedKitchenFurnitureKeepsPhysicalFootprintsAndMaterials()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_APPROVED_KITCHEN_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            var missing = new HashSet<string> { "KenneyKitchenDrawers", "KenneyKitchenSink", "KenneyStove" };
+            foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17, 1, 2, 3 })
+            {
+                yield return OpenPreview(seed, false);
+                foreach (var room in layout.Rooms.Where(r => (r.Template.Identifier == "living-after" ||
+                    r.Template.Identifier == "exchange") && r.Exits != RoomExits.None).ToArray())
+                {
+                    var side = Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x => (room.Exits & x)!=0);
+                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                    yield return new WaitForSecondsRealtime(1.3f);
+                    var current = Prop<Component>(run,"CurrentRoom");
+                    foreach (var prop in current.GetComponentsInChildren<Transform>().Where(x => missing.Contains(x.name) &&
+                        x.GetComponent<BoxCollider>() != null).ToArray())
+                    {
+                        var visual = prop.Find("Authored furniture visual");
+                        Assert.That(visual,Is.Not.Null,prop.name);
+                        var box = prop.GetComponent<BoxCollider>();
+                        Assert.That(box.enabled && !box.isTrigger,Is.True,prop.name);
+                        Assert.That(visual.GetComponentsInChildren<Collider>().Length,Is.Zero);
+                        var materials = visual.GetComponentsInChildren<MeshRenderer>().SelectMany(r=>r.sharedMaterials).ToArray();
+                        Assert.That(materials.Length,Is.Positive);
+                        Assert.That(materials.All(m=>m&&m.shader&&m.shader.name!="Hidden/InternalErrorShader"&&
+                            m.name.Contains(prop.name)),Is.True,prop.name);
+                        if (!string.IsNullOrEmpty(target))
+                        {
+                            var camera=Camera.main;
+                            Vector3 original=camera.transform.position, center=box.bounds.center;
+                            Vector3 focus=original+camera.transform.forward*((center.y-original.y)/camera.transform.forward.y);
+                            try
+                            {
+                                camera.transform.position=original+center-focus;
+                                SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(target,prop.name+".png"));
+                            }
+                            finally {camera.transform.position=original;}
+                        }
+                        missing.Remove(prop.name);
+                    }
+                    yield return ClearCombat();
+                    if (missing.Count==0) break;
+                }
+                if (missing.Count==0) break;
+                if (pad!=null) InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+            Assert.That(missing,Is.Empty,"Approved kitchen props must appear solid in generated rooms.");
+        }
+
+        [UnityTest]
         public IEnumerator ApprovedLargeFurnitureAppearsInRealRoomsWithSolidColliders()
         {
             string target = System.Environment.GetEnvironmentVariable("FP_APPROVED_MODEL_CAPTURE_DIR");
@@ -622,11 +674,21 @@ namespace FamilyPortrait.Tests
                     {
                         var stage = env.transform.Find("Childhood · interior");
                         Assert.That(stage, Is.Not.Null, label);
-                        var pieces = stage.GetComponentsInChildren<BoxCollider>(true);
+                        // Optional furniture detours are separate from the deliberately
+                        // solid, wall-side curtain hems installed by RoomDressing.
+                        var detourGroup = stage.Find("Detours");
+                        var pieces = detourGroup ? detourGroup.GetComponentsInChildren<BoxCollider>(true)
+                            : Array.Empty<BoxCollider>();
                         if (!combat) Assert.That(pieces, Is.Empty, label);
+                        foreach (var hem in stage.GetComponentsInChildren<BoxCollider>(true).Except(pieces))
+                        {
+                            Assert.That(hem.name, Does.StartWith("Physical curtain hem"), label);
+                            Assert.That(hem.gameObject.layer, Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")), label);
+                            Assert.That(hem.isTrigger, Is.False, label);
+                        }
                         // RoomDressing fits the current models to the original colliders.
                         // Extra detours under the interior stage are optional.
-                        bool detours = pieces.Length > 0 && pieces[0].transform.parent.gameObject.activeSelf;
+                        bool detours = pieces.Length > 0 && detourGroup.gameObject.activeSelf;
                         var fittings = env.GetComponentsInChildren<Transform>(true)
                             .Where(t => t.name == "Authored furniture visual" && t.parent.GetComponent<BoxCollider>())
                             .ToArray();

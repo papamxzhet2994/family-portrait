@@ -27,6 +27,7 @@ namespace FamilyPortrait.Environment
         {
             "LowDivan" or "DeepArmchair" or "WritingDesk" or "DrawerChest" or
             "KenneyFridge" or "KenneyBunkBed" or "PuppetBooth" or
+            "KenneyKitchenSink" or "KenneyKitchenDrawers" or "KenneyStove" or
             "IronChildBed" or "BedsideCabinet" or "KitchenRoundTable" or "KitchenSpindleChair" or
             "OpenBookcase" or "Sideboard" or "TelevisionStand" or "DeskSwivelChair" or
             "TallWardrobe" or "ToyTrunk" or "GlassCoffeeTable" or "WallRadiator" or
