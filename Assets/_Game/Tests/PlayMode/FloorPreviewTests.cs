@@ -491,6 +491,57 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ApprovedVacuumKeepsPhysicalFootprintsAndMaterials()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_APPROVED_VACUUM_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            var missing = new HashSet<string> { "CanisterVacuum" };
+            foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17, 1, 2, 3 })
+            {
+                yield return OpenPreview(seed, false);
+                foreach (var room in layout.Rooms.Where(r => (new [] { "storage-stacks" }.Contains(r.Template.Identifier)) && r.Exits != RoomExits.None).ToArray())
+                {
+                    var side = Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x => (room.Exits & x)!=0);
+                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                    yield return new WaitForSecondsRealtime(1.3f);
+                    var current = Prop<Component>(run,"CurrentRoom");
+                    foreach (var prop in current.GetComponentsInChildren<Transform>().Where(x => missing.Contains(x.name) &&
+                        x.GetComponent<BoxCollider>() != null).ToArray())
+                    {
+                        var visual = prop.Find("Authored furniture visual");
+                        Assert.That(visual,Is.Not.Null,prop.name);
+                        var box = prop.GetComponent<BoxCollider>();
+                        Assert.That(box.enabled && !box.isTrigger,Is.True,prop.name);
+                        Assert.That(visual.GetComponentsInChildren<Collider>().Length,Is.Zero);
+                        var materials = visual.GetComponentsInChildren<MeshRenderer>().SelectMany(r=>r.sharedMaterials).ToArray();
+                        Assert.That(materials.Length,Is.Positive);
+                        Assert.That(materials.All(m=>m&&m.shader&&m.shader.name!="Hidden/InternalErrorShader"&&
+                            m.name.Contains(prop.name)),Is.True,prop.name);
+                        if (!string.IsNullOrEmpty(target))
+                        {
+                            var camera=Camera.main;
+                            Vector3 original=camera.transform.position, center=box.bounds.center;
+                            Vector3 focus=original+camera.transform.forward*((center.y-original.y)/camera.transform.forward.y);
+                            try
+                            {
+                                camera.transform.position=original+center-focus;
+                                SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(target,prop.name+".png"));
+                            }
+                            finally {camera.transform.position=original;}
+                        }
+                        missing.Remove(prop.name);
+                    }
+                    yield return ClearCombat();
+                    if (missing.Count==0) break;
+                }
+                if (missing.Count==0) break;
+                if (pad!=null) InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+            Assert.That(missing,Is.Empty,"Approved vacuum must appear solid in generated rooms.");
+        }
+
+        [UnityTest]
         public IEnumerator ApprovedProjectorKeepsPhysicalFootprintsAndMaterials()
         {
             string target = System.Environment.GetEnvironmentVariable("FP_APPROVED_PROJECTOR_CAPTURE_DIR");
