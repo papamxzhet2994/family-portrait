@@ -45,7 +45,7 @@ namespace FamilyPortrait.Tests
                     gameplay.Invoke(frame, new object[] { room, .45f, true });
                     var ordinaryAngle = (Quaternion)Field("orientation").GetValue(frame);
                     float ordinarySize = (float)FrameType.GetProperty("MovingZoom", Hidden).GetValue(frame);
-                    Assert.That(Quaternion.Angle(ordinaryAngle, Quaternion.Euler(60f, 0f, 0f)), Is.LessThan(.001f));
+                    Assert.That(Quaternion.Angle(ordinaryAngle, Quaternion.Euler(52f, 0f, 0f)), Is.LessThan(.001f));
                     // A cinematic close-up may still introduce each boss.
                     FrameType.GetMethod("FrameRoom").Invoke(frame, new object[]
                     {
@@ -164,7 +164,7 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
-        public void SchoolPilotPitchIsLocalToOrdinaryGameplay()
+        public void AllRoomsShareGameplayPitchWithoutChangingCinematics()
         {
             var owner = new GameObject("Reading room perspective QA", typeof(Camera));
             var actor = new GameObject("Adam tracking anchor");
@@ -195,8 +195,7 @@ namespace FamilyPortrait.Tests
                         "Do not turn this ordinary gameplay room into a cinematic (also controls depth of field).");
                     Assert.That((bool)Field("arenaAngle").GetValue(frame),Is.False);
                     Assert.That((bool)Field("trackInRoom").GetValue(frame),Is.True);
-                    // The matching word "library" is not sufficient. Only
-                    // exact approved pilot identities, including reshaped copies, opt in.
+                    // Reshaped rooms and every other school template use the same angle.
                     var reshaped = new Bounds(Vector3.up, new Vector3(20f,3f,8.5f));
                     template.Invoke(frame,new object[]{reshaped,.45f,true,"school1-reading-room"});
                     CheckAngle(52f);
@@ -206,24 +205,34 @@ namespace FamilyPortrait.Tests
                     template.Invoke(frame,new object[]{gym,.45f,true,"school1-gym"});
                     CheckAngle(52f);
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-gym-trial"});
-                    CheckAngle(60f);
+                    CheckAngle(52f);
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-assembly-hall"});
-                    CheckAngle(60f);
+                    CheckAngle(52f);
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-chemistry"});
-                    CheckAngle(60f);
+                    CheckAngle(52f);
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-locked-library"});
-                    CheckAngle(60f);
+                    CheckAngle(52f);
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-classroom"});
-                    CheckAngle(60f);
+                    CheckAngle(52f);
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-reading-room"});
                     CheckAngle(52f);
                     ordinary.Invoke(frame,new object[]{bounds,.45f,true});
-                    CheckAngle(60f); // Generic preview and non-campaign tests are unchanged.
+                    CheckAngle(52f); // Generic gameplay preview has the same angle.
                     template.Invoke(frame,new object[]{bounds,.45f,true,"school1-reading-room"});
                     cinematic.Invoke(frame,new object[]{bounds,.45f,false,false,(float?)34f});
                     CheckAngle(34f);
-                    template.Invoke(frame,new object[]{bounds,.45f,true,null});
+                    // Default cinematic frame still uses the original serialized pitch.
+                    cinematic.Invoke(frame,new object[]{bounds,.45f,false,false,null});
                     CheckAngle(60f);
+                    foreach (string id in new [] { "toys-corner", "ch2-other-me", "school1-classroom", null })
+                    {
+                        template.Invoke(frame,new object[]{bounds,.45f,true,id});
+                        CheckAngle(52f);
+                        template.Invoke(frame,new object[]{bounds,.45f,false,id});
+                        CheckAngle(52f);
+                        Assert.That((bool)Field("trackInRoom").GetValue(frame),Is.False);
+                        Assert.That(Field("framePitch").GetValue(frame),Is.Null);
+                    }
                 }
             }
             finally

@@ -199,6 +199,41 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator AllCampaignFloorsUseSameGameplayPerspectiveAndKeepAdamInFrame()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_CAMERA52_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            foreach (int floor in new[] { 0, 1, 2 })
+            {
+                if (floor != 0) SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor", floor);
+                yield return OpenPreview(41,false);
+                yield return new WaitForSecondsRealtime(1.3f);
+                var camera = Camera.main;
+                Assert.That(camera.orthographic, Is.False);
+                Assert.That(camera.fieldOfView, Is.EqualTo(30f).Within(.1f));
+                Assert.That(Quaternion.Angle(camera.transform.rotation,Quaternion.Euler(52f,0f,0f)), Is.LessThan(.1f),
+                    "Starting room on floor " + floor);
+                var room = layout.Rooms.First(r => r.Kind == RoomKind.Combat && r.Exits != RoomExits.None &&
+                    r.Template.Identifier != "school1-reading-room" && r.Template.Identifier != "school1-computer-lab" &&
+                    r.Template.Identifier != "school1-gym");
+                var exit = Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x => (room.Exits & x)!=0);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(exit));
+                yield return new WaitForSecondsRealtime(1.3f);
+                Assert.That(Quaternion.Angle(camera.transform.rotation,Quaternion.Euler(52f,0f,0f)), Is.LessThan(.1f),
+                    "Combat room on floor " + floor);
+                var head = camera.WorldToViewportPoint(player.transform.position + 1.3f*Vector3.up);
+                Assert.That(head.z,Is.Positive);
+                Assert.That(head.x,Is.InRange(.02f,.98f));
+                Assert.That(head.y,Is.InRange(.02f,.98f));
+                if (!string.IsNullOrEmpty(target))
+                    SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(target,"floor-"+floor+"-"+room.Template.Identifier+".png"));
+                yield return ClearCombat();
+                if (pad != null) InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ApprovedLargeFurnitureAppearsInRealRoomsWithSolidColliders()
         {
             string target = System.Environment.GetEnvironmentVariable("FP_APPROVED_MODEL_CAPTURE_DIR");
@@ -2309,7 +2344,7 @@ namespace FamilyPortrait.Tests
                 {
                     Place(center + Vector3.forward * (i * .085f));
                     yield return null;
-                    Assert.That(Quaternion.Angle(camera.transform.rotation, Quaternion.Euler(60f, 0f, 0f)),
+                    Assert.That(Quaternion.Angle(camera.transform.rotation, Quaternion.Euler(52f, 0f, 0f)),
                         Is.LessThan(.08f));
                     Assert.That(Prop<float>(frame, "ViewHalfHeight"), Is.EqualTo(size).Within(.01f));
                 }

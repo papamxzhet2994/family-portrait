@@ -19,6 +19,7 @@ namespace FamilyPortrait.Environment
         [SerializeField, Min(.01f)] private float followTime = .21f;
         // Lens height is expressed at the focus plane, not in orthographic projection units.
         public const float GameplayFieldOfView = 30f;
+        public const float GameplayPitch = 52f;
         private static readonly float LensTangent = Mathf.Tan(GameplayFieldOfView * .5f * Mathf.Deg2Rad);
         public static float DistanceForHalfHeight(float height) => Mathf.Max(.2f, height) / LensTangent;
         public float ViewHalfHeight { get; private set; }
@@ -299,14 +300,12 @@ namespace FamilyPortrait.Environment
         // Use this entry point for every ordinary playable room, including boss arenas.
         // FrameRoom's arena angle and pitch override are reserved for introductions/cinematics.
         public void FrameGameplayRoom(Bounds room, float cameraPadding, bool trackPlayer) =>
-            ApplyRoomFrame(room, cameraPadding, trackPlayer, false, null, null);
+            ApplyRoomFrame(room, cameraPadding, trackPlayer, false, null, GameplayPitch);
 
-        // Only the approved authored school pilot rooms use the lower perspective.
-        // Its camera is still a normal gameplay frame (not a cinematic/intro),
-        // so combat widening, door blending and the existing Bokeh gate remain unchanged.
+        // Every playable room has the same perspective, including fixed reward rooms,
+        // starting bedroom and boss arenas. Template-specific art/lighting is independent.
         internal void FrameTemplateGameplayRoom(Bounds room, float cameraPadding, bool trackPlayer, string templateId) =>
-            ApplyRoomFrame(room, cameraPadding, trackPlayer, false, null,
-                trackPlayer && RoomLightRig.UsesSchoolPilotLook(templateId) ? 52f : (float?)null);
+            FrameGameplayRoom(room, cameraPadding, trackPlayer);
 
         public void FrameRoom(Bounds room, float cameraPadding, bool trackPlayer, bool useArenaAngle = false,
             float? pitchOverride = null) =>
