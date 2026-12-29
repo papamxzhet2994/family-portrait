@@ -1,0 +1,5 @@
+# CHILDHOOD I: shaped room wall junctions
+
+The overlapping terminal faces of modular straight walls, their plinths and baseboards caused visible zig-zag/z-fighting artifacts at the recess corners. Only the rendered terminal cross-sections now meet at a mitred join. The existing active wall, door and floor collider boxes, transforms, room footprint, opening locations and collision layers are unchanged; overlapping physical wall boundaries are intentionally preserved. Imported mesh assets are made readable only for the existing three materials/modules, and runtime copies preserve original triangles/submeshes, UVs, materials, normals and tangents. The treatment is scoped to the first-floor shaped room shells, not the later floors.
+
+Native audit: nine shaped-room junctions inspected in actual gameplay camera captures, 12 EditMode checks and final PlayMode passed. `ChildhoodShapeMiterTests` retains the exact visual/physical geometry and UV assertions. The tested join patch and piggy-bank change coexist in the same QA project.

@@ -73,7 +73,7 @@ namespace FamilyPortrait.Floors
         {
             if (UsesShape(room))
             {
-                RoomShapeShell.Apply(environment, RoomCutouts(room));
+                RoomShapeShell.Apply(environment, RoomCutouts(room), !IsSecondFloor && !IsThirdFloor);
                 if (IsThirdFloor)
                 {
                     HardenSchoolShell(environment);

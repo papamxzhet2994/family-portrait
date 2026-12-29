@@ -20,14 +20,20 @@ namespace FamilyPortrait.Combat
         }
         internal bool CanBuyBandage => CanControl && Coins >= BandagePrice && Health.Current < Health.Max;
 
-        internal int AddCoins(int amount)
+        internal int AddCoins(int amount) => ChangeCoins(amount, true);
+
+        // The bank credits the very same transaction immediately; its existing
+        // coin recording is heard at the actual cosmetic contact instead.
+        internal int AddCoinsForPhysicalDrop(int amount) => ChangeCoins(amount, false);
+
+        private int ChangeCoins(int amount, bool pickupCue)
         {
             if (amount > 0 && !CanEarnCoins)
                 return 0;
             int before = Coins;
             Coins = Mathf.Clamp(Coins + amount, 0, PlayerSnapshot.CoinLimit);
             int change = Coins - before;
-            if (change > 0)
+            if (change > 0 && pickupCue)
                 Stage02Audio.Active?.PlayCoin(transform.position);
             return change;
         }

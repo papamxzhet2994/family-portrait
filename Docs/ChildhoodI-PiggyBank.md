@@ -1,0 +1,19 @@
+# CHILDHOOD I: ceramic piggy bank
+
+The existing `storage-paper` and `storage-stacks` piggy bank still uses its authored whole and broken FBXs, its two health points, content-seed reward roll, optional coin modifier and wallet limit. The reward is credited once, immediately at the successful break. The visible tokens are a presentation of that already committed reward, not collectable bonus currency: a positive credit emits three to five tiny bevelled bronze discs; zero credit (including an empty bank, the full wallet, or a no-coin challenge) emits none.
+
+The ceramic collider now has a solid volume fitted to the actual imported upper geometry (.622 x .345 x .246 m). The surviving wooden table, present in both FBXs, retains a separate .490 x .467 x .410 m solid footprint. Breaking the ceramic disables only its upper collider; the real visible table still blocks walking. The original breakable checkpoint state hides the whole model, shows the shards and disables the bank collider on revisit or saved-run restore. Neither the restored state nor the transient visual creates another reward or plays the breaking audio again.
+
+Coins are real low-poly meshes with thickness, two material surfaces and a raised bevel/reeded rim. They have short seeded outward trajectories, gravity, swept visual contact against environment solids, bounce/spin, a brief resting pose and disappearance. They own no collider, rigidbody, pickup or gameplay state. Leaving the room cancels the effect. There are at most three gentle spatial coin sounds, attached to real landing contacts rather than Adam's feet; no new music, oscillators, global sound or balance changes.
+
+## Recorded Foley
+
+- `Assets/_Game/Resources/ChildhoodPiggyBankBreak.wav`: **Ceramic_Break.wav, Brsjak**, [Freesound 623130](https://freesound.org/people/Brsjak/sounds/623130/), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The existing approved original source from the enemy Foley package contains several ceramic strikes; this takes the distinct clean shatter at 3.742–4.421 s, applies short edge tapers, an envelope gain compressor and peak limiting, and produces mono PCM16 at 32 kHz, 0.679 s. Rebuild with `SourceAssets/Audio/prepare_piggy_break.py` using Blender's bundled Python and the original source MP3.
+- `Assets/_Game/Audio/Stage02/Coin on wood.wav`: existing **Tuerer**, [Freesound 521954](https://freesound.org/people/Tuerer/sounds/521954/), CC0 1.0, processed according to `SourceAssets/Audio/import_pickup_details.py`. The same recorded contact is now played spatially when cosmetic coins land. Its original use for all other coin rewards is unchanged.
+- The generic recorded wood `Break.wav` is unchanged. Other breakables keep their original audio and collider behavior.
+
+## Native checks
+
+Unity PlayMode: `FloorPreviewTests.PiggyBankSolidFootprintsLeaveActualStorageRoomRoutes` checks both templates in actual current-format seeded rooms, existing doorway routes and physical overlap. `MainRunRewardsPlayModeTests.PiggyBanksBlockWalkingScatterCoinsAndPreserveRewardOnContinue` starts normal runs through the menu, reaches actual rooms through door triggers, verifies real CharacterController blocking and ordinary gamepad scream, checks the real assigned ceramic and coin clips, the small three-dimensional moving meshes and their cleanup, exact 0/1/2 coin credits (and full wallet), revisit, and actual Continue restore. Optional gameplay-camera captures use `FP_PIGGY_CAPTURE_DIR`.
+
+Verified in Windows Unity 6000.3.19f1: first focused run 2/2; final 5/5 native PlayMode (93.44 s). Six actual storage-room layouts passed route/overlap checks. Normal gameplay seeds 4, 1, 3 and capped wallet seed 1 passed exact 1/2/0/0 credits, real collision, shatter/coin contact, revisit and Continue. Existing new-run reward, cardboard/TV persistence and quitting active combat regressions also passed.

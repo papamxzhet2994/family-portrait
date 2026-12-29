@@ -725,6 +725,12 @@ namespace FamilyPortrait.Audio
         internal void PlayHeal(Vector3 position) => PlayAccent(healPickup ?? pickup, position, .65f, .97f, 1.04f);
         public void PlayDeath(Vector3 position) => Play(death, position, .82f, .99f, 1.01f);
         public void PlayBreak(Vector3 position) => PlayAccent(breakable, position, .63f, .94f, 1.08f);
+        internal void PlayRecordedBreak(AudioClip clip, Vector3 position) =>
+            PlayAccent(clip, position, .78f, 1f, 1f);
+        // Recorded coin landing, at its actual contact rather than Adam's feet.
+        // Fixed per-piece pitch avoids advancing the run's random stream.
+        internal bool PlayPiggyBankCoin(Vector3 position, int piece) =>
+            PlayAccent(coinPickup, position, .40f, 1f + .026f * (piece % 3 - 1), 1f + .026f * (piece % 3 - 1));
         internal void PlaySpeakerBurst(Vector3 position)
         {
             double now = AudioSettings.dspTime;

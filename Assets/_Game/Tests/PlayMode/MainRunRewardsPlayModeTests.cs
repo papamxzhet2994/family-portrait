@@ -200,6 +200,207 @@ namespace FamilyPortrait.Tests
 #endif
         }
 
+        [UnityTest, Timeout(180000)]
+        public IEnumerator PiggyBanksBlockWalkingScatterCoinsAndPreserveRewardOnContinue()
+        {
+#if UNITY_EDITOR
+            var config=UnityEditor.AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            int Baseline(FloorRoom room)
+            {
+                uint key=unchecked((uint)room.ContentSeed*0x846CA68Bu);
+                uint roll=(key^(key>>16))%6u;
+                return roll<1u?0:roll==1u?1:2;
+            }
+            // Exercise both bank templates, including a real empty one. Pick an
+            // ordinary accessible combat room without a conditional route lock.
+            var examples=new[] {
+                (template:"storage-paper",reward:1,capped:false),
+                (template:"storage-stacks",reward:2,capped:false),
+                (template:"storage-paper",reward:0,capped:false),
+                (template:"storage-stacks",reward:2,capped:true)
+            };
+            foreach(var example in examples)
+            {
+                int seed=Enumerable.Range(1,512).First(value=>
+                {
+                    var plan=FloorGenerator.Generate(config,value);
+                    return plan.Rooms.Any(room=>room.Kind==RoomKind.Combat &&
+                        room.Template.Identifier==example.template && Baseline(room)==example.reward &&
+                        room.Id!=plan.Routes.GatedRoomId && room.Id!=plan.Routes.ConditionalRoomId &&
+                        room.Id!=plan.Routes.PostBossRoomId);
+                });
+                Component run=null;
+                yield return StartRun(seed,value=>run=value);
+                var floor=(Component)Read(run,"Floor");
+                var player=(Component)Read(run,"Player");
+                var layout=(FloorLayout)Read(floor,"Layout");
+                var storage=layout.Rooms.First(room=>room.Kind==RoomKind.Combat &&
+                    room.Template.Identifier==example.template && Baseline(room)==example.reward &&
+                    room.Id!=layout.Routes.GatedRoomId && room.Id!=layout.Routes.ConditionalRoomId &&
+                    room.Id!=layout.Routes.PostBossRoomId);
+                var path=Path(layout,(FloorRoom)Read(floor,"Current"),storage);
+                var previous=(FloorRoom)Read(floor,"Current");
+                foreach(var direction in path)
+                {
+                    Assert.That(layout.TryGetNeighbor(previous,direction,out var next),Is.True);
+                    if(next==storage) break;
+                    previous=next;
+                }
+                yield return Go(run,floor,player,layout,storage);
+                yield return Clear(run);
+                var instance=(Component)Read(run,"CurrentRoom");
+                var bank=instance.GetComponentsInChildren(GameType("FamilyPortrait.Combat.BreakableTarget"),true)
+                    .Single(c=>c.name=="Ceramic piggy bank");
+                var intact=(GameObject)Field(bank,"intact");
+                var broken=(GameObject)Field(bank,"broken");
+                var upper=(BoxCollider)Field(bank,"obstruction");
+                var table=bank.transform.Find("Piggy bank table support").GetComponent<BoxCollider>();
+                var hp=bank.GetComponent(GameType("FamilyPortrait.Combat.Health"));
+                Assert.That(Read(hp,"Max"),Is.EqualTo(2f));
+                Assert.That(intact.activeSelf&&!broken.activeSelf&&upper.enabled&&!upper.isTrigger&&
+                    table.enabled&&!table.isTrigger,Is.True);
+                int solid=LayerMask.GetMask("EnvironmentSolid");
+                var capsule=player.GetComponent<CharacterController>();
+                Physics.SyncTransforms();
+                Vector3 center=bank.transform.position;
+                Vector3 heading=Vector3.zero, approach=Vector3.zero;
+                foreach(Vector3 side in new[]{Vector3.forward,Vector3.back,Vector3.right,Vector3.left})
+                {
+                    var point=center+side*1.65f;
+                    point.y=.03f;
+                    Vector3 middle=point+capsule.transform.TransformVector(capsule.center);
+                    float axial=Mathf.Max(0f,capsule.height*.5f-capsule.radius);
+                    Vector3 a=middle+Vector3.up*axial,b=middle-Vector3.up*axial;
+                    if(Physics.CheckCapsule(a,b,capsule.radius*.95f,solid,QueryTriggerInteraction.Ignore))
+                        continue;
+                    var first=Physics.CapsuleCastAll(a,b,capsule.radius*.95f,-side,2f,solid,QueryTriggerInteraction.Ignore)
+                        .OrderBy(hit=>hit.distance).FirstOrDefault();
+                    if(first.collider==null||!first.collider.transform.IsChildOf(bank.transform)) continue;
+                    if(!Physics.Raycast(point+Vector3.up*.62f,-side,out var shot,2f,solid,QueryTriggerInteraction.Ignore)
+                        ||shot.collider!=upper) continue;
+                    approach=point;heading=side;break;
+                }
+                Assert.That(heading,Is.Not.EqualTo(Vector3.zero),"There is a real clear approach to the intact prop.");
+                Put(player,approach);
+                Physics.SyncTransforms();
+                var flags=capsule.Move(-heading*2f);
+                Assert.That((flags&CollisionFlags.Sides)!=0,Is.True,"Adam's real controller cannot walk through the intact bank.");
+                Assert.That(Vector3.Dot(player.transform.position-center,heading),Is.GreaterThan(.28f));
+                Put(player,approach);
+                Queue();yield return null;yield return null;
+                int cap=(int)Type.GetType("FamilyPortrait.Saving.PlayerSnapshot, FamilyPortrait.RunSaving",true).GetField("CoinLimit").GetRawConstantValue();
+                if(example.capped)
+                    player.GetType().GetMethod("AddCoins",Hidden).Invoke(player,new object[]{cap});
+                if(!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("FP_PIGGY_CAPTURE_DIR")))
+                    yield return new WaitForSeconds(.70f); // actual camera settles, no artificial camera move
+                string prefix=$"{example.template}-{seed}-{storage.Id}-reward{example.reward}"+(example.capped?"-capped":"");
+                CapturePiggyBank(prefix+"-intact");
+                int before=(int)Read(player,"Coins");
+                int amount=(int)floor.GetType().GetMethod("ModifyOptionalCoins",Hidden)
+                    .Invoke(floor,new object[]{Baseline(storage)});
+                Assert.That(amount,Is.EqualTo(example.reward),"The audit is in ordinary unmodified economy.");
+                if(example.capped) Assert.That(before,Is.EqualTo(cap));
+                int expected=Mathf.Min(amount,cap-before);
+                var view=(Camera)Field(player,"aimCamera");
+                Vector3 right=Vector3.ProjectOnPlane(view.transform.right,Vector3.up).normalized;
+                Vector3 aim=-heading;
+                Vector2 stick=new(Vector3.Dot(aim,right),Vector3.Dot(aim,Vector3.Cross(right,Vector3.up)));
+                InputSystem.QueueStateEvent(pad,new GamepadState{rightStick=stick,rightTrigger=1f});
+                yield return Until(()=>broken.activeSelf,"Adam's ordinary scream breaks the live bank.");
+                Queue();
+                Assert.That(!intact.activeSelf&&!upper.enabled&&table.enabled&&!table.isTrigger,Is.True);
+                Assert.That((int)Read(player,"Coins"),Is.EqualTo(before+expected),"The original coin reward is credited once.");
+                var audio=Find("FamilyPortrait.Audio.Stage02Audio");
+                var clips=((AudioSource[])Field(audio,"voices")).Where(x=>x!=null).Select(x=>x.clip);
+                Assert.That(clips.Any(c=>c!=null&&c.name=="ChildhoodPiggyBankBreak"),Is.True,
+                    "Material-specific recorded ceramic cue is played on the actual break.");
+                var burstType=GameType("FamilyPortrait.Environment.PiggyBankCoinBurst");
+                var burst=instance.GetComponentInChildren(burstType);
+                if(expected>0)
+                {
+                    Assert.That(burst,Is.Not.Null);
+                    var meshes=burst.GetComponentsInChildren<MeshFilter>();
+                    Assert.That(meshes.Length,Is.EqualTo(Mathf.Clamp(expected+2,3,5)));
+                    Assert.That(meshes.All(m=>m.sharedMesh.vertexCount>100&&m.sharedMesh.bounds.size.y>.01f &&
+                        m.sharedMesh.bounds.size.x<.14f&&m.GetComponent<MeshRenderer>().enabled),Is.True,
+                        "Each visible token is a tiny genuinely three-dimensional bevelled coin.");
+                    Assert.That(burst.GetComponentsInChildren<Collider>(),Is.Empty);
+                    Assert.That(burst.GetComponentsInChildren<Rigidbody>(),Is.Empty);
+                    Assert.That(burst.GetComponentsInChildren<SpriteRenderer>(),Is.Empty);
+                    Vector3[] start=meshes.Select(m=>m.transform.position).ToArray();
+                    yield return new WaitForSeconds(.14f);
+                    Assert.That(meshes.Select((m,i)=>Vector3.Distance(m.transform.position,start[i])).Max(),Is.GreaterThan(.12f));
+                    CapturePiggyBank(prefix+"-flight");
+                    yield return new WaitForSeconds(.26f);
+                    CapturePiggyBank(prefix+"-falling");
+                    yield return new WaitForSeconds(.49f);
+                    CapturePiggyBank(prefix+"-landing");
+                    Assert.That((int)Read(burst,"SoundedCount"),Is.GreaterThan(0),"At least one real contact plays a recorded coin drop.");
+                    Assert.That((int)Read(burst,"SoundedCount"),Is.LessThanOrEqualTo(3));
+                    Assert.That(meshes.Any(m=>m.transform.position.y < center.y+.25f),Is.True,"Coins actually fall towards the floor.");
+                    yield return Until(()=>burst==null,"Temporary coin presentation ends.");
+                    CapturePiggyBank(prefix+"-finished");
+                }
+                else
+                {
+                    Assert.That(burst,Is.Null,"An empty bank or full wallet must not display false credited coins.");
+                    CapturePiggyBank(prefix+"-empty");
+                }
+                Assert.That(Call(hp,"ApplyDamage",100f,Vector3.zero,player.gameObject),Is.False,
+                    "A broken bank cannot grant money again.");
+                Assert.That((int)Read(player,"Coins"),Is.EqualTo(before+expected));
+                Put(player,approach);
+                Physics.SyncTransforms();
+                flags=capsule.Move(-heading*2f);
+                Assert.That((flags&CollisionFlags.Sides)!=0,Is.True,
+                    "The visible surviving table still physically blocks Adam, not the removed ceramic.");
+                yield return Go(run,floor,player,layout,previous);
+                yield return Go(run,floor,player,layout,storage);
+                Assert.That(broken.activeInHierarchy&&!upper.enabled&&table.enabled,Is.True);
+                Assert.That(instance.GetComponentInChildren(burstType),Is.Null);
+                Assert.That((int)Read(player,"Coins"),Is.EqualTo(before+expected),"No duplicate coins on revisit.");
+                if(example.reward==1)
+                {
+                    Call(run,"ReturnToMenu");
+                    yield return Until(()=>SceneManager.GetActiveScene().name=="MainMenu","Saved run returns to menu.");
+                    yield return null;
+                    var resume=GameObject.Find("Continue run button").GetComponent<Button>();
+                    resume.onClick.Invoke();
+                    yield return Until(()=>SceneManager.GetActiveScene().name=="Childhood","Continue restores real scene.");
+                    run=Find("FamilyPortrait.Childhood.Stage02Run");
+                    yield return Until(()=>Read(run,"Floor")!=null,"Restored floor initializes.");
+                    yield return null;
+                    floor=(Component)Read(run,"Floor");
+                    player=(Component)Read(run,"Player");
+                    Assert.That(((FloorRoom)Read(floor,"Current")).Id,Is.EqualTo(storage.Id));
+                    instance=(Component)Read(run,"CurrentRoom");
+                    bank=instance.GetComponentsInChildren(GameType("FamilyPortrait.Combat.BreakableTarget"),true)
+                        .Single(c=>c.name=="Ceramic piggy bank");
+                    Assert.That(((GameObject)Field(bank,"broken")).activeInHierarchy,Is.True);
+                    Assert.That(((Collider)Field(bank,"obstruction")).enabled,Is.False);
+                    Assert.That(bank.transform.Find("Piggy bank table support").GetComponent<BoxCollider>().enabled,Is.True);
+                    Assert.That(instance.GetComponentInChildren(burstType),Is.Null,"Restoring does not replay the coin burst.");
+                    Assert.That((int)Read(player,"Coins"),Is.EqualTo(before+expected),"Checkpoint preserves the exact wallet.");
+                }
+                Debug.Log($"PIGGY_BANK_PASS {prefix}: credited {expected}, table retained, no duplicate.");
+            }
+#else
+            Assert.Ignore("The desktop test selects reproducible floor seeds in Unity Editor.");
+            yield break;
+#endif
+        }
+
+        private static void CapturePiggyBank(string label)
+        {
+#if UNITY_EDITOR && !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            string directory=System.Environment.GetEnvironmentVariable("FP_PIGGY_CAPTURE_DIR");
+            if(string.IsNullOrEmpty(directory)||SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)
+                return;
+            System.IO.Directory.CreateDirectory(directory);
+            SchoolRoomPresentationPlayModeTests.Capture(Camera.main,System.IO.Path.Combine(directory,label+".png"));
+#endif
+        }
+
         [UnityTest]
         public IEnumerator LiveCordWarnsBeforeDamagingAdamAndEnemiesAndShutsOffOnClear()
         {

@@ -12,6 +12,7 @@ namespace FamilyPortrait.Combat
         [SerializeField] private GameObject broken;
         [SerializeField] private Collider obstruction;
         private Health health;
+        private AudioClip recordedBreak;
         internal event System.Action BrokenForCheckpoint;
         internal bool CheckpointBroken { get; private set; }
 
@@ -23,6 +24,10 @@ namespace FamilyPortrait.Combat
             if (broken != null)
                 broken.SetActive(CheckpointBroken);
         }
+
+        // Only props with an authored material-specific cue opt out of the
+        // existing recorded wood crack. Checkpoint restore never plays a cue.
+        internal void ConfigureRecordedBreak(AudioClip clip) => recordedBreak = clip;
 
         internal void RestoreCheckpointBroken()
         {
@@ -48,7 +53,10 @@ namespace FamilyPortrait.Combat
         private void Break(Health _)
         {
             CheckpointBroken = true;
-            Stage02Audio.Active?.PlayBreak(transform.position);
+            if (recordedBreak != null)
+                Stage02Audio.Active?.PlayRecordedBreak(recordedBreak, obstruction != null ? obstruction.bounds.center : transform.position);
+            else
+                Stage02Audio.Active?.PlayBreak(transform.position);
             if (Stage02Audio.Active != null)
                 GameControls.Rumble(.16f, .33f, .088f);
             // Use the physical prop's bounds rather than its authoring pivot, often

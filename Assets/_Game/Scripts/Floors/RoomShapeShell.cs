@@ -45,7 +45,7 @@ namespace FamilyPortrait.Floors
             return true;
         }
 
-        internal static void Apply(Transform environment, ReadOnlySpan<Vector4> cutouts)
+        internal static void Apply(Transform environment, ReadOnlySpan<Vector4> cutouts, bool mitreChildhood = false)
         {
             if (cutouts.Length == 0 || !CanApply(environment)) return;
             var shell = Shell(environment);
@@ -176,6 +176,8 @@ namespace FamilyPortrait.Floors
                 if (!box.isTrigger && box.gameObject.layer == LayerMask.NameToLayer("EnvironmentSolid") &&
                     box.name is "WallStraightCut" or "WallCornerCut" or "WallWithDoorCut" or "DoorRecessCut" or "Wall infill")
                     Raise(box);
+
+            if (mitreChildhood) RoomShapeJunctionVisuals.Fit(walls, returns, cuts, HalfX, HalfZ, Thickness);
 
             void AddReturn(string sideName, float x, float z, float length)
             {

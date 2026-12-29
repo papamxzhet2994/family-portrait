@@ -1294,17 +1294,32 @@ namespace FamilyPortrait.Floors
             var whole = Instantiate(wholePrefab, target.transform, false);
             var shards = Instantiate(shardsPrefab, target.transform, false);
             var collider = target.AddComponent<BoxCollider>();
-            collider.center = new Vector3(0f, .62f, 0f);
-            collider.size = new Vector3(.54f, .44f, .49f);
-            collider.isTrigger = true; // It can take a scream without blocking walking.
+            // The authored ceramic body spans x -0.316..0.296, y .470..805 and
+            // z +/-.118. Keep only the intact bank as the breakable obstacle.
+            collider.center = new Vector3(-.010f, .6375f, 0f);
+            collider.size = new Vector3(.622f, .345f, .246f);
+            collider.isTrigger = false;
+            // Both the intact and broken FBXs retain the same wooden table.
+            // Its visible tabletop is 0.490 x 0.410 at y .467; do not make
+            // the surviving furniture intangible when the ceramic shell breaks.
+            var support = new GameObject("Piggy bank table support");
+            support.layer = layer;
+            support.transform.SetParent(target.transform, false);
+            var table = support.AddComponent<BoxCollider>();
+            table.center = new Vector3(0f, .2335f, 0f);
+            table.size = new Vector3(.490f, .467f, .410f);
             var breakable = target.AddComponent<BreakableTarget>();
             target.GetComponent<Health>().Configure(2f, 0f);
             breakable.ConfigureVisuals(whole, shards, collider);
+            breakable.ConfigureRecordedBreak(Resources.Load<AudioClip>("ChildhoodPiggyBankBreak"));
             uint key = unchecked((uint)room.ContentSeed * 0x846CA68Bu);
             uint roll = (key ^ (key >> 16)) % 6u;
             int reward = roll < 1u ? 0 : roll == 1u ? 1 : 2;
             breakable.BrokenForCheckpoint += () =>
-                run.OnPiggyBankBroken(ModifyOptionalCoins(reward), target.transform.position);
+            {
+                int added = run.OnPiggyBankBroken(ModifyOptionalCoins(reward), target.transform.position);
+                PiggyBankCoinBurst.Emit(root, target.transform.position + Vector3.up * .65f, added, room.ContentSeed);
+            };
         }
 
         private static bool IsAlbumRoom(FloorRoom room) =>

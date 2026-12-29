@@ -1191,6 +1191,59 @@ namespace FamilyPortrait.Tests
         }
 #endif
 
+        [UnityTest, Timeout(180000)]
+        public IEnumerator PiggyBankSolidFootprintsLeaveActualStorageRoomRoutes()
+        {
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            int checkedRooms=0;
+            var templates=new HashSet<string>();
+            // Include the known storage-paper/stacks seeds from the final room
+            // audit plus different ordinary rectangular and shaped routes.
+            foreach(int seed in new[]{-1245011017,-1392937646,1,13,24,578367908,-2110988630,42})
+            {
+                yield return OpenPreview(seed,false);
+                foreach(var candidate in layout.Rooms.Where(r=>r.Kind==RoomKind.Combat &&
+                    r.Template.Identifier is "storage-paper" or "storage-stacks").ToArray())
+                {
+                    var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(d=>(candidate.Exits&d)!=0);
+                    CallPrivate(session,"Enter",candidate,FloorGrid.Opposite(side));
+                    Assert.That(Current.Id,Is.EqualTo(candidate.Id));
+                    yield return null;
+                    var instance=((Array)session.GetType().GetField("instances",f).GetValue(session)).GetValue(candidate.Id);
+                    var space=instance.GetType().GetField("SpawnSpace",f).GetValue(instance);
+                    Assert.That(space,Is.Not.Null);
+                    string label=$"{seed}/{candidate.Id}/{candidate.Template.Identifier}";
+                    Assert.That(space.GetType().GetMethod("HasUsableDoorRoutes",f).Invoke(space,Array.Empty<object>()),
+                        Is.EqualTo(true),label+" actual solid bank must not block a mandatory path.");
+                    var live=Prop<Component>(run,"CurrentRoom");
+                    var bank=live.GetComponentsInChildren<MonoBehaviour>(true).Single(c=>c.name=="Ceramic piggy bank"&&
+                        c.GetType().Name=="BreakableTarget");
+                    var upper=(BoxCollider)bank.GetType().GetField("obstruction",f).GetValue(bank);
+                    var table=bank.transform.Find("Piggy bank table support").GetComponent<BoxCollider>();
+                    Assert.That(upper.enabled&&!upper.isTrigger&&table.enabled&&!table.isTrigger,Is.True,label);
+                    Physics.SyncTransforms();
+                    int mask=LayerMask.GetMask("EnvironmentSolid");
+                    foreach(var box in new[]{upper,table})
+                    {
+                        var bounds=box.bounds;
+                        var overlap=Physics.OverlapBox(bounds.center,bounds.extents-Vector3.one*.015f,
+                            Quaternion.identity,mask,QueryTriggerInteraction.Ignore)
+                            .Where(c=>!c.transform.IsChildOf(bank.transform)).Select(c=>c.name).ToArray();
+                        Assert.That(overlap,Is.Empty,label+" physical bank must not intersect other solid furniture.");
+                    }
+                    checkedRooms++;
+                    templates.Add(candidate.Template.Identifier);
+                    Debug.Log("PIGGY_BANK_ROUTE_PASS "+label);
+                    yield return ClearCombat();
+                }
+                if(pad!=null) InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+            Assert.That(checkedRooms,Is.GreaterThanOrEqualTo(4));
+            CollectionAssert.AreEquivalent(new[]{"storage-paper","storage-stacks"},templates);
+        }
+
         [UnityTest]
         public IEnumerator ChildhoodCombatUsesTheSharedRoomEffects()
         {

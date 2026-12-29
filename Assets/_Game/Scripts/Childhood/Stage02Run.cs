@@ -638,12 +638,13 @@ namespace FamilyPortrait.Childhood
             SaveStableCheckpoint();
         }
 
-        internal void OnPiggyBankBroken(int reward, Vector3 position)
+        internal int OnPiggyBankBroken(int reward, Vector3 position)
         {
-            int added = combat.AddCoins(reward);
+            int added = combat.AddCoinsForPhysicalDrop(reward);
             hud.Announce("Копилка", added > 0 ? $"+{added} мон. · всего {combat.Coins}" :
                 reward > 0 ? "Карман уже полон" : "Пусто", 2f);
             MarkCheckpointDirty();
+            return added;
         }
 
         internal void OnChallengeWaveStarted(int wave)
