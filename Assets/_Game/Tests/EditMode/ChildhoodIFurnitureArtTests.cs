@@ -14,6 +14,10 @@ namespace FamilyPortrait.Tests
         private static Type Art => Type.GetType(
             "FamilyPortrait.Environment.ChildhoodIFurnitureArt, Assembly-CSharp", true);
 
+        [TestCase("hall-shoes", "HardshellSuitcase")]
+        [TestCase("wardrobes", "HardshellSuitcase")]
+        [TestCase("lost-corner", "HardshellSuitcase")]
+        [TestCase("curse-faded-mirror", "HardshellSuitcase")]
         [TestCase("hall-shoes", "KenneyLowBench")]
         [TestCase("hall-clock", "KenneyLowBench")]
         [TestCase("playroom-truck", "KenneyTableclothTable")]
@@ -142,7 +146,7 @@ namespace FamilyPortrait.Tests
         [TestCase("challenge-rehearsal", 4)]
         [TestCase("exchange", 9)]
         [TestCase("gift-room", 5)]
-        [TestCase("hall-shoes", 5)]
+        [TestCase("hall-shoes", 6)]
         [TestCase("hall-clock", 5)]
         [TestCase("keepsake-room", 5)]
         [TestCase("living-after", 11)]
@@ -158,7 +162,7 @@ namespace FamilyPortrait.Tests
         [TestCase("televisions-single", 5)]
         [TestCase("televisions-twins", 5)]
         [TestCase("toys-corner", 5)]
-        [TestCase("wardrobes", 3)]
+        [TestCase("wardrobes", 4)]
         public void RoomDressingInstallsTheExpectedFurnitureBeforeRoomActivation(string room, int expected)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
