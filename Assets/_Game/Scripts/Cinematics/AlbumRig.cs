@@ -164,6 +164,23 @@ namespace FamilyPortrait.Cinematics
                 Quaternion.AngleAxis(tilt,Front)*Chest.rotation;
         }
 
+        internal void ShiftInSeat(Vector3 delta)
+        {
+            Keep(Hips);
+            Hips.position+=delta;
+            Plant(LeftLeg);
+            Plant(RightLeg);
+
+            void Plant(Limb leg)
+            {
+                var ankle=leg.End.rotation;
+                var shin=leg.B.position-leg.A.position;
+                leg.Solve(leg.End.position-delta,shin);
+                Keep(leg.End);
+                leg.End.rotation=ankle;
+            }
+        }
+
         internal void Look(Vector3 target,float tilt=0,float strength=1)
         {
             if(strength<=0)return;
@@ -198,15 +215,22 @@ namespace FamilyPortrait.Cinematics
             internal readonly Transform A,B,End;
             readonly AlbumRig rig;
             readonly Transform middle,index,pinky;
+            readonly Transform forearmBase,forearmMid;
             readonly Transform[] fingers;
             readonly int side;
             readonly Quaternion elbowRest, handRest;
             readonly Vector3 armAxis, hinge, fingersAxis, palm;
+            readonly Quaternion gripFrame;
+            float contactWeight;
+            AlbumFingers digits;
+            internal AlbumFingers Digits=>digits??=new AlbumFingers(rig,End);
             internal Limb(AlbumRig rig,Transform end,int side)
             {
                 this.rig=rig; this.side=side;
                 End=end; B=end.parent; A=B.parent;
                 if(side==0)return;
+                forearmBase=B.Find(B.name+"Base");
+                forearmMid=B.Find(B.name+"Mid");
                 middle=end.Find(end.name+"Middle1") ?? end.Find(side<0?"Socket_LeftHand":"Socket_RightHand");
                 index=end.Find(end.name+"Index1");
                 pinky=end.Find(end.name+"Pinky1");
@@ -216,6 +240,7 @@ namespace FamilyPortrait.Cinematics
                 hinge=Vector3.ProjectOnPlane(elbowRest*End.localPosition.normalized,armAxis).normalized;
                 fingersAxis=middle?middle.localPosition.normalized:Vector3.up;
                 palm=index?Vector3.Cross(fingersAxis,index.localPosition-pinky.localPosition).normalized*side:Vector3.back;
+                gripFrame=Quaternion.Inverse(Quaternion.LookRotation(fingersAxis,palm));
                 fingers=end.GetComponentsInChildren<Transform>(true)
                     .Where(f=>f!=end && f.name.StartsWith(end.name) && !f.name.Contains("Thumb")).ToArray();
             }
@@ -227,7 +252,16 @@ namespace FamilyPortrait.Cinematics
                 Vector3 start=A.position, first=B.position-start,second=End.position-B.position;
                 float a=first.magnitude,b=second.magnitude;
                 Vector3 delta=Vector3.Lerp(End.position,goal,weight)-start;
-                float d=Mathf.Clamp(delta.magnitude,Mathf.Abs(a-b)+.004f,a+b-.001f);
+                // Soften the last few centimetres of extension. At a straight
+                // knee the derivative of the triangle solution becomes infinite.
+                float radius=a+b-.001f;
+                float d=Mathf.Clamp(delta.magnitude,Mathf.Abs(a-b)+.004f,radius);
+                const float ease=.026f;
+                if(d>radius-ease)
+                {
+                    float u=Mathf.Clamp01((radius+ease-delta.magnitude)/(2*ease));
+                    d=radius-ease*u*u;
+                }
                 Vector3 axis=delta.normalized;
                 // Ease the elbow from the sampled pose as well as easing the wrist.
                 var initial=Vector3.ProjectOnPlane(first,axis).normalized;
@@ -240,22 +274,73 @@ namespace FamilyPortrait.Cinematics
                 B.rotation=Quaternion.FromToRotation(End.position-B.position,start+axis*d-B.position)*B.rotation;
             }
 
-            internal void Foot(Vector3 ankle,Vector3 forward,float roll=0)
-            {
-                Solve(ankle,forward);
-                rig.Keep(End);
-                // The long local Y axis of both rigs runs from ankle towards toes.
-                End.rotation=Quaternion.LookRotation(forward)*Quaternion.Euler(116+roll,0,0)*Quaternion.Euler(0,rig.Eyes?0:180,0);
-            }
-
-            internal void Hand(Vector3 wrist,Vector3 direction,Vector3 normal,float curl=0,float weight=1,bool raised=false,float support=0,Vector3 elbowGuide=default)
+            internal void Foot(Vector3 ankle,Vector3 forward,float weight=1)
             {
                 if(weight<=0)return;
+                var previous=End.rotation;
+                // As the thigh approaches horizontal the knee has to point up.
+                // A horizontal pole alone becomes singular in the seated pose.
+                var stride=(ankle-A.position).normalized;
+                float tuck=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,.88f,Vector3.Dot(stride,forward.normalized)));
+                Solve(ankle,forward+Vector3.up*tuck,weight);
+                rig.Keep(End);
+                // The long local Y axis of both rigs runs from ankle towards toes.
+                var flat=Quaternion.LookRotation(forward)*Quaternion.Euler(116,0,0)*Quaternion.Euler(0,rig.Eyes?0:180,0);
+                End.rotation=Quaternion.Slerp(previous,flat,weight);
+            }
+
+            // The prop defines a contact on the middle metacarpal. Solve backwards to
+            // the wrist before bending the arm, so a change of roll cannot slide the grip.
+            internal void Grip(Vector3 knuckle,Vector3 direction,Vector3 normal,Vector3 pole,float weight)
+            {
+                if(weight<=0)return;
+                FitGrip(knuckle,middle,direction,normal,pole,weight,0);
+            }
+
+            internal void Tap(Vector3 pad,Vector3 direction,Vector3 normal,Vector3 pole,float weight)
+            {
+                if(weight<=0)return;
+                var axis=FitGrip(pad,index,direction,normal,pole,weight,Digits.IndexLength);
+                Digits.Point(axis,normal,weight);
+            }
+
+            Vector3 FitGrip(Vector3 point,Transform joint,Vector3 direction,Vector3 normal,Vector3 pole,float weight,float extra)
+            {
+                var a=A.localRotation;
+                var b=B.localRotation;
+                var h=End.localRotation;
+                var axis=direction.normalized;
+                var frame=Quaternion.LookRotation(axis,normal)*gripFrame;
+                var wrist=point-frame*Vector3.Scale(joint.localPosition,End.lossyScale)-axis*extra;
+                // Fit at full strength first. At a reach limit, swing the palm around
+                // the contact rather than letting the final wrist limiter lift it off.
+                var guide=pole.normalized-axis*.75f;
+                for(int i=0;i<4;i++)
+                {
+                    Hand(wrist,axis,normal,elbowGuide:guide,grip:frame);
+                    var forearm=(End.position-B.position).normalized;
+                    var next=Vector3.RotateTowards(forearm,axis,37*Mathf.Deg2Rad,0);
+                    var adjust=Quaternion.FromToRotation(axis,next);
+                    var target=point-adjust*(joint.position-End.position)-next*extra;
+                    wrist=target+Vector3.ClampMagnitude(wrist-End.position,.009f);
+                    frame=adjust*frame;
+                    axis=next;
+                    A.localRotation=a;B.localRotation=b;End.localRotation=h;
+                }
+                Hand(wrist,axis,normal,weight:weight,elbowGuide:guide,grip:frame);
+                return axis;
+            }
+
+            internal void Hand(Vector3 wrist,Vector3 direction,Vector3 normal,float curl=0,float weight=1,bool raised=false,float support=0,Vector3 elbowGuide=default,Quaternion? grip=null)
+            {
+                if(weight<=0)return;
+                contactWeight=grip.HasValue?weight:0;
                 var axis=wrist-A.position;
                 var upper=B.position-A.position;
                 var lower=End.position-B.position;
                 float a=upper.magnitude,b=lower.magnitude;
-                float d=Mathf.Clamp(axis.magnitude,Mathf.Max(.16f,Mathf.Abs(a-b)+.02f),a+b-.008f);
+                float folded=Mathf.Sqrt(a*a+b*b+2*a*b*Mathf.Cos(146*Mathf.Deg2Rad));
+                float d=Mathf.Clamp(axis.magnitude,Mathf.Max(.16f,folded),a+b-.008f);
                 axis=axis.normalized;
                 float rise=raised?Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.39f,-.035f,wrist.y-A.position.y)):0;
                 var outwards=rig.Side*side;
@@ -285,7 +370,7 @@ namespace FamilyPortrait.Cinematics
                 var restPalm=straight*palm;
                 float x=Vector3.Dot(restPalm,across);
                 float y=Vector3.Dot(Vector3.Cross(restPalm,across),forearm);
-                float roll=Mathf.Atan2(y,Mathf.Max(.49f,x))*Mathf.Rad2Deg;
+                float roll=Mathf.Atan2(y,Mathf.Max(grip.HasValue?.18f:.49f,x))*Mathf.Rad2Deg;
                 var twist=Quaternion.AngleAxis(roll,forearm);
                 flex=twist*flex;
                 straight=twist*straight;
@@ -293,7 +378,7 @@ namespace FamilyPortrait.Cinematics
                 float forward=Mathf.Max(.49f,Vector3.Dot(direction.normalized,forearm));
                 float curlAngle=Mathf.Clamp(Mathf.Atan2(Vector3.Dot(direction.normalized,straight*palm),forward)*Mathf.Rad2Deg,-32,37);
                 float deviation=Mathf.Clamp(Mathf.Atan2(Vector3.Dot(direction.normalized,thumb),forward)*Mathf.Rad2Deg,-19,19);
-                var hand=Quaternion.AngleAxis(curlAngle,thumb)*Quaternion.AngleAxis(-deviation,straight*palm)*straight;
+                var hand=grip ?? Quaternion.AngleAxis(curlAngle,thumb)*Quaternion.AngleAxis(-deviation,straight*palm)*straight;
                 A.rotation=Quaternion.Slerp(A.rotation,shoulder,weight);
                 B.localRotation=Quaternion.Slerp(B.localRotation,Quaternion.Inverse(shoulder)*flex,weight);
                 End.localRotation=Quaternion.Slerp(End.localRotation,Quaternion.Inverse(flex)*hand,weight);
@@ -332,9 +417,36 @@ namespace FamilyPortrait.Cinematics
                 var neutral=B.rotation*handRest;
                 var swing=Quaternion.FromToRotation(neutral*fingersAxis,pose*fingersAxis);
                 var relaxed=swing*neutral;
+                // In a grasp, keep the world-space palm and let the radius turn
+                // about the elbow-to-wrist axis. Free gestures relax to neutral.
+                if(contactWeight>0)
+                {
+                    float roll=Vector3.SignedAngle(relaxed*palm,pose*palm,pose*fingersAxis);
+                    float transfer=(roll-Mathf.Clamp(roll,-16,16))*contactWeight;
+                    if(Mathf.Abs(transfer)>.001f)
+                    {
+                        rig.Keep(B);
+                        B.rotation=Quaternion.AngleAxis(transfer,axis)*B.rotation;
+                        neutral=B.rotation*handRest;
+                        relaxed=Quaternion.FromToRotation(neutral*fingersAxis,pose*fingersAxis)*neutral;
+                    }
+                }
                 pose=Quaternion.RotateTowards(relaxed,pose,16f);
+                contactWeight=0;
                 var limit=Vector3.RotateTowards(axis,pose*fingersAxis,41*Mathf.Deg2Rad,0);
                 End.rotation=Quaternion.FromToRotation(pose*fingersAxis,limit)*pose;
+                if(forearmBase && forearmMid)
+                {
+                    // The elbow follows only flexion. Blend axial rotation along the
+                    // two extra skin bones without disturbing the hand hierarchy.
+                    rig.Keep(forearmBase);
+                    rig.Keep(forearmMid);
+                    var rest=A.rotation*elbowRest;
+                    var bent=Quaternion.FromToRotation(rest*End.localPosition,axis)*rest;
+                    var unwind=Quaternion.Inverse(B.rotation)*bent;
+                    forearmBase.localRotation=unwind;
+                    forearmMid.localRotation=Quaternion.Slerp(Quaternion.identity,unwind,.5f);
+                }
             }
         }
 

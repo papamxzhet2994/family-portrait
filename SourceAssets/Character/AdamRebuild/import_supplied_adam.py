@@ -9,11 +9,10 @@ import sys
 import bpy
 import numpy as np
 from mathutils import Vector
-from mathutils.bvhtree import BVHTree
-from mathutils.interpolate import poly_3d_calc
 sys.path.insert(0,str(Path(__file__).parent))
 from merge_geometry import Asset, child, prop, name, enc, update_children, encode_bin, FBXElem
 from build_adam import export, sm
+from portrait_hands import fit_portrait_hands, distribute_twist
 
 SHAPES=("Blink","Fear","Anger","Scream","Hurt","Phone Smile","Mutation_ThroatTension",
         "Mutation_JawDistention","Mutation_SunkenCheeks","Photo Smile","Concern")
@@ -102,7 +101,7 @@ def atlas(obj,dest):
     links.new(tx.outputs['Color'],n.inputs['Color']);links.new(n.outputs['Normal'],bsdf.inputs['Normal'])
     obj.data.materials.append(material)
 
-def skin(obj,raw,rig,hands=()):
+def skin(obj,raw,rig):
     graph=topology(obj.data)
     arms=lower_arms(raw,graph)
     arm_mix_seed=[1. if i in arms else 0. for i in range(len(raw))]
@@ -114,12 +113,6 @@ def skin(obj,raw,rig,hands=()):
     for _ in range(3):
         arm_mix=[(w*.50+.5*sum(arm_mix[j] for j in graph[i])/len(graph[i]))
                  if graph[i] and 1.16<raw[i].z+.951<1.50 else w for i,w in enumerate(arm_mix)]
-    hand_maps=[]
-    for h in hands:
-        verts=[h.matrix_world@v.co for v in h.data.vertices]
-        faces=[list(f.vertices) for f in h.data.polygons]
-        groups=[g.name for g in h.vertex_groups]
-        hand_maps.append((BVHTree.FromPolygons(verts,faces),h,verts,faces,groups))
     groups={b.name:obj.vertex_groups.new(name=b.name) for b in rig.data.bones}
     headpose=[source_pose(v) for v in raw]
     no_weights=[]
@@ -137,17 +130,7 @@ def skin(obj,raw,rig,hands=()):
             hand=1-sm(.838,.887,z)
             elbow=1-sm(1.018,1.140,z)
             shoulder=sm(1.335,1.444,z)*(1-sm(.192,.260,abs(x)))
-            hand_detail=False
-            if hand>.01 and hand_maps:
-                for tree,h,verts,faces,gn in hand_maps:
-                    q=Vector((x,y-.018,z))
-                    point,_,face,distance=tree.find_nearest(q)
-                    if distance>.046:continue
-                    for j,t in zip(faces[face],poly_3d_calc([verts[k] for k in faces[face]],point)):
-                        for g in h.data.vertices[j].groups:
-                            if gn[g.group] in groups:add(gn[g.group],max(0.,t)*g.weight*arm*hand)
-                    hand_detail=True
-            if not hand_detail:add('Hand'+suffix,arm*hand)
+            add('Hand'+suffix,arm*hand)
             add('Forearm'+suffix,arm*(1-hand)*elbow)
             add('Clavicle'+suffix,arm*(1-hand)*(1-elbow)*shoulder)
             add('UpperArm'+suffix,arm*(1-hand)*(1-elbow)*(1-shoulder))
@@ -279,10 +262,13 @@ def main():
         body=next(o for o in import_fbx(arg.source) if o.type=='MESH')
         raw=[v.co.copy() for v in body.data.vertices]
         assert len(raw)==5924 and body.data.shape_keys and 'Viseme_AH' in body.data.shape_keys.key_blocks
-        hands=[p for p in parts if p.name=='Adam articulated palms'] if cinematic else []
-        skin(body,raw,rig,hands)
+        skin(body,raw,rig)
         atlas(body,arg.atlas.resolve())
         expressions(body)
+        if cinematic:
+            hands=next(p for p in parts if p.name=='Adam articulated palms')
+            fit_portrait_hands(body,hands)
+            distribute_twist(body,rig)
         for o in parts:
             if o.type=='MESH' and (o==old_body or cinematic):
                 bpy.data.objects.remove(o,do_unlink=True)

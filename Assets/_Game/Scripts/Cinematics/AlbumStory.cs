@@ -20,6 +20,18 @@ namespace FamilyPortrait.Cinematics
         internal const float KeyShot = 380.13f, KeySeats = 381.10f, KeyTurns = 381.46f,
             KeySettles = 381.84f, KeyReturn = 382.85f;
 
+        internal const float Send=282.15f;
+        internal const string Draft="Забери меня отсюда.", Reply="Спасибо, что приехала.";
+        internal static float MessageAge(float pose)=>Mathf.Max(0,(pose-98.26f)*1.8f);
+
+        // The finger lands on the half-integer at which the on-screen text changes.
+        internal static float Letters(float age)
+        {
+            if(age<3.6f)return Draft.Length*Mathf.InverseLerp(1f,3.08f,age);
+            if(age<6f)return Draft.Length*(1-Mathf.InverseLerp(5.24f,6f,age));
+            return Reply.Length*Mathf.InverseLerp(6.6f,9.3f,age);
+        }
+
         private static readonly (float seconds, float pose)[] Poses =
         {
             (0,0),(3.4f,1.92f),(9.8f,4.6f),(12.4f,6.45f),(14.6f,8.19f),

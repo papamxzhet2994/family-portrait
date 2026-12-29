@@ -183,7 +183,11 @@ namespace FamilyPortrait.Tests
             Assert.That(player,Is.Not.Null);
             var play=player.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Body");
             Assert.That(play.sharedMaterial,Is.SameAs(adults[0].sharedMaterial));
-            Assert.That(play.sharedMesh.GetIndexCount(0),Is.EqualTo(adults[0].sharedMesh.GetIndexCount(0)));
+            // Only the close-up rig has individual finger surfaces joined at the wrists.
+            Assert.That(play.sharedMesh.GetIndexCount(0),Is.EqualTo(11816*3));
+            Assert.That(adults[0].sharedMesh.GetIndexCount(0),Is.EqualTo(19616*3));
+            foreach(var name in new[]{"Forearm_LBase","Forearm_LMid","Forearm_RBase","Forearm_RMid"})
+                Assert.That(adults[0].bones.Any(b=>b && b.name==name),Is.True,name);
             Assert.That(speechShapes.All(n=>play.sharedMesh.GetBlendShapeIndex(n)>=0), Is.True,
                 "Childhood.unity must not override the imported Adam skin");
             var gameplayMesh = play.sharedMesh;
@@ -194,6 +198,70 @@ namespace FamilyPortrait.Tests
             Assert.That(GameObject.Find("YoungManGameplay"), Is.SameAs(player));
             Assert.That(play.sharedMesh, Is.SameAs(gameplayMesh));
             Assert.That(play.sharedMaterial.name, Is.EqualTo("Adam_Protagonist_Surface"));
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AlbumGripsStayOnPropsThroughLiftsAndSeeks()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
+            var seek=film.GetType().GetMethod("Seek");
+            void At(float seconds)=>seek.Invoke(film,new object[]{seconds});
+            object Field(object obj,string name)=>obj.GetType().GetField(name,Instance).GetValue(obj);
+            var cast=Field(film,"presentActing");
+            Transform Prop(string name)=>(Transform)Field(cast,name);
+            Transform Knuckle(string role,string arm)=>(Transform)Field(Field(Field(cast,role),arm),"middle");
+            // Use metres, since the two imported phone shells have different transform scales.
+            Vector3 Offset(Transform hand,Transform prop)=>Quaternion.Inverse(prop.rotation)*(hand.position-prop.position);
+
+            var glasses=(Transform[])Field(cast,"glasses");
+            var cup=Prop("Cup");
+            var bottle=Prop("bottle");
+            void Lift(string role,string arm,Transform prop,float start,float end,float radius,float height)
+            {
+                var grip=Knuckle(role,arm);
+                At(start-.06f);
+                var rest=prop.position;
+                At(end+.06f);
+                Assert.That(Vector3.Distance(rest,prop.position),Is.LessThan(.001f),role+" put down");
+                float raised=0;
+                for(int frame=Mathf.CeilToInt(start*24);frame<=end*24;frame++)
+                {
+                    At(frame/24f);
+                    Vector3 p=Offset(grip,prop);
+                    float gap=new Vector2(p.x,p.z).magnitude-radius;
+                    if(gap<.006f || gap>.019f || Mathf.Abs(p.y-height)>.01f)
+                        Assert.Fail($"{role} {prop.name} lost grip at frame {frame}: {p:F4}");
+                    raised=Mathf.Max(raised,prop.position.y-rest.y);
+                }
+                Assert.That(raised,Is.GreaterThan(.16f),role+" lift");
+            }
+            Lift("Viktor","Left",bottle,1.27f,7.22f,.044f,.092f);
+            Lift("Viktor","Right",cup,20.56f,26.87f,.036f,.051f);
+            Lift("Elena","Left",glasses[0],22.17f,27.47f,.036f,.051f);
+            Lift("Sonya","Left",glasses[1],22.54f,27.86f,.036f,.051f);
+            Lift("Adam","Left",glasses[2],23.18f,28.26f,.036f,.051f);
+            At(4.65f);
+            var lip=bottle.position+bottle.up*(.354f*bottle.lossyScale.y);
+            Assert.That(Vector3.ProjectOnPlane(lip-cup.position,Vector3.up).magnitude,Is.LessThan(.027f));
+            Assert.That(lip.y,Is.GreaterThan(cup.position.y+.096f));
+            foreach(var (role,arm,phone,start,end) in new[]{
+                ("Adam","Right",Prop("Phone"),10.1f,21.6f),("Room","Left",Prop("Messages"),270.55f,283.2f)})
+            {
+                Transform joint=Knuckle(role,arm);
+                At(start);
+                var local=Offset(joint,phone);
+                Assert.That(Mathf.Abs(local.z),Is.InRange(.009f,.026f));
+                for(int i=0;i<=120;i++)
+                {
+                    float time=Mathf.Lerp(end,start,i/120f);
+                    At(time);
+                    if(!phone.gameObject.activeInHierarchy || Vector3.Distance(local,Offset(joint,phone))>.004f)
+                        Assert.Fail($"{role} phone slipped at {time:F3}");
+                }
+            }
         }
 
         // Sample the final actor poses, including the transitions between the old clips and IK.
@@ -222,15 +290,28 @@ namespace FamilyPortrait.Tests
                 var head=Bone(rig,"Head");
                 var left=Field(rig,"Left");
                 var right=Field(rig,"Right");
+                var leftLeg=Field(rig,"LeftLeg");
+                var rightLeg=Field(rig,"RightLeg");
                 var joints=new[]{head,head.parent,Bone(left,"A"),Bone(left,"B"),Bone(left,"End"),
-                    Bone(right,"A"),Bone(right,"B"),Bone(right,"End")};
-                return (role,joints,leftFinger:Bone(left,"middle"),rightFinger:Bone(right,"middle"));
+                    Bone(right,"A"),Bone(right,"B"),Bone(right,"End"),
+                    Bone(leftLeg,"A"),Bone(leftLeg,"B"),Bone(leftLeg,"End"),
+                    Bone(rightLeg,"A"),Bone(rightLeg,"B"),Bone(rightLeg,"End")};
+                return (role,joints,leftFinger:Bone(left,"middle"),rightFinger:Bone(right,"middle"),
+                    leftRest:(Quaternion)Field(left,"handRest"),rightRest:(Quaternion)Field(right,"handRest"),
+                    leftAxis:(Vector3)Field(left,"fingersAxis"),rightAxis:(Vector3)Field(right,"fingersAxis"));
             }).ToArray();
             var elenaHips=Bone(Field(acting,"Elena"),"Hips");
-            var previous=new Quaternion[actors.Length,8];
+            var previous=new Quaternion[actors.Length,rigs[0].joints.Length];
             var priorFrame=Enumerable.Repeat(-2,actors.Length).ToArray();
-            float maxNeck=0,maxArm=0,maxWrist=0;
+            float maxNeck=0,maxArm=0,maxLeg=0,maxWrist=0,maxTwist=0;
             float Bend(Transform hand,Transform finger)=>Vector3.Angle(hand.position-hand.parent.position,finger.position-hand.position);
+            // Bend alone cannot detect a palm turned over about the forearm.
+            float Twist(Transform hand,Transform finger,Quaternion rest,Vector3 fingerAxis)
+            {
+                var neutral=hand.parent.rotation*rest;
+                var swing=Quaternion.FromToRotation(neutral*fingerAxis,finger.position-hand.position);
+                return Quaternion.Angle(swing*neutral,hand.rotation);
+            }
             var getMemory=type.GetProperty("CurrentMemory");
             for(int frame=0;frame<405*24;frame++)
             {
@@ -266,7 +347,8 @@ namespace FamilyPortrait.Tests
                         {
                             float delta=Quaternion.Angle(previous[actor,i],q);
                             if(i<2)maxNeck=Mathf.Max(maxNeck,delta);
-                            else maxArm=Mathf.Max(maxArm,delta);
+                            else if(i<8)maxArm=Mathf.Max(maxArm,delta);
+                            else maxLeg=Mathf.Max(maxLeg,delta);
                             if(!float.IsFinite(delta)||delta>(i<2?13:25))
                                 Assert.Fail($"{rig.role} {joints[i].name} changed by {delta:F2} degrees at {t:F3}s");
                         }
@@ -277,10 +359,21 @@ namespace FamilyPortrait.Tests
                     maxWrist=Mathf.Max(angle,maxWrist);
                     if(!float.IsFinite(angle)||angle>44)
                         Assert.Fail($"{rig.role} wrist bend {angle:F2} degrees at {t:F3}s");
+                    float twist=Mathf.Max(Twist(joints[4],rig.leftFinger,rig.leftRest,rig.leftAxis),
+                        Twist(joints[7],rig.rightFinger,rig.rightRest,rig.rightAxis));
+                    maxTwist=Mathf.Max(twist,maxTwist);
+                    if(!float.IsFinite(twist)||twist>18)
+                        Assert.Fail($"{rig.role} wrist roll {twist:F2} degrees at {t:F3}s");
+                    for(int i=3;i<joints.Length;i+=3)
+                    {
+                        float flex=Bend(joints[i],joints[i+1]);
+                        if(!float.IsFinite(flex)||flex>(i<8?148:135))
+                            Assert.Fail($"{rig.role} {joints[i].name} flexion {flex:F2} degrees at {t:F3}s");
+                    }
                 }
                 if(frame%480==0)yield return null;
             }
-            Debug.Log(FormattableString.Invariant($"FP_MOTION peak joint change at 24 fps: head/neck {maxNeck:F2}, arms {maxArm:F2}, absolute wrist bend {maxWrist:F2}"));
+            Debug.Log(FormattableString.Invariant($"FP_MOTION peak joint change at 24 fps: head/neck {maxNeck:F2}, arms {maxArm:F2}, legs {maxLeg:F2}, absolute wrist bend {maxWrist:F2}, roll {maxTwist:F2}"));
             seek.Invoke(film,new object[]{405.1f});
             type.GetMethod("SetPaused").Invoke(film,new object[]{false});
             yield return Until(GameplayReady,20f,"handoff after pose sampling");

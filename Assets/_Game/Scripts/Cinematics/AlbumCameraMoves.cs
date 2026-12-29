@@ -21,8 +21,10 @@ namespace FamilyPortrait.Cinematics
         static readonly Move[] Moves=
         {
             new(0,3.4f,.078f,.025f,.055f,-4.4f,.8f),
-            new(3.4f,9.8f,-.34f,-.09f,.18f,4.1f,-1.7f),
+            new(3.4f,5.96f,-.097f,-.041f,.087f,5.6f,-2.1f),
+            new(5.96f,9.8f,-.25f,-.079f,.14f,3.8f,-1.5f),
             new(12.36f,14.6f,.054f,-.024f,.048f,-2.5f,-.8f),
+            new(14.6f,16.6f,.024f,-.008f,.018f,-2.9f,-.8f),
             new(16.6f,19.52f,-.07f,.02f,.08f,2.1f,.8f),
             new(22.04f,26.7f,.28f,.12f,-.14f,-4,1.65f),
             new(31.32f,37.13f,.088f,.024f,.065f,-3.6f,1),
@@ -55,6 +57,7 @@ namespace FamilyPortrait.Cinematics
             new(257.73f,259.01f,-.021f,0,.04f,1.4f),
             new(260.8f,264.75f,.194f,-.14f,.181f,-3.18f,-3),
             new(264.75f,271,.068f,-.058f,.066f,-3.73f,-2.64f),
+            new(271,283.3f,-.026f,-.009f,.024f,3.6f,-1.2f),
             new(283.3f,AlbumStory.DeskInsert,.072f,.025f,.049f,-2.9f,1),
             new(AlbumStory.DeskInsert,AlbumStory.DeskReturn,.071f,-.020f,.026f,-1.1f,0),
             new(AlbumStory.DeskReturn,289.3f,.052f,.015f,.033f,-2,1),

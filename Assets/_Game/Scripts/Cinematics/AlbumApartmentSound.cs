@@ -89,7 +89,7 @@ namespace FamilyPortrait.Cinematics
             (262.3f,"step",.44f,.14f,1),(262.94f,"step2",.37f,-.13f,.98f),
             (264.42f,"creak",.39f,-.21f,.91f),(265.42f,"street",.39f,.45f,.95f),
             (269.34f,"cloth",.35f,.06f,1),(275.12f,"inhale",.43f,-.12f,.88f),
-            (282.15f,"tap",.26f,.15f,1.09f),(283.85f,"cloth",.36f,-.23f,.84f),
+            (AlbumStory.Send,"tap",.26f,.15f,1.09f),(283.85f,"cloth",.36f,-.23f,.84f),
             (295.61f,"headphones",.25f,.34f,1.08f),(302.37f,"inhale",.6f,0,.92f),
             (304.68f,"palm",.49f,.31f,.7f),(305.03f,"palm",.63f,.31f,.75f),
             (309.84f,"creak",.22f,-.32f,.86f),(315.6f,"street",.31f,-.28f,.9f),

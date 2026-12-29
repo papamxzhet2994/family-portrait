@@ -175,17 +175,17 @@ namespace FamilyPortrait.Cinematics
             phone=phoneActor;
             letter=phone.Find("Phone screen/Message from Sonya/Body").GetComponent<Text>();
             typing=phone.Find("Phone screen/Input line/Unsent draft").GetComponent<Text>();
-            typing.rectTransform.sizeDelta=new Vector2(206,46);
+            typing.rectTransform.sizeDelta=new Vector2(212,48);
             typing.fontSize=19;
             typing.resizeTextForBestFit=true;
             typing.resizeTextMinSize=15;
-            typing.resizeTextMaxSize=19;
+            typing.resizeTextMaxSize=18;
             typing.horizontalOverflow=HorizontalWrapMode.Wrap;
             typing.verticalOverflow=VerticalWrapMode.Overflow;
             sent=Instantiate(typing,typing.transform.parent);
             sent.name="Sent reply"; sent.alignment=TextAnchor.MiddleRight; sent.fontSize=19;
             sent.rectTransform.sizeDelta=new Vector2(214,49);
-            sent.rectTransform.anchoredPosition=new Vector2(0,-52);
+            sent.rectTransform.anchoredPosition=Vector2.zero;
             sent.gameObject.SetActive(false);
 
             sequence=GetComponent<IntroSequence>();
@@ -392,7 +392,8 @@ namespace FamilyPortrait.Cinematics
             // Remain on the edge of the mattress until the remembered footsteps.
             if(clock>=302.24f && clock<365.5f)
             {
-                float seated=Mathf.Lerp(106.8f,125.5f,Ease(360.82f,365.5f));
+                // Give the planted ankle time to roll through the push off the bed.
+                float seated=106.8f+4.4f*Ease(360.08f,362.81f)+14.3f*Ease(362.58f,365.5f);
                 director.time=Mathf.Lerp((float)director.time,seated,Ease(302.24f,303.41f));
             }
             director.Evaluate();
@@ -585,7 +586,8 @@ namespace FamilyPortrait.Cinematics
             if(t<1.92f) Shot("birthday",new(.94f,1.224f,-.03f),new(.86f,1.111f,.76f),27);
             else if(t<5.64f) Shot("parents-across-table",new(.27f,1.764f,-1.184f),new(.23f,1.039f,1.58f),38);
             else if(t<8.19f) Shot("sonya-teases-adam",new(-1.18f,1.472f,.653f),new(-.651f,1.105f,1.56f),34);
-            else if(t<10.52f) Shot("adam-almost-smiles",new(-.972f,1.296f,1.387f),cast.Phone.position,31);
+            else if(t<10.52f) Shot("adam-almost-smiles",new(-.924f,1.412f,1.571f),
+                cast.Phone.position-Vector3.up*.013f,31);
             else if(t<12.67f) Shot("listen-together",new(-.11f,1.44f,.459f),new(-.703f,1.102f,1.59f),32);
             else if(t<18.82f)
             {
@@ -609,8 +611,13 @@ namespace FamilyPortrait.Cinematics
             else if(t<79.32f) Shot("taxi-called",new(8.087f,1.619f,-.49f),new(8.83f,1.493f,-.033f),35);
             else if(t<82f) Shot("leaving",new(8.934f,1.42f,-.58f),new(8.105f,1.286f,.09f),55);
             else if(t<98.82f) Shot("edge-of-bed",new(10.08f,1.492f,1.477f),new(10.85f,.955f,-.605f),51);
-            else if(t<104.43f) Shot("phone-unsent-request",phone.position-phone.forward*.342f+phone.right*.081f,phone.position,41);
-            else if(t<107.78f) Shot("adam-bedroom",new(10.266f,1.194f,.21f),new(11.218f,.969f,-.782f),38);
+            else if(t<104.43f)
+            {
+                var axis=Quaternion.LookRotation(new(.07f,-.78f,1),Vector3.up);
+                var centre=Vector3.Lerp(new(11.208f,.88f,-.565f),phone.position,.36f);
+                Shot("phone-unsent-request",centre+axis*new Vector3(.044f,.006f,-.284f),centre,54);
+            }
+            else if(t<107.78f) Shot("adam-bedroom",new(10.389f,1.213f,.04f),new(11.218f,1.076f,-.782f),33);
             else if(t<111.28f) Shot("inside-the-music",new(11.907f,1.32f,.06f),new(11.197f,1.159f,-.794f),32);
             else if(t<115.35f) Shot("headphones-coming-off",new(10.289f,1.387f,.349f),cast.Room.Eye-Vector3.up*.148f,39);
             else if(t<117.35f || t>=124 && t<125.73f || t>=132.08f && t<134.35f)
@@ -658,7 +665,8 @@ namespace FamilyPortrait.Cinematics
                 Shot("school-photo-in-album",position,look,38);
             }
             if(s<3.4f)return;
-            if(s<9.8f)Table();
+            if(s<5.96f)Shot("parents-across-table",new(1.684f,1.245f,.564f),new(1.288f,1.049f,1.423f),34);
+            else if(s<9.8f)Table();
             else if(s<12.36f)Elena();
             else if(s<16.6f)return;
             else if(s<19.52f)Pair();
@@ -686,7 +694,7 @@ namespace FamilyPortrait.Cinematics
             else if(s<AlbumStory.Memory)Album(2.6f+s-86.2f);
             else if(s<108.15f)Shot("adam-reacts-in-silence",new(.376f,1.306f,1.205f),new(-.485f,1.158f,1.713f),31);
             else if(s<111.48f)Father();
-            else if(s<114.5f)Shot("glass",new(.799f,1.123f,.85f),new(1.335f,.949f,1.331f),32);
+            else if(s<114.5f)Shot("glass",new(.88f,1.118f,.935f),new(1.283f,.916f,1.334f),28);
             else if(s<117.04f)Pair();
             else if(s<120.42f)Father();
             else if(s<124.4f)Brother();
@@ -740,32 +748,21 @@ namespace FamilyPortrait.Cinematics
         {
             if(!phone)return;
             letter.text="Если захочешь поговорить, я на связи.";
-            float age=Mathf.Max(0,(time-98.26f)*1.8f);
-            bool show=clock>=268.82f && time<105.02f;
-            string draft="Забери меня отсюда.";
-            string reply="Спасибо, что приехала.";
+            float age=AlbumStory.MessageAge(time);
+            bool show=clock>=268.82f && clock<283.58f;
             phone.gameObject.SetActive(show);
             var priorDraft=phone.Find("Phone screen/Input line/Draft begins");
             var cursor=phone.Find("Phone screen/Input line/Cursor");
             if(priorDraft)priorDraft.gameObject.SetActive(false);
             if(cursor)cursor.gameObject.SetActive(false);
-            typing.gameObject.SetActive(show && age>=.95f && age<9.93f);
+            typing.gameObject.SetActive(show && age>=.95f && clock<AlbumStory.Send);
             if(show)
             {
-                if(age<6f)
-                {
-                    int n=age<3.6f?Mathf.RoundToInt(Mathf.InverseLerp(1.0f,3.08f,age)*draft.Length):
-                        Mathf.RoundToInt(draft.Length*(1-Mathf.InverseLerp(5.24f,6f,age)));
-                    typing.text=draft.Substring(0,n);
-                }
-                else
-                {
-                    int n=Mathf.RoundToInt(Mathf.InverseLerp(6.6f,9.3f,age)*reply.Length);
-                    typing.text=reply.Substring(0,n);
-                }
-                sent.text=reply;
+                string text=age<6f?AlbumStory.Draft:AlbumStory.Reply;
+                typing.text=text.Substring(0,Mathf.RoundToInt(AlbumStory.Letters(age)));
+                sent.text=AlbumStory.Reply;
             }
-            sent.gameObject.SetActive(show && age>=9.93f);
+            sent.gameObject.SetActive(show && clock>=AlbumStory.Send);
         }
 
         private void StageKey()

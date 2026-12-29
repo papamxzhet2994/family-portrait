@@ -228,8 +228,9 @@ namespace FamilyPortrait.Cinematics
             seatedBase.y=Mathf.Floor(origin.y)+.066f;
             for(int i=0;i<2;i++)
             {
-                float phase=E(.1f+i*.41f,.59f+i*.41f)+E(.99f+i*.41f,1.46f+i*.41f);
-                Vector3 p=origin+new Vector3(.442f+.20f*i-.633f*phase,.067f+.073f*Mathf.Abs(Mathf.Sin(phase*Mathf.PI)),.53f-.11f*phase+.20f*i);
+                float phase=E(.05f+i*.41f,.66f+i*.41f)+E(.92f+i*.41f,1.53f+i*.41f);
+                float arc=Mathf.Sin(phase*Mathf.PI);
+                Vector3 p=origin+new Vector3(.442f+.20f*i-.633f*phase,.067f+.062f*arc*arc,.53f-.11f*phase+.20f*i);
                 Vector3 planted=seatedBase+seatedForward*(i==0?.44f:.5148f)+seatedSide*(i==0?-.119f:.113f);
                 float tuck=E(1.46f+i*.41f,2.38f+i*.35f);
                 Vector3 ankle=Vector3.Lerp(p,planted,tuck)+up*(.035f*Mathf.Sin(Mathf.PI*tuck));

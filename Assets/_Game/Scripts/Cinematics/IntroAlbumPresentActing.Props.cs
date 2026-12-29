@@ -1,0 +1,234 @@
+using UnityEngine;
+using UnityEngine.UI;
+using static UnityEngine.Vector3;
+
+namespace FamilyPortrait.Cinematics
+{
+    internal sealed partial class IntroAlbumPresentActing
+    {
+        readonly Transform liquid,stream;
+        readonly System.Collections.Generic.Dictionary<char,Text> keys=new();
+        Text pressed;
+
+        void BuildKeyboard(Transform screen)
+        {
+            var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            string[] rows={"йцукенгшщзхъ","фывапролджэ","ячсмитьбю←",", .↵"};
+            for(int row=0;row<rows.Length;row++)
+            for(int i=0;i<rows[row].Length;i++)
+            {
+                char key=rows[row][i];
+                var label=new GameObject("Key "+key,typeof(RectTransform),typeof(Text)).GetComponent<Text>();
+                keys.Add(key,label);
+                var rect=label.rectTransform;
+                rect.SetParent(screen,false);
+                float x=(i-(rows[row].Length-1)*.5f)*19;
+                if(row==3)x=i switch {0=>-94,1=>-22,2=>50,_=>92};
+                if(key=='←')x=94;
+                rect.anchoredPosition=new Vector2(x,-98-27*row);
+                rect.sizeDelta=new Vector2(key==' '?99:key=='↵'?44:18,25);
+                label.font=font;
+                label.fontSize=key=='↵'?12:15;
+                label.alignment=TextAnchor.MiddleCenter;
+                label.raycastTarget=false;
+                label.color=new Color(.74f,.79f,.79f);
+                label.text=key switch {' '=>"пробел",'↵'=>"Отпр.",_=>key.ToString()};
+            }
+        }
+
+        Vector2 KeyPosition(float age,float letters,float pressure,float erase,float send)
+        {
+            string line=age<6?AlbumStory.Draft:AlbumStory.Reply;
+            Text Key(int index)=>keys[char.ToLowerInvariant(line[Mathf.Clamp(index,0,line.Length-1)])];
+            int current=Mathf.FloorToInt(letters);
+            float phase=letters-current;
+            var key=Key(current);
+            var next=Key(phase<.5f?current-1:current+1);
+            var point=Vector2.Lerp(key.rectTransform.anchoredPosition,next.rectTransform.anchoredPosition,
+                .5f*(1-pressure));
+            point=Vector2.Lerp(point,keys['←'].rectTransform.anchoredPosition,erase);
+            point=Vector2.Lerp(point,keys['↵'].rectTransform.anchoredPosition,send);
+            if(pressed)pressed.color=new Color(.74f,.79f,.79f);
+            pressed=send>.8f?keys['↵']:erase>.8f?keys['←']:pressure>.7f?key:null;
+            if(pressed)pressed.color=new Color(1,.46f,.28f);
+            return point*.00045f;
+        }
+        // Work in film seconds here. The underlying seated take is held, and the
+        // editorial pose clock changes speed several times during a single reach.
+        void PlaceTableProps()
+        {
+            bottle.SetPositionAndRotation(bottleRest,bottleRotation);
+            liquid.localScale=new Vector3(1,Mathf.Lerp(.12f,1,F(3.99f,5.64f)),1);
+            Cup.SetPositionAndRotation(new(1.272f,.812f,1.273f),Quaternion.identity);
+            glasses[0].SetPositionAndRotation(new(.868f,.812f,1.298f),Quaternion.identity);
+            glasses[1].SetPositionAndRotation(new(-.876f,.812f,1.278f),Quaternion.identity);
+            glasses[2].SetPositionAndRotation(new(-.369f,.812f,1.309f),Quaternion.identity);
+        }
+
+        void HandleProps()
+        {
+            if(seconds<9)Pour();
+            if(seconds>=9 && seconds<23)ShareRecording();
+            if(seconds>=19 && seconds<30)
+            {
+                Toast(Viktor,Viktor.Right,Cup,19.65f,20.56f,21.64f,25.79f,26.87f,1.162f,-.062f);
+                Toast(Elena,Elena.Left,glasses[0],20.96f,22.17f,23.28f,26.38f,27.47f,1.095f,.028f);
+                Toast(Sonya,Sonya.Left,glasses[1],21.53f,22.54f,23.39f,26.92f,27.86f,1.067f,-.042f);
+                Toast(Adam,Adam.Left,glasses[2],22.12f,23.18f,24.37f,27.11f,28.26f,1.029f,.056f);
+            }
+            if(seconds>=109 && seconds<151)TurnGlass();
+        }
+
+        // Load the sitting bone on the working side, then let the shoulder lead
+        // the elbow. Both feet remain planted by Gather.
+        static void Lean(AlbumRig actor,AlbumRig.Limb arm,float reach,float lift)
+        {
+            if(reach<=0 && lift<=0)return;
+            float side=arm==actor.Left?-1:1;
+            var outside=actor.Side*side;
+            actor.ShiftInSeat((actor.Front*.024f+outside*.015f+down*.006f)*reach
+                -(actor.Front*.011f+outside*.014f)*lift);
+            actor.Bend(9*reach-3*lift,-side*(7*reach+4*lift),side*(-4*reach+2*lift));
+            actor.Keep(arm.A.parent);
+            arm.A.parent.rotation=Quaternion.AngleAxis(-side*8*reach,up)*
+                Quaternion.AngleAxis(side*(4*lift-3*reach),actor.Front)*arm.A.parent.rotation;
+        }
+
+        void Pour()
+        {
+            float reach=Pulse(.12f,1.11f,7.53f,8.65f);
+            float contact=Pulse(.73f,1.19f,7.24f,7.72f);
+            float lift=Pulse(1.27f,2.77f,6.11f,7.22f);
+            float tilt=Pulse(2.77f,4.14f,5.29f,6.37f);
+            float load=Pulse(.03f,.89f,1.46f,2.62f)+Pulse(5.96f,7.07f,7.48f,8.7f);
+            Lean(Viktor,Viktor.Left,load,.73f*lift);
+            Viktor.Bend(6*tilt,-9*tilt,3*tilt);
+            float height=.354f*bottle.lossyScale.y;
+            float radius=.066f*bottle.lossyScale.x;
+            var turn=Quaternion.AngleAxis(107*tilt+2*Pulse(4.37f,4.82f,5.07f,5.52f),forward);
+            // Pivot about the pouring lip once over the tumbler, clear its rim on the return.
+            var neck=Cup.position+up*(.174f+.034f*(1-tilt));
+            var carry=Mix(bottleRest,new(1.537f,1.039f,1.293f),lift)+up*(.045f*Mathf.Sin(Mathf.PI*lift));
+            var basePoint=Mix(carry,neck-turn*up*height,tilt);
+            bottle.SetPositionAndRotation(basePoint,turn*bottleRotation);
+            if(stream.gameObject.activeSelf)
+            {
+                var lip=basePoint+bottle.up*(height-.004f)-up*.008f;
+                var surface=Cup.position+up*(.009f+.047f*liquid.localScale.y);
+                var start=Mix(lip,surface,F(5.49f,5.64f));
+                var end=Mix(lip,surface,F(3.88f,4.01f));
+                float width=.005f*Pulse(3.88f,4.03f,5.37f,5.64f)*(1+.084f*Mathf.Sin(22*seconds));
+                stream.SetPositionAndRotation((start+end)*.5f,Quaternion.FromToRotation(down,end-start));
+                stream.localScale=new Vector3(width,Distance(start,end)*.5f,width);
+            }
+            var grip=basePoint+bottle.up*.092f;
+            Cylinder(Viktor,Viktor.Left,grip,bottle.up,turn*back,radius,reach,contact,.13f*lift,.64f*tilt);
+        }
+
+        void Toast(AlbumRig actor,AlbumRig.Limb arm,Transform glass,float begin,float leave,
+            float peak,float lower,float land,float height,float across)
+        {
+            float reach=Pulse(begin,leave-.14f,land+.28f,land+1.16f);
+            if(reach<=0)return;
+            float close=Pulse(leave-.43f,leave-.035f,land+.07f,land+.48f);
+            float lift=Pulse(leave,peak,lower,land);
+            float lead=Pulse(begin-.17f,leave-.33f,leave+.03f,peak-.07f)
+                +Pulse(lower-.14f,land-.09f,land+.17f,land+1.09f);
+            float settle=Pulse(peak-.08f,peak+.51f,lower-.26f,lower+.18f);
+            Lean(actor,arm,lead,lift);
+            float side=arm==actor.Left?-1:1;
+            var start=glass.position;
+            var raised=arm.A.position+actor.Front*(.417f+.027f*settle)+actor.Side*across;
+            raised.y=height-.019f*settle+.003f*Mathf.Sin(3.2f*seconds+peak);
+            float arc=Mathf.Sin(Mathf.PI*lift);
+            var centre=Mix(start,raised,lift)+arc*(up*.031f-actor.Front*.046f);
+            var cant=Quaternion.AngleAxis(side*(4*lift-2*settle),actor.Front);
+            glass.SetPositionAndRotation(centre,cant);
+            var aim=actor.Front-actor.Side*side*(.29f+.36f*lift);
+            Cylinder(actor,arm,centre+glass.up*.051f,glass.up,aim,.036f,reach,close,.29f*lift);
+        }
+
+        void TurnGlass()
+        {
+            float reach=Pulse(109.86f,111.77f,146.52f,149.33f);
+            if(reach<=0)return;
+            float pressure=Pulse(111.35f,112.13f,146.22f,147.2f);
+            float nudge=Pulse(112.32f,114.06f,123.82f,126.27f);
+            float turn=22*Pulse(112.06f,113.62f,117.88f,121.13f)-8*Pulse(123.14f,124.4f,134.7f,138.6f);
+            Lean(Viktor,Viktor.Right,.48f*reach,0);
+            Cup.SetPositionAndRotation(Cup.position+right*(.038f*nudge),Quaternion.AngleAxis(turn,up));
+            Cylinder(Viktor,Viktor.Right,Cup.position+up*.051f,up,Cup.rotation*(back+right*.37f),
+                .036f,reach,pressure,0);
+        }
+
+        static void Cylinder(AlbumRig actor,AlbumRig.Limb arm,Vector3 centre,Vector3 axis,Vector3 tangent,
+            float radius,float reach,float close,float pitch,float elbowOut=0)
+        {
+            float side=arm==actor.Left?-1:1;
+            var along=ProjectOnPlane(tangent,axis).normalized;
+            var inward=Cross(along,axis)*side;
+            var approach=1-close;
+            var direction=(along+axis*pitch).normalized;
+            var joint=centre-inward*(radius+.013f+.022f*approach)+along*.002f+up*(.027f*approach);
+            var pole=actor.Side*side*(.62f+elbowOut)+down*.87f-actor.Front*.33f;
+            arm.Grip(joint,direction,inward,pole,reach);
+            arm.Digits.Wrap(centre,axis,along,inward,radius,close,reach);
+        }
+
+        Vector3 RecordingPose(float share,float offer)
+        {
+            float lift=Pulse(10.08f,12.17f,19.37f,21.64f);
+            var position=Mix(new(-.612f,.715f,1.66f),new(-.611f,1.059f,1.414f),share)
+                +new Vector3(-.087f*offer,.042f*offer+.057f*(lift-share),.012f*offer);
+            var normal=new Vector3(-.38f-.016f*offer,.98f,.77f-.036f*offer);
+            Phone.SetPositionAndRotation(position,Quaternion.LookRotation(normal,up)*
+                Quaternion.AngleAxis(-12+7*offer,forward));
+            return position;
+        }
+
+        void ShareRecording()
+        {
+            float reach=Pulse(9.02f,10.05f,21.62f,22.94f);
+            Lean(Adam,Adam.Right,.33f*reach,0);
+            HoldPhone(Adam,Adam.Right,Phone.position,Phone.forward,Phone.up,reach);
+        }
+
+        void ReadMessage(float take,float fold)
+        {
+            float reach=Pulse(267.87f,268.83f,283.58f,284.48f);
+            float age=AlbumStory.MessageAge(t);
+            float hover=Pulse(270.25f,271.39f,282.32f,283.21f);
+            float hesitate=Beat(100.04f,100.51f,100.86f,101.16f);
+            float erase=Beat(101.02f,101.17f,101.59f,101.82f);
+            float send=Pulse(281.56f,AlbumStory.Send,282.2f,282.61f);
+            float letters=AlbumStory.Letters(age);
+            float tap=Mathf.Sin(Mathf.PI*letters);
+            float pressure=Mathf.Max(tap*tap,erase,send);
+            float breath=Mathf.Sin(seconds*1.52f);
+            var hold=Mix(new(11.12f,.628f,-.648f),new Vector3(11.208f,.88f,-.565f)
+                +up*(.004f*breath-.017f*hesitate-.0014f*pressure),take);
+            Messages.SetPositionAndRotation(hold,Quaternion.LookRotation(new(.07f,-.78f,1),up)*
+                Quaternion.AngleAxis(44*(1-take),right)*
+                Quaternion.Euler(4*hesitate,.7f*breath,-2*hesitate+.52f*pressure));
+            Room.Look(hold,-4*fold,.78f*take);
+            HoldPhone(Room,Room.Left,hold,-Messages.forward,Messages.up,reach);
+            var key=KeyPosition(age,letters,tap*tap,erase,send);
+            var pad=hold+Messages.up*key.y+Messages.right*key.x-Messages.forward*(.024f+.017f*hesitate-.010f*pressure);
+            Room.Right.Tap(pad,-Messages.right+Messages.up*.26f+Messages.forward*.42f,
+                Messages.forward,Room.Side+down*.68f-Room.Front*.4f,hover);
+        }
+
+        static void HoldPhone(AlbumRig actor,AlbumRig.Limb arm,Vector3 centre,Vector3 screen,Vector3 top,float weight)
+        {
+            if(weight<=0)return;
+            float side=arm==actor.Left?-1:1;
+            var edge=Cross(screen,top)*side;
+            bool recording=side>0;
+            var along=(top+edge*(recording?1.12f:-.68f)).normalized;
+            var joint=centre+edge*(recording?-.012f:.044f)-top*(recording?.032f:.042f)-screen*.018f;
+            var pole=actor.Side*side*.63f+down-actor.Front*.24f;
+            arm.Grip(joint,along,screen,pole,weight);
+            arm.Digits.Cradle(centre,edge,top,screen,weight,recording);
+        }
+    }
+}
