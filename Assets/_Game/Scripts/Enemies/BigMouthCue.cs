@@ -51,15 +51,18 @@ namespace FamilyPortrait.Enemies
             float light = Mathf.Lerp(.58f, 1f, AccessibilitySettings.FlashIntensity);
             Vector3 socket = ClampLocalHeight(transform.InverseTransformPoint(mouth));
             inkMesh.Begin();
+            bool dentition = attack is BigMouthAttack.MilkTeeth or BigMouthAttack.Knell;
+            if (dentition) fangs?.Begin();
+            else fangs?.Hide();
             switch (attack)
             {
                 case BigMouthAttack.MilkTeeth:
                     DrawSockets(progress, true);
-                    Charge(socket, .49f, progress, Ink(Bone,.84f * light), .84f);
+                    DrawBreath(socket, .49f, progress, .84f);
                     break;
                 case BigMouthAttack.Knell:
                     DrawCrest(progress, true);
-                    Charge(socket, .82f, progress, Ink(Carmine,.95f * light), 1.15f);
+                    DrawBreath(socket, .82f, progress, 1.15f);
                     break;
                 case BigMouthAttack.Shout:
                     Charge(socket, .73f, progress, Ink(Ember, .86f * light), .99f);
@@ -78,6 +81,7 @@ namespace FamilyPortrait.Enemies
                     break;
             }
             inkMesh.Upload();
+            if (dentition) fangs?.Upload();
         }
 
         internal void ShowRecovery(Vector3 position, Vector3 forward, float elapsed, bool followUp)

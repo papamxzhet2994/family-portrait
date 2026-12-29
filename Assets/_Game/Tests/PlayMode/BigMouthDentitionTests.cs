@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
@@ -245,11 +246,40 @@ namespace FamilyPortrait.Tests
                     var attack = Enum.Parse(Enemy("BigMouthAttack"), pattern);
                     Assert.That(Call(boss, "PreviewAttack", attack), Is.True);
                     Assert.That(State(boss), Is.EqualTo("Telegraph"));
-                    bool seen = false;
+                    bool seen = false, warningSeen = false, eruptionSeen = false;
+                    var cue = fangs.transform.parent.GetComponent(Enemy("BigMouthCue"));
                     float timeout = Time.realtimeSinceStartup + 15;
                     while (State(boss) != "Recovery" && Time.realtimeSinceStartup < timeout)
                     {
-                        if (State(boss) == "Telegraph") Assert.That(Life(), Is.EqualTo(hpBefore));
+                        if (State(boss) == "Telegraph")
+                        {
+                            Assert.That(Life(), Is.EqualTo(hpBefore));
+                            if (renderer.enabled)
+                            {
+                                warningSeen = true;
+                                var vertices = fangs.sharedMesh.vertices;
+                                Assert.That(vertices.Length, Is.GreaterThan(40), pattern + " actual teeth before contact");
+                                Assert.That(fangs.sharedMesh.bounds.size.y, Is.LessThan(.35f), "Low tips, not a fully risen damaging jaw");
+                                if (pattern == "MilkTeeth")
+                                {
+                                    var sockets = (Vector3[])cue.GetType().GetField("sockets", Methods).GetValue(cue);
+                                    int count = (int)cue.GetType().GetProperty("SocketCount", Methods).GetValue(cue);
+                                    Assert.That(vertices.All(v => sockets.Take(count).Any(p =>
+                                        Vector2.Distance(new Vector2(v.x,v.z), new Vector2(p.x,p.z)) <= 1.211f)),
+                                        Is.True, "No warning tooth outside actual bite footprint");
+                                }
+                                else
+                                {
+                                    float gap = (float)cue.GetType().GetField("opening", Methods).GetValue(cue);
+                                    float margin = (float)cue.GetType().GetField("halfGap", Methods).GetValue(cue);
+                                    Assert.That(vertices.All(v => Mathf.Abs(Mathf.DeltaAngle(
+                                        Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg,gap)) > margin - .01f),
+                                        Is.True, "Warning enamel stays outside actual safe sector");
+                                }
+                            }
+                        }
+                        if (State(boss) == "Attack" && renderer.enabled && fangs.sharedMesh.bounds.size.y > .45f)
+                            eruptionSeen = true;
                         if (renderer.enabled && !seen)
                         {
                             seen = true;
@@ -264,7 +294,8 @@ namespace FamilyPortrait.Tests
                         }
                         yield return null;
                     }
-                    Assert.That(seen, Is.True, pattern);
+                    Assert.That(seen && warningSeen, Is.True, pattern + " physical warning");
+                    Assert.That(eruptionSeen, Is.True, pattern + " full active attack");
                     Assert.That(State(boss), Is.EqualTo("Recovery"));
                     Assert.That(renderer.enabled, Is.False);
                     Assert.That(Life(), Is.EqualTo(hpBefore - 1), pattern);
@@ -272,7 +303,9 @@ namespace FamilyPortrait.Tests
                 var wave = Enum.Parse(Enemy("BigMouthAttack"), "Knell");
                 Assert.That(Call(boss, "PreviewAttack", wave), Is.True);
                 float deadline = Time.realtimeSinceStartup + 8;
-                while (!renderer.enabled && Time.realtimeSinceStartup < deadline) yield return null;
+                while ((State(boss) != "Attack" || !renderer.enabled || fangs.sharedMesh.bounds.size.y <= .45f) &&
+                    Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(State(boss), Is.EqualTo("Attack"));
                 Assert.That(renderer.enabled, Is.True);
                 var bossHp = root.GetComponent(hp.GetType());
                 Assert.That(Call(bossHp, "ApplyDamage", 1000f, Vector3.zero, player), Is.True);

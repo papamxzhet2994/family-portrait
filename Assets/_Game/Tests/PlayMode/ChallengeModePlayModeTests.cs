@@ -117,6 +117,10 @@ namespace FamilyPortrait.Tests
                 var newMesh = expected.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh;
                 Assert.That(enemy.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(m => m.sharedMesh == newMesh),
                     Is.True, "Challenge still uses legacy art: " + kind);
+                Assert.That(Read(enemy, "SolidStrikes"), Is.True, kind + " physical strike");
+                Assert.That(enemy.GetType().GetField("legacyRefreshEnabled", Members).GetValue(enemy), Is.False, kind + " old recipe");
+                Assert.That(Read(enemy, "UsesFirstFloorBalance"), Is.False, kind + " challenge balance");
+                Assert.That(enemy.transform.Find("Attack cue").GetComponent<MeshRenderer>().enabled, Is.False, kind + " no aim");
             }
             // Do not fire again: the companion must clear the initial mandatory combat on its own.
             yield return WaitFor(() => (int)Read(run, "EnemyCount") == 0);

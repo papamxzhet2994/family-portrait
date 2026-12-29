@@ -457,7 +457,9 @@ namespace FamilyPortrait.Floors
                 LoadSecondMinorEnemies();
             if (IsChildhoodStart && encounterVersion >= 2)
                 LoadMinorEnemies();
-            refreshedFirstFloorArt = IsSecondFloor || (IsChildhoodStart && encounterVersion >= 5)
+            // Model/strike assets are independent of the encounter recipe. Keep the
+            // saved/challenge roster and all pressure/balance gates below unchanged.
+            refreshedFirstFloorArt = IsSecondFloor || IsChildhoodStart
                 ? Resources.LoadAll<GameObject>("ChildhoodIClassic")
                     .Select(prefab => prefab.GetComponent<Stage02Enemy>()).Where(enemy => enemy != null).ToArray()
                 : null;

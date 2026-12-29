@@ -25,7 +25,7 @@ namespace FamilyPortrait.Enemies
             if (enamel) fangs = new BigMouthFangs(transform, enamel);
         }
 
-        // All markers and damage use this frozen local frame. Never retarget during the wind-up.
+        // Anticipation, erupting teeth and damage all use this frozen local frame.
         internal void SetDentition(Vector3 player, int phase, float side)
         {
             halfGap = phase == 3 ? 34f : 40f;
@@ -114,6 +114,13 @@ namespace FamilyPortrait.Enemies
                 float shut = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, .091f, age));
                 float height = rise * (1 - Mathf.InverseLerp(.102f, .296f, age));
                 Vector3 center = sockets[j];
+                if (age < 0f)
+                {
+                    // Buried teeth crack the floor before their original SnapAt contact.
+                    float snap = warning ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-.052f, .012f, age));
+                    DrawSocketAnticipation(center, inset, snap, j, opacity);
+                    continue;
+                }
                 for (int i = 0; i < 24; ++i)
                 {
                     Vector3 u = Ray(i * 15), v = Ray((i + 1) * 15);
@@ -130,21 +137,11 @@ namespace FamilyPortrait.Enemies
                         inkMesh.Triangle(inner, next, center, Ink(Soot, height), Ink(Color.black, height));
                     }
                     inkMesh.Line(a, b, .145f, Ink(Soot, .94f * opacity));
-                    inkMesh.Line(a, b, .065f, Ink(age < 0 ? Carmine : Bone, opacity));
-                    if (age < 0 && i < inset * 24)
-                    {
-                        Vector3 head = Vector3.Lerp(a, b, inset * 24 - i);
-                        inkMesh.Line(Vector3.Lerp(center, a, .90f), Vector3.Lerp(center, head, .90f),
-                            .065f, Ink(Bone, opacity), Brush.Ink);
-                        if (i + 1 >= inset * 24)
-                            inkMesh.Stamp(head, Vector3.right * .24f, Vector3.forward * .24f, Ink(Bone, opacity), Brush.Dust);
-                    }
+                    inkMesh.Line(a, b, .065f, Ink(Bone, opacity));
                     if (i % 2 == 0 && (a-b).sqrMagnitude > .018f)
                     {
                         Vector3 fang = Vector3.Lerp(center, a, .84f);
-                        if (age < 0)
-                            inkMesh.Triangle(fang + (b-a)*.35f, fang - (b-a)*.35f,
-                                Vector3.Lerp(fang,center,.24f), Ink(Bone,.85f * opacity), Ink(Carmine,opacity));
+
                         if (height > 0 && (fang-center).sqrMagnitude > .62f)
                             fangs?.Grow(fang - Vector3.up * .09f, -u, height * (1.13f + .28f * Mathf.Cos(i * 2.5f)),
                                 .198f, .69f * shut * height, i + 13*j);
@@ -156,23 +153,19 @@ namespace FamilyPortrait.Enemies
 
         private void DrawCrest(float t, bool warning)
         {
-            float radius = warning ? Mathf.Lerp(1.05f, 3.35f, t) : RingRadius(t);
+            if (warning)
+            {
+                DrawKnellAnticipation(t);
+                return;
+            }
+            float radius = RingRadius(t);
             float gain = CombatVisuals.Flash(.76f) * (1 - Mathf.InverseLerp(.93f, 1, t));
-            float height = warning ? 0 : Mathf.InverseLerp(.058f, .12f, t) * gain;
+            float height = Mathf.InverseLerp(.058f, .12f, t) * gain;
             for (int i = 0; i < Segments; ++i)
             {
                 Vector3 a = rays[i] * Mathf.Min(ends[i], radius);
                 Vector3 b = rays[i + 1] * Mathf.Min(ends[i + 1], radius);
                 if (Mathf.Max(ends[i], ends[i + 1]) < radius - HalfBand) continue;
-                if (warning)
-                {
-                    Vector3 end = rays[i] * Mathf.Min(ends[i], RingReach);
-                    Vector3 next = rays[i+1] * Mathf.Min(ends[i+1], RingReach);
-                    inkMesh.Triangle(end, next, Vector3.zero, Ink(Carmine,.04f), Ink(Carmine,.23f));
-                    if (i % 3 == 0)
-                        inkMesh.Line(a, end, .039f, Ink(Blood,.55f), Brush.Ink);
-                }
-                else
                 {
                     float lift = (.40f + .23f * Mathf.Sin(i * 2.17f + t * 17)) * height;
                     float trail = (.81f + .30f * Mathf.Sin(i * 5.79f + t * 14)) * height;
@@ -202,17 +195,132 @@ namespace FamilyPortrait.Enemies
                             Mathf.Min(.215f, radius * .072f), .27f * height, i);
                     if (i % 3 == 1) Splinter(back, -rays[i], i, Mathf.Repeat(t * 3f + i*.29f, 1f));
                 }
-                inkMesh.Line(a,b,warning ? .18f : .59f,Ink(Soot,.78f * gain));
-                inkMesh.Line(a,b,warning ? .089f : .26f,Ink(Carmine,gain),Brush.Ink);
+                inkMesh.Line(a,b,.59f,Ink(Soot,.78f * gain));
+                inkMesh.Line(a,b,.26f,Ink(Carmine,gain),Brush.Ink);
                 inkMesh.Line(a,b,.055f,Ink(Bone,.96f * gain));
             }
             // Two ivory seams border the actual safe sector, even with particles turned off.
             foreach (int i in GapEdges)
             {
                 Vector3 edge = rays[i] * Mathf.Min(ends[i], RingReach);
-                Vector3 start = rays[i] * Mathf.Min(ends[i], warning ? .9f : radius);
+                Vector3 start = rays[i] * Mathf.Min(ends[i], radius);
                 inkMesh.Line(start,edge,.15f,Ink(Soot,gain));
                 inkMesh.Line(start,edge,.074f,Ink(Bone,gain),Brush.Ink);
+            }
+        }
+
+        private static readonly Color DryEarth = new(.067f, .036f, .021f);
+        private static readonly Color CrumbledEdge = new(.16f, .086f, .043f);
+
+        // A narrow split with raised chipped edges, not a projected decal.
+        private void FractureSegment(Vector3 a, Vector3 b, float width, float height, float opacity)
+        {
+            Vector3 direction = b - a;
+            direction.y = 0f;
+            if (direction.sqrMagnitude < .0016f) return;
+            Vector3 side = Vector3.Cross(Vector3.up, direction.normalized) * width;
+            Vector3 al = ClampGround(a - side);
+            Vector3 ar = ClampGround(a + side);
+            Vector3 bl = ClampGround(b - side);
+            Vector3 br = ClampGround(b + side);
+            inkMesh.Quad(al, bl, br, ar, Ink(Soot, .94f * opacity), Ink(Soot, .91f * opacity));
+            Vector3 lipA = ClampGround(a - side * .56f) + Vector3.up * height;
+            Vector3 lipB = ClampGround(b - side * .74f) + Vector3.up * height * .63f;
+            Vector3 outerA = ClampGround(a - side * 1.65f);
+            Vector3 outerB = ClampGround(b - side * 1.45f);
+            inkMesh.Quad(outerA, outerB, lipB, lipA,
+                Ink(DryEarth, .78f * opacity), Ink(CrumbledEdge, .93f * opacity));
+            inkMesh.Quad(lipA, lipB, b, a, Ink(CrumbledEdge, .78f * opacity), Ink(Soot, opacity));
+        }
+
+        private void DrawSocketAnticipation(Vector3 center, float pressure, float snap, int index, float opacity)
+        {
+            float grow = Mathf.SmoothStep(0f, 1f, pressure);
+            // Jagged radial cracks reach the real bite footprint, without a circular target.
+            for (int branch = 0; branch < 7; branch++)
+            {
+                float angle = branch * (360f / 7f) + 24f * Mathf.Sin(index * 2.9f + branch * 1.7f);
+                Vector3 direction = Ray(angle);
+                Vector3 side = Vector3.Cross(Vector3.up, direction);
+                float inner = .10f + .11f * (branch % 3);
+                float outer = .84f + .10f * Mathf.Abs(Mathf.Sin(branch * 2.7f + index));
+                Vector3 previous = ClampGround(center + direction * inner);
+                for (int step = 1; step <= 4; step++)
+                {
+                    float u = step / 4f;
+                    Vector3 next = center + direction * (Mathf.Lerp(inner, SocketRadius * outer, u)) +
+                        side * (.13f * Mathf.Sin(branch * 3.2f + step * 2.1f) * (1f - u));
+                    next = ClampGround(next);
+                    FractureSegment(previous, next, (.019f + .024f * grow) * (1f - .35f * u),
+                        (.018f + .064f * grow) * (.65f + .35f * Mathf.Sin(step + branch)), opacity);
+                    if (step == 2 && branch % 2 == 0)
+                    {
+                        Vector3 split = ClampGround(Vector3.Lerp(next, center, .13f) +
+                            side * (.18f * (branch % 4 == 0 ? 1f : -1f)));
+                        FractureSegment(next, split, .022f, .024f * grow, opacity);
+                    }
+                    previous = next;
+                }
+            }
+
+            // Low, real enamel tips push through the cracked floor until the original snap.
+            for (int i = 0; i < 24; i += 2)
+            {
+                Vector3 u = Ray(i * 15f);
+                Vector3 rim = ClampGround(center + u * SocketRadius);
+                Vector3 fang = Vector3.Lerp(center, rim, .84f);
+                if ((fang - center).sqrMagnitude <= .62f) continue;
+                float low = (.12f + .18f * grow) * (.88f + .13f * Mathf.Cos(i * 2.32f));
+                float height = Mathf.Lerp(low, 1.13f + .28f * Mathf.Cos(i * 2.5f), snap);
+                fangs?.Grow(fang - Vector3.up * .09f, -u, height,
+                    Mathf.Lerp(.115f, .198f, snap), .16f * snap, i + 13 * index);
+            }
+        }
+
+        private void DrawKnellAnticipation(float t)
+        {
+            float pressure = Mathf.SmoothStep(0f, 1f, t);
+            float radius = Mathf.Lerp(1.05f, 3.35f, pressure);
+            float opacity = CombatVisuals.Flash(.76f);
+            // Broken folds in the same arc as the coming crest. No full-arena fill.
+            for (int i = 3; i < Segments - 2; i += 3)
+            {
+                if (ends[i] < radius || ends[i + 1] < radius) continue;
+                Vector3 a = rays[i] * radius;
+                Vector3 b = rays[i + 1] * radius;
+                Vector3 aBack = rays[i] * Mathf.Max(.65f, radius - .21f - .12f * pressure);
+                Vector3 bBack = rays[i + 1] * Mathf.Max(.65f, radius - .17f);
+                FractureSegment(aBack, a, .07f, .06f + .06f * pressure, opacity);
+                FractureSegment(a, Vector3.Lerp(a, b, .72f), .045f, .055f + .055f * pressure, opacity);
+                FractureSegment(bBack, b, .045f, .035f + .035f * pressure, opacity);
+                if (i % 2 == 1)
+                    fangs?.Grow(aBack - Vector3.up * .09f, rays[i], .14f + .16f * pressure,
+                        .10f, .025f, i);
+            }
+            // The opening stays legible: interrupted fissures lie on its dangerous sides.
+            for (int edge = 0; edge < 2; edge++)
+            {
+                float sign = edge == 0 ? 1f : -1f;
+                Vector3 direction = Ray(opening + sign * (halfGap + 6.5f));
+                float reach = Mathf.Min(BoundDistance(direction), RingReach);
+                if (reach < 1.25f) continue;
+                for (int j = 0; j < 5; j++)
+                {
+                    float from = Mathf.Lerp(.95f, reach, j / 5f);
+                    float to = Mathf.Min(reach, from + (reach - .95f) * .14f);
+                    if (to <= from) continue;
+                    Vector3 a = direction * from;
+                    Vector3 b = direction * to;
+                    Vector3 intoDanger = Vector3.Cross(Vector3.up,direction) * sign;
+                    Vector3 bend = direction * ((from + to) * .5f) +
+                        intoDanger * (.06f + .13f * Mathf.Abs(Mathf.Sin(2.4f * j + edge)));
+                    FractureSegment(a, bend, .026f + .018f * pressure,
+                        .025f + .031f * pressure, opacity * .92f);
+                    FractureSegment(bend, b, .021f + .014f * pressure,
+                        .017f + .024f * pressure, opacity * .92f);
+                    if (j % 2 == 0)
+                        FractureSegment(bend, bend + intoDanger * .17f, .018f, .021f, opacity * .78f);
+                }
             }
         }
 

@@ -1952,8 +1952,26 @@ namespace FamilyPortrait.Tests
                 var refresh = Resources.Load<GameObject>($"ChildhoodIClassic/{kind}");
                 Assert.That(refresh, Is.Not.Null, kind);
                 Assert.That(refresh, Is.Not.SameAs(old), kind);
-                Assert.That(refresh.GetComponent<CharacterController>().radius,
-                    Is.EqualTo(old.GetComponent<CharacterController>().radius), kind);
+                var oldBody = old.GetComponent<CharacterController>();
+                var newBody = refresh.GetComponent<CharacterController>();
+                Assert.That(newBody.radius, Is.EqualTo(oldBody.radius), kind);
+                Assert.That(newBody.height, Is.EqualTo(oldBody.height), kind);
+                Assert.That(newBody.center, Is.EqualTo(oldBody.center), kind);
+                Assert.That(newBody.stepOffset, Is.EqualTo(oldBody.stepOffset), kind);
+                Assert.That(newBody.skinWidth, Is.EqualTo(oldBody.skinWidth), kind);
+                Assert.That(newBody.minMoveDistance, Is.EqualTo(oldBody.minMoveDistance), kind);
+                Assert.That(newBody.slopeLimit, Is.EqualTo(oldBody.slopeLimit), kind);
+                var oldEnemy = new SerializedObject(old.GetComponents<MonoBehaviour>().Single(c => c.GetType().Name == "Stage02Enemy"));
+                var newEnemy = new SerializedObject(refresh.GetComponents<MonoBehaviour>().Single(c => c.GetType().Name == "Stage02Enemy"));
+                Assert.That(newEnemy.FindProperty("overrideTuning").boolValue, Is.EqualTo(oldEnemy.FindProperty("overrideTuning").boolValue), kind);
+                foreach (string field in new[] { "health", "move", "reach", "warning", "dash", "attack", "recovery",
+                    "damage", "knockback", "shotSpeed", "impactRadius", "staggerThreshold", "staggerInterval", "releaseDelay" })
+                    Assert.That(newEnemy.FindProperty("tuning." + field).floatValue,
+                        Is.EqualTo(oldEnemy.FindProperty("tuning." + field).floatValue), kind + "/" + field);
+                Assert.That(newEnemy.FindProperty("strikeMesh").objectReferenceValue, Is.Not.Null, kind);
+                Assert.That(newEnemy.FindProperty("strikeMaterial").objectReferenceValue, Is.Not.Null, kind);
+                if (kind is "Watcher" or "Mockery")
+                    Assert.That(newEnemy.FindProperty("shotMesh").objectReferenceValue, Is.Not.Null, kind);
                 var mesh = refresh.GetComponentInChildren<SkinnedMeshRenderer>();
                 Assert.That(mesh, Is.Not.Null, kind);
                 Assert.That(mesh.sharedMesh.vertexCount, Is.GreaterThan(9000), kind);
@@ -1989,6 +2007,16 @@ namespace FamilyPortrait.Tests
                 var type = actor.GetType();
                 string kind = Prop<object>(actor, "EnemyType").ToString();
                 var sounds = type.GetField("sound", f).GetValue(actor);
+                Assert.That(type.GetProperty("SolidStrikes", f).GetValue(actor), Is.True, kind + " real 3D strike");
+                var newArt = Resources.Load<GameObject>("ChildhoodIClassic/" + kind);
+                Assert.That(newArt, Is.Not.Null, kind);
+                var model = newArt.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh;
+                Assert.That(actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(m => m.sharedMesh == model), Is.True, kind);
+                Assert.That(type.GetField("legacyRefreshEnabled", f).GetValue(actor), Is.False, "recipe0 tuning must remain legacy");
+                Assert.That(type.GetProperty("UsesFirstFloorBalance", f).GetValue(actor), Is.False, "recipe0 balance must remain legacy");
+                var marker = actor.transform.Find("Attack cue");
+                // A dormant reserve has not necessarily run Awake yet.
+                Assert.That(!marker || !marker.GetComponent<MeshRenderer>().enabled, Is.True, kind + " no floor aim");
                 foreach (string cue in cues)
                 {
                     string field = char.ToLowerInvariant(cue[0]) + cue.Substring(1);
@@ -2025,6 +2053,58 @@ namespace FamilyPortrait.Tests
             var dormant = room.GetComponentsInChildren<MonoBehaviour>(true).Where(e => e.GetType().Name == "Stage02Enemy").ToArray();
             Assert.That(dormant.Length, Is.GreaterThanOrEqualTo(3), "Challenge reserve waves");
             foreach (var actor in dormant) Verify(actor);
+        }
+
+        [UnityTest]
+        public IEnumerator CurrentFirstFloorArtDoesNotChangeTutorialOrStandardBalanceGates()
+        {
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            string[] classics = { "Whisper", "Watcher", "Toy", "Crawler", "Mockery", "Tantrum" };
+            int seen = 0;
+            void VerifyClassicActors(bool deep)
+            {
+                var room = Prop<Component>(run, "CurrentRoom");
+                foreach (var actor in room.GetComponentsInChildren<MonoBehaviour>(true).Where(e => e.GetType().Name == "Stage02Enemy"))
+                {
+                    string kind = Prop<object>(actor, "EnemyType").ToString();
+                    if (!classics.Contains(kind)) continue;
+                    var type = actor.GetType();
+                    var expected = Resources.Load<GameObject>("ChildhoodIClassic/" + kind);
+                    var model = expected.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh;
+                    Assert.That(actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(m => m.sharedMesh == model), Is.True, kind);
+                    Assert.That(type.GetProperty("SolidStrikes", f).GetValue(actor), Is.True, kind);
+                    Assert.That(type.GetField("legacyRefreshEnabled", f).GetValue(actor), Is.EqualTo(deep), kind);
+                    Assert.That(type.GetProperty("UsesFirstFloorBalance", f).GetValue(actor), Is.EqualTo(deep), kind);
+                    Assert.That(actor.transform.Find("Attack cue").GetComponent<MeshRenderer>().enabled, Is.False, kind);
+                    seen++;
+                }
+            }
+
+            yield return OpenPreview(41, false, 6);
+            Assert.That((int)session.GetType().GetField("encounterVersion", f).GetValue(session), Is.EqualTo(6));
+            var tutorial = layout.Rooms.First(r => r.Kind == RoomKind.Combat && r.Depth == 1);
+            int side = Enumerable.Range(0,4).First(s => (tutorial.Exits & FloorGrid.Direction(s)) != 0);
+            CallPrivate(session,"Enter",tutorial,FloorGrid.Opposite(FloorGrid.Direction(side)));
+            VerifyClassicActors(false);
+            Assert.That(seen, Is.Positive, "Current tutorial contains classic art without deep balance");
+            yield return ClearCombat();
+            int before = seen;
+            var plans = (Array)session.GetType().GetField("encounterPlans", f).GetValue(session);
+            foreach (var dest in layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Depth > 1))
+            {
+                var plan = plans.GetValue(dest.Id);
+                if (plan == null) continue;
+                var roster = ((Array)plan.GetType().GetField("Roster", f).GetValue(plan))
+                    .Cast<object>().Select(x => x.ToString()).ToArray();
+                if (!roster.Any(classics.Contains)) continue;
+                side = Enumerable.Range(0,4).First(s => (dest.Exits & FloorGrid.Direction(s)) != 0);
+                CallPrivate(session,"Enter",dest,FloorGrid.Opposite(FloorGrid.Direction(side)));
+                VerifyClassicActors(true);
+                if (seen > before) break;
+                yield return ClearCombat();
+            }
+            Assert.That(seen, Is.GreaterThan(before), "Current standard room keeps its deep pressure/balance gate");
         }
 
         [UnityTest, Timeout(420000)]
