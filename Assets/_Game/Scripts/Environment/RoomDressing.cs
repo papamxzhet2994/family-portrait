@@ -91,7 +91,7 @@ namespace FamilyPortrait.Environment
                         continue;
                     bool furniture = slot.kind == SlotKind.Corner || slot.kind == SlotKind.Wall;
                     bool solidObstacle = slot.kind == SlotKind.Obstacle &&
-                        (choice.name is "GlassCoffeeTable" or "KenneyBathtub");
+                        (choice.name is "GlassCoffeeTable" or "KenneyBathtub" or "KenneyTableclothTable");
                     bool wallDecoration = slot.kind == SlotKind.WallDecoration &&
                         (choice.name == "WallRadiator" || choice.name == "WallCoatRack");
                     bool smallProp = ChildhoodIFurnitureArt.IsElectronic(choice.name) ||
