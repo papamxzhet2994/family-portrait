@@ -164,10 +164,12 @@ namespace FamilyPortrait.Environment
         private Matrix4x4 lastWindowTransform;
         private float lastWindowCone;
         private Texture lastCookie;
-        private bool projectorSet, cookieSet, childhoodWindowAligned;
+        private bool projectorSet, cookieSet, childhoodWindowAligned, childhoodWindowSuppressed;
+        private Vector4 windowDepth;
         private static readonly int Projector = Shader.PropertyToID("_Projector");
         private static readonly int Air = Shader.PropertyToID("_Air");
         private static readonly int AirFlow = Shader.PropertyToID("_AirFlow");
+        private static readonly int WindowDepth = Shader.PropertyToID("_WindowDepth");
         private static readonly int Opening = Shader.PropertyToID("_Window");
 
         private static readonly int Player = Shader.PropertyToID("_PlayerFoot");
@@ -649,8 +651,8 @@ namespace FamilyPortrait.Environment
                 block ??= new MaterialPropertyBlock();
                 block.SetColor(Shaft, window.color.linear);
                 block.SetVector("_NightTint", window.color.linear);
-                block.SetVector("_WindowDepth", new Vector4(.72f,
-                    1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
+                windowDepth = new Vector4(.72f,
+                    1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0);
                 return;
             }
             if (distortedInterior)
@@ -680,8 +682,8 @@ namespace FamilyPortrait.Environment
                 block ??= new MaterialPropertyBlock();
                 block.SetColor(Shaft, window.color.linear);
                 block.SetVector("_NightTint", window.color.linear);
-                block.SetVector("_WindowDepth", new Vector4(schoolInterior ? .58f : .68f,
-                    1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
+                windowDepth = new Vector4(schoolInterior ? .58f : .68f,
+                    1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0);
                 return;
             }
             if (night == null)
@@ -704,8 +706,8 @@ namespace FamilyPortrait.Environment
             block ??= new MaterialPropertyBlock();
             block.SetColor(Shaft, window.color.linear);
             block.SetVector("_NightTint", window.color.linear);
-            block.SetVector("_WindowDepth", new Vector4(night.windowDepth * (bedroom ? .44f : 1f),
-                1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0));
+            windowDepth = new Vector4(night.windowDepth * (bedroom ? .44f : 1f),
+                1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0);
         }
 
         private void SetLamp(Light point, int index, bool desk)
@@ -1091,29 +1093,65 @@ namespace FamilyPortrait.Environment
         // sets. Its side-wall key could therefore cast light through a bookcase.
         // Use the nearest visible sash, not the old guessed position. Both the
         // Unity spot and the optical projector follow the same transform.
-        internal void AlignChildhoodWindow(Transform room, Vector2 size)
+        internal void AlignChildhoodWindow(Transform room, Vector2 size, bool requirePhysicalAperture = true)
         {
             if (!window || childhoodWindowAligned || !room) return;
             Transform chosen = null;
+            bool smallSash = false;
             float best = float.PositiveInfinity;
+            // Keep the established courtyard alignment when a real pane is installed.
             foreach (Transform candidate in room.GetComponentsInChildren<Transform>(true))
             {
-                if (candidate.name != ChildhoodWindowView.PaneName) continue;
-                Transform ancestor = candidate;
-                while (ancestor != room && ancestor.gameObject.activeSelf) ancestor = ancestor.parent;
-                if (ancestor != room) continue;
+                if (candidate.name != ChildhoodWindowView.PaneName ||
+                    !VisibleAperture(candidate, room)) continue;
                 float distance = (candidate.parent.TransformPoint(new Vector3(0, ChildhoodWindowView.CenterY, ChildhoodWindowView.FaceZ))
                     - window.transform.position).sqrMagnitude;
                 if (distance < best) { best = distance; chosen = candidate.parent; }
             }
-            if (!chosen) return;
+            // Even if optional courtyard glass cannot be installed, an authored
+            // Port/Teal sash is still a real window. Sonya also has a smaller
+            // original Stage04 glazed sash; use its actual fitted anchor.
+            if (!chosen)
+            {
+                foreach (Transform candidate in room.GetComponentsInChildren<Transform>(true))
+                {
+                    bool legacySash = candidate.name == "SashWindow";
+                    bool frame = candidate.name is "Port velvet" or "Port velvet(Clone)" or
+                        "Teal velvet" or "Teal velvet(Clone)";
+                    if ((!legacySash && !frame) || !VisibleAperture(candidate, room)) continue;
+                    Transform anchor = legacySash ? candidate.parent : candidate;
+                    Vector3 center = legacySash ? new Vector3(0,.62f,-.058f) :
+                        new Vector3(0, ChildhoodWindowView.CenterY, ChildhoodWindowView.FaceZ);
+                    float distance = (anchor.TransformPoint(center) - window.transform.position).sqrMagnitude;
+                    // Prefer a broad real window when both are available; the
+                    // small legacy sash is a fallback, not an additional key.
+                    if (chosen && !smallSash && legacySash) continue;
+                    if ((chosen && smallSash && !legacySash) || distance < best)
+                    {
+                        best = distance;
+                        smallSash = legacySash;
+                        chosen = anchor;
+                    }
+                }
+            }
+            if (!chosen)
+            {
+                // Deliberately staged boss keys are not a claim about a domestic
+                // window. Ordinary first-floor rooms require an actual opening.
+                if (!requirePhysicalAperture) return;
+                childhoodWindowAligned = childhoodWindowSuppressed = true;
+                window.enabled = false;
+                Refresh();
+                return;
+            }
             childhoodWindowAligned = true;
             Vector3 old = room.InverseTransformPoint(window.transform.position);
             Vector3 oldDirection = room.InverseTransformDirection(window.transform.forward);
             float oldDistance = Mathf.Max(1f, (old.y - .24f) / Mathf.Max(.12f, -oldDirection.y));
             // The light starts on the inside of the actual upper pane, not
             // outside a side wall or somewhere above the ceiling.
-            Vector3 source = chosen.TransformPoint(new Vector3(0, ChildhoodWindowView.CenterY + .47f, ChildhoodWindowView.FaceZ - .11f));
+            Vector3 source = chosen.TransformPoint(smallSash ? new Vector3(0,.92f,-.168f) :
+                new Vector3(0, ChildhoodWindowView.CenterY + .47f, ChildhoodWindowView.FaceZ - .11f));
             Vector3 local = room.InverseTransformPoint(source);
             Vector3 focus = room.TransformPoint(new Vector3(local.x * .60f, .24f,
                 size.y * .5f - Mathf.Min(5.1f, size.y * .42f)));
@@ -1123,19 +1161,33 @@ namespace FamilyPortrait.Environment
             window.intensity *= ratio * ratio;
             shaftScale /= Mathf.Max(.01f, ratio * ratio);
             window.range = newDistance + 5.2f;
-            window.spotAngle = 65f;
-            window.innerSpotAngle = 43f;
+            window.spotAngle = smallSash ? 42f : 65f;
+            window.innerSpotAngle = smallSash ? 27f : 43f;
             block ??= new MaterialPropertyBlock();
-            Vector4 depth = block.GetVector("_WindowDepth");
+            Vector4 depth = windowDepth;
             depth.y = 1f / newDistance;
             depth.z = Mathf.Sign(local.x);
             // The real glass opening has finite width. In the optical volume
             // allow scattering immediately inside it rather than fading in
             // metres away from the aperture like the old imaginary key.
-            block.SetVector("_PhysicalWindow", new Vector4(1.12f, .65f, 0, 0));
-            block.SetVector("_WindowDepth", depth);
+            block.SetVector("_PhysicalWindow", new Vector4(smallSash ? .34f : 1.12f, .65f, 0, 0));
+            windowDepth = depth;
             projectorSet = false;
             Refresh();
+        }
+
+        private static bool VisibleAperture(Transform candidate, Transform room)
+        {
+            foreach (var renderer in candidate.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!renderer.enabled || renderer.forceRenderingOff ||
+                    !renderer.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) continue;
+                Transform ancestor = renderer.transform;
+                while (ancestor && ancestor != room && ancestor.gameObject.activeSelf)
+                    ancestor = ancestor.parent;
+                if (ancestor == room) return true;
+            }
+            return false;
         }
 
         private void RefreshProjector()
@@ -1173,9 +1225,14 @@ namespace FamilyPortrait.Environment
             motes.enabled = density * dust > .001f;
             RefreshProjector();
             float clock = filmClock < 0 ? Time.time : filmClock;
+            // Suppress only the unsupported window projection (including its
+            // independent blue wall haze). Retain ambient fog, contact shadows,
+            // lamp pools, doorway spill and dust driven by the real practicals.
+            block.SetVector(WindowDepth, childhoodWindowSuppressed ? Vector4.zero : windowDepth);
             block.SetVector(AirFlow, new Vector4(airVariation,window.range,
-                air.enabled ? 1f : 0f, window.isActiveAndEnabled ? 1f : 0f));
-            block.SetVector(Air, new Vector4(clock, density * haze, density * dust, window.intensity * shaftScale / 390f));
+                air.enabled ? 1f : 0f, !childhoodWindowSuppressed && window.isActiveAndEnabled ? 1f : 0f));
+            block.SetVector(Air, new Vector4(clock, density * haze, density * dust,
+                childhoodWindowSuppressed ? 0f : window.intensity * shaftScale / 390f));
             block.SetFloat(Shade, shadeStrength);
             if (air.enabled)
             {

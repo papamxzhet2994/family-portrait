@@ -989,7 +989,7 @@ namespace FamilyPortrait.Floors
             if (lightRig)
             {
                 if (IsChildhoodStart && original && room.Template.Identifier != "bedroom")
-                    lightRig.AlignChildhoodWindow(environment.transform, RoomDimensions(room));
+                    lightRig.AlignChildhoodWindow(environment.transform, RoomDimensions(room), room.Kind != RoomKind.Boss);
                 lightRig.ConfigureFill(fill, motor.transform);
                 lightRig.DressFloor(room.Template.Identifier, RoomDimensions(room), RoomCutouts(room));
             }

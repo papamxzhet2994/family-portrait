@@ -953,6 +953,132 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator BareChildhoodRoomsKeepPracticalLightWithoutPhantomWindowBeams()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_NO_PHANTOM_WINDOW_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            // Reproduce the exact modern generated rooms reported by the camera audit,
+            // alongside living and Sonya rooms with real glazed openings.
+            var examples = new[] {
+                (seed:578367908, id:14, template:"lost-corner", real:false),
+                (seed:-1245011017, id:13, template:"lost-corner", real:false),
+                (seed:-1245011017, id:4, template:"storage-paper", real:false),
+                (seed:-1392937646, id:2, template:"storage-stacks", real:false),
+                (seed:578367908, id:13, template:"living-set", real:true),
+                (seed:578367908, id:5, template:"sonya-window", real:true),
+                (seed:578367908, id:1, template:"playroom-truck", real:true)
+            };
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            string Output(string label) => string.IsNullOrEmpty(target) ? null :
+                System.IO.Path.Combine(target,label+".png");
+            float Luma(Color32 c) => .2126f*c.r + .7152f*c.g + .0722f*c.b;
+            foreach (var group in examples.GroupBy(x=>x.seed))
+            {
+                SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey,
+                    (int)(ChildhoodBossUnlocks.NoSignal | ChildhoodBossUnlocks.MrCuddles));
+                yield return OpenPreview(group.Key,false);
+                foreach(var example in group)
+                {
+                    var room = layout.Rooms.Single(r=>r.Id==example.id);
+                    Assert.That(room.Template.Identifier, Is.EqualTo(example.template));
+                    var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(d=>(room.Exits&d)!=0);
+                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                    yield return new WaitForSecondsRealtime(1.3f);
+                    var current=Prop<Component>(run,"CurrentRoom");
+                    var rig=current.GetComponentsInChildren<MonoBehaviour>()
+                        .Single(c=>c && c.GetType().Name=="RoomLightRig");
+                    var type=rig.GetType();
+                    var key=(Light)type.GetField("window",flags).GetValue(rig);
+                    var air=(MeshRenderer)type.GetField("air",flags).GetValue(rig);
+                    var suppressed=type.GetField("childhoodWindowSuppressed",flags);
+                    var transforms=current.GetComponentsInChildren<Transform>();
+                    var pane=transforms.FirstOrDefault(t=>t.name=="Window courtyard glass");
+                    string label=example.template+"-"+example.seed+"-r"+example.id;
+                    Assert.That(key.enabled, Is.EqualTo(example.real), label);
+                    Assert.That((bool)suppressed.GetValue(rig), Is.EqualTo(!example.real), label);
+                    Assert.That(air.enabled, Is.True, "Keep the atmospheric/contact/door renderer active.");
+                    var block=new MaterialPropertyBlock();
+                    air.GetPropertyBlock(block);
+                    Assert.That(block.GetVector("_Air").y,Is.Positive,"Ambient and practical fog must survive.");
+                    Assert.That(block.GetVector("_AirFlow").w,Is.EqualTo(example.real?1f:0f).Within(.0001f));
+                    if (example.real)
+                    {
+                        Assert.That(pane,Is.Not.Null,label+" actual courtyard aperture");
+                        Assert.That(block.GetVector("_Air").w,Is.Positive);
+                        Assert.That(block.GetVector("_PhysicalWindow").x,Is.GreaterThan(0));
+                        Assert.That((key.transform.position-pane.position).magnitude,Is.LessThan(3.2f),
+                            "The source must remain attached to one actual sash.");
+                        if (!string.IsNullOrEmpty(target))
+                            SchoolRoomPresentationPlayModeTests.Capture(Camera.main,Output(label+"-real"));
+                        // The original small window also survives a missing optional
+                        // courtyard pane. Verify its exact aperture in the real Sonya room.
+                        if (example.template=="sonya-window")
+                        {
+                            var sash=transforms.Single(t=>t.name=="SashWindow");
+                            foreach(var frame in transforms.Where(t=>t.name is "Port velvet" or "Port velvet(Clone)" or
+                                "Teal velvet" or "Teal velvet(Clone)"))
+                                frame.gameObject.SetActive(false);
+                            type.GetField("childhoodWindowAligned",flags).SetValue(rig,false);
+                            CallPrivate(rig,"AlignChildhoodWindow",rig.transform.parent,room.Template.RoomSize,true);
+                            Assert.That(key.enabled,Is.True);
+                            Assert.That(Vector3.Distance(key.transform.position,
+                                sash.parent.TransformPoint(new Vector3(0,.92f,-.168f))),Is.LessThan(.025f));
+                            Assert.That(key.spotAngle,Is.EqualTo(42f).Within(.01f));
+                            if (!string.IsNullOrEmpty(target))
+                                SchoolRoomPresentationPlayModeTests.Capture(Camera.main,Output(label+"-small-sash"));
+                        }
+                    }
+                    else
+                    {
+                        Assert.That(pane,Is.Null,label+" must not invent a glazed opening");
+                        Assert.That(transforms.Any(t=>t.name=="SashWindow"),Is.False);
+                        Assert.That(block.GetVector("_WindowDepth"),Is.EqualTo(Vector4.zero));
+                        Assert.That(block.GetVector("_Air").w,Is.EqualTo(0f));
+                        var otherLights=current.GetComponentsInChildren<Light>().Where(l=>l!=key).ToArray();
+                        var enabled=otherLights.Select(l=>l.enabled).ToArray();
+                        var powers=otherLights.Select(l=>l.intensity).ToArray();
+                        Assert.That(otherLights.Any(l=>l.enabled && l.intensity>0 && l.name=="Room fill"),Is.True);
+                        Assert.That(otherLights.Count(l=>l.enabled && l.intensity>0),Is.GreaterThan(2),
+                            "The room still needs its legitimate practicals and secondary pools.");
+                        var after=SchoolRoomPresentationPlayModeTests.Capture(Camera.main,Output(label+"-after"));
+                        Color32[] before;
+                        try
+                        {
+                            // A same-camera A/B: restore only the pre-fix phantom
+                            // projection, not the environment, actors, film clock or fill.
+                            suppressed.SetValue(rig,false);
+                            key.enabled=true;
+                            CallPrivate(rig,"Refresh");
+                            before=SchoolRoomPresentationPlayModeTests.Capture(Camera.main,Output(label+"-before"));
+                        }
+                        finally
+                        {
+                            key.enabled=false;
+                            suppressed.SetValue(rig,true);
+                            CallPrivate(rig,"Refresh");
+                        }
+                        CollectionAssert.AreEqual(enabled,otherLights.Select(l=>l.enabled));
+                        CollectionAssert.AreEqual(powers,otherLights.Select(l=>l.intensity));
+                        float beforeMean=before.Average(Luma), afterMean=after.Average(Luma);
+                        Assert.That(afterMean,Is.GreaterThan(11f),label+" room became too dark");
+                        Assert.That(afterMean,Is.GreaterThan(beforeMean*.43f),
+                            label+" legitimate ambient/practical lighting lost too much readability");
+                        int changed=Enumerable.Range(0,after.Length).Count(i=>
+                            Mathf.Abs(after[i].b-before[i].b)>6 || Mathf.Abs(after[i].r-before[i].r)>6);
+                        Assert.That(changed,Is.GreaterThan(after.Length/100),
+                            "The targeted phantom projection must actually disappear in the rendered frame.");
+                        if (!string.IsNullOrEmpty(target))
+                            System.IO.File.AppendAllText(System.IO.Path.Combine(target,"luminance.tsv"),
+                                $"{label}\t{beforeMean:F2}\t{afterMean:F2}\t{changed}\n");
+                    }
+                    yield return ClearCombat();
+                }
+                if(pad!=null) InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+        }
+        [UnityTest]
         public IEnumerator ChildhoodPhysicalGroundedPropsInRealRooms()
         {
             var tested = new HashSet<string>();
