@@ -9,7 +9,7 @@ namespace FamilyPortrait.Enemies
         [SerializeField] private Mesh strikeMesh;
         [SerializeField] private Material strikeMaterial;
         private Mesh dutyCompass;
-        private bool SolidStrikes => strikeMesh && strikeMaterial && !roomRoleEnabled;
+        private bool SolidStrikes => strikeMesh && strikeMaterial && (!roomRoleEnabled || archetype is Archetype.Whisper or Archetype.Watcher);
         private StrikeView strike;
         private Vector3 releasePoint;
         private float releaseAge;

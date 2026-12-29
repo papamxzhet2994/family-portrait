@@ -179,7 +179,10 @@ namespace FamilyPortrait.Enemies
                     }
                 }
                 else if (!StationaryMinorStrike && extended)
+                {
                     TryImpact(start, transform.position);
+                    if (IsSecondFloorMinor) DrawSecondMinorContact(start);
+                }
                 if (timeLeft <= 0f || blocked && extended && !StationaryMinorStrike)
                     FinishMinorAttack();
             }
@@ -201,7 +204,12 @@ namespace FamilyPortrait.Enemies
                 }
             }
             // ChangeState clears the cue after entering Attack, retaining a PullCord ally.
-            if (archetype != Archetype.Popper)
+            if (IsSecondFloorMinor)
+            {
+                secondMinorContactFx = false;
+                secondMinorWakeOrigin = transform.position;
+            }
+            else if (archetype != Archetype.Popper)
                 ReleaseMinorSparks(transform.position, lockedAim, false);
             tickStartY = transform.position.y;
             attackSpent = false;
@@ -296,7 +304,10 @@ namespace FamilyPortrait.Enemies
                 TryImpact(from, transform.position, true); // No damage at takeoff or at the apex.
             if (t >= 1f)
             {
-                ReleaseMinorSparks(transform.position, lockedAim, false);
+                if (IsSecondFloorMinor)
+                    projectiles?.Effects?.PlayChildhoodII(EnemyAttackFx.IIJackLanding,gameObject,
+                        transform.position + Vector3.up * .035f,lockedAim,profile.impactRadius,0f);
+                else ReleaseMinorSparks(transform.position, lockedAim, false);
                 FinishMinorAttack();
                 if (SolidStrikes) LandStrike();
             }
@@ -316,8 +327,10 @@ namespace FamilyPortrait.Enemies
                 archetype == Archetype.Viewfinder ? HostileShot.Shard : HostileShot.Spit,
                 archetype == Archetype.Viewfinder ? profile.impactRadius : .18f);
             if (SolidStrikes) ReleaseShot(origin);
-            else EmitAttackEffect(archetype == Archetype.Viewfinder ? EnemyAttackFx.WatcherShot : EnemyAttackFx.BossSpit,
-                origin, .34f);
+            else if (archetype == Archetype.Viewfinder)
+                projectiles.Effects?.PlayChildhoodII(EnemyAttackFx.IIViewfinderSnap,gameObject,
+                    origin,lockedAim,.38f,Mathf.Min(.65f,body.Clearance(transform.position,lockedAim,.75f,.11f)));
+            else EmitAttackEffect(EnemyAttackFx.BossSpit,origin,.34f);
         }
 
         private void DetonatePopper(Vector3 toward, float distance)
@@ -385,7 +398,7 @@ namespace FamilyPortrait.Enemies
 
         private void DrawMinorTell(float progress)
         {
-            if (SolidStrikes || minorCue == null)
+            if (IsSecondFloorMinor || SolidStrikes || minorCue == null)
                 return;
             Vector3 point = transform.position + Vector3.up * .05f;
             if (archetype == Archetype.PullCord && pullTarget != null)

@@ -558,9 +558,12 @@ namespace FamilyPortrait.Tests
                 Call(shot,"Launch",ArenaOrigin+Vector3.up,Vector3.forward,source,
                     1f,4f,9f,.18f,2f,true,false,0,Enum.Parse(style,shape),0f,0,
                     false,false,false,false,false,false);
-            foreach (var kind in new[] {"Hollow","Twins","Reflection"})
+            foreach (var kind in new[] {"Hollow","Twins","Reflection","Viewfinder"})
             {
-                var enemy = CreateEnemy(kind,Vector3.zero);
+                var enemy = kind == "Viewfinder"
+                    ? Object.Instantiate(Resources.Load<GameObject>("ChildhoodIIMinors/Actors/Viewfinder"),arena.transform)
+                        .GetComponent(GameType("Enemies.Stage02Enemy"))
+                    : CreateEnemy(kind,Vector3.zero);
                 Launch(enemy.gameObject,kind=="Reflection" ? "Shockwave" : "Shard");
                 Assert.That(view.sharedMaterial.name,Is.EqualTo("FamilyAttack"));
                 AssertClosedMesh(mesh,0,kind);
@@ -629,14 +632,50 @@ namespace FamilyPortrait.Tests
                 var grudge=CreateEnemy("Grudge",Vector3.zero);
                 Physics.SyncTransforms();
                 Call(grudge,"ConfigurePreview",target.transform,pool);
-                yield return Until(() => Phase(grudge)=="Telegraph" && VisibleCue(grudge),
-                    "Danger indicators remain visible at minimum effects.");
+                yield return Until(() => Phase(grudge)=="Telegraph",
+                    "Standalone preview retains the actor's committed body anticipation.");
+                Assert.That(VisibleCue(grudge),Is.False,"No target/ground warning is drawn even in preview.");
                 Assert.That(surface.enabled,Is.False);
+                var doll=CreateEnemy("BrokenDoll",Vector3.left*2f);
+                Physics.SyncTransforms();
+                Call(doll,"PlantDollMark",doll.transform.position + Vector3.up*.03f);
+                var physical = doll.GetComponentsInChildren(GameType("Enemies.EnemyVariantCue"),true)
+                    .Single(c=>c.GetComponent<MeshRenderer>().enabled);
+                var mark=physical.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mark.subMeshCount,Is.EqualTo(2));
+                Assert.That(mark.GetIndexCount(0),Is.Zero,"Hazard must have no planar warning submesh.");
+                Assert.That(mark.bounds.size.y,Is.GreaterThan(.06f),"A physical hazard stays visible with effects disabled.");
+                AssertClosedMesh(mark,1,"Doll debris at minimum effects");
+                Call(doll,"EndSecondFloorCombat");
+                Assert.That(physical.GetComponent<MeshRenderer>().enabled,Is.False,"Marks clear with the enemy.");
             }
             finally
             {
                 density.SetValue(null,originalDensity);
                 flashes.SetValue(null,originalFlash);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ChildhoodIIMinorAttacksRenderSolidMeshesWithoutWarningSubmesh()
+        {
+            CreateArena();
+            var volume=Prop<Component>(pool,"Effects");
+            var effectType=GameType("Combat.EnemyAttackFx");
+            var filter=volume.GetComponent<MeshFilter>();
+            var surface=volume.GetComponent<MeshRenderer>();
+            foreach(string kind in new[]{"IIButtonBite","IIJackLanding","IITinSkateWake",
+                "IIViewfinderSnap","IISeamTear","IICordSnap","IICordSignal","IICordResponse"})
+            {
+                Call(pool,"Clear",true);
+                Call(volume,"PlayChildhoodII",Enum.Parse(effectType,kind),arena,
+                    ArenaOrigin+Vector3.up*.12f,Vector3.forward,.58f,1.3f,null);
+                yield return Until(()=>surface.enabled && filter.sharedMesh.vertexCount>17,kind+" physical attack");
+                var mesh=filter.sharedMesh;
+                Assert.That(mesh.subMeshCount,Is.EqualTo(2),kind);
+                Assert.That(mesh.GetIndexCount(0),Is.Zero,kind+" contains a flat overlay");
+                Assert.That(mesh.bounds.size.y,Is.GreaterThan(.065f),kind);
+                AssertClosedMesh(mesh,1,kind);
             }
         }
 

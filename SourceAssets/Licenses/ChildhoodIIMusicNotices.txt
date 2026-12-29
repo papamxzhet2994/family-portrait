@@ -1,0 +1,17 @@
+FAMILY PORTRAIT — CHILDHOOD II
+Music / Музыка
+
+Vengeance by Scott Buckley — released under CC BY 4.0.
+https://www.scottbuckley.com.au/library/vengeance/
+https://creativecommons.org/licenses/by/4.0/
+
+Creative Commons Attribution 4.0 International.
+Source recording: sb_vengeance.mp3, supplied by the project author.
+Adaptation: campaign boss-fight loop from 01:28.900 to 02:16.900
+(48 seconds), 180 ms seam crossfade using the recording pre-roll,
+resampled to 48 kHz stereo; gain adjusted and peaks gently limited.
+No implied endorsement by Scott Buckley.
+
+В игре используется отредактированный фрагмент композиции Vengeance
+(автор: Scott Buckley): зацикливание, коррекция громкости и ограничение
+пиков; исходный MP3 предоставлен автором проекта.

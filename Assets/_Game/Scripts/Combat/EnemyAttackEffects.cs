@@ -10,7 +10,8 @@ namespace FamilyPortrait.Combat
         WhisperRush, WatcherShot, ToyLanding, CrawlerClaw, MockeryVolley, TantrumRush, TantrumFrenzy,
         BossShout, BossSpit, BossBite, BossLaugh, BossSlam, BossPhase, ResonanceLink, SpeakerBurst,
         CuddlesHug, CuddlesLanding, CuddlesStomp, CuddlesOuterStomp, SignalStatic, SignalBroadcast, SignalCable, SignalSwitch,
-        IIPuppetCut, IIHollowPulse, IITwinStriker, IITwinReceiver, IIGrudgeWake, IIReflectionBreak, IIDollSpring, IIDollMark
+        IIPuppetCut, IIHollowPulse, IITwinStriker, IITwinReceiver, IIGrudgeWake, IIReflectionBreak, IIDollSpring, IIDollMark,
+        IIButtonBite, IIJackLanding, IITinSkateWake, IIViewfinderSnap, IISeamTear, IICordSnap, IICordSignal, IICordResponse
     }
 
     // Sample wrist and cable sockets after the actors have settled their poses in LateUpdate.
@@ -79,10 +80,9 @@ namespace FamilyPortrait.Combat
         internal void PlayChildhoodII(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward,
             float size, float span, Transform socket = null)
         {
-            if (kind < EnemyAttackFx.IIPuppetCut || kind > EnemyAttackFx.IIDollMark)
+            if (kind < EnemyAttackFx.IIPuppetCut || kind > EnemyAttackFx.IICordResponse)
                 return;
             Enqueue(kind, owner, position, forward, Mathf.Clamp(size, .12f, 1.1f), Mathf.Clamp(span, 0f, 4.7f),socket);
-            if (kind == EnemyAttackFx.IIHollowPulse) PlayHollowDistortion(owner, position, forward.sqrMagnitude > .0001f ? forward.normalized : Vector3.forward, size, span);
         }
 
         private void Enqueue(EnemyAttackFx kind, GameObject owner, Vector3 position, Vector3 forward, float size, float span,
@@ -129,6 +129,10 @@ namespace FamilyPortrait.Combat
                     EnemyAttackFx.IIReflectionBreak => .53f,
                     EnemyAttackFx.IIGrudgeWake or EnemyAttackFx.IIDollSpring => .67f,
                     EnemyAttackFx.IIDollMark => .42f,
+                    EnemyAttackFx.IIButtonBite or EnemyAttackFx.IIViewfinderSnap => .30f,
+                    EnemyAttackFx.IITinSkateWake or EnemyAttackFx.IICordSnap => .36f,
+                    EnemyAttackFx.IISeamTear or EnemyAttackFx.IICordSignal or EnemyAttackFx.IICordResponse => .40f,
+                    EnemyAttackFx.IIJackLanding => .62f,
                     _ => .49f
                 },
                 Variation = (++serial % 47) * .513f,

@@ -104,6 +104,35 @@ namespace FamilyPortrait.Tests
             yield return OpenLaterFloor(1, "ch2-", "CHILDHOOD II");
         }
 
+        [UnityTest]
+        public IEnumerator ChildhoodIIGuestModelsUseRefreshedArtWithoutFirstFloorBalance()
+        {
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor", 1);
+            yield return OpenPreview(41, false);
+            Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            foreach (string kind in new[] { "Whisper", "Watcher" })
+            {
+                var art = Resources.Load<GameObject>("ChildhoodIClassic/" + kind);
+                Assert.That(art, Is.Not.Null, kind);
+                var prefab = art.GetComponents<MonoBehaviour>().Single(c => c.GetType().Name == "Stage02Enemy");
+                var type = prefab.GetType().GetProperty("EnemyType", f).PropertyType;
+                var resolved = (Component)CallPrivate(session, "FindEncounterEnemy", Enum.Parse(type, kind));
+                Assert.That(resolved, Is.SameAs(prefab), kind + " must resolve to the detailed model.");
+                var guest = Object.Instantiate(resolved.gameObject);
+                try
+                {
+                    var actor = guest.GetComponents<MonoBehaviour>().Single(c => c.GetType().Name == "Stage02Enemy");
+                    CallPrivate(actor, "EnableRoomRoles");
+                    Assert.That(actor.GetType().GetProperty("SolidStrikes", f).GetValue(actor), Is.True,
+                        "Room roles cannot disable actual 3D strikes.");
+                    Assert.That(actor.GetType().GetProperty("UsesFirstFloorBalance", f).GetValue(actor), Is.False);
+                }
+                finally { Object.Destroy(guest); }
+            }
+        }
+
         private IEnumerator OpenLaterFloor(int index, string prefix, string title)
         {
             const string key = "FamilyPortrait.FloorPreview.CampaignFloor";

@@ -1,0 +1,23 @@
+fileFormatVersion: 2
+guid: 4f0e90c9e8d541f68ffc978256e7c2d4
+AudioImporter:
+  externalObjects: {}
+  serializedVersion: 8
+  defaultSettings:
+    serializedVersion: 2
+    loadType: 1
+    sampleRateSetting: 0
+    sampleRateOverride: 48000
+    compressionFormat: 1
+    quality: 0.8
+    conversionMode: 0
+    preloadAudioData: 1
+  platformSettingOverrides: {}
+  forceToMono: 0
+  normalize: 0
+  loadInBackground: 0
+  ambisonic: 0
+  3D: 0
+  userData: Vengeance by Scott Buckley - CC BY 4.0; user-supplied recording excerpted and looped for FAMILY PORTRAIT CHILDHOOD II.
+  assetBundleName:
+  assetBundleVariant:

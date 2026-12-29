@@ -40,6 +40,78 @@ namespace FamilyPortrait.Enemies
             ink.Upload();
         }
 
+        // This is the dangerous object itself, never a circle or a projected warning.
+        // Keep the solid core at reduced effects so the collision radius remains legible.
+        internal void PhysicalHazard(Vector3 center, float radius, Color color, float progress, bool live, bool cloth)
+        {
+            transform.SetPositionAndRotation(center + Vector3.up * .016f, Quaternion.identity);
+            ink.Begin();
+            float t = Mathf.Clamp01(progress);
+            Color tint = CombatVisuals.Hazard(color);
+            Color dark = cloth ? new Color(.26f,.13f,.10f) : new Color(.16f,.24f,.11f);
+            Color rim = Color.Lerp(dark, tint, live ? .65f : .39f);
+            var solids = ink.Solids(Matrix4x4.identity, .96f);
+            float lift = live ? 1f : Mathf.SmoothStep(.15f,.78f,t);
+            // The low tangled fabric or wet residue occupies the same patch as the hit test.
+            solids.Bead(Vector3.zero, Vector3.right * (radius*.92f), Vector3.forward * (radius*.92f),
+                radius*(cloth ? .075f : .11f), 1.4f, dark, rim, 24);
+            int count = CombatVisuals.Details(cloth ? 11 : 9, 6);
+            for (int i=0; i<count; i++)
+            {
+                float a = i * 2.399963f + .31f;
+                Vector3 ray = new(Mathf.Cos(a),0,Mathf.Sin(a));
+                Vector3 side = Vector3.Cross(Vector3.up,ray);
+                float r = radius * (.26f + .48f * (i%4)/3f);
+                Vector3 p = ray*r + Vector3.up*(radius*.046f);
+                if (cloth)
+                {
+                    float height = radius * (.20f + .14f * (i%3)) * lift;
+                    Vector3 tip = p + Vector3.up*height + ray*(radius*.068f);
+                    solids.Chip(Vector3.Lerp(p,tip,.45f),side*(radius*.065f),
+                        Vector3.up*(height*.49f),ray*(radius*.12f), dark, Color.Lerp(rim,tint,.50f));
+                    if ((i&1)==0)
+                        solids.Arc(p-ray*(radius*.19f),tip,p+side*(radius*.12f),
+                            radius*.021f, dark, tint, .78f, 6);
+                }
+                else
+                {
+                    float bubble = radius * (.12f + .031f*(i%3));
+                    solids.Bead(p,ray*bubble,side*bubble*.84f,radius*.14f*lift,a,dark,rim,12);
+                }
+            }
+            ink.Upload();
+        }
+
+        // Swelling remains and their expelled fragments show the Unstable variant
+        // without warning decals or adding an independent collider/damage source.
+        internal void PhysicalRupture(Vector3 center, float radius, Color color, float progress, bool pending)
+        {
+            transform.SetPositionAndRotation(center + Vector3.up * .03f, Quaternion.identity);
+            ink.Begin();
+            float t = Mathf.Clamp01(progress);
+            Color tint = CombatVisuals.Hazard(color);
+            Color tissue = new(.31f,.13f,.08f);
+            var solids = ink.Solids(Matrix4x4.identity, .93f);
+            float size = pending ? Mathf.SmoothStep(.20f,.64f,t) * radius : radius*(.64f+.31f*t);
+            if (pending)
+            {
+                solids.Bead(Vector3.zero,Vector3.right*size*.86f,Vector3.forward*size*.86f,
+                    radius*(.16f+.15f*t),2.1f,tissue,Color.Lerp(tissue,tint,.54f),20);
+                for (int i=0; i<CombatVisuals.Details(9,5); i++)
+                {
+                    float a = i*2.399963f;
+                    Vector3 ray = new(Mathf.Cos(a),0,Mathf.Sin(a));
+                    Vector3 p = ray*size*(.35f+.42f*(i%3)/2f) + Vector3.up*(radius*.13f);
+                    solids.Chip(p,Vector3.Cross(Vector3.up,ray)*radius*.055f,
+                        Vector3.up*radius*(.07f+.055f*t),ray*radius*.11f,tissue,tint);
+                }
+            }
+            else
+                solids.Debris(Vector3.up*.15f,t,size,radius*.55f,radius*.12f,2.1f,
+                    CombatVisuals.Details(15,8),tissue,tint);
+            ink.Upload();
+        }
+
         internal void Lane(Vector3 at, Vector3 aim, float length, Color color, float progress, bool aggressive)
         {
             transform.SetPositionAndRotation(at + Vector3.up * .077f, Quaternion.LookRotation(aim, Vector3.up));

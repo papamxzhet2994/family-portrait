@@ -28,7 +28,6 @@ namespace FamilyPortrait.Enemies
         private float rage, observedAt = -100f;
         private Vector3 rememberedShot, secondOrigin, secondFxOrigin, announcedLanding;
         private PlayerCombat observedCombat;
-        private EnemyVariantCue secondCue, secondFlankCue, secondExtraCue;
         private DollMark[] dollMarks;
         private int nextDollMark;
         private SecondMove secondMove;
@@ -95,11 +94,6 @@ namespace FamilyPortrait.Enemies
 
         private void InitializeSecondFloorCombat()
         {
-            secondCue = VariantMark("Floor II committed warning");
-            if (archetype is Archetype.Hollow or Archetype.Twins or Archetype.Puppet or Archetype.Reflection)
-                secondFlankCue = VariantMark("Floor II second direction");
-            if (archetype is Archetype.Hollow or Archetype.Reflection)
-                secondExtraCue = VariantMark("Floor II third direction");
             if (archetype == Archetype.BrokenDoll)
                 dollMarks = new[]
                 {
@@ -141,7 +135,6 @@ namespace FamilyPortrait.Enemies
                 observedCombat.Fired -= ObserveSecondFloorScream;
             observedCombat = null;
             if (twinCord != null) twinCord.enabled = false;
-            HideSecondFloorTell();
             if (dollMarks == null)
                 return;
             for (int i = 0; i < dollMarks.Length; i++)
@@ -149,13 +142,6 @@ namespace FamilyPortrait.Enemies
                 dollMarks[i].Elapsed = 0f;
                 dollMarks[i].Cue?.Hide();
             }
-        }
-
-        private void HideSecondFloorTell()
-        {
-            secondCue?.Hide();
-            secondFlankCue?.Hide();
-            secondExtraCue?.Hide();
         }
 
         private void UpdateSecondFloorCombat(float dt, Vector3 toward, float distance)
@@ -193,7 +179,6 @@ namespace FamilyPortrait.Enemies
             }
             else if (CurrentState == State.Telegraph)
             {
-                DrawSecondFloorTell(Mathf.Clamp01(stateAge / warningTime));
                 Face(lockedAim, dt, true);
                 if (timeLeft <= 0f)
                 {
@@ -201,8 +186,8 @@ namespace FamilyPortrait.Enemies
                         plannedTravel = Mathf.Min(plannedTravel, body.DashClearance(lockedAim, plannedTravel));
                     if (SecondLeap && !MatchesDollLanding(announcedLanding, transform.position + lockedAim * plannedTravel))
                     {
-                        // A moving prop crossed the route after the circle was committed.
-                        // Don't replace the advertised landing with a surprise one.
+                        // A moving prop crossed the committed route during the body wind-up.
+                        // Don't redirect an already-started leap onto an unexpected target.
                         FinishSecondAttack();
                     }
                     else
@@ -397,7 +382,7 @@ namespace FamilyPortrait.Enemies
                 return;
             }
 
-            // Only high-commitment moves have a floor marker; ordinary melee reads from the pose.
+            // Standalone animation previews retain short body anticipation; never project an aim lane.
             warningTime = secondMove switch
             {
                 SecondMove.LongRush => .42f,
@@ -414,29 +399,10 @@ namespace FamilyPortrait.Enemies
         private bool SecondRanged => secondMove is SecondMove.Bolt or SecondMove.Fork or SecondMove.Repeat;
         private float ProgressSecond(float t) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
 
-        private void DrawSecondFloorTell(float progress)
-        {
-            if (secondCue == null || !(SecondRush || SecondLeap))
-                return;
-            if (SecondLeap)
-                secondCue.Circle(announcedLanding, secondWidth, DollInk, progress, false);
-            else
-                ShowSecondLane(secondCue, lockedAim, Cord, progress, secondWidth);
-        }
-
         private Vector3 SideRay(int side)
         {
             float angle = secondMove == SecondMove.Scissor ? 18f : archetype == Archetype.Twins ? 14f : 21f;
             return Quaternion.AngleAxis(side * angle, Vector3.up) * lockedAim;
-        }
-
-        private void ShowSecondLane(EnemyVariantCue marker, Vector3 aim, Color color, float progress, float width)
-        {
-            if (marker == null)
-                return;
-            float limit = SecondRush ? plannedTravel : secondLane;
-            float clear = body.Clearance(secondOrigin, aim, limit, SecondRush ? .29f : .12f);
-            marker.ThreatLane(secondOrigin, aim, Mathf.Max(.19f, clear), width, color, progress, SecondRanged);
         }
 
         private void ResolveSecondFloorAttack(Vector3 start, bool blocked)
@@ -616,7 +582,7 @@ namespace FamilyPortrait.Enemies
             mark.Position = place;
             mark.Elapsed = .001f;
             mark.Spent = false;
-            mark.Cue.Circle(place, .86f, DollInk, 0f, false);
+            mark.Cue.PhysicalHazard(place, .86f, DollInk, 0f, false, cloth: true);
         }
 
         private void TickDollMarks(float dt)
@@ -637,7 +603,7 @@ namespace FamilyPortrait.Enemies
                     continue;
                 }
                 bool live = mark.Elapsed > HazardWarmup;
-                mark.Cue.Circle(mark.Position, .86f, DollInk, mark.Elapsed / HazardWarmup, live);
+                mark.Cue.PhysicalHazard(mark.Position, .86f, DollInk, mark.Elapsed / HazardWarmup, live, cloth: true);
                 if (live && !wasLive)
                     projectiles?.Effects?.PlayChildhoodII(EnemyAttackFx.IIDollMark, gameObject,
                         mark.Position + Vector3.up * .055f, Vector3.forward, .86f, 0f);

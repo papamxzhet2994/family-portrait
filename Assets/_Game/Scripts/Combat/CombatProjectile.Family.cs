@@ -6,9 +6,13 @@ namespace FamilyPortrait.Combat
 {
     public sealed partial class CombatProjectile
     {
-        private enum FamilyShot { None, Porcelain, Bobbin, Mirror, VacuumTube, Knuckle }
+        private enum FamilyShot { None, Porcelain, Bobbin, Mirror, VacuumTube, Knuckle, Lens }
         private FamilyShot familyShot;
         private bool bossMirrorShot;
+        private static readonly float[] BobbinZ={-.96f,-.79f,-.52f,-.39f,.39f,.52f,.79f,.96f};
+        private static readonly float[] BobbinR={.92f,1f,1f,.57f,.57f,1f,1f,.92f};
+        private static readonly float[] LensZ={-.78f,-.65f,-.48f,.35f,.48f,.66f,.84f};
+        private static readonly float[] LensR={.63f,.93f,.96f,.96f,.89f,.72f,.42f};
 
         private void BindFamilyShot()
         {
@@ -22,6 +26,7 @@ namespace FamilyPortrait.Combat
                     Stage02Enemy.Archetype.Hollow => FamilyShot.Porcelain,
                     Stage02Enemy.Archetype.Twins => FamilyShot.Bobbin,
                     Stage02Enemy.Archetype.Reflection => FamilyShot.Mirror,
+                    Stage02Enemy.Archetype.Viewfinder => FamilyShot.Lens,
                     _ => FamilyShot.None
                 };
             }
@@ -52,6 +57,8 @@ namespace FamilyPortrait.Combat
                     new Color(.92f,.84f,1f)),
                 FamilyShot.Bobbin => new ShotInk(new Color(.24f,.08f,.1f),new Color(.78f,.21f,.27f),
                     new Color(1f,.72f,.60f)),
+                FamilyShot.Lens => new ShotInk(new Color(.18f,.19f,.20f),new Color(.25f,.56f,.76f),
+                    new Color(.78f,.94f,.99f)),
                 FamilyShot.Porcelain => new ShotInk(new Color(.18f,.31f,.29f),new Color(.45f,.73f,.65f),
                     new Color(.89f,.99f,.85f)),
                 _ => OriginalInk
@@ -114,33 +121,69 @@ namespace FamilyPortrait.Combat
             }
             else
             {
-                bool mirror = familyShot==FamilyShot.Mirror;
-                bool thread = familyShot==FamilyShot.Bobbin;
-                var spin = Quaternion.AngleAxis(rotation*Mathf.Rad2Deg,Vector3.forward);
-                form.Chip(Vector3.zero,spin*right*(mirror?1f:.79f),spin*up*(mirror?.67f:.85f),
-                    nose*(thread ? 1.08f : 1.36f),dark,light);
-                int count = mirror ? 3 : thread ? 2 : 4;
-                for (int i=0; i<count; i++)
+                // Three physical objects and the camera's optical slug: all retain a
+                // closed solid core on the actual projectile's collision centre.
+                if (familyShot==FamilyShot.Bobbin)
                 {
-                    float a = rotation+i*Mathf.PI*2/count;
-                    Vector3 spoke = right*Mathf.Cos(a) + up*Mathf.Sin(a);
-                    Vector3 tangent = up*Mathf.Cos(a) - right*Mathf.Sin(a);
-                    if (mirror)
-                        form.Chip(spoke*.82f-nose*.38f,tangent*.46f,spoke*.23f,nose*.85f,dark,mid);
-                    else if (thread)
+                    // Wooden flanges, thick wound red yarn and a short loose thread
+                    // instead of the earlier shared octahedral shard silhouette.
+                    for(int i=0;i<BobbinZ.Length;i++)
+                        form.Ring(nose*BobbinZ[i],Vector3.forward,radius*BobbinR[i],i is 3 or 4 ? mid : dark,
+                            i==0,i==BobbinZ.Length-1);
+                    for(int i=0;i<2;i++)
                     {
-                        for (int j=0; j<=12; j++)
+                        int steps=16;
+                        for(int j=0;j<=steps;j++)
                         {
-                            float u = j/12f;
-                            float twist = a+u*5.2f;
-                            var p = right*Mathf.Cos(twist)+up*Mathf.Sin(twist);
-                            var dir = up*Mathf.Cos(twist)-right*Mathf.Sin(twist);
-                            form.Ring(p*(.88f-.3f*u)+nose*(.64f-2.1f*u),dir-nose*.56f,radius*.14f,
-                                Color.Lerp(light,mid,u),j==0,j==12);
+                            float u=j/(float)steps,a=rotation+i*Mathf.PI+u*5f*Mathf.PI;
+                            Vector3 p=(right*Mathf.Cos(a)+up*Mathf.Sin(a))*.69f+nose*(.51f-1.02f*u);
+                            Vector3 dir=up*Mathf.Cos(a)-right*Mathf.Sin(a)-nose*.14f;
+                            form.Ring(p,dir,radius*.14f,Color.Lerp(mid,light,.48f),j==0,j==steps);
                         }
                     }
-                    else form.Arc(nose*.92f,spoke*1.15f-nose*.2f,spoke*.87f-nose*1.56f,
-                        radius*.29f,light,mid,.71f,6);
+                    if(detail>.1f)
+                    {
+                        float back=Mathf.Min(radius*2.3f,travel);
+                        if(back>.03f)
+                            form.Arc(-nose*.71f,right*.42f-Vector3.forward*back*.56f,
+                                -Vector3.forward*back, radius*.11f,mid,light,1f,8);
+                    }
+                }
+                else if (familyShot==FamilyShot.Lens)
+                {
+                    // Brass camera lens with a thick blue glass centre. The glass itself
+                    // flies as a little cylinder rather than the old generic flash sprite.
+                    for(int i=0;i<LensZ.Length;i++)
+                        form.Ring(nose*LensZ[i],Vector3.forward,radius*LensR[i],
+                            i>=5?light:i is 1 or 4?mid:dark,i==0,i==LensZ.Length-1);
+                    form.Chip(nose*.55f,right*.43f,up*.43f,nose*.38f,mid,light);
+                }
+                else if (familyShot==FamilyShot.Porcelain)
+                {
+                    // Hollow throws a heavy, irregular ceramic tooth with a glossy
+                    // broken tip and raised cracks. Distinct from Reflection's glass.
+                    var tilt=Quaternion.AngleAxis(Mathf.Sin(rotation)*24f,Vector3.forward);
+                    form.Chip(Vector3.zero,tilt*right*.89f,tilt*up*.77f,nose*1.38f,dark,light);
+                    form.Chip(nose*.22f+tilt*right*.27f,tilt*right*.41f,tilt*up*.42f,nose*.83f,mid,light);
+                    for(int i=0;i<3;i++)
+                    {
+                        float a=rotation+i*2.0944f;
+                        Vector3 spoke=right*Mathf.Cos(a)+up*Mathf.Sin(a);
+                        form.Arc(nose*.63f+spoke*.38f,spoke*.91f-nose*.10f,
+                            spoke*.53f-nose*.81f,radius*.095f,dark,mid,.71f,7);
+                    }
+                }
+                else
+                {
+                    // A wide, thin shard has both faces and a ragged bevel; the
+                    // raised split is visible without bloom or screen-space glints.
+                    float roll=Mathf.Sin(rotation*.74f)*.53f;
+                    var tilt=Quaternion.AngleAxis(roll*Mathf.Rad2Deg,Vector3.forward);
+                    Vector3 wide=tilt*right, ridge=tilt*up;
+                    form.Chip(Vector3.zero,wide*1.10f,ridge*.54f,nose*1.37f,dark,light);
+                    form.Chip(wide*.30f-ridge*.18f-nose*.22f,wide*.39f,ridge*.25f,nose*.96f,dark,mid);
+                    form.Arc(-wide*.55f+ridge*.25f-nose*.63f,ridge*.42f,
+                        wide*.57f+ridge*.16f+nose*.72f,radius*.078f,mid,light,.70f,7);
                 }
             }
             if (detail>.15f)

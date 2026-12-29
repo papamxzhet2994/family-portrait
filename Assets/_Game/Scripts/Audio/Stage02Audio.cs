@@ -89,6 +89,7 @@ namespace FamilyPortrait.Audio
         private bool started, fighting, paused, fadingOut, independentBeds;
         private bool childhoodSecondFloor, schoolFirstFloor, switchingFloorScore;
         private AudioClip warpedLullaby, dungeonNostalgia, coldApartment, secondFloorPressure;
+        private AudioClip secondFloorBossMusic;
         private const string SecondFloorScoreRoot = "ChildhoodIIScore/";
         private const string SchoolScoreRoot = "SchoolIScore/";
         private float fightMix, startMix, bossMix, bossIntensity, silenceMix, exitMix = 1f;
@@ -194,7 +195,7 @@ namespace FamilyPortrait.Audio
             originalBossScore = PersonalScore.Load(PersonalScore.Boss);
             if (originalBossScore == null)
                 originalBossScore = bossMusic;
-            requestedBossScore = schoolFirstFloor ? schoolBossMusic : originalBossScore;
+            requestedBossScore = SelectBossScore(true, null);
             boss.clip = null;
             boss.loop = true;
             boss.volume = 0f;
@@ -208,6 +209,12 @@ namespace FamilyPortrait.Audio
             if (childhoodSecondFloor == value)
                 return;
             childhoodSecondFloor = value;
+            if (value && secondFloorBossMusic == null)
+            {
+                secondFloorBossMusic = Resources.Load<AudioClip>(SecondFloorScoreRoot + "Vengeance");
+                if (secondFloorBossMusic == null)
+                    Debug.LogWarning("CHILDHOOD II: dedicated boss soundtrack is missing. Check ChildhoodIIScore/Vengeance.", this);
+            }
             switchingFloorScore = started;
         }
 
@@ -298,7 +305,7 @@ namespace FamilyPortrait.Audio
             bossStartAt = -1d;
             bossPhase = 0;
             victorySilence = bossIntro = false;
-            requestedBossScore = schoolFirstFloor ? schoolBossMusic : originalBossScore;
+            requestedBossScore = SelectBossScore(true, null);
             fightMix = startMix = bossMix = bossIntensity = silenceMix = introDuck = 0f;
             exitMix = 1f;
             fadingOut = switchingFloorScore = false;
@@ -313,7 +320,7 @@ namespace FamilyPortrait.Audio
         {
             // Room state can change every frame. Leave the currently playing clip
             // untouched until the DSP transport has faded it to zero.
-            requestedBossScore = schoolFirstFloor ? schoolBossMusic : original ? originalBossScore : alternate;
+            requestedBossScore = SelectBossScore(original, alternate);
             bossPhase = Mathf.Clamp(phase, 0, 3);
             victorySilence = silence;
             // This mix is refreshed every frame. Start the pickup only on entry.
@@ -323,6 +330,16 @@ namespace FamilyPortrait.Audio
                 sting.Play();
             }
             bossIntro = intro;
+        }
+
+        private AudioClip SelectBossScore(bool original, AudioClip alternate)
+        {
+            // Floor scores have priority over encounter-specific overrides. SCHOOL I
+            // remains independent, and a missing CHILDHOOD II asset falls back to
+            // the encounter's existing behavior rather than blocking gameplay.
+            if (schoolFirstFloor) return schoolBossMusic;
+            if (childhoodSecondFloor && secondFloorBossMusic != null) return secondFloorBossMusic;
+            return original ? originalBossScore : alternate;
         }
 
         private float StingGain => Mathf.Min(1f, 1.65f * musicGain);

@@ -299,7 +299,7 @@ namespace FamilyPortrait.UI
         }
 
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
-        private void AddSchoolMusicCredits()
+        private void AddCampaignMusicCredits()
         {
             // Leave all existing environment and font attributions intact.
             var existing = creditsPanel.transform.Find("Album / Attribution") as RectTransform;
@@ -308,17 +308,18 @@ namespace FamilyPortrait.UI
                 existing.anchoredPosition = new Vector2(0, 44);
                 existing.sizeDelta = new Vector2(398, 80);
             }
-            var music = MenuPaper.Text(creditsPanel.transform, "School music credits",
-                "Музыка SCHOOL I: Kevin MacLeod\n" +
+            var music = MenuPaper.Text(creditsPanel.transform, "Campaign music credits",
+                "CHILDHOOD II — Scott Buckley: Vengeance\n" +
+                "scottbuckley.com.au\n" +
+                "SCHOOL I — Kevin MacLeod (incompetech.com)\n" +
                 "Night of Chaos · Simplex · Noise Attack\n" +
-                "incompetech.com — CC BY 4.0\n" +
-                "creativecommons.org/licenses/by/4.0/\n" +
-                "Адаптация для игры: громкость и зацикливание.",
-                Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 17, 0, 0, 410, 111);
+                "CC BY 4.0 · creativecommons.org/licenses/by/4.0/\n" +
+                "Для игры: фрагменты, громкость и зацикливание.",
+                Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 15, 0, 0, 410, 126);
             var rect = music.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0f, .5f);
             rect.pivot = new Vector2(0f, .5f);
-            rect.anchoredPosition = new Vector2(0, -61);
+            rect.anchoredPosition = new Vector2(0, -69);
             music.color = MenuPaper.Muted;
         }
 #endif
@@ -357,7 +358,7 @@ namespace FamilyPortrait.UI
 #endif
             }
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
-            AddSchoolMusicCredits();
+            AddCampaignMusicCredits();
 #endif
             if (firstCreditsControl is Button creditsBack)
                 MenuPaper.Button(creditsBack, creditsBack.GetComponentInChildren<Text>(true));

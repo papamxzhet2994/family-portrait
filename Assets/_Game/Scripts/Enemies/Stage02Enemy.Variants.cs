@@ -206,7 +206,8 @@ namespace FamilyPortrait.Enemies
             if (!continuousCombat)
             {
                 float t = Mathf.InverseLerp(counterStartedAt, counterFiresAt, Time.time);
-                if (!SolidStrikes) variantCue.Lane(transform.position, counterAim, length, VioletInk, t, false);
+                if (!SolidStrikes && !UsesSecondFloorCombat)
+                    variantCue.Lane(transform.position, counterAim, length, VioletInk, t, false);
                 presentation.Pose(State.Telegraph, Time.time - counterStartedAt, AttackTime, dt);
             }
             if (Time.time >= counterFiresAt)
@@ -256,6 +257,8 @@ namespace FamilyPortrait.Enemies
                     trace.Spill.Draw(variantMesh, trace.Center + Vector3.up*.016f, Vector3.forward,
                         TrailRadius * Mathf.SmoothStep(.15f, 1f, age / TrailWarmup), GreenInk, age);
                 }
+                else if (UsesSecondFloorCombat)
+                    trace.Cue.PhysicalHazard(trace.Center, TrailRadius, GreenInk, age / TrailWarmup, live, cloth: false);
                 else trace.Cue.Circle(trace.Center, TrailRadius, GreenInk, age / TrailWarmup, live);
                 if (live && !trace.Spent && TryAreaHit(trace.Center, TrailRadius, 1f))
                     trace.Spent = true;
@@ -264,7 +267,7 @@ namespace FamilyPortrait.Enemies
 
         private void TellVariant(Vector3 aim, float length, float progress)
         {
-            if (Faster && variantCue != null)
+            if (!UsesSecondFloorCombat && Faster && variantCue != null)
                 variantCue.Lane(transform.position, aim, length, AmberInk, progress, true);
         }
 
@@ -285,7 +288,9 @@ namespace FamilyPortrait.Enemies
                 return;
             bool pending = stateAge < CorpseWarning;
             float progress = pending ? stateAge / CorpseWarning : (stateAge - CorpseWarning) / CorpseBurstLength;
-            if (!SolidStrikes) variantCue.Circle(transform.position, CorpseRange, AmberInk, progress, !pending, !pending);
+            if (UsesSecondFloorCombat)
+                variantCue.PhysicalRupture(transform.position, CorpseRange, AmberInk, progress, pending);
+            else if (!SolidStrikes) variantCue.Circle(transform.position, CorpseRange, AmberInk, progress, !pending, !pending);
             if (pending || deathBurstSpent)
                 return;
             deathBurstSpent = true;

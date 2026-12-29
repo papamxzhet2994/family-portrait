@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FamilyPortrait.Combat;
 using UnityEngine;
 
 namespace FamilyPortrait.Enemies
@@ -11,10 +12,11 @@ namespace FamilyPortrait.Enemies
         internal bool LeavesSplitChildren => archetype is Archetype.Splitter or Archetype.SeamDoll;
         private Stage02Enemy pullTarget;
         private bool pullSupportCast;
-        private float cordBoostUntil, cordCueUntil, secondMinorStep;
+        private float cordBoostUntil, secondMinorStep;
+        private bool secondMinorContactFx;
+        private Vector3 secondMinorWakeOrigin;
         private float toyStride, toyAttention, toyIdleClock;
         private float jackCoilLength = .52f;
-        private EnemyVariantCue cordCue;
         private ToyPart[] toyParts;
         private Transform toyModel;
         private Vector3 toyScale;
@@ -269,13 +271,6 @@ namespace FamilyPortrait.Enemies
 
         private void PoseSecondMinor(float dt, float speed)
         {
-            if (cordCue != null)
-            {
-                if (cordCueUntil > Time.time && !IsDefeated)
-                    cordCue.Circle(transform.position, .33f, new Color(.69f,.84f,.57f,.55f),
-                        1f - (cordCueUntil - Time.time) / .30f, false, true);
-                else cordCue.Hide();
-            }
             // The common rupture owns the lethal hit. Never pose a fallen/doubled-over toy first.
             if (toyModel == null || IsDefeated || CurrentState == State.Death) return;
 
@@ -439,6 +434,37 @@ namespace FamilyPortrait.Enemies
             }
         }
 
+        // A single visible strike at the same moment as the swept melee test;
+        // the skate instead sheds enamel and grit only along actual travelled path.
+        private void DrawSecondMinorContact(Vector3 start)
+        {
+            if (projectiles?.Effects == null) return;
+            if (archetype == Archetype.TinSkate)
+            {
+                Vector3 travelled = Flatten(transform.position-secondMinorWakeOrigin);
+                float length = travelled.magnitude;
+                if (length < .25f && timeLeft > 0f) return;
+                if (length > .035f)
+                    projectiles.Effects.PlayChildhoodII(EnemyAttackFx.IITinSkateWake,gameObject,
+                        secondMinorWakeOrigin+Vector3.up*.035f,travelled,profile.impactRadius,length);
+                secondMinorWakeOrigin=transform.position;
+                return;
+            }
+            if (secondMinorContactFx || archetype == Archetype.JackSpring || archetype == Archetype.Viewfinder)
+                return;
+            secondMinorContactFx=true;
+            var kind = archetype switch
+            {
+                Archetype.ButtonEye => EnemyAttackFx.IIButtonBite,
+                Archetype.SeamDoll or Archetype.SeamScrap => EnemyAttackFx.IISeamTear,
+                _ => EnemyAttackFx.IICordSnap
+            };
+            float span=body.Clearance(start,lockedAim,profile.impactRadius,.12f);
+            if (span > .08f)
+                projectiles.Effects.PlayChildhoodII(kind,gameObject,
+                    transform.position+Vector3.up*.22f,lockedAim,profile.impactRadius,span);
+        }
+
         private Stage02Enemy FindPullSignalTarget()
         {
             if (crowdPeers == null) return null;
@@ -468,8 +494,10 @@ namespace FamilyPortrait.Enemies
             if (gap.sqrMagnitude > 3.1f * 3.1f || !body.Sight(transform.position, gap.normalized, gap.magnitude))
                 return;
             pullTarget.cordBoostUntil = Time.time + .94f;
-            pullTarget.cordCueUntil = Time.time + .30f;
-            pullTarget.cordCue ??= pullTarget.VariantMark("Pull-string ally response");
+            projectiles?.Effects?.PlayChildhoodII(EnemyAttackFx.IICordSignal,gameObject,
+                transform.position + Vector3.up*.34f,gap,.40f,gap.magnitude);
+            projectiles?.Effects?.PlayChildhoodII(EnemyAttackFx.IICordResponse,pullTarget.gameObject,
+                pullTarget.transform.position + Vector3.up*.27f,gap,.34f,0f);
         }
     }
 }

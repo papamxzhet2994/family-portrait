@@ -145,6 +145,71 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator SecondFloorBossScoreOverridesBothEncounterKindsWithoutRestarting()
+        {
+            var secondBoss = Resources.Load<AudioClip>("ChildhoodIIScore/Vengeance");
+            var secondCalm = Resources.Load<AudioClip>("ChildhoodIIScore/WarpedLullaby");
+            var secondCombat = Resources.Load<AudioClip>("ChildhoodIIScore/DungeonNostalgia");
+            Assert.That(secondBoss, Is.Not.Null);
+            Assert.That(secondBoss.channels, Is.EqualTo(2));
+            Assert.That(secondBoss.length, Is.InRange(47.9f, 48.1f));
+            Assert.That(secondBoss, Is.Not.SameAs(secondCombat));
+            Assert.That(secondBoss, Is.Not.SameAs(secondCalm));
+            calm = TestClip("First floor calm");
+            combat = TestClip("First floor combat");
+            bossTheme = TestClip("Fallback boss");
+            alternative = TestClip("Encounter override");
+            emitter = new GameObject("Second floor boss score rig");
+            emitter.SetActive(false);
+            Component audio = emitter.AddComponent(Type.GetType("FamilyPortrait.Audio.Stage02Audio, Assembly-CSharp", true));
+            Set(audio, "beginOnEnable", false);
+            Set(audio, "safeMusic", calm);
+            Set(audio, "combatStrings", combat);
+            Set(audio, "bossMusic", bossTheme);
+            Call(audio, "SetChildhoodSecondFloor", true);
+            emitter.SetActive(true);
+            Call(audio, "Begin", 0f);
+            var bed = Field<AudioSource>(audio, "bed");
+            var pressure = Field<AudioSource>(audio, "strings");
+            var boss = Field<AudioSource>(audio, "boss");
+            yield return WaitFor(() => bed.clip == secondCalm && bed.volume > .18f);
+            Call(audio, "SetCombat", true);
+            yield return WaitFor(() => pressure.clip == secondCombat && pressure.volume > .18f);
+            Call(audio, "SetBossEncounterMix", 1, false, true, false, null);
+            yield return WaitFor(() => Field<float>(audio, "introDuck") > .9f);
+            Assert.That(boss.isPlaying, Is.False);
+            Call(audio, "SetBossEncounterMix", 1, false, false, false, null);
+            yield return WaitFor(() => boss.clip == secondBoss && boss.volume > .23f && boss.timeSamples > 0);
+            Assert.That(boss.loop, Is.True);
+            Assert.That(pressure.volume, Is.LessThan(.06f));
+            double bossStarted = Field<double>(audio, "bossStartAt");
+            int samples = boss.timeSamples;
+            // Big Mouth's original-theme flag and an alternate encounter override both
+            // retain the second-floor score, including mid-fight phase transitions.
+            Call(audio, "SetBossEncounterMix", 2, false, false, true, null);
+            yield return WaitFor(() => boss.timeSamples > samples);
+            Assert.That(boss.clip, Is.SameAs(secondBoss));
+            Assert.That(Field<double>(audio, "bossStartAt"), Is.EqualTo(bossStarted));
+            Call(audio, "SetBossEncounterMix", 3, false, false, false, alternative);
+            yield return null;
+            Assert.That(Field<double>(audio, "bossStartAt"), Is.EqualTo(bossStarted));
+            Assert.That(boss.clip, Is.SameAs(secondBoss));
+            Call(audio, "SetCombat", false);
+            Call(audio, "SetBossEncounterMix", 0, true, false, false, alternative);
+            yield return WaitFor(() => boss.volume < .01f && bed.volume < .01f);
+            Call(audio, "SetBossEncounterMix", 0, false, false, true, null);
+            yield return WaitFor(() => !boss.isPlaying && bed.volume > .18f);
+            Assert.That(bed.clip, Is.SameAs(secondCalm));
+            // A floor change releases the dedicated track; first-floor alternatives
+            // still behave exactly as before.
+            Call(audio, "FadeOut");
+            Call(audio, "SetChildhoodSecondFloor", false);
+            yield return WaitFor(() => bed.clip != secondCalm && bed.volume > .14f);
+            Call(audio, "SetBossEncounterMix", 1, false, false, false, alternative);
+            yield return WaitFor(() => boss.clip == alternative && boss.volume > .2f);
+        }
+
+        [UnityTest]
         public IEnumerator SchoolPlaysOwnThreeTracksAndKeepsAmbienceReady()
         {
             calm = TestClip("Inherited childhood calm");
@@ -231,6 +296,27 @@ namespace FamilyPortrait.Tests
             Assert.That(bed.volume, Is.LessThan(before * .7f));
             yield return WaitFor(() => SceneManager.GetActiveScene().name == "MainMenu");
             Assert.That(AudioListener.pause, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator CampaignMusicCreditsIncludeVengeanceAndSchoolTracks()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            yield return null;
+            var menuType = Type.GetType("FamilyPortrait.UI.MainMenuController, Assembly-CSharp", true);
+            var menu = UnityEngine.Object.FindFirstObjectByType(menuType) as Component;
+            Assert.That(menu, Is.Not.Null);
+            Call(menu, "ShowCredits");
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var credits = GameObject.Find("Campaign music credits");
+            Assert.That(credits, Is.Not.Null);
+            var text = credits.GetComponent<UnityEngine.UI.Text>();
+            Assert.That(text.text, Does.Contain("Scott Buckley").And.Contain("Vengeance"));
+            Assert.That(text.text, Does.Contain("Kevin MacLeod").And.Contain("Noise Attack"));
+            Assert.That(text.text, Does.Contain("CC BY 4.0"));
+            Assert.That(text.preferredHeight, Is.LessThanOrEqualTo(text.rectTransform.rect.height + 1f),
+                "Credits must fit the paper text box.");
         }
 
         private static AudioClip TestClip(string name) => AudioClip.Create(name, 1440000, 1, 48000, false);

@@ -1060,7 +1060,6 @@ namespace FamilyPortrait.Enemies
             CurrentState = next;
             if (IsMinorEnemy && next != State.Telegraph) ClearMinorCue();
             if (IsMinorEnemy && next is State.Hurt or State.Death) flyTime = 0f;
-            if (IsChildhoodII && next != State.Telegraph) HideSecondFloorTell();
             stateAge = 0f;
             timeLeft = duration;
             if (next == State.Telegraph)
@@ -1073,9 +1072,8 @@ namespace FamilyPortrait.Enemies
                 }
                 else
                     Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
-                if (IsChildhoodII) DrawSecondFloorTell(0f);
-                else if (IsMinorEnemy) DrawMinorTell(0f);
-                else DrawWarning();
+                if (IsMinorEnemy) DrawMinorTell(0f);
+                else if (!IsChildhoodII) DrawWarning();
             }
             else if (!Ranged || next != State.Recovery)
                 cue.Hide();

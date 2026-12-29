@@ -457,7 +457,7 @@ namespace FamilyPortrait.Floors
                 LoadSecondMinorEnemies();
             if (IsChildhoodStart && encounterVersion >= 2)
                 LoadMinorEnemies();
-            refreshedFirstFloorArt = IsChildhoodStart && encounterVersion >= 5
+            refreshedFirstFloorArt = IsSecondFloor || (IsChildhoodStart && encounterVersion >= 5)
                 ? Resources.LoadAll<GameObject>("ChildhoodIClassic")
                     .Select(prefab => prefab.GetComponent<Stage02Enemy>()).Where(enemy => enemy != null).ToArray()
                 : null;
