@@ -199,7 +199,23 @@ namespace FamilyPortrait.Editor
         }
         // North-wall pieces face local -Z. A pleated pelmet and two curtains
         // frame the painted glow, leaving space for existing furniture below.
-        private static GameObject Window(string name,int velvet)
+        // Rebuild only the two authored meshes. Keep the existing prefab,
+        // GUIDs, materials, lights, and serialized room arrangements intact.
+        internal static void RebuildWindowGeometry()
+        {
+            foreach (var (name, dye) in new[] { ("Port velvet", Wine), ("Teal velvet", Teal) })
+            {
+                var mesh = UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>(Root + name + ".asset");
+                if (!mesh) throw new System.InvalidOperationException("Missing curtain mesh " + name);
+                WindowGeometry(dye).Write(mesh, name);
+                UnityEditor.EditorUtility.SetDirty(mesh);
+            }
+            UnityEditor.AssetDatabase.SaveAssets();
+        }
+
+        private static GameObject Window(string name,int velvet) => Save(name,WindowGeometry(velvet));
+
+        private static Geometry WindowGeometry(int velvet)
         {
             var g=new Geometry();
             g.Box(0,1.98f,-.062f,4.78f,2.38f,.12f,Oak);
@@ -222,8 +238,17 @@ namespace FamilyPortrait.Editor
                 {
                     float tuck=Pow(Sin(v*PI),3);
                     float span=1.94f-.95f*tuck+.44f*v;
-                    float z=.405f+(.104f-.048f*tuck)*Cos(u*PI*10+v*.78f)+.13f*v*v;
-                    return new Vector3(s*(2.99f+.21f*tuck-u*span),3.42f-v*(3.28f+.09f*Sin(24*u+s)),-z);
+                    float pleat = Cos(u*PI*10+v*.78f);
+                    float z=.405f+(.104f-.048f*tuck)*pleat+.13f*v*v;
+                    float y=3.42f-v*(3.28f+.09f*Sin(24*u+s));
+                    // The sill projects to z=-.495. The old inward creases
+                    // cut straight through it. Sweep the cloth outward around
+                    // the sill height, smoothly blending into the upper folds
+                    // and into the original floor hem below.
+                    float clearance = SmoothStep(0f,1f,Clamp01((1.70f-y)/.30f)) *
+                        SmoothStep(0f,1f,Clamp01((y-.32f)/.22f));
+                    z=Lerp(z,Max(z,.555f+.025f*pleat),clearance);
+                    return new Vector3(s*(2.99f+.21f*tuck-u*span),y,-z);
                 }
                 for(int i=0;i<36;i++)
                 {
@@ -239,7 +264,7 @@ namespace FamilyPortrait.Editor
                 g.Curve(tie,tie+new Vector3(.21f*s,-.2f,-.2f),tie+Vector3.down*.5f,.023f,Gold);
                 g.Box(tie.x,tie.y-.54f,tie.z,.096f,.21f,.09f,Honey);
             }
-            return Save(name,g);
+            return g;
         }
 
         private static GameObject Cabinet(string name,bool village)

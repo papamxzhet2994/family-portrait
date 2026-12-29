@@ -14,6 +14,11 @@ namespace FamilyPortrait.Tests
         private static Type Art => Type.GetType(
             "FamilyPortrait.Environment.ChildhoodIFurnitureArt, Assembly-CSharp", true);
 
+        [TestCase("living-after", "KenneyFridge")]
+        [TestCase("exchange", "KenneyFridge")]
+        [TestCase("toys-corner", "KenneyBunkBed")]
+        [TestCase("challenge-rehearsal", "PuppetBooth")]
+        [TestCase("playroom-truck", "PuppetBooth")]
         [TestCase("living-set", "LowDivan")]
         [TestCase("living-set", "DeepArmchair")]
         [TestCase("sonya-stacks", "WritingDesk")]
@@ -109,25 +114,25 @@ namespace FamilyPortrait.Tests
             }
         }
 
-        [TestCase("challenge-rehearsal", 3)]
-        [TestCase("exchange", 5)]
+        [TestCase("challenge-rehearsal", 4)]
+        [TestCase("exchange", 6)]
         [TestCase("gift-room", 4)]
         [TestCase("hall-shoes", 4)]
         [TestCase("hall-clock", 4)]
         [TestCase("keepsake-room", 4)]
-        [TestCase("living-after", 7)]
+        [TestCase("living-after", 8)]
         [TestCase("living-set", 5)]
         [TestCase("photo-event", 2)]
         [TestCase("photographs-wall", 6)]
         [TestCase("playroom-rabbit", 5)]
-        [TestCase("playroom-truck", 4)]
+        [TestCase("playroom-truck", 5)]
         [TestCase("sonya-stacks", 6)]
         [TestCase("sonya-window", 8)]
         [TestCase("storage-stacks", 3)]
         [TestCase("storage-paper", 3)]
         [TestCase("televisions-single", 4)]
         [TestCase("televisions-twins", 4)]
-        [TestCase("toys-corner", 3)]
+        [TestCase("toys-corner", 4)]
         [TestCase("wardrobes", 2)]
         public void RoomDressingInstallsTheExpectedFurnitureBeforeRoomActivation(string room, int expected)
         {

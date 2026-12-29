@@ -134,6 +134,55 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ApprovedLargeFurnitureAppearsInRealRoomsWithSolidColliders()
+        {
+            string target = System.Environment.GetEnvironmentVariable("FP_APPROVED_MODEL_CAPTURE_DIR");
+            if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
+            var expected = new Dictionary<string, string>
+            {
+                {"living-after", "KenneyFridge"}, {"exchange", "KenneyFridge"},
+                {"toys-corner", "KenneyBunkBed"}, {"challenge-rehearsal", "PuppetBooth"},
+                {"playroom-truck", "PuppetBooth"}
+            };
+            var missing = new HashSet<string>(expected.Values);
+            foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17, 1, 2, 3 })
+            {
+                yield return OpenPreview(seed, false);
+                foreach (var room in layout.Rooms.Where(r => expected.ContainsKey(r.Template.Identifier) &&
+                    missing.Contains(expected[r.Template.Identifier])).ToArray())
+                {
+                    if (room.Exits == RoomExits.None) continue;
+                    var side = Enumerable.Range(0, 4).Select(FloorGrid.Direction).First(x => (room.Exits & x) != 0);
+                    CallPrivate(session, "Enter", room, FloorGrid.Opposite(side));
+                    yield return new WaitForSecondsRealtime(1.3f);
+                    var current = Prop<Component>(run, "CurrentRoom");
+                    string name = expected[room.Template.Identifier];
+                    foreach (var prop in current.GetComponentsInChildren<Transform>().Where(x => x.name == name && x.GetComponent<BoxCollider>() != null))
+                    {
+                        var visual = prop.Find("Authored furniture visual");
+                        Assert.That(visual, Is.Not.Null, name);
+                        var box = prop.GetComponent<BoxCollider>();
+                        Assert.That(box, Is.Not.Null, name);
+                        Assert.That(box.enabled && !box.isTrigger, Is.True, name);
+                        Assert.That(visual.GetComponentsInChildren<Collider>().Length, Is.Zero, name);
+                        var materials = visual.GetComponentsInChildren<MeshRenderer>().SelectMany(r => r.sharedMaterials).ToArray();
+                        Assert.That(materials.Length, Is.Positive, name);
+                        Assert.That(materials.All(m => m != null && m.shader != null &&
+                            m.shader.name != "Hidden/InternalErrorShader" && m.name.Contains(name)), Is.True, name);
+                        if (!string.IsNullOrEmpty(target))
+                            SchoolRoomPresentationPlayModeTests.Capture(Camera.main, System.IO.Path.Combine(target, name + ".png"));
+                        missing.Remove(name);
+                    }
+                    yield return ClearCombat();
+                }
+                if (missing.Count == 0) break;
+                if (pad != null) InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+            Assert.That(missing, Is.Empty, "All three approved models must appear in real generated rooms.");
+        }
+
+        [UnityTest]
         public IEnumerator PhotoGarlandsGlowInRealLivingRoomsAndRespectAccessibility()
         {
             string target = System.Environment.GetEnvironmentVariable("FP_GARLAND_CAPTURE_DIR");
@@ -203,7 +252,7 @@ namespace FamilyPortrait.Tests
         {
             string target = System.Environment.GetEnvironmentVariable("FP_WINDOW_CAPTURE_DIR");
             if (!string.IsNullOrEmpty(target)) System.IO.Directory.CreateDirectory(target);
-            var missing = new HashSet<string> { "living-after", "living-set" };
+            var missing = new HashSet<string> { "living-after", "living-set", "playroom-truck" };
             foreach (int seed in new[] { 41, 63, 23, 81, 97, 125, 176, 12, 118, 5, 6, 14, 17, 1, 2, 3 })
             {
                 yield return OpenPreview(seed, false);
@@ -243,7 +292,26 @@ namespace FamilyPortrait.Tests
                     }
 
                     if (!string.IsNullOrEmpty(target))
-                        SchoolRoomPresentationPlayModeTests.Capture(Camera.main, System.IO.Path.Combine(target, room.Template.Identifier + "-" + seed + ".png"));
+                    {
+                        var camera = Camera.main;
+                        SchoolRoomPresentationPlayModeTests.Capture(camera, System.IO.Path.Combine(target, room.Template.Identifier + "-" + seed + ".png"));
+                        // Keep the actual gameplay angle and perspective; pan
+                        // the QA camera toward the sash for a close inspection.
+                        if (room.Template.Identifier == "playroom-truck")
+                        {
+                            Vector3 original = camera.transform.position;
+                            Vector3 look = original + camera.transform.forward *
+                                ((pane.parent.position.y - original.y) / camera.transform.forward.y);
+                            Vector3 wanted = pane.parent.TransformPoint(new Vector3(0,0,-1.9f));
+                            wanted.y = look.y;
+                            try
+                            {
+                                camera.transform.position = original + wanted - look;
+                                SchoolRoomPresentationPlayModeTests.Capture(camera, System.IO.Path.Combine(target, "teal-window-close.png"));
+                            }
+                            finally { camera.transform.position = original; }
+                        }
+                    }
                     missing.Remove(room.Template.Identifier);
                     yield return ClearCombat();
                 }
@@ -251,7 +319,7 @@ namespace FamilyPortrait.Tests
                 if (pad != null) InputSystem.RemoveDevice(pad);
                 pad = null;
             }
-            Assert.That(missing, Is.Empty, "Both real living rooms must have finished windows.");
+            Assert.That(missing, Is.Empty, "Both living rooms and the teal playroom must have finished windows.");
         }
 
         [UnityTest]

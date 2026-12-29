@@ -26,6 +26,7 @@ namespace FamilyPortrait.Environment
         internal static string ModelPath(string name) => name switch
         {
             "LowDivan" or "DeepArmchair" or "WritingDesk" or "DrawerChest" or
+            "KenneyFridge" or "KenneyBunkBed" or "PuppetBooth" or
             "IronChildBed" or "BedsideCabinet" or "KitchenRoundTable" or "KitchenSpindleChair" or
             "OpenBookcase" or "Sideboard" or "TelevisionStand" or "DeskSwivelChair" or
             "TallWardrobe" or "ToyTrunk" or "GlassCoffeeTable" or "WallRadiator" or
