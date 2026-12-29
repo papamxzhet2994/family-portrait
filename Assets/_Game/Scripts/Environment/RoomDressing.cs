@@ -210,7 +210,7 @@ namespace FamilyPortrait.Environment
         // Only objects with a meaningful physical footprint should obstruct walking.
         // Overhead cabinets, curtains above the floor, glass, pictures and loose clutter
         // stay decorative. Work with the selected, fitted mesh, not a prefab's stale bounds.
-        internal void InstallChildhoodICollisions(System.Collections.Generic.List<GameObject> groups)
+        internal void InstallChildhoodICollisions(System.Collections.Generic.List<GameObject> groups, bool bossArena = false)
         {
             foreach (Slot slot in slots)
             {
@@ -222,13 +222,19 @@ namespace FamilyPortrait.Environment
                     bool lamp = choice.name == "PleatedFloorLamp";
                     bool plant = choice.name == "KenneyFicus";
                     bool radiator = choice.name == "WallRadiator";
+                    bool vessel = choice.name is "EnamelBucket" or "KenneyWasteBasket";
+                    bool television = ChildhoodIFurnitureArt.IsTelevision(choice.name);
+                    // In boss arenas add only the peripheral floor CRT. Leave all older
+                    // arena props and battle movement clearances unchanged.
+                    if (bossArena && !television) continue;
                     bool floorProp = choice.name is "RockingHorse" or "KenneyOpenBox" or "KenneyClosedBox" or
                         "DesktopTower" or "StereoSpeaker";
-                    if (!lamp && !plant && !radiator && !floorProp) continue;
+                    if (!lamp && !plant && !radiator && !floorProp && !vessel && !television) continue;
                     if (choice.GetComponentsInChildren<Collider>(true).Length != 0 ||
                         HasPhysicalOwner(choice.transform, transform))
                         continue;
-                    if (!VisibleBounds(choice.transform, slot.anchor, out Bounds box)) continue;
+                    Transform model = television ? choice.transform.Find("Authored family CRT visual") : choice.transform;
+                    if (!model || !VisibleBounds(model, slot.anchor, out Bounds box)) continue;
                     // Inactive room prewarm has empty Collider.bounds; use local mesh geometry.
                     float baseY = transform.InverseTransformPoint(slot.anchor.TransformPoint(
                         new Vector3(box.center.x, box.min.y, box.center.z))).y;
@@ -245,6 +251,14 @@ namespace FamilyPortrait.Environment
                         float stem = size.y*.78f;
                         AddFootBox(group, new Bounds(new Vector3(box.center.x, box.min.y+stem*.5f, box.center.z),
                             new Vector3(size.x*.11f, stem, size.z*.11f)));
+                    }
+                    else if (vessel)
+                    {
+                        // The wire handle and rim are not barriers. Use the actual fitted
+                        // lower vessel, with conservative inset for its tapered round sides.
+                        float height = box.size.y * (choice.name == "EnamelBucket" ? .65f : .78f);
+                        AddFootBox(group, new Bounds(new Vector3(box.center.x, box.min.y + height*.5f, box.center.z),
+                            new Vector3(box.size.x*.78f, height, box.size.z*.78f)));
                     }
                     else if (plant)
                     {

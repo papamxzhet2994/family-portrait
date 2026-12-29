@@ -915,11 +915,12 @@ namespace FamilyPortrait.Floors
                     }
                 }
             }
-            if (IsChildhoodStart && original && room.Kind != RoomKind.Start && room.Kind != RoomKind.Boss)
+            if (IsChildhoodStart && original && room.Kind != RoomKind.Start)
             {
+                bool bossArena = room.Kind == RoomKind.Boss;
                 var physical = new List<GameObject>();
-                RoomDressing.InstallChildhoodCurtainCollisions(environment.transform, physical);
-                dressing?.InstallChildhoodICollisions(physical);
+                if (!bossArena) RoomDressing.InstallChildhoodCurtainCollisions(environment.transform, physical);
+                dressing?.InstallChildhoodICollisions(physical, bossArena);
                 if (physical.Count > 0)
                 {
                     var cutouts = RoomCutouts(room);
@@ -934,7 +935,23 @@ namespace FamilyPortrait.Floors
                             for (int corner = 0; corner < 8; corner++)
                                 area.Encapsulate(m.MultiplyPoint3x4(box.center + Vector3.Scale(box.size*.5f,
                                     new Vector3((corner&1)==0?-1:1, (corner&2)==0?-1:1, (corner&4)==0?-1:1))));
-                            if (RoomShapeShell.Outside(area, cutouts) ||
+                            // Bosses keep the entire established central combat space. Only
+                            // permit an arena CRT entirely outside that inset rectangle
+                            // and away from every authored boss birth position.
+                            bool arenaConflict = false;
+                            if (bossArena)
+                            {
+                                Vector2 half = RoomDimensions(room) * .5f - Vector2.one * 1.8f;
+                                arenaConflict = area.min.x < half.x && area.max.x > -half.x &&
+                                    area.min.z < half.y && area.max.z > -half.y;
+                                foreach (var spawn in room.Template.EnemySpawns)
+                                {
+                                    var at = RoomPoint(room, spawn);
+                                    if (area.SqrDistance(new Vector3(at.x, area.center.y, at.z)) < 1.7f * 1.7f)
+                                        arenaConflict = true;
+                                }
+                            }
+                            if (arenaConflict || RoomShapeShell.Outside(area, cutouts) ||
                                 area.SqrDistance(new Vector3(reward.x, area.center.y, reward.z)) < .42f*.42f ||
                                 area.SqrDistance(new Vector3(bonus.x, area.center.y, bonus.z)) < .42f*.42f)
                             {

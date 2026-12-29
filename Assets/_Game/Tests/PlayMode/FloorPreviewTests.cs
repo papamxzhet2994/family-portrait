@@ -3472,7 +3472,7 @@ namespace FamilyPortrait.Tests
             var tvType = Type.GetType("FamilyPortrait.Environment.ChildhoodTelevision, Assembly-CSharp",true);
             const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             Assert.That(asset, Is.Not.Null);
-            int checkedCount = 0, interactive = 0;
+            int checkedCount = 0, interactive = 0, groundedCrt = 0;
             float MinY(MeshFilter filter)
             {
                 Bounds b=filter.sharedMesh.bounds;
@@ -3504,6 +3504,19 @@ namespace FamilyPortrait.Tests
                     CollectionAssert.AreEqual(asset.transform.Find("Cabinet").GetComponent<MeshRenderer>().sharedMaterials,
                         cabinet.GetComponent<MeshRenderer>().sharedMaterials);
                     Assert.That(holder.GetComponentsInChildren<Collider>(true),Is.Empty);
+                    var footprint = television.parent.GetComponentsInChildren<BoxCollider>()
+                        .SingleOrDefault(c => c.name.StartsWith("Physical footprint") && c.name.EndsWith(television.name));
+                    if (MinY(cabinet) < .16f)
+                    {
+                        Assert.That(footprint, Is.Not.Null, item.Key + " grounded CRT must obstruct walking");
+                        Physics.SyncTransforms();
+                        var center = footprint.transform.TransformPoint(footprint.center);
+                        Assert.That(footprint.Raycast(new Ray(center-footprint.transform.forward*2f,
+                            footprint.transform.forward),out _,4f),Is.True);
+                        Assert.That(footprint.bounds.min.y,Is.EqualTo(MinY(cabinet)).Within(.04f));
+                        groundedCrt++;
+                    }
+                    else Assert.That(footprint, Is.Null, item.Key + " raised CRT must not double its stand collider");
                     var old=television.GetComponent<MeshFilter>();
                     Assert.That(old,Is.Not.Null);
                     Assert.That(television.GetComponent<MeshRenderer>().enabled,Is.False);
@@ -3594,6 +3607,7 @@ namespace FamilyPortrait.Tests
                 pad=null;
             }
             Assert.That(checkedCount,Is.EqualTo(10));
+            Assert.That(groundedCrt,Is.EqualTo(3));
             Assert.That(interactive,Is.EqualTo(3));
 
             // Actual second-floor preview and a generated combat room must not
@@ -3609,6 +3623,52 @@ namespace FamilyPortrait.Tests
         }
 
 
+        [UnityTest]
+        public IEnumerator ChildhoodGroundedBucketsAndBasketsHaveLowerBodyCollision()
+        {
+            var configuration = AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
+            var expected = new Dictionary<string,string> {
+                {"storage-stacks","EnamelBucket"}, {"hall-shoes","KenneyWasteBasket"}
+            };
+            foreach (var item in expected)
+            {
+                int seed = Enumerable.Range(1,400).First(value =>
+                    new[]{false,true}.All(routes => FloorGenerator.Generate(configuration,value,
+                        t => ChildhoodBossUnlocks.None.Allows(t),FloorModifier.None,routes)
+                        .Rooms.Any(r=>r.Template.Identifier==item.Key)));
+                SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey,(int)ChildhoodBossUnlocks.None);
+                yield return OpenPreview(seed,false);
+                var room = layout.Rooms.First(r=>r.Template.Identifier==item.Key);
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>(room.Exits&x)!=0);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                yield return new WaitForSecondsRealtime(1.3f);
+                var current=Prop<Component>(run,"CurrentRoom");
+                var models=current.GetComponentsInChildren<Transform>().Where(t=>t.name==item.Value).ToArray();
+                Assert.That(models.Length, Is.GreaterThan(0), item.Key);
+                int physical=0;
+                foreach(var model in models)
+                {
+                    var collider=model.parent.GetComponentsInChildren<BoxCollider>().SingleOrDefault(c=>
+                        c.name.StartsWith("Physical footprint") && c.name.EndsWith(item.Value));
+                    if (collider == null) continue;
+                    Assert.That(collider.gameObject.layer, Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")));
+                    Assert.That(collider.isTrigger,Is.False);
+                    Physics.SyncTransforms();
+                    var center=collider.transform.TransformPoint(collider.center);
+                    Assert.That(collider.Raycast(new Ray(center-collider.transform.forward*2,
+                        collider.transform.forward),out _,4),Is.True);
+                    var bounds=model.GetComponentsInChildren<MeshRenderer>()
+                        .Where(x=>x.enabled && !x.forceRenderingOff).Select(x=>x.bounds).ToArray();
+                    Assert.That(bounds.Length,Is.GreaterThan(0));
+                    Assert.That(collider.bounds.min.y,Is.EqualTo(bounds.Min(b=>b.min.y)).Within(.03f));
+                    Assert.That(collider.bounds.max.y,Is.LessThan(bounds.Max(b=>b.max.y)-.025f));
+                    physical++;
+                }
+                Assert.That(physical,Is.GreaterThan(0),item.Key+" must keep at least one fitted lower-body blocker");
+                if(pad!=null) InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+        }
         private IEnumerator OpenPreview(int seed, bool legacy = true, int encounterVersion = -1)
         {
             SessionState.SetInt(EncounterVersionKey, encounterVersion);
