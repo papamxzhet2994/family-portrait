@@ -53,12 +53,12 @@ namespace FamilyPortrait.Tests
             Assert.IsTrue(done(),"Encounter did not reach the expected beat");
         }
 
-        private void Begin(int kind, bool capsule=false)
+        private void Begin(int kind, bool capsule=false, string arenaOverride=null)
         {
             court = new GameObject("Boss finale test");
             if (!Object.FindFirstObjectByType<AudioListener>()) court.AddComponent<AudioListener>();
             var room = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/_Game/Floors/"+Rooms[kind]+".prefab"),court.transform);
+                "Assets/_Game/Floors/"+(arenaOverride ?? Rooms[kind])+".prefab"),court.transform);
             string type = kind==0 ? "MrCuddlesEncounter" : kind==1 ? "NoSignalEncounter" : "Stage04BossEncounter";
             encounter = room.GetComponentsInChildren<MonoBehaviour>(true).Single(x=>x && x.GetType().Name==type);
             boss = kind<2 ? (Component)Field(encounter,"boss") : encounter;
@@ -286,51 +286,119 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator FirstFloorFatalHitLeavesOnlyNonBlockingRemains()
+        {
+            // Exercise the first-floor arena prefabs directly, not their reused
+            // Chapter II counterparts. Their common boss models still must shatter.
+            yield return CheckFatalHit(0, 2, true);
+        }
+
+        [UnityTest]
         public IEnumerator FatalHitCancelsTheReturnAndLeavesOnlyNonBlockingRemains()
         {
-            for (int kind=0; kind<Rooms.Length; kind++)
-            {
-                Begin(kind);
-                if (kind<2)
-                    yield return Until(()=>Field(boss,"state").ToString()=="Attack");
-                else
-                {
-                    yield return Until(()=>(bool)Field(boss,"impact"));
-                    Assert.AreEqual(0,Field(boss,"attack"));
-                    Assert.IsTrue((bool)Field(boss,"hasFollow"),Rooms[kind]);
-                }
-                float before = (float)Read(player,"Current");
-                Time.timeScale = 1;
-                Assert.IsTrue((bool)Call(hp,"ApplyDamage",2000f,Vector3.zero,player.gameObject));
-                Assert.IsFalse((bool)Read(hp,"DamageEnabled"));
-                Assert.IsFalse(hp.GetComponent<Collider>().enabled);
-                var reward = (Component)Read(encounter,"Reward");
-                var exit = (GameObject)Field(encounter,"exit");
-                var finale = Field(boss,"finale");
-                yield return Until(()=>(bool)Field(finale,"broken"));
-                Assert.IsFalse(reward.gameObject.activeSelf || exit.activeSelf);
-                var root = (Transform)Field(finale,"root");
-                var shards = root.GetComponentInChildren<SkinnedMeshRenderer>();
-                Assert.IsNotNull(shards);
-                Assert.Greater(shards.sharedMesh.vertexCount,100);
-                var pose = shards.bones.Select(x=>x.localPosition).ToArray();
-                Time.timeScale = 0;
-                yield return null;
-                yield return null;
-                CollectionAssert.AreEqual(pose,shards.bones.Select(x=>x.localPosition).ToArray());
-                Time.timeScale = 2;
-                yield return Until(()=>(bool)Read(encounter,"Cleared"));
-                yield return null;
-                Assert.IsTrue(reward.gameObject.activeSelf && exit.activeSelf);
-                Assert.IsFalse(shards);
-                Assert.IsEmpty(root.GetComponentsInChildren<Collider>(true));
-                Assert.Greater(root.GetComponent<MeshFilter>().sharedMesh.vertexCount,0);
-                Assert.IsEmpty(pool.GetComponentsInChildren(Game("CombatProjectile"),false));
-                Assert.AreEqual(before,Read(player,"Current"));
-                Object.Destroy(court);
-                yield return null;
-            }
+            // Preserve coverage of all five arenas, but the Puppet Master has
+            // physically detached carved parts rather than a temporary fracture skin.
+            yield return CheckFatalHit(0, Rooms.Length, false);
         }
+
+        private IEnumerator CheckFatalHit(int first, int end, bool firstFloor)
+        {
+            // This test checks the full-detail presentation contract. Actual
+            // gameplay cleanup remains mandatory even at reduced effects density.
+            var effects = Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp",true)
+                .GetProperty("EffectsIntensity", BindingFlags.Public | BindingFlags.Static);
+            float previousEffects = (float)effects.GetValue(null);
+            effects.SetValue(null,1f);
+            try
+            {
+                for (int kind=first; kind<end; kind++)
+                {
+                    string arena = firstFloor
+                        ? kind==0 ? "ChildhoodI/Rooms/mr-cuddles-arena" : "ChildhoodI/Rooms/no-signal-arena"
+                        : Rooms[kind];
+                    Begin(kind, arenaOverride:arena);
+                    Debug.Log("[Finale diagnostic] "+arena);
+                    if (kind<2)
+                        yield return Until(()=>Field(boss,"state").ToString()=="Attack");
+                    else
+                    {
+                        yield return Until(()=>(bool)Field(boss,"impact"));
+                        Assert.AreEqual(0,Field(boss,"attack"),arena);
+                        Assert.IsTrue((bool)Field(boss,"hasFollow"),arena);
+                    }
+                    float before = (float)Read(player,"Current");
+                    Time.timeScale = 1;
+                    Assert.IsTrue((bool)Call(hp,"ApplyDamage",2000f,Vector3.zero,player.gameObject),arena);
+                    Assert.IsFalse((bool)Read(hp,"DamageEnabled"),arena);
+                    Assert.IsFalse(hp.GetComponent<Collider>().enabled,arena);
+                    var reward = (Component)Read(encounter,"Reward");
+                    var exit = (GameObject)Field(encounter,"exit");
+                    var finale = Field(boss,"finale");
+                    var body = (Transform)Field(finale,"body");
+                    Assert.IsNotNull(body,arena);
+                    // Capture the exact authored rigid carvings before the Puppet
+                    // Master moves them beneath individual released pivots.
+                    var carvings = kind==2 ? body.GetComponentsInChildren<MeshFilter>()
+                        .Where(x=>x.name.StartsWith("Skin_")).ToArray() : Array.Empty<MeshFilter>();
+                    var carvingMeshes = carvings.Select(x=>x.sharedMesh).ToArray();
+                    yield return Until(()=>(bool)Field(finale,"broken"));
+                    Assert.IsFalse(reward.gameObject.activeSelf || exit.activeSelf,arena);
+                    Assert.IsFalse(body.gameObject.activeSelf,arena);
+                    var root = (Transform)Field(finale,"root");
+                    var shards = root.GetComponentInChildren<SkinnedMeshRenderer>();
+                    Transform[] joints;
+                    if (kind==2)
+                    {
+                        Assert.IsNull(shards,arena+" deliberately uses rigid carved fragments");
+                        Assert.That(carvings.Length,Is.GreaterThan(0),arena);
+                        Assert.That(carvings.Sum(x=>x.sharedMesh.vertexCount),Is.GreaterThan(100),arena);
+                        foreach (var carving in carvings)
+                        {
+                            Assert.IsTrue(carving.gameObject.activeInHierarchy,arena);
+                            Assert.IsTrue(carving.transform.parent.name.StartsWith("Released "),arena);
+                            Assert.AreSame(root,carving.transform.parent.parent,arena);
+                        }
+                        joints=carvings.Select(x=>x.transform.parent).ToArray();
+                        CollectionAssert.AreEqual(carvingMeshes,carvings.Select(x=>x.sharedMesh).ToArray(),arena);
+                    }
+                    else
+                    {
+                        Assert.IsNotNull(shards,arena);
+                        Assert.Greater(shards.sharedMesh.vertexCount,100,arena);
+                        Assert.IsNotEmpty(shards.bones,arena);
+                        joints=shards.bones;
+                    }
+                    var pose=joints.Select(x=>x.localPosition).ToArray();
+                    var rotations=joints.Select(x=>x.localRotation).ToArray();
+                    Time.timeScale = 0;
+                    yield return null;
+                    yield return null;
+                    CollectionAssert.AreEqual(pose,joints.Select(x=>x.localPosition).ToArray(),arena);
+                    CollectionAssert.AreEqual(rotations,joints.Select(x=>x.localRotation).ToArray(),arena);
+                    Time.timeScale = 2;
+                    yield return Until(()=>(bool)Read(encounter,"Cleared"));
+                    yield return null;
+                    Assert.IsTrue(reward.gameObject.activeSelf && exit.activeSelf,arena);
+                    if (kind==2)
+                    {
+                        // The released authored pieces are the final scenery,
+                        // not transient characters waiting to be destroyed.
+                        Assert.IsTrue(carvings.All(x=>x && x.gameObject.activeInHierarchy),arena);
+                        CollectionAssert.AreEqual(carvingMeshes,carvings.Select(x=>x.sharedMesh).ToArray(),arena);
+                    }
+                    else Assert.IsFalse(shards,arena);
+                    Assert.IsEmpty(root.GetComponentsInChildren<Collider>(true),arena);
+                    Assert.Greater(root.GetComponent<MeshFilter>().sharedMesh.vertexCount,0,arena);
+                    Assert.IsEmpty(pool.GetComponentsInChildren(Game("CombatProjectile"),false),arena);
+                    Assert.AreEqual(before,Read(player,"Current"),arena);
+                    Debug.Log("[Finale diagnostic] PASS "+arena);
+                    Object.Destroy(court);
+                    yield return null;
+                }
+            }
+            finally { effects.SetValue(null,previousEffects); }
+        }
+
     }
 }
 #endif

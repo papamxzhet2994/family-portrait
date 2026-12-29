@@ -354,9 +354,20 @@ namespace FamilyPortrait.Tests
                 motor = Player.GetComponent(TypeOf("Characters.GameplayHeroMotor"));
                 health = Player.GetComponent(TypeOf("Combat.Health"));
                 var body = Player.GetComponent<CharacterController>();
-                body.radius = .3f;
-                body.height = 1.8f;
-                body.center = new Vector3(0f, .9f, 0f);
+                // Mirror the production capsule rather than Unity's default synthetic controller.
+                // With uncapped batch frames a nonzero minMoveDistance discards short
+                // legitimate retreat steps while suction almost cancels the motor velocity.
+                var authored = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/_Game/Prefabs/Characters/HeroGameplay.prefab").GetComponentInChildren<CharacterController>(true);
+                Assert.That(authored, Is.Not.Null);
+                Debug.Log($"Inhale test capsule: default minimum {body.minMoveDistance:R}, gameplay minimum {authored.minMoveDistance:R}.");
+                body.radius = authored.radius;
+                body.height = authored.height;
+                body.center = authored.center;
+                body.skinWidth = authored.skinWidth;
+                body.slopeLimit = authored.slopeLimit;
+                body.stepOffset = authored.stepOffset;
+                body.minMoveDistance = authored.minMoveDistance;
                 Player.SetActive(true);
                 Call(health, "Configure", 20f, 0f);
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Characters/BigMouth.prefab");

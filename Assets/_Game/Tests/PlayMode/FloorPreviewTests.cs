@@ -1225,14 +1225,41 @@ namespace FamilyPortrait.Tests
             var pages = rig.transform.Find("Loose pages").GetComponent<MeshFilter>().sharedMesh;
             Assert.That(pages.vertexCount, Is.Positive);
             Assert.That(pages.tangents.Length, Is.EqualTo(pages.vertexCount));
+            // First-floor ordinary rooms now require an actual visible aperture;
+            // other floors and the deliberately staged boss keys keep their
+            // existing optical projection contract. The ambient layer stays alive
+            // regardless, carrying practical glow, contact shading and door spill.
+            bool physicalWindow = room.GetComponentsInChildren<Transform>()
+                .Where(t => t.name is "Window courtyard glass" or "Port velvet" or "Port velvet(Clone)" or
+                    "Teal velvet" or "Teal velvet(Clone)" or "SashWindow")
+                .Any(t => t.GetComponentsInChildren<MeshRenderer>()
+                    .Any(renderer => renderer.enabled && !renderer.forceRenderingOff &&
+                        renderer.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh));
+            bool expectedKey = grade != "Blue Hour" || Current.Kind == RoomKind.Boss || physicalWindow;
+            const System.Reflection.BindingFlags lightFields = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            var key = (Light)rig.GetType().GetField("window",lightFields).GetValue(rig);
+            string roomLabel = $"{grade}, seed={layout.Seed}, room={Current.Id}, {Current.Template.Identifier}";
+            Assert.That(key.isActiveAndEnabled, Is.EqualTo(expectedKey), roomLabel);
+            Debug.Log($"FP_SHARED_RENDER {roomLabel}, physicalWindow={physicalWindow}, expectedKey={expectedKey}");
+            var pipeline = GraphicsSettings.currentRenderPipeline;
+            bool depthTexture = pipeline && pipeline.GetType().GetProperty("supportsCameraDepthTexture")?.GetValue(pipeline) is true;
             foreach (string name in new[] { "Window air", "Suspended dust" })
             {
                 var layer = rig.transform.Find(name).GetComponent<MeshRenderer>();
                 Assert.That(ShaderUtil.ShaderHasError(layer.sharedMaterial.shader), Is.False, name);
+                if (name == "Window air" && depthTexture)
+                    Assert.That(layer.enabled, Is.True, roomLabel + " ambient/contact/door renderer");
                 if (!layer.enabled) continue;
                 var block = new MaterialPropertyBlock();
                 layer.GetPropertyBlock(block);
-                Assert.That(block.GetVector("_AirFlow").w, Is.EqualTo(1f), name);
+                Assert.That(block.GetVector("_AirFlow").w, Is.EqualTo(expectedKey ? 1f : 0f), roomLabel + " " + name);
+                Assert.That(block.GetVector("_Air").y, Is.Positive, roomLabel + " ambient/practical scattering");
+                if (!expectedKey)
+                {
+                    Assert.That(block.GetVector("_Air").w, Is.Zero, roomLabel + " unsupported shaft");
+                    Assert.That(block.GetVector("_WindowDepth"), Is.EqualTo(Vector4.zero), roomLabel + " unsupported window haze");
+                }
             }
         }
 
@@ -3492,7 +3519,7 @@ namespace FamilyPortrait.Tests
             MonoBehaviour firstEnemy = firstRoom.GetComponentsInChildren<MonoBehaviour>()
                 .Single(component => component.GetType().Name == "Stage02Enemy");
             yield return new WaitForSeconds(.7f);
-            Assert.That(Camera.main.transform.eulerAngles.x, Is.EqualTo(48f).Within(.6f));
+            Assert.That(Camera.main.transform.eulerAngles.x, Is.EqualTo(52f).Within(.6f));
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(0f, Camera.main.transform.eulerAngles.y)), Is.LessThan(.6f));
             Vector3 viewport = Camera.main.WorldToViewportPoint(player.transform.position + Vector3.up);
             Assert.That(viewport.x, Is.InRange(.03f, .97f));
@@ -3636,8 +3663,13 @@ namespace FamilyPortrait.Tests
             Assert.That(reward.gameObject.activeSelf, Is.False);
             Assert.That(Call(player, "EquipBrokenMicrophone"), Is.True);
             object stats = Prop<object>(player, "Stats");
-            Assert.That((float)stats.GetType().GetField("Damage").GetValue(stats), Is.EqualTo(5.25f).Within(.001f));
-            Assert.That((float)stats.GetType().GetField("Radius").GetValue(stats), Is.EqualTo(.3927f).Within(.001f));
+            // Approved starter reduction: 3.2 damage, .29 radius. The two voice
+            // upgrades are additive (+30% Silenced, +20% microphone, +19% radius);
+            // restoration of the old starter basis begins only at the third voice upgrade.
+            const float expectedDamage = 3.2f * (1f + .30f + .20f);
+            const float expectedRadius = .29f * (1f + .19f);
+            Assert.That((float)stats.GetType().GetField("Damage").GetValue(stats), Is.EqualTo(expectedDamage).Within(.001f));
+            Assert.That((float)stats.GetType().GetField("Radius").GetValue(stats), Is.EqualTo(expectedRadius).Within(.001f));
 
             var previous = route.Length > 1 ? route[^2].room : layout.Rooms[0];
             yield return Cross(FloorGrid.Opposite(route[^1].side), previous);

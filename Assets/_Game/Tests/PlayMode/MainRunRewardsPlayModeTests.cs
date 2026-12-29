@@ -492,14 +492,64 @@ namespace FamilyPortrait.Tests
                 var anchor=(Transform)Field(prop,"anchor");
                 Assert.That(Read(run,"EnemyCount"),Is.EqualTo(0));
                 if(kind is RoomKind.Sonya or RoomKind.Shop)
-                    Call(health,"ApplyDamage",2f,Vector3.zero,null);
+                {
+                    // A rejected hit leaves Sonya at full health; she correctly
+                    // refuses to consume her note then. Establish the missing-HP
+                    // fixture rather than silently ignoring ApplyDamage's result.
+                    yield return Until(() => (bool)Read(health,"DamageEnabled") &&
+                        !(bool)Read(health,"Invulnerable"),$"{kind}: health can receive the setup hit.");
+                    Assert.That(Call(health,"ApplyDamage",2f,Vector3.zero,null),Is.EqualTo(true),
+                        $"{kind}: the setup hit actually removed health.");
+                }
                 float max=(float)Read(health,"Max"), hp=(float)Read(health,"Current");
-                var pos=anchor.position+new Vector3(.3f,0f,-.5f);
-                Put(player,new Vector3(pos.x,.03f,pos.z));
+                if(kind is RoomKind.Sonya or RoomKind.Shop)
+                    Assert.That(hp,Is.LessThan(max),$"{kind}: health is below maximum.");
                 Queue();
-                yield return Until(() => !string.IsNullOrEmpty((string)Read(run,"NearbyPropAction")),"Room prop advertises interaction.");
+                yield return null;
+                // The old fixed offset was .583m from the bed/table pivot, which
+                // can be inside their solid colliders. Seek a walkable approach
+                // within the real interaction radius, not an overlapping teleport.
+                var controller=player.GetComponent<CharacterController>();
+                int solid=LayerMask.GetMask("EnvironmentSolid");
+                float reach=kind==RoomKind.Event ? 2.4f : 1.8f;
+                object telephone=instance.GetType().GetField("Telephone").GetValue(instance);
+                Transform handset=telephone==null ? null : (Transform)Field(telephone,"anchor");
+                bool found=false;
+                foreach(float distance in new[]{.72f,.91f,1.10f,1.29f,1.48f,1.67f,1.86f,2.05f,2.24f})
+                {
+                    if(distance>reach-.06f) break;
+                    for(int i=0;i<16;i++)
+                    {
+                        float angle=i*Mathf.PI/8f;
+                        var pos=new Vector3(anchor.position.x+Mathf.Cos(angle)*distance,.03f,
+                            anchor.position.z+Mathf.Sin(angle)*distance);
+                        if(handset && Vector3.ProjectOnPlane(pos-handset.position,Vector3.up).sqrMagnitude <
+                            Mathf.Min(1.65f*1.65f,distance*distance)+.03f) continue;
+                        Vector3 center=pos+controller.transform.TransformVector(controller.center);
+                        float offset=Mathf.Max(0,controller.height*.5f-controller.radius);
+                        if(Physics.CheckCapsule(center-Vector3.up*offset,center+Vector3.up*offset,
+                            controller.radius,solid,QueryTriggerInteraction.Ignore)) continue;
+                        Put(player,pos);
+                        yield return null;
+                        yield return null;
+                        string quiet=(string)Read(floor,"NearbyQuietAction");
+                        string advertised=(string)Read(run,"NearbyPropAction");
+                        if(string.IsNullOrEmpty(quiet) || quiet!=advertised || (bool)Read(run,"CanTakeItem") ||
+                            (bool)Read(run,"CanFinishFloor") || (bool)Read(floor,"CanAnswerTelephone") ||
+                            !(bool)Read(player,"CanControl")) continue;
+                        found=true;
+                        break;
+                    }
+                    if(found) break;
+                }
+                Assert.That(found,Is.True,$"{kind}: a capsule-clear approach advertises the intended quiet prop.");
+                Assert.That(Read(floor,"Current"),Is.SameAs(room),$"{kind}: approach remains inside the room.");
+                Debug.Log($"[Safe prop] {kind}/{room.Template.Identifier} seed {seed}, health {hp}/{max}, " +
+                    $"position {player.transform.position}, anchor {anchor.position}, " +
+                    $"telephone {handset?.position}, prompt {Read(run,"NearbyPropAction")}");
                 Queue(GamepadButton.South);
-                yield return Until(() => (bool)Field(prop,"used"),"Ordinary input consumes the interaction.");
+                yield return Until(() => (bool)Field(prop,"used"),
+                    $"{kind}: ordinary input consumes the intended quiet interaction.");
                 if(kind==RoomKind.Sonya)
                     Assert.That(Read(health,"Current"),Is.EqualTo(Mathf.Min(max,hp+2f)));
                 else if(kind==RoomKind.Shop)

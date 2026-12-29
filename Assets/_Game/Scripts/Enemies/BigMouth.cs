@@ -256,6 +256,10 @@ namespace FamilyPortrait.Enemies
             {
                 float progress = Mathf.Clamp01(time / limit);
                 inhalePose?.Draw(CurrentState, progress);
+                // A pause may be requested after Update, while deltaTime still
+                // describes the last running frame. Complete the restored additive
+                // pose, but never regenerate the paper/air after pausing.
+                if (Time.timeScale <= 0f) return;
                 if (CurrentState == State.Telegraph)
                     inhaleVfx?.Draw(EffectMouth, lockedAim, time, Mathf.Lerp(.10f, .34f, progress), arena);
                 else if (CurrentState == State.Attack)
