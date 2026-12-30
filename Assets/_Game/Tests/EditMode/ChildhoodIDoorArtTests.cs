@@ -24,7 +24,7 @@ namespace FamilyPortrait.Tests
 
         private static IEnumerable<TestCaseData> DoorCases()
         {
-            foreach(string name in new[]{"Ordinary","Boss","Shop","Treasure"})
+            foreach(string name in new[]{"Ordinary","Boss","Shop","Treasure","Challenge"})
             foreach(bool cut in new[]{false,true})
             foreach(int yaw in new[]{0,90,180,270})
                 yield return new TestCaseData(name,cut,yaw).SetName($"Door_{name}_{(cut?"Cut":"Full")}_{yaw}");
@@ -171,6 +171,19 @@ namespace FamilyPortrait.Tests
                         string suffix=leaf.name=="DoorCut Mesh"?"Cut":"";
                         var resource=Resources.Load<GameObject>($"ChildhoodIDoors/{styles[i]}/Leaf{suffix}");
                         Assert.That(leaf.sharedMesh,Is.SameAs(resource.GetComponentInChildren<MeshFilter>(true).sharedMesh),context);
+                        // The same Challenge skin fits every actual later-floor doorway,
+                        // not only the first-floor template. No new module or collider.
+                        var trial=Enum.Parse(Runtime("ChildhoodIDoorStyle"),"Challenge");
+                        Assert.That(Runtime("ChildhoodIDoorArt").GetMethod("TryInstall",Members).Invoke(null,
+                            new object[]{door,trial}),Is.EqualTo(true),context+" Challenge");
+                        var challenge=Resources.Load<GameObject>($"ChildhoodIDoors/Challenge/Leaf{suffix}");
+                        Assert.That(leaf.sharedMesh,Is.SameAs(challenge.GetComponentInChildren<MeshFilter>(true).sharedMesh),context);
+                        CollectionAssert.AreEquivalent(before.Keys,copy.GetComponentsInChildren<BoxCollider>(true));
+                        foreach(var p in before)
+                        {
+                            Assert.That((p.Key.center,p.Key.size,p.Key.transform.localPosition,p.Key.transform.localRotation,p.Key.transform.localScale,p.Key.enabled,p.Key.isTrigger),
+                                Is.EqualTo(p.Value),context+" Challenge collider");
+                        }
                     }
                     finally { Object.DestroyImmediate(copy); }
                 }
@@ -185,10 +198,10 @@ namespace FamilyPortrait.Tests
             var config=AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
             const ChildhoodBossUnlocks unlocks=ChildhoodBossUnlocks.NoSignal|ChildhoodBossUnlocks.MrCuddles;
             var seen=new Dictionary<string,HashSet<RoomExits>>();
-            foreach(string style in new[]{"Ordinary","Boss","Shop","Treasure"})
+            foreach(string style in new[]{"Ordinary","Boss","Shop","Treasure","Challenge"})
                 seen.Add(style,new HashSet<RoomExits>());
             int specialLinks=0;
-            bool Special(RoomKind kind)=>kind is RoomKind.Boss or RoomKind.Shop or RoomKind.Treasure;
+            bool Special(RoomKind kind)=>kind is RoomKind.Boss or RoomKind.Shop or RoomKind.Treasure or RoomKind.Challenge;
             for(int seed=1;seed<=256;seed++)
             {
                 var layout=FloorGenerator.Generate(config,seed,t=>unlocks.Allows(t),FloorModifier.None,true);
@@ -199,7 +212,8 @@ namespace FamilyPortrait.Tests
                     string expected=room.Kind==RoomKind.Secret||destination.Kind==RoomKind.Secret?"Ordinary":
                         room.Kind==RoomKind.Boss||destination.Kind==RoomKind.Boss?"Boss":
                         room.Kind==RoomKind.Treasure||destination.Kind==RoomKind.Treasure?"Treasure":
-                        room.Kind==RoomKind.Shop||destination.Kind==RoomKind.Shop?"Shop":"Ordinary";
+                        room.Kind==RoomKind.Shop||destination.Kind==RoomKind.Shop?"Shop":
+                        room.Kind==RoomKind.Challenge||destination.Kind==RoomKind.Challenge?"Challenge":"Ordinary";
                     Assert.That(Style(room.Kind,destination.Kind),Is.EqualTo(expected));
                     Assert.That(Style(destination.Kind,room.Kind),Is.EqualTo(expected),"Return must retain doorway identity.");
                     if(room.Kind==RoomKind.Combat)seen[expected].Add(side);
@@ -207,9 +221,36 @@ namespace FamilyPortrait.Tests
                 }
             }
             foreach(var pair in seen)
-                Assert.That(pair.Value.Count,Is.EqualTo(4),pair.Key+" approaches in all four cardinal directions");
+                if(pair.Key=="Challenge") Assert.That(pair.Value.Count,Is.Positive,"An actual generated challenge edge is covered; all four directions are checked by DoorCases.");
+                else Assert.That(pair.Value.Count,Is.EqualTo(4),pair.Key+" approaches in all four cardinal directions");
             Debug.Log($"FP_CHILDHOOD_DOOR_GRAPH 256 seeds; special-special edges={specialLinks}");
         }
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [Test]
+        public void GeneratedSecondFloorChallengeEdgesKeepSharedPriorityAndIdentity()
+        {
+            var config=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");Assert.That(config,Is.Not.Null);
+            int trialEdges=0;
+            for(int seed=1;seed<=256;seed++)
+            {
+                var layout=FloorGenerator.Generate(config,seed,null,FloorModifier.None,true);
+                foreach(var room in layout.Rooms)
+                foreach(var side in Enumerable.Range(0,4).Select(FloorGrid.Direction))
+                {
+                    if(!layout.TryGetNeighbor(room,side,out var destination))continue;
+                    string expected=room.Kind==RoomKind.Secret||destination.Kind==RoomKind.Secret?"Ordinary":
+                        room.Kind==RoomKind.Boss||destination.Kind==RoomKind.Boss?"Boss":
+                        room.Kind==RoomKind.Treasure||destination.Kind==RoomKind.Treasure?"Treasure":
+                        room.Kind==RoomKind.Shop||destination.Kind==RoomKind.Shop?"Shop":
+                        room.Kind==RoomKind.Challenge||destination.Kind==RoomKind.Challenge?"Challenge":"Ordinary";
+                    Assert.That(Style(room.Kind,destination.Kind),Is.EqualTo(expected));
+                    Assert.That(Style(destination.Kind,room.Kind),Is.EqualTo(expected));
+                    if(expected=="Challenge")trialEdges++;
+                }
+            }
+            Assert.That(trialEdges,Is.Positive);
+        }
+#endif
     }
 }
 #endif

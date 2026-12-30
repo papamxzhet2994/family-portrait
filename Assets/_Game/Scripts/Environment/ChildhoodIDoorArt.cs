@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace FamilyPortrait.Environment
 {
-    internal enum ChildhoodIDoorStyle { Ordinary, Boss, Shop, Treasure }
+    internal enum ChildhoodIDoorStyle { Ordinary, Boss, Shop, Treasure, Challenge }
 
     // One skin per graph edge. The two generated room modules are physically
     // separate, but the same connection should never change its identity when
@@ -17,6 +17,7 @@ namespace FamilyPortrait.Environment
             if (first == RoomKind.Boss || second == RoomKind.Boss) return ChildhoodIDoorStyle.Boss;
             if (first == RoomKind.Treasure || second == RoomKind.Treasure) return ChildhoodIDoorStyle.Treasure;
             if (first == RoomKind.Shop || second == RoomKind.Shop) return ChildhoodIDoorStyle.Shop;
+            if (first == RoomKind.Challenge || second == RoomKind.Challenge) return ChildhoodIDoorStyle.Challenge;
             return ChildhoodIDoorStyle.Ordinary;
         }
 

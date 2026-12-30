@@ -41,11 +41,11 @@ namespace FamilyPortrait.Environment
             "CornerDisplayCabinet" or "SchoolLocker" or "WallCoatRack" or
             "PocketRadio" or "FilmCamera" or "StereoSpeaker" or "CassetteRecorder" or
             "RotaryTelephone" or "TapeBoombox" or "DesktopMonitor" or "DesktopTower" or
-            "TypewriterKeyboard" or "BallMouse" or
+            "TypewriterKeyboard" or "BallMouse" or "PortableTelevision" or
             "WoodBuildingBlocks" or "TinToyRobot" or "ToyDrum" or "ToyPiano" or "PlushFox" or "StackingRings" or
-            "RagDoll" or "SockRabbit" or "WoodToyTrain" or "ToyDumpTruck" or "BoardGame" or
+            "RagDoll" or "SockRabbit" or "OpenSeamRabbit" or "WoodToyTrain" or "ToyDumpTruck" or "BoardGame" or
             "EnamelKettle" or "SoupPot" or "LaundryHamper" or "PottedAloe" or "EnamelMug" or
-            "PleatedFloorLamp" or "AngleDeskLamp" or "MountedFamilyPhoto" or "PendulumClock" or "WallCalendar" or
+            "PleatedFloorLamp" or "AngleDeskLamp" or "BulkheadLight" or "MountedFamilyPhoto" or "PendulumClock" or "WallCalendar" or
             "FamilyAlbum" or "OpenDiary" or "Satchel" or "SplitPhotoFrame" or "EmptyPictureFrame" or
             "BraidedRoundMat" or "LivingRoomRug" or "EntryRunner" or "NewspaperSheets" or "Eyeglasses" or
             "KenneyOpenBox" or "KenneyClosedBox" or "KenneySchoolbooks" or "HairBow" or "RecordSleeve" or
@@ -59,17 +59,17 @@ namespace FamilyPortrait.Environment
         internal static bool IsElectronic(string name) =>
             name is "PocketRadio" or "FilmCamera" or "StereoSpeaker" or "CassetteRecorder" or
                 "RotaryTelephone" or "TapeBoombox" or "DesktopMonitor" or "DesktopTower" or
-                "TypewriterKeyboard" or "BallMouse";
+                "TypewriterKeyboard" or "BallMouse" or "PortableTelevision";
 
         internal static bool IsToy(string name) =>
             name is "WoodBuildingBlocks" or "TinToyRobot" or "ToyDrum" or "ToyPiano" or "PlushFox" or "StackingRings" or
-                "RagDoll" or "SockRabbit" or "WoodToyTrain" or "ToyDumpTruck" or "BoardGame";
+                "RagDoll" or "SockRabbit" or "OpenSeamRabbit" or "WoodToyTrain" or "ToyDumpTruck" or "BoardGame";
 
         internal static bool IsHousehold(string name) =>
             name is "EnamelKettle" or "SoupPot" or "PottedAloe" or "EnamelMug";
 
         internal static bool IsLamp(string name) =>
-            name is "PleatedFloorLamp" or "AngleDeskLamp";
+            name is "PleatedFloorLamp" or "AngleDeskLamp" or "BulkheadLight";
 
         internal static bool IsWallArt(string name) =>
             name is "MountedFamilyPhoto" or "PendulumClock" or "WallCalendar";
@@ -149,6 +149,7 @@ namespace FamilyPortrait.Environment
             else
                 return false;
 
+            // Keep the original CRT envelope: native Sideboard support is 0.5 mm below its old visual feet.
             var asset = Resources.Load<GameObject>(path);
             if (asset == null)
             {

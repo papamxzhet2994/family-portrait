@@ -4450,7 +4450,8 @@ namespace FamilyPortrait.Tests
             string Style(RoomKind a,RoomKind b)=>a==RoomKind.Secret||b==RoomKind.Secret?"Ordinary":
                 a==RoomKind.Boss||b==RoomKind.Boss?"Boss":
                 a==RoomKind.Treasure||b==RoomKind.Treasure?"Treasure":
-                a==RoomKind.Shop||b==RoomKind.Shop?"Shop":"Ordinary";
+                a==RoomKind.Shop||b==RoomKind.Shop?"Shop":
+                a==RoomKind.Challenge||b==RoomKind.Challenge?"Challenge":"Ordinary";
             var candidates=new List<(int seed,int source,int destination,RoomExits side,RoomExits arrival,
                 RoomKind kind,bool shape,bool corridor)>();
             for(int seed=1;seed<=256;seed++)
@@ -4461,7 +4462,8 @@ namespace FamilyPortrait.Tests
                 foreach(var side in sides)
                 {
                     if(!plan.TryGetNeighbor(source,side,out var destination)||
-                        destination.Kind is not(RoomKind.Boss or RoomKind.Shop or RoomKind.Treasure))continue;
+                        destination.Kind is not(RoomKind.Boss or RoomKind.Shop or RoomKind.Treasure or RoomKind.Challenge)||
+                        new[]{plan.Routes.GatedRoomId,plan.Routes.ConditionalRoomId,plan.Routes.PostBossRoomId}.Any(id=>id==source.Id||id==destination.Id)||plan.Routes.SecretShortcut?.Includes(source.Id,destination.Id)==true)continue;
                     var arrival=sides.FirstOrDefault(d=>d!=side&&plan.TryGetNeighbor(source,d,out var other)&&
                         other.Kind is RoomKind.Combat or RoomKind.Start);
                     if(arrival==RoomExits.None)continue;
@@ -4473,7 +4475,7 @@ namespace FamilyPortrait.Tests
 
             var usedDirections=new HashSet<RoomExits>();
             bool sawShape=false,sawCorridor=false;
-            foreach(var kind in new[]{RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure})
+            foreach(var kind in new[]{RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure,RoomKind.Challenge})
             {
                 // Pick real approach rooms, preferably exercising a shaped shell
                 // and a resized corridor; use different cardinal approaches when available.
@@ -4581,7 +4583,37 @@ namespace FamilyPortrait.Tests
             Assert.That(sawCorridor,Is.True,"The real resized corridor must retain its physics and new doorway.");
         }
         [UnityTest, Timeout(120000)]
-        public IEnumerator ChildhoodFourDoorTypesRemainReadableInTheActualNorthFacingGameplayView()
+        public IEnumerator ChildhoodConditionalChallengeDoorRetainsItsHealthGateAfterCombat()
+        {
+            var config=AssetDatabase.LoadAssetAtPath<FloorConfiguration>(ConfigPath);
+            const ChildhoodBossUnlocks unlocks=ChildhoodBossUnlocks.NoSignal|ChildhoodBossUnlocks.MrCuddles;
+            var sides=Enumerable.Range(0,4).Select(FloorGrid.Direction).ToArray();
+            (int seed,int source,int destination,RoomExits side,RoomExits arrival) take=default;
+            for(int seed=1;seed<=256&&take.seed==0;seed++)
+            {
+                var plan=FloorGenerator.Generate(config,seed,t=>unlocks.Allows(t),FloorModifier.None,true);
+                foreach(var source in plan.Rooms.Where(r=>r.Kind==RoomKind.Combat))foreach(var side in sides)
+                {
+                    if(!plan.TryGetNeighbor(source,side,out var destination)||destination.Id!=plan.Routes.ConditionalRoomId||destination.Kind!=RoomKind.Challenge)continue;
+                    var arrival=sides.FirstOrDefault(d=>d!=side&&plan.TryGetNeighbor(source,d,out var adjacent)&&adjacent.Kind is RoomKind.Combat or RoomKind.Start);
+                    if(arrival!=RoomExits.None){take=(seed,source.Id,destination.Id,side,arrival);break;}
+                }
+            }
+            Assert.That(take.seed,Is.Positive);SessionState.SetInt(ChildhoodBossPool.PreviewOverrideKey,(int)unlocks);yield return OpenPreview(take.seed,false);
+            var room=layout.Rooms.Single(r=>r.Id==take.source);Assert.That(layout.Routes.ConditionalRoomId,Is.EqualTo(take.destination));Assert.That(layout.TryGetNeighbor(room,take.side,out var gated),Is.True);Assert.That(gated.Id,Is.EqualTo(take.destination));
+            CallPrivate(session,"Enter",room,FloorGrid.Opposite(take.arrival));yield return new WaitForSecondsRealtime(1.3f);Assert.That(Current,Is.SameAs(room));
+            var opening=Prop<Component>(run,"CurrentRoom").GetComponentsInChildren<MonoBehaviour>(true).Single(c=>c&&c.GetType().Name=="RoomOpening"&&c.name==take.side.ToString());
+            var door=Prop<Component>(opening,"Door");var leaf=door.GetComponentsInChildren<MeshFilter>(true).Single(x=>x.name is "Door Mesh" or "DoorCut Mesh");string suffix=leaf.name=="DoorCut Mesh"?"Cut":"";
+            Assert.That(leaf.sharedMesh,Is.SameAs(Resources.Load<GameObject>($"ChildhoodIDoors/Challenge/Leaf{suffix}").GetComponentInChildren<MeshFilter>(true).sharedMesh));
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public;
+            bool Passable()=>(bool)door.GetType().GetProperty("Passable",f).GetValue(door);
+            Assert.That(Passable(),Is.False);yield return ClearCombat();yield return new WaitForSecondsRealtime(1.3f);Assert.That(Passable(),Is.False,"Health-gated challenge remains closed without its original route interaction.");
+            var at=opening.transform.TransformPoint(new Vector3(0,.03f,-1.25f));Place(at);Physics.SyncTransforms();var body=player.GetComponent<CharacterController>();
+            Assert.That((body.Move(opening.transform.TransformVector(new Vector3(0,0,1.65f)))&CollisionFlags.Sides)!=0,Is.True);Assert.That(Current,Is.SameAs(room));
+            Debug.Log("FP_CHILDHOOD_CONDITIONAL_CHALLENGE_LOCK retained after combat");
+        }
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ChildhoodFiveDoorTypesRemainReadableInTheActualNorthFacingGameplayView()
         {
             string target=System.Environment.GetEnvironmentVariable("FP_CHILDHOOD_DOOR_CAPTURE_DIR");
             if(!string.IsNullOrEmpty(target))System.IO.Directory.CreateDirectory(target);
@@ -4590,20 +4622,21 @@ namespace FamilyPortrait.Tests
             const RoomExits north=RoomExits.North;
             var directions=Enumerable.Range(0,4).Select(FloorGrid.Direction).Where(d=>d!=north).ToArray();
             var candidates=new Dictionary<RoomKind,(int seed,int room,RoomExits arrival)>();
-            for(int seed=1;seed<=256&&candidates.Count<4;seed++)
+            for(int seed=1;seed<=256&&candidates.Count<5;seed++)
             {
                 var plan=FloorGenerator.Generate(config,seed,t=>unlocks.Allows(t),FloorModifier.None,true);
                 var formats=RoomFormatPlan.Select(plan,RoomFormatPlan.ShapeVersion);
                 foreach(var source in plan.Rooms.Where(r=>r.Kind==RoomKind.Combat&&!r.Template.HasValidShape&&formats[r.Id]==RoomFormat.Standard))
                 {
                     if(!plan.TryGetNeighbor(source,north,out var adjacent)||
-                        adjacent.Kind is not(RoomKind.Combat or RoomKind.Boss or RoomKind.Shop or RoomKind.Treasure)||candidates.ContainsKey(adjacent.Kind))continue;
+                        adjacent.Kind is not(RoomKind.Combat or RoomKind.Boss or RoomKind.Shop or RoomKind.Treasure or RoomKind.Challenge)||candidates.ContainsKey(adjacent.Kind)||
+                        new[]{plan.Routes.GatedRoomId,plan.Routes.ConditionalRoomId,plan.Routes.PostBossRoomId}.Any(id=>id==source.Id||id==adjacent.Id)||plan.Routes.SecretShortcut?.Includes(source.Id,adjacent.Id)==true)continue;
                     var arrival=directions.FirstOrDefault(d=>plan.TryGetNeighbor(source,d,out var other)&&other.Kind!=RoomKind.Secret);
                     if(arrival!=RoomExits.None)candidates.Add(adjacent.Kind,(seed,source.Id,arrival));
                 }
             }
-            Assert.That(candidates.Count,Is.EqualTo(4));
-            foreach(var kind in new[]{RoomKind.Combat,RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure})
+            Assert.That(candidates.Count,Is.EqualTo(5));
+            foreach(var kind in new[]{RoomKind.Combat,RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure,RoomKind.Challenge})
             {
                 var candidate=candidates[kind];
                 string style=kind==RoomKind.Combat?"Ordinary":kind.ToString();
@@ -4662,7 +4695,7 @@ namespace FamilyPortrait.Tests
                 "ChildhoodII/ChildhoodIIFloor":"SchoolI/SchoolIFloor");
             Assert.That(config,Is.Not.Null);
             var sides=Enumerable.Range(0,4).Select(FloorGrid.Direction).ToArray();
-            var kinds=new[]{RoomKind.Combat,RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure};
+            var kinds=floor==1?new[]{RoomKind.Combat,RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure,RoomKind.Challenge}:new[]{RoomKind.Combat,RoomKind.Boss,RoomKind.Shop,RoomKind.Treasure};
             const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance|
                 System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public;
             bool Hidden(FloorLayout plan,FloorRoom room)=>room.Kind==RoomKind.Secret||
@@ -4670,7 +4703,8 @@ namespace FamilyPortrait.Tests
             string Style(FloorLayout plan,FloorRoom a,FloorRoom b)=>Hidden(plan,a)||Hidden(plan,b)?"Ordinary":
                 a.Kind==RoomKind.Boss||b.Kind==RoomKind.Boss?"Boss":
                 a.Kind==RoomKind.Treasure||b.Kind==RoomKind.Treasure?"Treasure":
-                a.Kind==RoomKind.Shop||b.Kind==RoomKind.Shop?"Shop":"Ordinary";
+                a.Kind==RoomKind.Shop||b.Kind==RoomKind.Shop?"Shop":
+                a.Kind==RoomKind.Challenge||b.Kind==RoomKind.Challenge?"Challenge":"Ordinary";
             bool Unlocked(FloorLayout plan,FloorRoom a,FloorRoom b)=>
                 !new[]{plan.Routes.GatedRoomId,plan.Routes.ConditionalRoomId,plan.Routes.PostBossRoomId}
                     .Any(id=>id==a.Id||id==b.Id)&&plan.Routes.SecretShortcut?.Includes(a.Id,b.Id)!=true;
@@ -4694,7 +4728,7 @@ namespace FamilyPortrait.Tests
                         candidates.Add(destination.Kind,(seed,source.Id,destination.Id,side,arrival));
                 }
             }
-            Assert.That(candidates.Count,Is.EqualTo(kinds.Length),"Four real, ungated approaches on floor "+floor);
+            Assert.That(candidates.Count,Is.EqualTo(kinds.Length),"Every selected real ungated approach on floor "+floor);
             bool testedBlock=false, testedHidden=false;
             foreach(var kind in kinds)
             {

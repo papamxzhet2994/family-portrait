@@ -79,16 +79,24 @@ namespace FamilyPortrait.Environment
 
         // A dedicated first-floor path includes shared boss arenas without
         // applying the rest of the ordinary furniture catalog to those arenas.
+        // The three approved small visual-only models use their exact authored
+        // slots here, including the seam rabbit in the three legacy boss arenas.
         internal void InstallChildhoodITelevisions()
         {
             foreach (Slot slot in slots)
             {
-                if (slot.anchor == null || slot.choices == null ||
-                    (slot.kind != SlotKind.Light && slot.kind != SlotKind.Corner))
-                    continue;
+                if (slot.anchor == null || slot.choices == null) continue;
                 foreach (GameObject choice in slot.choices)
-                    if (choice && choice.activeSelf && ChildhoodIFurnitureArt.IsTelevision(choice.name))
+                {
+                    if (!choice || !choice.activeSelf) continue;
+                    bool television = (slot.kind is SlotKind.Light or SlotKind.Corner) &&
+                        ChildhoodIFurnitureArt.IsTelevision(choice.name);
+                    bool portableOrLamp = slot.kind == SlotKind.Light &&
+                        (choice.name is "PortableTelevision" or "BulkheadLight");
+                    bool rabbit = (slot.kind is SlotKind.Floor or SlotKind.Surface) && choice.name == "OpenSeamRabbit";
+                    if (television || portableOrLamp || rabbit)
                         ChildhoodIFurnitureArt.TryInstall(choice);
+                }
             }
         }
 
@@ -113,7 +121,8 @@ namespace FamilyPortrait.Environment
                         ChildhoodIFurnitureArt.IsToy(choice.name) || ChildhoodIFurnitureArt.IsHousehold(choice.name) ||
                         ChildhoodIFurnitureArt.IsPersonal(choice.name) || ChildhoodIFurnitureArt.IsPaperAndFabric(choice.name) ||
                         ChildhoodIFurnitureArt.IsUtilityFlexible(choice.name);
-                    bool smallPropSlot = slot.kind == SlotKind.Surface || slot.kind == SlotKind.Floor;
+                    bool smallPropSlot = slot.kind == SlotKind.Surface || slot.kind == SlotKind.Floor ||
+                        (choice.name == "PortableTelevision" && slot.kind == SlotKind.Light);
                     bool lamp = ChildhoodIFurnitureArt.IsLamp(choice.name);
                     bool wallArt = ChildhoodIFurnitureArt.IsWallArt(choice.name) ||
                         ChildhoodIFurnitureArt.IsPersonalWall(choice.name);

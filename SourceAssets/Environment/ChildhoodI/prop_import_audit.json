@@ -1,0 +1,71 @@
+{
+  "PortableTelevision": {
+    "bounds": [
+      [
+        -0.2800000011920929,
+        0.2800000011920929
+      ],
+      [
+        -0.18999998271465302,
+        0.25699999928474426
+      ],
+      [
+        -2.4097126072319952e-08,
+        0.5422937870025635
+      ]
+    ],
+    "triangles": 8340,
+    "vertices": 4285,
+    "materials": [
+      "FamilyCRT_CabinetPlastic",
+      "FamilyCRT_Details",
+      "FamilyCRT_ScreenGlass"
+    ],
+    "front": "same as old raw Blender +Y; preserve existing native orientation"
+  },
+  "OpenSeamRabbit": {
+    "bounds": [
+      [
+        -0.12649910151958466,
+        0.15558043122291565
+      ],
+      [
+        -0.07798662036657333,
+        0.1319371908903122
+      ],
+      [
+        0.003999997396022081,
+        0.448547899723053
+      ]
+    ],
+    "triangles": 6622,
+    "vertices": 3450,
+    "materials": [
+      "FPR_SockRabbit"
+    ],
+    "front": "same as old raw Blender +Y; preserve existing native orientation"
+  },
+  "BulkheadLight": {
+    "bounds": [
+      [
+        -0.1665000021457672,
+        0.1665000021457672
+      ],
+      [
+        1.0589843446595637e-09,
+        0.17118188738822937
+      ],
+      [
+        -2.1179686893191274e-09,
+        0.24799999594688416
+      ]
+    ],
+    "triangles": 6834,
+    "vertices": 3606,
+    "materials": [
+      "FPR_WallRadiator",
+      "FP_Bulkhead_OpalGlass"
+    ],
+    "front": "same as old raw Blender +Y; preserve existing native orientation"
+  }
+}
