@@ -13,12 +13,13 @@ namespace FamilyPortrait.Cinematics
         private readonly SkinnedMeshRenderer body;
         private readonly Texture open;
         private readonly MaterialPropertyBlock block = new();
-        private int current;
+        private Texture current;
 
         private AdamEyelids(SkinnedMeshRenderer body, Texture open)
         {
             this.body = body;
             this.open = open;
+            current = open;
         }
 
         internal static AdamEyelids Bind(SkinnedMeshRenderer body)
@@ -37,20 +38,17 @@ namespace FamilyPortrait.Cinematics
             return new AdamEyelids(body, material.GetTexture(BaseMap));
         }
 
-        internal void Apply(float closure)
+        internal void Apply(float closure, AlbumGazeAtlas gaze = null, Vector2 direction = default)
         {
             int frame = closure >= .87f ? 3 : closure >= .59f ? 2 : closure >= .23f ? 1 : 0;
-            if (frame == current)
-                return;
-
-            Texture next = frame == 0 ? open : atlases[frame - 1];
-            if (!next)
+            Texture next = frame == 0 ? gaze?.Sample(open,direction) ?? open : atlases[frame - 1];
+            if (!next || next==current)
                 return;
 
             body.GetPropertyBlock(block);
             block.SetTexture(BaseMap, next);
             body.SetPropertyBlock(block);
-            current = frame;
+            current = next;
         }
     }
 }

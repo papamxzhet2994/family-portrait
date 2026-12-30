@@ -40,6 +40,15 @@ namespace FamilyPortrait.Cinematics
         private SubtitlePresentation presentation;
 
         internal AudioSource Source => voice;
+        // The film may be destroyed after one of the two voice objects or
+        // the subtitle canvas has already been unloaded.
+        internal void StopVoices()
+        {
+            if (voice) voice.Stop();
+            if (alternate) alternate.Stop();
+            speaking = false;
+        }
+
         private void Awake()
         {
             originalVolume = voice.volume;

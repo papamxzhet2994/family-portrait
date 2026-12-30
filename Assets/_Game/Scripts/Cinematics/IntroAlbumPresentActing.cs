@@ -11,6 +11,8 @@ namespace FamilyPortrait.Cinematics
         internal readonly Transform Phone, Cup, Bag, Messages;
         readonly Transform[] chairs;
         readonly AlbumRig[] performers;
+        readonly IntroAlbumFilm.Cue[] cues;
+        readonly AlbumGazeAtlas gazeAtlas=new();
         readonly Camera sensor;
         readonly Light tableFill,hallFill,roomFill;
         readonly Transform dinnerPhones, hallPhones, roomPhones;
@@ -29,8 +31,10 @@ namespace FamilyPortrait.Cinematics
         float Beat(float a,float b,float c,float d)=>E(a,b)-E(c,d);
         static Vector3 Mix(Vector3 a,Vector3 b,float w)=>Lerp(a,b,w);
 
-        internal IntroAlbumPresentActing(Transform parent,Transform[] nodes,IntroAlbumHeroProps props,Transform messages,AlbumCutSet set)
+        internal IntroAlbumPresentActing(Transform parent,Transform[] nodes,IntroAlbumHeroProps props,Transform messages,
+            AlbumCutSet set,IntroAlbumFilm.Cue[] cues)
         {
+            this.cues=cues;
             this.parent=parent;
             book=set;
             Transform Node(string name)=>nodes.First(x=>x.name==name);
@@ -93,6 +97,10 @@ namespace FamilyPortrait.Cinematics
             AlbumPortrait.Style(Elena.Root);
             AlbumPortrait.Style(Sonya.Root);
             AlbumPortrait.Style(Guest.Root);
+            gazeAtlas.PrepareEyes(Elena.Root);
+            gazeAtlas.PrepareEyes(Viktor.Root);
+            gazeAtlas.PrepareEyes(Sonya.Root);
+            gazeAtlas.PrepareEyes(Guest.Root);
             dinnerPhones=AlbumPortrait.Headset(Adam,props);
             hallPhones=AlbumPortrait.Headset(Hall,props);
             roomPhones=AlbumPortrait.Headset(Room,props);
@@ -147,13 +155,14 @@ namespace FamilyPortrait.Cinematics
             foreach(var r in performers)r.Restore();
         }
 
+        internal void Dispose()=>gazeAtlas.Dispose();
+
         internal void Apply(float time,int memory,string who,float level,float clock,float age,float duration,string lastSpeaker,float lastLevel,
-            AdamSpeechShapes.Pose speech)
+            AdamSpeechShapes.Pose speech,AdamSpeechShapes.Pose tail)
         {
             t=time;seconds=clock;
             if(smile>=0)
-                adamBody.SetBlendShapeWeight(smile,28*Pulse(12.58f,14.4f,19.34f,20.54f)
-                    +55*Pulse(207.78f,208.03f,208.04f,208.15f));
+                adamBody.SetBlendShapeWeight(smile,55*Pulse(207.78f,208.03f,208.04f,208.15f));
             foreach(var glass in glasses)glass.gameObject.SetActive(time<70);
             tableFill.enabled=t<70 && memory==0;
             hallFill.enabled=t>=70 && t<82;
@@ -168,6 +177,7 @@ namespace FamilyPortrait.Cinematics
             stream.gameObject.SetActive(memory==0 && seconds>=3.88f && seconds<5.64f);
             if(memory!=0)return;
             float Voice(string role)=>who==role?level:lastSpeaker==role?lastLevel:0;
+            AdamSpeechShapes.Pose Lips(string role)=>who==role?speech:lastSpeaker==role?tail:default;
             void Act(AlbumRig actor,string name,float phase,float force)
                 =>actor.Phrase(seconds,age,who==name?duration:0,phase,force);
             if(t<70)
@@ -178,22 +188,24 @@ namespace FamilyPortrait.Cinematics
                 Act(Adam,"Адам",1.3f,.85f); Act(Sonya,"Соня",3.42f,1.06f);
                 Act(Elena,"Елена",.5f,1.24f); Act(Viktor,"Виктор",2.57f,.73f);
                 float strain=Pulse(65,74,152,175);
-                Adam.Face(seconds,2.6f,Voice("Адам"),208.65f,.41f*strain+.27f*Pulse(180,188,202,207),speech:speech);
-                Sonya.Face(seconds,.12f,Voice("Соня"),208.94f,.55f*strain+.26f*Pulse(192,196,202,206));
-                Elena.Face(seconds,1.42f,Voice("Елена"),208.4f,.19f*Pulse(129,133,156,163));
-                Viktor.Face(seconds,3.21f,Voice("Виктор"),208.75f,.33f*Pulse(105,111,125,133));
+                Adam.Face(seconds,2.6f,Voice("Адам"),208.65f,.41f*strain+.27f*Pulse(180,188,202,207),speech:Lips("Адам"));
+                Sonya.Face(seconds,.29f,Voice("Соня"),208.94f,speech:Lips("Соня"));
+                Elena.Face(seconds,1.42f,Voice("Елена"),208.4f,speech:Lips("Елена"));
+                Viktor.Face(seconds,3.21f,Voice("Виктор"),208.75f,speech:Lips("Виктор"));
                 Dinner();
+                DinnerReactions();
                 AlbumPortrait.Wear(dinnerPhones,Adam,0);
-                Adam.FinishPose();Sonya.FinishPose();Elena.FinishPose();Viktor.FinishPose();
+                Adam.FinishPose(gazeAtlas);Sonya.FinishPose();Elena.FinishPose();Viktor.FinishPose();
             }
             else if(t<82)
             {
                 Act(Guest,"Соня",2.76f,.83f); Act(Hall,"Адам",.17f,.58f);
-                Guest.Face(seconds,1.1f,Voice("Соня"),237.61f,.48f*Pulse(221,224,242,246));
-                Hall.Face(seconds,.15f,Voice("Адам"),228.32f,.38f*Pulse(224,228,245,248),speech:speech);
+                Guest.Face(seconds,1.1f,Voice("Соня"),237.61f,speech:Lips("Соня"));
+                Hall.Face(seconds,.15f,Voice("Адам"),228.32f,.38f*Pulse(224,228,245,248),speech:Lips("Адам"));
                 Farewell();
+                HallReactions();
                 AlbumPortrait.Wear(hallPhones,Hall,0);
-                Hall.FinishPose();Guest.FinishPose();
+                Hall.FinishPose(gazeAtlas);Guest.FinishPose();
             }
             else if(t<147.4f)
             {
@@ -202,12 +214,13 @@ namespace FamilyPortrait.Cinematics
                 float recover=F(385.32f,385.54f)*(1-F(386.2f,387.12f));
                 Room.Face(seconds,.4f,Voice("Адам")*(1-F(384.86f,384.98f)),300.6f,
                     Pulse(289,292,302,304)+.47f*impact+.20f*recover,
-                    Mathf.Max(Pulse(286.6f,287.3f,290.14f,290.57f),.78f*impact+.12f*recover),speech);
+                    Mathf.Max(Pulse(286.6f,287.3f,290.14f,290.57f),.78f*impact+.12f*recover),Lips("Адам"));
                 // One jaw envelope instead of a max-strength face held until a hard reset.
                 if(seconds>=AlbumStory.Scream)
                     Room.SetMouth(68f*impact+6f*recover);
                 Bedroom();
-                Room.FinishPose();
+                RoomReactions();
+                Room.FinishPose(gazeAtlas);
                 AlbumPortrait.Wear(roomPhones,Room,HeadsetLift());
             }
             else Room.SetMouth(0f);
@@ -278,10 +291,10 @@ namespace FamilyPortrait.Cinematics
             Adam.Look(Viktor.Eye,-5*twist,ask);
             Adam.Look(Elena.Eye,4,Beat(51.5f,52.73f,55.55f,56.6f));
             Adam.Look(lens,1,E(62.65f,64.68f)-release);
-            Sonya.Look(Mix(Mix(Mix(Mix(Adam.Eye,Viktor.Eye,Beat(36.58f,37.58f,44.9f,45.55f)),phoneGoal,lean),album,Beat(11.25f,12.61f,20.06f,21.5f)),lens,family-release),6*shelter,.96f);
-            Elena.Look(Mix(Mix(Adam.Eye,album,Beat(9.3f,11.53f,44.53f,46.14f)),lens,E(61.21f,62.54f)-.6f*release),-5*collar);
+            Sonya.Look(Mix(Mix(Mix(Mix(Adam.Pupils,Viktor.Eye,Beat(36.58f,37.58f,44.9f,45.55f)),phoneGoal,lean),album,Beat(11.25f,12.61f,20.06f,21.5f)),lens,family-release),6*shelter,.96f);
+            Elena.Look(Mix(Mix(Adam.Pupils,album,Beat(9.3f,11.53f,44.53f,46.14f)),lens,E(61.21f,62.54f)-.6f*release),-5*collar);
             PlaceTableProps();
-            Viktor.Look(Mix(Mix(Adam.Eye,Cup.position,avoid),lens,family-release),4*avoid);
+            Viktor.Look(Mix(Mix(Adam.Pupils,Cup.position,avoid),lens,family-release),4*avoid);
             if(t<52.6f)
             {
                 float seated=1-F(170.19f,171.97f);
@@ -418,7 +431,7 @@ namespace FamilyPortrait.Cinematics
             Viktor.Bend(4*Pulse(60,63,70,72)-6*glance,13*glance,-3*glance);
             Sonya.Look(gaze,3,recall);
             Sonya.Look(Viktor.Eye,2,glance);
-            Sonya.Look(Adam.Eye,3,Pulse(83,84,89,91)+Pulse(135.4f,136.31f,141.9f,143.5f));
+            Sonya.Look(Adam.Pupils,3,Pulse(83,84,89,91)+Pulse(135.4f,136.31f,141.9f,143.5f));
             Adam.Look(Elena.Eye,-4,admit);
             Adam.Look(Viktor.Eye,2,edge);
             Viktor.Look(Elena.Eye,3,Pulse(64.42f,65.6f,68.35f,69.26f)+Pulse(155.6f,157.52f,161.68f,163.31f));
@@ -437,8 +450,8 @@ namespace FamilyPortrait.Cinematics
             {
                 float greet=Pulse(19.72f,21.32f,26.31f,28.27f);
                 Adam.Look(Viktor.Eye,2,greet);
-                Sonya.Look(Adam.Eye,4,greet);
-                Elena.Look(Adam.Eye,-3,greet);
+                Sonya.Look(Adam.Pupils,4,greet);
+                Elena.Look(Adam.Pupils,-3,greet);
             }
             Elena.Bend(5*Pulse(63,66,69,72),0,0);
             AlbumHands();
@@ -474,7 +487,7 @@ namespace FamilyPortrait.Cinematics
             float lower=Pulse(226.2f,227.68f,230.7f,232.09f);
             Guest.Bend(5*falter,3*falter,-3*falter);
             Hall.Bend(6*lower,-4*lower,3*lower);
-            Guest.Look(Hall.Eye,-6*stay,1-Mathf.Max(check,leave));
+            Guest.Look(Hall.Pupils,-6*stay,1-Mathf.Max(check,leave));
             Guest.Look(new Vector3(6,1.31f,.68f),4,Mathf.Max(check,leave));
             Hall.Look(a+Hall.Front+up*.64f,-4*stay);
             Hall.Look(Guest.Eye,-4*stay,Pulse(218.27f,220.12f,247.21f,248.78f));

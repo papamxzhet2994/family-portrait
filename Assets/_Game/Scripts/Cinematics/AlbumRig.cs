@@ -5,7 +5,7 @@ using UnityEngine;
 namespace FamilyPortrait.Cinematics
 {
     // One sampling pass per frame. Timeline can still be scrubbed in either direction.
-    internal sealed class AlbumRig
+    internal sealed partial class AlbumRig
     {
         internal readonly Transform Root, Hips, Chest, Head, Eyes;
         internal readonly Limb Left, Right, LeftLeg, RightLeg;
@@ -30,6 +30,8 @@ namespace FamilyPortrait.Cinematics
         readonly HashSet<Transform> changed = new();
         readonly List<(SkinnedMeshRenderer mesh, int mouth, int blink, int brow, int lip, int round, int[] visemes, AdamEyelids eyelids)> faces = new();
         internal Vector3 Eye => Eyes ? Eyes.position : (leftEye.position + rightEye.position) * .5f;
+        // Adam's camera mount is above the pupils on the current portrait mesh.
+        internal Vector3 Pupils => Eyes ? Eyes.TransformPoint(0,-.048f,-.003f) : Eye;
         internal Vector3 Front => Vector3.ProjectOnPlane(Root.forward, Vector3.up).normalized;
         internal Vector3 Side => Vector3.Cross(Vector3.up, Front);
         internal Vector3 Shoulder => (Left.A.position + Right.A.position) * .5f;
@@ -64,6 +66,8 @@ namespace FamilyPortrait.Cinematics
                 int mouth=m.GetBlendShapeIndex(Eyes?"Scream":"MouthOpen");
                 int blink=m.GetBlendShapeIndex("Blink");
                 int brow=m.GetBlendShapeIndex("Concern");
+                if(m.GetBlendShapeIndex("Album Concern")>=0 || m.GetBlendShapeIndex("Mouth_Smile")>=0)
+                    expressions.Add(new ExpressionKeys(r));
                 if(mouth>=0 || blink>=0 || brow>=0)
                     faces.Add((r,mouth,blink,brow,m.GetBlendShapeIndex("Tremble"),m.GetBlendShapeIndex("RoundVowel"),
                         AdamSpeechShapes.Names.Select(m.GetBlendShapeIndex).ToArray(), AdamEyelids.Bind(r)));
@@ -110,6 +114,7 @@ namespace FamilyPortrait.Cinematics
                 if(b.joint)b.joint.SetLocalPositionAndRotation(b.position,b.rotation);
             saved.Clear();
             changed.Clear();
+            viewDirection=Vector3.zero;
         }
 
         internal void Face(float t,float phase,float energy,float blinkAt = -1,float worry=0,float shut=0,
@@ -122,13 +127,22 @@ namespace FamilyPortrait.Cinematics
             float centre=cycle*period-phase+1.24f+.81f*Mathf.Sin(2.41f*cycle+phase);
             float Blink(float at)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(at-.073f,at,t))*
                 (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(at+.023f,at+.151f,t)));
-            float blink=Mathf.Max(Blink(centre),Blink(blinkAt));
+            float blink=Mathf.Abs(centre-blinkAt)<.6f ? Blink(blinkAt) : Mathf.Max(Blink(centre),Blink(blinkAt));
             if(t>207.61f && t<208.12f)blink=0;
             blink=Mathf.Max(shut,blink);
+            closure=blink;
+            articulation=speech;
+            float jaw=74*energy;
+            if(speech.IsSet)
+            {
+                // Teeth and tongue share the jaw. Keep it nearly closed on labials.
+                jaw=25*energy+.64f*speech.Weight(0)+.33f*speech.Weight(1)+.52f*speech.Weight(2)+.24f*speech.Weight(3);
+                jaw*=1-Mathf.Clamp01(.0107f*speech.Weight(4)+.007f*speech.Weight(5));
+            }
             float vowel=energy*Mathf.SmoothStep(0,1,.5f+.5f*Mathf.Sin(21*t+.43f*Mathf.Sin(t*6)));
             foreach(var f in faces)
             {
-                if(f.mouth>=0)f.mesh.SetBlendShapeWeight(f.mouth,speech.IsSet?0:(Eyes?52:74)*energy);
+                if(f.mouth>=0)f.mesh.SetBlendShapeWeight(f.mouth,Eyes?(speech.IsSet?0:52*energy):jaw);
                 for(int i=0;i<f.visemes.Length;i++)
                     if(f.visemes[i]>=0)f.mesh.SetBlendShapeWeight(f.visemes[i],speech.Weight(i));
                 if(f.brow>=0)f.mesh.SetBlendShapeWeight(f.brow,Mathf.Clamp01(worry+.077f*energy)*100);
@@ -181,20 +195,24 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
-        internal void Look(Vector3 target,float tilt=0,float strength=1)
+        internal void Look(Vector3 target,float tilt=0,float strength=1,float eyeStrength=-1)
         {
-            if(strength<=0)return;
+            if(eyeStrength<0)eyeStrength=strength;
+            if(strength<=0 && eyeStrength<=0)return;
             // Blend orientations, not a moving point passing through the actor's face.
             var neutral=neck.parent.rotation*neckRest*headRest;
             var local=Quaternion.Inverse(neutral)*(target-neck.position);
             float horizontal=new Vector2(local.x,local.z).magnitude;
-            float yaw=Mathf.Clamp(Mathf.Atan2(local.x,Mathf.Max(.17f,local.z))*Mathf.Rad2Deg,-56,56);
+            float limit=expressions.Count==0 ? 56 : 67;
+            float yaw=Mathf.Clamp(Mathf.Atan2(local.x,Mathf.Max(.17f,local.z))*Mathf.Rad2Deg,-limit,limit);
             float pitch=Mathf.Clamp(-Mathf.Atan2(local.y-.14f,Mathf.Max(.24f,horizontal))*Mathf.Rad2Deg,-24,31);
             var turn=Quaternion.Euler(pitch,yaw,Mathf.Clamp(tilt,-11,11));
             Keep(neck);Keep(Head);
             var follow=Quaternion.Slerp(Quaternion.identity,turn,.41f);
             neck.localRotation=Quaternion.Slerp(neck.localRotation,neckRest*headRest*follow*Quaternion.Inverse(headRest),strength);
             Head.localRotation=Quaternion.Slerp(Head.localRotation,headRest*Quaternion.Inverse(follow)*turn,strength);
+            if(Eyes)
+                viewDirection=Vector3.Slerp(viewDirection==Vector3.zero?Eyes.forward:viewDirection,(target-Pupils).normalized,eyeStrength);
             if(!leftEye)return;
             Track(leftEye);Track(rightEye);
             void Track(Transform eye)
@@ -205,8 +223,8 @@ namespace FamilyPortrait.Cinematics
                 var goal=(target-eye.position).normalized;
                 var rest=eye.parent.rotation*(eye==leftEye?leftEyeRest:rightEyeRest);
                 var focus=Quaternion.FromToRotation(rest*Vector3.up,goal);
-                var aim=Quaternion.RotateTowards(Quaternion.identity,focus,Eyes?9f:10f)*rest;
-                eye.rotation=Quaternion.Slerp(eye.rotation,aim,strength);
+                var aim=Quaternion.RotateTowards(Quaternion.identity,focus,expressions.Count>0?16f:10f)*rest;
+                eye.rotation=Quaternion.Slerp(eye.rotation,aim,eyeStrength);
             }
         }
 
@@ -215,7 +233,7 @@ namespace FamilyPortrait.Cinematics
             internal readonly Transform A,B,End;
             readonly AlbumRig rig;
             readonly Transform middle,index,pinky;
-            readonly Transform forearmBase,forearmMid;
+            readonly Transform forearmBase,forearmMid,elbowHinge;
             readonly Transform[] fingers;
             readonly int side;
             readonly Quaternion elbowRest, handRest;
@@ -231,6 +249,7 @@ namespace FamilyPortrait.Cinematics
                 if(side==0)return;
                 forearmBase=B.Find(B.name+"Base");
                 forearmMid=B.Find(B.name+"Mid");
+                elbowHinge=B.Find(B.name+"Hinge");
                 middle=end.Find(end.name+"Middle1") ?? end.Find(side<0?"Socket_LeftHand":"Socket_RightHand");
                 index=end.Find(end.name+"Index1");
                 pinky=end.Find(end.name+"Pinky1");
@@ -446,16 +465,27 @@ namespace FamilyPortrait.Cinematics
                     var unwind=Quaternion.Inverse(B.rotation)*bent;
                     forearmBase.localRotation=unwind;
                     forearmMid.localRotation=Quaternion.Slerp(Quaternion.identity,unwind,.5f);
+                    if(elbowHinge)
+                    {
+                        rig.Keep(elbowHinge);
+                        elbowHinge.rotation=Quaternion.Slerp(rest,bent,.5f);
+                    }
                 }
             }
         }
 
         Quaternion accent=Quaternion.identity;
-        internal void FinishPose()
+        internal void FinishPose(AlbumGazeAtlas gaze=null)
         {
             Keep(neck);
             neck.localRotation*=accent;
             accent=Quaternion.identity;
+            if(gaze!=null && Eyes)
+            {
+                var look=Eyes.InverseTransformDirection(viewDirection);
+                var direction=Vector2.ClampMagnitude(new Vector2(look.x*3.2f,look.y*4.5f)+eyeOffset,1);
+                foreach(var f in faces)f.eyelids?.Apply(closure,gaze,direction);
+            }
             Left.RelaxWrist();
             Right.RelaxWrist();
         }

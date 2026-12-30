@@ -32,7 +32,7 @@ namespace FamilyPortrait.Cinematics
         private const string Voices = "FamilyAlbumCut/Voice/";
         private readonly Dictionary<string,AudioClip> clips = new(StringComparer.Ordinal);
         private readonly Dictionary<string,float[]> envelopes = new(StringComparer.Ordinal);
-        private readonly Dictionary<int,AdamSpeechShapes.Take> adamSpeech = new();
+        private readonly Dictionary<int,AdamSpeechShapes.Take> speechTakes = new();
         private IntroDialogueClip[] lines;
         private int warmCue;
         private bool waitingForBedroom;
@@ -200,7 +200,7 @@ namespace FamilyPortrait.Cinematics
             hero.AddBinding(set.transform);
             hero.AddDoorInsert();
             filmTitle=Node("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();
-            presentActing=new IntroAlbumPresentActing(transform,nodes,hero,phone,set);
+            presentActing=new IntroAlbumPresentActing(transform,nodes,hero,phone,set,script.cues);
             acceptedActing=GetComponent<IntroStoryPerformance>();
             if(acceptedActing && acceptedActing.phone)
             {
@@ -286,8 +286,8 @@ namespace FamilyPortrait.Cinematics
                     clips.Add(cue.take,audio);
                     envelopes[cue.take]=Envelope(audio);
                 }
-                if (cue.who=="Адам")
-                    adamSpeech.Add(cue.index,new AdamSpeechShapes.Take(cue.words,envelopes[cue.take],audio.length));
+                if (cue.who is "Адам" or "Елена" or "Виктор" or "Соня")
+                    speechTakes.Add(cue.index,new AdamSpeechShapes.Take(cue.words,envelopes[cue.take],audio.length));
                 var line=ScriptableObject.CreateInstance<IntroDialogueClip>();
                 line.id=cue.id; line.speaker=cue.who; line.russian=cue.words; line.voice=audio;
                 line.voiceGain=cue.who.StartsWith("Эхо",StringComparison.Ordinal)?.77f:.94f;
@@ -436,7 +436,7 @@ namespace FamilyPortrait.Cinematics
             dinner.Set(clock);
             SetPhone();
             presentActing.Apply(time,memory,cue?.who,loud,clock,offset,cue?.duration??0,
-                tail?.who,trailing,SampleSpeech(cue,offset,loud,tail,trailing));
+                tail?.who,trailing,SampleSpeech(cue,offset,loud),SampleSpeech(tail,clock-(tail?.start??0),trailing));
             CaptureComposition(memory,age);
             StoryInserts(memory);
             StageKey();
@@ -1059,12 +1059,10 @@ namespace FamilyPortrait.Cinematics
             return envelope;
         }
 
-        private AdamSpeechShapes.Pose SampleSpeech(Cue cue,float offset,float level,Cue tail,float trailing)
+        private AdamSpeechShapes.Pose SampleSpeech(Cue cue,float offset,float level)
         {
-            if(cue!=null && adamSpeech.TryGetValue(cue.index,out var take))
+            if(cue!=null && speechTakes.TryGetValue(cue.index,out var take))
                 return take.Sample(offset,level);
-            if(tail!=null && adamSpeech.TryGetValue(tail.index,out take))
-                return take.Sample(clock-tail.start,trailing);
             return default;
         }
 
@@ -1079,9 +1077,13 @@ namespace FamilyPortrait.Cinematics
             Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t))*
             (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(c,d,t)));
 
-        private void StopSound()
+        private void StopSound(bool unloading=false)
         {
-            if(dialogue)dialogue.Show(null,0,false);
+            if(dialogue)
+            {
+                if(unloading)dialogue.StopVoices();
+                else dialogue.Show(null,0,false);
+            }
             apartment?.Silence();
             foreach(var source in new[]{score,underscore,foley,echo,television,shutter})if(source)source.Stop();
         }
@@ -1112,9 +1114,10 @@ namespace FamilyPortrait.Cinematics
         {
             RestoreShadows();
             presentActing?.Restore();
+            presentActing?.Dispose();
             dinner?.Dispose();
             hero?.Dispose();
-            StopSound();
+            StopSound(unloading:true);
             if(lines!=null)foreach(var c in lines)if(c)Destroy(c);
             if(reflectionPatch)Destroy(reflectionPatch);
             if(reflected)Destroy(reflected);

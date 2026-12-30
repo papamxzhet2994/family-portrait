@@ -185,8 +185,8 @@ namespace FamilyPortrait.Tests
             Assert.That(play.sharedMaterial,Is.SameAs(adults[0].sharedMaterial));
             // Only the close-up rig has individual finger surfaces joined at the wrists.
             Assert.That(play.sharedMesh.GetIndexCount(0),Is.EqualTo(11816*3));
-            Assert.That(adults[0].sharedMesh.GetIndexCount(0),Is.EqualTo(19616*3));
-            foreach(var name in new[]{"Forearm_LBase","Forearm_LMid","Forearm_RBase","Forearm_RMid"})
+            Assert.That(adults[0].sharedMesh.GetIndexCount(0),Is.EqualTo(20064*3));
+            foreach(var name in new[]{"Forearm_LBase","Forearm_LMid","Forearm_RBase","Forearm_RMid","Forearm_LHinge","Forearm_RHinge"})
                 Assert.That(adults[0].bones.Any(b=>b && b.name==name),Is.True,name);
             Assert.That(speechShapes.All(n=>play.sharedMesh.GetBlendShapeIndex(n)>=0), Is.True,
                 "Childhood.unity must not override the imported Adam skin");
@@ -264,6 +264,88 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AlbumDialogueReactsToPartnersAndResetsOnSeek()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
+            var seek=film.GetType().GetMethod("Seek");
+            void At(float seconds)=>seek.Invoke(film,new object[]{seconds});
+            object Field(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
+            var cast=Field(film,"presentActing");
+            Transform Bone(string role,string name)=>(Transform)Field(Field(cast,role),name);
+            SkinnedMeshRenderer Part(string role,string part)=>Bone(role,"Root")
+                .GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name.StartsWith(part));
+            float Weight(SkinnedMeshRenderer skin,string key)
+            {
+                var index=skin.sharedMesh.GetBlendShapeIndex(key);
+                Assert.That(index,Is.GreaterThanOrEqualTo(0),skin.name+" / "+key);
+                return skin.GetBlendShapeWeight(index);
+            }
+            var sister=Part("Sonya","Anatomical");
+            var brows=Part("Sonya","Eyebrows");
+            var mother=Part("Elena","Anatomical");
+            var father=Part("Viktor","Anatomical");
+            var adam=Part("Adam","Body");
+            var teeth=Part("Sonya","Teeth");
+            float round=0,spread=0;
+            for(int i=0;i<42;i++)
+            {
+                At(49.18f+i/24f);
+                round=Mathf.Max(round,Weight(sister,"Album Round"));
+                spread=Mathf.Max(spread,Weight(sister,"Album Spread"));
+                Assert.That(Weight(teeth,"MouthOpen"),Is.EqualTo(Weight(sister,"MouthOpen")).Within(.001f));
+            }
+            Assert.That(round,Is.GreaterThan(4));
+            Assert.That(spread,Is.GreaterThan(4));
+            At(14.4f);
+            Assert.That(Weight(sister,"Album Smile"),Is.GreaterThan(55));
+            Assert.That(Weight(brows,"Album Lift"),Is.GreaterThan(50));
+            At(17.2f);
+            Assert.That(Weight(adam,"Mouth_Smile"),Is.GreaterThan(40),"Adam answers her tease");
+            At(75.4f);
+            Assert.That(Weight(sister,"Album Smile"),Is.Zero);
+            Assert.That(Weight(brows,"Album Knit"),Is.GreaterThan(55));
+            At(108.23f);
+            Assert.That(Weight(father,"Album Lift"),Is.GreaterThan(60));
+            var eye=Bone("Viktor","leftEye");
+            var head=Bone("Viktor","Head");
+            var contact=eye.up;
+            Assert.That(Vector3.Angle(contact,Bone("Adam","Eyes").position-eye.position),Is.LessThan(17));
+            At(110.51f);
+            var gaze=eye.up;
+            var facing=head.forward;
+            At(110.69f);
+            Assert.That(Vector3.Angle(gaze,eye.up),Is.GreaterThan(Vector3.Angle(facing,head.forward)+4),
+                "Eyes leave Adam before the head turns");
+            At(111.38f);
+            Assert.That(eye.up.y,Is.LessThan(-.25f),"Viktor looks down at the glass");
+            Assert.That(Weight(father,"Album Press"),Is.GreaterThan(50));
+            At(130.9f);
+            Assert.That(Weight(mother,"Album Knit"),Is.GreaterThan(60));
+            At(135.85f);
+            Assert.That(Weight(brows,"Album Concern"),Is.GreaterThan(60),"Silent listener");
+            if(SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null &&
+               (SystemInfo.copyTextureSupport & CopyTextureSupport.Basic)!=0 &&
+               adam.sharedMaterial.GetTexture("_BaseMap").width==2048)
+            {
+                var block=new MaterialPropertyBlock();
+                adam.GetPropertyBlock(block);
+                Assert.That(block.GetTexture("_BaseMap")?.name,Is.EqualTo("Adam gaze"));
+            }
+            At(242.8f);
+            Assert.That(Weight(Part("Guest","Anatomical"),"Blink"),Is.GreaterThan(95));
+            Assert.That(Weight(Part("Hall","Body"),"Blink"),Is.LessThan(20));
+            At(243.6f);
+            Assert.That(Weight(Part("Hall","Body"),"Blink"),Is.GreaterThan(95));
+            At(108.23f);
+            Assert.That(Vector3.Angle(eye.up,contact),Is.LessThan(.15f),"Seek restores fixation");
+            Assert.That(Weight(father,"Album Concern"),Is.Zero);
+            Assert.That(Weight(adam,"Mouth_Smile"),Is.Zero);
+        }
+
         // Sample the final actor poses, including the transitions between the old clips and IK.
         [UnityTest, Timeout(600000)]
         public IEnumerator AlbumMotionStaysWithinJointLimits()
@@ -301,6 +383,7 @@ namespace FamilyPortrait.Tests
                     leftAxis:(Vector3)Field(left,"fingersAxis"),rightAxis:(Vector3)Field(right,"fingersAxis"));
             }).ToArray();
             var elenaHips=Bone(Field(acting,"Elena"),"Hips");
+            float memoryFloor=Mathf.Floor(((Vector3)Field(memory,"origin")).y);
             var previous=new Quaternion[actors.Length,rigs[0].joints.Length];
             var priorFrame=Enumerable.Repeat(-2,actors.Length).ToArray();
             float maxNeck=0,maxArm=0,maxLeg=0,maxWrist=0,maxTwist=0;
@@ -325,6 +408,12 @@ namespace FamilyPortrait.Tests
                     if(!visible)continue;
                     var rig=rigs[actor];
                     var joints=rig.joints;
+                    if(rig.role=="sister" && t>=248.8f && t<251.7f)
+                    {
+                        float planted=Mathf.Min(joints[10].position.y,joints[13].position.y)-memoryFloor;
+                        if(Mathf.Abs(planted-.066f)>.005f)
+                            Assert.Fail($"No planted shoe on the walk to the door at {t:F3}s (ankle {planted:F3}m)");
+                    }
                     // Approximate the torso by a capsule and check along both forearms every frame.
                     if(rig.role=="Elena" && ((t>=38f&&t<=50f) || (t>=55f&&t<=60f) || (t>=150f&&t<=155f)))
                     {
@@ -391,6 +480,7 @@ namespace FamilyPortrait.Tests
             Assert.That(film, Is.Not.Null);
             var filmType = film.GetType();
             var getTime = filmType.GetProperty("FilmTime");
+            var messagePhone = (Transform)filmType.GetField("phone", Instance).GetValue(film);
             float duration = (float)filmType.GetProperty("FilmDuration").GetValue(film);
             Assert.That(duration, Is.EqualTo(405.464f));
             bool tailOnly=System.Environment.GetEnvironmentVariable("FP_ALBUM_TAIL_ONLY")=="1";
@@ -462,6 +552,7 @@ namespace FamilyPortrait.Tests
                 Vector3 position = default;
                 float lens = 0;
                 Vector3 marker = default;
+                Vector3 chatTop = default, chatBottom = default;
                 Vector3? lastFilmMarker = null;
                 float lastFilmHeight = 0f;
                 var spawn = PlayerPosition();
@@ -488,6 +579,14 @@ namespace FamilyPortrait.Tests
                     {
                         camera.targetTexture = target;
                         Canvas.ForceUpdateCanvases();
+                        // Sample both transforms in the same late pass as the image.
+                        // The next Timeline evaluation can already have reset the actor
+                        // by the time the test coroutine resumes.
+                        if(seconds>=271.1f && seconds<283.15f)
+                        {
+                            chatTop=camera.WorldToViewportPoint(messagePhone.position+messagePhone.up*.085f);
+                            chatBottom=camera.WorldToViewportPoint(messagePhone.position-messagePhone.up*.085f);
+                        }
                         RenderPipeline.SubmitRenderRequest(camera, request);
                         RenderTexture.active = target;
                         image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
@@ -542,7 +641,14 @@ namespace FamilyPortrait.Tests
                     if (seconds >= 91.8f && seconds < 104.4f || seconds >= 248.8f && seconds < 260.8f)
                         Assert.That(position.z, Is.LessThan(-90f), "camera left the memory stage");
                     if (seconds >= 271.1f && seconds < 283.15f)
-                        Assert.That(lens, Is.EqualTo(41).Within(.01f), "missing chat insert");
+                    {
+                        Assert.That(lens, Is.EqualTo(54).Within(.01f), "missing chat insert");
+                        // Leave room for both hands and keep the keyboard and header in frame.
+                        Assert.That(chatBottom.z, Is.Positive);
+                        Assert.That(chatBottom.y, Is.GreaterThan(.03f));
+                        Assert.That(chatTop.y, Is.LessThan(.97f));
+                        Assert.That(chatTop.y-chatBottom.y, Is.GreaterThan(.48f));
+                    }
                     if (seconds >= 380.14f && seconds < 382.83f)
                         Assert.That(lens, Is.EqualTo(35).Within(.01f), "missing lock insert");
                     Assert.That(encoder.AddFrame(image), Is.True, "video frame " + i);

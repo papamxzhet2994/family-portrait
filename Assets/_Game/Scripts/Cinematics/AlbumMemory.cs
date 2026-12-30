@@ -168,8 +168,15 @@ namespace FamilyPortrait.Cinematics
             Vector3 focus=origin+new Vector3(-.38f-.29f*waiting+.14f*hearsRetreat,
                 .94f+.30f*hope-.51f*sit+.125f*listen-.19f*answer+.061f*slump-.27f*hearsRetreat,-.025f);
             boy.Look(focus,-5*hope+10*answer+4*waiting-7*hearsRetreat);
+            // The siblings cannot see each other through the door. He follows
+            // her voice down to the gap, then eases out of the second question.
+            float relief=kind==2 ? E(4.23f,4.81f)-E(5.3f,5.86f) : 0;
+            if(kind==2)
+                boy.Look(origin+new Vector3(-.72f,.35f,0),6,.48f*relief,
+                    E(4.15f,4.29f)-E(5.22f,5.47f));
             boy.Face(t,.3f,speech,
-                first?5.39f:6.42f,knocking?.97f:first?.47f+.37f*slump:.79f-.48f*answer);
+                first?5.39f:6.42f,knocking?.97f:first?.47f+.37f*slump:.79f-.48f*answer-.28f*relief,
+                kind==2 ? E(7.79f,7.92f)-E(8.09f,8.48f) : 0);
             lever.localRotation=Quaternion.Euler(0,0,first?-21*tryDoor:0);
             bolt.localPosition=new Vector3(-.34f+(first?.026f*tryDoor:0),.99f,-.072f);
             if(knocking)
@@ -218,32 +225,52 @@ namespace FamilyPortrait.Cinematics
 
             // The feet finish their steps separately. During the sit-down a hand
             // takes her weight and the torso rotates without twisting planted shoes.
-            float settle=E(1.48f,2.88f), travel=E(-.37f,1.58f);
+            float settle=E(1.48f,2.88f);
             float lean=E(4.4f,6.12f);
-            Vector3 s=origin+new Vector3(.637f-1.205f*travel,.658f-.571f*settle,.689f-.354f*travel);
-            Ground(sister,s,-97-15*travel,settle,true);
+            // Stance intervals overlap slightly. The pelvis follows the midpoint
+            // of the steps, so a trailing foot never has to chase a moving hip.
+            float leftStep=E(.29f,.68f)+E(1.09f,1.48f);
+            float nearStep=E(-.11f,.28f)+E(.69f,1.08f);
+            // Carry momentum across each heel strike. Only the last step
+            // decelerates the entire body before she lowers herself.
+            float gait=leftStep+nearStep;
+            float travel=Mathf.Lerp(gait*.25f,Mathf.InverseLerp(-.11f,1.48f,t),.78f*(1-E(1.09f,1.48f)));
+            float stride=Mathf.Sin(Mathf.PI*4*travel);
             Vector3 seatedForward=Quaternion.Euler(0,-112,0)*forward;
             Vector3 seatedSide=Vector3.Cross(up,seatedForward);
             Vector3 seatedBase=origin+new Vector3(-.568f,.066f,.335f);
             seatedBase.y=Mathf.Floor(origin.y)+.066f;
+            Vector3 path=new(-1.205f,0,-.354f);
+            var walk=seatedBase-path*(1-travel)+up*(.56f+.018f*stride*stride)-seatedSide*(.021f*stride);
+            var s=Vector3.Lerp(walk,origin+new Vector3(-.568f,.087f,.335f),settle);
+            Ground(sister,s,-97-15*travel,settle,true);
             for(int i=0;i<2;i++)
             {
-                float phase=E(.05f+i*.41f,.66f+i*.41f)+E(.92f+i*.41f,1.53f+i*.41f);
+                float phase=i==0?leftStep:nearStep;
                 float arc=Mathf.Sin(phase*Mathf.PI);
-                Vector3 p=origin+new Vector3(.442f+.20f*i-.633f*phase,.067f+.062f*arc*arc,.53f-.11f*phase+.20f*i);
+                float side=i==0?-1:1;
+                var p=seatedBase+path*(phase*.5f-1-side*.125f)+seatedSide*(.101f*side)+up*(.051f*arc*arc);
                 Vector3 planted=seatedBase+seatedForward*(i==0?.44f:.5148f)+seatedSide*(i==0?-.119f:.113f);
-                float tuck=E(1.46f+i*.41f,2.38f+i*.35f);
-                Vector3 ankle=Vector3.Lerp(p,planted,tuck)+up*(.035f*Mathf.Sin(Mathf.PI*tuck));
+                float tuck=i==0?E(1.51f,2.26f):E(1.9f,2.84f);
+                // Slide the near heel until the far foot can take the load.
+                float lift=i==0?tuck:E(2.26f,2.84f);
+                Vector3 ankle=Vector3.Lerp(p,planted,tuck)+up*(.025f*Mathf.Sin(Mathf.PI*lift));
                 var leg=i==0?sister.LeftLeg:sister.RightLeg;
                 float alignment=i==0?-.07f:.12f;
                 leg.Foot(ankle,sister.Front+sister.Side*alignment);
             }
             float listenDoor=E(3.24f,4.14f);
             float replyFocus=E(5.58f,6.62f);
-            sister.Bend(5+22*Mathf.Sin(Mathf.PI*settle)+lean*9,-13*lean,-6*settle);
+            float swing=(nearStep-leftStep-.5f)*(1-settle);
+            sister.Bend(5+22*Mathf.Sin(Mathf.PI*settle)+lean*9,-13*lean+9*swing,-6*settle-2*stride);
+            sister.Left.Hand(sister.Left.A.position-sister.Side*.05f+down*.371f+sister.Front*(.071f+.17f*swing),
+                down+sister.Front*.34f,sister.Side,.32f,1-settle);
+            sister.Right.Hand(sister.Right.A.position+sister.Side*.05f+down*.371f+sister.Front*(.071f-.17f*swing),
+                down+sister.Front*.34f,-sister.Side,.32f,1-settle);
             Vector3 attention=origin+new Vector3(-.9f,.693f-.128f*lean,0);
             sister.Look(attention+right*(.17f*(1-listenDoor))+up*(.074f*replyFocus),8*lean);
-            sister.Face(t,1.75f,reply,2.45f,.48f-.23f*lean);
+            float promise=E(5.96f,6.42f)-E(7.05f,7.89f);
+            sister.Face(t,1.75f,reply,2.45f,.48f-.23f*lean+.49f*promise);
             Vector3 touch=origin+new Vector3(-.621f,.458f,0);
             // Fold the far forearm as she sits, then lift that hand to the door.
             Vector3 farRest=origin+new Vector3(-.801f,.214f,.164f);

@@ -16,10 +16,12 @@ def fit_portrait_hands(body, hands):
     shapes = list(mesh.verts.layers.shape.values())
     original = len(mesh.verts)
     assert original == 5924 and len(shapes) > 10
+    arm_groups = {g.index for g in body.vertex_groups
+                  if g.name.startswith(("UpperArm", "Forearm", "Hand"))}
     cut = []
     for v in mesh.verts:
         p = world @ v.co
-        if abs(p.x) > .214 and .59 < p.z < 1.03:
+        if .59 < p.z < 1.112 and sum(w for k, w in v[deform].items() if k in arm_groups) > .49:
             cut.append(v)
     assert cut
     bmesh.ops.delete(mesh, geom=cut, context="VERTS")
@@ -35,7 +37,7 @@ def fit_portrait_hands(body, hands):
         for loop in face.loops:
             p = world @ loop.vert.co
             # Reuse the inside of the forearm island on Adam_Color.
-            loop[uv].uv = (.78 + .13 * (p.y + .038), .48 + .11 * (p.z - .84))
+            loop[uv].uv = (.782 + .075 * p.y, .475 + .085 * (p.z - .84))
 
     verts = []
     for src in hands.data.vertices:
@@ -86,11 +88,12 @@ def fit_portrait_hands(body, hands):
     inverse = world.inverted()
     for sign in (-1, 1):
         side = "_L" if sign > 0 else "_R"
+        body.vertex_groups.new(name="Forearm"+side+"Hinge")
         def boundary(low, high):
             return [e for e in mesh.edges if e.is_boundary and all(
-                (world @ v.co).x * sign > .213 and low < (world @ v.co).z < high for v in e.verts)]
+                (world @ v.co).x * sign > .20 and low < (world @ v.co).z < high for v in e.verts)]
         wrist = boundary(.88, .91)
-        elbow = boundary(1.025, 1.11)
+        elbow = boundary(1.111, 1.16)
         assert len(wrist) == 22 and len(elbow) >= 10
         for v in {v for e in elbow for v in e.verts}:
             p = world @ v.co
@@ -100,13 +103,13 @@ def fit_portrait_hands(body, hands):
                 v[key] = v.co
         count = 20
         previous = None
-        for i in range(13):
-            t = i / 12
-            z = .909 + .113*t
-            x = sign*(.307 - .031*t)
-            y = .005 + .032*t
-            radius = .023 + .015*sin(t*1.52)
-            depth = .028 + .013*sin(t*1.61)
+        for i in range(22):
+            t = i / 21
+            z = .909 + .193*t
+            x = sign*(.307 - .05*t)
+            y = .005 + .047*t + .014*t**6
+            radius = .023 + .015*sin(t*2.15)
+            depth = .028 + .013*sin(t*2.35)
             ring = []
             for j in range(count):
                 angle = tau*j/count
@@ -114,7 +117,11 @@ def fit_portrait_hands(body, hands):
                 v = mesh.verts.new(inverse @ p)
                 for key in shapes:
                     v[key] = v.co
-                v[deform][body.vertex_groups["Forearm"+side].index] = 1.
+                # The hinge holds the elbow volume at half the flexion angle.
+                mix = min(1., max(-1., (z - 1.076) / .041))
+                v[deform][body.vertex_groups["Forearm"+side].index] = max(0., -mix)
+                v[deform][body.vertex_groups["UpperArm"+side].index] = max(0., mix)
+                v[deform][body.vertex_groups["Forearm"+side+"Hinge"].index] = 1. - abs(mix)
                 ring.append(v)
             if previous:
                 for j in range(count):
@@ -122,7 +129,7 @@ def fit_portrait_hands(body, hands):
                     map_skin(mesh.faces.new((previous[j], previous[k], ring[k], ring[j])))
             previous = ring
         join(wrist + boundary(.908, .91))
-        join(elbow + boundary(1.021, 1.023))
+        join(elbow + boundary(1.101, 1.103))
     mesh.normal_update()
     mesh.to_mesh(body.data)
     mesh.free()
@@ -130,7 +137,7 @@ def fit_portrait_hands(body, hands):
 
 
 def distribute_twist(body, rig):
-    """Два промежуточных поворота между локтем и манжетой, без смены родителей кисти."""
+    """Распределение сгиба и поворота без смены родителей кисти."""
     import bpy
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True)
@@ -139,7 +146,7 @@ def distribute_twist(body, rig):
     for side in ("_L", "_R"):
         bones = rig.data.edit_bones
         arm = bones["Forearm" + side]
-        for tag in ("Base", "Mid"):
+        for tag in ("Base", "Mid", "Hinge"):
             layer = bones.new(arm.name + tag)
             layer.head, layer.tail, layer.roll = arm.head, arm.tail, arm.roll
             layer.parent = arm
@@ -150,7 +157,7 @@ def distribute_twist(body, rig):
     world = body.matrix_world
     def in_arm(v):
         p = world @ v.co
-        return abs(p.x) > .21 and 1.019 < p.z < 1.181
+        return abs(p.x) > .21 and 1.101 < p.z < 1.181
     edges = [edge for edge in mesh.edges if all(in_arm(v) for v in edge.verts)]
     bmesh.ops.subdivide_edges(mesh, edges=edges, cuts=1, use_grid_fill=True, smooth=.36)
     keys = list(mesh.verts.layers.shape.values())
