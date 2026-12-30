@@ -1,0 +1,94 @@
+[
+  {
+    "mesh": "RoutedCollectorCabinet",
+    "vertices": 21584,
+    "triangles": 11148,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 32,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -1.005,
+        0.0,
+        -0.3565
+      ],
+      [
+        1.005,
+        1.73640001,
+        0.34999999
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "CardFrames",
+    "vertices": 4974,
+    "triangles": 2472,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.73100001,
+        0.1885,
+        -0.315
+      ],
+      [
+        0.73100001,
+        1.24049997,
+        -0.26800001
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "BlankInventorySlips",
+    "vertices": 3022,
+    "triangles": 1030,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 5,
+    "prunedZeroArea": 266,
+    "tangentChannel": true,
+    "tangentFallbackLoopCount": 22,
+    "normalizedUnityBounds": [
+      [
+        -0.72000003,
+        0.1955,
+        -0.31650001
+      ],
+      [
+        0.72000003,
+        1.20050001,
+        -0.315
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "TurnedLooseRings",
+    "vertices": 2352,
+    "triangles": 4320,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.39199999,
+        0.24699999,
+        -0.206
+      ],
+      [
+        0.28200001,
+        0.44600001,
+        0.086
+      ]
+    ],
+    "materialSlots": 1
+  }
+]

@@ -100,7 +100,7 @@ namespace FamilyPortrait.Floors
                         if (Place(near, .57f, .40f) is Vector3 meter) WrongNumbers(meter);
                         break;
                     case ChildhoodIISpecialRoomKind.TheCollector:
-                        if (Place(far, 1.06f, .43f) is Vector3 shelf) CollectorShelf(shelf);
+                        if (Place(far, 1.06f, .43f, preferReadable: Resources.Load<GameObject>("ChildhoodIISpecialArt/CollectorShelf/Model") != null) is Vector3 shelf) CollectorShelf(shelf);
                         if (Place(corner, .68f, .40f) is Vector3 mount) MountCases(mount);
                         if (Place(near, .51f, .35f) is Vector3 tags) ClaimStubs(tags, true);
                         break;
@@ -133,12 +133,14 @@ namespace FamilyPortrait.Floors
                 mesh.Attach(host, "Dedicated scenic artwork · " + kind);
             }
 
-            private Vector3? Place(Vector3 ideal, float ex, float ez)
+            private Vector3? Place(Vector3 ideal, float ex, float ez, bool preferReadable = false)
             {
                 // Both cardinal paths always remain open, even if a future template reuses this
                 // dressing with different doors. Unavailable corners gracefully lose a setpiece.
                 float best = float.PositiveInfinity;
                 Vector3? winner = null;
+                Vector3? clearWinner = null;
+                float bestClear = float.PositiveInfinity;
                 for (int i = 0; i < 13; i++)
                 for (int j = 0; j < 11; j++)
                 {
@@ -151,14 +153,37 @@ namespace FamilyPortrait.Floors
                     if (!DefersToActivePoints(foot) || OccursInAuthoredArt(foot))
                         continue;
                     float score = (p - ideal).sqrMagnitude;
+                    if (preferReadable && score < bestClear && !ForegroundBlocksReadability(p, ex, ez))
+                    {
+                        bestClear = score;
+                        clearWinner = p;
+                    }
                     if (score >= best)
                         continue;
                     best = score;
                     winner = p;
                 }
+                // The original nearest safe placement remains the deterministic fallback.
+                if (clearWinner.HasValue) winner = clearWinner;
                 if (winner is Vector3 point)
                     used.Add(new Rect(point.x - ex - .15f, point.z - ez - .15f, (ex + .15f) * 2f, (ez + .15f) * 2f));
                 return winner;
+            }
+
+            // Collector's shelves need to be seen from the approved south-facing 52-degree
+            // gameplay camera. Only prefer already-valid candidates whose lower shelves are
+            // not behind tall authored furniture; never loosen footprint/safety checks.
+            private bool ForegroundBlocksReadability(Vector3 p, float ex, float ez)
+            {
+                const float rise = 1.27994f; // tan(52 degrees)
+                foreach (Bounds b in articles)
+                {
+                    float gap = p.z - ez - b.max.z;
+                    if (gap < 0f || gap > 2.8f || b.max.y < .28f + gap * rise) continue;
+                    float overlap = Mathf.Min(p.x + ex, b.max.x) - Mathf.Max(p.x - ex, b.min.x);
+                    if (overlap > ex * .28f) return true;
+                }
+                return false;
             }
 
             private bool DefersToActivePoints(Rect foot)
@@ -297,6 +322,11 @@ namespace FamilyPortrait.Floors
 
             private void LostRegister(Vector3 p)
             {
+                if (TryInstallLostRegister(p))
+                {
+                    TryCopySmallProp(p + P(.43f, 1.27f, .032f), .31f, "Rail and keys", "Stack of school notebooks", "Letter remnants");
+                    return;
+                }
                 TrimmedShelf(p, 1.78f, 1.23f, .69f);
                 for (int row = 0; row < 3; row++)
                 {
@@ -316,6 +346,116 @@ namespace FamilyPortrait.Floors
                 PaperSheet(p + P(-.32f, 1.282f, -.04f), .46f, .245f, Paper, 8);
                 Block(p + P(.51f, 1.301f, -.17f), .165f, .035f, .107f, Rust);
                 TryCopySmallProp(p + P(.43f, 1.27f, .032f), .31f, "Rail and keys", "Stack of school notebooks", "Letter remnants");
+            }
+
+            // Use existing shared models rather than baking ten duplicate meshes into the cabinet.
+            // Create only inactive scenic art until every slot has a valid fit; fall back as a unit.
+            private bool TryInstallLostRegister(Vector3 p)
+            {
+                var prefab = Resources.Load<GameObject>("ChildhoodIISpecialArt/LostRegister/Model");
+                if (!prefab) return false;
+                var cabinet = UnityEngine.Object.Instantiate(prefab, host, false);
+                cabinet.SetActive(false);
+                cabinet.name = "Lost and found scenic register";
+                cabinet.transform.localPosition = p;
+                cabinet.transform.localRotation = Quaternion.identity;
+                cabinet.transform.localScale = Vector3.one;
+                bool complete = false;
+                try
+                {
+                    if (cabinet.GetComponentsInChildren<MeshFilter>(true).Length != 4 ||
+                        cabinet.GetComponentsInChildren<Collider>(true).Length != 0 ||
+                        cabinet.GetComponentsInChildren<MonoBehaviour>(true).Length != 0)
+                        return false;
+                    foreach (var filter in cabinet.GetComponentsInChildren<MeshFilter>(true))
+                        if (!filter.sharedMesh || !filter.TryGetComponent<MeshRenderer>(out var renderer) ||
+                            renderer.sharedMaterials.Length != filter.sharedMesh.subMeshCount ||
+                            Array.Exists(renderer.sharedMaterials, m => !m))
+                            return false;
+                    for (int row = 0; row < 3; row++)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        if (row == 1 && k == 2 || row == 2 && k == 0) continue;
+                        bool suitcase = k % 2 == 0;
+                        var parcelBase = P(-.60f + .40f * k, .133f + .36f * row, row == 1 && k == 1 ? -.228f : -.035f);
+                        if (!TryFitRegisterVisual(cabinet.transform, suitcase ? "HardshellSuitcase" : "KenneyClosedBox",
+                            parcelBase, P(.332f, .217f + (k % 2) * .025f, .39f),
+                            suitcase ? Quaternion.Euler(-90f, 0f, 0f) : Quaternion.identity))
+                            return false;
+                    }
+                    if (!TryFitRegisterVisual(cabinet.transform, "OpenDiary", P(-.32f, 1.2612f, -.04f),
+                            P(.46f, .056f, .245f), Quaternion.identity) ||
+                        !TryFitRegisterVisual(cabinet.transform, "AddressBook", P(.51f, 1.2612f, -.17f),
+                            P(.165f, .035f, .107f), Quaternion.Euler(0f, 90f, 0f)))
+                        return false;
+                    cabinet.SetActive(true);
+                    complete = true;
+                    return true;
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("Lost register visual unavailable; using original art. " + exception.Message);
+                    return false;
+                }
+                finally
+                {
+                    if (!complete)
+                    {
+                        cabinet.SetActive(false);
+                        UnityEngine.Object.Destroy(cabinet);
+                    }
+                }
+            }
+
+            private static bool TryFitRegisterVisual(Transform parent, string modelName, Vector3 contact,
+                Vector3 dimensions, Quaternion rotation)
+            {
+                var path = ChildhoodIFurnitureArt.ModelPath(modelName);
+                var asset = path == null ? null : Resources.Load<GameObject>(path);
+                if (!asset) return false;
+                var holder = new GameObject("Scenic display contents").transform;
+                holder.SetParent(parent, false);
+                var basis = new GameObject("Fitted visual basis").transform;
+                basis.SetParent(holder, false);
+                basis.localRotation = rotation;
+                var model = UnityEngine.Object.Instantiate(asset, basis, false);
+                if (model.GetComponentsInChildren<Collider>(true).Length != 0 ||
+                    model.GetComponentsInChildren<MonoBehaviour>(true).Length != 0 ||
+                    model.GetComponentsInChildren<Rigidbody>(true).Length != 0 ||
+                    model.GetComponentsInChildren<Light>(true).Length != 0 ||
+                    model.GetComponentsInChildren<Animator>(true).Length != 0)
+                    return false;
+                foreach (var node in model.GetComponentsInChildren<Transform>(true))
+                    node.name = "Scenic visual";
+                Bounds? oriented = null;
+                foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (!filter.sharedMesh || !filter.TryGetComponent<MeshRenderer>(out var renderer) ||
+                        renderer.sharedMaterials.Length != filter.sharedMesh.subMeshCount ||
+                        Array.Exists(renderer.sharedMaterials, m => !m))
+                        return false;
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    renderer.receiveShadows = false;
+                    var projection = holder.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                    Bounds source = filter.sharedMesh.bounds;
+                    Vector3 r = source.extents;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        Vector3 corner = projection.MultiplyPoint3x4(source.center + P(
+                            (i & 1) == 0 ? -r.x : r.x, (i & 2) == 0 ? -r.y : r.y, (i & 4) == 0 ? -r.z : r.z));
+                        if (!oriented.HasValue) oriented = new Bounds(corner, Vector3.zero);
+                        else { Bounds current = oriented.Value; current.Encapsulate(corner); oriented = current; }
+                    }
+                }
+                if (!oriented.HasValue) return false;
+                Bounds fit = oriented.Value;
+                Vector3 size = fit.size;
+                if (size.x <= .001f || size.y <= .001f || size.z <= .001f) return false;
+                Vector3 scale = new(dimensions.x / size.x, dimensions.y / size.y, dimensions.z / size.z);
+                if (!float.IsFinite(scale.x) || !float.IsFinite(scale.y) || !float.IsFinite(scale.z)) return false;
+                holder.localScale = scale;
+                holder.localPosition = contact - Vector3.Scale(new Vector3(fit.center.x, fit.min.y, fit.center.z), scale);
+                return true;
             }
 
             private void PigeonholeParcels(Vector3 p)
@@ -338,8 +478,44 @@ namespace FamilyPortrait.Floors
                         .223f, .216f, collection && i % 3 == 0 ? tone : Paper, i);
             }
 
+            // Static scenic replacement only. Resolve every asset before creating a view so
+            // a missing native mesh or any material leaves the original procedural fallback intact.
+            // These meshes are shared Resources assets, not owned procedural meshes; never lease/destroy them.
+            private bool TryNativeScenicProp(Vector3 p, string name, string resource, params string[] materials)
+            {
+                Mesh model = Resources.Load<Mesh>(resource);
+                if (model == null || materials == null || model.subMeshCount != materials.Length)
+                    return false;
+                var surfaces = new Material[materials.Length];
+                for (int i = 0; i < surfaces.Length; i++)
+                {
+                    surfaces[i] = Resources.Load<Material>(materials[i]);
+                    if (surfaces[i] == null) return false;
+                }
+                var visual = new GameObject(name);
+                visual.transform.SetParent(host, false);
+                visual.transform.localPosition = p;
+                visual.AddComponent<MeshFilter>().sharedMesh = model;
+                var renderer = visual.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = surfaces;
+                // Preserve the procedural scenery's established no-shadow-map policy.
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                return true;
+            }
+
             private void BargainDesk(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "BargainDesk", "ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative",
+                    "ChildhoodIFurniture/WritingDesk/FPR_WritingDesk",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_DarkWood",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_OldWalnut",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_WornOxblood",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_CastIron",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_TarnishedBrass",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedPaper",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedInk"))
+                    return;
                 TrimmedShelf(p, 1.91f, .73f, .86f);
                 Block(p + P(0, .34f, -.34f), 1.75f, .48f, .10f, tone);
                 for (int i = 0; i < 6; i++)
@@ -368,6 +544,16 @@ namespace FamilyPortrait.Floors
 
             private void PaymentTray(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "PaymentTray", "ChildhoodIISpecialArt/BargainDeskPaymentTray/PaymentTrayNative",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_DarkWood",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_WornOxblood",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_OldWalnut",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_WornFelt",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_TarnishedBrass",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_CastIron",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedPaper",
+                    "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedInk"))
+                    return;
                 Case(p, .94f, .23f, .68f, tone, 2);
                 for (int i=0;i<5;i++)
                 {
@@ -412,6 +598,11 @@ namespace FamilyPortrait.Floors
 
             private void CollectorShelf(Vector3 p)
             {
+                if (TryInstallCollectorShelf(p))
+                {
+                    TryCopySmallProp(p + P(.48f, 1.756f, -.01f), .35f, "Reel shelves", "Mirror repair stall", "Spool railway");
+                    return;
+                }
                 TrimmedShelf(p, 1.91f, 1.71f, .65f);
                 for (int row = 0; row < 3; row++)
                 {
@@ -438,6 +629,7 @@ namespace FamilyPortrait.Floors
 
             private void MountCases(Vector3 p)
             {
+                if (TryInstallCollectorMountCases(p)) return;
                 Case(p + P(-.28f, 0f, .046f), .48f, .41f, .49f, tone, 3);
                 Case(p + P(.234f, .007f, -.065f), .49f, .24f, .42f, Wood, 2);
                 for (int i = 0; i < 3; i++)
@@ -447,8 +639,85 @@ namespace FamilyPortrait.Floors
                 }
             }
 
+            // The cabinet contains nine fitted, previously approved scenic models; three stands stay empty.
+            // The rings are the original turned toy profiles cut from the same existing StackingRings model.
+            // Keep the entire static assembly inactive until every mesh/material/fit is validated.
+            private bool TryInstallCollectorShelf(Vector3 p) =>
+                TryInstallCollectorAssembly(p, "CollectorShelf", "Collector scenic display cabinet", 3, group =>
+                    TryFitRegisterVisual(group, "StackingRings", P(-0.66f, 0.2495f, -0.1857329f), P(0.218f, 0.2133944f, 0.2125343f), Quaternion.identity) &&
+                    TryFitRegisterVisual(group, "PocketRadio", P(-0.22f, 0.2495f, -0.2437843f), P(0.2258285f, 0.29f, 0.0964315f), Quaternion.identity) &&
+                    TryFitRegisterVisual(group, "FilmCamera", P(0.66f, 0.2495f, -0.220726f), P(0.242f, 0.1873014f, 0.1425479f), Quaternion.identity) &&
+                    TryFitRegisterVisual(group, "Satchel", P(-0.66f, 0.7395f, -0.2260166f), P(0.242f, 0.234865f, 0.1319668f), Quaternion.identity) &&
+                    TryFitRegisterVisual(group, "WoodToyTrain", P(0.22f, 0.7395f, -0.1595f), P(0.1713563f, 0.2051613f, 0.265f), Quaternion.identity) &&
+                    TryFitRegisterVisual(group, "TinToyRobot", P(0.66f, 0.7395f, -0.2531165f), P(0.218f, 0.22443f, 0.0777669f), Quaternion.identity) &&
+                    TryFitRegisterVisual(group, "RecordSleeve", P(-0.22f, 1.2295f, -0.2835f), P(0.242f, 0.1998165f, 0.0120525f), Quaternion.Euler(-90f, 0f, 0f)) &&
+                    TryFitRegisterVisual(group, "ToyDrum", P(0.22f, 1.2295f, -0.184f), P(0.216f, 0.1381105f, 0.216f), Quaternion.identity) &&
+                    TryFitRegisterVisual(group, "KenneyClosedBox", P(0.66f, 1.2295f, -0.182347f), P(0.219306f, 0.29f, 0.2193061f), Quaternion.identity));
+
+            private bool TryInstallCollectorMountCases(Vector3 p) =>
+                TryInstallCollectorAssembly(p, "MountCases", "Collector scenic mount cases", 1, group =>
+                    TryFitRegisterVisual(group, "ToyTrunk", P(-0.28f, 0f, 0.046f), P(0.48f, 0.41f, 0.49f), Quaternion.identity) &&
+                    TryFitRegisterVisual(group, "HardshellSuitcase", P(0.234f, 0.007f, -0.065f), P(0.49f, 0.24f, 0.42f), Quaternion.Euler(-90f, 0f, 0f)));
+
+            private bool TryInstallCollectorAssembly(Vector3 p, string key, string displayName, int layerCount,
+                Func<Transform, bool> fill)
+            {
+                var prefab = Resources.Load<GameObject>("ChildhoodIISpecialArt/" + key + "/Model");
+                if (!prefab) return false;
+                var group = UnityEngine.Object.Instantiate(prefab, host, false);
+                group.SetActive(false);
+                group.name = displayName;
+                group.transform.localPosition = p;
+                group.transform.localRotation = Quaternion.identity;
+                group.transform.localScale = Vector3.one;
+                bool complete = false;
+                try
+                {
+                    var layers = group.GetComponentsInChildren<MeshFilter>(true);
+                    if (layers.Length != layerCount || group.GetComponentsInChildren<Collider>(true).Length != 0 ||
+                        group.GetComponentsInChildren<MonoBehaviour>(true).Length != 0 ||
+                        group.GetComponentsInChildren<Rigidbody>(true).Length != 0 ||
+                        group.GetComponentsInChildren<Animator>(true).Length != 0 ||
+                        group.GetComponentsInChildren<Light>(true).Length != 0)
+                        return false;
+                    foreach (var filter in layers)
+                        if (!filter.sharedMesh || !filter.TryGetComponent<MeshRenderer>(out var renderer) ||
+                            renderer.sharedMaterials.Length != filter.sharedMesh.subMeshCount ||
+                            Array.Exists(renderer.sharedMaterials, m => !m))
+                            return false;
+                    if (!fill(group.transform)) return false;
+                    group.SetActive(true);
+                    complete = true;
+                    return true;
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("Collector scenic art unavailable; using original art. " + exception.Message);
+                    return false;
+                }
+                finally
+                {
+                    if (!complete)
+                    {
+                        group.SetActive(false);
+                        UnityEngine.Object.Destroy(group);
+                    }
+                }
+            }
+
             private void PaperLayers(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "PaperLayers", "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/PaperLayersNative",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_DarkCradle",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldLathWood",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_CrumbledPlaster",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldUnderpaper",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_FadedRustFloral",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_MutedSageStripe",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldNail",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OchreDiamond",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_SlateLeaf"))
+                    return;
                 // Torn, angled samples lean against the *inside* of the cache, not a new secret exit.
                 Block(p + P(0f, .086f, .11f), 2.0f, .159f, .64f, Ink);
                 for (int i = 0; i < 5; i++)
@@ -470,6 +739,14 @@ namespace FamilyPortrait.Floors
 
             private void FoldedEnvelope(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "FoldedEnvelope", "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FoldedEnvelopeNative",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_FadedCreamPaper",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldInk",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_AgedLetterPaper",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldUnderpaper",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_DriedWax",
+                    "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_FadedThread"))
+                    return;
                 for (int i = 0; i < 5; i++)
                     PaperSheet(p + P(-.27f + i * .132f, .025f + i * .014f, -.076f + i % 2 * .12f),
                         .387f, .263f, i % 3 == 0 ? tone : Paper, i);
@@ -479,6 +756,19 @@ namespace FamilyPortrait.Floors
 
             private void TwinStand(Vector3 p, int twin)
             {
+                if (twin < 0
+                    ? TryNativeScenicProp(p, "TwinStandLeft", "ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandLeftNative",
+                        "ChildhoodIFurniture/PuppetBooth/FPR_PuppetBooth",
+                        "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_AgedIron",
+                        "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_OldCord",
+                        "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedPracticeCream")
+                    : TryNativeScenicProp(p, "TwinStandRight", "ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandRightNative",
+                        "ChildhoodIFurniture/PuppetBooth/FPR_PuppetBooth",
+                        "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_AgedIron",
+                        "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_WornSlateCloth",
+                        "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_OldCord",
+                        "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedPracticeCream"))
+                    return;
                 Color cloth = twin < 0 ? Rust : tone;
                 Block(p + P(0,.063f,0),1.31f,.123f,.82f,Ink);
                 Block(p + P(0,.142f,.028f),1.18f,.035f,.64f,Wood);
@@ -502,6 +792,10 @@ namespace FamilyPortrait.Floors
 
             private void TapePractice(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "TapePractice", "ChildhoodIISpecialArt/TwinStandTapePractice/TapePracticeNative",
+                    "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedTapeBlue",
+                    "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedTapeRust"))
+                    return;
                 for (int i = 0; i < 5; i++)
                 {
                     float z = -.33f + i * .164f;
@@ -512,6 +806,17 @@ namespace FamilyPortrait.Floors
 
             private void RewindBench(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "RewindBench", "ChildhoodIISpecialArt/RewindBenchLooseTape/RewindBenchNative",
+                    "ChildhoodIFurniture/TapeEditingConsole/FP_TapeEditingConsole",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_WornWalnut",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_PaintedMetal",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_BrushedAlloy",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OxideRed",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_FadedInk",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldIvory",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_Bakelite",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldMagneticTape"))
+                    return;
                 TrimmedShelf(p, 1.88f, .70f, .68f);
                 Block(p + P(0, .744f, .02f), 1.13f, .073f, .507f, tone);
                 for (int i = -1; i <= 1; i += 2)
@@ -533,6 +838,13 @@ namespace FamilyPortrait.Floors
 
             private void LooseTape(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "LooseTape", "ChildhoodIISpecialArt/RewindBenchLooseTape/LooseTapeNative",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldMagneticTape",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_BrushedAlloy",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_Bakelite",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldIvory",
+                    "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_FadedInk"))
+                    return;
                 Vector3 a = p + P(-.52f,.033f,-.15f);
                 for(int i=1;i<=11;i++)
                 {
@@ -546,6 +858,15 @@ namespace FamilyPortrait.Floors
 
             private void QuietNook(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "QuietNook", "ChildhoodIISpecialArt/QuietNookWindowsill/QuietNookNative",
+                    "ChildhoodIFurniture/LivingRoomRug/FPR_LivingRoomRug",
+                    "ChildhoodIFurniture/KenneyLowBench/FPR_KenneyLowBench",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_OatCloth",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_OldSeam",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_SageCloth",
+                    "ChildhoodIFurniture/FoldedBlankets/FPR_FoldedBlankets",
+                    "ChildhoodIFurniture/SockRabbit/FPR_SockRabbit"))
+                    return;
                 // Slumped cushions, hem, little bench, all set against the room edge.
                 Block(p+P(0,.052f,-.064f),1.97f,.080f,1.04f,tone);
                 for(int i=0;i<13;i++)
@@ -568,6 +889,15 @@ namespace FamilyPortrait.Floors
 
             private void QuietWindowsill(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "QuietWindowsill", "ChildhoodIISpecialArt/QuietNookWindowsill/QuietWindowsillNative",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_DeepTimber",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_WornAsh",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_DarkWindowBack",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_FrostedGlass",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_DullCeramic",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_OldPaper",
+                    "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_FadedInk"))
+                    return;
                 Board(p+P(0,1.01f,.27f),1.24f,.83f,Ink);
                 Block(p+P(-.007f,1.014f,.201f),.94f,.626f,.012f,Glass);
                 Block(p+P(0f,1.007f,.186f),.040f,.65f,.015f,Ash);

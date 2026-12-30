@@ -1,0 +1,82 @@
+{
+  "PaperLayers": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/PaperLayersFoldedEnvelope/PaperLayers.fbx",
+    "fbx_guid": "3b9d8251d69a5e9aae592ee74e846da7",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/PaperLayersNative.asset",
+    "resource": "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/PaperLayersNative",
+    "materials": [
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_DarkCradle",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldLathWood",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_CrumbledPlaster",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldUnderpaper",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_FadedRustFloral",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_MutedSageStripe",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldNail",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OchreDiamond",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_SlateLeaf"
+    ],
+    "material_guids": [
+      "de98033f2594590c9bb3e6a56faade11",
+      "75e7c21b9d945d509e17797a1b40ab07",
+      "ed2de26985f35518884ed32c20e7ed2b",
+      "484c8631328b5b88ac0edd079e57e353",
+      "34279ea55b8954ccb30aa208d8c2f484",
+      "3d67432aabb45f1f8d5fe7d755cb2ee8",
+      "333948e6dc5355538015e8e7e001541d",
+      "79da0fcb749a5698a6b76d11290147d6",
+      "99f27ab0f112542ba7e486771b5b8318"
+    ],
+    "triangles": 10388,
+    "bounds": [
+      [
+        -1.0,
+        1.0
+      ],
+      [
+        -0.4300000071525574,
+        0.20999999344348907
+      ],
+      [
+        0.0,
+        1.2960000038146973
+      ]
+    ]
+  },
+  "FoldedEnvelope": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/PaperLayersFoldedEnvelope/FoldedEnvelope.fbx",
+    "fbx_guid": "9ead0dbefac056a6b8404181b7a5e505",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FoldedEnvelopeNative.asset",
+    "resource": "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FoldedEnvelopeNative",
+    "materials": [
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_FadedCreamPaper",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldInk",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_AgedLetterPaper",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_OldUnderpaper",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_DriedWax",
+      "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_FadedThread"
+    ],
+    "material_guids": [
+      "ee53cf116d64550eb6d8375982fdee50",
+      "81dd6fa9506e5ef1b8e8e18e7054fb5e",
+      "07fd1c5e692d5680865e2538aae2bb94",
+      "484c8631328b5b88ac0edd079e57e353",
+      "6f5c24b0b8175c3582fe9bc7e9af534d",
+      "ba73fded5eb15ff9ac4b1106e2c55f1f"
+    ],
+    "triangles": 2508,
+    "bounds": [
+      [
+        -0.4284822940826416,
+        0.4214988946914673
+      ],
+      [
+        -0.21363748610019684,
+        0.19917206466197968
+      ],
+      [
+        0.004000000189989805,
+        0.06300000101327896
+      ]
+    ]
+  }
+}

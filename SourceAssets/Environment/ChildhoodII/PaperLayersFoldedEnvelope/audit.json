@@ -1,0 +1,78 @@
+{
+  "meshes": {
+    "PaperLayers": {
+      "bounds": [
+        [
+          -1.0,
+          1.0
+        ],
+        [
+          -0.4300000071525574,
+          0.20999999344348907
+        ],
+        [
+          0.0,
+          1.2960000038146973
+        ]
+      ],
+      "triangles": 10388,
+      "materials": [
+        "FP_PaperLayers_DarkCradle",
+        "FP_PaperLayers_OldLathWood",
+        "FP_PaperLayers_CrumbledPlaster",
+        "FP_PaperLayers_OldUnderpaper",
+        "FP_PaperLayers_FadedRustFloral",
+        "FP_PaperLayers_MutedSageStripe",
+        "FP_PaperLayers_OldNail",
+        "FP_PaperLayers_OchreDiamond",
+        "FP_PaperLayers_SlateLeaf"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    },
+    "FoldedEnvelope": {
+      "bounds": [
+        [
+          -0.4284822940826416,
+          0.4214988946914673
+        ],
+        [
+          -0.21363748610019684,
+          0.19917206466197968
+        ],
+        [
+          0.004000000189989805,
+          0.06300000101327896
+        ]
+      ],
+      "triangles": 2508,
+      "materials": [
+        "FP_PaperLayers_FadedCreamPaper",
+        "FP_PaperLayers_OldInk",
+        "FP_PaperLayers_AgedLetterPaper",
+        "FP_PaperLayers_OldUnderpaper",
+        "FP_PaperLayers_DriedWax",
+        "FP_PaperLayers_FadedThread"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    }
+  },
+  "source": "FloorSession.ChildhoodIISpecialArt.cs SpecialInterior.PaperLayers/FoldedEnvelope; original Place(far,1.09,.43), Place(near,.62,.38); no collider or actual secret door/interaction",
+  "legacy_envelope": {
+    "base_width": 2.0,
+    "base_depth": 0.64,
+    "slabs_top": 1.32,
+    "paper_extent_x": [
+      -0.464,
+      0.515
+    ],
+    "paper_extent_z": [
+      -0.208,
+      0.286
+    ]
+  },
+  "geometry": "five real leaning lath/plaster/torn wallpaper samples and single packet of five folded letters, physical layers/thickness, no false passage"
+}

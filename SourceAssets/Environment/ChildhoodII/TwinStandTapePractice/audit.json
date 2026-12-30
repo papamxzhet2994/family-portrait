@@ -1,0 +1,96 @@
+{
+  "meshes": {
+    "TwinStandLeft": {
+      "bounds": [
+        [
+          -0.6549999713897705,
+          0.6549999713897705
+        ],
+        [
+          -0.4099999964237213,
+          0.4099999964237213
+        ],
+        [
+          0.0,
+          1.2222373485565186
+        ]
+      ],
+      "triangles": 9360,
+      "materials": [
+        "FPR_PuppetBooth",
+        "FP_TwinStand_AgedIron",
+        "FP_TwinStand_OldCord",
+        "FP_TwinStand_FadedPracticeCream"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    },
+    "TwinStandRight": {
+      "bounds": [
+        [
+          -0.6549999713897705,
+          0.6549999713897705
+        ],
+        [
+          -0.4099999964237213,
+          0.4099999964237213
+        ],
+        [
+          0.0,
+          1.2222373485565186
+        ]
+      ],
+      "triangles": 9360,
+      "materials": [
+        "FPR_PuppetBooth",
+        "FP_TwinStand_AgedIron",
+        "FP_TwinStand_WornSlateCloth",
+        "FP_TwinStand_OldCord",
+        "FP_TwinStand_FadedPracticeCream"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    },
+    "TapePractice": {
+      "bounds": [
+        [
+          -0.4089876711368561,
+          0.41041964292526245
+        ],
+        [
+          -0.3777008056640625,
+          0.3436133563518524
+        ],
+        [
+          0.0024000059347599745,
+          0.006869794335216284
+        ]
+      ],
+      "triangles": 680,
+      "materials": [
+        "FP_TwinStand_FadedTapeBlue",
+        "FP_TwinStand_FadedTapeRust"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    }
+  },
+  "source": "FloorSession.ChildhoodIISpecialArt.cs SpecialInterior.TwinStand/TapePractice; original Place(far,.74,.56) twin=-1, Place(corner,.74,.56) twin=+1, Place(near,.55,.50); visual-only no collider",
+  "legacy_envelope": {
+    "stand_width": 1.31,
+    "stand_depth": 0.82,
+    "stand_height": 1.253,
+    "tape_x": [
+      -0.423,
+      0.425
+    ],
+    "tape_z": [
+      -0.35,
+      0.35
+    ]
+  },
+  "reuse": "FPR_PuppetBooth actual approved first-floor atlas/material, new open stand geometry"
+}

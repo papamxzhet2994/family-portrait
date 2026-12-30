@@ -835,6 +835,8 @@ namespace FamilyPortrait.Floors
             ApplyRoomFormat(room, environment.transform);
             if (IsSecondFloor)
                 ChildhoodIILegacyFurnitureArt.Install(environment.transform, room.Template.Identifier);
+            if (IsSecondFloor)
+                ChildhoodIILegacyPropsArt.Install(environment.transform, room.Template.Identifier);
             if (IsChildhoodStart && original && room.Kind != RoomKind.Start && dressing != null)
                 dressing.InstallChildhoodITelevisions();
             if (IsChildhoodStart && original && room.Kind != RoomKind.Start &&

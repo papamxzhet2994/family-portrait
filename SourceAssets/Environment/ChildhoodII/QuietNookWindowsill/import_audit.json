@@ -1,0 +1,62 @@
+{
+  "QuietNook": {
+    "mesh": "QuietNook",
+    "triangles": 32124,
+    "bounds": [
+      [
+        -0.9850000143051147,
+        0.9850000143051147
+      ],
+      [
+        -0.5249999165534973,
+        0.6489999890327454
+      ],
+      [
+        -1.7062420809565992e-08,
+        0.824999988079071
+      ]
+    ],
+    "materials": [
+      "FPR_LivingRoomRug",
+      "FPR_KenneyLowBench",
+      "FP_QuietRoom_OatCloth",
+      "FP_QuietRoom_OldSeam",
+      "FP_QuietRoom_SageCloth",
+      "FPR_FoldedBlankets",
+      "FPR_SockRabbit"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  },
+  "QuietWindowsill": {
+    "mesh": "QuietWindowsill",
+    "triangles": 5276,
+    "bounds": [
+      [
+        -0.6549999713897705,
+        0.6549999117851257
+      ],
+      [
+        -0.3414998948574066,
+        0.06650009751319885
+      ],
+      [
+        -6.679746533677644e-09,
+        1.4249999523162842
+      ]
+    ],
+    "materials": [
+      "FP_QuietRoom_DeepTimber",
+      "FP_QuietRoom_WornAsh",
+      "FP_QuietRoom_DarkWindowBack",
+      "FP_QuietRoom_FrostedGlass",
+      "FP_QuietRoom_DullCeramic",
+      "FP_QuietRoom_OldPaper",
+      "FP_QuietRoom_FadedInk"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  }
+}

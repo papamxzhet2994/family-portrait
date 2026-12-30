@@ -1,0 +1,99 @@
+{
+  "TwinStandLeft": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TwinStandLeft.fbx",
+    "fbx_guid": "82dfe75e2db25bb0a63a4bdcd256cd18",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandLeftNative.asset",
+    "resource": "ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandLeftNative",
+    "materials": [
+      "ChildhoodIFurniture/PuppetBooth/FPR_PuppetBooth",
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_AgedIron",
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_OldCord",
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedPracticeCream"
+    ],
+    "material_guids": [
+      "301b5fa9f79d4fb0a98ca7b85ed3fe35",
+      "a0c2eec0b767514eb49a7a986e7ee048",
+      "acea7b3921805c67b3076e161dadea03",
+      "c5ae60ddc6705c00831de1cf81435829"
+    ],
+    "triangles": 9360,
+    "bounds": [
+      [
+        -0.6549999713897705,
+        0.6549999713897705
+      ],
+      [
+        -0.4099999964237213,
+        0.4099999964237213
+      ],
+      [
+        0.0,
+        1.2222373485565186
+      ]
+    ]
+  },
+  "TwinStandRight": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TwinStandRight.fbx",
+    "fbx_guid": "0ecd3a4738425b38882418752363603c",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandRightNative.asset",
+    "resource": "ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandRightNative",
+    "materials": [
+      "ChildhoodIFurniture/PuppetBooth/FPR_PuppetBooth",
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_AgedIron",
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_WornSlateCloth",
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_OldCord",
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedPracticeCream"
+    ],
+    "material_guids": [
+      "301b5fa9f79d4fb0a98ca7b85ed3fe35",
+      "a0c2eec0b767514eb49a7a986e7ee048",
+      "cbe3a026ec0b5115a6fccfdfb6bbf1d1",
+      "acea7b3921805c67b3076e161dadea03",
+      "c5ae60ddc6705c00831de1cf81435829"
+    ],
+    "triangles": 9360,
+    "bounds": [
+      [
+        -0.6549999713897705,
+        0.6549999713897705
+      ],
+      [
+        -0.4099999964237213,
+        0.4099999964237213
+      ],
+      [
+        0.0,
+        1.2222373485565186
+      ]
+    ]
+  },
+  "TapePractice": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TapePractice.fbx",
+    "fbx_guid": "268cd81a3f4659a6b22ceffd644f9bb0",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TapePracticeNative.asset",
+    "resource": "ChildhoodIISpecialArt/TwinStandTapePractice/TapePracticeNative",
+    "materials": [
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedTapeBlue",
+      "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedTapeRust"
+    ],
+    "material_guids": [
+      "427889aad36e59828ef32db4b7c20e08",
+      "fc7e287711c45ded9985d3d45d44cd0a"
+    ],
+    "triangles": 680,
+    "bounds": [
+      [
+        -0.4089876711368561,
+        0.41041964292526245
+      ],
+      [
+        -0.3777008056640625,
+        0.3436133563518524
+      ],
+      [
+        0.0024000059347599745,
+        0.006869794335216284
+      ]
+    ]
+  }
+}

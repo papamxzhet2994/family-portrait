@@ -1,0 +1,63 @@
+{
+  "PaperLayers": {
+    "mesh": "PaperLayers",
+    "triangles": 10388,
+    "bounds": [
+      [
+        -1.0,
+        1.0
+      ],
+      [
+        -0.4300000071525574,
+        0.21000002324581146
+      ],
+      [
+        -3.2095368140971914e-08,
+        1.2960000038146973
+      ]
+    ],
+    "materials": [
+      "FP_PaperLayers_DarkCradle",
+      "FP_PaperLayers_OldLathWood",
+      "FP_PaperLayers_CrumbledPlaster",
+      "FP_PaperLayers_OldUnderpaper",
+      "FP_PaperLayers_FadedRustFloral",
+      "FP_PaperLayers_MutedSageStripe",
+      "FP_PaperLayers_OldNail",
+      "FP_PaperLayers_OchreDiamond",
+      "FP_PaperLayers_SlateLeaf"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  },
+  "FoldedEnvelope": {
+    "mesh": "FoldedEnvelope",
+    "triangles": 2508,
+    "bounds": [
+      [
+        -0.4284822940826416,
+        0.4214988946914673
+      ],
+      [
+        -0.21363748610019684,
+        0.19917206466197968
+      ],
+      [
+        0.003999977372586727,
+        0.06300000101327896
+      ]
+    ],
+    "materials": [
+      "FP_PaperLayers_FadedCreamPaper",
+      "FP_PaperLayers_OldInk",
+      "FP_PaperLayers_AgedLetterPaper",
+      "FP_PaperLayers_OldUnderpaper",
+      "FP_PaperLayers_DriedWax",
+      "FP_PaperLayers_FadedThread"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  }
+}

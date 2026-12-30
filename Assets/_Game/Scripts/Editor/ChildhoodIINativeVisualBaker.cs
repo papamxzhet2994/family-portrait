@@ -33,6 +33,11 @@ namespace FamilyPortrait.Editor
             files.AddRange(Directory.GetFiles(root+"ClockmakerBench","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
             files.AddRange(Directory.GetFiles(root+"ReelShelves","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
             files.AddRange(Directory.GetFiles(root+"PressingBoards","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            files.AddRange(Directory.GetFiles(root+"BargainDeskPaymentTray","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            files.AddRange(Directory.GetFiles(root+"RewindBenchLooseTape","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            files.AddRange(Directory.GetFiles(root+"QuietNookWindowsill","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            files.AddRange(Directory.GetFiles(root+"TwinStandTapePractice","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            files.AddRange(Directory.GetFiles(root+"PaperLayersFoldedEnvelope","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
             string selected=System.Environment.GetEnvironmentVariable("FP_CH2_NATIVE_ONLY");
             if(!string.IsNullOrEmpty(selected)) files=files.Where(path=>selected.Split(';').Contains(path)).ToList();
             if(files.Count==0) throw new InvalidOperationException("No approved FBX meshes selected for bake.");
@@ -52,7 +57,7 @@ namespace FamilyPortrait.Editor
                     var matrix=filter.transform.localToWorldMatrix;
                     // Stair, pipe and grounded block components are authored against exact Unity local support coordinates M^-1=(x,z,-y).
                     // Blender/FBX handedness adds the X reflection; undo it only for these fitted components.
-                    if(path.Contains("/LandingStairs/")||path.Contains("/PaintedSupplyPipeSystem/")||path.Contains("/NurserySplitToyBlocks/")||path.Contains("/FrayedRunnerReuse/")||path.Contains("/MirrorRepairStall/")||path.Contains("/ServiceShutters/")||path.Contains("/ClockmakerBench/")||path.Contains("/ReelShelves/")||path.Contains("/PressingBoards/"))matrix=Matrix4x4.Scale(new Vector3(-1,1,1))*matrix;
+                    if(path.Contains("/LandingStairs/")||path.Contains("/PaintedSupplyPipeSystem/")||path.Contains("/NurserySplitToyBlocks/")||path.Contains("/FrayedRunnerReuse/")||path.Contains("/MirrorRepairStall/")||path.Contains("/ServiceShutters/")||path.Contains("/ClockmakerBench/")||path.Contains("/ReelShelves/")||path.Contains("/PressingBoards/")||path.Contains("/BargainDeskPaymentTray/")||path.Contains("/RewindBenchLooseTape/")||path.Contains("/QuietNookWindowsill/")||path.Contains("/TwinStandTapePractice/")||path.Contains("/PaperLayersFoldedEnvelope/"))matrix=Matrix4x4.Scale(new Vector3(-1,1,1))*matrix;
                     var normalMatrix=matrix.inverse.transpose;
                     var v=mesh.vertices;var n=mesh.normals;var t=mesh.tangents;
                     for(int i=0;i<v.Length;i++)v[i]=matrix.MultiplyPoint3x4(v[i]);
@@ -71,7 +76,8 @@ namespace FamilyPortrait.Editor
                     mesh.vertices=v;mesh.normals=n;mesh.tangents=t;mesh.RecalculateBounds();
                     if(renderer.sharedMaterials.Length!=mesh.subMeshCount)throw new InvalidOperationException($"{path}: materials={renderer.sharedMaterials.Length} vs mesh={mesh.subMeshCount}");
                     if(renderer.sharedMaterials.Any(m=>m==null))throw new InvalidOperationException("Missing mapped material: "+path);
-                    var native=path.Substring(0,path.Length-4)+"Native.asset";
+                    string specialGroup = new[]{ "BargainDeskPaymentTray", "RewindBenchLooseTape", "QuietNookWindowsill", "TwinStandTapePractice", "PaperLayersFoldedEnvelope" }.FirstOrDefault(name => path.Contains("/" + name + "/"));
+                    var native=specialGroup!=null ? "Assets/_Game/Resources/ChildhoodIISpecialArt/"+specialGroup+"/"+Path.GetFileNameWithoutExtension(path)+"Native.asset" : path.Substring(0,path.Length-4)+"Native.asset";
                     var existing=AssetDatabase.LoadAssetAtPath<Mesh>(native);
                     if(existing==null)AssetDatabase.CreateAsset(mesh,native);
                     else{EditorUtility.CopySerialized(mesh,existing);Object.DestroyImmediate(mesh);mesh=existing;EditorUtility.SetDirty(mesh);}

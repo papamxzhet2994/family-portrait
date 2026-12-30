@@ -1,0 +1,73 @@
+{
+  "meshes": {
+    "QuietNook": {
+      "bounds": [
+        [
+          -0.9850000143051147,
+          0.9850000143051147
+        ],
+        [
+          -0.5249999761581421,
+          0.6489999890327454
+        ],
+        [
+          0.0,
+          0.824999988079071
+        ]
+      ],
+      "triangles": 32124,
+      "materials": [
+        "FPR_LivingRoomRug",
+        "FPR_KenneyLowBench",
+        "FP_QuietRoom_OatCloth",
+        "FP_QuietRoom_OldSeam",
+        "FP_QuietRoom_SageCloth",
+        "FPR_FoldedBlankets",
+        "FPR_SockRabbit"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    },
+    "QuietWindowsill": {
+      "bounds": [
+        [
+          -0.6549999713897705,
+          0.6549999117851257
+        ],
+        [
+          -0.3414999842643738,
+          0.0664999932050705
+        ],
+        [
+          0.0,
+          1.4249999523162842
+        ]
+      ],
+      "triangles": 5276,
+      "materials": [
+        "FP_QuietRoom_DeepTimber",
+        "FP_QuietRoom_WornAsh",
+        "FP_QuietRoom_DarkWindowBack",
+        "FP_QuietRoom_FrostedGlass",
+        "FP_QuietRoom_DullCeramic",
+        "FP_QuietRoom_OldPaper",
+        "FP_QuietRoom_FadedInk"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    }
+  },
+  "source": "FloorSession.ChildhoodIISpecialArt.cs SpecialInterior.QuietNook/QuietWindowsill; existing visual-only no collider; exact Place(far,1.05,.61), Place(corner,.69,.46)",
+  "legacy_envelope": {
+    "rug_width": 1.97,
+    "rug_depth_with_fringe": 1.1,
+    "bench_width": 1.6,
+    "bench_height": 0.4795,
+    "window_width": 1.31,
+    "window_height": 1.425,
+    "sill_depth": 0.341
+  },
+  "reuse": "LivingRoomRug, KenneyLowBench, FoldedBlankets, SockRabbit actual approved geometry UV/materials"
+}

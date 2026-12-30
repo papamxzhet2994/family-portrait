@@ -1,0 +1,725 @@
+{
+  "shell": [
+    {
+      "mesh": "CH2_CollectorShelf_FPR_CornerDisplayCabinet_Wood",
+      "vertices": 5696,
+      "triangles": 5242,
+      "boundsXYZ": [
+        [
+          -1.0049999952316284,
+          1.0049999952316284
+        ],
+        [
+          -0.3499999940395355,
+          0.3564999997615814
+        ],
+        [
+          0.0,
+          1.7364000082015991
+        ]
+      ]
+    },
+    {
+      "mesh": "CH2_CollectorShelf_FPR_DrawerChest",
+      "vertices": 1264,
+      "triangles": 1284,
+      "boundsXYZ": [
+        [
+          -0.7310000061988831,
+          0.7310000061988831
+        ],
+        [
+          0.2680000066757202,
+          0.3149999976158142
+        ],
+        [
+          0.18850000202655792,
+          1.2404999732971191
+        ]
+      ]
+    },
+    {
+      "mesh": "CH2_CollectorShelf_Schoolpaperandchalk",
+      "vertices": 672,
+      "triangles": 648,
+      "boundsXYZ": [
+        [
+          -0.7200000286102295,
+          0.7200000286102295
+        ],
+        [
+          0.3149999976158142,
+          0.3165000081062317
+        ],
+        [
+          0.19550000131130219,
+          1.2005000114440918
+        ]
+      ]
+    }
+  ],
+  "plinths": [
+    {
+      "row": 0,
+      "col": 0,
+      "x": -0.66,
+      "depthY": 0.145,
+      "top": 0.2495,
+      "empty": false
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "x": -0.22000000000000003,
+      "depthY": 0.145,
+      "top": 0.2495,
+      "empty": false
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "x": 0.21999999999999997,
+      "depthY": 0.145,
+      "top": 0.2495,
+      "empty": true
+    },
+    {
+      "row": 0,
+      "col": 3,
+      "x": 0.66,
+      "depthY": 0.145,
+      "top": 0.2495,
+      "empty": false
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "x": -0.66,
+      "depthY": 0.145,
+      "top": 0.7394999999999999,
+      "empty": false
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "x": -0.22000000000000003,
+      "depthY": 0.145,
+      "top": 0.7394999999999999,
+      "empty": true
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "x": 0.21999999999999997,
+      "depthY": 0.145,
+      "top": 0.7394999999999999,
+      "empty": false
+    },
+    {
+      "row": 1,
+      "col": 3,
+      "x": 0.66,
+      "depthY": 0.145,
+      "top": 0.7394999999999999,
+      "empty": false
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "x": -0.66,
+      "depthY": 0.145,
+      "top": 1.2295,
+      "empty": true
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "x": -0.22000000000000003,
+      "depthY": 0.145,
+      "top": 1.2295,
+      "empty": false
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "x": 0.21999999999999997,
+      "depthY": 0.145,
+      "top": 1.2295,
+      "empty": false
+    },
+    {
+      "row": 2,
+      "col": 3,
+      "x": 0.66,
+      "depthY": 0.145,
+      "top": 1.2295,
+      "empty": false
+    }
+  ],
+  "reusedProps": [
+    {
+      "name": "Collector display 1-1 StackingRings",
+      "existingAsset": "StackingRings",
+      "centerXY_baseZ": [
+        -0.66,
+        0.18573286405870468,
+        0.2495
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.218,
+        0.216,
+        0.254
+      ],
+      "actualDimsXYZ": [
+        0.218,
+        0.2125342718825906,
+        0.21339437335210887
+      ],
+      "scaleOfOrientedAsset": [
+        0.7676056086709644,
+        0.7676056086709644,
+        0.7676056086709644
+      ],
+      "offsetBlender": [
+        -0.66,
+        0.18573286405870468,
+        0.24950001633771804
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.1420000046491623,
+          -0.13843975961208344,
+          -2.1284000339960585e-08
+        ],
+        [
+          0.1420000046491623,
+          0.13843975961208344,
+          0.27799999713897705
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Collector display 1-2 PocketRadio",
+      "existingAsset": "PocketRadio",
+      "centerXY_baseZ": [
+        -0.22000000000000003,
+        0.24378425599425554,
+        0.2495
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.242,
+        0.265,
+        0.29
+      ],
+      "actualDimsXYZ": [
+        0.22582854363622884,
+        0.09643148801148889,
+        0.29
+      ],
+      "scaleOfOrientedAsset": [
+        0.813767768285407,
+        0.813767768285407,
+        0.813767768285407
+      ],
+      "offsetBlender": [
+        -0.20066902323235927,
+        0.22771233728364584,
+        0.24950000398003955
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.16250981390476227,
+          -0.03949999809265137,
+          -4.890878813057498e-09
+        ],
+        [
+          0.11500000208616257,
+          0.07900001108646393,
+          0.3563670217990875
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Collector display 1-4 FilmCamera",
+      "existingAsset": "FilmCamera",
+      "centerXY_baseZ": [
+        0.66,
+        0.22072602547292303,
+        0.2495
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.242,
+        0.265,
+        0.29
+      ],
+      "actualDimsXYZ": [
+        0.24199999999999997,
+        0.14254794905415388,
+        0.18730136935549618
+      ],
+      "scaleOfOrientedAsset": [
+        1.6575342709361827,
+        1.6575342709361827,
+        1.6575342709361827
+      ],
+      "offsetBlender": [
+        0.66,
+        0.18757533925147585,
+        0.2495
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.0729999989271164,
+          -0.023000000044703484,
+          0.0
+        ],
+        [
+          0.0729999989271164,
+          0.06300000101327896,
+          0.11299999803304672
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Collector display 2-1 Satchel",
+      "existingAsset": "Satchel",
+      "centerXY_baseZ": [
+        -0.66,
+        0.22601661610025897,
+        0.7394999999999999
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.242,
+        0.265,
+        0.29
+      ],
+      "actualDimsXYZ": [
+        0.242,
+        0.13196676779948205,
+        0.2348650208134328
+      ],
+      "scaleOfOrientedAsset": [
+        0.7311178242467913,
+        0.7311178242467913,
+        0.7311178242467913
+      ],
+      "offsetBlender": [
+        -0.66,
+        0.2097492469511369,
+        0.7395000061558222
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.1655000001192093,
+          -0.06800000369548798,
+          -8.419740460396952e-09
+        ],
+        [
+          0.1655000001192093,
+          0.11249999701976776,
+          0.32124099135398865
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Collector display 2-3 WoodToyTrain",
+      "existingAsset": "WoodToyTrain",
+      "centerXY_baseZ": [
+        0.21999999999999997,
+        0.15949999999999998,
+        0.7394999999999999
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.242,
+        0.265,
+        0.29
+      ],
+      "actualDimsXYZ": [
+        0.1713563227969298,
+        0.265,
+        0.20516131630480053
+      ],
+      "scaleOfOrientedAsset": [
+        0.7771261548564614,
+        0.7771261548564614,
+        0.7771261548564614
+      ],
+      "offsetBlender": [
+        0.21999999999999997,
+        0.1715454334907598,
+        0.7395000125343826
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.11025000363588333,
+          -0.18599995970726013,
+          -1.6129147795140852e-08
+        ],
+        [
+          0.11025000363588333,
+          0.1550000160932541,
+          0.2639999985694885
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Collector display 2-4 TinToyRobot",
+      "existingAsset": "TinToyRobot",
+      "centerXY_baseZ": [
+        0.66,
+        0.2531165434561598,
+        0.7394999999999999
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.218,
+        0.216,
+        0.254
+      ],
+      "actualDimsXYZ": [
+        0.21800000000000003,
+        0.07776691308768037,
+        0.22443002538883852
+      ],
+      "scaleOfOrientedAsset": [
+        0.59138344427534,
+        0.59138344427534,
+        0.59138344427534
+      ],
+      "offsetBlender": [
+        0.6598881014142125,
+        0.2435065518238025,
+        0.7395000072993694
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.18412436544895172,
+          -0.04949997365474701,
+          -1.234287072549023e-08
+        ],
+        [
+          0.18450279533863068,
+          0.0820000097155571,
+          0.37950000166893005
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Collector display 3-2 RecordSleeve",
+      "existingAsset": "RecordSleeve",
+      "centerXY_baseZ": [
+        -0.22000000000000003,
+        0.2835,
+        1.2295
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.242,
+        0.265,
+        0.29
+      ],
+      "actualDimsXYZ": [
+        0.242,
+        0.012052466459254094,
+        0.1998165092520781
+      ],
+      "scaleOfOrientedAsset": [
+        0.634338129410978,
+        0.634338129410978,
+        0.634338129410978
+      ],
+      "offsetBlender": [
+        -0.1989082546260391,
+        0.2771566181830557,
+        1.329408254626039
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.2240000069141388,
+          0.0004999677184969187,
+          -0.1574999988079071
+        ],
+        [
+          0.1574999988079071,
+          0.01950003392994404,
+          0.1574999988079071
+        ]
+      ],
+      "rotateOriginalX": -90,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Collector display 3-3 ToyDrum",
+      "existingAsset": "ToyDrum",
+      "centerXY_baseZ": [
+        0.21999999999999997,
+        0.184,
+        1.2295
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.218,
+        0.216,
+        0.254
+      ],
+      "actualDimsXYZ": [
+        0.216,
+        0.216,
+        0.13811054728877678
+      ],
+      "scaleOfOrientedAsset": [
+        0.6770124993694829,
+        0.6770124993694829,
+        0.6770124993694829
+      ],
+      "offsetBlender": [
+        0.21999999999999997,
+        0.18399997982345523,
+        1.2295
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.15952438116073608,
+          -0.1595243513584137,
+          0.0
+        ],
+        [
+          0.15952438116073608,
+          0.15952441096305847,
+          0.20399999618530273
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Collector display 3-4 KenneyClosedBox",
+      "existingAsset": "KenneyClosedBox",
+      "centerXY_baseZ": [
+        0.66,
+        0.18234695432809722,
+        1.2295
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.242,
+        0.265,
+        0.29
+      ],
+      "actualDimsXYZ": [
+        0.21930604585604976,
+        0.21930609134380555,
+        0.29
+      ],
+      "scaleOfOrientedAsset": [
+        0.7631579043132117,
+        0.7631579043132117,
+        0.7631579043132117
+      ],
+      "offsetBlender": [
+        0.66,
+        0.18234693158421933,
+        1.2295
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.1436832696199417,
+          -0.1436832696199417,
+          0.0
+        ],
+        [
+          0.1436832696199417,
+          0.1436833292245865,
+          0.3799999952316284
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 0,
+      "uniformScale": true
+    },
+    {
+      "name": "Mount case: old wooden trunk",
+      "existingAsset": "ToyTrunk",
+      "centerXY_baseZ": [
+        -0.28,
+        -0.046,
+        0
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.48,
+        0.49,
+        0.41
+      ],
+      "actualDimsXYZ": [
+        0.48,
+        0.49,
+        0.41
+      ],
+      "scaleOfOrientedAsset": [
+        0.5393258513653013,
+        0.8714500992366259,
+        0.8410256284933825
+      ],
+      "offsetBlender": [
+        -0.28,
+        -0.06442298250927306,
+        -0.004205128048474974
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.4449999928474426,
+          -0.25999999046325684,
+          0.004999999888241291
+        ],
+        [
+          0.4449999928474426,
+          0.3022812008857727,
+          0.4925000071525574
+        ]
+      ],
+      "rotateOriginalX": 0,
+      "studioOffsetOnly": 1.86,
+      "uniformScale": false
+    },
+    {
+      "name": "Mount case: old hard-shell suitcase",
+      "existingAsset": "HardshellSuitcase",
+      "centerXY_baseZ": [
+        0.234,
+        0.065,
+        0.007
+      ],
+      "maxPhysicalDimsXYZ": [
+        0.49,
+        0.42,
+        0.24
+      ],
+      "actualDimsXYZ": [
+        0.49,
+        0.42,
+        0.24
+      ],
+      "scaleOfOrientedAsset": [
+        0.7903225745668521,
+        0.7606381266200908,
+        0.9320385641939667
+      ],
+      "offsetBlender": [
+        0.234,
+        -0.14576062496880854,
+        0.13795149615571853
+      ],
+      "sourceOrientedBounds": [
+        [
+          -0.3100000023841858,
+          0.000999982701614499,
+          -0.14050008356571198
+        ],
+        [
+          0.3100000023841858,
+          0.5531679391860962,
+          0.11699999123811722
+        ]
+      ],
+      "rotateOriginalX": -90,
+      "studioOffsetOnly": 1.86,
+      "uniformScale": false
+    },
+    {
+      "name": "CH2_MountCase_loose_ring_1",
+      "existingAsset": "StackingRings isolated component",
+      "sourceRingIndex": 2,
+      "centerXY_baseZ": [
+        -0.3,
+        0.06,
+        0.41
+      ],
+      "actualDimsXYZ": [
+        0.184,
+        0.184,
+        0.036
+      ],
+      "studioOffsetOnly": 1.86
+    },
+    {
+      "name": "CH2_MountCase_loose_ring_2",
+      "existingAsset": "StackingRings isolated component",
+      "sourceRingIndex": 1,
+      "centerXY_baseZ": [
+        -0.082,
+        0.06,
+        0.41
+      ],
+      "actualDimsXYZ": [
+        0.23800000000000002,
+        0.23800000000000002,
+        0.036
+      ],
+      "studioOffsetOnly": 1.86
+    },
+    {
+      "name": "CH2_MountCase_loose_ring_3",
+      "existingAsset": "StackingRings isolated component",
+      "sourceRingIndex": 0,
+      "centerXY_baseZ": [
+        0.136,
+        0.06,
+        0.247
+      ],
+      "actualDimsXYZ": [
+        0.292,
+        0.292,
+        0.036
+      ],
+      "studioOffsetOnly": 1.86
+    }
+  ],
+  "shelfSupport": [
+    0.1445,
+    0.6345,
+    1.1245
+  ],
+  "shelfTop": 1.7364,
+  "originalNominalShelf": [
+    1.91,
+    1.71,
+    0.65
+  ],
+  "originalFootprint": [
+    2.01,
+    0.7
+  ],
+  "originalPlaceReservations": {
+    "shelf": [
+      1.06,
+      0.43
+    ],
+    "case": [
+      0.68,
+      0.4
+    ]
+  },
+  "runtimeSeparate": [
+    "CollectorShelf",
+    "MountCases",
+    "ClaimStubs",
+    "TryCopySmallProp"
+  ],
+  "studioOnlyCaseOffset": 1.86
+}

@@ -1,0 +1,62 @@
+{
+  "RewindBench": {
+    "mesh": "RewindBench",
+    "triangles": 15268,
+    "bounds": [
+      [
+        -0.9675000309944153,
+        0.9675000309944153
+      ],
+      [
+        -0.36149972677230835,
+        0.36150026321411133
+      ],
+      [
+        -4.8563180143901263e-08,
+        0.9290000200271606
+      ]
+    ],
+    "materials": [
+      "FP_TapeEditingConsole",
+      "FP_RewindBench_WornWalnut",
+      "FP_RewindBench_PaintedMetal",
+      "FP_RewindBench_BrushedAlloy",
+      "FP_RewindBench_OxideRed",
+      "FP_RewindBench_FadedInk",
+      "FP_RewindBench_OldIvory",
+      "FP_RewindBench_Bakelite",
+      "FP_RewindBench_OldMagneticTape"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  },
+  "LooseTape": {
+    "mesh": "LooseTape",
+    "triangles": 4180,
+    "bounds": [
+      [
+        -0.5640000104904175,
+        0.5058355927467346
+      ],
+      [
+        -0.2671346366405487,
+        0.23400001227855682
+      ],
+      [
+        0.0005000003147870302,
+        0.06599998474121094
+      ]
+    ],
+    "materials": [
+      "FP_RewindBench_OldMagneticTape",
+      "FP_RewindBench_BrushedAlloy",
+      "FP_RewindBench_Bakelite",
+      "FP_RewindBench_OldIvory",
+      "FP_RewindBench_FadedInk"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  }
+}

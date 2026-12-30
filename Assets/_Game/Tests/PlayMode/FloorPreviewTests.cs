@@ -190,6 +190,104 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIIReusesFittedApprovedRoomPropsInActualCampaignRooms()
+        {
+            const string visual="Childhood II approved small prop visual";
+            string capture=System.Environment.GetEnvironmentVariable("FP_CH2_LEGACY_PROPS_CAPTURE_DIR");
+            if(!string.IsNullOrEmpty(capture))System.IO.Directory.CreateDirectory(capture);
+            var config=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            var counts=new Dictionary<string,int>{
+                ["ch2-landing"]=2,["ch2-crooked-gallery"]=1,["ch2-nursery-after"]=5,
+                ["ch2-linen-canyon"]=1,["ch2-sideways-kitchen"]=2,["ch2-unclaimed-gifts"]=3
+            };
+            string only=System.Environment.GetEnvironmentVariable("FP_CH2_LEGACY_PROPS_ONLY_ROOMS");
+            var selected=string.IsNullOrEmpty(only)?counts.ToArray():counts.Where(x=>only.Split(',').Contains(x.Key)).ToArray();
+            Assert.That(selected.Length,Is.Positive);
+            foreach(var entry in selected)
+            {
+                int seed=Enumerable.Range(1,256).First(value=>
+                {
+                    var plan=FloorGenerator.Generate(config,value,t=>t.Identifier is "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited",
+                        FloorModifierRules.ForSeed(value),true)
+                        .WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
+                    return plan.Rooms.Any(r=>r.Template.Identifier==entry.Key && r.Kind!=RoomKind.Secret &&
+                        plan.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+                });
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(seed,false);
+                Assert.That(Prop<bool>(run,"IsSecondFloor"),Is.True);
+                var room=layout.Rooms.First(r=>r.Template.Identifier==entry.Key&&r.Kind!=RoomKind.Secret&&
+                    layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+                if(room!=Current)
+                {
+                    var side=Enumerable.Range(0,4).Select(FloorGrid.Direction)
+                        .First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                }
+                yield return new WaitForSecondsRealtime(1.3f);
+                Assert.That(Current,Is.SameAs(room));
+                yield return ClearCombat();
+                var current=Prop<Component>(run,"CurrentRoom");
+                var models=current.GetComponentsInChildren<Transform>(true)
+                    .Where(x=>x.name==visual&&x.gameObject.activeInHierarchy).ToArray();
+                Assert.That(models.Length,Is.EqualTo(entry.Value),entry.Key);
+                var camera=Camera.main;
+                Assert.That(camera.transform.eulerAngles.x,Is.EqualTo(52f).Within(.1f));
+                var body=player.GetComponent<CharacterController>();
+                int solid=LayerMask.GetMask("EnvironmentSolid");
+                foreach(var holder in models)
+                {
+                    var render=holder.GetComponentsInChildren<MeshRenderer>(true);
+                    Assert.That(render.Length,Is.Positive);
+                    Assert.That(render.All(r=>r.enabled&&r.sharedMaterial!=null&&
+                        r.sharedMaterial.shader!=null&&r.sharedMaterial.shader.name!="Hidden/InternalErrorShader"),Is.True);
+                    Assert.That(holder.GetComponentsInChildren<Collider>(true),Is.Empty);
+                    if(holder.parent.name is "Toy on the high table" or "Birthday toy under the frame")
+                        Assert.That(holder.localPosition.y,Is.GreaterThan(.05f),holder.parent.name+" supported by real desk");
+                    else if(holder.parent.name is "Truck whose wheels don't touch" or "Rag rabbit fallen over" or "Face to the wall")
+                    {
+                        Vector3 lift=holder.parent.TransformVector(holder.localPosition);
+                        Assert.That(lift.y,Is.GreaterThan(.010f),holder.parent.name+" contact correction");
+                        Assert.That(Vector3.ProjectOnPlane(lift,Vector3.up).magnitude,Is.LessThan(.004f),holder.parent.name+" original tilt and XZ retained");
+                    }
+                    else
+                        Assert.That(holder.localPosition,Is.EqualTo(Vector3.zero),holder.parent.name+" original story pose");
+                    var bounds=render[0].bounds;
+                    foreach(var surface in render.Skip(1))bounds.Encapsulate(surface.bounds);
+                    if(!string.IsNullOrEmpty(capture))
+                    {
+                        // Move Adam, not the approved 52-degree camera. Choose a
+                        // physical free camera approach inside the actual room.
+                        Vector3 inward=Vector3.ProjectOnPlane(current.transform.position-bounds.center,Vector3.up).normalized;
+                        if(inward.sqrMagnitude<.01f)inward=Vector3.forward;
+                        Vector2 dimensions=(Vector2)CallPrivate(session,"RoomDimensions",room);
+                        foreach(var distance in new[]{2.4f,1.8f,3.0f})
+                        {
+                            Vector3 point=bounds.center+inward*distance;point.y=player.transform.position.y;
+                            Vector3 p=current.transform.InverseTransformPoint(point);
+                            if(Mathf.Abs(p.x)>dimensions.x*.5f-.70f||Mathf.Abs(p.z)>dimensions.y*.5f-.70f)continue;
+                            Vector3 middle=point+body.transform.TransformVector(body.center);
+                            float axis=Mathf.Max(0,body.height*.5f-body.radius);
+                            if(Physics.CheckCapsule(middle+Vector3.up*axis,middle-Vector3.up*axis,
+                                body.radius*.95f,solid,QueryTriggerInteraction.Ignore))continue;
+                            Place(point);
+                            break;
+                        }
+                        yield return new WaitForSecondsRealtime(.42f);
+                        Vector3 view=camera.WorldToViewportPoint(bounds.center);
+                        Debug.Log($"FP_CH2_LEGACY_PROP_VIEW {entry.Key}/{holder.parent.name}: {view}");
+                        string index=Array.IndexOf(models,holder).ToString("00");
+                        SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(capture,
+                            entry.Key+"-"+index+".png"));
+                    }
+                    Debug.Log($"FP_CH2_LEGACY_PROP_LIVE {entry.Key}/{holder.parent.name} seed={seed}");
+                }
+                if(pad!=null)InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator ChildhoodIIGuestModelsUseRefreshedArtWithoutFirstFloorBalance()
         {

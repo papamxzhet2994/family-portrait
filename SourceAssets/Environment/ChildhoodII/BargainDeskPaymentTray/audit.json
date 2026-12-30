@@ -1,0 +1,77 @@
+{
+  "meshes": {
+    "BargainDesk": {
+      "bounds": [
+        [
+          -1.0049999952316284,
+          1.0049999952316284
+        ],
+        [
+          -0.4514999985694885,
+          0.4514999985694885
+        ],
+        [
+          0.0,
+          1.3415040969848633
+        ]
+      ],
+      "triangles": 18614,
+      "materials": [
+        "FPR_WritingDesk",
+        "FP_BargainDesk_DarkWood",
+        "FP_BargainDesk_OldWalnut",
+        "FP_BargainDesk_WornOxblood",
+        "FP_BargainDesk_CastIron",
+        "FP_BargainDesk_TarnishedBrass",
+        "FP_BargainDesk_FadedPaper",
+        "FP_BargainDesk_FadedInk"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    },
+    "PaymentTray": {
+      "bounds": [
+        [
+          -0.4699999988079071,
+          0.4699999988079071
+        ],
+        [
+          -0.3400000035762787,
+          0.3619999885559082
+        ],
+        [
+          0.0,
+          0.2224999964237213
+        ]
+      ],
+      "triangles": 5024,
+      "materials": [
+        "FP_BargainDesk_DarkWood",
+        "FP_BargainDesk_WornOxblood",
+        "FP_BargainDesk_OldWalnut",
+        "FP_BargainDesk_WornFelt",
+        "FP_BargainDesk_TarnishedBrass",
+        "FP_BargainDesk_CastIron",
+        "FP_BargainDesk_FadedPaper",
+        "FP_BargainDesk_FadedInk"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    }
+  },
+  "source": "FloorSession.ChildhoodIISpecialArt.cs SpecialInterior.BargainDesk/PaymentTray; existing procedural props no gameplay colliders; old Place far(1.05,.58), near(.62,.48) and authored interaction elsewhere unchanged",
+  "legacy_desk_envelope": {
+    "width": 2.01,
+    "depth": 0.91,
+    "tabletop": 0.766,
+    "overall_height": 1.467
+  },
+  "legacy_tray_envelope": {
+    "width": 0.958,
+    "depth": 0.68,
+    "height": 0.29
+  },
+  "reuse": "FPR_WritingDesk existing tabletop geometry and UV/material"
+}

@@ -1,0 +1,84 @@
+{
+  "BargainDesk": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/BargainDeskPaymentTray/BargainDesk.fbx",
+    "fbx_guid": "aee320ddc245577aa8d2c4b3a214997a",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative.asset",
+    "resource": "ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative",
+    "materials": [
+      "ChildhoodIFurniture/WritingDesk/FPR_WritingDesk",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_DarkWood",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_OldWalnut",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_WornOxblood",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_CastIron",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_TarnishedBrass",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedPaper",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedInk"
+    ],
+    "material_guids": [
+      "f11dd723f69a57f48c6a30bb15bd7d1f",
+      "ba7bf707ca525bb681011b0ac243fb86",
+      "903477e80eba580aae4032e1152c1aa7",
+      "5903afd5b8af59b5a945be11391c8188",
+      "0d7aff290a1e58c49bbd069a3909a993",
+      "5d26ec90b7ee52769c2dfdf435fc5755",
+      "754069b9d5ef589f9ca8b8dbca3117d8",
+      "3e93238b4f1355d6b5afcfd5bb0d5344"
+    ],
+    "triangles": 18614,
+    "bounds": [
+      [
+        -1.0049999952316284,
+        1.0049999952316284
+      ],
+      [
+        -0.4514999985694885,
+        0.4514999985694885
+      ],
+      [
+        0.0,
+        1.3415040969848633
+      ]
+    ]
+  },
+  "PaymentTray": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/BargainDeskPaymentTray/PaymentTray.fbx",
+    "fbx_guid": "9873967ef9f65879b6ff8ca427bbfa59",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/PaymentTrayNative.asset",
+    "resource": "ChildhoodIISpecialArt/BargainDeskPaymentTray/PaymentTrayNative",
+    "materials": [
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_DarkWood",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_WornOxblood",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_OldWalnut",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_WornFelt",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_TarnishedBrass",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_CastIron",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedPaper",
+      "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedInk"
+    ],
+    "material_guids": [
+      "ba7bf707ca525bb681011b0ac243fb86",
+      "5903afd5b8af59b5a945be11391c8188",
+      "903477e80eba580aae4032e1152c1aa7",
+      "5fc6f70cd1ac512bb09a6e8af93d577d",
+      "5d26ec90b7ee52769c2dfdf435fc5755",
+      "0d7aff290a1e58c49bbd069a3909a993",
+      "754069b9d5ef589f9ca8b8dbca3117d8",
+      "3e93238b4f1355d6b5afcfd5bb0d5344"
+    ],
+    "triangles": 5024,
+    "bounds": [
+      [
+        -0.4699999988079071,
+        0.4699999988079071
+      ],
+      [
+        -0.3400000035762787,
+        0.3619999885559082
+      ],
+      [
+        0.0,
+        0.2224999964237213
+      ]
+    ]
+  }
+}

@@ -1,0 +1,94 @@
+[
+  {
+    "mesh": "WalnutPigeonholeRegister",
+    "vertices": 18840,
+    "triangles": 9536,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.94,
+        0.0,
+        -0.37599999
+      ],
+      [
+        0.94,
+        1.26119995,
+        0.37
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "BrassClaimFrames",
+    "vertices": 14128,
+    "triangles": 6968,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 10,
+    "prunedZeroArea": 472,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.65600002,
+        0.095,
+        -0.35100001
+      ],
+      [
+        0.65600002,
+        0.84500003,
+        -0.33899999
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "ClaimSlips",
+    "vertices": 3664,
+    "triangles": 1296,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 36,
+    "prunedZeroArea": 0,
+    "tangentChannel": true,
+    "tangentFallbackLoopCount": 188,
+    "normalizedUnityBounds": [
+      [
+        -0.64300001,
+        0.102,
+        -0.34799999
+      ],
+      [
+        0.64300001,
+        0.838,
+        -0.34650001
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "EmptyBayFeltPads",
+    "vertices": 624,
+    "triangles": 216,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": true,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.70999998,
+        0.493,
+        -0.244
+      ],
+      [
+        0.31,
+        0.86400002,
+        -0.104
+      ]
+    ],
+    "materialSlots": 1
+  }
+]

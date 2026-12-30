@@ -50,6 +50,8 @@ namespace FamilyPortrait.Floors
                 bellHost.transform.SetParent(root, false);
                 bellHost.transform.localPosition = localInteraction;
                 var bell = bellHost.AddComponent<ChallengeBell>();
+                if (TryInstallDoubleTroubleBellVisual(bellHost.transform))
+                    HideLegacyDoubleTroubleDrum(environment);
                 result.Combat.ConfigureSingleChallenge(bell, actors, configuration.Encounters, actor =>
                 {
                     Vector3 caller = root.InverseTransformPoint(actor.position);
@@ -82,6 +84,73 @@ namespace FamilyPortrait.Floors
             result.Bonus = Instantiate(prize, root);
             result.Bonus.transform.localPosition = result.SpecialOfferPoint;
             result.Bonus.gameObject.SetActive(false);
+        }
+
+        // The inherited empty-stage template has an old bell and light at its own position.
+        // Hide only the misleading duplicate art after the real station is successfully dressed.
+        // Keep the legacy component, hierarchy, transforms and colliders untouched.
+        private static void HideLegacyDoubleTroubleDrum(Transform environment)
+        {
+            Transform old = environment.Find("Authored set/Rehearsal drum") ?? environment.Find("Rehearsal drum");
+            if (old == null || !old.TryGetComponent<ChallengeBell>(out _))
+                return;
+            foreach (var renderer in old.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled = false;
+            Transform light = old.Find("Rehearsal light");
+            if (light != null && light.TryGetComponent<Light>(out var lamp))
+                lamp.enabled = false;
+        }
+
+        // The second-floor challenge host is the real interaction anchor, previously invisible.
+        // Reuse only the approved static rehearsal drum art, exactly as the first-floor visual
+        // does. The bell, reach radius, challenge placement, reward and state remain unchanged.
+        private static bool TryInstallDoubleTroubleBellVisual(Transform host)
+        {
+            const string name = "Challenge drum visual";
+            if (host.Find(name) != null)
+                return true;
+            var asset = Resources.Load<GameObject>("ChildhoodIFurniture/ToyDrum/Model");
+            if (asset == null || asset.GetComponentsInChildren<MeshFilter>(true).Length == 0)
+                return false;
+            // Do not clone any gameplay, physics, animation or light components.
+            foreach (Component component in asset.GetComponentsInChildren<Component>(true))
+                if (!(component is Transform || component is MeshFilter || component is MeshRenderer))
+                    return false;
+            foreach (var filter in asset.GetComponentsInChildren<MeshFilter>(true))
+                if (filter.sharedMesh == null || filter.GetComponent<MeshRenderer>() == null)
+                    return false;
+
+            var model = UnityEngine.Object.Instantiate(asset, host, false);
+            model.name = name;
+            model.transform.localScale *= 1.8f;
+            Vector3 min = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 max = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            // Fit to the real grounded visual bounds in the bell's own local coordinate system,
+            // not the origin/axis of the imported FBX or the room's world bounding box.
+            foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Bounds bounds = filter.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = bounds.center + Vector3.Scale(bounds.extents,
+                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    Vector3 p = host.InverseTransformPoint(filter.transform.TransformPoint(corner));
+                    min = Vector3.Min(min, p);
+                    max = Vector3.Max(max, p);
+                }
+            }
+            Vector3 center = (min + max) * .5f;
+            model.transform.localPosition -= new Vector3(center.x, min.y, center.z);
+            int layer = LayerMask.NameToLayer("EnvironmentDecoration");
+            foreach (Transform node in model.GetComponentsInChildren<Transform>(true))
+                if (layer >= 0) node.gameObject.layer = layer;
+            foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                // Static decorative shadow policy: no new lights or additional shadow map artifacts.
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+            return true;
         }
 
         private sealed partial class EncounterSpace

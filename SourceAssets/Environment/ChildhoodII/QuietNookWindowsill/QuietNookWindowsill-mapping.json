@@ -1,0 +1,80 @@
+{
+  "QuietNook": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/QuietNookWindowsill/QuietNook.fbx",
+    "fbx_guid": "155013e424dd5e048916b891a06f3255",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietNookNative.asset",
+    "resource": "ChildhoodIISpecialArt/QuietNookWindowsill/QuietNookNative",
+    "materials": [
+      "ChildhoodIFurniture/LivingRoomRug/FPR_LivingRoomRug",
+      "ChildhoodIFurniture/KenneyLowBench/FPR_KenneyLowBench",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_OatCloth",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_OldSeam",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_SageCloth",
+      "ChildhoodIFurniture/FoldedBlankets/FPR_FoldedBlankets",
+      "ChildhoodIFurniture/SockRabbit/FPR_SockRabbit"
+    ],
+    "material_guids": [
+      "e8bb592ae1f45ac3868c14c64725aaa5",
+      "3c7a308ddd69ff96aa2f8aadc892305b",
+      "715b69b2af6e580da72553b77c0710b7",
+      "e3dcd237e6035fe396e227c1e6ab3c54",
+      "63b6b04ca7f55307b307768f5ee04808",
+      "d0821f9e5e875dbfafd2804053cbfbcf",
+      "ad05f6e3071f49fabe77fdf089475b88"
+    ],
+    "triangles": 32124,
+    "bounds": [
+      [
+        -0.9850000143051147,
+        0.9850000143051147
+      ],
+      [
+        -0.5249999761581421,
+        0.6489999890327454
+      ],
+      [
+        0.0,
+        0.824999988079071
+      ]
+    ]
+  },
+  "QuietWindowsill": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/QuietNookWindowsill/QuietWindowsill.fbx",
+    "fbx_guid": "2c0ec1ce1a535ec1b71e5ef4ec06b5a4",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietWindowsillNative.asset",
+    "resource": "ChildhoodIISpecialArt/QuietNookWindowsill/QuietWindowsillNative",
+    "materials": [
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_DeepTimber",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_WornAsh",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_DarkWindowBack",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_FrostedGlass",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_DullCeramic",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_OldPaper",
+      "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_FadedInk"
+    ],
+    "material_guids": [
+      "fa630c53cb4753b98b37d1e9c2f8d763",
+      "4545228981945d02a083dc64ddcd46ca",
+      "7e7eb1d0e30f5822b862e3f1923ba570",
+      "e93feef7e69d537d8d0120dd6f7d650a",
+      "2e3b1870d6545aa1a69dbafd0bbe62bb",
+      "95b5bccf2db15f8ea490a5f6b2ee0c09",
+      "02e4d44b3f7e5e2383fb3bfd0d3c84c4"
+    ],
+    "triangles": 5276,
+    "bounds": [
+      [
+        -0.6549999713897705,
+        0.6549999117851257
+      ],
+      [
+        -0.3414999842643738,
+        0.0664999932050705
+      ],
+      [
+        0.0,
+        1.4249999523162842
+      ]
+    ]
+  }
+}

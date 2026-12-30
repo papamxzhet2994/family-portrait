@@ -1,0 +1,77 @@
+{
+  "meshes": {
+    "RewindBench": {
+      "bounds": [
+        [
+          -0.9675000309944153,
+          0.9675000309944153
+        ],
+        [
+          -0.3614998459815979,
+          0.3615001440048218
+        ],
+        [
+          0.0,
+          0.9290000200271606
+        ]
+      ],
+      "triangles": 15268,
+      "materials": [
+        "FP_TapeEditingConsole",
+        "FP_RewindBench_WornWalnut",
+        "FP_RewindBench_PaintedMetal",
+        "FP_RewindBench_BrushedAlloy",
+        "FP_RewindBench_OxideRed",
+        "FP_RewindBench_FadedInk",
+        "FP_RewindBench_OldIvory",
+        "FP_RewindBench_Bakelite",
+        "FP_RewindBench_OldMagneticTape"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    },
+    "LooseTape": {
+      "bounds": [
+        [
+          -0.5640000104904175,
+          0.5058355927467346
+        ],
+        [
+          -0.2671346366405487,
+          0.23399999737739563
+        ],
+        [
+          0.0005000010132789612,
+          0.06599999964237213
+        ]
+      ],
+      "triangles": 4180,
+      "materials": [
+        "FP_RewindBench_OldMagneticTape",
+        "FP_RewindBench_BrushedAlloy",
+        "FP_RewindBench_Bakelite",
+        "FP_RewindBench_OldIvory",
+        "FP_RewindBench_FadedInk"
+      ],
+      "uv_layers": [
+        "PropUV"
+      ]
+    }
+  },
+  "source": "FloorSession.ChildhoodIISpecialArt.cs SpecialInterior.RewindBench/LooseTape; procedural visual only no colliders; exact Place(far,1.04,.48), Place(near,.69,.44)",
+  "legacy_envelope": {
+    "bench_width": 1.98,
+    "bench_depth": 0.73,
+    "highest_reel": 0.953,
+    "loose_tape": {
+      "curve_x": [
+        -0.52,
+        0.5
+      ],
+      "reel_x": -0.45,
+      "reel_radius": 0.114
+    }
+  },
+  "reuse": "FP_TapeEditingConsole actual approved stand/deck geometry and original material/atlas/normal"
+}

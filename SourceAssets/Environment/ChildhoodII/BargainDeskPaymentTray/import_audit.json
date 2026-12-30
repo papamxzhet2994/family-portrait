@@ -1,0 +1,64 @@
+{
+  "BargainDesk": {
+    "mesh": "BargainDesk",
+    "triangles": 18614,
+    "bounds": [
+      [
+        -1.0049999952316284,
+        1.0049999952316284
+      ],
+      [
+        -0.451499879360199,
+        0.4515001177787781
+      ],
+      [
+        -7.119633238517054e-08,
+        1.3415040969848633
+      ]
+    ],
+    "materials": [
+      "FPR_WritingDesk",
+      "FP_BargainDesk_DarkWood",
+      "FP_BargainDesk_OldWalnut",
+      "FP_BargainDesk_WornOxblood",
+      "FP_BargainDesk_CastIron",
+      "FP_BargainDesk_TarnishedBrass",
+      "FP_BargainDesk_FadedPaper",
+      "FP_BargainDesk_FadedInk"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  },
+  "PaymentTray": {
+    "mesh": "PaymentTray",
+    "triangles": 5024,
+    "bounds": [
+      [
+        -0.4699999988079071,
+        0.4699999988079071
+      ],
+      [
+        -0.3400000035762787,
+        0.3620000183582306
+      ],
+      [
+        -5.3763823615327055e-08,
+        0.2225000560283661
+      ]
+    ],
+    "materials": [
+      "FP_BargainDesk_DarkWood",
+      "FP_BargainDesk_WornOxblood",
+      "FP_BargainDesk_OldWalnut",
+      "FP_BargainDesk_WornFelt",
+      "FP_BargainDesk_TarnishedBrass",
+      "FP_BargainDesk_CastIron",
+      "FP_BargainDesk_FadedPaper",
+      "FP_BargainDesk_FadedInk"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  }
+}

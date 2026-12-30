@@ -1,0 +1,82 @@
+{
+  "TwinStandLeft": {
+    "mesh": "TwinStandLeft",
+    "triangles": 9360,
+    "bounds": [
+      [
+        -0.6549999713897705,
+        0.6549999713897705
+      ],
+      [
+        -0.4099999964237213,
+        0.4100000262260437
+      ],
+      [
+        -6.533118579454822e-08,
+        1.2222373485565186
+      ]
+    ],
+    "materials": [
+      "FPR_PuppetBooth",
+      "FP_TwinStand_AgedIron",
+      "FP_TwinStand_OldCord",
+      "FP_TwinStand_FadedPracticeCream"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  },
+  "TwinStandRight": {
+    "mesh": "TwinStandRight",
+    "triangles": 9360,
+    "bounds": [
+      [
+        -0.6549999713897705,
+        0.6549999713897705
+      ],
+      [
+        -0.4099999964237213,
+        0.4100000262260437
+      ],
+      [
+        -6.533118579454822e-08,
+        1.2222373485565186
+      ]
+    ],
+    "materials": [
+      "FPR_PuppetBooth",
+      "FP_TwinStand_AgedIron",
+      "FP_TwinStand_WornSlateCloth",
+      "FP_TwinStand_OldCord",
+      "FP_TwinStand_FadedPracticeCream"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  },
+  "TapePractice": {
+    "mesh": "TapePractice",
+    "triangles": 680,
+    "bounds": [
+      [
+        -0.4089876711368561,
+        0.41041964292526245
+      ],
+      [
+        -0.3777008056640625,
+        0.3436133563518524
+      ],
+      [
+        0.002400004304945469,
+        0.006869829259812832
+      ]
+    ],
+    "materials": [
+      "FP_TwinStand_FadedTapeBlue",
+      "FP_TwinStand_FadedTapeRust"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  }
+}

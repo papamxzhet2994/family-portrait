@@ -1,0 +1,80 @@
+{
+  "RewindBench": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/RewindBenchLooseTape/RewindBench.fbx",
+    "fbx_guid": "cc32e3259bba530bba527bf604502775",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/RewindBenchNative.asset",
+    "resource": "ChildhoodIISpecialArt/RewindBenchLooseTape/RewindBenchNative",
+    "materials": [
+      "ChildhoodIFurniture/TapeEditingConsole/FP_TapeEditingConsole",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_WornWalnut",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_PaintedMetal",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_BrushedAlloy",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OxideRed",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_FadedInk",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldIvory",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_Bakelite",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldMagneticTape"
+    ],
+    "material_guids": [
+      "e94e5d2507e9520787832eb472905dae",
+      "c7792e5989f75c4297ef9284c3eae63f",
+      "b0819b2f18985337a859ed5e2e6f9052",
+      "c182c0c585b659e4ac534f3daeff53c5",
+      "71cd864cbc7d55ca8488aa394ba2c482",
+      "1a743b4263bc5c479b11c03af665ffde",
+      "f281bee3611151deba4f4b8666704132",
+      "44aaff8caa9a57e3a6ebaa9ab31cf5f3",
+      "5e96d264e6f55207aa28124d47d61a81"
+    ],
+    "triangles": 15268,
+    "bounds": [
+      [
+        -0.9675000309944153,
+        0.9675000309944153
+      ],
+      [
+        -0.3614998459815979,
+        0.3615001440048218
+      ],
+      [
+        0.0,
+        0.9290000200271606
+      ]
+    ]
+  },
+  "LooseTape": {
+    "fbx": "Assets/_Game/Art/Environment/ChildhoodII/RewindBenchLooseTape/LooseTape.fbx",
+    "fbx_guid": "3c23dae17ace505ab5d9d7e94c0e6f28",
+    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/LooseTapeNative.asset",
+    "resource": "ChildhoodIISpecialArt/RewindBenchLooseTape/LooseTapeNative",
+    "materials": [
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldMagneticTape",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_BrushedAlloy",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_Bakelite",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldIvory",
+      "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_FadedInk"
+    ],
+    "material_guids": [
+      "5e96d264e6f55207aa28124d47d61a81",
+      "c182c0c585b659e4ac534f3daeff53c5",
+      "44aaff8caa9a57e3a6ebaa9ab31cf5f3",
+      "f281bee3611151deba4f4b8666704132",
+      "1a743b4263bc5c479b11c03af665ffde"
+    ],
+    "triangles": 4180,
+    "bounds": [
+      [
+        -0.5640000104904175,
+        0.5058355927467346
+      ],
+      [
+        -0.2671346366405487,
+        0.23399999737739563
+      ],
+      [
+        0.0005000010132789612,
+        0.06599999964237213
+      ]
+    ]
+  }
+}
