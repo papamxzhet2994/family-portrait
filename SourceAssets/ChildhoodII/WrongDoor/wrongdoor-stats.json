@@ -1,0 +1,87 @@
+{
+  "ReversedDoor": {
+    "boundsPhysicalXYZ": [
+      [
+        -0.8500000238418579,
+        0.8500000238418579
+      ],
+      [
+        -0.28200000524520874,
+        0.3345000147819519
+      ],
+      [
+        0.0,
+        1.5436081886291504
+      ]
+    ],
+    "Place": [
+      0.93,
+      0.41
+    ],
+    "nativeMeshMaterialLayers": [
+      {
+        "name": "CH2_ReversedDoor_FPR_CH2_DetachedOakLeaf",
+        "tris": 7016,
+        "material": "FPR_CH2_DetachedOakLeaf"
+      },
+      {
+        "name": "CH2_ReversedDoor_Coldcastiron",
+        "tris": 3908,
+        "material": "Cold cast iron"
+      },
+      {
+        "name": "CH2_ReversedDoor_Rustunderpaint",
+        "tris": 1004,
+        "material": "Rust under paint"
+      }
+    ],
+    "borrowedPropOriginalUnityContact": [
+      0.56,
+      0.188,
+      -0.15
+    ],
+    "surfaceZ": 0.18799996376037598,
+    "doorLeafFront": "four planks plus two braces, three dots and pale tabs; no handle or threshold",
+    "optionalBorrowedPropPreserved": true
+  },
+  "WrongNumbers": {
+    "boundsPhysicalXYZ": [
+      [
+        -0.47749999165534973,
+        0.47749999165534973
+      ],
+      [
+        -0.2709999978542328,
+        -0.12800000607967377
+      ],
+      [
+        0.0,
+        1.1148127317428589
+      ]
+    ],
+    "Place": [
+      0.57,
+      0.4
+    ],
+    "nativeMeshMaterialLayers": [
+      {
+        "name": "CH2_WrongNumbers_FPR_CH2_DetachedOakLeaf",
+        "tris": 3108,
+        "material": "FPR_CH2_DetachedOakLeaf"
+      },
+      {
+        "name": "CH2_WrongNumbers_Coldcastiron",
+        "tris": 2352,
+        "material": "Cold cast iron"
+      },
+      {
+        "name": "CH2_WrongNumbers_Rustunderpaint",
+        "tris": 1260,
+        "material": "Rust under paint"
+      }
+    ],
+    "fiveOriginalWrongMarkings": true,
+    "legacyPaperSheetPreserved": true,
+    "studioOnlyXOffset": 1.69
+  }
+}

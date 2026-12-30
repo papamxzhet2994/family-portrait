@@ -4662,6 +4662,191 @@ namespace FamilyPortrait.Tests
             var before=player.transform.position;var hit=body.Move(-approach*1.8f);var after=player.transform.position;Assert.That((hit&CollisionFlags.Sides)!=0,Is.True,"actual Adam controller must hit the new solid body");Assert.That(after.z,Is.LessThan(box.bounds.min.z+.02f),"Adam cannot traverse radiator footprint");Assert.That((after-before).magnitude,Is.LessThan(1.8f));
         }
 #endif
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIIRelocatedSolidPropsBlockActualAdamController()
+        {
+            // Verify the four authored replacements against the actual player capsule in their real room layouts.
+            var variants=new[]{
+                (room:"ch2-stretched-hall",shape:false,label:"long-hall",body:"Accordion radiator", next:new Vector3(5.08f,0f,3.55f),nextYaw:0f),
+                (room:"ch2-stretched-hall",shape:true,label:"shaped-hall",body:"Accordion radiator", next:new Vector3(4.70f,0f,2.42f),nextYaw:0f),
+                (room:"ch2-empty-stage",shape:false,label:"empty-stage",body:"Collapsed row of benches", next:new Vector3(-6.52f,.29f,-5.07f),nextYaw:28f),
+                (room:"ch2-crooked-clockwall",shape:false,label:"clock-room",body:"Accordion radiator", next:new Vector3(-5.05f,0f,-5.20f),nextYaw:180f)
+            };
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance|
+                System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic;
+            var config=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            foreach(var variant in variants)
+            {
+                int seed=Enumerable.Range(1,512).First(value=>
+                {
+                    var plan=FloorGenerator.Generate(config,value,t=>t.Identifier is "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited",
+                        FloorModifier.None,true).WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
+                    return plan.Rooms.Any(r=>r.Template.Identifier==variant.room&&
+                        plan.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+                });
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(seed,false);
+                var room=layout.Rooms.First(r=>r.Template.Identifier==variant.room&&
+                    layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+                // Review both distinct original variants. Their real selector/shape shell,
+                // renderer/collider generation and room-entry path remain in use.
+                CallPrivate(session,"DiscardEnvironmentWarmup");
+                session.GetType().GetField("roomFormatVersion",f).SetValue(session,
+                    variant.shape?RoomFormatPlan.ShapeVersion:RoomFormatPlan.CurrentVersion);
+                var formats=(RoomFormat[])session.GetType().GetField("roomFormats",f).GetValue(session);
+                formats[room.Id]=RoomFormat.Standard;
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>
+                    layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                Assert.That(Current,Is.SameAs(room));
+                if(room.Kind==RoomKind.Combat)yield return ClearCombat();
+                yield return new WaitForSecondsRealtime(1.35f);
+                var current=Prop<Component>(run,"CurrentRoom");
+                var prop=current.transform.GetComponentsInChildren<Transform>(true).Single(x=>x.name==variant.body&&
+                    (x.localPosition-variant.next).sqrMagnitude<.0001f);
+                Assert.That(Quaternion.Angle(prop.localRotation,Quaternion.Euler(0,variant.nextYaw,0)),Is.LessThan(.1f));
+                var box=prop.Find("Stationary furniture footprint").GetComponent<BoxCollider>();
+                Assert.That(box.enabled&&!box.isTrigger,Is.True);
+                var body=player.GetComponent<CharacterController>();
+                var initially=player.transform.position;
+                int solid=LayerMask.GetMask("EnvironmentSolid");
+                Vector2 dimensions=(Vector2)CallPrivate(session,"RoomDimensions",room);
+                Physics.SyncTransforms();
+
+                // An arbitrary inward heading can slide along the thin radiator and
+                // legitimately round its end. Test a centered normal to each actual
+                // oriented collider face, not a dot against its world AABB.
+                Vector3 center=box.transform.TransformPoint(box.center);
+                Vector3 towardRoom=Vector3.ProjectOnPlane(current.transform.position-center,Vector3.up).normalized;
+                if(towardRoom.sqrMagnitude<.01f)towardRoom=Vector3.forward;
+                var boxScale=box.transform.lossyScale;
+                float hx=Mathf.Abs(box.size.x*boxScale.x)*.5f,hz=Mathf.Abs(box.size.z*boxScale.z)*.5f;
+                Assert.That(Vector3.Dot(box.transform.up,Vector3.up),Is.GreaterThan(.999f),variant.label+" upright body");
+                Vector3 x=box.transform.right,z=box.transform.forward;
+                var faces=new[]{(normal:x,extent:hx,across:hz),(normal:-x,extent:hx,across:hz),
+                    (normal:z,extent:hz,across:hx),(normal:-z,extent:hz,across:hx)}
+                    .OrderByDescending(face=>Vector3.Dot(face.normal,towardRoom)).ToArray();
+                var bodyScale=body.transform.lossyScale;
+                float scale=Mathf.Max(Mathf.Abs(bodyScale.x),Mathf.Abs(bodyScale.z));
+                float radius=body.radius*scale,height=body.height*Mathf.Abs(bodyScale.y);
+                float axis=Mathf.Max(0,height*.5f-radius);
+                // Only the controller's documented skin allowance and 12mm
+                // query tolerance are removed. A genuine body intersection
+                // beyond the skin fails on every step, regardless of heading.
+                float coreRadius=radius-body.skinWidth*scale-.012f;
+                Assert.That(coreRadius,Is.GreaterThan(.05f));
+                bool collisionChecked=false;
+                // The last bench is close to a wall and three other benches.
+                // Camera-safe .70m margins are not the physical capsule margin;
+                // only this tight row needs extra exact face approaches.
+                bool tightBench=variant.label=="empty-stage";
+                int skippedFree=0,skippedLane=0,skippedHit=0,skippedNormal=0;
+                string lastHit="none";
+                foreach(var face in faces)
+                {
+                    Vector3 direction=face.normal;
+                    Vector3 tangent=Vector3.Cross(Vector3.up,direction).normalized;
+                    var offsets=tightBench?new[]{0f,.20f,-.20f,.45f,-.45f,.60f,-.60f}:new[]{0f};
+                    var margins=tightBench?new[]{.72f,.52f,.32f,.18f,.10f,.06f,.035f}:new[]{.72f,.52f,.32f,.18f};
+                    foreach(var approach in offsets.SelectMany(fraction=>margins.Select(margin=>
+                        (offset:face.across*fraction,margin:margin))))
+                    {
+                        Vector3 start=center+direction*(face.extent+radius+approach.margin)+tangent*approach.offset;
+                        Vector3 offset=body.transform.TransformVector(body.center);
+                        start.x-=offset.x;start.z-=offset.z;start.y=initially.y;
+                        Vector3 mid=start+offset;
+                        if(tightBench)
+                        {
+                            Vector3 local=current.transform.InverseTransformPoint(start);
+                            if(Mathf.Abs(local.x)>dimensions.x*.5f-radius-.035f||
+                                Mathf.Abs(local.z)>dimensions.y*.5f-radius-.035f||
+                                Physics.CheckCapsule(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.98f,
+                                    solid,QueryTriggerInteraction.Ignore))
+                            {skippedFree++;continue;}
+                            // Prove the starting capsule is connected to open room
+                            // space, not teleported into a pocket behind the row.
+                            var lanes=new[]{towardRoom,Quaternion.Euler(0,35,0)*towardRoom,
+                                Quaternion.Euler(0,-35,0)*towardRoom,direction};
+                            if(!lanes.Any(lane=>Vector3.Dot(lane,towardRoom)>.30f&&
+                                !Physics.CapsuleCast(mid+Vector3.up*axis,mid-Vector3.up*axis,
+                                    radius*.96f,lane,.65f,solid,QueryTriggerInteraction.Ignore)))
+                            {skippedLane++;continue;}
+                        }
+                        else if(!Free(start)){skippedFree++;continue;}
+                        var hits=Physics.CapsuleCastAll(mid+Vector3.up*axis,mid-Vector3.up*axis,
+                            radius*.95f,-direction,approach.margin+radius+2*face.extent+.55f,
+                            solid,QueryTriggerInteraction.Ignore).OrderBy(h=>h.distance).ToArray();
+                        if(hits.Length==0||hits[0].collider!=box)
+                        {
+                            skippedHit++;
+                            lastHit=hits.Length==0?"none":hits[0].collider.transform.parent?.name+"/"+hits[0].collider.name;
+                            continue;
+                        }
+                        if(Vector3.Dot(hits[0].normal,direction)<.90f){skippedNormal++;continue;}
+                        // First hit must be the exact collider, squarely on this face.
+                        Place(start);
+                        Physics.SyncTransforms();
+                        bool centered=true,contact=false;
+                        int contactStep=-1, pushes=0;
+                        float largestDrift=0,closestGap=float.PositiveInfinity;
+                        for(int step=0;step<40;step++)
+                        {
+                            var flags=body.Move(-direction*.055f);
+                            Physics.SyncTransforms();
+                            Vector3 actual=body.transform.TransformPoint(body.center);
+                            float gap=Vector3.Dot(actual-center,direction)-face.extent;
+                            float drift=Mathf.Abs(Vector3.Dot(actual-center,tangent)-approach.offset);
+                            largestDrift=Mathf.Max(largestDrift,drift);
+                            closestGap=Mathf.Min(closestGap,gap);
+                            Assert.That(Physics.OverlapCapsule(actual+Vector3.up*axis,
+                                actual-Vector3.up*axis,coreRadius,solid,QueryTriggerInteraction.Ignore)
+                                .Any(hit=>hit==box),Is.False,
+                                $"{variant.label} controller penetrated solid body at normal={direction} step={step} gap={gap:F3} drift={drift:F3}");
+                            // A legitimate slide around an end cannot provide a
+                            // centered face-block proof. Retry another face, but
+                            // never ignore the sampled penetration assertion.
+                            float centerBand=tightBench?Mathf.Min(.08f,(face.across-Mathf.Abs(approach.offset))*.45f):
+                                Mathf.Min(.08f,face.across*.60f);
+                            if(drift>centerBand){centered=false;break;}
+                            Assert.That(gap,Is.GreaterThanOrEqualTo(coreRadius-.012f),
+                                $"{variant.label} crossed the centered collider face at step={step}, gap={gap:F3}, drift={drift:F3}, normal={direction}");
+                            if((flags&CollisionFlags.Sides)!=0&&gap<=radius+.09f)
+                            {
+                                if(!contact){contact=true;contactStep=step;}
+                                else pushes++;
+                            }
+                            if(contact&&pushes>=8)break; // continued direct pushes after first contact
+                        }
+                        Debug.Log($"FP_CH2_RELOCATION_PHYSICS {variant.label} normal={direction} faceHalf={face.extent:F3} " +
+                            $"offset={approach.offset:F3} margin={approach.margin:F3} initialCast={hits[0].distance:F3} contactStep={contactStep} pushes={pushes} " +
+                            $"minGap={closestGap:F3} coreRadius={coreRadius:F3} drift={largestDrift:F3}");
+                        if(!centered||!contact||pushes<8)continue;
+                        collisionChecked=true;break;
+                    }
+                    if(collisionChecked)break;
+                }
+                Debug.Log($"FP_CH2_RELOCATION_APPROACHES {variant.label} freeReject={skippedFree} " +
+                    $"laneReject={skippedLane} firstHitReject={skippedHit} normalReject={skippedNormal} lastHit={lastHit}");
+                Assert.That(collisionChecked,Is.True,variant.label+" no centered physical face contact with eight blocked pushes");
+                Debug.Log($"FP_CH2_PROPOSED_RELOCATION {variant.label} seed={seed} physical controller passed");
+                if(pad!=null)InputSystem.RemoveDevice(pad);
+                pad=null;
+
+                bool Free(Vector3 point)
+                {
+                    Vector3 local=current.transform.InverseTransformPoint(point);
+                    if(Mathf.Abs(local.x)>dimensions.x*.5f-.70f||Mathf.Abs(local.z)>dimensions.y*.5f-.70f)return false;
+                    if(variant.shape&&RoomTemplate.IsShapeVoid(local,room.Template.ShapeCutouts,body.radius+.10f))return false;
+                    Vector3 mid=point+body.transform.TransformVector(body.center);
+                    float axis=Mathf.Max(0,body.height*.5f-body.radius);
+                    return !Physics.CheckCapsule(mid+Vector3.up*axis,mid-Vector3.up*axis,
+                        body.radius*.95f,solid,QueryTriggerInteraction.Ignore);
+                }
+            }
+        }
+#endif
+
         private IEnumerator OpenPreview(int seed, bool legacy = true, int encounterVersion = -1)
         {
             SessionState.SetInt(EncounterVersionKey, encounterVersion);

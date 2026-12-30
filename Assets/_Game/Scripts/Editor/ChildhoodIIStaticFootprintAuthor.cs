@@ -20,10 +20,26 @@ namespace FamilyPortrait.Editor
             { Room = room; Name = name; Position = position; Center = center; Size = size; }
         }
 
-        // Intentionally omitted: suspended landing meter; stretched hall radiators (both layouts)
-        // and the fourth empty-stage bench need a doorway-safe placement. The clockwall
-        // radiator also remains decorative: its blocker removed a saved Wire hazard in the
-        // compressed east-west format (seed 1, shifting), so defer it pending redesign.
+        private readonly struct Relocation
+        {
+            public readonly string Room, Name;
+            public readonly Vector3 Old, Position;
+            public readonly float OldYaw, Yaw;
+            public Relocation(string room, string name, Vector3 old, Vector3 position, float oldYaw, float yaw)
+            { Room=room; Name=name; Old=old; Position=position; OldYaw=oldYaw; Yaw=yaw; }
+        }
+
+        // Candidate physical locations must be authored as complete models, never
+        // a displaced invisible collision. Validate exact previous or new pose.
+        private static readonly Relocation[] Relocations =
+        {
+            new Relocation("ch2-stretched-hall", "Accordion radiator", new Vector3(4.92f, 0f, 2.13f), new Vector3(5.08f, 0f, 3.55f), -84f, 0f),
+            new Relocation("ch2-stretched-hall-shape", "Accordion radiator", new Vector3(4.72f, 0f, 1.9f), new Vector3(4.7f, 0f, 2.42f), -84f, 0f),
+            new Relocation("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -1.15f), new Vector3(-6.52f, 0.29f, -5.07f), 28f, 28f),
+            new Relocation("ch2-crooked-clockwall", "Accordion radiator", new Vector3(-3.48f, 0f, -3.03f), new Vector3(-5.05f, 0f, -5.2f), 23f, 180f),
+        };
+
+        // Suspended landing meter and the remaining scenic cloth/panels stay decorative.
         private static readonly Spec[] Placements =
         {
             new Spec("ch2-landing", "Accordion radiator", new Vector3(-5.45f, 0f, 4.82f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
@@ -37,6 +53,10 @@ namespace FamilyPortrait.Editor
             new Spec("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -3.05f), new Vector3(0f, -0.025f, 0f), new Vector3(0.86f, 0.9f, 0.84f)),
             new Spec("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -2.1f), new Vector3(0f, -0.025f, 0f), new Vector3(0.86f, 0.9f, 0.84f)),
             new Spec("ch2-disconnected-room", "Unsteady telephone stand", new Vector3(3.7f, 0.28f, 2.65f), new Vector3(0f, 0f, 0f), new Vector3(0.9f, 0.92f, 0.89f)),
+            new Spec("ch2-stretched-hall", "Accordion radiator", new Vector3(5.08f, 0f, 3.55f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
+            new Spec("ch2-stretched-hall-shape", "Accordion radiator", new Vector3(4.7f, 0f, 2.42f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
+            new Spec("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -5.07f), new Vector3(0f, -0.025f, 0f), new Vector3(0.86f, 0.9f, 0.84f)),
+            new Spec("ch2-crooked-clockwall", "Accordion radiator", new Vector3(-5.05f, 0f, -5.2f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
         };
 
         // Standalone, idempotent authoring entry point; no runtime scanning / prefab source changes.
@@ -63,6 +83,25 @@ namespace FamilyPortrait.Editor
             int layer = LayerMask.NameToLayer("EnvironmentSolid");
             if (layer < 0) throw new InvalidOperationException("EnvironmentSolid layer is missing");
             var nodes = room.GetComponentsInChildren<Transform>(true);
+            foreach (Relocation move in Relocations.Where(x => x.Room == id))
+            {
+                var old = nodes.Where(n => n.name == move.Name && (n.localPosition - move.Old).sqrMagnitude < .0001f).ToArray();
+                var current = nodes.Where(n => n.name == move.Name && (n.localPosition - move.Position).sqrMagnitude < .0001f).ToArray();
+                if (old.Length + current.Length == 0 && !requireAll) continue;
+                if (old.Length + current.Length != 1)
+                    throw new InvalidOperationException($"Unexpected relocated body count in {id}: {move.Name}");
+                Transform body = old.Length == 1 ? old[0] : current[0];
+                Quaternion expected = Quaternion.Euler(0,old.Length == 1 ? move.OldYaw : move.Yaw,0);
+                if (Quaternion.Angle(body.localRotation,expected) > .15f)
+                    throw new InvalidOperationException($"Unexpected relocated body orientation in {id}: {move.Name}");
+                if (old.Length == 1)
+                {
+                    if (body.GetComponentInChildren<Collider>(true) != null)
+                        throw new InvalidOperationException($"Unexpected original physical body in {id}: {move.Name}");
+                    body.SetLocalPositionAndRotation(move.Position,Quaternion.Euler(0,move.Yaw,0));
+                    changed = true;
+                }
+            }
             foreach (Spec spec in Placements.Where(x => x.Room == id))
             {
                 var matches = nodes.Where(n => n.name == spec.Name &&

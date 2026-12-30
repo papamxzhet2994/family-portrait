@@ -96,7 +96,7 @@ namespace FamilyPortrait.Floors
                         if (Place(near, .62f, .48f) is Vector3 weights) PaymentTray(weights);
                         break;
                     case ChildhoodIISpecialRoomKind.WrongDoor:
-                        if (Place(far, .93f, .41f) is Vector3 door) ReversedDoor(door);
+                        if (Place(far, .93f, .41f, preferReadable: Resources.Load<GameObject>("ChildhoodIISpecialArt/ReversedDoor/Model") != null) is Vector3 door) ReversedDoor(door);
                         if (Place(near, .57f, .40f) is Vector3 meter) WrongNumbers(meter);
                         break;
                     case ChildhoodIISpecialRoomKind.TheCollector:
@@ -567,6 +567,12 @@ namespace FamilyPortrait.Floors
 
             private void ReversedDoor(Vector3 p)
             {
+                // Decorative slab only; reuse the existing scenic prefab validator/fallback.
+                if (TryInstallCollectorAssembly(p, "ReversedDoor", "Wrong Door scenic slab", 3, _ => true))
+                {
+                    TryCopySmallProp(p + P(.56f, .188f, -.15f), .20f, "Hall sequence meter", "Rail and keys", "Clock with no numbers");
+                    return;
+                }
                 // A shortened discarded door slab turned to the wall; obvious no threshold.
                 Board(p + P(0, .78f, .237f), 1.36f, 1.53f, tone);
                 for (int i = 0; i < 4; i++)
@@ -586,6 +592,11 @@ namespace FamilyPortrait.Floors
 
             private void WrongNumbers(Vector3 p)
             {
+                if (TryInstallCollectorAssembly(p, "WrongNumbers", "Wrong Door scenic marks", 3, _ => true))
+                {
+                    PaperSheet(p + P(.10f, .024f, -.095f), .47f, .38f, Paper, 9);
+                    return;
+                }
                 Board(p + P(0f, .565f, .22f), .91f, 1.1f, Ink);
                 for (int i = 0; i < 5; i++)
                 {

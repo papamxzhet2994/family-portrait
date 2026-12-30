@@ -1,0 +1,154 @@
+{
+  "models": [
+    {
+      "name": "CH2_CounterScaleBody",
+      "tris": 3016,
+      "materialSlots": [
+        "FP_BargainDesk_CastIron",
+        "FP_BargainDesk_TarnishedBrass",
+        "FP_BargainDesk_FadedPaper",
+        "FP_BargainDesk_FadedInk"
+      ],
+      "physicalLocalBounds": [
+        [
+          -0.25200000405311584,
+          -0.17399999499320984,
+          -0.05291962996125221
+        ],
+        [
+          0.25200000405311584,
+          0.1979999989271164,
+          0.20000000298023224
+        ]
+      ]
+    },
+    {
+      "name": "CH2_CounterScalePan",
+      "tris": 876,
+      "materialSlots": [
+        "FP_BargainDesk_TarnishedBrass"
+      ],
+      "physicalLocalBounds": [
+        [
+          -0.2814500033855438,
+          -0.20020000636577606,
+          0.0
+        ],
+        [
+          0.2875792384147644,
+          0.23979659378528595,
+          0.09000000357627869
+        ]
+      ]
+    },
+    {
+      "name": "CH2_CounterThreadSpool",
+      "tris": 8136,
+      "materialSlots": [
+        "FPR_TallWardrobe",
+        "Threadbare green fabric"
+      ],
+      "physicalLocalBounds": [
+        [
+          -0.1589999943971634,
+          -0.1445000022649765,
+          -0.05306530371308327
+        ],
+        [
+          0.16099999845027924,
+          0.16910000145435333,
+          0.3069346845149994
+        ]
+      ]
+    }
+  ],
+  "actualLegacyRootsUnity": {
+    "scale": [
+      4.66,
+      1.04,
+      -4.7
+    ],
+    "pan": [
+      4.66,
+      1.24,
+      -4.69
+    ],
+    "spool": [
+      2.94,
+      1.04,
+      -4.62
+    ]
+  },
+  "actualLegacyCardCorrection": [
+    {
+      "transformId": "1706564156342926067",
+      "sourceCenterY": 1.015,
+      "correctedCenterY": 0.9837399064183235,
+      "supportedSamples": 618,
+      "cardVisualBoundsWorldRelative": [
+        [
+          -1.4183728694915771,
+          -0.27401843667030334,
+          0.9807999134063721
+        ],
+        [
+          -0.660000741481781,
+          0.432664155960083,
+          0.9868199229240417
+        ]
+      ],
+      "lowestClearance": 0.0008,
+      "otherFieldsIdentical": true
+    },
+    {
+      "transformId": "2777782867737874919",
+      "sourceCenterY": 1.015,
+      "correctedCenterY": 0.9837400144517422,
+      "supportedSamples": 618,
+      "cardVisualBoundsWorldRelative": [
+        [
+          0.7593229413032532,
+          -0.2819439768791199,
+          0.9808000326156616
+        ],
+        [
+          1.3056052923202515,
+          0.45640575885772705,
+          0.9868200421333313
+        ]
+      ],
+      "lowestClearance": 0.0008,
+      "otherFieldsIdentical": true
+    }
+  ],
+  "measuredContact": {
+    "scaleBaseLocalY": -0.05291962814331064,
+    "spoolBaseLocalY": -0.05306530189514169,
+    "scaleSupportRange": [
+      0.9799998998641968,
+      0.9865803718566895
+    ],
+    "spoolSupportRange": [
+      0.9728245735168457,
+      0.9864346981048584
+    ],
+    "paperHits": [
+      202,
+      180
+    ],
+    "panBodyContactLocal": [
+      0.2,
+      0
+    ]
+  },
+  "sourceReusableParts": [
+    "Approved BargainDesk lathed cast iron foot and original receiving pan connected component",
+    "Original unchanged Curled print mesh/UVs",
+    "Actual native approved worktop asset and coordinates"
+  ],
+  "previewOnlyOffsetWorldConverted": [
+    -3.7899999618530273,
+    -4.650000095367432,
+    0.0
+  ]
+}

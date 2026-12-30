@@ -1,0 +1,123 @@
+[
+  {
+    "mesh": "CounterScaleBody",
+    "vertices": 3641,
+    "triangles": 3016,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.252,
+        -0.05291963,
+        -0.198
+      ],
+      [
+        0.252,
+        0.2,
+        0.17399999
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FP_BargainDesk_CastIron",
+        "firstByte": 0,
+        "indexCount": 5616,
+        "firstVertex": 0,
+        "vertexCount": 2160
+      },
+      {
+        "name": "FP_BargainDesk_TarnishedBrass",
+        "firstByte": 11232,
+        "indexCount": 2472,
+        "firstVertex": 2160,
+        "vertexCount": 901
+      },
+      {
+        "name": "FP_BargainDesk_FadedPaper",
+        "firstByte": 16176,
+        "indexCount": 420,
+        "firstVertex": 3061,
+        "vertexCount": 204
+      },
+      {
+        "name": "FP_BargainDesk_FadedInk",
+        "firstByte": 17016,
+        "indexCount": 540,
+        "firstVertex": 3265,
+        "vertexCount": 376
+      }
+    ]
+  },
+  {
+    "mesh": "CounterScalePan",
+    "vertices": 732,
+    "triangles": 876,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.28145,
+        0.0,
+        -0.23979659
+      ],
+      [
+        0.28757924,
+        0.09,
+        0.20020001
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FP_BargainDesk_TarnishedBrass",
+        "firstByte": 0,
+        "indexCount": 2628,
+        "firstVertex": 0,
+        "vertexCount": 732
+      }
+    ]
+  },
+  {
+    "mesh": "CounterThreadSpool",
+    "vertices": 7849,
+    "triangles": 8136,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": true,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.15899999,
+        -0.0530653,
+        -0.1691
+      ],
+      [
+        0.161,
+        0.30693468,
+        0.1445
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_TallWardrobe",
+        "firstByte": 0,
+        "indexCount": 5616,
+        "firstVertex": 0,
+        "vertexCount": 1460
+      },
+      {
+        "name": "Threadbare green fabric",
+        "firstByte": 11232,
+        "indexCount": 18792,
+        "firstVertex": 1460,
+        "vertexCount": 6389
+      }
+    ]
+  }
+]

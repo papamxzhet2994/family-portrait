@@ -41,11 +41,16 @@ namespace FamilyPortrait.Editor
                     BakedExchangePart(group, "Sliding drawer "+i, new(x,.59f,-4.25f), "ExchangeRoutedDrawer_"+"DCBA"[i], "ExchangeWalnut");
                     BakedExchangePart(group, "Oval pull", new(x,.62f,-4.1f), "ExchangeStampedBrassBail", "ExchangeWalnut");
                     if (i%2==0)
-                        Sheet(group,"Stamped stock card",Paper,new(x,1.015f,-4.56f),new(.44f,.67f),-13+i*29,true);
+                        Sheet(group,"Stamped stock card",Paper,new(x,.98374f,-4.56f),new(.44f,.67f),-13+i*29,true);
                 }
-                Profile(group,"Iron counter scale", Iron,new(4.66f,1.04f,-4.7f),new(.25f,.19f),new(.19f,.17f),.20f,10);
-                Profile(group,"Dent in scale pan", Silver,new(4.66f,1.24f,-4.69f),new(.14f,.10f),new(.28f,.22f),.09f,10);
-                Profile(group,"Thread spool", Iron,new(2.94f,1.04f,-4.62f),new(.16f,.16f),new(.13f,.13f),.36f,9);
+                BakedCounterAccessory(group, "Iron counter scale", new(4.66f,1.04f,-4.7f), "CounterScaleBody",
+                    BargainArt + "FP_BargainDesk_CastIron.mat", BargainArt + "FP_BargainDesk_TarnishedBrass.mat",
+                    BargainArt + "FP_BargainDesk_FadedPaper.mat", BargainArt + "FP_BargainDesk_FadedInk.mat");
+                BakedCounterAccessory(group, "Dent in scale pan", new(4.66f,1.24f,-4.69f), "CounterScalePan",
+                    BargainArt + "FP_BargainDesk_TarnishedBrass.mat");
+                BakedCounterAccessory(group, "Thread spool", new(2.94f,1.04f,-4.62f), "CounterThreadSpool",
+                    "Assets/_Game/Resources/ChildhoodIFurniture/TallWardrobe/FPR_TallWardrobe.mat",
+                    Root + "RoomSurfaces/Threadbare green fabric.mat");
                 Hanger(group, "Claims without owners", new(-5.3f,.62f,-5.56f),4, .44f);
                 Sheet(group,"Hatched inventory area",Shift,new(3.55f,.015f,-3.3f),new(3.6f,1.0f),6,true);
             });
@@ -64,10 +69,12 @@ namespace FamilyPortrait.Editor
                 for(int i=0;i<2;i++)
                     Sheet(group,"Wide service paint",Shift,new(i==0?-4.49f:4.49f,.011f,-3.21f),
                         new(2.97f,1.15f),i==0?-11:13,true);
+                ChildhoodIIStaticArchiveArt.Apply(group.parent);
             });
             Edit("ch2-nursery-stage", "Ripped hanging stage flats", group =>
             {
                 MoveLegacyFixtures(group, "Buckled puppet-stage slat", "Tumbled toy block");
+                InstallLegacyNurseryStageArt(group.parent.Find("Authored set"));
                 group.localRotation = Quaternion.Euler(0, 180f, 0);
                 for(int i=0;i<6;i++)
                 {
@@ -83,6 +90,36 @@ namespace FamilyPortrait.Editor
                 Hanger(group,"Photographs reflected backwards", new(4.48f,1.19f,-5.60f),5,.45f));
 
             AssetDatabase.SaveAssets();
+        }
+
+        // Legacy save-only nursery-stage art. Keep authored TRS and the independent hanging face prints intact.
+        private const string LegacyNurseryStageArt = Root + "RoomSurfaces/LegacyNurseryStageArt/";
+
+        private static void InstallLegacyNurseryStageArt(Transform set)
+        {
+            if (set == null) throw new System.InvalidOperationException("Missing legacy nursery stage set.");
+            var slats = set.Cast<Transform>().Where(t => t.name == "Buckled puppet-stage slat").OrderBy(t => t.localPosition.x).ToArray();
+            var blocks = set.Cast<Transform>().Where(t => t.name == "Tumbled toy block").OrderBy(t => t.localPosition.x).ToArray();
+            if (slats.Length != 6 || blocks.Length != 6)
+                throw new System.InvalidOperationException("Expected six legacy stage slats and six toy blocks.");
+            var wood = AssetDatabase.LoadAssetAtPath<Material>(Root + "RoomSurfaces/WardrobeFragments/FPR_CH2_DetachedOakLeaf.mat");
+            var toy = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat");
+            string[] slatVariants = { "3", "1", "2", "1", "3", "2" };
+            string[] toyVariants = { "Ochre", "Green", "Red", "Blue", "Ochre", "Red" };
+            for (int i = 0; i < 6; i++)
+            {
+                ConfigureLegacyNurseryPart(slats[i], "LegacyStageSlat_" + slatVariants[i], wood);
+                ConfigureLegacyNurseryPart(blocks[i], "LegacyStageToyBlock_" + toyVariants[i], toy);
+            }
+        }
+
+        private static void ConfigureLegacyNurseryPart(Transform part, string meshName, Material material)
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(LegacyNurseryStageArt + meshName + ".asset");
+            if (!mesh || !material || mesh.subMeshCount != 1)
+                throw new System.InvalidOperationException("Missing approved legacy nursery model: " + meshName);
+            part.GetComponent<MeshFilter>().sharedMesh = mesh;
+            part.GetComponent<MeshRenderer>().sharedMaterials = new[] { material };
         }
 
         private static void BuildDarkroom()
@@ -179,6 +216,24 @@ namespace FamilyPortrait.Editor
             t.gameObject.AddComponent<MeshFilter>();
             t.gameObject.AddComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             ConfigureExchangePart(t,meshName,materials);
+            return t;
+        }
+
+        private const string CounterAccessoryArt = Root + "RoomSurfaces/CounterAccessoryArt/";
+        private const string BargainArt = "Assets/_Game/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/";
+
+        private static Transform BakedCounterAccessory(Transform p, string title, Vector3 pos, string meshName, params string[] materialPaths)
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(CounterAccessoryArt + meshName + ".asset");
+            var materials = materialPaths.Select(m => AssetDatabase.LoadAssetAtPath<Material>(m)).ToArray();
+            if (!mesh || materials.Any(m => !m) || mesh.subMeshCount != materials.Length)
+                throw new System.InvalidOperationException("Missing approved counter accessory art: " + meshName);
+            var t = Group(p, title);
+            t.localPosition = pos;
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = t.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterials = materials;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
             return t;
         }
 

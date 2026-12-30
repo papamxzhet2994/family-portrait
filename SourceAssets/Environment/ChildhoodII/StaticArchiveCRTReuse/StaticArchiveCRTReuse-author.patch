@@ -1,0 +1,10 @@
+--- a/Assets/_Game/Scripts/Editor/ChildhoodIISetDressingAuthor.cs
++++ b/Assets/_Game/Scripts/Editor/ChildhoodIISetDressingAuthor.cs
+@@ -64,6 +64,7 @@
+                 for(int i=0;i<2;i++)
+                     Sheet(group,"Wide service paint",Shift,new(i==0?-4.49f:4.49f,.011f,-3.21f),
+                         new(2.97f,1.15f),i==0?-11:13,true);
++                ChildhoodIIStaticArchiveArt.Apply(group.parent);
+             });
+             Edit("ch2-nursery-stage", "Ripped hanging stage flats", group =>
+             {

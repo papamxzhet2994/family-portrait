@@ -1,0 +1,140 @@
+[
+  {
+    "mesh": "ReversedSlabWood",
+    "vertices": 20989,
+    "triangles": 7016,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 75,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.85000002,
+        0.0,
+        -0.33450001
+      ],
+      [
+        0.85000002,
+        1.54360819,
+        0.28200001
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "ReversedSlabIron",
+    "vertices": 4895,
+    "triangles": 3908,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.65076417,
+        0.17555818,
+        0.101
+      ],
+      [
+        0.634,
+        1.426,
+        0.152
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "ReversedSlabRust",
+    "vertices": 2276,
+    "triangles": 1004,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.56318676,
+        0.29867333,
+        0.101
+      ],
+      [
+        0.588,
+        1.2341913,
+        0.127
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "NumberBoardWood",
+    "vertices": 9324,
+    "triangles": 3108,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.47749999,
+        0.0,
+        0.13699999
+      ],
+      [
+        0.47749999,
+        1.11481273,
+        0.271
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "NumberBoardIron",
+    "vertices": 2593,
+    "triangles": 2352,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.40700001,
+        0.45899999,
+        0.12800001
+      ],
+      [
+        0.40700001,
+        1.03400004,
+        0.171
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "NumberMarksRust",
+    "vertices": 3780,
+    "triangles": 1260,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.32866508,
+        0.55431736,
+        0.12899999
+      ],
+      [
+        0.3326675,
+        0.69993347,
+        0.1375
+      ]
+    ],
+    "materialSlots": 1
+  }
+]

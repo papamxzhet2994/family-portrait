@@ -1,0 +1,205 @@
+[
+  {
+    "mesh": "LegacyStageSlat_1",
+    "vertices": 2622,
+    "triangles": 876,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.5,
+        -0.50760001,
+        -0.5
+      ],
+      [
+        0.5,
+        0.49239999,
+        0.5
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_DetachedOakLeaf",
+        "firstByte": 0,
+        "indexCount": 2628,
+        "firstVertex": 0,
+        "vertexCount": 2622
+      }
+    ]
+  },
+  {
+    "mesh": "LegacyStageSlat_2",
+    "vertices": 2910,
+    "triangles": 972,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.5,
+        -0.50760001,
+        -0.5
+      ],
+      [
+        0.5,
+        0.49239999,
+        0.5
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_DetachedOakLeaf",
+        "firstByte": 0,
+        "indexCount": 2916,
+        "firstVertex": 0,
+        "vertexCount": 2910
+      }
+    ]
+  },
+  {
+    "mesh": "LegacyStageSlat_3",
+    "vertices": 2770,
+    "triangles": 924,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.5,
+        -0.50760001,
+        -0.5
+      ],
+      [
+        0.5,
+        0.49239999,
+        0.5
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_DetachedOakLeaf",
+        "firstByte": 0,
+        "indexCount": 2772,
+        "firstVertex": 0,
+        "vertexCount": 2770
+      }
+    ]
+  },
+  {
+    "mesh": "LegacyStageToyBlock_Blue",
+    "vertices": 363,
+    "triangles": 428,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.5,
+        -0.55599999,
+        -0.5
+      ],
+      [
+        0.5,
+        0.44400001,
+        0.5
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_WoodBuildingBlocks",
+        "firstByte": 0,
+        "indexCount": 1284,
+        "firstVertex": 0,
+        "vertexCount": 363
+      }
+    ]
+  },
+  {
+    "mesh": "LegacyStageToyBlock_Ochre",
+    "vertices": 363,
+    "triangles": 428,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.5,
+        -0.55599999,
+        -0.5
+      ],
+      [
+        0.5,
+        0.44400001,
+        0.5
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_WoodBuildingBlocks",
+        "firstByte": 0,
+        "indexCount": 1284,
+        "firstVertex": 0,
+        "vertexCount": 363
+      }
+    ]
+  },
+  {
+    "mesh": "LegacyStageToyBlock_Red",
+    "vertices": 363,
+    "triangles": 428,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.5,
+        -0.55599999,
+        -0.5
+      ],
+      [
+        0.5,
+        0.44400001,
+        0.5
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_WoodBuildingBlocks",
+        "firstByte": 0,
+        "indexCount": 1284,
+        "firstVertex": 0,
+        "vertexCount": 363
+      }
+    ]
+  },
+  {
+    "mesh": "LegacyStageToyBlock_Green",
+    "vertices": 366,
+    "triangles": 428,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.5,
+        -0.55599999,
+        -0.5
+      ],
+      [
+        0.5,
+        0.44400001,
+        0.5
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_WoodBuildingBlocks",
+        "firstByte": 0,
+        "indexCount": 1284,
+        "firstVertex": 0,
+        "vertexCount": 366
+      }
+    ]
+  }
+]

@@ -1,0 +1,455 @@
+{
+  "baseBlob": "d595386f35b6c7278731a6a13695243bc5bb7d28",
+  "legacyOnly": true,
+  "meshes": [
+    {
+      "mesh": "LegacyStageSlat_1",
+      "tris": 876,
+      "material": "FPR_CH2_DetachedOakLeaf",
+      "physicalLocalBounds": [
+        [
+          -0.23000000417232513,
+          0.23000000417232513
+        ],
+        [
+          -0.05999999865889549,
+          0.05999999865889549
+        ],
+        [
+          -1.2690000534057617,
+          1.2309999465942383
+        ]
+      ]
+    },
+    {
+      "mesh": "LegacyStageSlat_2",
+      "tris": 972,
+      "material": "FPR_CH2_DetachedOakLeaf",
+      "physicalLocalBounds": [
+        [
+          -0.23000000417232513,
+          0.23000000417232513
+        ],
+        [
+          -0.05999999865889549,
+          0.05999999865889549
+        ],
+        [
+          -1.2690000534057617,
+          1.2309999465942383
+        ]
+      ]
+    },
+    {
+      "mesh": "LegacyStageSlat_3",
+      "tris": 924,
+      "material": "FPR_CH2_DetachedOakLeaf",
+      "physicalLocalBounds": [
+        [
+          -0.23000000417232513,
+          0.23000000417232513
+        ],
+        [
+          -0.05999999865889549,
+          0.05999999865889549
+        ],
+        [
+          -1.2690000534057617,
+          1.2309999465942383
+        ]
+      ]
+    },
+    {
+      "mesh": "LegacyStageToyBlock_Blue",
+      "tris": 428,
+      "material": "FPR_WoodBuildingBlocks",
+      "physicalLocalBounds": [
+        [
+          -0.14499999582767487,
+          0.14499999582767487
+        ],
+        [
+          -0.1550000011920929,
+          0.1550000011920929
+        ],
+        [
+          -0.13899999856948853,
+          0.11100000143051147
+        ]
+      ]
+    },
+    {
+      "mesh": "LegacyStageToyBlock_Ochre",
+      "tris": 428,
+      "material": "FPR_WoodBuildingBlocks",
+      "physicalLocalBounds": [
+        [
+          -0.14499999582767487,
+          0.14499999582767487
+        ],
+        [
+          -0.1550000011920929,
+          0.1550000011920929
+        ],
+        [
+          -0.13899999856948853,
+          0.11100000143051147
+        ]
+      ]
+    },
+    {
+      "mesh": "LegacyStageToyBlock_Red",
+      "tris": 428,
+      "material": "FPR_WoodBuildingBlocks",
+      "physicalLocalBounds": [
+        [
+          -0.14499999582767487,
+          0.14499999582767487
+        ],
+        [
+          -0.1550000011920929,
+          0.1550000011920929
+        ],
+        [
+          -0.13899999856948853,
+          0.11100000143051147
+        ]
+      ]
+    },
+    {
+      "mesh": "LegacyStageToyBlock_Green",
+      "tris": 428,
+      "material": "FPR_WoodBuildingBlocks",
+      "physicalLocalBounds": [
+        [
+          -0.14499999582767487,
+          0.14499999582767487
+        ],
+        [
+          -0.1550000011920929,
+          0.1550000011920929
+        ],
+        [
+          -0.13899999856948853,
+          0.11100000143051147
+        ]
+      ]
+    }
+  ],
+  "instances": [
+    {
+      "model": "LegacyStageSlat_3",
+      "kind": "slat",
+      "variant": 2,
+      "transformId": "6479284555472857849",
+      "filterId": "7355613405773671347",
+      "rendererId": "4431755406654669540",
+      "pos": [
+        -5.23,
+        1.27,
+        5.18
+      ],
+      "rot": [
+        0,
+        0.8241262,
+        0,
+        -0.5664063
+      ],
+      "scale": [
+        0.46,
+        2.5,
+        0.12
+      ],
+      "previewWorldGround": 0.0009999275207519531
+    },
+    {
+      "model": "LegacyStageSlat_1",
+      "kind": "slat",
+      "variant": 0,
+      "transformId": "8103249035976732159",
+      "filterId": "9102427431363379715",
+      "rendererId": "8953108849407810557",
+      "pos": [
+        -3.94,
+        1.27,
+        5.18
+      ],
+      "rot": [
+        0,
+        0.8746197,
+        0,
+        -0.48480964
+      ],
+      "scale": [
+        0.46,
+        2.5,
+        0.12
+      ],
+      "previewWorldGround": 0.0009998083114624023
+    },
+    {
+      "model": "LegacyStageSlat_2",
+      "kind": "slat",
+      "variant": 1,
+      "transformId": "7164129376042970985",
+      "filterId": "4360274428614429459",
+      "rendererId": "4281318021867699245",
+      "pos": [
+        -2.65,
+        1.27,
+        5.18
+      ],
+      "rot": [
+        0,
+        0.9170601,
+        0,
+        -0.3987491
+      ],
+      "scale": [
+        0.46,
+        2.5,
+        0.12
+      ],
+      "previewWorldGround": 0.0009998083114624023
+    },
+    {
+      "model": "LegacyStageSlat_1",
+      "kind": "slat",
+      "variant": 0,
+      "transformId": "8120069796559729370",
+      "filterId": "5791496869454619989",
+      "rendererId": "2819302243617611432",
+      "pos": [
+        2.65,
+        1.27,
+        5.18
+      ],
+      "rot": [
+        0,
+        0.99254614,
+        0,
+        -0.12186939
+      ],
+      "scale": [
+        0.46,
+        2.5,
+        0.12
+      ],
+      "previewWorldGround": 0.0009999275207519531
+    },
+    {
+      "model": "LegacyStageSlat_3",
+      "kind": "slat",
+      "variant": 2,
+      "transformId": "4079989571106189809",
+      "filterId": "6099941055184990815",
+      "rendererId": "6991713874852819409",
+      "pos": [
+        3.94,
+        1.27,
+        5.18
+      ],
+      "rot": [
+        0,
+        0.976296,
+        0,
+        -0.21643966
+      ],
+      "scale": [
+        0.46,
+        2.5,
+        0.12
+      ],
+      "previewWorldGround": 0.0009998083114624023
+    },
+    {
+      "model": "LegacyStageSlat_2",
+      "kind": "slat",
+      "variant": 1,
+      "transformId": "9067872216351833833",
+      "filterId": "83394323002524347",
+      "rendererId": "2855926141836739610",
+      "pos": [
+        5.23,
+        1.27,
+        5.18
+      ],
+      "rot": [
+        0,
+        0.95105654,
+        0,
+        -0.30901703
+      ],
+      "scale": [
+        0.46,
+        2.5,
+        0.12
+      ],
+      "previewWorldGround": 0.0009998083114624023
+    },
+    {
+      "model": "LegacyStageToyBlock_Ochre",
+      "kind": "block",
+      "variant": "Ochre",
+      "transformId": "8521336633362117643",
+      "filterId": "7089891644274136374",
+      "rendererId": "14928456726316923",
+      "pos": [
+        -5.23,
+        0.14,
+        3.8200002
+      ],
+      "rot": [
+        0,
+        0.49999994,
+        0,
+        -0.86602545
+      ],
+      "scale": [
+        0.29,
+        0.25,
+        0.31
+      ],
+      "previewWorldGround": 0.0010000020265579224
+    },
+    {
+      "model": "LegacyStageToyBlock_Green",
+      "kind": "block",
+      "variant": "Green",
+      "transformId": "2780694367517647319",
+      "filterId": "6917414579344480957",
+      "rendererId": "8318250290034148401",
+      "pos": [
+        -3.94,
+        0.14,
+        4.11
+      ],
+      "rot": [
+        0,
+        0.66913056,
+        0,
+        -0.7431449
+      ],
+      "scale": [
+        0.29,
+        0.25,
+        0.31
+      ],
+      "previewWorldGround": 0.0009999871253967285
+    },
+    {
+      "model": "LegacyStageToyBlock_Red",
+      "kind": "block",
+      "variant": "Red",
+      "transformId": "1023538902858974538",
+      "filterId": "8797474537738488401",
+      "rendererId": "744004701814137280",
+      "pos": [
+        -2.65,
+        0.14,
+        4.4
+      ],
+      "rot": [
+        0,
+        0.809017,
+        0,
+        -0.5877853
+      ],
+      "scale": [
+        0.29,
+        0.25,
+        0.31
+      ],
+      "previewWorldGround": 0.0009999871253967285
+    },
+    {
+      "model": "LegacyStageToyBlock_Blue",
+      "kind": "block",
+      "variant": "Blue",
+      "transformId": "6860830114361404083",
+      "filterId": "127196362213223531",
+      "rendererId": "696029405770198394",
+      "pos": [
+        2.65,
+        0.14,
+        4.4
+      ],
+      "rot": [
+        0,
+        1,
+        0,
+        -4.371139e-08
+      ],
+      "scale": [
+        0.29,
+        0.25,
+        0.31
+      ],
+      "previewWorldGround": 0.0010000020265579224
+    },
+    {
+      "model": "LegacyStageToyBlock_Ochre",
+      "kind": "block",
+      "variant": "Ochre",
+      "transformId": "5815309662503524781",
+      "filterId": "8311909344400084122",
+      "rendererId": "6302963285914288837",
+      "pos": [
+        3.94,
+        0.14,
+        4.11
+      ],
+      "rot": [
+        0,
+        0.9781476,
+        0,
+        -0.20791174
+      ],
+      "scale": [
+        0.29,
+        0.25,
+        0.31
+      ],
+      "previewWorldGround": 0.0009999871253967285
+    },
+    {
+      "model": "LegacyStageToyBlock_Red",
+      "kind": "block",
+      "variant": "Red",
+      "transformId": "615920254021041066",
+      "filterId": "4407032558454080504",
+      "rendererId": "6473942412290693608",
+      "pos": [
+        5.23,
+        0.14,
+        3.8200002
+      ],
+      "rot": [
+        0,
+        0.9135454,
+        0,
+        -0.40673667
+      ],
+      "scale": [
+        0.29,
+        0.25,
+        0.31
+      ],
+      "previewWorldGround": 0.0010000169277191162
+    }
+  ],
+  "sourceSharedArt": "Approved actor_polish WoodBuildingBlocks extracted four actual components; approved DetachedOakLeaf wood atlas",
+  "untouchedContext": [
+    "Puppet blank faces",
+    "Dented puppet mask stands",
+    "Frayed runner",
+    "Torn family photograph",
+    "Ripped hanging stage flats group"
+  ],
+  "colliders": "none added or changed",
+  "reviewOffset": [
+    0.0,
+    -4.650000095367432,
+    0.0
+  ]
+}

@@ -29,7 +29,7 @@ RECIPES = {
     ('ChildhoodII','ch2-stretched-hall'): (['NW','NE','SW','SE'], {
         3897915605613742338: (-5.35, 1.65), # original local lamp near recessed wall
     }, {
-        1129151154763824649: (4.72, 1.90), # radiator
+        1129151154763824649: (4.70, 2.42), # radiator parallel to retained return, inherits approved yaw
         1194959352660917387: (-6.55, 2.32), # key rail at inner return
         2025100456017034863: (-2.88, 4.87), # rear frame stays in north wing
         2773380016717265090: (-2.86, -1.9), # torn insulation
