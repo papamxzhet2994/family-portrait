@@ -26,6 +26,10 @@ namespace FamilyPortrait.Childhood
         private const float Tau = Mathf.PI * 2f;
         private static Mesh sharedSkin;
         private static Material livingMaterial, echoMaterial;
+        private static Mesh approvedSkin;
+        private static Material[] approvedLiving, approvedEcho;
+        private static readonly string[] ApprovedSlots = { "00Cloth", "01Void", "02Collar", "03Patch", "04Thread", "05Sleeve", "06Fracture", "07Headphones", "08Metal" };
+        private const string ApprovedRoot = "OtherMeEmptyShadow/";
 
         internal static Stage04BossRig Build(Transform root) => BuildCore(root, false);
         internal static Stage04BossRig BuildReflection(Transform root) => BuildCore(root, true);
@@ -51,14 +55,22 @@ namespace FamilyPortrait.Childhood
             scaffold.SetParent(root, false);
             var bones = Skeleton(scaffold);
             var skin = scaffold.gameObject.AddComponent<SkinnedMeshRenderer>();
-            if (sharedSkin == null)
-                sharedSkin = Sculpt(scaffold, bones);
-            if (livingMaterial == null)
-                livingMaterial = Surface(false);
-            if (echo && echoMaterial == null)
-                echoMaterial = Surface(true);
-            skin.sharedMesh = sharedSkin;
-            skin.sharedMaterial = echo ? echoMaterial : livingMaterial;
+            // Approved Empty Shadow is a native mesh already in the exact procedural
+            // skeleton rest space. Never instantiate the FBX armature or its unit scale.
+            if (TryApprovedSkin(bones, out Mesh native, out Material[] real, out Material[] cold))
+            {
+                skin.sharedMesh = native;
+                skin.sharedMaterials = echo ? cold : real;
+            }
+            else
+            {
+                // Old procedural art remains a safe fallback only for missing/corrupt assets.
+                if (sharedSkin == null) sharedSkin = Sculpt(scaffold, bones);
+                if (livingMaterial == null) livingMaterial = Surface(false);
+                if (echo && echoMaterial == null) echoMaterial = Surface(true);
+                skin.sharedMesh = sharedSkin;
+                skin.sharedMaterial = echo ? echoMaterial : livingMaterial;
+            }
             skin.bones = bones;
             skin.rootBone = bones[(int)Joint.Pelvis];
             skin.localBounds = new Bounds(new Vector3(0f, 1.24f, 0f), new Vector3(5.3f, 5f, 4.7f));
@@ -67,6 +79,37 @@ namespace FamilyPortrait.Childhood
             var rig = new OtherMeRig(bones, echo);
             rig.Pose(0f, 0, -1, 0f, 0f, 0f, 0f);
             return rig;
+        }
+
+        private static bool TryApprovedSkin(Transform[] bones, out Mesh mesh, out Material[] living, out Material[] cold)
+        {
+            if (approvedSkin == null) approvedSkin = Resources.Load<Mesh>(ApprovedRoot + "NativeSkin");
+            if (approvedLiving == null) approvedLiving = LoadMaterials("Real_");
+            if (approvedEcho == null) approvedEcho = LoadMaterials("Echo_");
+            mesh = approvedSkin; living = approvedLiving; cold = approvedEcho;
+            if (!mesh || living == null || cold == null || mesh.subMeshCount != ApprovedSlots.Length || mesh.bindposes.Length != bones.Length)
+                return false;
+            // Verify the exact enum-order bind contract on each real skeleton before
+            // the first Pose. No hidden compensating scale or offset on live bones.
+            var scaffold = bones[(int)Joint.Pelvis].parent;
+            var poses = mesh.bindposes;
+            for (int i = 0; i < bones.Length; i++)
+            {
+                Matrix4x4 actual = bones[i].worldToLocalMatrix * scaffold.localToWorldMatrix;
+                for (int j = 0; j < 16; ++j)
+                    if (Mathf.Abs(actual[j] - poses[i][j]) > .0003f) return false;
+            }
+            return true;
+        }
+        private static Material[] LoadMaterials(string prefix)
+        {
+            var set = new Material[ApprovedSlots.Length];
+            for (int i = 0; i < set.Length; i++)
+            {
+                set[i] = Resources.Load<Material>(ApprovedRoot + prefix + ApprovedSlots[i]);
+                if (!set[i]) return null;
+            }
+            return set;
         }
 
         private static Transform[] Skeleton(Transform root)

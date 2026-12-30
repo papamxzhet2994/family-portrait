@@ -440,6 +440,71 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator OtherMeNativeShadowUsesExactRigAndColdCopiesInLiveAttacks()
+        {
+            var native = Resources.Load<Mesh>("OtherMeEmptyShadow/NativeSkin");
+            Assert.That(native, Is.Not.Null, "Native skin must have been baked, not the procedural fallback.");
+            Assert.That(UnityEditor.AssetDatabase.GetAssetPath(native), Is.EqualTo("Assets/_Game/Floors/ChildhoodII/Resources/OtherMeEmptyShadow/NativeSkin.asset"));
+            var slots = new[] { "00Cloth", "01Void", "02Collar", "03Patch", "04Thread", "05Sleeve", "06Fracture", "07Headphones", "08Metal" };
+            Assert.That(native.subMeshCount, Is.EqualTo(slots.Length));
+            foreach (int phase in new[] { 0, 2 })
+            {
+                var f = Create(1);
+                Component boss = f.Encounter, hp = Read<Component>(boss, "Health");
+                var real = hp.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
+                AssertSkin(real, false);
+                var hurt = hp.GetComponent<CapsuleCollider>();
+                Assert.That(hurt.radius, Is.EqualTo(.57f).Within(.0001f));
+                Assert.That(hurt.height, Is.EqualTo(2.12f).Within(.0001f));
+                Assert.That(hurt.center, Is.EqualTo(Vector3.up * 1.02f));
+                Assert.That(hurt.isTrigger, Is.True);
+                int length = phase == 2 ? 5 : 4, move = phase == 2 ? 4 : 2;
+                int index = Enumerable.Range(0,length).Single(i => (int)boss.GetType().GetMethod("AttackFor", Members)
+                    .Invoke(null, new object[] { 1, phase, i }) == move);
+                f.Player.transform.position = f.Center + new Vector3(.3f,.03f,4.1f);
+                Start(f, SeedForOtherMeOpener(length,index));
+                yield return Until(() => (bool)Call(boss,"FinishIntro"), "real Other Me intro");
+                if (phase == 2)
+                    Assert.That((bool)Call(hp,"ApplyDamage",Read<float>(hp,"Max")*.71f,Vector3.zero,f.Player.gameObject), Is.True);
+                yield return Until(() => Read<int>(boss,"CurrentAttack") >= 0, "seeded mirror attack");
+                Assert.That(Read<int>(boss,"CurrentAttack"), Is.EqualTo(move));
+                yield return Until(() => boss.GetComponentsInChildren<Transform>().Count(t => t.name=="Cold decoy / no collider")>=2,
+                    "actual two cold reflection bodies");
+                foreach (var echo in boss.GetComponentsInChildren<Transform>().Where(t=>t.name=="Cold decoy / no collider"))
+                {
+                    var copy=echo.GetComponentInChildren<SkinnedMeshRenderer>(); Assert.That(copy,Is.Not.Null); AssertSkin(copy,true);
+                    Assert.That(echo.GetComponentsInChildren<Collider>(), Is.Empty); Assert.That(echo.GetComponentsInChildren<Light>(),Is.Empty); Assert.That(echo.GetComponentsInChildren<Transform>().All(t=>!t.gameObject.isStatic),Is.True,"Cold reflections are dynamic and cannot contribute to baked lighting.");
+                    Assert.That(copy.bones.Single(t=>t.name=="Headband").localScale.sqrMagnitude,Is.LessThan(.001f));
+                }
+                Assert.That(real.bones.Single(t=>t.name=="Headband").localScale.sqrMagnitude,Is.GreaterThan(.5f));
+                // The original splitter bones still drive actual visible weighted fracture geometry.
+                if (phase==2) Assert.That(real.bones.Single(t=>t.name=="RibFan").localScale.sqrMagnitude,Is.GreaterThan(.01f));
+                var posed = new Mesh();
+                try { real.BakeMesh(posed); Assert.That(posed.vertexCount,Is.EqualTo(native.vertexCount)); Assert.That(posed.bounds.size.y,Is.GreaterThan(.2f)); }
+                finally { UnityEngine.Object.Destroy(posed); }
+                UnityEngine.Object.Destroy(court);court=null;yield return null;
+            }
+            void AssertSkin(SkinnedMeshRenderer skin,bool echo)
+            {
+                Assert.That(skin.sharedMesh,Is.SameAs(native));
+                Assert.That(skin.bones,Has.Length.EqualTo(37));
+                Assert.That(skin.rootBone.name,Is.EqualTo("Pelvis"));
+                Assert.That(skin.sharedMaterials,Has.Length.EqualTo(slots.Length));
+                Assert.That(skin.sharedMaterials.Distinct().Count(),Is.EqualTo(slots.Length));
+                for(int i=0;i<slots.Length;i++)
+                {
+                    var mat=Resources.Load<Material>("OtherMeEmptyShadow/"+(echo?"Echo_":"Real_")+slots[i]);
+                    Assert.That(mat,Is.Not.Null);Assert.That(skin.sharedMaterials[i],Is.SameAs(mat));
+                    Assert.That(mat.shader.isSupported,Is.True,mat.name);
+                    Assert.That(mat.renderQueue,Is.EqualTo(echo?3000:2000));
+                }
+                Assert.That(skin.sharedMaterials[1].shader.name,Is.EqualTo("FamilyPortrait/OtherMeVoid"));
+                Assert.That(skin.sharedMaterials[1].GetFloat("_Opacity"),Is.EqualTo(echo?.55f:1f).Within(.0001f));
+                Assert.That(skin.shadowCastingMode,Is.EqualTo(echo?UnityEngine.Rendering.ShadowCastingMode.Off:UnityEngine.Rendering.ShadowCastingMode.On));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OtherMeSeededLiveOpenersAndLateReturnNeverDrawPlanarGuides()
         {
             var settings = Game("AccessibilitySettings");

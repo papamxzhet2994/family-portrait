@@ -1,0 +1,103 @@
+{
+  "bones": 37,
+  "max_world_joint_error_m": 4.172325134277344e-07,
+  "bone_errors": {
+    "Pelvis": 1.7188129931021788e-07,
+    "Chest": 2.3949960652324274e-07,
+    "Throat": 2.868473529815674e-07,
+    "Head": 3.0547380447387695e-07,
+    "Jaw": 3.2782554626464844e-07,
+    "LeftPad": 3.5390257835388184e-07,
+    "Cable": 3.296881914138794e-07,
+    "RightPad": 3.5762786865234375e-07,
+    "LeftBrow": 4.172325134277344e-07,
+    "RightBrow": 3.579381748874281e-07,
+    "CrownSplinter": 3.948807716369629e-07,
+    "LeftSplinter": 3.2782554626464844e-07,
+    "Headband": 3.0547380447387695e-07,
+    "LeftCollar": 2.7194619178771973e-07,
+    "LeftShoulder": 3.5643778527819394e-07,
+    "LeftElbow": 2.05356627702713e-07,
+    "LeftHand": 1.6395510051150163e-07,
+    "LeftThumb": 1.564621925354004e-07,
+    "LeftClaw": 1.811805430402051e-07,
+    "RightCollar": 2.7194619178771973e-07,
+    "RightShoulder": 3.5643778527819394e-07,
+    "RightElbow": 1.8812716007232666e-07,
+    "RightHand": 1.3328003749250113e-07,
+    "RightThumb": 1.6361617487667314e-07,
+    "RightClaw": 1.5748510525276638e-07,
+    "RightSplinter": 2.5331974029541016e-07,
+    "BackSplinter": 2.980232238769531e-07,
+    "RibFan": 2.2351741790771484e-07,
+    "LeftHip": 1.7042521229291862e-07,
+    "LeftKnee": 8.940696716308594e-08,
+    "LeftAnkle": 6.365778852490731e-08,
+    "LeftToe": 4.9421560620597e-08,
+    "RightHip": 1.7042521229291862e-07,
+    "RightKnee": 8.940696716308594e-08,
+    "RightAnkle": 6.365778852490731e-08,
+    "RightToe": 4.9421560620597e-08,
+    "SplitSeam": 2.4027400458748785e-07
+  },
+  "meshes": {
+    "Original phase fracture geometry": {
+      "vertices": 972,
+      "triangles": 324,
+      "uv": [
+        "SurfaceUV"
+      ],
+      "weighted": 972,
+      "max_influences": 1,
+      "max_sum_error": 0.0,
+      "slots": [
+        "Split mirror \u2014 dark floating fracture"
+      ]
+    },
+    "Adam clothing and shadow held form": {
+      "vertices": 6652,
+      "triangles": 6966,
+      "uv": [
+        "SurfaceUV"
+      ],
+      "weighted": 6652,
+      "max_influences": 4,
+      "max_sum_error": 4.284083843231201e-08,
+      "slots": [
+        "Other Me worn Adam body",
+        "Empty shadow \u2014 solid void",
+        "Faded torn rib-knit collar",
+        "Weathered dark brown-grey canvas repair",
+        "Faded repair thread",
+        "Sagging sleeve \u2014 actual Adam worn fabric"
+      ]
+    },
+    "Empty shadow \u2014 nonhuman head": {
+      "vertices": 442,
+      "triangles": 880,
+      "uv": [
+        "SurfaceUV"
+      ],
+      "weighted": 442,
+      "max_influences": 2,
+      "max_sum_error": 0.0,
+      "slots": [
+        "Empty shadow \u2014 solid void"
+      ]
+    },
+    "Reflected Adam headphones": {
+      "vertices": 560,
+      "triangles": 1028,
+      "uv": [
+        "SurfaceUV"
+      ],
+      "weighted": 560,
+      "max_influences": 1,
+      "max_sum_error": 0.0,
+      "slots": [
+        "Other Me damaged actual headphones",
+        "Headband damaged exposed metal"
+      ]
+    }
+  }
+}
