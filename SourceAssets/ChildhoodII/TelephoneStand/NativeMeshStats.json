@@ -1,0 +1,86 @@
+{
+  "meshes": [
+    {
+      "mesh": "UnsteadyTelephoneStand",
+      "vertices": 7157,
+      "triangles": 5120,
+      "normalWindingMismatch": 0,
+      "prunedZeroArea": 0,
+      "localBounds": [
+        [
+          -0.50000001,
+          -0.5,
+          -0.50000002
+        ],
+        [
+          0.50000001,
+          0.51607144,
+          0.50000002
+        ]
+      ]
+    },
+    {
+      "mesh": "ApprovedRotaryTelephone",
+      "vertices": 16842,
+      "triangles": 12076,
+      "normalWindingMismatch": 13,
+      "prunedZeroArea": 0,
+      "localBounds": [
+        [
+          -0.153,
+          -0.00100002,
+          -0.10950001
+        ],
+        [
+          0.1826095,
+          0.20550002,
+          0.10949999
+        ]
+      ]
+    }
+  ],
+  "standBoundsMetersBlender": [
+    [
+      -0.46000000834465027,
+      -0.33000001311302185,
+      0.0
+    ],
+    [
+      0.46000000834465027,
+      0.33000001311302185,
+      0.5690000057220459
+    ]
+  ],
+  "approvedPhoneBoundsMetersBlender": [
+    [
+      -0.15299999713897705,
+      -0.109499990940094,
+      -0.0010000152979046106
+    ],
+    [
+      0.18260949850082397,
+      0.10950001329183578,
+      0.2055000215768814
+    ]
+  ],
+  "phoneYawMinusStandDegrees": 126,
+  "phoneSupportSamples": 28,
+  "minGapMeters": -2.1019950557921163e-08,
+  "maxGapMeters": -2.1019950557921163e-08,
+  "fourFeetY": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "authoredPosPhone": [
+    3.7,
+    0.57,
+    2.65
+  ],
+  "authoredPosStand": [
+    3.7,
+    0.28,
+    2.65
+  ]
+}

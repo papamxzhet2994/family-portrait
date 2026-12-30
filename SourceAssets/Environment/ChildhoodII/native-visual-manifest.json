@@ -277,6 +277,298 @@
                 "74b25e36f13f55d98ba5961166fc3eb0",
                 "cad07fe71e435d4c8824fa7ba915d251"
             ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/RibbonCrate/RibbonCrate.fbx",
+            "sourceGuid": "a8641a6b420857ef9389eac4061091ba",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/RibbonCrate/RibbonCrateNative.asset",
+            "nativeGuid": "ca4c1be1be7023c4181c589f8b5b2e84",
+            "mesh": "RibbonCrateNative",
+            "bounds": "Center: (0.04425, 0.39856, 0.00000), Extents: (0.78980, 0.39856, 0.30528)",
+            "submeshes": 9,
+            "triangles": 5096,
+            "materials": [
+                "FP_RibbonCrate_WornWood",
+                "FP_RibbonCrate_DarkCardboard",
+                "FP_RibbonCrate_RustedStaple",
+                "FP_RibbonCrate_KraftPaper",
+                "FP_RibbonCrate_OxbloodRibbon",
+                "FP_RibbonCrate_BrittleTag",
+                "FP_RibbonCrate_Ink",
+                "FP_RibbonCrate_FadedSageRibbon",
+                "FP_RibbonCrate_FadedOchrePaper"
+            ],
+            "materialGuids": [
+                "a59a3f6e7e94536a8d689fb1b6f80859",
+                "f2226d7609185fe18cdae590be42a752",
+                "020645764a5c567581e8f6eef82cf1d5",
+                "6b2decfac11053779be09ed4c01ab064",
+                "7018aefa528256cf92b183ce880d319b",
+                "5821cf19b3d65cadbd50d6d52d00d801",
+                "aa13b7e327e55a7f93837529cb33fa64",
+                "b011fad83df853828931291d78937ff9",
+                "b4c2f0752c505e758f0424cca7b7b03f"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_00.fbx",
+            "sourceGuid": "f7407ddd3a9e5b5d8185f6a4f7084fc7",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_00Native.asset",
+            "nativeGuid": "c25806237a569df47af3d5308ded57aa",
+            "mesh": "LandingBaluster_00Native",
+            "bounds": "Center: (0.08871, -0.01287, -0.56617), Extents: (0.65629, 0.47048, 1.03676)",
+            "submeshes": 1,
+            "triangles": 812,
+            "materials": [
+                "FP_Landing_OldVarnishedOak"
+            ],
+            "materialGuids": [
+                "4a02b76c54fb5d1e9f9947797942beff"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_01.fbx",
+            "sourceGuid": "f0e5509f841c5ab9af170e15b3465c01",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_01Native.asset",
+            "nativeGuid": "ea4ebdb5b45221f48ac83cedfec2afb8",
+            "mesh": "LandingBaluster_01Native",
+            "bounds": "Center: (0.11983, -0.06738, 0.15659), Extents: (0.64296, 0.53414, 0.63753)",
+            "submeshes": 1,
+            "triangles": 812,
+            "materials": [
+                "FP_Landing_OldVarnishedOak"
+            ],
+            "materialGuids": [
+                "4a02b76c54fb5d1e9f9947797942beff"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_02.fbx",
+            "sourceGuid": "1244aaaaed2251ef85cea81f5444954d",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_02Native.asset",
+            "nativeGuid": "7dabe8ac68e58064daffe8cc4f87d9d3",
+            "mesh": "LandingBaluster_02Native",
+            "bounds": "Center: (-0.19644, 0.07506, -0.08012), Extents: (0.79211, 0.40084, 0.56694)",
+            "submeshes": 1,
+            "triangles": 812,
+            "materials": [
+                "FP_Landing_OldVarnishedOak"
+            ],
+            "materialGuids": [
+                "4a02b76c54fb5d1e9f9947797942beff"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_03.fbx",
+            "sourceGuid": "3735cbe9a247525f9fe118f4c7f72ac6",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_03Native.asset",
+            "nativeGuid": "4dfa02a6e8303b24ba3800489074609b",
+            "mesh": "LandingBaluster_03Native",
+            "bounds": "Center: (-0.33868, 0.11903, 0.08012), Extents: (0.87095, 0.36602, 0.56694)",
+            "submeshes": 1,
+            "triangles": 812,
+            "materials": [
+                "FP_Landing_OldVarnishedOak"
+            ],
+            "materialGuids": [
+                "4a02b76c54fb5d1e9f9947797942beff"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingHandrail.fbx",
+            "sourceGuid": "1fcf2d61d7365e2588033b9f6f0084ce",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingHandrailNative.asset",
+            "nativeGuid": "25fbeee3668844a4da81dcc883801701",
+            "mesh": "LandingHandrailNative",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 1,
+            "triangles": 524,
+            "materials": [
+                "FP_Landing_OldVarnishedOak"
+            ],
+            "materialGuids": [
+                "4a02b76c54fb5d1e9f9947797942beff"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_00.fbx",
+            "sourceGuid": "7de54ee87d0d5ca599433c44016e0a06",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_00Native.asset",
+            "nativeGuid": "4a304c68030b52140aeb8077065ec3d4",
+            "mesh": "LandingTread_00Native",
+            "bounds": "Center: (-0.00047, 0.00000, 0.00000), Extents: (0.49953, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 1312,
+            "materials": [
+                "FP_Landing_RiserWood",
+                "FP_Landing_RubbedNosing",
+                "FP_Landing_WornTimber",
+                "FP_Landing_OxidisedFastener"
+            ],
+            "materialGuids": [
+                "946bc0f1795a5560945a5e8ea0b566b0",
+                "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+                "a6a8957a8cd15dc4b03e89cbd95e0139",
+                "aa083603e97054dd8f63e592ed210eba"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_01.fbx",
+            "sourceGuid": "859eefba808c579186edceaa8875e44b",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_01Native.asset",
+            "nativeGuid": "4ac1c5d533b66a645ae88a8bf1def0c1",
+            "mesh": "LandingTread_01Native",
+            "bounds": "Center: (-0.00047, 0.00000, 0.00000), Extents: (0.49953, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 1312,
+            "materials": [
+                "FP_Landing_RiserWood",
+                "FP_Landing_RubbedNosing",
+                "FP_Landing_WornTimber",
+                "FP_Landing_OxidisedFastener"
+            ],
+            "materialGuids": [
+                "946bc0f1795a5560945a5e8ea0b566b0",
+                "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+                "a6a8957a8cd15dc4b03e89cbd95e0139",
+                "aa083603e97054dd8f63e592ed210eba"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_02.fbx",
+            "sourceGuid": "f015b6e444d158aba35866727b806fb3",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_02Native.asset",
+            "nativeGuid": "090e9c9f6524cd24c8e3d78937beeeb3",
+            "mesh": "LandingTread_02Native",
+            "bounds": "Center: (-0.00047, 0.00000, 0.00000), Extents: (0.49953, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 1312,
+            "materials": [
+                "FP_Landing_RiserWood",
+                "FP_Landing_RubbedNosing",
+                "FP_Landing_WornTimber",
+                "FP_Landing_OxidisedFastener"
+            ],
+            "materialGuids": [
+                "946bc0f1795a5560945a5e8ea0b566b0",
+                "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+                "a6a8957a8cd15dc4b03e89cbd95e0139",
+                "aa083603e97054dd8f63e592ed210eba"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_03.fbx",
+            "sourceGuid": "065740b7873757f88a989d65ce3f87f2",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_03Native.asset",
+            "nativeGuid": "447a5039606d77749866ac2df1238517",
+            "mesh": "LandingTread_03Native",
+            "bounds": "Center: (-0.00047, 0.00000, 0.00000), Extents: (0.49953, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 1312,
+            "materials": [
+                "FP_Landing_RiserWood",
+                "FP_Landing_RubbedNosing",
+                "FP_Landing_WornTimber",
+                "FP_Landing_OxidisedFastener"
+            ],
+            "materialGuids": [
+                "946bc0f1795a5560945a5e8ea0b566b0",
+                "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+                "a6a8957a8cd15dc4b03e89cbd95e0139",
+                "aa083603e97054dd8f63e592ed210eba"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_04.fbx",
+            "sourceGuid": "2e3081520f7a5002946449c53cf32b79",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_04Native.asset",
+            "nativeGuid": "de9b92f908b9e7045af2d2bd56253b73",
+            "mesh": "LandingTread_04Native",
+            "bounds": "Center: (-0.00047, 0.00000, 0.00000), Extents: (0.49953, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 1312,
+            "materials": [
+                "FP_Landing_RiserWood",
+                "FP_Landing_RubbedNosing",
+                "FP_Landing_WornTimber",
+                "FP_Landing_OxidisedFastener"
+            ],
+            "materialGuids": [
+                "946bc0f1795a5560945a5e8ea0b566b0",
+                "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+                "a6a8957a8cd15dc4b03e89cbd95e0139",
+                "aa083603e97054dd8f63e592ed210eba"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_05.fbx",
+            "sourceGuid": "2a922b4f68235f87802d01009d2090b1",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_05Native.asset",
+            "nativeGuid": "12f7080d2237daf41bc02b3cb5c8b76a",
+            "mesh": "LandingTread_05Native",
+            "bounds": "Center: (-0.00047, 0.00000, 0.00000), Extents: (0.49953, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 1312,
+            "materials": [
+                "FP_Landing_RiserWood",
+                "FP_Landing_RubbedNosing",
+                "FP_Landing_WornTimber",
+                "FP_Landing_OxidisedFastener"
+            ],
+            "materialGuids": [
+                "946bc0f1795a5560945a5e8ea0b566b0",
+                "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+                "a6a8957a8cd15dc4b03e89cbd95e0139",
+                "aa083603e97054dd8f63e592ed210eba"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/PaintedSupplyPipeSystem/LowPipeReturn.fbx",
+            "sourceGuid": "1edc601cc6945ddcad32ba191a4ec2cf",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/PaintedSupplyPipeSystem/LowPipeReturnNative.asset",
+            "nativeGuid": "b26a1a6a02f3db041a88aec9167fd365",
+            "mesh": "LowPipeReturnNative",
+            "bounds": "Center: (0.00000, 0.00000, 0.05183), Extents: (0.49882, 0.50575, 0.64939)",
+            "submeshes": 1,
+            "triangles": 1452,
+            "materials": [
+                "FPR_ChildhoodIServiceRiser"
+            ],
+            "materialGuids": [
+                "ad0e6935daf5a06119f4d29cb5ea2968"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/PaintedSupplyPipeSystem/OldPipeCollar.fbx",
+            "sourceGuid": "f80f4217041751c592498fe418545d48",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/PaintedSupplyPipeSystem/OldPipeCollarNative.asset",
+            "nativeGuid": "4dd104eb0c849fd4e81e52bb891d35aa",
+            "mesh": "OldPipeCollarNative",
+            "bounds": "Center: (0.01429, 0.00000, 0.01802), Extents: (0.50000, 0.47143, 0.48649)",
+            "submeshes": 1,
+            "triangles": 752,
+            "materials": [
+                "FPR_ChildhoodIServiceRiser"
+            ],
+            "materialGuids": [
+                "ad0e6935daf5a06119f4d29cb5ea2968"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/PaintedSupplyPipeSystem/PaintedSupplyPipe.fbx",
+            "sourceGuid": "3592d53cbfc75c0093682f679c226984",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/PaintedSupplyPipeSystem/PaintedSupplyPipeNative.asset",
+            "nativeGuid": "e3f8e5be8b7e2934583dbce91a478e77",
+            "mesh": "PaintedSupplyPipeNative",
+            "bounds": "Center: (0.00000, 0.01792, 0.00000), Extents: (0.49231, 0.48042, 0.49254)",
+            "submeshes": 1,
+            "triangles": 700,
+            "materials": [
+                "FPR_ChildhoodIServiceRiser"
+            ],
+            "materialGuids": [
+                "ad0e6935daf5a06119f4d29cb5ea2968"
+            ]
         }
     ]
 }

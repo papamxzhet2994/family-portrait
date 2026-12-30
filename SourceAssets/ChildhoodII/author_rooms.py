@@ -480,7 +480,9 @@ r=Room("ch2-linen-canyon")
 for x,z,ang,s in [(-4.75,3.08,-26,(1.28,1.55,1.02)),(-5.59,-2.77,29,(.93,1.48,.9)),(4.4,3.1,154,(.92,1.77,.8)),(4.69,-3.35,209,(1.02,1.1,1.33))]:
     r.prop("Wardrobe","Swollen wardrobe",(x,.012,z),(0,ang,0),s)
 for x,y,z,ang in [(-3.4,1.37,3.03,-33),(3.45,1.45,2.61,64),(3.9,.88,-4.58,36)]:
-    r.cube("Pulled-off wardrobe door",(x,y,z),(.06,1.92,.91),"rough",(19,ang,18))
+    r.cube("Pulled-off wardrobe door",(x,y,z),(.06,1.92,.91),"rough",(19,ang,18),
+           mesh_guid=guid(ASSETS+"Floors/ChildhoodII/RoomSurfaces/WardrobeFragments/PulledOffWardrobeDoor.asset"),
+           material_guids=[guid(ASSETS+"Floors/ChildhoodII/RoomSurfaces/WardrobeFragments/FPR_CH2_DetachedOakLeaf.mat")])
 r.prop("CardboardBoxes","Crushed storage boxes",(-3.28,.012,-2.3),(0,4,0),(1.0,.64,1.25))
 r.portrait("Last frame on the shelf",(3.77,1.48,2.08),.67,-22)
 r.portrait("Reverse print",(-3.65,.03,1.98),.65,43,True,True)

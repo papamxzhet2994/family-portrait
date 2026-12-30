@@ -276,16 +276,7 @@ namespace FamilyPortrait.Editor
                 }
                 Part(p,"Shoe rack support",0,.023f,.12f,1.35f,.078f,.36f,Wood);
             });
-            Make("Ribbon crate",p =>
-            {
-                for(int i=0;i<3;i++)
-                {
-                    float x=-.54f+i*.51f;float y=i==1?.18f:0;
-                    Part(p,"Unstacked parcel",x,y,.0f,.51f,.42f+i%2*.17f,.55f,i%2==0?Paper:Wood, i*13-18);
-                    Part(p,"Loose discoloured ribbon",x,y+.41f+i%2*.17f,0f,.061f,.028f,.58f,i%2==0?Rust:Fabric,i*13-18);
-                    Part(p,"Pressed shipping tag",x+.13f,y+.38f+i%2*.17f,-.17f,.166f,.03f,.21f,Wrap,i*13-18);
-                }
-            });
+            MakeRibbonCrate();
             Make("Loose cabinet fronts",p =>
             {
                 for(int i=0;i<4;i++)
@@ -381,9 +372,84 @@ namespace FamilyPortrait.Editor
                     light.intensity=2.2f;light.range=5.1f;light.color=recipe.Light;
                     light.shadows=LightShadows.None;
                 }
+                if (path == Root + "Rooms/ch2-landing.prefab")
+                    ApplyLandingStairs(room);
+                if (path == Root + "Rooms/ch2-landing.prefab" || path == Root + "Rooms/ch2-sideways-kitchen.prefab")
+                    ApplyPaintedSupplyPipes(room);
                 PrefabUtility.SaveAsPrefabAsset(room,path);
             }
             finally{PrefabUtility.UnloadPrefabContents(room);}
+        }
+
+        // Preserve the original wall pipe positions, rotations and scales, especially the
+        // negative-X return; install only the three imported native mesh archetypes.
+        internal static void ApplyPaintedSupplyPipes(GameObject room)
+        {
+            const string modelRoot = "Assets/_Game/Art/Environment/ChildhoodII/PaintedSupplyPipeSystem/";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/_Game/Resources/ChildhoodIServiceRiser/FPR_ChildhoodIServiceRiser.mat");
+            if (material == null)
+                throw new InvalidOperationException("The existing approved service-riser material is missing.");
+            Apply("Painted supply pipe", "PaintedSupplyPipe", 3);
+            Apply("Old pipe collar", "OldPipeCollar", 3);
+            Apply("Low pipe return", "LowPipeReturn", 1);
+            void Apply(string originalName, string meshName, int count)
+            {
+                var parts = room.GetComponentsInChildren<MeshFilter>(true)
+                    .Where(x => x.gameObject.name == originalName).ToArray();
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(modelRoot + meshName + "Native.asset");
+                if (parts.Length != count || mesh == null || mesh.subMeshCount != 1)
+                    throw new InvalidOperationException("Bake approved native supply-pipe mesh first: " + meshName);
+                foreach (var part in parts)
+                {
+                    if (part.GetComponent<Collider>() != null ||
+                        (originalName == "Low pipe return" && part.transform.localScale.x >= 0f))
+                        throw new InvalidOperationException("Original decorative supply-pipe placement changed.");
+                    var renderer = part.GetComponent<MeshRenderer>();
+                    if (renderer == null)
+                        throw new InvalidOperationException("Original supply-pipe renderer missing.");
+                    part.sharedMesh = mesh;
+                    renderer.sharedMaterial = material;
+                }
+            }
+        }
+
+        // Preserve the original room object hierarchy, transforms and collision geometry.
+        internal static void ApplyLandingStairs(GameObject room)
+        {
+            const string modelRoot = "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/";
+            Apply("Compressed landing tread", "LandingTread_", 6, true);
+            Apply("Bent stair baluster", "LandingBaluster_", 4, false);
+            Apply("Handrail out of line", "LandingHandrail", 1, false);
+
+            void Apply(string originalName, string filePrefix, int count, bool solid)
+            {
+                var parts = room.GetComponentsInChildren<MeshFilter>(true)
+                    .Where(x => x.gameObject.name == originalName)
+                    .OrderBy(x => x.transform.localPosition.x).ToArray();
+                if (parts.Length != count)
+                    throw new InvalidOperationException("Unexpected original landing structure: " + originalName);
+                for (int i = 0; i < count; ++i)
+                {
+                    var part = parts[i];
+                    var collider = part.GetComponent<BoxCollider>();
+                    if (solid && (collider == null || collider.center != Vector3.zero ||
+                        collider.size != Vector3.one || !collider.enabled))
+                        throw new InvalidOperationException("Original landing tread collider changed.");
+                    if (!solid && collider != null)
+                        throw new InvalidOperationException("Original decorative landing rail acquired a collider.");
+                    string name = count == 1 ? filePrefix : filePrefix + i.ToString("D2");
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(modelRoot + name + "Native.asset");
+                    var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelRoot + name + ".fbx");
+                    var source = model != null ? model.GetComponentInChildren<MeshRenderer>(true) : null;
+                    var renderer = part.GetComponent<MeshRenderer>();
+                    if (mesh == null || source == null || renderer == null ||
+                        source.sharedMaterials.Length != mesh.subMeshCount)
+                        throw new InvalidOperationException("Bake approved native landing mesh first: " + name);
+                    part.sharedMesh = mesh;
+                    renderer.sharedMaterials = source.sharedMaterials;
+                }
+            }
         }
 
         // Use the approved sculpt rather than letting a later Bake regenerate the old rack.
@@ -435,6 +501,32 @@ namespace FamilyPortrait.Editor
                 var visual = new GameObject("LaundryFrame");
                 visual.transform.SetParent(obj.transform, false);
                 visual.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Art/Environment/ChildhoodII/LaundryFrame/LaundryFrameNative.asset") ?? throw new InvalidOperationException("Bake LaundryFrame native mesh first.");
+                visual.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
+                visual.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                Props[name] = PrefabUtility.SaveAsPrefabAsset(obj, Sets+name+".prefab");
+            }
+            finally { Object.DestroyImmediate(obj); }
+        }
+
+        // This gift tableau is purely decorative, as in the original room recipes.
+        private static void MakeRibbonCrate()
+        {
+            const string name = "Ribbon crate";
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Art/Environment/ChildhoodII/RibbonCrate/RibbonCrate.fbx");
+            if (asset == null) throw new InvalidOperationException("Missing authored Ribbon crate FBX");
+            var obj = new GameObject(name);
+            try
+            {
+                var source = asset.GetComponentInChildren<MeshFilter>(true);
+                var renderer = source != null ? source.GetComponent<MeshRenderer>() : null;
+                if (source == null || renderer == null || source.sharedMesh == null)
+                    throw new InvalidOperationException("Ribbon crate must contain one authored mesh");
+                var visual = new GameObject("RibbonCrate");
+                visual.transform.SetParent(obj.transform, false);
+                visual.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(
+                    "Assets/_Game/Art/Environment/ChildhoodII/RibbonCrate/RibbonCrateNative.asset")
+                    ?? throw new InvalidOperationException("Bake RibbonCrate native mesh first.");
                 visual.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
                 visual.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
                 Props[name] = PrefabUtility.SaveAsPrefabAsset(obj, Sets+name+".prefab");

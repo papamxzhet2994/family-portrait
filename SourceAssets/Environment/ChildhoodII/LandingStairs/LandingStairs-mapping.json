@@ -1,0 +1,445 @@
+[
+  {
+    "object_id": "10032",
+    "transform_id": "10033",
+    "mesh_filter_id": "10034",
+    "mesh_renderer_id": "10035",
+    "box_collider_id": "10036",
+    "object_name": "Compressed landing tread",
+    "asset_name": "LandingTread_00",
+    "fbx_guid": "7de54ee87d0d5ca599433c44016e0a06",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_00Native.asset",
+    "material_slots": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "material_guids": [
+      "946bc0f1795a5560945a5e8ea0b566b0",
+      "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+      "a6a8957a8cd15dc4b03e89cbd95e0139",
+      "aa083603e97054dd8f63e592ed210eba"
+    ],
+    "transform": {
+      "pos": [
+        4.6,
+        0.1,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.18,
+        1.36
+      ],
+      "id": "10032"
+    },
+    "triangles": 1360
+  },
+  {
+    "object_id": "10037",
+    "transform_id": "10038",
+    "mesh_filter_id": "10039",
+    "mesh_renderer_id": "10040",
+    "box_collider_id": "10041",
+    "object_name": "Compressed landing tread",
+    "asset_name": "LandingTread_01",
+    "fbx_guid": "859eefba808c579186edceaa8875e44b",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_01Native.asset",
+    "material_slots": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "material_guids": [
+      "946bc0f1795a5560945a5e8ea0b566b0",
+      "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+      "a6a8957a8cd15dc4b03e89cbd95e0139",
+      "aa083603e97054dd8f63e592ed210eba"
+    ],
+    "transform": {
+      "pos": [
+        4.99,
+        0.2,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.38,
+        1.36
+      ],
+      "id": "10037"
+    },
+    "triangles": 1360
+  },
+  {
+    "object_id": "10042",
+    "transform_id": "10043",
+    "mesh_filter_id": "10044",
+    "mesh_renderer_id": "10045",
+    "box_collider_id": "10046",
+    "object_name": "Compressed landing tread",
+    "asset_name": "LandingTread_02",
+    "fbx_guid": "f015b6e444d158aba35866727b806fb3",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_02Native.asset",
+    "material_slots": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "material_guids": [
+      "946bc0f1795a5560945a5e8ea0b566b0",
+      "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+      "a6a8957a8cd15dc4b03e89cbd95e0139",
+      "aa083603e97054dd8f63e592ed210eba"
+    ],
+    "transform": {
+      "pos": [
+        5.38,
+        0.3,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.58,
+        1.36
+      ],
+      "id": "10042"
+    },
+    "triangles": 1360
+  },
+  {
+    "object_id": "10047",
+    "transform_id": "10048",
+    "mesh_filter_id": "10049",
+    "mesh_renderer_id": "10050",
+    "box_collider_id": "10051",
+    "object_name": "Compressed landing tread",
+    "asset_name": "LandingTread_03",
+    "fbx_guid": "065740b7873757f88a989d65ce3f87f2",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_03Native.asset",
+    "material_slots": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "material_guids": [
+      "946bc0f1795a5560945a5e8ea0b566b0",
+      "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+      "a6a8957a8cd15dc4b03e89cbd95e0139",
+      "aa083603e97054dd8f63e592ed210eba"
+    ],
+    "transform": {
+      "pos": [
+        5.77,
+        0.4,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.78,
+        1.36
+      ],
+      "id": "10047"
+    },
+    "triangles": 1360
+  },
+  {
+    "object_id": "10052",
+    "transform_id": "10053",
+    "mesh_filter_id": "10054",
+    "mesh_renderer_id": "10055",
+    "box_collider_id": "10056",
+    "object_name": "Compressed landing tread",
+    "asset_name": "LandingTread_04",
+    "fbx_guid": "2e3081520f7a5002946449c53cf32b79",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_04Native.asset",
+    "material_slots": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "material_guids": [
+      "946bc0f1795a5560945a5e8ea0b566b0",
+      "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+      "a6a8957a8cd15dc4b03e89cbd95e0139",
+      "aa083603e97054dd8f63e592ed210eba"
+    ],
+    "transform": {
+      "pos": [
+        6.16,
+        0.5,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.98,
+        1.36
+      ],
+      "id": "10052"
+    },
+    "triangles": 1360
+  },
+  {
+    "object_id": "10057",
+    "transform_id": "10058",
+    "mesh_filter_id": "10059",
+    "mesh_renderer_id": "10060",
+    "box_collider_id": "10061",
+    "object_name": "Compressed landing tread",
+    "asset_name": "LandingTread_05",
+    "fbx_guid": "2a922b4f68235f87802d01009d2090b1",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingTread_05Native.asset",
+    "material_slots": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "material_guids": [
+      "946bc0f1795a5560945a5e8ea0b566b0",
+      "6ef54bb8ee8352ff84cb3a6bf04e9c44",
+      "a6a8957a8cd15dc4b03e89cbd95e0139",
+      "aa083603e97054dd8f63e592ed210eba"
+    ],
+    "transform": {
+      "pos": [
+        6.55,
+        0.6,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        1.18,
+        1.36
+      ],
+      "id": "10057"
+    },
+    "triangles": 1360
+  },
+  {
+    "object_id": "10062",
+    "transform_id": "10063",
+    "mesh_filter_id": "10064",
+    "mesh_renderer_id": "10065",
+    "box_collider_id": null,
+    "object_name": "Bent stair baluster",
+    "asset_name": "LandingBaluster_00",
+    "fbx_guid": "f7407ddd3a9e5b5d8185f6a4f7084fc7",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_00Native.asset",
+    "material_slots": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "material_guids": [
+      "4a02b76c54fb5d1e9f9947797942beff"
+    ],
+    "transform": {
+      "pos": [
+        4.53,
+        0.66,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        -0.087155744,
+        0.9961947
+      ],
+      "scale": [
+        0.066,
+        1.0,
+        0.068
+      ],
+      "id": "10062"
+    },
+    "triangles": 812
+  },
+  {
+    "object_id": "10066",
+    "transform_id": "10067",
+    "mesh_filter_id": "10068",
+    "mesh_renderer_id": "10069",
+    "box_collider_id": null,
+    "object_name": "Bent stair baluster",
+    "asset_name": "LandingBaluster_01",
+    "fbx_guid": "f0e5509f841c5ab9af170e15b3465c01",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_01Native.asset",
+    "material_slots": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "material_guids": [
+      "4a02b76c54fb5d1e9f9947797942beff"
+    ],
+    "transform": {
+      "pos": [
+        5.09,
+        0.78,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        -0.087155744,
+        0.9961947
+      ],
+      "scale": [
+        0.066,
+        1.0,
+        0.068
+      ],
+      "id": "10066"
+    },
+    "triangles": 812
+  },
+  {
+    "object_id": "10070",
+    "transform_id": "10071",
+    "mesh_filter_id": "10072",
+    "mesh_renderer_id": "10073",
+    "box_collider_id": null,
+    "object_name": "Bent stair baluster",
+    "asset_name": "LandingBaluster_02",
+    "fbx_guid": "1244aaaaed2251ef85cea81f5444954d",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_02Native.asset",
+    "material_slots": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "material_guids": [
+      "4a02b76c54fb5d1e9f9947797942beff"
+    ],
+    "transform": {
+      "pos": [
+        5.65,
+        0.9,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        -0.087155744,
+        0.9961947
+      ],
+      "scale": [
+        0.066,
+        1.0,
+        0.068
+      ],
+      "id": "10070"
+    },
+    "triangles": 812
+  },
+  {
+    "object_id": "10074",
+    "transform_id": "10075",
+    "mesh_filter_id": "10076",
+    "mesh_renderer_id": "10077",
+    "box_collider_id": null,
+    "object_name": "Bent stair baluster",
+    "asset_name": "LandingBaluster_03",
+    "fbx_guid": "3735cbe9a247525f9fe118f4c7f72ac6",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingBaluster_03Native.asset",
+    "material_slots": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "material_guids": [
+      "4a02b76c54fb5d1e9f9947797942beff"
+    ],
+    "transform": {
+      "pos": [
+        6.21,
+        1.02,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        -0.087155744,
+        0.9961947
+      ],
+      "scale": [
+        0.066,
+        1.0,
+        0.068
+      ],
+      "id": "10074"
+    },
+    "triangles": 812
+  },
+  {
+    "object_id": "10078",
+    "transform_id": "10079",
+    "mesh_filter_id": "10080",
+    "mesh_renderer_id": "10081",
+    "box_collider_id": null,
+    "object_name": "Handrail out of line",
+    "asset_name": "LandingHandrail",
+    "fbx_guid": "1fcf2d61d7365e2588033b9f6f0084ce",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/LandingStairs/LandingHandrailNative.asset",
+    "material_slots": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "material_guids": [
+      "4a02b76c54fb5d1e9f9947797942beff"
+    ],
+    "transform": {
+      "pos": [
+        5.46,
+        1.34,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.11320321,
+        0.9935719
+      ],
+      "scale": [
+        2.55,
+        0.085,
+        0.081
+      ],
+      "id": "10078"
+    },
+    "triangles": 524
+  }
+]

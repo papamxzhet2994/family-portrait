@@ -22,8 +22,13 @@ namespace FamilyPortrait.Editor
         public static void Bake()
         {
             const string root="Assets/_Game/Art/Environment/ChildhoodII/";
-            var files = new List<string>{root+"RepairCart/RepairCart.fbx",root+"LaundryFrame/LaundryFrame.fbx"};
+            var files = new List<string>{root+"RepairCart/RepairCart.fbx",root+"LaundryFrame/LaundryFrame.fbx",root+"RibbonCrate/RibbonCrate.fbx"};
             files.AddRange(Directory.GetFiles(root+"SidewaysKitchen","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            files.AddRange(Directory.GetFiles(root+"LandingStairs","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            files.AddRange(Directory.GetFiles(root+"PaintedSupplyPipeSystem","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            string selected=System.Environment.GetEnvironmentVariable("FP_CH2_NATIVE_ONLY");
+            if(!string.IsNullOrEmpty(selected)) files=files.Where(path=>selected.Split(';').Contains(path)).ToList();
+            if(files.Count==0) throw new InvalidOperationException("No approved FBX meshes selected for bake.");
             var rows=new List<Row>();
             foreach(var path in files)
             {
@@ -38,12 +43,24 @@ namespace FamilyPortrait.Editor
                     var mesh=Object.Instantiate(filter.sharedMesh);
                     mesh.name=filter.sharedMesh.name+"Native";
                     var matrix=filter.transform.localToWorldMatrix;
+                    // Stair and pipe components are authored against exact Unity local support coordinates M^-1=(x,z,-y).
+                    // Blender/FBX handedness adds the X reflection; undo it only for these fitted components.
+                    if(path.Contains("/LandingStairs/")||path.Contains("/PaintedSupplyPipeSystem/"))matrix=Matrix4x4.Scale(new Vector3(-1,1,1))*matrix;
                     var normalMatrix=matrix.inverse.transpose;
                     var v=mesh.vertices;var n=mesh.normals;var t=mesh.tangents;
                     for(int i=0;i<v.Length;i++)v[i]=matrix.MultiplyPoint3x4(v[i]);
                     for(int i=0;i<n.Length;i++)n[i]=normalMatrix.MultiplyVector(n[i]).normalized;
                     for(int i=0;i<t.Length;i++){var d=matrix.MultiplyVector(new Vector3(t[i].x,t[i].y,t[i].z)).normalized;t[i]=new Vector4(d.x,d.y,d.z,t[i].w*Mathf.Sign(matrix.determinant));}
-                    if(matrix.determinant<=0)throw new InvalidOperationException("Unexpected mirrored FBX: "+path);
+                    if(matrix.determinant<0)
+                    {
+                        for(int sub=0;sub<mesh.subMeshCount;sub++)
+                        {
+                            if(mesh.GetTopology(sub)!=MeshTopology.Triangles)throw new InvalidOperationException("Cannot reverse non-triangle submesh: "+path);
+                            int[] indices=mesh.GetTriangles(sub,true);
+                            for(int i=0;i<indices.Length;i+=3)(indices[i+1],indices[i+2])=(indices[i+2],indices[i+1]);
+                            mesh.SetTriangles(indices,sub,false);
+                        }
+                    }
                     mesh.vertices=v;mesh.normals=n;mesh.tangents=t;mesh.RecalculateBounds();
                     if(renderer.sharedMaterials.Length!=mesh.subMeshCount)throw new InvalidOperationException($"{path}: materials={renderer.sharedMaterials.Length} vs mesh={mesh.subMeshCount}");
                     if(renderer.sharedMaterials.Any(m=>m==null))throw new InvalidOperationException("Missing mapped material: "+path);
@@ -58,7 +75,11 @@ namespace FamilyPortrait.Editor
             }
             AssetDatabase.SaveAssets();
             string output=System.Environment.GetEnvironmentVariable("FP_CH2_NATIVE_MANIFEST");
-            if(string.IsNullOrEmpty(output)) output="SourceAssets/Environment/ChildhoodII/native-visual-manifest.json";
+            if(string.IsNullOrEmpty(output))
+            {
+                if(!string.IsNullOrEmpty(selected))throw new InvalidOperationException("A selective bake requires a separate FP_CH2_NATIVE_MANIFEST path.");
+                output="SourceAssets/Environment/ChildhoodII/native-visual-manifest.json";
+            }
             File.WriteAllText(output,JsonUtility.ToJson(new Manifest{rows=rows.ToArray()},true));
         }
     }

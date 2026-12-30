@@ -1,0 +1,39 @@
+{
+  "bounds": [
+    [
+      -0.8340486884117126,
+      0.745557963848114
+    ],
+    [
+      -0.30528438091278076,
+      0.30528438091278076
+    ],
+    [
+      0.0,
+      0.7971276640892029
+    ]
+  ],
+  "triangles": 5264,
+  "materials": [
+    "FP_RibbonCrate_WornWood",
+    "FP_RibbonCrate_DarkCardboard",
+    "FP_RibbonCrate_RustedStaple",
+    "FP_RibbonCrate_KraftPaper",
+    "FP_RibbonCrate_OxbloodRibbon",
+    "FP_RibbonCrate_BrittleTag",
+    "FP_RibbonCrate_Ink",
+    "FP_RibbonCrate_FadedSageRibbon",
+    "FP_RibbonCrate_FadedOchrePaper"
+  ],
+  "uv_layers": [
+    "ParcelUV"
+  ],
+  "placements": [
+    "ch2-unclaimed-gifts:2",
+    "ch2-supply-counter",
+    "ch2-empty-stage",
+    "ch2-nursery-stage",
+    "ch2-double-bedroom",
+    "ch2-unwound-toyroom"
+  ]
+}

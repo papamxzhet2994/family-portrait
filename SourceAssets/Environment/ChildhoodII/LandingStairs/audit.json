@@ -1,0 +1,501 @@
+{
+  "support_00": {
+    "foot_world": [
+      4.44317626953125,
+      0.19050000607967377,
+      3.2750000953674316
+    ],
+    "top_world": [
+      4.616824150085449,
+      1.1037195920944214,
+      3.3499999046325684
+    ],
+    "base_surface": 0.19
+  },
+  "support_01": {
+    "foot_world": [
+      5.003176212310791,
+      0.19050000607967377,
+      3.369999885559082
+    ],
+    "top_world": [
+      5.17682409286499,
+      1.2330057621002197,
+      3.3499999046325684
+    ],
+    "base_surface": 0.19
+  },
+  "support_02": {
+    "foot_world": [
+      5.563176155090332,
+      0.590499997138977,
+      3.3399999141693115
+    ],
+    "top_world": [
+      5.736824035644531,
+      1.362291932106018,
+      3.3499999046325684
+    ],
+    "base_surface": 0.59
+  },
+  "support_03": {
+    "foot_world": [
+      6.123176097869873,
+      0.7904999852180481,
+      3.359999895095825
+    ],
+    "top_world": [
+      6.296823978424072,
+      1.4915781021118164,
+      3.3499999046325684
+    ],
+    "base_surface": 0.79
+  },
+  "LandingTread_00": {
+    "triangles": 1360,
+    "materials": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "bounds": [
+      [
+        -0.5,
+        0.49906253814697266
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.4999999701976776,
+        0.5
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        4.6,
+        0.1,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.18,
+        1.36
+      ],
+      "id": "10032"
+    }
+  },
+  "LandingTread_01": {
+    "triangles": 1360,
+    "materials": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "bounds": [
+      [
+        -0.5,
+        0.49906253814697266
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        4.99,
+        0.2,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.38,
+        1.36
+      ],
+      "id": "10037"
+    }
+  },
+  "LandingTread_02": {
+    "triangles": 1360,
+    "materials": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "bounds": [
+      [
+        -0.5,
+        0.49906253814697266
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        5.38,
+        0.3,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.58,
+        1.36
+      ],
+      "id": "10042"
+    }
+  },
+  "LandingTread_03": {
+    "triangles": 1360,
+    "materials": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "bounds": [
+      [
+        -0.5,
+        0.49906253814697266
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        5.77,
+        0.4,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.78,
+        1.36
+      ],
+      "id": "10047"
+    }
+  },
+  "LandingTread_04": {
+    "triangles": 1360,
+    "materials": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "bounds": [
+      [
+        -0.5,
+        0.49906253814697266
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        6.16,
+        0.5,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        0.98,
+        1.36
+      ],
+      "id": "10052"
+    }
+  },
+  "LandingTread_05": {
+    "triangles": 1360,
+    "materials": [
+      "FP_Landing_RiserWood",
+      "FP_Landing_RubbedNosing",
+      "FP_Landing_WornTimber",
+      "FP_Landing_OxidisedFastener"
+    ],
+    "bounds": [
+      [
+        -0.5,
+        0.49906253814697266
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.4999999701976776,
+        0.5
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        6.55,
+        0.6,
+        2.65
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        1.6,
+        1.18,
+        1.36
+      ],
+      "id": "10057"
+    }
+  },
+  "LandingBaluster_00": {
+    "triangles": 812,
+    "materials": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "bounds": [
+      [
+        -0.5675825476646423,
+        0.7450011968612671
+      ],
+      [
+        -0.47058919072151184,
+        1.6029372215270996
+      ],
+      [
+        -0.4833480715751648,
+        0.4576120376586914
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        4.53,
+        0.66,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        -0.087155744,
+        0.9961947
+      ],
+      "scale": [
+        0.066,
+        1.0,
+        0.068
+      ],
+      "id": "10062"
+    }
+  },
+  "LandingBaluster_01": {
+    "triangles": 812,
+    "materials": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "bounds": [
+      [
+        -0.5231254696846008,
+        0.7627891898155212
+      ],
+      [
+        -0.794116199016571,
+        0.48094287514686584
+      ],
+      [
+        -0.6015249490737915,
+        0.4667571783065796
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        5.09,
+        0.78,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        -0.087155744,
+        0.9961947
+      ],
+      "scale": [
+        0.066,
+        1.0,
+        0.068
+      ],
+      "id": "10066"
+    }
+  },
+  "LandingBaluster_02": {
+    "triangles": 812,
+    "materials": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "bounds": [
+      [
+        -0.9885478615760803,
+        0.5956693887710571
+      ],
+      [
+        -0.4868226945400238,
+        0.6470575332641602
+      ],
+      [
+        -0.3257788121700287,
+        0.475902259349823
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        5.65,
+        0.9,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        -0.087155744,
+        0.9961947
+      ],
+      "scale": [
+        0.066,
+        1.0,
+        0.068
+      ],
+      "id": "10070"
+    }
+  },
+  "LandingBaluster_03": {
+    "triangles": 812,
+    "materials": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "bounds": [
+      [
+        -1.2096333503723145,
+        0.5322744250297546
+      ],
+      [
+        -0.6470575332641602,
+        0.4868226945400238
+      ],
+      [
+        -0.24699419736862183,
+        0.4850473701953888
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        6.21,
+        1.02,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        -0.087155744,
+        0.9961947
+      ],
+      "scale": [
+        0.066,
+        1.0,
+        0.068
+      ],
+      "id": "10074"
+    }
+  },
+  "LandingHandrail": {
+    "triangles": 524,
+    "materials": [
+      "FP_Landing_OldVarnishedOak"
+    ],
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5
+      ]
+    ],
+    "original_transform": {
+      "pos": [
+        5.46,
+        1.34,
+        3.35
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.11320321,
+        0.9935719
+      ],
+      "scale": [
+        2.55,
+        0.085,
+        0.081
+      ],
+      "id": "10078"
+    }
+  }
+}

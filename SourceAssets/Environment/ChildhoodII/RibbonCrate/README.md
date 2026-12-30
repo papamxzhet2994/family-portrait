@@ -1,0 +1,1 @@
+Original authored three wrapped parcels, continuous volumetric ribbons and grounded tray. Blender 5.2.1: blender -b -t 2 --python build.py -- <folder containing helpers.py>. Existing Ribbon crate is a decorative no-collider tableau; all 7 placements unchanged. Native mesh bakery required before rebuilding prefab; no generated FBX subasset ID is assumed.
