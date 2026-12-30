@@ -1,0 +1,48 @@
+[
+  {
+    "mesh": "AshFrame",
+    "vertices": 3195,
+    "triangles": 1200,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": true,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -1.16900003,
+        0.0,
+        -0.0815
+      ],
+      [
+        1.16900003,
+        1.56900001,
+        0.13950001
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "WireClips",
+    "vertices": 8422,
+    "triangles": 8652,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 39,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -1.14357769,
+        1.31200016,
+        -0.02070054
+      ],
+      [
+        1.14357769,
+        1.53432596,
+        0.06015542
+      ]
+    ],
+    "materialSlots": 1
+  }
+]

@@ -1,0 +1,320 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using FamilyPortrait.Floors;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace FamilyPortrait.Tests
+{
+    // Tests the exact authored boxes and real room/route/hazard implementation, not a second nav model.
+    public sealed class ChildhoodIIStaticFootprintTests
+    {
+        private const string Root = "Assets/_Game/Floors/ChildhoodII/";
+        private const string Footprint = "Stationary furniture footprint";
+        private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        private static Type Session => Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp", true);
+        private static Type Opening => Type.GetType("FamilyPortrait.Environment.RoomOpening, Assembly-CSharp", true);
+        private static Type Dressing => Type.GetType("FamilyPortrait.Environment.RoomDressing, Assembly-CSharp", true);
+        private static Type RoomInstance => Session.GetNestedType("RoomInstance", BindingFlags.NonPublic);
+        private static readonly (string room, string name, Vector3 position, Vector3 center, Vector3 size)[] Expected =
+        {
+            ("ch2-landing", "Accordion radiator", new Vector3(-5.45f, 0f, 4.82f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
+            ("ch2-disconnected-room", "Accordion radiator", new Vector3(-4.29f, 0f, 4.55f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
+            ("ch2-television-tide", "Long tuning receiver", new Vector3(-2.95f, 0f, 4.85f), new Vector3(0.013f, 0.23f, -0.008f), new Vector3(1.24f, 0.4f, 0.52f)),
+            ("ch2-unwound-toyroom", "Long tuning receiver", new Vector3(-2.95f, 0f, 4.85f), new Vector3(0.013f, 0.23f, -0.008f), new Vector3(1.24f, 0.4f, 0.52f)),
+            ("ch2-unwound-toyroom-shape", "Long tuning receiver", new Vector3(-2.95f, 0f, 4.85f), new Vector3(0.013f, 0.23f, -0.008f), new Vector3(1.24f, 0.4f, 0.52f)),
+            ("ch2-stretched-hall", "Hall sequence meter", new Vector3(-5.62f, 0f, 2.94f), new Vector3(0.005f, 0.6f, -0.009f), new Vector3(0.52f, 1.15f, 0.28f)),
+            ("ch2-stretched-hall-shape", "Hall sequence meter", new Vector3(-4.65f, 0f, 2.06f), new Vector3(0.005f, 0.6f, -0.009f), new Vector3(0.52f, 1.15f, 0.28f)),
+            ("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -4f), new Vector3(0f, -0.025f, 0f), new Vector3(0.86f, 0.9f, 0.84f)),
+            ("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -3.05f), new Vector3(0f, -0.025f, 0f), new Vector3(0.86f, 0.9f, 0.84f)),
+            ("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -2.1f), new Vector3(0f, -0.025f, 0f), new Vector3(0.86f, 0.9f, 0.84f)),
+            ("ch2-disconnected-room", "Unsteady telephone stand", new Vector3(3.7f, 0.28f, 2.65f), new Vector3(0f, 0f, 0f), new Vector3(0.9f, 0.92f, 0.89f)),
+        };
+        private static GameObject Load(string id) => AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Rooms/" + id + ".prefab");
+        private static RoomTemplate Template(string id) => AssetDatabase.LoadAssetAtPath<RoomTemplate>(Root + "Layout/" +
+            id.Replace("-shape", "") + ".asset");
+        private static object Call(Component session, string name, params object[] args) =>
+            Session.GetMethod(name, Instance).Invoke(session, args);
+        private static object GridCall(object grid, string name, params object[] args) =>
+            grid.GetType().GetMethod(name, Instance).Invoke(grid, args);
+        private static FloorRoom Room(RoomTemplate template, RoomExits exits, RoomKind kind, int seed) =>
+            (FloorRoom)typeof(FloorRoom).GetConstructors(Instance).Single().Invoke(new object[] {
+                0, Vector2Int.zero, kind, exits, 3, template, seed });
+        private static RoomKind Kind(RoomTemplate template) =>
+            (template.RoomKinds & RoomKind.Combat) != 0 ? RoomKind.Combat : template.RoomKinds;
+        private static BoxCollider[] Footprints(GameObject room) =>
+            room.GetComponentsInChildren<BoxCollider>(true).Where(x => x.name == Footprint).ToArray();
+
+        [Test]
+        public void ExactStaticBodiesHaveOneSolidChildAndNoColliderOnDecorativeOrHazardSource()
+        {
+            foreach (var group in Expected.GroupBy(x => x.room))
+            {
+                var stage = Object.Instantiate(Load(group.Key));
+                try
+                {
+                    Assert.That(Footprints(stage).Length, Is.EqualTo(group.Count()), group.Key);
+                    foreach (var spec in group)
+                    {
+                        var body = stage.GetComponentsInChildren<Transform>(true).Single(x => x.name == spec.name &&
+                            (x.localPosition - spec.position).sqrMagnitude < .0001f);
+                        var child = body.Find(Footprint);
+                        Assert.That(child, Is.Not.Null, spec.room + "/" + spec.name);
+                        var box = child.GetComponent<BoxCollider>();
+                        Assert.That(box.gameObject.layer, Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")));
+                        Assert.That(box.enabled && !box.isTrigger && box.gameObject.activeInHierarchy, Is.True);
+                        Assert.That(box.center, Is.EqualTo(spec.center));
+                        Assert.That(box.size, Is.EqualTo(spec.size));
+                        Assert.That(child.localPosition, Is.EqualTo(Vector3.zero));
+                        Assert.That(child.localRotation, Is.EqualTo(Quaternion.identity));
+                        Assert.That(child.localScale, Is.EqualTo(Vector3.one));
+                        Assert.That(child.GetComponentsInChildren<Renderer>(true), Is.Empty);
+                        Assert.That(body.GetComponentsInChildren<Collider>(true), Is.EqualTo(new Collider[] { box }));
+                        Assert.That(body.GetComponentInChildren<MeshRenderer>(true), Is.Not.Null);
+                        Physics.SyncTransforms();
+                        Bounds bounds = box.bounds;
+                        Vector3 target = bounds.center;
+                        Assert.That(box.Raycast(new Ray(target + Vector3.right * (bounds.extents.x + 1f),
+                            Vector3.left), out _, bounds.extents.x * 2f + 2f), Is.True, spec.room + "/" + spec.name);
+                        // A physical, horizontal player-sized sweep at shin height must hit the body.
+                        float y = Mathf.Max(bounds.min.y + .12f, .22f);
+                        Vector3 from = new Vector3(bounds.max.x + .7f, y, target.z);
+                        Assert.That(Physics.CapsuleCastAll(from, from + Vector3.up * .45f, .14f,
+                            Vector3.left, bounds.size.x + 1.4f, 1 << box.gameObject.layer,
+                            QueryTriggerInteraction.Ignore).Any(hit => hit.collider == box), Is.True,
+                            spec.room + "/" + spec.name + " player sweep");
+                    }
+                }
+                finally { Object.DestroyImmediate(stage); }
+            }
+            foreach (string model in new[] { "Accordion radiator", "Long tuning receiver", "Hall sequence meter" })
+                Assert.That(AssetDatabase.LoadAssetAtPath<GameObject>(Root + "InteriorKitRooms/" + model + ".prefab")
+                    .GetComponentsInChildren<Collider>(true), Is.Empty, model + " reusable art source");
+            // A live hazard may clone art from a now-solid room instance. It must not clone the
+            // stationary footprint; its own damage, movement and collider remain independently owned.
+            var buildHazardArt = Session.GetMethod("BuildHazardArt", Static);
+            foreach (var sample in new[] { ("ch2-television-tide", "Long tuning receiver"),
+                ("ch2-stretched-hall", "Hall sequence meter") })
+            {
+                var stage = Object.Instantiate(Load(sample.Item1));
+                var host = new GameObject("Hazard clone QA");
+                try
+                {
+                    var source = stage.GetComponentsInChildren<Transform>(true).Single(x => x.name == sample.Item2);
+                    Assert.That(source.Find(Footprint), Is.Not.Null);
+                    object explosive = Enum.Parse(buildHazardArt.GetParameters()[2].ParameterType, "Explosive");
+                    var clone = (Transform)buildHazardArt.Invoke(null, new object[] { source, host.transform, explosive });
+                    Assert.That(clone, Is.Not.Null);
+                    Assert.That(clone.GetComponentsInChildren<Collider>(true), Is.Empty);
+                    Assert.That(clone.GetComponentsInChildren<MeshRenderer>(true).Length, Is.GreaterThan(0));
+                }
+                finally { Object.DestroyImmediate(stage); Object.DestroyImmediate(host); }
+            }
+            // No invisible full blockers added to the three deliberately deferred arrival-lane bodies, the checkpoint-sensitive clockwall radiator,
+            // or to the suspended landing meter, or to the actual telephone interaction anchor.
+            foreach (var x in new[] {
+                ("ch2-crooked-clockwall", "Accordion radiator", new Vector3(-3.48f, 0, -3.03f)),
+                ("ch2-stretched-hall", "Accordion radiator", new Vector3(4.92f, 0, 2.13f)),
+                ("ch2-stretched-hall-shape", "Accordion radiator", new Vector3(4.72f, 0, 1.9f)),
+                ("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, .29f, -1.15f)),
+                ("ch2-landing", "Hall sequence meter", new Vector3(2.7f, .95f, 5.1f))
+            })
+            {
+                Transform body = Load(x.Item1).GetComponentsInChildren<Transform>(true).Single(n =>
+                    n.name == x.Item2 && (n.localPosition - x.Item3).sqrMagnitude < .0001f);
+                Assert.That(body.Find(Footprint), Is.Null, x.Item1 + "/" + x.Item2);
+            }
+            Assert.That(Load("ch2-disconnected-room").GetComponentsInChildren<Transform>(true).Single(x =>
+                x.name == "RotaryTelephone").GetComponentsInChildren<Collider>(true), Is.Empty);
+        }
+
+        private static Component CreateOwner(GameObject owner, FloorConfiguration floor)
+        {
+            owner.SetActive(false);
+            Component session = owner.AddComponent(Session);
+            Session.GetProperty("IsSecondFloor", Instance).GetSetMethod(true).Invoke(session, new object[] { true });
+            Session.GetField("configuration", Instance).SetValue(session, floor);
+            return session;
+        }
+
+        // Real selector and real resize, including fallback. A fallback caused only by the new
+        // collider is itself a regression (it silently changes a previously saved room format).
+        private static (GameObject env, object instance, object grid, Vector2 dimensions) Probe(
+            Component session, GameObject stage, FloorRoom room, string id, RoomFormat format, bool enabled)
+        {
+            bool shape = id.EndsWith("-shape", StringComparison.Ordinal);
+            Session.GetField("roomFormatVersion", Instance).SetValue(session,
+                shape ? RoomFormatPlan.ShapeVersion : RoomFormatPlan.CurrentVersion);
+            Session.GetField("roomFormats", Instance).SetValue(session, new[] { format });
+            var asset = (GameObject)Call(session, "EnvironmentFor", room);
+            Assert.That(asset, Is.SameAs(Load(id)));
+            var env = Object.Instantiate(asset, stage.transform);
+            var dressing = env.GetComponentInChildren(Dressing, true);
+            if (dressing != null)
+                Dressing.GetMethod("Apply", Instance).Invoke(dressing, new object[] {
+                    room.ContentSeed, room.Kind == RoomKind.Sonya ? "RotaryTelephone" : null });
+            foreach (var box in Footprints(env)) box.enabled = enabled;
+            Call(session, "ApplyRoomFormat", room, env.transform);
+            object instance = Activator.CreateInstance(RoomInstance, true);
+            RoomInstance.GetField("Root", Instance).SetValue(instance, stage);
+            var slots = (Array)RoomInstance.GetField("Openings", Instance).GetValue(instance);
+            foreach (Component opening in env.GetComponentsInChildren(Opening, true))
+            {
+                if (!Enum.TryParse(opening.name, out RoomExits side)) continue;
+                bool open = (room.Exits & side) != 0;
+                Opening.GetMethod("SetDoorEnabled", Instance).Invoke(opening, new object[] { open });
+                var door = (Component)Opening.GetProperty("Door", Instance).GetValue(opening);
+                door.GetType().GetMethod("SetPose", Instance).Invoke(door, new object[] { open ? 102f : 0f });
+                for (int i = 0; i < 4; i++)
+                    if (FloorGrid.Direction(i) == side) slots.SetValue(opening, i);
+            }
+            Physics.SyncTransforms();
+            var grid = Call(session, "BuildSpawnSpace", room, instance);
+            RoomInstance.GetField("SpawnSpace", Instance).SetValue(instance, grid);
+            return (env, instance, grid, (Vector2)Call(session, "RoomDimensions", room));
+        }
+
+        private static float DistanceToReachable(object grid, RoomExits exits, Vector3 target)
+        {
+            int side = Enumerable.Range(0, 4).First(i => (exits & FloorGrid.Direction(i)) != 0);
+            Vector3 start = (Vector3)GridCall(grid, "PlayerEntry", side);
+            bool[] reachable = (bool[])GridCall(grid, "ReachableFrom", start);
+            float best = float.PositiveInfinity;
+            target.y = 0f;
+            for (int i = 0; i < reachable.Length; i++)
+                if (reachable[i]) best = Mathf.Min(best, Vector3.Distance(target, (Vector3)GridCall(grid, "Point", i)));
+            return best;
+        }
+
+        [TestCase("ch2-landing", false)]
+        [TestCase("ch2-disconnected-room", false)]
+        [TestCase("ch2-disconnected-room", true)]
+        [TestCase("ch2-crooked-clockwall", false)]
+        [TestCase("ch2-television-tide", false)]
+        [TestCase("ch2-unwound-toyroom", false)]
+        [TestCase("ch2-unwound-toyroom-shape", false)]
+        [TestCase("ch2-stretched-hall", false)]
+        [TestCase("ch2-stretched-hall-shape", false)]
+        [TestCase("ch2-empty-stage", false)]
+        public void NewSolidBodiesPreserveRoutesRewardsAndPhoneForEverySupportedExitMask(string id, bool phoneRoom)
+        {
+            RoomTemplate template = Template(id);
+            RoomKind kind = phoneRoom ? RoomKind.Sonya : Kind(template);
+            RoomFormat[] formats = kind == RoomKind.Combat && !id.EndsWith("-shape", StringComparison.Ordinal)
+                ? (RoomFormat[])Enum.GetValues(typeof(RoomFormat)) : new[] { RoomFormat.Standard };
+            var owner = new GameObject("Stationary footprint QA");
+            try
+            {
+                Component session = CreateOwner(owner, Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor"));
+                foreach (RoomFormat format in formats)
+                foreach (int seed in new[] { 754, 17, -47 })
+                for (int mask = 1; mask <= 15; mask++)
+                {
+                    RoomExits exits = (RoomExits)mask;
+                    if ((template.SupportedExits & exits) != exits || seed != 754 && exits != template.SupportedExits) continue;
+                    FloorRoom room = Room(template, exits, kind, seed);
+                    string context = id + "/" + format + "/" + exits + "/" + seed + "/" + kind;
+                    var stage = new GameObject(context);
+                    try
+                    {
+                        var baseline = Probe(session, stage, room, id, format, false);
+                        Assert.That(GridCall(baseline.grid, "HasUsableDoorRoutes"), Is.True, context + " baseline");
+                        Vector3 reward = (Vector3)Call(session, "RoomPoint", room, template.RewardPoint);
+                        var bonusPoint = (Vector3)Session.GetMethod("CombatRewardPoint", Static).Invoke(null, new object[] { template });
+                        Vector3 bonus = (Vector3)Call(session, "RoomPoint", room, bonusPoint);
+                        float oldReward = DistanceToReachable(baseline.grid, exits, reward);
+                        float oldBonus = DistanceToReachable(baseline.grid, exits, bonus);
+                        Object.DestroyImmediate(baseline.env);
+                        var actual = Probe(session, stage, room, id, format, true);
+                        Assert.That(actual.dimensions, Is.EqualTo(baseline.dimensions), context + " changed format");
+                        Assert.That(GridCall(actual.grid, "HasUsableDoorRoutes"), Is.True, context);
+                        Assert.That(DistanceToReachable(actual.grid, exits, reward),
+                            Is.LessThanOrEqualTo(Mathf.Max(1.15f, oldReward + .10f)), context + " reward");
+                        Assert.That(DistanceToReachable(actual.grid, exits, bonus),
+                            Is.LessThanOrEqualTo(Mathf.Max(1.15f, oldBonus + .10f)), context + " bonus");
+                        foreach (var box in Footprints(actual.env))
+                        {
+                            Assert.That(box.gameObject.activeInHierarchy && box.enabled, Is.True, context + " lost blocker");
+                            if (id.EndsWith("-shape", StringComparison.Ordinal))
+                            {
+                                Bounds b = box.bounds;
+                                foreach (Vector4 cut in template.ShapeCutouts)
+                                    Assert.That(b.max.x > cut.x + .01f && b.min.x < cut.z - .01f &&
+                                        b.max.z > cut.y + .01f && b.min.z < cut.w - .01f, Is.False,
+                                        context + "/" + box.transform.parent.name + " intersects room cutout");
+                            }
+                        }
+                        if (phoneRoom)
+                        {
+                            var phone = actual.env.GetComponentsInChildren<Transform>(true).Single(x => x.name == "RotaryTelephone");
+                            Assert.That(phone.gameObject.activeInHierarchy, Is.True, context + " telephone anchor active");
+                            Assert.That(DistanceToReachable(actual.grid, exits, stage.transform.InverseTransformPoint(phone.position)),
+                                Is.LessThan(1.65f), context + " telephone interaction distance");
+                        }
+                    }
+                    finally { Object.DestroyImmediate(stage); }
+                }
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
+        [TestCase("ch2-crooked-clockwall")]
+        [TestCase("ch2-disconnected-room")]
+        [TestCase("ch2-stretched-hall")]
+        [TestCase("ch2-stretched-hall-shape")]
+        [TestCase("ch2-television-tide")]
+        [TestCase("ch2-unwound-toyroom")]
+        [TestCase("ch2-unwound-toyroom-shape")]
+        public void ExistingCheckpointHazardKindIdsRemainStableAcrossNewFootprints(string id)
+        {
+            var template = Template(id);
+            var owner = new GameObject("Hazard checkpoint identity QA");
+            var stage = new GameObject("Hazard sites QA");
+            try
+            {
+                Component session = CreateOwner(owner, Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor"));
+                bool shape = id.EndsWith("-shape", StringComparison.Ordinal);
+                RoomFormat[] formats = shape ? new[] { RoomFormat.Standard } : new[] {
+                    RoomFormat.Standard, RoomFormat.CorridorEastWest, RoomFormat.CorridorNorthSouth };
+                foreach (RoomFormat format in formats)
+                foreach (int seed in new[] { 1, 17, -47, 754, 941, 6011, 578367908, 8723 })
+                {
+                    var room = Room(template, template.SupportedExits, RoomKind.Combat, seed);
+                    var actual = Probe(session, stage, room, id, format, true);
+                    var boxes = Footprints(actual.env);
+                    // Route tests above separately verify the format does not change. Here only the
+                    // new blocker enable flags differ; compare stable hazard kind/order on identical geometry.
+                    foreach (var box in boxes) box.enabled = false;
+                    var baseline = Call(session, "BuildSpawnSpace", room, actual.instance);
+                    var baselineField = RoomInstance.GetField("SpawnSpace", Instance);
+                    foreach (var pair in new[] { (false, false), (true, false), (false, true) })
+                    {
+                        foreach (var box in boxes) box.enabled = false;
+                        baselineField.SetValue(actual.instance, baseline);
+                        string[] prior = HazardKinds(session, room, actual.instance, actual.env.transform, pair.Item1, pair.Item2);
+                        // Regression: the removed clockwall collider previously made this saved Wire vanish.
+                        if (id == "ch2-crooked-clockwall" && format == RoomFormat.CorridorEastWest &&
+                            seed == 1 && !pair.Item1 && pair.Item2)
+                            Assert.That(prior, Is.EqualTo(new[] { "MovingObstacle", "Wire" }), "Legacy clockwall hazard IDs");
+                        foreach (var box in boxes) box.enabled = true;
+                        baselineField.SetValue(actual.instance, actual.grid);
+                        string[] next = HazardKinds(session, room, actual.instance, actual.env.transform, pair.Item1, pair.Item2);
+                        Assert.That(next, Is.EqualTo(prior), $"{id}/{format}/{seed}/{pair}: saved hazard ID changed");
+                    }
+                    Object.DestroyImmediate(actual.env);
+                }
+            }
+            finally { Object.DestroyImmediate(stage); Object.DestroyImmediate(owner); }
+        }
+
+        private static string[] HazardKinds(Component session, FloorRoom room, object instance, Transform env,
+            bool trigger, bool shifting) =>
+            ((IEnumerable)Call(session, "BuildHazardSites", room, instance, env, trigger, shifting)).Cast<object>()
+                .Select(x => x.GetType().GetField("Kind", Instance).GetValue(x).ToString()).ToArray();
+    }
+}

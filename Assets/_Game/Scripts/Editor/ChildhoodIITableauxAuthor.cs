@@ -227,20 +227,36 @@ namespace FamilyPortrait.Editor
                     Part(p,"Loose reel case",x,.26f,.006f,.19f,.12f+i%3*.041f,.27f,Wood, i*9);
                 }
             });
-            Make("Drying negatives",p =>
+            // The six original contact sheets are already baked. Keep their mesh, UVs,
+            // transforms and material intact; only the two physical frame meshes changed.
+            RegisterDryingNegatives();
+
+            void RegisterDryingNegatives()
             {
-                Tube(p,"Crooked suspension wire",Metal,.012f,new(-1.14f,1.44f,.03f),new(-.37f,1.31f,0f),
-                    new(.26f,1.32f,-.02f),new(1.21f,1.52f,.01f));
-                for(int i=0;i<6;i++)
+                const string name = "Drying negatives";
+                const string art = Sets + "DryingNegativesArt/";
+                var rack = AssetDatabase.LoadAssetAtPath<GameObject>(Sets + name + ".prefab");
+                if (rack == null)
+                    throw new InvalidOperationException("Missing authored Drying negatives prefab");
+
+                Require("Cold cast iron", art + "WireClips.asset", Metal);
+                Require("Washed ash veneer", art + "AshFrame.asset", Wood);
+                Require("Silver nitrate contact sheet", Sets + name + "-Silver nitrate contact sheet.asset", Wrap);
+                Props[name] = rack;
+
+                void Require(string childName, string meshPath, Material material)
                 {
-                    float x=-.94f+i*.378f;
-                    Cloth(p,"Silver print hanging from clip",new(x,1.32f,i%2*.037f),.25f+i%2*.05f,
-                        .54f+i%3*.10f,Wrap, i*7-13);
-                    Part(p,"Iron pin",x,1.27f,-.025f,.034f,.096f,.056f,Metal);
+                    var child = rack.transform.Find(childName);
+                    var filter = child != null ? child.GetComponent<MeshFilter>() : null;
+                    var render = child != null ? child.GetComponent<MeshRenderer>() : null;
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+                    if (mesh == null || material == null || filter == null || render == null ||
+                        filter.sharedMesh != mesh || render.sharedMaterials.Length != 1 ||
+                        render.sharedMaterial != material)
+                        throw new InvalidOperationException("Missing or altered Drying negatives visual: " + childName);
                 }
-                for(int i=-1;i<=1;i+=2)
-                    Part(p,"Rack upright",i*1.14f,0f,.049f,.059f,1.52f,.081f,Wood);
-            });
+            }
+
             Make("Pressing boards",p =>
             {
                 Rack(p,1.3f,.62f,.60f,Wood,Metal);
@@ -376,9 +392,48 @@ namespace FamilyPortrait.Editor
                     ApplyLandingStairs(room);
                 if (path == Root + "Rooms/ch2-landing.prefab" || path == Root + "Rooms/ch2-sideways-kitchen.prefab")
                     ApplyPaintedSupplyPipes(room);
+                if (path == Root + "Rooms/ch2-nursery-after.prefab")
+                    ApplyNurserySplitToyBlocks(room);
                 PrefabUtility.SaveAsPrefabAsset(room,path);
             }
             finally{PrefabUtility.UnloadPrefabContents(room);}
+        }
+
+        // Preserve the eight existing decorative toy locations, transforms and lack of
+        // colliders. Each adapted native mesh contains the grounded version of a real
+        // existing rounded wooden letter block from the first floor.
+        internal static void ApplyNurserySplitToyBlocks(GameObject room)
+        {
+            const string modelRoot = "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat");
+            var parts = room.GetComponentsInChildren<MeshFilter>(true)
+                .Where(x => x.gameObject.name == "Split toy block").ToArray();
+            Vector3[] positions = {
+                new Vector3(2.95f, 0.13f, 2.1f),
+                new Vector3(3.72f, 0.165f, 2.48f),
+                new Vector3(4.52f, 0.2f, 1.97f),
+                new Vector3(5.34f, 0.13f, 2.43f),
+                new Vector3(4.54f, 0.165f, 2.57f),
+                new Vector3(5.25f, 0.2f, 3.04f),
+                new Vector3(-3.47f, 0.13f, 1.59f),
+                new Vector3(-3.92f, 0.165f, 1.63f)
+            };
+            if (material == null || parts.Length != positions.Length)
+                throw new InvalidOperationException("Original nursery wooden block placement changed.");
+            for (int i = 0; i < positions.Length; ++i)
+            {
+                var part = parts.SingleOrDefault(x =>
+                    (x.transform.localPosition - positions[i]).sqrMagnitude < 0.000001f);
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(
+                    modelRoot + "SplitToyBlock_" + i.ToString("D2") + "Native.asset");
+                var renderer = part != null ? part.GetComponent<MeshRenderer>() : null;
+                if (part == null || mesh == null || mesh.subMeshCount != 1 || renderer == null ||
+                    part.GetComponent<Collider>() != null)
+                    throw new InvalidOperationException("Bake approved native wooden toy block first: " + i);
+                part.sharedMesh = mesh;
+                renderer.sharedMaterial = material;
+            }
         }
 
         // Preserve the original wall pipe positions, rotations and scales, especially the

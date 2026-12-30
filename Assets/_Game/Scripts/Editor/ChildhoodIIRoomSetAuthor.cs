@@ -152,6 +152,7 @@ internal static class ChildhoodIIRoomSetAuthor
         var lamp=new GameObject("Local bluish reflection").AddComponent<Light>();lamp.transform.SetParent(set,false);
         lamp.transform.localPosition=new(-4.3f,2.2f,3.57f);lamp.type=LightType.Point;lamp.range=6.5f;
         lamp.color=fill;lamp.intensity=2.3f;lamp.shadows=LightShadows.None;
+        ChildhoodIIStaticFootprintAuthor.Configure(root,id);
         var env=PrefabUtility.SaveAsPrefabAsset(root,R+"Rooms/"+id+".prefab");
         string path=R+"Layout/"+id+".asset";
         var tpl=AssetDatabase.LoadAssetAtPath<RoomTemplate>(path);

@@ -721,15 +721,15 @@ namespace FamilyPortrait.Environment
         }
 
         // One batch of soft footprints. Only static, grounded furniture contributes.
-        internal void GroundFurniture(Transform room, MeshRenderer[] surfaces, Material shade) =>
-            GroundFurnitureCore(room, surfaces, shade, default);
+        internal void GroundFurniture(Transform room, MeshRenderer[] surfaces, Material shade, bool compactToys = false) =>
+            GroundFurnitureCore(room, surfaces, shade, default, compactToys);
 
         internal void GroundShapedFurniture(Transform room, MeshRenderer[] surfaces, Material shade,
-            System.ReadOnlySpan<Vector4> cutouts) =>
-            GroundFurnitureCore(room, surfaces, shade, cutouts);
+            System.ReadOnlySpan<Vector4> cutouts, bool compactToys = false) =>
+            GroundFurnitureCore(room, surfaces, shade, cutouts, compactToys);
 
         private void GroundFurnitureCore(Transform room, MeshRenderer[] surfaces, Material shade,
-            System.ReadOnlySpan<Vector4> cutouts)
+            System.ReadOnlySpan<Vector4> cutouts, bool compactToys)
         {
             var vertices = new List<Vector3>();
             var uv = new List<Vector2>();
@@ -741,18 +741,28 @@ namespace FamilyPortrait.Environment
                 while (part != room && part.gameObject.activeSelf) part = part.parent;
                 if (part != room) continue;
                 Bounds b = surface.bounds;
-                Vector3 p = transform.InverseTransformPoint(b.center);
+                Vector3 worldCenter = b.center;
+                Vector3 p = transform.InverseTransformPoint(worldCenter);
                 Vector3 size = b.size;
-                if (p.y-size.y*.5f > .15f || p.y < .13f || size.y < .28f ||
+                Vector2? toyHalf = null;
+                if (compactToys && IsSmallToy(surface.transform, room))
+                {
+                    // Fit small toys to actual near-floor vertices, not padded furniture bounds.
+                    // Tabletop/pinned/suspended toys cannot paint unrelated spots on the floor.
+                    if (!TrySmallToyGround(surface, room, out worldCenter, out Vector2 half)) continue;
+                    p = transform.InverseTransformPoint(worldCenter);
+                    toyHalf = half;
+                }
+                else if (p.y-size.y*.5f > .15f || p.y < .13f || size.y < .28f ||
                     size.x < .32f || size.z < .30f || Mathf.Max(size.x,size.z) > 4.3f) continue;
                 if (!cutouts.IsEmpty)
                 {
-                    AppendShapedContact(room, b.center, size, cutouts, vertices, uv, triangles);
+                    AppendShapedContact(room, worldCenter, size, cutouts, vertices, uv, triangles, toyHalf);
                     continue;
                 }
                 p.y = .008f;
-                Vector3 x = Vector3.right*(.55f*size.x+.16f);
-                Vector3 z = Vector3.forward*(.55f*size.z+.16f);
+                Vector3 x = Vector3.right*(toyHalf?.x ?? (.55f*size.x+.16f));
+                Vector3 z = Vector3.forward*(toyHalf?.y ?? (.55f*size.z+.16f));
                 int start = vertices.Count;
                 vertices.Add(p-x-z); vertices.Add(p+x-z); vertices.Add(p-x+z); vertices.Add(p+x+z);
                 uv.Add(new(-1,-1)); uv.Add(new(1,-1)); uv.Add(new(-1,1)); uv.Add(new(1,1));
@@ -773,14 +783,55 @@ namespace FamilyPortrait.Environment
             renderer.receiveShadows = false;
         }
 
+        private static bool IsSmallToy(Transform part, Transform room)
+        {
+            for (Transform current = part; current && current != room; current = current.parent)
+                if (current.name is "Split toy block" or "One toy left on the landing" or
+                    "Rag rabbit fallen over" or "Truck whose wheels don't touch" or
+                    "Left behind at the rug" or "Face to the wall" or
+                    "Toy on the high table" or "Birthday toy under the frame") return true;
+            return false;
+        }
+
+        private static bool TrySmallToyGround(MeshRenderer surface, Transform room,
+            out Vector3 worldCenter, out Vector2 half)
+        {
+            worldCenter = default;
+            half = default;
+            MeshFilter filter = surface.GetComponent<MeshFilter>();
+            // An unreadable inherited toy keeps real lighting rather than a guessed floor pad.
+            if (!filter || !filter.sharedMesh || !filter.sharedMesh.isReadable) return false;
+            Vector3[] source = filter.sharedMesh.vertices;
+            if (source.Length == 0) return false;
+            Matrix4x4 toRoom = room.worldToLocalMatrix * surface.transform.localToWorldMatrix;
+            float bottom = float.PositiveInfinity;
+            foreach (Vector3 v in source) bottom = Mathf.Min(bottom, toRoom.MultiplyPoint3x4(v).y);
+            if (bottom < -.025f || bottom > .045f) return false;
+            Vector2 min = new(float.PositiveInfinity,float.PositiveInfinity);
+            Vector2 max = new(float.NegativeInfinity,float.NegativeInfinity);
+            foreach (Vector3 v in source)
+            {
+                Vector3 q = toRoom.MultiplyPoint3x4(v);
+                if (q.y > bottom + .035f) continue;
+                Vector2 contact = new(q.x,q.z);
+                min = Vector2.Min(min,contact);
+                max = Vector2.Max(max,contact);
+            }
+            Vector2 midpoint = (min+max)*.5f;
+            Vector2 extent = (max-min)*.5f;
+            half = new(Mathf.Clamp(extent.x+.035f,.055f,.24f),Mathf.Clamp(extent.y+.035f,.055f,.24f));
+            worldCenter = room.TransformPoint(new(midpoint.x,.008f,midpoint.y));
+            return true;
+        }
+
         // Preserve the original footprint UV gradient but remove the pieces
         // over corner voids. The standard apartment path is byte-for-byte the
         // same as before; only the four opted-in shape variants use clipping.
         private void AppendShapedContact(Transform room, Vector3 worldCenter, Vector3 size,
-            System.ReadOnlySpan<Vector4> cutouts, List<Vector3> vertices, List<Vector2> uv, List<int> triangles)
+            System.ReadOnlySpan<Vector4> cutouts, List<Vector3> vertices, List<Vector2> uv, List<int> triangles, Vector2? halfSize = null)
         {
             Vector3 p = room.InverseTransformPoint(worldCenter);
-            float hx = .55f * size.x + .16f, hz = .55f * size.z + .16f;
+            float hx = halfSize?.x ?? (.55f * size.x + .16f), hz = halfSize?.y ?? (.55f * size.z + .16f);
             float loX = Mathf.Max(p.x-hx, -8f), hiX = Mathf.Min(p.x+hx, 8f);
             float loZ = Mathf.Max(p.z-hz, -6f), hiZ = Mathf.Min(p.z+hz, 6f);
             if (hiX <= loX || hiZ <= loZ) return;

@@ -222,6 +222,7 @@ namespace FamilyPortrait.Editor
                     case "ch2-negative-darkroom": Local("Paper against rail","Wet contact sheets (west)",new(4.28f,1.28f,4.97f),12f,Vector3.forward*1.6f);break;
                     case "ch2-nursery-stage": Local("Paper against rail","Puppet's blank face",new(-4.3f,.93f,4.45f),13f,Vector3.forward*3.4f);break;
                 }
+                ChildhoodIIStaticFootprintAuthor.Configure(room,id);
                 PrefabUtility.SaveAsPrefabAsset(room,path);
 
                 void Local(string clip,string detail,Vector3 anchor,float period,Vector3 axis)

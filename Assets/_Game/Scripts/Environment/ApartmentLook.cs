@@ -96,8 +96,8 @@ namespace FamilyPortrait.Environment
             lights.DressFloor(id, dimensions, cutouts);
             lights.ConfigureFill(fill, hero);
 
-            if (shapedInterior) lights.GroundShapedFurniture(room, surfaces, shade, cutouts);
-            else lights.GroundFurniture(room, surfaces, shade);
+            if (shapedInterior) lights.GroundShapedFurniture(room, surfaces, shade, cutouts, distortedInterior);
+            else lights.GroundFurniture(room, surfaces, shade, distortedInterior);
             var slots = new List<Material>(4);
             foreach (MeshRenderer surface in surfaces)
             {

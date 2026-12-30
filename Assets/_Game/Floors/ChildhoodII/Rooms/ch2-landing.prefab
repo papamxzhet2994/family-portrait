@@ -5657,7 +5657,10 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 13e5030577f651949dfa78424028dc85, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 4774874416674726604, guid: e5b36fe890ff86842a397ac9afd06a65, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5378164078361475180}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e5b36fe890ff86842a397ac9afd06a65, type: 3}
 --- !u!4 &2789230345371918100 stripped
@@ -5763,3 +5766,56 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3218068481983571895, guid: 3be295a63685a424f8716f1af0e0bbc0, type: 3}
   m_PrefabInstance: {fileID: 9022088354562350603}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &4756414132899985998
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5378164078361475180}
+  - component: {fileID: 6166725325878572663}
+  m_Layer: 8
+  m_Name: Stationary furniture footprint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5378164078361475180
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4756414132899985998}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2789230345371918100}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &6166725325878572663
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4756414132899985998}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.05, y: 0.86, z: 0.17}
+  m_Center: {x: 0.014, y: 0.49, z: -0.001}

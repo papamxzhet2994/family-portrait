@@ -26,6 +26,7 @@ namespace FamilyPortrait.Editor
             files.AddRange(Directory.GetFiles(root+"SidewaysKitchen","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
             files.AddRange(Directory.GetFiles(root+"LandingStairs","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
             files.AddRange(Directory.GetFiles(root+"PaintedSupplyPipeSystem","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            files.AddRange(Directory.GetFiles(root+"NurserySplitToyBlocks","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
             string selected=System.Environment.GetEnvironmentVariable("FP_CH2_NATIVE_ONLY");
             if(!string.IsNullOrEmpty(selected)) files=files.Where(path=>selected.Split(';').Contains(path)).ToList();
             if(files.Count==0) throw new InvalidOperationException("No approved FBX meshes selected for bake.");
@@ -43,9 +44,9 @@ namespace FamilyPortrait.Editor
                     var mesh=Object.Instantiate(filter.sharedMesh);
                     mesh.name=filter.sharedMesh.name+"Native";
                     var matrix=filter.transform.localToWorldMatrix;
-                    // Stair and pipe components are authored against exact Unity local support coordinates M^-1=(x,z,-y).
+                    // Stair, pipe and grounded block components are authored against exact Unity local support coordinates M^-1=(x,z,-y).
                     // Blender/FBX handedness adds the X reflection; undo it only for these fitted components.
-                    if(path.Contains("/LandingStairs/")||path.Contains("/PaintedSupplyPipeSystem/"))matrix=Matrix4x4.Scale(new Vector3(-1,1,1))*matrix;
+                    if(path.Contains("/LandingStairs/")||path.Contains("/PaintedSupplyPipeSystem/")||path.Contains("/NurserySplitToyBlocks/"))matrix=Matrix4x4.Scale(new Vector3(-1,1,1))*matrix;
                     var normalMatrix=matrix.inverse.transpose;
                     var v=mesh.vertices;var n=mesh.normals;var t=mesh.tangents;
                     for(int i=0;i<v.Length;i++)v[i]=matrix.MultiplyPoint3x4(v[i]);
@@ -68,7 +69,9 @@ namespace FamilyPortrait.Editor
                     var existing=AssetDatabase.LoadAssetAtPath<Mesh>(native);
                     if(existing==null)AssetDatabase.CreateAsset(mesh,native);
                     else{EditorUtility.CopySerialized(mesh,existing);Object.DestroyImmediate(mesh);mesh=existing;EditorUtility.SetDirty(mesh);}
-                    var row=new Row{source=path,sourceGuid=AssetDatabase.AssetPathToGUID(path),native=native,nativeGuid=AssetDatabase.AssetPathToGUID(native),mesh=mesh.name,bounds=mesh.bounds.ToString("F5"),submeshes=mesh.subMeshCount,triangles=Enumerable.Range(0,mesh.subMeshCount).Sum(i=>(int)mesh.GetIndexCount(i)/3),materials=renderer.sharedMaterials.Select(m=>m.name).ToArray(),materialGuids=renderer.sharedMaterials.Select(m=>AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(m))).ToArray()};
+                    var mappedMaterials=path.Contains("/NurserySplitToyBlocks/") ? new[]{AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat")} : renderer.sharedMaterials;
+                    if(mappedMaterials.Any(m=>m==null))throw new InvalidOperationException("Missing fitted material: "+path);
+                    var row=new Row{source=path,sourceGuid=AssetDatabase.AssetPathToGUID(path),native=native,nativeGuid=AssetDatabase.AssetPathToGUID(native),mesh=mesh.name,bounds=mesh.bounds.ToString("F5"),submeshes=mesh.subMeshCount,triangles=Enumerable.Range(0,mesh.subMeshCount).Sum(i=>(int)mesh.GetIndexCount(i)/3),materials=mappedMaterials.Select(m=>m.name).ToArray(),materialGuids=mappedMaterials.Select(m=>AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(m))).ToArray()};
                     Debug.Log($"FP_NATIVE_BAKE {row.source} -> {row.native} {row.bounds} materials={string.Join(",",row.materials)}");rows.Add(row);
                 }
                 finally{if(!readable){importer=(ModelImporter)AssetImporter.GetAtPath(path);importer.isReadable=false;importer.SaveAndReimport();}}

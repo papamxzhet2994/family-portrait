@@ -833,6 +833,8 @@ namespace FamilyPortrait.Floors
                 dressing.Apply(room.ContentSeed, room.Kind == RoomKind.Sonya ? ChildhoodTelephone.PropName :
                     IsAlbumRoom(room) ? OldPhotoAlbum.PropName : null);
             ApplyRoomFormat(room, environment.transform);
+            if (IsSecondFloor)
+                ChildhoodIILegacyFurnitureArt.Install(environment.transform, room.Template.Identifier);
             if (IsChildhoodStart && original && room.Kind != RoomKind.Start && dressing != null)
                 dressing.InstallChildhoodITelevisions();
             if (IsChildhoodStart && original && room.Kind != RoomKind.Start &&

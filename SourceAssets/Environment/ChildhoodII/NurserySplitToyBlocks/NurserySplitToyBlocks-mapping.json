@@ -1,0 +1,282 @@
+[
+  {
+    "room": "ch2-nursery-after",
+    "object_id": "10073",
+    "transform_id": "10074",
+    "mesh_filter_id": "10075",
+    "mesh_renderer_id": "10076",
+    "object_name": "Split toy block",
+    "asset_name": "SplitToyBlock_00",
+    "fbx_guid": "12ef4c9404be56019788e16f24a7be71",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/SplitToyBlock_00Native.asset",
+    "material_path": "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat",
+    "material_guid": "0afe6ab5050251fca002fefeb38bf7c0",
+    "transform": {
+      "pos": [
+        2.95,
+        0.13,
+        2.1
+      ],
+      "rot": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        0.23,
+        0.26,
+        0.31
+      ],
+      "id": "10073"
+    },
+    "collider": false,
+    "color": "Red",
+    "world_ground_after": 0.0010000020265579224
+  },
+  {
+    "room": "ch2-nursery-after",
+    "object_id": "10077",
+    "transform_id": "10078",
+    "mesh_filter_id": "10079",
+    "mesh_renderer_id": "10080",
+    "object_name": "Split toy block",
+    "asset_name": "SplitToyBlock_01",
+    "fbx_guid": "fc22530e8aff52f0b5a5bee9b5eebf51",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/SplitToyBlock_01Native.asset",
+    "material_path": "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat",
+    "material_guid": "0afe6ab5050251fca002fefeb38bf7c0",
+    "transform": {
+      "pos": [
+        3.72,
+        0.165,
+        2.48
+      ],
+      "rot": [
+        0.013907204,
+        0.19888228,
+        0.06835609,
+        0.97753763
+      ],
+      "scale": [
+        0.23,
+        0.26,
+        0.31
+      ],
+      "id": "10077"
+    },
+    "collider": false,
+    "color": "Blue",
+    "world_ground_after": 0.0010000020265579224
+  },
+  {
+    "room": "ch2-nursery-after",
+    "object_id": "10081",
+    "transform_id": "10082",
+    "mesh_filter_id": "10083",
+    "mesh_renderer_id": "10084",
+    "object_name": "Split toy block",
+    "asset_name": "SplitToyBlock_02",
+    "fbx_guid": "b529c07421095cc3afd5e59cc7078347",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/SplitToyBlock_02Native.asset",
+    "material_path": "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat",
+    "material_guid": "0afe6ab5050251fca002fefeb38bf7c0",
+    "transform": {
+      "pos": [
+        4.52,
+        0.2,
+        1.97
+      ],
+      "rot": [
+        0.054379262,
+        0.38692856,
+        0.12810951,
+        0.9115466
+      ],
+      "scale": [
+        0.23,
+        0.26,
+        0.31
+      ],
+      "id": "10081"
+    },
+    "collider": false,
+    "color": "Ochre",
+    "world_ground_after": 0.0010000020265579224
+  },
+  {
+    "room": "ch2-nursery-after",
+    "object_id": "10085",
+    "transform_id": "10086",
+    "mesh_filter_id": "10087",
+    "mesh_renderer_id": "10088",
+    "object_name": "Split toy block",
+    "asset_name": "SplitToyBlock_03",
+    "fbx_guid": "1e54640149df5721b9cd7936ca48386d",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/SplitToyBlock_03Native.asset",
+    "material_path": "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat",
+    "material_guid": "0afe6ab5050251fca002fefeb38bf7c0",
+    "transform": {
+      "pos": [
+        5.34,
+        0.13,
+        2.43
+      ],
+      "rot": [
+        0.117762476,
+        0.5540289,
+        0.17134547,
+        0.80611706
+      ],
+      "scale": [
+        0.23,
+        0.26,
+        0.31
+      ],
+      "id": "10085"
+    },
+    "collider": false,
+    "color": "Green",
+    "world_ground_after": 0.0010000169277191162
+  },
+  {
+    "room": "ch2-nursery-after",
+    "object_id": "10089",
+    "transform_id": "10090",
+    "mesh_filter_id": "10091",
+    "mesh_renderer_id": "10092",
+    "object_name": "Split toy block",
+    "asset_name": "SplitToyBlock_04",
+    "fbx_guid": "8d6427e64f205f7891c6cc6d081c2a27",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/SplitToyBlock_04Native.asset",
+    "material_path": "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat",
+    "material_guid": "0afe6ab5050251fca002fefeb38bf7c0",
+    "transform": {
+      "pos": [
+        4.54,
+        0.165,
+        2.57
+      ],
+      "rot": [
+        0.19827692,
+        0.6914738,
+        0.1914738,
+        0.6677485
+      ],
+      "scale": [
+        0.23,
+        0.26,
+        0.31
+      ],
+      "id": "10089"
+    },
+    "collider": false,
+    "color": "Red",
+    "world_ground_after": 0.0010000020265579224
+  },
+  {
+    "room": "ch2-nursery-after",
+    "object_id": "10093",
+    "transform_id": "10094",
+    "mesh_filter_id": "10095",
+    "mesh_renderer_id": "10096",
+    "object_name": "Split toy block",
+    "asset_name": "SplitToyBlock_05",
+    "fbx_guid": "9b1eb41a03315d12a93b33849df98b2b",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/SplitToyBlock_05Native.asset",
+    "material_path": "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat",
+    "material_guid": "0afe6ab5050251fca002fefeb38bf7c0",
+    "transform": {
+      "pos": [
+        5.25,
+        0.2,
+        3.04
+      ],
+      "rot": [
+        0.28845686,
+        0.7925287,
+        0.18376729,
+        0.50489646
+      ],
+      "scale": [
+        0.23,
+        0.26,
+        0.31
+      ],
+      "id": "10093"
+    },
+    "collider": false,
+    "color": "Blue",
+    "world_ground_after": 0.0010000169277191162
+  },
+  {
+    "room": "ch2-nursery-after",
+    "object_id": "10097",
+    "transform_id": "10098",
+    "mesh_filter_id": "10099",
+    "mesh_renderer_id": "10100",
+    "object_name": "Split toy block",
+    "asset_name": "SplitToyBlock_06",
+    "fbx_guid": "c551957e18d152f7b3838c8e29b8e4b6",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/SplitToyBlock_06Native.asset",
+    "material_path": "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat",
+    "material_guid": "0afe6ab5050251fca002fefeb38bf7c0",
+    "transform": {
+      "pos": [
+        -3.47,
+        0.13,
+        1.59
+      ],
+      "rot": [
+        0.37972137,
+        0.85286814,
+        0.14576137,
+        0.32738543
+      ],
+      "scale": [
+        0.23,
+        0.26,
+        0.31
+      ],
+      "id": "10097"
+    },
+    "collider": false,
+    "color": "Green",
+    "world_ground_after": 0.0009999871253967285
+  },
+  {
+    "room": "ch2-nursery-after",
+    "object_id": "10101",
+    "transform_id": "10102",
+    "mesh_filter_id": "10103",
+    "mesh_renderer_id": "10104",
+    "object_name": "Split toy block",
+    "asset_name": "SplitToyBlock_07",
+    "fbx_guid": "9e7b39a7d0d0514390de5a7d115e8343",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/SplitToyBlock_07Native.asset",
+    "material_path": "Assets/_Game/Resources/ChildhoodIFurniture/WoodBuildingBlocks/FPR_WoodBuildingBlocks.mat",
+    "material_guid": "0afe6ab5050251fca002fefeb38bf7c0",
+    "transform": {
+      "pos": [
+        -3.92,
+        0.165,
+        1.63
+      ],
+      "rot": [
+        0.46303305,
+        0.8708385,
+        0.07748516,
+        0.14572838
+      ],
+      "scale": [
+        0.23,
+        0.26,
+        0.31
+      ],
+      "id": "10101"
+    },
+    "collider": false,
+    "color": "Ochre",
+    "world_ground_after": 0.0010000020265579224
+  }
+]
