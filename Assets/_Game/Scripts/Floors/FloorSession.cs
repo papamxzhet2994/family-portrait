@@ -484,11 +484,12 @@ namespace FamilyPortrait.Floors
                 }
             }
 #endif
-            if (IsChildhoodStart)
+            if (IsChildhoodStart || IsSecondFloor)
                 foreach (var encounter in encounterPlans)
                     if (encounter != null)
                         foreach (var kind in encounter.Roster)
-                            Stage02Enemy.PrepareLegacyFoley(kind);
+                            if (IsChildhoodStart || Stage02Enemy.IsSecondFloorGuest(kind))
+                                Stage02Enemy.PrepareLegacyFoley(kind);
             PrepareStableHazardLayout();
             OriginalSeed = handoff?.RootSeed ?? pendingCheckpoint?.RootSeed ?? seed;
             run.Player.SetRunSeed(OriginalSeed);
@@ -1539,10 +1540,16 @@ namespace FamilyPortrait.Floors
             return null;
         }
 
+        private void BindChildhoodEnemyFoley(Stage02Enemy actor)
+        {
+            if (IsChildhoodStart) actor.BindFirstFloorLegacyFoley();
+            else if (IsSecondFloor) actor.BindSecondFloorGuestFoley();
+        }
+
         private Stage02Enemy MakeDormant(Stage02Enemy prefab, Transform root, Vector3 position, float attackDelay)
         {
             var actor = Instantiate(prefab, root);
-            if (IsChildhoodStart) actor.BindFirstFloorLegacyFoley();
+            BindChildhoodEnemyFoley(actor);
             actor.transform.localPosition = position;
             actor.SetProjectilePool(shots);
             actor.SetOpeningAttackDelay(attackDelay);
@@ -1656,7 +1663,7 @@ namespace FamilyPortrait.Floors
             for (int i = 0; i < result.Length; i++)
             {
                 var enemy = Instantiate(FindRoomEnemy(room.Template.Identifier, plan.Roster[i]), entry.Root.transform);
-                if (IsChildhoodStart) enemy.BindFirstFloorLegacyFoley();
+                BindChildhoodEnemyFoley(enemy);
                 enemy.SetVariant(plan.Variants[i]);
                 ScaleChallengeEnemy(enemy);
                 if (plan.HealthScale < 1f)

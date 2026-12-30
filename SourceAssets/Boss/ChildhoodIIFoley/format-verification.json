@@ -1,0 +1,453 @@
+{
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Breakup.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      32000
+    ],
+    "duration": 1.0,
+    "guid": "3b49962f75085305b5f2dc0d1eac0f69",
+    "sha256": "0490b7a0e057218ee20e1daf37c2e8fd7bb44dfd4feaddd0c22dedc4efa22983"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Defeat.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      29120
+    ],
+    "duration": 0.91,
+    "guid": "85f26d450c4951eb8537ad6025fd98f7",
+    "sha256": "7585a481973842e83628c980f594e9c9c65a90455fe7a2fc37aa39a944285400"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Entrance.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      25280
+    ],
+    "duration": 0.79,
+    "guid": "932fe15d796153d3afc900aaa95c5afd",
+    "sha256": "8f7202e05788834182a2f982bc20d9e21f634dbdc5be1a9f825f855586e5dabf"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Hurt.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      4320
+    ],
+    "duration": 0.135,
+    "guid": "ed27ef8f95ec5bc798702e3f8ddac83e",
+    "sha256": "80d1cdb1a5f78fdc565ae946c1d95524be7ba22c621c4e5f7a4acc303ad0aaad"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Phase.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      22400
+    ],
+    "duration": 0.7,
+    "guid": "cbe10e204ee05862b3f4948d4ace1deb",
+    "sha256": "5b0c6c2dfe832738fa916362856c4b57cf01403c1c3665def30e462689072272"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Release-0.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "5f59ab3c939a504982c6fb497f876b18",
+    "sha256": "8a475d92d6266f5f8247a8037e0ee999115d0d03c2ea666174b51fc48d187402"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Release-1.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "b1f4c7cffab957f883d4ed95cc8bdaee",
+    "sha256": "f45911d13f13590481e4cbdfb59d83ce0bf20192409b9b83e59bde64ffd50ec7"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Release-2.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "737c8edc454a5f4fa22cb3e7bface135",
+    "sha256": "795cb06cc8bf2856e45cf0ddd7adf613477863d1be433912dc0e548e311c0685"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Release-3.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "c580be66111e54308587967a21948d7c",
+    "sha256": "4cdf77c97b5bf52cc7c72f3acfe6670d0e09aa3a297be821673ec8f052c139e7"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Release-4.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "8480ed2618ee50af974f6dee126bc238",
+    "sha256": "7dad3a47fdede863574611e5957a7a3b8b55f4ede26450881d581dcd17a49f4d"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Release-5.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "3b2f3fde1492561f8f24f962bda9d45d",
+    "sha256": "fd8312259786f4caca9268fee219540c88739053acd20c1a70f12ec5372a4d72"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Tell-0.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "302094ed7d7059b385bd18577107d086",
+    "sha256": "63dac8a6d11bfbf2eb188d5b0ee3d03d415bc844a7a5f9a68834b15bc997b62d"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Tell-1.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "74bf1b0374915980bdc3e595b1b3cc13",
+    "sha256": "df36de69d651fc0ff0d32585875ffde9673a3b3cdb78d6668fd5880927cfd6e7"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Tell-2.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "5b9e5a617b9c5e3fae52275a7589e6fb",
+    "sha256": "c5658508b4e3d2446310f393077a439267059ba1bcaa048be2fc9dba2367e5eb"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Tell-3.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "cca00431fbfb5af89acd8466b149947a",
+    "sha256": "2c8c75c07c278de538a80e84caeafd0a238d6cb18a17d4b5d65f04399698e980"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Tell-4.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "6c98961bd3265376a664d07148114c13",
+    "sha256": "ed7e1e25239602c4757d58acf9a6c2415ecefcf76cffaec33063abc97b0bab3a"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/OtherMe-Tell-5.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "344d68c0cb505fd483f52c48d444c1b8",
+    "sha256": "9f515907951b494709e291244bd2637c88f740e55e1e47e1db00ff83a43fc6b6"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/PuppetMaster-Breakup.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      38400
+    ],
+    "duration": 1.2,
+    "guid": "3d8ef3bd5a5959b7960fe1c0ae6bf1f3",
+    "sha256": "4cba15d5d58ed90b181b0cf3ffb94bedd92687cac86b58112e71287a69af2373"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/PuppetMaster-Defeat.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      29120
+    ],
+    "duration": 0.91,
+    "guid": "e07a7aa370eb56a2aae29ed994c5c2fc",
+    "sha256": "c14801604f2d6af44d680e28e57ac11758bc9c0ba3a46aa1afb3b0398a146ac9"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/PuppetMaster-Entrance.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      25280
+    ],
+    "duration": 0.79,
+    "guid": "70af154f2ab25c928ca8fbcf16854baf",
+    "sha256": "affb23566f4d601c5415b34495b16c9ec3b6ee09b27dc10671757c9686dbfaee"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/PuppetMaster-Hurt.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      4320
+    ],
+    "duration": 0.135,
+    "guid": "6a8dfcdb68055f4b8e4f89bc6f2ab6c3",
+    "sha256": "c105f346452a001ca9e9345d785614800a28f5fa9ff2239985a2ccb1736f3ed7"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/PuppetMaster-Phase.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      22400
+    ],
+    "duration": 0.7,
+    "guid": "eb9e9259e3c85a6b9fd208e2dd7a40a2",
+    "sha256": "2b1f05c6064ac169aa0908568bff43c2c430feb53df8c06c7b83c13508873f68"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Breakup.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      38400
+    ],
+    "duration": 1.2,
+    "guid": "4583f41517cd558d990db6b746bdf06a",
+    "sha256": "70f371bab58f3fe3f31091f594c8ea96734bec37fa177c91bf5a9221b367b40d"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Defeat.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      29120
+    ],
+    "duration": 0.91,
+    "guid": "4f1f3a8479c0529486f9b352b9166ae1",
+    "sha256": "15f7d5ffcf20df6b084ef7ae08c1ff6867c08dc5af19315ff16df4b9bb5c1064"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Entrance.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      25280
+    ],
+    "duration": 0.79,
+    "guid": "cafb6ea503955b369db6a7dcc7ffff4c",
+    "sha256": "67b3b58d7669373e4e3d51a9b45f9489919a6f7a55b3b85c69792f7df0417f86"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Hurt.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      4320
+    ],
+    "duration": 0.135,
+    "guid": "25116f9900035916af74d6211fc8488f",
+    "sha256": "3db787c538e7594b995f771fdea847fc902d0d8eb1291ce2bf8f5a37e49928e0"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Phase.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      22400
+    ],
+    "duration": 0.7,
+    "guid": "0e13fec33db8544993311c87e962ab39",
+    "sha256": "1675472f8f1222d14020ffc5019d2bc4ee9d3996f4c371d32e08fb3573cef5ae"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Release-0.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "1a876231cb3259268966f20d22753c6b",
+    "sha256": "22f2d01c572931af21f35467de508bf3c75b336b6cf06e5e72c01d318f0fb0de"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Release-1.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "c3f44dfa21905a87b8c9aa101e3c6aef",
+    "sha256": "a426e8370a1d4aecc9ac8127478c17e9de9f5474b168df25a6c0433983e18b31"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Release-2.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "c785ac34c3be5d09b4d443ef68c408a1",
+    "sha256": "8f77a3c0ee65e913db2b3aef94c1c7c8077f90e98678b45ad94dfe07ce8cb24a"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Release-3.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "fc8546e4bdc95abc9a9b6c8c80e3b9c3",
+    "sha256": "fcef22fcc6d8ee7097b665de045dd03de850c6e1456cc6d77f16b6576da18de1"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Release-4.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "081f280c2379510d89a0d3463a82337c",
+    "sha256": "1ad05830edea1357cd19d07fa4b16973f0bd64de2a37c75f9a53f9eb69d6cfcc"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Release-5.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "8f583570f1bc55c08e8e8dbb44ce5f64",
+    "sha256": "6a08987b09498a42a9e87a0e8a33a0cabc7f973f10ddf37d489ac7d798bb802d"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Release-6.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "duration": 0.38,
+    "guid": "0d66c78e5f10582bb0654a5336a50e76",
+    "sha256": "3715779bada69d8886a1f21f6f45dad2dd7f643b27a05ae193e4bc0b452edf65"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Tell-0.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "af3d4ad02a8f5eb1912ebc7e7ce5c87e",
+    "sha256": "e49f1127e0754ba906f943492127b13474efffc131168cc79f18f7e1e684322b"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Tell-1.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "b0c35b139b2052b4af3f50bbcd2eca11",
+    "sha256": "57801357c30487ca83b2c7c6438bcd8b9fd2d435a19e96fc3dcc7c7b2a16da39"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Tell-2.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "01110c65dc3d51d2999861753c9b01a3",
+    "sha256": "b2719e75ae0531a1c3f8240603c14bd49f5e0d6128c297eb593b2195c53cd0a4"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Tell-3.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "7f4274d351215006974481df8b4e1104",
+    "sha256": "5dd45cba8604612fa6d01fc76f615476ca7347b51636e1da11aed317fcc9fee3"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Tell-4.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "2ccb7db777055ce9b998950ff882973a",
+    "sha256": "6a8911a44ec98930dd76273ad36e3b962d4ed7904acc1b6c94f2d3996d64a5ca"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Tell-5.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "479372797bd254b7932c0d4a0f50ada4",
+    "sha256": "2b2c8bc793971044a0457a0de8c491ff271f31922734c678842030f91b97c126"
+  },
+  "Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley/Uninvited-Tell-6.wav": {
+    "format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "duration": 0.43,
+    "guid": "aaf9ab229dfa50cf9a85c4fd9297caae",
+    "sha256": "dbf9ede56731f15c38de047c20901b2bc6a185236199486355e8553effe5cec2"
+  }
+}

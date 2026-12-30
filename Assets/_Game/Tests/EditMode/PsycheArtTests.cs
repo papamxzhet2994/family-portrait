@@ -8,6 +8,25 @@ namespace FamilyPortrait.Tests
     public sealed class PsycheArtTests
     {
         [Test]
+        public void SecondFloorStationShadowPassIsOptInAndSharedToysHaveNoPhysics()
+        {
+            var surface=Resources.Load<Material>("PsycheRooms/Keepsake");
+            Assert.That(surface,Is.Not.Null);
+            Assert.That(ShaderUtil.ShaderHasError(surface.shader),Is.False);
+            Assert.That(surface.FindPass("ShadowCaster"),Is.GreaterThanOrEqualTo(0));
+            Assert.That(surface.GetFloat("_WorldShadow"),Is.EqualTo(0f),"Legacy/portal art remains shadowless by default.");
+            foreach(string toy in new[]{"SockRabbit","WoodToyTrain"})
+            {
+                var asset=Resources.Load<GameObject>("ChildhoodIFurniture/"+toy+"/Model");
+                Assert.That(asset,Is.Not.Null);
+                Assert.That(asset.GetComponentsInChildren<Collider>(true),Is.Empty);
+                Assert.That(asset.GetComponentsInChildren<MonoBehaviour>(true),Is.Empty);
+                Assert.That(asset.GetComponentsInChildren<Light>(true),Is.Empty);
+                Assert.That(asset.GetComponentsInChildren<MeshRenderer>(true).Length,Is.EqualTo(1));
+            }
+        }
+
+        [Test]
         public void BlenderImportsHavePatinaAndDoNotChangeCollision()
         {
             var surface = Resources.Load<Material>("PsycheRooms/Keepsake");

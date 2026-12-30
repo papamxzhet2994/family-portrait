@@ -60,7 +60,7 @@ namespace FamilyPortrait.Floors
                     entry.SpecialActionPoint = first;
                     entry.SpecialOfferPoint = second;
                 }
-                entry.Psyche = PsycheInterior.Build(entry.Root.transform, kind, station, offer, solid, RoomDimensions(room));
+                entry.Psyche = PsycheInterior.Build(entry.Root.transform, kind, station, offer, solid, RoomDimensions(room), IsSecondFloor);
                 return;
             }
 

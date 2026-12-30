@@ -1,0 +1,308 @@
+{
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/BrokenDoll-Attack.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      12160
+    ],
+    "unchanged_meta_guid": "f8949d170907b191d89a2c0e1ea3a786",
+    "original_sha256": "a15d15b7f4450f27cd7c2f2d5759949b36fc29cd02e895254986458c6bec6e58",
+    "new_sha256": "9b25691ee3d477b77b9d41cd5f0e7bc3cda4b149a89b2a881788026c6728e23b"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/BrokenDoll-Death.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      21440
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      21440
+    ],
+    "unchanged_meta_guid": "96bf6169091f015a8c49c3cbeb46a5e6",
+    "original_sha256": "532e394e7f6d797a371af674dab8b17e57c5d27ca69398d02ba7abd242724780",
+    "new_sha256": "d56b303994a5f1fcc34a36e6a4954dbcc5d731e7f2063b1bc103bbdcfe6f0dab"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/BrokenDoll-Warn.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      15360
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      15360
+    ],
+    "unchanged_meta_guid": "94283e98d64ec54165b46a9ce853f76a",
+    "original_sha256": "17335a00c1be4b2139d839763e5bfc52fe95092eac2a1c9f7af766591f386d7c",
+    "new_sha256": "f169216b5b2947e5e92c771cbaf74a4784d7584e3fc75709df295e8ec010f3f7"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Grudge-Attack.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      15680
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      15680
+    ],
+    "unchanged_meta_guid": "4c9face9b25f999596ab8c675a266bfd",
+    "original_sha256": "44c0b707a6ecc3a2415b6e0e85ca67f36a905837f72d47c402f04334f3a0ffc6",
+    "new_sha256": "510adc7ccddad45d600a8903b5fbb3a01aee55c49aa39736f47c5f851ecb6b1d"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Grudge-Death.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      23360
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      23360
+    ],
+    "unchanged_meta_guid": "29c297ffcf6563c8af3e7f9b89707533",
+    "original_sha256": "8efd8fff3805227648c0cbf78c1566db386371aa28bd317ec6315f06440bc8a5",
+    "new_sha256": "647d6f113e6160c7773d25fb5e70d3e52689ea24253ea4ea4b0f59f114fd47bf"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Grudge-Warn.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      18240
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      18240
+    ],
+    "unchanged_meta_guid": "215bf08d5e6d39d79acd574899166e11",
+    "original_sha256": "1ea67e7066d7f8450f5bd5537e2e27cab6a8d192b6e02a37df12e9daec691f20",
+    "new_sha256": "a82db6ad43b57088380c8069db2ed56ecba1a17ada6d3ff184deb361bc5b547c"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Hollow-Attack.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      13440
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      13440
+    ],
+    "unchanged_meta_guid": "52fba0579a7feaa18915bd4c0a88cfbc",
+    "original_sha256": "7f0b9b93c1827e93f8e89d523fc99ea7f4a92d097e80d8f2731a6abebf4851fa",
+    "new_sha256": "47fef78648a6f84c67a90c4660cea5005946da1c1c23fb25c9f4d7b4326f879f"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Hollow-Death.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      21760
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      21760
+    ],
+    "unchanged_meta_guid": "765986a4c97456d6d24f6c26824dc0e3",
+    "original_sha256": "5b874b89ff504225f109d117a446050c141816bfab47761c72bf8bc226949b79",
+    "new_sha256": "df2e48130bedb06171a43b640b3edd16a53b79500907fbade100e65d52a899ba"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Hollow-Warn.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      16320
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      16320
+    ],
+    "unchanged_meta_guid": "610b33b4d6a4eff5a320eac84f076306",
+    "original_sha256": "3339a448f3c088a1e400a0315db52f4e1ce8dc4a81f1f2a1d3aed8c063fbe48d",
+    "new_sha256": "ccbc4e40e45d63db27be8768324fc3468a62b3bfe13602e3ae149874a2547ce4"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Puppet-Attack.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      10240
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      10240
+    ],
+    "unchanged_meta_guid": "ea8d4720dffcdafdfdb0d3fe155f386a",
+    "original_sha256": "2eebd613e7d60610f75bb4968fabf0bdd615beacac4d822e3684fa56ce1fe387",
+    "new_sha256": "986c9cedccf8f096e3c39992f51d1eaf2f3f3a0fe677562a6d1a140b61560a02"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Puppet-Death.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      17280
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      17280
+    ],
+    "unchanged_meta_guid": "4ed68ef9bc0a2859d000c5fbba139975",
+    "original_sha256": "4801bc9bbb3b40c9c0db8b24710d980e8c76b6f088882002a6ff01cec8b94820",
+    "new_sha256": "073d238c4b4b2e24a04011220682e6a1ea432c2c5fecf371afc0af97c878133e"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Puppet-Warn.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      11520
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      11520
+    ],
+    "unchanged_meta_guid": "70457b536a86a747ea836f17a8b95a54",
+    "original_sha256": "0dfb3d9ecae84e0764ab4d3142f3e2e3992543d95dfdb6bbbde0800e87c4491a",
+    "new_sha256": "a73e764959b6f800589b292dcb6954d458d86f836273c55922623ac8e66b8db3"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Reflection-Attack.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      10560
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      10560
+    ],
+    "unchanged_meta_guid": "1b59a7aa0b9f5f4f43edc9c514015142",
+    "original_sha256": "fc755352bf0e871df705feaaa9dfacc4ab3dd001d6b10624b378b92ed092925c",
+    "new_sha256": "d1eb41e7036a0190a36a449ef4b64320cdf58b545f12252e8b4295e81c36dfd9"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Reflection-Death.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      18240
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      18240
+    ],
+    "unchanged_meta_guid": "e3ff41219c314a30aad98ec57e8e3110",
+    "original_sha256": "1d436b5f26f4bcff60f9c5ee2c88925030284221a2598e5e5bd2f1dd0e49bbd6",
+    "new_sha256": "fa42224f25657db430c831c4b7646584ba88dabf49fba8c76199644a2e83af15"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Reflection-Warn.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      15040
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      15040
+    ],
+    "unchanged_meta_guid": "5d335d9c0a37d2a148a8da6214c3312d",
+    "original_sha256": "93f79cf10e467080c4462dbfad576612251269b875348a5f3f8ace92fdaa6db6",
+    "new_sha256": "ec9f73c555a8ffcc8ea0cd939cb004ae888f852f8d572384040f6fff42fe3606"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Twins-Attack.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      13760
+    ],
+    "unchanged_meta_guid": "ebfb3f684a0165736aa8395999146c1a",
+    "original_sha256": "c802db85b850804d73b3137047d61f75b5eee2b5a7580b8d5a42c0565af5303c",
+    "new_sha256": "82f04fb91e84722693deea13a962676a929d2f50ed58d4671844943f93e8e37e"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Twins-Death.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      20160
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      20160
+    ],
+    "unchanged_meta_guid": "cca34a90c0cc718c8060532d7e321437",
+    "original_sha256": "6cf967ed9aa2e5f11f6966ad0f2b32b1498dfc8c3acd3a7875998f57d2845460",
+    "new_sha256": "89122f34259afbc0660a98160abf97c23592ae3a56ab8e50714bc9c970e495f9"
+  },
+  "Assets/_Game/Floors/ChildhoodII/EnemySound/Twins-Warn.wav": {
+    "original_format": [
+      1,
+      2,
+      32000,
+      13440
+    ],
+    "new_format": [
+      1,
+      2,
+      32000,
+      13440
+    ],
+    "unchanged_meta_guid": "34cee4f4c17f9d7f66ab6fb63738fd9c",
+    "original_sha256": "aace96cf9fc0ad70bf744132ab82ea79fc6137e4024b0c49a69aee766cf9dbce",
+    "new_sha256": "a379da451e3ff60617a0a13c02c90847375b9c7c6aa7c229bfa45d5e211b16fd"
+  }
+}

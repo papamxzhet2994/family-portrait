@@ -47,7 +47,6 @@ namespace FamilyPortrait.Childhood
             new[] { new[] {1, 0, 3, 2}, new[] {2, 3, 0, 1}, new[] {4, 0, 2, 1, 3} },
             new[] { new[] {0, 2, 1, 3}, new[] {3, 5, 2, 0, 1}, new[] {6, 1, 0, 3, 4, 5, 2} }
         };
-        private static readonly Color[] Ink = { new(1f, .74f, .33f), new(.82f, .62f, 1f), new(1f, .57f, .41f) };
         private readonly Lane[] lanes = new Lane[8];
         private readonly Figure[] figures = new Figure[2];
         private readonly Stage04BossMinionArt[] minions = new Stage04BossMinionArt[2];
@@ -177,7 +176,12 @@ namespace FamilyPortrait.Childhood
                     stride = Reposition(dt);
             }
 
-            if (variant==1) DrawWarning();
+            if (variant == 1)
+            {
+                // Pose cues read the actual locked action state; no lane/reticle mesh is drawn.
+                Stage04OtherMeArt.SetActionState(rig, hasFollow, rushing);
+                PoseOtherMeEchoes();
+            }
 #if UNITY_EDITOR
             if (PreviewLabHold && variant==0 && attack < 0)
                 body.rotation = Quaternion.RotateTowards(body.rotation,
@@ -333,6 +337,8 @@ namespace FamilyPortrait.Childhood
                         break;
                     case 3:
                         PlanRush(3.9f, .72f);
+                        // Visually wind back the arm that actually strikes. The locked lane is unchanged.
+                        Stage04OtherMeArt.SetSweepSide(rig, (sequence & 1) == 0 ? -1 : 1);
                         Ray(attackPoint, facing, (sequence & 1) == 0 ? -51f : 51f, 3f, .58f, Beat.Strike);
                         break;
                     case 4:
@@ -455,7 +461,7 @@ namespace FamilyPortrait.Childhood
                     case Beat.Strike:
                         if (variant!=0) Burst(Flourish.Hand, lane.From, heading, .69f,
                             Vector3.Distance(lane.From,lane.To));
-                        // Same locked endpoints and width as the warning; bodies do not shield Adam.
+                        // Same locked endpoints and width; bodies do not shield Adam.
                         if (!landedContact && TouchesAttack(actor.position, lane.From, lane.To, lane.Width) &&
                             ClearPath(lane.From + Vector3.up * .68f, actor.position + Vector3.up * .68f, .035f))
                         {
@@ -465,7 +471,9 @@ namespace FamilyPortrait.Childhood
                         }
                         break;
                     case Beat.Rush:
-                        if (variant!=2) Burst(Flourish.Hand, lane.From, heading, .81f);
+                        // Other Me leaves physical splinters only after the body really sweeps the path.
+                        // The generic forward flourish would otherwise precede the live contact.
+                        if (variant==0) Burst(Flourish.Hand, lane.From, heading, .81f);
                         rushFrom = lane.From;
                         rushTo = lane.To;
                         rushStart = clock;
@@ -603,139 +611,14 @@ namespace FamilyPortrait.Childhood
                 warningRoot.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
 
-        private void DrawWarning()
+        private void PoseOtherMeEchoes()
         {
-            bool secondBeat = impact && hasFollow && !followReleased;
-            bool tell = attack >= 0 && (!impact || secondBeat);
-            if (!tell && !rushing && echoesUntil == 0 && !figures[0].Active && !figures[1].Active)
-            {
-                warningMesh?.Hide();
-                return;
-            }
-            EnsureTellMesh();
-            var mesh = warningMesh;
-            mesh.Begin();
-            Color ink = CombatVisuals.Hazard(Ink[variant]);
-            float t = secondBeat ? 1f - Mathf.Clamp01((followAt - clock) / FollowWindup) :
-                Mathf.Clamp01(ActionProgress / PrimaryImpactProgress);
-            if (tell)
-                for (int i = 0; i < laneCount; i++)
-                {
-                    Lane lane = lanes[i];
-                    if (lane.Follow != secondBeat) continue;
-                    if (lane.Kind is Beat.Shot or Beat.Rush)
-                    {
-                        DrawDeparture(lane,t,ink);
-                        continue;
-                    }
-                    Vector3 across = Quaternion.Euler(0f, 90f, 0f) * Direction(lane.From, lane.To) * (lane.Width * .5f);
-                    ink.a = Mathf.Lerp(.53f, .88f, t);
-                    Stroke(lane.From - across, lane.To - across, .062f, ink);
-                    Stroke(lane.From + across, lane.To + across, .062f, ink);
-                    Stroke(lane.To - across, lane.To + across, .075f, ink);
-                }
-            if (rushing)
-            {
-                // A fading wake behind the actual body, never ahead of the live hit.
-                Vector3 trail = Vector3.Lerp(body.position, rushFrom, .4f);
-                Vector3 perpendicular = Vector3.Cross(Vector3.up, Direction(rushFrom, rushTo)) * (rushWidth * .36f);
-                Color wake = new(ink.r, ink.g, ink.b, .47f);
-                Stroke(trail - perpendicular, body.position - perpendicular, .074f, wake);
-                Stroke(trail + perpendicular, body.position + perpendicular, .074f, wake);
-            }
-            if (echoesUntil > 0)
-            {
-                // Broken double underline under the real silhouette also works without color.
-                Vector3 across = Vector3.Cross(Vector3.up, body.forward);
-                Vector3 mark = body.position + body.forward * .50f;
-                Color key = CombatVisuals.Informative(new Color(1f, .82f, .48f, .86f));
-                Stroke(mark - across * .36f, mark - across * .08f, .078f, key);
-                Stroke(mark + across * .08f, mark + across * .36f, .078f, key);
-            }
-            if (echoesUntil > 0)
-                for (int i = 0; i < echoes.Length; i++)
-                    if (echoBodies[i].gameObject.activeSelf)
-                    {
-                        echoes[i].Pose(clock + .11f * i, phase, 2, ActionProgress * .9f, 0, 0, 0);
-                        if (variant == 1) DrawEchoGlass(echoBodies[i]);
-                    }
-
-            mesh.Upload();
-        }
-
-        private void DrawDeparture(Lane lane, float t, Color ink)
-        {
-            var form = warningMesh.Solids(warningRoot.worldToLocalMatrix,CombatVisuals.Flash(.61f));
-            var head = Direction(lane.From,lane.To);
-            var side = Vector3.Cross(Vector3.up,head);
-            var up = Vector3.up;
-            var ground = lane.From + up*.092f;
-            float reach = Flat(lane.To-lane.From).magnitude;
-            if (lane.Kind==Beat.Rush)
-            {
-                for (int i=-1;i<=1;i+=2)
-                {
-                    var edge = side*(i*.5f*lane.Width);
-                    for (int j=0;j<6;j++)
-                    {
-                        var a = ground+edge+head*(reach*j/6);
-                        var b = a+head*(reach*.13f);
-                        form.Arc(a,a+up*(.11f+t*.13f),b,.062f,Surface[variant],ink,1,4);
-                    }
-                }
-            }
-            // Short departures keep sight of the gaps. The live projectile alone travels downrange.
-            float r = Mathf.Min(reach, lane.Kind==Beat.Rush ? reach : Mathf.Lerp(1.02f,1.8f,t));
-            Vector3 p = ground+head*r;
-            var tint = CombatVisuals.Hazard(Inner[variant]);
-            form.Chip(p+up*.06f,side*(.085f+.045f*t),up*.137f,head*.31f,ink,tint);
-        }
-
-        private void DrawEchoGlass(Transform echo)
-        {
-            // The cold copies are framed by broken reflections rather than a hazard circle.
-            // Their fragments are purely decorative; the real boss keeps the warm underline.
-            if (CombatVisuals.Density <= .01f) return;
-            float fade = Mathf.Clamp01((echoesUntil - clock) / .30f);
-            Color dark = CombatVisuals.Informative(new Color(.16f, .22f, .31f));
-            Color silver = CombatVisuals.Informative(new Color(.56f, .76f, .91f));
-            Color edge = new(silver.r, silver.g, silver.b, .47f * fade);
-            Vector3 right = echo.right, forward = echo.forward;
-            Vector3 at = echo.position;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 outer = at + right * (.70f * side);
-                Stroke(outer - forward * .50f, outer - forward * .13f, .033f, edge);
-                Stroke(outer + forward * .15f, outer + forward * .52f, .033f, edge);
-            }
-            var form = warningMesh.Solids(warningRoot.worldToLocalMatrix,
-                fade * Mathf.Lerp(.27f, .50f, AccessibilitySettings.FlashIntensity));
-            int count = CombatVisuals.Details(5, 2);
-            for (int i = 0; i < count; i++)
-            {
-                float angle = i * 2.399963f + clock * .42f;
-                Vector3 radial = right * Mathf.Cos(angle) + forward * Mathf.Sin(angle);
-                Vector3 tangent = Vector3.Cross(Vector3.up, radial);
-                Vector3 p = at + radial * (.60f + .12f * Mathf.Sin(i * 3.1f)) +
-                    Vector3.up * (.33f + .24f * Mathf.Sin(angle * .9f + i));
-                form.Chip(p, tangent * .095f, Vector3.up * (.13f + .045f * (i % 3)),
-                    radial * .045f, dark, silver);
-            }
-        }
-
-        private Vector3 Local(Vector3 p, bool raised) =>
-            warningRoot.InverseTransformPoint(raised ? p : new Vector3(p.x, transform.position.y + .056f, p.z));
-
-        private void Stroke(Vector3 a, Vector3 b, float width, Color ink, bool upright = false)
-        {
-            if (upright)
-            {
-                Vector3 from = Local(a, true), to = Local(b, true);
-                Vector3 edge = (to - from).normalized;
-                Vector3 normal = Mathf.Abs(edge.y) < .78f ? Vector3.up : Vector3.forward;
-                warningMesh.Ribbon(from, to, width, width, ink, ink, normal, Brush.Ink);
-            }
-            else warningMesh.Line(Local(a, false), Local(b, false), width, ink);
+            // Cold copies still feint on the original timeline. Their geometry and missing
+            // headset arch identify them without a colored underline or a floor marker.
+            if (echoesUntil <= 0f || echoes == null) return;
+            for (int i = 0; i < echoes.Length; i++)
+                if (echoBodies[i].gameObject.activeSelf)
+                    echoes[i].Pose(clock + .11f * i, phase, 2, ActionProgress * .9f, 0, 0, 0);
         }
 
         private void ClearMechanics()

@@ -13,6 +13,20 @@ namespace FamilyPortrait.Enemies
         {
             int id = (int)kind;
             if (Clips[id]) return Clips[id];
+            // Only the three new CHILDHOOD II bosses use these breakup kinds.
+            // Plush/Receiver retain the old first-floor and legacy arena sounds.
+            string recorded = kind switch
+            {
+                Breakup.Puppet => "PuppetMaster-Breakup",
+                Breakup.Mirror => "OtherMe-Breakup",
+                Breakup.Guest => "Uninvited-Breakup",
+                _ => null
+            };
+            if (recorded != null)
+            {
+                var asset = Resources.Load<AudioClip>("ChildhoodIIBossFoley/" + recorded);
+                if (asset) return Clips[id] = asset;
+            }
             var samples = new float[kind is Breakup.Guest or Breakup.Plush or Breakup.Receiver or Breakup.Puppet ? Rate*6/5 : Rate];
             uint seed = 0x7f31u + (uint)id;
             double low = 0, mid = 0, phase = 0;

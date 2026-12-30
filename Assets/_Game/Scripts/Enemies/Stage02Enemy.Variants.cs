@@ -195,7 +195,7 @@ namespace FamilyPortrait.Enemies
                 if (!continuousCombat)
                 {
                     presentation.Enter(State.Telegraph, counterFiresAt - counterStartedAt, Speed);
-                    if (IsChildhoodII && sound.tell != null) PlayCue(sound.tell, .59f);
+                    if (UsesSecondFloorAssignedVariantFoley && sound.tell != null) PlayCue(sound.tell, .59f);
                     else Stage02Audio.Active?.PlayEnemyTell(transform.position, (int)archetype);
                 }
             }
@@ -217,7 +217,7 @@ namespace FamilyPortrait.Enemies
                         1f, 4.65f, length, 1.15f, HostileShot.Shockwave, .14f);
                 AttackEndedAt = Time.time;
                 counterFiresAt = 0f;
-                if (IsChildhoodII && sound.strike != null) PlayStrike();
+                if (UsesSecondFloorAssignedVariantFoley && sound.strike != null) PlayStrike();
                 else Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
                 variantCue.Hide();
                 ChangeState(State.Recovery, .33f);
@@ -294,7 +294,8 @@ namespace FamilyPortrait.Enemies
             if (pending || deathBurstSpent)
                 return;
             deathBurstSpent = true;
-            Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
+            if (UsesSecondFloorAssignedVariantFoley && sound.strike != null) PlayStrike();
+            else Stage02Audio.Active?.PlayEnemyAttack(transform.position, (int)archetype);
             TryAreaHit(transform.position, CorpseRange, 1f);
         }
 

@@ -107,6 +107,7 @@ namespace FamilyPortrait.Childhood
             hurtbox.isTrigger = true; // Player motion stays free; existing projectile sweeps include triggers.
             hurtbox.enabled = false;
             if (variant == 0) PuppetFoley.Prepare();
+            Stage04BossAudio.Prepare(variant);
             rig = variant switch
             {
                 0 => Stage04PuppetArt.Build(body, puppetModel, puppetFinish),

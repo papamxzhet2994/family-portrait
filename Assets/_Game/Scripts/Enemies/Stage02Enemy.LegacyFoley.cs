@@ -9,6 +9,22 @@ namespace FamilyPortrait.Enemies
         private static readonly string[] SharedCues = { "Spawn", "Movement", "Tell", "Strike", "Hurt", "Death" };
         private static readonly Dictionary<string, AudioClip> resolvedFoley = new();
         private bool recordedFirstFloorFoley;
+        private bool secondFloorGuestFoley;
+
+        internal static bool IsSecondFloorGuest(Archetype kind) =>
+            kind is Archetype.Whisper or Archetype.Watcher;
+
+        // Visiting classics use the already approved recorded bank, without
+        // opting into first-floor balance, refresh timings or encounter roles.
+        internal void BindSecondFloorGuestFoley()
+        {
+            if (!IsSecondFloorGuest(archetype)) return;
+            BindFirstFloorLegacyFoley();
+            secondFloorGuestFoley = true;
+        }
+
+        private bool UsesSecondFloorAssignedVariantFoley =>
+            UsesSecondFloorCombat || secondFloorGuestFoley;
 
         internal static void PrepareLegacyFoley(Archetype kind)
         {

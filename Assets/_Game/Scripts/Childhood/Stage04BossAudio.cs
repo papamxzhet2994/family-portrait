@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace FamilyPortrait.Childhood
 {
-    // Short, spatial cues synthesized specifically for the three second-floor bosses.
+    // Short, spatial recorded Foley for the three second-floor bosses.
+    // The older synthesized cues remain only as a missing-asset compatibility fallback.
     // These are played through the existing SFX mixer and never touch music.
     internal static class Stage04BossAudio
     {
@@ -12,6 +13,9 @@ namespace FamilyPortrait.Childhood
         private static readonly AudioClip[,,] Cache = new AudioClip[BossCount, CueCount, Variations];
         private static readonly string[] Names = { "Puppet Master", "Other Me", "Uninvited" };
         private static readonly string[] Labels = { "entrance", "tell", "release", "phase crack", "hurt", "defeat" };
+        private static readonly string[] ResourceNames = { "PuppetMaster", "OtherMe", "Uninvited" };
+        private static readonly string[] ResourceEvents = { "Entrance", "Tell", "Release", "Phase", "Hurt", "Defeat" };
+        private const string FoleyRoot = "ChildhoodIIBossFoley/";
         private static readonly float[] Length = { .79f, .43f, .38f, .70f, .135f, .91f };
         private static readonly float[] Volume = { .64f, .77f, .83f, .71f, .37f, .73f };
         private static readonly double[] HurtAt = { -10d, -10d, -10d };
@@ -30,20 +34,51 @@ namespace FamilyPortrait.Childhood
                     return; // Multishot should not drown out an attack warning.
                 HurtAt[boss] = now;
             }
-            int color = cue == 1 || cue == 2 ? Math.Max(0, attack) % Variations : 0;
-            AudioClip clip = Cache[boss, cue, color];
-            if (clip == null)
+            AudioClip clip = ResolveClip(boss, cue, attack);
+            if (clip) audio.PlayEnemyCue(clip, position + Vector3.up * .32f, Volume[cue], .987f, 1.013f);
+        }
+
+        // Load only the current boss's actual resources before its introductory cue.
+        // Puppet Master still uses the separate, already approved PuppetFoley attack bank.
+        internal static void Prepare(int boss)
+        {
+            if ((uint)boss >= BossCount) return;
+            for (int cue = 0; cue < CueCount; cue++)
             {
-                float[] pcm = Synthesize(boss, cue, color);
-                clip = AudioClip.Create($"{Names[boss]} · {Labels[cue]} {color + 1}", pcm.Length, 1, Hz, false);
-                if (!clip.SetData(pcm, 0))
+                if (cue is 1 or 2)
                 {
-                    UnityEngine.Object.Destroy(clip);
-                    return;
+                    int count = boss == 0 ? 0 : boss == 1 ? 6 : 7;
+                    for (int color = 0; color < count; color++) LoadRecorded(boss, cue, color);
                 }
-                Cache[boss, cue, color] = clip;
+                else LoadRecorded(boss, cue, 0);
             }
-            audio.PlayEnemyCue(clip, position + Vector3.up * .32f, Volume[cue], .987f, 1.013f);
+        }
+
+        private static AudioClip LoadRecorded(int boss, int cue, int color)
+        {
+            if (Cache[boss, cue, color]) return Cache[boss, cue, color];
+            if (boss == 0 && (cue is 1 or 2)) return null;
+            string suffix = cue is 1 or 2 ? "-" + color : "";
+            var clip = Resources.Load<AudioClip>(FoleyRoot + ResourceNames[boss] + "-" + ResourceEvents[cue] + suffix);
+            if (clip) Cache[boss, cue, color] = clip;
+            return clip;
+        }
+
+        internal static AudioClip ResolveClip(int boss, int cue, int attack)
+        {
+            if ((uint)boss >= BossCount || (uint)cue >= CueCount) return null;
+            int color = cue is 1 or 2 ? Math.Max(0, attack) % Variations : 0;
+            AudioClip clip = LoadRecorded(boss, cue, color);
+            if (clip) return clip;
+            // Keep old save/custom-build compatibility if an asset is genuinely missing.
+            float[] pcm = Synthesize(boss, cue, color);
+            clip = AudioClip.Create($"{Names[boss]} · {Labels[cue]} {color + 1}", pcm.Length, 1, Hz, false);
+            if (!clip.SetData(pcm, 0))
+            {
+                UnityEngine.Object.Destroy(clip);
+                return null;
+            }
+            return Cache[boss, cue, color] = clip;
         }
 
         internal static float[] Synthesize(int boss, int cue, int color)

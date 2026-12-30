@@ -4,6 +4,7 @@ Shader "FamilyPortrait/Psyche/Keepsake"
     {
         _Warm ("Lamp warmth", Range(0,1)) = .55
         _Glow ("Lamp power", Range(0,1)) = 1
+        _WorldShadow ("Optional station contact", Range(0,1)) = 0
     }
     SubShader
     {
@@ -17,11 +18,14 @@ Shader "FamilyPortrait/Psyche/Keepsake"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                half _Warm, _Glow;
+                half _Warm, _Glow, _WorldShadow;
             CBUFFER_END
 
             // Patina.rgb carries sRGB pigments with local occlusion from Blender.
@@ -40,6 +44,7 @@ Shader "FamilyPortrait/Psyche/Keepsake"
                 half3 view : TEXCOORD2;
                 half4 pigment : COLOR;
                 half fog : TEXCOORD3;
+                float4 shadowCoord : TEXCOORD4;
             };
 
             Shaded Vert(Surface v)
@@ -52,6 +57,7 @@ Shader "FamilyPortrait/Psyche/Keepsake"
                 o.local = v.vertex.xyz;
                 o.pigment = v.pigment;
                 o.fog = ComputeFogFactor(o.clip.z);
+                o.shadowCoord = GetShadowCoord(pos);
                 return o;
             }
 
@@ -95,7 +101,11 @@ Shader "FamilyPortrait/Psyche/Keepsake"
                     weather *= .897 + .18*fiber + .108*wear;
                 else
                     weather += step(.965, grit)*step(.81,wear)*.28;
-                half3 rgb = paint * weather * (ambient*(.5+.45*occ) + light*lit*(.64+.24*_Glow)
+                // Keep the baked pictorial palette. Only explicitly opted-in
+                // second-floor station volumes/rug get a weak real shadow response.
+                // Emissive patina retains its existing independent branch below.
+                half mainShadow = lerp(1,GetMainLight(i.shadowCoord).shadowAttenuation,_WorldShadow*.56);
+                half3 rgb = paint * weather * (ambient*(.5+.45*occ) + light*lit*(.64+.24*_Glow)*mainShadow
                     + rim*side*side*(.21+.53*_Glow));
                 rgb += light*(spec * (.034+.34*gloss) + sheen*(.027+.08*gloss));
                 rgb += rim * sheen * side * .17;
@@ -106,6 +116,28 @@ Shader "FamilyPortrait/Psyche/Keepsake"
                 #endif
                 return half4(MixFog(rgb,i.fog),1);
             }
+            ENDHLSL
+        }
+        // Renderers explicitly opt into this; all existing surface, door, film,
+        // emissive and first-floor instances still have ShadowCastingMode.Off.
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            Cull Off
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                half _Warm, _Glow, _WorldShadow;
+            CBUFFER_END
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
             ENDHLSL
         }
     }

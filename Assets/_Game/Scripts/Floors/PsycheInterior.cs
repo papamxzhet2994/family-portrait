@@ -38,7 +38,7 @@ namespace FamilyPortrait.Floors
         }
 
         private readonly Station[] stations = new Station[2];
-        private bool warm;
+        private bool warm,polishSecondFloor;
         private float age = 2f, acceptedAt = -1f;
         private Station chosen;
         private AudioClip arrival;
@@ -46,12 +46,13 @@ namespace FamilyPortrait.Floors
         internal bool HasOffer => stations[0]?.Offer != null || stations[1]?.Offer != null;
 
         internal static PsycheInterior Build(Transform parent, ChildhoodIISpecialRoomKind kind,
-            Vector3? first, Vector3? second, bool solid, Vector2 size)
+            Vector3? first, Vector3? second, bool solid, Vector2 size, bool polishSecondFloor)
         {
             var root = Joint(parent, "Childhood recollection", Vector3.zero);
             root.gameObject.AddComponent<Stage04BossMeshLease>();
             var art = root.gameObject.AddComponent<PsycheInterior>();
             art.warm = kind == ChildhoodIISpecialRoomKind.Consolation;
+            art.polishSecondFloor = polishSecondFloor;
             art.DressRoom(size);
             if (first.HasValue) art.MakeStation(0, first.Value, solid);
             if (second.HasValue) art.MakeStation(1, second.Value, solid);
@@ -158,7 +159,10 @@ namespace FamilyPortrait.Floors
         {
             float scale = Mathf.Min(1f, (size.x - .9f) / 8.8f, (size.y - .9f) / 5.6f);
             if (scale > .5f)
-                PsycheProps.Place(transform, warm ? "Braid" : "Exposure", new(0,.006f,0), warm, 0, scale);
+            {
+                var floorArt=PsycheProps.Place(transform, warm ? "Braid" : "Exposure", new(0,.006f,0), warm, 0, scale);
+                if(polishSecondFloor&&warm)PsycheProps.SetStationShadows(floorArt,false);
+            }
             if (size.x < 9f) return;
             for (int s = -1; s <= 1; s += 2)
                 PsycheProps.Place(transform, warm ? "Garland" : "Darkroom",
@@ -188,18 +192,39 @@ namespace FamilyPortrait.Floors
             PsycheProps.Spill(root, new(0, .029f, .025f), new(6.52f, 5.86f), tint, .95f);
             if (warm)
             {
-                PsycheProps.Place(root, "QuiltRest", Vector3.zero, true);
+                var rest=PsycheProps.Place(root, "QuiltRest", Vector3.zero, true);
                 station.Moving = PsycheProps.Place(root, "QuiltCanopy", Vector3.zero, true);
+                if(polishSecondFloor)
+                {
+                    PsycheProps.SetStationShadows(rest,true);
+                    PsycheProps.SetStationShadows(station.Moving,true);
+                }
             }
             else
             {
-                PsycheProps.Place(root, "TapeDeck", Vector3.zero, false);
+                var deck=PsycheProps.Place(root, "TapeDeck", Vector3.zero, false);
                 station.Moving = PsycheProps.Place(root, "TapeWheel", new(0, .543f, .061f), false);
                 station.Tape = PsycheProps.Place(root, "Snarl", Vector3.zero, false, left ? -14f : 20f);
+                if(polishSecondFloor)
+                {
+                    PsycheProps.SetStationShadows(deck,true);
+                    PsycheProps.SetStationShadows(station.Moving,true);
+                }
             }
             var detail = warm ? left ? "Rabbit" : "ToyTrain" : left ? "Unwound" : "Cassette";
             Vector3 at = left ? new(-.91f, .05f, -.96f) : new(.51f, .036f, -1.17f);
-            PsycheProps.Place(root, detail, at, warm, left ? -17 : 22, left ? .83f : .78f);
+            var detailPart=PsycheProps.Place(root, detail, at, warm, left ? -17 : 22, left ? .83f : .78f);
+            if(polishSecondFloor)
+            {
+                if(warm)
+                {
+                    if(!PsycheProps.FitApprovedConsolationToy(detailPart,root,transform))
+                        Debug.LogWarning("Psyche: original toy retained at "+detail,detailPart);
+                }
+                // The unwound cassette includes intentionally suspended film;
+                // do not cast an extra silhouette across its moving ribbons.
+                else if(detail=="Cassette")PsycheProps.SetStationShadows(detailPart,true);
+            }
             PsycheProps.Spill(root, new(at.x, .041f, at.z), new(left ? 2 : 2.67f, 1.48f), Color.clear, .86f);
         }
 

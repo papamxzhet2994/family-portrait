@@ -30,6 +30,21 @@ namespace FamilyPortrait.Childhood
         internal static Stage04BossRig Build(Transform root) => BuildCore(root, false);
         internal static Stage04BossRig BuildReflection(Transform root) => BuildCore(root, true);
 
+        // These cues affect bones only. Strike orientation and beat state are locked by the encounter.
+        internal static void SetSweepSide(Stage04BossRig rig, int side)
+        {
+            if (rig is OtherMeRig other) other.SweepSide = side < 0 ? -1 : 1;
+        }
+
+        internal static void SetActionState(Stage04BossRig rig, bool hasFollow, bool rushing)
+        {
+            if (rig is OtherMeRig other)
+            {
+                other.HasFollow = hasFollow;
+                other.LiveRush = rushing;
+            }
+        }
+
         private static Stage04BossRig BuildCore(Transform root, bool echo)
         {
             var scaffold = new GameObject(echo ? "Other Me · reflected silhouette" : "Other Me · stitched anatomy").transform;
@@ -374,6 +389,9 @@ namespace FamilyPortrait.Childhood
             private readonly bool echo;
             private int observedPhase = -1;
             private float phaseEnteredAt;
+            internal int SweepSide { get; set; } = 1;
+            internal bool HasFollow { get; set; }
+            internal bool LiveRush { get; set; }
             internal OtherMeRig(Transform[] skeleton, bool echo)
             {
                 bones = skeleton;
@@ -410,6 +428,12 @@ namespace FamilyPortrait.Childhood
                 float release = attack >= 0 ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.66f, .98f, t)) : 0f;
                 gather *= 1f - release;
                 float shift = attack == 3 ? RiseAndFall(t, .20f, .62f, .98f) : 0f;
+                float sweepSign = attack == 3 ? SweepSide : 1f;
+                float signedShift = shift * sweepSign;
+                // The torso coils against the selected shoulder, then snaps in the same direction
+                // as the actual locked instantaneous strike at .65. Lean is tied to actual rush motion.
+                float sweepSnap = attack == 3 ? RiseAndFall(t, .55f, .65f, .83f) : 0f;
+                float rushDrive = attack == 3 && LiveRush ? Ease(t, .65f, .74f) * (1f - Ease(t, .89f, 1f)) : 0f;
                 float listening = attack == -2 ? RiseAndFall(t, 0f, .34f, .89f) : 0f;
                 float twitch = attack == -2 ? RiseAndFall(t, .42f, .53f, .82f) : 0f;
                 // Separate scalar beats build distinct silhouettes from the same weighted rig.
@@ -423,7 +447,11 @@ namespace FamilyPortrait.Childhood
                 float mirrorOpen = attack == 2 ? RiseAndFall(t, .53f, .65f, .90f) : 0f;
                 float windBack = attack == 3 ? RiseAndFall(t, .13f, .49f, .635f) : 0f;
                 float tear = attack == 4 ? Mathf.Max(gather * .82f, jerk) : 0f;
-                float returnRecoil = (attack == 4 || attack == 0 && phase > 0) && !echo ? RiseAndFall(t, .84f, .89f, .985f) : 0f;
+                // The delayed return is a second restrained inhalation/brace, only if the encounter
+                // really scheduled its follow beat. A mid-action phase change must not invent a tell.
+                bool returnArmed = attack >= 0 && HasFollow && !echo;
+                float returnGather = returnArmed ? Ease(t, .69f, .82f) * (1f - Ease(t, .85f, .89f)) : 0f;
+                float returnRecoil = returnArmed ? RiseAndFall(t, .84f, .89f, .985f) : 0f;
                 float jaw = (attack is 0 or 1 or 4 ? jerk : 0f) * (attack == 1 ? 1f : .73f) + .43f * returnRecoil;
 
                 for (int i = 0; i < bones.Length; i++)
@@ -433,26 +461,29 @@ namespace FamilyPortrait.Childhood
                     bones[i].localScale = Vector3.one;
                 }
 
-                Shift(Joint.Pelvis, new(.054f * step + .14f * shift - .16f * final - .57f * buckle - .058f * windBack,
+                Shift(Joint.Pelvis, new(.054f * step + .14f * signedShift - .16f * final - .57f * buckle - .058f * windBack * sweepSign,
                     .018f + .023f * rest + .045f * Mathf.Abs(step) - .021f * final - .045f * pulse - .63f * ending +
-                    .026f * shear - .024f * pressure,
+                    .026f * shear - .024f * pressure - .057f * windBack - .036f * returnGather - .045f * rushDrive,
                     -.042f * pulse - .069f * windBack + .17f * buckle));
-                Rot(Joint.Pelvis, 5f + 6f * step + 13f * final + 39f * buckle,
-                    -9f * late - 33f * shift + 8f * glitch + 34f * buckle, -6f * step + 11f * final - 31f * buckle);
+                Rot(Joint.Pelvis, 5f + 6f * step + 13f * final + 39f * buckle + 8f * windBack + 14f * rushDrive,
+                    -9f * late - 33f * signedShift + 8f * glitch + 34f * buckle,
+                    -6f * step + 11f * final - 31f * buckle - 7f * windBack * sweepSign);
                 Shift(Joint.Chest, new((.232f + .026f * glitch) * fractured,
                     (.245f - .044f * pulse) * fractured, -.139f * fractured - .058f * pressure));
                 Rot(Joint.Chest, 7f + 3f * rest + 23f * final - 20f * pulse - 15f * pain + 29f * buckle
-                    + 12f * pressure - 14f * mimicSnap + 17f * grasp - 12f * mirrorOpen,
-                    8f * late + 24f * shift - 13f * mirror + 11f * glitch + 16f * buckle + 13f * listening -
-                    24f * windBack + 9f * mirrorOpen,
+                    + 12f * pressure - 14f * mimicSnap + 17f * grasp - 12f * mirrorOpen + 18f * windBack
+                    + 16f * rushDrive + 12f * returnGather,
+                    8f * late + 24f * signedShift - 13f * mirror + 11f * glitch + 16f * buckle + 13f * listening -
+                    24f * windBack * sweepSign + 38f * sweepSnap * sweepSign + 9f * mirrorOpen,
                     -5f + 7f * step - 13f * final + 19f * tear - 20f * pain - 19f * shear);
                 Scale(Joint.Chest, 1f + .19f * final - .085f * pulse + .12f * pressure,
-                    1f - .16f * final - .08f * pulse - .09f * pressure, 1f + .14f * mirror + .09f * pulse + .13f * pressure);
+                    1f - .16f * final - .08f * pulse - .09f * pressure - .035f * returnGather,
+                    1f + .14f * mirror + .09f * pulse + .13f * pressure + .08f * returnGather);
                 Rot(Joint.Throat, -8f - 19f * mimic + 16f * pulse + 10f * final, 12f * mirror - 8f * glitch,
                     11f + 26f * final + 22f * pain + 51f * buckle);
                 Rot(Joint.Head, 6f + 8f * mimic - 16f * pulse - 18f * final - 9f * glitch - 19f * pain -
-                    17f * returnRecoil + 19f * pressure - 15f * mimicSnap + 19f * grasp,
-                    -13f * mirror + 16f * shift + 10f * step + 14f * glitch + 37f * listening - 45f * twitch, -8f - 11f * mimic - 29f * final +
+                    17f * returnRecoil + 19f * pressure - 15f * mimicSnap + 19f * grasp + 12f * returnGather,
+                    -13f * mirror + 16f * signedShift + 12f * sweepSnap * sweepSign + 10f * step + 14f * glitch + 37f * listening - 45f * twitch, -8f - 11f * mimic - 29f * final +
                     22f * tear + 8f * pain - 31f * buckle + 24f * listening - 12f * shear - 9f * mirrorOpen);
                 Shift(Joint.Head, new(.018f * mirror + .135f * fractured, .014f * rest - .034f * final,
                     -.045f * mimic + .13f * fractured));
@@ -483,7 +514,7 @@ namespace FamilyPortrait.Childhood
                 Scale(Joint.SplitSeam, exposed, exposed, exposed);
                 Rot(Joint.RibFan, 15f * glitch * fractured + 11f * returnRecoil, -20f * tear + 14f * returnRecoil,
                     -19f * fractured + 26f * tear - 16f * returnRecoil);
-                Rot(Joint.SplitSeam, -6f * glitch * fractured, -9f * shift, -5f * rest * fractured);
+                Rot(Joint.SplitSeam, -6f * glitch * fractured, -9f * signedShift, -5f * rest * fractured);
                 Arm(true);
                 Arm(false);
                 Leg(true);
@@ -504,22 +535,23 @@ namespace FamilyPortrait.Childhood
                     Joint claw = left ? Joint.LeftClaw : Joint.RightClaw;
                     float hunch = left ? final * 1.33f : final * .73f;
                     float guard = (left ? mirror : mirror * .83f) + (left ? listening : .29f * twitch);
-                    float cross = shift * (left ? .51f : 1f);
+                    bool leading = left == (SweepSide < 0);
+                    float cross = shift * (leading ? 1f : .51f) + sweepSnap * (leading ? .28f : -.08f);
                     float listenGesture = left ? mimic : .09f * mimic;
                     float holdFace = grasp * (left ? 1f : .56f);
-                    float wind = windBack * (left ? -.23f : 1f);
+                    float wind = windBack * (leading ? 1f : -.23f);
                     Rot(collar, -6f * mirror + 12f * pain, sign * (8f * final + 13f * glitch),
                         sign * (5f + 13f * hunch - 15f * cross));
                     Rot(upper, 16f * swing - 48f * listenGesture - 23f * mimicSnap + 26f * pressure + 33f * pulse -
                         58f * guard - 62f * cross + (left ? 16f : -34f) * tear - 16f * buckle - 43f * holdFace +
-                        33f * wind - 17f * mirrorOpen,
+                        33f * wind - 17f * mirrorOpen - 20f * returnGather,
                         sign * (10f + 31f * guard - 26f * pulse + 49f * cross + 20f * tear - 26f * wind - 21f * mirrorOpen),
                         sign * (8f + 20f * hunch + 27f * pulse - 22f * guard + 46f * tear - 33f * ending -
                         12f * pressure + 28f * mirrorOpen + 22f * wind));
                     Scale(upper, 1f + .12f * hunch, left ? 1f + .43f * final : 1f + .28f * final, 1f);
                     Rot(elbow, -15f - 12f * swing - 37f * guard - 44f * listenGesture + 14f * mimicSnap + 18f * pulse +
                         15f * cross - 31f * tear - 25f * buckle - 38f * holdFace - 23f * pressure -
-                        17f * wind + 23f * mirrorOpen, sign * (7f + 21f * glitch),
+                        17f * wind + 23f * mirrorOpen - 21f * returnGather, sign * (7f + 21f * glitch),
                         sign * (5f + 24f * hunch + 15f * pulse + 13f * pain));
                     Scale(elbow, 1f - .11f * final, 1f + (left ? .50f : .19f) * final, 1f + .12f * hunch);
                     Rot(hand, -17f * rest - 25f * jerk + 28f * guard + 34f * ending - 23f * holdFace,
@@ -536,9 +568,9 @@ namespace FamilyPortrait.Childhood
                     Joint ankle = left ? Joint.LeftAnkle : Joint.RightAnkle;
                     Joint toe = left ? Joint.LeftToe : Joint.RightToe;
                     Rot(hip, 27f * swing - 17f * final - 27f * buckle,
-                        side * (12f * shift - 5f * glitch), side * (5f + 16f * final + 26f * shift + 31f * buckle));
+                        side * (12f * signedShift - 5f * glitch), side * (5f + 16f * final + 26f * shift + 31f * buckle));
                     Scale(hip, 1f + .08f * final, left ? 1f - .11f * final : 1f + .14f * final, 1f);
-                    float bend = 14f + Mathf.Max(0f, -swing) * 32f + 24f * final + 13f * pulse + 41f * buckle;
+                    float bend = 14f + Mathf.Max(0f, -swing) * 32f + 24f * final + 13f * pulse + 41f * buckle + 12f * windBack + 9f * rushDrive;
                     Rot(knee, bend, side * 4f * glitch, -side * (2f + 9f * final));
                     Rot(ankle, -bend * .54f - 11f * swing, side * (5f + 16f * shift), -side * 9f * final);
                     Rot(toe, -12f * Mathf.Max(0f, swing) + 35f * ending, 0f, 4f * glitch);

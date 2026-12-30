@@ -88,7 +88,13 @@ namespace FamilyPortrait.Childhood
             foreach (Mark mark in impactMarks)
                 anything |= mark.Length > 0 && now - mark.Start < mark.Length;
             bool thread = threadLive && clock >= threadAt;
-            if (!anything && !thread)
+            // Other Me uses this existing volume-only impact mesh even during the real clone pose.
+            // Do not create the shared ground tell mesh for this boss.
+            float density = CombatVisuals.Density;
+            bool mirrorAccents = variant == 1 && density > .01f &&
+                ((rushing && Flat(body.position - rushFrom).sqrMagnitude > .0144f) ||
+                    (echoesUntil > clock && echoBodies != null));
+            if (!anything && !thread && !mirrorAccents)
             {
                 impactArt?.Hide();
                 return;
@@ -102,7 +108,6 @@ namespace FamilyPortrait.Childhood
             }
 
             impactArt.Begin();
-            float density = CombatVisuals.Density;
             foreach (Mark mark in impactMarks)
             {
                 if (mark.Length <= 0 || now - mark.Start >= mark.Length) continue;
@@ -164,7 +169,63 @@ namespace FamilyPortrait.Childhood
                 var form = impactArt.Solids(impactRoot.worldToLocalMatrix,CombatVisuals.Flash(.6f));
                 DrawTravelingThread(form, threadLane, threadProgress);
             }
+            if (mirrorAccents) DrawOtherMeVolumeAccents(density);
             impactArt.Upload();
+        }
+
+        private void DrawOtherMeVolumeAccents(float density)
+        {
+            // A real, short three-dimensional wake limited to already-traversed space.
+            // No rushTo, predicted endpoints, strips, or projected ground hazard shapes.
+            if (rushing)
+            {
+                Vector3 travel = Flat(body.position - rushFrom);
+                float distance = travel.magnitude;
+                if (distance > .12f)
+                {
+                    Vector3 axis = travel / distance, side = Vector3.Cross(Vector3.up, axis);
+                    float tail = Mathf.Min(.68f, distance);
+                    var form = impactArt.Solids(impactRoot.worldToLocalMatrix,
+                        density * CombatVisuals.Flash(.4f) * .46f);
+                    Color dark = CombatVisuals.Informative(new Color(.29f, .22f, .33f));
+                    Color glass = CombatVisuals.Informative(Surface[1]);
+                    int count = CombatVisuals.Details(5, 2);
+                    for (int i = 0; i < count; i++)
+                    {
+                        float u = (i + 1f) / (count + 1f);
+                        float back = tail * Mathf.Lerp(.25f, .88f, u);
+                        float axial = Mathf.Min(.075f, Mathf.Min(back, distance - back) * .36f);
+                        if (axial <= .008f) continue;
+                        float lateral = rushWidth * .19f * ((i & 1) == 0 ? -1f : 1f);
+                        Vector3 at = body.position - axis * back + side * lateral +
+                            Vector3.up * (.25f + .19f * (1f - u));
+                        form.Chip(at, side * Mathf.Min(.082f, rushWidth * .12f),
+                            Vector3.up * (.06f + .045f * (1f - u)), axis * axial, dark, glass);
+                    }
+                }
+            }
+            // Reflections shed a few glass fragments attached to their shoulder/head silhouette.
+            // The real warm headset and the cold copies remain the identity clue; no rings or floor bars.
+            if (echoesUntil <= clock || echoBodies == null) return;
+            float fade = Mathf.Clamp01((echoesUntil - clock) / .30f);
+            Color shadow = CombatVisuals.Informative(new Color(.16f, .22f, .31f));
+            Color silver = CombatVisuals.Informative(new Color(.56f, .76f, .91f));
+            var chips = impactArt.Solids(impactRoot.worldToLocalMatrix,
+                fade * density * CombatVisuals.Flash(.30f) * .44f);
+            foreach (Transform echo in echoBodies)
+            {
+                if (!echo.gameObject.activeSelf) continue;
+                int count = CombatVisuals.Details(4, 2);
+                for (int i = 0; i < count; i++)
+                {
+                    float wave = Mathf.Sin(clock * 5.2f + i * 2.4f);
+                    float handed = (i & 1) == 0 ? -1f : 1f;
+                    Vector3 at = echo.position + echo.right * handed * (.48f + .055f * wave) -
+                        echo.forward * (.08f + .05f * (i % 3)) + Vector3.up * (.88f + .26f * i + .07f * wave);
+                    chips.Chip(at, echo.right * (.055f + .025f * (i % 2)),
+                        Vector3.up * (.10f + .025f * (i % 3)), echo.forward * .046f, shadow, silver);
+                }
+            }
         }
     }
 }

@@ -1853,6 +1853,67 @@ namespace FamilyPortrait.Tests
                 "Boss gameplay returns to the same tracking lens as ordinary combat");
         }
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ChildhoodIIBossRecordedFoleyPlaysAtRealEncounterEvents()
+        {
+            string[] ids = { "ch2-puppet-master", "ch2-other-me", "ch2-uninvited" };
+            string[] names = { "PuppetMaster", "OtherMe", "Uninvited" };
+            var config = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            for (int i = 0; i < ids.Length; i++)
+            {
+                int bossIndex = i;
+                int seed = Enumerable.Range(1, 256).First(value =>
+                    FloorGenerator.Generate(config,value,t => ids.Contains(t.Identifier),
+                        FloorModifier.None,true).Rooms.Single(r => r.Kind == RoomKind.Boss).Template.Identifier == ids[bossIndex]);
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(seed,false);
+                Assert.That(layout.Rooms.Single(r => r.Kind == RoomKind.Boss).Template.Identifier,
+                    Is.EqualTo(ids[bossIndex]));
+                Component audio = Find("FamilyPortrait.Audio.Stage02Audio");
+                var voices = audio.GetComponentsInChildren<AudioSource>(true)
+                    .Where(v => v.name.StartsWith("Gameplay SFX ", StringComparison.Ordinal)).ToArray();
+                Assert.That(voices, Is.Not.Empty);
+                AudioClip Asset(string cue) =>
+                    Resources.Load<AudioClip>("ChildhoodIIBossFoley/" + names[bossIndex] + "-" + cue);
+                bool Played(AudioClip clip) => clip != null && voices.Any(v => v.clip == clip);
+                void ResetVoices()
+                {
+                    foreach (var voice in voices) { voice.Stop(); voice.clip = null; }
+                }
+
+                ResetVoices();
+                Assert.That(Call(session, "PreviewEnterBoss", false), Is.True);
+                var boss = Prop<Component>(Prop<Component>(run, "CurrentRoom"), "Boss");
+                yield return WaitFor(() => Played(Asset("Entrance")));
+                yield return WaitFor(() => !Prop<bool>(boss, "IntroActive"));
+                ResetVoices();
+                var attackBank = bossIndex == 0
+                    ? new[] { "Rake", "Slash", "Shear", "Swing", "Rush", "Catch", "Weight", "Crash", "Pull" }
+                        .Select(n => Resources.Load<AudioClip>("PuppetFoley/" + n)).ToArray()
+                    : Enumerable.Range(0, bossIndex == 1 ? 6 : 7).Select(k => Asset("Release-" + k)).ToArray();
+                Assert.That(attackBank, Is.Not.Empty);
+                // No forced attack state: wait for the real encounter wheel to release a cue.
+                yield return WaitFor(() => attackBank.Any(Played));
+                ResetVoices();
+                var hp = Prop<Component>(boss, "Health");
+                Assert.That(Call(hp, "ApplyDamage", 1f, Vector3.zero, player.gameObject), Is.EqualTo(true));
+                Assert.That(Played(Asset("Hurt")), Is.True);
+                ResetVoices();
+                Assert.That(Call(hp, "ApplyDamage", Prop<float>(hp, "Max") * .49f, Vector3.zero, player.gameObject),
+                    Is.EqualTo(true));
+                Assert.That(Played(Asset("Phase")), Is.True);
+                ResetVoices();
+                Assert.That(Call(hp, "ApplyDamage", 1000f, Vector3.zero, player.gameObject), Is.EqualTo(true));
+                Assert.That(Played(Asset("Defeat")), Is.True);
+                yield return WaitFor(() => Played(Asset("Breakup")));
+                Assert.That(voices.Any(v => v.clip == Asset("Breakup") && v.outputAudioMixerGroup != null &&
+                    v.outputAudioMixerGroup.name == "SFX"), Is.True);
+                yield return WaitFor(() => Prop<bool>(boss, "Cleared"));
+                if (pad != null) InputSystem.RemoveDevice(pad);
+                pad = null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator BossUnlocksFromThePlanAreUsedInThePreviewOnly()
         {
@@ -2487,6 +2548,84 @@ namespace FamilyPortrait.Tests
                     Assert.That(Resources.Load<AudioClip>($"ChildhoodILegacyFoley/{kind}-{cue}"), Is.Not.Null,
                         kind + "/" + cue);
             }
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator SecondFloorMainFoesBindAllEighteenReplacementClips()
+        {
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic;
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);yield return OpenPreview(41,false);Assert.That(Prop<bool>(run,"IsSecondFloor"),Is.True);
+            var fixture=new GameObject("Second-floor main enemy audio verification");fixture.transform.position=new Vector3(420,0,420);
+            try{
+                var roster=Resources.Load<ScriptableObject>("ChildhoodII/ChildhoodIIEnemies");Assert.That(roster,Is.Not.Null);
+                var prefabs=((Array)roster.GetType().GetProperty("Prefabs",f).GetValue(roster)).Cast<Component>().ToArray();
+                var expected=new[]{"Puppet","Hollow","Twins","Grudge","Reflection","BrokenDoll"};
+                foreach(var kind in expected){var prefab=prefabs.Single(a=>Prop<object>(a,"EnemyType").ToString()==kind);var actor=(Component)CallPrivate(session,"MakeDormant",prefab,fixture.transform,Vector3.up*.03f,.52f);Assert.That(actor.gameObject.activeSelf,Is.False);var sounds=actor.GetType().GetField("sound",f).GetValue(actor);foreach(var (field,cue) in new[]{("tell","Warn"),("strike","Attack"),("death","Death")}){var clip=sounds.GetType().GetField(field,f).GetValue(sounds) as AudioClip;Assert.That(clip,Is.Not.Null,kind+"/"+cue);string path="Assets/_Game/Floors/ChildhoodII/EnemySound/"+kind+"-"+cue+".wav";Assert.That(AssetDatabase.GetAssetPath(clip),Is.EqualTo(path));Assert.That(clip,Is.SameAs(AssetDatabase.LoadAssetAtPath<AudioClip>(path)));Assert.That(clip.samples,Is.Positive);Assert.That(clip.channels,Is.EqualTo(1));Assert.That(clip.frequency,Is.EqualTo(32000));Assert.That(clip.length,Is.GreaterThan(.1f));Debug.Log($"FP_CH2_MAIN_FOLEY {kind}/{cue}: {clip.samples} samples, {clip.frequency} Hz");}}
+            }finally{Object.Destroy(fixture);}
+            yield return null;
+        }
+        [UnityTest]
+        public IEnumerator SecondFloorVisitingClassicsUseApprovedFoleyBeforeActivation()
+        {
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor", 1);
+            yield return OpenPreview(41, false);
+            Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
+            var fixture = new GameObject("Second-floor guest audio verification");
+            fixture.transform.position = new Vector3(420f, 0f, 420f);
+            try
+            {
+                foreach (string kind in new[] { "Whisper", "Watcher" })
+                {
+                    var model = Resources.Load<GameObject>("ChildhoodIClassic/" + kind);
+                    Assert.That(model, Is.Not.Null);
+                    var template = model.GetComponents<MonoBehaviour>()
+                        .Single(c => c.GetType().Name == "Stage02Enemy");
+                    var enumValue = Prop<object>(template, "EnemyType");
+                    // Ask the real active II floor to resolve the roster and instantiate
+                    // its dormant stage, using the same binding as normal SpawnEnemies.
+                    var selected = (Component)CallPrivate(session, "FindEncounterEnemy", enumValue);
+                    Assert.That(selected, Is.SameAs(template), kind);
+                    var actor = (Component)CallPrivate(session, "MakeDormant", selected, fixture.transform,
+                        Vector3.up * .03f, .52f);
+                    Assert.That(actor.gameObject.activeSelf, Is.False);
+                    Assert.That(actor.GetType().GetField("secondFloorGuestFoley", f).GetValue(actor), Is.True);
+                    Assert.That(actor.GetType().GetProperty("UsesSecondFloorAssignedVariantFoley", f).GetValue(actor), Is.True);
+                    Assert.That(actor.GetType().GetField("legacyRefreshEnabled", f).GetValue(actor), Is.False);
+                    Assert.That(actor.GetType().GetProperty("UsesFirstFloorBalance", f).GetValue(actor), Is.False);
+                    var sounds = actor.GetType().GetField("sound", f).GetValue(actor);
+                    var cues = new List<string> { "Spawn", "Movement", "Tell", "Strike", "Hurt", "Death" };
+                    if (kind == "Whisper") cues.AddRange(new[] { "MovementAlternate", "HurtAlternate" });
+                    foreach (string cue in cues)
+                    {
+                        string field = char.ToLowerInvariant(cue[0]) + cue.Substring(1);
+                        var expected = Resources.Load<AudioClip>("ChildhoodILegacyFoley/" + kind + "-" + cue);
+                        Assert.That(expected, Is.Not.Null, kind + cue);
+                        Assert.That(sounds.GetType().GetField(field, f).GetValue(sounds),
+                            Is.SameAs(expected), kind + cue + " no old placeholder fallback");
+                    }
+                    var fresh = Resources.Load<GameObject>("ChildhoodIClassic/" + kind)
+                        .GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh;
+                    Assert.That(actor.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                        .Any(mesh => mesh.sharedMesh == fresh), Is.True);
+                }
+                // Main II actor retains serialized approved warn/strike/death
+                // and intentional silence for spawn, movement and special hurt.
+                var roster = Resources.Load<ScriptableObject>("ChildhoodII/ChildhoodIIEnemies");
+                var puppet = ((Array)roster.GetType().GetProperty("Prefabs", f).GetValue(roster))
+                    .Cast<Component>().Single(a => Prop<object>(a, "EnemyType").ToString() == "Puppet");
+                var main = (Component)CallPrivate(session, "MakeDormant", puppet, fixture.transform,
+                    Vector3.up * .03f, .52f);
+                Assert.That(main.GetType().GetField("secondFloorGuestFoley", f).GetValue(main), Is.False);
+                var mainSounds = main.GetType().GetField("sound", f).GetValue(main);
+                foreach (var field in new[] { "spawn", "movement", "hurt" })
+                    Assert.That(mainSounds.GetType().GetField(field, f).GetValue(mainSounds), Is.Null);
+                foreach (var field in new[] { "tell", "strike", "death" })
+                    Assert.That(mainSounds.GetType().GetField(field, f).GetValue(mainSounds), Is.Not.Null);
+            }
+            finally { Object.Destroy(fixture); }
+            yield return null;
         }
 
         [UnityTest]

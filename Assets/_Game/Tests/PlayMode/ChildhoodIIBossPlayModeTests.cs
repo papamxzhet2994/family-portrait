@@ -54,6 +54,69 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void AllApprovedBossFoleyClipsResolveToNativeAssetsAndKeepOriginalLengths()
+        {
+            Type bank = Game("Childhood.Stage04BossAudio");
+            var resolve = bank.GetMethod("ResolveClip", Members);
+            string[] names = { "PuppetMaster", "OtherMe", "Uninvited" };
+            string[] events = { "Entrance", "Tell", "Release", "Phase", "Hurt", "Defeat" };
+            float[] lengths = { .79f, .43f, .38f, .70f, .135f, .91f };
+            var unique = new HashSet<AudioClip>();
+            for (int boss = 0; boss < names.Length; ++boss)
+            {
+                bank.GetMethod("Prepare", Members).Invoke(null, new object[] { boss });
+                for (int cue = 0; cue < events.Length; cue++)
+                {
+                    int count = cue is 1 or 2 ? boss == 0 ? 0 : boss == 1 ? 6 : 7 : 1;
+                    for (int attack = 0; attack < count; attack++)
+                    {
+                        string path = "ChildhoodIIBossFoley/" + names[boss] + "-" + events[cue] +
+                            (cue is 1 or 2 ? "-" + attack : "");
+                        var clip = Resources.Load<AudioClip>(path);
+                        Assert.That(clip, Is.Not.Null, path);
+                        Assert.That(clip.frequency, Is.EqualTo(32000), path);
+                        Assert.That(clip.channels, Is.EqualTo(1), path);
+                        Assert.That(clip.samples, Is.EqualTo(Mathf.RoundToInt(lengths[cue]*32000)), path);
+                        Assert.That(resolve.Invoke(null, new object[] { boss, cue, attack }), Is.SameAs(clip),
+                            path + " must not fall through to synthesis");
+                        Assert.That(unique.Add(clip), Is.True, path);
+                    }
+                }
+            }
+            Assert.That(unique.Count, Is.EqualTo(38));
+            var original = Game("Childhood.PuppetFoley");
+            original.GetMethod("Prepare", Members).Invoke(null, null);
+            var clips = (AudioClip[])original.GetField("Clips", Members).GetValue(null);
+            var cueType = original.GetNestedType("Cue", BindingFlags.NonPublic);
+            Assert.That(clips, Has.Length.EqualTo(16));
+            for (int i = 0; i < clips.Length; i++)
+            {
+                string name = Enum.ToObject(cueType,i).ToString();
+                var clip = Resources.Load<AudioClip>("PuppetFoley/" + name);
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(clips[i], Is.SameAs(clip), "Keep original PuppetMaster: " + name);
+            }
+            var breakup = Game("Enemies.BossBreakSound").GetMethod("Get", Members);
+            Type kind = Game("Enemies.Breakup");
+            for (int boss = 0; boss < 3; boss++)
+            {
+                var clip = Resources.Load<AudioClip>("ChildhoodIIBossFoley/" + names[boss] + "-Breakup");
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(clip.frequency, Is.EqualTo(32000));
+                Assert.That(clip.channels, Is.EqualTo(1));
+                Assert.That(clip.samples, Is.EqualTo(boss == 1 ? 32000 : 38400));
+                Assert.That(breakup.Invoke(null, new[] { Enum.Parse(kind, new[] { "Puppet", "Mirror", "Guest" }[boss]) }),
+                    Is.SameAs(clip));
+            }
+            foreach (string legacy in new[] { "Plush", "Receiver" })
+            {
+                var unchanged = (AudioClip)breakup.Invoke(null, new[] { Enum.Parse(kind, legacy) });
+                Assert.That(unchanged.name, Is.EqualTo("Rupture / " + legacy));
+                Assert.That(unchanged.frequency, Is.EqualTo(24000));
+            }
+        }
+
+        [Test]
         public void FightWheelsRotateThreeDistinctOpenersAndAddAUniqueLateMove()
         {
             var encounter = Game("Childhood.Stage04BossEncounter");
@@ -65,9 +128,10 @@ namespace FamilyPortrait.Tests
             {
                 for (int phase = 0; phase <= 2; phase++)
                 {
-                    int size = kind==2 ? (phase==0 ? 4 : phase==1 ? 5 : 7) : phase==2 ? 5 : 4;
+                    // Puppet Master and Uninvited both have the authored five-/seven-move late wheels.
+                    int size = kind is 0 or 2 ? (phase==0 ? 4 : phase==1 ? 5 : 7) : phase==2 ? 5 : 4;
                     int[] moves = Enumerable.Range(0, size).Select(i => Attack(kind, phase, i)).ToArray();
-                    var expected = kind==2 && phase==1 ? new[] {0,1,2,3,5} : Enumerable.Range(0,size).ToArray();
+                    var expected = (kind is 0 or 2) && phase==1 ? new[] {0,1,2,3,5} : Enumerable.Range(0,size).ToArray();
                     Assert.That(moves, Is.EquivalentTo(expected), Ids[kind] + " phase " + phase);
                     Assert.That(moves, Is.EqualTo(Enumerable.Range(size, size).Select(i => Attack(kind, phase, i))),
                         "The wheel cycles predictably without missing a move.");
@@ -361,6 +425,155 @@ namespace FamilyPortrait.Tests
             Assert.That((float)type.GetField("size", Members).GetValue(shot), Is.EqualTo(.16f).Within(.0001f));
             Assert.That((float)type.GetField("power", Members).GetValue(shot), Is.EqualTo(1f).Within(.0001f));
             Assert.That(shot.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.GreaterThan(0));
+        }
+
+        [UnityTest]
+        public IEnumerator OtherMeSeededLiveOpenersAndLateReturnNeverDrawPlanarGuides()
+        {
+            var settings = Game("AccessibilitySettings");
+            var flashes = settings.GetProperty("FlashIntensity", Members);
+            var effects = settings.GetProperty("EffectsIntensity", Members);
+            float oldFlash = (float)flashes.GetValue(null), oldEffects = (float)effects.GetValue(null);
+            try
+            {
+                flashes.SetValue(null, 0f);
+                effects.SetValue(null, 1f);
+                // All seeded initial moves plus the actual phase-II echo return, not PreviewLabAttack.
+                foreach (var sample in new[] { (phase:0,index:0), (phase:0,index:1),
+                    (phase:0,index:2), (phase:0,index:3), (phase:2,index:0) })
+                {
+                    Time.timeScale = 4f;
+                    Fixture f = Create(1);
+                    Component boss = f.Encounter;
+                    f.Player.transform.position = f.Center + new Vector3(.3f, .03f, 4.1f);
+                    Start(f, SeedForOtherMeOpener(sample.phase == 2 ? 5 : 4, sample.index));
+                    yield return Until(() => (bool)Call(boss, "FinishIntro"), "Other Me normal intro");
+                    if (sample.phase == 2)
+                    {
+                        Component health = Read<Component>(boss, "Health");
+                        Assert.That((bool)Call(health, "ApplyDamage", Read<float>(health, "Max") * .71f,
+                            Vector3.zero, f.Player.gameObject), Is.True);
+                    }
+                    Time.timeScale = 2f;
+                    int expected = (int)boss.GetType().GetMethod("AttackFor", Members)
+                        .Invoke(null, new object[] { 1, sample.phase, sample.index });
+                    yield return Until(() => Read<int>(boss, "CurrentAttack") >= 0, "seeded Other Me attack begins");
+                    Assert.That(Read<int>(boss, "CurrentAttack"), Is.EqualTo(expected));
+                    float before = Read<float>(f.Player, "Current");
+                    bool pre = false, impact = false, solid = false, copies = false, follow = false;
+                    float deadline = Time.realtimeSinceStartup + 9f;
+                    while (Read<int>(boss, "CurrentAttack") >= 0 && Time.realtimeSinceStartup < deadline)
+                    {
+                        solid |= AssertOtherMeVolumeOnly(boss);
+                        bool released = BossField<bool>(boss, "impact");
+                        if (!released)
+                        {
+                            pre = true;
+                            Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(before), "Windup cannot hit.");
+                            Assert.That(ActiveShots(f.Pool), Is.Zero, "A planned lane is not a projectile.");
+                        }
+                        else impact = true;
+                        follow |= BossField<bool>(boss, "followReleased");
+                        foreach (Transform echo in boss.GetComponentsInChildren<Transform>().Where(x => x.name == "Cold decoy / no collider"))
+                        {
+                            copies = true;
+                            Assert.That(echo.GetComponentsInChildren<Collider>().Length, Is.Zero);
+                            var band = echo.GetComponentsInChildren<Transform>().Single(x => x.name == "Headband");
+                            Assert.That(band.localScale.sqrMagnitude, Is.LessThan(.001f));
+                        }
+                        yield return null;
+                    }
+                    Assert.That(Read<int>(boss, "CurrentAttack"), Is.LessThan(0), "Live move recovers.");
+                    Assert.That(pre && impact && solid, Is.True, "Observed actual windup, release and volumetric art.");
+                    if (expected is 2 or 4) Assert.That(copies, Is.True, "Real decoy silhouettes remain visible.");
+                    if (expected == 4) Assert.That(follow, Is.True, "Actual late return still fires its second beat.");
+                    var realBand = Read<Component>(boss, "Health").GetComponentsInChildren<Transform>()
+                        .Single(x => x.name == "Headband");
+                    Assert.That(realBand.localScale.sqrMagnitude, Is.GreaterThan(.5f), "Real raised headset identity stays intact.");
+                    AssertOtherMeVolumeOnly(boss);
+                    UnityEngine.Object.Destroy(court);
+                    court = null;
+                    yield return null;
+                }
+            }
+            finally
+            {
+                flashes.SetValue(null, oldFlash);
+                effects.SetValue(null, oldEffects);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OtherMeLockedSweepAndRushStillHitOnlyOnTheirOriginalContact()
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                Time.timeScale = 4f;
+                Fixture f = Create(1);
+                Component boss = f.Encounter;
+                f.Player.transform.position = f.Center + Vector3.forward * 3.8f;
+                Start(f, SeedForOtherMeOpener(4, 2)); // Phase zero wheel index two is move three (rush/sweep).
+                yield return Until(() => (bool)Call(boss, "FinishIntro"), "intro");
+                Time.timeScale = 1f;
+                float before = Read<float>(f.Player, "Current");
+                yield return Until(() => Read<int>(boss, "CurrentAttack") >= 0, "locked rush/sweep");
+                Assert.That(Read<int>(boss, "CurrentAttack"), Is.EqualTo(3));
+                var lanes = BossField<Array>(boss, "lanes");
+                int count = BossField<int>(boss, "laneCount");
+                object Planned(string kind) => Enumerable.Range(0, count).Select(i => lanes.GetValue(i))
+                    .Single(l => BossField<object>(l, "Kind").ToString() == kind);
+                object sweep = Planned("Strike"), rush = Planned("Rush");
+                Vector3 from = BossField<Vector3>(sweep, "From"), to = BossField<Vector3>(sweep, "To");
+                Vector3 rushFrom = BossField<Vector3>(rush, "From"), rushTo = BossField<Vector3>(rush, "To");
+                Assert.That(BossField<float>(sweep, "Width"), Is.EqualTo(.58f).Within(.00001f));
+                Assert.That(BossField<float>(rush, "Width"), Is.EqualTo(.72f).Within(.00001f));
+                Vector3 heading = Vector3.ProjectOnPlane(rushTo - rushFrom, Vector3.up).normalized;
+                Vector3 target = attempt == 0 ? Vector3.Lerp(from, to, .78f) :
+                    attempt == 1 ? rushFrom - heading * 2.5f : rushTo;
+                f.Player.transform.position = new Vector3(target.x, f.Center.y + .03f, target.z);
+                AssertOtherMeVolumeOnly(boss);
+                Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(before));
+                yield return Until(() => BossField<bool>(boss, "impact"), "exact locked strike release");
+                Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(before - (attempt == 0 ? 1f : 0f)),
+                    "Stationary strike contact hits once; a dodge or the distant rush end does not hit at release.");
+                yield return Until(() => !BossField<bool>(boss, "rushing"), "actual rush sweep completes");
+                Assert.That(Read<float>(f.Player, "Current"), Is.EqualTo(before - (attempt == 1 ? 0f : 1f)),
+                    "The running body reaches the far end, without an extra strike or warning-area hit.");
+                AssertOtherMeVolumeOnly(boss);
+                UnityEngine.Object.Destroy(court);
+                court = null;
+                yield return null;
+            }
+        }
+
+        private static bool AssertOtherMeVolumeOnly(Component boss)
+        {
+            Assert.That(boss.GetComponentsInChildren<Transform>(true).Any(x => x.name == "Boss tells / no hit geometry"),
+                Is.False, "Other Me must not allocate the old projected warning mesh.");
+            var surface = boss.GetComponentsInChildren<MeshRenderer>(true).SingleOrDefault(x => x.name == "Boss impact effects");
+            if (surface == null || !surface.enabled) return false;
+            Mesh mesh = surface.GetComponent<MeshFilter>().sharedMesh;
+            if (mesh == null || mesh.vertexCount == 0) return false;
+            Assert.That(mesh.subMeshCount, Is.EqualTo(2), "Actual physical solids have their own submesh.");
+            Assert.That(mesh.GetIndexCount(0), Is.Zero, "No flat lines, arcs, or floor reticle triangles during combat.");
+            Assert.That(mesh.GetIndexCount(1), Is.GreaterThan(0u));
+            Assert.That(mesh.bounds.size.y, Is.GreaterThan(.0001f), "Live effect retains geometric depth while fading.");
+            return mesh.bounds.size.y > .035f;
+        }
+
+        private static T BossField<T>(object target, string name) =>
+            (T)target.GetType().GetField(name, Members).GetValue(target);
+
+        private static int SeedForOtherMeOpener(int wheelLength, int wheelIndex)
+        {
+            for (int i = 0; i < 128; i++)
+            {
+                uint value = unchecked((uint)i ^ (0xDA9554BFu + 0x9E3779B9u));
+                value ^= value >> 16;
+                value = unchecked(value * 0x7FEB352Du);
+                if (value % 20u % (uint)wheelLength == (uint)wheelIndex) return i;
+            }
+            throw new InvalidOperationException("No seed starts that Other Me move.");
         }
 
         [UnityTest]
