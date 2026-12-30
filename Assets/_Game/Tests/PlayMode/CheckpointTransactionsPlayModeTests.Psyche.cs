@@ -195,6 +195,7 @@ namespace FamilyPortrait.Tests
             string stationName = warm ? "Blanket" : "Tape spindle";
             var stations = art.Cast<Transform>().Where(child => child.name == stationName).ToArray();
             Assert.That(stations.Length, Is.EqualTo(2), "Two actual scene stations.");
+            yield return PreparePsycheShadowPresentation(art,Camera.main);
             string[] common = warm ? new[] { "QuiltRest", "QuiltCanopy" } : new[] {"TapeDeck", "TapeWheel", "Snarl"};
             foreach (var station in stations)
                 foreach (string model in common)
@@ -223,18 +224,49 @@ namespace FamilyPortrait.Tests
             }
             foreach(var decorative in art.Cast<Transform>().Where(t=>t.name is "Garland" or "Darkroom"))
                 AssertPsycheShadow(decorative,false,false);
-            // Existing two-purchase approaches and optional old body boxes were
-            // not edited to accommodate the new toy geometry.
-            var physical=art.GetComponentsInChildren<Collider>(true);
-            Assert.That(physical.Length,Is.EqualTo(0).Or.EqualTo(2));
-            foreach(var shape in physical)
+            // The seeded actual representative must install the precise pair;
+            // other narrower layouts may retain the prior pair only if required.
+            var psyche=art.GetComponents<MonoBehaviour>().Single(c=>c.GetType().Name=="PsycheInterior");
+            Assert.That(Prop<bool>(psyche,"UsesPreciseBodies"),Is.True,
+                "This real source branch should permit both precise bodies.");
+            var physical=art.GetComponentsInChildren<BoxCollider>(true);
+            Assert.That(art.GetComponentsInChildren<Collider>(true).Length,Is.EqualTo(warm?6:2));
+            Assert.That(physical.Length,Is.EqualTo(warm?6:2));
+            foreach(var box in physical)
             {
-                Assert.That(shape,Is.TypeOf<BoxCollider>());
-                var box=(BoxCollider)shape;
-                Assert.That(box.name,Is.EqualTo("Furniture"));
-                Assert.That(box.center,Is.EqualTo(new Vector3(0,.39f,.05f)));
-                Assert.That(box.size,Is.EqualTo(new Vector3(1.76f,.78f,1.6f)));
+                Assert.That(box.enabled&&!box.isTrigger,Is.True);
+                Assert.That(box.gameObject.layer,Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")));
+                if(warm&&box.name=="Furniture")
+                {
+                    Assert.That(box.center,Is.EqualTo(new Vector3(0,.39f,.05f)));
+                    Assert.That(box.size,Is.EqualTo(new Vector3(1.76f,.78f,1.6f)));
+                }
+                else if(warm)
+                {
+                    Assert.That(box.name,Is.EqualTo("Rigid chair support L").Or.EqualTo("Rigid chair support R"));
+                    Assert.That(box.center,Is.EqualTo(new Vector3(box.name.EndsWith("L")?-.9716f:.9716f,.69f,.67f)));
+                    Assert.That(box.size,Is.EqualTo(new Vector3(.385f,1.38f,.65f)));
+                    Assert.That(box.transform.parent.name,Is.EqualTo("Blanket"));
+                }
+                else
+                {
+                    Assert.That(box.name,Is.EqualTo("Furniture"));
+                    Assert.That(box.center,Is.EqualTo(new Vector3(0,.25f,.0005f)));
+                    Assert.That(box.size,Is.EqualTo(new Vector3(2.18f,.49f,2.053f)));
+                    Assert.That(box.transform.parent.name,Is.EqualTo("Tape spindle"));
+                }
             }
+            foreach(string decor in warm?new[]{"Braid","Garland"}:new[]{"Exposure","Darkroom"})
+                foreach(Transform objectRoot in art.Cast<Transform>().Where(t=>t.name==decor))
+                    Assert.That(objectRoot.GetComponentsInChildren<Collider>(true),Is.Empty,decor+" remains decorative");
+            foreach(var station in stations)AssertPsycheRigidMeshCoverage(station,warm);
+            // Prove the actual controller hits each newly physical rigid support
+            // or deck before returning to the same usable interaction anchors.
+            var oldPlayerPosition=player.transform.position;
+            foreach(var box in physical.Where(b=>!warm||b.name.StartsWith("Rigid chair support",StringComparison.Ordinal)))
+                yield return ProvePsycheRigidBodyController(Prop<Component>(run,"CurrentRoom"),box);
+            Place(oldPlayerPosition);
+            yield return new WaitForSecondsRealtime(.42f);
             foreach (Transform child in art)
                 if (child.name is "Braid" or "Exposure" or "Garland" or "Darkroom")
                     AssertPsycheModel(art, child.name);
@@ -252,6 +284,13 @@ namespace FamilyPortrait.Tests
                 PutAtChoice(i==1);
                 yield return new WaitForSecondsRealtime(.55f);
                 Assert.That(Prop<string>(floor,"NearbySpecialRoomAction"),Is.Not.Null);
+                var body=player.GetComponent<CharacterController>();
+                Vector3 mid=body.transform.TransformPoint(body.center);
+                float capsuleAxis=Mathf.Max(0,body.height*.5f-body.radius);
+                float capsuleCore=body.radius-body.skinWidth-.012f;
+                Assert.That(Physics.OverlapCapsule(mid+Vector3.up*capsuleAxis,mid-Vector3.up*capsuleAxis,capsuleCore,
+                    LayerMask.GetMask("EnvironmentSolid"),QueryTriggerInteraction.Ignore).Any(c=>physical.Contains(c)),Is.False,
+                    "Actual Adam capsule can stand at either real offer.");
                 var center=cam.WorldToViewportPoint(stations[i].position+Vector3.up*.55f);
                 Assert.That(center.z,Is.Positive,"Actual camera-facing station");
                 Assert.That(center.x,Is.InRange(-.03f,1.03f),"Station fits gameplay camera width");
@@ -276,6 +315,122 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        private static void AssertPsycheRigidMeshCoverage(Transform station,bool warm)
+        {
+            // Validate actual imported vertices, not an assumed FBX axis map.
+            var art=station.Find(warm?"QuiltCanopy":"TapeDeck");
+            var filter=art.GetComponentInChildren<MeshFilter>();
+            using var buffers=UnityEditor.MeshUtility.AcquireReadOnlyMeshData(filter.sharedMesh);
+            var mesh=buffers[0];
+            using var vertices=new Unity.Collections.NativeArray<Vector3>(mesh.vertexCount,Unity.Collections.Allocator.Temp);
+            mesh.GetVertices(vertices);
+            using var colors=new Unity.Collections.NativeArray<Color32>(mesh.vertexCount,Unity.Collections.Allocator.Temp);
+            mesh.GetColors(colors);
+            int left=0,right=0,body=0;
+            float deckMinZ=float.PositiveInfinity,deckMaxZ=float.NegativeInfinity;
+            for(int i=0;i<vertices.Length;i++)
+            {
+                Vector3 world=filter.transform.TransformPoint(vertices[i]);
+                Vector3 raw=art.InverseTransformPoint(world);
+                BoxCollider collider=null;
+                if(warm)
+                {
+                    float finish=colors[i].a/255f;
+                    // Wooden chair backs use finish=.30; the nearby fabric,
+                    // fairy lights and upper roof crossbar are not colliders.
+                    if(finish<.28f||finish>.32f||Mathf.Abs(raw.x)<.78f||raw.y>1.38f)continue;
+                    bool isLeft=raw.x<0;
+                    collider=station.Find(isLeft?"Rigid chair support L":"Rigid chair support R").GetComponent<BoxCollider>();
+                    if(isLeft)left++;else right++;
+                }
+                else
+                {
+                    // Main lacquer cabinet, not its little projecting handle
+                    // or elevated switches. All standing-body geometry must fit.
+                    if(Mathf.Abs(raw.z)>1.025f||raw.y>.49f)continue;
+                    collider=station.Find("Furniture").GetComponent<BoxCollider>();body++;
+                }
+                var bounds=new Bounds(collider.center,collider.size);
+                Vector3 p=collider.transform.InverseTransformPoint(world);
+                Assert.That(p.x,Is.InRange(bounds.min.x-.012f,bounds.max.x+.012f),collider.name+" actual rigid mesh X");
+                Assert.That(p.y,Is.InRange(bounds.min.y-.012f,bounds.max.y+.012f),collider.name+" actual rigid mesh Y");
+                if(!warm)
+                {
+                    deckMinZ=Mathf.Min(deckMinZ,p.z);deckMaxZ=Mathf.Max(deckMaxZ,p.z);
+                    Assert.That(p.z,Is.InRange(bounds.min.z-.0005f,bounds.max.z+.0005f),collider.name+" exact imported deck Z");
+                }
+                else Assert.That(p.z,Is.InRange(bounds.min.z-.012f,bounds.max.z+.012f),collider.name+" actual rigid mesh Z");
+            }
+            if(warm){Assert.That(left,Is.GreaterThan(100));Assert.That(right,Is.GreaterThan(100));}
+            else
+            {
+                Assert.That(body,Is.GreaterThan(1000));
+                var bounds=station.Find("Furniture").GetComponent<BoxCollider>();
+                Debug.Log($"FP_CH2_PSYCHE_DECK_NATIVE {station.position} measured Z=[{deckMinZ:F6},{deckMaxZ:F6}] box Z=[{(bounds.center.z-bounds.size.z*.5f):F6},{(bounds.center.z+bounds.size.z*.5f):F6}]");
+            }
+            Debug.Log($"FP_CH2_PSYCHE_RIGID_MESH {station.name} verified wood={left}/{right} deck={body}");
+        }
+
+        private IEnumerator ProvePsycheRigidBodyController(Component room,BoxCollider box)
+        {
+            var body=player.GetComponent<CharacterController>();int solid=LayerMask.GetMask("EnvironmentSolid");
+            var bs=body.transform.lossyScale;
+            float rs=Mathf.Max(Mathf.Abs(bs.x),Mathf.Abs(bs.z));
+            float radius=body.radius*rs,core=radius-body.skinWidth*rs-.012f;
+            float axis=Mathf.Max(0,body.height*Mathf.Abs(bs.y)*.5f-radius);
+            Vector3 center=box.transform.TransformPoint(box.center);
+            var scale=box.transform.lossyScale;
+            float hx=Mathf.Abs(box.size.x*scale.x)*.5f,hz=Mathf.Abs(box.size.z*scale.z)*.5f;
+            Vector3 x=box.transform.right,z=box.transform.forward;
+            Vector3 inward=Vector3.ProjectOnPlane(room.transform.position-center,Vector3.up).normalized;
+            var faces=new[]{(normal:x,extent:hx,across:hz),(normal:-x,extent:hx,across:hz),
+                (normal:z,extent:hz,across:hx),(normal:-z,extent:hz,across:hx)}
+                .OrderByDescending(face=>Vector3.Dot(face.normal,inward));
+            Vector2 dimensions=(Vector2)Call(floor,"RoomDimensions",Current);
+            float y=player.transform.position.y;
+            bool proved=false;
+            foreach(var face in faces)
+            {
+                Vector3 normal=face.normal,tangent=Vector3.Cross(Vector3.up,normal).normalized;
+                foreach(var approach in new[]{0f,.20f,-.20f,.45f,-.45f}.SelectMany(offset=>
+                    new[]{.65f,.4f,.20f,.08f}.Select(margin=>(offset:offset*face.across,margin))))
+                {
+                    Vector3 offset=body.transform.TransformVector(body.center);
+                    Vector3 start=center+normal*(face.extent+radius+approach.margin)+tangent*approach.offset-offset;
+                    start.y=y;
+                    Vector3 local=room.transform.InverseTransformPoint(start),mid=start+offset;
+                    if(Mathf.Abs(local.x)>dimensions.x*.5f-radius-.04f||Mathf.Abs(local.z)>dimensions.y*.5f-radius-.04f||
+                        Physics.CheckCapsule(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.98f,solid,QueryTriggerInteraction.Ignore))continue;
+                    var hits=Physics.CapsuleCastAll(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.95f,
+                        -normal,approach.margin+radius+2*face.extent+.55f,solid,QueryTriggerInteraction.Ignore)
+                        .OrderBy(h=>h.distance).ToArray();
+                    if(hits.Length==0||hits[0].collider!=box||Vector3.Dot(hits[0].normal,normal)<.90f)continue;
+                    Place(start);Physics.SyncTransforms();
+                    int contacts=0;bool centered=true;float minGap=float.PositiveInfinity,maxDrift=0f;
+                    for(int step=0;step<40;step++)
+                    {
+                        var flags=body.Move(-normal*.055f);Physics.SyncTransforms();
+                        Vector3 pos=body.transform.TransformPoint(body.center);
+                        float gap=Vector3.Dot(pos-center,normal)-face.extent;
+                        float drift=Mathf.Abs(Vector3.Dot(pos-center,tangent)-approach.offset);
+                        minGap=Mathf.Min(minGap,gap);maxDrift=Mathf.Max(maxDrift,drift);
+                        Assert.That(Physics.OverlapCapsule(pos+Vector3.up*axis,pos-Vector3.up*axis,core,solid,
+                            QueryTriggerInteraction.Ignore).Any(hit=>hit==box),Is.False,box.name+" actual body penetration");
+                        if(drift>Mathf.Min(.08f,(face.across-Mathf.Abs(approach.offset))*.45f)){centered=false;break;}
+                        Assert.That(gap,Is.GreaterThanOrEqualTo(core-.012f),box.name+" centered face crossed");
+                        if((flags&CollisionFlags.Sides)!=0&&gap<=radius+.09f)contacts++;
+                        if(contacts>=9)break;
+                    }
+                    if(!centered||contacts<9)continue;
+                    Debug.Log($"FP_CH2_PSYCHE_BODY {box.transform.parent.name}/{box.name} contacts={contacts} gap={minGap:F3} core={core:F3} drift={maxDrift:F3}");
+                    proved=true;break;
+                }
+                if(proved)break;
+            }
+            Assert.That(proved,Is.True,"No actual centered collision approach for "+box.name);
+            yield return null;
+        }
+
         private static void AssertPsycheShadow(Transform model,bool caster,bool receiver)
         {
             Assert.That(model,Is.Not.Null);
@@ -286,7 +441,13 @@ namespace FamilyPortrait.Tests
                 Assert.That(renderer.shadowCastingMode,Is.EqualTo(caster?
                     UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off),model.name);
                 Assert.That(renderer.receiveShadows,Is.EqualTo(receiver),model.name);
-                if(caster)Assert.That(renderer.sharedMaterial.FindPass("ShadowCaster"),Is.GreaterThanOrEqualTo(0),model.name);
+                if(caster)
+                {
+                    var material=renderer.sharedMaterial;
+                    string label=model.name+"/"+material.name+"/"+material.shader.name;
+                    Assert.That(material.FindPass("ShadowCaster"),Is.GreaterThanOrEqualTo(0),label);
+                    Assert.That(material.GetShaderPassEnabled("ShadowCaster"),Is.True,label);
+                }
                 if(renderer.sharedMaterial.HasProperty("_WorldShadow"))
                 {
                     var block=new MaterialPropertyBlock();
@@ -316,6 +477,10 @@ namespace FamilyPortrait.Tests
             var model=visual.GetComponentsInChildren<MeshFilter>(true).Single();
             Assert.That(UnityEditor.AssetDatabase.GetAssetPath(model.sharedMesh),Is.EqualTo(
                 "Assets/_Game/Resources/ChildhoodIFurniture/"+shared+"/Model.fbx"));
+            var renderer=model.GetComponent<MeshRenderer>();
+            Assert.That(UnityEditor.AssetDatabase.GetAssetPath(renderer.sharedMaterial),Is.EqualTo(
+                "Assets/_Game/Resources/ChildhoodIFurniture/"+shared+"/FPR_"+shared+".mat"),key+" approved shared material");
+            Assert.That(renderer.sharedMaterial.shader.name,Is.EqualTo("Universal Render Pipeline/Lit"),key+" approved URP shader");
             AssertPsycheShadow(visual,true,true);
 
             // Read the actual imported triangle mesh, including non-readable
@@ -363,6 +528,94 @@ namespace FamilyPortrait.Tests
                         surfaces.Add((geometry.vertices[geometry.indices[i]],geometry.vertices[geometry.indices[i+1]],geometry.vertices[geometry.indices[i+2]]));
                 }
             }
+        }
+
+        // The PlayMode runner can finish an async scene load before the
+        // material's active URP subshader is ready to answer FindPass. Render
+        // the REAL gameplay camera (as the original review tests did), wait
+        // only for a bounded shader readiness window, then keep the strict
+        // active ShadowCaster assertion. No game material or quality is changed.
+        private static IEnumerator PreparePsycheShadowPresentation(Transform art,Camera camera)
+        {
+            Assert.That(camera,Is.Not.Null);
+            // Exactly the station volumes and grounded toys covered by the
+            // permanent shadow checks; never demand a shadow from hovering
+            // item rewards, film ribbons or unrelated material variants.
+            var targets=new System.Collections.Generic.List<Transform>();
+            foreach(var station in art.Cast<Transform>().Where(t=>t.name is "Blanket" or "Tape spindle"))
+            {
+                if(station.name=="Blanket")
+                {
+                    targets.Add(station.Find("QuiltRest"));
+                    targets.Add(station.Find("QuiltCanopy"));
+                    var toy=station.Find("Rabbit");if(!toy)toy=station.Find("ToyTrain");
+                    Assert.That(toy,Is.Not.Null);
+                    targets.Add(toy.Find("Approved Psyche toy visual"));
+                }
+                else
+                {
+                    targets.Add(station.Find("TapeDeck"));
+                    targets.Add(station.Find("TapeWheel"));
+                    var cassette=station.Find("Cassette");
+                    if(cassette)targets.Add(cassette);
+                }
+            }
+            Assert.That(targets.Count,Is.EqualTo(5).Or.EqualTo(6));
+            Assert.That(targets.All(t=>t),Is.True);
+            var active=targets.SelectMany(t=>t.GetComponentsInChildren<MeshRenderer>(true))
+                .Where(r=>r.enabled&&r.gameObject.activeInHierarchy).ToArray();
+            Assert.That(active.Length,Is.GreaterThanOrEqualTo(targets.Count));
+            var materials=active.SelectMany(r=>r.sharedMaterials).Where(m=>m).Distinct().ToArray();
+            Assert.That(materials,Is.Not.Empty);
+            string start=string.Join(" | ",materials.Select(Describe));
+            bool delayed=materials.Any(m=>m.FindPass("ShadowCaster")<0);
+            if(delayed)Debug.Log("FP_PSYCHE_SHADOW_INITIAL "+start);
+
+            yield return new WaitForSecondsRealtime(1.35f);
+            float deadline=Time.realtimeSinceStartup+4f;
+            do
+            {
+                bool wasAsync=UnityEditor.ShaderUtil.allowAsyncCompilation;
+                try
+                {
+                    // Editor-only, restored even if render/compile/assert fails.
+                    UnityEditor.ShaderUtil.allowAsyncCompilation=false;
+                    SchoolRoomPresentationPlayModeTests.Capture(camera,null);
+                    foreach(var material in materials)
+                    {
+                        int pass=material.FindPass("ShadowCaster");
+                        if(pass>=0&&material.GetShaderPassEnabled("ShadowCaster")&&
+                            !UnityEditor.ShaderUtil.IsPassCompiled(material,pass))
+                            UnityEditor.ShaderUtil.CompilePass(material,pass,true);
+                    }
+                }
+                finally{UnityEditor.ShaderUtil.allowAsyncCompilation=wasAsync;}
+                yield return null;
+                if(materials.All(m=>m.FindPass("ShadowCaster")>=0&&
+                    m.GetShaderPassEnabled("ShadowCaster")&&
+                    UnityEditor.ShaderUtil.IsPassCompiled(m,m.FindPass("ShadowCaster"))))
+                    break;
+                yield return new WaitForSecondsRealtime(.18f);
+            }while(Time.realtimeSinceStartup<deadline);
+            foreach(var material in materials)
+            {
+                string diagnostic=$"{Describe(material)}; previous={start}";
+                Assert.That(material.shader.isSupported,Is.True,diagnostic);
+                Assert.That(UnityEditor.ShaderUtil.ShaderHasError(material.shader),Is.False,diagnostic);
+                int pass=material.FindPass("ShadowCaster");
+                Assert.That(pass,Is.GreaterThanOrEqualTo(0),diagnostic);
+                Assert.That(material.GetShaderPassEnabled("ShadowCaster"),Is.True,diagnostic);
+                Assert.That(UnityEditor.ShaderUtil.IsPassCompiled(material,pass),Is.True,diagnostic);
+            }
+            if(delayed)Debug.Log("FP_PSYCHE_SHADOW_READY "+string.Join(" | ",materials.Select(Describe)));
+
+            static string Describe(Material material)=>
+                $"material={material.name} path={UnityEditor.AssetDatabase.GetAssetPath(material)} "+
+                $"shader={material.shader.name} shaderPath={UnityEditor.AssetDatabase.GetAssetPath(material.shader)} "+
+                $"supported={material.shader.isSupported} find={material.FindPass("ShadowCaster")} "+
+                $"enabled={material.GetShaderPassEnabled("ShadowCaster")} passes=[{string.Join(",",Enumerable.Range(0,material.passCount).Select(material.GetPassName))}] "+
+                $"quality={QualitySettings.names[QualitySettings.GetQualityLevel()]} pipeline={UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline?.name} "+
+                $"globalLOD={Shader.globalMaximumLOD} shaderLOD={material.shader.maximumLOD} async={UnityEditor.ShaderUtil.anythingCompiling}";
         }
 
         private static (Vector3[] vertices,int[] indices) PsycheWorldMesh(MeshFilter filter)

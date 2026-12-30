@@ -2,7 +2,7 @@
   "RewindBench": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/RewindBenchLooseTape/RewindBench.fbx",
     "fbx_guid": "cc32e3259bba530bba527bf604502775",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/RewindBenchNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/RewindBenchNative.asset",
     "resource": "ChildhoodIISpecialArt/RewindBenchLooseTape/RewindBenchNative",
     "materials": [
       "ChildhoodIFurniture/TapeEditingConsole/FP_TapeEditingConsole",
@@ -45,7 +45,7 @@
   "LooseTape": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/RewindBenchLooseTape/LooseTape.fbx",
     "fbx_guid": "3c23dae17ace505ab5d9d7e94c0e6f28",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/LooseTapeNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/LooseTapeNative.asset",
     "resource": "ChildhoodIISpecialArt/RewindBenchLooseTape/LooseTapeNative",
     "materials": [
       "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldMagneticTape",

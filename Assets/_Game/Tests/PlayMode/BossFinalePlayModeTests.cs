@@ -259,27 +259,82 @@ namespace FamilyPortrait.Tests
             for (int kind=2; kind<5; kind++)
             {
                 Begin(kind);
-                yield return Until(()=>(bool)Field(boss,"hasFollow"));
-                // The boss walks before committing. Capture the promised endpoint
-                // only once the player can actually see the warning.
+                // Open directly on the phase-II reply move in all three actual wheels.
+                // Puppet's offset 2 is Pendulum, a preceding attack that can already hit Adam.
+                var attackFor = boss.GetType().GetMethod("AttackFor", Flags | BindingFlags.Static);
+                int opener = Enumerable.Range(0, 5).First(index =>
+                    (int)attackFor.Invoke(null, new object[] { kind-2, 1, index }) == 0);
+                Set(boss,"offset",opener);
+                yield return Until(()=>(int)Field(boss,"attack")>=0);
+                Assert.AreEqual(0,Field(boss,"attack"),Rooms[kind]);
+                Assert.IsTrue((bool)Field(boss,"hasFollow"),Rooms[kind]);
+                Assert.AreEqual(100f,Read(player,"Current"),"No earlier attack damaged Adam: "+Rooms[kind]);
+                // Capture every locked lane, not just the first one; the physical
+                // heel drop extends beyond the guest's rush endpoint.
                 var lanes = (Array)Field(boss,"lanes");
-                var start = (Vector3)Field(lanes.GetValue(0),"From");
-                var promised = (Vector3)Field(lanes.GetValue(0),"To");
+                var locked = lanes.Cast<object>().Take((int)Field(boss,"laneCount")).ToArray();
+                var start = (Vector3)Field(locked[0],"From");
+                var promised = (Vector3)Field(locked[0],"To");
                 var originalTarget = player.transform.position;
-                player.transform.position = new Vector3(5.5f,.03f,0f);
-                yield return Until(()=>(bool)Field(boss,"followReleased"));
-                Assert.AreEqual(0,Field(boss,"attack"));
-                if (kind==2) Assert.IsTrue((bool)Field(boss,"threadLive"));
-                else Assert.GreaterOrEqual(pool.GetComponentsInChildren(Game("CombatProjectile"),false).Length,2);
-                if (kind==4)
+                var heading = (Vector3)Field(boss,"facing");
+                var heel = promised + heading*.46f;
+                float FlatDistance(Vector3 a, Vector3 b) =>
+                    Vector3.ProjectOnPlane(a-b,Vector3.up).magnitude;
+                float LaneDistance(Vector3 p, object lane)
                 {
+                    Vector3 a = (Vector3)Field(lane,"From"), b = (Vector3)Field(lane,"To");
+                    Vector3 d = Vector3.ProjectOnPlane(b-a,Vector3.up);
+                    float u = Mathf.Clamp01(Vector3.Dot(p-a,d)/Mathf.Max(.000001f,d.sqrMagnitude));
+                    return FlatDistance(p,a+d*u);
+                }
+                bool OutsideLockedContact(Vector3 p) =>
+                    locked.All(lane => LaneDistance(p,lane) > (float)Field(lane,"Width")*.5f+.45f) &&
+                    (kind != 4 || FlatDistance(p,heel)>1.65f);
+                var dodge = new[] { new Vector3(5.5f,.03f,0f), new Vector3(-5.5f,.03f,0f),
+                    new Vector3(3f,.03f,2.5f), new Vector3(-3f,.03f,2.5f),
+                    new Vector3(0f,.03f,3.8f) }.First(OutsideLockedContact);
+                Assert.That(FlatDistance(dodge,originalTarget),Is.GreaterThan(2f));
+                player.transform.position = dodge;
+                yield return Until(()=>(bool)Field(boss,"followReleased"));
+                Assert.AreEqual(0,Field(boss,"attack"),Rooms[kind]);
+                // Compare serialized lane values after the second beat to the original lock.
+                Assert.That((int)Field(boss,"laneCount"),Is.EqualTo(locked.Length));
+                Assert.That(lanes.Cast<object>().Take(locked.Length),Is.EqualTo(locked));
+                if (kind==2)
+                {
+                    Assert.IsTrue((bool)Field(boss,"threadLive"));
+                    Assert.That(Field(boss,"threadLane"),
+                        Is.EqualTo(locked.Single(lane=>(bool)Field(lane,"Follow"))));
+                }
+                else if (kind==3)
+                {
+                    var shots = pool.GetComponentsInChildren(Game("CombatProjectile"),false);
+                    var reply = locked.Where(lane => (bool)Field(lane,"Follow")).ToArray();
+                    Assert.That(reply.Length,Is.EqualTo(2));
+                    Assert.GreaterOrEqual(shots.Length,2);
+                    foreach(var lane in reply)
+                    {
+                        Vector3 fired = Vector3.ProjectOnPlane((Vector3)Field(lane,"To")-
+                            (Vector3)Field(lane,"From"),Vector3.up).normalized;
+                        Assert.That(shots.Any(shot=>Vector3.Dot((Vector3)Field(shot,"forward"),fired)>.999f),
+                            Is.True,"Both mirror reply projectiles follow their original independent axes.");
+                    }
+                }
+                else
+                {
+                    // The Uninvited's second beat is now a physical heel/hand drop,
+                    // not the old volley. Its mark must originate at the locked rush end.
                     Vector3 direction = Vector3.ProjectOnPlane(originalTarget-start,Vector3.up).normalized;
                     Assert.That(Vector3.Distance(promised,start+direction*4.15f),Is.LessThan(.001f));
                     Assert.That(Vector3.Distance(hp.transform.position,promised),Is.LessThan(.001f));
+                    var marks = ((Array)Field(boss,"impactMarks")).Cast<object>();
+                    Assert.That(marks.Any(mark => Field(mark,"Kind").ToString()=="Summon" &&
+                        (float)Field(mark,"Length") > 0f &&
+                        Vector3.Distance((Vector3)Field(mark,"Position"),heel)<.001f),Is.True);
                 }
                 yield return Until(()=>(int)Field(boss,"attack")==-1);
                 Assert.IsFalse((bool)Field(boss,"threadLive"));
-                Assert.AreEqual(100f,Read(player,"Current"));
+                Assert.AreEqual(100f,Read(player,"Current"),"Original locked attack is dodgeable: "+Rooms[kind]);
                 Object.Destroy(court);
                 yield return null;
             }

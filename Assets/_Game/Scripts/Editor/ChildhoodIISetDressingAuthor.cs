@@ -220,7 +220,7 @@ namespace FamilyPortrait.Editor
         }
 
         private const string CounterAccessoryArt = Root + "RoomSurfaces/CounterAccessoryArt/";
-        private const string BargainArt = "Assets/_Game/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/";
+        private const string BargainArt = "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/";
 
         private static Transform BakedCounterAccessory(Transform p, string title, Vector3 pos, string meshName, params string[] materialPaths)
         {
@@ -260,6 +260,7 @@ namespace FamilyPortrait.Editor
                 var old=prefab.transform.Find(groupName);
                 if(old!=null)Object.DestroyImmediate(old.gameObject);
                 edit(Group(prefab.transform,groupName));
+                if(id=="ch2-supply-counter")ChildhoodIIStaticFootprintAuthor.Configure(prefab,id,true);
                 PrefabUtility.SaveAsPrefabAsset(prefab,path);
             }
             finally { PrefabUtility.UnloadPrefabContents(prefab); }

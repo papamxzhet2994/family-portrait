@@ -27,9 +27,6 @@ namespace FamilyPortrait.Environment
         public Mesh cornice, pulls, drawers;
         public Scheme[] rooms;
 
-        [Header("Школа I · оконные проекции")]
-        public Texture2D computerLabShutters, gymPanes;
-
         [Serializable]
         public sealed class NightLighting
         {

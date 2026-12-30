@@ -11,7 +11,7 @@ from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
 ROOT=Path(__file__).resolve().parents[3]
-ART=Path(os.environ.get('FP_MINOR_ART_ROOT', ROOT/'Assets/_Game/Resources/ChildhoodIIMinors/Art'))
+ART=Path(os.environ.get('FP_MINOR_ART_ROOT', ROOT/'Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIMinors/Art'))
 LAYOUT=('ButtonEye','JackSpring','TinSkate','Viewfinder','SeamDoll','PullCord')
 game=bool(os.getenv('FP_MINOR_GAME_SHEET'))
 file=os.getenv('FP_MINOR_GAME_SHEET') or os.getenv('FP_MINOR_SHEET')

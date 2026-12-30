@@ -2,7 +2,7 @@
   "TwinStandLeft": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TwinStandLeft.fbx",
     "fbx_guid": "82dfe75e2db25bb0a63a4bdcd256cd18",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandLeftNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandLeftNative.asset",
     "resource": "ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandLeftNative",
     "materials": [
       "ChildhoodIFurniture/PuppetBooth/FPR_PuppetBooth",
@@ -35,7 +35,7 @@
   "TwinStandRight": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TwinStandRight.fbx",
     "fbx_guid": "0ecd3a4738425b38882418752363603c",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandRightNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandRightNative.asset",
     "resource": "ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandRightNative",
     "materials": [
       "ChildhoodIFurniture/PuppetBooth/FPR_PuppetBooth",
@@ -70,7 +70,7 @@
   "TapePractice": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TapePractice.fbx",
     "fbx_guid": "268cd81a3f4659a6b22ceffd644f9bb0",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TapePracticeNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TapePracticeNative.asset",
     "resource": "ChildhoodIISpecialArt/TwinStandTapePractice/TapePracticeNative",
     "materials": [
       "ChildhoodIISpecialArt/TwinStandTapePractice/FP_TwinStand_FadedTapeBlue",

@@ -131,7 +131,7 @@ for a in instances:assert abs(a['previewWorldGround']-.001)<.00001,a
 for o in models:o.hide_render=True
 # Original real native old room assets used only for contextual preview; no new edits to them.
 oldPrint=simple_tex('Old original blank face print',repo/'Assets/_Game/Floors/ChildhoodII/SetDressing/Silver nitrate contact sheet.png')
-oldStand=simple_tex('Old original Washed ash veneer stand',repo/'Assets/_Game/Floors/ChildhoodII/RoomSurfaces/Washed ash veneer.png')
+oldStand=simple_tex('Old original Washed ash veneer stand',repo/'Assets/_Game/Art/Environment/Apartment/Washed ash veneer.png')
 names={
   '6bafdf47f8be15840a9b094bee954478':'Curled print mesh',
   'da733d49293befc4faf7e62a9873e166':'profile-0p18-0p15-0p32-0p11-0p89-6',

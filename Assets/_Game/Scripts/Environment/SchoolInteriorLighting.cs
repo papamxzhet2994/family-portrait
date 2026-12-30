@@ -63,9 +63,14 @@ namespace FamilyPortrait.Environment
                 if (!cookie) cookie = item.window;
                 if (item.room == reference) { cookie = item.window; break; }
             }
-            // These masks belong to the two rooms, not to the shared apartment schemes.
-            if (id == "school1-computer-lab" && library.computerLabShutters) cookie = library.computerLabShutters;
-            if (id == "school1-gym" && library.gymPanes) cookie = library.gymPanes;
+            // Keep the room-only cookies in SCHOOL resources. A demo never loads or packs them.
+            Texture2D schoolCookie = id switch
+            {
+                "school1-computer-lab" => Resources.Load<Texture2D>("SchoolI/LightCookies/Lab shutters"),
+                "school1-gym" => Resources.Load<Texture2D>("SchoolI/LightCookies/Gym panes"),
+                _ => null
+            };
+            if (schoolCookie) cookie = schoolCookie;
             if (!cookie) return null;
             Color cooler = first.color, warmer = second.color;
             if (warmer.b - warmer.r > cooler.b - cooler.r)

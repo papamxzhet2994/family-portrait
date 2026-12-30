@@ -113,12 +113,9 @@ namespace FamilyPortrait.Tests
 
             // Actual room templates still instantiate this mesh without any
             // separate editor construction step or room-catalog edit.
-            var placements = AssetDatabase.FindAssets("t:Prefab", new[] { Root + "Rooms" })
-                .Select(guid => AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid)))
-                .Where(room => room != null)
-                .SelectMany(room => room.GetComponentsInChildren<MeshFilter>(true))
-                .Where(f => f.sharedMesh == mesh).ToArray();
-            Assert.That(placements.Length, Is.EqualTo(count), name);
+            var placements = CheckRoomPlacements(name, count,
+                room => room.GetComponentsInChildren<MeshFilter>(true)
+                    .Where(f => f.sharedMesh == mesh).ToArray());
             Assert.That(placements.All(f => f.GetComponent<MeshRenderer>().enabled), Is.True, name);
         }
 
@@ -137,11 +134,9 @@ namespace FamilyPortrait.Tests
         [TestCase("Scuffed marble shelf", 3)]
         public void LargeFurnitureHasAConservativeRootLocalCollisionFootprint(string name, int count)
         {
-            var placements=AssetDatabase.FindAssets("t:Prefab",new[]{Root+"Rooms"})
-                .Select(guid=>AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid)))
-                .Where(room=>room!=null).SelectMany(room=>room.GetComponentsInChildren<Transform>(true))
-                .Where(t=>t.name==name && t.Find("Authored mesh arrangement")!=null).ToArray();
-            Assert.That(placements.Length,Is.EqualTo(count),name);
+            var placements = CheckRoomPlacements(name, count,
+                room => room.GetComponentsInChildren<Transform>(true)
+                    .Where(t => t.name == name && t.Find("Authored mesh arrangement") != null).ToArray());
             foreach(var prop in placements)
             {
                 var boxes=prop.GetComponents<BoxCollider>();
@@ -171,6 +166,38 @@ namespace FamilyPortrait.Tests
                 Assert.That(Mathf.Abs(box.center.z-visual.center.z),Is.LessThan(.10f),name);
                 Assert.That(box.center.y-box.size.y*.5f,Is.LessThan(.18f),name);
             }
+        }
+
+        // The corner-cut layouts are separately authored prefabs, not extra
+        // placements in the original rooms. Keep the original inventory contract
+        // and independently pin both variants, then test every actual placement.
+        private static T[] CheckRoomPlacements<T>(string name, int originalCount,
+            System.Func<GameObject, T[]> select) where T : Component
+        {
+            var rooms = AssetDatabase.FindAssets("t:Prefab", new[] { Root + "Rooms" })
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .ToDictionary(path => System.IO.Path.GetFileNameWithoutExtension(path),
+                    path => select(AssetDatabase.LoadAssetAtPath<GameObject>(path)));
+            const string hall = "ch2-stretched-hall";
+            const string toyroom = "ch2-unwound-toyroom";
+            int hallCount = name == "Door frame that stretches" ? 3 :
+                new[] { "Accordion radiator", "Heavy rug with turned edge", "Soft toy loop", "Hall sequence meter" }
+                    .Contains(name) ? 1 : 0;
+            int toyroomCount =
+                new[] { "Chair without back", "Rounded CRT with mute dial", "Small toy chest lid",
+                    "Long tuning receiver", "Soft toy loop", "Railway ramp segments", "Toy wind-up snail" }
+                    .Contains(name) ? 1 : 0;
+            foreach (var variant in new[] { (hall, hallCount), (toyroom, toyroomCount) })
+            {
+                Assert.That(rooms.ContainsKey(variant.Item1), Is.True, variant.Item1);
+                Assert.That(rooms.ContainsKey(variant.Item1 + "-shape"), Is.True, variant.Item1);
+                Assert.That(rooms[variant.Item1].Length, Is.EqualTo(variant.Item2), name + " / " + variant.Item1);
+                Assert.That(rooms[variant.Item1 + "-shape"].Length, Is.EqualTo(variant.Item2),
+                    name + " / " + variant.Item1 + "-shape");
+            }
+            Assert.That(rooms.Where(room => room.Key != hall + "-shape" && room.Key != toyroom + "-shape")
+                .Sum(room => room.Value.Length), Is.EqualTo(originalCount), name + " / original rooms");
+            return rooms.SelectMany(room => room.Value).ToArray();
         }
 
         [TestCase("double-bedroom", "Amber memory parquet", "Faded blue nursery paper")]

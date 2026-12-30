@@ -55,12 +55,18 @@ namespace FamilyPortrait.Floors
                 foreach (var mirror in environment.GetComponentsInChildren<CurseMirror>(true))
                     mirror.gameObject.SetActive(false);
                 bool solid = entry.SpawnSpace.TryPsycheApproaches(side, station, offer, out var first, out var second);
+                Vector3 fittedFirst=default,fittedSecond=default;
+                bool precise=IsSecondFloor&&solid&&entry.SpawnSpace.TryPsychePreciseApproaches(side,station,offer,kind,
+                    out fittedFirst,out fittedSecond);
+                // Old saves retain their exact stations and choice identities.
+                // A tighter room keeps its original two reachable body proxies
+                // rather than adding an inaccessible offer.
                 if (solid)
                 {
-                    entry.SpecialActionPoint = first;
-                    entry.SpecialOfferPoint = second;
+                    entry.SpecialActionPoint = precise?fittedFirst:first;
+                    entry.SpecialOfferPoint = precise?fittedSecond:second;
                 }
-                entry.Psyche = PsycheInterior.Build(entry.Root.transform, kind, station, offer, solid, RoomDimensions(room), IsSecondFloor);
+                entry.Psyche = PsycheInterior.Build(entry.Root.transform, kind, station, offer, solid, RoomDimensions(room), IsSecondFloor, precise);
                 return;
             }
 

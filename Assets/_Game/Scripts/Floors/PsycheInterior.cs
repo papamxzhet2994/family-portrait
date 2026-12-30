@@ -38,7 +38,8 @@ namespace FamilyPortrait.Floors
         }
 
         private readonly Station[] stations = new Station[2];
-        private bool warm,polishSecondFloor;
+        private bool warm,polishSecondFloor,preciseBodies;
+        internal bool UsesPreciseBodies => preciseBodies;
         private float age = 2f, acceptedAt = -1f;
         private Station chosen;
         private AudioClip arrival;
@@ -46,13 +47,14 @@ namespace FamilyPortrait.Floors
         internal bool HasOffer => stations[0]?.Offer != null || stations[1]?.Offer != null;
 
         internal static PsycheInterior Build(Transform parent, ChildhoodIISpecialRoomKind kind,
-            Vector3? first, Vector3? second, bool solid, Vector2 size, bool polishSecondFloor)
+            Vector3? first, Vector3? second, bool solid, Vector2 size, bool polishSecondFloor, bool preciseBodies)
         {
             var root = Joint(parent, "Childhood recollection", Vector3.zero);
             root.gameObject.AddComponent<Stage04BossMeshLease>();
             var art = root.gameObject.AddComponent<PsycheInterior>();
             art.warm = kind == ChildhoodIISpecialRoomKind.Consolation;
             art.polishSecondFloor = polishSecondFloor;
+            art.preciseBodies = solid && polishSecondFloor && preciseBodies;
             art.DressRoom(size);
             if (first.HasValue) art.MakeStation(0, first.Value, solid);
             if (second.HasValue) art.MakeStation(1, second.Value, solid);
@@ -170,20 +172,57 @@ namespace FamilyPortrait.Floors
                     s < 0 ? .98f : .89f);
         }
 
+        // Actual rigid volumes measured from the authored FBX meshes. The cozy
+        // quilt itself and the animated tape/film ribbon remain non-solid.
+        internal static readonly Bounds RecorderBody=new(new Vector3(0,.25f,.0005f),new Vector3(2.18f,.49f,2.053f));
+        private static readonly Bounds LegacyBody=new(new Vector3(0,.39f,.05f),new Vector3(1.76f,.78f,1.6f));
+        internal static Bounds ChairSupport(int side)=>new(new Vector3(side*.9716f,.69f,.67f),new Vector3(.385f,1.38f,.65f));
+        internal static Quaternion StationYaw(int index)=>Quaternion.Euler(0,index==0?-5f:6f,0);
+
+        // Reserve the same exact oriented bodies the station will instantiate.
+        // Legacy center bed block is preserved for consolation; only its
+        // genuinely wooden side supports are added, never the floor quilt.
+        internal static bool PreciseBodyBlocks(Vector3 delta,int index,ChildhoodIISpecialRoomKind kind)
+        {
+            bool warm=kind==ChildhoodIISpecialRoomKind.Consolation;
+            if(warm&&Mathf.Abs(delta.x)<1.38f&&Mathf.Abs(delta.z)<1.36f)return true;
+            Vector3 local=Quaternion.Inverse(StationYaw(index))*delta;
+            const float clearance=.32f; // actual Adam radius .28 plus .04m margin
+            return warm?Inside(ChairSupport(-1))||Inside(ChairSupport(1)):Inside(RecorderBody);
+            bool Inside(Bounds shape)
+            {
+                Vector3 p=local-shape.center;
+                float dx=Mathf.Max(0f,Mathf.Abs(p.x)-shape.extents.x);
+                float dz=Mathf.Max(0f,Mathf.Abs(p.z)-shape.extents.z);
+                return dx*dx+dz*dz<clearance*clearance;
+            }
+        }
+
+        private static void AddStationBody(Transform parent,string name,Vector3 position,Bounds shape)
+        {
+            var body=Joint(parent,name,position);
+            body.gameObject.layer=LayerMask.NameToLayer("EnvironmentSolid");
+            var collider=body.gameObject.AddComponent<BoxCollider>();
+            collider.center=shape.center;collider.size=shape.size;
+        }
+
         private void MakeStation(int index, Vector3 point, bool solid)
         {
             var station = stations[index] = new Station();
-            if (solid)
-            {
-                var body = Joint(transform, "Furniture", point);
-                body.gameObject.layer = LayerMask.NameToLayer("EnvironmentSolid");
-                var collider = body.gameObject.AddComponent<BoxCollider>();
-                collider.center = new Vector3(0, .39f, .05f);
-                collider.size = new Vector3(1.76f, .78f, 1.6f);
-            }
+            if (solid&&(!preciseBodies||warm))
+                AddStationBody(transform,"Furniture",point,LegacyBody);
             var root = station.Anchor = Joint(transform, warm ? "Blanket" : "Tape spindle", point);
             bool left = index == 0;
-            root.localRotation = Quaternion.Euler(0, left ? -5 : 6, 0);
+            root.localRotation = StationYaw(index);
+            if(solid&&preciseBodies)
+            {
+                if(warm)
+                {
+                    AddStationBody(root,"Rigid chair support L",Vector3.zero,ChairSupport(-1));
+                    AddStationBody(root,"Rigid chair support R",Vector3.zero,ChairSupport(1));
+                }
+                else AddStationBody(root,"Furniture",Vector3.zero,RecorderBody);
+            }
             Color tint = PsycheProps.Lamp(warm, left);
             station.Lamp = Joint(root, "Pool of light", new(0, 1.46f, .15f)).gameObject.AddComponent<Light>();
             station.Lamp.type = LightType.Point;

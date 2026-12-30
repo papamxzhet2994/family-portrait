@@ -3,7 +3,7 @@ import re, uuid, shutil, json, difflib, subprocess
 root=Path(r'C:\Users\papamxzhet\FamilyPortrait');baseproj=root/'Builds/FP_DotIntroLatestApproved_20261230'
 base=root/'Assets/_Game/Resources/ChildhoodPiggyBankArt'
 t=(base/'PiggyAlbedo.png.meta').read_text();material=(base/'FP_PiggyCeramicAtlas.mat').read_text()
-resroot=Path('Assets/_Game/Resources/ChildhoodIISpecialArt')
+resroot=Path('Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt')
 def write(p,s):p.parent.mkdir(parents=True,exist_ok=True);p.write_text(s,encoding='utf-8',newline='\n')
 def repl_guid(s,g):return re.sub(r'(?m)^guid: [0-9a-f]{32}$','guid: '+g,s,count=1)
 def foldermeta(g):return f'fileFormatVersion: 2\nguid: {g}\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {{}}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n'

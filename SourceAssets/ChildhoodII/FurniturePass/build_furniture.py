@@ -1242,7 +1242,7 @@ def old_meshes(objs,name,only=None,refine=True):
         t=f.read_text();col=re.search(r'_BaseColor: \{r: ([^,]+), g: ([^,]+), b: ([^,]+), a: ([^}]+)',t)
         color=tuple(float(x) for x in col.groups()) if col else (1,1,1,1)
         material=make_mat('Existing room '+stem,color)
-        node=material.node_tree.nodes.new('ShaderNodeTexImage');node.image=bpy.data.images.load(str(f.with_suffix('.png')));node.image.pack()
+        node=material.node_tree.nodes.new('ShaderNodeTexImage');node.image=bpy.data.images.load(str(P/'Assets/_Game/Art/Environment/Apartment/Washed ash veneer.png' if stem=='Washed ash veneer' else f.with_suffix('.png')));node.image.pack()
         mix=material.node_tree.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1;mix.inputs[2].default_value=color
         material.node_tree.links.new(node.outputs['Color'],mix.inputs[1]);material.node_tree.links.new(mix.outputs['Color'],material.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
         overrides[stem]=material

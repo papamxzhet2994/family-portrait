@@ -2,7 +2,7 @@
   "BargainDesk": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/BargainDeskPaymentTray/BargainDesk.fbx",
     "fbx_guid": "aee320ddc245577aa8d2c4b3a214997a",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative.asset",
     "resource": "ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative",
     "materials": [
       "ChildhoodIFurniture/WritingDesk/FPR_WritingDesk",
@@ -43,7 +43,7 @@
   "PaymentTray": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/BargainDeskPaymentTray/PaymentTray.fbx",
     "fbx_guid": "9873967ef9f65879b6ff8ca427bbfa59",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/PaymentTrayNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/PaymentTrayNative.asset",
     "resource": "ChildhoodIISpecialArt/BargainDeskPaymentTray/PaymentTrayNative",
     "materials": [
       "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_DarkWood",

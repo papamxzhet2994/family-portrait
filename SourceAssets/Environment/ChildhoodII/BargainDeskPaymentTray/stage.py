@@ -5,7 +5,7 @@ baseproj=root/'Builds/FP_DotIntroLatestApproved_20261230'
 src=root/'Builds/FP_DotBargainDeskPaymentTray_Optimized_20261230'
 stage=src/'Integration'
 artrel=Path('Assets/_Game/Art/Environment/ChildhoodII/BargainDeskPaymentTray')
-resroot=Path('Assets/_Game/Resources/ChildhoodIISpecialArt')
+resroot=Path('Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt')
 resrel=resroot/'BargainDeskPaymentTray';a=stage/artrel;r=stage/resrel;a.mkdir(parents=True,exist_ok=True);r.mkdir(parents=True,exist_ok=True)
 base=root/'Assets/_Game/Resources/ChildhoodPiggyBankArt'
 def uid(s):return uuid.uuid5(uuid.NAMESPACE_URL,'FamilyPortrait/ChildhoodIISpecialArt/BargainDeskPaymentTray/'+s).hex

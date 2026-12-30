@@ -38,6 +38,10 @@ namespace FamilyPortrait.Tests
             ("ch2-stretched-hall-shape", "Accordion radiator", new Vector3(4.7f, 0f, 2.42f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
             ("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -5.07f), new Vector3(0f, -0.025f, 0f), new Vector3(0.86f, 0.9f, 0.84f)),
             ("ch2-crooked-clockwall", "Accordion radiator", new Vector3(-5.05f, 0f, -5.2f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
+            ("ch2-supply-counter", "Damaged counter", new Vector3(-5.87f, .46f, 4.65f), new Vector3(0f, .03333f, .07934f), new Vector3(1.1455f, 1.09f, 1.419f)),
+            ("ch2-supply-counter", "Damaged counter", new Vector3(-4.83f, .46f, 4.65f), new Vector3(0f, .03333f, .07608f), new Vector3(1.134f, 1.09f, 1.388f)),
+            ("ch2-supply-counter", "Damaged counter", new Vector3(-3.79f, .46f, 4.65f), new Vector3(0f, .03333f, .09189f), new Vector3(1.1225f, 1.09f, 1.394f)),
+            ("ch2-supply-counter", "Damaged counter", new Vector3(-2.75f, .46f, 4.65f), new Vector3(0f, .03333f, .06371f), new Vector3(1.157f, 1.09f, 1.412f)),
         };
         private static readonly (string room,string name,Vector3 old,Vector3 position,float oldYaw,float yaw)[] Relocated =
         {
@@ -212,6 +216,7 @@ namespace FamilyPortrait.Tests
         [TestCase("ch2-stretched-hall", false)]
         [TestCase("ch2-stretched-hall-shape", false)]
         [TestCase("ch2-empty-stage", false)]
+        [TestCase("ch2-supply-counter", false)]
         public void NewSolidBodiesPreserveRoutesRewardsAndPhoneForEverySupportedExitMask(string id, bool phoneRoom)
         {
             RoomTemplate template = Template(id);
@@ -382,6 +387,104 @@ namespace FamilyPortrait.Tests
             finally { Object.DestroyImmediate(stage); Object.DestroyImmediate(owner); }
         }
 
+        [Test]
+        public void ExchangeCounterFourStandingFootprintsMatchActualRigidMeshes()
+        {
+            var stage=Object.Instantiate(Load("ch2-supply-counter"));
+            try
+            {
+                var set=stage.transform.Find("Authored set");
+                var drawerGroup=stage.transform.Find("Stall with weighted drawers");
+                var counters=set.Cast<Transform>().Where(x=>x.name=="Damaged counter").OrderBy(x=>x.localPosition.x).ToArray();
+                var tops=set.Cast<Transform>().Where(x=>x.name=="Loose counter top").OrderBy(x=>x.localPosition.x).ToArray();
+                var drawers=drawerGroup.Cast<Transform>().Where(x=>x.name.StartsWith("Sliding drawer ",StringComparison.Ordinal)).OrderByDescending(x=>x.localPosition.x).ToArray();
+                Assert.That(counters.Length,Is.EqualTo(4));Assert.That(tops.Length,Is.EqualTo(4));Assert.That(drawers.Length,Is.EqualTo(4));
+                float[] yaw={174f,184f,174f,184f};
+                for(int i=0;i<4;i++)
+                {
+                    var body=counters[i];var box=body.Find(Footprint).GetComponent<BoxCollider>();
+                    Assert.That(Quaternion.Angle(body.localRotation,Quaternion.Euler(0,yaw[i],0)),Is.LessThan(.1f));
+                    Assert.That(body.localScale,Is.EqualTo(new Vector3(.98f,.90f,.68f)));
+                    var bounds=new Bounds(box.center,box.size);
+                    Bounds actual=default;bool found=false;
+                    foreach(var part in new[]{body,tops[i],drawers[i]})
+                    {
+                        var mesh=part.GetComponent<MeshFilter>();
+                        using var data=MeshUtility.AcquireReadOnlyMeshData(mesh.sharedMesh);
+                        using var vertices=new Unity.Collections.NativeArray<Vector3>(data[0].vertexCount,Unity.Collections.Allocator.Temp);
+                        data[0].GetVertices(vertices);
+                        foreach(var p in vertices)
+                        {
+                            Vector3 v=body.InverseTransformPoint(part.TransformPoint(p));
+                            if(!found){actual=new Bounds(v,Vector3.zero);found=true;}else actual.Encapsulate(v);
+                            Assert.That(v.x,Is.InRange(bounds.min.x-.005f,bounds.max.x+.005f),body.name+" rigid mesh X");
+                            Assert.That(v.y,Is.InRange(bounds.min.y-.005f,bounds.max.y+.005f),body.name+" rigid mesh Y");
+                            Assert.That(v.z,Is.InRange(bounds.min.z-.005f,bounds.max.z+.005f),body.name+" rigid mesh Z");
+                        }
+                    }
+                    // A standing player cannot fit under the 94cm worktop. Bound
+                    // the measured body/rigid top/drawer projection, but do not
+                    // invent collision around the separate tiny pull or shelf props.
+                    Vector3 overhang=Vector3.Max(bounds.max-actual.max,actual.min-bounds.min);
+                    Assert.That(overhang.x,Is.LessThan(.085f));Assert.That(overhang.y,Is.LessThan(.015f));
+                    Assert.That(overhang.z,Is.LessThan(.085f));
+                }
+                Assert.That(Footprints(stage).Length,Is.EqualTo(4));
+            }
+            finally{Object.DestroyImmediate(stage);}
+        }
+
+        [Test]
+        public void ExchangeCounterPreservesShopTableCollectorSitesAndHazardIdentity()
+        {
+            const string id="ch2-supply-counter";
+            var template=Template(id);
+            var owner=new GameObject("Exchange footprint owner QA");
+            var stage=new GameObject("Exchange footprint room QA");
+            try
+            {
+                Component session=CreateOwner(owner,Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor"));
+                foreach(int seed in new[]{1,17,-47,754,941,6011,578367908,8723})
+                for(int mask=1;mask<=15;mask++)
+                {
+                    RoomExits exits=(RoomExits)mask;
+                    if((template.SupportedExits&exits)!=exits)continue;
+                    var room=Room(template,exits,RoomKind.Shop,seed);
+                    var baseline=Probe(session,stage,room,id,RoomFormat.Standard,false);
+                    Assert.That(GridCall(baseline.grid,"HasUsableDoorRoutes"),Is.True);
+                    var reward=(Vector3)Call(session,"RoomPoint",room,template.RewardPoint);
+                    var modes=new[]{(false,false),(true,false),(false,true)};
+                    var prior=modes.Select(pair=>HazardKinds(session,room,baseline.instance,baseline.env.transform,pair.Item1,pair.Item2)).ToArray();
+                    var oldSites=CollectorSites(baseline.grid,exits,reward);
+                    Object.DestroyImmediate(baseline.env);
+                    var actual=Probe(session,stage,room,id,RoomFormat.Standard,true);
+                    string context=$"{id}/{seed}/{exits}";
+                    Assert.That(actual.dimensions,Is.EqualTo(baseline.dimensions),context+" format");
+                    Assert.That(GridCall(actual.grid,"HasUsableDoorRoutes"),Is.True,context);
+                    var table=actual.env.GetComponentsInChildren<Transform>(true).Single(x=>x.name=="KitchenRoundTable");
+                    Assert.That(DistanceToReachable(actual.grid,exits,stage.transform.InverseTransformPoint(table.position)),
+                        Is.LessThan(1.80f),context+" real bandage interaction");
+                    Assert.That(CollectorSites(actual.grid,exits,reward),Is.EqualTo(oldSites),
+                        context+" collector station/offer changed");
+                    foreach(var pair in modes.Select((mode,index)=>(mode,index)))
+                        Assert.That(HazardKinds(session,room,actual.instance,actual.env.transform,pair.mode.Item1,pair.mode.Item2),
+                            Is.EqualTo(prior[pair.index]),context+" saved hazard ID/order");
+                    foreach(var box in Footprints(actual.env))
+                        Assert.That(box.bounds.max.x,Is.LessThanOrEqualTo(-2.01f),context+" North doorway 1.55m lane + nav margin");
+                    Object.DestroyImmediate(actual.env);
+                }
+            }
+            finally{Object.DestroyImmediate(stage);Object.DestroyImmediate(owner);}
+
+            static (Vector3? station,Vector3? offer) CollectorSites(object grid,RoomExits exits,Vector3 reward)
+            {
+                int side=Enumerable.Range(0,4).First(i=>(exits&FloorGrid.Direction(i))!=0);
+                object[] args={side,reward,ChildhoodIISpecialRoomKind.TheCollector,null,null};
+                GridCall(grid,"ChooseSpecialSites",args);
+                return ((Vector3?)args[3],(Vector3?)args[4]);
+            }
+        }
+
         private static bool IsRelocated(string id, BoxCollider box)
         {
             var body=box.transform.parent;
@@ -446,6 +549,80 @@ namespace FamilyPortrait.Tests
                 _=>Mathf.Min(b.min.x,b.min.z)
             };
             Assert.That(laneEdge,Is.GreaterThanOrEqualTo(2.01f),context+" 1.55m lane plus .46m nav padding");
+        }
+
+        [Test]
+        public void PsychePreciseRigidBodiesKeepBothReachableOrRetainOldPairAcrossSeededSites()
+        {
+            var owner=new GameObject("Psyche rigid footprint QA owner");
+            var stage=new GameObject("Psyche rigid footprint QA room");
+            int warm=0,cold=0,warmFallback=0,coldFallback=0,legacyDecoration=0,eligible=0;
+            var floor=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            try
+            {
+                Component session=CreateOwner(owner,floor);
+                var psycheType=Type.GetType("FamilyPortrait.Floors.PsycheInterior, Assembly-CSharp",true);
+                var blocked=psycheType.GetMethod("PreciseBodyBlocks",Static);
+                foreach(int seed in Enumerable.Range(1,128))
+                {
+                    var plan=FloorGenerator.Generate(floor,seed,t=>t.Identifier is "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited",
+                        FloorModifier.None,true).WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
+                    var branch=PsycheRoomPlan.Find(plan);
+                    if(branch==null)continue;
+                    foreach(bool hurt in new[]{false,true})
+                    {
+                        var kind=branch.Resolve(hurt);
+                        if(!PsycheRoomPlan.IsPsyche(kind))continue;
+                        eligible++;
+                        var site=branch.Site;
+                        string id=site.Template.Identifier;
+                        var room=Room(site.Template,site.Exits,site.Kind,site.ContentSeed);
+                        var actual=Probe(session,stage,room,id,RoomFormat.Standard,true);
+                        try
+                        {
+                            string context=$"seed={seed}/{id}/{kind}";
+                            var grid=actual.grid;
+                            Assert.That(GridCall(grid,"HasUsableDoorRoutes"),Is.True,context);
+                            var freeField=grid.GetType().GetField("free",Instance);
+                            var original=(bool[])((bool[])freeField.GetValue(grid)).Clone();
+                            int side=Enumerable.Range(0,4).First(i=>(site.Exits&FloorGrid.Direction(i))!=0);
+                            var authored=(Vector3)Call(session,"RoomPoint",room,site.Template.RewardPoint);
+                            object[] sites={side,authored,kind,null,null};
+                            GridCall(grid,"ChooseSpecialSites",sites);
+                            var a=(Vector3?)sites[3];var b=(Vector3?)sites[4];
+                            object[] legacy={side,a,b,default(Vector3),default(Vector3)};
+                            bool oldSolid=(bool)GridCall(grid,"TryPsycheApproaches",legacy);
+                            if(!oldSolid){legacyDecoration++;continue;}
+                            object[] next={side,a,b,kind,default(Vector3),default(Vector3)};
+                            bool precise=(bool)GridCall(grid,"TryPsychePreciseApproaches",next);
+                            CollectionAssert.AreEqual(original,(bool[])freeField.GetValue(grid),context+" grid leaked");
+                            Assert.That(GridCall(grid,"HasUsableDoorRoutes"),Is.True,context+" original routes");
+                            if(!precise)
+                            {
+                                if(hurt)coldFallback++;else warmFallback++;
+                                // Runtime deliberately keeps the old already reachable pair with its old proxies.
+                                Assert.That(Vector3.Distance((Vector3)legacy[3],a.Value),Is.LessThanOrEqualTo(1.48f+.001f));
+                                Assert.That(Vector3.Distance((Vector3)legacy[4],b.Value),Is.LessThanOrEqualTo(1.48f+.001f));
+                                continue;
+                            }
+                            if(hurt)cold++;else warm++;
+                            var first=(Vector3)next[4];var second=(Vector3)next[5];
+                            Assert.That(Vector3.Distance(first,a.Value),Is.LessThanOrEqualTo(1.48f+.001f),context+" first interaction");
+                            Assert.That(Vector3.Distance(second,b.Value),Is.LessThanOrEqualTo(1.48f+.001f),context+" second interaction");
+                            foreach(var point in new[]{first,second})
+                                Assert.That((bool)blocked.Invoke(null,new object[]{point-a.Value,0,kind})||
+                                    (bool)blocked.Invoke(null,new object[]{point-b.Value,1,kind}),Is.False,context+" precise body overlaps approach");
+                            Assert.That(first,Is.Not.EqualTo(second),context+" distinct approaches");
+                        }
+                        finally{Object.DestroyImmediate(actual.env);}
+                    }
+                }
+                Assert.That(eligible,Is.GreaterThan(20),"Actual generated eligible Psyche outcomes");
+                Assert.That(warm,Is.Positive,"Generated Consolation supports safely installed.");
+                Assert.That(cold,Is.Positive,"Generated Breakdown deck bodies safely installed.");
+                Debug.Log($"FP_CH2_PSYCHE_FOOTPRINTS cases={eligible} preciseWarm={warm} preciseCold={cold} fallbackWarm={warmFallback} fallbackCold={coldFallback} legacyDecoration={legacyDecoration}");
+            }
+            finally{Object.DestroyImmediate(stage);Object.DestroyImmediate(owner);}
         }
 
         private static string[] HazardKinds(Component session, FloorRoom room, object instance, Transform env,

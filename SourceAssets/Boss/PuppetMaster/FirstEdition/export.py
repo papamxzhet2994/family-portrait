@@ -5,7 +5,7 @@ from pathlib import Path
 src=Path(__file__).parent
 scene=next(s for s in bpy.data.scenes if s.name.startswith('Clockmaker |'))
 bpy.context.window.scene=scene
-dst=src.parents[2]/'Assets/_Game/Art/Bosses/PuppetMaster/Resources/Clockmaker'
+dst=src.parents[2]/'Assets/_Game/Floors/ChildhoodII/Resources/Clockmaker'
 dst.mkdir(parents=True,exist_ok=True)
 bpy.ops.export_scene.fbx(filepath=str(dst/'Clockmaker.fbx'),object_types={'MESH'},
     bake_anim=False,axis_forward='-Z',axis_up='Y',use_mesh_modifiers=True,

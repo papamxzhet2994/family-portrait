@@ -102,6 +102,70 @@ namespace FamilyPortrait.Floors
                     return !float.IsPositiveInfinity(best);
                 }
             }
+
+            // Use exact shape/capsule clearances for the additional second-floor
+            // bodies. Never make one offer unreachable or relocate its authored
+            // station. If a pair cannot fit, keep the old already reachable pair.
+            internal bool TryPsychePreciseApproaches(int side,Vector3? first,Vector3? second,
+                ChildhoodIISpecialRoomKind kind,out Vector3 left,out Vector3 right)
+            {
+                left=right=default;
+                if(!first.HasValue||!second.HasValue||!PsycheRoomPlan.IsPsyche(kind))return false;
+                Vector3 a=first.Value,b=second.Value,start=PlayerEntry(side);
+                if(Blocked(start))return false;
+                var original=(bool[])free.Clone();
+                try
+                {
+                    for(int i=0;i<free.Length;i++)
+                        if(free[i]&&Blocked(Point(i)))free[i]=false;
+                    int begin=NearestFree(start);
+                    if(begin<0||Vector3.ProjectOnPlane(start-Point(begin),Vector3.up).sqrMagnitude>.25f*.25f)
+                        return false;
+                    var reached=new bool[free.Length];
+                    var pending=new System.Collections.Generic.Queue<int>();
+                    pending.Enqueue(begin);reached[begin]=true;
+                    while(pending.Count>0)
+                    {
+                        int i=pending.Dequeue();
+                        if(i%width>0)Visit(i,i-1);
+                        if(i%width+1<width)Visit(i,i+1);
+                        if(i>=width)Visit(i,i-width);
+                        if(i+width<free.Length)Visit(i,i+width);
+                    }
+                    return Approach(a,Vector3.right,out left)&&Approach(b,Vector3.left,out right);
+
+                    // A four-connected edge must also remain clear between its
+                    // cells, not merely have endpoints outside a rotated body.
+                    void Visit(int from,int to)
+                    {
+                        if(!free[to]||reached[to])return;
+                        Vector3 p=Point(from),q=Point(to);
+                        for(int sample=1;sample<4;sample++)
+                            if(Blocked(Vector3.Lerp(p,q,sample*.25f)))return;
+                        reached[to]=true;pending.Enqueue(to);
+                    }
+
+                    bool Approach(Vector3 center,Vector3 toward,out Vector3 point)
+                    {
+                        point=default;float best=float.PositiveInfinity;
+                        for(int i=0;i<reached.Length;i++)
+                        {
+                            if(!reached[i])continue;
+                            Vector3 offset=Point(i)-center;
+                            if(offset.sqrMagnitude>PsycheInterior.Reach*PsycheInterior.Reach)continue;
+                            float rank=(offset-toward).sqrMagnitude+.1f*offset.z;
+                            if(rank>=best)continue;
+                            best=rank;point=Point(i);
+                        }
+                        return !float.IsPositiveInfinity(best);
+                    }
+                }
+                finally{original.CopyTo(free,0);}
+
+                bool Blocked(Vector3 point)=>PsycheInterior.PreciseBodyBlocks(point-a,0,kind)||
+                    PsycheInterior.PreciseBodyBlocks(point-b,1,kind);
+            }
+
         }
 
         // Separate memories and costs. Array order is part of the seeded offer recipe.

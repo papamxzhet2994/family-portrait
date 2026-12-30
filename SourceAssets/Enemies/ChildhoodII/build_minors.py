@@ -6,7 +6,7 @@ import math, random, bpy, uuid, re, os
 from mathutils import Vector
 from math import sin, cos, pi
 ROOT=Path(__file__).resolve().parents[3]
-OUT=ROOT/'Assets/_Game/Resources/ChildhoodIIMinors/Art'
+OUT=ROOT/'Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIMinors/Art'
 OUT.mkdir(parents=True,exist_ok=True)
 def guid(key): return uuid.uuid5(uuid.NAMESPACE_URL,'family-portrait/childhood-ii-minor/'+key).hex
 def meta(path,fmt):

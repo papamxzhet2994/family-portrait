@@ -869,7 +869,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/BargainDeskPaymentTray/BargainDesk.fbx",
             "sourceGuid": "aee320ddc245577aa8d2c4b3a214997a",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative.asset",
             "nativeGuid": "17735efeec26a0b4fab5f2a2d16a13fe",
             "mesh": "BargainDeskNative",
             "bounds": "Center: (0.00000, 0.67075, 0.00000), Extents: (1.00500, 0.67075, 0.45150)",
@@ -899,7 +899,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/BargainDeskPaymentTray/PaymentTray.fbx",
             "sourceGuid": "9873967ef9f65879b6ff8ca427bbfa59",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/PaymentTrayNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/PaymentTrayNative.asset",
             "nativeGuid": "4f17bc1a7a82df1478c380b7d29ec2e3",
             "mesh": "PaymentTrayNative",
             "bounds": "Center: (0.00000, 0.11125, -0.01100), Extents: (0.47000, 0.11125, 0.35100)",
@@ -929,7 +929,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/RewindBenchLooseTape/LooseTape.fbx",
             "sourceGuid": "3c23dae17ace505ab5d9d7e94c0e6f28",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/LooseTapeNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/LooseTapeNative.asset",
             "nativeGuid": "0735f052108468649863e5b6e3502b29",
             "mesh": "LooseTapeNative",
             "bounds": "Center: (-0.02908, 0.03325, 0.01657), Extents: (0.53492, 0.03275, 0.25057)",
@@ -953,7 +953,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/RewindBenchLooseTape/RewindBench.fbx",
             "sourceGuid": "cc32e3259bba530bba527bf604502775",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/RewindBenchNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/RewindBenchLooseTape/RewindBenchNative.asset",
             "nativeGuid": "b93e439c620bfd74d9f4a50c5716d2f3",
             "mesh": "RewindBenchNative",
             "bounds": "Center: (0.00000, 0.46450, 0.00000), Extents: (0.96750, 0.46450, 0.36150)",
@@ -985,7 +985,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/QuietNookWindowsill/QuietNook.fbx",
             "sourceGuid": "155013e424dd5e048916b891a06f3255",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietNookNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietNookNative.asset",
             "nativeGuid": "e9a22575fb091364cbe8369bfd06f144",
             "mesh": "QuietNookNative",
             "bounds": "Center: (0.00000, 0.41250, -0.06200), Extents: (0.98500, 0.41250, 0.58700)",
@@ -1013,7 +1013,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/QuietNookWindowsill/QuietWindowsill.fbx",
             "sourceGuid": "2c0ec1ce1a535ec1b71e5ef4ec06b5a4",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietWindowsillNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietWindowsillNative.asset",
             "nativeGuid": "a9a40f91675384e42adf0428315cdf4f",
             "mesh": "QuietWindowsillNative",
             "bounds": "Center: (0.00000, 0.71250, 0.13750), Extents: (0.65500, 0.71250, 0.20400)",
@@ -1041,7 +1041,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TapePractice.fbx",
             "sourceGuid": "268cd81a3f4659a6b22ceffd644f9bb0",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TapePracticeNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TapePracticeNative.asset",
             "nativeGuid": "a6065fca80e46d740b3c58a0cfc47a83",
             "mesh": "TapePracticeNative",
             "bounds": "Center: (0.00072, 0.00463, 0.01704), Extents: (0.40970, 0.00223, 0.36066)",
@@ -1059,7 +1059,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TwinStandLeft.fbx",
             "sourceGuid": "82dfe75e2db25bb0a63a4bdcd256cd18",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandLeftNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandLeftNative.asset",
             "nativeGuid": "e1b28a140a8eb954ea83882a6ccbafac",
             "mesh": "TwinStandLeftNative",
             "bounds": "Center: (0.00000, 0.61112, 0.00000), Extents: (0.65500, 0.61112, 0.41000)",
@@ -1081,7 +1081,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/TwinStandTapePractice/TwinStandRight.fbx",
             "sourceGuid": "0ecd3a4738425b38882418752363603c",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandRightNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/TwinStandTapePractice/TwinStandRightNative.asset",
             "nativeGuid": "1061b1b82dde756488d5e6fdfcb777e4",
             "mesh": "TwinStandRightNative",
             "bounds": "Center: (0.00000, 0.61112, 0.00000), Extents: (0.65500, 0.61112, 0.41000)",
@@ -1105,7 +1105,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/PaperLayersFoldedEnvelope/FoldedEnvelope.fbx",
             "sourceGuid": "9ead0dbefac056a6b8404181b7a5e505",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FoldedEnvelopeNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FoldedEnvelopeNative.asset",
             "nativeGuid": "2202328b082fa0b40bf66296dee728a1",
             "mesh": "FoldedEnvelopeNative",
             "bounds": "Center: (-0.00349, 0.03350, 0.00723), Extents: (0.42499, 0.02950, 0.20640)",
@@ -1131,7 +1131,7 @@
         {
             "source": "Assets/_Game/Art/Environment/ChildhoodII/PaperLayersFoldedEnvelope/PaperLayers.fbx",
             "sourceGuid": "3b9d8251d69a5e9aae592ee74e846da7",
-            "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/PaperLayersNative.asset",
+            "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/PaperLayersNative.asset",
             "nativeGuid": "aec1f4cc91e408c43a611a5a92ed98e4",
             "mesh": "PaperLayersNative",
             "bounds": "Center: (0.00000, 0.64800, 0.11000), Extents: (1.00000, 0.64800, 0.32000)",

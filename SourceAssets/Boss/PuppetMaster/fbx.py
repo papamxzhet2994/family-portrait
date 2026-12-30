@@ -11,7 +11,7 @@ def export_neutral():
     required.update(part+str(i) for i in range(3) for part in ('Knuckle','Hook'))
     if set(o.name[6:] for o in pieces)!=required:
         raise ValueError('The 28 mechanical joints must keep their original names.')
-    target=Path(bpy.data.filepath).parents[3]/'Assets/_Game/Art/Bosses/PuppetMaster/Resources/Clockmaker/Clockmaker.fbx'
+    target=Path(bpy.data.filepath).parents[3]/'Assets/_Game/Floors/ChildhoodII/Resources/Clockmaker/Clockmaker.fbx'
     if not target.parent.is_dir():raise RuntimeError('Expected the Family Portrait source directory.')
     bpy.ops.object.select_all(action='DESELECT')
     for item in pieces:item.select_set(True)

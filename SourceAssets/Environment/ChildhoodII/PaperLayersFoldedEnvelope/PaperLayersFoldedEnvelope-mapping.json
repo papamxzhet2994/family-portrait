@@ -2,7 +2,7 @@
   "PaperLayers": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/PaperLayersFoldedEnvelope/PaperLayers.fbx",
     "fbx_guid": "3b9d8251d69a5e9aae592ee74e846da7",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/PaperLayersNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/PaperLayersNative.asset",
     "resource": "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/PaperLayersNative",
     "materials": [
       "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_DarkCradle",
@@ -45,7 +45,7 @@
   "FoldedEnvelope": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/PaperLayersFoldedEnvelope/FoldedEnvelope.fbx",
     "fbx_guid": "9ead0dbefac056a6b8404181b7a5e505",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FoldedEnvelopeNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FoldedEnvelopeNative.asset",
     "resource": "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FoldedEnvelopeNative",
     "materials": [
       "ChildhoodIISpecialArt/PaperLayersFoldedEnvelope/FP_PaperLayers_FadedCreamPaper",

@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import wave,sys
 src=Path(__file__).resolve().parent
-dst=src.parents[2]/'Assets/_Game/Audio/Boss/Resources/PuppetFoley'
+dst=src.parents[2]/'Assets/_Game/Floors/ChildhoodII/Resources/PuppetFoley'
 dst.mkdir(parents=True,exist_ok=True)
 with wave.open(sys.argv[1],'rb') as file:
     hz=file.getframerate()

@@ -7,7 +7,7 @@ import hashlib, bpy, bmesh, re, uuid
 from mathutils import Vector
 
 ROOT=Path(__file__).resolve().parents[3]
-ART=ROOT/'Assets/_Game/Resources/ChildhoodIIMinors/Art'
+ART=ROOT/'Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIMinors/Art'
 TEX=ART/'Textures'
 MATS=ART/'Materials'
 source=Path(bpy.data.filepath)

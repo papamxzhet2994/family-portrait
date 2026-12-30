@@ -576,7 +576,9 @@ namespace FamilyPortrait.Tests
             Assert.That(new SerializedObject(settings).FindProperty("m_UsePipelineSettings").boolValue, Is.False);
         }
 
-        [TestCase("ChildhoodI","playroom-rabbit")]
+        // This fixture loads the raw room prefab, not optional ChildhoodInterior
+        // dressing. Sonya's original physical sash is already authored in the room.
+        [TestCase("ChildhoodI","sonya-window")]
         [TestCase("ChildhoodII","ch2-double-bedroom")]
         public void ChildhoodRoomsShareTheSingleGameplayShadowKey(string floor, string id)
         {
@@ -591,6 +593,56 @@ namespace FamilyPortrait.Tests
                     new object[] {room.transform, id, new Vector2(16f,12f), null, null});
                 Assert.That(rig, Is.Not.Null);
                 AssertRoomShadowKey(rig);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(room); }
+        }
+
+        [Test]
+        public void UndressedRabbitRoomSuppressesPhantomWindowWithoutLosingPracticalLights()
+        {
+            const string id = "playroom-rabbit";
+            var look = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Floors/ChildhoodI/Rooms/" + id + ".prefab");
+            Assert.That(prefab, Is.Not.Null);
+            var room = UnityEngine.Object.Instantiate(prefab);
+            room.SetActive(false);
+            try
+            {
+                // In the campaign an optional Port velvet inset can be added by
+                // ChildhoodInterior before lighting. The raw fixture contains no
+                // aperture at all and must never manufacture a window beam.
+                Assert.That(room.GetComponentsInChildren<Transform>(true).Any(t =>
+                    t.name is "SashWindow" or "Window courtyard glass" or "Port velvet" or "Teal velvet"), Is.False);
+                var rig = (Component)look.GetType().GetMethod("Apply").Invoke(look,
+                    new object[] {room.transform, id, new Vector2(16f,12f), null, null});
+                Assert.That(rig, Is.Not.Null);
+                var data = new SerializedObject(rig);
+                var window = (Light)data.FindProperty("window").objectReferenceValue;
+                Assert.That(window, Is.Not.Null);
+                Assert.That(window.type, Is.EqualTo(LightType.Spot));
+                Assert.That(window.enabled, Is.False, "No physical aperture, no enabled window key.");
+                Assert.That(rig.GetComponentsInChildren<Light>(true)
+                    .Any(l => l.enabled && l.shadows != LightShadows.None), Is.False);
+                Assert.That(room.GetComponentsInChildren<Light>(true)
+                    .Count(l => l != window && l.enabled && l.intensity > 0), Is.GreaterThan(2),
+                    "The authored practicals and secondary light pools still illuminate the room.");
+                const BindingFlags privateFields = BindingFlags.Instance | BindingFlags.NonPublic;
+                Assert.That((bool)rig.GetType().GetField("childhoodWindowSuppressed",privateFields)
+                    .GetValue(rig), Is.True);
+                var block = (MaterialPropertyBlock)rig.GetType().GetField("block",privateFields).GetValue(rig);
+                Assert.That(block, Is.Not.Null);
+                Assert.That(block.GetVector("_WindowDepth"), Is.EqualTo(Vector4.zero));
+                Assert.That(block.GetVector("_Air").w, Is.Zero);
+                var air = (MeshRenderer)data.FindProperty("air").objectReferenceValue;
+                Assert.That(air, Is.Not.Null);
+                if (air.enabled)
+                {
+                    var rendered = new MaterialPropertyBlock();
+                    air.GetPropertyBlock(rendered);
+                    Assert.That(rendered.GetVector("_WindowDepth"), Is.EqualTo(Vector4.zero));
+                    Assert.That(rendered.GetVector("_Air").w, Is.Zero);
+                }
             }
             finally { UnityEngine.Object.DestroyImmediate(room); }
         }

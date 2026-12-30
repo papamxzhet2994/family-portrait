@@ -77,7 +77,7 @@ namespace FamilyPortrait.Editor
                     if(renderer.sharedMaterials.Length!=mesh.subMeshCount)throw new InvalidOperationException($"{path}: materials={renderer.sharedMaterials.Length} vs mesh={mesh.subMeshCount}");
                     if(renderer.sharedMaterials.Any(m=>m==null))throw new InvalidOperationException("Missing mapped material: "+path);
                     string specialGroup = new[]{ "BargainDeskPaymentTray", "RewindBenchLooseTape", "QuietNookWindowsill", "TwinStandTapePractice", "PaperLayersFoldedEnvelope" }.FirstOrDefault(name => path.Contains("/" + name + "/"));
-                    var native=specialGroup!=null ? "Assets/_Game/Resources/ChildhoodIISpecialArt/"+specialGroup+"/"+Path.GetFileNameWithoutExtension(path)+"Native.asset" : path.Substring(0,path.Length-4)+"Native.asset";
+                    var native=specialGroup!=null ? "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/"+specialGroup+"/"+Path.GetFileNameWithoutExtension(path)+"Native.asset" : path.Substring(0,path.Length-4)+"Native.asset";
                     var existing=AssetDatabase.LoadAssetAtPath<Mesh>(native);
                     if(existing==null)AssetDatabase.CreateAsset(mesh,native);
                     else{EditorUtility.CopySerialized(mesh,existing);Object.DestroyImmediate(mesh);mesh=existing;EditorUtility.SetDirty(mesh);}

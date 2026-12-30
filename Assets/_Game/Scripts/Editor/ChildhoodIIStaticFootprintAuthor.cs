@@ -57,6 +57,13 @@ namespace FamilyPortrait.Editor
             new Spec("ch2-stretched-hall-shape", "Accordion radiator", new Vector3(4.7f, 0f, 2.42f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
             new Spec("ch2-empty-stage", "Collapsed row of benches", new Vector3(-6.52f, 0.29f, -5.07f), new Vector3(0f, -0.025f, 0f), new Vector3(0.86f, 0.9f, 0.84f)),
             new Spec("ch2-crooked-clockwall", "Accordion radiator", new Vector3(-5.05f, 0f, -5.2f), new Vector3(0.014f, 0.49f, -0.001f), new Vector3(1.05f, 0.86f, 0.17f)),
+            // The four open-leg counter modules have rigid worktops/drawers at Adam's
+            // torso height. One measured standing envelope per section follows its yaw
+            // and existing scale, not a row-sized wall or arbitrary renderer fit.
+            new Spec("ch2-supply-counter", "Damaged counter", new Vector3(-5.87f, .46f, 4.65f), new Vector3(0f, .03333f, .07934f), new Vector3(1.1455f, 1.09f, 1.419f)),
+            new Spec("ch2-supply-counter", "Damaged counter", new Vector3(-4.83f, .46f, 4.65f), new Vector3(0f, .03333f, .07608f), new Vector3(1.134f, 1.09f, 1.388f)),
+            new Spec("ch2-supply-counter", "Damaged counter", new Vector3(-3.79f, .46f, 4.65f), new Vector3(0f, .03333f, .09189f), new Vector3(1.1225f, 1.09f, 1.394f)),
+            new Spec("ch2-supply-counter", "Damaged counter", new Vector3(-2.75f, .46f, 4.65f), new Vector3(0f, .03333f, .06371f), new Vector3(1.157f, 1.09f, 1.412f)),
         };
 
         // Standalone, idempotent authoring entry point; no runtime scanning / prefab source changes.

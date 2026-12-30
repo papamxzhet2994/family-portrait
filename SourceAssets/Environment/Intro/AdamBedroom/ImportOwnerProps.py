@@ -28,7 +28,7 @@ assert len(objects)==1 and len(objects[0].data.materials)==1
 obj=objects[0]
 mesh=obj.data
 assert mesh.uv_layers.active and len(mesh.polygons)>9500
-ref=ROOT/'Assets/_Game/Resources/ChildhoodIIMinors/Art/Materials/JackSpring_0.mat'
+ref=ROOT/'Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIMinors/Art/Materials/JackSpring_0.mat'
 TEMPLATE=ref.read_text()
 def guid(key):
     return uuid.uuid5(uuid.NAMESPACE_URL,'family-portrait/adam-bedroom-owner-props/'+key).hex

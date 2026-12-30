@@ -181,14 +181,37 @@ namespace FamilyPortrait.Tests
                 Assert.That(art.GetComponentsInChildren<Collider>(true), Is.Empty, model.Key);
                 foreach (string part in new[] { "Torso", "Head", "ArmL", "ArmR", "LegL", "LegR" })
                     Assert.That(art.transform.Find(part), Is.Not.Null, model.Key + " / " + part);
-                var redesigned = art.GetComponentsInChildren<MeshFilter>(true)
-                    .Where(filter => AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith(
-                        root + "EnemyArt/Silhouette/" + model.Key + "/", StringComparison.Ordinal))
-                    .ToArray();
-                Assert.That(redesigned.Length, Is.InRange(4, 17), model.Key + " paint is batched per animated pivot");
-                Assert.That(redesigned.All(filter =>
-                    filter.sharedMesh.vertexCount > 2 && filter.sharedMesh.uv.Length == filter.sharedMesh.vertexCount &&
-                    filter.GetComponent<MeshRenderer>().sharedMaterial.mainTexture != null), Is.True, model.Key);
+                var filters = art.GetComponentsInChildren<MeshFilter>(true);
+                if (model.Key == "BrokenDoll")
+                {
+                    // The modern spring doll's meshes are batched by their real
+                    // animation parent, with multiple textured material submeshes.
+                    var pivots = new[] { "Head", "Torso", "ArmL", "ArmR", "Torso/Wind-up key" };
+                    Assert.That(filters.Length, Is.EqualTo(pivots.Length), "BrokenDoll moving batches");
+                    foreach (var pivot in pivots)
+                    {
+                        var joint = art.transform.Find(pivot);
+                        Assert.That(joint, Is.Not.Null, pivot);
+                        var filter = filters.Single(f => f.transform.parent == joint);
+                        Assert.That(AssetDatabase.GetAssetPath(filter.sharedMesh),
+                            Does.StartWith(root + "EnemyArt/ModernBrokenDoll/"), pivot);
+                        var draw = filter.GetComponent<MeshRenderer>();
+                        Assert.That(draw.enabled, Is.True, pivot);
+                        Assert.That(draw.sharedMaterials.Length, Is.EqualTo(filter.sharedMesh.subMeshCount), pivot);
+                        Assert.That(draw.sharedMaterials.All(m => m && m.mainTexture != null), Is.True, pivot);
+                        Assert.That(filter.sharedMesh.vertexCount, Is.GreaterThan(16), pivot);
+                        Assert.That(filter.sharedMesh.uv.Length, Is.EqualTo(filter.sharedMesh.vertexCount), pivot);
+                    }
+                }
+                else
+                {
+                    var redesigned = filters.Where(filter => AssetDatabase.GetAssetPath(filter.sharedMesh).StartsWith(
+                        root + "EnemyArt/Silhouette/" + model.Key + "/", StringComparison.Ordinal)).ToArray();
+                    Assert.That(redesigned.Length, Is.InRange(4, 17), model.Key + " paint is batched per animated pivot");
+                    Assert.That(redesigned.All(filter =>
+                        filter.sharedMesh.vertexCount > 2 && filter.sharedMesh.uv.Length == filter.sharedMesh.vertexCount &&
+                        filter.GetComponent<MeshRenderer>().sharedMaterial.mainTexture != null), Is.True, model.Key);
+                }
             }
         }
 
@@ -278,11 +301,28 @@ namespace FamilyPortrait.Tests
                 var poses=actor.GetComponentInChildren<Animation>();
                 var tell=poses.GetClip("Telegraph");
                 var fall=poses.GetClip("Death");
-                Assert.That(anchors.arraySize,Is.EqualTo(3));
+                // FamilyFoeBuilder.StringUp attaches the imported marionette
+                // to both hands, both knees and the head, not the old three-point rig.
+                var expected = new[] { "HandL", "HandR", "KneeL", "KneeR", "Head" };
+                Assert.That(bar, Is.Not.Null);
+                Assert.That(bar.name, Is.EqualTo("Bar"));
+                Assert.That(anchors.arraySize, Is.EqualTo(expected.Length));
+                Assert.That(pegs.arraySize, Is.EqualTo(expected.Length));
+                Assert.That(threads.arraySize, Is.EqualTo(expected.Length));
+                for (int i = 0; i < expected.Length; i++)
+                {
+                    var anchor = anchors.GetArrayElementAtIndex(i).objectReferenceValue as Transform;
+                    var thread = threads.GetArrayElementAtIndex(i).objectReferenceValue as LineRenderer;
+                    Assert.That(anchor, Is.Not.Null, expected[i]);
+                    Assert.That(anchor.name, Is.EqualTo(expected[i] == "Head" ? "HeadFlex" : expected[i]));
+                    Assert.That(thread, Is.Not.Null, expected[i]);
+                    Assert.That(thread.name, Is.EqualTo("Thread " + expected[i]));
+                }
                 actor.transform.SetPositionAndRotation(new Vector3(7f,.34f,-8f),Quaternion.Euler(0,43f,0));
                 foreach(var clip in new[]{tell,fall})
+                foreach(float sample in new[]{.12f,.46f,.86f})
                 {
-                    clip.SampleAnimation(poses.gameObject,clip.length*.86f);
+                    clip.SampleAnimation(poses.gameObject,clip.length*sample);
                     refresh.Invoke(rig,null);
                     for(int i=0;i<anchors.arraySize;i++)
                     {

@@ -208,21 +208,33 @@ namespace FamilyPortrait.Tests
                     fixture.Player.transform.position = fixture.Center + new Vector3(0f, .03f, 2.2f);
                     Start(fixture, SeedForFirstPuppetStrike());
                     yield return Until(() => (bool)Call(boss, "FinishIntro"), "intro");
+                    Time.timeScale = 1f; // Observe the actual early hook pose without skipping frames.
                     float health = Read<float>(fixture.Player, "Current");
-                    yield return Until(() => Read<int>(boss, "CurrentAttack") >= 0, "locked warning begins");
+                    yield return Until(() => Read<int>(boss, "CurrentAttack") >= 0, "locked physical attack begins");
                     Assert.That(Read<int>(boss, "CurrentAttack"), Is.Zero, "A seeded basic fan strike.");
-                    var ink = boss.GetComponentsInChildren<MeshRenderer>().First(x =>
+                    // Physical wooden hooks unfold from the wrists; on the exact
+                    // lock frame their open amount is zero. Sample real anticipation
+                    // rather than requiring a full projected warning at t=0.
+                    Assert.That(Read<float>(fixture.Player, "Current"), Is.EqualTo(health));
+                    yield return Until(() => Read<float>(boss, "ActionProgress") >= .20f &&
+                        !BossField<bool>(boss, "impact"), "Physical hooks are visible before impact");
+                    var ink = boss.GetComponentsInChildren<MeshRenderer>().Single(x =>
                         x.name == "Boss tells / no hit geometry");
-                    Assert.That(ink.enabled && ink.GetComponent<MeshFilter>().sharedMesh.vertexCount > 0,
-                        Is.True, "Minimum flashes must not hide the warning.");
+                    var volume = ink.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.That(ink.enabled, Is.True, "Minimum flashes must not hide the physical tell.");
+                    Assert.That(volume.subMeshCount, Is.EqualTo(2));
+                    Assert.That(volume.GetIndexCount(0), Is.Zero, "No flat projected lane guide.");
+                    Assert.That(volume.GetIndexCount(1), Is.GreaterThan(0u));
+                    Assert.That(volume.bounds.size.y, Is.GreaterThan(.035f), "Real wooden hook volume.");
                     Assert.That(Read<float>(fixture.Player, "Current"), Is.EqualTo(health),
-                        "The warning is non-damaging.");
+                        "The physical anticipation is non-damaging.");
 
                     if (attempt == 1)
                         fixture.Player.transform.position = fixture.Center + new Vector3(-5.4f, .03f, -.3f);
                     yield return Until(() => Read<int>(boss, "CurrentAttack") < 0, "first strike resolves");
                     Assert.That(Read<float>(fixture.Player, "Current"), Is.EqualTo(health - (attempt == 0 ? 1f : 0f)),
                         "The same locked strike hits a stationary player once, but not a player who left the lanes.");
+                    Time.timeScale = 4f;
                     UnityEngine.Object.Destroy(court);
                     court = null;
                     yield return null;
@@ -600,9 +612,17 @@ namespace FamilyPortrait.Tests
                 Assert.That(models.All(model => !model.gameObject.activeSelf), Is.True,
                     "On defeat the models can no longer show an attack.");
                 yield return Until(() => Read<bool>(boss, "Cleared"), "victory");
-                var effect = boss.GetComponentsInChildren<MeshRenderer>(true)
-                    .Single(model => model.name == "Boss impact effects");
-                Assert.That(effect.enabled, Is.False, "Cosmetic mesh is cleared after the death pose.");
+                // Puppet's Flying Dolls are real articulated props with cords;
+                // they need not allocate the lazy generic impact mesh at all.
+                // The guest instead renders its own sleeve/hand and crawler cues.
+                var effects = boss.GetComponentsInChildren<MeshRenderer>(true);
+                var physical = effects.Single(model => model.name ==
+                    (kind == 0 ? "Boss tells / no hit geometry" : "Uninvited / hands and latch"));
+                Assert.That(physical.enabled, Is.False, "Actual summon geometry is cleared after the death pose.");
+                Assert.That(effects.Where(model => model.name == "Boss impact effects")
+                    .All(model => !model.enabled), Is.True, "Any allocated generic accents are cleared too.");
+                Assert.That(models.All(model => !model.gameObject.activeSelf), Is.True,
+                    "No articulated summon can reappear during the death pose.");
                 UnityEngine.Object.Destroy(court);
                 court = null;
                 yield return null;

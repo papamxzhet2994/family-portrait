@@ -21,7 +21,7 @@ def read_native(path):
 def mat(n,c,rough):
     m=bpy.data.materials.new(n);m.use_nodes=True;m.diffuse_color=(*c,1);p=m.node_tree.nodes['Principled BSDF'];p.inputs['Base Color'].default_value=(*c,1);p.inputs['Roughness'].default_value=rough;return m,p
 wood,wbs=mat('Existing Washed ash veneer',(1,1,1),.68)
-tx=wood.node_tree.nodes.new('ShaderNodeTexImage');tx.image=bpy.data.images.load(str(root/'RoomSurfaces/Washed ash veneer.png'));wood.node_tree.links.new(tx.outputs['Color'],wbs.inputs['Base Color'])
+tx=wood.node_tree.nodes.new('ShaderNodeTexImage');tx.image=bpy.data.images.load(str(repo/'Assets/_Game/Art/Environment/Apartment/Washed ash veneer.png'));wood.node_tree.links.new(tx.outputs['Color'],wbs.inputs['Base Color'])
 surf=wood.node_tree.nodes.new('ShaderNodeTexImage');surf.image=bpy.data.images.load(str(repo/'Assets/_Game/Art/Environment/Finishes/Timber Surface.png'));surf.image.colorspace_settings.name='Non-Color'
 inv=wood.node_tree.nodes.new('ShaderNodeMath');inv.operation='SUBTRACT';inv.inputs[0].default_value=1;wood.node_tree.links.new(surf.outputs['Alpha'],inv.inputs[1]);wood.node_tree.links.new(inv.outputs[0],wbs.inputs['Roughness'])
 nm=wood.node_tree.nodes.new('ShaderNodeTexImage');nm.image=bpy.data.images.load(str(repo/'Assets/_Game/Art/Environment/Finishes/Timber Relief.png'));nm.image.colorspace_settings.name='Non-Color'

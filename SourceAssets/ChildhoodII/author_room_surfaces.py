@@ -55,7 +55,7 @@ def make(name,style,rgb,seed):
    ink=(101,107,130)
    line.line([(ox,oy+12),(ox+9,oy),(ox+19,oy+11),(ox+19,oy+22),(ox,oy+22),(ox,oy+12)],fill=ink,width=1)
    line.line([(ox-3,oy+5),(ox+21,oy+22)],fill=(107,79,84),width=2)
- image=out/(name+".png");cfg=Path(str(image)+".meta");m=out/(name+".mat");cfgm=Path(str(m)+".meta")
+ image=(Path("Assets/_Game/Art/Environment/Apartment") if name=="Washed ash veneer" else out)/(name+".png");cfg=Path(str(image)+".meta");m=out/(name+".mat");cfgm=Path(str(m)+".meta")
  img.save(image,optimize=True)
  g=guid(cfg);gm=guid(cfgm)
  cfg.write_text(re.sub(r"(?m)^guid: \w+$","guid: "+g,import_template),encoding="utf8")

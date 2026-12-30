@@ -56,7 +56,7 @@ shared.SCORES = {
 }
 
 if __name__ == "__main__":
-    shared.DEST = Path("Assets/_Game/Resources/ChildhoodIIMinors/Foley")
+    shared.DEST = Path("Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIMinors/Foley")
     shared.DEST.mkdir(parents=True, exist_ok=True)
     shared.main()
     template = Path("Assets/_Game/Floors/ChildhoodI/MinorEnemies/Sound/Mite-Attack.wav.meta")

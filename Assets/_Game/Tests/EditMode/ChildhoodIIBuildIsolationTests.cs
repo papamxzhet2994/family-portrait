@@ -54,6 +54,64 @@ namespace FamilyPortrait.Tests
                 Assert.That(AssetDatabase.GUIDToAssetPath(pair.Value), Is.EqualTo(pair.Key));
         }
 
+        // Preserve the actual import GUID and Resources.Load key (not merely the asset name).
+        [TestCase("ChildhoodIISpecialArt/LostRegister/Model", "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/LostRegister/Model.prefab", "cfa79dd480eaa3ac7d037016f7ce9f0c")]
+        [TestCase("ChildhoodIISpecialArt/CollectorShelf/Model", "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/CollectorShelf/Model.prefab", "d5b75ea05e0ac8ae80befba2a6f7412a")]
+        [TestCase("ChildhoodIISpecialArt/ReversedDoor/Model", "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/ReversedDoor/Model.prefab", "05687fb7f7928f9ade2a7a7f9d32278a")]
+        [TestCase("ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative", "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative.asset", "17735efeec26a0b4fab5f2a2d16a13fe")]
+        [TestCase("ChildhoodIIMinors/Actors/JackSpring", "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIMinors/Actors/JackSpring.prefab", "d70091505a1c506e833f2b95d2378dbe")]
+        [TestCase("ChildhoodIIBossFoley/OtherMe-Breakup", "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIBossFoley/OtherMe-Breakup.wav", "3b49962f75085305b5f2dc0d1eac0f69")]
+        [TestCase("PuppetFoley/Blades", "Assets/_Game/Floors/ChildhoodII/Resources/PuppetFoley/Blades.wav", "03e71b4ab68c4179b661e1935d8ee781")]
+        [TestCase("Clockmaker/Clockmaker", "Assets/_Game/Floors/ChildhoodII/Resources/Clockmaker/Clockmaker.fbx", "132dc5442ca84c8fae84d2bc89391d9a")]
+        [TestCase("SchoolI/LightCookies/Lab shutters", "Assets/_Game/Floors/SchoolI/Resources/SchoolI/LightCookies/Lab shutters.png", "45db91dabecc84843884bc9fee25f50a")]
+        [TestCase("SchoolI/LightCookies/Gym panes", "Assets/_Game/Floors/SchoolI/Resources/SchoolI/LightCookies/Gym panes.png", "428b69779747dc64992174e721070b1e")]
+        public void LaterFloorArtRetainsCanonicalFullGameResource(string key, string path, string guid)
+        {
+            Assert.That(AssetDatabase.AssetPathToGUID(path), Is.EqualTo(guid));
+            Assert.That(AssetDatabase.GUIDToAssetPath(guid), Is.EqualTo(path));
+            var asset = UnityEngine.Resources.Load(key);
+            Assert.That(asset, Is.Not.Null, key);
+            Assert.That(AssetDatabase.GetAssetPath(asset), Is.EqualTo(path));
+        }
+
+        [Test]
+        public void FloorOnlyResourceBanksNeverReappearUnderGlobalRoots()
+        {
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Resources/ChildhoodIISpecialArt"), Is.False);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Resources/ChildhoodIIMinors"), Is.False);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley"), Is.False);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Audio/Boss/Resources/PuppetFoley"), Is.False);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Art/Bosses/PuppetMaster/Resources/Clockmaker"), Is.False);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt"), Is.True);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIMinors"), Is.True);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIIBossFoley"), Is.True);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Floors/ChildhoodII/Resources/PuppetFoley"), Is.True);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Floors/ChildhoodII/Resources/Clockmaker"), Is.True);
+            var commonLook = AssetDatabase.GetDependencies("Assets/_Game/Art/Environment/Apartment/Evening.asset", true);
+            Assert.That(commonLook.Any(p => p.StartsWith(SecondFloor, StringComparison.Ordinal) ||
+                p.StartsWith("Assets/_Game/Floors/SchoolI/", StringComparison.Ordinal)), Is.False);
+        }
+
+        [Test]
+        public void SharedTimberUsesTheSameTextureOnBothFloors()
+        {
+            const string assetPath = "Assets/_Game/Art/Environment/Apartment/Washed ash veneer.png";
+            const string guid = "427675947a4b56c992518f51b2256ba9";
+            Assert.That(AssetDatabase.AssetPathToGUID(assetPath), Is.EqualTo(guid));
+            var expected = AssetDatabase.LoadAssetAtPath<UnityEngine.Texture2D>(assetPath);
+            Assert.That(expected, Is.Not.Null);
+            foreach (string materialPath in new[]
+            {
+                "Assets/_Game/Art/Environment/Apartment/Flaking veneer.mat",
+                "Assets/_Game/Floors/ChildhoodII/RoomSurfaces/Washed ash veneer.mat"
+            })
+            {
+                var material = AssetDatabase.LoadAssetAtPath<UnityEngine.Material>(materialPath);
+                Assert.That(material, Is.Not.Null, materialPath);
+                Assert.That(material.GetTexture("_BaseMap"), Is.SameAs(expected));
+            }
+        }
+
         private static object InvokeBuilder(string methodName, params object[] arguments) =>
             Type.GetType("FamilyPortrait.Editor.WindowsDemoBuild, Assembly-CSharp-Editor", throwOnError: true)
                 .GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, arguments);

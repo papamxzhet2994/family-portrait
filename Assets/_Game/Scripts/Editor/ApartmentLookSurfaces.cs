@@ -69,11 +69,12 @@ namespace FamilyPortrait.Editor
         [MenuItem("Family Portrait/Школа/Собрать оконные маски класса и спортзала")]
         public static void BuildSchoolWindows()
         {
-            var look = Library();
-            look.computerLabShutters = Window("Lab shutters", 3, true);
-            look.gymPanes = Window("Gym panes", 0, true);
-            EditorUtility.SetDirty(look);
-            AssetDatabase.SaveAssetIfDirty(look);
+            const string parent = "Assets/_Game/Floors/SchoolI/Resources/SchoolI";
+            if (!AssetDatabase.IsValidFolder(parent + "/LightCookies"))
+                AssetDatabase.CreateFolder(parent, "LightCookies");
+            Window("Lab shutters", 3, true);
+            Window("Gym panes", 0, true);
+            AssetDatabase.SaveAssets();
         }
 
         private static Texture2D Window(string name, int mask, bool school=false)
@@ -96,7 +97,7 @@ namespace FamilyPortrait.Editor
                     : SmoothStep(0,1,(Min(edge,bars)+.012f)/.024f);
                 float p = PerlinNoise(u*6,v*8);
                 return Color.white * light * (.59f+.31f*p+.1f*n);
-            },true,school ? "Assets/_Game/Floors/SchoolI/Materials/" : Root);
+            },true,school ? "Assets/_Game/Floors/SchoolI/Resources/SchoolI/LightCookies/" : Root);
         }
 
         private static Color Flooring(float u,float v,float n,int style)

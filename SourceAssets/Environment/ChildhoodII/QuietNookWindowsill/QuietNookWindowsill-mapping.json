@@ -2,7 +2,7 @@
   "QuietNook": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/QuietNookWindowsill/QuietNook.fbx",
     "fbx_guid": "155013e424dd5e048916b891a06f3255",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietNookNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietNookNative.asset",
     "resource": "ChildhoodIISpecialArt/QuietNookWindowsill/QuietNookNative",
     "materials": [
       "ChildhoodIFurniture/LivingRoomRug/FPR_LivingRoomRug",
@@ -41,7 +41,7 @@
   "QuietWindowsill": {
     "fbx": "Assets/_Game/Art/Environment/ChildhoodII/QuietNookWindowsill/QuietWindowsill.fbx",
     "fbx_guid": "2c0ec1ce1a535ec1b71e5ef4ec06b5a4",
-    "native": "Assets/_Game/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietWindowsillNative.asset",
+    "native": "Assets/_Game/Floors/ChildhoodII/Resources/ChildhoodIISpecialArt/QuietNookWindowsill/QuietWindowsillNative.asset",
     "resource": "ChildhoodIISpecialArt/QuietNookWindowsill/QuietWindowsillNative",
     "materials": [
       "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_DeepTimber",
