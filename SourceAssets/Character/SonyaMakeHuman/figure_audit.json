@@ -1,0 +1,32 @@
+{
+  "official_mpfb_targets": {
+    "breast/female-young-averagemuscle-averageweight-maxcup-averagefirmness": 0.3,
+    "torso/measure-bust-circ-incr": 0.12,
+    "torso/measure-hips-circ-incr": 0.3,
+    "torso/measure-waist-circ-decr": 0.45
+  },
+  "locked_meshes": {
+    "Irises and sclera": "7712cf4a5d259c1033124c2cebb737e044494a4e2a36f61b9e14f0fa0373eaaa",
+    "Eyebrows": "6c432e13fcb28e6ec17f409735b6c15ab768775f01988f8e4cec25e7e8bef56e",
+    "Eyelashes": "cbfad9c31fa1cf87859992937884b5dc734b7118c275df51b8602abb030f6b51",
+    "Teeth": "637938735489ebe694f8d2e28f37ce90d84fd8de7c6425f5aea5c4fb4288f72a",
+    "Tongue": "b51ba1a4aefa6b6082ea41eba0d0745380279c69871211deb77500f983de6782",
+    "Sonya soft layered hair": "d59166df4330de42a0cb8d5d95df208f941a631f4f7c135fdc2acc96869f7f73",
+    "Ivory sneakers": "aa310b826a4493de7ea63afa4c425ebc602dbd62de919d6c87eac41b25cf2755"
+  },
+  "rest_bones_exact": 64,
+  "morphs": {
+    "Casual denim and tee": {
+      "changed_vertices": 295,
+      "max_delta_m": 0.01158648681352764
+    },
+    "Relaxed zip hoodie": {
+      "changed_vertices": 4075,
+      "max_delta_m": 0.02098390535082775
+    },
+    "Anatomical head, neck and hands": {
+      "changed_vertices": 2988,
+      "max_delta_m": 0.03130783393888203
+    }
+  }
+}

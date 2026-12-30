@@ -36,6 +36,7 @@ namespace FamilyPortrait.Cinematics
         private IntroDialogueClip[] lines;
         private int warmCue;
         private bool waitingForBedroom;
+        private Action restoreSetArt;
         private float? pendingSeek;
         private IntroDialogueView dialogue;
         private PlayableDirector director;
@@ -201,6 +202,7 @@ namespace FamilyPortrait.Cinematics
             hero.AddDoorInsert();
             filmTitle=Node("FAMILY PORTRAIT — title").GetComponent<CanvasGroup>();
             presentActing=new IntroAlbumPresentActing(transform,nodes,hero,phone,set,script.cues);
+            restoreSetArt=IntroAlbumSetArt.Cutlery(nodes);
             acceptedActing=GetComponent<IntroStoryPerformance>();
             if(acceptedActing && acceptedActing.phone)
             {
@@ -441,7 +443,7 @@ namespace FamilyPortrait.Cinematics
             StoryInserts(memory);
             StageKey();
             Reflection(memory);
-            AlbumCameraMoves.Apply(view.transform,clock);
+            if(CurrentShot!="taxi")AlbumCameraMoves.Apply(view.transform,clock);
             if(CurrentShot is "parents-across-table" or "chairs" or "family-portrait")
             {
                 var axis=view.transform.forward;
@@ -603,10 +605,24 @@ namespace FamilyPortrait.Cinematics
             else if(t<57.34f) Shot("chairs",new(-2.405f,1.614f,-1.27f),new(.15f,.989f,1.73f),41);
             else if(t<59.63f) Shot("stand",new(-2.11f,1.31f,.856f),new(-.362f,1.128f,1.78f),47);
             else if(t<61.95f) Shot("collar",new(.229f,1.62f,.835f),new(-.246f,1.369f,1.669f),34);
-            else if(t<65.18f) Shot("family-portrait",new(.12f,1.403f,-.285f),new(-.264f,1.351f,1.778f),32);
+            else if(t<65.18f) Shot("family-portrait",new(.12f,1.403f,-.285f),new(-.318f,1.240f,1.778f),39);
             else if(t<67.56f) CurrentShot="family-portrait";
             else if(t<70f) Shot("after-shutter",new(-.784f,1.58f,.78f),new(-.386f,1.504f,1.784f),31);
-            else if(t<73.52f) Shot("taxi",new(8.9f,1.235f,-.577f),new(7.579f,1.294f,.074f),61);
+            else if(t<73.52f)
+            {
+                // Track the actual moving body, not the old fixed portrait mark.
+                // The camera retreats through the open bedroom doorway and keeps
+                // both shoes and head inside the same continuous wide shot.
+                Vector3 pelvis=cast.Guest.Hips.position;
+                float fraction=Mathf.Clamp01((pelvis.x-6.34f)/1.93f);
+                Vector3 from=new(pelvis.x+Mathf.Lerp(2.24f,1.53f,fraction),1.04f,.66f);
+                Vector3 aim=new(pelvis.x,.84f,pelvis.z);
+                var look=Quaternion.LookRotation(aim-from,Vector3.up);
+                float Fit(Vector3 mark){Vector3 p=Quaternion.Inverse(look)*(mark-from);return Mathf.Abs(p.y)/Mathf.Max(.20f,p.z);}
+                float half=Mathf.Max(Fit(cast.Guest.Head.position+Vector3.up*.22f),Mathf.Max(Fit(cast.Guest.LeftLeg.End.position-Vector3.up*.09f),Fit(cast.Guest.RightLeg.End.position-Vector3.up*.09f)));
+                float lens=Mathf.Clamp(2f*Mathf.Atan(half*1.20f)*Mathf.Rad2Deg,47f,76f);
+                Shot("taxi",from,aim,lens);
+            }
             else if(t<77.2f) Shot("hallway-over-shoulder",new(8.96f,1.522f,-.627f),new(8.413f,1.386f,.076f),41);
             else if(t<79.32f) Shot("taxi-called",new(8.087f,1.619f,-.49f),new(8.83f,1.493f,-.033f),35);
             else if(t<82f) Shot("leaving",new(8.934f,1.42f,-.58f),new(8.105f,1.286f,.09f),55);
@@ -717,7 +733,7 @@ namespace FamilyPortrait.Cinematics
             else if(s>=188.16f && s<191.07f)Shot("stand",new(-2.11f,1.31f,.856f),new(-.362f,1.128f,1.78f),47);
             else if(s>=191.07f && s<196.32f)Shot("collar",new(.229f,1.62f,.835f),new(-.246f,1.369f,1.669f),34);
             else if(s>=196.32f && s<199.7f)Shot("closer",new(-.762f,1.53f,.703f),a.Sonya.Eye+Vector3.right*.169f-Vector3.up*.105f,29);
-            else if(s>=199.7f && s<AlbumStory.Photo)Shot("family-portrait",new(.12f,1.403f,-.285f),new(-.264f,1.351f,1.778f),32);
+            else if(s>=199.7f && s<AlbumStory.Photo)Shot("family-portrait",new(.12f,1.403f,-.285f),new(-.318f,1.240f,1.778f),39);
             else if(s>=210.42f && s<214.15f)Shot("picture-verdict",new(-.762f,1.618f,.492f),new(.22f,1.421f,1.839f),37);
             else if(s>=222.43f && s<224.18f || s>=227.55f && s<230.46f || s>=239.9f && s<241.26f)
                 Shot("adam-in-hall",new(8.087f,1.619f,-.49f),new(8.83f,1.493f,-.033f),35);
@@ -1112,6 +1128,7 @@ namespace FamilyPortrait.Cinematics
 
         private void OnDestroy()
         {
+            restoreSetArt?.Invoke();
             RestoreShadows();
             presentActing?.Restore();
             presentActing?.Dispose();

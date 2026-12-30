@@ -324,6 +324,21 @@ namespace FamilyPortrait.UI
         }
 #endif
 
+        private void AddSonyaModelCredits()
+        {
+            // The authored GameObject has a literal slash in its name. Transform.Find treats it as a hierarchy path.
+            var label = System.Array.Find(creditsPanel.GetComponentsInChildren<Text>(true), t => t.name == "Album / Attribution");
+            if (label == null) return;
+            var attribution = label.rectTransform;
+            attribution.anchoredPosition = new Vector2(0, 47);
+            attribution.sizeDelta = new Vector2(410, 98);
+            label.fontSize = 12;
+            label.text += "\nSonya: MakeHuman Community (CC0)" +
+                "\nHooded Sweat Jacket 1 - Elvaerwyn (modified)" +
+                "\nCC BY 2.5 SE: creativecommons.org/licenses/by/2.5/se/" +
+                "\nmakehumancommunity.org/node/1450";
+        }
+
         private void StyleSettingsPages(Font font, Button back, Button controls, Button accessibility)
         {
             foreach (GameObject page in new[] { settingsPanel, creditsPanel })
@@ -360,6 +375,7 @@ namespace FamilyPortrait.UI
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
             AddCampaignMusicCredits();
 #endif
+            AddSonyaModelCredits();
             if (firstCreditsControl is Button creditsBack)
                 MenuPaper.Button(creditsBack, creditsBack.GetComponentInChildren<Text>(true));
         }

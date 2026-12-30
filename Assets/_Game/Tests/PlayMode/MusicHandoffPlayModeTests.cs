@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -317,6 +318,10 @@ namespace FamilyPortrait.Tests
             Assert.That(text.text, Does.Contain("CC BY 4.0"));
             Assert.That(text.preferredHeight, Is.LessThanOrEqualTo(text.rectTransform.rect.height + 1f),
                 "Credits must fit the paper text box.");
+            var attribution=UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)
+                .Single(x=>x.gameObject.name=="Album / Attribution");
+            Assert.That(attribution.text,Does.Contain("MakeHuman Community (CC0)").And.Contain("Elvaerwyn").And.Contain("CC BY 2.5 SE"));
+            Assert.That(attribution.preferredHeight,Is.LessThanOrEqualTo(attribution.rectTransform.rect.height+1f),"Sonya attribution fits.");
         }
 
         private static AudioClip TestClip(string name) => AudioClip.Create(name, 1440000, 1, 48000, false);

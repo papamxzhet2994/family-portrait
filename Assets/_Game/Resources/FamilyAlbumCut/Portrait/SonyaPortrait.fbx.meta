@@ -7,48 +7,58 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Cargo trousers"
-    second: {fileID: 2100000, guid: 38542a6bc92fb8cebaaa35447773038e, type: 2}
+      name: SonyaMH_Skin
+    second: {fileID: 2100000, guid: 357e23bac9cb5a22b0be05e431740480, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Eyebrows"
-    second: {fileID: 2100000, guid: 54a2af919b9f79db8e286e1e761f9d24, type: 2}
+      name: SonyaMH_Eyes
+    second: {fileID: 2100000, guid: 5d58a87833f55ef0b56263046018867c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Fisherman knit"
-    second: {fileID: 2100000, guid: a06a76d949da0ebd11e0b3ac2990222d, type: 2}
+      name: SonyaMH_Brows
+    second: {fileID: 2100000, guid: acaf6fa8e8375be699959e251c3b7638, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Irises and sclera"
-    second: {fileID: 2100000, guid: f77eb368ff00f3a32ea15148d97d2d4b, type: 2}
+      name: SonyaMH_Lashes
+    second: {fileID: 2100000, guid: ec73448d5fff5aeb9adf1a71fad1f379, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Short layered hair"
-    second: {fileID: 2100000, guid: eff5c8b89b4c173db526033dc7bc671f, type: 2}
+      name: SonyaMH_Teeth
+    second: {fileID: 2100000, guid: 68c1e91c94605310b6aeb49266c54f3e, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Skin"
-    second: {fileID: 2100000, guid: a59a66ce97199057c448ce744c782332, type: 2}
+      name: SonyaMH_Tongue
+    second: {fileID: 2100000, guid: cf59c39e5f7359a7a004ea26b3a3395f, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Teeth"
-    second: {fileID: 2100000, guid: 0db4c03b27651f4e150ff5028ae15d73, type: 2}
+      name: SonyaMH_Hair
+    second: {fileID: 2100000, guid: 5fa89e2537a35e62b7bdafa552aff0b8, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Tongue"
-    second: {fileID: 2100000, guid: a749d576f0100aa1ee17ee808d82a866, type: 2}
+      name: SonyaMH_Denim
+    second: {fileID: 2100000, guid: e0788a1e869a54fd9e75143a86546f82, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: "Sonya_Worn trainers"
-    second: {fileID: 2100000, guid: 0857129870277c2980ebfae484232c34, type: 2}
+      name: SonyaMH_Tee
+    second: {fileID: 2100000, guid: c81588b4b74550fbb76c940e7f8881df, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SonyaMH_Sneakers
+    second: {fileID: 2100000, guid: c82cda834c725c3484ae1cba5fa3a4b6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SonyaMH_Hoodie
+    second: {fileID: 2100000, guid: 08c8cac92ca653bfb5bf57c466e0e8a6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -100,7 +110,7 @@ ModelImporter:
     skinWeightsMode: 0
     maxBonesPerVertex: 4
     minBoneWeight: 0.001
-    optimizeBones: 1
+    optimizeBones: 0
     generateMeshLods: 0
     meshLodGenerationFlags: 0
     maximumMeshLod: -1

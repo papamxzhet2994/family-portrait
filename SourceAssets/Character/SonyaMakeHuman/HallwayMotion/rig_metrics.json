@@ -1,0 +1,17 @@
+{
+  "left_error_max": 4.2173182064547854e-07,
+  "right_error_max": 0.0018454556899424328,
+  "left_sole_min": -0.0020349696278572083,
+  "right_sole_min": -0.0012120706960558891,
+  "planted_left_max": 0.001943395473062992,
+  "planted_right_max": 0.002220911905169487,
+  "root_distance": 1.9299999999999997,
+  "frames": 104,
+  "left_max_planted_frame_drift": 0.004178928080638536,
+  "left_max_toe_roll": 24.99500881738989,
+  "left_max_heel_roll": -16.99963426118375,
+  "right_max_planted_frame_drift": 0.0033573711846672377,
+  "right_max_toe_roll": 24.914269139215502,
+  "right_max_heel_roll": -16.935235793093767,
+  "max_anatomical_pelvis_correction": 0.0056167905923771855
+}

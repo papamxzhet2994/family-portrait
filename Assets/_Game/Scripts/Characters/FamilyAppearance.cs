@@ -26,6 +26,9 @@ namespace FamilyPortrait.Characters
         private const float AuthoredSpeechPitch = 5.3f;
         private const float FullSpeechJawPitch = 9f;
         private Animator performer;
+        private Transform sonyaRightShoulder, sonyaRightElbow, sonyaRightWrist, sonyaLeftShoulder, sonyaLeftElbow, sonyaLeftWrist, sonyaHips;
+        private readonly Quaternion[] sonyaArmSource = new Quaternion[6], sonyaArmCorrected = new Quaternion[6];
+        private bool sonyaClearanceApplied;
         private Renderer[] originals;
         private bool[] visibility;
 
@@ -58,6 +61,15 @@ namespace FamilyPortrait.Characters
                 return;
             }
 
+            // Preserve the old detailed dining performance on the new anatomical rig.
+            // This one standing pose needs a slightly different forearm path around
+            // the fitted torso; use actual limb lengths, never mesh scale.
+            if(relative==Relative.Sonya && target.ContainsKey("RightBreast"))
+            {
+                sonyaRightShoulder=target["RightArm"]; sonyaRightElbow=target["RightForeArm"];
+                sonyaRightWrist=target["RightHand"]; sonyaLeftShoulder=target["LeftArm"];
+                sonyaLeftElbow=target["LeftForeArm"];sonyaLeftWrist=target["LeftHand"];sonyaHips=target["Hips"];
+            }
             performer = visual.GetComponent<Animator>();
             if (performer == null)
                 performer = visual.AddComponent<Animator>();
@@ -146,9 +158,49 @@ namespace FamilyPortrait.Characters
         private void LateUpdate()
         {
             if (performer != null)
+            {
+                KeepSonyaForearmClear();
                 SyncFace();
+            }
         }
 
+        private void KeepSonyaForearmClear()
+        {
+            if(!sonyaRightShoulder||!director)return;
+            var joints=new[]{sonyaRightShoulder,sonyaRightElbow,sonyaRightWrist,sonyaLeftShoulder,sonyaLeftElbow,sonyaLeftWrist};
+            // Restore only the correction we own; the Timeline remains authoritative.
+            if(sonyaClearanceApplied)
+                for(int i=0;i<joints.Length;i++)
+                    if(Quaternion.Angle(joints[i].localRotation,sonyaArmCorrected[i])<.001f)
+                        joints[i].localRotation=sonyaArmSource[i];
+            sonyaClearanceApplied=false;
+            float original=(float)FamilyPortrait.Cinematics.IntroStoryTime.ToOriginal(director.time);
+            float rise=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(43.85f,44.38f,original));
+            float settle=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(46.95f,47.75f,original));
+            float weight=rise*settle;
+            if(weight<.0001f)return;
+            for(int i=0;i<joints.Length;i++)sonyaArmSource[i]=joints[i].localRotation;
+            Vector3 right=(sonyaRightShoulder.position-sonyaLeftShoulder.position).normalized;
+            Vector3 torsoUp=((sonyaRightShoulder.position+sonyaLeftShoulder.position)*.5f-sonyaHips.position).normalized;
+            Vector3 front=Vector3.Cross(right,torsoUp).normalized;
+            for(int side=0;side<2;side++)
+            {
+                int i=side*3;
+                var shoulder=joints[i];var forearm=joints[i+1];var hand=joints[i+2];
+                Vector3 start=shoulder.position,elbow=forearm.position,wrist=hand.position;
+                Vector3 outside=side==0?right:-right;
+                Quaternion palm=hand.rotation;
+                float upper=Vector3.Distance(start,elbow),lower=Vector3.Distance(elbow,wrist);
+                // A gentle abduction/forward offset keeps the thicker new sleeve
+                // clear without solving a singular elbow triangle during the flash.
+                float sign=side==0?1f:-1f;
+                shoulder.rotation=Quaternion.AngleAxis(sign*11f*weight,front)*
+                    Quaternion.AngleAxis(-7f*weight,right)*shoulder.rotation;
+                hand.rotation=palm;
+            }
+            for(int i=0;i<joints.Length;i++)sonyaArmCorrected[i]=joints[i].localRotation;
+            sonyaClearanceApplied=true;
+        }
         private void SyncFace()
         {
             if (sourceJaw != null)

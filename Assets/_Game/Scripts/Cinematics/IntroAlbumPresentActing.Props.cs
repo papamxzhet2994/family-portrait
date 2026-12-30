@@ -61,7 +61,7 @@ namespace FamilyPortrait.Cinematics
             liquid.localScale=new Vector3(1,Mathf.Lerp(.12f,1,F(3.99f,5.64f)),1);
             Cup.SetPositionAndRotation(new(1.272f,.812f,1.273f),Quaternion.identity);
             glasses[0].SetPositionAndRotation(new(.868f,.812f,1.298f),Quaternion.identity);
-            glasses[1].SetPositionAndRotation(new(-.876f,.812f,1.278f),Quaternion.identity);
+            glasses[1].SetPositionAndRotation(sonyaGlassRest,Quaternion.identity);
             glasses[2].SetPositionAndRotation(new(-.369f,.812f,1.309f),Quaternion.identity);
         }
 

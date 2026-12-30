@@ -171,6 +171,34 @@ namespace FamilyPortrait.Cinematics
             Root.position+=pelvis-Hips.position;
         }
 
+        (Transform bone,Quaternion rotation)[] photoSpine;
+        internal void PhotoStance(float weight,Vector3 partner)
+        {
+            if(weight<=0)return;
+            if(photoSpine==null)
+            {
+                var spine=new List<(Transform,Quaternion)>();
+                for(var b=Chest;b&&b!=Hips;b=b.parent)spine.Add((b,Rest(b)));
+                photoSpine=spine.ToArray();
+            }
+            // The old authored clip still turns the torso and hikes one
+            // shoulder during the picture. Restore the anatomical spine
+            // without moving the already planted hips or foot targets.
+            foreach(var (bone,rotation) in photoSpine)
+            {
+                Keep(bone);
+                bone.localRotation=Quaternion.Slerp(bone.localRotation,rotation,weight);
+            }
+            if(photoSpine.Length>0)
+            {
+                var trunk=photoSpine[photoSpine.Length-1].bone;
+                var direction=Vector3.ProjectOnPlane(partner-Hips.position,Vector3.up).normalized;
+                var axis=(Shoulder-Hips.position).normalized;
+                var target=(Vector3.up+direction*.035f).normalized;
+                trunk.rotation=Quaternion.Slerp(trunk.rotation,
+                    Quaternion.FromToRotation(axis,target)*trunk.rotation,weight);
+            }
+        }
         internal void Bend(float pitch,float turn,float tilt)
         {
             Keep(Chest);
@@ -310,6 +338,37 @@ namespace FamilyPortrait.Cinematics
 
             // The prop defines a contact on the middle metacarpal. Solve backwards to
             // the wrist before bending the arm, so a change of roll cannot slide the grip.
+            // The photo has a fully authored wrist trajectory and elbow
+            // guide. Unlike prop fitting, do not choose a different elbow
+            // branch while the fingers travel towards the shoulder.
+            // Photo-only refinement after FinishPose. Keep the IK wrist point
+            // and elbow untouched, reducing the wrist bend alone.
+            internal void RelaxPortraitHand(float weight)
+            {
+                if(weight<=0)return;
+                var axis=(End.position-B.position).normalized;
+                var direction=End.rotation*fingersAxis;
+                var neutral=Vector3.RotateTowards(axis,direction,6f*Mathf.Deg2Rad,0);
+                End.rotation=Quaternion.Slerp(End.rotation,Quaternion.FromToRotation(direction,neutral)*End.rotation,weight);
+                Digits.RestPortraitHand(End.rotation*fingersAxis,End.rotation*palm,weight);
+            }
+            internal Vector3 PhotoHandAxis => End.rotation*fingersAxis;
+            internal void SoftenPhotoWrist(float weight)
+            {
+                var axis=(End.position-B.position).normalized;
+                var direction=End.rotation*fingersAxis;
+                var neutral=Vector3.RotateTowards(axis,direction,23*Mathf.Deg2Rad,0);
+                End.rotation=Quaternion.Slerp(End.rotation,Quaternion.FromToRotation(direction,neutral)*End.rotation,weight);
+            }
+            internal void PosePhotoWrist(Vector3 wrist,Vector3 direction,Vector3 normal,Vector3 pole,float weight)
+            {
+                var frame=Quaternion.LookRotation(direction,normal)*gripFrame;
+                Solve(wrist,pole,weight);
+                rig.Keep(End);
+                End.rotation=Quaternion.Slerp(End.rotation,frame,weight);
+                contactWeight=weight;
+            }
+
             internal void Grip(Vector3 knuckle,Vector3 direction,Vector3 normal,Vector3 pole,float weight)
             {
                 if(weight<=0)return;

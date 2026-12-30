@@ -8,7 +8,7 @@ namespace FamilyPortrait.Editor
     // eye midpoint gives us a common frame in metres for the face and brow cards.
     internal sealed class AlbumExpressionImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         void OnPostprocessModel(GameObject root)
         {
@@ -23,13 +23,80 @@ namespace FamilyPortrait.Editor
             var joints = root.GetComponentsInChildren<Transform>(true);
             Vector3 eye = (joints.First(x => x.name == "LeftEye").position +
                            joints.First(x => x.name == "RightEye").position) * .5f;
-            foreach (var part in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            var parts=root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach (var part in parts)
             {
                 bool brows = part.name.StartsWith("Eyebrows");
                 if (!brows && !part.name.StartsWith("Anatomical")) continue;
                 AddShapes(part, eye, mouth, brows);
             }
+            if(assetPath=="Assets/_Game/Resources/FamilyAlbumCut/Portrait/SonyaPortrait.fbx")
+                MatchSonyaOralShapes(parts,joints.FirstOrDefault(x=>x.name=="Jaw"));
         }
+
+        // MPFB's lower teeth and tongue already have Jaw skin weights, but the
+        // approved Sonya portrait exports its MouthOpen target on the anatomy
+        // only. Reconstruct the lower jaw part of that existing shape on the
+        // oral meshes. Do not animate an extra jaw bone (which would move the
+        // body twice), alter bind poses, or replace a target authored in FBX.
+        static void MatchSonyaOralShapes(SkinnedMeshRenderer[] parts,Transform jaw)
+        {
+            var skin=parts.FirstOrDefault(p=>p.name.StartsWith("Anatomical"));
+            if(!skin || !jaw)return;
+            var body=skin.sharedMesh;
+            int key=body.GetBlendShapeIndex("MouthOpen");
+            int jawBone=System.Array.FindIndex(skin.bones,b=>b==jaw);
+            var weights=body.boneWeights;
+            var vertices=body.vertices;
+            if(key<0 || jawBone<0 || weights.Length!=vertices.Length)return;
+            var oralParts=parts.Where(p=>(p.name.StartsWith("Teeth") || p.name.StartsWith("Tongue")) &&
+                p.sharedMesh.GetBlendShapeIndex("MouthOpen")<0).ToArray();
+            int frames=body.GetBlendShapeFrameCount(key);
+            var delta=new Vector3[vertices.Length];
+            var normal=new Vector3[vertices.Length];
+            var tangent=new Vector3[vertices.Length];
+            for(int frame=0;frame<frames;frame++)
+            {
+                body.GetBlendShapeFrameVertices(key,frame,delta,normal,tangent);
+                // Fit a hinge rotation to the actual shape's jaw-weighted
+                // lower face, independently of the model's import scale.
+                float sine=0,cosine=0;
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    float w=JawInfluence(weights[i],jawBone);
+                    if(w<.1f)continue;
+                    var a=skin.transform.TransformPoint(vertices[i])-jaw.position;
+                    var d=skin.transform.TransformVector(delta[i]);
+                    if(a.z<.018f || a.y>.012f || d.sqrMagnitude<.000001f)continue;
+                    var b=a+d;
+                    float fit=w*w*w*w;
+                    sine+=fit*(a.y*b.z-a.z*b.y);
+                    cosine+=fit*(a.y*b.y+a.z*b.z);
+                }
+                if(sine*sine+cosine*cosine<1e-12f)continue;
+                var opening=Quaternion.AngleAxis(Mathf.Atan2(sine,cosine)*Mathf.Rad2Deg,Vector3.right);
+                foreach(var oral in oralParts)
+                {
+                    var mesh=oral.sharedMesh;
+                    int oralJaw=System.Array.FindIndex(oral.bones,b=>b==jaw);
+                    var oralWeights=mesh.boneWeights;
+                    var oralVertices=mesh.vertices;
+                    if(oralJaw<0 || oralWeights.Length!=oralVertices.Length)continue;
+                    var correction=new Vector3[oralVertices.Length];
+                    for(int i=0;i<oralVertices.Length;i++)
+                    {
+                        var r=oral.transform.TransformPoint(oralVertices[i])-jaw.position;
+                        correction[i]=oral.transform.InverseTransformVector(
+                            (opening*r-r)*JawInfluence(oralWeights[i],oralJaw));
+                    }
+                    mesh.AddBlendShapeFrame("MouthOpen",body.GetBlendShapeFrameWeight(key,frame),correction,null,null);
+                }
+            }
+        }
+
+        static float JawInfluence(BoneWeight w,int index) =>
+            (w.boneIndex0==index?w.weight0:0)+(w.boneIndex1==index?w.weight1:0)+
+            (w.boneIndex2==index?w.weight2:0)+(w.boneIndex3==index?w.weight3:0);
 
         static float Bell(float t) => Mathf.Exp(-t*t);
 

@@ -2415394,9 +2415394,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 030f85c3f73729f4f976f66ffb23b875, type: 3}
-  m_Name: Sonya Dining Performance
+  m_Name: AnimationPlayableAsset of Sonya Dining Performance MPFB retarget
   m_EditorClassIdentifier: Unity.Timeline::UnityEngine.Timeline.AnimationPlayableAsset
-  m_Clip: {fileID: 7400000, guid: b353244d2bcf25f4cb10d7e0c8722c35, type: 2}
+  m_Clip: {fileID: 7400000, guid: e05f689de387fd345a003d14e6e660aa, type: 2}
   m_Position: {x: 0, y: 0, z: 0}
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1

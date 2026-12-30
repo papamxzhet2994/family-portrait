@@ -80,6 +80,8 @@ namespace FamilyPortrait.Cinematics
                 RoundBox(shelf,"Pull",new(0,y,-.225f),new(.13f,.024f,.035f),.005f,brass);
             }
             for(int i=0;i<4;i++)Box(shelf,"Foot",new(i%2==0?-.265f:.265f,.064f,i<2?-.147f:.147f),new(.043f,.132f,.05f),doorWood);
+            IntroAlbumSetArt.Replace(shelf,"DrawerChest",0,shelf.GetComponentsInChildren<Renderer>(true),
+                "Authored walnut sideboard",new Bounds(new Vector3(0,.476f,0),new Vector3(.68f,.952f,.45f)));
         }
 
         public void ShowAlbum(bool visible, float pageTurn, float close=0)
@@ -317,6 +319,8 @@ namespace FamilyPortrait.Cinematics
             }
             for(int j=-1;j<=1;j+=2)
                 Box(shelving,"Pine upright",new Vector3(0,.31f,j*.335f),new Vector3(.34f,.62f,.022f),pine);
+            IntroAlbumSetArt.Replace(shelving,"KenneyLowBookcase",-90,shelving.GetComponentsInChildren<Renderer>(true),
+                "Authored childhood bookshelf");
             Spot(memory,"Window light in child's room",new Vector3(.40f,1.91f,-1.31f),new Vector3(-.68f,.32f,-.34f),new Color(.55f,.65f,.87f),6.2f,3.8f,83);
             windowSpot=memory.Find("Window light in child's room").GetComponent<Light>();
             Spot(memory,"Hall light",new Vector3(.04f,1.91f,.92f),new Vector3(-.72f,.28f,.36f),new Color(1f,.70f,.41f),6.7f,3.6f,88); hallSpot=memory.Find("Hall light").GetComponent<Light>();
@@ -421,7 +425,11 @@ namespace FamilyPortrait.Cinematics
             var truck = Resources.Load<Texture2D>(prints + "Truck");
             var builders = Resources.Load<Texture2D>(prints + "Builders");
             var schoolPrint = Resources.Load<Texture2D>(prints + "School");
-            if (portrait && truck && builders && schoolPrint)
+            bool useCached=portrait && truck && builders && schoolPrint;
+#if UNITY_EDITOR
+            useCached &= IntroAlbumSetArt.PhotoBacklotObserver==null;
+#endif
+            if (useCached)
             {
                 MountPrints(portrait, truck, builders, schoolPrint);
                 return;
@@ -455,6 +463,12 @@ namespace FamilyPortrait.Cinematics
             foreach(float x in new[]{-.02f,.138f})
             foreach(float z in new[]{.034f,.182f})
                 Ball(blocks,"Toy truck wood wheel",new Vector3(x,.038f,z),new Vector3(.066f,.065f,.025f),soles);
+            IntroAlbumSetArt.Replace(blocks,"ToyDumpTruck",-90,
+                blocks.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.StartsWith("Toy truck",StringComparison.Ordinal)),
+                "Authored photograph toy truck");
+#if UNITY_EDITOR
+            IntroAlbumSetArt.ObservePhotoBacklot(first);
+#endif
             Spot(first,"Window throw",new Vector3(.41f,2.72f,.55f),new Vector3(-.26f,.34f,.13f),new Color(.85f,.85f,.89f),10f,5.6f,92);
             Spot(first,"Room light",new Vector3(-1.12f,1.61f,-1.23f),new Vector3(-.14f,.22f,.33f),new Color(1f,.77f,.54f),7f,4.8f,84);
             var earlier=Snapshot(first,new Vector3(-.77f,.708f,-.591f),new Vector3(.372f,.496f,.302f),"Sonya and the truck",11,false);

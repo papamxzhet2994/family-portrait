@@ -1,0 +1,13 @@
+{
+  "shoe": "Ivory sneakers",
+  "sole_rest": -0.011269153095781803,
+  "root_ground_lift": 0.011269153095781803,
+  "rest_hip": 0.8720906376838684,
+  "flat_ankle": 0.08314648363739252,
+  "heel_pivot": -0.05906989425420761,
+  "ball_pivot": 0.1198139885365963,
+  "hall_neutral_pelvis": 0.8732538077796502,
+  "hall_pelvis_delta_from_old": 0.027253807779650252,
+  "source": "Sonya_MakeHuman_V5b.blend",
+  "bone_count": 64
+}

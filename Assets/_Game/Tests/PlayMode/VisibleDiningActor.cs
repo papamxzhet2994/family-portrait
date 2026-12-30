@@ -57,7 +57,10 @@ namespace FamilyPortrait.Tests
 
             // Identify face and trunk triangles on an independent bind-pose copy. The same
             // triangle indices are then tested on the deformed renderers used by the camera.
-            var neutral = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("FamilyV42/" + name));
+            // Sonya uses the approved MPFB portrait in Intro, not FamilyV42. Use the independent bind
+            // copy of the exact source skin whose real triangles are checked below.
+            string neutralPath = name == "Sonya" ? "FamilyAlbumCut/Portrait/SonyaPortrait" : "FamilyV42/" + name;
+            var neutral = UnityEngine.Object.Instantiate(Resources.Load<GameObject>(neutralPath));
             try
             {
                 var skeleton = neutral.GetComponentsInChildren<Transform>(true).ToDictionary(b => b.name);
@@ -70,7 +73,8 @@ namespace FamilyPortrait.Tests
                     return shape == "Blink" || shape.EndsWith(".Blink", StringComparison.Ordinal);
                 });
                 var coat = renderers.Single(r => r.name.StartsWith("Field jacket") ||
-                    r.name.StartsWith("Buttoned blouse") || r.name.StartsWith("Fisherman knit"));
+                    r.name.StartsWith("Buttoned blouse") || r.name.StartsWith("Fisherman knit") ||
+                    r.name.StartsWith("Relaxed zip hoodie", StringComparison.Ordinal));
                 var left = skeleton["LeftArm"].position;
                 var right = skeleton["RightArm"].position;
                 var center = (left + right) * .5f;
@@ -122,8 +126,9 @@ namespace FamilyPortrait.Tests
                 {
                     if (i == 1) continue;
                     Vector3 a = arm[1].position, b = arm[i].position;
-                    Assert.That(face.Crosses(a, b) || clothes.Crosses(a, b), Is.False,
-                        $"{Name} {arm[i].name} crosses face or clothing at {time:F3}s");
+                    bool hitFace=face.Crosses(a,b),hitClothes=clothes.Crosses(a,b);
+                    Assert.That(hitFace || hitClothes, Is.False,
+                        $"{Name} {arm[i].name} crosses face or clothing at {time:F3}s face={hitFace} ({face.LastHit}) clothes={hitClothes} ({clothes.LastHit}) wrist={a} endpoint={b}");
                 }
                 foreach (int index in palmVertices[side])
                 {
@@ -165,7 +170,7 @@ namespace FamilyPortrait.Tests
             private readonly Mesh mesh = new Mesh();
             private readonly List<Vector3> vertices = new List<Vector3>();
             private readonly int[] triangles;
-            private Bounds bounds;
+            private Bounds bounds; internal string LastHit {get; private set;}
 
             internal Surface(SkinnedMeshRenderer renderer, SkinnedMeshRenderer rest, Func<Vector3, bool> include)
             {
@@ -197,6 +202,7 @@ namespace FamilyPortrait.Tests
 
             internal bool Crosses(Vector3 start, Vector3 end)
             {
+                LastHit=null;
                 var a = renderer.transform.InverseTransformPoint(start);
                 var b = renderer.transform.InverseTransformPoint(end);
                 var boundsOfSegment = new Bounds(a, Vector3.zero);
@@ -217,7 +223,11 @@ namespace FamilyPortrait.Tests
                     float t = Vector3.Dot(segment,normal) / det;
                     if (t < 0 || s+t > 1) continue;
                     float along = Vector3.Dot(v,normal) / det;
-                    if (along > 0 && along < 1) return true;
+                    if (along > 0 && along < 1)
+                    {
+                        var weights=renderer.sharedMesh.boneWeights; string Weight(int id){var w=weights[id];return string.Join(",",new[]{(w.boneIndex0,w.weight0),(w.boneIndex1,w.weight1),(w.boneIndex2,w.weight2),(w.boneIndex3,w.weight3)}.Where(x=>x.Item2>.01f).Select(x=>renderer.bones[x.Item1].name+":"+x.Item2.ToString("F2")));}
+                        LastHit=renderer.name+" pos="+renderer.transform.TransformPoint(a+segment*along)+" verts="+string.Join(" | ",new[]{triangles[i],triangles[i+1],triangles[i+2]}.Select(Weight)); return true;
+                    }
                 }
                 return false;
             }

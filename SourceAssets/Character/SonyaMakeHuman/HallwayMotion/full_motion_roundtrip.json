@@ -1,0 +1,16 @@
+{
+  "frames": 104,
+  "bones": 64,
+  "source_error": 0.0018453138705206227,
+  "minimum_sole": -0.0020349696278572083,
+  "maximum_ankle_delta": 0.09438535970032878,
+  "maximum_pelvis_delta": 0.008467018604278564,
+  "free_arm_travel": 0.35402023792266846,
+  "fbx_max_world_joint_error": 1.344824638052999e-06,
+  "fbx_max_rotation_deg": 0,
+  "import_fps": 30,
+  "range": [
+    2.0,
+    105.0
+  ]
+}
