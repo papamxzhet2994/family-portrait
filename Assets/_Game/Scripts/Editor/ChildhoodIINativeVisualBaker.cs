@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace FamilyPortrait.Editor
+{
+    // The Blender FBX importer stores unit/axis conversion on its model root.
+    // Bake that matrix into the standalone static meshes used by room prefabs.
+    public static class ChildhoodIINativeVisualBaker
+    {
+        [Serializable] private sealed class Row
+        {
+            public string source, sourceGuid, native, nativeGuid, mesh, bounds;
+            public int submeshes, triangles;
+            public string[] materials, materialGuids;
+        }
+        [Serializable] private sealed class Manifest { public Row[] rows; }
+        public static void Bake()
+        {
+            const string root="Assets/_Game/Art/Environment/ChildhoodII/";
+            var files = new List<string>{root+"RepairCart/RepairCart.fbx",root+"LaundryFrame/LaundryFrame.fbx"};
+            files.AddRange(Directory.GetFiles(root+"SidewaysKitchen","*.fbx").Select(x=>x.Replace('\\','/')).OrderBy(x=>x));
+            var rows=new List<Row>();
+            foreach(var path in files)
+            {
+                var importer=(ModelImporter)AssetImporter.GetAtPath(path);
+                bool readable=importer.isReadable;
+                if(!readable){importer.isReadable=true;importer.SaveAndReimport();}
+                try
+                {
+                    var model=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                    var filter=model.GetComponentsInChildren<MeshFilter>(true).Single();
+                    var renderer=filter.GetComponent<MeshRenderer>();
+                    var mesh=Object.Instantiate(filter.sharedMesh);
+                    mesh.name=filter.sharedMesh.name+"Native";
+                    var matrix=filter.transform.localToWorldMatrix;
+                    var normalMatrix=matrix.inverse.transpose;
+                    var v=mesh.vertices;var n=mesh.normals;var t=mesh.tangents;
+                    for(int i=0;i<v.Length;i++)v[i]=matrix.MultiplyPoint3x4(v[i]);
+                    for(int i=0;i<n.Length;i++)n[i]=normalMatrix.MultiplyVector(n[i]).normalized;
+                    for(int i=0;i<t.Length;i++){var d=matrix.MultiplyVector(new Vector3(t[i].x,t[i].y,t[i].z)).normalized;t[i]=new Vector4(d.x,d.y,d.z,t[i].w*Mathf.Sign(matrix.determinant));}
+                    if(matrix.determinant<=0)throw new InvalidOperationException("Unexpected mirrored FBX: "+path);
+                    mesh.vertices=v;mesh.normals=n;mesh.tangents=t;mesh.RecalculateBounds();
+                    if(renderer.sharedMaterials.Length!=mesh.subMeshCount)throw new InvalidOperationException($"{path}: materials={renderer.sharedMaterials.Length} vs mesh={mesh.subMeshCount}");
+                    if(renderer.sharedMaterials.Any(m=>m==null))throw new InvalidOperationException("Missing mapped material: "+path);
+                    var native=path.Substring(0,path.Length-4)+"Native.asset";
+                    var existing=AssetDatabase.LoadAssetAtPath<Mesh>(native);
+                    if(existing==null)AssetDatabase.CreateAsset(mesh,native);
+                    else{EditorUtility.CopySerialized(mesh,existing);Object.DestroyImmediate(mesh);mesh=existing;EditorUtility.SetDirty(mesh);}
+                    var row=new Row{source=path,sourceGuid=AssetDatabase.AssetPathToGUID(path),native=native,nativeGuid=AssetDatabase.AssetPathToGUID(native),mesh=mesh.name,bounds=mesh.bounds.ToString("F5"),submeshes=mesh.subMeshCount,triangles=Enumerable.Range(0,mesh.subMeshCount).Sum(i=>(int)mesh.GetIndexCount(i)/3),materials=renderer.sharedMaterials.Select(m=>m.name).ToArray(),materialGuids=renderer.sharedMaterials.Select(m=>AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(m))).ToArray()};
+                    Debug.Log($"FP_NATIVE_BAKE {row.source} -> {row.native} {row.bounds} materials={string.Join(",",row.materials)}");rows.Add(row);
+                }
+                finally{if(!readable){importer=(ModelImporter)AssetImporter.GetAtPath(path);importer.isReadable=false;importer.SaveAndReimport();}}
+            }
+            AssetDatabase.SaveAssets();
+            string output=System.Environment.GetEnvironmentVariable("FP_CH2_NATIVE_MANIFEST");
+            if(string.IsNullOrEmpty(output)) output="SourceAssets/Environment/ChildhoodII/native-visual-manifest.json";
+            File.WriteAllText(output,JsonUtility.ToJson(new Manifest{rows=rows.ToArray()},true));
+        }
+    }
+}

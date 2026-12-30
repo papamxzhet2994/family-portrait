@@ -1,0 +1,124 @@
+[
+  {
+    "mesh": "CollapsedBenchA",
+    "vertices": 3392,
+    "triangles": 3920,
+    "normalWindingMismatch": 0,
+    "prunedZeroArea": 0,
+    "localBounds": [
+      [
+        -0.49999998,
+        -0.55769231,
+        -0.50000001
+      ],
+      [
+        0.49999998,
+        0.49999996,
+        0.50000001
+      ]
+    ],
+    "worldBoundsRelativeToRoomLocationXZ": [
+      [
+        -0.5199999792000001,
+        -1.1999999882661427e-09,
+        -0.3350000067000001
+      ],
+      [
+        0.5199999792000001,
+        0.5499999792,
+        0.3350000067000001
+      ]
+    ],
+    "floorContacts": [
+      {
+        "quadrant": [
+          -1,
+          -1
+        ],
+        "lowestWorldY": -1.1999999882661427e-09
+      },
+      {
+        "quadrant": [
+          -1,
+          1
+        ],
+        "lowestWorldY": -1.1999999882661427e-09
+      },
+      {
+        "quadrant": [
+          1,
+          -1
+        ],
+        "lowestWorldY": -1.1999999882661427e-09
+      },
+      {
+        "quadrant": [
+          1,
+          1
+        ],
+        "lowestWorldY": -1.1999999882661427e-09
+      }
+    ]
+  },
+  {
+    "mesh": "CollapsedBenchB",
+    "vertices": 3492,
+    "triangles": 4092,
+    "normalWindingMismatch": 0,
+    "prunedZeroArea": 0,
+    "localBounds": [
+      [
+        -0.49999998,
+        -0.55769231,
+        -0.50000001
+      ],
+      [
+        0.49999998,
+        0.49999996,
+        0.50000001
+      ]
+    ],
+    "worldBoundsRelativeToRoomLocationXZ": [
+      [
+        -0.5199999792000001,
+        -1.1999999882661427e-09,
+        -0.3350000067000001
+      ],
+      [
+        0.5199999792000001,
+        0.5499999792,
+        0.3350000067000001
+      ]
+    ],
+    "floorContacts": [
+      {
+        "quadrant": [
+          -1,
+          -1
+        ],
+        "lowestWorldY": -1.1999999882661427e-09
+      },
+      {
+        "quadrant": [
+          -1,
+          1
+        ],
+        "lowestWorldY": -1.1999999882661427e-09
+      },
+      {
+        "quadrant": [
+          1,
+          -1
+        ],
+        "lowestWorldY": -1.1999999882661427e-09
+      },
+      {
+        "quadrant": [
+          1,
+          1
+        ],
+        "lowestWorldY": -1.1999999882661427e-09
+      }
+    ]
+  }
+]

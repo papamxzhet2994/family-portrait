@@ -1,0 +1,30 @@
+{
+  "name": "LaundryFrame",
+  "mesh": "LaundryFrame",
+  "triangles": 16576,
+  "materials": [
+    "FP_Laundry_OxidisedFrame",
+    "FP_Laundry_WornRubber",
+    "FP_Laundry_Steel",
+    "FP_Laundry_FadedCreamSheet",
+    "FP_Laundry_ClothespegWood",
+    "FP_Laundry_CheckTowel",
+    "FP_Laundry_ThreadbareGreen",
+    "FP_Laundry_AshBlueLinen"
+  ],
+  "bounds": [
+    [
+      -0.9492445588111877,
+      0.9467260837554932
+    ],
+    [
+      -0.35749998688697815,
+      0.3544999957084656
+    ],
+    [
+      -5.6452009289387206e-08,
+      1.603938341140747
+    ]
+  ],
+  "uv": 1
+}

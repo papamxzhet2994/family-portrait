@@ -1,0 +1,1 @@
+Original authored cloth and detailed rack, all materials local and original. Rebuild Blender 5.2.1: blender -b -t 2 --python build.py -- <folder containing helpers.py>. Preserves original decoration-only root, no solid collider, six original room placements untouched.

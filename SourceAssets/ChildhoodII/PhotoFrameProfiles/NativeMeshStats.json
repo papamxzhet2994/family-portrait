@@ -1,0 +1,40 @@
+[
+  {
+    "mesh": "FrameProfileA",
+    "vertices": 2152,
+    "triangles": 1076,
+    "normalWindingMismatch": 0,
+    "normalizedBounds": [
+      [
+        -0.51072533,
+        -0.50657062,
+        -1.19086453
+      ],
+      [
+        0.51072541,
+        0.50657056,
+        0.5
+      ]
+    ],
+    "subMeshes": 2
+  },
+  {
+    "mesh": "FrameProfileB",
+    "vertices": 2076,
+    "triangles": 1068,
+    "normalWindingMismatch": 0,
+    "normalizedBounds": [
+      [
+        -0.51072541,
+        -0.50657062,
+        -1.21845992
+      ],
+      [
+        0.51072533,
+        0.50657056,
+        0.5
+      ]
+    ],
+    "subMeshes": 2
+  }
+]

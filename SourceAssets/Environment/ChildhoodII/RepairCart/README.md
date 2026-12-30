@@ -1,0 +1,1 @@
+Original model generated with Blender 5.2.1. Run blender -b -t 2 --python build.py -- <output-folder>. All geometry and textures are newly authored. Import mesh as Y-up, scale one, preserve original Repair cart root collider; long cable remains visual only.

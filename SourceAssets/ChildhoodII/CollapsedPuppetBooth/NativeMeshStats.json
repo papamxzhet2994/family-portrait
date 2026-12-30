@@ -1,0 +1,45 @@
+{
+  "meshes": [
+    {
+      "material": "FPR_PuppetBooth",
+      "mesh": "WoodAndCurtains",
+      "vertices": 17756,
+      "triangles": 17304,
+      "bounds": [
+        [
+          -0.78500003,
+          0.0,
+          -0.30000001
+        ],
+        [
+          0.78500003,
+          1.37456,
+          0.30000001
+        ]
+      ],
+      "negativeNormalWinding": 2,
+      "degenerateAfterQuantization": 0
+    },
+    {
+      "material": "Worn printed linen",
+      "mesh": "Backdrop",
+      "vertices": 1344,
+      "triangles": 672,
+      "bounds": [
+        [
+          -0.58387083,
+          0.54152268,
+          -0.07439324
+        ],
+        [
+          0.57988352,
+          1.17587376,
+          0.15035832
+        ]
+      ],
+      "negativeNormalWinding": 0,
+      "degenerateAfterQuantization": 0
+    }
+  ],
+  "prunedZeroArea": 4
+}

@@ -884,9 +884,13 @@ namespace FamilyPortrait.Floors
                 // Select the look from the actual graph edge, not the room
                 // template's possible kinds. Closed/secret/route state still
                 // belongs entirely to the existing RoomOpening and RoomDoor.
-                if (IsChildhoodStart && original && connected && opening.Door)
-                    ChildhoodIDoorArt.TryInstall(opening.Door, ChildhoodIDoorArt.ForConnection(room.Kind, neighbor.Kind));
                 bool hiddenSecret = connected && IsHiddenWing(neighbor);
+                if (connected && opening.Door)
+                {
+                    var style = hiddenSecret || IsHiddenWing(room) ? ChildhoodIDoorStyle.Ordinary :
+                        ChildhoodIDoorArt.ForConnection(room.Kind, neighbor.Kind);
+                    ChildhoodIDoorArt.TryInstall(opening.Door, style);
+                }
                 RouteGate routeGate = connected ? GateBetween(room, neighbor) : null;
                 opening.SetDoorEnabled(connected && !hiddenSecret);
                 if (hiddenSecret)

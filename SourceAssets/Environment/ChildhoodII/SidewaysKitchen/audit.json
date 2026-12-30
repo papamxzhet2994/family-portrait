@@ -1,0 +1,423 @@
+{
+  "mesh": {
+    "WarpedKitchenCarcass_00": {
+      "triangles": 2212,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_ExposedWalnut",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_FadedSage"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "WarpedKitchenCarcass_01": {
+      "triangles": 2780,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_ExposedWalnut",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_FadedSage",
+        "FP_Kitchen_Ceramic"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "WarpedKitchenCarcass_02": {
+      "triangles": 2022,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_ExposedWalnut",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_FadedSage"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "WarpedKitchenCarcass_03": {
+      "triangles": 2780,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_ExposedWalnut",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_FadedSage",
+        "FP_Kitchen_Ceramic"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "WarpedKitchenCarcass_04": {
+      "triangles": 2212,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_ExposedWalnut",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_FadedSage"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "LooseEnamelDoor_00": {
+      "triangles": 2232,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_Gasket"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "LooseEnamelDoor_01": {
+      "triangles": 2232,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_FadedSage",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_Gasket"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "LooseEnamelDoor_02": {
+      "triangles": 2232,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_Gasket"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "LooseEnamelDoor_03": {
+      "triangles": 2232,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_Gasket"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    },
+    "LooseEnamelDoor_04": {
+      "triangles": 2232,
+      "materials": [
+        "FP_Kitchen_AgedCreamEnamel",
+        "FP_Kitchen_FadedSage",
+        "FP_Kitchen_DullSteel",
+        "FP_Kitchen_Gasket"
+      ],
+      "unit_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ]
+    }
+  },
+  "original_transforms": {
+    "cab": [
+      [
+        [
+          -6.1,
+          1.1,
+          4.45
+        ],
+        [
+          0.0025089493,
+          -0.09581291,
+          -0.026056435,
+          0.9950551
+        ],
+        [
+          0.78,
+          2.19,
+          0.91
+        ]
+      ],
+      [
+        [
+          -5.28,
+          1.21,
+          4.45
+        ],
+        [
+          0.0013699956,
+          -0.05231802,
+          -0.026141074,
+          0.9982873
+        ],
+        [
+          0.78,
+          2.41,
+          0.91
+        ]
+      ],
+      [
+        [
+          -4.46,
+          1.32,
+          4.45
+        ],
+        [
+          0.00022843407,
+          -0.008723545,
+          -0.026175952,
+          0.99961925
+        ],
+        [
+          0.78,
+          2.63,
+          0.91
+        ]
+      ],
+      [
+        [
+          -3.64,
+          1.43,
+          4.45
+        ],
+        [
+          -0.0009135623,
+          0.034887537,
+          -0.026161002,
+          0.99904835
+        ],
+        [
+          0.78,
+          2.85,
+          0.91
+        ]
+      ],
+      [
+        [
+          -2.82,
+          1.54,
+          4.45
+        ],
+        [
+          -0.0020538196,
+          0.07843221,
+          -0.026096253,
+          0.9965757
+        ],
+        [
+          0.78,
+          3.07,
+          0.91
+        ]
+      ]
+    ],
+    "door": [
+      [
+        [
+          -6.1,
+          1.1,
+          3.93
+        ],
+        [
+          0.005665729,
+          -0.21636544,
+          -0.02555645,
+          0.97596145
+        ],
+        [
+          0.68,
+          1.81,
+          0.07
+        ]
+      ],
+      [
+        [
+          -5.28,
+          1.21,
+          3.93
+        ],
+        [
+          0.0031901675,
+          -0.12182758,
+          -0.025981829,
+          0.99220604
+        ],
+        [
+          0.68,
+          1.97,
+          0.07
+        ]
+      ],
+      [
+        [
+          -4.46,
+          1.32,
+          3.93
+        ],
+        [
+          0.00068523263,
+          -0.026167978,
+          -0.026167978,
+          0.9993148
+        ],
+        [
+          0.68,
+          2.13,
+          0.07
+        ]
+      ],
+      [
+        [
+          -3.64,
+          1.43,
+          3.93
+        ],
+        [
+          -0.0018260116,
+          0.06973257,
+          -0.026113182,
+          0.9972222
+        ],
+        [
+          0.68,
+          2.29,
+          0.07
+        ]
+      ],
+      [
+        [
+          -2.82,
+          1.54,
+          3.93
+        ],
+        [
+          -0.0043204427,
+          0.16499105,
+          -0.025817947,
+          0.9859476
+        ],
+        [
+          0.68,
+          2.45,
+          0.07
+        ]
+      ]
+    ]
+  },
+  "source_reused": [
+    "KenneyKitchenDrawers.fbx",
+    "KenneyKitchenSink.fbx"
+  ]
+}

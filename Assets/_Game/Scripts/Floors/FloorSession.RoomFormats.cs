@@ -77,7 +77,7 @@ namespace FamilyPortrait.Floors
                 if (IsThirdFloor)
                 {
                     HardenSchoolShell(environment);
-                    DressSchoolDoorVisuals(environment);
+                    DressSchoolWallInfills(environment);
                 }
                 return;
             }
@@ -88,7 +88,7 @@ namespace FamilyPortrait.Floors
                 if (UsesSchoolFormat(room))
                     ResizeSchoolShell(environment, room.Template.RoomSize, RoomDimensions(room));
                 HardenSchoolShell(environment);
-                DressSchoolDoorVisuals(environment);
+                DressSchoolWallInfills(environment);
                 return;
             }
             Vector2 authored = room.Template.RoomSize;
@@ -262,9 +262,9 @@ namespace FamilyPortrait.Floors
             }
         }
 
-        // A School-only visual swap: preserve authored hinge, animation, lock,
-        // wall/door activation, prefab instance IDs and collision shapes.
-        internal static void DressSchoolDoorVisuals(Transform environment)
+        // Keep the school's wall infills, including those hiding secret passages.
+        // Shared door leaves and frames are selected from the real graph edge later.
+        internal static void DressSchoolWallInfills(Transform environment)
         {
             Transform shell = environment.Find("School shell");
             if (shell == null)
@@ -276,10 +276,6 @@ namespace FamilyPortrait.Floors
             {
                 string key = filter.name switch
                 {
-                    "Door Mesh" => "SchoolDoorLeaf",
-                    "DoorCut Mesh" => "SchoolDoorLeafCut",
-                    "DoorFrame Mesh" => "SchoolDoorFrame",
-                    "DoorFrameCut Mesh" => "SchoolDoorFrameCut",
                     "WallPlinth Mesh" when IsInfill(filter.transform, opening.transform) => "SchoolWallInfillPlinth",
                     "WallStraight Mesh" when IsInfill(filter.transform, opening.transform) => "SchoolWallInfillUpper",
                     _ => null
@@ -297,7 +293,7 @@ namespace FamilyPortrait.Floors
                     continue;
                 // FBX exporter/importer axes and units are deliberately copied from
                 // the predecessor. Refuse an incorrectly imported envelope, instead
-                // of changing a transform or letting geometry jump from its hinge.
+                // of changing a transform or exposing the hidden wall opening.
                 Bounds previous = filter.sharedMesh.bounds, next = replacement.sharedMesh.bounds;
                 if (Vector3.Distance(previous.center, next.center) > .005f ||
                     Vector3.Distance(previous.size, next.size) > .005f ||

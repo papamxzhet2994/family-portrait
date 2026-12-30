@@ -278,12 +278,17 @@ Transform:
     def prop(self,key,name,at,rot=TRANS,size=UNIT,parent=None):
         self.nested(srcids(ASSETS+"Prefabs/Environment/Props/"+key+".prefab"), name, at, rot, size,parent or self.sets)
 
-    def cube(self,name,at,size,mat,rot=TRANS,parent=None,collide=False):
+    def cube(self,name,at,size,mat,rot=TRANS,parent=None,collide=False,mesh_guid=None,extra_material=None,material_guids=None):
         n = self.group(name,at,rot,size,parent or self.sets,collide)
         mf,mr=self.alloc(),self.alloc()
         n["components"] += [mf,mr]
-        self.docs.append(base((33,"MeshFilter"),mf,n["go"]) +
-            "  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}\n")
+        mesh_ref = f"{{fileID: 4300000, guid: {mesh_guid}, type: 2}}" if mesh_guid else "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
+        material_refs = f"  - {{fileID: 2100000, guid: {m[mat]}, type: 2}}\n"
+        if extra_material:
+            material_refs += f"  - {{fileID: 2100000, guid: {extra_material}, type: 2}}\n"
+        if material_guids is not None:
+            material_refs = "".join(f"  - {{fileID: 2100000, guid: {g}, type: 2}}\n" for g in material_guids)
+        self.docs.append(base((33,"MeshFilter"),mf,n["go"]) + f"  m_Mesh: {mesh_ref}\n")
         self.docs.append(base((23,"MeshRenderer"),mr,n["go"])+f"""  m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -297,8 +302,7 @@ Transform:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {{fileID: 2100000, guid: {m[mat]}, type: 2}}
-  m_StaticBatchInfo:
+{material_refs}  m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
   m_StaticBatchRoot: {{fileID: 0}}
@@ -348,7 +352,10 @@ Transform:
     def portrait(self,tag,at,size,slant=0,floor=False,alt=False):
         # Portraits sit face-downstage on the north walls; floor portraits are turned up to camera.
         p=self.group(tag,at,(90,0,slant) if floor else (0,0,slant),(size,size,size),self.sets)
-        self.cube("Warped dark backing", (0,0,0), (.74,.94,.062), "wood",(0,0,-1),p)
+        profile_path = ASSETS + "Floors/ChildhoodII/RoomSurfaces/PhotoFrameProfiles/"
+        profile = "FrameProfileB" if alt else "FrameProfileA"
+        self.cube("Warped dark backing", (0,0,0), (.74,.94,.062), "wood",(0,0,-1),p,
+                  mesh_guid=guid(profile_path+profile+".asset"), extra_material=guid(profile_path+profile+".mat"))
         self.cube("Paper border", (.007,.015,-.039), (.655,.84,.022), "paper",parent=p)
         self.cube("Existing family print", (.009,.033,-.054), (.56,.68,.009), "photoB" if alt else "photoA",parent=p)
         self.cube("Tear through the print", (-.06,.018,-.064), (.596,.039,.009), "black",(0,0,-28),p)
@@ -481,10 +488,16 @@ runner(r,(0,.02),.97,6.21,-11)
 scars(r,[(-2.7,-4.72),(-1.73,-3.33),(-2.20,-1.32),(-.83,.14),(-1.11,2.05),(-.74,4.59)],.08)
 entries.append(r.save("Каньон платяных шкафов",2,11,3,[(-2.9,1.83),(2.85,1.86),(-1.92,-2.8),(2.58,-2.88),(1.8,3.56)],palette=(.59,.78,.91)))
 
+# The native bake preserves Unity's actual imported submesh order, not Blender's author slots.
+_kitchen_manifest = json.loads((PROJECT / "SourceAssets/Environment/ChildhoodII/native-visual-manifest.json").read_text(encoding="utf-8"))["rows"]
+_kitchen_native = {Path(row["source"]).stem: row for row in _kitchen_manifest if "/SidewaysKitchen/" in row["source"]}
+def kitchen_mesh(name):
+    row = _kitchen_native[name]
+    return {"mesh_guid": guid(row["native"]), "material_guids": row["materialGuids"]}
 r=Room("ch2-sideways-kitchen")
 for i in range(5):
-    r.cube("Warped cabinet carcass",(-6.1+i*.82,1.10+i*.11,4.45),(.78,2.19+i*.22,.91),"enamel",(0,-11+i*5,-3),collide=True)
-    r.cube("Loose enamel door",(-6.1+i*.82,1.10+i*.11,3.93),(.68,1.81+i*.16,.07),"porcelain",(0,-25+i*11,-3))
+    r.cube("Warped cabinet carcass",(-6.1+i*.82,1.10+i*.11,4.45),(.78,2.19+i*.22,.91),"enamel",(0,-11+i*5,-3),collide=True,**kitchen_mesh(f"WarpedKitchenCarcass_{i:02}"))
+    r.cube("Loose enamel door",(-6.1+i*.82,1.10+i*.11,3.93),(.68,1.81+i*.16,.07),"porcelain",(0,-25+i*11,-3),**kitchen_mesh(f"LooseEnamelDoor_{i:02}"))
     r.cube("Pull handle",(-5.92+i*.82,1.46+i*.11,3.85),(.067,.23,.076),"iron",(0,0,-3))
 r.prop("Chair","Chair with the wrong proportions",(4.15,.016,3.45),(0,198,0),(1.68,.73,1.06))
 r.prop("Chair","Chair at the far end of the ceiling",(-4.45,2.48,4.2),(173,138,3),(.89,1.46,.8))

@@ -369,10 +369,10 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
-        public void RealSchoolDoorVisualsReplaceOnlyRenderedMeshesAndPreserveLocalEnvelopes()
+        public void RealSchoolWallInfillsPreserveLocalEnvelopesWithoutReskinningDoors()
         {
             var controller=Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp",true);
-            var dress=controller.GetMethod("DressSchoolDoorVisuals",BindingFlags.Static|BindingFlags.NonPublic);
+            var dress=controller.GetMethod("DressSchoolWallInfills",BindingFlags.Static|BindingFlags.NonPublic);
             var resource=LoadCatalog().Templates.Single(t=>t.Identifier=="school1-classroom").Environment;
             var env=UnityEngine.Object.Instantiate(resource);
             try
@@ -386,7 +386,9 @@ namespace FamilyPortrait.Tests
                     (center:box.center,size:box.size,enabled:box.enabled,isTrigger:box.isTrigger));
                 dress.Invoke(null,new object[]{env.transform});
                 var changed=all.Where(f=>f.sharedMesh!=old[f]).ToArray();
-                Assert.That(changed.Length,Is.EqualTo(14),"Four leaves, four frames, four wall plinths, two full wall infills.");
+                Assert.That(changed.Length,Is.EqualTo(6),"Four wall plinths and two full wall infills.");
+                Assert.That(changed.All(x=>x.name is "WallPlinth Mesh" or "WallStraight Mesh"),Is.True,
+                    "The actual door skins are shared across floors and are selected later by graph edge.");
                 foreach(var filter in changed)
                 {
                     var original=old[filter].bounds;var replacement=filter.sharedMesh.bounds;

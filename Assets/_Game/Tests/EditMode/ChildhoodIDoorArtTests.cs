@@ -118,6 +118,67 @@ namespace FamilyPortrait.Tests
             finally { Object.DestroyImmediate(instance); }
         }
 
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+        [TestCase("ChildhoodII/ChildhoodIIFloor")]
+        [TestCase("ChildhoodII/ChildhoodIIFloorBeforeArt")]
+        [TestCase("ChildhoodII/ChildhoodIIFloorLegacy")]
+        [TestCase("SchoolI/SchoolIFloor")]
+        [TestCase("SchoolI/SchoolIFloorBeforeArt")]
+        public void EveryLaterFloorEnvironmentVariantFitsTheSharedDoorModels(string catalog)
+        {
+            var config=Resources.Load<FloorConfiguration>(catalog);
+            Assert.That(config,Is.Not.Null);
+            var environments=config.Templates.SelectMany(t=>new[]{t.Environment,t.ShapeEnvironment,t.SchoolFormatEnvironment})
+                .Where(e=>e).Distinct().ToArray();
+            Assert.That(environments.Length,Is.Positive);
+            string[] styles={"Ordinary","Boss","Shop","Treasure"};
+            foreach(var environment in environments)
+            {
+                var openings=environment.GetComponentsInChildren(Runtime("RoomOpening"),true)
+                    .OrderBy(o=>o.name,StringComparer.Ordinal).ToArray();
+                Assert.That(openings.Length,Is.EqualTo(4),environment.name);
+                for(int i=0;i<openings.Length;i++)
+                {
+                    var authored=(Component)openings[i].GetType().GetProperty("Door",Members).GetValue(openings[i]);
+                    Assert.That(authored,Is.Not.Null,environment.name+"/"+openings[i].name);
+                    // Clone only the threshold's existing module, not an entire heavy room.
+                    var copy=Object.Instantiate(authored.gameObject);
+                    try
+                    {
+                        string context=catalog+"/"+environment.name+"/"+openings[i].name;
+                        var door=copy.GetComponent(Runtime("RoomDoor"));
+                        var hinge=(BoxCollider)door.GetType().GetProperty("Leaf",Members).GetValue(door);
+                        var before=copy.GetComponentsInChildren<BoxCollider>(true).ToDictionary(b=>b,b=>
+                            (center:b.center,size:b.size,position:b.transform.localPosition,
+                             rotation:b.transform.localRotation,scale:b.transform.localScale,
+                             enabled:b.enabled,trigger:b.isTrigger));
+                        var skin=Enum.Parse(Runtime("ChildhoodIDoorStyle"),styles[i]);
+                        Assert.That(Runtime("ChildhoodIDoorArt").GetMethod("TryInstall",Members).Invoke(null,
+                            new object[]{door,skin}),Is.EqualTo(true),context);
+                        CollectionAssert.AreEquivalent(before.Keys,copy.GetComponentsInChildren<BoxCollider>(true));
+                        foreach(var p in before)
+                        {
+                            Assert.That(p.Key.center,Is.EqualTo(p.Value.center),context);
+                            Assert.That(p.Key.size,Is.EqualTo(p.Value.size),context);
+                            Assert.That(p.Key.transform.localPosition,Is.EqualTo(p.Value.position),context);
+                            Assert.That(p.Key.transform.localRotation,Is.EqualTo(p.Value.rotation),context);
+                            Assert.That(p.Key.transform.localScale,Is.EqualTo(p.Value.scale),context);
+                            Assert.That(p.Key.enabled,Is.EqualTo(p.Value.enabled),context);
+                            Assert.That(p.Key.isTrigger,Is.EqualTo(p.Value.trigger),context);
+                        }
+                        Assert.That(hinge.transform.localPosition,Is.EqualTo(before[hinge].position),context);
+                        var leaf=copy.GetComponentsInChildren<MeshFilter>(true).Single(x=>x.name is "Door Mesh" or "DoorCut Mesh");
+                        string suffix=leaf.name=="DoorCut Mesh"?"Cut":"";
+                        var resource=Resources.Load<GameObject>($"ChildhoodIDoors/{styles[i]}/Leaf{suffix}");
+                        Assert.That(leaf.sharedMesh,Is.SameAs(resource.GetComponentInChildren<MeshFilter>(true).sharedMesh),context);
+                    }
+                    finally { Object.DestroyImmediate(copy); }
+                }
+            }
+            Debug.Log($"FP_SHARED_DOOR_CATALOG {catalog}: {environments.Length} authored variants");
+        }
+#endif
+
         [Test]
         public void RealGeneratedGraphUsesTheSameDoorIdentityAtBothEndsAndAllDirections()
         {

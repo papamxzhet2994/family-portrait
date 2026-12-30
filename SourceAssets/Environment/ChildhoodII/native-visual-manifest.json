@@ -1,0 +1,282 @@
+{
+    "rows": [
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/RepairCart/RepairCart.fbx",
+            "sourceGuid": "6270e36167845735a8b2147a6aa7cd0d",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/RepairCart/RepairCartNative.asset",
+            "nativeGuid": "1a7cd312a214eff4e92fc78913954cf3",
+            "mesh": "RepairCartNative",
+            "bounds": "Center: (-0.27472, 0.39520, -0.11314), Extents: (0.93922, 0.39630, 0.39985)",
+            "submeshes": 10,
+            "triangles": 19580,
+            "materials": [
+                "FP_RepairCart_Rubber",
+                "FP_RepairCart_OxidisedSteel",
+                "FP_RepairCart_FadedSage",
+                "FP_RepairCart_OiledPlywood",
+                "FP_RepairCart_Phenolic",
+                "FP_RepairCart_Bakelite",
+                "FP_RepairCart_Copper",
+                "FP_RepairCart_CRTGlass",
+                "FP_RepairCart_Paper",
+                "FP_RepairCart_Oxblood"
+            ],
+            "materialGuids": [
+                "a725be22f5ae5bb483037ad81c59799e",
+                "474fe87d20ed5c7ca73e2509518e13aa",
+                "1bb7ec0aed5a5482800f6293cfe9c157",
+                "cae737bdca1e580baf4c803c46f0d331",
+                "5eef4002a2735a268a374f21022a3bcf",
+                "95c8f6a4cc09554d917086721a7ba310",
+                "047fb125e1b95c4e8febec91ff5e817c",
+                "f496b692d28a5f63a6cf1a59b4bf87f0",
+                "ca0dd639d4105e329775990e18b37a24",
+                "e01b4d172fa85239a7808994c8a85a34"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/LaundryFrame/LaundryFrame.fbx",
+            "sourceGuid": "14c558c0294a530b90b47dcc9eb63781",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/LaundryFrame/LaundryFrameNative.asset",
+            "nativeGuid": "48958ea67b6bc5340868801499ea205b",
+            "mesh": "LaundryFrameNative",
+            "bounds": "Center: (0.00126, 0.80197, 0.00150), Extents: (0.94799, 0.80197, 0.35600)",
+            "submeshes": 8,
+            "triangles": 16576,
+            "materials": [
+                "FP_Laundry_OxidisedFrame",
+                "FP_Laundry_WornRubber",
+                "FP_Laundry_Steel",
+                "FP_Laundry_FadedCreamSheet",
+                "FP_Laundry_ClothespegWood",
+                "FP_Laundry_CheckTowel",
+                "FP_Laundry_ThreadbareGreen",
+                "FP_Laundry_AshBlueLinen"
+            ],
+            "materialGuids": [
+                "2f3a3cc27ecc5700918f5cd0763c93c0",
+                "ff569e9c08f15899a295235036edebaa",
+                "5c3617d7ab3e5d2ca4fe384e94f5631d",
+                "8eed00aa34985c1985c9f6bfac996b75",
+                "9495a7b922f451d4a3515b8b5ad8adb5",
+                "aa1fe0aa7fbf5928928e8a21f861dd74",
+                "19b48b57c8a258c2a0aea3e8a21fbec3",
+                "9ec1380d65955ef4996b1ba3065136d2"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_00.fbx",
+            "sourceGuid": "fb23b5ebeb9b529687544f17df920fc1",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_00Native.asset",
+            "nativeGuid": "ecbfd4ea3e6952244b8f9b8d7b6d6f7a",
+            "mesh": "LooseEnamelDoor_00Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 3,
+            "triangles": 2232,
+            "materials": [
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_DullSteel",
+                "FP_Kitchen_Gasket"
+            ],
+            "materialGuids": [
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "935bee9e15a9522daf16e81c93cd0934",
+                "5b44750b27115e8983707d6115cbe435"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_01.fbx",
+            "sourceGuid": "367aa71fe1d8571f9cc3d8d9f4c02503",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_01Native.asset",
+            "nativeGuid": "fd9ab5d36cf80894f997f17d687f94f0",
+            "mesh": "LooseEnamelDoor_01Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 2232,
+            "materials": [
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_FadedSage",
+                "FP_Kitchen_DullSteel",
+                "FP_Kitchen_Gasket"
+            ],
+            "materialGuids": [
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "b51deb4ae85256ec9740531ae6166b8a",
+                "935bee9e15a9522daf16e81c93cd0934",
+                "5b44750b27115e8983707d6115cbe435"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_02.fbx",
+            "sourceGuid": "cdc3ac3080475cc48f7be311fc8a9d04",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_02Native.asset",
+            "nativeGuid": "e9e7c609e2f156944b27d2f36c08d789",
+            "mesh": "LooseEnamelDoor_02Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 3,
+            "triangles": 2232,
+            "materials": [
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_DullSteel",
+                "FP_Kitchen_Gasket"
+            ],
+            "materialGuids": [
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "935bee9e15a9522daf16e81c93cd0934",
+                "5b44750b27115e8983707d6115cbe435"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_03.fbx",
+            "sourceGuid": "d366fb6596ae5706816c6ce09f8c2332",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_03Native.asset",
+            "nativeGuid": "e261aa68d0753db47b7de37d980720c8",
+            "mesh": "LooseEnamelDoor_03Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 3,
+            "triangles": 2232,
+            "materials": [
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_DullSteel",
+                "FP_Kitchen_Gasket"
+            ],
+            "materialGuids": [
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "935bee9e15a9522daf16e81c93cd0934",
+                "5b44750b27115e8983707d6115cbe435"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_04.fbx",
+            "sourceGuid": "7fef79d24483582bbfac5fa5f332e2bf",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/LooseEnamelDoor_04Native.asset",
+            "nativeGuid": "bebc3e12ad6aac74087b07a3fdbea5b8",
+            "mesh": "LooseEnamelDoor_04Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 2232,
+            "materials": [
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_FadedSage",
+                "FP_Kitchen_DullSteel",
+                "FP_Kitchen_Gasket"
+            ],
+            "materialGuids": [
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "b51deb4ae85256ec9740531ae6166b8a",
+                "935bee9e15a9522daf16e81c93cd0934",
+                "5b44750b27115e8983707d6115cbe435"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_00.fbx",
+            "sourceGuid": "9ea0d9cf2d8e5287942e729a79f99f3c",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_00Native.asset",
+            "nativeGuid": "f4460a50b0e2259419554bbd811369b9",
+            "mesh": "WarpedKitchenCarcass_00Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 3,
+            "triangles": 2212,
+            "materials": [
+                "FP_Kitchen_FadedSage",
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_ExposedWalnut"
+            ],
+            "materialGuids": [
+                "b51deb4ae85256ec9740531ae6166b8a",
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "cad07fe71e435d4c8824fa7ba915d251"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_01.fbx",
+            "sourceGuid": "a313c743296b5851a4d6a09bb9437bf1",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_01Native.asset",
+            "nativeGuid": "1aeed293758563543bf986ba0b827266",
+            "mesh": "WarpedKitchenCarcass_01Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 5,
+            "triangles": 2780,
+            "materials": [
+                "FP_Kitchen_FadedSage",
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_ExposedWalnut",
+                "FP_Kitchen_Ceramic",
+                "FP_Kitchen_DullSteel"
+            ],
+            "materialGuids": [
+                "b51deb4ae85256ec9740531ae6166b8a",
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "cad07fe71e435d4c8824fa7ba915d251",
+                "9c2549bc0a205a7a8c37b28e8cfd5599",
+                "935bee9e15a9522daf16e81c93cd0934"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_02.fbx",
+            "sourceGuid": "5fd8407c04765a41aad2da60d1f5a3be",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_02Native.asset",
+            "nativeGuid": "bb13b88eb7a9ace418cee1e87592439e",
+            "mesh": "WarpedKitchenCarcass_02Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 4,
+            "triangles": 2022,
+            "materials": [
+                "FP_Kitchen_FadedSage",
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_DullSteel",
+                "FP_Kitchen_ExposedWalnut"
+            ],
+            "materialGuids": [
+                "b51deb4ae85256ec9740531ae6166b8a",
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "935bee9e15a9522daf16e81c93cd0934",
+                "cad07fe71e435d4c8824fa7ba915d251"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_03.fbx",
+            "sourceGuid": "9238f15be84f5580ae256a39c695038b",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_03Native.asset",
+            "nativeGuid": "3c732cb9aacec9a40a6791246f39caff",
+            "mesh": "WarpedKitchenCarcass_03Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 5,
+            "triangles": 2780,
+            "materials": [
+                "FP_Kitchen_FadedSage",
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_ExposedWalnut",
+                "FP_Kitchen_Ceramic",
+                "FP_Kitchen_DullSteel"
+            ],
+            "materialGuids": [
+                "b51deb4ae85256ec9740531ae6166b8a",
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "cad07fe71e435d4c8824fa7ba915d251",
+                "9c2549bc0a205a7a8c37b28e8cfd5599",
+                "935bee9e15a9522daf16e81c93cd0934"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_04.fbx",
+            "sourceGuid": "540a31e7642e500392e1d291f61deba8",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/SidewaysKitchen/WarpedKitchenCarcass_04Native.asset",
+            "nativeGuid": "c1f91d496eb758746bd67ae849d1cb6f",
+            "mesh": "WarpedKitchenCarcass_04Native",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 3,
+            "triangles": 2212,
+            "materials": [
+                "FP_Kitchen_FadedSage",
+                "FP_Kitchen_AgedCreamEnamel",
+                "FP_Kitchen_ExposedWalnut"
+            ],
+            "materialGuids": [
+                "b51deb4ae85256ec9740531ae6166b8a",
+                "74b25e36f13f55d98ba5961166fc3eb0",
+                "cad07fe71e435d4c8824fa7ba915d251"
+            ]
+        }
+    ]
+}

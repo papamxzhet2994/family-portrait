@@ -1,0 +1,58 @@
+{
+  "name": "RepairCart",
+  "mesh": "RepairCart",
+  "triangles": 19724,
+  "materials": [
+    "FP_RepairCart_Rubber",
+    "FP_RepairCart_OxidisedSteel",
+    "FP_RepairCart_FadedSage",
+    "FP_RepairCart_OiledPlywood",
+    "FP_RepairCart_Phenolic",
+    "FP_RepairCart_Bakelite",
+    "FP_RepairCart_Copper",
+    "FP_RepairCart_CRTGlass",
+    "FP_RepairCart_Paper",
+    "FP_RepairCart_Oxblood"
+  ],
+  "matrix": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      1.6292067073209182e-07,
+      0.0
+    ],
+    [
+      0.0,
+      -1.6292067073209182e-07,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "bounds": [
+    [
+      -0.6644999980926514,
+      1.2139381170272827
+    ],
+    [
+      -0.28671032190322876,
+      0.5129985809326172
+    ],
+    [
+      -0.001094338484108448,
+      0.7915000319480896
+    ]
+  ],
+  "uv": 2
+}

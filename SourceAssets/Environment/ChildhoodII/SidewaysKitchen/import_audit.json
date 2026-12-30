@@ -1,0 +1,241 @@
+{
+  "WarpedKitchenCarcass_00": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.4999999403953552,
+        0.5000000596046448
+      ],
+      [
+        -0.5000000596046448,
+        0.4999999403953552
+      ]
+    ],
+    "triangles": 2212,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_ExposedWalnut",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_FadedSage"
+    ],
+    "uv": 2
+  },
+  "WarpedKitchenCarcass_01": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5000000596046448,
+        0.5000000596046448
+      ],
+      [
+        -0.5000000596046448,
+        0.4999999403953552
+      ]
+    ],
+    "triangles": 2780,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_ExposedWalnut",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_FadedSage",
+      "FP_Kitchen_Ceramic"
+    ],
+    "uv": 2
+  },
+  "WarpedKitchenCarcass_02": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5000000596046448,
+        0.5000000596046448
+      ],
+      [
+        -0.5000000596046448,
+        0.49999991059303284
+      ]
+    ],
+    "triangles": 2022,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_ExposedWalnut",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_FadedSage"
+    ],
+    "uv": 2
+  },
+  "WarpedKitchenCarcass_03": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5000000596046448,
+        0.5000000596046448
+      ],
+      [
+        -0.5000000596046448,
+        0.4999999403953552
+      ]
+    ],
+    "triangles": 2780,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_ExposedWalnut",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_FadedSage",
+      "FP_Kitchen_Ceramic"
+    ],
+    "uv": 2
+  },
+  "WarpedKitchenCarcass_04": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.4999999403953552,
+        0.5000000596046448
+      ],
+      [
+        -0.5000000596046448,
+        0.4999999403953552
+      ]
+    ],
+    "triangles": 2212,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_ExposedWalnut",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_FadedSage"
+    ],
+    "uv": 2
+  },
+  "LooseEnamelDoor_00": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5000000596046448,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5000000596046448
+      ]
+    ],
+    "triangles": 2232,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_Gasket"
+    ],
+    "uv": 2
+  },
+  "LooseEnamelDoor_01": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.49999991059303284,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5000000596046448
+      ]
+    ],
+    "triangles": 2232,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_FadedSage",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_Gasket"
+    ],
+    "uv": 2
+  },
+  "LooseEnamelDoor_02": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5000000596046448,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5000000596046448
+      ]
+    ],
+    "triangles": 2232,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_Gasket"
+    ],
+    "uv": 2
+  },
+  "LooseEnamelDoor_03": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.49999991059303284,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5000000596046448
+      ]
+    ],
+    "triangles": 2232,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_Gasket"
+    ],
+    "uv": 2
+  },
+  "LooseEnamelDoor_04": {
+    "bounds": [
+      [
+        -0.5,
+        0.5
+      ],
+      [
+        -0.5000000596046448,
+        0.5
+      ],
+      [
+        -0.5,
+        0.5000000596046448
+      ]
+    ],
+    "triangles": 2232,
+    "materials": [
+      "FP_Kitchen_AgedCreamEnamel",
+      "FP_Kitchen_FadedSage",
+      "FP_Kitchen_DullSteel",
+      "FP_Kitchen_Gasket"
+    ],
+    "uv": 2
+  }
+}

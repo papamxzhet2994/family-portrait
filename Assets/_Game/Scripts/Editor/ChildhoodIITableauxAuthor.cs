@@ -182,31 +182,8 @@ namespace FamilyPortrait.Editor
                 Tube(p,"Cut drain pipe",Metal,.076f,new(-1.19f,.17f,-.14f),new(-.13f,.22f,-.14f),
                     new(.26f,.18f,-.43f),new(.94f,.18f,-.45f));
             });
-            Make("Laundry frame",p =>
-            {
-                Tube(p,"Hanging metal rack",Metal,.031f,new(-.92f,.02f,.13f),new(-.92f,1.53f,.12f),
-                    new(-.70f,1.61f,.07f),new(.71f,1.51f,.07f),new(.92f,1.44f,.14f),new(.92f,.02f,.19f));
-                for (int i=0;i<4;i++)
-                {
-                    float x=-.75f+i*.47f;
-                    Cloth(p, "Old fold on the line",new(x,1.43f,0f),.36f+i%2*.10f,.70f+i%3*.20f,
-                        i==1?Paper:Fabric, i*8-11);
-                    Part(p,"Wooden peg",x,1.43f,.01f,.041f,.097f,.053f,Wood,11+i);
-                }
-                for(int i=-1;i<=1;i+=2)
-                    Part(p,"Loose floor support",i*.86f,0f,.26f,.26f,.067f,.66f,Metal,23*i);
-            });
-            Make("Repair cart",p =>
-            {
-                Rack(p,1.4f,.78f,.52f,Metal,Wood);
-                for(int i=0;i<4;i++)
-                {
-                    Part(p,"Stack of turned screens",-.43f+i*.23f,.69f,-.02f,.235f,.16f+i%2*.115f,.37f,Metal,i*13-18);
-                    Part(p,"Reflector without screen",-.42f+i*.23f,.75f,-.22f,.177f,.088f,.024f,Glass,i*13-18);
-                }
-                Tube(p,"Cable snagged on leg",Soot,.021f,new(.42f,.81f,-.22f),new(.61f,.50f,-.26f),
-                    new(.54f,.08f,-.29f),new(.89f,.019f,-.35f),new(1.26f,.018f,-.54f));
-            });
+            MakeLaundryFrame();
+            MakeRepairCart();
             Make("Supply workshop",p =>
             {
                 Rack(p,1.76f,.84f,.67f,Wood,Enamel);
@@ -274,19 +251,7 @@ namespace FamilyPortrait.Editor
                     Part(p,"Paper pressed between boards",x,.67f,.06f+i*.032f,.53f,.026f,.37f,Wrap,i*17-25);
                 }
             });
-            Make("Collapsed puppet booth",p =>
-            {
-                Rack(p,1.63f,.67f,.67f,Wood,Metal);
-                for(int i=0;i<4;i++)
-                {
-                    float x=-.64f+i*.42f;
-                    Part(p,"Splintered scene flat",x,.56f,.14f+i%2*.09f,.35f,1.06f+i%3*.13f,.081f,Wood, i*6-16);
-                    Part(p,"Paint left on front",x,.76f,.085f+i%2*.09f,.28f,.71f+i%3*.13f,.037f,
-                        i%2==0?Fabric:Enamel,i*6-16);
-                }
-                Cloth(p,"Dropped curtain",new(-.38f,1.62f,-.06f),.36f,1.19f,Fabric,-9);
-                Cloth(p,"Torn curtain hem",new(.32f,1.51f,-.14f),.53f,.97f,Fabric,12);
-            });
+            MakeCollapsedBooth();
             Make("School wall pieces",p =>
             {
                 Part(p,"Bent schoolboard",-0.02f,.24f,0f,1.93f,1.22f,.096f,Wood,-7);
@@ -421,6 +386,62 @@ namespace FamilyPortrait.Editor
             finally{PrefabUtility.UnloadPrefabContents(room);}
         }
 
+        // Use the approved sculpt rather than letting a later Bake regenerate the old rack.
+        // Keep the exact existing name and footprint; these meshes are visual only.
+        private static void MakeCollapsedBooth()
+        {
+            const string name = "Collapsed puppet booth";
+            const string art = Sets + "CollapsedBoothArt/";
+            const string approvedMaterial = "Assets/_Game/Resources/ChildhoodIFurniture/PuppetBooth/FPR_PuppetBooth.mat";
+            var obj = new GameObject(name);
+            try
+            {
+                Install("Wood and curtains", art + "WoodAndCurtains.asset", approvedMaterial);
+                Install("Printed cloth backdrop", art + "Backdrop.asset", art + "FPR_CollapsedBooth_Backdrop.mat");
+                AddFootprint(obj, name);
+                Props[name] = PrefabUtility.SaveAsPrefabAsset(obj, Sets + name + ".prefab");
+            }
+            finally { Object.DestroyImmediate(obj); }
+
+            void Install(string childName, string meshPath, string materialPath)
+            {
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+                var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+                if (mesh == null || material == null)
+                    throw new InvalidOperationException("Missing approved collapsed puppet booth art: " + childName);
+                var visual = new GameObject(childName);
+                visual.transform.SetParent(obj.transform, false);
+                visual.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var render = visual.AddComponent<MeshRenderer>();
+                render.sharedMaterial = material;
+                render.shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        // This legacy tableau is decorative. Preserve the existing no-collider contract.
+        private static void MakeLaundryFrame()
+        {
+            const string name = "Laundry frame";
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Art/Environment/ChildhoodII/LaundryFrame/LaundryFrame.fbx");
+            if (asset == null) throw new InvalidOperationException("Missing authored Laundry frame FBX");
+            var obj = new GameObject(name);
+            try
+            {
+                var source = asset.GetComponentInChildren<MeshFilter>(true);
+                var renderer = source != null ? source.GetComponent<MeshRenderer>() : null;
+                if (source == null || renderer == null || source.sharedMesh == null)
+                    throw new InvalidOperationException("Laundry frame must contain one authored mesh");
+                var visual = new GameObject("LaundryFrame");
+                visual.transform.SetParent(obj.transform, false);
+                visual.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Art/Environment/ChildhoodII/LaundryFrame/LaundryFrameNative.asset") ?? throw new InvalidOperationException("Bake LaundryFrame native mesh first.");
+                visual.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
+                visual.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                Props[name] = PrefabUtility.SaveAsPrefabAsset(obj, Sets+name+".prefab");
+            }
+            finally { Object.DestroyImmediate(obj); }
+        }
+
         private static void Make(string name,Action<Transform> author)
         {
             var obj=new GameObject(name);
@@ -433,6 +454,31 @@ namespace FamilyPortrait.Editor
             }
             finally{Object.DestroyImmediate(obj);}
         }
+        // Preserve the established solid footprint; authored FBX supplies only the visual.
+        private static void MakeRepairCart()
+        {
+            const string name = "Repair cart";
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Art/Environment/ChildhoodII/RepairCart/RepairCart.fbx");
+            if (asset == null) throw new InvalidOperationException("Missing authored Repair cart FBX");
+            var obj = new GameObject(name);
+            try
+            {
+                var source = asset.GetComponentInChildren<MeshFilter>(true);
+                var renderer = source != null ? source.GetComponent<MeshRenderer>() : null;
+                if (source == null || renderer == null || source.sharedMesh == null)
+                    throw new InvalidOperationException("Repair cart must contain one authored mesh");
+                var visual = new GameObject("RepairCart");
+                visual.transform.SetParent(obj.transform, false);
+                visual.AddComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_Game/Art/Environment/ChildhoodII/RepairCart/RepairCartNative.asset") ?? throw new InvalidOperationException("Bake RepairCart native mesh first.");
+                visual.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
+                visual.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                AddFootprint(obj, name);
+                Props[name] = PrefabUtility.SaveAsPrefabAsset(obj, Sets+name+".prefab");
+            }
+            finally { Object.DestroyImmediate(obj); }
+        }
+
         private static void AddFootprint(GameObject obj,string name)
         {
             // Reserve contact only for bulky furniture. Small paper, cables and cloth stay walkable.
