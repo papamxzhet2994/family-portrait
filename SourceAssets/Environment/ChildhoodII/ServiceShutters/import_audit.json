@@ -1,0 +1,26 @@
+{
+  "ServiceShutters": {
+    "mesh": "ServiceShutters",
+    "triangles": 16552,
+    "bounds": [
+      [
+        -1.3034999370574951,
+        1.3234999179840088
+      ],
+      [
+        -0.18249979615211487,
+        0.1494562327861786
+      ],
+      [
+        -6.516827633085143e-10,
+        1.7540000677108765
+      ]
+    ],
+    "materials": [
+      "FPR_ChildhoodIServiceRiser"
+    ],
+    "uv_layers": [
+      "SurfaceUV"
+    ]
+  }
+}

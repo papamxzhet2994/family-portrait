@@ -1,0 +1,205 @@
+[
+  {
+    "room": "ch2-crooked-gallery",
+    "id": "10008",
+    "pos": [
+      -0.2,
+      0.014,
+      0.15
+    ],
+    "rot": [
+      0.0,
+      0.54463905,
+      0.0,
+      0.83867055
+    ],
+    "scale": [
+      2.02,
+      0.019,
+      6.0
+    ],
+    "old_material_guid": "72183f2b28b75a39d3afc677734b2b0c",
+    "new_mesh": "FrayedRunnerLong",
+    "mesh_filter_id": "10010",
+    "mesh_renderer_id": "10011",
+    "transform_id": "10009",
+    "material": "FP_CH2_EntryRunner_BlueGray",
+    "material_guid": "0806e32df54851c2b7a1ca17089cb30d",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRunnerLongNative.asset",
+    "collider": false
+  },
+  {
+    "room": "ch2-landing",
+    "id": "10008",
+    "pos": [
+      0.55,
+      0.014,
+      -0.26
+    ],
+    "rot": [
+      0.0,
+      -0.6755902,
+      0.0,
+      0.7372773
+    ],
+    "scale": [
+      1.25,
+      0.019,
+      4.2
+    ],
+    "old_material_guid": "1a5e2c10eadd5731b00ed0266327920f",
+    "new_mesh": "FrayedRunnerLong",
+    "mesh_filter_id": "10010",
+    "mesh_renderer_id": "10011",
+    "transform_id": "10009",
+    "material": "FP_CH2_EntryRunner_SageGreen",
+    "material_guid": "5639a52ee69a58c6923a1adaef85c101",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRunnerLongNative.asset",
+    "collider": false
+  },
+  {
+    "room": "ch2-linen-canyon",
+    "id": "10093",
+    "pos": [
+      0.0,
+      0.014,
+      0.02
+    ],
+    "rot": [
+      0.0,
+      -0.09584575,
+      0.0,
+      0.9953962
+    ],
+    "scale": [
+      0.97,
+      0.019,
+      6.21
+    ],
+    "old_material_guid": "72183f2b28b75a39d3afc677734b2b0c",
+    "new_mesh": "FrayedRunnerLong",
+    "mesh_filter_id": "10095",
+    "mesh_renderer_id": "10096",
+    "transform_id": "10094",
+    "material": "FP_CH2_EntryRunner_BlueGray",
+    "material_guid": "0806e32df54851c2b7a1ca17089cb30d",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRunnerLongNative.asset",
+    "collider": false
+  },
+  {
+    "room": "ch2-empty-stage",
+    "id": "1357551762492803507",
+    "pos": [
+      4.1,
+      0.01,
+      1.7
+    ],
+    "rot": [
+      0.0,
+      0.6087614,
+      0.0,
+      0.7933533
+    ],
+    "scale": [
+      3.12,
+      0.019,
+      3.7
+    ],
+    "old_material_guid": "72183f2b28b75a39d3afc677734b2b0c",
+    "new_mesh": "FrayedRugHorizontal",
+    "mesh_filter_id": "2436549597961310763",
+    "mesh_renderer_id": "6387605366041648176",
+    "transform_id": "4820336225532679589",
+    "material": "FP_CH2_LivingRoomRug_BlueGray",
+    "material_guid": "e97eebeab9805d0ebced1bcc9b21e354",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRugHorizontalNative.asset",
+    "collider": false
+  },
+  {
+    "room": "ch2-nursery-after",
+    "id": "10008",
+    "pos": [
+      -0.42,
+      0.014,
+      0.53
+    ],
+    "rot": [
+      0.0,
+      0.19936794,
+      0.0,
+      0.9799247
+    ],
+    "scale": [
+      3.12,
+      0.019,
+      3.7
+    ],
+    "old_material_guid": "72183f2b28b75a39d3afc677734b2b0c",
+    "new_mesh": "FrayedRugHorizontal",
+    "mesh_filter_id": "10010",
+    "mesh_renderer_id": "10011",
+    "transform_id": "10009",
+    "material": "FP_CH2_LivingRoomRug_BlueGray",
+    "material_guid": "e97eebeab9805d0ebced1bcc9b21e354",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRugHorizontalNative.asset",
+    "collider": false
+  },
+  {
+    "room": "ch2-nursery-stage",
+    "id": "8125752485159617054",
+    "pos": [
+      -3.06,
+      0.018,
+      1.4
+    ],
+    "rot": [
+      0.0,
+      0.53729963,
+      0.0,
+      0.8433914
+    ],
+    "scale": [
+      3.12,
+      0.019,
+      3.7
+    ],
+    "old_material_guid": "1a5e2c10eadd5731b00ed0266327920f",
+    "new_mesh": "FrayedRugHorizontal",
+    "mesh_filter_id": "4407332408800733168",
+    "mesh_renderer_id": "2924469074787798826",
+    "transform_id": "7131570719702921907",
+    "material": "FP_CH2_LivingRoomRug_SageGreen",
+    "material_guid": "4ecb8e6f0ab15c1584b9b78b3ce0344e",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRugHorizontalNative.asset",
+    "collider": false
+  },
+  {
+    "room": "ch2-unclaimed-gifts",
+    "id": "10008",
+    "pos": [
+      0.01,
+      0.014,
+      0.5
+    ],
+    "rot": [
+      0.0,
+      -0.043619387,
+      0.0,
+      0.99904823
+    ],
+    "scale": [
+      3.18,
+      0.019,
+      2.84
+    ],
+    "old_material_guid": "1a5e2c10eadd5731b00ed0266327920f",
+    "new_mesh": "FrayedRugHorizontal",
+    "mesh_filter_id": "10010",
+    "mesh_renderer_id": "10011",
+    "transform_id": "10009",
+    "material": "FP_CH2_LivingRoomRug_SageGreen",
+    "material_guid": "4ecb8e6f0ab15c1584b9b78b3ce0344e",
+    "native_asset_path": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRugHorizontalNative.asset",
+    "collider": false
+  }
+]

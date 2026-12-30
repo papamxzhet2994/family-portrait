@@ -1,0 +1,34 @@
+{
+  "MirrorRepairStall": {
+    "mesh": "MirrorRepairStall",
+    "triangles": 6150,
+    "bounds": [
+      [
+        -0.7400000095367432,
+        0.7400000095367432
+      ],
+      [
+        -0.2749999165534973,
+        0.30431613326072693
+      ],
+      [
+        -3.910096424419862e-08,
+        0.995279848575592
+      ]
+    ],
+    "materials": [
+      "FP_MirrorBench_DeskVeneer",
+      "FP_MirrorBench_AgedOak",
+      "FP_MirrorBench_OldDarkTimber",
+      "FP_MirrorBench_RubbedFrame",
+      "FP_MirrorBench_OxidisedSteel",
+      "FP_MirrorBench_Brass",
+      "FP_MirrorBench_TarnishedSilver",
+      "FP_MirrorBench_EdgeOxide",
+      "FP_MirrorBench_Linen"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  }
+}

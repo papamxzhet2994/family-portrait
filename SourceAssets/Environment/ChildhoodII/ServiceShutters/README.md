@@ -1,0 +1,1 @@
+Approved five aged pressed-metal electrical service cabinets with connected conduit, using the existing first-floor ServiceRiser atlas/material (no texture copies). Actual height 1.754m. All four prefab placements and original collider 2.62 x .70 x .34 centered y=.35 remain unchanged. Bake native mesh, no guessed FBX subasset IDs. Blender target x,z,-y.

@@ -1,0 +1,261 @@
+{
+  "models": [
+    {
+      "model": "ExchangeOpenCounter_A",
+      "vertices": 2836,
+      "triangles": 5544,
+      "materials": [
+        "FPR_CH2_ExchangeFadedShopPaint",
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.47359707951545715,
+          0.47359415888786316
+        ],
+        [
+          -0.30983272194862366,
+          0.315293550491333
+        ],
+        [
+          0.0,
+          0.9100000262260437
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeOpenCounter_B",
+      "vertices": 2740,
+      "triangles": 5356,
+      "materials": [
+        "FPR_CH2_ExchangeFadedShopPaint",
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.47359415888786316,
+          0.47359707951545715
+        ],
+        [
+          -0.315293550491333,
+          0.30983272194862366
+        ],
+        [
+          0.0,
+          0.9100000262260437
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeOpenCounter_C",
+      "vertices": 2644,
+      "triangles": 5168,
+      "materials": [
+        "FPR_CH2_ExchangeFadedShopPaint",
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.47359707951545715,
+          0.4873479902744293
+        ],
+        [
+          -0.30983272194862366,
+          0.315293550491333
+        ],
+        [
+          0.0,
+          0.9100000262260437
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeOpenCounter_D",
+      "vertices": 2836,
+      "triangles": 5544,
+      "materials": [
+        "FPR_CH2_ExchangeFadedShopPaint",
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.47359415888786316,
+          0.47359707951545715
+        ],
+        [
+          -0.315293550491333,
+          0.30983272194862366
+        ],
+        [
+          0.0,
+          0.9100000262260437
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeSlimWorktop",
+      "vertices": 828,
+      "triangles": 1628,
+      "materials": [
+        "FPR_CH2_ExchangeOakWorkSurface"
+      ],
+      "boundsXYZ": [
+        [
+          -0.5239999890327454,
+          0.5239999890327454
+        ],
+        [
+          -0.375,
+          0.375
+        ],
+        [
+          -0.027000002562999725,
+          0.03999999910593033
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeRoutedDrawer_A",
+      "vertices": 424,
+      "triangles": 820,
+      "materials": [
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.41449999809265137,
+          0.41449999809265137
+        ],
+        [
+          -0.27650001645088196,
+          0.09499999135732651
+        ],
+        [
+          0.005000000819563866,
+          0.2005000114440918
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeRoutedDrawer_B",
+      "vertices": 424,
+      "triangles": 820,
+      "materials": [
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.41449999809265137,
+          0.41449999809265137
+        ],
+        [
+          -0.27650001645088196,
+          0.09499999135732651
+        ],
+        [
+          -0.00022666636505164206,
+          0.19498959183692932
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeRoutedDrawer_C",
+      "vertices": 424,
+      "triangles": 820,
+      "materials": [
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.41449999809265137,
+          0.41449999809265137
+        ],
+        [
+          -0.27650001645088196,
+          0.09499999135732651
+        ],
+        [
+          0.011968890205025673,
+          0.2078472375869751
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeRoutedDrawer_D",
+      "vertices": 424,
+      "triangles": 820,
+      "materials": [
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.41449999809265137,
+          0.41449999809265137
+        ],
+        [
+          -0.27650001645088196,
+          0.09499999135732651
+        ],
+        [
+          0.005000000819563866,
+          0.2005000114440918
+        ]
+      ]
+    },
+    {
+      "model": "ExchangeStampedBrassBail",
+      "vertices": 492,
+      "triangles": 964,
+      "materials": [
+        "FPR_CH2_ExchangeWarmWalnut"
+      ],
+      "boundsXYZ": [
+        [
+          -0.10000000149011612,
+          0.10000000149011612
+        ],
+        [
+          -0.07000000029802322,
+          0.03150000050663948
+        ],
+        [
+          0.011499999091029167,
+          0.06599999964237213
+        ]
+      ]
+    }
+  ],
+  "oldLocationsUnity": [
+    [
+      -5.87,
+      0.46,
+      4.65
+    ],
+    [
+      -4.83,
+      0.46,
+      4.65
+    ],
+    [
+      -3.79,
+      0.46,
+      4.65
+    ],
+    [
+      -2.75,
+      0.46,
+      4.65
+    ]
+  ],
+  "oldBodyScale": [
+    0.98,
+    0.9,
+    0.68
+  ],
+  "oldTopScale": [
+    1.05,
+    0.08,
+    0.75
+  ],
+  "colliders": "none changed, separate integration pending"
+}

@@ -457,7 +457,7 @@ for x,z,s,slant in [(-2.1,2.45,.58,-31),(2.1,-2.16,.83,26),(4.65,3.02,1.09,-13)]
     r.portrait("Picture fallen onto floor",(x,.035,z),s,slant,True,True)
 r.prop("Desk","Hooped hall table",(-5.55,.03,3.05),(0,6,-5),(1.23,1.16,.82))
 r.prop("Chair","Over-tall side chair",(4.35,.025,-3.35),(0,130,0),(.75,1.56,1.03))
-r.prop("WallClock","Stopped wall clock",(6.3,2.65,5.54),(0,180,-14),(.76,1.33,.81))
+r.nested(srcids(ASSETS+"Floors/ChildhoodII/RoomSurfaces/StoppedWallClockArt/StoppedWallClock.prefab"),"Stopped wall clock",(6.3,2.6,5.38),(0,180,-14),(.76,1.33,.81),r.sets)
 scars(r,[(-5.9,-2.68),(-3.2,-2.27),(-1.88,-1.78),(-.03,-.83),(1.65,-1.4),(4.86,-1.18),(6.53,-2.25)],.065)
 entries.append(r.save("Сбитая галерея",2,13,2,[(-3,1.9),(3,2.8),(-2.9,-2.5),(2.3,-1.94),(4.58,2.1)],palette=(.68,.78,.96)))
 

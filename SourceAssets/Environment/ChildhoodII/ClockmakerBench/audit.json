@@ -1,0 +1,54 @@
+{
+  "bounds": [
+    [
+      -0.8999999761581421,
+      0.8999999761581421
+    ],
+    [
+      -0.25,
+      0.27372533082962036
+    ],
+    [
+      0.0,
+      1.2933200597763062
+    ]
+  ],
+  "triangles": 27586,
+  "materials": [
+    "FPR_PendulumClock_Glass",
+    "FPR_PendulumClock",
+    "FP_ClockBench_WornMaple",
+    "FP_ClockBench_AgedWalnut",
+    "FP_ClockBench_DarkWood",
+    "FP_ClockBench_TarnishedBrass",
+    "FP_ClockBench_AgedDial",
+    "FP_ClockBench_DarkDial",
+    "FP_ClockBench_Steel",
+    "FP_ClockBench_FeltMat"
+  ],
+  "uv_layers": [
+    "PropUV"
+  ],
+  "source": "Existing approved PendulumClock mesh + UV/mats, scaled .86 and grounded on new original clock repair bench",
+  "legacy_collider": {
+    "center": [
+      0,
+      0.35,
+      0
+    ],
+    "size": [
+      1.82,
+      0.7,
+      0.47
+    ]
+  },
+  "placement": {
+    "ch2-crooked-clockwall": [
+      -3.8,
+      0,
+      3,
+      0,
+      1.09
+    ]
+  }
+}

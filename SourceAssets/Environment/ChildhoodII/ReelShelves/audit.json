@@ -1,0 +1,50 @@
+{
+  "bounds": [
+    [
+      -0.7360000014305115,
+      0.7360000610351562
+    ],
+    [
+      -0.2175000011920929,
+      0.2175000011920929
+    ],
+    [
+      0.0,
+      1.209999918937683
+    ]
+  ],
+  "triangles": 31060,
+  "materials": [
+    "FPR_FilmCamera",
+    "FP_ReelShelf_AshWood",
+    "FP_ReelShelf_FadedLabels",
+    "FP_ReelShelf_FadedInk",
+    "FP_ReelShelf_DarkTimber",
+    "FP_ReelShelf_OxideRed"
+  ],
+  "uv_layers": [
+    "PropUV"
+  ],
+  "source": "Existing approved FPR_FilmCamera metal+film atlas reused; original shelf and reel/can geometry",
+  "legacy_collider": {
+    "center": [
+      0,
+      0.35,
+      0
+    ],
+    "size": [
+      1.44,
+      0.7,
+      0.42
+    ]
+  },
+  "placement": {
+    "ch2-faded-projection": [
+      -4.15,
+      0,
+      3.62,
+      -6,
+      1.09
+    ]
+  }
+}

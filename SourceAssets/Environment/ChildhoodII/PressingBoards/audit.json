@@ -1,0 +1,78 @@
+{
+  "bounds": [
+    [
+      -0.6496840715408325,
+      0.6496840715408325
+    ],
+    [
+      -0.2750000059604645,
+      0.2750000059604645
+    ],
+    [
+      0.0,
+      0.7990000247955322
+    ]
+  ],
+  "triangles": 14668,
+  "materials": [
+    "FP_PressingBoards_RubbedDarkWood",
+    "FP_PressingBoards_WornAsh",
+    "FP_PressingBoards_Felt",
+    "FP_PressingBoards_OldBlottingPaper",
+    "FP_PressingBoards_AgedPlywood",
+    "FP_PressingBoards_WornCastIron",
+    "FP_PressingBoards_AgedBrass"
+  ],
+  "uv_layers": [
+    "PropUV"
+  ],
+  "legacy_collider": {
+    "center": [
+      0,
+      0.35,
+      0
+    ],
+    "size": [
+      1.25,
+      0.7,
+      0.54
+    ]
+  },
+  "placements": {
+    "ch2-crooked-gallery": [
+      4.5,
+      0,
+      4.1,
+      0,
+      1.14
+    ],
+    "ch2-folded-luggage": [
+      -3.6,
+      0,
+      2.6,
+      0,
+      0.87
+    ],
+    "ch2-negative-darkroom": [
+      -3.95,
+      0,
+      3.17,
+      -8,
+      0.85
+    ],
+    "ch2-overgrown-frames": [
+      3.3,
+      0,
+      -3.15,
+      0,
+      0.8
+    ],
+    "ch2-turning-table": [
+      3,
+      0,
+      -3.15,
+      0,
+      0.81
+    ]
+  }
+}

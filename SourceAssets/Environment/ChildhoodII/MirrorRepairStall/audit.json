@@ -1,0 +1,44 @@
+{
+  "bounds": [
+    [
+      -0.7400000095367432,
+      0.7400000095367432
+    ],
+    [
+      -0.2750000059604645,
+      0.30431604385375977
+    ],
+    [
+      0.0,
+      0.995279848575592
+    ]
+  ],
+  "triangles": 6150,
+  "materials": [
+    "FP_MirrorBench_DeskVeneer",
+    "FP_MirrorBench_AgedOak",
+    "FP_MirrorBench_OldDarkTimber",
+    "FP_MirrorBench_RubbedFrame",
+    "FP_MirrorBench_OxidisedSteel",
+    "FP_MirrorBench_Brass",
+    "FP_MirrorBench_TarnishedSilver",
+    "FP_MirrorBench_EdgeOxide",
+    "FP_MirrorBench_Linen"
+  ],
+  "uv_layers": [
+    "PropUV"
+  ],
+  "reused": "Original WritingDesk veneered tabletop only, original UV preserved",
+  "source_tabletop_bounds": [
+    [
+      -0.7099999785423279,
+      -0.3249998688697815,
+      0.721000075340271
+    ],
+    [
+      0.7099999785423279,
+      0.32464519143104553,
+      0.7950000762939453
+    ]
+  ]
+}

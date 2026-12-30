@@ -1,0 +1,243 @@
+{
+  "models": [
+    {
+      "name": "CH2_SupplyWorkshop_Washedashveneer",
+      "vertices": 2776,
+      "triangles": 5396,
+      "boundsXYZ": [
+        [
+          -0.7860000133514404,
+          0.7868816256523132
+        ],
+        [
+          -0.29100000858306885,
+          0.29100000858306885
+        ],
+        [
+          0.0,
+          0.7590000033378601
+        ]
+      ]
+    },
+    {
+      "name": "CH2_SupplyWorkshop_Chippedenamel",
+      "vertices": 2752,
+      "triangles": 5452,
+      "boundsXYZ": [
+        [
+          -0.8274999856948853,
+          0.9275000095367432
+        ],
+        [
+          -0.30000001192092896,
+          0.30000001192092896
+        ],
+        [
+          0.1769999861717224,
+          1.1054999828338623
+        ]
+      ]
+    },
+    {
+      "name": "CH2_SupplyWorkshop_Coldcastiron",
+      "vertices": 5525,
+      "triangles": 10370,
+      "boundsXYZ": [
+        [
+          -0.7880001068115234,
+          0.7880001664161682
+        ],
+        [
+          -0.2924616038799286,
+          0.29246166348457336
+        ],
+        [
+          -5.960464477539063e-08,
+          1.137439250946045
+        ]
+      ]
+    },
+    {
+      "name": "CH2_SupplyWorkshop_Rustunderpaint",
+      "vertices": 1328,
+      "triangles": 2640,
+      "boundsXYZ": [
+        [
+          -0.7148600220680237,
+          0.3400000035762787
+        ],
+        [
+          -0.15778999030590057,
+          0.16870491206645966
+        ],
+        [
+          0.28600001335144043,
+          1.0255000591278076
+        ]
+      ]
+    },
+    {
+      "name": "CH2_SupplyWorkshop_Schoolpaperandchalk",
+      "vertices": 570,
+      "triangles": 900,
+      "boundsXYZ": [
+        [
+          -0.6725276112556458,
+          0.5904520750045776
+        ],
+        [
+          0.12312623858451843,
+          0.16864965856075287
+        ],
+        [
+          0.8121835589408875,
+          0.9258164763450623
+        ]
+      ]
+    }
+  ],
+  "fiveTopTins": [
+    {
+      "number": 1,
+      "x": -0.606,
+      "blenderY": 0.06,
+      "base": 0.796,
+      "top": 0.9495,
+      "radius": 0.093,
+      "open": false
+    },
+    {
+      "number": 2,
+      "x": -0.328,
+      "blenderY": 0.06420735492403948,
+      "base": 0.796,
+      "top": 1.0435,
+      "radius": 0.0975,
+      "open": false
+    },
+    {
+      "number": 3,
+      "x": -0.048,
+      "blenderY": 0.0645464871341284,
+      "base": 0.796,
+      "top": 1.1375,
+      "radius": 0.103,
+      "open": false
+    },
+    {
+      "number": 4,
+      "x": 0.232,
+      "blenderY": 0.06070560004029933,
+      "base": 0.796,
+      "top": 0.9495,
+      "radius": 0.108,
+      "open": true
+    },
+    {
+      "number": 5,
+      "x": 0.512,
+      "blenderY": 0.05621598752346035,
+      "base": 0.796,
+      "top": 1.0435,
+      "radius": 0.112,
+      "open": false
+    }
+  ],
+  "contacts": [
+    {
+      "component": "tin 1",
+      "base": 0.796,
+      "shelfTop": 0.796,
+      "gap": 0
+    },
+    {
+      "component": "tin 2",
+      "base": 0.796,
+      "shelfTop": 0.796,
+      "gap": 0
+    },
+    {
+      "component": "tin 3",
+      "base": 0.796,
+      "shelfTop": 0.796,
+      "gap": 0
+    },
+    {
+      "component": "tin 4",
+      "base": 0.796,
+      "shelfTop": 0.796,
+      "gap": 0
+    },
+    {
+      "component": "tin 5",
+      "base": 0.796,
+      "shelfTop": 0.796,
+      "gap": 0
+    },
+    {
+      "component": "lower bin 1",
+      "base": 0.236,
+      "shelfTop": 0.236,
+      "gap": 0
+    },
+    {
+      "component": "lower bin 2",
+      "base": 0.236,
+      "shelfTop": 0.236,
+      "gap": 0
+    },
+    {
+      "component": "lower bin 3",
+      "base": 0.236,
+      "shelfTop": 0.236,
+      "gap": 0
+    },
+    {
+      "component": "lower bin 4",
+      "base": 0.236,
+      "shelfTop": 0.236,
+      "gap": 0
+    },
+    {
+      "component": "lower bin 5",
+      "base": 0.236,
+      "shelfTop": 0.236,
+      "gap": 0
+    }
+  ],
+  "existingRootCollider": {
+    "center": [
+      0,
+      0.35,
+      0
+    ],
+    "size": [
+      1.76,
+      0.7,
+      0.6
+    ],
+    "unchanged": true
+  },
+  "oldRoomPlacements": [
+    {
+      "room": "ch2-missing-water",
+      "position": [
+        4.65,
+        0,
+        -2.7
+      ],
+      "scale": 0.89,
+      "rotation": 0
+    },
+    {
+      "room": "ch2-supply-counter",
+      "position": [
+        -4.64,
+        0,
+        3.19
+      ],
+      "scale": 1,
+      "rotation": 11
+    }
+  ]
+}

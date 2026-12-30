@@ -1,0 +1,320 @@
+[
+  {
+    "mesh": "ExchangeOpenCounter_A",
+    "vertices": 11164,
+    "triangles": 5544,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.48326233,
+        -0.51111114,
+        -0.46366698
+      ],
+      [
+        0.48325935,
+        0.5,
+        0.45563635
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeFadedShopPaint",
+        "firstByte": 0,
+        "indexCount": 15144,
+        "firstVertex": 0,
+        "vertexCount": 10146
+      },
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 30288,
+        "indexCount": 1488,
+        "firstVertex": 10146,
+        "vertexCount": 1018
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeOpenCounter_B",
+    "vertices": 10796,
+    "triangles": 5356,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.48325935,
+        -0.51111114,
+        -0.45563635
+      ],
+      [
+        0.48326233,
+        0.5,
+        0.46366698
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeFadedShopPaint",
+        "firstByte": 0,
+        "indexCount": 14544,
+        "firstVertex": 0,
+        "vertexCount": 9756
+      },
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 29088,
+        "indexCount": 1524,
+        "firstVertex": 9756,
+        "vertexCount": 1040
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeOpenCounter_C",
+    "vertices": 10428,
+    "triangles": 5168,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.48326233,
+        -0.51111114,
+        -0.46366698
+      ],
+      [
+        0.49729386,
+        0.5,
+        0.45563635
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeFadedShopPaint",
+        "firstByte": 0,
+        "indexCount": 14544,
+        "firstVertex": 0,
+        "vertexCount": 9756
+      },
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 29088,
+        "indexCount": 960,
+        "firstVertex": 9756,
+        "vertexCount": 672
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeOpenCounter_D",
+    "vertices": 11164,
+    "triangles": 5544,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.48325935,
+        -0.51111114,
+        -0.45563635
+      ],
+      [
+        0.48326233,
+        0.5,
+        0.46366698
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeFadedShopPaint",
+        "firstByte": 0,
+        "indexCount": 15144,
+        "firstVertex": 0,
+        "vertexCount": 10146
+      },
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 30288,
+        "indexCount": 1488,
+        "firstVertex": 10146,
+        "vertexCount": 1018
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeSlimWorktop",
+    "vertices": 3182,
+    "triangles": 1628,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.49904761,
+        -0.33750004,
+        -0.5
+      ],
+      [
+        0.49904761,
+        0.5,
+        0.5
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeOakWorkSurface",
+        "firstByte": 0,
+        "indexCount": 4884,
+        "firstVertex": 0,
+        "vertexCount": 3182
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeRoutedDrawer_A",
+    "vertices": 1648,
+    "triangles": 804,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 16,
+    "normalizedUnityBounds": [
+      [
+        -0.4145,
+        0.005,
+        -0.27650002
+      ],
+      [
+        0.4145,
+        0.20050001,
+        0.09499999
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 0,
+        "indexCount": 2412,
+        "firstVertex": 0,
+        "vertexCount": 1648
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeRoutedDrawer_B",
+    "vertices": 1648,
+    "triangles": 804,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 16,
+    "normalizedUnityBounds": [
+      [
+        -0.4145,
+        -0.00022667,
+        -0.27650002
+      ],
+      [
+        0.4145,
+        0.19498959,
+        0.09499999
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 0,
+        "indexCount": 2412,
+        "firstVertex": 0,
+        "vertexCount": 1648
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeRoutedDrawer_C",
+    "vertices": 1648,
+    "triangles": 804,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 16,
+    "normalizedUnityBounds": [
+      [
+        -0.4145,
+        0.01196889,
+        -0.27650002
+      ],
+      [
+        0.4145,
+        0.20784724,
+        0.09499999
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 0,
+        "indexCount": 2412,
+        "firstVertex": 0,
+        "vertexCount": 1648
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeRoutedDrawer_D",
+    "vertices": 1648,
+    "triangles": 804,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 16,
+    "normalizedUnityBounds": [
+      [
+        -0.4145,
+        0.005,
+        -0.27650002
+      ],
+      [
+        0.4145,
+        0.20050001,
+        0.09499999
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 0,
+        "indexCount": 2412,
+        "firstVertex": 0,
+        "vertexCount": 1648
+      }
+    ]
+  },
+  {
+    "mesh": "ExchangeStampedBrassBail",
+    "vertices": 792,
+    "triangles": 964,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.1,
+        0.0115,
+        -0.07
+      ],
+      [
+        0.1,
+        0.066,
+        0.0315
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "FPR_CH2_ExchangeWarmWalnut",
+        "firstByte": 0,
+        "indexCount": 2892,
+        "firstVertex": 0,
+        "vertexCount": 792
+      }
+    ]
+  }
+]

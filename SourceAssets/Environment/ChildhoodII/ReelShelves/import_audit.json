@@ -1,0 +1,31 @@
+{
+  "ReelShelves": {
+    "mesh": "ReelShelves",
+    "triangles": 31060,
+    "bounds": [
+      [
+        -0.7360000014305115,
+        0.7360000610351562
+      ],
+      [
+        -0.2175000011920929,
+        0.2175000011920929
+      ],
+      [
+        -3.478356092045942e-08,
+        1.209999918937683
+      ]
+    ],
+    "materials": [
+      "FPR_FilmCamera",
+      "FP_ReelShelf_AshWood",
+      "FP_ReelShelf_FadedLabels",
+      "FP_ReelShelf_FadedInk",
+      "FP_ReelShelf_DarkTimber",
+      "FP_ReelShelf_OxideRed"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  }
+}

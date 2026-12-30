@@ -1,0 +1,117 @@
+[
+  {
+    "mesh": "WalnutFrameAndTrays",
+    "vertices": 11040,
+    "triangles": 5396,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.78600001,
+        0.0,
+        -0.29100001
+      ],
+      [
+        0.78688163,
+        0.759,
+        0.29100001
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "EnamelShelvesAndTins",
+    "vertices": 5952,
+    "triangles": 5452,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.82749999,
+        0.17699999,
+        -0.30000001
+      ],
+      [
+        0.92750001,
+        1.10549998,
+        0.30000001
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "ForgedHardwareAndTrays",
+    "vertices": 9259,
+    "triangles": 10370,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.78800011,
+        -6e-08,
+        -0.29246166
+      ],
+      [
+        0.78800017,
+        1.13743925,
+        0.2924616
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "OxidizedTins",
+    "vertices": 1664,
+    "triangles": 2640,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.71486002,
+        0.28600001,
+        -0.16870491
+      ],
+      [
+        0.34,
+        1.02550006,
+        0.15778999
+      ]
+    ],
+    "materialSlots": 1
+  },
+  {
+    "mesh": "CurvedTinLabels",
+    "vertices": 570,
+    "triangles": 900,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": true,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.67252761,
+        0.81218356,
+        -0.16864966
+      ],
+      [
+        0.59045208,
+        0.92581648,
+        -0.12312624
+      ]
+    ],
+    "materialSlots": 1
+  }
+]

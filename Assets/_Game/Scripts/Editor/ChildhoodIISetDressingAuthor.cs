@@ -33,13 +33,13 @@ namespace FamilyPortrait.Editor
             Edit("ch2-supply-counter", "Stall with weighted drawers", group =>
             {
                 MoveLegacyFixtures(group, "Damaged counter", "Loose counter top");
+                InstallExchangeCounterArt(group.parent.Find("Authored set"));
                 group.localRotation = Quaternion.Euler(0, 180f, 0);
                 for (int i=0;i<4;i++)
                 {
                     float x=2.75f+i*1.04f;
-                    Profile(group, "Sliding drawer "+i, Wood, new(x,.59f,-4.25f),
-                        new Vector2(.42f,.08f), new Vector2(.37f,.09f), .22f, 4+i*3);
-                    Profile(group,"Oval pull",Iron,new(x,.62f,-4.1f),new(.12f,.033f),new(.12f,.04f),.08f,8);
+                    BakedExchangePart(group, "Sliding drawer "+i, new(x,.59f,-4.25f), "ExchangeRoutedDrawer_"+"DCBA"[i], "ExchangeWalnut");
+                    BakedExchangePart(group, "Oval pull", new(x,.62f,-4.1f), "ExchangeStampedBrassBail", "ExchangeWalnut");
                     if (i%2==0)
                         Sheet(group,"Stamped stock card",Paper,new(x,1.015f,-4.56f),new(.44f,.67f),-13+i*29,true);
                 }
@@ -147,6 +147,41 @@ namespace FamilyPortrait.Editor
         {
             var g=new GameObject(title);g.transform.SetParent(parent,false);return g.transform;
         }
+        private const string ExchangeArt = Root + "RoomSurfaces/ExchangeCounterArt/";
+
+        private static void ConfigureExchangePart(Transform part, string meshName, params string[] materials)
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(ExchangeArt + meshName + ".asset");
+            var slots = materials.Select(m => AssetDatabase.LoadAssetAtPath<Material>(ExchangeArt + m + ".mat")).ToArray();
+            if (!mesh || slots.Any(m => !m) || mesh.subMeshCount != slots.Length)
+                throw new System.InvalidOperationException("Missing approved exchange counter art: " + meshName);
+            part.GetComponent<MeshFilter>().sharedMesh = mesh;
+            part.GetComponent<MeshRenderer>().sharedMaterials = slots;
+        }
+
+        private static void InstallExchangeCounterArt(Transform set)
+        {
+            if (set == null) throw new System.InvalidOperationException("Missing authored counter set.");
+            var bodies = set.Cast<Transform>().Where(t => t.name == "Damaged counter").OrderBy(t => t.localPosition.x).ToArray();
+            var tops = set.Cast<Transform>().Where(t => t.name == "Loose counter top").OrderBy(t => t.localPosition.x).ToArray();
+            if (bodies.Length != 4 || tops.Length != 4)
+                throw new System.InvalidOperationException("Expected four authored exchange counter sections.");
+            for (int i=0; i<4; i++)
+            {
+                ConfigureExchangePart(bodies[i], "ExchangeOpenCounter_"+"ABCD"[i], "ExchangePaint", "ExchangeWalnut");
+                ConfigureExchangePart(tops[i], "ExchangeSlimWorktop", "ExchangeTop");
+            }
+        }
+
+        private static Transform BakedExchangePart(Transform p,string title,Vector3 pos,string meshName,params string[] materials)
+        {
+            var t=Group(p,title);t.localPosition=pos;
+            t.gameObject.AddComponent<MeshFilter>();
+            t.gameObject.AddComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+            ConfigureExchangePart(t,meshName,materials);
+            return t;
+        }
+
         private static void MoveLegacyFixtures(Transform updated, params string[] prefixes)
         {
             var set = updated.parent.Find("Authored set");

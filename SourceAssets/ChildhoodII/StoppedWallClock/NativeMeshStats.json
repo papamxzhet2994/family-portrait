@@ -1,0 +1,71 @@
+[
+  {
+    "mesh": "StoppedClockHousing",
+    "vertices": 3534,
+    "triangles": 5352,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": true,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.245,
+        -0.245,
+        -0.02
+      ],
+      [
+        0.245,
+        0.245,
+        0.04998032
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "Reuse OpeningWallClock_Surface",
+        "firstByte": 0,
+        "indexCount": 14628,
+        "firstVertex": 0,
+        "vertexCount": 3054
+      },
+      {
+        "name": "FPR_CH2_StoppedDial",
+        "firstByte": 29256,
+        "indexCount": 1428,
+        "firstVertex": 3054,
+        "vertexCount": 480
+      }
+    ]
+  },
+  {
+    "mesh": "StoppedClockGlass",
+    "vertices": 401,
+    "triangles": 720,
+    "normalWindingMismatch": 0,
+    "correctedFacingLoops": 0,
+    "prunedZeroArea": 0,
+    "tangentChannel": false,
+    "tangentFallbackLoopCount": 0,
+    "normalizedUnityBounds": [
+      [
+        -0.20895,
+        -0.20895,
+        0.04614172
+      ],
+      [
+        0.20895,
+        0.20895,
+        0.055
+      ]
+    ],
+    "materialSlots": [
+      {
+        "name": "Reuse OpeningWallClock_Glass",
+        "firstByte": 0,
+        "indexCount": 2160,
+        "firstVertex": 0,
+        "vertexCount": 401
+      }
+    ]
+  }
+]

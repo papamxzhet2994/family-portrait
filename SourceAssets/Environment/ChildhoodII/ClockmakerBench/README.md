@@ -1,0 +1,1 @@
+Approved clockmaker bench, original solid furniture, mechanical watch movement and domed clock. Existing pendulum clock mesh/UV and both original URP materials reused (no atlas copies). Original collider 1.82 x .70 x .47 centered y=.35; actual ch2-crooked-clockwall placement unchanged. Native mesh bakery required, no guessed FBX subasset IDs. Blender target x,z,-y.

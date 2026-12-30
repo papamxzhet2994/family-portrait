@@ -1,0 +1,1 @@
+Approved low trestle photo/paper pressing rack, real plywood and blotter paper layers. Existing solid collider 1.25 x .70 x .54 centered y=.35; five original room placements unchanged. Native mesh bakery required, no guessed FBX subasset IDs. Blender target x,z,-y.

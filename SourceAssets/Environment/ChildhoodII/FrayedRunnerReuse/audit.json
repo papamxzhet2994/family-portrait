@@ -1,0 +1,244 @@
+{
+  "meshes": {
+    "FrayedRunnerLong": {
+      "source_bounds": [
+        [
+          -0.3700000047683716,
+          -1.7011522054672241,
+          -0.000608550850301981
+        ],
+        [
+          0.3700000047683716,
+          1.701134204864502,
+          0.02800000086426735
+        ]
+      ],
+      "triangles": 5148,
+      "material": "FP_EntryRunner_Cloth",
+      "normalized_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ],
+      "uv_layers": 1
+    },
+    "FrayedRugHorizontal": {
+      "source_bounds": [
+        [
+          -1.6100000143051147,
+          -1.231410026550293,
+          -0.0006083430489525199
+        ],
+        [
+          1.6100000143051147,
+          1.2313852310180664,
+          0.026000000536441803
+        ]
+      ],
+      "triangles": 6628,
+      "material": "FPR_LivingRoomRug",
+      "normalized_bounds": [
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ]
+      ],
+      "uv_layers": 1
+    }
+  },
+  "placements": [
+    {
+      "room": "ch2-crooked-gallery",
+      "id": "10008",
+      "pos": [
+        -0.2,
+        0.014,
+        0.15
+      ],
+      "rot": [
+        0.0,
+        0.54463905,
+        0.0,
+        0.83867055
+      ],
+      "scale": [
+        2.02,
+        0.019,
+        6.0
+      ],
+      "old_material_guid": "72183f2b28b75a39d3afc677734b2b0c",
+      "new_mesh": "FrayedRunnerLong"
+    },
+    {
+      "room": "ch2-landing",
+      "id": "10008",
+      "pos": [
+        0.55,
+        0.014,
+        -0.26
+      ],
+      "rot": [
+        0.0,
+        -0.6755902,
+        0.0,
+        0.7372773
+      ],
+      "scale": [
+        1.25,
+        0.019,
+        4.2
+      ],
+      "old_material_guid": "1a5e2c10eadd5731b00ed0266327920f",
+      "new_mesh": "FrayedRunnerLong"
+    },
+    {
+      "room": "ch2-linen-canyon",
+      "id": "10093",
+      "pos": [
+        0.0,
+        0.014,
+        0.02
+      ],
+      "rot": [
+        0.0,
+        -0.09584575,
+        0.0,
+        0.9953962
+      ],
+      "scale": [
+        0.97,
+        0.019,
+        6.21
+      ],
+      "old_material_guid": "72183f2b28b75a39d3afc677734b2b0c",
+      "new_mesh": "FrayedRunnerLong"
+    },
+    {
+      "room": "ch2-empty-stage",
+      "id": "1357551762492803507",
+      "pos": [
+        4.1,
+        0.01,
+        1.7
+      ],
+      "rot": [
+        0.0,
+        0.6087614,
+        0.0,
+        0.7933533
+      ],
+      "scale": [
+        3.12,
+        0.019,
+        3.7
+      ],
+      "old_material_guid": "72183f2b28b75a39d3afc677734b2b0c",
+      "new_mesh": "FrayedRugHorizontal"
+    },
+    {
+      "room": "ch2-nursery-after",
+      "id": "10008",
+      "pos": [
+        -0.42,
+        0.014,
+        0.53
+      ],
+      "rot": [
+        0.0,
+        0.19936794,
+        0.0,
+        0.9799247
+      ],
+      "scale": [
+        3.12,
+        0.019,
+        3.7
+      ],
+      "old_material_guid": "72183f2b28b75a39d3afc677734b2b0c",
+      "new_mesh": "FrayedRugHorizontal"
+    },
+    {
+      "room": "ch2-nursery-stage",
+      "id": "8125752485159617054",
+      "pos": [
+        -3.06,
+        0.018,
+        1.4
+      ],
+      "rot": [
+        0.0,
+        0.53729963,
+        0.0,
+        0.8433914
+      ],
+      "scale": [
+        3.12,
+        0.019,
+        3.7
+      ],
+      "old_material_guid": "1a5e2c10eadd5731b00ed0266327920f",
+      "new_mesh": "FrayedRugHorizontal"
+    },
+    {
+      "room": "ch2-unclaimed-gifts",
+      "id": "10008",
+      "pos": [
+        0.01,
+        0.014,
+        0.5
+      ],
+      "rot": [
+        0.0,
+        -0.043619387,
+        0.0,
+        0.99904823
+      ],
+      "scale": [
+        3.18,
+        0.019,
+        2.84
+      ],
+      "old_material_guid": "1a5e2c10eadd5731b00ed0266327920f",
+      "new_mesh": "FrayedRugHorizontal"
+    }
+  ],
+  "tints": {
+    "FP_CH2_EntryRunner_BlueGray": [
+      0.2,
+      0.75,
+      1.0
+    ],
+    "FP_CH2_EntryRunner_SageGreen": [
+      0.23,
+      1.0,
+      0.61
+    ],
+    "FP_CH2_LivingRoomRug_BlueGray": [
+      0.2,
+      0.75,
+      1.0
+    ],
+    "FP_CH2_LivingRoomRug_SageGreen": [
+      0.23,
+      1.0,
+      0.61
+    ]
+  }
+}

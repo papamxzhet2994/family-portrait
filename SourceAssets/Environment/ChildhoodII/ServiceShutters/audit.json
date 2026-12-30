@@ -1,0 +1,67 @@
+{
+  "bounds": [
+    [
+      -1.3034999370574951,
+      1.3234999179840088
+    ],
+    [
+      -0.18250000476837158,
+      0.14945608377456665
+    ],
+    [
+      0.0,
+      1.7540000677108765
+    ]
+  ],
+  "triangles": 16552,
+  "materials": [
+    "FPR_ChildhoodIServiceRiser"
+  ],
+  "uv_layers": [
+    "SurfaceUV"
+  ],
+  "source_material": "Assets/_Game/Resources/ChildhoodIServiceRiser/FPR_ChildhoodIServiceRiser.mat",
+  "legacy_box_collider": {
+    "center": [
+      0,
+      0.35,
+      0
+    ],
+    "size": [
+      2.62,
+      0.7,
+      0.34
+    ]
+  },
+  "rooms": {
+    "ch2-landing": [
+      -3.15,
+      0,
+      4.9,
+      0,
+      1.02
+    ],
+    "ch2-static-archive": [
+      -4.85,
+      0,
+      3.83,
+      8,
+      0.95
+    ],
+    "ch2-stretched-hall": [
+      3,
+      0,
+      4.1,
+      0,
+      0.8
+    ],
+    "ch2-stretched-hall-shape": [
+      2.55,
+      0,
+      4.1,
+      0,
+      0.8
+    ]
+  },
+  "axis": "Blender (x,y,z) -> target Unity (x,z,-y)"
+}

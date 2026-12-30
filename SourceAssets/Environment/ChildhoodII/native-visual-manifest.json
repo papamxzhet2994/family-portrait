@@ -697,6 +697,174 @@
       "materialGuids": [
         "0afe6ab5050251fca002fefeb38bf7c0"
       ]
-    }
+    },
+    {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRugHorizontal.fbx",
+            "sourceGuid": "f494f9c97a44538d84361f57c8cff7a8",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRugHorizontalNative.asset",
+            "nativeGuid": "cb1d812890a4d5b43a06052a5ba6ce4d",
+            "mesh": "FrayedRugHorizontalNative",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 1,
+            "triangles": 6628,
+            "materials": [
+                "FPR_LivingRoomRug"
+            ],
+            "materialGuids": [
+                "e8bb592ae1f45ac3868c14c64725aaa5"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRunnerLong.fbx",
+            "sourceGuid": "909fc257048e5db98f084ecfbcec67fb",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/FrayedRunnerLongNative.asset",
+            "nativeGuid": "cd02fee430b085f4aae5eaf8b94e1329",
+            "mesh": "FrayedRunnerLongNative",
+            "bounds": "Center: (0.00000, 0.00000, 0.00000), Extents: (0.50000, 0.50000, 0.50000)",
+            "submeshes": 1,
+            "triangles": 5148,
+            "materials": [
+                "FP_EntryRunner_Cloth"
+            ],
+            "materialGuids": [
+                "123918262b9c5579b89add18ac36a7d0"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/MirrorRepairStall/MirrorRepairStall.fbx",
+            "sourceGuid": "c06995afb47f5b8fa9f5a9738216995f",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/MirrorRepairStall/MirrorRepairStallNative.asset",
+            "nativeGuid": "a39e6d5c500a24d4bb57e7dca9063d75",
+            "mesh": "MirrorRepairStallNative",
+            "bounds": "Center: (0.00000, 0.49764, -0.01466), Extents: (0.74000, 0.49764, 0.28966)",
+            "submeshes": 9,
+            "triangles": 6122,
+            "materials": [
+                "FP_MirrorBench_DeskVeneer",
+                "FP_MirrorBench_AgedOak",
+                "FP_MirrorBench_OldDarkTimber",
+                "FP_MirrorBench_RubbedFrame",
+                "FP_MirrorBench_OxidisedSteel",
+                "FP_MirrorBench_Brass",
+                "FP_MirrorBench_TarnishedSilver",
+                "FP_MirrorBench_EdgeOxide",
+                "FP_MirrorBench_Linen"
+            ],
+            "materialGuids": [
+                "7c77aa42a9b0576d8515e9d2f9a68049",
+                "095baa6b43bc5f86b6db190603ce571d",
+                "2c1cf37ca6985696937f7f56306f46d2",
+                "803628d13a06505b8b7bf1573ddac10f",
+                "207a32d4bca85d38962cecaff048416a",
+                "446fd71e0710544daccfa8a83da22e05",
+                "4f6779e2b0eb5de88bae73a521fa76e1",
+                "d330456ce5ae5ceb9cfe8f49c5b5d11d",
+                "d9e51fa3eec65b72ac1d9656de1d67f3"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/ServiceShutters/ServiceShutters.fbx",
+            "sourceGuid": "fd30d8cb91185ca4a5fc50c03fd2781a",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/ServiceShutters/ServiceShuttersNative.asset",
+            "nativeGuid": "34f8b83bee383744e9721edb4403a8ed",
+            "mesh": "ServiceShuttersNative",
+            "bounds": "Center: (0.01000, 0.87700, 0.01652), Extents: (1.31350, 0.87700, 0.16598)",
+            "submeshes": 1,
+            "triangles": 16552,
+            "materials": [
+                "FPR_ChildhoodIServiceRiser"
+            ],
+            "materialGuids": [
+                "ad0e6935daf5a06119f4d29cb5ea2968"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/ClockmakerBench/ClockmakerBench.fbx",
+            "sourceGuid": "74458f805b44566e9ca618c5fe688d16",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/ClockmakerBench/ClockmakerBenchNative.asset",
+            "nativeGuid": "8f2d62eaddb063c41bd94a20af3e17ab",
+            "mesh": "ClockmakerBenchNative",
+            "bounds": "Center: (0.00000, 0.64666, -0.01186), Extents: (0.90000, 0.64666, 0.26186)",
+            "submeshes": 10,
+            "triangles": 27248,
+            "materials": [
+                "FPR_PendulumClock_Glass",
+                "FPR_PendulumClock",
+                "FP_ClockBench_WornMaple",
+                "FP_ClockBench_AgedWalnut",
+                "FP_ClockBench_DarkWood",
+                "FP_ClockBench_TarnishedBrass",
+                "FP_ClockBench_AgedDial",
+                "FP_ClockBench_DarkDial",
+                "FP_ClockBench_Steel",
+                "FP_ClockBench_FeltMat"
+            ],
+            "materialGuids": [
+                "f7b9104a4200597faa8ee872f266514e",
+                "ec69b1bfd43b54c28f599d5c5f70c9a1",
+                "fe980c49549853099eb4dd25b7d210db",
+                "9d5a2fc4a2865103ae711c9316272ec2",
+                "73e750a466a954d29ed527d0152d638c",
+                "3a2f67268b6953158691197787429b27",
+                "5e5e399d83fd5df193f00577fad52f75",
+                "cb95b39f15625f59bdfcf1acefa51a47",
+                "203574d2b5b25ede824ffd536d59c44f",
+                "2af304c761ac535a85527f4e34d18a7a"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/ReelShelves/ReelShelves.fbx",
+            "sourceGuid": "ada38b176f345874a26262192776dd85",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/ReelShelves/ReelShelvesNative.asset",
+            "nativeGuid": "4b1bd2cfc898a634db745f8704cd34c5",
+            "mesh": "ReelShelvesNative",
+            "bounds": "Center: (0.00000, 0.60500, 0.00000), Extents: (0.73600, 0.60500, 0.21750)",
+            "submeshes": 6,
+            "triangles": 30532,
+            "materials": [
+                "FPR_FilmCamera",
+                "FP_ReelShelf_AshWood",
+                "FP_ReelShelf_FadedLabels",
+                "FP_ReelShelf_FadedInk",
+                "FP_ReelShelf_DarkTimber",
+                "FP_ReelShelf_OxideRed"
+            ],
+            "materialGuids": [
+                "bc7eb5e680794f3b9d4c8cd614dcb2c8",
+                "02caa0aa86c55ad7a74581df892b4a6a",
+                "cd1d97c19a6a55218abe02e9806195c9",
+                "21540185d3ed58739239215ec5040b02",
+                "c55d031fdd7d55ce980934e1296f5d6e",
+                "36498be951645c53b3e362730c3291ba"
+            ]
+        },
+        {
+            "source": "Assets/_Game/Art/Environment/ChildhoodII/PressingBoards/PressingBoards.fbx",
+            "sourceGuid": "00225d1b54945c5abb252b68048635aa",
+            "native": "Assets/_Game/Art/Environment/ChildhoodII/PressingBoards/PressingBoardsNative.asset",
+            "nativeGuid": "1e93211aa53f31d4eb3cf7754e04190a",
+            "mesh": "PressingBoardsNative",
+            "bounds": "Center: (0.00000, 0.39950, 0.00000), Extents: (0.64968, 0.39950, 0.27500)",
+            "submeshes": 7,
+            "triangles": 14668,
+            "materials": [
+                "FP_PressingBoards_RubbedDarkWood",
+                "FP_PressingBoards_WornAsh",
+                "FP_PressingBoards_Felt",
+                "FP_PressingBoards_OldBlottingPaper",
+                "FP_PressingBoards_AgedPlywood",
+                "FP_PressingBoards_WornCastIron",
+                "FP_PressingBoards_AgedBrass"
+            ],
+            "materialGuids": [
+                "d05a3279db255998b68a8de20e141a92",
+                "03085b4eff345e97b65871b8c94a55b8",
+                "20440076e5725b26948456837b2a25b3",
+                "f4a1a19a547555c4932e2e959501f7fe",
+                "c87001a6a58b520cafd86c2d5eb4c2b4",
+                "df8bba88308b534db77a0a7c3363bdcd",
+                "37a2ccd9b36853999ce7eac6c96cc992"
+            ]
+        }
     ]
 }

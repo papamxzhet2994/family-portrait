@@ -1,0 +1,5 @@
+# CHILDHOOD II — stopped wall clock visual
+
+One decorative clock in crooked-gallery only. OpeningWallClock Housing/Glass geometry and their original URP materials are reused non-destructively; new tick-only dial retains the legacy clock’s twelve tick marks and stopped-hand orientation. No second hand, numerals or script; physical +Z front in Unity; native mesh bounds identical overall to the legacy 0.49 × 0.49 × 0.075 m envelope. Existing parent, root transform overrides, IDs, decorative layer 9 and absence of physics components retained. The intro clock and shared old prop are unchanged.
+
+Source: StoppedClock_ReuseOpening.blend (packed materials), build_stopped_clock.py (from any folder within the game repo) and bake_native_meshes.py; native mesh stats are checked in alongside. Bake invocation expects the review/source blend, -t 2 and output folder, tangent-enabled mesh template, basic mesh template, source folder after --. Do not run author_rooms.py unless regenerating the initial authoring pass; normal edits belong in Unity.

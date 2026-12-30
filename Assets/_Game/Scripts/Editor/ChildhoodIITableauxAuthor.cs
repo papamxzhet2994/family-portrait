@@ -155,20 +155,7 @@ namespace FamilyPortrait.Editor
 
         private static void BakeProps()
         {
-            Make("Service shutters", p =>
-            {
-                for (int i=0;i<5;i++)
-                {
-                    float x=-1.05f+i*.53f;
-                    Part(p,"Bent switch-box silhouette", x,.12f,.09f,.48f,1.21f+i%3*.17f,.22f,Metal, i*4-7);
-                    Part(p,"Off-axis worn door",x,.24f,-.05f,.37f,.88f+i%3*.12f,.044f,i%2==0?Enamel:Wood, i*4-9);
-                    for(int j=0;j<3;j++)
-                        Part(p,"Air slot",x,.41f+j*.094f,-.084f,.26f,.026f,.018f,Soot);
-                    Part(p,"Handle",x+.12f,.72f,-.099f,.031f,.143f,.019f,Rust);
-                }
-                Tube(p,"Junction along wall",Metal,.038f,new(-1.26f,1.31f,.10f),new(-1.28f,1.72f,.07f),
-                    new(1.13f,1.74f,.06f),new(1.36f,1.59f,.04f),new(1.32f,.22f,.01f));
-            });
+            MakeFittedNativeTableau("Service shutters", "ServiceShutters");
             Make("Open plumbing",p =>
             {
                 for(int i=0;i<3;i++)
@@ -184,49 +171,55 @@ namespace FamilyPortrait.Editor
             });
             MakeLaundryFrame();
             MakeRepairCart();
-            Make("Supply workshop",p =>
+            // Keep the approved five-renderer workshop; baking must not recreate its old prism art.
             {
-                Rack(p,1.76f,.84f,.67f,Wood,Enamel);
-                for(int i=0;i<5;i++)
+                var workshop = AssetDatabase.LoadAssetAtPath<GameObject>(Sets + "Supply workshop.prefab");
+                if (!workshop) throw new InvalidOperationException("Missing approved Supply workshop.");
                 {
-                    float x=-.61f+i*.28f;
-                    Part(p,"Cracked enamel can",x,.74f,-.06f,.19f,.20f+i%3*.09f,.20f,i%2==0?Enamel:Rust,i*5);
-                    Part(p,"Unstuck tin label",x,.79f,-.166f,.138f,.105f,.014f,Paper,i*5);
-                    Part(p,"Loose replacement part",x,.20f,.002f,.25f,.12f,.31f,i%3==0?Metal:Wood,i*9-19);
+                    var child = workshop.transform.Find("Washed ash veneer");
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Sets + "SupplyWorkshopArt/WalnutFrameAndTrays.asset");
+                    var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Resources/ChildhoodIFurniture/DrawerChest/FPR_DrawerChest.mat");
+                    if (!child || !mesh || !mat || child.GetComponent<MeshFilter>().sharedMesh != mesh ||
+                        child.GetComponent<MeshRenderer>().sharedMaterial != mat)
+                        throw new InvalidOperationException("Supply workshop visual reference missing: Washed ash veneer.");
                 }
-            });
-            Make("Clockmaker bench",p =>
-            {
-                Rack(p,1.82f,.81f,.51f,Wood,Metal);
-                for(int i=0;i<5;i++)
                 {
-                    float x=-.62f+i*.31f; float y=.73f+i%2*.13f;
-                    Part(p,"Clock housing on its side",x,y,.04f,.28f,.36f+i%2*.13f,.19f,Wood, i*9-16);
-                    Part(p,"Cracked watch face",x,y+.05f,-.067f,.17f,.22f,.015f,Paper,i*9-16);
-                    Tube(p,"Loose clock hand",Metal,.008f,new(x,y+.12f,-.082f),new(x+.052f,y+.24f,-.084f));
+                    var child = workshop.transform.Find("Chipped enamel");
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Sets + "SupplyWorkshopArt/EnamelShelvesAndTins.asset");
+                    var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Resources/ChildhoodIFurniture/EnamelBucket/FPR_EnamelBucket.mat");
+                    if (!child || !mesh || !mat || child.GetComponent<MeshFilter>().sharedMesh != mesh ||
+                        child.GetComponent<MeshRenderer>().sharedMaterial != mat)
+                        throw new InvalidOperationException("Supply workshop visual reference missing: Chipped enamel.");
                 }
-            });
-            Make("Mirror repair stall",p =>
-            {
-                Rack(p,1.54f,.68f,.62f,Wood,Metal);
-                for(int i=0;i<4;i++)
                 {
-                    float x=-.62f+i*.43f;
-                    Part(p,"Leaning silvered shard",x,.58f,.036f+i%2*.09f,.37f,.64f+i%3*.12f,.086f,Wood,-17+i*11);
-                    Part(p,"Oxidized reflection",x,.68f,-.019f+i%2*.09f,.28f,.49f+i%3*.12f,.034f,Glass,-17+i*11);
+                    var child = workshop.transform.Find("Cold cast iron");
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Sets + "SupplyWorkshopArt/ForgedHardwareAndTrays.asset");
+                    var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Resources/ChildhoodIFurniture/MetalToolbox/FPR_MetalToolbox.mat");
+                    if (!child || !mesh || !mat || child.GetComponent<MeshFilter>().sharedMesh != mesh ||
+                        child.GetComponent<MeshRenderer>().sharedMaterial != mat)
+                        throw new InvalidOperationException("Supply workshop visual reference missing: Cold cast iron.");
                 }
-            });
-            Make("Reel shelves",p =>
-            {
-                Rack(p,1.48f,.94f,.43f,Metal,Wood);
-                for(int i=0;i<6;i++)
                 {
-                    float x=-.56f+i*.22f;
-                    Part(p,"Film tin",x,.83f,-.02f,.20f,.22f+i%2*.14f,.11f,Metal, i*12-24);
-                    Part(p,"Faded filing label",x,.87f,-.085f,.115f,.088f,.012f,Paper,i*12-24);
-                    Part(p,"Loose reel case",x,.26f,.006f,.19f,.12f+i%3*.041f,.27f,Wood, i*9);
+                    var child = workshop.transform.Find("Rust under paint");
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Sets + "SupplyWorkshopArt/OxidizedTins.asset");
+                    var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Resources/ChildhoodIFurniture/MetalToolbox/FPR_MetalToolbox.mat");
+                    if (!child || !mesh || !mat || child.GetComponent<MeshFilter>().sharedMesh != mesh ||
+                        child.GetComponent<MeshRenderer>().sharedMaterial != mat)
+                        throw new InvalidOperationException("Supply workshop visual reference missing: Rust under paint.");
                 }
-            });
+                {
+                    var child = workshop.transform.Find("School paper and chalk");
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Sets + "SupplyWorkshopArt/CurvedTinLabels.asset");
+                    var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Floors/ChildhoodII/RoomSurfaces/School paper and chalk.mat");
+                    if (!child || !mesh || !mat || child.GetComponent<MeshFilter>().sharedMesh != mesh ||
+                        child.GetComponent<MeshRenderer>().sharedMaterial != mat)
+                        throw new InvalidOperationException("Supply workshop visual reference missing: School paper and chalk.");
+                }
+                Props["Supply workshop"] = workshop;
+            }
+            MakeFittedNativeTableau("Clockmaker bench", "ClockmakerBench");
+            MakeFittedNativeTableau("Mirror repair stall", "MirrorRepairStall");
+            MakeFittedNativeTableau("Reel shelves", "ReelShelves");
             // The six original contact sheets are already baked. Keep their mesh, UVs,
             // transforms and material intact; only the two physical frame meshes changed.
             RegisterDryingNegatives();
@@ -257,16 +250,7 @@ namespace FamilyPortrait.Editor
                 }
             }
 
-            Make("Pressing boards",p =>
-            {
-                Rack(p,1.3f,.62f,.60f,Wood,Metal);
-                for(int i=0;i<4;i++)
-                {
-                    float x=-.44f+i*.29f;
-                    Part(p,"Unmatched backing boards",x,.57f,.061f+i*.037f,.83f,.12f,.53f, i==1?Paper:Wood,i*17-25);
-                    Part(p,"Paper pressed between boards",x,.67f,.06f+i*.032f,.53f,.026f,.37f,Wrap,i*17-25);
-                }
-            });
+            MakeFittedNativeTableau("Pressing boards", "PressingBoards");
             MakeCollapsedBooth();
             Make("School wall pieces",p =>
             {
@@ -394,6 +378,7 @@ namespace FamilyPortrait.Editor
                     ApplyPaintedSupplyPipes(room);
                 if (path == Root + "Rooms/ch2-nursery-after.prefab")
                     ApplyNurserySplitToyBlocks(room);
+                ApplyFrayedRunnerReuse(room, path);
                 PrefabUtility.SaveAsPrefabAsset(room,path);
             }
             finally{PrefabUtility.UnloadPrefabContents(room);}
@@ -402,6 +387,35 @@ namespace FamilyPortrait.Editor
         // Preserve the eight existing decorative toy locations, transforms and lack of
         // colliders. Each adapted native mesh contains the grounded version of a real
         // existing rounded wooden letter block from the first floor.
+        // Preserve the seven original walkable floor-cloth transforms and collision policy.
+        // Each mesh reuses the approved first-floor hem, fabric UV and existing texture maps.
+        internal static void ApplyFrayedRunnerReuse(GameObject room, string path)
+        {
+            const string modelRoot = "Assets/_Game/Art/Environment/ChildhoodII/FrayedRunnerReuse/";
+            if (!path.StartsWith(Root, StringComparison.Ordinal)) return;
+            (string mesh, string material) = path.Substring(Root.Length) switch
+            {
+                "Rooms/ch2-crooked-gallery.prefab" => ("FrayedRunnerLong", "FP_CH2_EntryRunner_BlueGray"),
+                "Rooms/ch2-landing.prefab" => ("FrayedRunnerLong", "FP_CH2_EntryRunner_SageGreen"),
+                "Rooms/ch2-linen-canyon.prefab" => ("FrayedRunnerLong", "FP_CH2_EntryRunner_BlueGray"),
+                "Rooms/ch2-empty-stage.prefab" => ("FrayedRugHorizontal", "FP_CH2_LivingRoomRug_BlueGray"),
+                "Rooms/ch2-nursery-after.prefab" => ("FrayedRugHorizontal", "FP_CH2_LivingRoomRug_BlueGray"),
+                "Rooms/ch2-nursery-stage.prefab" => ("FrayedRugHorizontal", "FP_CH2_LivingRoomRug_SageGreen"),
+                "Rooms/ch2-unclaimed-gifts.prefab" => ("FrayedRugHorizontal", "FP_CH2_LivingRoomRug_SageGreen"),
+                _ => (null, null)
+            };
+            if (mesh == null) return;
+            var parts = room.GetComponentsInChildren<MeshFilter>(true)
+                .Where(x => x.gameObject.name == "Frayed runner").ToArray();
+            var model = AssetDatabase.LoadAssetAtPath<Mesh>(modelRoot + mesh + "Native.asset");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(modelRoot + material + ".mat");
+            if (parts.Length != 1 || model == null || model.subMeshCount != 1 || mat == null ||
+                parts[0].GetComponent<MeshRenderer>() == null || parts[0].GetComponent<Collider>() != null)
+                throw new InvalidOperationException("Bake approved runner mesh and material first: " + path);
+            parts[0].sharedMesh = model;
+            parts[0].GetComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
         internal static void ApplyNurserySplitToyBlocks(GameObject room)
         {
             const string modelRoot = "Assets/_Game/Art/Environment/ChildhoodII/NurserySplitToyBlocks/";
@@ -584,6 +598,39 @@ namespace FamilyPortrait.Editor
                     ?? throw new InvalidOperationException("Bake RibbonCrate native mesh first.");
                 visual.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
                 visual.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                Props[name] = PrefabUtility.SaveAsPrefabAsset(obj, Sets+name+".prefab");
+            }
+            finally { Object.DestroyImmediate(obj); }
+        }
+
+        // Preserve the established solid footprint; approved native FBX supplies only the visual.
+        private static void MakeFittedNativeTableau(string name, string model)
+        {
+            string root = "Assets/_Game/Art/Environment/ChildhoodII/" + model + "/" + model;
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(root + ".fbx");
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(root + "Native.asset");
+            string[] guids = model switch
+            {
+                "MirrorRepairStall" => new[]{"7c77aa42a9b0576d8515e9d2f9a68049","095baa6b43bc5f86b6db190603ce571d","2c1cf37ca6985696937f7f56306f46d2","803628d13a06505b8b7bf1573ddac10f","207a32d4bca85d38962cecaff048416a","446fd71e0710544daccfa8a83da22e05","4f6779e2b0eb5de88bae73a521fa76e1","d330456ce5ae5ceb9cfe8f49c5b5d11d","d9e51fa3eec65b72ac1d9656de1d67f3"},
+                "ServiceShutters" => new[]{"ad0e6935daf5a06119f4d29cb5ea2968"},
+                "ClockmakerBench" => new[]{"f7b9104a4200597faa8ee872f266514e","ec69b1bfd43b54c28f599d5c5f70c9a1","fe980c49549853099eb4dd25b7d210db","9d5a2fc4a2865103ae711c9316272ec2","73e750a466a954d29ed527d0152d638c","3a2f67268b6953158691197787429b27","5e5e399d83fd5df193f00577fad52f75","cb95b39f15625f59bdfcf1acefa51a47","203574d2b5b25ede824ffd536d59c44f","2af304c761ac535a85527f4e34d18a7a"},
+                "ReelShelves" => new[]{"bc7eb5e680794f3b9d4c8cd614dcb2c8","02caa0aa86c55ad7a74581df892b4a6a","cd1d97c19a6a55218abe02e9806195c9","21540185d3ed58739239215ec5040b02","c55d031fdd7d55ce980934e1296f5d6e","36498be951645c53b3e362730c3291ba"},
+                "PressingBoards" => new[]{"d05a3279db255998b68a8de20e141a92","03085b4eff345e97b65871b8c94a55b8","20440076e5725b26948456837b2a25b3","f4a1a19a547555c4932e2e959501f7fe","c87001a6a58b520cafd86c2d5eb4c2b4","df8bba88308b534db77a0a7c3363bdcd","37a2ccd9b36853999ce7eac6c96cc992"},
+                _ => throw new InvalidOperationException("Unknown approved native tableau: " + model)
+            };
+            var mapped = guids.Select(g => AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(g))).ToArray();
+            var source = asset != null ? asset.GetComponentInChildren<MeshRenderer>(true) : null;
+            if (!mesh || !source || mapped.Length != mesh.subMeshCount || mapped.Any(m => !m))
+                throw new InvalidOperationException("Bake approved " + name + " mesh/materials first.");
+            var obj = new GameObject(name);
+            try
+            {
+                var visual = new GameObject(model);
+                visual.transform.SetParent(obj.transform, false);
+                visual.AddComponent<MeshFilter>().sharedMesh = mesh;
+                visual.AddComponent<MeshRenderer>().sharedMaterials = mapped;
+                visual.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+                AddFootprint(obj, name);
                 Props[name] = PrefabUtility.SaveAsPrefabAsset(obj, Sets+name+".prefab");
             }
             finally { Object.DestroyImmediate(obj); }

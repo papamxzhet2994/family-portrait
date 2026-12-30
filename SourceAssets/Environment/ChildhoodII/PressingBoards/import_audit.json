@@ -1,0 +1,32 @@
+{
+  "PressingBoards": {
+    "mesh": "PressingBoards",
+    "triangles": 14668,
+    "bounds": [
+      [
+        -0.6496840715408325,
+        0.6496840715408325
+      ],
+      [
+        -0.2749999165534973,
+        0.27500009536743164
+      ],
+      [
+        -4.105600837078782e-08,
+        0.7990000247955322
+      ]
+    ],
+    "materials": [
+      "FP_PressingBoards_RubbedDarkWood",
+      "FP_PressingBoards_WornAsh",
+      "FP_PressingBoards_Felt",
+      "FP_PressingBoards_OldBlottingPaper",
+      "FP_PressingBoards_AgedPlywood",
+      "FP_PressingBoards_WornCastIron",
+      "FP_PressingBoards_AgedBrass"
+    ],
+    "uv_layers": [
+      "PropUV"
+    ]
+  }
+}

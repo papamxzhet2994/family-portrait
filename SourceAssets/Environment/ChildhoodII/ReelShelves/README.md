@@ -1,0 +1,1 @@
+Approved film archive shelf: original wooden and steel rack, actual round film tins and wound film reels. Existing FilmCamera URP material shared directly with original maps and adapted UV. Original collider 1.44 x .70 x .42 centered y=.35; original ch2-faded-projection placement unchanged. Native mesh bakery required, no guessed FBX subasset IDs. Blender target x,z,-y.
