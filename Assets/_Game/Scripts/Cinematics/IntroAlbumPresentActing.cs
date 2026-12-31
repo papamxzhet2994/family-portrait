@@ -13,6 +13,7 @@ namespace FamilyPortrait.Cinematics
         readonly AlbumRig[] performers;
         readonly IntroAlbumFilm.Cue[] cues;
         readonly AlbumGazeAtlas gazeAtlas=new();
+        internal AlbumGazeAtlas Gaze=>gazeAtlas;
         readonly Camera sensor;
         readonly Light tableFill,hallFill,roomFill;
         readonly Transform dinnerPhones, hallPhones, roomPhones;
@@ -20,6 +21,8 @@ namespace FamilyPortrait.Cinematics
         readonly AlbumCutSet book;
         readonly Transform[] glasses;
         readonly Vector3 sonyaGlassRest;
+        readonly Transform napkin;
+        readonly Quaternion napkinRest;
         readonly Transform bottle;
         readonly Vector3 bottleRest;
         readonly Quaternion bottleRotation;
@@ -73,12 +76,15 @@ namespace FamilyPortrait.Cinematics
             hallGripRing=hallBones.Single(b=>b.name=="RightHandRing1");
             performers=new[]{Adam,Sonya,Elena,Viktor,Hall,Guest,Room};
             chairs=Enumerable.Range(1,4).Select(i=>Node("Walnut dining chair · "+i)).ToArray();
+            napkin=nodes.Where(n=>n.name=="Folded paper napkin" && n.parent && n.parent.name=="Birthday table")
+                .OrderBy(n=>Distance(n.position,new(.58f,.825f,1.206f))).First();
+            napkinRest=napkin.rotation;
             foreach(var item in nodes)
             {
                 if(!item.parent || item.parent.name!="Birthday table" || Mathf.Abs(item.position.z-1.09f)>.155f)continue;
                 if(item.position.x<.28f || item.position.x>.729f)continue;
                 if(item.name=="Chipped plate" || item.name.StartsWith("Place setting") ||
-                   item.name.StartsWith("Cutlery") || item.name=="Folded paper napkin")
+                   item.name.StartsWith("Cutlery"))
                     item.position+=right*.223f;
             }
             Phone=props.Spawn("SonyaPhone");
@@ -235,6 +241,7 @@ namespace FamilyPortrait.Cinematics
                 Viktor.Face(seconds,3.21f,Voice("Виктор"),208.75f,speech:Lips("Виктор"));
                 Dinner();
                 DinnerReactions();
+                if(seconds>=19 && seconds<32)FamilyToast();
                 AlbumPortrait.Wear(dinnerPhones,Adam,0);
                 Adam.FinishPose(gazeAtlas);
                 Sonya.FinishPose();
@@ -288,23 +295,52 @@ namespace FamilyPortrait.Cinematics
             Vector3 front=Quaternion.Euler(0,yaw,0)*forward;
             float arc=Mathf.Sin(Mathf.PI*step);
             Vector3 seat=start-up*start.y;
-            chairs[chair].SetPositionAndRotation(seat-front*(.026f+.62f*E(from+.15f,from+1.22f)),Quaternion.Euler(0,yaw+180,0));
-            Vector3 takeoff=seat+front*.09f;
-            Vector3 p=Mix(start,takeoff+up*height,stand)+front*(weight-stand)*.12f;
+            // The chair only moves under load, then the actor steps out.
+            float push=E(from+.02f,from+.46f);
+            float settle=E(from+.46f,from+.63f);
+            float slide=chair switch {0=>.165f,1=>.099f,2=>.079f,_=>.169f};
+            float swivel=chair switch {0=>-3f,1=>3f,2=>5f,_=>6f};
+            var nudge=chair==1?left*.131f*push:zero;
+            chairs[chair].SetPositionAndRotation(seat-front*(.026f+slide*push-.006f*settle)+nudge,
+                Quaternion.Euler(0,yaw+180+swivel*push,0));
+            Vector3 takeoff=seat+front*(chair==3?.115f:.20f);
+            Vector3 p=Mix(start,takeoff+up*height,stand)-front*(slide*.62f*push*(1-stand));
             Vector3 end=finish+up*height;
             float sign=chair==3?-1:1;
-            p=Mix(p,end,step)+new Vector3(.026f*Mathf.Sin(step*4*Mathf.PI),.016f*Mathf.Abs(Mathf.Sin(step*4*Mathf.PI)),.13f*arc);
+            p=Mix(p,end,step)+new Vector3(.026f*Mathf.Sin(step*4*Mathf.PI),.016f*Mathf.Abs(Mathf.Sin(step*4*Mathf.PI)),chair==1?-.056f*arc:0);
+            // Follow the table edge until clear of Elena's seat, then take
+            // the last step back beside her, in the gap between the chairs.
+            Vector3 AlongTable(float u)
+            {
+                var lane=Mix(takeoff,finish,Mathf.SmoothStep(0,1,Mathf.Min(1,u*1.35f)));
+                lane.z=Mathf.Lerp(takeoff.z,finish.z,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.56f,1,u)));
+                return lane;
+            }
+            float walk=Mathf.InverseLerp(from+1.3f,to,t);
+            if(chair==2 && walk>0)
+                p=AlongTable(walk)+up*(height+.014f*Mathf.Abs(Mathf.Sin(4*Mathf.PI*walk)));
             r.Place(p,Mathf.Lerp(yaw,endYaw,turn));
             r.Bend(17*(weight-E(from+.68f,from+1.55f))+2*arc,0,sign*4*arc);
             float feet=chair==0?E(from-.48f,from+.27f):1;
             for(int i=0;i<2;i++)
             {
                 float side=i==0?-1:1;
-                Vector3 planted=seat+front*Mathf.Lerp(.377f,.12f,weight)+Cross(up,front)*side*.118f;
+                Vector3 planted=seat+front*Mathf.Lerp(.377f,chair==3?.12f:.213f,weight)+Cross(up,front)*side*.118f;
                 bool first=(i==0)==(finish.x>start.x);
                 float phase=first?E(from+1.3f,Mathf.Lerp(from+1.3f,to,.60f)):E(Mathf.Lerp(from+1.3f,to,.4f),to);
                 Vector3 target=finish+r.Side*side*(chair==3?.089f:.114f)+r.Front*side*.029f;
                 Vector3 foot=Mix(planted,target,phase)+up*((chair==0?.132f:chair==2?.09f:.077f)+.078f*Mathf.Sin(phase*Mathf.PI));
+                if(chair==2 && walk>0)
+                {
+                    // Plant each foot in turn on the way round the seat.
+                    foot=planted+up*.09f;
+                    for(int stride=i==1?0:1;stride<4;stride+=2)
+                    {
+                        float lift=Mathf.Clamp01(4*walk-stride);
+                        var mark=stride>=2?target:AlongTable((stride+1.45f)/4)+left*side*.088f;
+                        foot=Mix(foot,mark+up*.09f,Mathf.SmoothStep(0,1,lift))+up*(.059f*Mathf.Sin(lift*Mathf.PI));
+                    }
+                }
                 var leg=i==0?r.LeftLeg:r.RightLeg;
                 var heading=(r.Front+side*r.Side*.086f).normalized;
                 if(chair==3)foot+=up*((AlbumHallWalk.FlatAnkle-.077f)*phase);
@@ -333,7 +369,7 @@ namespace FamilyPortrait.Cinematics
             float shift=E(67.37f,69.92f);
             Gather(Sonya,3,new(-1.06f,.55f,1.648f),new(-1.013f,0,1.650f),54.15f,57.29f,132,155,AlbumHallWalk.NeutralPelvis);
             Gather(Elena,1,new(.55f,.55f,1.808f),new(.078f,0,1.763f),52.76f,56.48f,177,200,.856f);
-            Gather(Viktor,2,new(1.51f,.568f,1.805f),new(.502f,0,1.994f),55.62f,60.24f,170,203,.909f);
+            Gather(Viktor,2,new(1.51f,.568f,1.805f),new(.814f,0,1.949f),55.62f,60.24f,170,203,.909f);
             Gather(Adam,0,new(-.43f,.552f,1.829f),new(-.436f,0,1.737f),57.31f,59.42f,180,167,.844f);
             Sonya.PhotoStance(E(56.4f,58.8f),Adam.Hips.position);
             if(seconds>37.86f && seconds<46.99f)FetchAlbum();
@@ -351,9 +387,9 @@ namespace FamilyPortrait.Cinematics
                 Sonya.Bend(7*offerGlass,4*offerGlass,4*offerGlass);
             }
             PortraitBalance();
-            var aim=new Vector3(-.199f,1.345f,1.726f);
+            var aim=new Vector3(-.104f,1.345f,1.726f);
             sensor.transform.rotation=Quaternion.LookRotation(aim-sensor.transform.position);
-            sensor.fieldOfView=43.5f;
+            sensor.fieldOfView=51;
             var lens=sensor.transform.position+up*.053f;
             Vector3 album=new(-.045f,.84f,1.018f);
             Vector3 phoneGoal=RecordingPose(share,offer);
@@ -408,14 +444,18 @@ namespace FamilyPortrait.Cinematics
         void FetchAlbum()
         {
             float rise=Pulse(38.08f,39.36f,44.88f,46.24f);
-            float walk=Pulse(38.87f,40.86f,43.04f,45.21f);
             float face=Pulse(39.19f,40.78f,42.38f,44.19f);
             float bend=Pulse(40.61f,41.43f,41.74f,42.56f);
             float step=F(38.85f,40.78f)+F(43.06f,45.18f);
-            var position=new Vector3(.55f+.275f*walk+.104f*face,.55f+.306f*rise+.012f*Mathf.Abs(Mathf.Sin(step*3*Mathf.PI)),
-                1.808f+.173f*walk-.061f*rise);
+            float clear=Pulse(38.56f,40.22f,43.04f,45.11f);
+            float turn=Pulse(39.62f,40.86f,43.04f,44.38f);
+            var position=new Vector3(.55f+.412f*clear-.033f*face,.55f+.306f*rise+.012f*Mathf.Abs(Mathf.Sin(step*3*Mathf.PI)),
+                1.808f+.303f*turn-.191f*rise);
             Elena.Place(position,177-171*face);
-            chairs[1].position+=forward*.287f*rise-left*.004f*rise;
+            // Short scrape under Elena's weight, then stationary until she sits.
+            float scrape=Pulse(38.23f,38.86f,45.46f,46.19f);
+            chairs[1].position+=(forward*.084f+left*.038f)*scrape;
+            chairs[1].rotation=Quaternion.Euler(0,357+3*scrape,0);
             Elena.Bend(13*Pulse(37.86f,38.39f,38.49f,39.37f)+22*bend+11*Pulse(44.65f,45.57f,46.21f,46.98f),0,1.8f*Mathf.Sin(3*Mathf.PI*step));
             for(int i=0;i<2;i++)
             {
@@ -503,6 +543,32 @@ namespace FamilyPortrait.Cinematics
             Adam.Bend(3*laugh-5*recoil,-4*recoil,7*recoil-3*windup);
         }
 
+        void SetNapkin()
+        {
+            // Start with the palm already on the linen. Slide and square it
+            // alongside the fork before withdrawing over the edge of the table.
+            float slide=F(.62f,2.77f);
+            float square=F(1.86f,3.49f);
+            var centre=Mix(new(.341f,.817f,1.303f),new(.398f,.817f,1.204f),slide);
+            var rotation=Quaternion.AngleAxis(-13*(1-square),up);
+            napkin.SetPositionAndRotation(centre,rotation*napkinRest);
+            if(seconds>=9.3f)return;
+            float lift=Pulse(3.82f,4.52f,5.23f,6.27f);
+            float pull=F(4.37f,5.82f);
+            float release=F(5.58f,6.57f);
+            var target=centre+up*(.023f+.047f*lift)+rotation*(forward*.04f);
+            target=Mix(target,new(.356f,.889f,1.549f),pull);
+            var arm=Elena.Right;
+            float lean=Pulse(-1,0,3.74f,5.8f)*(.52f+.48f*slide);
+            Elena.Bend(8*lean,3*lean,-2*lean);
+            Elena.Look(centre,-3,1-F(3.12f,4.31f));
+            Elena.Look(Viktor.Pupils,3,Pulse(3.26f,4.78f,7.85f,9.3f));
+            var along=rotation*(back+right*.13f);
+            arm.Hand(Elena.Hips.position+new Vector3(-.176f,.10f,-.184f),back,down,.32f,1-F(7.7f,9.3f));
+            arm.Grip(target,along,down,left*.74f+down*.35f+forward*.42f,1-release);
+            arm.Digits.RestPortraitHand(along,down,1-release);
+        }
+
         void TableBusiness()
         {
             float nudge=Pulse(16.38f,17.53f,18.5f,19.73f);
@@ -530,11 +596,8 @@ namespace FamilyPortrait.Cinematics
             Sonya.Left.Hand(Sonya.Shoulder+Sonya.Front*.189f-up*.16f,-Sonya.Side+up*.31f,-Sonya.Front,.34f,uncertain);
             float sigh=Pulse(154.67f,155.49f,157.49f,158.67f);
             Elena.Right.Hand(Elena.Shoulder+Elena.Front*.256f-up*.152f+Elena.Side*.123f,back+up*.21f,up,.23f,sigh);
-            if(seconds<10)
-            {
-                Viktor.Look(Cup.position,0,1-F(5.43f,6.46f));
-                Elena.Right.Hand(new(.238f,.91f,1.237f),left+back*.36f,down,.23f,Pulse(1,3.1f,4.54f,5.69f));
-            }
+            if(seconds<10)Viktor.Look(Cup.position,0,1-F(5.43f,6.46f));
+            SetNapkin();
             if(seconds<30)
             {
                 float greet=Pulse(19.72f,21.32f,26.31f,28.27f);

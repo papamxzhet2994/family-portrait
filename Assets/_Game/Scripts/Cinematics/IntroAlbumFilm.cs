@@ -453,7 +453,8 @@ namespace FamilyPortrait.Cinematics
             float bridge=.49f*Window(clock,91.47f,91.8f,91.84f,92.21f)
                 +.62f*Window(clock,216.14f,216.5f,216.58f,217.04f)
                 +.64f*Window(clock,248.46f,248.8f,248.86f,249.35f)
-                +.71f*Window(clock,260.42f,260.8f,260.93f,261.44f);
+                +.71f*Window(clock,260.42f,260.8f,260.93f,261.44f)
+                +Window(clock,386.62f,387.10f,387.19f,387.83f);
             blackout.color=new Color(0,0,0,bridge);
             filmTitle.alpha=Window(clock,399.32f,400.31f,402.51f,403.29f);
             floor.color=new Color(.9f,.83f,.72f,Ease(403.31f,404.12f)*(1-Ease(404.58f,405.20f)));
@@ -468,13 +469,15 @@ namespace FamilyPortrait.Cinematics
             // Keep the actual playable Adam and bedroom visible through the lift.
             // There is no model swap or room-colour cut on the first input frame.
             presentActing.Room.Root.gameObject.SetActive(false);
-            float open=Mathf.Lerp(.66f,1f,Ease(AlbumStory.CorridorReveal+.11f,AlbumStory.CorridorReveal+1.82f));
+            float open=Mathf.Lerp(.47f,1f,Ease(387.52f,389.62f));
+            float depth=AccessibilitySettings.EffectsIntensity*
+                (Ease(389.84f,394.88f)-Ease(396.47f,401.28f));
             // Let the lamp recede with the camera lift before removing the preview set.
             // The bedroom and its practical light remain visible throughout.
             const float hallCutaway = 403.08f;
-            float hallLight = 1f-Ease(401.82f,hallCutaway);
-            arrival.PreviewAlbumThreshold(open, Ease(AlbumStory.CorridorReveal+.25f,AlbumStory.CorridorReveal+1.4f),
-                clock<hallCutaway,hallLight);
+            float hallLight=(1-Ease(401.82f,hallCutaway))*(1-.38f*depth);
+            float call=StartOf(99);
+            arrival.PreviewAlbumThreshold(open,clock<hallCutaway,hallLight,depth,clock,call,presentActing.Gaze);
             if (!thresholdLight)
             {
                 thresholdLight=new GameObject("Album – light from the corridor room").AddComponent<Light>();
@@ -486,18 +489,29 @@ namespace FamilyPortrait.Cinematics
             }
             thresholdLight.enabled=clock<403.15f;
             thresholdLight.intensity=Mathf.Lerp(1.05f,2.4f,open)*Ease(AlbumStory.CorridorReveal-.02f,AlbumStory.CorridorReveal+.85f)*(1-Ease(401.30f,403.15f));
-            FrameAlbumCorridor(arrival);
+            if(clock>=call+.11f && clock<399.21f)
+            {
+                CurrentShot="adam-hears-child";
+                // Let the first consonant come from the distant room, then
+                // stay on Adam's silent answer. Keep the same side of his eye line.
+                float move=Ease(call+.11f,399.21f);
+                var eye=arrival.SpawnPoint+new Vector3(.233f,1.52f,-.027f);
+                var from=eye+new Vector3(-.92f,.065f,.765f)*(1-.08f*move);
+                Aim(from,eye+new Vector3(-.166f,-.031f,-.018f),30);
+            }
+            else FrameAlbumCorridor(arrival);
             if(clock>=401.62f) MatchArrival();
             arrival.FrameBedroom(view);
         }
 
         private void FrameAlbumCorridor(ChildhoodArrival arrival)
         {
-            // Stay on the same side of Adam from the corridor reveal to the lift.
-            // Just ease forward, with the original hallway direction locked.
+            // Return from the reverse shot on the same hallway axis.
+            // Let the camera follow a fraction behind the leading foot.
             var from=arrival.SpawnPoint+new Vector3(1.22f,1.65f,.48f);
             var focus=new Vector3(5.57f,1.07f,.05f);
-            Vector3 creep=(focus-from).normalized*(.09f*Ease(AlbumStory.CorridorReveal,401.62f));
+            Vector3 creep=(focus-from).normalized*(.09f*Ease(AlbumStory.CorridorReveal,401.62f)
+                -.31f*(1-Ease(399.57f,401.62f)));
             Aim(from+creep,focus+creep,38f);
         }
 
@@ -609,7 +623,7 @@ namespace FamilyPortrait.Cinematics
                 CurrentShot=name;
                 Aim(from,at,lens);
             }
-            if(t<1.92f) Shot("birthday",new(.94f,1.224f,-.03f),new(.86f,1.111f,.76f),27);
+            if(t<1.92f) Shot("birthday",new(.742f,1.343f,-.155f),new(.875f,1.048f,.76f),28);
             else if(t<5.64f) Shot("parents-across-table",new(.27f,1.764f,-1.184f),new(.23f,1.039f,1.58f),38);
             else if(t<12.67f) Shot("listen-together",new(-.11f,1.44f,.459f),new(-.703f,1.102f,1.59f),32);
             else if(t<18.82f)
@@ -654,7 +668,20 @@ namespace FamilyPortrait.Cinematics
                 Shot("behind-door",new(11.997f,1.62f,.621f),new(10.742f,1.24f,-.443f),48);
             else if(clock<385.62f)
                 Shot("adam-hears-the-lock",new(10.29f,1.62f,-.085f),cast.Room.Eye-Vector3.up*.089f,t<143.7f?33:29);
-            else CurrentShot="mirror-and-handoff";
+            else
+            {
+                CurrentShot="mirror-and-handoff";
+                if(clock<AlbumStory.CorridorReveal)
+                {
+                    if(!mirror)FindBedroomMirror();
+                    if(mirror)
+                    {
+                        var from=new Vector3(11.53f,1.63f,.44f);
+                        float push=Ease(385.72f,387.20f);
+                        Aim(Vector3.Lerp(from,mirror.position,.19f*push),mirror.position,37);
+                    }
+                }
+            }
         }
 
         private float Ease(float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,clock));
@@ -733,7 +760,7 @@ namespace FamilyPortrait.Cinematics
                 var centre=Vector3.Lerp(new(-.683f,1.105f,1.616f),new(-.718f,1.156f,1.612f),reply);
                 Shot("siblings",from,centre,AlbumCameraMoves.FitWidth(view,Mathf.Lerp(37.8f,34,reply)));
             }
-            else if(s<31.32f)Shot("birthday",new(.94f,1.224f,-.03f),new(.86f,1.111f,.76f),27);
+            else if(s<31.32f)Shot("birthday",new(.98f,1.285f,-.085f),new(.878f,1.062f,.76f),28);
             else if(s<37.13f)Elena();
             else if(s<38.81f)Pair();
             else if(s<39.57f)Table();
@@ -935,6 +962,13 @@ namespace FamilyPortrait.Cinematics
                 focus,35f);
         }
 
+        private void FindBedroomMirror()
+        {
+            var child=SceneManager.GetSceneByName("Childhood");
+            if(child.isLoaded)mirror=child.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true))
+                .FirstOrDefault(t=>t.name=="Bedroom mirror");
+        }
+
         private void Reflection(int memory)
         {
             bool last=clock>=AlbumStory.LastReflection;
@@ -945,12 +979,7 @@ namespace FamilyPortrait.Cinematics
                 if(reflectionPatch)reflectionPatch.SetActive(false);
                 return;
             }
-            if(!mirror)
-            {
-                var child=SceneManager.GetSceneByName("Childhood");
-                if(child.isLoaded)mirror=child.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Transform>(true))
-                    .FirstOrDefault(t=>t.name=="Bedroom mirror");
-            }
+            if(!mirror)FindBedroomMirror();
             if(!mirror)return;
             if(!reflectionPatch)
             {

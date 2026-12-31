@@ -245,10 +245,10 @@ namespace FamilyPortrait.Tests
                 Assert.That(raised,Is.GreaterThan(.16f),role+" lift");
             }
             Lift("Viktor","Left",bottle,1.27f,7.22f,.044f,.092f);
-            Lift("Viktor","Right",cup,20.56f,26.87f,.036f,.051f);
-            Lift("Elena","Left",glasses[0],22.17f,27.47f,.036f,.051f);
-            Lift("Sonya","Left",glasses[1],22.54f,27.86f,.036f,.051f);
-            Lift("Adam","Left",glasses[2],23.18f,28.26f,.036f,.051f);
+            Lift("Viktor","Right",cup,20.56f,27.19f,.036f,.051f);
+            Lift("Elena","Left",glasses[0],22.17f,28.04f,.036f,.051f);
+            Lift("Sonya","Left",glasses[1],22.54f,30.23f,.036f,.051f);
+            Lift("Adam","Left",glasses[2],23.18f,30.68f,.036f,.051f);
             // Use the physical lip, not the pivot at the foot of the tumbler.
             Vector3 Rim(Transform glass)=>glass.position+glass.up*.095f;
             Vector3 Lip(Transform glass,Vector3 direction)=>
@@ -283,6 +283,34 @@ namespace FamilyPortrait.Tests
             Assert.That(Separation(),Is.GreaterThan(.075f),"Glasses separate after the tap");
             At(25.82f);
             Assert.That(Surface().Zip(level,Vector3.Distance).Max(),Is.LessThan(.0001f),"Seek restores the ripple");
+            // Check the glass lip in its own frame through the tilt. The
+            // pivot of the model is at its base, below the actual drinking edge.
+            void Sip(string who,Transform glass,float at,float down)
+            {
+                var actor=Field(cast,who);
+                var mouth=cast.GetType().GetMethod("Mouth",Instance);
+                float tilt=0;
+                for(int n=0;n<19;n++)
+                {
+                    At(at+n/24f);
+                    var lip=(Vector3)mouth.Invoke(cast,new[]{actor});
+                    var point=Quaternion.Inverse(glass.rotation)*(lip-glass.position);
+                    Assert.That(point.y,Is.EqualTo(.095f).Within(.002f),who+" drinking edge");
+                    Assert.That(new Vector2(point.x,point.z).magnitude,Is.EqualTo(.038f).Within(.002f),who+" rim");
+                    tilt=Mathf.Max(tilt,Vector3.Angle(Vector3.up,glass.up));
+                }
+                Assert.That(tilt,Is.InRange(47f,53f),who+" sip angle");
+                var liquid=glass.GetComponentsInChildren<MeshFilter>().Single(f=>f.name.StartsWith("Tea__"));
+                At(down+.1f);
+                float after=liquid.sharedMesh.vertices.Max(p=>liquid.transform.TransformPoint(p).y);
+                At(19.2f);
+                float before=liquid.sharedMesh.vertices.Max(p=>liquid.transform.TransformPoint(p).y);
+                Assert.That(before-after,Is.InRange(.003f,.006f),who+" tea after sip");
+            }
+            Sip("Viktor",cup,24.33f,27.19f);
+            Sip("Elena",glasses[0],25.18f,28.04f);
+            Sip("Sonya",glasses[1],27.57f,30.23f);
+            Sip("Adam",glasses[2],27.93f,30.68f);
             At(4.65f);
             var lip=bottle.position+bottle.up*(.354f*bottle.lossyScale.y);
             Assert.That(Vector3.ProjectOnPlane(lip-cup.position,Vector3.up).magnitude,Is.LessThan(.027f));
@@ -564,6 +592,65 @@ namespace FamilyPortrait.Tests
                 Assert.That(Vector3.Distance(finger.position,contact),Is.LessThan(.002f),"Seek restores grip");
             }
             finally { camera.aspect=previous; }
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AlbumDinnerKeepsPropsAndChairsClear()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
+            var seek=film.GetType().GetMethod("Seek");
+            void At(float seconds)=>seek.Invoke(film,new object[]{seconds});
+            object Field(object obj,string name)=>obj.GetType().GetField(name,Instance).GetValue(obj);
+            var cast=Field(film,"presentActing");
+            var napkin=(Transform)Field(cast,"napkin");
+            var knuckle=(Transform)Field(Field(Field(cast,"Elena"),"Right"),"middle");
+            At(0);
+            var cake=GameObject.Find("Birthday cake and candles");
+            var parts=cake.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(parts.Any(p=>p.name=="FP_Raspberry"),Is.True);
+            var flames=parts.Where(p=>p.name=="Wick fire").ToArray();
+            Assert.That(flames.Length,Is.EqualTo(2));
+            Assert.That(flames.All(p=>p.sharedMaterial.shader.isSupported),Is.True);
+            var start=napkin.position;
+            for(int frame=0;frame<=24*6;frame++)
+            {
+                At(frame/24f);
+                if(knuckle.position.z<1.46f)
+                    Assert.That(knuckle.position.y,Is.GreaterThan(.82f),"Hand below the table at "+frame);
+                if(frame<90)
+                    Assert.That(Vector3.Distance(knuckle.position,napkin.position),Is.LessThan(.06f));
+            }
+            Assert.That(Vector3.Distance(start,napkin.position),Is.InRange(.09f,.14f));
+            var chairs=(Transform[])Field(cast,"chairs");
+            var rest=chairs.Select(c=>c.position).ToArray();
+            var pieces=chairs.Select(c=>c.GetComponentsInChildren<MeshRenderer>()).ToArray();
+            Assert.That(pieces.All(partsOfChair=>partsOfChair.Length>0),Is.True);
+            var chest=UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+                .Where(r=>r.name=="AuthoredDrawerChest").OrderBy(r=>Vector3.Distance(rest[1],r.bounds.center)).First().bounds;
+            chest.Expand(.03f);
+            foreach(var (from,to) in new[]{(38,47),(171,194)})
+            for(int frame=from*24;frame<=to*24;frame++)
+            {
+                At(frame/24f);
+                for(int i=0;i<chairs.Length;i++)
+                {
+                    if(Vector3.Distance(chairs[i].position,rest[i])>.18f ||
+                       pieces[i].Any(r=>r.enabled && chest.Intersects(r.bounds)))
+                        Assert.Fail($"Chair {i+1} out of clearance at {frame/24f:F3}s");
+                }
+            }
+            var hips=(Transform)Field(Field(cast,"Viktor"),"Hips");
+            At(208.04f);
+            var phone=(Camera)Field(cast,"sensor");
+            float PhotoX(string name)=>phone.WorldToViewportPoint(((Transform)Field(Field(cast,name),"Head")).position).x;
+            Assert.That(PhotoX("Viktor")-PhotoX("Elena"),Is.GreaterThan(.13f),"Faces separated in the photo");
+            Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(hips.position,Vector3.up),chairs[1].position),
+                Is.GreaterThan(.36f),"Viktor clears Elena's chair in the portrait");
+            At(0);
+            Assert.That(Vector3.Distance(start,napkin.position),Is.LessThan(.001f));
         }
 
         // Sample the final actor poses, including the transitions between the old clips and IK.
@@ -1339,7 +1426,7 @@ namespace FamilyPortrait.Tests
                 (366.55f,"pounding",3),(367.24f,"pounding",3),
                 (371.41f,"sonya-beyond-door",2),(373.54f,"mirror-child",0),(374.12f,"mirror-child",0),(375.21f,"mirror-child",0),
                 (380.63f,"hand-turns-key",0),(381.99f,"hand-turns-key",0),(385.28f,"adam-hears-the-lock",0),
-                (385.92f,"mirror-and-handoff",0),(386.2f,"mirror-and-handoff",0),(396.58f,"mirror-and-handoff",0),(398.3f,"mirror-and-handoff",0),
+                (385.92f,"mirror-and-handoff",0),(386.2f,"mirror-and-handoff",0),(396.58f,"adam-hears-child",0),(398.3f,"adam-hears-child",0),
                 (401.45f,"mirror-and-handoff",0),(402.5f,"mirror-and-handoff",0),(403.76f,"mirror-and-handoff",0),(405.1f,"mirror-and-handoff",0)
             };
             var shot = t.GetProperty("CurrentShot"); var memory=t.GetProperty("CurrentMemory");
@@ -1949,16 +2036,41 @@ namespace FamilyPortrait.Tests
             var seek=film.GetType().GetMethod("Seek");
             film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
             Vector3 mark=actor.position+Vector3.up*1.1f;
+            seek.Invoke(film,new object[]{389.75f});
+            var passage=GameObject.Find("Receding passage").transform;
+            var room=passage.parent;
+            var rest=room.localPosition;
+            var threshold=passage.GetComponent<MeshFilter>().sharedMesh;
+            Vector3 Near()=>passage.TransformPoint(threshold.vertices[0]);
+            var near=Near();
+            seek.Invoke(film,new object[]{395.50f});
+            float effects=(float)Type.GetType("FamilyPortrait.AccessibilitySettings, Assembly-CSharp",true)
+                .GetProperty("EffectsIntensity").GetValue(null);
+            Assert.That(rest.x-room.localPosition.x,Is.EqualTo(3.22f*effects).Within(.001f));
+            Assert.That(Vector3.Distance(near,Near()),Is.LessThan(.001f),"The doorway must remain fixed");
+            seek.Invoke(film,new object[]{401.62f});
+            Assert.That(Vector3.Distance(room.localPosition,rest),Is.LessThan(.001f));
             foreach(float aspect in new[]{4f/3f,16f/9f,21f/9f})
             {
                 cut.aspect=aspect;
                 seek.Invoke(film,new object[]{387.28f});
                 Quaternion hallwayHeading=cut.transform.rotation;
-                for(int i=1;i<=16;i++)
+                var eyes=actor.GetComponentsInChildren<Transform>().Single(b=>b.name=="Eyes Mount");
+                for(int i=1;i<=48;i++)
                 {
-                    seek.Invoke(film,new object[]{Mathf.Lerp(387.28f,401.60f,i/16f)});
-                    Assert.That(Quaternion.Angle(hallwayHeading,cut.transform.rotation),Is.LessThan(.05f),
-                        "corridor reveal holds a single heading until the lift");
+                    float time=Mathf.Lerp(387.28f,401.60f,i/48f);
+                    seek.Invoke(film,new object[]{time});
+                    if(time>=395.541f && time<399.21f)
+                    {
+                        var face=cut.WorldToViewportPoint(eyes.position);
+                        Assert.That(face.z,Is.InRange(.68f,1.48f));
+                        Assert.That(face.x,Is.InRange(.16f,.66f),"Leave space in Adam's line of sight");
+                        Assert.That(face.y,Is.InRange(.39f,.89f),"Eyes framed at "+time);
+                        Assert.That(Vector3.Dot(cut.transform.forward,hallwayHeading*Vector3.forward),Is.LessThan(-.25f));
+                    }
+                    else
+                        Assert.That(Quaternion.Angle(hallwayHeading,cut.transform.rotation),Is.LessThan(.05f),
+                            "corridor heading matches across the reaction cut");
                 }
                 seek.Invoke(film,new object[]{401.62f});
                 Vector3 first=cut.WorldToViewportPoint(mark);
@@ -1985,6 +2097,65 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest, Timeout(180000)]
+        public IEnumerator AlbumDoorReactionFollowsVoiceAndPlantsFeet()
+        {
+            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
+            yield return EnterThroughMainMenu();
+            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
+            film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
+            var seek=film.GetType().GetMethod("Seek");
+            void At(float t)=>seek.Invoke(film,new object[]{t});
+            At(387.72f);
+            var player=GameObject.Find("YoungManGameplay");
+            var bones=player.GetComponentsInChildren<Transform>();
+            Transform Bone(string name)=>bones.Single(b=>b.name==name);
+            var head=Bone("Head");
+            var wrist=Bone("Hand_R");
+            var pelvis=Bone("Pelvis");
+            var left=Bone("Foot_L");
+            var right=Bone("Foot_R");
+            var stance=player.transform.position;
+            Vector3 firstLeft=left.position, firstRight=right.position;
+            Assert.That(Vector3.Distance(wrist.position,head.position),Is.LessThan(.24f));
+            At(390.88f);
+            Assert.That(wrist.position.y,Is.LessThan(1.05f),"Adam lowers his hand");
+            var lean=head.position;
+            At(392.02f);
+            Assert.That(head.position.x-lean.x,Is.GreaterThan(.1f),"Recoil as the room stretches");
+            Assert.That(wrist.position.y,Is.GreaterThan(1.26f));
+            var skin=player.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r=>r.name=="Body");
+            float Shape(string name)=>skin.GetBlendShapeWeight(skin.sharedMesh.GetBlendShapeIndex(name));
+            float call=(float)film.GetType().GetMethod("CueStart").Invoke(film,new object[]{99});
+            At(call);
+            float before=Shape("Fear");
+            At(call+.37f);
+            Assert.That(Shape("Fear"),Is.GreaterThan(before+10));
+            var startle=head.rotation;
+            At(call+1.94f);
+            Assert.That(Quaternion.Angle(startle,head.rotation),Is.GreaterThan(17));
+            Assert.That(head.forward.y,Is.LessThan(-.2f),"Look down towards the child's height");
+            var held=head.position;
+            yield return null;
+            Assert.That(Vector3.Distance(head.position,held),Is.LessThan(.0001f),"Hold when paused");
+            At(398.7f);
+            var mark=pelvis.position;
+            At(399.85f);
+            Assert.That(right.position.y-firstRight.y,Is.GreaterThan(.04f));
+            Assert.That(Vector3.Distance(left.position,firstLeft),Is.LessThan(.004f));
+            At(400.72f);
+            Assert.That(left.position.y-firstLeft.y,Is.GreaterThan(.04f));
+            var landing=right.position;
+            At(402.24f);
+            Assert.That(Vector3.Distance(landing,right.position),Is.LessThan(.004f));
+            Assert.That(mark.x-pelvis.position.x,Is.InRange(.20f,.30f));
+            Assert.That(Vector3.Distance(stance,player.transform.position),Is.LessThan(.001f));
+            At(385.17f);
+            Assert.That(player.activeSelf,Is.False);
+            At(call+1.94f);
+            Assert.That(Vector3.Distance(head.position,held),Is.LessThan(.001f),"Replay after the mirror");
+        }
+
         [UnityTest]
         public IEnumerator AlbumCutRemainsSkippable() => SkipAlbumAt(.4f);
 
@@ -1996,6 +2167,9 @@ namespace FamilyPortrait.Tests
 
         [UnityTest]
         public IEnumerator AlbumCutSkipDuringCameraLift() => SkipAlbumAt(404.80f, true);
+
+        [UnityTest]
+        public IEnumerator AlbumCutSkipDuringDoorReaction() => SkipAlbumAt(396.32f,true);
 
         private IEnumerator SkipAlbumAt(float time, bool duringCameraLift = false)
         {
@@ -2029,8 +2203,15 @@ namespace FamilyPortrait.Tests
             Assert.That(Find("FamilyPortrait.Cinematics.IntroAlbumFilm"), Is.Null, "No live film on the first controllable frame");
             Assert.That(GameObject.Find("Album arrival dissolve"), Is.Null, "skip does not wait for the natural reveal");
             if (duringCameraLift)
+            {
                 Assert.That(Quaternion.Angle(preludeActor.rotation,startFacing), Is.LessThan(.5f),
                     "skip must restore the default facing, not keep the look into the corridor");
+                Assert.That(preludeActor.GetComponentInChildren<Animator>().isActiveAndEnabled,Is.True);
+                var skin=preludeActor.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r=>r.name=="Body");
+                var block=new MaterialPropertyBlock();
+                skin.GetPropertyBlock(block);
+                Assert.That(block.GetTexture("_BaseMap") is RenderTexture,Is.False,"No cinematic eyes after skip");
+            }
             yield return Until(() => !SceneManager.GetSceneByName("Intro").IsValid(), 10f, "complete async scene unload");
             yield return null;
             AssertAlbumUnloaded();

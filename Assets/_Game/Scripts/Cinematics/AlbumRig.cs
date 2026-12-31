@@ -153,6 +153,21 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
+        internal void Swallow(float touch,float gulp)
+        {
+            // Hold the lip contact through the existing dialogue accents.
+            accent=Quaternion.Slerp(accent,Quaternion.identity,touch);
+            Keep(neck);
+            neck.position+=Vector3.up*(.004f*gulp);
+            closure=Mathf.Max(closure,.34f*touch+.58f*gulp);
+            foreach(var face in faces)
+            {
+                if(face.mouth>=0)face.mesh.SetBlendShapeWeight(face.mouth,(Eyes?3f:8f)*touch);
+                if(face.blink>=0)face.mesh.SetBlendShapeWeight(face.blink,closure*100);
+                face.eyelids?.Apply(closure);
+            }
+        }
+
         internal void SetMouth(float weight)
         {
             foreach (var f in faces)

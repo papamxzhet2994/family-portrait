@@ -124,11 +124,13 @@ namespace FamilyPortrait.Cinematics
                 pose.target.SetLocalPositionAndRotation(pose.position, pose.rotation);
         }
 
-        internal void PreviewAlbumThreshold(float opening, bool seeHall, float hallLight)
+        private AlbumPassage passage;
+        internal void PreviewAlbumThreshold(float opening, bool seeHall, float hallLight,float depth)
         {
             DressForGameplay();
             door.localRotation = Quaternion.Euler(0,gameplayDoorAngle*opening,0);
             ShowAlbumCorridor(seeHall, hallLight);
+            if(seeHall)passage?.Sample(depth);
         }
 
         internal void ShowAlbumCorridor(bool seeHall, float hallLight = 1f)
@@ -156,6 +158,8 @@ namespace FamilyPortrait.Cinematics
             if (albumPeek) Destroy(albumPeek);
             albumPeek=null;
             peekLamp=null;
+            passage?.Dispose();
+            passage=null;
             peekProps?.Dispose();
             peekProps=null;
             foreach(var mesh in peekMeshes) if(mesh) Destroy(mesh);
@@ -169,13 +173,15 @@ namespace FamilyPortrait.Cinematics
             passageEnd=hall.Find("Shadow at passage end")?.GetComponent<Renderer>();
             var hallWall=hall.Find("Far wall")?.GetComponent<Renderer>();
             var hallCeiling=hall.Find("Ceiling")?.GetComponent<Renderer>();
+            var boards=hall.Find("Floor")?.GetComponent<Renderer>();
             var floor=transform.Find("Linoleum continuous from the corridor")?.GetComponent<Renderer>();
-            if (!passageEnd || !hallWall || !hallCeiling || !floor) return;
+            if (!passageEnd || !hallWall || !hallCeiling || !boards || !floor) return;
             albumPeek=new GameObject("Album glimpse / room at the end of the hall");
             var root=albumPeek.transform;
             root.SetParent(transform,false);
             var paper=hallWall.sharedMaterial;
             var plaster=hallCeiling.sharedMaterial;
+            passage=new AlbumPassage(root,paper,boards.sharedMaterial);
             // Faces use separate UVs, no gameplay colliders and no room-graph node.
             void Face(string name,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Material finish)
             {

@@ -50,8 +50,9 @@ namespace FamilyPortrait.Cinematics
             (17.85f,"cloth",.47f,-.31f,1.08f),
             (22.17f,"ceramics",.42f,-.17f,1.08f),
             (25.81f,"cup",.36f,-.24f,1.31f),
-            (26.87f,"cup",.65f,.34f,.93f),(28.26f,"cup",.42f,-.36f,1.08f),
-            (29.12f,"street",.37f,-.4f,1.13f),(33.57f,"ceramics",.33f,.2f,.74f),
+            (27.19f,"cup",.47f,.34f,.93f),(28.04f,"cup",.22f,.13f,1.04f),
+            (29.12f,"street",.37f,-.4f,1.13f),(30.23f,"cup",.33f,-.36f,1.08f),
+            (30.68f,"cup",.37f,-.14f,.96f),(33.57f,"ceramics",.33f,.2f,.74f),
             (38.33f,"chair",.38f,.16f,.92f),(39.51f,"step2",.22f,.13f,.91f),
             (40.24f,"step3",.26f,.18f,.98f),(41.53f,"palm",.25f,.19f,.89f),
             (42.12f,"page",.18f,.22f,.65f),(43.32f,"step",.22f,.18f,1.05f),
@@ -109,7 +110,10 @@ namespace FamilyPortrait.Cinematics
             (AlbumStory.LastKnock,"knock",.78f,.11f,.92f),
             (382.46f,"cloth",.52f,0,1.07f),
             (384.21f,"inhale",.76f,0,1.45f),
-            (AlbumStory.CorridorReveal+.48f,"creak",.18f,-.3f,.78f)
+            (AlbumStory.CorridorReveal+.48f,"creak",.18f,-.3f,.78f),
+            (388.24f,"cloth",.29f,-.23f,.84f),(391.44f,"inhale",.31f,-.20f,.94f),
+            (396.58f,"inhale",.25f,-.06f,.84f),(399.37f,"cloth",.29f,-.21f,.93f),
+            (400.16f,"step2",.33f,-.16f,.92f),(401.06f,"step3",.16f,-.21f,.87f)
         };
 
         static void Set(AudioSource a,float gain)

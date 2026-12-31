@@ -76,23 +76,27 @@ namespace FamilyPortrait.Cinematics
             light.enabled = true;
         }
 
-        private void DinnerLight(float clock)
+        private void DinnerLight()
         {
             // The Timeline rewrites these channels before the album shot is staged.
-            float movement = AccessibilitySettings.EffectsIntensity;
-            float flutter = movement * (.06f*Mathf.Sin(6.7f*clock)+.035f*Mathf.Sin(11.1f*clock));
+            float heat=dinner.Brightness;
+            Vector3 first=dinner.Flame(0), second=dinner.Flame(1);
+            Vector3 centre=(first+second)*.5f;
             if (candle)
             {
-                candle.color = new Color(1f,.48f,.13f);
-                candle.intensity = .19f * (1f+flutter);
+                candle.transform.position=centre+new Vector3(0,.042f,-.127f);
+                candle.color = new Color(1f,.68f,.39f);
+                candle.range=1.28f;
+                candle.intensity=.101f*heat;
             }
             if (faces)
             {
-                faces.color = new Color(1f,.65f,.38f);
-                faces.intensity = 2.45f;
+                faces.color = new Color(1f,.74f,.52f);
+                faces.intensity = 1.86f;
             }
-            accent.intensity = 2.26f * (1f+flutter);
-            projection.Candlelight(dinner.Flame(0),dinner.Flame(1),1f+flutter);
+            accent.transform.position=centre+Vector3.up*.034f;
+            accent.intensity = 1.87f * (.47f+.53f*heat);
+            projection.Candlelight(first,second,.48f*heat);
         }
 
         internal AlbumEvening(ApartmentLook library, Transform owner, Transform[] nodes, IntroAlbumDinnerProps dinner)
@@ -204,7 +208,7 @@ namespace FamilyPortrait.Cinematics
                         break;
                 }
             }
-            if (next == Set.Supper) DinnerLight(clock);
+            if (next == Set.Supper) DinnerLight();
             if (next == Set.Threshold)
             {
                 bedroomGrade.weight = Mathf.SmoothStep(.53f,1f,Mathf.InverseLerp(401.62f,404.63f,clock));

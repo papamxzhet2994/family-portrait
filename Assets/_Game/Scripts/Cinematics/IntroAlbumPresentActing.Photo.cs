@@ -39,7 +39,7 @@ namespace FamilyPortrait.Cinematics
                 elbowGuide:Sonya.Side*.45f-Sonya.Front);
             Adam.Right.Hand(Adam.Right.A.position+new Vector3(.045f,-.449f,-.185f),
                 down+right*.28f+back*.62f,right,.29f,offer,elbowGuide:forward+right*.12f);
-            var backOfWaist=Elena.Hips.position+up*.232f-Elena.Front*.145f+right*.045f;
+            var backOfWaist=Elena.Hips.position+up*.232f-Elena.Front*.096f+right*.097f;
             Viktor.Right.Hand(backOfWaist,Viktor.Side+down*.25f,Viktor.Front,.24f,pair,
                 elbowGuide:down+forward*.42f+right*.18f);
             var fold=Elena.Hips.position+Elena.Front*.205f+up*.101f;

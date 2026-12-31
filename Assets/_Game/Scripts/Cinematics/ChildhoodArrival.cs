@@ -34,6 +34,7 @@ namespace FamilyPortrait.Cinematics
         private PlayerCombat combat;
         private GameplayHeroMotor motor;
         private AudioListener playerListener;
+        private AlbumThresholdActing thresholdActing;
 
 
         internal BedroomDoorDressing BedroomDoor => bedroom ? bedroom.DoorPresentation : null;
@@ -103,7 +104,8 @@ namespace FamilyPortrait.Cinematics
         internal Environment.RoomLightRig LightAlbumBedroom(Environment.ApartmentLook look) =>
             look.Apply(room.transform, "bedroom", new Vector2(4.47f, 4.51f), null, player.transform);
 
-        internal void PreviewAlbumThreshold(float doorOpening, float turn, bool seeHall, float hallLight)
+        internal void PreviewAlbumThreshold(float doorOpening,bool seeHall,float hallLight,float depth,
+            float time,float call,AlbumGazeAtlas gaze)
         {
             if (!stagingActor)
             {
@@ -119,16 +121,20 @@ namespace FamilyPortrait.Cinematics
                 if (motor) motor.enabled = false;
                 player.SetActive(true);
                 if (combat) combat.SetControlEnabled(false);
+                var target = new Vector3(6.6f, preludePosition.y, .04f);
+                player.transform.rotation = Quaternion.LookRotation(target-preludePosition);
+                thresholdActing=new AlbumThresholdActing(player);
             }
             ShowForIntro(true);
-            if (bedroom) bedroom.PreviewAlbumThreshold(doorOpening, seeHall, hallLight);
-            Vector3 gaze = new Vector3(6.6f, player.transform.position.y, .04f) - player.transform.position;
-            player.transform.rotation = Quaternion.Slerp(preludeRotation, Quaternion.LookRotation(gaze), turn);
+            if (bedroom) bedroom.PreviewAlbumThreshold(doorOpening, seeHall, hallLight,depth);
+            thresholdActing.Sample(time,call,gaze);
         }
 
         internal bool EndAlbumPreview(bool keepActor)
         {
             if (!stagingActor) return false;
+            thresholdActing.Release();
+            thresholdActing=null;
             stagingActor = false;
             if (!keepActor) hasMatch = false;
             if (bedroom) bedroom.RestoreAlbumThreshold();

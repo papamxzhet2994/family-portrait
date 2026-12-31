@@ -99,8 +99,8 @@ namespace FamilyPortrait.Cinematics
         {
             float settle=Travel(seconds,199.7f,205.18f);
             var from=Vector3.Lerp(new(.158f,1.48f,-.61f),new(-.125f,1.44f,-.39f),settle);
-            var aim=Vector3.Lerp(new(-.275f,1.285f,1.74f),new(-.25f,1.32f,1.74f),settle);
-            return (from,aim,FitWidth(view,35.6f));
+            var aim=Vector3.Lerp(new(-.124f,1.285f,1.74f),new(-.095f,1.32f,1.74f),settle);
+            return (from,aim,FitWidth(view,36.8f));
         }
 
         internal static (Vector3 from,Vector3 aim,float lens) Approach(float seconds)
