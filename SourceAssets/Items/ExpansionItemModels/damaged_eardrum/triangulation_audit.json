@@ -1,0 +1,27 @@
+{
+  "original_sha256": "1008666975A064014CA91FE803E8DDB40EE270EF6BD0264B92E75F08AB9FEABF",
+  "triangle_transport_sha256": "F5174A5343E2151A5EB2651D37566188A654CC92B41811F318F18BBABEED36AD",
+  "original_polygons": {
+    "4": 3794,
+    "24": 2
+  },
+  "exported_polygons": 7632,
+  "triangle_count": 7632,
+  "exact_material_triangle_counts": {
+    "Eardrum_OxidisedBrass": 1532,
+    "Eardrum_DeepResonatorCavity": 520,
+    "Eardrum_FrayedIvoryThread": 1728,
+    "Eardrum_WeatheredRoseBakelite": 1008,
+    "Eardrum_DarkWoodStand": 300,
+    "Eardrum_DarkFiberCreases": 240,
+    "Eardrum_StretchedRoseSilk": 2304
+  },
+  "matched_oriented_triangles": 7632,
+  "max_corner_position_delta_m": 9.541398640621973e-08,
+  "max_uv_delta": 0,
+  "max_normal_vector_delta": 0.0009036187130838465,
+  "min_double_area": 2.9521002865097093e-06,
+  "no_reversed_winding": true,
+  "zero_degeneration": true,
+  "removed_zero_area": 0
+}

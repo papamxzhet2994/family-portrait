@@ -1,0 +1,138 @@
+{
+  "id": "pressure_point",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 4,6,7, exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 376,
+  "old_bounds_Unity": [
+    [
+      -0.285,
+      0.0,
+      -0.24
+    ],
+    [
+      0.285,
+      0.62309,
+      0.28
+    ]
+  ],
+  "new_triangles": 6008,
+  "new_bounds_Unity": [
+    [
+      -0.285,
+      0.0,
+      -0.24
+    ],
+    [
+      0.285,
+      0.62309,
+      0.28
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 6008,
+    "bounds_Unity": [
+      [
+        -0.285,
+        -0.0,
+        -0.24
+      ],
+      [
+        0.285,
+        0.62309,
+        0.28
+      ]
+    ]
+  },
+  "materials": {
+    "Pressure_OldBrass": {
+      "albedo": "Pressure_OldBrass_BaseColor.png",
+      "roughness": 0.4699999988079071,
+      "metallic": 0.6800000071525574,
+      "backup_linear": [
+        0.4125426113605499,
+        0.25015828013420105,
+        0.09530746936798096,
+        1.0
+      ]
+    },
+    "Pressure_SocketShadow": {
+      "albedo": "Pressure_SocketShadow_BaseColor.png",
+      "roughness": 0.9100000262260437,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.022173885256052017,
+        0.01850022003054619,
+        0.01850022003054619,
+        1.0
+      ]
+    },
+    "Pressure_OiledRosewood": {
+      "albedo": "Pressure_OiledRosewood_BaseColor.png",
+      "roughness": 0.5899999737739563,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.22696587443351746,
+        0.08437620848417282,
+        0.04666508734226227,
+        1.0
+      ]
+    },
+    "Pressure_WornSteel": {
+      "albedo": "Pressure_WornSteel_BaseColor.png",
+      "roughness": 0.38999998569488525,
+      "metallic": 0.75,
+      "backup_linear": [
+        0.3762621283531189,
+        0.3967552185058594,
+        0.35640013217926025,
+        1.0
+      ]
+    },
+    "Pressure_BlackLeather": {
+      "albedo": "Pressure_BlackLeather_BaseColor.png",
+      "roughness": 0.8500000238418579,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.06480326503515244,
+        0.04666508734226227,
+        0.03560131415724754,
+        1.0
+      ]
+    },
+    "Pressure_FadedCrimsonFelt": {
+      "albedo": "Pressure_FadedCrimsonFelt_BaseColor.png",
+      "roughness": 0.9100000262260437,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.18782077729701996,
+        0.07036009430885315,
+        0.052860647439956665,
+        1.0
+      ]
+    },
+    "Pressure_WornWalnut": {
+      "albedo": "Pressure_WornWalnut_BaseColor.png",
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.18116424977779388,
+        0.0802198201417923,
+        0.045186202973127365,
+        1.0
+      ]
+    },
+    "Pressure_RubbedOakEdge": {
+      "albedo": "Pressure_RubbedOakEdge_BaseColor.png",
+      "roughness": 0.6800000071525574,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.3049873113632202,
+        0.15592646598815918,
+        0.07421357184648514,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}

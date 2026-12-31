@@ -35,7 +35,7 @@ namespace FamilyPortrait.Childhood
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
             // Render-only approved replacements. ItemMesh and Icon deliberately
             // keep their original sculpture data and cached atlas portraits.
-            if (id is "uncontrolled_anger" or "inner_demons" or "screaming_mirror" or "sound_collapse" or "broken_frequency" or "nervous_system")
+            if (id is "uncontrolled_anger" or "inner_demons" or "screaming_mirror" or "sound_collapse" or "broken_frequency" or "nervous_system" or "dead_channel" or "pressure_point" or "damaged_eardrum")
             {
                 var approved = Resources.Load<GameObject>("ExpansionItemModels/" + id);
                 if (approved != null && approved.TryGetComponent(out MeshFilter approvedMesh) &&

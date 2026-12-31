@@ -86,6 +86,32 @@ namespace FamilyPortrait.Editor
                 new Slot("Nerves_BakeliteBoard", 260, new Vector3(-0.254999995f, 0.138940141f, -0.214000046f), new Vector3(0.254999995f, 0.178908795f, 0.213999957f), 0.699999988f, 0.000000000f),
                 new Slot("Nerves_ExposedCopper", 1872, new Vector3(-0.225111440f, 0.209839419f, -0.180322379f), new Vector3(0.224330738f, 0.312247604f, 0.157274604f), 0.529999971f, 0.610000014f),
                 new Slot("Nerves_EbonizedOak", 300, new Vector3(-0.310000002f, 0.000999943f, -0.255000025f), new Vector3(0.310000002f, 0.156974837f, 0.254999995f), 0.740000010f, 0.000000000f)),
+            new Item("dead_channel", 7320, new Vector3(-0.329999983f, 0.001999993f, -0.247500107f), new Vector3(0.329999983f, 0.709401608f, 0.288999885f),
+                new Slot("Channel_DullAluminium", 1496, new Vector3(-0.223000005f, 0.151240945f, -0.149000183f), new Vector3(0.276999950f, 0.709401608f, 0.260731965f), 0.469999999f, 0.660000026f),
+                new Slot("Channel_RubbedRubber", 608, new Vector3(-0.250999987f, 0.159697980f, 0.233999878f), new Vector3(0.263999939f, 0.441265672f, 0.257999897f), 0.870000005f, 0.000000000f),
+                new Slot("Channel_AgedBakelite", 900, new Vector3(-0.284999967f, 0.003989846f, -0.239000127f), new Vector3(0.291000009f, 0.494494796f, 0.225999936f), 0.759999990f, 0.000000000f),
+                new Slot("Channel_CurvedPhosphor", 288, new Vector3(-0.236999989f, 0.173627123f, 0.240999877f), new Vector3(0.142999992f, 0.427336514f, 0.288999885f), 0.379999995f, 0.219999999f),
+                new Slot("Channel_SmokedWalnut", 428, new Vector3(-0.329999983f, 0.043787491f, -0.247500107f), new Vector3(0.329999983f, 0.525337994f, 0.199499965f), 0.720000029f, 0.000000000f),
+                new Slot("Channel_VentShadow", 3024, new Vector3(-0.288999975f, 0.001999993f, -0.219999969f), new Vector3(0.288999975f, 0.526332855f, 0.247999951f), 0.930000007f, 0.000000000f),
+                new Slot("Channel_TarnishedHardware", 192, new Vector3(-0.079999998f, 0.502454340f, -0.061000142f), new Vector3(-0.002000019f, 0.526332855f, 0.016999854f), 0.529999971f, 0.610000014f),
+                new Slot("Channel_CharcoalBezel", 384, new Vector3(-0.291000009f, 0.121392801f, 0.184999868f), new Vector3(0.196999952f, 0.479570836f, 0.251999915f), 0.829999983f, 0.000000000f)),
+            new Item("pressure_point", 6008, new Vector3(-0.284999967f, -0.000000050f, -0.239999995f), new Vector3(0.284999967f, 0.623090863f, 0.279999971f),
+                new Slot("Pressure_OldBrass", 2120, new Vector3(-0.237999991f, 0.134082243f, -0.201614693f), new Vector3(0.237999991f, 0.623090863f, 0.220385298f), 0.469999999f, 0.680000007f),
+                new Slot("Pressure_SocketShadow", 1488, new Vector3(-0.232669994f, 0.141679242f, -0.187201008f), new Vector3(0.232669994f, 0.574749053f, 0.207200900f), 0.910000026f, 0.000000000f),
+                new Slot("Pressure_OiledRosewood", 556, new Vector3(-0.222595721f, 0.386814266f, -0.178363234f), new Vector3(-0.008924529f, 0.611410737f, 0.029778302f), 0.589999974f, 0.000000000f),
+                new Slot("Pressure_WornSteel", 636, new Vector3(-0.208000004f, 0.132095829f, -0.180000037f), new Vector3(0.208000004f, 0.455784500f, 0.199999958f), 0.389999986f, 0.750000000f),
+                new Slot("Pressure_BlackLeather", 288, new Vector3(-0.194671094f, 0.424501657f, -0.154829711f), new Vector3(-0.035033092f, 0.559104621f, 0.005903131f), 0.850000024f, 0.000000000f),
+                new Slot("Pressure_FadedCrimsonFelt", 320, new Vector3(-0.099810161f, 0.162885129f, -0.090236068f), new Vector3(0.102189846f, 0.190694809f, 0.111763932f), 0.910000026f, 0.000000000f),
+                new Slot("Pressure_WornWalnut", 300, new Vector3(-0.284999967f, -0.000000050f, -0.239999995f), new Vector3(0.284999967f, 0.139048353f, 0.279999971f), 0.720000029f, 0.000000000f),
+                new Slot("Pressure_RubbedOakEdge", 300, new Vector3(-0.274999976f, 0.002979548f, -0.230000004f), new Vector3(0.274999976f, 0.044694163f, 0.269999981f), 0.680000007f, 0.000000000f)),
+            new Item("damaged_eardrum", 7632, new Vector3(-0.245515049f, -0.000000040f, -0.168499991f), new Vector3(0.250999987f, 0.633762956f, 0.167027205f),
+                new Slot("Eardrum_OxidisedBrass", 1532, new Vector3(-0.234235242f, 0.060015511f, -0.088888742f), new Vector3(0.236253306f, 0.614742696f, 0.167027205f), 0.490000010f, 0.620000005f),
+                new Slot("Eardrum_DeepResonatorCavity", 520, new Vector3(-0.229774535f, 0.121060655f, -0.096034944f), new Vector3(0.231792599f, 0.606631041f, 0.154356942f), 0.949999988f, 0.000000000f),
+                new Slot("Eardrum_FrayedIvoryThread", 1728, new Vector3(-0.103228644f, 0.230985850f, 0.029616402f), new Vector3(0.110554039f, 0.464037836f, 0.140247062f), 0.899999976f, 0.000000000f),
+                new Slot("Eardrum_WeatheredRoseBakelite", 1008, new Vector3(-0.245515049f, 0.068319581f, -0.112089097f), new Vector3(0.250999987f, 0.633762956f, 0.161514774f), 0.709999979f, 0.000000000f),
+                new Slot("Eardrum_DarkWoodStand", 300, new Vector3(-0.241314054f, -0.000000040f, -0.168499991f), new Vector3(0.243332118f, 0.070000023f, 0.142499983f), 0.750000000f, 0.000000000f),
+                new Slot("Eardrum_DarkFiberCreases", 240, new Vector3(-0.183346331f, 0.152493149f, -0.006337227f), new Vector3(0.185275018f, 0.585483909f, 0.158116624f), 0.899999976f, 0.000000000f),
+                new Slot("Eardrum_StretchedRoseSilk", 2304, new Vector3(-0.195177302f, 0.141158834f, -0.017666431f), new Vector3(0.197307616f, 0.595218420f, 0.161208808f), 0.839999974f, 0.000000000f)),
         };
 
         // Unity's imported hierarchy carries its unit/axis conversion.
@@ -94,6 +120,8 @@ namespace FamilyPortrait.Editor
         public static void Bake() => BakeItems(Approved);
 
         public static void BakeNext() => BakeItems(Approved.Where(i => i.Id is "sound_collapse" or "broken_frequency" or "nervous_system").ToArray());
+
+        public static void BakeThird() => BakeItems(Approved.Where(i => i.Id is "dead_channel" or "pressure_point" or "damaged_eardrum").ToArray());
 
         private static void BakeItems(Item[] items)
         {
@@ -218,6 +246,15 @@ namespace FamilyPortrait.Editor
             else mat.shader=shader;
             mat.SetColor("_BaseColor",Color.white);
             mat.SetTexture("_BaseMap",tex);
+            // Preserve the approved faint phosphor trace in a dark gameplay room.
+            // Only the screen material emits; the dynamic pickup is not a GI contributor.
+            if (slot.Name == "Channel_CurvedPhosphor")
+            {
+                mat.SetTexture("_EmissionMap",tex);
+                mat.SetColor("_EmissionColor",new Color(.72f,.72f,.72f,1f));
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags=MaterialGlobalIlluminationFlags.BakedEmissive;
+            }
             mat.SetFloat("_Metallic",slot.Metallic);
             mat.SetFloat("_Smoothness",1f-slot.Roughness);
             mat.SetFloat("_Surface",0f);mat.SetFloat("_AlphaClip",0f);

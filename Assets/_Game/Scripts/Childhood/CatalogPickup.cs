@@ -35,7 +35,7 @@ namespace FamilyPortrait.Childhood
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
                     // These approved sculptures are authored with their face away from the entry camera.
                     // Start the existing pickup spin from the readable front; combat poses stay untouched.
-                    if ((itemId is "inner_demons" or "screaming_mirror" or "sound_collapse" or "broken_frequency") && art.TryGetComponent(out MeshFilter mesh) &&
+                    if ((itemId is "inner_demons" or "screaming_mirror" or "sound_collapse" or "broken_frequency" or "dead_channel" or "damaged_eardrum") && art.TryGetComponent(out MeshFilter mesh) &&
                         Resources.Load<GameObject>("ExpansionItemModels/" + itemId)?.GetComponent<MeshFilter>()?.sharedMesh == mesh.sharedMesh)
                         art.localRotation = Quaternion.Euler(0f, 180f, 0f);
 #endif

@@ -1,0 +1,29 @@
+{
+  "original_sha256": "5FDA7184307F8EAD7D5311F05A04A4232F1F78905C22D5CFEE148DA223D1477F",
+  "triangle_transport_sha256": "12D91969AB11EF1D003658552ED3D7681BB1DF348A637136704170A81EB4A95B",
+  "original_polygons": {
+    "4": 2936,
+    "40": 2,
+    "32": 2
+  },
+  "exported_polygons": 6008,
+  "triangle_count": 6008,
+  "exact_material_triangle_counts": {
+    "Pressure_OldBrass": 2120,
+    "Pressure_SocketShadow": 1488,
+    "Pressure_OiledRosewood": 556,
+    "Pressure_WornSteel": 636,
+    "Pressure_BlackLeather": 288,
+    "Pressure_FadedCrimsonFelt": 320,
+    "Pressure_WornWalnut": 300,
+    "Pressure_RubbedOakEdge": 300
+  },
+  "matched_oriented_triangles": 6008,
+  "max_corner_position_delta_m": 9.541398640621973e-08,
+  "max_uv_delta": 0,
+  "max_normal_vector_delta": 0.0009062463390022024,
+  "min_double_area": 7.482026454763953e-07,
+  "no_reversed_winding": true,
+  "zero_degeneration": true,
+  "removed_zero_area": 0
+}

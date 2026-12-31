@@ -1,0 +1,138 @@
+{
+  "id": "dead_channel",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 4,6,7, exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 392,
+  "old_bounds_Unity": [
+    [
+      -0.33,
+      0.002,
+      -0.2475
+    ],
+    [
+      0.33,
+      0.7094,
+      0.289
+    ]
+  ],
+  "new_triangles": 7544,
+  "new_bounds_Unity": [
+    [
+      -0.33,
+      0.002,
+      -0.2475
+    ],
+    [
+      0.33,
+      0.7094,
+      0.289
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 7544,
+    "bounds_Unity": [
+      [
+        -0.33,
+        0.002,
+        -0.2475
+      ],
+      [
+        0.33,
+        0.7094,
+        0.289
+      ]
+    ]
+  },
+  "materials": {
+    "Channel_DullAluminium": {
+      "albedo": "Channel_DullAluminium_BaseColor.png",
+      "roughness": 0.4699999988079071,
+      "metallic": 0.6600000262260437,
+      "backup_linear": [
+        0.34191441535949707,
+        0.3277781009674072,
+        0.24228112399578094,
+        1.0
+      ]
+    },
+    "Channel_RubbedRubber": {
+      "albedo": "Channel_RubbedRubber_BaseColor.png",
+      "roughness": 0.8700000047683716,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.04373503103852272,
+        0.05780543014407158,
+        0.05126945674419403,
+        1.0
+      ]
+    },
+    "Channel_AgedBakelite": {
+      "albedo": "Channel_AgedBakelite_BaseColor.png",
+      "roughness": 0.7599999904632568,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.08228270709514618,
+        0.07421357184648514,
+        0.06480326503515244,
+        1.0
+      ]
+    },
+    "Channel_CurvedPhosphor": {
+      "albedo": "Channel_CurvedPhosphor_BaseColor.png",
+      "roughness": 0.3799999952316284,
+      "metallic": 0.2199999988079071,
+      "backup_linear": [
+        0.05951123684644699,
+        0.15292614698410034,
+        0.13286831974983215,
+        1.0
+      ]
+    },
+    "Channel_SmokedWalnut": {
+      "albedo": "Channel_SmokedWalnut_BaseColor.png",
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.17144110798835754,
+        0.09758734703063965,
+        0.06301001459360123,
+        1.0
+      ]
+    },
+    "Channel_VentShadow": {
+      "albedo": "Channel_VentShadow_BaseColor.png",
+      "roughness": 0.9300000071525574,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.012286487966775894,
+        0.01599629409611225,
+        0.014443843625485897,
+        1.0
+      ]
+    },
+    "Channel_TarnishedHardware": {
+      "albedo": "Channel_TarnishedHardware_BaseColor.png",
+      "roughness": 0.5299999713897705,
+      "metallic": 0.6100000143051147,
+      "backup_linear": [
+        0.38132601976394653,
+        0.2581828534603119,
+        0.09758734703063965,
+        1.0
+      ]
+    },
+    "Channel_CharcoalBezel": {
+      "albedo": "Channel_CharcoalBezel_BaseColor.png",
+      "roughness": 0.8299999833106995,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.020288562402129173,
+        0.027320891618728638,
+        0.02518685907125473,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}

@@ -22,6 +22,9 @@ namespace FamilyPortrait.Tests
         [TestCase("sound_collapse",6556,452,6,-0.347000003f,-0.000000080f,-0.310241431f,0.347000003f,0.787092626f,0.392098784f)]
         [TestCase("broken_frequency",5704,368,8,-0.344999999f,0.004999976f,-0.152769148f,0.344999999f,0.732482016f,0.204999924f)]
         [TestCase("nervous_system",8612,968,9,-0.310000002f,0.000999943f,-0.255000025f,0.310000002f,0.360098541f,0.254999995f)]
+        [TestCase("dead_channel",7320,392,8,-0.329999983f,0.001999993f,-0.247500107f,0.329999983f,0.709401608f,0.288999885f)]
+        [TestCase("pressure_point",6008,376,8,-0.284999967f,-0.000000050f,-0.239999995f,0.284999967f,0.623090863f,0.279999971f)]
+        [TestCase("damaged_eardrum",7632,348,7,-0.245515049f,-0.000000040f,-0.168499991f,0.250999987f,0.633762956f,0.167027205f)]
         public void ExactApprovedNativeMeshUsesOriginalPivotAndLegacyIcon(string id,int tris,int oldTris,int slots,
             float minX,float minY,float minZ,float maxX,float maxY,float maxZ)
         {
@@ -61,6 +64,14 @@ namespace FamilyPortrait.Tests
                     Assert.That(mat.GetTexture("_BaseMap").name,Is.EqualTo(mat.name+"_BaseColor"));
                     Assert.That(AssetDatabase.GetAssetPath(mat.GetTexture("_BaseMap")),Does.Contain("/"+id+"/"));
                     Assert.That(mat.GetFloat("_AlphaClip"),Is.Zero);
+                    if (mat.name=="Channel_CurvedPhosphor")
+                    {
+                        Assert.That(mat.IsKeywordEnabled("_EMISSION"),Is.True);
+                        Assert.That(mat.GetTexture("_EmissionMap"),Is.SameAs(mat.GetTexture("_BaseMap")));
+                        Assert.That(mat.GetColor("_EmissionColor").r,Is.EqualTo(.72f).Within(.0001f));
+                        Assert.That(mat.globalIlluminationFlags,Is.EqualTo(MaterialGlobalIlluminationFlags.BakedEmissive));
+                        Assert.That(GameObjectUtility.GetStaticEditorFlags(model.gameObject),Is.EqualTo((StaticEditorFlags)0));
+                    }
                 }
                 // Validate material-facing asymmetry independently from aggregate bounds.
                 if (id=="inner_demons")
@@ -92,8 +103,8 @@ namespace FamilyPortrait.Tests
             var root=new GameObject("Unchanged art guard");
             try
             {
-                foreach(string id in new[]{"dead_channel","pressure_point",
-                        "damaged_eardrum","aftershock","dead_pixels","memory_loss"})
+                foreach(string id in new[]{
+                        "aftershock","dead_pixels","memory_loss"})
                 {
                     Assert.That(Resources.Load<GameObject>("ExpansionItemModels/"+id),Is.Null,id);
                     var model=(Transform)Call("Model",id,root.transform);
