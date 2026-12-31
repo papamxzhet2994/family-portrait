@@ -858,6 +858,7 @@ namespace FamilyPortrait.Floors
             if (IsSecondFloor && ChildhoodCampaign.IsNewSecondBoss(room.Template.Identifier))
                 ChildhoodIIBossArenaArt.Dress(environment.transform, room.Template.Identifier,
                     RoomDimensions(room), room.Template.RewardPoint);
+            if (IsSecondFloor) ChildhoodIIBossArenaArt.DressDrawing(environment.transform, room.Template.Identifier);
             result.Televisions = environment.GetComponentsInChildren<ChildhoodTelevision>(true);
             if (room.Id == stashRoomId)
                 foreach (var prop in environment.GetComponentsInChildren<Transform>(true))

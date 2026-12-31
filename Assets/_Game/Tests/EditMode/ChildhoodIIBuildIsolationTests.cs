@@ -78,6 +78,8 @@ namespace FamilyPortrait.Tests
         public void FloorOnlyResourceBanksNeverReappearUnderGlobalRoots()
         {
             Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Resources/ChildhoodIISpecialArt"), Is.False);
+            Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Resources/ChildhoodIIBossArt"), Is.False);
+            Assert.That(AssetDatabase.IsValidFolder(SecondFloor + "Resources/ChildhoodIIBossArt"), Is.True);
             Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Resources/ChildhoodIIMinors"), Is.False);
             Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Audio/Boss/Resources/ChildhoodIIBossFoley"), Is.False);
             Assert.That(AssetDatabase.IsValidFolder("Assets/_Game/Audio/Boss/Resources/PuppetFoley"), Is.False);

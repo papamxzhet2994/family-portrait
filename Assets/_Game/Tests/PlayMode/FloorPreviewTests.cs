@@ -1853,6 +1853,100 @@ namespace FamilyPortrait.Tests
                 "Boss gameplay returns to the same tracking lens as ordinary combat");
         }
 
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIIApprovedArenaSceneryAndDrawingAppearInActualRooms()
+        {
+            var config=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            string output=System.Environment.GetEnvironmentVariable("FP_CH2_ARENA_ART_CAPTURE_DIR");
+            if(!string.IsNullOrEmpty(output))System.IO.Directory.CreateDirectory(output);
+            foreach(var pair in new[]{("ch2-puppet-master","PuppetTheatre",11030),("ch2-other-me","MirrorGallery",4101),("ch2-uninvited","EmptySupper",8112),("ch2-nursery-after","DrawingHouse",2828)})
+            {
+                bool drawing=pair.Item2=="DrawingHouse";
+                string[] arenaIds={"ch2-puppet-master","ch2-other-me","ch2-uninvited"};
+                int seed=Enumerable.Range(1,256).First(value=>
+                {
+                    var plan=FloorGenerator.Generate(config,value,t=>arenaIds.Contains(t.Identifier),drawing?FloorModifierRules.ForSeed(value):FloorModifier.None,true).WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
+                    return plan.Rooms.Any(r=>r.Template.Identifier==pair.Item1&&(drawing? r.Kind!=RoomKind.Secret&&plan.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None:r.Kind==RoomKind.Boss));
+                });
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(seed,false);
+                var room=layout.Rooms.First(r=>r.Template.Identifier==pair.Item1&&(drawing? r.Kind!=RoomKind.Secret&&layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None:r.Kind==RoomKind.Boss));
+                Component boss=null;
+                if(drawing)
+                {
+                    if(room!=Current){var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));}
+                    yield return ClearCombat();
+                }
+                else
+                {
+                    Assert.That(Call(session,"PreviewEnterBoss",false),Is.True);
+                    boss=Prop<Component>(Prop<Component>(run,"CurrentRoom"),"Boss");
+                    yield return WaitFor(()=>!Prop<bool>(boss,"IntroActive"));
+                }
+                Assert.That(Current,Is.SameAs(room));
+                var current=Prop<Component>(run,"CurrentRoom");
+                var props=current.GetComponentsInChildren<Transform>(true).Where(t=>t.name==pair.Item2+" / Blender scenery"&&t.gameObject.activeInHierarchy).ToArray();
+                Assert.That(props.Length,Is.EqualTo(drawing?1:2),pair.Item1);
+                var camera=Camera.main;float until=Time.realtimeSinceStartup+8f;
+                while(Mathf.Abs(camera.transform.eulerAngles.x-52f)>.1f&&Time.realtimeSinceStartup<until)yield return null;
+                Assert.That(camera.transform.eulerAngles.x,Is.EqualTo(52f).Within(.1f));
+                if(!string.IsNullOrEmpty(output))SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(output,pair.Item2+"-gameplay.png"));
+                foreach(var prop in props)
+                {
+                    Assert.That(prop.GetComponentsInChildren<Collider>(true),Is.Empty);
+                    Assert.That(prop.GetComponentsInChildren<Light>(true),Is.Empty);
+                    Assert.That(prop.GetComponentsInChildren<Camera>(true),Is.Empty);
+                    Assert.That(prop.GetComponentsInChildren<ReflectionProbe>(true),Is.Empty);
+                    var r=prop.GetComponentsInChildren<MeshRenderer>().Single();
+                    var mf=r.GetComponent<MeshFilter>();
+                    Assert.That(Enumerable.Range(0,mf.sharedMesh.subMeshCount).Sum(i=>(long)mf.sharedMesh.GetIndexCount(i)/3),Is.EqualTo(pair.Item3));
+                    Assert.That(r.sharedMaterials.All(m=>m&&m.shader&&m.shader.isSupported&&!ShaderUtil.ShaderHasError(m.shader)),Is.True);
+                    Assert.That(r.bounds.min.y-current.transform.position.y,Is.InRange(-.015f,.025f),pair.Item2+" actual floor contact");
+                    if(pair.Item2=="MirrorGallery")
+                    {
+                        var glass=r.sharedMaterials.Single(m=>m.shader.name=="FamilyPortrait/StaticAntiqueMirror");
+                        float deadline=Time.realtimeSinceStartup+4f;
+                        do
+                        {
+                            bool wasAsync=ShaderUtil.allowAsyncCompilation;
+                            try
+                            {
+                                ShaderUtil.allowAsyncCompilation=false;
+                                SchoolRoomPresentationPlayModeTests.Capture(camera,null);
+                                int pass=glass.FindPass("MirrorForward");
+                                if(pass>=0&&!ShaderUtil.IsPassCompiled(glass,pass))ShaderUtil.CompilePass(glass,pass,true);
+                            }finally{ShaderUtil.allowAsyncCompilation=wasAsync;}
+                            if(glass.FindPass("MirrorForward")>=0&&ShaderUtil.IsPassCompiled(glass,glass.FindPass("MirrorForward")))break;
+                            yield return null;
+                        }while(Time.realtimeSinceStartup<deadline);
+                        string diagnostic=$"Actual mirror active shader={glass.shader.name}; passes={string.Join(",",Enumerable.Range(0,glass.passCount).Select(glass.GetPassName))}; pipeline={GraphicsSettings.currentRenderPipeline?.name}";
+                        Assert.That(glass.FindPass("MirrorForward"),Is.GreaterThanOrEqualTo(0),diagnostic);
+                        Assert.That(glass.GetShaderPassEnabled("MirrorForward"),Is.True,diagnostic);
+                        Assert.That(ShaderUtil.IsPassCompiled(glass,glass.FindPass("MirrorForward")),Is.True,diagnostic);
+                        Assert.That(ShaderUtil.ShaderHasError(glass.shader),Is.False,diagnostic);
+                    }
+                    if(drawing){var old=current.GetComponentsInChildren<Transform>(true).Single(t=>t.name=="Drawn house torn off the wall");Assert.That(old.GetComponentsInChildren<Renderer>(true).All(x=>!x.enabled),Is.True);}
+                    if(!string.IsNullOrEmpty(output))
+                    {
+                        Vector3 save=camera.transform.position; var rot=camera.transform.rotation;
+                        try
+                        {
+                            camera.transform.position=r.bounds.center-camera.transform.forward*(drawing?3.5f:6.4f);
+                            string file=pair.Item2+"-"+System.Array.IndexOf(props,prop);
+                            SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(output,file+"-detail.png"));
+                            if(pair.Item2=="MirrorGallery")
+                            {
+                                camera.transform.rotation=Quaternion.Euler(52,16,0);camera.transform.position=r.bounds.center-camera.transform.forward*6.4f;
+                                SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(output,file+"-angle.png"));
+                            }
+                        }finally{camera.transform.SetPositionAndRotation(save,rot);}
+                    }
+                }
+                if(boss!=null){var hp=Prop<Component>(boss,"Health");Assert.That(Call(hp,"ApplyDamage",1000f,Vector3.zero,player.gameObject),Is.EqualTo(true));yield return WaitFor(()=>Prop<bool>(boss,"Cleared"));}
+                if(pad!=null)InputSystem.RemoveDevice(pad);pad=null;
+            }
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator ChildhoodIIBossRecordedFoleyPlaysAtRealEncounterEvents()
         {
