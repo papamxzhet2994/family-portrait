@@ -1,0 +1,242 @@
+{
+  "PuppetSummon": [
+    {
+      "name": "New_Doll_SpoolCoat",
+      "tris": 2444,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        -0.1487674117088318,
+        -0.08468091487884521,
+        0.28500083088874817
+      ],
+      "bounds_max": [
+        0.1512700617313385,
+        0.07539978623390198,
+        1.1304998397827148
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Wood",
+        "FP_Summon_Brass",
+        "FP_Summon_Void",
+        "FP_Summon_Twine"
+      ]
+    },
+    {
+      "name": "New_Doll_WoodenMask",
+      "tris": 4816,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        -0.10691722482442856,
+        -0.08384375274181366,
+        0.6829999685287476
+      ],
+      "bounds_max": [
+        0.11017151921987534,
+        0.0639636442065239,
+        0.9039999842643738
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Mask",
+        "FP_Summon_Void",
+        "FP_Summon_Wood"
+      ]
+    },
+    {
+      "name": "New_Doll_ShoulderL",
+      "tris": 1544,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        -0.30316248536109924,
+        -0.13931983709335327,
+        0.2554795742034912
+      ],
+      "bounds_max": [
+        -0.11551181972026825,
+        0.03599727526307106,
+        0.6360000371932983
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Wood",
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Mask"
+      ]
+    },
+    {
+      "name": "New_Doll_ShoulderR",
+      "tris": 1544,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        0.11551181972026825,
+        -0.13931983709335327,
+        0.2554795742034912
+      ],
+      "bounds_max": [
+        0.30316248536109924,
+        0.03599727526307106,
+        0.6360000371932983
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Wood",
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Mask"
+      ]
+    },
+    {
+      "name": "New_Doll_HipHinge",
+      "tris": 2824,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        -0.12800000607967377,
+        -0.11200004070997238,
+        0.041000012308359146
+      ],
+      "bounds_max": [
+        0.12800000607967377,
+        0.05199996381998062,
+        0.32934877276420593
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Cuff",
+        "FP_Summon_Wood",
+        "FP_Summon_Shoes",
+        "FP_Summon_ClothTrim"
+      ]
+    }
+  ],
+  "GuestHand": [
+    {
+      "name": "New_Hand_PalmCuff",
+      "tris": 1936,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        -0.14300000667572021,
+        -0.14399999380111694,
+        -0.06600002199411392
+      ],
+      "bounds_max": [
+        0.14100000262260437,
+        0.2497391700744629,
+        0.06882865726947784
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_Cuff",
+        "FP_Summon_ClothTrim"
+      ]
+    },
+    {
+      "name": "New_Hand_Digit0",
+      "tris": 768,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        -0.09892918914556503,
+        -0.28803926706314087,
+        -0.05346338078379631
+      ],
+      "bounds_max": [
+        -0.039000004529953,
+        -0.07968375831842422,
+        0.052472785115242004
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ]
+    },
+    {
+      "name": "New_Hand_Digit1",
+      "tris": 768,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        -0.03199999779462814,
+        -0.338641494512558,
+        -0.054007116705179214
+      ],
+      "bounds_max": [
+        0.025999998673796654,
+        -0.10209830105304718,
+        0.052477121353149414
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ]
+    },
+    {
+      "name": "New_Hand_Digit2",
+      "tris": 768,
+      "pivot_delta_m": 3.725290298461914e-09,
+      "bounds_min": [
+        0.03299999609589577,
+        -0.28803926706314087,
+        -0.05346338078379631
+      ],
+      "bounds_max": [
+        0.0929291844367981,
+        -0.07968375831842422,
+        0.052472785115242004
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ]
+    },
+    {
+      "name": "New_Hand_Digit3",
+      "tris": 768,
+      "pivot_delta_m": 0.0,
+      "bounds_min": [
+        -0.23457801342010498,
+        -0.13380394876003265,
+        -0.0534229539334774
+      ],
+      "bounds_max": [
+        -0.09069293737411499,
+        0.041012443602085114,
+        0.0524708516895771
+      ],
+      "uv_ok": true,
+      "degenerate": 0,
+      "manifold": true,
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ]
+    }
+  ]
+}

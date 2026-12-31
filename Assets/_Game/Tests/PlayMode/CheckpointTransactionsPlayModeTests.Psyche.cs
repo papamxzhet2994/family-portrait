@@ -40,7 +40,7 @@ namespace FamilyPortrait.Tests
             PlayPsycheRoom(true, true, verifyArtOnly: true);
 
         private IEnumerator PlayPsycheRoom(bool hurt, bool second, bool checkCollection = false,
-            bool verifyArtOnly = false)
+            bool verifyArtOnly = false, bool forceApprovedAnger = false)
         {
             int seed = 40;
             if (second)
@@ -55,6 +55,11 @@ namespace FamilyPortrait.Tests
             }
             yield return StartRun(RoomKind.Combat, fixedSeed: seed, modern: true);
             if (second) yield return AdvanceToSecondFloor();
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            if (forceApprovedAnger)
+                foreach(string competingId in new[]{"nervous_system","overdrive","screaming_inside"})
+                    Assert.That(Call(player,"EquipItem",competingId),Is.True,competingId);
+#endif
             yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
             var layout = Prop<FloorLayout>(floor, "Layout");
             var branch = PsycheRoomPlan.Find(layout);
@@ -117,6 +122,17 @@ namespace FamilyPortrait.Tests
             string other = Prop<string>(floor, "NearbySpecialRoomAction");
             Assert.That(other, Does.Contain(hurt ? "−4 мон." : "Взять «"));
             string secondId = Prop<string>(Prop<Component>(floor, "NearbyPsycheItem"), "ItemId");
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            if (forceApprovedAnger)
+            {
+                Assert.That(secondId,Is.EqualTo("uncontrolled_anger"));
+                var art=Prop<Component>(run,"CurrentRoom").GetComponentsInChildren<MeshFilter>(true)
+                    .Single(m=>m.sharedMesh==ApprovedExpansionMesh(secondId));
+                Assert.That(art.transform.parent.name,Is.EqualTo(secondId));
+                Assert.That(art.transform.localPosition,Is.EqualTo(Vector3.zero));
+                CaptureApprovedExpansion("uncontrolled_anger-breakdown.png");
+            }
+#endif
             Assert.That(secondId, Is.Not.EqualTo(firstId));
             if (hurt && coins < 4)
             {

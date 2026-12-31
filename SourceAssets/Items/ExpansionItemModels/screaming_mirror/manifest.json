@@ -1,0 +1,127 @@
+{
+  "id": "screaming_mirror",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 9,5,1 and Mask, exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 392,
+  "old_bounds_Unity": [
+    [
+      -0.306,
+      0.0,
+      -0.194
+    ],
+    [
+      0.306,
+      0.73878,
+      0.14918
+    ]
+  ],
+  "new_triangles": 4228,
+  "new_bounds_Unity": [
+    [
+      -0.306,
+      0.0,
+      -0.194
+    ],
+    [
+      0.306,
+      0.73473,
+      0.14918
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 4228,
+    "bounds_Unity": [
+      [
+        -0.306,
+        -0.0,
+        -0.194
+      ],
+      [
+        0.306,
+        0.73473,
+        0.14918
+      ]
+    ]
+  },
+  "materials": {
+    "Mirror_DarkenedBack": {
+      "albedo": "Mirror_DarkenedBack_BaseColor.png",
+      "roughness": 0.7799999713897705,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.06480326503515244,
+        0.0382043719291687,
+        0.02518685907125473,
+        1.0
+      ]
+    },
+    "Mirror_PewterRim": {
+      "albedo": "Mirror_PewterRim_BaseColor.png",
+      "roughness": 0.41999998688697815,
+      "metallic": 0.6499999761581421,
+      "backup_linear": [
+        0.2746773064136505,
+        0.31398871541023254,
+        0.3277781009674072,
+        1.0
+      ]
+    },
+    "Mirror_DarkFractures": {
+      "albedo": "Mirror_DarkFractures_BaseColor.png",
+      "roughness": 0.6200000047683716,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.03189603239297867,
+        0.0423114113509655,
+        0.045186202973127365,
+        1.0
+      ]
+    },
+    "Mirror_PatinaBrass": {
+      "albedo": "Mirror_PatinaBrass_BaseColor.png",
+      "roughness": 0.44999998807907104,
+      "metallic": 0.5799999833106995,
+      "backup_linear": [
+        0.33716362714767456,
+        0.2158605009317398,
+        0.10461648553609848,
+        1.0
+      ]
+    },
+    "Mirror_QuietGlass": {
+      "albedo": "Mirror_QuietGlass_BaseColor.png",
+      "roughness": 0.23999999463558197,
+      "metallic": 0.5799999833106995,
+      "backup_linear": [
+        0.2622506618499756,
+        0.34670406579971313,
+        0.3613067865371704,
+        1.0
+      ]
+    },
+    "Mirror_WornWalnut": {
+      "albedo": "Mirror_WornWalnut_BaseColor.png",
+      "roughness": 0.6899999976158142,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.14126329123973846,
+        0.06847816705703735,
+        0.040915198624134064,
+        1.0
+      ]
+    },
+    "Mirror_SilverChips": {
+      "albedo": "Mirror_SilverChips_BaseColor.png",
+      "roughness": 0.36000001430511475,
+      "metallic": 0.44999998807907104,
+      "backup_linear": [
+        0.43415364623069763,
+        0.5520114302635193,
+        0.5711248517036438,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}

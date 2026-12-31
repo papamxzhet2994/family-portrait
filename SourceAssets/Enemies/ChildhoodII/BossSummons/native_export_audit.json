@@ -1,0 +1,348 @@
+{
+  "PuppetSummon": [
+    {
+      "name": "New_Doll_SpoolCoat",
+      "vertices": 2352,
+      "triangles": 2444,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "min": [
+        -0.1487674117088318,
+        0.28500083088874817,
+        -0.07539978623390198
+      ],
+      "max": [
+        0.1512700617313385,
+        1.1304998397827148,
+        0.08468091487884521
+      ],
+      "slots": [
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Wood",
+        "FP_Summon_Brass",
+        "FP_Summon_Void",
+        "FP_Summon_Twine"
+      ],
+      "indices": [
+        2016,
+        1632,
+        324,
+        2592,
+        288,
+        480
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "e3bd69e63184f68c28d1fb3d3d2d96357538a0db1e4a3b90f7289ce6c12dcaab"
+    },
+    {
+      "name": "New_Doll_WoodenMask",
+      "vertices": 3048,
+      "triangles": 4816,
+      "pivot": [
+        0.0,
+        0.7699999809265137,
+        0.003000000026077032
+      ],
+      "min": [
+        -0.10691722482442856,
+        -0.08700001239776611,
+        -0.06696364283561707
+      ],
+      "max": [
+        0.11017151921987534,
+        0.1340000033378601,
+        0.08084375411272049
+      ],
+      "slots": [
+        "FP_Summon_Mask",
+        "FP_Summon_Void",
+        "FP_Summon_Wood"
+      ],
+      "indices": [
+        10368,
+        3384,
+        696
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "0b6198ade99c90344d5ddaeac164a81460fb7f4c1a7550ac707da0101bb047e9"
+    },
+    {
+      "name": "New_Doll_ShoulderL",
+      "vertices": 1335,
+      "triangles": 1544,
+      "pivot": [
+        -0.12999999523162842,
+        0.6100000143051147,
+        0.014000000432133675
+      ],
+      "min": [
+        -0.17316249012947083,
+        -0.35452044010162354,
+        -0.049997277557849884
+      ],
+      "max": [
+        0.014488175511360168,
+        0.026000022888183594,
+        0.12531983852386475
+      ],
+      "slots": [
+        "FP_Summon_Wood",
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Mask"
+      ],
+      "indices": [
+        3264,
+        600,
+        288,
+        480
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 20,
+      "sha256": "3ee664f43c3f1efd5a67dd41b2f1dab9700bc44eeb4c7439974b37fa4fa12e68"
+    },
+    {
+      "name": "New_Doll_ShoulderR",
+      "vertices": 1336,
+      "triangles": 1544,
+      "pivot": [
+        0.12999999523162842,
+        0.6100000143051147,
+        0.014000000432133675
+      ],
+      "min": [
+        -0.014488175511360168,
+        -0.35452044010162354,
+        -0.049997277557849884
+      ],
+      "max": [
+        0.17316249012947083,
+        0.026000022888183594,
+        0.12531983852386475
+      ],
+      "slots": [
+        "FP_Summon_Wood",
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Mask"
+      ],
+      "indices": [
+        3264,
+        600,
+        288,
+        480
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "68ec86b6fe7c6084d3cac087e348f6159e901e66c894868e33a972f61d0a30fc"
+    },
+    {
+      "name": "New_Doll_HipHinge",
+      "vertices": 2204,
+      "triangles": 2824,
+      "pivot": [
+        0.0,
+        0.30000001192092896,
+        0.0
+      ],
+      "min": [
+        -0.12800000607967377,
+        -0.2590000033378601,
+        -0.05199996381998062
+      ],
+      "max": [
+        0.12800000607967377,
+        0.029348760843276978,
+        0.11200004070997238
+      ],
+      "slots": [
+        "FP_Summon_Cuff",
+        "FP_Summon_Wood",
+        "FP_Summon_Shoes",
+        "FP_Summon_ClothTrim"
+      ],
+      "indices": [
+        960,
+        3288,
+        3744,
+        480
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "6d5e499d0a04fb9cc2fbce6dcf9d19b9b93d012abc5e5cb086f7f296316193b4"
+    }
+  ],
+  "GuestHand": [
+    {
+      "name": "New_Hand_PalmCuff",
+      "vertices": 1542,
+      "triangles": 1936,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "min": [
+        -0.14300000667572021,
+        -0.06600002199411392,
+        -0.2497391700744629
+      ],
+      "max": [
+        0.14100000262260437,
+        0.06882865726947784,
+        0.14399999380111694
+      ],
+      "slots": [
+        "FP_Summon_Skin",
+        "FP_Summon_Cuff",
+        "FP_Summon_ClothTrim"
+      ],
+      "indices": [
+        2160,
+        1200,
+        2448
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "565373c9ec409a8cfce807933bd8d7c62b576552f78b07145dff7778364bf7ee"
+    },
+    {
+      "name": "New_Hand_Digit0",
+      "vertices": 636,
+      "triangles": 768,
+      "pivot": [
+        -0.06800000369548798,
+        0.012000000104308128,
+        0.0949999988079071
+      ],
+      "min": [
+        -0.030929185450077057,
+        -0.06546337902545929,
+        -0.01531624048948288
+      ],
+      "max": [
+        0.028999999165534973,
+        0.04047278314828873,
+        0.19303926825523376
+      ],
+      "slots": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ],
+      "indices": [
+        1296,
+        288,
+        720
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "d8e432b8cbc4fd3a2c0acc7d6eb357b7b22299bfe4820512b87e818a9e8a323c"
+    },
+    {
+      "name": "New_Hand_Digit1",
+      "vertices": 637,
+      "triangles": 768,
+      "pivot": [
+        -0.003000000026077032,
+        0.012000000104308128,
+        0.11699999868869781
+      ],
+      "min": [
+        -0.028999997302889824,
+        -0.0660071149468422,
+        -0.014901697635650635
+      ],
+      "max": [
+        0.028999999165534973,
+        0.040477119386196136,
+        0.22164149582386017
+      ],
+      "slots": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ],
+      "indices": [
+        1296,
+        288,
+        720
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "538fefd8fd049f1fcfc2000f427855c4205a0e55101d8be434d14db0ede259f7"
+    },
+    {
+      "name": "New_Hand_Digit2",
+      "vertices": 636,
+      "triangles": 768,
+      "pivot": [
+        0.06199999898672104,
+        0.012000000104308128,
+        0.0949999988079071
+      ],
+      "min": [
+        -0.02900000289082527,
+        -0.06546337902545929,
+        -0.01531624048948288
+      ],
+      "max": [
+        0.030929185450077057,
+        0.04047278314828873,
+        0.19303926825523376
+      ],
+      "slots": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ],
+      "indices": [
+        1296,
+        288,
+        720
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "be3846dceda1654ce9b4686c43cd3017476ab68cacb17c31e68f7b01ebc52d7f"
+    },
+    {
+      "name": "New_Hand_Digit3",
+      "vertices": 644,
+      "triangles": 768,
+      "pivot": [
+        -0.11699999868869781,
+        0.012000000104308128,
+        -0.017000000923871994
+      ],
+      "min": [
+        -0.11757801473140717,
+        -0.06542295217514038,
+        -0.02401244267821312
+      ],
+      "max": [
+        0.026307061314582825,
+        0.040470853447914124,
+        0.15080395340919495
+      ],
+      "slots": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ],
+      "indices": [
+        1296,
+        288,
+        720
+      ],
+      "tangent_fallback": 0,
+      "smooth_corner_normal_opposes_face": 0,
+      "sha256": "63e6eff886d3449e0570c7e9da9a3ca92b59c9c0fe584ebb590326e0ebb6073c"
+    }
+  ]
+}

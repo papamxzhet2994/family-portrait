@@ -22,6 +22,8 @@ namespace FamilyPortrait.Childhood
         private MaterialPropertyBlock block;
         private int variant, lastTint = -1;
         private bool inkShader;
+        private Stage04BossSummonModel.Part[] nativeParts;
+        private bool fading;
 
         internal static Stage04BossMinionArt Build(Transform parent, int variant)
         {
@@ -31,6 +33,13 @@ namespace FamilyPortrait.Childhood
             host.transform.SetParent(parent, false);
             var art = host.AddComponent<Stage04BossMinionArt>();
             art.variant = variant == 0 ? 0 : 1;
+            if (Stage04BossSummonModel.TryLoad(art.variant, out art.nativeParts))
+            {
+                art.block = new MaterialPropertyBlock();
+                art.BuildNative();
+                art.Hide();
+                return art;
+            }
             var shader = Shader.Find("Family Portrait/Paranoia Silhouette");
             art.inkShader = shader != null;
             if (shader == null)
@@ -68,7 +77,7 @@ namespace FamilyPortrait.Childhood
 
         internal void Pose(Vector3 position, Vector3 heading, float age, float charge, float dissolve)
         {
-            if (dissolve >= .999f || shared == null)
+            if (dissolve >= .999f || (shared == null && nativeParts == null))
             {
                 Hide();
                 return;
@@ -106,7 +115,18 @@ namespace FamilyPortrait.Childhood
             if (lastTint != tint)
             {
                 lastTint = tint;
-                for (int i = 0; i < shared.Length; i++)
+                if(nativeParts != null)
+                {
+                    bool fade=tint<48;
+                    block.SetColor(BaseColor,new Color(1f,1f,1f,tint/48f));
+                    for(int i=0;i<surfaces.Count;i++)
+                    {
+                        if(fade!=fading)surfaces[i].sharedMaterials=fade?nativeParts[i].Fade:nativeParts[i].Solid;
+                        surfaces[i].SetPropertyBlock(block);
+                    }
+                    fading=fade;
+                }
+                else for (int i = 0; i < shared.Length; i++)
                 {
                     Color pigment = Paint[variant][i];
                     pigment.a = (i == 0 ? .85f : .91f) * (tint / 48f);
@@ -117,6 +137,41 @@ namespace FamilyPortrait.Childhood
             }
             if (!gameObject.activeSelf)
                 gameObject.SetActive(true);
+        }
+
+        private void BuildNative()
+        {
+            // The five rest pivots and joint indices match the original procedural rig.
+            AttachNative(transform,0);
+            if(variant==0)
+            {
+                joints[0]=AttachNative(Joint("Loose wooden head",new(0,.77f,.003f)),1);
+                for(int i=0;i<2;i++)
+                    joints[i+1]=AttachNative(Joint("Threaded shoulder "+i,new((i==0?-1:1)*.13f,.61f,.014f)),i+2);
+                joints[3]=AttachNative(Joint("Warped hip hinge",new(0,.30f,0)),4);
+            }
+            else
+            {
+                for(int i=0;i<4;i++)
+                {
+                    bool thumb=i==3;
+                    float x=thumb?-.117f:-.068f+i*.065f;
+                    float z=thumb?-.017f:.095f+(i==1?.022f:0f);
+                    joints[i]=AttachNative(Joint("Curling digit "+i,new(x,.012f,z)),i+1);
+                }
+            }
+        }
+
+        private Transform AttachNative(Transform node,int part)
+        {
+            var surface=node.gameObject.AddComponent<MeshRenderer>();
+            surfaces.Add(surface);
+            node.gameObject.AddComponent<MeshFilter>().sharedMesh=nativeParts[part].Mesh;
+            surface.sharedMaterials=nativeParts[part].Solid;
+            // Keep the legacy no-caster contract, but normal PBR surfaces receive room lighting.
+            surface.shadowCastingMode=ShadowCastingMode.Off;
+            surface.receiveShadows=true;
+            return node;
         }
 
         private void BuildPuppet()

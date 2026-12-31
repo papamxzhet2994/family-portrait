@@ -1,0 +1,106 @@
+#if UNITY_EDITOR && !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+using System;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEditor;
+using Object=UnityEngine.Object;
+
+namespace FamilyPortrait.Tests
+{
+    public sealed class ExpansionItemNativeArtTests
+    {
+        private const BindingFlags Members=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;
+        private static Type Art=>Type.GetType("FamilyPortrait.Childhood.ExpansionItemArt, Assembly-CSharp",true);
+        private static object Call(string method,params object[] args)=>Art.GetMethod(method,Members).Invoke(null,args);
+
+        [TestCase("uncontrolled_anger",3076,560,6,-.204017f,.000500f,-.186286f,.213127f,.569f,.227f)]
+        [TestCase("inner_demons",9806,742,7,-.329957f,.0095f,-.214588f,.314240f,.533f,.243412f)]
+        [TestCase("screaming_mirror",4228,392,7,-.306f,0f,-.194f,.306f,.734729f,.149183f)]
+        public void ExactApprovedNativeMeshUsesOriginalPivotAndLegacyIcon(string id,int tris,int oldTris,int slots,
+            float minX,float minY,float minZ,float maxX,float maxY,float maxZ)
+        {
+            var parent=new GameObject("Approved expansion art anchor");
+            try
+            {
+                var prefab=Resources.Load<GameObject>("ExpansionItemModels/"+id);
+                Assert.That(prefab,Is.Not.Null);
+                var resource=prefab.GetComponent<MeshFilter>().sharedMesh;
+                var icon=(Sprite)Call("Icon",id);
+                var oldMesh=(Mesh)Call("ItemMesh",(int)Call("Index",id));
+                Assert.That(oldMesh.triangles.Length/3,Is.EqualTo(oldTris));
+                Assert.That(icon.texture.width,Is.EqualTo(72));
+                var model=(Transform)Call("Model",id,parent.transform);
+                Assert.That(model.GetComponent<MeshFilter>().sharedMesh,Is.SameAs(resource));
+                Assert.That(model.localPosition,Is.EqualTo(Vector3.zero));
+                Assert.That(model.localRotation,Is.EqualTo(Quaternion.identity));
+                Assert.That(model.localScale,Is.EqualTo(Vector3.one));
+                Assert.That(model.childCount,Is.Zero);
+                Assert.That(resource.triangles.Length/3,Is.EqualTo(tris));
+                Assert.That(resource.uv.Length,Is.EqualTo(resource.vertexCount));
+                Assert.That(resource.normals.Length,Is.EqualTo(resource.vertexCount));
+                Assert.That(Vector3.Distance(resource.bounds.min,new(minX,minY,minZ)),Is.LessThan(.0015f));
+                Assert.That(Vector3.Distance(resource.bounds.max,new(maxX,maxY,maxZ)),Is.LessThan(.0015f));
+                Assert.That(resource.subMeshCount,Is.EqualTo(slots));
+                var renderer=model.GetComponent<MeshRenderer>();
+                Assert.That(renderer.sharedMaterials.Length,Is.EqualTo(slots));
+                Assert.That(renderer.shadowCastingMode,Is.EqualTo(ShadowCastingMode.Off));
+                Assert.That(renderer.receiveShadows,Is.False);
+                Assert.That(model.GetComponentsInChildren<Collider>(true),Is.Empty);
+                Assert.That(model.GetComponentsInChildren<Light>(true),Is.Empty);
+                Assert.That(model.GetComponentsInChildren<MonoBehaviour>(true),Is.Empty);
+                foreach(var mat in renderer.sharedMaterials)
+                {
+                    Assert.That(mat.shader.name,Is.EqualTo("Universal Render Pipeline/Lit"));
+                    Assert.That(mat.GetTexture("_BaseMap"),Is.Not.Null);
+                    Assert.That(mat.GetTexture("_BaseMap").name,Is.EqualTo(mat.name+"_BaseColor"));
+                    Assert.That(AssetDatabase.GetAssetPath(mat.GetTexture("_BaseMap")),Does.Contain("/"+id+"/"));
+                    Assert.That(mat.GetFloat("_AlphaClip"),Is.Zero);
+                }
+                // Validate material-facing asymmetry independently from aggregate bounds.
+                if (id=="inner_demons")
+                {
+                    var v=resource.vertices;
+                    int wine=Array.FindIndex(renderer.sharedMaterials,m=>m.name=="Mask_DriedWine");
+                    int pale=Array.FindIndex(renderer.sharedMaterials,m=>m.name=="Mask_AshViolet");
+                    Assert.That(wine,Is.GreaterThanOrEqualTo(0)); Assert.That(pale,Is.GreaterThanOrEqualTo(0));
+                    Assert.That(resource.GetTriangles(wine).Max(i=>v[i].x),Is.LessThan(-.15f));
+                    Assert.That(resource.GetTriangles(pale).Min(i=>v[i].x),Is.GreaterThan(.13f));
+                }
+                if (id=="screaming_mirror")
+                {
+                    var v=resource.vertices;
+                    int cracks=Array.FindIndex(renderer.sharedMaterials,m=>m.name=="Mirror_DarkFractures");
+                    Assert.That(cracks,Is.GreaterThanOrEqualTo(0));
+                    Assert.That(resource.GetTriangles(cracks).Max(i=>v[i].z),Is.GreaterThan(.12f));
+                }
+                Assert.That(Call("Icon",id),Is.SameAs(icon));
+                Assert.That(Call("ItemMesh",(int)Call("Index",id)),Is.SameAs(oldMesh));
+                Assert.That(oldMesh,Is.Not.SameAs(resource));
+            }
+            finally{Object.DestroyImmediate(parent);}
+        }
+
+        [Test]
+        public void OtherExpansionModelsRemainProceduralOrExistingBellows()
+        {
+            var root=new GameObject("Unchanged art guard");
+            try
+            {
+                foreach(string id in new[]{"sound_collapse","broken_frequency","nervous_system","dead_channel","pressure_point",
+                        "damaged_eardrum","aftershock","dead_pixels","memory_loss"})
+                {
+                    Assert.That(Resources.Load<GameObject>("ExpansionItemModels/"+id),Is.Null,id);
+                    var model=(Transform)Call("Model",id,root.transform);
+                    Assert.That(model.GetComponent<MeshFilter>().sharedMesh,Is.SameAs(Call("ItemMesh",(int)Call("Index",id))),id);
+                }
+                Assert.That(Resources.Load<GameObject>("PsycheRooms/DeepBreath"),Is.Not.Null);
+                Assert.That(Call("Model","not_an_expansion",root.transform),Is.Null);
+            }
+            finally{Object.DestroyImmediate(root);}
+        }
+    }
+}
+#endif

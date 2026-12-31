@@ -1,0 +1,29 @@
+{
+  "original_sha256": "FBCBF4034E192452D44EF28EE0E98924D81A67A532688D1BDBB659FCABFFC433",
+  "triangle_transport_sha256": "F82204E40D1CD40B4317F43D375D3496508CE3982C587FA66640D050F9CB2890",
+  "original_polygons": {
+    "4": 4594,
+    "48": 6,
+    "36": 3,
+    "16": 12,
+    "14": 6
+  },
+  "exported_polygons": 9806,
+  "triangle_count": 9806,
+  "exact_material_triangle_counts": {
+    "MaskPedestal_OldBrass": 216,
+    "MaskPedestal_EbonizedWood": 432,
+    "Mask_DeepHollows": 1758,
+    "Mask_DriedWine": 2096,
+    "Mask_WornIvoryEdges": 608,
+    "Mask_PlasterMauve": 2348,
+    "Mask_AshViolet": 2348
+  },
+  "matched_oriented_triangles": 9806,
+  "max_corner_position_delta_m": 9.541398640621973e-08,
+  "max_uv_delta": 0,
+  "max_normal_vector_delta": 0.002264590130025307,
+  "min_double_area": 2.5832577355304395e-10,
+  "no_reversed_winding": true,
+  "zero_degeneration": true
+}

@@ -1,0 +1,302 @@
+{
+  "PuppetSummon": [
+    {
+      "name": "New_Doll_SpoolCoat",
+      "pivot_unity": [
+        0,
+        0,
+        0
+      ],
+      "local_position_blender": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 2444,
+      "min_blender": [
+        -0.1487674117088318,
+        -0.08468100428581238,
+        0.28500083088874817
+      ],
+      "max_blender": [
+        0.1512700617313385,
+        0.07539959996938705,
+        1.1304998397827148
+      ],
+      "materials": [
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Wood",
+        "FP_Summon_Brass",
+        "FP_Summon_Void",
+        "FP_Summon_Twine"
+      ]
+    },
+    {
+      "name": "New_Doll_WoodenMask",
+      "pivot_unity": [
+        0,
+        0.77,
+        0.003
+      ],
+      "local_position_blender": [
+        0.0,
+        -0.003000000026077032,
+        0.7699999809265137
+      ],
+      "triangles": 4816,
+      "min_blender": [
+        -0.10691722482442856,
+        -0.08384375274181366,
+        0.6829999685287476
+      ],
+      "max_blender": [
+        0.11017151921987534,
+        0.0639636367559433,
+        0.9039999842643738
+      ],
+      "materials": [
+        "FP_Summon_Mask",
+        "FP_Summon_Void",
+        "FP_Summon_Wood"
+      ]
+    },
+    {
+      "name": "New_Doll_ShoulderL",
+      "pivot_unity": [
+        -0.13,
+        0.61,
+        0.014
+      ],
+      "local_position_blender": [
+        -0.12999999523162842,
+        -0.014000000432133675,
+        0.6100000143051147
+      ],
+      "triangles": 1544,
+      "min_blender": [
+        -0.30316248536109924,
+        -0.1393197774887085,
+        0.2554795444011688
+      ],
+      "max_blender": [
+        -0.11551181972026825,
+        0.035997286438941956,
+        0.6360000371932983
+      ],
+      "materials": [
+        "FP_Summon_Wood",
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Mask"
+      ]
+    },
+    {
+      "name": "New_Doll_ShoulderR",
+      "pivot_unity": [
+        0.13,
+        0.61,
+        0.014
+      ],
+      "local_position_blender": [
+        0.12999999523162842,
+        -0.014000000432133675,
+        0.6100000143051147
+      ],
+      "triangles": 1544,
+      "min_blender": [
+        0.11551181972026825,
+        -0.1393197774887085,
+        0.2554795444011688
+      ],
+      "max_blender": [
+        0.30316248536109924,
+        0.035997286438941956,
+        0.6360000371932983
+      ],
+      "materials": [
+        "FP_Summon_Wood",
+        "FP_Summon_Coat",
+        "FP_Summon_ClothTrim",
+        "FP_Summon_Mask"
+      ]
+    },
+    {
+      "name": "New_Doll_HipHinge",
+      "pivot_unity": [
+        0,
+        0.3,
+        0
+      ],
+      "local_position_blender": [
+        0.0,
+        0.0,
+        0.30000001192092896
+      ],
+      "triangles": 2824,
+      "min_blender": [
+        -0.12800000607967377,
+        -0.1120000034570694,
+        0.04100000858306885
+      ],
+      "max_blender": [
+        0.12800000607967377,
+        0.052000001072883606,
+        0.32934877276420593
+      ],
+      "materials": [
+        "FP_Summon_Cuff",
+        "FP_Summon_Wood",
+        "FP_Summon_Shoes",
+        "FP_Summon_ClothTrim"
+      ]
+    }
+  ],
+  "GuestHand": [
+    {
+      "name": "New_Hand_PalmCuff",
+      "pivot_unity": [
+        0,
+        0,
+        0
+      ],
+      "local_position_blender": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "triangles": 1936,
+      "min_blender": [
+        -0.14300000667572021,
+        -0.14399999380111694,
+        -0.06599999964237213
+      ],
+      "max_blender": [
+        0.14100000262260437,
+        0.24973918497562408,
+        0.06882869452238083
+      ],
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_Cuff",
+        "FP_Summon_ClothTrim"
+      ]
+    },
+    {
+      "name": "New_Hand_Digit0",
+      "pivot_unity": [
+        -0.068,
+        0.012,
+        0.095
+      ],
+      "local_position_blender": [
+        -0.06800000369548798,
+        -0.0949999988079071,
+        0.012000000104308128
+      ],
+      "triangles": 768,
+      "min_blender": [
+        -0.09892918914556503,
+        -0.28803926706314087,
+        -0.0534634068608284
+      ],
+      "max_blender": [
+        -0.039000004529953,
+        -0.07968375831842422,
+        0.05247277021408081
+      ],
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ]
+    },
+    {
+      "name": "New_Hand_Digit1",
+      "pivot_unity": [
+        -0.0030000000000000027,
+        0.012,
+        0.11699999999999999
+      ],
+      "local_position_blender": [
+        -0.003000000026077032,
+        -0.11699999868869781,
+        0.012000000104308128
+      ],
+      "triangles": 768,
+      "min_blender": [
+        -0.03199999779462814,
+        -0.338641494512558,
+        -0.0540071502327919
+      ],
+      "max_blender": [
+        0.025999998673796654,
+        -0.10209830105304718,
+        0.05247710645198822
+      ],
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ]
+    },
+    {
+      "name": "New_Hand_Digit2",
+      "pivot_unity": [
+        0.062,
+        0.012,
+        0.095
+      ],
+      "local_position_blender": [
+        0.06199999898672104,
+        -0.0949999988079071,
+        0.012000000104308128
+      ],
+      "triangles": 768,
+      "min_blender": [
+        0.032999999821186066,
+        -0.28803926706314087,
+        -0.0534634068608284
+      ],
+      "max_blender": [
+        0.0929291844367981,
+        -0.07968375831842422,
+        0.05247277021408081
+      ],
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ]
+    },
+    {
+      "name": "New_Hand_Digit3",
+      "pivot_unity": [
+        -0.117,
+        0.012,
+        -0.017
+      ],
+      "local_position_blender": [
+        -0.11699999868869781,
+        0.017000000923871994,
+        0.012000000104308128
+      ],
+      "triangles": 768,
+      "min_blender": [
+        -0.23457801342010498,
+        -0.13380393385887146,
+        -0.053422972559928894
+      ],
+      "max_blender": [
+        -0.09069293737411499,
+        0.041012443602085114,
+        0.05247084051370621
+      ],
+      "materials": [
+        "FP_Summon_Skin",
+        "FP_Summon_SkinFold",
+        "FP_Summon_Nail"
+      ]
+    }
+  ]
+}

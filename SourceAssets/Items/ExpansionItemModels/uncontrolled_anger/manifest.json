@@ -1,0 +1,116 @@
+{
+  "id": "uncontrolled_anger",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 9,5,1 and Mask, exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 560,
+  "old_bounds_Unity": [
+    [
+      -0.207,
+      0.0005,
+      -0.19807
+    ],
+    [
+      0.2135,
+      0.569,
+      0.227
+    ]
+  ],
+  "new_triangles": 3076,
+  "new_bounds_Unity": [
+    [
+      -0.20402,
+      0.0005,
+      -0.18629
+    ],
+    [
+      0.21313,
+      0.569,
+      0.227
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 3076,
+    "bounds_Unity": [
+      [
+        -0.20402,
+        0.0005,
+        -0.18629
+      ],
+      [
+        0.21313,
+        0.569,
+        0.227
+      ]
+    ]
+  },
+  "materials": {
+    "Fist_KnuckleLeather": {
+      "albedo": "Fist_KnuckleLeather_BaseColor.png",
+      "roughness": 0.6499999761581421,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.5394794940948486,
+        0.1441284716129303,
+        0.06480326503515244,
+        1.0
+      ]
+    },
+    "Fist_TerracottaLeather": {
+      "albedo": "Fist_TerracottaLeather_BaseColor.png",
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.3915724754333496,
+        0.06480326503515244,
+        0.03189603239297867,
+        1.0
+      ]
+    },
+    "Fist_DarkSeams": {
+      "albedo": "Fist_DarkSeams_BaseColor.png",
+      "roughness": 0.8299999833106995,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.10224173218011856,
+        0.027320891618728638,
+        0.021219009533524513,
+        1.0
+      ]
+    },
+    "Base_WornEdges": {
+      "albedo": "Base_WornEdges_BaseColor.png",
+      "roughness": 0.6800000071525574,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.14126329123973846,
+        0.07036009430885315,
+        0.04373503103852272,
+        1.0
+      ]
+    },
+    "Base_TarredAsh": {
+      "albedo": "Base_TarredAsh_BaseColor.png",
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.04817182570695877,
+        0.039546236395835876,
+        0.03688944876194,
+        1.0
+      ]
+    },
+    "Fist_TarnishedBrass": {
+      "albedo": "Fist_TarnishedBrass_BaseColor.png",
+      "roughness": 0.47999998927116394,
+      "metallic": 0.5,
+      "backup_linear": [
+        0.38132601976394653,
+        0.20507873594760895,
+        0.0666259378194809,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}

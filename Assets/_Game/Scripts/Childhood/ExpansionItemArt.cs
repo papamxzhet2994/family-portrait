@@ -32,6 +32,21 @@ namespace FamilyPortrait.Childhood
                 return null;
             if (id == "deep_breath" && BellowsModel() is GameObject bellows)
                 return UnityEngine.Object.Instantiate(bellows, parent, false).transform;
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+            // Render-only approved replacements. ItemMesh and Icon deliberately
+            // keep their original sculpture data and cached atlas portraits.
+            if (id is "uncontrolled_anger" or "inner_demons" or "screaming_mirror")
+            {
+                var approved = Resources.Load<GameObject>("ExpansionItemModels/" + id);
+                if (approved != null && approved.TryGetComponent(out MeshFilter approvedMesh) &&
+                    approvedMesh.sharedMesh != null && approved.TryGetComponent<MeshRenderer>(out _))
+                {
+                    var item = UnityEngine.Object.Instantiate(approved, parent, false);
+                    item.name = "Item art · " + id;
+                    return item.transform;
+                }
+            }
+#endif
             var instance = new GameObject("Item art · " + id);
             instance.transform.SetParent(parent, false);
             instance.AddComponent<MeshFilter>().sharedMesh = ItemMesh(index);
