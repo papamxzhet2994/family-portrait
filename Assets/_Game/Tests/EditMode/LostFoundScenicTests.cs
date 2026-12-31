@@ -76,6 +76,32 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [TestCase(1)]
+        [TestCase(4)]
+        [TestCase(7)]
+        public void FloorWearIsFlatDeterministicAndNeverBlocksMovement(int pattern)
+        {
+            var p=new Vector3(3f,0f,-2f);
+            host.AddComponent(Type.GetType("FamilyPortrait.Childhood.Stage04BossMeshLease, Assembly-CSharp",true));
+            scenic.GetMethod("Footmark",Flags).Invoke(art,new object[]{p,pattern});
+            var first=host.transform.Find("Floor wear · scuffed surface");
+            Assert.That(first,Is.Not.Null);
+            var mesh=first.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.vertexCount,Is.GreaterThan(30));
+            Assert.That(mesh.bounds.size.y,Is.LessThan(.0001f));
+            Assert.That(first.localPosition.y,Is.EqualTo(.008f).Within(.0001f));
+            Assert.That(mesh.colors.All(c=>c.a>=0&&c.a<=.28f&&c.r<1f&&c.g<1f&&c.b<1f),Is.True);
+            Assert.That(mesh.colors.Any(c=>c.a==0f),Is.True,"Feathered edge is essential.");
+            Assert.That(first.GetComponentsInChildren<Collider>(),Is.Empty);
+            Assert.That(first.GetComponentsInChildren<Light>(),Is.Empty);
+            var renderer=first.GetComponent<MeshRenderer>();
+            Assert.That(renderer.sharedMaterial.shader.name,Is.EqualTo("FamilyPortrait/ChildhoodIIFloorWear"));
+            Assert.That(renderer.shadowCastingMode,Is.EqualTo(ShadowCastingMode.Off));
+            scenic.GetMethod("Footmark",Flags).Invoke(art,new object[]{p,pattern});
+            CollectionAssert.AreEqual(mesh.vertices,host.transform.GetChild(1).GetComponent<MeshFilter>().sharedMesh.vertices);
+            CollectionAssert.AreEqual(mesh.colors,host.transform.GetChild(1).GetComponent<MeshFilter>().sharedMesh.colors);
+        }
+
         private Mesh Check(string name,string source,Vector3 p,int slots,Vector2 extent)
         {
             var child=host.transform.Find(name);

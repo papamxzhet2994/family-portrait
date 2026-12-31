@@ -958,15 +958,68 @@ namespace FamilyPortrait.Floors
                 PaperSheet(p+P(-.29f,.63f,.061f),.48f,.208f,Paper,9);
             }
 
+            private static Material floorWearMaterial;
+
             private void Footmark(Vector3 at, int pattern)
             {
-                // Dim floor grain, not a waypoint, hazard or interaction outline.
+                // These are contact-wear marks, never rods, pickups, or navigational cues.
+                // Keep the old reserved positions and use a floor-multiplying material
+                // which naturally follows the room's existing light and surface colours.
+                var shader = Resources.Load<Shader>("ChildhoodIISpecialArt/FloorWear");
+                if (!shader) return; // cosmetic only; no fallback to bright raised strips.
+                if (!floorWearMaterial)
+                    floorWearMaterial = new Material(shader) { name = "Childhood II floor wear", hideFlags = HideFlags.DontSave };
+
+                var vertices = new List<Vector3>();
+                var colors = new List<Color>();
+                var indices = new List<int>();
                 int count = 4 + pattern % 4;
                 for (int i = 0; i < count; i++)
                 {
-                    float x = -.20f + i * .061f, z = -.15f + Mathf.Sin(i * 1.54f + tilt) * .043f;
-                    Line(at + P(x,.023f,z), at + P(x + .037f + (i % 3) * .029f,.024f,z + .111f),
-                        .008f + (i % 2) * .004f, i == 1 ? tone : Ash);
+                    float x = -.21f + i * .062f;
+                    float z = -.16f + Mathf.Sin(i * 1.54f + tilt) * .052f;
+                    Vector3 start = P(x, 0f, z);
+                    float length = .08f + .036f * ((i + pattern) % 4);
+                    Vector3 direction = new Vector3(.35f + .10f * Mathf.Sin(i * 2.91f + tilt), 0f, 1f).normalized;
+                    Vector3 side = Vector3.Cross(Vector3.up,direction);
+                    // Uneven split scratches, a feathered dark core and transparent edges.
+                    Ribbon(start,direction,side,length,.009f + (i % 3) * .003f,.28f);
+                    if (i % 2 == 0)
+                        Ribbon(start + side*.016f + direction*.015f,direction,side,length*.58f,.005f,.17f);
+                }
+                var surface = new Mesh { name = "Floor wear mesh", hideFlags = HideFlags.DontSave };
+                surface.SetVertices(vertices);surface.SetColors(colors);surface.SetTriangles(indices,0,true);
+                var view = Stage04BossSculpt.Joint(host, "Floor wear · scuffed surface", at + P(0f,.008f,0f));
+                view.gameObject.AddComponent<MeshFilter>().sharedMesh = surface;
+                var renderer = view.gameObject.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = floorWearMaterial;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                host.GetComponent<Stage04BossMeshLease>().Own(surface);
+
+                void Ribbon(Vector3 start, Vector3 forward, Vector3 lateral,float length,float width,float strength)
+                {
+                    int first=vertices.Count;
+                    // Three cross-sections with a ragged middle; feathered edges and ends.
+                    float[] t={0f,.29f,.68f,1f};
+                    float[] w={.20f,1f,.64f,.12f};
+                    float[] a={0f,strength,strength*.76f,0f};
+                    for(int j=0;j<t.Length;j++)
+                    {
+                        Vector3 p=start+forward*(length*t[j])+lateral*(j==2?width*.27f:0f);
+                        for(int k=-1;k<=1;k++)
+                        {
+                            vertices.Add(p+lateral*(width*w[j]*k));
+                            colors.Add(new Color(.35f,.31f,.27f,k==0?a[j]:0f));
+                        }
+                    }
+                    for(int j=0;j<3;j++)
+                    for(int k=0;k<2;k++)
+                    {
+                        int n=first+j*3+k;
+                        indices.Add(n);indices.Add(n+3);indices.Add(n+1);
+                        indices.Add(n+1);indices.Add(n+3);indices.Add(n+4);
+                    }
                 }
             }
 

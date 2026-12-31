@@ -193,6 +193,41 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ChildhoodIISpecialFloorWearRestsOnRealFloorAndRenders()
+        {
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+            yield return OpenPreview(1,false);
+            var room=layout.Rooms.First(r=>layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.LostAndFound);
+            var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+            if(Current!=room)CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+            yield return new WaitForSecondsRealtime(1.35f);
+            Assert.That(Current,Is.SameAs(room));
+            var root=Prop<Component>(run,"CurrentRoom");
+            var marks=root.GetComponentsInChildren<MeshRenderer>(false).Where(r=>r.name=="Floor wear · scuffed surface").ToArray();
+            Assert.That(marks,Is.Not.Empty);
+            string directory=System.Environment.GetEnvironmentVariable("FP_CH2_WEAR_CAPTURE_DIR");
+            if(!string.IsNullOrEmpty(directory))CaptureMinorRoom(directory,"wear-room");
+            foreach(var m in marks)
+            {
+                var mesh=m.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mesh.bounds.size.y,Is.LessThan(.0001f));
+                Assert.That(m.GetComponentsInChildren<Collider>(),Is.Empty);
+                Assert.That(m.sharedMaterial.shader.name,Is.EqualTo("FamilyPortrait/ChildhoodIIFloorWear"));
+                // The local room floor sits at zero; all vertices are in the same thin plane.
+                Assert.That(m.transform.localPosition.y,Is.EqualTo(.008f).Within(.0001f));
+                if(!string.IsNullOrEmpty(directory))
+                {
+                    var camera=Camera.main;var saved=camera.transform.position;
+                    camera.transform.position=m.bounds.center-camera.transform.forward*2.7f;
+                    try{CaptureMinorRoom(directory,"wear-close-"+Array.IndexOf(marks,m));}
+                    finally{camera.transform.position=saved;}
+                }
+                Assert.That(ShaderUtil.ShaderHasError(m.sharedMaterial.shader),Is.False);
+                Debug.Log($"FP_FLOOR_WEAR_LIVE room={room.Id} world={m.transform.position} tris={mesh.triangles.Length/3}");
+            }
+        }
+
         [UnityTest, Timeout(240000)]
         public IEnumerator ChildhoodIILostFoundSceneryAppearsInRealSpecialRooms()
         {
