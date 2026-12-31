@@ -193,6 +193,77 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIILostFoundSceneryAppearsInRealSpecialRooms()
+        {
+            var visited = new HashSet<string>();
+            string directory = System.Environment.GetEnvironmentVariable("FP_CH2_LOST_FOUND_CAPTURE_DIR");
+            for (int seed=1;seed<=24&&visited.Count<3;seed++)
+            {
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(seed,false);
+                var rooms=layout.Rooms.Where(r=>layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.LostAndFound ||
+                    layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.TheCollector).ToArray();
+                foreach(var room in rooms)
+                {
+                    if(room!=Current)
+                    {
+                        var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                        CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                    }
+                    yield return new WaitForSecondsRealtime(1.35f);
+                    Assert.That(Current,Is.SameAs(room));
+                    var root=Prop<Component>(run,"CurrentRoom");
+                    foreach(string name in new[]{"PigeonholeParcels","ClaimStubs","CollectionStubs"})
+                    {
+                        var model=root.GetComponentsInChildren<Transform>(false).SingleOrDefault(t=>t.name==name);
+                        if(!model || !visited.Add(name))continue;
+                        var filter=model.GetComponent<MeshFilter>();
+                        var renderer=model.GetComponent<MeshRenderer>();
+                        Assert.That(filter.sharedMesh,Is.SameAs(Resources.Load<Mesh>("ChildhoodIISpecialArt/LostFoundScenery/"+(name=="CollectionStubs"?"ClaimStubs":name)+"Native")));
+                        Assert.That(renderer.sharedMaterials.All(m=>m&&!ShaderUtil.ShaderHasError(m.shader)&&m.GetTexture("_BaseMap")!=null),Is.True);
+                        if(name=="PigeonholeParcels")
+                        {
+                            var bodies=model.GetComponents<BoxCollider>();
+                            Assert.That(bodies,Has.Length.EqualTo(3));
+                            Physics.SyncTransforms();
+                            Assert.That(bodies.All(b=>b.enabled&&!b.isTrigger&&b.gameObject.layer==LayerMask.NameToLayer("EnvironmentSolid")),Is.True);
+                        }
+                        else Assert.That(model.GetComponentsInChildren<Collider>(),Is.Empty);
+                        Debug.Log($"FP_LOST_FOUND_LIVE seed={seed} room={room.Id} {name} world={model.position}");
+                        if(!string.IsNullOrEmpty(directory))
+                        {
+                            var saved = player.transform.position;
+                            var controller=player.GetComponent<CharacterController>();
+                            int solid=LayerMask.GetMask("EnvironmentSolid");
+                            var away=(root.transform.position-model.position);away.y=0f;
+                            if(away.sqrMagnitude<.01f)away=Vector3.back;
+                            Vector3 toward=model.position+away.normalized*1.65f;toward.y=saved.y;
+                            Vector3 center=toward+player.transform.TransformVector(controller.center);
+                            float radius=controller.radius*.95f, axis=Mathf.Max(0f,controller.height*.5f-radius);
+                            if(!Physics.CheckCapsule(center+Vector3.up*axis,center-Vector3.up*axis,radius,solid,QueryTriggerInteraction.Ignore))
+                            {
+                                Place(toward);
+                                yield return new WaitForSecondsRealtime(1.15f);
+                            }
+                            CaptureMinorRoom(directory,name+"-game");
+                            var camera=Camera.main;
+                            // In-world detail capture: same 52-degree direction and FOV, closer to the
+                            // actual mesh; no changed lighting, materials, scene, or production camera.
+                            var original=camera.transform.position;
+                            Vector3 focus=model.position+Vector3.up*(name=="PigeonholeParcels"?.66f:.02f);
+                            camera.transform.position=focus-camera.transform.forward*(name=="PigeonholeParcels"?4.8f:3.2f);
+                            try { CaptureMinorRoom(directory,name+"-detail"); }
+                            finally { camera.transform.position=original; Place(saved); }
+                        }
+                    }
+                }
+                if(pad!=null)InputSystem.RemoveDevice(pad);
+                pad=null;
+            }
+            CollectionAssert.AreEquivalent(new[]{"PigeonholeParcels","ClaimStubs","CollectionStubs"},visited);
+        }
+
         [UnityTest, Timeout(600000)]
         public IEnumerator ChildhoodIIPhysicalHazardsAppearAndPlayRecordedCuesInGeneratedRooms()
         {

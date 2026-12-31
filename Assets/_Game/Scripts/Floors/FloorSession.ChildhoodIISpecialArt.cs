@@ -88,7 +88,11 @@ namespace FamilyPortrait.Floors
                 {
                     case ChildhoodIISpecialRoomKind.LostAndFound:
                         if (Place(far, .98f, .47f) is Vector3 records) LostRegister(records);
-                        if (Place(corner, .62f, .46f) is Vector3 parcels) PigeonholeParcels(parcels);
+                        // Prefer a visible interior corner for the solid cabinet, without weakening any
+                        // placement/interaction clearance rules or changing the fallback decoration.
+                        bool cabinet = Resources.Load<Mesh>("ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcelsNative") != null;
+                        Vector3 parcelIdeal = cabinet ? P(-side * half.x * .44f, 0f, half.y * .40f) : corner;
+                        if (Place(parcelIdeal, .62f, .46f, preferReadable: cabinet) is Vector3 parcels) PigeonholeParcels(parcels);
                         if (Place(near, .61f, .30f) is Vector3 stubs) ClaimStubs(stubs, false);
                         break;
                     case ChildhoodIISpecialRoomKind.TheBargain:
@@ -460,6 +464,31 @@ namespace FamilyPortrait.Floors
 
             private void PigeonholeParcels(Vector3 p)
             {
+                if (TryNativeScenicProp(p, "PigeonholeParcels", "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcelsNative",
+                    "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcels00",
+                    "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcels01",
+                    "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcels02",
+                    "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcels03",
+                    "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcels04",
+                    "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcels05",
+                    "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcels06",
+                    "ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcels07"))
+                {
+                    // The station occupies only the existing safe scenic placement envelope.
+                    // Solid boxes cover the cabinet and two parcels, leaving the nearby slips walkable.
+                    var solid = host.Find("PigeonholeParcels").gameObject;
+                    solid.layer = LayerMask.NameToLayer("EnvironmentSolid");
+                    AddBody(new Vector3(0f,.68f,.20f), new Vector3(1.02f,1.36f,.31f));
+                    AddBody(new Vector3(-.29f,.124f,-.19f), new Vector3(.43f,.248f,.42f));
+                    AddBody(new Vector3(.235f,.096f,-.18f), new Vector3(.345f,.192f,.35f));
+                    return;
+                    void AddBody(Vector3 center, Vector3 size)
+                    {
+                        var body = solid.AddComponent<BoxCollider>();
+                        body.center = center; body.size = size;
+                    }
+                }
+
                 Board(p + P(.12f, .89f, .314f), .94f, .9f, tone);
                 for (int i = 0; i < 6; i++)
                 {
@@ -473,6 +502,17 @@ namespace FamilyPortrait.Floors
 
             private void ClaimStubs(Vector3 p, bool collection)
             {
+                if (TryNativeScenicProp(p, collection ? "CollectionStubs" : "ClaimStubs",
+                    "ChildhoodIISpecialArt/LostFoundScenery/ClaimStubsNative",
+                    "ChildhoodIISpecialArt/LostFoundScenery/ClaimStubs00",
+                    "ChildhoodIISpecialArt/LostFoundScenery/ClaimStubs01",
+                    "ChildhoodIISpecialArt/LostFoundScenery/ClaimStubs02",
+                    "ChildhoodIISpecialArt/LostFoundScenery/ClaimStubs03",
+                    "ChildhoodIISpecialArt/LostFoundScenery/ClaimStubs04",
+                    "ChildhoodIISpecialArt/LostFoundScenery/ClaimStubs05",
+                    "ChildhoodIISpecialArt/LostFoundScenery/ClaimStubs06"))
+                    return;
+
                 for (int i = 0; i < 7; i++)
                     PaperSheet(p + P(-.39f + i * .134f, .025f + i % 3 * .014f, -.1f + i % 3 * .061f),
                         .223f, .216f, collection && i % 3 == 0 ? tone : Paper, i);
