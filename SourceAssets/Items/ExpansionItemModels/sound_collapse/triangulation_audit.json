@@ -1,0 +1,26 @@
+{
+  "original_sha256": "2000B052870C01BB4931CDED24704CE9F464A0D375FD0FC3B05B89B35E6BE68B",
+  "triangle_transport_sha256": "FA5D14F64E90DCA2CE8A74C4F664F45DA65354AFA5AAD93C2526A8B4BF7ABF5A",
+  "original_polygons": {
+    "4": 3270,
+    "3": 16
+  },
+  "exported_polygons": 6556,
+  "triangle_count": 6556,
+  "exact_material_triangle_counts": {
+    "Collapse_DeepThroat": 264,
+    "Collapse_OxidisedBrass": 3456,
+    "Collapse_RubbedEdges": 188,
+    "Collapse_Verdigris": 864,
+    "Collapse_BellInterior": 1296,
+    "Collapse_BlackenedWalnut": 488
+  },
+  "matched_oriented_triangles": 6556,
+  "max_corner_position_delta_m": 1.0745380149674383e-07,
+  "max_uv_delta": 0,
+  "max_normal_vector_delta": 0.0009013918201925933,
+  "min_double_area": 2.557411789894104e-06,
+  "no_reversed_winding": true,
+  "zero_degeneration": true,
+  "removed_zero_area": 0
+}

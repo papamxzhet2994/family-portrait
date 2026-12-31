@@ -19,6 +19,9 @@ namespace FamilyPortrait.Tests
         [TestCase("uncontrolled_anger",3076,560,6,-.204017f,.000500f,-.186286f,.213127f,.569f,.227f)]
         [TestCase("inner_demons",9806,742,7,-.329957f,.0095f,-.214588f,.314240f,.533f,.243412f)]
         [TestCase("screaming_mirror",4228,392,7,-.306f,0f,-.194f,.306f,.734729f,.149183f)]
+        [TestCase("sound_collapse",6556,452,6,-0.347000003f,-0.000000080f,-0.310241431f,0.347000003f,0.787092626f,0.392098784f)]
+        [TestCase("broken_frequency",5704,368,8,-0.344999999f,0.004999976f,-0.152769148f,0.344999999f,0.732482016f,0.204999924f)]
+        [TestCase("nervous_system",8612,968,9,-0.310000002f,0.000999943f,-0.255000025f,0.310000002f,0.360098541f,0.254999995f)]
         public void ExactApprovedNativeMeshUsesOriginalPivotAndLegacyIcon(string id,int tris,int oldTris,int slots,
             float minX,float minY,float minZ,float maxX,float maxY,float maxZ)
         {
@@ -89,7 +92,7 @@ namespace FamilyPortrait.Tests
             var root=new GameObject("Unchanged art guard");
             try
             {
-                foreach(string id in new[]{"sound_collapse","broken_frequency","nervous_system","dead_channel","pressure_point",
+                foreach(string id in new[]{"dead_channel","pressure_point",
                         "damaged_eardrum","aftershock","dead_pixels","memory_loss"})
                 {
                     Assert.That(Resources.Load<GameObject>("ExpansionItemModels/"+id),Is.Null,id);

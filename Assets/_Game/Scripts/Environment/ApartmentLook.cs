@@ -139,7 +139,44 @@ namespace FamilyPortrait.Environment
             // A corner-void interior has its own recessed wall dressing. The
             // rectangular north cornice/hanging would float across a cutout.
             if (!start && !shapedInterior) DressWall(room, surfaces, scheme, dimensions);
+            if (id == "ch2-static-archive") AccentArchiveReceivers(room);
             return lights;
+        }
+
+        // Real authored phosphor sources only: the existing local reading point
+        // remains in place. No extra light, material instance, shadow, or
+        // animation is added, and the gameplay boss receiver is excluded.
+        private static void AccentArchiveReceivers(Transform room)
+        {
+            Transform set = room.Find("Authored set");
+            if (!set) return;
+            var screens = new List<MeshRenderer>(4);
+            for (int i = 1; i <= 4; i++)
+            {
+                Transform receiver = set.Find("Fitted archive CRT " + i);
+                if (!receiver || !receiver.gameObject.activeSelf) return;
+                MeshRenderer chosen = null;
+                foreach (var draw in receiver.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (draw.name != "ScreenGlass" || !draw.enabled || !draw.gameObject.activeSelf) continue;
+                    Material material = draw.sharedMaterial;
+                    if (!material || material.name != "FP_CH2_ArchiveCRT_Glass" ||
+                        !material.IsKeywordEnabled("_EMISSION") || !material.HasProperty("_EmissionColor") || chosen)
+                        return; // Do not partially update an altered set.
+                    chosen = draw;
+                }
+                if (!chosen) return;
+                screens.Add(chosen);
+            }
+            int emissionId = Shader.PropertyToID("_EmissionColor");
+            var block = new MaterialPropertyBlock();
+            foreach (var screen in screens)
+            {
+                screen.GetPropertyBlock(block);
+                Color emission = screen.sharedMaterial.GetColor(emissionId);
+                block.SetColor(emissionId,new Color(emission.r*1.20f,emission.g*1.20f,emission.b*1.20f,emission.a));
+                screen.SetPropertyBlock(block);
+            }
         }
 
         private RoomLightRig ApplySchool(Transform room, string id, Vector2 dimensions, Light fill, Transform hero,

@@ -1,0 +1,29 @@
+{
+  "original_sha256": "777E3DAA01C87363B545E783277D574FC4741A42CA7CF0A436E4A35FCD353017",
+  "triangle_transport_sha256": "0BD94674EEC766864B98EC32BC785FC83D2933C9F66693632FD06A05E0B36F69",
+  "original_polygons": {
+    "4": 4398,
+    "3": 48
+  },
+  "exported_polygons": 8612,
+  "triangle_count": 8612,
+  "exact_material_triangle_counts": {
+    "Nerves_FadedCreamBraid": 408,
+    "Nerves_BrittleRedInsulation": 408,
+    "Nerves_OldOliveInsulation": 408,
+    "Nerves_CeramicTerminals": 2156,
+    "Nerves_BrassContacts": 1408,
+    "Nerves_SootedCore": 1392,
+    "Nerves_BakeliteBoard": 260,
+    "Nerves_ExposedCopper": 1872,
+    "Nerves_EbonizedOak": 300
+  },
+  "matched_oriented_triangles": 8612,
+  "max_corner_position_delta_m": 5.3726900748371916e-08,
+  "max_uv_delta": 0,
+  "max_normal_vector_delta": 0.000796710239092575,
+  "min_double_area": 1.1373714757832205e-07,
+  "no_reversed_winding": true,
+  "zero_degeneration": true,
+  "removed_zero_area": 232
+}

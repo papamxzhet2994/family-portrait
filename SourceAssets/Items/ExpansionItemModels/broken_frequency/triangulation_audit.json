@@ -1,0 +1,31 @@
+{
+  "original_sha256": "0533E3D8439A5CA5436CF64669F5E7FA2002D15DB2C85B2972C405E0CBE12F4E",
+  "triangle_transport_sha256": "3DB00B5F3FD2EE59350089D41C3396E8BB1DE4537CFFA1D96B2A6A2C21286EF0",
+  "original_polygons": {
+    "20": 2,
+    "4": 2768,
+    "3": 168,
+    "16": 2,
+    "14": 4
+  },
+  "exported_polygons": 5704,
+  "triangle_count": 5704,
+  "exact_material_triangle_counts": {
+    "Frequency_TarnishedDial": 1256,
+    "Frequency_RubbedBakelite": 824,
+    "Frequency_AntennaSteel": 164,
+    "Frequency_GrilleRecess": 2436,
+    "Frequency_CopperWire": 48,
+    "Frequency_WalnutVeneer": 428,
+    "Frequency_AmberDialGlass": 288,
+    "Frequency_WovenSpeaker": 260
+  },
+  "matched_oriented_triangles": 5704,
+  "max_corner_position_delta_m": 1.0745380149674383e-07,
+  "max_uv_delta": 0,
+  "max_normal_vector_delta": 0.0006397705022298955,
+  "min_double_area": 1.156653816841188e-07,
+  "no_reversed_winding": true,
+  "zero_degeneration": true,
+  "removed_zero_area": 112
+}

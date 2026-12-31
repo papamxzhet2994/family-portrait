@@ -164,6 +164,9 @@ namespace FamilyPortrait.Environment
         private Matrix4x4 lastWindowTransform;
         private float lastWindowCone;
         private Texture lastCookie;
+        // At most four immutable optical profiles, shared by room instances.
+        // A prewarmed inactive room may never receive OnDestroy; avoid per-room textures.
+        private static readonly Dictionary<string, Texture2D> childhoodIIDiffuseCookies = new();
         private bool projectorSet, cookieSet, childhoodWindowAligned, childhoodWindowSuppressed;
         private Vector4 windowDepth;
         private static readonly int Projector = Shader.PropertyToID("_Projector");
@@ -603,6 +606,9 @@ namespace FamilyPortrait.Environment
             }
             window.transform.SetLocalPositionAndRotation(origin,Quaternion.LookRotation(focus-origin));
             window.cookie = look.window;
+            if (distortedInterior && !schoolInterior &&
+                CreateChildhoodIIDiffuseCookie(look.room, look.window) is Texture2D diffuse && diffuse)
+                window.cookie = diffuse;
             float distance = (origin-focus).magnitude;
             window.range = bedroom ? 7 : Mathf.Max(20, distance + 9);
             bounce = Color.Lerp(look.daylight, Color.white, .18f);
@@ -708,6 +714,65 @@ namespace FamilyPortrait.Environment
             block.SetVector("_NightTint", window.color.linear);
             windowDepth = new Vector4(night.windowDepth * (bedroom ? .44f : 1f),
                 1f / Mathf.Max(1f, distance), Mathf.Sign(origin.x), 0);
+        }
+
+        // Scoped, unstructured optical wash: no fake muntins or shutter bars.
+        // Match the source linear RGB/alpha mean, measured from the original
+        // 512x512 import sources, instead of replacing their transmission with
+        // white light or changing the authored spotlight power and colour.
+        private static Texture2D CreateChildhoodIIDiffuseCookie(string roomId, Texture2D source)
+        {
+            if (!source) return null;
+            (float mean, float xRadius, float yRadius, float xOffset, float yOffset, string original) profile =
+                roomId switch
+                {
+                    "ch2-linen-canyon" => (.1878757f, .60f, .56f, -.075f, .055f, "Landing grille"),
+                    "ch2-static-archive" => (.1187594f, .50f, .44f, .065f, -.035f, "Broken shutters"),
+                    "ch2-faded-projection" => (.0484957f, .56f, .48f, .045f, .02f, "Light through door"),
+                    "ch2-negative-darkroom" => (.0484957f, .56f, .48f, -.045f, -.02f, "Light through door"),
+                    _ => default
+                };
+            // If a later art pass swaps the scheme's authored source, do not
+            // silently override that choice with an outdated calibration.
+            if (profile.mean <= 0f || source.name != profile.original)
+                return null;
+
+            if (childhoodIIDiffuseCookies.TryGetValue(roomId, out var cached) && cached)
+                return cached;
+
+            const int size = 96;
+            var weights = new float[size * size];
+            float total = 0f;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + .5f) * 2f / size - 1f;
+                float v = (y + .5f) * 2f / size - 1f;
+                float p = (u - profile.xOffset) / profile.xRadius;
+                float q = (v - profile.yOffset) / profile.yRadius;
+                float radiusSquared = p * p + q * q;
+                float weight = Mathf.Exp(-radiusSquared * radiusSquared) * (1f + .12f*u - .06f*v);
+                weights[y * size + x] = weight;
+                total += weight;
+            }
+            float amplitude = profile.mean * weights.Length / total;
+            var pixels = new Color32[weights.Length];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                byte c = (byte)Mathf.RoundToInt(Mathf.Clamp01(weights[i] * amplitude) * 255f);
+                pixels[i] = new Color32(c,c,c,c);
+            }
+            var cookie = new Texture2D(size,size,TextureFormat.RGBA32,true,true)
+            {
+                name = "Childhood II diffuse key · " + roomId,
+                hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector | HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            cookie.SetPixels32(pixels);
+            cookie.Apply(true,false);
+            childhoodIIDiffuseCookies[roomId] = cookie;
+            return cookie;
         }
 
         private void SetLamp(Light point, int index, bool desk)

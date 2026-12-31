@@ -1,0 +1,149 @@
+{
+  "id": "nervous_system",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 0,2,3, exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 968,
+  "old_bounds_Unity": [
+    [
+      -0.31,
+      0.001,
+      -0.255
+    ],
+    [
+      0.31,
+      0.3601,
+      0.255
+    ]
+  ],
+  "new_triangles": 8844,
+  "new_bounds_Unity": [
+    [
+      -0.31,
+      0.001,
+      -0.255
+    ],
+    [
+      0.31,
+      0.3601,
+      0.255
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 8844,
+    "bounds_Unity": [
+      [
+        -0.31,
+        0.001,
+        -0.255
+      ],
+      [
+        0.31,
+        0.3601,
+        0.255
+      ]
+    ]
+  },
+  "materials": {
+    "Nerves_FadedCreamBraid": {
+      "albedo": "Nerves_FadedCreamBraid_BaseColor.png",
+      "roughness": 0.8700000047683716,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.366252601146698,
+        0.31854677200317383,
+        0.20507873594760895,
+        1.0
+      ]
+    },
+    "Nerves_BrittleRedInsulation": {
+      "albedo": "Nerves_BrittleRedInsulation_BaseColor.png",
+      "roughness": 0.800000011920929,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.3967552185058594,
+        0.11697066575288773,
+        0.04373503103852272,
+        1.0
+      ]
+    },
+    "Nerves_OldOliveInsulation": {
+      "albedo": "Nerves_OldOliveInsulation_BaseColor.png",
+      "roughness": 0.7799999713897705,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.1384316086769104,
+        0.16202937066555023,
+        0.10224173218011856,
+        1.0
+      ]
+    },
+    "Nerves_CeramicTerminals": {
+      "albedo": "Nerves_CeramicTerminals_BaseColor.png",
+      "roughness": 0.7799999713897705,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.5647115111351013,
+        0.5088813304901123,
+        0.35153260827064514,
+        1.0
+      ]
+    },
+    "Nerves_BrassContacts": {
+      "albedo": "Nerves_BrassContacts_BaseColor.png",
+      "roughness": 0.47999998927116394,
+      "metallic": 0.6200000047683716,
+      "backup_linear": [
+        0.32314321398735046,
+        0.18782077729701996,
+        0.06847816705703735,
+        1.0
+      ]
+    },
+    "Nerves_SootedCore": {
+      "albedo": "Nerves_SootedCore_BaseColor.png",
+      "roughness": 0.8799999952316284,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.022173885256052017,
+        0.01850022003054619,
+        0.023153366521000862,
+        1.0
+      ]
+    },
+    "Nerves_BakeliteBoard": {
+      "albedo": "Nerves_BakeliteBoard_BaseColor.png",
+      "roughness": 0.699999988079071,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.1946178376674652,
+        0.07036009430885315,
+        0.0423114113509655,
+        1.0
+      ]
+    },
+    "Nerves_ExposedCopper": {
+      "albedo": "Nerves_ExposedCopper_BaseColor.png",
+      "roughness": 0.5299999713897705,
+      "metallic": 0.6100000143051147,
+      "backup_linear": [
+        0.3915724754333496,
+        0.14126329123973846,
+        0.05126945674419403,
+        1.0
+      ]
+    },
+    "Nerves_EbonizedOak": {
+      "albedo": "Nerves_EbonizedOak_BaseColor.png",
+      "roughness": 0.7400000095367432,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.07818742096424103,
+        0.05951123684644699,
+        0.05126945674419403,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}

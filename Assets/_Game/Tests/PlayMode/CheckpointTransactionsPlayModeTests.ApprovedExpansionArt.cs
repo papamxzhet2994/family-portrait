@@ -14,7 +14,7 @@ namespace FamilyPortrait.Tests
 {
     public sealed partial class CheckpointTransactionsPlayModeTests
     {
-        private static readonly string[] ApprovedExpansionIds={"uncontrolled_anger","inner_demons","screaming_mirror"};
+        private static readonly string[] ApprovedExpansionIds={"uncontrolled_anger","inner_demons","screaming_mirror","sound_collapse","broken_frequency","nervous_system"};
         private static Mesh ApprovedExpansionMesh(string id) =>
             Resources.Load<GameObject>("ExpansionItemModels/"+id).GetComponent<MeshFilter>().sharedMesh;
 
@@ -47,7 +47,7 @@ namespace FamilyPortrait.Tests
                 Assert.That(model.sharedMesh,Is.SameAs(ApprovedExpansionMesh(id)),id);
                 Assert.That(model.transform.localPosition,Is.EqualTo(Vector3.up*.24f));
                 Assert.That(model.transform.localScale,Is.EqualTo(Vector3.one));
-                Assert.That(Quaternion.Angle(model.transform.localRotation, Quaternion.Euler(0f, id=="uncontrolled_anger"?0f:180f, 0f)), Is.LessThan(.1f), id);
+                Assert.That(Quaternion.Angle(model.transform.localRotation, Quaternion.Euler(0f, (id is "inner_demons" or "screaming_mirror" or "sound_collapse" or "broken_frequency")?180f:0f, 0f)), Is.LessThan(.1f), id);
                 Assert.That(model.GetComponentsInChildren<Collider>(true),Is.Empty);
                 Assert.That(Prop<Sprite>(offer,"Icon"),Is.SameAs(expectedIcon));
                 yield return null;
@@ -82,7 +82,7 @@ namespace FamilyPortrait.Tests
             Assert.That(view.gameObject.activeSelf,Is.False);
         }
 
-        // All three are passive rewards, not ordinary shop active-slot stock.
+        // All six approved items are passive rewards, not ordinary shop active-slot stock.
         [Test]
         public void OrdinaryShopCannotOfferApprovedPassivesAsActives()
         {
