@@ -50,6 +50,29 @@ namespace FamilyPortrait.Tests
                 Assert.That(resource.triangles.Length/3,Is.EqualTo(tris));
                 Assert.That(resource.uv.Length,Is.EqualTo(resource.vertexCount));
                 Assert.That(resource.normals.Length,Is.EqualTo(resource.vertexCount));
+                // Localized Blender UV names once split assigned corners across two
+                // FBX channels. URP must have all authored primary UVs in UV0.
+                var primary=resource.uv;
+                var secondary=resource.uv2;
+                if(secondary.Length==primary.Length)
+                    for(int i=0;i<primary.Length;i++)
+                        if(secondary[i].sqrMagnitude>=1e-14f)
+                            Assert.That((primary[i]-secondary[i]).sqrMagnitude,Is.LessThanOrEqualTo(1e-12f),id+" vertex "+i);
+                int collapsed=0;
+                for(int s=0;s<resource.subMeshCount;s++)
+                {
+                    var indices=resource.GetTriangles(s,true);
+                    for(int i=0;i<indices.Length;i+=3)
+                    {
+                        Vector2 a=primary[indices[i]],b=primary[indices[i+1]],c=primary[indices[i+2]];
+                        if((a-b).sqrMagnitude<1e-14f && (a-c).sqrMagnitude<1e-14f)
+                            collapsed++;
+                    }
+                }
+                // Two micro-facets in the mirror's original crack geometry had
+                // no authored UV span in either channel; all recoverable faces are now mapped.
+                Assert.That(collapsed,Is.EqualTo(id=="screaming_mirror"?2:0),id+" collapsed primary triangles");
+
                 Assert.That(Vector3.Distance(resource.bounds.min,new(minX,minY,minZ)),Is.LessThan(.0015f));
                 Assert.That(Vector3.Distance(resource.bounds.max,new(maxX,maxY,maxZ)),Is.LessThan(.0015f));
                 Assert.That(resource.subMeshCount,Is.EqualTo(slots));

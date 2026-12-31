@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Linq;
@@ -223,6 +224,7 @@ namespace FamilyPortrait.Editor
                     }
                     mesh.vertices=v; mesh.normals=n;
                     if(t.Length==v.Length) mesh.tangents=t; else mesh.RecalculateTangents();
+                    MergeAuthoredUv(mesh,item.Id);
                     mesh.RecalculateBounds();
                     if (!Fits(mesh.bounds.min, item.Min) || !Fits(mesh.bounds.max, item.Max) ||
                         mesh.triangles.Length != item.Triangles*3)
@@ -258,6 +260,103 @@ namespace FamilyPortrait.Editor
                 }
             }
             AssetDatabase.SaveAssets();
+        }
+
+        // Earlier Blender files used localized UVКарта and UVMap on different
+        // constituent meshes. FBX preserved both channels, but URP samples UV0.
+        // Each source corner belongs to exactly one authored coordinate channel.
+        // Restore the missing primary coordinates without changing geometry,
+        // winding, material indices, transforms, or any of the authored textures.
+        private static bool MergeAuthoredUv(Mesh mesh, string id, bool requireRepair = false)
+        {
+            Vector2[] primary=mesh.uv, secondary=mesh.uv2;
+            if(primary.Length!=mesh.vertexCount)throw new InvalidOperationException(id+": UV0 missing");
+            int before=CollapsedUvTriangles(mesh,primary);
+            if(secondary.Length==0)
+            {
+                if(requireRepair || before>0)throw new InvalidOperationException(id+": missing secondary UV");
+                return false;
+            }
+            if(secondary.Length!=primary.Length)throw new InvalidOperationException(id+": UV channel length mismatch");
+            // A few hand-authored fracture facets have collapsed UVs in both
+            // original channels. Preserve those source corners rather than
+            // inventing a mapping; recover every corner that has authored UVs.
+            int sourceCollapsed=0;
+            foreach(int s in Enumerable.Range(0,mesh.subMeshCount))
+            {
+                var idx=mesh.GetTriangles(s,true);
+                for(int i=0;i<idx.Length;i+=3)
+                {
+                    int a=idx[i],b=idx[i+1],c=idx[i+2];
+                    if((primary[a]-primary[b]).sqrMagnitude<1e-14f && (primary[a]-primary[c]).sqrMagnitude<1e-14f &&
+                       (secondary[a]-secondary[b]).sqrMagnitude<1e-14f && (secondary[a]-secondary[c]).sqrMagnitude<1e-14f)
+                        sourceCollapsed++;
+                }
+            }
+            int recovered=0, conflicted=0;
+            for(int i=0;i<primary.Length;i++)
+            {
+                if(primary[i].sqrMagnitude<1e-14f && secondary[i].sqrMagnitude>=1e-14f)
+                { primary[i]=secondary[i]; recovered++; }
+                else if(primary[i].sqrMagnitude>=1e-14f && secondary[i].sqrMagnitude>=1e-14f &&
+                    (primary[i]-secondary[i]).sqrMagnitude>1e-12f) conflicted++;
+            }
+            int after=CollapsedUvTriangles(mesh,primary);
+            if(conflicted!=0 || after!=sourceCollapsed || (requireRepair && (before==0 || recovered==0)))
+                throw new InvalidOperationException($"{id}: ambiguous UV recovery before={before} after={after} vertices={recovered} conflicts={conflicted} sourceCollapsed={sourceCollapsed}");
+            if(recovered>0)
+            {
+                mesh.uv=primary;
+                mesh.RecalculateTangents();
+                Debug.Log($"FP_EXPANSION_UV {id} recovered={recovered} collapsed={before}->{after} sourceCollapsed={sourceCollapsed} vertices={mesh.vertexCount}");
+            }
+            return recovered>0;
+        }
+
+        private static int CollapsedUvTriangles(Mesh mesh, Vector2[] uv)
+        {
+            int count=0;
+            for(int s=0;s<mesh.subMeshCount;s++)
+            {
+                var indices=mesh.GetTriangles(s,true);
+                for(int i=0;i<indices.Length;i+=3)
+                {
+                    Vector2 a=uv[indices[i]],b=uv[indices[i+1]],c=uv[indices[i+2]];
+                    if((a-b).sqrMagnitude<1e-14f && (a-c).sqrMagnitude<1e-14f)count++;
+                }
+            }
+            return count;
+        }
+
+        public static void RepairEarlierUv()
+        {
+            string[] ids={"uncontrolled_anger","inner_demons","screaming_mirror","sound_collapse","broken_frequency","nervous_system","dead_channel","pressure_point","damaged_eardrum"};
+            var planned=new List<(Mesh original,Mesh fixedMesh)>();
+            try
+            {
+                foreach(string id in ids)
+                {
+                    var original=AssetDatabase.LoadAssetAtPath<Mesh>(Art+id+"/"+id+"_Native.asset");
+                    if(!original)throw new InvalidOperationException(id+": native asset missing");
+                    var repaired=Object.Instantiate(original);
+                    planned.Add((original,repaired));
+                    repaired.name=original.name;
+                    MergeAuthoredUv(repaired,id,true);
+                    if(!original.vertices.SequenceEqual(repaired.vertices)||!original.normals.SequenceEqual(repaired.normals)||
+                        !original.triangles.SequenceEqual(repaired.triangles)||original.subMeshCount!=repaired.subMeshCount||
+                        original.bounds!=repaired.bounds)throw new InvalidOperationException(id+": geometry changed");
+                    for(int i=0;i<original.subMeshCount;i++)
+                        if(!original.GetTriangles(i,true).SequenceEqual(repaired.GetTriangles(i,true)))throw new InvalidOperationException(id+": submesh changed");
+                }
+                // Validate the entire batch before updating a single shared asset/GUID.
+                foreach(var entry in planned)
+                {
+                    EditorUtility.CopySerialized(entry.fixedMesh,entry.original);
+                    EditorUtility.SetDirty(entry.original);
+                }
+                AssetDatabase.SaveAssets();
+            }
+            finally { foreach(var entry in planned)Object.DestroyImmediate(entry.fixedMesh); }
         }
 
         private static bool Fits(Vector3 a,Vector3 b) => Vector3.Distance(a,b)<Fit;
