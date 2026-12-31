@@ -647,6 +647,124 @@ namespace FamilyPortrait.Tests
             finally { UnityEngine.Object.DestroyImmediate(room); }
         }
 
+        [TestCase("ch2-linen-canyon", .1878757f, .5992408f)]
+        [TestCase("ch2-static-archive", .1187594f, .4696085f)]
+        [TestCase("ch2-faded-projection", .0484957f, .1731085f)]
+        [TestCase("ch2-negative-darkroom", .0484957f, .1731085f)]
+        [TestCase("ch2-double-bedroom", -1f, 0f)]
+        [TestCase("ch2-mirror-seam", -1f, 0f)]
+        [TestCase("ch2-other-me", -1f, 0f)]
+        public void ChildhoodIIDiffusePilotOnlyChangesFourSharedCookiesAndPreservesKeyBudget(
+            string id, float expectedMean, float expectedCentral)
+        {
+            var look = AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var scheme = ((Array)look.GetType().GetField("rooms").GetValue(look)).Cast<object>()
+                .Single(x => (string)x.GetType().GetField("room").GetValue(x) == id);
+            var original = (Texture2D)scheme.GetType().GetField("window").GetValue(scheme);
+            Assert.That(original, Is.Not.Null);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Game/Floors/ChildhoodII/Rooms/" + id + ".prefab");
+            Assert.That(prefab, Is.Not.Null);
+            var room = UnityEngine.Object.Instantiate(prefab);
+            room.SetActive(false);
+            Texture2D generated = null;
+            try
+            {
+                int fixtures = room.GetComponentsInChildren<Light>(true).Length;
+                var source = (Component)look.GetType().GetField("rig").GetValue(look);
+                var rig = (Component)look.GetType().GetMethod("Apply").Invoke(look,
+                    new object[] {room.transform, id, new Vector2(16f,12f), null, null});
+                Assert.That(rig, Is.Not.Null);
+                var data = new SerializedObject(rig);
+                var window = (Light)data.FindProperty("window").objectReferenceValue;
+                Assert.That(room.GetComponentsInChildren<Light>(true).Length,
+                    Is.EqualTo(fixtures + source.GetComponentsInChildren<Light>(true).Length));
+                Assert.That(scheme.GetType().GetField("window").GetValue(scheme), Is.SameAs(original));
+                if (expectedMean < 0f)
+                {
+                    Assert.That(window.cookie, Is.SameAs(original), "Non-pilot scheme is unchanged.");
+                    return;
+                }
+
+                AssertRoomShadowKey(rig);
+                generated = window.cookie as Texture2D;
+                Assert.That(generated, Is.Not.Null);
+                Assert.That(generated, Is.Not.SameAs(original));
+                Assert.That(generated.name, Is.EqualTo("Childhood II diffuse key · " + id));
+                var getter = rig.GetType().GetMethod("CreateChildhoodIIDiffuseCookie", BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.That(getter.Invoke(null, new object[]{id,original}), Is.SameAs(generated),
+                    "Prewarm/revisit must reuse a bounded profile rather than allocating per room.");
+                Vector3 origin = (Vector3)scheme.GetType().GetField("source").GetValue(scheme);
+                Vector2 focus = (Vector2)scheme.GetType().GetField("focus").GetValue(scheme);
+                float exposure = (float)scheme.GetType().GetField("exposure").GetValue(scheme);
+                Color daylight = (Color)scheme.GetType().GetField("daylight").GetValue(scheme);
+                const BindingFlags methods = BindingFlags.Static | BindingFlags.NonPublic;
+                Color key = (Color)rig.GetType().GetMethod("LateKey",methods)
+                    .Invoke(null,new object[]{scheme,false});
+                float power = (float)rig.GetType().GetMethod("BalanceColorPower",methods)
+                    .Invoke(null,new object[]{daylight,key});
+                Assert.That(window.transform.localPosition, Is.EqualTo(origin));
+                Assert.That(Vector3.Dot(window.transform.localRotation * Vector3.forward,
+                    (new Vector3(focus.x,.24f,focus.y)-origin).normalized), Is.GreaterThan(.9999f));
+                Assert.That(window.color, Is.EqualTo(key));
+                Assert.That(window.intensity, Is.EqualTo(355f*exposure*power).Within(.0001f));
+                Assert.That(window.spotAngle, Is.EqualTo(62f));
+                Assert.That(window.innerSpotAngle, Is.EqualTo(42f));
+
+                var pixels = generated.GetPixels32();
+                int size = generated.width;
+                Assert.That(generated.height, Is.EqualTo(size));
+                Assert.That(pixels.All(p=>p.r==p.g && p.r==p.b && p.r==p.a), Is.True);
+                Assert.That(pixels.Average(p=>p.r/255f), Is.EqualTo(expectedMean).Within(.001f));
+                double center = 0; int count = 0, maxJump = 0;
+                for (int y=0;y<size;y++)
+                for (int x=0;x<size;x++)
+                {
+                    float u=(x+.5f)*2f/size-1f, v=(y+.5f)*2f/size-1f;
+                    if (u*u+v*v < .55f*.55f)
+                    {
+                        center+=pixels[y*size+x].r/255f;
+                        count++;
+                    }
+                    // Bound neighboring brightness, so hard shutter/muntin edges
+                    // cannot reappear while satisfying only a mean-energy test.
+                    if (x>0) maxJump=Mathf.Max(maxJump,Mathf.Abs(pixels[y*size+x].r-pixels[y*size+x-1].r));
+                    if (y>0) maxJump=Mathf.Max(maxJump,Mathf.Abs(pixels[y*size+x].r-pixels[(y-1)*size+x].r));
+                }
+                Assert.That(maxJump, Is.LessThan(22));
+                Assert.That(center/count, Is.EqualTo(expectedCentral).Within(.025));
+                var air = (MeshRenderer)data.FindProperty("air").objectReferenceValue;
+                if (air.enabled)
+                {
+                    var block = new MaterialPropertyBlock();
+                    air.GetPropertyBlock(block);
+                    Assert.That(block.GetTexture("_Window"), Is.SameAs(generated));
+                }
+                if (id=="ch2-static-archive")
+                {
+                    var screens = room.GetComponentsInChildren<MeshRenderer>(true).Where(draw =>
+                        draw.name=="ScreenGlass" && draw.sharedMaterial != null &&
+                        draw.sharedMaterial.name=="FP_CH2_ArchiveCRT_Glass").ToArray();
+                    Assert.That(screens.Length,Is.EqualTo(4));
+                    foreach (var screen in screens)
+                    {
+                        Color originalEmission=screen.sharedMaterial.GetColor("_EmissionColor");
+                        var block=new MaterialPropertyBlock();
+                        screen.GetPropertyBlock(block);
+                        Color fitted=block.GetColor("_EmissionColor");
+                        Assert.That(originalEmission.r,Is.EqualTo(.15f).Within(.001f));
+                        Assert.That(fitted.r,Is.EqualTo(originalEmission.r*1.20f).Within(.001f));
+                        Assert.That(fitted.g,Is.EqualTo(originalEmission.g*1.20f).Within(.001f));
+                        Assert.That(fitted.b,Is.EqualTo(originalEmission.b*1.20f).Within(.001f));
+                    }
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(room);
+            }
+        }
+
         [Test]
         public void GameplayFillAppliesBudgetWithoutChangingTheCinematicRigAsset()
         {

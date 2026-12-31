@@ -355,6 +355,84 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIIDiffusePilotShowsSameRealRoomsBeforeAndAfter()
+        {
+            string target=System.Environment.GetEnvironmentVariable("FP_CH2_DIFFUSE_CAPTURE_DIR");
+            if(!string.IsNullOrEmpty(target))System.IO.Directory.CreateDirectory(target);
+            var look=AssetDatabase.LoadMainAssetAtPath("Assets/_Game/Art/Environment/Apartment/Evening.asset");
+            var config=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public;
+            // The Static Archive is a legacy No Signal arena (not in the current boss pool); its cookie and four screens are covered in EditMode.
+            foreach(string id in new[]{"ch2-linen-canyon","ch2-faded-projection","ch2-negative-darkroom"})
+            {
+                int seed=Enumerable.Range(1,512).FirstOrDefault(value=>
+                {
+                    var plan=FloorGenerator.Generate(config,value,t=>t.Identifier is "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited",FloorModifier.None,true)
+                        .WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
+                    return plan.Rooms.Any(r=>r.Template.Identifier==id&&(id=="ch2-negative-darkroom" ? r.Kind==RoomKind.Secret : r.Kind!=RoomKind.Secret&&plan.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None));
+                });
+                Assert.That(seed, Is.Positive, "No generated room for " + id);
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(seed,false);
+                var room=layout.Rooms.First(r=>r.Template.Identifier==id&&(id=="ch2-negative-darkroom" ? r.Kind==RoomKind.Secret : r.Kind!=RoomKind.Secret&&layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None));
+                if(room!=Current)
+                {
+                    var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                    CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                }
+                yield return new WaitForSecondsRealtime(1.35f);
+                Assert.That(Current,Is.SameAs(room));
+                var current=Prop<Component>(run,"CurrentRoom");
+                var rig=current.GetComponentsInChildren<MonoBehaviour>(true).Single(x=>x.GetType().Name=="RoomLightRig");
+                var window=(Light)rig.GetType().GetField("window",f).GetValue(rig);
+                var scheme=((IEnumerable)look.GetType().GetField("rooms").GetValue(look)).Cast<object>().Single(s=>(string)s.GetType().GetField("room").GetValue(s)==id);
+                var before=(Texture2D)scheme.GetType().GetField("window").GetValue(scheme);
+                var after=window.cookie;
+                Assert.That(after,Is.Not.SameAs(before));
+                Assert.That(after.name,Does.Contain(id));
+                Assert.That(Camera.main.transform.eulerAngles.x,Is.EqualTo(52f).Within(.15f));
+                var screens=id=="ch2-static-archive"?current.GetComponentsInChildren<MeshRenderer>(true)
+                    .Where(x=>x.name=="ScreenGlass"&&x.sharedMaterial&&x.sharedMaterial.name=="FP_CH2_ArchiveCRT_Glass").ToArray():Array.Empty<MeshRenderer>();
+                if(id=="ch2-static-archive")Assert.That(screens.Length,Is.EqualTo(4));
+                var saved=new MaterialPropertyBlock[screens.Length];
+                for(int i=0;i<screens.Length;i++){saved[i]=new MaterialPropertyBlock();screens[i].GetPropertyBlock(saved[i]);}
+                float oldScale=Time.timeScale;
+                var camera=Camera.main;Vector3 position=camera.transform.position;Quaternion rotation=camera.transform.rotation;
+                float power=window.intensity;Color color=window.color;
+                try
+                {
+                    Time.timeScale=0;
+                    window.cookie=before;
+                    CallPrivate(rig,"Refresh");
+                    for(int i=0;i<screens.Length;i++)
+                    {
+                        var block=new MaterialPropertyBlock();screens[i].GetPropertyBlock(block);
+                        block.SetColor("_EmissionColor",screens[i].sharedMaterial.GetColor("_EmissionColor"));
+                        screens[i].SetPropertyBlock(block);
+                    }
+                    yield return null;
+                    var first=SchoolRoomPresentationPlayModeTests.Capture(camera,string.IsNullOrEmpty(target)?null:System.IO.Path.Combine(target,id+"-before.png"));
+                    window.cookie=after;CallPrivate(rig,"Refresh");
+                    for(int i=0;i<screens.Length;i++)screens[i].SetPropertyBlock(saved[i]);
+                    yield return null;
+                    var second=SchoolRoomPresentationPlayModeTests.Capture(camera,string.IsNullOrEmpty(target)?null:System.IO.Path.Combine(target,id+"-after.png"));
+                    Assert.That(Vector3.Distance(camera.transform.position,position),Is.LessThan(.0001f));
+                    Assert.That(Quaternion.Angle(camera.transform.rotation,rotation),Is.LessThan(.001f));
+                    Assert.That(window.intensity,Is.EqualTo(power));Assert.That(window.color,Is.EqualTo(color));
+                    Assert.That(first.Where((px,i)=>px.r!=second[i].r||px.g!=second[i].g||px.b!=second[i].b).Count(),Is.GreaterThan(first.Length/100));
+                    Debug.Log($"FP_CH2_DIFFUSE_LIVE {id} seed={seed} source={before.name} corrected={after.name} cam={camera.transform.eulerAngles.x} power={power}");
+                }
+                finally
+                {
+                    window.cookie=after;CallPrivate(rig,"Refresh");
+                    for(int i=0;i<screens.Length;i++)screens[i].SetPropertyBlock(saved[i]);
+                    Time.timeScale=oldScale;
+                }
+                if(pad!=null)InputSystem.RemoveDevice(pad);pad=null;
+            }
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator FadedProjectorUsesUprightPhysicalCartAndLiveAlignedOptics()
         {
