@@ -190,6 +190,75 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        [UnityTest, Timeout(120000)]
+        public IEnumerator FadedProjectorUsesUprightPhysicalCartAndLiveAlignedOptics()
+        {
+            const string id="ch2-faded-projection";
+            string target=System.Environment.GetEnvironmentVariable("FP_CH2_FADED_PROJECTOR_CAPTURE_DIR");
+            if(!string.IsNullOrEmpty(target))System.IO.Directory.CreateDirectory(target);
+            var config=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            int seed=Enumerable.Range(1,512).First(value=>
+            {
+                var plan=FloorGenerator.Generate(config,value,t=>t.Identifier is "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited",FloorModifierRules.ForSeed(value),true)
+                    .WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion);
+                return plan.Rooms.Any(r=>r.Template.Identifier==id&&r.Kind!=RoomKind.Secret&&plan.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+            });
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+            yield return OpenPreview(seed,false);
+            Assert.That(Prop<bool>(run,"IsSecondFloor"),Is.True);
+            var room=layout.Rooms.First(r=>r.Template.Identifier==id&&r.Kind!=RoomKind.Secret&&layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+            if(room!=Current)
+            {
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+            }
+            yield return new WaitForSecondsRealtime(1.35f);
+            Assert.That(Current,Is.SameAs(room));
+            var current=Prop<Component>(run,"CurrentRoom");
+            var cart=current.GetComponentsInChildren<Transform>().Single(x=>x.name=="SlideProjectorCart");
+            var visual=cart.Find("Upright faded projector visual");Assert.That(visual,Is.Not.Null);
+            var lip=visual.Find("Optical lens lip");var screen=current.GetComponentsInChildren<Transform>().Single(x=>x.name=="Blank projection patch");
+            var beam=current.GetComponentsInChildren<Transform>().Single(x=>x.name=="Faded projector optical air");
+            var box=cart.GetComponent<BoxCollider>();Assert.That(box.enabled&&!box.isTrigger,Is.True);
+            Assert.That(box.size,Is.EqualTo(new Vector3(.69f,1.0053467f,.533f)));Assert.That(box.center,Is.EqualTo(new Vector3(0f,.50332665f,.0115f)));
+            var targetPoint=screen.TransformPoint(new Vector3(0f,0f,-.5f));
+            Assert.That(Vector3.Angle(lip.forward,targetPoint-lip.position),Is.LessThan(.5f));
+            var filter=beam.GetComponent<MeshFilter>();var geometry=filter.sharedMesh.vertices;
+            Vector3 near=Vector3.zero,far=Vector3.zero;
+            for(int k=0;k<4;k++){near+=beam.TransformPoint(geometry[k])*.25f;far+=beam.TransformPoint(geometry[k+4])*.25f;}
+            Assert.That(Vector3.Distance(near,lip.position),Is.LessThan(.012f));Assert.That(Vector3.Distance(far,targetPoint),Is.LessThan(.001f));
+            var rack=current.GetComponentsInChildren<Transform>().Single(x=>x.name=="Drying negatives");
+            Assert.That(rack.localPosition,Is.EqualTo(new Vector3(6.15f,0f,2.25f)));
+            var photos=rack.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(photos.Length,Is.EqualTo(3));
+            var rackBounds=photos[0].bounds;foreach(var r in photos)rackBounds.Encapsulate(r.bounds);
+            var opticalBounds=new Bounds(beam.TransformPoint(geometry[0]),Vector3.zero);
+            for(int k=1;k<8;k++)opticalBounds.Encapsulate(beam.TransformPoint(geometry[k]));
+            Assert.That(rackBounds.Intersects(opticalBounds),Is.False,"In the generated room the drying rack and its sheets are clear of the actual ray.");
+            var renderer=beam.GetComponent<MeshRenderer>();Assert.That(renderer.enabled&&renderer.gameObject.activeInHierarchy,Is.True);
+            Assert.That(renderer.sharedMaterial,Is.SameAs(Resources.Load<Material>("MemoryExit/MemoryExitBeam")));
+            Assert.That(beam.GetComponentsInChildren<Collider>(),Is.Empty);Assert.That(beam.GetComponentsInChildren<Light>(),Is.Empty);
+            Assert.That(Camera.main.transform.eulerAngles.x,Is.EqualTo(52f).Within(.1f));
+            if(!string.IsNullOrEmpty(target))
+            {
+                var camera=Camera.main;var character=player.GetComponent<CharacterController>();
+                // Move Adam onto actual unobstructed approaches, never override the approved camera.
+                Vector3 mid=(lip.position+targetPoint)*.5f;Vector3 inward=Vector3.ProjectOnPlane(current.transform.position-mid,Vector3.up).normalized;
+                int count=0;
+                foreach(Vector3 focus in new[]{mid+inward*1.35f,cart.position+inward*2.15f,mid+inward*2.6f})
+                {
+                    Vector3 point=focus;point.y=player.transform.position.y;
+                    Vector3 center=point+character.transform.TransformVector(character.center);
+                    float axis=Mathf.Max(0f,character.height*.5f-character.radius);
+                    if(Physics.CheckCapsule(center+Vector3.up*axis,center-Vector3.up*axis,character.radius*.95f,LayerMask.GetMask("EnvironmentSolid"),QueryTriggerInteraction.Ignore))continue;
+                    Place(point);yield return new WaitForSecondsRealtime(.55f);
+                    Debug.Log($"FP_FADED_PROJECTOR_VIEW seed={seed} lip={camera.WorldToViewportPoint(lip.position)} screen={camera.WorldToViewportPoint(targetPoint)}");
+                    SchoolRoomPresentationPlayModeTests.Capture(camera,System.IO.Path.Combine(target,$"FadedProjector-real-{count++}.png"));
+                }
+                Assert.That(count,Is.Positive,"At least one real free camera/player approach.");
+            }
+            Debug.Log($"FP_FADED_PROJECTOR_LIVE seed={seed} room={room.Id} angle={Vector3.Angle(lip.forward,targetPoint-lip.position):F3}deg ray={Vector3.Distance(lip.position,targetPoint):F3}m");
+        }
         [UnityTest, Timeout(240000)]
         public IEnumerator ChildhoodIIReusesFittedApprovedRoomPropsInActualCampaignRooms()
         {

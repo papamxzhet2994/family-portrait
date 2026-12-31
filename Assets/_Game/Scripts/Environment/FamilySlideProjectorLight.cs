@@ -43,6 +43,22 @@ namespace FamilyPortrait.Environment
             view.Build(from, ray, across, up, material);
         }
 
+        // Second floor passes its measured physical lens pose and existing blank
+        // wall patch. Smaller aperture for the compact angled projector; the first
+        // floor's original defaults and installation path remain unchanged.
+        internal static bool InstallFadedProjection(Transform environment, string effectName,
+            Vector3 from, Vector3 ray, Vector3 across, Vector3 up)
+        {
+            if (!environment || environment.Find(effectName)) return false;
+            var material = Resources.Load<Material>("MemoryExit/MemoryExitBeam");
+            if (!material || ray.sqrMagnitude < .04f || ray.sqrMagnitude > 16f ||
+                across.sqrMagnitude < .04f || up.sqrMagnitude < .04f) return false;
+            var node = new GameObject(effectName);
+            node.transform.SetParent(environment, false);
+            var view = node.AddComponent<FamilySlideProjectorLight>();
+            view.Build(from, ray, across, up, material, .03f, .070f, .105f);
+            return true;
+        }
         private static bool Selected(Transform item, Transform root)
         {
             for (; item && item != root; item = item.parent)
@@ -50,13 +66,13 @@ namespace FamilyPortrait.Environment
             return item == root;
         }
 
-        private void Build(Vector3 from, Vector3 ray, Vector3 across, Vector3 up, Material material)
+        private void Build(Vector3 from, Vector3 ray, Vector3 across, Vector3 up, Material material,
+            float near = .06f, float halo = .102f, float glow = .16f)
         {
             Vector3[] points = new Vector3[16];
             Vector2[] uv = new Vector2[16];
             // Soft expanding frustum, only outer faces. An additional compact
             // lens halo uses the same shader's dedicated UV band.
-            float near = .06f;
             Vector3[] corners = { -across-up, across-up, across+up, -across+up };
             for (int i = 0; i < 4; ++i)
             {
@@ -66,12 +82,12 @@ namespace FamilyPortrait.Environment
             }
 
             Vector3 forward = ray.normalized;
-            Vector3 horizontal = Vector3.Cross(Vector3.up, forward).normalized * .102f;
-            Vector3 vertical = Vector3.Cross(forward, horizontal.normalized) * .102f;
+            Vector3 horizontal = Vector3.Cross(Vector3.up, forward).normalized * halo;
+            Vector3 vertical = Vector3.Cross(forward, horizontal.normalized) * halo;
             Vector3 cameraSide = (-Vector3.ProjectOnPlane(forward,Vector3.up).normalized * .62f +
                 Vector3.up * .78f).normalized;
-            Vector3 glowRight = Vector3.Cross(Vector3.up,cameraSide).normalized * .16f;
-            Vector3 glowUp = Vector3.Cross(cameraSide,glowRight.normalized) * .16f;
+            Vector3 glowRight = Vector3.Cross(Vector3.up,cameraSide).normalized * glow;
+            Vector3 glowUp = Vector3.Cross(cameraSide,glowRight.normalized) * glow;
             for (int i = 0; i < 4; ++i)
             {
                 float x = i == 0 || i == 3 ? -1f : 1f;

@@ -109,7 +109,7 @@ namespace FamilyPortrait.Editor
                     P("Drying negatives",3.38f,3.64f,7,1.24f),P("Pressing boards",-3.95f,3.17f,-8,.85f),
                     P("Letter remnants",3.18f,-1.96f,112,1.04f),P("Water path",-3.25f,-1.93f,-34,1.13f)),
                 ["ch2-faded-projection"]=R(worn,3.49f,3.19f,
-                    P("Drying negatives",3f,2.75f,0,.91f),P("Reel shelves",-4.15f,3.62f,-6,1.09f),
+                    P("Drying negatives",6.15f,2.25f,0,.91f),P("Reel shelves",-4.15f,3.62f,-6,1.09f),
                     P("Letter remnants",-3.04f,-1.8f,24,1.22f),P("Torn insulation",3.2f,-1.8f,-17,.92f)),
                 ["ch2-empty-stage"]=R(tungsten,-3.9f,3.03f,
                     P("Collapsed puppet booth",-4.15f,3.88f,3,1.36f),P("Ribbon crate",4.53f,3.32f,-17,.87f),

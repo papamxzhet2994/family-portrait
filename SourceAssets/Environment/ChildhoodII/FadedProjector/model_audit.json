@@ -1,0 +1,90 @@
+{
+  "unit": "meter",
+  "coordinate": "Blender XYZ -> intended Unity (x,z,-y), native baker verifies handedness",
+  "cart_root_unity": [
+    2.25,
+    0,
+    2.35
+  ],
+  "cart_yaw": 168,
+  "screen_world_unity": [
+    3.9,
+    1.25,
+    5.04
+  ],
+  "target_local_blender": [
+    -2.1732258796691895,
+    2.2881627082824707,
+    1.25
+  ],
+  "optic_yaw_blender_deg": -134.84102311791486,
+  "optic_pitch_deg": 7.403603643325993,
+  "lens_center_blender": [
+    -0.08315224945545197,
+    0.20965591073036194,
+    0.8669795393943787
+  ],
+  "lens_lip_blender": [
+    -0.08581176400184631,
+    0.21230070292949677,
+    0.867466926574707
+  ],
+  "lens_direction_blender": [
+    -0.7031546235084534,
+    0.6992632746696472,
+    0.12885808944702148
+  ],
+  "alignment_deg": 0.0,
+  "parts": {
+    "Cart": {
+      "verts": 3164,
+      "tris": 6128,
+      "min": [
+        -0.3449999988079071,
+        -0.25759556889533997,
+        0.0006532300030812621
+      ],
+      "max": [
+        0.3449999988079071,
+        0.25500011444091797,
+        0.7528916001319885
+      ],
+      "material": "FP_SlideProjectorCart"
+    },
+    "OpticalHead": {
+      "verts": 5880,
+      "tris": 11408,
+      "min": [
+        -0.21685147285461426,
+        -0.2214745283126831,
+        0.7488418221473694
+      ],
+      "max": [
+        0.21545282006263733,
+        0.2538647949695587,
+        1.00600004196167
+      ],
+      "material": "FP_SlideProjectorCart"
+    }
+  },
+  "old_collider_unity_size": [
+    0.69,
+    0.533,
+    1.0053467
+  ],
+  "old_collider_unity_center": [
+    0,
+    -0.0115,
+    0.50332665
+  ],
+  "proposed_upright_collider_size": [
+    0.69,
+    1.0053467,
+    0.533
+  ],
+  "proposed_upright_collider_center": [
+    0,
+    0.50332665,
+    0.0115
+  ]
+}
