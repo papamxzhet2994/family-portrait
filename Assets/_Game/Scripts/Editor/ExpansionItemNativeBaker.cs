@@ -112,6 +112,30 @@ namespace FamilyPortrait.Editor
                 new Slot("Eardrum_DarkWoodStand", 300, new Vector3(-0.241314054f, -0.000000040f, -0.168499991f), new Vector3(0.243332118f, 0.070000023f, 0.142499983f), 0.750000000f, 0.000000000f),
                 new Slot("Eardrum_DarkFiberCreases", 240, new Vector3(-0.183346331f, 0.152493149f, -0.006337227f), new Vector3(0.185275018f, 0.585483909f, 0.158116624f), 0.899999976f, 0.000000000f),
                 new Slot("Eardrum_StretchedRoseSilk", 2304, new Vector3(-0.195177302f, 0.141158834f, -0.017666431f), new Vector3(0.197307616f, 0.595218420f, 0.161208808f), 0.839999974f, 0.000000000f)),
+            new Item("aftershock", 4308, new Vector3(-0.330000013f, -0.000000042f, -0.235000029f), new Vector3(0.330000013f, 0.570516586f, 0.234999985f),
+                new Slot("Echo_DarkCastIron", 744, new Vector3(-0.287499994f, 0.157112971f, -0.173356876f), new Vector3(0.287499994f, 0.570516586f, 0.198988378f), 0.649999976f, 0.449999988f),
+                new Slot("Echo_BurnishedBrass", 1676, new Vector3(-0.277999997f, 0.055480611f, -0.185287729f), new Vector3(0.277999997f, 0.556769192f, 0.234284133f), 0.439999998f, 0.649999976f),
+                new Slot("Echo_BlackenedFittings", 344, new Vector3(-0.291000009f, 0.077944294f, -0.174788505f), new Vector3(0.291000009f, 0.222620696f, 0.234999985f), 0.819999993f, 0.000000000f),
+                new Slot("Echo_PencilRuling", 336, new Vector3(-0.263999999f, 0.204506055f, -0.007317710f), new Vector3(0.263999999f, 0.205951765f, 0.166675359f), 0.899999976f, 0.000000000f),
+                new Slot("Echo_AgedGraphPaper", 188, new Vector3(-0.268000007f, 0.190499559f, -0.012786066f), new Vector3(0.268000007f, 0.204246983f, 0.171149448f), 0.920000017f, 0.000000000f),
+                new Slot("Echo_OxideTrace", 720, new Vector3(-0.251844376f, 0.205925211f, 0.028457047f), new Vector3(0.250410110f, 0.212388262f, 0.136192843f), 0.899999976f, 0.000000000f),
+                new Slot("Echo_WornWalnut", 300, new Vector3(-0.330000013f, -0.000000042f, -0.235000029f), new Vector3(0.330000013f, 0.163004816f, 0.228318647f), 0.759999990f, 0.000000000f)),
+            new Item("dead_pixels", 7048, new Vector3(-0.310000002f, -0.000000039f, -0.221500024f), new Vector3(0.310000002f, 0.400405616f, 0.193499982f),
+                new Slot("Pixels_BrokenDisplay", 204, new Vector3(-0.271310002f, 0.200624689f, -0.130914852f), new Vector3(0.271310002f, 0.365498304f, 0.152080640f), 0.540000021f, 0.119999997f),
+                new Slot("Pixels_TarnishedCyanGlass", 816, new Vector3(-0.159249991f, 0.222967505f, -0.102673210f), new Vector3(0.252499998f, 0.400405616f, 0.133487344f), 0.360000014f, 0.100000001f),
+                new Slot("Pixels_FadedMagentaGlass", 408, new Vector3(-0.199749991f, 0.222967505f, -0.102673210f), new Vector3(0.240249991f, 0.370090097f, 0.133487344f), 0.389999986f, 0.100000001f),
+                new Slot("Pixels_PalePhosphor", 276, new Vector3(-0.212500006f, 0.242106229f, -0.034711167f), new Vector3(0.159249991f, 0.322282553f, 0.137298852f), 0.479999989f, 0.079999998f),
+                new Slot("Pixels_RubbedSteel", 2292, new Vector3(-0.284000009f, 0.174574912f, -0.157725811f), new Vector3(0.284000009f, 0.376074642f, 0.171630040f), 0.479999989f, 0.649999976f),
+                new Slot("Pixels_CharcoalDeadCells", 2376, new Vector3(-0.240249991f, 0.221660510f, -0.103409328f), new Vector3(0.240249991f, 0.356639117f, 0.131279022f), 0.720000029f, 0.000000000f),
+                new Slot("Pixels_SlateBakelite", 488, new Vector3(-0.310000002f, -0.000000039f, -0.221500024f), new Vector3(0.310000002f, 0.361529291f, 0.193499982f), 0.750000000f, 0.000000000f),
+                new Slot("Pixels_BakeliteCircuit", 188, new Vector3(-0.165000007f, 0.175188407f, 0.142487496f), new Vector3(0.165000007f, 0.197482586f, 0.168967932f), 0.850000024f, 0.000000000f)),
+            new Item("memory_loss", 2546, new Vector3(-0.255325019f, -0.000000041f, -0.185650036f), new Vector3(0.255325019f, 0.564273059f, 0.167071670f),
+                new Slot("Memory_RedEmulsionScratch", 84, new Vector3(-0.170195878f, 0.225082949f, 0.036825251f), new Vector3(0.157215849f, 0.464581370f, 0.133032620f), 0.819999993f, 0.000000000f),
+                new Slot("Memory_DarkBacking", 76, new Vector3(-0.027980823f, 0.054872930f, -0.174793571f), new Vector3(0.027980823f, 0.315075308f, -0.007208676f), 0.860000014f, 0.000000000f),
+                new Slot("Memory_IvoryMount", 236, new Vector3(-0.205858931f, 0.156331122f, -0.002722357f), new Vector3(0.205858931f, 0.526018202f, 0.145546302f), 0.879999995f, 0.000000000f),
+                new Slot("Memory_AgedWalnut", 1240, new Vector3(-0.255325019f, -0.000000041f, -0.185650036f), new Vector3(0.255325019f, 0.564273059f, 0.167071670f), 0.720000029f, 0.000000000f),
+                new Slot("Memory_TarnishedFrameInlay", 908, new Vector3(-0.227344215f, 0.136567920f, -0.019107740f), new Vector3(0.227344215f, 0.543471277f, 0.163712427f), 0.479999989f, 0.649999976f),
+                new Slot("Memory_FadedFamilyPhoto", 2, new Vector3(-0.183374330f, 0.215211853f, 0.031918529f), new Vector3(0.183374330f, 0.474043280f, 0.129580811f), 0.839999974f, 0.000000000f)),
         };
 
         // Unity's imported hierarchy carries its unit/axis conversion.
@@ -122,6 +146,8 @@ namespace FamilyPortrait.Editor
         public static void BakeNext() => BakeItems(Approved.Where(i => i.Id is "sound_collapse" or "broken_frequency" or "nervous_system").ToArray());
 
         public static void BakeThird() => BakeItems(Approved.Where(i => i.Id is "dead_channel" or "pressure_point" or "damaged_eardrum").ToArray());
+
+        public static void BakeFourth() => BakeItems(Approved.Where(i => i.Id is "aftershock" or "dead_pixels" or "memory_loss").ToArray());
 
         private static void BakeItems(Item[] items)
         {
@@ -136,7 +162,14 @@ namespace FamilyPortrait.Editor
                 var importer = AssetImporter.GetAtPath(path) as ModelImporter;
                 if (!importer) throw new InvalidOperationException("Missing source " + path);
                 bool wasReadable = importer.isReadable;
-                if (!wasReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
+                bool authoredFineParts = item.Id is "aftershock" or "dead_pixels" or "memory_loss";
+                if (!wasReadable || (authoredFineParts && importer.weldVertices))
+                {
+                    importer.isReadable = true;
+                    // Keep the triangle-exact transport's thin engraved detail and distinct UV seams.
+                    if(authoredFineParts)importer.weldVertices=false;
+                    importer.SaveAndReimport();
+                }
                 try
                 {
                     var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -150,7 +183,22 @@ namespace FamilyPortrait.Editor
                     Matrix4x4 flipped = Matrix4x4.Scale(new Vector3(-1, 1, 1)) * unity;
                     var fit = new[] { unity, flipped }.Select(m => (matrix:m, slots:MatchSlots(original,m,item))).Where(x=>x.slots!=null).ToArray();
                     if (fit.Length != 1)
+                    {
+                        Debug.LogError($"FP_EXPANSION_FIT {item.Id} candidates={fit.Length}");
+                        foreach (var m in new[]{unity,flipped})
+                        {
+                            var vv=original.vertices;
+                            for(int s=0;s<original.subMeshCount;s++)
+                            {
+                                int[] ii=original.GetTriangles(s,true);
+                                Vector3 lo=Vector3.one*float.PositiveInfinity,hi=Vector3.one*float.NegativeInfinity;
+                                foreach(int i in ii){var pt=m.MultiplyPoint3x4(vv[i]);lo=Vector3.Min(lo,pt);hi=Vector3.Max(hi,pt);}
+                                Debug.Log($"FP_EXPANSION_FIT_SLOT {m.determinant:R} slot={s} tris={ii.Length/3} min={lo.ToString("F7")} max={hi.ToString("F7")}");
+                            }
+                        }
+                        foreach(var s in item.Slots)Debug.Log($"FP_EXPANSION_EXPECT {s.Name} tris={s.Triangles} min={s.Min.ToString("F7")} max={s.Max.ToString("F7")}");
                         throw new InvalidOperationException("Cannot uniquely fit source handedness " + path);
+                    }
                     var matrix = fit[0].matrix;
                     var slots = fit[0].slots;
                     var mesh = Object.Instantiate(original);
@@ -215,6 +263,10 @@ namespace FamilyPortrait.Editor
         private static bool Fits(Vector3 a,Vector3 b) => Vector3.Distance(a,b)<Fit;
         private static Slot[] MatchSlots(Mesh mesh, Matrix4x4 matrix, Item item)
         {
+            // The final three triangle-transport models have sub-micrometre roundtrip
+            // error. The seismograph trace differs by only 1.4 mm between reflections,
+            // so its per-material bounds must be assessed more precisely.
+            float tolerance=item.Id is "aftershock" or "dead_pixels" or "memory_loss" ? .0001f : Fit;
             var mapped=new Slot[mesh.subMeshCount]; var vertices=mesh.vertices;
             for(int s=0;s<mesh.subMeshCount;s++)
             {
@@ -222,7 +274,7 @@ namespace FamilyPortrait.Editor
                 int[] ix=mesh.GetTriangles(s,true);
                 Vector3 lo=Vector3.one*float.PositiveInfinity, hi=Vector3.one*float.NegativeInfinity;
                 foreach(int i in ix){var p=matrix.MultiplyPoint3x4(vertices[i]);lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);}
-                var matches=item.Slots.Where(q=>q.Triangles*3==ix.Length&&Fits(lo,q.Min)&&Fits(hi,q.Max)).ToArray();
+                var matches=item.Slots.Where(q=>q.Triangles*3==ix.Length&&Vector3.Distance(lo,q.Min)<tolerance&&Vector3.Distance(hi,q.Max)<tolerance).ToArray();
                 if(matches.Length!=1 || mapped.Contains(matches[0]))return null;
                 mapped[s]=matches[0];
             }

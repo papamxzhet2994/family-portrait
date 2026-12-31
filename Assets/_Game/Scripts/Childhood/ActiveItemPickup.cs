@@ -32,6 +32,13 @@ namespace FamilyPortrait.Childhood
             {
                 model.transform.localPosition = Vector3.up * .32f;
                 model.transform.localScale = Vector3.one * .72f;
+#if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
+                // The two approved expansion actives have a readable front face.
+                if (item != null && (item.Id is "dead_pixels" or "memory_loss") &&
+                    model.TryGetComponent(out MeshFilter mesh) &&
+                    Resources.Load<GameObject>("ExpansionItemModels/" + item.Id)?.GetComponent<MeshFilter>()?.sharedMesh == mesh.sharedMesh)
+                    model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+#endif
                 restRotation = model.transform.localRotation;
             }
             arrivedAt = Time.time;

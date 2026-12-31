@@ -1,0 +1,127 @@
+{
+  "id": "aftershock",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 8,10,default(11), exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 452,
+  "old_bounds_Unity": [
+    [
+      -0.3325,
+      0.0,
+      -0.235
+    ],
+    [
+      0.3325,
+      0.57052,
+      0.235
+    ]
+  ],
+  "new_triangles": 4340,
+  "new_bounds_Unity": [
+    [
+      -0.33,
+      0.0,
+      -0.235
+    ],
+    [
+      0.33,
+      0.57052,
+      0.235
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 4340,
+    "bounds_Unity": [
+      [
+        -0.33,
+        -0.0,
+        -0.235
+      ],
+      [
+        0.33,
+        0.57052,
+        0.235
+      ]
+    ]
+  },
+  "materials": {
+    "Echo_DarkCastIron": {
+      "albedo": "Echo_DarkCastIron_BaseColor.png",
+      "roughness": 0.6499999761581421,
+      "metallic": 0.44999998807907104,
+      "backup_linear": [
+        0.05951123684644699,
+        0.06301001459360123,
+        0.061246052384376526,
+        1.0
+      ]
+    },
+    "Echo_BurnishedBrass": {
+      "albedo": "Echo_BurnishedBrass_BaseColor.png",
+      "roughness": 0.4399999976158142,
+      "metallic": 0.6499999761581421,
+      "backup_linear": [
+        0.37123769521713257,
+        0.2345505803823471,
+        0.09530746936798096,
+        1.0
+      ]
+    },
+    "Echo_BlackenedFittings": {
+      "albedo": "Echo_BlackenedFittings_BaseColor.png",
+      "roughness": 0.8199999928474426,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.022173885256052017,
+        0.022173885256052017,
+        0.020288562402129173,
+        1.0
+      ]
+    },
+    "Echo_PencilRuling": {
+      "albedo": "Echo_PencilRuling_BaseColor.png",
+      "roughness": 0.8999999761581421,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.3324515223503113,
+        0.28744083642959595,
+        0.19806931912899017,
+        1.0
+      ]
+    },
+    "Echo_AgedGraphPaper": {
+      "albedo": "Echo_AgedGraphPaper_BaseColor.png",
+      "roughness": 0.9200000166893005,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.6795424818992615,
+        0.5647115111351013,
+        0.35153260827064514,
+        1.0
+      ]
+    },
+    "Echo_OxideTrace": {
+      "albedo": "Echo_OxideTrace_BaseColor.png",
+      "roughness": 0.8999999761581421,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.27049779891967773,
+        0.03310476616024971,
+        0.024157632142305374,
+        1.0
+      ]
+    },
+    "Echo_WornWalnut": {
+      "albedo": "Echo_WornWalnut_BaseColor.png",
+      "roughness": 0.7599999904632568,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.18116424977779388,
+        0.0802198201417923,
+        0.045186202973127365,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}

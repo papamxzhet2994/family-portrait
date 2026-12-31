@@ -1,0 +1,138 @@
+{
+  "id": "dead_pixels",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 8,10,default(11), exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 268,
+  "old_bounds_Unity": [
+    [
+      -0.31,
+      0.0,
+      -0.2215
+    ],
+    [
+      0.31,
+      0.42776,
+      0.1935
+    ]
+  ],
+  "new_triangles": 7112,
+  "new_bounds_Unity": [
+    [
+      -0.31,
+      0.0,
+      -0.2215
+    ],
+    [
+      0.31,
+      0.40041,
+      0.1935
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 7112,
+    "bounds_Unity": [
+      [
+        -0.31,
+        -0.0,
+        -0.2215
+      ],
+      [
+        0.31,
+        0.40041,
+        0.1935
+      ]
+    ]
+  },
+  "materials": {
+    "Pixels_BrokenDisplay": {
+      "albedo": "Pixels_BrokenDisplay_BaseColor.png",
+      "roughness": 0.5400000214576721,
+      "metallic": 0.11999999731779099,
+      "backup_linear": [
+        0.01850022003054619,
+        0.02518685907125473,
+        0.03071344457566738,
+        1.0
+      ]
+    },
+    "Pixels_TarnishedCyanGlass": {
+      "albedo": "Pixels_TarnishedCyanGlass_BaseColor.png",
+      "roughness": 0.36000001430511475,
+      "metallic": 0.10000000149011612,
+      "backup_linear": [
+        0.18782077729701996,
+        0.5088813304901123,
+        0.5972017645835876,
+        1.0
+      ]
+    },
+    "Pixels_FadedMagentaGlass": {
+      "albedo": "Pixels_FadedMagentaGlass_BaseColor.png",
+      "roughness": 0.38999998569488525,
+      "metallic": 0.10000000149011612,
+      "backup_linear": [
+        0.41788506507873535,
+        0.13286831974983215,
+        0.26635560393333435,
+        1.0
+      ]
+    },
+    "Pixels_PalePhosphor": {
+      "albedo": "Pixels_PalePhosphor_BaseColor.png",
+      "roughness": 0.47999998927116394,
+      "metallic": 0.07999999821186066,
+      "backup_linear": [
+        0.6444796919822693,
+        0.7083757519721985,
+        0.4969329833984375,
+        1.0
+      ]
+    },
+    "Pixels_RubbedSteel": {
+      "albedo": "Pixels_RubbedSteel_BaseColor.png",
+      "roughness": 0.47999998927116394,
+      "metallic": 0.6499999761581421,
+      "backup_linear": [
+        0.2462013214826584,
+        0.21223075687885284,
+        0.16513219475746155,
+        1.0
+      ]
+    },
+    "Pixels_CharcoalDeadCells": {
+      "albedo": "Pixels_CharcoalDeadCells_BaseColor.png",
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.04970656707882881,
+        0.06847816705703735,
+        0.07421357184648514,
+        1.0
+      ]
+    },
+    "Pixels_SlateBakelite": {
+      "albedo": "Pixels_SlateBakelite_BaseColor.png",
+      "roughness": 0.75,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.0802198201417923,
+        0.11443537473678589,
+        0.11697066575288773,
+        1.0
+      ]
+    },
+    "Pixels_BakeliteCircuit": {
+      "albedo": "Pixels_BakeliteCircuit_BaseColor.png",
+      "roughness": 0.8500000238418579,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.09305896610021591,
+        0.14702726900577545,
+        0.109461709856987,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}

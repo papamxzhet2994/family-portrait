@@ -25,6 +25,9 @@ namespace FamilyPortrait.Tests
         [TestCase("dead_channel",7320,392,8,-0.329999983f,0.001999993f,-0.247500107f,0.329999983f,0.709401608f,0.288999885f)]
         [TestCase("pressure_point",6008,376,8,-0.284999967f,-0.000000050f,-0.239999995f,0.284999967f,0.623090863f,0.279999971f)]
         [TestCase("damaged_eardrum",7632,348,7,-0.245515049f,-0.000000040f,-0.168499991f,0.250999987f,0.633762956f,0.167027205f)]
+        [TestCase("aftershock",4308,452,7,-0.330000013f,-0.000000042f,-0.235000029f,0.330000013f,0.570516586f,0.234999985f)]
+        [TestCase("dead_pixels",7048,268,8,-0.310000002f,-0.000000039f,-0.221500024f,0.310000002f,0.400405616f,0.193499982f)]
+        [TestCase("memory_loss",2546,264,6,-0.255325019f,-0.000000041f,-0.185650036f,0.255325019f,0.564273059f,0.167071670f)]
         public void ExactApprovedNativeMeshUsesOriginalPivotAndLegacyIcon(string id,int tris,int oldTris,int slots,
             float minX,float minY,float minZ,float maxX,float maxY,float maxZ)
         {
@@ -90,6 +93,18 @@ namespace FamilyPortrait.Tests
                     Assert.That(cracks,Is.GreaterThanOrEqualTo(0));
                     Assert.That(resource.GetTriangles(cracks).Max(i=>v[i].z),Is.GreaterThan(.12f));
                 }
+                if(id=="memory_loss")
+                {
+                    // The single UV0 has to contain the entire photo, not a localized
+                    // second UV channel leaving the visible face at a single texel.
+                    int photo=Array.FindIndex(renderer.sharedMaterials,m=>m.name=="Memory_FadedFamilyPhoto");
+                    Assert.That(photo,Is.GreaterThanOrEqualTo(0));
+                    var uv=resource.GetTriangles(photo).Select(i=>resource.uv[i]).ToArray();
+                    Assert.That(uv.Length,Is.EqualTo(6));
+                    Assert.That(uv.Max(x=>x.x)-uv.Min(x=>x.x),Is.GreaterThan(.99f));
+                    Assert.That(uv.Max(x=>x.y)-uv.Min(x=>x.y),Is.GreaterThan(.99f));
+                    Assert.That(uv.Distinct().Count(),Is.EqualTo(4));
+                }
                 Assert.That(Call("Icon",id),Is.SameAs(icon));
                 Assert.That(Call("ItemMesh",(int)Call("Index",id)),Is.SameAs(oldMesh));
                 Assert.That(oldMesh,Is.Not.SameAs(resource));
@@ -98,18 +113,14 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
-        public void OtherExpansionModelsRemainProceduralOrExistingBellows()
+        public void ExistingBellowsAndUnknownModelsRemainUnchanged()
         {
             var root=new GameObject("Unchanged art guard");
             try
             {
-                foreach(string id in new[]{
-                        "aftershock","dead_pixels","memory_loss"})
-                {
-                    Assert.That(Resources.Load<GameObject>("ExpansionItemModels/"+id),Is.Null,id);
-                    var model=(Transform)Call("Model",id,root.transform);
-                    Assert.That(model.GetComponent<MeshFilter>().sharedMesh,Is.SameAs(Call("ItemMesh",(int)Call("Index",id))),id);
-                }
+                var bellows = Resources.Load<GameObject>("PsycheRooms/DeepBreath");
+                Assert.That(((Transform)Call("Model","deep_breath",root.transform)).GetComponentInChildren<MeshFilter>().sharedMesh,
+                    Is.SameAs(bellows.GetComponentInChildren<MeshFilter>().sharedMesh));
                 Assert.That(Resources.Load<GameObject>("PsycheRooms/DeepBreath"),Is.Not.Null);
                 Assert.That(Call("Model","not_an_expansion",root.transform),Is.Null);
             }

@@ -1,0 +1,27 @@
+{
+  "original_sha256": "47840AB9EC30C918E0AC7A4A6B8B3D2A7EE1B3382981D798FC594B8C35BD1694",
+  "triangle_transport_sha256": "A7F60BA869117BE374F3D7784D5CC36B6563092D1A5D52473A6915A027B90C6F",
+  "original_polygons": {
+    "4": 1227,
+    "20": 2,
+    "3": 88
+  },
+  "exported_polygons": 2546,
+  "triangle_count": 2546,
+  "exact_material_triangle_counts": {
+    "Memory_RedEmulsionScratch": 84,
+    "Memory_DarkBacking": 76,
+    "Memory_IvoryMount": 236,
+    "Memory_AgedWalnut": 1240,
+    "Memory_TarnishedFrameInlay": 908,
+    "Memory_FadedFamilyPhoto": 2
+  },
+  "matched_oriented_triangles": 2546,
+  "max_corner_position_delta_m": 8.971687092477304e-08,
+  "max_uv_delta": 0,
+  "max_normal_vector_delta": 0.0006402523637212881,
+  "min_double_area": 1.0291283276671178e-06,
+  "no_reversed_winding": true,
+  "zero_degeneration": true,
+  "removed_zero_area": 32
+}

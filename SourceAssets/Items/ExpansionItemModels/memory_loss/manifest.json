@@ -1,0 +1,116 @@
+{
+  "id": "memory_loss",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 8,10,default(11), exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 264,
+  "old_bounds_Unity": [
+    [
+      -0.2555,
+      0.0,
+      -0.186
+    ],
+    [
+      0.2555,
+      0.56456,
+      0.16714
+    ]
+  ],
+  "new_triangles": 2578,
+  "new_bounds_Unity": [
+    [
+      -0.25532,
+      0.0,
+      -0.18565
+    ],
+    [
+      0.25532,
+      0.56427,
+      0.16707
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 2578,
+    "bounds_Unity": [
+      [
+        -0.25533,
+        -0.0,
+        -0.18565
+      ],
+      [
+        0.25533,
+        0.56427,
+        0.16707
+      ]
+    ]
+  },
+  "materials": {
+    "Memory_RedEmulsionScratch": {
+      "albedo": "Memory_RedEmulsionScratch_BaseColor.png",
+      "roughness": 0.8199999928474426,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.2622506618499756,
+        0.06301001459360123,
+        0.0423114113509655,
+        1.0
+      ]
+    },
+    "Memory_DarkBacking": {
+      "albedo": "Memory_DarkBacking_BaseColor.png",
+      "roughness": 0.8600000143051147,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.045186202973127365,
+        0.040915198624134064,
+        0.03560131415724754,
+        1.0
+      ]
+    },
+    "Memory_IvoryMount": {
+      "albedo": "Memory_IvoryMount_BaseColor.png",
+      "roughness": 0.8799999952316284,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.7011018991470337,
+        0.6104955673217773,
+        0.43415364623069763,
+        1.0
+      ]
+    },
+    "Memory_AgedWalnut": {
+      "albedo": "Memory_AgedWalnut_BaseColor.png",
+      "roughness": 0.7200000286102295,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.16202937066555023,
+        0.0802198201417923,
+        0.045186202973127365,
+        1.0
+      ]
+    },
+    "Memory_TarnishedFrameInlay": {
+      "albedo": "Memory_TarnishedFrameInlay_BaseColor.png",
+      "roughness": 0.47999998927116394,
+      "metallic": 0.6499999761581421,
+      "backup_linear": [
+        0.43415364623069763,
+        0.28314873576164246,
+        0.11697066575288773,
+        1.0
+      ]
+    },
+    "Memory_FadedFamilyPhoto": {
+      "albedo": "Memory_FadedFamilyPhoto_BaseColor.png",
+      "roughness": 0.8399999737739563,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.5711248517036438,
+        0.4677838087081909,
+        0.2961382567882538,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}
