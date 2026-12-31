@@ -59,19 +59,49 @@ namespace FamilyPortrait.Editor
                 new Slot("Mirror_PatinaBrass", 1716, new Vector3(-0.179491162f, 0.056987967f, -0.172449619f), new Vector3(0.177968770f, 0.725114405f, -0.009417201f), 0.449999988f, 0.579999983f),
                 new Slot("Mirror_QuietGlass", 62, new Vector3(-0.245151743f, 0.176781818f, -0.047196385f), new Vector3(0.243629366f, 0.692010999f, 0.141793281f), 0.239999995f, 0.579999983f),
                 new Slot("Mirror_WornWalnut", 944, new Vector3(-0.305999994f, -0.000000027f, -0.194000006f), new Vector3(0.304477602f, 0.730902553f, 0.149182990f), 0.689999998f, 0.000000000f),
-                new Slot("Mirror_SilverChips", 120, new Vector3(-0.236203164f, 0.350194842f, -0.033007391f), new Vector3(0.232455477f, 0.663663805f, 0.082801566f), 0.360000014f, 0.449999988f))
+                new Slot("Mirror_SilverChips", 120, new Vector3(-0.236203164f, 0.350194842f, -0.033007391f), new Vector3(0.232455477f, 0.663663805f, 0.082801566f), 0.360000014f, 0.449999988f)),
+            new Item("sound_collapse", 6556, new Vector3(-0.347000003f, -0.000000080f, -0.310241431f), new Vector3(0.347000003f, 0.787092626f, 0.392098784f),
+                new Slot("Collapse_DeepThroat", 264, new Vector3(-0.190315261f, 0.105859466f, -0.233304203f), new Vector3(0.183745861f, 0.361217052f, 0.074218147f), 0.850000024f, 0.000000000f),
+                new Slot("Collapse_OxidisedBrass", 3456, new Vector3(-0.347000003f, 0.100014701f, -0.310241431f), new Vector3(0.347000003f, 0.787092626f, 0.392098784f), 0.479999989f, 0.680000007f),
+                new Slot("Collapse_RubbedEdges", 188, new Vector3(-0.241965875f, 0.003431797f, -0.299981803f), new Vector3(0.235396460f, 0.039711785f, 0.150018156f), 0.649999976f, 0.000000000f),
+                new Slot("Collapse_Verdigris", 864, new Vector3(-0.335526377f, 0.146203995f, -0.154566944f), new Vector3(0.334480196f, 0.775045693f, 0.380637705f), 0.560000002f, 0.540000021f),
+                new Slot("Collapse_BellInterior", 1296, new Vector3(-0.331535459f, 0.149983570f, -0.257646084f), new Vector3(0.330422968f, 0.771271586f, 0.378924549f), 0.560000002f, 0.519999981f),
+                new Slot("Collapse_BlackenedWalnut", 488, new Vector3(-0.237192243f, -0.000000080f, -0.294981837f), new Vector3(0.230622843f, 0.206403017f, 0.145018160f), 0.759999990f, 0.000000000f)),
+            new Item("broken_frequency", 5704, new Vector3(-0.344999999f, 0.004999976f, -0.152769148f), new Vector3(0.344999999f, 0.732482016f, 0.204999924f),
+                new Slot("Frequency_TarnishedDial", 1256, new Vector3(-0.294000000f, 0.100000054f, -0.056000121f), new Vector3(0.294299573f, 0.441000015f, 0.204999924f), 0.490000010f, 0.550000012f),
+                new Slot("Frequency_RubbedBakelite", 824, new Vector3(-0.310000002f, 0.004999976f, -0.110000022f), new Vector3(0.310000002f, 0.398000032f, 0.159999982f), 0.639999986f, 0.000000000f),
+                new Slot("Frequency_AntennaSteel", 164, new Vector3(-0.295673519f, 0.418948680f, -0.152769148f), new Vector3(-0.001543106f, 0.732482016f, -0.019029638f), 0.430000007f, 0.680000007f),
+                new Slot("Frequency_GrilleRecess", 2436, new Vector3(-0.290309995f, 0.108064741f, -0.087500133f), new Vector3(0.289310008f, 0.441500008f, 0.199799940f), 0.850000024f, 0.000000000f),
+                new Slot("Frequency_CopperWire", 48, new Vector3(-0.150368020f, 0.256576806f, -0.127854228f), new Vector3(0.240112230f, 0.693801582f, 0.203898579f), 0.579999983f, 0.500000000f),
+                new Slot("Frequency_WalnutVeneer", 428, new Vector3(-0.344999999f, 0.018999977f, -0.140000120f), new Vector3(0.344999999f, 0.439000040f, 0.139999986f), 0.709999979f, 0.000000000f),
+                new Slot("Frequency_AmberDialGlass", 288, new Vector3(0.143000007f, 0.183000073f, 0.188999906f), new Vector3(0.266999990f, 0.333000064f, 0.195999950f), 0.280000001f, 0.250000000f),
+                new Slot("Frequency_WovenSpeaker", 260, new Vector3(-0.301500022f, 0.120000049f, 0.157999903f), new Vector3(0.079500005f, 0.372000068f, 0.181999967f), 0.879999995f, 0.000000000f)),
+            new Item("nervous_system", 8612, new Vector3(-0.310000002f, 0.000999943f, -0.255000025f), new Vector3(0.310000002f, 0.360098541f, 0.254999995f),
+                new Slot("Nerves_FadedCreamBraid", 408, new Vector3(-0.257107437f, 0.240416214f, -0.072702028f), new Vector3(0.258974910f, 0.359862566f, 0.055281449f), 0.870000005f, 0.000000000f),
+                new Slot("Nerves_BrittleRedInsulation", 408, new Vector3(-0.076256484f, 0.241508201f, -0.209224179f), new Vector3(0.075865895f, 0.360098541f, 0.187278643f), 0.800000012f, 0.000000000f),
+                new Slot("Nerves_OldOliveInsulation", 408, new Vector3(-0.194262207f, 0.240649268f, -0.155356184f), new Vector3(0.194221795f, 0.359884977f, 0.138115972f), 0.779999971f, 0.000000000f),
+                new Slot("Nerves_CeramicTerminals", 2156, new Vector3(-0.280519128f, 0.158924401f, -0.230330214f), new Vector3(0.281596214f, 0.297352105f, 0.211021706f), 0.779999971f, 0.000000000f),
+                new Slot("Nerves_BrassContacts", 1408, new Vector3(-0.267057687f, 0.176471561f, -0.216676041f), new Vector3(0.267057687f, 0.301251471f, 0.196675882f), 0.479999989f, 0.620000005f),
+                new Slot("Nerves_SootedCore", 1392, new Vector3(-0.259677678f, 0.181978464f, -0.200836033f), new Vector3(0.259677678f, 0.303378969f, 0.181559965f), 0.879999995f, 0.000000000f),
+                new Slot("Nerves_BakeliteBoard", 260, new Vector3(-0.254999995f, 0.138940141f, -0.214000046f), new Vector3(0.254999995f, 0.178908795f, 0.213999957f), 0.699999988f, 0.000000000f),
+                new Slot("Nerves_ExposedCopper", 1872, new Vector3(-0.225111440f, 0.209839419f, -0.180322379f), new Vector3(0.224330738f, 0.312247604f, 0.157274604f), 0.529999971f, 0.610000014f),
+                new Slot("Nerves_EbonizedOak", 300, new Vector3(-0.310000002f, 0.000999943f, -0.255000025f), new Vector3(0.310000002f, 0.156974837f, 0.254999995f), 0.740000010f, 0.000000000f)),
         };
 
         // Unity's imported hierarchy carries its unit/axis conversion.
         // Perform handedness correction only if every independent authored
         // material check agrees, and reject any ambiguous orientation.
-        public static void Bake()
+        public static void Bake() => BakeItems(Approved);
+
+        public static void BakeNext() => BakeItems(Approved.Where(i => i.Id is "sound_collapse" or "broken_frequency" or "nervous_system").ToArray());
+
+        private static void BakeItems(Item[] items)
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             if (!shader) throw new InvalidOperationException("URP Lit is required.");
             Directory.CreateDirectory(Resource);
             AssetDatabase.Refresh();
-            foreach (var item in Approved)
+            foreach (var item in items)
             {
                 string dir = Art + item.Id + "/";
                 string path = dir + item.Id + "_Static.fbx";

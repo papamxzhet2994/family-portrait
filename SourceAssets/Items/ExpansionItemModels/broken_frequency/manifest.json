@@ -1,0 +1,138 @@
+{
+  "id": "broken_frequency",
+  "old_source": "ExpansionItemArt.Props.cs Sculpt cases 0,2,3, exact coordinate geometry reconstructed; not Unity capture",
+  "old_triangles": 368,
+  "old_bounds_Unity": [
+    [
+      -0.345,
+      0.005,
+      -0.15767
+    ],
+    [
+      0.345,
+      0.73256,
+      0.20699
+    ]
+  ],
+  "new_triangles": 5816,
+  "new_bounds_Unity": [
+    [
+      -0.345,
+      0.005,
+      -0.15277
+    ],
+    [
+      0.345,
+      0.73248,
+      0.205
+    ]
+  ],
+  "roundtrip": {
+    "meshes": 1,
+    "triangles": 5816,
+    "bounds_Unity": [
+      [
+        -0.345,
+        0.005,
+        -0.15277
+      ],
+      [
+        0.345,
+        0.73248,
+        0.205
+      ]
+    ]
+  },
+  "materials": {
+    "Frequency_TarnishedDial": {
+      "albedo": "Frequency_TarnishedDial_BaseColor.png",
+      "roughness": 0.49000000953674316,
+      "metallic": 0.550000011920929,
+      "backup_linear": [
+        0.41788506507873535,
+        0.25015828013420105,
+        0.08650045841932297,
+        1.0
+      ]
+    },
+    "Frequency_RubbedBakelite": {
+      "albedo": "Frequency_RubbedBakelite_BaseColor.png",
+      "roughness": 0.6399999856948853,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.061246052384376526,
+        0.03560131415724754,
+        0.028426039963960648,
+        1.0
+      ]
+    },
+    "Frequency_AntennaSteel": {
+      "albedo": "Frequency_AntennaSteel_BaseColor.png",
+      "roughness": 0.4300000071525574,
+      "metallic": 0.6800000071525574,
+      "backup_linear": [
+        0.3049873113632202,
+        0.3324515223503113,
+        0.35153260827064514,
+        1.0
+      ]
+    },
+    "Frequency_GrilleRecess": {
+      "albedo": "Frequency_GrilleRecess_BaseColor.png",
+      "roughness": 0.8500000238418579,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.022173885256052017,
+        0.024157632142305374,
+        0.022173885256052017,
+        1.0
+      ]
+    },
+    "Frequency_CopperWire": {
+      "albedo": "Frequency_CopperWire_BaseColor.png",
+      "roughness": 0.5799999833106995,
+      "metallic": 0.5,
+      "backup_linear": [
+        0.366252601146698,
+        0.12477181851863861,
+        0.05780543014407158,
+        1.0
+      ]
+    },
+    "Frequency_WalnutVeneer": {
+      "albedo": "Frequency_WalnutVeneer_BaseColor.png",
+      "roughness": 0.7099999785423279,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.2158605009317398,
+        0.11697066575288773,
+        0.06301001459360123,
+        1.0
+      ]
+    },
+    "Frequency_AmberDialGlass": {
+      "albedo": "Frequency_AmberDialGlass_BaseColor.png",
+      "roughness": 0.2800000011920929,
+      "metallic": 0.25,
+      "backup_linear": [
+        0.6444796919822693,
+        0.38642942905426025,
+        0.12743768095970154,
+        1.0
+      ]
+    },
+    "Frequency_WovenSpeaker": {
+      "albedo": "Frequency_WovenSpeaker_BaseColor.png",
+      "roughness": 0.8799999952316284,
+      "metallic": 0.0,
+      "backup_linear": [
+        0.3613067865371704,
+        0.32314321398735046,
+        0.19806931912899017,
+        1.0
+      ]
+    }
+  },
+  "legacy_icon": "unchanged; review model only",
+  "pivot": "local origin at existing floor/parent anchor; Blender Z-up to Unity Y-up; front +Unity Z"
+}
