@@ -315,7 +315,7 @@ namespace FamilyPortrait.Cinematics
 
         private float StartOf(int n)=>script.cues[Mathf.Clamp(n-1,0,script.cues.Length-1)].start;
         // Deliberate edit points, independent of subtitle length or actor turns.
-        private const float FirstMemory=21.4f, FirstReturn=34f, Shutter=65.18f, Hall=70f,
+        private const float FirstMemory=21.4f, FirstReturn=34f, Hall=70f,
             SecondMemory=82f, Bedroom=94f, Buzz=96.15f, Door=115.35f, Cry=145.15f, Shatter=146.04f;
         private const float FilmEnd=158f;
 
@@ -443,15 +443,8 @@ namespace FamilyPortrait.Cinematics
             StoryInserts(memory);
             StageKey();
             Reflection(memory);
-            if(CurrentShot!="taxi")AlbumCameraMoves.Apply(view.transform,clock);
-            if(CurrentShot is "parents-across-table" or "chairs" or "family-portrait")
-            {
-                var axis=view.transform.forward;
-                var position=view.transform.position;
-                float depth=Mathf.Max(Vector3.Dot(presentActing.Sonya.Eye-position,axis),
-                                      Vector3.Dot(presentActing.Viktor.Eye-position,axis));
-                arrivalPicture.FocusAlbumCast(depth+.13f);
-            }
+            AlbumCameraMoves.Apply(view.transform,clock);
+            FocusPerformers();
             arrivalPicture.MatchAlbumArrivalLook(Ease(401.62f,404.63f));
             if(clock>=AlbumStory.CorridorReveal) StageThreshold();
             else if(sequence.Destination) sequence.Destination.FrameBedroom(view);
@@ -568,6 +561,37 @@ namespace FamilyPortrait.Cinematics
             view.projectionMatrix=projection;
         }
 
+        private void FocusPerformers()
+        {
+            var cast=presentActing;
+            var camera=view.transform;
+            float Depth(AlbumRig actor)=>Vector3.Dot(actor.Pupils-camera.position,camera.forward);
+            // The master shots need the whole group. On the confession the
+            // listener behind Adam gradually comes into focus as he falls silent.
+            float depth=CurrentShot switch
+            {
+                "parents-across-table" or "chairs" or "family-portrait" =>
+                    Mathf.Max(Depth(cast.Sonya),Depth(cast.Viktor))+.13f,
+                "siblings" or "closer" =>
+                    Mathf.Max(Depth(cast.Sonya),Depth(cast.Adam))+.065f,
+                "sonya-teases-adam" => Depth(cast.Sonya)+.055f,
+                "adam-almost-smiles" => Depth(cast.Adam)+.045f,
+                "eight" when clock>=133.22f && clock<139.28f =>
+                    Mathf.Lerp(Depth(cast.Adam),Depth(cast.Sonya),Ease(136.21f,137.92f))+ .035f,
+                "eight" or "adam-reacts-in-silence" => Depth(cast.Adam)+.06f,
+                "mother" or "mother-waits" => Depth(cast.Elena)+.08f,
+                "father-wont-look-up" => Depth(cast.Viktor)+.08f,
+                "parents-interrupt" => Mathf.Max(Depth(cast.Elena),Depth(cast.Viktor))+.06f,
+                "hallway-over-shoulder" or "no-answer" or "write-tonight" => Depth(cast.Guest)+.06f,
+                "adam-in-hall" or "left-behind" => Depth(cast.Hall)+.06f,
+                "taxi-called" => Mathf.Lerp(Depth(cast.Hall),Depth(cast.Guest),Ease(233.72f,234.89f))+.06f,
+                "birthday-embrace" => Mathf.Max(Depth(cast.Guest),Depth(cast.Hall))+.06f,
+                "taxi" => Depth(cast.Guest)+.38f,
+                _ => 0
+            };
+            if(depth>0)arrivalPicture.FocusAlbumCast(depth);
+        }
+
         private void CaptureComposition(int memory,float age)
         {
             if(memory!=0)
@@ -587,9 +611,6 @@ namespace FamilyPortrait.Cinematics
             }
             if(t<1.92f) Shot("birthday",new(.94f,1.224f,-.03f),new(.86f,1.111f,.76f),27);
             else if(t<5.64f) Shot("parents-across-table",new(.27f,1.764f,-1.184f),new(.23f,1.039f,1.58f),38);
-            else if(t<8.19f) Shot("sonya-teases-adam",new(-1.18f,1.472f,.653f),new(-.651f,1.105f,1.56f),34);
-            else if(t<10.52f) Shot("adam-almost-smiles",new(-.924f,1.412f,1.571f),
-                cast.Phone.position-Vector3.up*.013f,31);
             else if(t<12.67f) Shot("listen-together",new(-.11f,1.44f,.459f),new(-.703f,1.102f,1.59f),32);
             else if(t<18.82f)
             {
@@ -605,27 +626,18 @@ namespace FamilyPortrait.Cinematics
             else if(t<57.34f) Shot("chairs",new(-2.405f,1.614f,-1.27f),new(.15f,.989f,1.73f),41);
             else if(t<59.63f) Shot("stand",new(-2.11f,1.31f,.856f),new(-.362f,1.128f,1.78f),47);
             else if(t<61.95f) Shot("collar",new(.229f,1.62f,.835f),new(-.246f,1.369f,1.669f),34);
-            else if(t<65.18f) Shot("family-portrait",new(.12f,1.403f,-.285f),new(-.318f,1.240f,1.778f),39);
-            else if(t<67.56f) CurrentShot="family-portrait";
+            else if(t<67.56f)
+            {
+                var frame=AlbumCameraMoves.Portrait(view,clock);
+                Shot("family-portrait",frame.from,frame.aim,frame.lens);
+            }
             else if(t<70f) Shot("after-shutter",new(-.784f,1.58f,.78f),new(-.386f,1.504f,1.784f),31);
             else if(t<73.52f)
             {
-                // Track the actual moving body, not the old fixed portrait mark.
-                // The camera retreats through the open bedroom doorway and keeps
-                // both shoes and head inside the same continuous wide shot.
-                Vector3 pelvis=cast.Guest.Hips.position;
-                float fraction=Mathf.Clamp01((pelvis.x-6.34f)/1.93f);
-                Vector3 from=new(pelvis.x+Mathf.Lerp(2.24f,1.53f,fraction),1.04f,.66f);
-                Vector3 aim=new(pelvis.x,.84f,pelvis.z);
-                var look=Quaternion.LookRotation(aim-from,Vector3.up);
-                float Fit(Vector3 mark){Vector3 p=Quaternion.Inverse(look)*(mark-from);return Mathf.Abs(p.y)/Mathf.Max(.20f,p.z);}
-                float half=Mathf.Max(Fit(cast.Guest.Head.position+Vector3.up*.22f),Mathf.Max(Fit(cast.Guest.LeftLeg.End.position-Vector3.up*.09f),Fit(cast.Guest.RightLeg.End.position-Vector3.up*.09f)));
-                float lens=Mathf.Clamp(2f*Mathf.Atan(half*1.20f)*Mathf.Rad2Deg,47f,76f);
-                Shot("taxi",from,aim,lens);
+                var frame=AlbumCameraMoves.Approach(clock);
+                Shot("taxi",frame.from,frame.aim,frame.lens);
             }
-            else if(t<77.2f) Shot("hallway-over-shoulder",new(8.96f,1.522f,-.627f),new(8.413f,1.386f,.076f),41);
-            else if(t<79.32f) Shot("taxi-called",new(8.087f,1.619f,-.49f),new(8.83f,1.493f,-.033f),35);
-            else if(t<82f) Shot("leaving",new(8.934f,1.42f,-.58f),new(8.105f,1.286f,.09f),55);
+            else if(t<82f) Shot("hallway-over-shoulder",new(8.96f,1.522f,-.627f),new(8.413f,1.386f,.076f),41);
             else if(t<98.82f) Shot("edge-of-bed",new(10.08f,1.492f,1.477f),new(10.85f,.955f,-.605f),51);
             else if(t<104.43f)
             {
@@ -670,11 +682,27 @@ namespace FamilyPortrait.Cinematics
                 Aim(from,look,lens);
             }
             void Table()=>Shot("parents-across-table",new(.25f,1.65f,-1.34f),new(.16f,1.055f,1.57f),38);
-            void Pair()=>Shot("siblings",new(-.13f,1.38f,.46f),new(-.703f,1.115f,1.59f),34);
-            void Elena()=>Shot("mother",new(-.42f,1.3f,.675f),a.Elena.Eye-Vector3.up*.095f,30);
-            void Father()=>Shot("father-wont-look-up",new(.35f,1.283f,.703f),
-                Vector3.Lerp(a.Viktor.Eye,a.Cup.position+Vector3.up*.07f,.34f),30);
-            void Brother()=>Shot("eight",new(.182f,1.234f,.916f),new(-.573f,1.161f,1.65f),30);
+            void Pair()
+            {
+                if(s>=74.54f)
+                    Shot("siblings",new(-.073f,1.275f,.498f),new(-.728f,1.169f,1.613f),AlbumCameraMoves.FitWidth(view,33));
+                else Shot("siblings",new(-.13f,1.38f,.46f),new(-.703f,1.115f,1.59f),AlbumCameraMoves.FitWidth(view,34));
+            }
+            void Elena()=>Shot("mother",new(-.42f,1.3f,.675f),
+                Vector3.Lerp(new(.507f,1.209f,1.681f),a.Elena.Eye,.32f)-Vector3.up*.092f,30);
+            void Father()
+            {
+                float evade=Window(s,110.81f,111.61f,114.3f,115.13f);
+                var gaze=Vector3.Lerp(new(1.41f,1.222f,1.72f),a.Viktor.Eye,.22f);
+                var glass=Vector3.Lerp(new(1.334f,.938f,1.355f),a.Cup.position+Vector3.up*.07f,.24f);
+                Shot("father-wont-look-up",new(.35f,1.283f,.703f),Vector3.Lerp(gaze,glass,.31f+.24f*evade),30);
+            }
+            void Brother()
+            {
+                float reply=Window(s,135.98f,138.9f,139.28f,139.8f);
+                var centre=Vector3.Lerp(new(-.565f,1.188f,1.65f),new(-.694f,1.163f,1.642f),reply);
+                Shot("eight",new(.182f,1.234f,.916f),centre,AlbumCameraMoves.FitWidth(view,31));
+            }
             void Album(float age)
             {
                 set.AlbumCamera(age,out var position,out var look);
@@ -683,12 +711,28 @@ namespace FamilyPortrait.Cinematics
             if(s<3.4f)return;
             if(s<5.96f)Shot("parents-across-table",new(1.684f,1.245f,.564f),new(1.288f,1.049f,1.423f),34);
             else if(s<9.8f)Table();
-            else if(s<12.36f)Elena();
-            else if(s<16.6f)return;
-            else if(s<19.52f)Pair();
-            else if(s<22.04f)Father();
-            else if(s<26.7f)Table();
-            else if(s<30.7f)Pair();
+            else if(s<11.87f)Elena();
+            // Read the screen under Elena's voice. Both sides of the joke play
+            // on faces, on the same side of the siblings' eyeline.
+            else if(s<13.45f)
+                Shot("phone-recording",new(-.903f,1.43f,1.561f),a.Phone.position-Vector3.up*.008f,32);
+            else if(s<15.32f)
+                Shot("sonya-teases-adam",new(-.421f,1.297f,.948f),new(-.858f,1.123f,1.568f),36);
+            else if(s<17.16f)
+                Shot("adam-almost-smiles",new(-1.063f,1.318f,1.062f),new(-.548f,1.148f,1.633f),36);
+            else if(s<19.52f)
+                Shot("siblings",new(-.312f,1.314f,.592f),new(-.692f,1.124f,1.607f),AlbumCameraMoves.FitWidth(view,36));
+            else if(s<22.04f)
+                Shot("father-wont-look-up",new(.94f,1.27f,.73f),new(1.235f,1.115f,1.6f),AlbumCameraMoves.FitWidth(view,38));
+            else if(s<24.62f)
+                Shot("parents-across-table",new(.25f,1.65f,-1.34f),new(.16f,1.055f,1.57f),AlbumCameraMoves.FitWidth(view,38));
+            else if(s<30.7f)
+            {
+                float reply=Ease(24.68f,28.96f);
+                var from=Vector3.Lerp(new(-.527f,1.218f,.536f),new(-.254f,1.303f,.532f),reply);
+                var centre=Vector3.Lerp(new(-.683f,1.105f,1.616f),new(-.718f,1.156f,1.612f),reply);
+                Shot("siblings",from,centre,AlbumCameraMoves.FitWidth(view,Mathf.Lerp(37.8f,34,reply)));
+            }
             else if(s<31.32f)Shot("birthday",new(.94f,1.224f,-.03f),new(.86f,1.111f,.76f),27);
             else if(s<37.13f)Elena();
             else if(s<38.81f)Pair();
@@ -723,21 +767,55 @@ namespace FamilyPortrait.Cinematics
             else if(s<152.06f)Pair();
             else if(s<154.12f)Shot("album-shut",new(-.287f,1.571f,1.715f),new(.162f,.926f,1.207f),42);
             else if(s<157.72f)Elena();
-            else if(s<162.74f)Father();
+            else if(s<162.74f)
+            {
+                // Keep her profile in the foreground through both halves of his line.
+                float stop=Ease(157.72f,161.95f);
+                var from=Vector3.Lerp(new(.378f,1.3f,.62f),new(.242f,1.269f,.695f),stop);
+                var centre=Vector3.Lerp(new(1.002f,1.12f,1.682f),new(.922f,1.117f,1.702f),stop);
+                Shot("parents-interrupt",from,centre,AlbumCameraMoves.FitWidth(view,34));
+            }
             else if(s<166.72f)Brother();
-            else if(s<172.68f)Table();
+            else if(s<172.68f)
+            {
+                float pull=Ease(166.72f,170.69f);
+                var from=Vector3.Lerp(new(.124f,1.549f,-.968f),new(.288f,1.69f,-1.44f),pull);
+                Shot("parents-across-table",from,new(.16f,1.065f,1.57f),AlbumCameraMoves.FitWidth(view,38));
+            }
             else if(s<177.1f)Shot("chairs",new(-2.405f,1.614f,-1.27f),new(.15f,.989f,1.73f),41);
             else if(s>=177.1f && s<181.8f)Shot("mother-waits",new(-.39f,1.48f,.65f),a.Elena.Eye-Vector3.up*.12f,39);
             else if(s>=181.8f && s<185.2f)Brother();
             else if(s>=185.2f && s<188.16f)Shot("father-rises",new(-.596f,1.31f,.387f),a.Viktor.Eye-Vector3.up*.128f,34);
             else if(s>=188.16f && s<191.07f)Shot("stand",new(-2.11f,1.31f,.856f),new(-.362f,1.128f,1.78f),47);
-            else if(s>=191.07f && s<196.32f)Shot("collar",new(.229f,1.62f,.835f),new(-.246f,1.369f,1.669f),34);
-            else if(s>=196.32f && s<199.7f)Shot("closer",new(-.762f,1.53f,.703f),a.Sonya.Eye+Vector3.right*.169f-Vector3.up*.105f,29);
-            else if(s>=199.7f && s<AlbumStory.Photo)Shot("family-portrait",new(.12f,1.403f,-.285f),new(-.318f,1.240f,1.778f),39);
+            else if(s>=191.07f && s<196.32f)Shot("collar",new(.231f,1.59f,.757f),new(-.246f,1.383f,1.669f),AlbumCameraMoves.FitWidth(view,36));
+            else if(s>=196.32f && s<199.7f)
+            {
+                float move=Ease(196.32f,199.64f);
+                var from=Vector3.Lerp(new(-1.07f,1.51f,.42f),new(-.755f,1.33f,.49f),move);
+                var centre=Vector3.Lerp(new(-.755f,1.37f,1.645f),new(-.701f,1.282f,1.62f),move);
+                Shot("closer",from,centre,AlbumCameraMoves.FitWidth(view,43));
+            }
             else if(s>=210.42f && s<214.15f)Shot("picture-verdict",new(-.762f,1.618f,.492f),new(.22f,1.421f,1.839f),37);
             else if(s>=222.43f && s<224.18f || s>=227.55f && s<230.46f || s>=239.9f && s<241.26f)
                 Shot("adam-in-hall",new(8.087f,1.619f,-.49f),new(8.83f,1.493f,-.033f),35);
-            else if(s>=241.26f && s<246.85f)Shot("birthday-embrace",new(8.43f,1.523f,-.572f),new(8.57f,1.369f,.055f),66);
+            else if(s>=230.46f && s<233.3f)
+                Shot("no-answer",new(8.92f,1.548f,-.478f),new(8.461f,1.474f,.066f),34);
+            else if(s>=233.3f && s<236.72f)
+                Shot("taxi-called",new(7.46f,1.55f,-.54f),new(8.475f,1.45f,.04f),AlbumCameraMoves.FitWidth(view,37));
+            else if(s>=236.72f && s<239.9f)
+                Shot("write-tonight",new(8.944f,1.498f,-.53f),new(8.45f,1.451f,.052f),34);
+            else if(s>=241.26f && s<246.85f)
+            {
+                float hold=Ease(241.37f,244.47f);
+                var from=Vector3.Lerp(new(8.42f,1.498f,-.632f),new(8.282f,1.528f,-.655f),hold);
+                Shot("birthday-embrace",from,new(8.579f,1.386f,.055f),Mathf.Lerp(61.5f,57,hold));
+            }
+            else if(s>=246.85f && s<AlbumStory.Promise)
+            {
+                float drift=Ease(246.85f,248.52f);
+                var from=Vector3.Lerp(new(7.854f,1.51f,-.505f),new(7.965f,1.492f,-.41f),drift);
+                Shot("left-behind",from,new(8.66f,1.492f,.048f),33);
+            }
             else if(s>=264.75f && s<270.99f)Shot("quiet",new(10.49f,1.26f,.321f),a.Room.Eye-Vector3.up*.134f,43);
             else if(s>=AlbumStory.DeskInsert && s<AlbumStory.DeskReturn)
                 Shot("adam-workstation",new(10.84f,1.66f,.55f),new(11.53f,1.04f,1.70f),45);

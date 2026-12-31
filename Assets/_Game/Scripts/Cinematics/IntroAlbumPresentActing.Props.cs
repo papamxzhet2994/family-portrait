@@ -7,6 +7,7 @@ namespace FamilyPortrait.Cinematics
     internal sealed partial class IntroAlbumPresentActing
     {
         readonly Transform liquid,stream;
+        readonly AlbumDrinkSurface[] drinks;
         readonly System.Collections.Generic.Dictionary<char,Text> keys=new();
         Text pressed;
 
@@ -63,6 +64,8 @@ namespace FamilyPortrait.Cinematics
             glasses[0].SetPositionAndRotation(new(.868f,.812f,1.298f),Quaternion.identity);
             glasses[1].SetPositionAndRotation(sonyaGlassRest,Quaternion.identity);
             glasses[2].SetPositionAndRotation(new(-.369f,.812f,1.309f),Quaternion.identity);
+            if(seconds<19 || seconds>=30)
+                foreach(var drink in drinks)drink.Sample(up);
         }
 
         void HandleProps()
@@ -71,10 +74,10 @@ namespace FamilyPortrait.Cinematics
             if(seconds>=9 && seconds<23)ShareRecording();
             if(seconds>=19 && seconds<30)
             {
-                Toast(Viktor,Viktor.Right,Cup,19.65f,20.56f,21.64f,25.79f,26.87f,1.162f,-.062f);
-                Toast(Elena,Elena.Left,glasses[0],20.96f,22.17f,23.28f,26.38f,27.47f,1.095f,.028f);
-                Toast(Sonya,Sonya.Left,glasses[1],21.53f,22.54f,23.39f,26.92f,27.86f,1.067f,-.042f);
-                Toast(Adam,Adam.Left,glasses[2],22.12f,23.18f,24.37f,27.11f,28.26f,1.029f,.056f);
+                Toast(Viktor,Viktor.Right,drinks[3],19.65f,20.56f,21.64f,25.79f,26.87f,new(1.136f,1.092f,1.451f));
+                Toast(Elena,Elena.Left,drinks[0],20.96f,22.17f,23.28f,26.38f,27.47f,new(.516f,1.061f,1.463f));
+                Toast(Sonya,Sonya.Left,drinks[1],21.53f,22.54f,23.39f,26.92f,27.86f,new(-.638f,1.037f,1.395f));
+                Toast(Adam,Adam.Left,drinks[2],22.12f,23.18f,24.37f,27.11f,28.26f,new(-.321f,1.014f,1.356f));
             }
             if(seconds>=109 && seconds<151)TurnGlass();
         }
@@ -125,11 +128,12 @@ namespace FamilyPortrait.Cinematics
             Cylinder(Viktor,Viktor.Left,grip,bottle.up,turn*back,radius,reach,contact,.13f*lift,.64f*tilt);
         }
 
-        void Toast(AlbumRig actor,AlbumRig.Limb arm,Transform glass,float begin,float leave,
-            float peak,float lower,float land,float height,float across)
+        void Toast(AlbumRig actor,AlbumRig.Limb arm,AlbumDrinkSurface drink,float begin,float leave,
+            float peak,float lower,float land,Vector3 raised)
         {
             float reach=Pulse(begin,leave-.14f,land+.28f,land+1.16f);
-            if(reach<=0)return;
+            if(reach<=0){drink.Sample(up);return;}
+            var glass=drink.Glass;
             float close=Pulse(leave-.43f,leave-.035f,land+.07f,land+.48f);
             float lift=Pulse(leave,peak,lower,land);
             float lead=Pulse(begin-.17f,leave-.33f,leave+.03f,peak-.07f)
@@ -138,14 +142,50 @@ namespace FamilyPortrait.Cinematics
             Lean(actor,arm,lead,lift);
             float side=arm==actor.Left?-1:1;
             var start=glass.position;
-            var raised=arm.A.position+actor.Front*(.417f+.027f*settle)+actor.Side*across;
-            raised.y=height-.019f*settle+.003f*Mathf.Sin(3.2f*seconds+peak);
+            raised+=left*(.028f*settle)+down*(.019f*settle)+up*(.003f*Mathf.Sin(3.2f*seconds+peak));
             float arc=Mathf.Sin(Mathf.PI*lift);
             var centre=Mix(start,raised,lift)+arc*(up*.031f-actor.Front*.046f);
             var cant=Quaternion.AngleAxis(side*(4*lift-2*settle),actor.Front);
-            glass.SetPositionAndRotation(centre,cant);
             var aim=actor.Front-actor.Side*side*(.29f+.36f*lift);
-            Cylinder(actor,arm,centre+glass.up*.051f,glass.up,aim,.036f,reach,close,.29f*lift);
+            if(actor==Viktor)
+            {
+                aim=Mix(aim,back+left*.88f,lift);
+                cant=Quaternion.AngleAxis(7*lift-4*settle,forward);
+            }
+            if(actor==Sonya || actor==Adam)
+                TouchGlasses(actor,ref centre,ref cant,ref aim);
+            glass.SetPositionAndRotation(centre,cant);
+            // Sample each impulse from the film clock so a seek also restores
+            // the phase of the wave. The two glasses kick in opposite directions.
+            float Wave(float start)
+            {
+                float age=seconds-start;
+                return age<=0 || age>=.69f ? 0 : Mathf.Sin(22*age)*Mathf.Exp(-7*age)*(1-F(start+.52f,start+.69f));
+            }
+            Vector3 slope=actor.Front*(.061f*Wave(leave)-.041f*Wave(peak)+.049f*Wave(land));
+            if(actor==Sonya || actor==Adam)
+                slope+=new Vector3(.8f,0,-.6f)*(actor==Sonya?-.129f:.129f)*Wave(25.82f);
+            drink.Sample(up+slope);
+            float gripHeight=actor==Sonya?.044f:.051f;
+            Cylinder(actor,arm,centre+glass.up*gripHeight,glass.up,aim,.036f,reach,close,.29f*lift);
+        }
+
+        void TouchGlasses(AlbumRig actor,ref Vector3 centre,ref Quaternion cant,ref Vector3 aim)
+        {
+            bool sister=actor==Sonya;
+            // Sonya offers first. Both rims meet at one mark and the hands
+            // recoil on different beats, without making either wrist a parent.
+            float touch=sister?Pulse(24.67f,25.82f,25.88f,26.86f):Pulse(25.08f,25.82f,25.91f,26.98f);
+            if(touch<=0)return;
+            var along=new Vector3(.8f,0,-.6f)*(sister?1:-1);
+            var lean=Quaternion.AngleAxis(16f,Cross(up,along));
+            // Top ring of the tapered crystal in AlbumHeroProps/Details.py.
+            var rim=new Vector3(-.535f,1.111f,1.368f);
+            var target=rim-lean*(up*.095f+along*.038f);
+            var spring=Pulse(25.87f,26.09f,26.11f,26.49f);
+            centre=Mix(centre,target,touch)-along*(.009f*spring);
+            cant=Quaternion.Slerp(cant,lean,touch);
+            aim=Mix(aim,sister?back+right*.22f:back+left*.92f,touch);
         }
 
         void TurnGlass()
@@ -180,9 +220,14 @@ namespace FamilyPortrait.Cinematics
             float lift=Pulse(10.08f,12.17f,19.37f,21.64f);
             var position=Mix(new(-.612f,.715f,1.66f),new(-.611f,1.059f,1.414f),share)
                 +new Vector3(-.087f*offer,.042f*offer+.057f*(lift-share),.012f*offer);
-            var normal=new Vector3(-.38f-.016f*offer,.98f,.77f-.036f*offer);
+            float show=Pulse(11.57f,12.49f,13.28f,14.18f);
+            float recoil=Pulse(17.91f,18.34f,18.54f,19.37f);
+            float lower=Pulse(16.08f,17.58f,18.88f,20.19f);
+            position+=new Vector3(-.022f,.012f,0)*show+new Vector3(.049f,-.022f,.008f)*recoil
+                +new Vector3(.053f,-.099f,-.024f)*lower;
+            var normal=new Vector3(-.38f-.016f*offer-.11f*show,.98f,.77f-.036f*offer);
             Phone.SetPositionAndRotation(position,Quaternion.LookRotation(normal,up)*
-                Quaternion.AngleAxis(-12+7*offer,forward));
+                Quaternion.AngleAxis(-12+7*offer-5*recoil+3*show,forward));
             return position;
         }
 
@@ -190,7 +235,9 @@ namespace FamilyPortrait.Cinematics
         {
             float reach=Pulse(9.02f,10.05f,21.62f,22.94f);
             Lean(Adam,Adam.Right,.33f*reach,0);
-            HoldPhone(Adam,Adam.Right,Phone.position,Phone.forward,Phone.up,reach);
+            // His thumb hovers below Play, then draws back as she starts speaking.
+            float hover=Pulse(11.76f,12.42f,12.71f,13.37f);
+            HoldPhone(Adam,Adam.Right,Phone.position,Phone.forward,Phone.up,reach,hover);
         }
 
         void ReadMessage(float take,float fold)
@@ -218,7 +265,7 @@ namespace FamilyPortrait.Cinematics
                 Messages.forward,Room.Side+down*.68f-Room.Front*.4f,hover);
         }
 
-        static void HoldPhone(AlbumRig actor,AlbumRig.Limb arm,Vector3 centre,Vector3 screen,Vector3 top,float weight)
+        static void HoldPhone(AlbumRig actor,AlbumRig.Limb arm,Vector3 centre,Vector3 screen,Vector3 top,float weight,float hover=0)
         {
             if(weight<=0)return;
             float side=arm==actor.Left?-1:1;
@@ -228,7 +275,7 @@ namespace FamilyPortrait.Cinematics
             var joint=centre+edge*(recording?-.012f:.044f)-top*(recording?.032f:.042f)-screen*.018f;
             var pole=actor.Side*side*.63f+down-actor.Front*.24f;
             arm.Grip(joint,along,screen,pole,weight);
-            arm.Digits.Cradle(centre,edge,top,screen,weight,recording);
+            arm.Digits.Cradle(centre,edge,top,screen,weight,recording,hover);
         }
     }
 }

@@ -8,7 +8,7 @@ namespace FamilyPortrait.Editor
     // eye midpoint gives us a common frame in metres for the face and brow cards.
     internal sealed class AlbumExpressionImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         void OnPostprocessModel(GameObject root)
         {
@@ -26,6 +26,23 @@ namespace FamilyPortrait.Editor
             var parts=root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             foreach (var part in parts)
             {
+                if(part.name=="Sonya soft layered hair")
+                {
+                    // Tuck the long rear strands inside the hood. Preserve the
+                    // parting, silhouette at the jaw, skin weights and original UVs.
+                    var mesh=part.sharedMesh;
+                    var points=mesh.vertices;
+                    for(int i=0;i<points.Length;i++)
+                    {
+                        var p=part.transform.TransformPoint(points[i])-eye;
+                        float back=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.11f,-.16f,p.z));
+                        float tuck=back*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.126f,-.32f,p.y));
+                        points[i]+=part.transform.InverseTransformVector(new Vector3(-p.x*.23f,
+                            Mathf.Max(0,-p.y-.22f)*.53f,.053f)*tuck);
+                    }
+                    mesh.vertices=points;
+                    mesh.RecalculateBounds();
+                }
                 bool brows = part.name.StartsWith("Eyebrows");
                 if (!brows && !part.name.StartsWith("Anatomical")) continue;
                 AddShapes(part, eye, mouth, brows);

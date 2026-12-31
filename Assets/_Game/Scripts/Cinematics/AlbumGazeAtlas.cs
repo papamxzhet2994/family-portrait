@@ -41,6 +41,8 @@ namespace FamilyPortrait.Cinematics
                 part.GetPropertyBlock(block);
                 block.SetTexture("_BaseMap",texture);
                 block.SetFloat("_Smoothness",.34f);
+                if(part.sharedMaterial.name=="SonyaMH_Eyes")
+                    block.SetColor("_BaseColor",new Color(1.38f,1.36f,1.32f));
                 part.SetPropertyBlock(block);
             }
         }

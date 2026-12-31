@@ -104,9 +104,9 @@ def surface(name, base, deep, rough, relief, freq, seed, kind):
     return m
 
 sponge=surface('HoneyCrumb',(.60,.33,.15),(.19,.080,.028),.81,1.42,35,38,'sponge')
-cream=surface('SourCream',(.83,.70,.51),(.61,.41,.235),.64,.73,33,81,'cream')
+cream=surface('SourCream',(.96,.863,.696),(.75,.566,.356),.57,.58,33,81,'cream')
 nut=surface('Walnut',(.70,.40,.19),(.285,.144,.065),.57,.82,32,5,'nut')
-fruit=surface('Raspberry',(.60,.105,.18),(.18,.020,.064),.48,.61,33,12,'fruit')
+fruit=surface('Raspberry',(.84,.103,.155),(.35,.019,.047),.38,.55,33,12,'fruit')
 leaf=surface('DriedChocolate',(.35,.165,.101),(.10,.040,.026),.56,.60,33,94,'leaf')
 dust=surface('ToastedFragments',(.76,.49,.25),(.33,.128,.052),.83,1.24,38,78,'sponge')
 
@@ -152,8 +152,8 @@ def verts_polar(a,r,z):
 
 # A softly lobed, noncircular footprint; offsets and collapsed corners vary by layer.
 def edge(a):
-    s=.229+.010*sin(3*a+.62)+.0065*sin(5*a-.18)+.004*cos(9*a+.8)
-    return s*(1+.075*cos(2*a+.55))+.009*cos(a-.61)
+    s=.231+.0041*sin(3*a+.62)+.0027*sin(5*a-.18)+.0018*cos(9*a+.8)
+    return s*(1+.023*cos(2*a+.55))+.003*cos(a-.61)
 def sheet(a,k):
     return .039+k*.0222+.0013*sin(4*a+.52*k)+.00165*sin(7*a+.48*k)+.00085*sin(13*a+.7*k)
 def centerline(a,k):
@@ -189,6 +189,48 @@ def top(u,v,side):
     return p*cos(a)+.0014*sin(7),.92*p*sin(a)+.0015*cos(8.4),z
 patch('Rolled top edge with palette knife marks',144,10,lambda u,v:top(u,v,True),cream,True)
 patch('Hand levelled sour cream top',144,52,lambda u,v:top(u,v,False),cream,True)
+
+# Chocolate carried over the lip with a few rounded runs. Keep the centre
+# clean for two wax numerals, with the berries nearest the opening camera.
+def glaze(u,v):
+    a=tau*u
+    r=centerline(a,7)
+    drops=((.23,.024,.056),(.91,.029,.08),(1.24,.017,.05),(1.46,.048,.057),
+           (1.84,.022,.054),(2.24,.038,.06),(2.71,.016,.045),(3.8,.032,.066),
+           (4.38,.046,.057),(4.74,.021,.048),(5.16,.031,.07),(5.49,.018,.05))
+    spill=sum(h*exp(-((a-pos)/w)**2) for pos,h,w in drops)
+    rim=.2185+.0017*cos(a*3)+.0014*sin(a*8+.27)+.00085*sin(a*23)
+    base=.207+.002*sin(a*13)+.002*cos(a*5)-spill
+    outer=max(r,centerline(a,6),centerline(a,5))+.0035
+    inner=r-.021-.004*sin(9*a)
+    profile=((r-.003,base+.005),(outer-.0025,base+.0008),(outer-.0006,base),
+             (outer+.0004,base+.002),(outer+.0006,(base+rim)*.5),
+             (outer,rim-.003),(r+.002,rim-.0005),(r-.001,rim+.0005),
+             (inner+.004,rim+.0005),(inner,rim),(inner-.002,rim-.008))
+    p,z=profile[round(v*(len(profile)-1))]
+    return p*cos(a)+.0014*sin(7),.92*p*sin(a)+.0015*cos(8.4),z
+patch('Chocolate lip and drips',384,10,glaze,leaf,True)
+
+# Each rosette is a single squeezed, star-nozzle swirl ending in a bent tip.
+def rosette(u,v,x,y,phase,s):
+    twist=phase+v*2.15
+    a=tau*u+twist
+    taper=(1-v)**.67
+    r=(.021+.0075*sin(v*pi*1.6))*(.84+.16*cos(tau*7*u)) * taper*s
+    drift=.0105*v**3*s
+    z=.211+s*(.036*v+.006*v**4+.0011*sin(a*2+phase)*taper)
+    return x+r*cos(a)+drift*cos(twist),y+r*sin(a)+drift*sin(twist),z
+for i,angle in enumerate([.06,.31,.57,.816,1.12,1.44,1.75,2.1,2.39,2.64,2.91,3.18,
+                         3.46,3.73,3.99,4.27,4.55,4.83,5.13,5.43,5.72,6.01]):
+    radius=edge(angle)-.043
+    x=radius*cos(angle)
+    y=.92*radius*sin(angle)
+    if .68<angle<2.45:
+        # Leave gaps for the fruit crescent.
+        if i not in (4,6,8): continue
+        x*=1.08; y*=1.08
+    patch('Piped cream %02d'%i,42,14,
+          lambda u,v:rosette(u,v,x,y,angle*9,.96+.092*sin(i*8.46)),cream,True)
 
 def ellipsoid_fragment(bag,c,s,rot,irregular=.19):
     verts,faces,uv=bag
@@ -345,6 +387,7 @@ scene.render.filepath='//blender-honey-cake.jpg'
 scene.view_settings.view_transform='AgX'
 scene.view_settings.exposure=-.44
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'AdamBirthdayCake.blend'),compress=True)
-scene.render.filepath=os.path.join(OUT,'blender-honey-cake.jpg')
-bpy.ops.render.render(write_still=True)
+if '--no-preview' not in sys.argv:
+    scene.render.filepath=os.path.join(OUT,'blender-honey-cake.jpg')
+    bpy.ops.render.render(write_still=True)
 print('FP_BLENDER_HONEY_CAKE',len(parts),sum(len(o.data.polygons) for o in parts))

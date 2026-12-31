@@ -76,6 +76,15 @@ namespace FamilyPortrait.Cinematics
             bool sonya=!actor.GetComponentsInChildren<Transform>(true).Any(t=>t.name=="Eyes Mount");
             foreach(var r in actor.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
+                if(r.name=="Eyelashes")
+                {
+                    // Keep the fine ends from merging into a dark lid at dialogue distance.
+                    var block=new MaterialPropertyBlock();
+                    r.GetPropertyBlock(block);
+                    block.SetFloat("_Cutoff",.68f);
+                    r.SetPropertyBlock(block);
+                    r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
                 if(r.name.StartsWith("Groom "))
                 {
                     var color=Hair(r,sonya);

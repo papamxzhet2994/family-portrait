@@ -204,10 +204,13 @@ namespace FamilyPortrait.Cinematics
             }
             if(first)
             {
-                var grip=origin+new Vector3(-.531f,.922f-.039f*tryDoor,-.135f);
+                var grip=origin+new Vector3(-.514f,.922f-.039f*tryDoor,-.135f);
                 boy.Right.Hand(hip+new Vector3(.212f,.128f,-.044f),right+forward*.25f,down,.41f,sit,
                     elbowGuide:boy.Side*.70f+down*.9f-boy.Front*.38f);
-                boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.79f,pull,false,.18f);
+                // Keep the elbow on the room side as the rising shoulder passes
+                // the height of the latch. A body-relative pole turns with the hips.
+                boy.Right.Hand(grip,right+forward*.30f,down+forward*.12f,.91f,pull,
+                    elbowGuide:right*.72f+down*.87f+back*.56f);
                 Vector3 boyBrace=Vector3.Lerp(hip+new Vector3(-.043f,.193f,.202f),origin+new Vector3(-.87f,.11f,-.284f),E(5.15f,6.35f));
                 boy.Left.Hand(boyBrace,forward+right*.27f,down,.22f,sit);
                 // Stop both boots at the door until the departure step. IK targets

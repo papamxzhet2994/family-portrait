@@ -336,6 +336,11 @@ namespace FamilyPortrait.Cinematics
                 End.rotation=Quaternion.Slerp(previous,flat,weight);
             }
 
+            internal void RelaxFingers(float weight)
+            {
+                if(weight>0)Digits.Relax(End.rotation*fingersAxis,End.rotation*palm,weight);
+            }
+
             // The prop defines a contact on the middle metacarpal. Solve backwards to
             // the wrist before bending the arm, so a change of roll cannot slide the grip.
             // The photo has a fully authored wrist trajectory and elbow

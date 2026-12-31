@@ -301,13 +301,6 @@ namespace FamilyPortrait.UI
 #if !FAMILY_PORTRAIT_CHILDHOOD_DEMO
         private void AddCampaignMusicCredits()
         {
-            // Leave all existing environment and font attributions intact.
-            var existing = creditsPanel.transform.Find("Album / Attribution") as RectTransform;
-            if (existing != null)
-            {
-                existing.anchoredPosition = new Vector2(0, 44);
-                existing.sizeDelta = new Vector2(398, 80);
-            }
             var music = MenuPaper.Text(creditsPanel.transform, "Campaign music credits",
                 "CHILDHOOD II — Scott Buckley: Vengeance\n" +
                 "scottbuckley.com.au\n" +
@@ -326,16 +319,18 @@ namespace FamilyPortrait.UI
 
         private void AddSonyaModelCredits()
         {
-            // The authored GameObject has a literal slash in its name. Transform.Find treats it as a hierarchy path.
-            var label = System.Array.Find(creditsPanel.GetComponentsInChildren<Text>(true), t => t.name == "Album / Attribution");
-            if (label == null) return;
-            var attribution = label.rectTransform;
-            attribution.anchoredPosition = new Vector2(0, 47);
-            attribution.sizeDelta = new Vector2(410, 98);
+            // The slash is part of the authored object's name.
+            var label = System.Array.Find(creditsPanel.GetComponentsInChildren<Text>(true),
+                t => t.name == "Album / Attribution");
+            if (label == null || label.text.Contains("Elvaerwyn")) return;
+            label.rectTransform.anchoredPosition = new Vector2(0, 47);
+            label.rectTransform.sizeDelta = new Vector2(410, 98);
             label.fontSize = 12;
-            label.text += "\nSonya: MakeHuman Community (CC0)" +
-                "\nHooded Sweat Jacket 1 - Elvaerwyn (modified)" +
-                "\nCC BY 2.5 SE: creativecommons.org/licenses/by/2.5/se/" +
+            label.resizeTextForBestFit = true;
+            label.resizeTextMaxSize = 12;
+            label.text += "\nСоня — MakeHuman Community (CC0)" +
+                "\nHooded Sweat Jacket 1 — Elvaerwyn (адаптация)" +
+                "\nCC BY 2.5 SE · creativecommons.org/licenses/by/2.5/se/" +
                 "\nmakehumancommunity.org/node/1450";
         }
 

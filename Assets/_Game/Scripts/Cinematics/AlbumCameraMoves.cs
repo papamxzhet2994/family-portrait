@@ -23,10 +23,12 @@ namespace FamilyPortrait.Cinematics
             new(0,3.4f,.078f,.025f,.055f,-4.4f,.8f),
             new(3.4f,5.96f,-.097f,-.041f,.087f,5.6f,-2.1f),
             new(5.96f,9.8f,-.25f,-.079f,.14f,3.8f,-1.5f),
-            new(12.36f,14.6f,.054f,-.024f,.048f,-2.5f,-.8f),
-            new(14.6f,16.6f,.024f,-.008f,.018f,-2.9f,-.8f),
-            new(16.6f,19.52f,-.07f,.02f,.08f,2.1f,.8f),
-            new(22.04f,26.7f,.28f,.12f,-.14f,-4,1.65f),
+            new(11.87f,13.45f,.019f,-.008f,.012f,-2.4f,-.8f),
+            new(13.45f,15.32f,.039f,-.016f,.038f,-2.35f,-1.1f),
+            new(15.32f,17.16f,-.029f,.014f,.043f,2.04f,.93f),
+            new(17.16f,19.52f,-.063f,.02f,.054f,3.1f,.8f),
+            new(19.52f,22.04f,.079f,.015f,.074f,-4.56f,.76f),
+            new(22.04f,24.62f,.167f,.066f,-.081f,-3.1f,1.31f),
             new(31.32f,37.13f,.088f,.024f,.065f,-3.6f,1),
             new(39.57f,41.79f,.14f,-.054f,.09f,-3.3f,-3),
             new(44.67f,48.62f,.061f,.186f,.216f,-1,9),
@@ -44,13 +46,17 @@ namespace FamilyPortrait.Cinematics
             new(120.42f,124.4f,.067f,0,.058f,-3.1f),
             new(133.22f,139.28f,-.092f,-.03f,.11f,3.18f,-1.62f),
             new(139.28f,144.84f,.077f,.026f,.04f,-3.23f,1.23f),
-            new(157.72f,162.74f,-.15f,-.04f,.092f,5.06f,-1.56f),
             new(172.68f,177.1f,.29f,.19f,.32f,-4.2f,2),
             new(188.16f,191.07f,.16f,.19f,.028f,-5.9f,4.73f),
             new(191.07f,196.32f,-.078f,-.037f,.075f,4,-2.07f),
-            new(199.7f,208.04f,-.09f,.022f,.086f,2.37f,.54f),
-            new(216.5f,220.545f,-.09f,.108f,.144f,5,3),
+            new(210.42f,214.15f,-.087f,.015f,.103f,3.8f,.45f),
+            new(214.15f,216.5f,.055f,-.013f,.058f,-2.62f,-.6f),
+            new(222.43f,224.18f,-.023f,.007f,.022f,1.56f,.3f),
             new(224.18f,227.55f,.047f,-.022f,.035f,-2,-1.27f),
+            new(227.55f,230.46f,.053f,-.016f,.057f,-3.4f,-.96f),
+            new(230.46f,233.3f,-.034f,-.012f,.056f,2.03f,-.81f),
+            new(233.3f,236.72f,-.078f,-.018f,.033f,4.6f,-.9f),
+            new(236.72f,239.9f,.035f,.008f,.061f,-2.61f,.52f),
             new(241.26f,246.85f,.078f,.014f,.043f,-6.25f,1.14f),
             new(248.8f,251.98f,-.117f,-.265f,.233f,4.96f,-7.2f),
             new(251.98f,254.48f,.044f,.017f,.034f,-3.45f,1),
@@ -74,6 +80,37 @@ namespace FamilyPortrait.Cinematics
             new(375.32f,380.13f,-.083f,.017f,.088f,4,.93f),
             new(382.85f,385.52f,.033f,.016f,.103f,-1.62f,.8f)
         };
+
+        // Ease the longer tracks to a standstill before the hold. Use marks
+        // independent of the character's vertical bob at each footfall.
+        static float Travel(float seconds,float start,float end)
+        {
+            float t=Mathf.InverseLerp(start,end,seconds);
+            return t*t*t*(10+t*(-15+6*t));
+        }
+
+        internal static float FitWidth(Camera view,float vertical)
+        {
+            float scale=Mathf.Max(1f,(16f/9f)/view.aspect);
+            return 2*Mathf.Atan(scale*Mathf.Tan(.5f*vertical*Mathf.Deg2Rad))*Mathf.Rad2Deg;
+        }
+
+        internal static (Vector3 from,Vector3 aim,float lens) Portrait(Camera view,float seconds)
+        {
+            float settle=Travel(seconds,199.7f,205.18f);
+            var from=Vector3.Lerp(new(.158f,1.48f,-.61f),new(-.125f,1.44f,-.39f),settle);
+            var aim=Vector3.Lerp(new(-.275f,1.285f,1.74f),new(-.25f,1.32f,1.74f),settle);
+            return (from,aim,FitWidth(view,35.6f));
+        }
+
+        internal static (Vector3 from,Vector3 aim,float lens) Approach(float seconds)
+        {
+            float t=Mathf.Clamp01((seconds-216.5f)/3.17f);
+            t=Mathf.Lerp(t,Mathf.SmoothStep(0,1,t),.28f);
+            var from=Vector3.Lerp(new(8.58f,1.07f,.67f),new(9.86f,1.16f,.60f),t);
+            var aim=Vector3.Lerp(new(6.34f,.85f,.113f),new(8.27f,.87f,.11f),t);
+            return (from,aim,Mathf.Lerp(51,66,t));
+        }
 
         internal static void Apply(Transform camera,float seconds)
         {

@@ -44,9 +44,18 @@ namespace FamilyPortrait.Cinematics
             Adam=new AlbumRig(Node("Герой · за столом"));
             Room=new AlbumRig(Node("Герой · спальня"));
             Hall=new AlbumRig(Node("Герой · коридор"));
-            Sonya=new AlbumRig(Node("Sonya · visual"));
-            Elena=new AlbumRig(Node("Elena · visual"));
-            Viktor=new AlbumRig(Node("Viktor · visual"));
+            AlbumRig Relative(string name)
+            {
+                var visual=Node(name+" · visual");
+                // FamilyAppearance has already bound the Timeline clip. Only the
+                // album should apply speech and arm corrections after a seek.
+                if(visual.parent.TryGetComponent<Characters.FamilyAppearance>(out var appearance))
+                    appearance.enabled=false;
+                return new AlbumRig(visual);
+            }
+            Sonya=Relative("Sonya");
+            Elena=Relative("Elena");
+            Viktor=Relative("Viktor");
             var guest=Object.Instantiate(Resources.Load<GameObject>("FamilyAlbumCut/Portrait/SonyaPortrait"),parent,false);
             guest.name="Sonya • hallway farewell";
             Guest=new AlbumRig(AlignHallGuest(guest.transform,parent));
@@ -59,6 +68,7 @@ namespace FamilyPortrait.Cinematics
             hallMotionRoot=hallBones.Single(b=>b.name=="Root");
             hallMotionJoints=hallBones.Where(b=>b==hallMotionRoot||b.IsChildOf(hallMotionRoot)).ToArray();
             hallSettlePose=new Quaternion[hallMotionJoints.Length];
+            hallLastStep=new Quaternion[hallMotionJoints.Length];
             hallGripMiddle=hallBones.Single(b=>b.name=="RightHandMiddle1");
             hallGripRing=hallBones.Single(b=>b.name=="RightHandRing1");
             performers=new[]{Adam,Sonya,Elena,Viktor,Hall,Guest,Room};
@@ -96,6 +106,7 @@ namespace FamilyPortrait.Cinematics
             liquid.SetParent(Cup,false);
             liquid.localPosition=up*(.01f/Cup.lossyScale.y);
             tea.transform.SetParent(liquid,true);
+            drinks=glasses.Append(Cup).Select(g=>new AlbumDrinkSurface(g)).ToArray();
             stream=GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
             stream.name="Pour into tumbler";
             stream.SetParent(parent,false);
@@ -181,7 +192,11 @@ namespace FamilyPortrait.Cinematics
             foreach(var r in performers)r.Restore();
         }
 
-        internal void Dispose()=>gazeAtlas.Dispose();
+        internal void Dispose()
+        {
+            gazeAtlas.Dispose();
+            foreach(var drink in drinks)drink.Dispose();
+        }
 
         internal void Apply(float time,int memory,string who,float level,float clock,float age,float duration,string lastSpeaker,float lastLevel,
             AdamSpeechShapes.Pose speech,AdamSpeechShapes.Pose tail)
@@ -221,17 +236,29 @@ namespace FamilyPortrait.Cinematics
                 Dinner();
                 DinnerReactions();
                 AlbumPortrait.Wear(dinnerPhones,Adam,0);
-                Adam.FinishPose(gazeAtlas);Sonya.FinishPose();FinishSonyaPhotoGesture();Elena.FinishPose();Viktor.FinishPose();FinishParentsPortraitHands();
+                Adam.FinishPose(gazeAtlas);
+                Sonya.FinishPose();
+                FinishSonyaPhotoGesture();
+                Elena.FinishPose();
+                Viktor.FinishPose();
+                FinishPortraitHands();
             }
             else if(t<82)
             {
-                if(t>=73.43f)Act(Guest,"Соня",2.76f,.83f); Act(Hall,"Адам",.17f,.58f);
+                if(t>=70+HallWalkDuration)Act(Guest,"Соня",2.76f,.83f);
+                Act(Hall,"Адам",.17f,.58f);
                 Guest.Face(seconds,1.1f,Voice("Соня"),237.61f,speech:Lips("Соня"));
                 Hall.Face(seconds,.15f,Voice("Адам"),228.32f,.38f*Pulse(224,228,245,248),speech:Lips("Адам"));
                 Farewell();
                 HallReactions();
                 AlbumPortrait.Wear(hallPhones,Hall,0);
-                Hall.FinishPose(gazeAtlas);if(t>=73.43f)Guest.FinishPose();
+                Hall.FinishPose(gazeAtlas);
+                Guest.FinishPose();
+                float relax=Pulse(232.37f,234.32f,241.89f,242.57f)+F(245.51f,246.31f);
+                Hall.Left.RelaxFingers(.82f*relax);
+                Hall.Right.RelaxFingers(.87f*relax);
+                Guest.Left.RelaxFingers(.83f*relax);
+                PlaceHallBag(t-70f);
             }
             else if(t<147.4f)
             {
@@ -304,9 +331,9 @@ namespace FamilyPortrait.Cinematics
             float shelter=Beat(60.66f,62.5f,66.85f,68.9f);
             float release=E(65.61f,67.48f);
             float shift=E(67.37f,69.92f);
-            Gather(Sonya,3,new(-1.06f,.55f,1.648f),new(-1.020f,0,1.650f),54.15f,57.29f,132,150,.823f);
+            Gather(Sonya,3,new(-1.06f,.55f,1.648f),new(-1.013f,0,1.650f),54.15f,57.29f,132,155,AlbumHallWalk.NeutralPelvis);
             Gather(Elena,1,new(.55f,.55f,1.808f),new(.078f,0,1.763f),52.76f,56.48f,177,200,.856f);
-            Gather(Viktor,2,new(1.51f,.568f,1.805f),new(.626f,0,1.951f),55.62f,60.24f,170,193,.909f);
+            Gather(Viktor,2,new(1.51f,.568f,1.805f),new(.502f,0,1.994f),55.62f,60.24f,170,203,.909f);
             Gather(Adam,0,new(-.43f,.552f,1.829f),new(-.436f,0,1.737f),57.31f,59.42f,180,167,.844f);
             Sonya.PhotoStance(E(56.4f,58.8f),Adam.Hips.position);
             if(seconds>37.86f && seconds<46.99f)FetchAlbum();
@@ -316,9 +343,17 @@ namespace FamilyPortrait.Cinematics
             Elena.Bend(11*collar+3*release+1.3f*Mathf.Sin(seconds*1.82f),-15*collar,-6*collar);
             float avoid=Beat(36.4f,37.88f,48.91f,50.57f);
             Viktor.Bend(11*avoid+4*family+Mathf.Sin(seconds*1.26f),-9*avoid,2*avoid);
-            var aim=new Vector3(-.254f,1.411f,1.804f);
+            if(seconds>16f && seconds<20f)ShoulderNudge();
+            if(seconds>24.46f && seconds<27.28f)
+            {
+                float offerGlass=Pulse(24.46f,25.71f,26.02f,27.28f);
+                Sonya.ShiftInSeat(new Vector3(.057f,-.004f,-.018f)*offerGlass);
+                Sonya.Bend(7*offerGlass,4*offerGlass,4*offerGlass);
+            }
+            PortraitBalance();
+            var aim=new Vector3(-.199f,1.345f,1.726f);
             sensor.transform.rotation=Quaternion.LookRotation(aim-sensor.transform.position);
-            sensor.fieldOfView=37;
+            sensor.fieldOfView=43.5f;
             var lens=sensor.transform.position+up*.053f;
             Vector3 album=new(-.045f,.84f,1.018f);
             Vector3 phoneGoal=RecordingPose(share,offer);
@@ -365,6 +400,7 @@ namespace FamilyPortrait.Cinematics
                 Adam.Left.Hand(Adam.Left.A.position+Adam.Front*.09f-Adam.Side*.065f-up*.51f,down,Adam.Side,0,loose);
                 Adam.Right.Hand(Adam.Right.A.position+Adam.Front*.06f+Adam.Side*.08f-up*.51f,down,-Adam.Side,0,loose);
             }
+            PortraitHands();
             SonyaPhotoGesture(shelter);
         }
 
@@ -453,12 +489,25 @@ namespace FamilyPortrait.Cinematics
             }
         }
 
+        void ShoulderNudge()
+        {
+            // Lead with the near shoulder. The answering movement comes after
+            // contact, with the feet left on their seated marks.
+            float windup=Pulse(16.48f,17.13f,17.23f,17.74f);
+            float nudge=Pulse(17.16f,17.91f,18.05f,18.88f);
+            float recoil=Pulse(17.86f,18.34f,18.49f,19.53f);
+            float laugh=Pulse(16.55f,17.41f,18.92f,19.73f);
+            Sonya.ShiftInSeat(new Vector3(.109f,-.008f,.001f)*nudge+left*.013f*windup);
+            Sonya.Bend(2*laugh+8*nudge-3*windup,11*nudge,12*nudge-5*windup);
+            Adam.ShiftInSeat(new Vector3(.026f,-.007f,.004f)*recoil);
+            Adam.Bend(3*laugh-5*recoil,-4*recoil,7*recoil-3*windup);
+        }
+
         void TableBusiness()
         {
-            float bump=Pulse(17.66f,18.16f,18.28f,19.01f);
-            float laugh=Pulse(16.55f,17.41f,18.92f,19.73f);
-            Sonya.Bend(2* laugh,4*bump,-14*bump);
-            Adam.Bend(3*laugh,-2*bump,7*bump);
+            float nudge=Pulse(16.38f,17.53f,18.5f,19.73f);
+            Sonya.Left.Hand(Sonya.Hips.position+new Vector3(.202f,.097f,-.095f),
+                right+back*.79f,down,.48f,nudge,elbowGuide:forward+down*.55f);
             var gaze=new Vector3(.01f,.858f,1.016f);
             float recall=Pulse(49.76f,51.57f,55.25f,57.4f);
             float admit=Pulse(81.88f,83.32f,86.84f,90.13f);
@@ -474,6 +523,7 @@ namespace FamilyPortrait.Cinematics
             Adam.Look(Elena.Eye,-4,admit);
             Adam.Look(Viktor.Eye,2,edge);
             Viktor.Look(Elena.Eye,3,Pulse(64.42f,65.6f,68.35f,69.26f)+Pulse(155.6f,157.52f,161.68f,163.31f));
+            if(seconds>156.7f && seconds<172f)BreakOffArgument();
             float offer=Pulse(50.14f,51.18f,52.92f,54.1f);
             Sonya.Left.Hand(new(-.711f,.912f,1.227f),right+back*.56f,down,.21f,offer);
             float uncertain=Pulse(142.14f,143.93f,150.57f,152.13f);
@@ -508,60 +558,95 @@ namespace FamilyPortrait.Cinematics
             Adam.Left.Hand(Adam.Hips.position+new Vector3(.086f,.11f,-.247f),back,down,.36f,withdraw);
         }
 
+        void BreakOffArgument()
+        {
+            float stop=Pulse(156.74f,157.92f,158.79f,160.31f);
+            float appeal=Pulse(159.08f,160.33f,161.14f,162.56f);
+            float release=Pulse(160.55f,161.74f,162.83f,164.76f);
+            // The hand starts to interrupt, opens towards Elena, then falls
+            // short of the glass as the weight settles back into the chair.
+            Viktor.Bend(3*stop+6*appeal,9*stop+12*appeal,2*appeal);
+            var wrist=Viktor.Right.A.position+new Vector3(-.191f-.077f*appeal,.011f-.092f*appeal,-.228f);
+            Viktor.Right.Hand(wrist,up*(1-.83f*appeal)+left*(.41f+.59f*appeal),
+                left+back*.36f+up*appeal,.06f+.055f*appeal,
+                Pulse(156.91f,157.94f,160.92f,162.41f),elbowGuide:down+back*.36f);
+            Elena.Bend(-4*stop+5*release,-9*stop-6*appeal,2*release);
+            float fold=Pulse(164.85f,166.37f,169.28f,171.51f);
+            float lean=Pulse(166.77f,168.61f,169.32f,171.09f);
+            Adam.ShiftInSeat((down*.012f+back*.016f)*fold);
+            Adam.Bend(6*fold,8*lean,-2*fold);
+            Sonya.Bend(4*lean,-5*lean,4*lean);
+            Viktor.Bend(5*fold,-7*fold,2*fold);
+            Elena.Bend(-4*Pulse(169.44f,170.63f,170.85f,171.99f),0,0);
+        }
+
         void Farewell()
         {
             bool walking=t<HallWalkDuration+70f;
             float hug=Pulse(240.95f,242.68f,245.21f,246.89f);
             float stay=Beat(72.76f,74.62f,77.04f,78.03f);
-            float leave=E(80.57f,82.01f);
-            float check=Beat(77.29f,78.29f,78.86f,79.48f);
+            float check=Pulse(233.72f,235.04f,236.02f,237.13f);
+            float leave=F(246.73f,247.97f);
+            float follow=Pulse(246.27f,247.48f,247.83f,248.77f);
+            float settle=F(247.82f,248.72f);
             float turn=E(71.5f,73.42f);
             Vector3 a=new(8.91f-.061f*hug,.843f-.019f*hug,-.062f-.032f*hug);
             Hall.Place(a,93-167*turn-12*hug);
-            Hall.Bend(7*stay+13*hug,12*turn-11*hug,2*stay-7*hug);
+            Hall.Bend(7*stay+13*hug+5*follow+2*settle,12*turn-11*hug-7*follow,2*stay-7*hug+2*follow);
             for(int i=0;i<2;i++)
                 (i==0?Hall.LeftLeg:Hall.RightLeg).Foot(a-up*.711f+Hall.Side*(i==0?-.148f:.148f),Hall.Front);
             Hall.Look(a+Hall.Front+up*.64f,-4*stay);
-            Hall.Right.Hand(Hall.Right.A.position+Hall.Side*.073f+Hall.Front*.17f-up*(.475f-.23f*stay),Hall.Front*stay+down*(1-stay),-Hall.Side);
+            float tuck=Pulse(241.11f,241.65f,242.44f,243.37f)+Pulse(245.23f,245.71f,246.54f,247.33f);
+            Hall.Right.Hand(Hall.Right.A.position+Hall.Side*.073f+Hall.Front*(.17f-.125f*tuck)-up*(.475f-.23f*stay),
+                Hall.Front*stay+down*(1-stay),-Hall.Side,.43f-.24f*stay);
             if(walking)
             {
                 // Full original Blender animation: both steps, weight, fingers,
                 // shoulders and torso are one continuous authored action.
                 SampleFullHallMotion(t-70f);
                 Hall.Look(Guest.Eye,-4*stay,Pulse(218.27f,220.12f,247.21f,248.78f));
-                PlaceHallBag(t-70f,0f);
                 return;
             }
-            Vector3 s=new(8.27f-.76f*leave+.33f*hug,AlbumHallWalk.NeutralPelvis,.113f-.04f*hug);
-            Guest.Place(s,100-101*check-176*leave);
-            Guest.Bend(5*stay+10*hug+Mathf.Sin(seconds*1.6f),-12*check,-4*stay+9*hug);
+            var s=HallPelvis(hug,check);
+            Guest.Place(s,100-63*check-176*leave);
+            float call=Pulse(233.54f,234.74f,236.11f,237.01f);
+            float pivot=Pulse(246.68f,247.19f,247.32f,247.99f);
+            float ask=Pulse(236.66f,237.69f,238.86f,240.27f);
+            Guest.Bend(5*stay+10*hug+Mathf.Sin(seconds*1.6f)+5*ask+4*leave,
+                -34*call-20*pivot,-4*stay+9*hug+3*call-4*ask);
             float falter=Pulse(224.43f,225.72f,230.3f,232.42f);
             float lower=Pulse(226.2f,227.68f,230.7f,232.09f);
             Guest.Bend(5*falter,3*falter,-3*falter);
             Hall.Bend(6*lower,-4*lower,3*lower);
-            Guest.Look(Hall.Pupils,-6*stay,1-Mathf.Max(check,leave));
-            Guest.Look(new Vector3(6,1.31f,.68f),4,Mathf.Max(check,leave));
-            Hall.Look(Guest.Eye,-4*stay,Pulse(218.27f,220.12f,247.21f,248.78f));
+            Guest.Look(Hall.Pupils,-6*stay+4*ask);
+            Guest.Look(new Vector3(6,1.47f,.68f),3,call+F(246.94f,247.53f));
+            Hall.Look(Guest.Eye,-4*stay+3*follow,F(218.27f,220.12f));
             Hall.Look(s+up*.28f,-5,lower);
             Guest.Look(a+right*.29f+up*.55f+forward*.25f,-11,hug);
             Hall.Look(s+left*.54f+up*.42f+back*.32f,9,hug);
-            for(int i=0;i<2;i++)
-            {
-                var leg=i==0?Guest.LeftLeg:Guest.RightLeg;
-                float exit=E(80.59f+i*.45f,81.29f+i*.45f);
-                Vector3 step=new(8.275f-.79f*exit+(i==0?.24f:.365f)*hug,AlbumHallWalk.FlatAnkle+.065f*Mathf.Abs(Mathf.Sin(Mathf.PI*exit)),.237f-i*.215f);
-                float yaw=Mathf.Atan2(Guest.Front.x,Guest.Front.z)*Mathf.Rad2Deg;
-                AlbumHallWalk.Foot(Guest,leg,step,0f,yaw,i==0?hallLeftFootFrame:hallRightFootFrame);
-            }
-            Guest.Right.Hand(Guest.Right.A.position+Guest.Side*.087f+Guest.Front*.058f-up*(.428f-.048f*check),down+Guest.Front*.34f,-Guest.Side,1);
+            PlaceHallFeet(check);
+            Guest.Right.Hand(Guest.Right.A.position+Guest.Side*(.087f+.056f*call)+Guest.Front*(.058f-.08f*pivot)
+                -up*(.428f-.048f*check),down+Guest.Front*.08f,-Guest.Side);
             float reach=Beat(74.04f,75.61f,76.52f,77.68f);
-            Guest.Left.Hand(Mix(Guest.Left.A.position+Guest.Front*.12f-Guest.Side*.055f-up*.42f,Hall.Right.A.position+left*.158f-up*.092f,reach),Mix(down,right+up*.28f,reach),Guest.Side,.26f);
-            Guest.Left.Hand(Hall.Shoulder+right*.094f+forward*.16f+down*.026f,back,-right,.25f,hug);
+            // Her free sleeve passes outside his elbow, then settles first.
+            float lift=Pulse(240.95f,242.49f,245.54f,246.89f);
+            Guest.Left.Hand(Mix(Guest.Left.A.position+Guest.Front*(.12f+.052f*ask)-Guest.Side*.055f-up*.42f,
+                Hall.Right.A.position+left*.158f-up*.092f,reach),Mix(down,right+up*.28f,reach),Guest.Side,.43f-.17f*reach);
+            Guest.Left.Hand(Hall.Shoulder+right*.094f+forward*.16f+down*.026f,back,-right,.25f,lift);
+            float arc=4*lift*(1-lift);
+            var outside=Guest.Left.A.position+right*.343f+forward*.168f+down*(.347f-.43f*lift);
+            Guest.Left.Hand(outside,right+up*(1.9f*lift-1),back,.19f,arc*arc,elbowGuide:down+forward*.48f);
             float answer=Pulse(241.98f,243.53f,245.48f,246.62f);
-            Hall.Left.Hand(Guest.Shoulder+left*.115f+back*.13f+down*.081f,forward+up*.24f,right,0,answer);
-            Hall.Right.Hand(Guest.Shoulder+left*.061f+forward*.155f+down*.216f,back,right,.12f,answer);
+            float hesitate=Pulse(245.56f,246.56f,246.94f,247.86f);
+            Hall.Left.Hand(Hall.Left.A.position-Hall.Side*.062f+Hall.Front*.29f-up*.302f,
+                Hall.Front+down*.55f,Hall.Side,.56f,hesitate);
+            // Let the elbow pass outside the thick sleeve before the palm
+            // settles on her back. Keep the answering gesture in the near plane.
+            Hall.Left.Hand(Guest.Shoulder+left*.186f+back*.128f+down*.044f,forward+up*.18f,right,.22f,answer,
+                elbowGuide:back*.72f+down*.62f+left*.38f);
+            Hall.Right.Hand(Guest.Shoulder+left*.061f+forward*.155f+down*.216f,back,right,.12f,
+                Pulse(242.14f,243.53f,245.22f,246.11f));
             SettleHallMotion(t-70f-HallWalkDuration);
-            PlaceHallBag(HallWalkDuration,leave);
         }
         float HeadsetLift()=>E(105.08f,105.77f)-E(112.04f,113.32f);
 

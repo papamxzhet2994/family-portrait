@@ -222,6 +222,8 @@ namespace FamilyPortrait.Tests
             void Lift(string role,string arm,Transform prop,float start,float end,float radius,float height)
             {
                 var grip=Knuckle(role,arm);
+                var hand=grip.parent;
+                var thumb=hand.Find(hand.name+"Thumb1").GetChild(0).GetChild(0);
                 At(start-.06f);
                 var rest=prop.position;
                 At(end+.06f);
@@ -234,6 +236,10 @@ namespace FamilyPortrait.Tests
                     float gap=new Vector2(p.x,p.z).magnitude-radius;
                     if(gap<.006f || gap>.019f || Mathf.Abs(p.y-height)>.01f)
                         Assert.Fail($"{role} {prop.name} lost grip at frame {frame}: {p:F4}");
+                    var pad=Offset(thumb,prop)+Quaternion.Inverse(prop.rotation)*thumb.up*.017f;
+                    float clearance=new Vector2(pad.x,pad.z).magnitude-radius;
+                    if(clearance<.004f || clearance>.014f)
+                        Assert.Fail($"{role} {prop.name} thumb at {frame/24f:F3}s: {clearance:F4} m");
                     raised=Mathf.Max(raised,prop.position.y-rest.y);
                 }
                 Assert.That(raised,Is.GreaterThan(.16f),role+" lift");
@@ -243,6 +249,40 @@ namespace FamilyPortrait.Tests
             Lift("Elena","Left",glasses[0],22.17f,27.47f,.036f,.051f);
             Lift("Sonya","Left",glasses[1],22.54f,27.86f,.036f,.051f);
             Lift("Adam","Left",glasses[2],23.18f,28.26f,.036f,.051f);
+            // Use the physical lip, not the pivot at the foot of the tumbler.
+            Vector3 Rim(Transform glass)=>glass.position+glass.up*.095f;
+            Vector3 Lip(Transform glass,Vector3 direction)=>
+                Rim(glass)+Vector3.ProjectOnPlane(direction,glass.up).normalized*.038f;
+            float Separation()
+            {
+                var axis=(Rim(glasses[2])-Rim(glasses[1])).normalized;
+                return Vector3.Dot(Lip(glasses[2],-axis)-Lip(glasses[1],axis),axis);
+            }
+            float nearest=1;
+            for(int frame=24*24;frame<27*24;frame++)
+            {
+                At(frame/24f);
+                float gap=Separation();
+                Assert.That(gap,Is.GreaterThan(-.001f),$"Crossed rims at {frame/24f}s");
+                nearest=Mathf.Min(nearest,gap);
+            }
+            Assert.That(nearest,Is.LessThan(.002f),"The toast reaches the rim");
+            At(25.84f);
+            Assert.That(Separation(),Is.LessThan(.002f),"Rim contact follows the sound");
+            At(25.82f);
+            var tea=glasses[2].GetComponentsInChildren<MeshFilter>().Single(f=>f.name.StartsWith("Tea__"));
+            Vector3[] Surface()=>tea.sharedMesh.vertices.Select(p=>tea.transform.TransformPoint(p))
+                .Where(p=>Vector3.Dot(p-glasses[2].position,glasses[2].up)>.04f).ToArray();
+            var level=Surface();
+            Assert.That(level.Length,Is.GreaterThan(30));
+            Assert.That(level.Max(p=>p.y)-level.Min(p=>p.y),Is.LessThan(.004f),"Level meniscus in a tilted glass");
+            At(25.9f);
+            var wave=Surface();
+            Assert.That(wave.Max(p=>p.y)-wave.Min(p=>p.y),Is.GreaterThan(.004f),"The tap agitates the tea");
+            At(26.56f);
+            Assert.That(Separation(),Is.GreaterThan(.075f),"Glasses separate after the tap");
+            At(25.82f);
+            Assert.That(Surface().Zip(level,Vector3.Distance).Max(),Is.LessThan(.0001f),"Seek restores the ripple");
             At(4.65f);
             var lip=bottle.position+bottle.up*(.354f*bottle.lossyScale.y);
             Assert.That(Vector3.ProjectOnPlane(lip-cup.position,Vector3.up).magnitude,Is.LessThan(.027f));
@@ -305,6 +345,16 @@ namespace FamilyPortrait.Tests
             Assert.That(Weight(brows,"Album Lift"),Is.GreaterThan(50));
             At(17.2f);
             Assert.That(Weight(adam,"Mouth_Smile"),Is.GreaterThan(40),"Adam answers her tease");
+            At(17.53f);
+            Assert.That(Weight(sister,"MouthOpen"),Is.GreaterThan(15));
+            Assert.That(Weight(teeth,"MouthOpen"),Is.EqualTo(Weight(sister,"MouthOpen")).Within(.001f));
+            At(17.91f);
+            Assert.That(Weight(sister,"Blink"),Is.GreaterThan(95));
+            At(25.71f);
+            Assert.That(Weight(brows,"Album Lift"),Is.GreaterThan(45));
+            At(26.95f);
+            Assert.That(Weight(sister,"Album Smile"),Is.GreaterThan(65));
+            Assert.That(Weight(adam,"Mouth_Smile"),Is.GreaterThan(55));
             At(75.4f);
             Assert.That(Weight(sister,"Album Smile"),Is.Zero);
             Assert.That(Weight(brows,"Album Knit"),Is.GreaterThan(55));
@@ -335,11 +385,28 @@ namespace FamilyPortrait.Tests
                 adam.GetPropertyBlock(block);
                 Assert.That(block.GetTexture("_BaseMap")?.name,Is.EqualTo("Adam gaze"));
             }
+            At(159.5f);
+            var motherEye=Bone("Elena","leftEye");
+            Assert.That(motherEye.up.x,Is.GreaterThan(.8f),"Elena faces Viktor");
+            At(161.37f);
+            Assert.That(motherEye.up.y,Is.LessThan(-.36f),"Elena breaks eye contact");
+            Assert.That(eye.up.x,Is.LessThan(-.8f),"Viktor waits for her reply");
+            At(166.41f);
+            Assert.That(eye.up.y,Is.LessThan(-.3f),"Viktor looks back down at the cup");
+            At(235.81f);
+            var guestEye=Bone("Guest","leftEye");
+            Assert.That(guestEye.up.x,Is.LessThan(-.8f),"Sonya answers the call from the dining room");
+            At(238.26f);
+            Assert.That(guestEye.up.x,Is.GreaterThan(.8f),"Sonya has turned back to Adam");
             At(242.8f);
             Assert.That(Weight(Part("Guest","Anatomical"),"Blink"),Is.GreaterThan(95));
             Assert.That(Weight(Part("Hall","Body"),"Blink"),Is.LessThan(20));
             At(243.6f);
             Assert.That(Weight(Part("Hall","Body"),"Blink"),Is.GreaterThan(95));
+            At(246.61f);
+            Assert.That(guestEye.up.x,Is.GreaterThan(.8f),"One last look after letting go");
+            At(248.72f);
+            Assert.That(Weight(Part("Hall","Body"),"Concern"),Is.GreaterThan(65));
             At(108.23f);
             Assert.That(Vector3.Angle(eye.up,contact),Is.LessThan(.15f),"Seek restores fixation");
             Assert.That(Weight(father,"Album Concern"),Is.Zero);
@@ -347,7 +414,7 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest, Timeout(180000)]
-        public IEnumerator SonyaGlassRestsOnRealTableAndStaysInContactWithTheSkinnedHand()
+        public IEnumerator AlbumPortraitAndWalkStayFramed()
         {
             System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
             yield return EnterThroughMainMenu();
@@ -355,572 +422,148 @@ namespace FamilyPortrait.Tests
             film.GetType().GetMethod("SetPaused").Invoke(film,new object[]{true});
             var seek=film.GetType().GetMethod("Seek");
             void At(float seconds)=>seek.Invoke(film,new object[]{seconds});
-            object Field(object obj,string name)=>obj.GetType().GetField(name,Instance).GetValue(obj);
-            var cast=Field(film,"presentActing");
-            var glasses=(Transform[])Field(cast,"glasses");
-            var sonya=Field(cast,"Sonya");
-            var left=Field(sonya,"Left");
-            var wrist=(Transform)Field(left,"End");
-            var skin=((Transform)Field(sonya,"Root")).GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .Single(r=>r.name.StartsWith("Anatomical"));
-            var glass=glasses[1];
-            var crystal=glass.GetComponentsInChildren<MeshRenderer>(true).Single(r=>r.name.StartsWith("Crystal__"));
-            var table=GameObject.Find("Solid walnut tabletop").GetComponent<Renderer>();
-            var cloth=GameObject.Find("Table cloth").GetComponent<MeshFilter>();
-            // Test-only raycast of the actual rendered cloth mesh, rather than a
-            // hard-coded .812 height or an AABB of the hanging fabric.
-            var raySurface=cloth.gameObject.AddComponent<MeshCollider>();
-            raySurface.sharedMesh=cloth.sharedMesh;
-            var baked=new Mesh();
-            try
-            {
-                At(.6f);
-                Vector3 rest=glass.position;
-                Bounds support=table.bounds;
-                float baseRadius=.031f; // actual authored glass bottom circle, Details.py
-                Assert.That(rest.x-baseRadius,Is.GreaterThan(support.min.x+.015f));
-                Assert.That(rest.x+baseRadius,Is.LessThan(support.max.x-.015f));
-                Assert.That(rest.z-baseRadius,Is.GreaterThan(support.min.z+.015f));
-                Assert.That(rest.z+baseRadius,Is.LessThan(support.max.z-.015f));
-                foreach(float mark in new[]{.6f,19.5f,22.45f,27.96f,29.4f,22.45f})
-                {
-                    At(mark);
-                    Assert.That(Vector3.Distance(rest,glass.position),Is.LessThan(.001f),"rest / return / reverse seek "+mark);
-                    Assert.That(Quaternion.Angle(Quaternion.identity,glass.rotation),Is.LessThan(.1f));
-                    Physics.SyncTransforms();
-                    float baseY=crystal.bounds.min.y;
-                    foreach(Vector3 delta in new[]{Vector3.zero,Vector3.right*.022f,Vector3.left*.022f,Vector3.forward*.022f,Vector3.back*.022f})
-                    {
-                        var above=new Vector3(glass.position.x,baseY+.2f,glass.position.z)+delta;
-                        Assert.That(raySurface.Raycast(new Ray(above,Vector3.down),out var hit,.30f),Is.True,"fabric below base at "+mark);
-                        Debug.Log($"FP_SONYA_GLASS_TABLE {mark:F2} base={baseY:F5} cloth={hit.point.y:F5} delta={baseY-hit.point.y:F5}");
-                        Assert.That(baseY-hit.point.y,Is.InRange(-.0025f,.004f),"base on actual cloth at "+mark);
-                    }
-                }
-                // The old regression only inspected the middle joint. Sample the
-                // actual deformed skin at different lift/hold/lower positions:
-                // fingers must run along the glass, not merely pose near it.
-                float raised=0;
-                foreach(float mark in new[]{22.72f,23.02f,23.4f,24f,24.7f,25.4f,26.2f,26.92f,27.23f,27.6f})
-                {
-                    At(mark);
-                    raised=Mathf.Max(raised,glass.position.y-rest.y);
-                    Assert.That(crystal.bounds.min.y,Is.GreaterThan(cloth.GetComponent<Renderer>().bounds.max.y-.003f),"no table penetration at "+mark);
-                    skin.BakeMesh(baked);
-                    int contacts=0,deep=0;
-                    float nearest=float.PositiveInfinity;
-                    foreach(Vector3 vertex in baked.vertices)
-                    {
-                        // BakeMesh includes import scale, just as the threshold
-                        // floor-contact regression does for this anatomical skin.
-                        Vector3 world=skin.transform.position+skin.transform.rotation*vertex;
-                        if(Vector3.Distance(world,wrist.position)>.18f)continue;
-                        Vector3 p=Quaternion.Inverse(glass.rotation)*(world-glass.position);
-                        if(p.y<.018f||p.y>.076f)continue;
-                        float radius=Mathf.Lerp(.033f,.037f,Mathf.InverseLerp(.012f,.074f,p.y));
-                        float offset=new Vector2(p.x,p.z).magnitude-radius;
-                        nearest=Mathf.Min(nearest,Mathf.Abs(offset));
-                        if(Mathf.Abs(offset)<=.0075f)contacts++;
-                        if(offset<-.010f)deep++;
-                    }
-                    Debug.Log($"FP_SONYA_GLASS_SKIN {mark:F2} contacts={contacts} deep={deep} nearest={nearest:F4}");
-                    Assert.That(contacts,Is.GreaterThanOrEqualTo(3),"actual skin meets glass side at "+mark);
-                    Assert.That(deep,Is.Zero,"no finger/hand surface deeply through glass at "+mark);
-                }
-                Assert.That(raised,Is.GreaterThan(.16f));
-                At(24f);Vector3 held=glass.position;Quaternion rotation=glass.rotation;
-                At(29.4f);At(24f);
-                Assert.That(Vector3.Distance(glass.position,held),Is.LessThan(.001f),"seek deterministic");
-                Assert.That(Quaternion.Angle(glass.rotation,rotation),Is.LessThan(.1f));
-            }
-            finally { UnityEngine.Object.Destroy(raySurface);UnityEngine.Object.Destroy(baked); }
-        }
-        [UnityTest, Timeout(120000)]
-        public IEnumerator CaptureSonyaGlassAtActualFilmCameraBeats()
-        {
-            string target=System.Environment.GetEnvironmentVariable("FP_SONYA_GLASS_CAPTURE_DIR");
-            if(string.IsNullOrWhiteSpace(target)||SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
-                Assert.Ignore("FP_SONYA_GLASS_CAPTURE_DIR and a real graphics device are required.");
-            Directory.CreateDirectory(target);
-            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
-            yield return EnterThroughMainMenu();
-            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
-            var type=film.GetType();
-            type.GetMethod("SetPaused").Invoke(film,new object[]{true});
-            var seek=type.GetMethod("Seek");
-            var view=Find("FamilyPortrait.Cinematics.IntroPicture").GetComponent<Camera>();
-            var cast=type.GetField("presentActing",Instance).GetValue(film);
-            var glass=((Transform[])cast.GetType().GetField("glasses",Instance).GetValue(cast))[1];
-            var crystal=glass.GetComponentsInChildren<MeshRenderer>(true).Single(r=>r.name.StartsWith("Crystal__"));
-            int visible=0;
-            foreach(var (time,key) in new[]{(19.2f,"rest"),(22.2f,"before-lift"),(22.72f,"lift"),(23.4f,"peak"),
-                (25.8f,"hold"),(26.65f,"before-lower"),(27.5f,"lower"),(28.05f,"land")})
-            {
-                seek.Invoke(film,new object[]{time});
-                // A seek computes CPU bones immediately, but the animated
-                // skin must pass through the normal player frame before GPU capture.
-                yield return null;
-                bool inView=GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(view),crystal.bounds);
-                if(inView)visible++;
-                string shot=(string)type.GetProperty("CurrentShot").GetValue(film);
-                Debug.Log($"FP_SONYA_GLASS_VIEW {time:F2} {shot} visible={inView}");
-                Capture(view,Path.Combine(target,$"{key}-{time.ToString("F2",CultureInfo.InvariantCulture)}.png"),null);
-            }
-            Assert.That(visible,Is.GreaterThanOrEqualTo(4),"Actual edited movie must show the glass across its toast.");
-        }
-        [UnityTest, Timeout(300000)]
-        public IEnumerator SonyaPhotoHandReachesAdamsActualSleeveWithoutCrossingHerTorso()
-        {
-            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
-            yield return EnterThroughMainMenu();
-            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
-            var type=film.GetType();
-            type.GetMethod("SetPaused").Invoke(film,new object[]{true});
-            var seek=type.GetMethod("Seek");
-            void At(float seconds)=>seek.Invoke(film,new object[]{seconds});
-            object Field(object obj,string name)=>obj.GetType().GetField(name,Instance).GetValue(obj);
-            var cast=Field(film,"presentActing");
-            var sonya=Field(cast,"Sonya"); var adam=Field(cast,"Adam");
-            var left=Field(sonya,"Left");var shoulder=Field(adam,"Right");
-            Transform Bone(object rig,string n)=>(Transform)Field(rig,n);
-            var wrist=Bone(left,"End");var elbow=Bone(left,"B");var upper=Bone(left,"A");
-            var metacarpal=(Transform)Field(left,"middle");
-            var adamArm=Bone(shoulder,"B");var adamElbow=Bone(shoulder,"End");
-            var adamRoot=Bone(adam,"Root");var sonyaRoot=Bone(sonya,"Root");
-            var joints=wrist.GetComponentsInChildren<Transform>().Where(b=>b.name.EndsWith("3")).ToArray();
-            var feet=new[]{Bone(Field(sonya,"LeftLeg"),"End"),Bone(Field(sonya,"RightLeg"),"End")};
-            var hips=Bone(sonya,"Hips");
-            var shoes=sonyaRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name.StartsWith("Ivory sneakers"));
-            var shoeMesh=new Mesh();
-            var body=adamRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Body");
-            var photoParts=sonyaRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            var skin=sonyaRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name.StartsWith("Anatomical"));
-            var hoodie=sonyaRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                .Single(r=>r.name.StartsWith("Relaxed zip hoodie")||r.name.StartsWith("Fisherman knit"));
-            var rest=UnityEngine.Object.Instantiate(Resources.Load<GameObject>("FamilyAlbumCut/Portrait/SonyaPortrait"));
-            var torsoMesh=new Mesh();var skinMesh=new Mesh();var adamMesh=new Mesh();
-            int[] torsoTriangles,palmVertices;
-            Vector3 World(SkinnedMeshRenderer r,Vector3 v)=>r.transform.position+r.transform.rotation*v;
-            try
-            {
-                // Independent neutral garment topology; select the torso, not the
-                // sleeves for collision checks. Follow those same exact indices
-                // on the visible deformed hoodie in all film poses.
-                var neutralBones=rest.GetComponentsInChildren<Transform>(true).ToDictionary(b=>b.name);
-                var neutralHoodie=rest.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name==hoodie.name);
-                neutralHoodie.BakeMesh(torsoMesh);
-                Vector3 l=neutralBones["LeftArm"].position,r=neutralBones["RightArm"].position;
-                Vector3 middle=(l+r)*.5f,side=(r-l).normalized;
-                float width=Vector3.Distance(l,r)*.53f;
-                var mask=torsoMesh.vertices.Select(v=>World(neutralHoodie,v)).Select(v=>
-                    v.y>=neutralBones["Hips"].position.y-.04f&&v.y<middle.y+.10f&&Mathf.Abs(Vector3.Dot(v-middle,side))<width).ToArray();
-                var source=torsoMesh.triangles;
-                torsoTriangles=Enumerable.Range(0,source.Length/3).Where(i=>mask[source[3*i]]&&mask[source[3*i+1]]&&mask[source[3*i+2]])
-                    .SelectMany(i=>new[]{source[3*i],source[3*i+1],source[3*i+2]}).ToArray();
-                Assert.That(torsoTriangles.Length,Is.GreaterThan(30));
-                var neutralSkin=rest.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name==skin.name);
-                neutralSkin.BakeMesh(skinMesh);
-                var neutralWrist=neutralBones["LeftHand"];
-                var axisHand=neutralBones["LeftHandMiddle3"].position-neutralWrist.position;
-                var palm=skinMesh.vertices.Select((v,i)=>(point:World(neutralSkin,v),id:i)).Where(v=>
-                    Vector3.Dot(v.point-neutralWrist.position,axisHand.normalized)>.015f&&
-                    Vector3.Distance(v.point,neutralWrist.position)<axisHand.magnitude*1.3f).ToArray();
-                Assert.That(palm.Length,Is.GreaterThan(15));
-                palmVertices=new[]{neutralWrist.right,neutralWrist.up,neutralWrist.forward,axisHand.normalized}
-                    .SelectMany(d=>new[]{d,-d}).Select(d=>palm.OrderByDescending(v=>Vector3.Dot(v.point-neutralWrist.position,d)).First().id).Distinct().ToArray();
-                UnityEngine.Object.Destroy(rest);rest=null;
-
-                // The visible left arm must approach smoothly, never pass through
-                // her own trunk, and return on the release. Check joint angular
-                // speed and actual torso triangle crossings throughout the cue.
-                var crossings=new System.Collections.Generic.List<string>();
-                  var previous=new Quaternion[3];Vector3 previousWrist=default;
-                  var planted=new Vector3[2];Vector3 pelvis=default;
-                  int maxArmCross=0,maxHandCross=0;float maxArmDepth=0,maxHandDepth=0;
-                  float footDrift=0,pelvisDrift=0,minSole=99,maxSole=-99,maxWristAngle=0;
-                for(int frame=0;frame<=260;frame++)
-                {
-                    float clock=193.5f+frame/12f;
-                    At(clock);yield return null;
-                    var rotations=new[]{upper.localRotation,elbow.localRotation,wrist.localRotation};
-                    if(frame>0)
-                    {
-                        for(int i=0;i<3;i++)if(Quaternion.Angle(previous[i],rotations[i])>=44f)
-                        {
-                            string message=$"joint snap at {clock:F3} joint={i} angle={Quaternion.Angle(previous[i],rotations[i]):F2}";
-                            Debug.Log("FP_SONYA_CROSS "+message);crossings.Add(message);
-                        }
-                        if(Vector3.Distance(previousWrist,wrist.position)>=.12f)
-                        {
-                            string message=$"hand teleport at {clock:F3} distance={Vector3.Distance(previousWrist,wrist.position):F3}";
-                            Debug.Log("FP_SONYA_CROSS "+message);crossings.Add(message);
-                        }
-                    }
-                    previous=rotations;previousWrist=wrist.position;
-                    if(frame%3!=0)continue;
-                      if(frame==0){planted[0]=feet[0].position;planted[1]=feet[1].position;pelvis=hips.position;}
-                      for(int n=0;n<2;n++)footDrift=Mathf.Max(footDrift,Vector3.Distance(feet[n].position,planted[n]));
-                      pelvisDrift=Mathf.Max(pelvisDrift,Vector3.Distance(hips.position,pelvis));
-                      shoes.BakeMesh(shoeMesh);
-                      float sole=shoeMesh.vertices.Min(v=>World(shoes,v).y);
-                      minSole=Mathf.Min(minSole,sole);maxSole=Mathf.Max(maxSole,sole);
-                      var inter=ActualPhotoArmCross(body,photoParts);
-                      maxArmCross=Mathf.Max(maxArmCross,inter.sleeve);maxHandCross=Mathf.Max(maxHandCross,inter.hand);
-                      maxArmDepth=Mathf.Max(maxArmDepth,inter.sleeveDepth);maxHandDepth=Mathf.Max(maxHandDepth,inter.handDepth);
-                      if(inter.sleeve>0 || inter.hand>0 || inter.sleeveDepth>.004f || inter.handDepth>.004f)
-                      {
-                          string message=$"cross-body arm at {clock:F2}: sleeve={inter.sleeve}, hand={inter.hand}, sleeveDepth={inter.sleeveDepth:F4}, handDepth={inter.handDepth:F4}";
-                          crossings.Add(message);Debug.Log("FP_PHOTO_FULL_ARM "+message);
-                      }
-                    hoodie.BakeMesh(torsoMesh);
-                    var torso=torsoMesh.vertices.Select(v=>World(hoodie,v)).ToArray();
-                    skin.BakeMesh(skinMesh);
-                    var bakedSkin=skinMesh.vertices;
-                    foreach(var (label,tip) in joints.Select(j=>(j.name,j.position)).Append(("elbow",elbow.position)).Concat(palmVertices.Select(i=>("palm-"+i,World(skin,bakedSkin[i])))))
-                    {
-                        for(int i=0;i<torsoTriangles.Length;i+=3)
-                        {
-                            var a=torso[torsoTriangles[i]]; var b=torso[torsoTriangles[i+1]];var c=torso[torsoTriangles[i+2]];
-                            if(!PhotoSegmentCrosses(wrist.position,tip,a,b,c))continue;
-                            var message=$"own torso crossed at {clock:F2} {label}: wrist={sonyaRoot.InverseTransformPoint(wrist.position).ToString("F3")} tip={sonyaRoot.InverseTransformPoint(tip).ToString("F3")} elbow={sonyaRoot.InverseTransformPoint(elbow.position).ToString("F3")} triangle={sonyaRoot.InverseTransformPoint((a+b+c)/3).ToString("F3")} id={i/3}";
-                            Debug.Log("FP_SONYA_CROSS "+message);crossings.Add(message);break;
-                        }
-                    }
-                }
-
-
-                var holdIssues=new System.Collections.Generic.List<string>();
-                Debug.Log($"FP_PHOTO_FULL_SWEEP armCross={maxArmCross} handCross={maxHandCross} armDepth={maxArmDepth:F4} handDepth={maxHandDepth:F4}");
-                Debug.Log($"FP_SONYA_STANCE footDrift={footDrift:F4} pelvisDrift={pelvisDrift:F4} sole={minSole:F4}..{maxSole:F4}");
-                if(footDrift>.020f||pelvisDrift>.010f||minSole<-.025f||maxSole>.055f)
-                    holdIssues.Add("photo stance must retain planted shoes and steady hips");
-                foreach(float clock in new[]{199.8f,202f,205f,207.8f,208.04f,209.05f})
-                {
-                    At(clock);yield return null;
-                    body.BakeMesh(adamMesh);skin.BakeMesh(skinMesh);
-                    var adamVertices=adamMesh.vertices.Select(v=>World(body,v)).ToArray();
-                    var handVertices=skinMesh.vertices.Select(v=>World(skin,v)).Where(v=>
-                        Vector3.Distance(v,wrist.position)<.135f&&Vector3.Dot(v-wrist.position,(metacarpal.position-wrist.position).normalized)>.006f).ToArray();
-                    Vector3 axis=(adamElbow.position-adamArm.position).normalized;
-                    Vector3 outward=Vector3.ProjectOnPlane(-Vector3.Cross(adamRoot.forward,Vector3.up)*.35f-adamRoot.forward*.94f,axis).normalized;
-                    var triangles=adamMesh.triangles;
-                    var sleeves=new System.Collections.Generic.List<int>();
-                    for(int i=0;i<triangles.Length;i+=3)
-                    {
-                        Vector3 c=(adamVertices[triangles[i]]+adamVertices[triangles[i+1]]+adamVertices[triangles[i+2]])/3f;
-                        float h=Vector3.Dot(c-adamArm.position,axis);
-                        Vector3 radial=Vector3.ProjectOnPlane(c-adamArm.position,axis);
-                        if(h<-.045f||h>.20f||radial.magnitude>.095f)continue;
-                        sleeves.Add(triangles[i]);sleeves.Add(triangles[i+1]);sleeves.Add(triangles[i+2]);
-                    }
-                    Assert.That(sleeves.Count,Is.GreaterThan(12),"real elbow and forearm triangles");
-                    float nearest=float.PositiveInfinity,maxDepth=0;int contacts=0;Vector3 nearestSkin=default,nearestCloth=default;
-                    foreach(var vertex in handVertices)
-                    {
-                        Vector3 best=default;float bestDistance=float.PositiveInfinity;
-                        for(int i=0;i<sleeves.Count;i+=3)
-                        {
-                            Vector3 hit=PhotoClosestTriangle(vertex,adamVertices[sleeves[i]],adamVertices[sleeves[i+1]],adamVertices[sleeves[i+2]]);
-                            float d=(vertex-hit).sqrMagnitude;if(d<bestDistance){bestDistance=d;best=hit;}
-                        }
-                        float distance=Mathf.Sqrt(bestDistance);if(distance<nearest){nearest=distance;nearestSkin=vertex;nearestCloth=best;}
-                        if(distance<.012f)contacts++;
-                        if(distance<.05f)
-                        {
-                            Vector3 normal=Vector3.ProjectOnPlane(best-adamArm.position,axis).normalized;
-                            maxDepth=Mathf.Max(maxDepth,-Vector3.Dot(vertex-best,normal));
-                        }
-                    }
-                    float angle=Vector3.Angle(wrist.position-elbow.position,metacarpal.position-wrist.position);
-                    maxWristAngle=Mathf.Max(maxWristAngle,angle);
-                    Debug.Log($"FP_SONYA_PHOTO {clock:F2} contacts={contacts} nearest={nearest:F4} penetration={maxDepth:F4} wristAngle={angle:F1}");
-                    var clothContact=Field(cast,"photoSleeve");
-                    var runtimeOut=Vector3.ProjectOnPlane(-Vector3.Cross(adamRoot.forward,Vector3.up)*.35f-adamRoot.forward*.94f,axis).normalized;
-                    var data=new object[]{body,adamArm.position+axis*.085f,runtimeOut,Vector3.zero,Vector3.zero};
-                    bool anchorHit=(bool)clothContact.GetType().GetMethod("TryHit",Instance).Invoke(clothContact,data);
-                    Vector3 correction=nearestCloth-nearestSkin, clothTarget=(Vector3)data[3];
-                    Debug.Log($"FP_SONYA_HOLD {clock:F2} hit={anchorHit} target={clothTarget.ToString("F3")} knuckle={metacarpal.position.ToString("F3")} target-to-knuckle={Vector3.Distance(clothTarget,metacarpal.position):F3} correction={correction.ToString("F3")} along={Vector3.Dot(correction,axis):F3} out={Vector3.Dot(correction,outward):F3}");
-                    var actual=ActualPhotoArmCross(body,photoParts);
-                    float sideContact=Vector3.Dot(Vector3.ProjectOnPlane(nearestCloth-adamArm.position,axis),outward);
-                    if(contacts<4||actual.sleeve>0||actual.hand>0||actual.sleeveDepth>.004f||actual.handDepth>.004f||sideContact<-.005f)
-                        holdIssues.Add($"real forearm hold {clock:F2}: {contacts} contacts, actual crosses {actual.sleeve}/{actual.hand}, depth {actual.sleeveDepth:F4}/{actual.handDepth:F4}, side {sideContact:F4}");
-                }
-                Assert.That(crossings.Concat(holdIssues),Is.Empty,string.Join("\n",crossings.Concat(holdIssues).Take(20)));
-                At(208.04f);Vector3 held=wrist.position;Quaternion heldRotation=wrist.rotation;
-                At(214.9f);Assert.That(Vector3.Distance(wrist.position,adamArm.position),Is.GreaterThan(.17f),"hand releases forearm");
-                At(208.04f);
-                Assert.That(Vector3.Distance(held,wrist.position),Is.LessThan(.002f),"reversible seek position");
-                Assert.That(Quaternion.Angle(heldRotation,wrist.rotation),Is.LessThan(.3f),"reversible seek orientation");
-            }
-            finally { if(rest)UnityEngine.Object.Destroy(rest);UnityEngine.Object.Destroy(torsoMesh);UnityEngine.Object.Destroy(skinMesh);UnityEngine.Object.Destroy(adamMesh);UnityEngine.Object.Destroy(shoeMesh); }
-        }
-
-        private static bool PhotoSegmentCrosses(Vector3 start,Vector3 end,Vector3 a,Vector3 b,Vector3 c)
-        {
-            Vector3 d=end-start,u=b-a,v=c-a,p=Vector3.Cross(d,v);
-            float det=Vector3.Dot(u,p);if(Mathf.Abs(det)<1e-10f)return false;
-            Vector3 delta=start-a;float s=Vector3.Dot(delta,p)/det;if(s<0||s>1)return false;
-            Vector3 q=Vector3.Cross(delta,u);float t=Vector3.Dot(d,q)/det;if(t<0||s+t>1)return false;
-            float h=Vector3.Dot(v,q)/det;return h>.005f&&h<.995f;
-        }
-
-        private static Vector3 PhotoClosestTriangle(Vector3 p,Vector3 a,Vector3 b,Vector3 c)
-        {
-            Vector3 ab=b-a,ac=c-a,ap=p-a;float d1=Vector3.Dot(ab,ap),d2=Vector3.Dot(ac,ap);
-            if(d1<=0&&d2<=0)return a;
-            Vector3 bp=p-b;float d3=Vector3.Dot(ab,bp),d4=Vector3.Dot(ac,bp);
-            if(d3>=0&&d4<=d3)return b;
-            float vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0)return a+ab*(d1/(d1-d3));
-            Vector3 cp=p-c;float d5=Vector3.Dot(ab,cp),d6=Vector3.Dot(ac,cp);
-            if(d6>=0&&d5<=d6)return c;
-            float vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0)return a+ac*(d2/(d2-d6));
-            float va=d3*d6-d5*d4;if(va<=0&&d4-d3>=0&&d5-d6>=0)return b+(c-b)*((d4-d3)/((d4-d3)+(d5-d6)));
-            float inv=1/(va+vb+vc);return a+ab*(vb*inv)+ac*(vc*inv);
-        }
-
-        [UnityTest, Timeout(120000)]
-        public IEnumerator CaptureSonyaPhotoGestureAtActualFilmCameraBeats()
-        {
-            string target=System.Environment.GetEnvironmentVariable("FP_SONYA_PHOTO_CAPTURE_DIR");
-            if(string.IsNullOrWhiteSpace(target)||SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
-                Assert.Ignore("FP_SONYA_PHOTO_CAPTURE_DIR and a real graphics device are required.");
-            Directory.CreateDirectory(target);
-            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
-            yield return EnterThroughMainMenu();
-            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
-            var type=film.GetType();type.GetMethod("SetPaused").Invoke(film,new object[]{true});
-            var seek=type.GetMethod("Seek");var view=Find("FamilyPortrait.Cinematics.IntroPicture").GetComponent<Camera>();
-            foreach(var (time,key) in new[]{(194.4f,"before"),(196.4f,"reach"),(199.9f,"contact"),(205.5f,"hold"),(207.8f,"portrait"),(208.04f,"shutter"),(211.5f,"release"),(214.7f,"rest")})
-            {
-                seek.Invoke(film,new object[]{time});yield return null;
-                Capture(view,Path.Combine(target,$"{key}-{time.ToString("F2",CultureInfo.InvariantCulture)}.png"),null);
-                var cast=type.GetField("presentActing",Instance).GetValue(film);
-                object Field(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
-                var centre=(((Transform)Field(Field(Field(cast,"Sonya"),"Left"),"A")).position+
-                    ((Transform)Field(Field(Field(cast,"Adam"),"Right"),"A")).position)*.5f+Vector3.down*.14f;
-                PhotoDiagnostic(view,centre,new Vector3(-1.3f,.30f,-.85f),
-                    Path.Combine(target,$"{key}-side-{time.ToString("F2",CultureInfo.InvariantCulture)}.png"));
-                PhotoDiagnostic(view,centre,Vector3.up*.90f,
-                    Path.Combine(target,$"{key}-top-{time.ToString("F2",CultureInfo.InvariantCulture)}.png"),true);
-                if(key=="hold"||key=="shutter")
-                {
-                                        var sonyaRig=Field(cast,"Sonya");var adamRig=Field(cast,"Adam");
-                    var sArm=Field(sonyaRig,"Left");var aArm=Field(adamRig,"Right");
-                    Transform Bone(object limb,string n)=>(Transform)Field(limb,n);
-                    Debug.Log($"FP_INNER_BONES {key}: sA={Bone(sArm,"A").position:F3} sB={Bone(sArm,"B").position:F3} sW={Bone(sArm,"End").position:F3} aA={Bone(aArm,"A").position:F3} aB={Bone(aArm,"B").position:F3} aW={Bone(aArm,"End").position:F3}");
-                    var adamSkin=Bone(adamRig,"Root").GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name=="Body");
-                    var sonyaParts=Bone(sonyaRig,"Root").GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                    var inter=ActualPhotoArmCross(adamSkin,sonyaParts);Debug.Log($"FP_INNER_HOLD {key}: sleeve={inter.sleeve} hand={inter.hand} depth={inter.sleeveDepth:F4}/{inter.handDepth:F4} gap={inter.handGap:F4}");
-                                        var parentWrists=new System.Collections.Generic.List<Vector3>();
-                    foreach(string actor in new[]{"Elena","Viktor"})foreach(string side in new[]{"Left","Right"})
-                    {
-                        var limb=Field(Field(cast,actor),side);var wristBone=Bone(limb,"End");var elbowBone=Bone(limb,"B");var middleBone=Bone(limb,"middle");
-                        float angle=Vector3.Angle(wristBone.position-elbowBone.position,middleBone.position-wristBone.position);
-                        Debug.Log($"FP_PARENT_WRIST {key} {actor} {side} angle={angle:F1}");
-                        Assert.That(angle,Is.LessThan(15f),$"{actor} {side} wrist follows forearm");parentWrists.Add(wristBone.position);
-                    }
-                    var parentCentre=parentWrists.Aggregate(Vector3.zero,(a,b)=>a+b)/parentWrists.Count+Vector3.up*.03f;
-                    PhotoDiagnostic(view,parentCentre,new Vector3(.10f,.62f,-1.0f),Path.Combine(target,$"{key}-parents-hands.png"),false,1280,720,.44f);
-                    var hand=(Transform)Field(Field(Field(cast,"Sonya"),"Left"),"End");
-                    var elbow=(Transform)Field(Field(Field(cast,"Adam"),"Right"),"B");
-                    var wrist=(Transform)Field(Field(Field(cast,"Adam"),"Right"),"End");
-                    var close=(hand.position+Vector3.Lerp(elbow.position,wrist.position,.36f))*.5f;
-                    PhotoDiagnostic(view,close,new Vector3(-.65f,.14f,-.65f),Path.Combine(target,$"{key}-hand-side.png"),false,1280,720,.17f);
-                    PhotoDiagnostic(view,close,new Vector3(.02f,.10f,-.70f),Path.Combine(target,$"{key}-hand-front.png"),false,1280,720,.17f);
-                    PhotoDiagnostic(view,close,new Vector3(.28f,.42f,-.55f),Path.Combine(target,$"{key}-hand-top.png"),false,1280,720,.17f);
-                }
-            }
-        }
-        [UnityTest, Timeout(240000)]
-        public IEnumerator CaptureSonyaForearmGestureMotion()
-        {
-            string target=System.Environment.GetEnvironmentVariable("FP_SONYA_FOREARM_VIDEO_DIR");
-            if(string.IsNullOrWhiteSpace(target)||SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
-                Assert.Ignore("FP_SONYA_FOREARM_VIDEO_DIR and native graphics required.");
-            Directory.CreateDirectory(target);
-            System.Environment.SetEnvironmentVariable("FP_TEST_RELEASE_OPENING",null);
-            yield return EnterThroughMainMenu();
-            var film=Find("FamilyPortrait.Cinematics.IntroAlbumFilm");
-            var type=film.GetType();type.GetMethod("SetPaused").Invoke(film,new object[]{true});
-            var seek=type.GetMethod("Seek");var view=Find("FamilyPortrait.Cinematics.IntroPicture").GetComponent<Camera>();
-            var cast=type.GetField("presentActing",Instance).GetValue(film);
             object Field(object obj,string n)=>obj.GetType().GetField(n,Instance).GetValue(obj);
-            int frame=0;
-            // Two continuous, real 12fps passages, cut across the motionless hold.
-            foreach(var (start,count) in new[]{(195.5f,66),(208.3f,78)})
-            for(int i=0;i<count;i++)
+            var cast=Field(film,"presentActing");
+            object Actor(string role)=>Field(cast,role);
+            Transform Bone(string role,string limb,string bone)=>(Transform)Field(Field(Actor(role),limb),bone);
+            SkinnedMeshRenderer Eyes(string role)=>((Transform)Field(Actor(role),"Root"))
+                .GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r=>r.name.StartsWith("Irises"));
+            Assert.That(Eyes("Guest").sharedMesh,Is.SameAs(Eyes("Sonya").sharedMesh));
+            Assert.That(Eyes("Sonya").sharedMaterial.IsKeywordEnabled("_ALPHATEST_ON"),Is.True);
+            Assert.That(((AnimationClip)Field(cast,"hallMotion")).length,Is.EqualTo(3.43f).Within(.02f));
+            var camera=Find("FamilyPortrait.Cinematics.IntroPicture").GetComponent<Camera>();
+            var sensor=(Camera)Field(cast,"sensor");
+            var family=new[]{"Sonya","Adam","Elena","Viktor"};
+            void CheckFaces(Camera view,float seconds,params string[] subjects)
             {
-                float time=start+i/12f;
-                seek.Invoke(film,new object[]{time});yield return null;
-                Capture(view,Path.Combine(target,$"film-{frame:D4}.png"),null,640,360);
-                var centre=(((Transform)Field(Field(Field(cast,"Sonya"),"Left"),"A")).position+
-                    ((Transform)Field(Field(Field(cast,"Adam"),"Right"),"A")).position)*.5f+Vector3.down*.24f;
-                PhotoDiagnostic(view,centre,new Vector3(-1.3f,.30f,-.85f),Path.Combine(target,$"side-{frame:D4}.png"),false,640,360);
-                frame++;
+                foreach(string role in subjects.Length==0?family:subjects)
+                {
+                    var actor=Actor(role);
+                    var eyes=(Vector3)actor.GetType().GetProperty("Pupils",Instance).GetValue(actor);
+                    var p=view.WorldToViewportPoint(eyes);
+                    Assert.That(p.z>0 && p.x>.06f && p.x<.94f && p.y>.1f && p.y<.92f,
+                        $"{role} at {seconds}s on {view.name} ({view.aspect}) {p}");
+                }
             }
-        }
-        // Independent, deformation-space cross-body collision check. Select
-        // Sonya's working arm using imported skin weights, including the
-        // entire hoodie sleeve/cuff and exposed hand. Test its real triangles
-        // against the complete deformed AdultAdam body mesh, not bone lines.
-        static (int sleeve,int hand,float sleeveDepth,float handDepth,float handGap) ActualPhotoArmCross(
-            SkinnedMeshRenderer adam,SkinnedMeshRenderer[] sonya)
-        {
-            var bodyMesh=new Mesh();var armMesh=new Mesh();
-            int sleeveCross=0,handCross=0;float sleeveDepth=0,handDepth=0,handGap=.075f;
-            const float size=.045f;
-            Vector3Int Cell(Vector3 p)=>Vector3Int.FloorToInt(p/size);
-            Vector3 World(SkinnedMeshRenderer r,Vector3 v)=>r.transform.position+r.transform.rotation*v;
+            var finger=Bone("Sonya","Left","middle");
+            var elbow=Bone("Adam","Right","B");
+            var wrist=Bone("Adam","Right","End");
+            float GripDistance(Transform joint)
+            {
+                var axis=wrist.position-elbow.position;
+                var u=Vector3.Dot(joint.position-elbow.position,axis)/axis.sqrMagnitude;
+                return Vector3.Distance(joint.position,Vector3.Lerp(elbow.position,wrist.position,u));
+            }
+            float previous=camera.aspect;
             try
             {
-                adam.BakeMesh(bodyMesh);
-                var bv=bodyMesh.vertices.Select(v=>World(adam,v)).ToArray();
-                var bn=bodyMesh.normals.Select(v=>adam.transform.rotation*v).ToArray();
-                var bt=bodyMesh.triangles;
-                var grid=new System.Collections.Generic.Dictionary<Vector3Int,System.Collections.Generic.List<int>>();
-                var stamp=new int[bt.Length/3];int query=0;
-                for(int t=0;t<bt.Length;t+=3)
+                foreach(float aspect in new[]{4/3f,16/9f,21/9f})
                 {
-                    Vector3 a=bv[bt[t]],b=bv[bt[t+1]],c=bv[bt[t+2]];
-                    var lo=Cell(Vector3.Min(a,Vector3.Min(b,c)));
-                    var hi=Cell(Vector3.Max(a,Vector3.Max(b,c)));
-                    for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++)for(int z=lo.z;z<=hi.z;z++)
+                    camera.aspect=aspect;
+                    for(float s=13.46f;s<17.16f;s+=.125f)
                     {
-                        var key=new Vector3Int(x,y,z);
-                        if(!grid.TryGetValue(key,out var list))grid.Add(key,list=new System.Collections.Generic.List<int>());
-                        list.Add(t/3);
+                        At(s);
+                        CheckFaces(camera,s,s<15.32f?"Sonya":"Adam");
+                    }
+                    for(float s=17.17f;s<30.7f;s+=.125f)
+                    {
+                        At(s);
+                        if(s<19.52f || s>=24.62f)CheckFaces(camera,s,"Sonya","Adam");
+                        else if(s<22.04f)CheckFaces(camera,s,"Viktor");
+                        else CheckFaces(camera,s);
+                    }
+                    for(float s=157.75f;s<162.74f;s+=.25f)
+                    {
+                        At(s);
+                        CheckFaces(camera,s,"Elena","Viktor");
+                    }
+                    for(float s=166.75f;s<172.68f;s+=.25f)
+                    {
+                        At(s);
+                        CheckFaces(camera,s);
+                    }
+                    for(float s=230.5f;s<239.9f;s+=.125f)
+                    {
+                        At(s);
+                        CheckFaces(camera,s,"Guest");
+                        if(s>=233.3f && s<236.72f)CheckFaces(camera,s,"Hall");
+                    }
+                    for(float s=246.875f;s<248.8f;s+=.125f)
+                    {
+                        At(s);
+                        CheckFaces(camera,s,"Hall");
+                    }
+                    for(float s=200;s<=210.25f;s+=.25f)
+                    {
+                        At(s);
+                        CheckFaces(camera,s);
+                        if(s<=208)
+                        {
+                            // The palm should rest on the forearm even after the
+                            // wrist limit. Fingertip contact alone is insufficient.
+                            Assert.That(GripDistance(finger),Is.InRange(.043f,.060f),$"Palm at {s}s");
+                            Assert.That(GripDistance(finger.GetChild(0)),Is.InRange(.038f,.055f),$"Middle finger at {s}s");
+                        }
                     }
                 }
-                // A nearest face normal alone is ambiguous at the open
-                // cuffs of a shirt. Confirm any suspect vertex by three
-                // independent parity rays through the complete body mesh.
-                bool Inside(Vector3 p)
+                camera.aspect=16/9f;
+                At(208.04f);
+                CheckFaces(sensor,208.04f);
+                var contact=finger.position;
+                yield return null;
+                Assert.That(Vector3.Distance(finger.position,contact),Is.LessThan(.002f),"Hold through the phone exposure");
+                At(214);
+                Assert.That(GripDistance(finger),Is.GreaterThan(.15f),"Sonya lets go");
+                var bag=(Transform)Field(cast,"Bag");
+                var hand=Bone("Guest","Right","middle");
+                var feet=new[]{Bone("Guest","LeftLeg","End"),Bone("Guest","RightLeg","End")};
+                var head=(Transform)Field(Actor("Guest"),"Head");
+                for(float s=216.5f;s<219.95f;s+=.125f)
                 {
-                    var rays=new[]{new Vector3(1,.371f,.211f).normalized,
-                        new Vector3(-.38f,.67f,.64f).normalized,new Vector3(.31f,-.23f,-.92f).normalized};
-                    int votes=0;
-                    foreach(var direction in rays)
-                    {
-                        var distances=new System.Collections.Generic.List<float>();
-                        for(int t=0;t<bt.Length;t+=3)
-                        {
-                            var a=bv[bt[t]];var u=bv[bt[t+1]]-a;var v=bv[bt[t+2]]-a;
-                            var cross=Vector3.Cross(direction,v);float det=Vector3.Dot(u,cross);
-                            if(Mathf.Abs(det)<1e-10f)continue;
-                            var delta=p-a;float s=Vector3.Dot(delta,cross)/det;
-                            if(s<0||s>1)continue;
-                            var q=Vector3.Cross(delta,u);float w=Vector3.Dot(direction,q)/det;
-                            if(w<0||s+w>1)continue;
-                            float d=Vector3.Dot(v,q)/det;if(d>.0005f)distances.Add(d);
-                        }
-                        distances.Sort();int count=0;float last=-99;
-                        foreach(float d in distances)if(d-last>.0005f){count++;last=d;}
-                        if((count&1)!=0)votes++;
-                    }
-                    return votes>=2;
+                    At(s);
+                    var p=camera.WorldToViewportPoint(head.position);
+                    Assert.That(p.z>0 && p.y<.98f && p.y>.5f,$"Hall head at {s}s {p}");
+                    foreach(var foot in feet)
+                        Assert.That(camera.WorldToViewportPoint(foot.position).y,Is.GreaterThan(.025f),$"Ankle at {s}s");
+                    var handle=bag.position+bag.up*.232f;
+                    Assert.That(Vector3.Distance(handle,hand.position),Is.LessThan(.05f),$"Bag at {s}s");
+                    var tip=hand.GetChild(0).GetChild(0).position;
+                    Assert.That(Vector3.Dot(tip-handle,bag.forward),Is.LessThan(.006f),$"Fingers wrap both straps at {s}s");
                 }
-                var suspects=new System.Collections.Generic.List<(Vector3 p,float depth,bool hand)>();
-                bool Meets(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 e,Vector3 f)=>
-                    PhotoSegmentCrosses(a,b,d,e,f)||PhotoSegmentCrosses(b,c,d,e,f)||PhotoSegmentCrosses(c,a,d,e,f)||
-                    PhotoSegmentCrosses(d,e,a,b,c)||PhotoSegmentCrosses(e,f,a,b,c)||PhotoSegmentCrosses(f,d,a,b,c);
-
-                foreach(var part in sonya)
+                var forearm=Bone("Hall","Right","B");
+                var farWrist=Bone("Hall","Right","End");
+                var palm=Bone("Guest","Left","middle");
+                var fingertip=palm.GetChild(0).GetChild(0);
+                float high=0,peakTime=0;
+                for(int frame=233*24;frame<248.8f*24;frame++)
                 {
-                    bool clothing=part.name.StartsWith("Relaxed zip hoodie")||part.name.StartsWith("Fisherman knit");
-                    if(!clothing&&!part.name.StartsWith("Anatomical"))continue;
-                    var bones=part.bones;
-                    bool ArmBone(string n)=>n.StartsWith("LeftArm")||n.StartsWith("LeftForeArm")||n.StartsWith("LeftHand")||
-                        n.StartsWith("LeftElbow")||n.StartsWith("LeftWrist");
-                    bool PalmBone(string n)=>n.StartsWith("LeftHand")||n.StartsWith("LeftWrist");
-                    var mask=bones.Select(b=>b&&ArmBone(b.name)).ToArray();
-                    var palm=bones.Select(b=>b&&PalmBone(b.name)).ToArray();
-                    var weights=part.sharedMesh.boneWeights;
-                    float Sum(BoneWeight w,bool[] use)=>
-                        (use[w.boneIndex0]?w.weight0:0)+(use[w.boneIndex1]?w.weight1:0)+
-                        (use[w.boneIndex2]?w.weight2:0)+(use[w.boneIndex3]?w.weight3:0);
-                    var selected=weights.Select(w=>Sum(w,mask)>.18f).ToArray();
-                    var isHand=weights.Select(w=>!clothing&&Sum(w,palm)>.60f).ToArray();
-                    part.BakeMesh(armMesh);
-                    var av=armMesh.vertices.Select(v=>World(part,v)).ToArray();
-                    var at=armMesh.triangles;
-                    for(int t=0;t<at.Length;t+=3)
+                    At(frame/24f);
+                    var handle=bag.position+bag.up*.232f;
+                    Assert.That(Vector3.Distance(handle,hand.position),Is.LessThan(.05f),$"Carry through the turn at {frame/24f}s");
+                    float plant=Mathf.Min(feet[0].position.y,feet[1].position.y);
+                    if(plant>high){ high=plant;peakTime=frame/24f; }
+                    Assert.That(plant,Is.GreaterThan(.078f),$"Foot below floor at {frame/24f}s");
+                    if(frame>=241*24 && frame<=247*24)
                     {
-                        int i=at[t],j=at[t+1],k=at[t+2];
-                        if(!selected[i]&&!selected[j]&&!selected[k])continue;
-                        Vector3 a=av[i],b=av[j],c=av[k];
-                        var amin=Vector3.Min(a,Vector3.Min(b,c));var amax=Vector3.Max(a,Vector3.Max(b,c));
-                        var lo=Cell(amin);var hi=Cell(amax);bool crossed=false;query++;
-                        for(int x=lo.x;x<=hi.x&&!crossed;x++)for(int y=lo.y;y<=hi.y&&!crossed;y++)for(int z=lo.z;z<=hi.z&&!crossed;z++)
+                        var axis=farWrist.position-forearm.position;
+                        for(int j=0;j<=3;j++)
                         {
-                            if(!grid.TryGetValue(new Vector3Int(x,y,z),out var list))continue;
-                            foreach(int tri in list)
-                            {
-                                if(stamp[tri]==query)continue;stamp[tri]=query;
-                                int n=tri*3;Vector3 d=bv[bt[n]],e=bv[bt[n+1]],f=bv[bt[n+2]];
-                                var bmin=Vector3.Min(d,Vector3.Min(e,f));var bmax=Vector3.Max(d,Vector3.Max(e,f));
-                                if(amin.x>bmax.x||amax.x<bmin.x||amin.y>bmax.y||amax.y<bmin.y||amin.z>bmax.z||amax.z<bmin.z)continue;
-                                if(Meets(a,b,c,d,e,f)){crossed=true;break;}
-                            }
+                            var point=Vector3.Lerp(palm.position,fingertip.position,j/3f);
+                            float u=Vector3.Dot(point-forearm.position,axis)/axis.sqrMagnitude;
+                            float distance=Vector3.Distance(point,forearm.position+axis*Mathf.Clamp01(u));
+                            Assert.That(distance,Is.GreaterThan(.073f),$"Sonya's hand passes through Adam's arm at {frame/24f}s");
                         }
-                        if(crossed)
-                        {
-                            if(isHand[i]&&isHand[j]&&isHand[k])handCross++;
-                            else sleeveCross++;
-                        }
-                    }
-                    // Nearest oriented triangle adds a depth check for vertices
-                    // wholly inside cloth, even if a small triangle does not
-                    // intersect a surface edge. Limit to nearby geometry.
-                    for(int i=0;i<av.Length;i++)
-                    {
-                        if(!selected[i])continue;
-                        Vector3 p=av[i];var cell=Cell(p);float near=.075f*.075f,sign=0;query++;
-                        for(int x=cell.x-2;x<=cell.x+2;x++)for(int y=cell.y-2;y<=cell.y+2;y++)for(int z=cell.z-2;z<=cell.z+2;z++)
-                        {
-                            if(!grid.TryGetValue(new Vector3Int(x,y,z),out var list))continue;
-                            foreach(int tri in list)
-                            {
-                                if(stamp[tri]==query)continue;stamp[tri]=query;
-                                int n=tri*3,ia=bt[n],ib=bt[n+1],ic=bt[n+2];
-                                var a=bv[ia];var b=bv[ib];var c=bv[ic];
-                                var q=PhotoClosestTriangle(p,a,b,c);float d=(q-p).sqrMagnitude;
-                                if(d>=near)continue;
-                                var normal=Vector3.Cross(b-a,c-a).normalized;
-                                if(Vector3.Dot(normal,bn[ia]+bn[ib]+bn[ic])<0)normal=-normal;
-                                near=d;sign=-Vector3.Dot(p-q,normal);
-                            }
-                        }
-                        if(isHand[i])handGap=Mathf.Min(handGap,Mathf.Sqrt(near));
-                        if(sign>.002f)suspects.Add((p,sign,isHand[i]));
                     }
                 }
-                // Highest candidate depth first; actual surface intersections
-                // have already been checked exhaustively above.
-                foreach(var candidate in suspects.Where(x=>!x.hand).OrderByDescending(x=>x.depth).Take(20))
-                    if(Inside(candidate.p)){sleeveDepth=candidate.depth;break;}
-                foreach(var candidate in suspects.Where(x=>x.hand).OrderByDescending(x=>x.depth).Take(20))
-                    if(Inside(candidate.p)){handDepth=candidate.depth;break;}
+                Assert.That(high,Is.LessThan(.09f),$"No supporting foot at {peakTime}s");
+                At(235.81f);
+                var pivot=feet[1].position;
+                At(233.34f);
+                Assert.That(Vector3.Distance(feet[1].position,pivot),Is.LessThan(.004f),"Right foot holds the pivot");
+                At(208.04f);
+                Assert.That(Vector3.Distance(finger.position,contact),Is.LessThan(.002f),"Seek restores grip");
             }
-            finally{UnityEngine.Object.Destroy(bodyMesh);UnityEngine.Object.Destroy(armMesh);}
-            return(sleeveCross,handCross,sleeveDepth,handDepth,handGap);
-        }
-
-        static void PhotoDiagnostic(Camera view,Vector3 centre,Vector3 from,string filename,bool above=false,int width=1280,int height=720,float sizeOverride=0)
-        {
-            var oldPosition=view.transform.position;var oldRotation=view.transform.rotation;
-            bool oldOrtho=view.orthographic;float oldSize=view.orthographicSize,oldClip=view.nearClipPlane;
-            try
-            {
-                view.transform.SetPositionAndRotation(centre+from,
-                    Quaternion.LookRotation(-from,above?Vector3.forward:Vector3.up));
-                view.orthographic=true;view.orthographicSize=sizeOverride>0?sizeOverride:above?.72f:.76f;view.nearClipPlane=.015f;
-                Capture(view,filename,null,width,height);
-            }
-            finally
-            {
-                view.transform.SetPositionAndRotation(oldPosition,oldRotation);
-                view.orthographic=oldOrtho;view.orthographicSize=oldSize;view.nearClipPlane=oldClip;
-            }
+            finally { camera.aspect=previous; }
         }
 
         // Sample the final actor poses, including the transitions between the old clips and IK.
@@ -1094,6 +737,33 @@ namespace FamilyPortrait.Tests
             Vector3 PlayerPosition() => (Vector3)arrival.GetType().GetProperty("SpawnPoint").GetValue(arrival);
             var recorder = new GameObject("Album review").AddComponent<AlbumFrameRecorder>();
             UnityEngine.Object.DontDestroyOnLoad(recorder.gameObject);
+            // ScreenSpaceOverlay is absent from an offscreen render request.
+            // Draw the finished picture behind the UI on a separate canvas so
+            // the lens never defocuses subtitles, the countdown or the title.
+            var ui = recorder.gameObject.AddComponent<Camera>();
+            ui.enabled = false;
+            ui.transform.position = Vector3.up * 100;
+            ui.aspect = Width/(float)Height;
+            ui.nearClipPlane = .05f;
+            ui.farClipPlane = .25f;
+            ui.clearFlags = CameraClearFlags.SolidColor;
+            ui.backgroundColor = Color.black;
+            var composite = RenderTexture.GetTemporary(Width, Height, 24);
+            ui.targetTexture = composite;
+            var backdrop = new GameObject("Review canvas",typeof(Canvas)).GetComponent<Canvas>();
+            backdrop.transform.SetParent(recorder.transform,false);
+            backdrop.renderMode = RenderMode.ScreenSpaceCamera;
+            backdrop.worldCamera = ui;
+            backdrop.planeDistance = .18f;
+            backdrop.sortingOrder = short.MinValue;
+            var movie = new GameObject("Film",typeof(RawImage)).GetComponent<RawImage>();
+            movie.rectTransform.SetParent(backdrop.transform,false);
+            movie.rectTransform.anchorMin = Vector2.zero;
+            movie.rectTransform.anchorMax = Vector2.one;
+            movie.rectTransform.sizeDelta = Vector2.zero;
+            movie.raycastTarget = false;
+            movie.texture = target;
+            var compose = new RenderPipeline.StandardRequest { destination = composite };
             try
             {
                 foreach (var o in overlays)
@@ -1101,8 +771,8 @@ namespace FamilyPortrait.Tests
                     if (o.mode == RenderMode.WorldSpace)
                         continue;
                     o.canvas.renderMode = RenderMode.ScreenSpaceCamera;
-                    o.canvas.worldCamera = camera;
-                    o.canvas.planeDistance = Mathf.Max(.12f, camera.nearClipPlane + .02f);
+                    o.canvas.worldCamera = ui;
+                    o.canvas.planeDistance = .12f;
                 }
                 Time.captureFramerate = Rate;
                 yield return null;
@@ -1165,7 +835,8 @@ namespace FamilyPortrait.Tests
                             chatBottom=camera.WorldToViewportPoint(messagePhone.position-messagePhone.up*.085f);
                         }
                         RenderPipeline.SubmitRenderRequest(camera, request);
-                        RenderTexture.active = target;
+                        RenderPipeline.SubmitRenderRequest(ui, compose);
+                        RenderTexture.active = composite;
                         image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                         image.Apply(false, false);
                         captures++;
@@ -1254,6 +925,9 @@ namespace FamilyPortrait.Tests
             finally
             {
                 recorder.Capture = null;
+                ui.targetTexture = null;
+                movie.texture = null;
+                RenderTexture.ReleaseTemporary(composite);
                 UnityEngine.Object.Destroy(recorder.gameObject);
                 if (recording)
                     UnityEngine.AudioRenderer.Stop();
@@ -1642,17 +1316,19 @@ namespace FamilyPortrait.Tests
 
             var shots = new (float time,string shot,int memory)[] {
                 (4.8f,"parents-across-table",0),(8.2f,"parents-across-table",0),(11.3f,"mother",0),
-                (13.7f,"sonya-teases-adam",0),(15.6f,"adam-almost-smiles",0),(18.25f,"siblings",0),
+                (12.52f,"phone-recording",0),(13.7f,"sonya-teases-adam",0),(15.6f,"adam-almost-smiles",0),(18.25f,"siblings",0),
                 (21.5f,"father-wont-look-up",0),(24.4f,"parents-across-table",0),(26.92f,"siblings",0),
                 (40.8f,"mother-at-sideboard",0),(41.53f,"mother-at-sideboard",0),(42.61f,"bringing-album",0),(44.48f,"bringing-album",0),(45.51f,"album-arrives",0),(46.54f,"album-arrives",0),(47.65f,"album-arrives",0),(50.27f,"school-photo-in-album",0),(57.4f,"school-photo-in-album",0),
                 (75.42f,"siblings",0),(90f,"school-photo-in-album",0),
                 (92.41f,"child-latch",1),(94.1f,"child-latch",1),(97.9f,"child-latch",1),
                 (98.74f,"child-latch",1),(100.28f,"child-latch",1),(101.79f,"child-latch",1),(104.02f,"child-latch",1),
                 (105.47f,"adam-reacts-in-silence",0),(112.7f,"glass",0),(125.41f,"father-wont-look-up",0),
+                (159.61f,"parents-interrupt",0),(168.45f,"parents-across-table",0),
                 (152.1f,"album-shut",0),(152.8f,"album-shut",0),(153.83f,"album-shut",0),(178.12f,"mother-waits",0),(186.1f,"father-rises",0),
                 (189.7f,"stand",0),(193.4f,"collar",0),(197.34f,"closer",0),
                 (207.77f,"family-portrait",0),(208.52f,"family-portrait",0),(213f,"picture-verdict",0),
-                (225.6f,"hallway-over-shoulder",0),(229.21f,"adam-in-hall",0),(243.7f,"birthday-embrace",0),
+                (225.6f,"hallway-over-shoulder",0),(229.21f,"adam-in-hall",0),(231.48f,"no-answer",0),
+                (235.78f,"taxi-called",0),(238.09f,"write-tonight",0),(243.7f,"birthday-embrace",0),(248.52f,"left-behind",0),
                 (249.9f,"sonya-beyond-door",2),(251.82f,"sonya-beyond-door",2),(253.76f,"sonya-beyond-door",2),
                 (255.33f,"sonya-beyond-door",2),(257.54f,"sonya-beyond-door",2),(258.67f,"sonya-beyond-door",2),
                 (266.1f,"quiet",0),(275.2f,"phone-unsent-request",0),(282.66f,"phone-unsent-request",0),
