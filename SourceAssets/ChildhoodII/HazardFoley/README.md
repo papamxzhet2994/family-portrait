@@ -1,0 +1,15 @@
+# CHILDHOOD II — physical room mechanisms and recorded Foley
+
+Sixteen local recorded CC0 edits, eight warning/release pairs. The rendered WAVs preserve the original clip lengths and are mono 32 kHz PCM, 16-bit. No oscillator, music or dialogue is used. See sources.json for credited recordists and SHA-256 of exact pre-existing decoded inputs; see edits.json for each source cut, source speed, EQ, fade, measured level and final SHA-256. The three recorded input groups were previously accepted for FAMILY PORTRAIT: the approved local decoded enemy source archive, SourceAssets/Enemies/ChildhoodI/Foley and Assets/_Game/Audio/Intro/Recorded Foley. No new download is performed. The runtime keys remain within Floors/ChildhoodII/Resources, so a first-floor demo does not pack them.
+
+Re-render with the existing approved decoded archive using Blender's Python/NumPy, not Unity:
+
+    python render_hazards.py --project <checkout> --recordings <approved decoded source folder> --out <isolated output or checkout> --review <optional preview folder>
+
+The authored trigger sites, warning/active/cooldown durations, damage, collider and save IDs remain unchanged. The view uses one AttackSolids mesh and existing source model transforms. Instant radial releases already occupy their dangerous area on the first active frame, TV's visible pressure front remains inside its actual swept width/depth, cabinet falls still contact at FurnitureContact, moving-obstacle VFX follow actual constrained travel. The floor has no source prop, so nine physically raised split boards remain visible until the collision window ends. No planar warning mesh geometry remains and no extra colliders/lights are created. Core tells are retained when effects and flash intensity are set to zero.
+
+## Native validation, 2026-12-31
+Unity 6000.3.19f1: 36/36 EditMode and final 11/11 PlayMode (including all eight generated-room mechanisms at the standard 52-degree camera). Seeds 1, 2, 3 and 5 produced all eight real hazards; the real Stage02Audio pool received all 16 recorded warning/release clips, including cabinet release on actual contact. Ceramic floor fragments match the actual Deep petrol mosaic bathroom surface; the original footprint and timing remain unchanged. The hazard logic and placement files retain their exact original git blobs. FloorSession.Hazards only adds the validated render-only replacement call at the end of BuildHazardArt.
+
+## Cinematic revision
+Eleven detailed source variations / fifteen native model parts replace only the already fitted hazard's visible art, preserving every authored source footprint. The new scoped shader and physical/optical mesh add animated branching electricity, interference membranes, ballistic thick fragments, smoke, and irregular floor fracture. Final native tests: 48/48 EditMode (12 model cases), 11/11 PlayMode (real generated rooms, safety and timing), all 16 audio cues observed in the actual pool; shader compile error check passed after live render. Video captures are the actual 52-degree camera at fixed 20 fps, not concept renders. No music, attack damage, hit timing, collider or floor placement was changed.

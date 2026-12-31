@@ -1,0 +1,122 @@
+[
+  {
+    "model": "WireJunction",
+    "part": "WireJunction_Body",
+    "triangles": 4140,
+    "vertices": 5176,
+    "minCrossSquared": 7.362847137537543e-11,
+    "sha256": "1a404296b532badc9f8f5f1fa5c0d397a49d026f86f7c9ab1152389cd8b2490d"
+  },
+  {
+    "model": "FaultCRT",
+    "part": "FaultCRT_Body",
+    "triangles": 7528,
+    "vertices": 13735,
+    "minCrossSquared": 4.437394462292188e-13,
+    "sha256": "64d02c4d6fe9c2e828c2efc2e55f52f0bdf9df2247bbde9862e4999cd234d8c7"
+  },
+  {
+    "model": "FaultCRT",
+    "part": "FaultCRT_Convex_cold_glass",
+    "triangles": 476,
+    "vertices": 344,
+    "minCrossSquared": 2.5382859009104308e-11,
+    "sha256": "6fbf03b53b2ddbcfc1bf1628d3943d08c5f2a168ae8fa131622d84356b5dd283"
+  },
+  {
+    "model": "FallingArmoire",
+    "part": "FallingArmoire_Body",
+    "triangles": 4312,
+    "vertices": 12284,
+    "minCrossSquared": 2.1197182464155473e-12,
+    "sha256": "6b92007976d2fed4adef9babdd48f2a76f4fd68fa9745c918a34422c4a20936b"
+  },
+  {
+    "model": "PendulumCabinet",
+    "part": "PendulumCabinet_Body",
+    "triangles": 1952,
+    "vertices": 4926,
+    "minCrossSquared": 3.0691962860096567e-11,
+    "sha256": "bf816b6f9585c25182b9edf1c0c145383751a9ab78f184c6197635725dc54c0b"
+  },
+  {
+    "model": "FracturedMirror",
+    "part": "FracturedMirror_Body",
+    "triangles": 1300,
+    "vertices": 2356,
+    "minCrossSquared": 1.4903024994628034e-11,
+    "sha256": "e8e5ff3fa692625c392904d0d23e91f0fb6b8d280f34a9993904a7fd5c33e5d1"
+  },
+  {
+    "model": "FracturedMirror",
+    "part": "FracturedMirror_Mirror_sliver",
+    "triangles": 48,
+    "vertices": 142,
+    "minCrossSquared": 0.0003013014793395996,
+    "sha256": "d33309c597927832091333646cf0dd74ece87026190b48d59be67d865df4813c"
+  },
+  {
+    "model": "WindupSnail",
+    "part": "WindupSnail_Body",
+    "triangles": 4056,
+    "vertices": 3625,
+    "minCrossSquared": 9.949214785365257e-10,
+    "sha256": "517a48d2593119c67dff74246fd614f1a32cbd0438bf8324bd82343947b11fe9"
+  },
+  {
+    "model": "WindupSnail",
+    "part": "WindupSnail_Spiral",
+    "triangles": 6850,
+    "vertices": 5419,
+    "minCrossSquared": 5.499688482402121e-10,
+    "sha256": "df695e804e67c3782e4d76cb32f0fb1649bb3a3c2eedff3f6b195869b996e145"
+  },
+  {
+    "model": "SplitToy",
+    "part": "SplitToy_Body",
+    "triangles": 9878,
+    "vertices": 7357,
+    "minCrossSquared": 2.0013654622452748e-10,
+    "sha256": "1ce8dfc12c4598f48c320769ed0055f626aca2c81e7779d20fbb319bd3fd7704"
+  },
+  {
+    "model": "SplitToy",
+    "part": "SplitToy_Split_seam",
+    "triangles": 7360,
+    "vertices": 6008,
+    "minCrossSquared": 9.247779625409791e-11,
+    "sha256": "698b02b7dbe97cfb227878b56adfe803fe3be92747cd3b1efc2dc564e5e10bac"
+  },
+  {
+    "model": "SlidingChair",
+    "part": "SlidingChair_Body",
+    "triangles": 1192,
+    "vertices": 2896,
+    "minCrossSquared": 7.364909897222827e-12,
+    "sha256": "d4f4a62bd1871dcdc1cd10ecc5b24e2c7116ab0304c84ecbc88082a14ea9f9f6"
+  },
+  {
+    "model": "SlidingNightstand",
+    "part": "SlidingNightstand_Body",
+    "triangles": 2056,
+    "vertices": 5410,
+    "minCrossSquared": 4.020423317180333e-12,
+    "sha256": "5a7b061274096c370931ed53d833c29cc0c63614deec041c66e9f4619d366b11"
+  },
+  {
+    "model": "FaultReceiver",
+    "part": "FaultReceiver_Body",
+    "triangles": 8724,
+    "vertices": 17526,
+    "minCrossSquared": 1.5670647559532652e-13,
+    "sha256": "8601e3c4bd33210fa441e033d66bd8b1ea61160197356b240df077972cb00e54"
+  },
+  {
+    "model": "SequenceMeter",
+    "part": "SequenceMeter_Body",
+    "triangles": 5120,
+    "vertices": 6260,
+    "minCrossSquared": 4.191639257911106e-10,
+    "sha256": "8785aaffa3f45b501dd73a2c4239b5b06ac30655eaa144cd94ba2353f781961c"
+  }
+]

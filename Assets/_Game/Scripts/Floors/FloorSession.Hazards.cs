@@ -237,6 +237,7 @@ namespace FamilyPortrait.Floors
                 sizing.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 sizing.localPosition = sizing.localRotation * sizing.localPosition;
             }
+            ChildhoodIIHazardArt.TryReplace(source.name, sizing, measured);
             return pivot;
 
             void Copy(Transform authored, Transform parent, bool top)

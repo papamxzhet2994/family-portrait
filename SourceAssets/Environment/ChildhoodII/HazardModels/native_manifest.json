@@ -1,0 +1,720 @@
+{
+  "models": [
+    {
+      "id": "WireJunction",
+      "source": "Signal bundle",
+      "parts": [
+        {
+          "id": "WireJunction_Body",
+          "child": "Body",
+          "vertices": 5176,
+          "triangles": 4140,
+          "slots": [
+            "Hazard_Ivory",
+            "Hazard_Soot",
+            "Hazard_Brass",
+            "Hazard_Copper",
+            "Hazard_RustRed"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.5
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "1a404296b532badc9f8f5f1fa5c0d397a49d026f86f7c9ab1152389cd8b2490d"
+        }
+      ],
+      "triangles": 4140,
+      "game_size": [
+        0.83,
+        0.07,
+        0.29
+      ],
+      "source_size": [
+        1.0584474802017212,
+        0.15450000762939453,
+        0.3646407723426819
+      ],
+      "fbx_sha256": "674fb4cc6e7a3bebd170746680b9e5e0a3c1b956ba82beaf2875a5d8d30cd3bc"
+    },
+    {
+      "id": "FaultCRT",
+      "source": "Rounded CRT with mute dial",
+      "parts": [
+        {
+          "id": "FaultCRT_Body",
+          "child": "Body",
+          "vertices": 13735,
+          "triangles": 7528,
+          "slots": [
+            "Hazard_Bakelite",
+            "Hazard_Soot",
+            "Hazard_Walnut",
+            "Hazard_Steel",
+            "Hazard_Brass",
+            "Hazard_Ivory",
+            "Hazard_FadedTeal",
+            "Hazard_Copper",
+            "Hazard_RustRed"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.5
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "64d02c4d6fe9c2e828c2efc2e55f52f0bdf9df2247bbde9862e4999cd234d8c7"
+        },
+        {
+          "id": "FaultCRT_Convex_cold_glass",
+          "child": "Convex cold glass",
+          "vertices": 344,
+          "triangles": 476,
+          "slots": [
+            "Hazard_BlueGlass"
+          ],
+          "min": [
+            -0.38055557012557983,
+            0.26175689697265625,
+            -0.4970439076423645
+          ],
+          "max": [
+            0.24722222983837128,
+            0.7865861058235168,
+            -0.46022218465805054
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "6fbf03b53b2ddbcfc1bf1628d3943d08c5f2a168ae8fa131622d84356b5dd283"
+        }
+      ],
+      "triangles": 8004,
+      "game_size": [
+        0.91,
+        0.73,
+        0.68
+      ],
+      "source_size": [
+        0.8999999761581421,
+        0.7602473497390747,
+        0.7560750246047974
+      ],
+      "fbx_sha256": "005514055bc0f471e2abe0589d179814f741f4959d997a5e06768c4f765f7d1b"
+    },
+    {
+      "id": "FallingArmoire",
+      "source": "Wonky armoire",
+      "parts": [
+        {
+          "id": "FallingArmoire_Body",
+          "child": "Body",
+          "vertices": 12284,
+          "triangles": 4312,
+          "slots": [
+            "Hazard_Oak",
+            "Hazard_Walnut",
+            "Hazard_Soot",
+            "Hazard_SplitWood",
+            "Hazard_Brass"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.4999999701976776
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.4999999701976776
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "6b92007976d2fed4adef9babdd48f2a76f4fd68fa9745c918a34422c4a20936b"
+        }
+      ],
+      "triangles": 4312,
+      "game_size": [
+        1.08,
+        1.31,
+        0.53
+      ],
+      "source_size": [
+        1.0464341640472412,
+        1.5978044271469116,
+        0.8132792711257935
+      ],
+      "fbx_sha256": "9f092e3aacbce6cbffc1b25b13becfab090dab427acfb539b0529c2057ed6d24"
+    },
+    {
+      "id": "PendulumCabinet",
+      "source": "Tall pendulum cabinet",
+      "parts": [
+        {
+          "id": "PendulumCabinet_Body",
+          "child": "Body",
+          "vertices": 4926,
+          "triangles": 1952,
+          "slots": [
+            "Hazard_Walnut",
+            "Hazard_Oak",
+            "Hazard_Soot",
+            "Hazard_DarkGlass",
+            "Hazard_Brass",
+            "Hazard_Ivory",
+            "Hazard_SplitWood"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.5
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "bf816b6f9585c25182b9edf1c0c145383751a9ab78f184c6197635725dc54c0b"
+        }
+      ],
+      "triangles": 1952,
+      "game_size": [
+        0.53,
+        1.65,
+        0.43
+      ],
+      "source_size": [
+        0.6100000143051147,
+        1.6617565155029297,
+        0.503000020980835
+      ],
+      "fbx_sha256": "b72089f3b9dec478c3cfe05fde65ec78dbd0c5f3c8406d1990b79d75912fa054"
+    },
+    {
+      "id": "FracturedMirror",
+      "source": "Wall mirror splinter",
+      "parts": [
+        {
+          "id": "FracturedMirror_Body",
+          "child": "Body",
+          "vertices": 2356,
+          "triangles": 1300,
+          "slots": [
+            "Hazard_Walnut",
+            "Hazard_Brass",
+            "Hazard_Soot",
+            "Hazard_Steel",
+            "Hazard_Oak"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.5
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "e8e5ff3fa692625c392904d0d23e91f0fb6b8d280f34a9993904a7fd5c33e5d1"
+        },
+        {
+          "id": "FracturedMirror_Mirror_sliver",
+          "child": "Mirror sliver",
+          "vertices": 142,
+          "triangles": 48,
+          "slots": [
+            "Hazard_SilverGlass",
+            "Hazard_BlueGlass"
+          ],
+          "min": [
+            -0.3628600239753723,
+            0.094729945063591,
+            -0.3557213544845581
+          ],
+          "max": [
+            0.371499240398407,
+            0.9091277718544006,
+            -0.211442768573761
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "d33309c597927832091333646cf0dd74ece87026190b48d59be67d865df4813c"
+        }
+      ],
+      "triangles": 1348,
+      "game_size": [
+        0.48,
+        1.12,
+        0.15
+      ],
+      "source_size": [
+        0.7429224848747253,
+        1.167655348777771,
+        0.20100000500679016
+      ],
+      "fbx_sha256": "452f2fa259c704bc2caeff128590b814811e6a38213cd85ebe24081eb4e6c6a1"
+    },
+    {
+      "id": "WindupSnail",
+      "source": "Toy wind-up snail",
+      "parts": [
+        {
+          "id": "WindupSnail_Body",
+          "child": "Body",
+          "vertices": 3625,
+          "triangles": 4056,
+          "slots": [
+            "Hazard_FadedTeal",
+            "Hazard_Steel",
+            "Hazard_RustRed",
+            "Hazard_Brass",
+            "Hazard_Ivory",
+            "Hazard_Soot"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.341596394777298
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "517a48d2593119c67dff74246fd614f1a32cbd0438bf8324bd82343947b11fe9"
+        },
+        {
+          "id": "WindupSnail_Spiral",
+          "child": "Spiral",
+          "vertices": 5419,
+          "triangles": 6850,
+          "slots": [
+            "Hazard_RustRed",
+            "Hazard_Soot",
+            "Hazard_Brass",
+            "Hazard_Steel"
+          ],
+          "min": [
+            -0.42297250032424927,
+            0.23140478134155273,
+            -0.4488106071949005
+          ],
+          "max": [
+            0.07762079685926437,
+            0.9958967566490173,
+            0.5
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "df695e804e67c3782e4d76cb32f0fb1649bb3a3c2eedff3f6b195869b996e145"
+        }
+      ],
+      "triangles": 10906,
+      "game_size": [
+        0.65,
+        0.49,
+        0.35
+      ],
+      "source_size": [
+        0.6592175960540771,
+        0.4862343370914459,
+        0.4277585446834564
+      ],
+      "fbx_sha256": "d6cee2770fe0202d6b34ebb7f2513be79872cae9ae6406ae3209e2667a23b25a"
+    },
+    {
+      "id": "SplitToy",
+      "source": "Soft toy loop",
+      "parts": [
+        {
+          "id": "SplitToy_Body",
+          "child": "Body",
+          "vertices": 7357,
+          "triangles": 9878,
+          "slots": [
+            "Hazard_Canvas",
+            "Hazard_Ivory",
+            "Hazard_RedFelt",
+            "Hazard_Soot",
+            "Hazard_RustRed"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.4368446171283722
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.4999999701976776
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "1ce8dfc12c4598f48c320769ed0055f626aca2c81e7779d20fbb319bd3fd7704"
+        },
+        {
+          "id": "SplitToy_Split_seam",
+          "child": "Split seam",
+          "vertices": 6008,
+          "triangles": 7360,
+          "slots": [
+            "Hazard_Soot",
+            "Hazard_Stuffing",
+            "Hazard_Ivory",
+            "Hazard_Steel"
+          ],
+          "min": [
+            -0.1694452315568924,
+            0.16882774233818054,
+            -0.4999999701976776
+          ],
+          "max": [
+            0.11962102353572845,
+            0.4446076452732086,
+            -0.07692502439022064
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "698b02b7dbe97cfb227878b56adfe803fe3be92747cd3b1efc2dc564e5e10bac"
+        }
+      ],
+      "triangles": 17238,
+      "game_size": [
+        0.46,
+        0.7,
+        0.34
+      ],
+      "source_size": [
+        0.5099999308586121,
+        0.7470541000366211,
+        0.32719582319259644
+      ],
+      "fbx_sha256": "804548f3b9e35a51ad7204537f34ea862825c7c42bbfd54385e929ba6132a460"
+    },
+    {
+      "id": "SlidingChair",
+      "source": "Chair without back",
+      "parts": [
+        {
+          "id": "SlidingChair_Body",
+          "child": "Body",
+          "vertices": 2896,
+          "triangles": 1192,
+          "slots": [
+            "Hazard_Oak",
+            "Hazard_Walnut",
+            "Hazard_SplitWood",
+            "Hazard_Soot"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.5
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "d4f4a62bd1871dcdc1cd10ecc5b24e2c7116ab0304c84ecbc88082a14ea9f9f6"
+        }
+      ],
+      "triangles": 1192,
+      "game_size": [
+        0.67,
+        0.97,
+        0.72
+      ],
+      "source_size": [
+        0.5657137632369995,
+        0.9143059849739075,
+        0.5444446802139282
+      ],
+      "fbx_sha256": "a2af52dda2c1f46fb85d2c8ca42d920da60c6d0db5221427b15a972c97e4a355"
+    },
+    {
+      "id": "SlidingNightstand",
+      "source": "Hollow nightstand",
+      "parts": [
+        {
+          "id": "SlidingNightstand_Body",
+          "child": "Body",
+          "vertices": 5410,
+          "triangles": 2056,
+          "slots": [
+            "Hazard_Walnut",
+            "Hazard_Oak",
+            "Hazard_Soot",
+            "Hazard_Brass"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.5
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "5a7b061274096c370931ed53d833c29cc0c63614deec041c66e9f4619d366b11"
+        }
+      ],
+      "triangles": 2056,
+      "game_size": [
+        0.91,
+        0.97,
+        0.72
+      ],
+      "source_size": [
+        0.7400000095367432,
+        0.8098624348640442,
+        0.8640710115432739
+      ],
+      "fbx_sha256": "076f264b4b576aca021d2927bba9e19616920f1a6a0f0657138161c369675775"
+    },
+    {
+      "id": "FaultReceiver",
+      "source": "Long tuning receiver",
+      "parts": [
+        {
+          "id": "FaultReceiver_Body",
+          "child": "Body",
+          "vertices": 17526,
+          "triangles": 8724,
+          "slots": [
+            "Hazard_Walnut",
+            "Hazard_Bakelite",
+            "Hazard_Brass",
+            "Hazard_DarkGlass",
+            "Hazard_Ivory",
+            "Hazard_Soot",
+            "Hazard_Copper",
+            "Hazard_BlueGlass",
+            "Hazard_RustRed"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.5
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "8601e3c4bd33210fa441e033d66bd8b1ea61160197356b240df077972cb00e54"
+        }
+      ],
+      "triangles": 8724,
+      "game_size": [
+        0.63,
+        0.3,
+        0.28
+      ],
+      "source_size": [
+        0.9900000095367432,
+        0.550000011920929,
+        0.5645999908447266
+      ],
+      "fbx_sha256": "d5f8d73ab3f86822b032aa5c962a303d84a690df1eaf21b9cd9b192ba771c809"
+    },
+    {
+      "id": "SequenceMeter",
+      "source": "Hall sequence meter",
+      "parts": [
+        {
+          "id": "SequenceMeter_Body",
+          "child": "Body",
+          "vertices": 6260,
+          "triangles": 5120,
+          "slots": [
+            "Hazard_FadedTeal",
+            "Hazard_Bakelite",
+            "Hazard_Brass",
+            "Hazard_BlueGlass",
+            "Hazard_Ivory",
+            "Hazard_Copper",
+            "Hazard_RustRed",
+            "Hazard_Soot"
+          ],
+          "min": [
+            -0.5,
+            0.0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1.0,
+            0.4999999701976776
+          ],
+          "removed_zero_faces": 0,
+          "tangent_fallback": 0,
+          "smooth_corner_normal_opposes_face": 0,
+          "sha256": "8785aaffa3f45b501dd73a2c4239b5b06ac30655eaa144cd94ba2353f781961c"
+        }
+      ],
+      "triangles": 5120,
+      "game_size": [
+        0.36,
+        0.73,
+        0.2
+      ],
+      "source_size": [
+        0.4699999988079071,
+        1.0285085439682007,
+        0.3868253529071808
+      ],
+      "fbx_sha256": "461fc5eb6611a57318a9b6d2c2e7ab365b7b5acc64944ce362588e80807b1bf5"
+    }
+  ],
+  "materials": [
+    {
+      "name": "Hazard_Walnut",
+      "roughness": 0.65,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Oak",
+      "roughness": 0.72,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_SplitWood",
+      "roughness": 0.93,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Soot",
+      "roughness": 0.85,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Bakelite",
+      "roughness": 0.38,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Ivory",
+      "roughness": 0.47,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Copper",
+      "roughness": 0.45,
+      "metallic": 0.58,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Brass",
+      "roughness": 0.47,
+      "metallic": 0.58,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Steel",
+      "roughness": 0.61,
+      "metallic": 0.58,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_BlueGlass",
+      "roughness": 0.21,
+      "metallic": 0,
+      "normal": 0.26
+    },
+    {
+      "name": "Hazard_SilverGlass",
+      "roughness": 0.17,
+      "metallic": 0.43,
+      "normal": 0.26
+    },
+    {
+      "name": "Hazard_DarkGlass",
+      "roughness": 0.25,
+      "metallic": 0,
+      "normal": 0.26
+    },
+    {
+      "name": "Hazard_RustRed",
+      "roughness": 0.72,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_FadedTeal",
+      "roughness": 0.81,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Canvas",
+      "roughness": 0.9,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_RedFelt",
+      "roughness": 0.91,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Stuffing",
+      "roughness": 0.96,
+      "metallic": 0,
+      "normal": 0.45
+    },
+    {
+      "name": "Hazard_Paper",
+      "roughness": 0.95,
+      "metallic": 0,
+      "normal": 0.45
+    }
+  ]
+}

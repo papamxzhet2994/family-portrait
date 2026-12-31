@@ -1,0 +1,200 @@
+{
+  "brokentv": {
+    "title": "Broken TV Noise by qubodup",
+    "author": "qubodup",
+    "url": "https://freesound.org/people/qubodup/sounds/188798/",
+    "preview": "https://cdn.freesound.org/previews/188/188798_71257-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "10a452c42f2979b67cc34cee59fa398e607a43c90da514db682e5223f8fb1810",
+    "source_mp3_sha256": "d039671b942a2e32d57f1e0d079cb4201790eee1dcf6134c39c6a2b8debdc932"
+  },
+  "static": {
+    "title": "Analog CRT TV Electronic Static Noise by grcekh",
+    "author": "grcekh",
+    "url": "https://freesound.org/people/grcekh/sounds/546047/",
+    "preview": "https://cdn.freesound.org/previews/546/546047_12206738-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "aa61a6321f6642bc5e6c3c851fbed18afb94aaaab6fbd1438fb5b974f14a0e08",
+    "source_mp3_sha256": "7fa0fb5a23f9b95b0bd82ff58236fcfc310aba2f47f6016f0410b09cb74baa62"
+  },
+  "crton": {
+    "title": "Switching a CRT on (2) by LukaCafuka",
+    "author": "LukaCafuka",
+    "url": "https://freesound.org/people/LukaCafuka/sounds/751517/",
+    "preview": "https://cdn.freesound.org/previews/751/751517_16236894-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "f65abe3108d4e9dd6012b2af41050dbf288e41147ce0f0a36f946a3294c71e87",
+    "source_mp3_sha256": "d270995d085b72d0a88861d93c554f4d160bc528c7fb799cea385ea1370d4dc7"
+  },
+  "crtoff": {
+    "title": "Switching a CRT off by LukaCafuka",
+    "author": "LukaCafuka",
+    "url": "https://freesound.org/people/LukaCafuka/sounds/751516/",
+    "preview": "https://cdn.freesound.org/previews/751/751516_16236894-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "43bc2a9a9d4b50747bf46e91e7cfef0bb24032f2dc594424b462cede3c36d84d",
+    "source_mp3_sha256": "104e6052e849918f7d0f70282a84dd40ea80ffd6e9c419b171f1c4d52c2bdecf"
+  },
+  "hiss": {
+    "title": "Static 2 by colorsCrimsonTears",
+    "author": "colorsCrimsonTears",
+    "url": "https://freesound.org/people/colorsCrimsonTears/sounds/607405/",
+    "preview": "https://cdn.freesound.org/previews/607/607405_11785387-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "829f169517221a193567a0f134840cc3b40cd2af93c2ba70727fd672f084b96e",
+    "source_mp3_sha256": "0da4ad2374b852ce16d2458f33922d47011562f2af34397876e5df2769bcc796"
+  },
+  "wood": {
+    "title": "Wood Creak Single V7 by Rudmer_Rotteveel",
+    "author": "Rudmer_Rotteveel",
+    "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/506662/",
+    "preview": "https://cdn.freesound.org/previews/506/506662_4921277-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "a8ebedcbcb2cd461682243e3670dee956484b955d0362095613f697d641cfca8",
+    "source_mp3_sha256": "ca0d99357dec4aee3cbb1a32e0b4ed3d15558fb68c63e8203e52240bf7e5c301"
+  },
+  "smash": {
+    "title": "Smash.ogg by egomassive",
+    "author": "egomassive",
+    "url": "https://freesound.org/people/egomassive/sounds/536777/",
+    "preview": "https://cdn.freesound.org/previews/536/536777_1415754-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "08a452302935382b9bcdad51bf934b6ce6852aee6e629bf9503cec9977f18783",
+    "source_mp3_sha256": "786c386901e3e70ff79599def3d1b03863f26444b91fa7ab2d83e6188b9454f7"
+  },
+  "glass": {
+    "title": "glass_break_01 by loganzsound",
+    "author": "loganzsound",
+    "url": "https://freesound.org/people/loganzsound/sounds/774250/",
+    "preview": "https://cdn.freesound.org/previews/774/774250_16682330-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "17354eb578eec8f42dbec011e58c03f278fd1ece1d69961e957a1a790011b122",
+    "source_mp3_sha256": "50c357cfe24fd2fabc51a956c82ab80d0108285a699d7b0ff202dc3eea2ef491"
+  },
+  "scratch": {
+    "title": "scratch_short_dry by perspektywa_tn",
+    "author": "perspektywa_tn",
+    "url": "https://freesound.org/people/perspektywa_tn/sounds/844109/",
+    "preview": "https://cdn.freesound.org/previews/844/844109_18419352-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "3230679b3fec3b3b22c63a6d7c585082075978e3483223818268036198bea59a",
+    "source_mp3_sha256": "383ff2093cacd00f1265b4fb9b23906fbf6f20b8189e43fd982e6ad83fb01183"
+  },
+  "ratchet": {
+    "title": "Ratchet Wrench Fast Multiple by Rudmer_Rotteveel",
+    "author": "Rudmer_Rotteveel",
+    "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/591529/",
+    "preview": "https://cdn.freesound.org/previews/591/591529_4921277-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "64e483fde53104bacfb7103684fe074e9fce2054f8b2c49f9c586efc136d44b0",
+    "source_mp3_sha256": "f48e30564911c14252dd112e2f73924317af1b769b6a79100b566c8a528610f0"
+  },
+  "plate": {
+    "title": "Kitchen Dish Clank by OwlStorm",
+    "author": "OwlStorm",
+    "url": "https://freesound.org/people/OwlStorm/sounds/209009/",
+    "preview": "https://cdn.freesound.org/previews/209/209009_140737-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "8ea913bd16152c88d71dd68f2e2671edea2ce89f2a061ed4a6ad3456888b8a5f",
+    "source_mp3_sha256": "e53f241248c7d36aaab3d738ad08d3d89d7fdaefad0773cd65e311e2aeabe2cb"
+  },
+  "ceramic": {
+    "title": "Ceramic_Break.wav by Brsjak",
+    "author": "Brsjak",
+    "url": "https://freesound.org/people/Brsjak/sounds/623130/",
+    "preview": "https://cdn.freesound.org/previews/623/623130_7243104-hq.mp3",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "decoded_sha256": "3ff9e49cc386742478736265103a89ede5d48eab1f41568597dd2eea41483394",
+    "source_mp3_sha256": "88302428335c2c6e59faed1a3f2dde2a0ee1255d0b81b1c17cf1015063252c30"
+  },
+  "clockwork1": {
+    "project_asset": "SourceAssets/Enemies/ChildhoodI/Foley/clockwork1.wav",
+    "sha256": "b37480b7e086be720839e596c4d94ff3ebdf4aef5e4975f3c2a52e0ef8ac966a",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Enemies/ChildhoodI/Foley/README.md"
+  },
+  "ratchet1": {
+    "project_asset": "SourceAssets/Enemies/ChildhoodI/Foley/ratchet1.wav",
+    "sha256": "93f12770bda7c12ed63a3b451e768ef3e4697ac6f0553b84d56cf9e9c79701ae",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Enemies/ChildhoodI/Foley/README.md"
+  },
+  "ratchet2": {
+    "project_asset": "SourceAssets/Enemies/ChildhoodI/Foley/ratchet2.wav",
+    "sha256": "88ad22d06ae4c85fdedb9475a288e50fbd14047c561fb8cb26f15fd0742903cd",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Enemies/ChildhoodI/Foley/README.md"
+  },
+  "twigs1": {
+    "project_asset": "SourceAssets/Enemies/ChildhoodI/Foley/twigs1.wav",
+    "sha256": "cd80ad68cffc0296cc9f9b582ba605a3ae59f3fe8b2fe1d6da1e09e38003c840",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Enemies/ChildhoodI/Foley/README.md"
+  },
+  "twigs2": {
+    "project_asset": "SourceAssets/Enemies/ChildhoodI/Foley/twigs2.wav",
+    "sha256": "417fc0adec94a646cdd66324a4270e247e7cbf54ab84f2050d875f8a4aafe852",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Enemies/ChildhoodI/Foley/README.md"
+  },
+  "twigs3": {
+    "project_asset": "SourceAssets/Enemies/ChildhoodI/Foley/twigs3.wav",
+    "sha256": "afe8d23fb76de9678c4e33e9c46d8daf8a674800eb9e17e93f17635a28b32ccc",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Enemies/ChildhoodI/Foley/README.md"
+  },
+  "twigs4": {
+    "project_asset": "SourceAssets/Enemies/ChildhoodI/Foley/twigs4.wav",
+    "sha256": "93ac2fcac657c28229258b0419b46ac77b1baaa878bb3b67d1a866c1137ce63b",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Enemies/ChildhoodI/Foley/README.md"
+  },
+  "Chair on floor": {
+    "project_asset": "Assets/_Game/Audio/Intro/Recorded Foley/Chair on floor.wav",
+    "sha256": "6e36c61f9cea8ed8577e11a65dfdaa1452d910d88f86be3e4d3d901b569a44b5",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Audio/README.md: Recorded Foley"
+  },
+  "Knock on wood": {
+    "project_asset": "Assets/_Game/Audio/Intro/Recorded Foley/Knock on wood.wav",
+    "sha256": "10be460c75b723048018284906e038361721c9f5ef15f3e6712510129f970a9b",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Audio/README.md: Recorded Foley"
+  },
+  "Mirror and chips": {
+    "project_asset": "Assets/_Game/Audio/Intro/Recorded Foley/Mirror and chips.wav",
+    "sha256": "85bae626cc29b0dbd6e4befe9f734b7d925132c0656c745f681d18c76d719db7",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Audio/README.md: Recorded Foley"
+  },
+  "Key seats": {
+    "project_asset": "Assets/_Game/Audio/Intro/Recorded Foley/Key seats.wav",
+    "sha256": "bf2143f313cb5b8ef593f030a32bfa12fae6166b8e9b68a76487e89a9f6807e8",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Audio/README.md: Recorded Foley"
+  },
+  "Key turns in lock": {
+    "project_asset": "Assets/_Game/Audio/Intro/Recorded Foley/Key turns in lock.wav",
+    "sha256": "076b75cbe84a7d848b46c4f4a0b6522490de82ed3ffd05aa10068bb7849e7303",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Audio/README.md: Recorded Foley"
+  },
+  "Phone muted touch": {
+    "project_asset": "Assets/_Game/Audio/Intro/Recorded Foley/Phone muted touch.wav",
+    "sha256": "513d940fcde89c38f711cc27943ed28b634a79a992b6b9d2372aa00949315a95",
+    "license": "CC0 1.0",
+    "credits": "SourceAssets/Audio/README.md: Recorded Foley"
+  }
+}

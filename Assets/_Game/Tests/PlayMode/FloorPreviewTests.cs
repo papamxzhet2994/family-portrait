@@ -30,10 +30,12 @@ namespace FamilyPortrait.Tests
         private Gamepad pad;
         private FloorLayout layout;
         private InputSettings.BackgroundBehavior previousBackgroundBehavior;
+        private int previousCaptureFramerate;
 
         [SetUp]
         public void RouteInputToTheGame()
         {
+            previousCaptureFramerate = Time.captureFramerate;
             previousBackgroundBehavior = InputSystem.settings.backgroundBehavior;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
         }
@@ -46,6 +48,7 @@ namespace FamilyPortrait.Tests
             SessionState.EraseBool("FamilyPortrait.TestSingleFloor");
             SessionState.EraseInt(EncounterVersionKey);
             SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
+            Time.captureFramerate = previousCaptureFramerate;
             InputSystem.settings.backgroundBehavior = previousBackgroundBehavior;
             if (pad != null)
                 InputSystem.RemoveDevice(pad);
@@ -187,6 +190,168 @@ namespace FamilyPortrait.Tests
                 }
                 if(pad!=null)InputSystem.RemoveDevice(pad);
                 pad=null;
+            }
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ChildhoodIIPhysicalHazardsAppearAndPlayRecordedCuesInGeneratedRooms()
+        {
+            string target=System.Environment.GetEnvironmentVariable("FP_CH2_HAZARD_CAPTURE_DIR");
+            string movie=System.Environment.GetEnvironmentVariable("FP_CH2_HAZARD_VIDEO_DIR");
+            if(!string.IsNullOrEmpty(movie))System.IO.Directory.CreateDirectory(movie);
+            if(!string.IsNullOrEmpty(target))System.IO.Directory.CreateDirectory(target);
+            var expected=new HashSet<string>{"Wire","Television","Furniture","Mirror","Floor","Toy","MovingObstacle","Explosive"};
+            string only=System.Environment.GetEnvironmentVariable("FP_CH2_HAZARD_PREVIEW_KIND");
+            if(!string.IsNullOrEmpty(only))expected.IntersectWith(only.Split(','));
+            Assert.That(expected.Count,Is.Positive);
+            var captured=new HashSet<string>();
+            var type=Type.GetType("FamilyPortrait.Environment.ChildhoodIIHazard, Assembly-CSharp",true);
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public;
+            var phase=type.GetField("phase",f);var progress=type.GetProperty("PhaseProgress",f);var kind=type.GetProperty("Kind",f);
+            string Phase(Component h)=>phase.GetValue(h).ToString();
+            float ProgressOf(Component h)=>(float)progress.GetValue(h);
+            for(int seed=1;seed<=16&&captured.Count<expected.Count;seed++)
+            {
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(seed,false);
+                var hp=Prop<Component>(run,"Health");hp.GetType().GetProperty("DamageEnabled").SetValue(hp,false);
+                foreach(var room in layout.Rooms.Where(r=>r.Kind==RoomKind.Combat))
+                {
+                    if(captured.Count==expected.Count)break;
+                    if(room!=Current)
+                    {
+                        var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                        CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                    }
+                    yield return new WaitForSecondsRealtime(1.35f);
+                    Assert.That(Current,Is.SameAs(room));
+                    var current=Prop<Component>(run,"CurrentRoom");
+                    foreach(Component hazard in current.GetComponentsInChildren(type,false))
+                    {
+                        string id=kind.GetValue(hazard).ToString();
+                        if(!expected.Contains(id)||captured.Contains(id))continue;
+                        if(id!="Floor")
+                        {
+                            var authored=hazard.GetComponentsInChildren<Transform>(true).SingleOrDefault(x=>x.name=="Hazard model authored detail");
+                            Assert.That(authored,Is.Not.Null,id+" actual room uses new source model, not fallback");
+                            Assert.That(authored.GetComponentsInChildren<MeshRenderer>(true).All(r=>r.enabled&&r.sharedMaterials.All(m=>m&&!ShaderUtil.ShaderHasError(m.shader))),Is.True,id+" native source material renders");
+                        }
+                        if(id=="Floor")
+                        {
+                            var view=hazard.GetComponent(Type.GetType("FamilyPortrait.Environment.ChildhoodIIHazardPresentation, Assembly-CSharp",true));
+                            bool ceramic=(bool)view.GetType().GetField("floorCeramic",f).GetValue(view);
+                            Debug.Log("FP_HAZARD_FLOOR_FINISH "+room.Template.Identifier+" ceramic="+ceramic+" matches="+string.Join(",",current.GetComponentsInChildren<MeshRenderer>(true).Where(r=>r.name=="FloorTile Mesh").SelectMany(r=>r.sharedMaterials).Where(m=>m).Select(m=>m.name).Distinct()));
+                            if(room.Template.Identifier=="ch2-missing-water")Assert.That(ceramic,Is.True,"Bathroom floor must use ceramic fragments");
+                        }
+                        // Actual generated mechanism, real camera and existing player. Test-only
+                        // survival permission above; no hazard clock, reach or placement edits.
+                        var capsule=player.GetComponent<CharacterController>();Vector3 source=hazard.transform.position;
+                        Vector3 inward=Vector3.ProjectOnPlane(current.transform.position-source,Vector3.up).normalized;
+                        if(inward.sqrMagnitude<.1f)inward=Vector3.back;
+                        bool placed=false;
+                        foreach(var heading in new[]{inward,Vector3.back,Vector3.left,Vector3.right,Vector3.forward})
+                        {
+                            float radius=id=="Toy"?1.15f:2.1f;
+                            Vector3 point=source+heading*radius;point.y=player.transform.position.y;
+                            Vector3 center=point+capsule.transform.TransformVector(capsule.center);
+                            float axis=Mathf.Max(0f,capsule.height*.5f-capsule.radius);
+                            if(Physics.CheckCapsule(center+Vector3.up*axis,center-Vector3.up*axis,capsule.radius*.95f,LayerMask.GetMask("EnvironmentSolid"),QueryTriggerInteraction.Ignore))continue;
+                            Place(point);yield return new WaitForSecondsRealtime(.55f);
+                            Vector3 v=Camera.main.WorldToViewportPoint(source+Vector3.up*.4f);
+                            if(v.z>0&&v.x>.12f&&v.x<.88f&&v.y>.15f&&v.y<.85f){placed=true;break;}
+                        }
+                        if(!placed)continue;
+                        if(id is "Furniture" or "Mirror" or "Explosive")
+                        {
+                            var health=hazard.GetComponent(Type.GetType("FamilyPortrait.Combat.Health, Assembly-CSharp",true));
+                            if(Phase(hazard)!="Rest")continue;
+                            if(!(bool)Call(health,"ApplyDamage",100f,Vector3.zero,player.gameObject))continue;
+                        }
+                        else if(id=="Toy"&&Phase(hazard)=="Rest")
+                            CallPrivate(hazard,"Interact");
+                        bool warned=false,released=false,warnSound=false,releaseSound=false;
+                        int movieFrame=0;
+                        string clip=string.IsNullOrEmpty(movie)?null:System.IO.Path.Combine(movie,id+"-"+seed+"-"+room.Id);
+                        if(clip!=null)System.IO.Directory.CreateDirectory(clip);
+                        float stop=Time.realtimeSinceStartup+9f;
+                        var warning=Resources.Load<AudioClip>("ChildhoodIIHazardFoley/"+id+"-Warning");
+                        var release=Resources.Load<AudioClip>("ChildhoodIIHazardFoley/"+id+"-Release");
+                        Assert.That(warning,Is.Not.Null);Assert.That(release,Is.Not.Null);
+                        while(Time.realtimeSinceStartup<stop&&(!released||(clip!=null&&Phase(hazard)=="Active")))
+                        {
+                            string now=Phase(hazard);
+                            if(clip!=null && (now=="Warning" || now=="Active") && movieFrame<85)
+                            {
+                                if(movieFrame==0)
+                                {
+                                    // Deterministic capture only; game physics and the hazard clock
+                                    // still use their original seconds. No camera override.
+                                    Time.captureFramerate=20;
+                                    stop=Time.realtimeSinceStartup+35f;
+                                }
+                                CaptureHazardMovieFrame(Camera.main,System.IO.Path.Combine(clip,$"{movieFrame++:D4}.jpg"));
+                            }
+                            if(now=="Warning")
+                            {
+                                warnSound|=Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Any(a=>a.clip==warning&&Vector3.Distance(a.transform.position,source)<2.7f);
+                                if(!warned&&ProgressOf(hazard)>=.28f)
+                                {
+                                    warned=true;
+                                    if(!string.IsNullOrEmpty(target))SchoolRoomPresentationPlayModeTests.Capture(Camera.main,System.IO.Path.Combine(target,id+"-warning.png"));
+                                }
+                            }
+                            if(now=="Active")
+                            {
+                                releaseSound|=Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Any(a=>a.clip==release&&Vector3.Distance(a.transform.position,source)<2.7f);
+                                if(!released&&warned&&ProgressOf(hazard)>=(id=="Furniture"?.58f:.22f)&&ProgressOf(hazard)<.85f)
+                                {
+                                    var mark=hazard.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(r=>r.name.Contains("physical action"));
+                                    Assert.That(mark&&mark.enabled,Is.True,id+" authored solid release visible");
+                                    Assert.That(Camera.main.transform.eulerAngles.x,Is.EqualTo(52f).Within(.15f));
+                                    if(!string.IsNullOrEmpty(target))SchoolRoomPresentationPlayModeTests.Capture(Camera.main,System.IO.Path.Combine(target,id+"-active.png"));
+                                    released=true;
+                                }
+                            }
+                            if(!released||clip!=null)yield return null;
+                        }
+                        Time.captureFramerate=previousCaptureFramerate;
+                        if(released)
+                        {
+                            captured.Add(id);
+                            var hazardShader=Resources.Load<Shader>("ChildhoodIIHazardVfx/HazardAtmosphere");
+                            Assert.That(hazardShader&&!ShaderUtil.ShaderHasError(hazardShader),Is.True,id+" atmosphere shader must compile after live render");
+                            Debug.Log($"FP_PHYSICAL_HAZARD_REAL {id} seed={seed} room={room.Template.Identifier} warningBus={warnSound} releaseBus={releaseSound} clipFrames={movieFrame} clip={clip}");
+                            Assert.That(releaseSound,Is.True,id+" uses the recorded clip through the actual audio pool");
+                        }
+                    }
+                    if(Progress(Current)=="Active" && captured.Count==expected.Count)yield return ClearCombat();
+                }
+                hp.GetType().GetProperty("DamageEnabled").SetValue(hp,true);
+                if(pad!=null)InputSystem.RemoveDevice(pad);pad=null;
+            }
+            Assert.That(captured,Is.EquivalentTo(expected),"All eight actual seeded room hazards seen");
+        }
+
+
+        private static void CaptureHazardMovieFrame(Camera camera,string output)
+        {
+            const int w=960,h=540;
+            var target=RenderTexture.GetTemporary(w,h,24);
+            var active=RenderTexture.active;var previous=camera.targetTexture;
+            var image=new Texture2D(w,h,TextureFormat.RGB24,false);
+            try
+            {
+                var request=new RenderPipeline.StandardRequest{destination=target};
+                if(RenderPipeline.SupportsRenderRequest(camera,request))RenderPipeline.SubmitRenderRequest(camera,request);
+                else { camera.targetTexture=target; camera.Render(); }
+                RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,w,h),0,0);image.Apply();
+                System.IO.File.WriteAllBytes(output,image.EncodeToJPG(90));
+            }
+            finally
+            {
+                camera.targetTexture=previous;RenderTexture.active=active;
+                RenderTexture.ReleaseTemporary(target);Object.Destroy(image);
             }
         }
 
