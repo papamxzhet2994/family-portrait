@@ -379,6 +379,80 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIIMirrorBackboardsBlockActualAdam()
+        {
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+            yield return OpenPreview(441,false);
+            var room=layout.Rooms.First(r=>r.Template.Identifier=="ch2-mirror-seam"&&layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+            if(Current!=room)
+            {
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+            }
+            yield return new WaitForSecondsRealtime(1.35f);
+            Assert.That(Current,Is.SameAs(room));
+            if(Progress(Current)=="Active")yield return ClearCombat();
+            var root=Prop<Component>(run,"CurrentRoom");
+            var boards=root.GetComponentsInChildren<Transform>(true).Where(t=>t.name=="Stripped backboard").OrderBy(t=>t.localPosition.x).ToArray();
+            Assert.That(boards.Length,Is.EqualTo(5));
+            var body=player.GetComponent<CharacterController>();var saved=player.transform.position;
+            var scale=body.transform.lossyScale;
+            float radius=body.radius*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.z)),height=body.height*Mathf.Abs(scale.y);
+            float axis=Mathf.Max(0,height*.5f-radius);
+            float core=radius-body.skinWidth*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.z))-.012f;
+            int solid=LayerMask.GetMask("EnvironmentSolid");var offset=body.transform.TransformVector(body.center);
+            foreach(var board in boards)
+            {
+                var box=board.Find("Fitted backboard solid").GetComponent<BoxCollider>();
+                Assert.That(box.enabled&&!box.isTrigger,Is.True);
+                Vector3 center=box.transform.TransformPoint(box.center),toward=Vector3.ProjectOnPlane(root.transform.position-center,Vector3.up).normalized;
+                var bscale=box.transform.lossyScale;float hx=Mathf.Abs(box.size.x*bscale.x)*.5f,hz=Mathf.Abs(box.size.z*bscale.z)*.5f;
+                // The row is angled against the wall. A capsule can be shielded by
+                // the preceding board during one arbitrary approach. Test real
+                // accessible lanes at center and small face offsets; only accept
+                // a cast in which this board is the first physical obstacle.
+                Vector3 x=box.transform.right,z=box.transform.forward;
+                var directions=new[]{x,-x,z,-z,toward,Vector3.forward,
+                    (z+toward).normalized,(-z+toward).normalized}
+                    .Where(v=>v.sqrMagnitude>.8f&&Vector3.Dot(v,toward)>.2f)
+                    .OrderByDescending(v=>Vector3.Dot(v,toward)).ToArray();
+                bool tested=false;int free=0,first=0,maxPushes=0;
+                foreach(Vector3 direction in directions)
+                {
+                    float extent=Mathf.Abs(Vector3.Dot(x,direction))*hx+Mathf.Abs(Vector3.Dot(z,direction))*hz;
+                    Vector3 tangent=Vector3.Cross(Vector3.up,direction).normalized;
+                    foreach(float margin in new[]{.50f,.32f,.18f,.08f,.035f})
+                    foreach(float lateral in new[]{0f,.07f,-.07f,.13f,-.13f})
+                    {
+                        Vector3 start=center+direction*(extent+radius+margin)+tangent*lateral-offset;start.y=saved.y;
+                        Vector3 mid=start+offset;
+                        if(Physics.CheckCapsule(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.98f,solid,QueryTriggerInteraction.Ignore))continue;
+                        free++;
+                        var hits=Physics.CapsuleCastAll(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.95f,-direction,1.3f,solid,QueryTriggerInteraction.Ignore).OrderBy(h=>h.distance).ToArray();
+                        if(hits.Length==0||!hits.Any(h=>h.collider==box&&h.distance<=hits[0].distance+.012f))continue;
+                        first++;Place(start);int pushes=0;
+                        for(int step=0;step<40;step++)
+                        {
+                            var flags=body.Move(-direction*.045f);
+                            Physics.SyncTransforms();
+                            Vector3 actual=body.transform.TransformPoint(body.center);
+                            Assert.That(Physics.OverlapCapsule(actual+Vector3.up*axis,actual-Vector3.up*axis,core,solid,QueryTriggerInteraction.Ignore).Any(hit=>hit==box),Is.False,"Board penetrated");
+                            if((flags&CollisionFlags.Sides)!=0&&Vector3.Distance(actual,box.ClosestPoint(actual))<=radius+.08f)pushes++;
+                            if(pushes>=8)break;
+                        }
+                        maxPushes=Mathf.Max(maxPushes,pushes);
+                        if(pushes>=8){tested=true;break;}
+                    }
+                    if(tested)break;
+                }
+                Debug.Log($"FP_CH2_MIRROR_BACKBOARD_APPROACH {board.localPosition} free={free} first={first} pushes={maxPushes}");
+                Assert.That(tested,Is.True,"Actual Adam must meet the backboard at "+board.localPosition);
+                Debug.Log($"FP_CH2_MIRROR_BACKBOARD_CONTACT {board.localPosition} eight blocked pushes");
+                Place(saved);
+            }
+        }
+
+        [UnityTest, Timeout(240000)]
         public IEnumerator ChildhoodIIScenicBodiesBlockActualAdamAndKeepPaths()
         {
             const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance |
