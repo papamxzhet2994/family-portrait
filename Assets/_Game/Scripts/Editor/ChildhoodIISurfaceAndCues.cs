@@ -111,7 +111,7 @@ namespace FamilyPortrait.Editor
                 if(id=="ch2-faded-projection")
                 {
                     Add("Splintered triple frame",new(-4.15f,1.45f,5.08f),0,1.3f);
-                    Add("Scuffed marble shelf",new(4.75f,0,4.52f),0,1.25f);
+                    Add("Scuffed marble shelf",new(6.62f,0,4.52f),0,1.25f);
                     var board=room.GetComponentsInChildren<Transform>(true).First(t=>t.name=="Blank projection patch");
                     board.localPosition=new(3.90f,1.25f,5.04f);
                 }

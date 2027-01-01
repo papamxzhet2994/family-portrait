@@ -515,8 +515,8 @@ entries.append(r.save("Кухня набок",2,11,2,[(-2.8,1.75),(2.85,2.52),(-
 r=Room("ch2-television-tide")
 r.prop("TVStand","Shelf under a swollen television",(-4.57,.013,3.68),(0,182,0),(1.14,1.22,1.05))
 r.prop("Television","Tall CRT",(-4.5,.69,3.66),(0,175,0),(1,1.62,1.0))
-r.prop("Television","Smaller set facing the wall",(5.25,.19,3.72),(0,23,0),(.77,.94,1.42))
-r.prop("TVStand","Split level shelf",(5.16,.01,3.67),(0,0,0),(1.36,.44,.84))
+r.prop("Television","Smaller set facing the wall",(5.25,.19,2.07),(0,23,0),(.77,.94,.95))
+r.prop("TVStand","Split level shelf",(5.16,.01,2.02),(0,0,0),(1.36,.44,1.6))
 r.prop("Chair","Waiting chair",(-4.36,.017,-3.46),(0,46,-7),(1.16,.76,.99))
 for i in range(4):
     r.cube("Scrap of floor lifted by damp",(3.8+i*.55,.018+i*.009,-2.45+(i%2)*.38),(.65,.035,.15),"rough",(0,43+i*7,0),r.debris)

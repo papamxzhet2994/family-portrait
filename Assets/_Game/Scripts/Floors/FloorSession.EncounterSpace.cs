@@ -201,6 +201,61 @@ namespace FamilyPortrait.Floors
                 }
             }
 
+            // Reserve newly introduced static scenery in the existing navigation map.
+            // Special station/offer and arrival cells were selected before scenic dressing.
+            // Preserve their exact nearest cells, and never split the formerly reachable
+            // walkable region. The caller tests candidates before committing one.
+            internal bool TryReserveScenicBody(Bounds body, Vector3 reward, Vector3? interaction, bool commit, List<Vector3> protectedActors = null)
+            {
+                int side = -1;
+                for (int i = 0; i < doorEntries.Length; i++)
+                    if ((room.Exits & FloorGrid.Direction(i)) != 0) { side = i; break; }
+                if (side < 0) return false;
+                Vector3 origin = PlayerEntry(side);
+                var previous = ReachableFrom(origin);
+                int rewardCell = NearestFree(reward);
+                int actionCell = interaction.HasValue ? NearestFree(interaction.Value) : -1;
+                var arrivals = new List<int>();
+                for (int i = 0; i < doorEntries.Length; i++)
+                    if ((room.Exits & FloorGrid.Direction(i)) != 0)
+                        arrivals.Add(NearestFree(PlayerEntry(i)));
+                // Same horizontal margin as the constructor's EnvironmentSolid rasterization.
+                body.Expand(new Vector3(.92f, 0f, .92f));
+                var changed = new List<int>();
+                var protectedEntries = EnemyEntranceCells;
+                if (protectedActors != null)
+                    foreach (var actor in protectedActors)
+                        if (actor.x > body.min.x && actor.x < body.max.x && actor.z > body.min.z && actor.z < body.max.z) return false;
+                for (int i = 0; i < free.Length; i++)
+                {
+                    if (!free[i]) continue;
+                    Vector3 p = Point(i);
+                    if (p.x > body.min.x && p.x < body.max.x && p.z > body.min.z && p.z < body.max.z)
+                        changed.Add(i);
+                }
+                if (changed.Contains(rewardCell) || changed.Contains(actionCell) ||
+                    arrivals.Exists(changed.Contains)) return false;
+                foreach (int i in changed) if (protectedEntries[i]) return false;
+                if (protectedActors != null)
+                    foreach (var actor in protectedActors)
+                        if (changed.Contains(NearestFree(actor))) return false;
+                foreach (int i in changed) free[i] = false;
+                bool keep = false;
+                try
+                {
+                    var current = ReachableFrom(origin);
+                    for (int i = 0; i < free.Length; i++)
+                        if (free[i] && previous[i] && !current[i]) return false;
+                    if (!HasUsableDoorRoutes()) return false;
+                    keep = commit;
+                    return true;
+                }
+                finally
+                {
+                    if (!keep) foreach (int i in changed) free[i] = true;
+                }
+            }
+
             private readonly struct SpawnCell
             {
                 internal readonly bool Available;

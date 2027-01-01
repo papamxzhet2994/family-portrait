@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FamilyPortrait.Childhood;
 using FamilyPortrait.Environment;
+using FamilyPortrait.Enemies;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -23,11 +24,15 @@ namespace FamilyPortrait.Floors
             var reward = result.SpecialOfferPoint;
             var art = new SpecialInterior(host, environment, size * .5f, room.ContentSeed, EntryPointsFor(room),
                 reward, localInteraction, kind);
+            art.Navigation = result.SpawnSpace;
+            foreach (var actor in result.Root.GetComponentsInChildren<Stage02Enemy>(true))
+                art.ProtectedActors.Add(result.Root.transform.InverseTransformPoint(actor.transform.position));
             art.Build(kind);
         }
 
-        // Hand-authored scenic motifs against existing room models. No colliders, triggers,
-        // lights, receptacles, audio, reward emitters, or changes to shared materials/prefabs.
+        // Hand-authored scenic motifs against existing room models. Selected substantial furniture
+        // uses bounded collision, while small details remain walkable. No new triggers, lights,
+        // receptacles, audio, reward emitters, or changes to shared materials/prefabs.
         private sealed class SpecialInterior
         {
             private static readonly Color Ink = new(.16f, .13f, .146f);
@@ -52,6 +57,22 @@ namespace FamilyPortrait.Floors
             private readonly float tilt;
             private readonly Color tone;
             private readonly int side;
+            internal EncounterSpace Navigation { get; set; }
+            internal readonly List<Vector3> ProtectedActors = new();
+            // Bounds are derived from the approved native body material submeshes, not the
+            // combined art envelope (which includes scales, reels, cushions and the rug).
+            private static readonly Bounds BargainBody = new(P(0,.383f,0),P(2.01f,.766f,.903f));
+            private static readonly Bounds RewindBody = new(P(0,.4195f,0),P(1.935f,.839f,.723f));
+            private static readonly Bounds QuietBenchBody = new(P(0,.299f,.18f),P(1.60f,.598f,.69f));
+            private static readonly Bounds RegisterBody = new(P(0,.6306f,-.003f),P(1.88f,1.2612f,.746f));
+            private static readonly Bounds CollectorBody = new(P(0,.8682f,-.00325f),P(2.01f,1.7364f,.7065f));
+            private static readonly Bounds ParcelFootprint = new(P(0,.68f,-.0225f),P(1.02f,1.36f,.755f));
+            private static readonly Bounds PaperWallBody = new(P(0,.648f,.11f),P(2f,1.296f,.64f));
+            private static readonly Bounds TwinStandBody = new(P(0,.6111f,0),P(1.31f,1.2222f,.82f));
+            private static readonly Bounds WindowStandBody = new(P(0,.7125f,.1375f),P(1.31f,1.425f,.408f));
+            private static readonly Bounds ReversedSlabBody = new(P(0,.7718f,-.02625f),P(1.7f,1.5436f,.6165f));
+            private static readonly Bounds NumberBoardBody = new(P(0,.5574f,.204f),P(.955f,1.1148f,.134f));
+
 
             internal SpecialInterior(Transform host, Transform authored, Vector2 half, int seed,
                 Vector3[] entries, Vector3 reward, Vector3? interaction, ChildhoodIISpecialRoomKind kind)
@@ -87,43 +108,44 @@ namespace FamilyPortrait.Floors
                 switch (kind)
                 {
                     case ChildhoodIISpecialRoomKind.LostAndFound:
-                        if (Place(far, .98f, .47f) is Vector3 records) LostRegister(records);
+                        if (Place(far, .98f, .47f, solidBody: RegisterBody) is Vector3 records) { LostRegister(records); InstallScenicBody(records, "Lost and found scenic register", RegisterBody); }
                         // Prefer a visible interior corner for the solid cabinet, without weakening any
                         // placement/interaction clearance rules or changing the fallback decoration.
                         bool cabinet = Resources.Load<Mesh>("ChildhoodIISpecialArt/LostFoundScenery/PigeonholeParcelsNative") != null;
                         Vector3 parcelIdeal = cabinet ? P(-side * half.x * .44f, 0f, half.y * .40f) : corner;
-                        if (Place(parcelIdeal, .62f, .46f, preferReadable: cabinet) is Vector3 parcels) PigeonholeParcels(parcels);
+                        if (Place(parcelIdeal, .62f, .46f, preferReadable: cabinet, solidBody: cabinet ? ParcelFootprint : (Bounds?)null) is Vector3 parcels) PigeonholeParcels(parcels);
                         if (Place(near, .61f, .30f) is Vector3 stubs) ClaimStubs(stubs, false);
                         break;
                     case ChildhoodIISpecialRoomKind.TheBargain:
-                        if (Place(far, 1.05f, .58f) is Vector3 scales) BargainDesk(scales);
+                        if (Place(far, 1.05f, .58f, solidBody: BargainBody) is Vector3 scales) BargainDesk(scales);
                         if (Place(near, .62f, .48f) is Vector3 weights) PaymentTray(weights);
                         break;
                     case ChildhoodIISpecialRoomKind.WrongDoor:
-                        if (Place(far, .93f, .41f, preferReadable: Resources.Load<GameObject>("ChildhoodIISpecialArt/ReversedDoor/Model") != null) is Vector3 door) ReversedDoor(door);
-                        if (Place(near, .57f, .40f) is Vector3 meter) WrongNumbers(meter);
+                        if (Place(far, .93f, .41f, preferReadable: Resources.Load<GameObject>("ChildhoodIISpecialArt/ReversedDoor/Model") != null, solidBody: ReversedSlabBody) is Vector3 door) { ReversedDoor(door); InstallScenicBody(door, "Wrong Door scenic slab", ReversedSlabBody); }
+                        if (Place(near, .57f, .40f, solidBody: NumberBoardBody) is Vector3 meter) { WrongNumbers(meter); InstallScenicBody(meter, "Wrong Door scenic marks", NumberBoardBody); }
                         break;
                     case ChildhoodIISpecialRoomKind.TheCollector:
-                        if (Place(far, 1.06f, .43f, preferReadable: Resources.Load<GameObject>("ChildhoodIISpecialArt/CollectorShelf/Model") != null) is Vector3 shelf) CollectorShelf(shelf);
+                        Vector3 displayIdeal = P(side * half.x * .44f, 0f, half.y * .45f);
+                        if (Place(displayIdeal, 1.06f, .43f, preferReadable: Resources.Load<GameObject>("ChildhoodIISpecialArt/CollectorShelf/Model") != null, solidBody: CollectorBody) is Vector3 shelf) { CollectorShelf(shelf); InstallScenicBody(shelf, "Collector scenic display cabinet", CollectorBody); }
                         if (Place(corner, .68f, .40f) is Vector3 mount) MountCases(mount);
                         if (Place(near, .51f, .35f) is Vector3 tags) ClaimStubs(tags, true);
                         break;
                     case ChildhoodIISpecialRoomKind.BehindTheWall:
-                        if (Place(far, 1.09f, .43f) is Vector3 wall) PaperLayers(wall);
+                        if (Place(far, 1.09f, .43f, solidBody: PaperWallBody) is Vector3 wall) { PaperLayers(wall); InstallScenicBody(wall, "PaperLayers", PaperWallBody); }
                         if (Place(near, .62f, .38f) is Vector3 envelope) FoldedEnvelope(envelope);
                         break;
                     case ChildhoodIISpecialRoomKind.DoubleTrouble:
-                        if (Place(far, .74f, .56f) is Vector3 endFirst) TwinStand(endFirst, -1);
-                        if (Place(corner, .74f, .56f) is Vector3 endSecond) TwinStand(endSecond, 1);
+                        if (Place(far, .74f, .56f, solidBody: TwinStandBody) is Vector3 endFirst) { TwinStand(endFirst, -1); InstallScenicBody(endFirst, "TwinStandLeft", TwinStandBody); }
+                        if (Place(corner, .74f, .56f, solidBody: TwinStandBody) is Vector3 endSecond) { TwinStand(endSecond, 1); InstallScenicBody(endSecond, "TwinStandRight", TwinStandBody); }
                         if (Place(near, .55f, .50f) is Vector3 marks) TapePractice(marks);
                         break;
                     case ChildhoodIISpecialRoomKind.SecondChance:
-                        if (Place(far, 1.04f, .48f) is Vector3 bench) RewindBench(bench);
+                        if (Place(far, 1.04f, .48f, solidBody: RewindBody) is Vector3 bench) RewindBench(bench);
                         if (Place(near, .69f, .44f) is Vector3 film) LooseTape(film);
                         break;
                     case ChildhoodIISpecialRoomKind.QuietRoom:
-                        if (Place(far, 1.05f, .61f) is Vector3 nook) QuietNook(nook);
-                        if (Place(corner, .69f, .46f) is Vector3 windows) QuietWindowsill(windows);
+                        if (Place(far, 1.05f, .61f, solidBody: QuietBenchBody) is Vector3 nook) QuietNook(nook);
+                        if (Place(corner, .69f, .46f, solidBody: WindowStandBody) is Vector3 windows) { QuietWindowsill(windows); InstallScenicBody(windows, "QuietWindowsill", WindowStandBody); }
                         break;
                 }
                 // A flat instrument-specific wear pattern gives the interior its signature even
@@ -137,7 +159,7 @@ namespace FamilyPortrait.Floors
                 mesh.Attach(host, "Dedicated scenic artwork · " + kind);
             }
 
-            private Vector3? Place(Vector3 ideal, float ex, float ez, bool preferReadable = false)
+            private Vector3? Place(Vector3 ideal, float ex, float ez, bool preferReadable = false, Bounds? solidBody = null)
             {
                 // Both cardinal paths always remain open, even if a future template reuses this
                 // dressing with different doors. Unavailable corners gracefully lose a setpiece.
@@ -157,6 +179,14 @@ namespace FamilyPortrait.Floors
                     if (!DefersToActivePoints(foot) || OccursInAuthoredArt(foot))
                         continue;
                     float score = (p - ideal).sqrMagnitude;
+                    if (solidBody.HasValue && Navigation != null)
+                    {
+                        if (score >= best && (!preferReadable || score >= bestClear)) continue;
+                        var candidate = solidBody.Value;
+                        candidate.center += p;
+                        if (!Navigation.TryReserveScenicBody(candidate, reward, interaction, false, ProtectedActors))
+                            continue;
+                    }
                     if (preferReadable && score < bestClear && !ForegroundBlocksReadability(p, ex, ez))
                     {
                         bestClear = score;
@@ -170,7 +200,16 @@ namespace FamilyPortrait.Floors
                 // The original nearest safe placement remains the deterministic fallback.
                 if (clearWinner.HasValue) winner = clearWinner;
                 if (winner is Vector3 point)
+                {
+                    if (solidBody.HasValue && Navigation != null)
+                    {
+                        var candidate = solidBody.Value;
+                        candidate.center += point;
+                        if (!Navigation.TryReserveScenicBody(candidate, reward, interaction, true, ProtectedActors))
+                            return null;
+                    }
                     used.Add(new Rect(point.x - ex - .15f, point.z - ez - .15f, (ex + .15f) * 2f, (ez + .15f) * 2f));
+                }
                 return winner;
             }
 
@@ -544,6 +583,23 @@ namespace FamilyPortrait.Floors
                 return true;
             }
 
+            private void InstallScenicBody(Vector3 p, string name, Bounds body)
+            {
+                var visual = host.Find(name);
+                if (visual == null)
+                {
+                    // Same reserved body for the original procedural fallback. Do not depend
+                    // on imported render meshes or give floor details a collision volume.
+                    visual = Stage04BossSculpt.Joint(host, name + " · solid body", p);
+                }
+                int layer = LayerMask.NameToLayer("EnvironmentSolid");
+                if (layer < 0) return;
+                visual.gameObject.layer = layer;
+                var box = visual.gameObject.AddComponent<BoxCollider>();
+                box.center = body.center;
+                box.size = body.size;
+            }
+
             private void BargainDesk(Vector3 p)
             {
                 if (TryNativeScenicProp(p, "BargainDesk", "ChildhoodIISpecialArt/BargainDeskPaymentTray/BargainDeskNative",
@@ -555,7 +611,10 @@ namespace FamilyPortrait.Floors
                     "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_TarnishedBrass",
                     "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedPaper",
                     "ChildhoodIISpecialArt/BargainDeskPaymentTray/FP_BargainDesk_FadedInk"))
+                {
+                    InstallScenicBody(p, "BargainDesk", BargainBody);
                     return;
+                }
                 TrimmedShelf(p, 1.91f, .73f, .86f);
                 Block(p + P(0, .34f, -.34f), 1.75f, .48f, .10f, tone);
                 for (int i = 0; i < 6; i++)
@@ -580,6 +639,7 @@ namespace FamilyPortrait.Floors
                 }
                 PaperSheet(p + P(.60f, .789f, -.27f), .53f, .418f, Paper, 8);
                 TryCopySmallProp(p + P(-.60f, .79f, .24f), .24f, "Clockmaker bench", "Supply workshop", "Long tuning receiver");
+                InstallScenicBody(p, "BargainDesk", BargainBody);
             }
 
             private void PaymentTray(Vector3 p)
@@ -867,7 +927,10 @@ namespace FamilyPortrait.Floors
                     "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldIvory",
                     "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_Bakelite",
                     "ChildhoodIISpecialArt/RewindBenchLooseTape/FP_RewindBench_OldMagneticTape"))
+                {
+                    InstallScenicBody(p, "RewindBench", RewindBody);
                     return;
+                }
                 TrimmedShelf(p, 1.88f, .70f, .68f);
                 Block(p + P(0, .744f, .02f), 1.13f, .073f, .507f, tone);
                 for (int i = -1; i <= 1; i += 2)
@@ -885,6 +948,7 @@ namespace FamilyPortrait.Floors
                 Line(p+P(-.48f,.915f,.112f),p+P(.49f,.912f,.113f),.012f,Rust);
                 PaperSheet(p+P(-.22f,.796f,-.241f),.614f,.215f,Paper,7);
                 TryCopySmallProp(p+P(.72f,.751f,-.073f),.27f,"Rounded CRT with mute dial","Long tuning receiver","Reel shelves");
+                InstallScenicBody(p, "RewindBench", RewindBody);
             }
 
             private void LooseTape(Vector3 p)
@@ -917,7 +981,10 @@ namespace FamilyPortrait.Floors
                     "ChildhoodIISpecialArt/QuietNookWindowsill/FP_QuietRoom_SageCloth",
                     "ChildhoodIFurniture/FoldedBlankets/FPR_FoldedBlankets",
                     "ChildhoodIFurniture/SockRabbit/FPR_SockRabbit"))
+                {
+                    InstallScenicBody(p, "QuietNook", QuietBenchBody);
                     return;
+                }
                 // Slumped cushions, hem, little bench, all set against the room edge.
                 Block(p+P(0,.052f,-.064f),1.97f,.080f,1.04f,tone);
                 for(int i=0;i<13;i++)
@@ -936,6 +1003,7 @@ namespace FamilyPortrait.Floors
                         Line(p+P(x-.18f+j*.106f,.538f,-.292f),p+P(x-.16f+j*.106f,.55f,-.255f),.008f,Paper);
                 }
                 TryCopySmallProp(p+P(-.57f,.599f,.15f),.26f,"Soft toy loop","Folded floorcloth","Spool railway");
+                InstallScenicBody(p, "QuietNook", QuietBenchBody);
             }
 
             private void QuietWindowsill(Vector3 p)

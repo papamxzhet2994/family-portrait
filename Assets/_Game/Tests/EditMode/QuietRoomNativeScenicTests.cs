@@ -52,7 +52,18 @@ namespace FamilyPortrait.Tests
             Assert.That(child.localPosition, Is.EqualTo(position));
             Assert.That(child.localRotation, Is.EqualTo(Quaternion.identity));
             Assert.That(child.localScale, Is.EqualTo(Vector3.one));
-            Assert.That(child.GetComponentsInChildren<Collider>(true), Is.Empty);
+            if (name == "QuietNook")
+            {
+                var box = child.GetComponent<BoxCollider>();
+                Assert.That(box, Is.Not.Null);
+                Assert.That(child.GetComponentsInChildren<Collider>(true), Has.Length.EqualTo(1));
+                Assert.That(box.enabled && !box.isTrigger, Is.True);
+                Assert.That(child.gameObject.layer, Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")));
+                Physics.SyncTransforms();
+                Vector3 center = child.TransformPoint(box.center);
+                Assert.That(box.Raycast(new Ray(center + Vector3.back * 2f, Vector3.forward), out _, 3f), Is.True);
+            }
+            else Assert.That(child.GetComponentsInChildren<Collider>(true), Is.Empty);
             Assert.That(child.GetComponentsInChildren<MonoBehaviour>(true), Is.Empty);
             var filter = child.GetComponent<MeshFilter>();
             var render = child.GetComponent<MeshRenderer>();
