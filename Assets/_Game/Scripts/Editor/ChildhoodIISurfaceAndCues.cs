@@ -23,6 +23,7 @@ namespace FamilyPortrait.Editor
         {
             FinishBathModel();
             foreach(var id in Rooms) Finish(id);
+            ChildhoodIIProjectionRemnantsAuthor.ApplyAll();
             AssetDatabase.SaveAssets();
         }
         static void FinishBathModel()
