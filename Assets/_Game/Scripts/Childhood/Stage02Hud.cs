@@ -290,6 +290,10 @@ namespace FamilyPortrait.Childhood
                 }
             }
             float filled = Mathf.Max(0, value.Current);
+            // Avoid drawing an extra sliver from floating-point noise after damage or healing.
+            float whole = Mathf.Round(filled);
+            if (whole > 0f && Mathf.Approximately(filled, whole))
+                filled = whole;
             float step = Mathf.Min(30f, 225f / count);
             var plate = (RectTransform)view.healthCount.transform.parent;
             plate.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, count * step);
@@ -302,6 +306,10 @@ namespace FamilyPortrait.Childhood
                 cell.anchoredPosition = new Vector2(i * step, -(40 - step) * .5f - i % 2);
                 cell.sizeDelta = Vector2.one * (step - 1);
                 float fraction = Mathf.Clamp01(filled - i);
+                // In Marks.png the paper margin and outline hide small horizontal fills.
+                // Clip partial hearts inside the ink, keeping empty and full sprites intact.
+                if (fraction > 0f && fraction < 1f)
+                    fraction = Mathf.Lerp(.22f, .78f, fraction);
                 Image stitch = stitches[i];
                 if (!Mathf.Approximately(stitch.fillAmount, fraction))
                     InkPulse.Play(cell, fraction < stitch.fillAmount);

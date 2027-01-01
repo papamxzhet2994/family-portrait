@@ -78,6 +78,42 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator FractionalHealthStaysVisibleInsideTheHeartOutline()
+        {
+            yield return OpenChildhood();
+            var health = Prop<Component>(run, "Health");
+            var view = (Component)UnityEngine.Object.FindFirstObjectByType(TypeOf("Childhood.Stage02HudView"));
+            var fills = (RectTransform[])view.GetType().GetField("pulseFill", Members).GetValue(view);
+            var first = fills[0].GetComponent<Image>();
+            var second = fills[1].GetComponent<Image>();
+
+            void SetHealth(float hp) => Call(health, "RestoreCheckpoint", 6f, 0f, hp);
+
+            SetHealth(0f);
+            Assert.That(first.fillAmount, Is.Zero);
+            SetHealth(.01f);
+            Assert.That(first.fillAmount, Is.GreaterThan(.2f), "Clear the paper edge and dark outline.");
+            float trace = first.fillAmount;
+            SetHealth(.1f);
+            float tenth = first.fillAmount;
+            Assert.That(tenth, Is.InRange(.25f, .35f));
+            Assert.That(tenth, Is.GreaterThan(trace));
+            Assert.That(second.fillAmount, Is.Zero);
+            Call(health, "Heal", .4f);
+            Assert.That(first.fillAmount, Is.EqualTo(.5f).Within(.001f));
+            SetHealth(.9f);
+            Assert.That(first.fillAmount, Is.InRange(.65f, .75f), "Leave a visible gap before full health.");
+            SetHealth(1f);
+            Assert.That(first.fillAmount, Is.EqualTo(1f));
+            Assert.That(second.fillAmount, Is.Zero);
+            SetHealth(1.0000001f);
+            Assert.That(second.fillAmount, Is.Zero, "Rounding noise must not light another heart.");
+            SetHealth(1.1f);
+            Assert.That(first.fillAmount, Is.EqualTo(1f));
+            Assert.That(second.fillAmount, Is.EqualTo(tenth).Within(.001f));
+        }
+
+        [UnityTest]
         public IEnumerator LiveChargeRingTracksAdamAndHeaderKeepsItsOwnResources()
         {
             yield return OpenChildhood();
