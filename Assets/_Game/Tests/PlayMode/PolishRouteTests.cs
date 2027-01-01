@@ -76,10 +76,13 @@ namespace FamilyPortrait.Tests
             Queue(GamepadButton.Start);
             yield return WaitUntil(() => Time.timeScale == 0f, "a second Start press opens pause");
             yield return null;
-            Assert.That(EventSystem.current.currentSelectedGameObject.name, Does.StartWith("Продолжить"));
-            Assert.That(EventSystem.current.currentSelectedGameObject.GetComponentInChildren<Text>().text,
+            var journal = GameObject.Find("Pause journal").transform;
+            var resume = journal.Find("Continue").GetComponent<Button>();
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(resume.gameObject));
+            Assert.That(resume.GetComponentInChildren<Text>().text,
                 Is.EqualTo("Продолжить"), "The caption must not assume a fixed keyboard pause binding.");
-            var settings = GameObject.Find("Настройки").GetComponent<Button>();
+            var settings = journal.Find("Settings").GetComponent<Button>();
+            Assert.That(settings.GetComponentInChildren<Text>().text, Is.EqualTo("Настройки"));
             settings.onClick.Invoke();
             yield return null;
             Assert.That(EventSystem.current.currentSelectedGameObject.GetComponent<Slider>(), Is.Not.Null);
