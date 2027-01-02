@@ -193,6 +193,345 @@ namespace FamilyPortrait.Tests
             }
         }
 
+        // Native runtime inventory, not concept art or a static prefab-only review. All
+        // generated templates and eight special overlays have individual coverage keys.
+        // Old two bosses retained only for checkpoint compatibility are covered separately
+        // by ChildhoodIIArtReview.Capture (which renders all 27 authored templates).
+        [UnityTest, Timeout(1200000)]
+        public IEnumerator ChildhoodIIAllGeneratedRoomLayoutAudit()
+        {
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            string directory=System.Environment.GetEnvironmentVariable("FP_CH2_LAYOUT_AUDIT_DIR");
+            if(string.IsNullOrEmpty(directory))Assert.Ignore("Manual complete-room capture; set FP_CH2_LAYOUT_AUDIT_DIR to a new output directory.");
+            System.IO.Directory.CreateDirectory(directory);
+            var config=Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            var expected=new HashSet<string>(config.Templates.Where(t=>
+                t.Identifier!="ch2-static-archive"&&t.Identifier!="ch2-nursery-stage").Select(t=>t.Identifier));
+            var specials=new HashSet<string>(Enumerable.Range(1,8)
+                .Select(i=>"special-"+((ChildhoodIISpecialRoomKind)i).ToString()));
+            expected.UnionWith(specials);
+            var pending=new HashSet<string>(expected);
+            var covered=new HashSet<string>();
+            var notes=new List<string>{"key\tseed\troom\texits\twidth\tdepth\tshape\tdoorRoutes\trenderers\tsolids"};
+            var issues=new List<string>();
+            string Key(FloorLayout plan,FloorRoom room)
+            {
+                var special=plan.SpecialRooms.KindFor(room.Id);
+                return special!=ChildhoodIISpecialRoomKind.None?"special-"+special:room.Template.Identifier;
+            }
+            // Greedy set coverage over candidate generated seeds makes this run tractable,
+            // while every claimed room is re-identified in a real live preview.
+            var plans=Enumerable.Range(1,512).Select(seed=>(seed,plan:FloorGenerator.Generate(config,seed,
+                t=>t.Identifier is "ch2-puppet-master" or "ch2-other-me" or "ch2-uninvited",FloorModifier.None,true)
+                .WithChildhoodIISpecialRooms(ChildhoodIISpecialRoomPlan.CurrentVersion))).ToArray();
+            while(pending.Count>0)
+            {
+                var candidate=plans.OrderByDescending(c=>c.plan.Rooms.Select(r=>Key(c.plan,r))
+                    .Distinct().Count(pending.Contains)).First();
+                if(!candidate.plan.Rooms.Any(r=>pending.Contains(Key(candidate.plan,r))))
+                    break;
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(candidate.seed,false);
+                Assert.That(Prop<bool>(run,"IsSecondFloor"),Is.True);
+                int prior=pending.Count;
+                foreach(var room in layout.Rooms.ToArray())
+                {
+                    string key=Key(layout,room);
+                    if(!pending.Contains(key))continue;
+                    if(room!=Current)
+                    {
+                        var side=Enumerable.Range(0,4).Select(FloorGrid.Direction)
+                            .First(x=>(room.Exits&x)!=0);
+                        CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                    }
+                    yield return new WaitForSecondsRealtime(1.35f);
+                    Assert.That(Current,Is.SameAs(room),key);
+                    var root=Prop<Component>(run,"CurrentRoom");
+                    var instance=((Array)session.GetType().GetField("instances",f).GetValue(session)).GetValue(room.Id);
+                    var grid=instance.GetType().GetField("SpawnSpace",f).GetValue(instance);
+                    var physicalGrid=CallPrivate(session,"BuildSpawnSpace",room,instance);
+                    bool storedGrid=grid!=null;
+                    if(grid==null)grid=physicalGrid;
+                    var dims=(Vector2)CallPrivate(session,"RoomDimensions",room);
+                    bool shaped=root.GetComponentsInChildren<Transform>(false).Any(t=>t.name=="Shaped floor collision");
+                    bool routes=grid!=null&&(bool)grid.GetType().GetMethod("HasUsableDoorRoutes",f)
+                        .Invoke(grid,Array.Empty<object>());
+                    bool physicalRoutes=physicalGrid!=null&&(bool)physicalGrid.GetType().GetMethod("HasUsableDoorRoutes",f).Invoke(physicalGrid,Array.Empty<object>());
+                    if(!routes||!physicalRoutes)issues.Add(key+" door route: stored="+storedGrid+" grid="+routes+" physical="+physicalRoutes);
+                    var renderers=root.GetComponentsInChildren<Renderer>(false).Where(r=>r.enabled).ToArray();
+                    var solid=root.GetComponentsInChildren<Collider>(false).Where(c=>c.enabled&&!c.isTrigger&&
+                        c.gameObject.layer==LayerMask.NameToLayer("EnvironmentSolid")).ToArray();
+                    Physics.SyncTransforms();
+                    string prefix=key+"-seed"+candidate.seed+"-r"+room.Id;
+                    CaptureMinorRoom(directory,prefix+"-entry");
+                    if(Progress(Current)=="Active")
+                    {
+                        if(room.Kind==RoomKind.Boss)
+                        {
+                            var boss=Prop<Component>(root,"Boss");
+                            Assert.That(boss,Is.Not.Null,key);
+                            yield return WaitFor(()=>!Prop<bool>(boss,"IntroActive"));
+                            Call(Prop<Component>(boss,"Health"),"ApplyDamage",1000f,Vector3.zero,player.gameObject);
+                            yield return WaitFor(()=>Prop<bool>(boss,"Cleared"));
+                            yield return WaitFor(()=>Progress(Current)=="Cleared");
+                        }
+                        else yield return ClearCombat();
+                        // Combat objects may be destroyed on clearance; recount static scenery.
+                        renderers=root.GetComponentsInChildren<Renderer>(false).Where(r=>r.enabled).ToArray();
+                        solid=root.GetComponentsInChildren<Collider>(false).Where(c=>c.enabled&&!c.isTrigger&&
+                            c.gameObject.layer==LayerMask.NameToLayer("EnvironmentSolid")).ToArray();
+                        Physics.SyncTransforms();
+                    }
+                    var inventory=new List<string>{"type\tpath\tcenter\tsize\tmaterials\tviewport"};
+                    string PathOf(Transform t)
+                    {
+                        var names=new List<string>();
+                        for(;t&&t!=root.transform;t=t.parent)names.Add(t.name);
+                        names.Reverse();return string.Join("/",names);
+                    }
+                    foreach(var r in renderers)
+                    {
+                        var b=r.bounds;
+                        var m=r.sharedMaterials;
+                        if(m.Any(x=>!x||!x.shader||ShaderUtil.ShaderHasError(x.shader)))
+                            issues.Add(key+" shader/material "+PathOf(r.transform));
+                        var v=Camera.main.WorldToViewportPoint(b.center);
+                        inventory.Add("render\t"+PathOf(r.transform)+"\t"+b.center.ToString("F3")+"\t"+b.size.ToString("F3")+
+                            "\t"+string.Join(",",m.Select(x=>x?x.name:"MISSING"))+"\t"+v.ToString("F3"));
+                    }
+                    foreach(var c in solid)
+                        inventory.Add("solid\t"+PathOf(c.transform)+"\t"+c.bounds.center.ToString("F3")+"\t"+c.bounds.size.ToString("F3")+"\t\t");
+                    // Report candidate intersections between distinct substantial objects.
+                    // Compound mesh parts, wall joints and floor shells are not automatically bugs.
+                    var boxes=solid.OfType<BoxCollider>().Where(c=>c.bounds.max.y>.20f&&c.bounds.min.y<1.42f&&
+                        c.bounds.size.x<dims.x*.7f&&c.bounds.size.z<dims.y*.7f).ToArray();
+                    for(int i=0;i<boxes.Length;i++)for(int j=i+1;j<boxes.Length;j++)
+                    {
+                        var x=boxes[i];var y=boxes[j];
+                        if(x.transform.IsChildOf(y.transform)||y.transform.IsChildOf(x.transform)||
+                            x.transform.parent==y.transform.parent||!x.bounds.Intersects(y.bounds))continue;
+                        if(Physics.ComputePenetration(x,x.transform.position,x.transform.rotation,y,
+                            y.transform.position,y.transform.rotation,out _,out float depth)&&depth>.08f)
+                            inventory.Add("overlap-candidate\t"+PathOf(x.transform)+" <> "+PathOf(y.transform)+"\t"+depth.ToString("F3"));
+                    }
+                    // Capture the real camera looking from reachable points toward each
+                    // quadrant, not a zoomed-out fake render or new camera configuration.
+                    if(grid!=null)
+                    {
+                        int side=Enumerable.Range(0,4).First(i=>(room.Exits&FloorGrid.Direction(i))!=0);
+                        var gt=grid.GetType();
+                        Vector3 entry=(Vector3)gt.GetMethod("PlayerEntry",f).Invoke(grid,new object[]{side});
+                        var reach=(bool[])gt.GetMethod("ReachableFrom",f).Invoke(grid,new object[]{entry});
+                        var point=gt.GetMethod("Point",f);
+                        var points=Enumerable.Range(0,reach.Length).Where(i=>reach[i])
+                            .Select(i=>(Vector3)point.Invoke(grid,new object[]{i})).ToArray();
+                        var saved=player.transform.position;
+                        var controller=player.GetComponent<CharacterController>();
+                        foreach(var target in new[]{new Vector3(-dims.x*.28f,0,dims.y*.28f),
+                            new Vector3(dims.x*.28f,0,dims.y*.28f),new Vector3(-dims.x*.28f,0,-dims.y*.28f),
+                            new Vector3(dims.x*.28f,0,-dims.y*.28f)})
+                        {
+                            if(points.Length==0)break;
+                            Vector3 world=root.transform.TransformPoint(points.OrderBy(v=>(v-target).sqrMagnitude).First());
+                            world.y=saved.y;
+                            Vector3 center=world+player.transform.TransformVector(controller.center);
+                            float radius=controller.radius*.95f,axis=Mathf.Max(0,controller.height*.5f-radius);
+                            if(Physics.CheckCapsule(center+Vector3.up*axis,center-Vector3.up*axis,radius,
+                                LayerMask.GetMask("EnvironmentSolid"),QueryTriggerInteraction.Ignore))continue;
+                            Place(world);
+                            yield return new WaitForSecondsRealtime(.55f);
+                            CaptureMinorRoom(directory,prefix+"-"+(target.x<0?"W":"E")+(target.z<0?"S":"N"));
+                        }
+                        Place(saved);
+                    }
+                    System.IO.File.WriteAllLines(System.IO.Path.Combine(directory,prefix+".tsv"),inventory);
+                    notes.Add($"{key}\t{candidate.seed}\t{room.Id}\t{room.Exits}\t{dims.x}\t{dims.y}\t{shaped}\t{routes}\t{renderers.Length}\t{solid.Length}");
+                    string expectedBody=key switch
+                    {
+                        "special-TheBargain"=>"BargainDesk",
+                        "special-SecondChance"=>"RewindBench",
+                        "special-QuietRoom"=>"QuietNook",
+                        _=>null
+                    };
+                    if(expectedBody!=null)
+                    {
+                        var bodyObject=root.GetComponentsInChildren<Transform>(false).FirstOrDefault(t=>t.name==expectedBody);
+                        var box=bodyObject?bodyObject.GetComponent<BoxCollider>():null;
+                        if(!box)issues.Add(key+" no solid native body at this seed (inspect placement and fallback)");
+                        else
+                        {
+                            var center=box.bounds.center;
+                            if(!box.Raycast(new Ray(center+Vector3.back*2f,Vector3.forward),out _,3f))
+                                issues.Add(key+" body raycast missed");
+                        }
+                    }
+                    covered.Add(key);pending.Remove(key);
+                    System.IO.File.WriteAllLines(System.IO.Path.Combine(directory,"manifest.tsv"),notes);
+                    System.IO.File.WriteAllLines(System.IO.Path.Combine(directory,"issues.txt"),issues);
+                    Debug.Log($"FP_CH2_LAYOUT_AUDIT {key} {covered.Count}/{expected.Count} {candidate.seed}/{room.Id} routes={routes} solids={solid.Length}");
+                }
+                if(pad!=null)InputSystem.RemoveDevice(pad);
+                pad=null;
+                if(prior==pending.Count)break;
+            }
+            Assert.That(pending,Is.Empty,"Not actually visited: "+string.Join(",",pending));
+        }
+
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIIMirrorBackboardsBlockActualAdam()
+        {
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+            yield return OpenPreview(441,false);
+            var room=layout.Rooms.First(r=>r.Template.Identifier=="ch2-mirror-seam"&&layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+            if(Current!=room)
+            {
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+            }
+            yield return new WaitForSecondsRealtime(1.35f);
+            Assert.That(Current,Is.SameAs(room));
+            if(Progress(Current)=="Active")yield return ClearCombat();
+            var root=Prop<Component>(run,"CurrentRoom");
+            var boards=root.GetComponentsInChildren<Transform>(true).Where(t=>t.name=="Stripped backboard").OrderBy(t=>t.localPosition.x).ToArray();
+            Assert.That(boards.Length,Is.EqualTo(5));
+            var body=player.GetComponent<CharacterController>();var saved=player.transform.position;
+            var scale=body.transform.lossyScale;
+            float radius=body.radius*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.z)),height=body.height*Mathf.Abs(scale.y);
+            float axis=Mathf.Max(0,height*.5f-radius);
+            float core=radius-body.skinWidth*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.z))-.012f;
+            int solid=LayerMask.GetMask("EnvironmentSolid");var offset=body.transform.TransformVector(body.center);
+            foreach(var board in boards)
+            {
+                var box=board.Find("Fitted backboard solid").GetComponent<BoxCollider>();
+                Assert.That(box.enabled&&!box.isTrigger,Is.True);
+                Vector3 center=box.transform.TransformPoint(box.center),toward=Vector3.ProjectOnPlane(root.transform.position-center,Vector3.up).normalized;
+                var bscale=box.transform.lossyScale;float hx=Mathf.Abs(box.size.x*bscale.x)*.5f,hz=Mathf.Abs(box.size.z*bscale.z)*.5f;
+                // The row is angled against the wall. A capsule can be shielded by
+                // the preceding board during one arbitrary approach. Test real
+                // accessible lanes at center and small face offsets; only accept
+                // a cast in which this board is the first physical obstacle.
+                Vector3 x=box.transform.right,z=box.transform.forward;
+                var directions=new[]{x,-x,z,-z,toward,Vector3.forward,
+                    (z+toward).normalized,(-z+toward).normalized}
+                    .Where(v=>v.sqrMagnitude>.8f&&Vector3.Dot(v,toward)>.2f)
+                    .OrderByDescending(v=>Vector3.Dot(v,toward)).ToArray();
+                bool tested=false;int free=0,first=0,maxPushes=0;
+                foreach(Vector3 direction in directions)
+                {
+                    float extent=Mathf.Abs(Vector3.Dot(x,direction))*hx+Mathf.Abs(Vector3.Dot(z,direction))*hz;
+                    Vector3 tangent=Vector3.Cross(Vector3.up,direction).normalized;
+                    foreach(float margin in new[]{.50f,.32f,.18f,.08f,.035f})
+                    foreach(float lateral in new[]{0f,.07f,-.07f,.13f,-.13f})
+                    {
+                        Vector3 start=center+direction*(extent+radius+margin)+tangent*lateral-offset;start.y=saved.y;
+                        Vector3 mid=start+offset;
+                        if(Physics.CheckCapsule(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.98f,solid,QueryTriggerInteraction.Ignore))continue;
+                        free++;
+                        var hits=Physics.CapsuleCastAll(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.95f,-direction,1.3f,solid,QueryTriggerInteraction.Ignore).OrderBy(h=>h.distance).ToArray();
+                        if(hits.Length==0||!hits.Any(h=>h.collider==box&&h.distance<=hits[0].distance+.012f))continue;
+                        first++;Place(start);int pushes=0;
+                        for(int step=0;step<40;step++)
+                        {
+                            var flags=body.Move(-direction*.045f);
+                            Physics.SyncTransforms();
+                            Vector3 actual=body.transform.TransformPoint(body.center);
+                            Assert.That(Physics.OverlapCapsule(actual+Vector3.up*axis,actual-Vector3.up*axis,core,solid,QueryTriggerInteraction.Ignore).Any(hit=>hit==box),Is.False,"Board penetrated");
+                            if((flags&CollisionFlags.Sides)!=0&&Vector3.Distance(actual,box.ClosestPoint(actual))<=radius+.08f)pushes++;
+                            if(pushes>=8)break;
+                        }
+                        maxPushes=Mathf.Max(maxPushes,pushes);
+                        if(pushes>=8){tested=true;break;}
+                    }
+                    if(tested)break;
+                }
+                Debug.Log($"FP_CH2_MIRROR_BACKBOARD_APPROACH {board.localPosition} free={free} first={first} pushes={maxPushes}");
+                Assert.That(tested,Is.True,"Actual Adam must meet the backboard at "+board.localPosition);
+                Debug.Log($"FP_CH2_MIRROR_BACKBOARD_CONTACT {board.localPosition} eight blocked pushes");
+                Place(saved);
+            }
+        }
+
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIIScenicBodiesBlockActualAdamAndKeepPaths()
+        {
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            var variants=new[]{
+                (seed:13,kind:ChildhoodIISpecialRoomKind.QuietRoom,name:"QuietNook"),
+                (seed:441,kind:ChildhoodIISpecialRoomKind.SecondChance,name:"RewindBench"),
+                (seed:280,kind:ChildhoodIISpecialRoomKind.TheBargain,name:"BargainDesk"),
+                (seed:13,kind:ChildhoodIISpecialRoomKind.QuietRoom,name:"QuietWindowsill"),
+                (seed:13,kind:ChildhoodIISpecialRoomKind.LostAndFound,name:"Lost and found scenic register"),
+                (seed:441,kind:ChildhoodIISpecialRoomKind.TheCollector,name:"Collector scenic display cabinet"),
+                (seed:13,kind:ChildhoodIISpecialRoomKind.BehindTheWall,name:"PaperLayers"),
+                (seed:441,kind:ChildhoodIISpecialRoomKind.WrongDoor,name:"Wrong Door scenic slab"),
+                (seed:441,kind:ChildhoodIISpecialRoomKind.WrongDoor,name:"Wrong Door scenic marks"),
+                (seed:441,kind:ChildhoodIISpecialRoomKind.DoubleTrouble,name:"TwinStandLeft"),
+                (seed:441,kind:ChildhoodIISpecialRoomKind.DoubleTrouble,name:"TwinStandRight")
+            };
+            foreach(var variant in variants)
+            {
+                SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+                yield return OpenPreview(variant.seed,false);
+                var room=layout.Rooms.First(r=>layout.SpecialRooms.KindFor(r.Id)==variant.kind);
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>(room.Exits&x)!=0);
+                if(room!=Current)CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                yield return new WaitForSecondsRealtime(1.35f);
+                Assert.That(Current,Is.SameAs(room),variant.name);
+                if(Progress(Current)=="Active")yield return ClearCombat();
+                var root=Prop<Component>(run,"CurrentRoom");
+                var instance=((Array)session.GetType().GetField("instances",f).GetValue(session)).GetValue(room.Id);
+                var grid=instance.GetType().GetField("SpawnSpace",f).GetValue(instance);
+                var physical=CallPrivate(session,"BuildSpawnSpace",room,instance);
+                Assert.That(grid,Is.Not.Null);
+                Assert.That((bool)grid.GetType().GetMethod("HasUsableDoorRoutes",f).Invoke(grid,Array.Empty<object>()),Is.True);
+                Assert.That((bool)physical.GetType().GetMethod("HasUsableDoorRoutes",f).Invoke(physical,Array.Empty<object>()),Is.True);
+                var box=root.GetComponentsInChildren<Transform>().Single(x=>x.name==variant.name).GetComponent<BoxCollider>();
+                Assert.That(box&&box.enabled&&!box.isTrigger,Is.True,variant.name);
+                Assert.That(box.gameObject.layer,Is.EqualTo(LayerMask.NameToLayer("EnvironmentSolid")));
+                var playerBody=player.GetComponent<CharacterController>();
+                var saved=player.transform.position;
+                var center=box.bounds.center; var extents=box.bounds.extents;
+                var offset=playerBody.transform.TransformVector(playerBody.center);
+                float radius=playerBody.radius*Mathf.Max(Mathf.Abs(playerBody.transform.lossyScale.x),Mathf.Abs(playerBody.transform.lossyScale.z));
+                float height=playerBody.height*Mathf.Abs(playerBody.transform.lossyScale.y);
+                float axis=Mathf.Max(0,height*.5f-radius);
+                float core=radius-playerBody.skinWidth*Mathf.Max(Mathf.Abs(playerBody.transform.lossyScale.x),Mathf.Abs(playerBody.transform.lossyScale.z))-.012f;
+                int solid=LayerMask.GetMask("EnvironmentSolid");
+                bool checkedFace=false;
+                foreach(var face in new[]{(normal:Vector3.right,extent:extents.x),(normal:Vector3.left,extent:extents.x),
+                    (normal:Vector3.forward,extent:extents.z),(normal:Vector3.back,extent:extents.z)})
+                {
+                    Vector3 start=center+face.normal*(face.extent+radius+.50f)-offset;start.y=saved.y;
+                    Vector3 mid=start+offset;
+                    Physics.SyncTransforms();
+                    if(Physics.CheckCapsule(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.98f,solid,QueryTriggerInteraction.Ignore))continue;
+                    var hits=Physics.CapsuleCastAll(mid+Vector3.up*axis,mid-Vector3.up*axis,radius*.95f,
+                        -face.normal,2f,solid,QueryTriggerInteraction.Ignore).OrderBy(h=>h.distance).ToArray();
+                    if(hits.Length==0||hits[0].collider!=box)continue;
+                    Place(start);
+                    int pushes=0;
+                    for(int step=0;step<40;step++)
+                    {
+                        var flags=playerBody.Move(-face.normal*.055f);
+                        Physics.SyncTransforms();
+                        Vector3 actual=playerBody.transform.TransformPoint(playerBody.center);
+                        Assert.That(Physics.OverlapCapsule(actual+Vector3.up*axis,actual-Vector3.up*axis,core,
+                            solid,QueryTriggerInteraction.Ignore).Any(hit=>hit==box),Is.False,variant.name+" penetrated");
+                        if((flags&CollisionFlags.Sides)!=0&&Vector3.Dot(actual-center,face.normal)-face.extent<=radius+.1f)pushes++;
+                        if(pushes>=8)break;
+                    }
+                    if(pushes>=8){checkedFace=true;break;}
+                }
+                Assert.That(checkedFace,Is.True,variant.name+" did not block eight actual controller pushes");
+                Debug.Log($"FP_CH2_SCENIC_BODY_REAL {variant.name} seed={variant.seed} eight pushes blocked");
+                string output=System.Environment.GetEnvironmentVariable("FP_CH2_LAYOUT_AUDIT_DIR");
+                if(!string.IsNullOrEmpty(output)){yield return new WaitForSecondsRealtime(.8f);CaptureMinorRoom(output,variant.name+"-actual-contact");}
+                Place(saved);
+                if(pad!=null)InputSystem.RemoveDevice(pad);pad=null;
+            }
+        }
         [UnityTest, Timeout(120000)]
         public IEnumerator ChildhoodIISpecialFloorWearRestsOnRealFloorAndRenders()
         {
