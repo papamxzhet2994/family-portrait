@@ -25,6 +25,7 @@ namespace FamilyPortrait.Editor
             foreach(var id in Rooms) Finish(id);
             ChildhoodIIProjectionRemnantsAuthor.ApplyAll();
             ChildhoodIIMirrorSlideOilclothAuthor.ApplyAll();
+            ChildhoodIIWornDetailsAuthor.ApplyAll();
             AssetDatabase.SaveAssets();
         }
         static void FinishBathModel()
