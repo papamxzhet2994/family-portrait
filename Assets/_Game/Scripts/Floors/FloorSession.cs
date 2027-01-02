@@ -514,7 +514,10 @@ namespace FamilyPortrait.Floors
                 bonusCombatId = earliest?.Id ?? -1;
             }
             PreparePsycheRoom();
+            PrepareBuildRewards(pendingCheckpoint, handoff);
+            if (UseBuildRecipe) bonusCombatId = -1; // Ordinary fights are resource rooms, not guaranteed pedestals.
             PlanActiveOffers();
+            PlanFixedBuildRewards();
             RefreshModifierCombat();
             if (IsChildhoodStart && extension.transform.Find("Tutorial") is Transform tutorial)
             {
@@ -1122,13 +1125,14 @@ namespace FamilyPortrait.Floors
             var root = result.Root;
             var special = SpecialKind(room);
             bool original = special == ChildhoodIISpecialRoomKind.None;
-            if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone"))
+            if (room.Kind == RoomKind.Treasure && rewardSource != null && AllowsChallengeItem("broken_microphone") &&
+                (!UseBuildRecipe || IsBuildTreasureMic(room)))
             {
                 result.Reward = Instantiate(rewardSource, root.transform);
                 result.Reward.transform.localPosition = VariantRoomPoint(room, room.Template.RewardPoint);
                 result.Reward.gameObject.SetActive(true);
             }
-            if (catalog != null && catalog.Ready && (room.Kind == RoomKind.Treasure || room.Id == bonusCombatId))
+            if (catalog != null && catalog.Ready && ((room.Kind == RoomKind.Treasure && IsBuildTreasurePassive(room)) || room.Id == bonusCombatId))
             {
                 bool treasure = room.Kind == RoomKind.Treasure;
                 Vector3 anchor = treasure
@@ -1170,6 +1174,8 @@ namespace FamilyPortrait.Floors
                 CatalogPickup prize = null;
                 if (!string.IsNullOrEmpty(restoredBossReward))
                     prize = FindCheckpointPickup(restoredBossReward) as CatalogPickup;
+                else if (UseBuildRecipe)
+                    prize = DrawBuildPassive(room, 0xB055F00Du, BuildPool.Boss, true);
                 else
                 {
                     var all = catalog.Entries().Where(item => item != null && !run.Player.OwnsItem(item.ItemId)).ToArray();
@@ -1232,7 +1238,7 @@ namespace FamilyPortrait.Floors
             {
                 result.Mirror = environment.GetComponentInChildren<CurseMirror>(true);
                 var prize = result.Mirror != null && catalog != null && catalog.Ready ?
-                    ChallengePickup(room, catalog.PickBargain(Layout.Seed, run.Player), 0x1762D9CBu) : null;
+                    ChallengePickup(room, UseBuildRecipe ? DrawBuildPassive(room, 0x1762D9CBu, BuildPool.Curse, true) : catalog.PickBargain(Layout.Seed, run.Player), 0x1762D9CBu) : null;
                 if (prize != null)
                 {
                     result.Bonus = Instantiate(prize, root.transform);
@@ -1244,7 +1250,18 @@ namespace FamilyPortrait.Floors
             {
                 ConfigureQuietRoom(room, result, root.transform, environment);
                 ConfigureRouteReward(room, result);
+                ConfigureBuildPoolRoom(room, result, entryIndex);
                 AddActiveOffer(room, result, entryIndex);
+                if (UseBuildRecipe && room.Kind == RoomKind.Treasure && result.Reward == null && result.Bonus == null && result.ActivePickup == null)
+                {
+                    var fallback = PickModifiedReward(room, true);
+                    if (fallback != null)
+                    {
+                        result.Bonus = Instantiate(fallback, root.transform);
+                        result.Bonus.transform.localPosition = VariantRoomPoint(room, room.Template.RewardPoint);
+                        result.Bonus.gameObject.SetActive(true);
+                    }
+                }
             }
             else
                 ConfigureSpecialRoom(room, result, environment.transform, special);
@@ -1388,7 +1405,7 @@ namespace FamilyPortrait.Floors
         private void ConfigureQuietRoom(FloorRoom room, RoomInstance result, Transform root, GameObject environment)
         {
             if (room.Kind == RoomKind.Choice && catalog != null && catalog.Ready &&
-                catalog.TryPickChoice(Layout.Seed, run.Player, out var first, out var second))
+                TryPickBuildChoice(room, out var first, out var second))
             {
                 first = ChallengePickup(room, first, 0x63D5E109u);
                 second = ChallengePickup(room, second, 0x3B4D71AFu, first?.ItemId);
@@ -1458,7 +1475,7 @@ namespace FamilyPortrait.Floors
         {
             var bell = environment.GetComponentInChildren<ChallengeBell>(true);
             var prize = catalog != null && catalog.Ready
-                ? ChallengePickup(room, catalog.PickChallenge(Layout.Seed, run.Player), 0xE94A3661u) : null;
+                ? ChallengePickup(room, UseBuildRecipe ? DrawBuildPassive(room, 0xE94A3661u, BuildPool.Challenge, false) : catalog.PickChallenge(Layout.Seed, run.Player), 0xE94A3661u) : null;
             var first = FindRoomEnemy(room.Template.Identifier, IsSecondFloor ? Stage02Enemy.Archetype.Puppet :
                 Stage02Enemy.Archetype.Whisper) ?? ChallengeRosterFallback(0);
             var toy = FindEncounterEnemy(IsSecondFloor ? Stage02Enemy.Archetype.BrokenDoll : Stage02Enemy.Archetype.Toy) ?? ChallengeRosterFallback(1);

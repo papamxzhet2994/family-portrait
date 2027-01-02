@@ -169,6 +169,8 @@ namespace FamilyPortrait.Childhood
                 pickup is SilencedPickup ? "silenced" : "broken_microphone";
             var mood = id is "family_portrait" or "childhood_photograph" or "sister_gift" ? Mood.Memory :
                 rare || pickup is CatalogPickup item && margin.Catalog && margin.Catalog.IsRarePassive(item) ? Mood.Rare : Mood.Everyday;
+            if (run.Player.BuildRecipeEnabled && margin.Catalog != null)
+                effect += $" · Q{margin.Catalog.Quality(id)}";
             Reward(pickup.ItemName, effect, 5, pickup.Icon ? pickup.Icon :
                 AlbumKit.Mark(pickup is SilencedPickup ? 32 : 31), mood, id);
         }

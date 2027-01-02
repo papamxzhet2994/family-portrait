@@ -30,6 +30,9 @@ namespace FamilyPortrait.Combat
         internal bool ActiveItemShieldReady => Time.time < shieldUntil;
         internal bool HasActiveSpeaker => speakerActor != null && Time.time < speakerUntil;
 
+        private float BuildActivePower(ActiveItemDefinition item) => BuildRecipeEnabled && buildCatalog.Rule(item.Id)?.activePower > 0 ? buildCatalog.Rule(item.Id).activePower : item.Power;
+        private float BuildActiveDuration(ActiveItemDefinition item) => BuildRecipeEnabled && buildCatalog.Rule(item.Id)?.activeDuration > 0 ? buildCatalog.Rule(item.Id).activeDuration : item.Duration;
+
         private PlayerStatValues ApplyActiveItemModifiers(PlayerStatValues current)
         {
             bool boost = MegaphoneBoostActive;
@@ -39,7 +42,7 @@ namespace FamilyPortrait.Combat
             var active = new StatModifiers
             {
                 DamageRatio = boost ? boostPower : 0f,
-                RadiusRatio = boost ? .25f : 0f,
+                RadiusRatio = boost ? (BuildRecipeEnabled ? .12f : .25f) : 0f,
                 FireRateRatio = fast ? ratePower : 0f
             };
             return active.Apply(current);
@@ -60,14 +63,14 @@ namespace FamilyPortrait.Combat
                     if (!inCombat || projectilePool == null)
                         return false;
                     projectilePool.ClearHostileAt(at, item.Radius);
-                    PanicDamage(room, at, item.Radius, item.Power);
+                    PanicDamage(room, at, item.Radius, BuildActivePower(item));
                     follow = false;
                     break;
                 case ActiveItemKind.BrokenMegaphone:
                     if (!inCombat || MegaphoneBoostActive)
                         return false;
-                    boostUntil = now + item.Duration;
-                    boostPower = item.Power;
+                    boostUntil = now + BuildActiveDuration(item);
+                    boostPower = BuildActivePower(item);
                     break;
                 case ActiveItemKind.CassetteRewind:
                     if (!inCombat || !TryRewind(item.Duration, room, out var from))
@@ -80,8 +83,8 @@ namespace FamilyPortrait.Combat
                 case ActiveItemKind.DeadSilence:
                     if (!inCombat || now < slowUntil)
                         return false;
-                    slowUntil = now + item.Duration;
-                    Health.HostileClockScale = 1f - Mathf.Clamp(item.Power, .05f, .8f);
+                    slowUntil = now + BuildActiveDuration(item);
+                    Health.HostileClockScale = 1f - Mathf.Clamp(BuildActivePower(item), .05f, .8f);
                     if (projectilePool != null)
                         projectilePool.ActiveItemHostileClock = Health.HostileClockScale;
                     visualSize = item.Radius > 0f ? item.Radius : 4.6f;
@@ -107,14 +110,14 @@ namespace FamilyPortrait.Combat
                 case ActiveItemKind.EmergencyBattery:
                     if (!inCombat || now < rateUntil)
                         return false;
-                    rateUntil = now + item.Duration;
-                    ratePower = item.Power;
+                    rateUntil = now + BuildActiveDuration(item);
+                    ratePower = BuildActivePower(item);
                     canFireAt = Mathf.Min(canFireAt, now + 1f / Stats.FireRate);
                     break;
                 case ActiveItemKind.OldPhotograph:
                     if (Health.Current >= Health.Max - .001f || item.Power <= 0f)
                         return false;
-                    Health.Heal(item.Power);
+                    Health.Heal(BuildActivePower(item));
                     break;
                 case ActiveItemKind.FaultySpeaker:
                     if (!inCombat || projectilePool == null || HasActiveSpeaker)
@@ -280,9 +283,9 @@ namespace FamilyPortrait.Combat
                 foreach (var collider in prop.GetComponentsInChildren<Collider>(true))
                     collider.enabled = false;
             }
-            speakerUntil = Time.time + item.Duration;
+            speakerUntil = Time.time + BuildActiveDuration(item);
             speakerNext = Time.time + .22f;
-            speakerPower = item.Power;
+            speakerPower = BuildActivePower(item);
             speakerRadius = item.Radius;
         }
 

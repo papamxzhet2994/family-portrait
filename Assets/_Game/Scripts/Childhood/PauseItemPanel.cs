@@ -204,20 +204,27 @@ namespace FamilyPortrait.Childhood
                 if ((modifiers & modifier.Id) != 0)
                     Row(modifier.Id.ToString(), modifier.Title, modifier.Description,
                         FloorModifierIcons.Icon(modifier.Id), false, true, modifier.Tone);
+            string Quality(string id) => loadout.BuildRecipeEnabled && catalog != null ? $" · Q{catalog.Quality(id)}" : "";
+            if (loadout.BuildRecipeEnabled)
+            {
+                var s = loadout.Stats;
+                Row("build-stats", "Крик", $"Урон {s.Damage:0.##}; темп {s.FireRate:0.##}; дальность {s.Range:0.##}; радиус {s.Radius:0.##}; скорость волны {s.ProjectileSpeed:0.##}; отбрасывание {s.Knockback:0.##}", AlbumKit.Mark(4), false);
+                Row("build-stats-condition", "Состояние", $"Ходьба {s.MoveSpeed:0.##}; ОЗ {s.MaxHealth:0.##}; шанс призыва {s.EffectChance:P0}", AlbumKit.Mark(5), false);
+            }
             if (loadout.ActiveItem != null)
-                Row(loadout.ActiveItem.Id, loadout.ActiveItem.Title + $"  {loadout.ActiveCharges}/{loadout.ActiveItem.Capacity}",
-                    loadout.ActiveItem.Description, loadout.ActiveItem.Icon, false);
+                Row(loadout.ActiveItem.Id, loadout.ActiveItem.Title + $"  {loadout.ActiveCharges}/{loadout.ActiveItem.Capacity}" + Quality(loadout.ActiveItem.Id),
+                    loadout.PickupEffect(loadout.ActiveItem.Id,loadout.ActiveItem.Description), loadout.ActiveItem.Icon, false);
             if (loadout.Overloaded)
-                Row("broken_microphone","Сломанный микрофон","+20% к урону, +19% к радиусу",microphone,false);
+                Row("broken_microphone","Сломанный микрофон"+Quality("broken_microphone"),loadout.PickupEffect("broken_microphone","+20% к урону, +19% к радиусу"),microphone,false);
             if (loadout.Silenced)
-                Row("silenced","Тишина","+30% к базовому урону крика",AlbumKit.Mark(32),false);
+                Row("silenced","Тишина"+Quality("silenced"),loadout.PickupEffect("silenced","+30% к базовому урону крика"),AlbumKit.Mark(32),false);
             if (catalog != null)
                 foreach (CatalogPickup item in catalog.Entries())
                 {
                     if (item == null || !loadout.OwnsItem(item.ItemId))
                         continue;
                     bool spent = item.ItemId == "sister_gift" && loadout.SisterGiftSpent;
-                    Row(item.ItemId,item.ItemName,spent ? "Потрачен: спас от смертельного удара" :
+                    Row(item.ItemId,item.ItemName + Quality(item.ItemId),spent ? "Потрачен: спас от смертельного удара" :
                         loadout.PickupEffect(item.ItemId, item.Effect),item.Icon,spent);
                 }
             content.sizeDelta = new Vector2(0f, rowsHeight);

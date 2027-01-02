@@ -1,4 +1,5 @@
 using FamilyPortrait.Audio;
+using FamilyPortrait.Childhood;
 using FamilyPortrait.Controls;
 using FamilyPortrait.Characters;
 using UnityEngine;
@@ -81,7 +82,7 @@ namespace FamilyPortrait.Combat
             breathUntil = Time.time + breathDuration;
             canFireAt = Time.time + Mathf.Max(breathDuration, .86f / values.FireRate);
             aimPoseUntil = breathUntil;
-            float power = Mathf.Lerp(.68f, 3.85f, charge * charge);
+            float power = Mathf.Lerp(.68f, BuildRecipeEnabled ? 2.85f : 3.85f, charge * charge);
             values.Damage *= power;
             values.Range *= Mathf.Lerp(.45f, 1.26f, charge);
             values.Radius = Mathf.Clamp(values.Radius * Mathf.Lerp(.84f, 2.25f, charge), .16f, .95f);
@@ -256,8 +257,11 @@ namespace FamilyPortrait.Combat
                 bool resonance = player.loadout.Has(RunItemLoadout.Resonance);
                 bool speaker = player.loadout.Has(RunItemLoadout.BrokenSpeaker);
                 if (resonance || speaker)
-                    player.projectilePool.ResolveScreamImpact(target, point, player.gameObject, dealt,
-                        player.blockingMask, resonance, speaker);
+                {
+                    bool cascade = target.IsDead && player.HasBuildTrait(BuildAttackTrait.Cascade);
+                    player.projectilePool.ResolveScreamImpact(target, point, player.gameObject,
+                        cascade ? Mathf.Max(dealt, damage * .85f) : dealt, player.blockingMask, resonance, speaker, cascade: cascade);
+                }
             }
         }
     }

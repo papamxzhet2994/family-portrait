@@ -38,6 +38,7 @@ namespace FamilyPortrait.Floors
             report.eligibleBossTemplateIds = (string[])checkpointBossPool.Clone();
             report.roomFormatVersion = roomFormatVersion;
             report.encounterVersion = encounterVersion;
+            report.itemRecipeVersion = itemRecipeVersion;
             report.routeVersion = routeVersion;
             report.initialModifiers = (int)InitialModifiers;
             report.seedRecipe = !string.IsNullOrEmpty(report.bossTemplateId) && checkpointBossPool.Length > 0;

@@ -49,6 +49,9 @@ namespace FamilyPortrait.Saving
         public bool hardRewardUnlock;
         public int roomFormatVersion;
         public int encounterVersion; // 0: legacy, 1: weighted, 2: minor enemies, 3: packs, 4: second wave, 5: refreshed first-floor roster, 6: first-floor balance, 7: second-floor small opponents, 8: tactical campaign.
+        public int itemRecipeVersion; // Independent item-generation recipe; legacy saves keep the old catalogue rolls.
+        public string[] itemHistory = Array.Empty<string>(); // Offers reserved on prior floors, including swapped/traded items.
+        public ItemDrawSnapshot[] itemDraws = Array.Empty<ItemDrawSnapshot>();
         public int hazardVersion; // 0: legacy encounters; 1: CHILDHOOD II environmental encounters.
         public int routeVersion;
         public SavedPsyche psyche;
@@ -72,6 +75,13 @@ namespace FamilyPortrait.Saving
         public bool HasFloorHandoff => advanceToSecondFloor || advanceToThirdFloor;
         public int PendingFloorIndex => HasFloorHandoff ? FloorIndex + 1 : FloorIndex;
         public int RootSeed => FloorIndex == 0 ? seed : campaignSeed;
+    }
+
+    [Serializable]
+    public sealed class ItemDrawSnapshot
+    {
+        public string key;
+        public string itemId;
     }
 
     [Serializable]
@@ -233,12 +243,28 @@ namespace FamilyPortrait.Saving
         internal static bool ValidDifficulty(RunDifficulty mode, int revision) =>
             mode == RunDifficulty.Normal && revision == 0 || mode == RunDifficulty.Hard && revision == 1;
 
+        private static bool ValidItemRecipe(RunSnapshot run)
+        {
+            if (run.itemRecipeVersion == 0) return (run.itemHistory?.Length ?? 0) == 0 && (run.itemDraws?.Length ?? 0) == 0;
+            if (run.itemHistory == null || run.itemDraws == null || run.itemHistory.Length > 64 || run.itemDraws.Length > 128)
+                return false;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in run.itemHistory)
+                if (string.IsNullOrEmpty(id) || id.Length > 48 || !ids.Add(id)) return false;
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var draw in run.itemDraws)
+                if (draw == null || string.IsNullOrEmpty(draw.key) || draw.key.Length > 48 || !keys.Add(draw.key) ||
+                    string.IsNullOrEmpty(draw.itemId) || draw.itemId.Length > 48 || !ids.Add(draw.itemId)) return false;
+            return true;
+        }
+
         internal static bool IsValid(RunSnapshot run)
         {
             if (run == null || run.schemaVersion != RunSnapshot.CurrentSchema ||
                 !ValidDifficulty(run.difficulty, run.difficultyRevision) ||
                 run.hardRewardUnlock && run.difficulty != RunDifficulty.Hard ||
                 run.routeVersion < 0 || run.routeVersion > 1 ||
+                run.itemRecipeVersion is < 0 or > 1 || !ValidItemRecipe(run) ||
                 (uint)run.psyche > (uint)SavedPsyche.Breakdown ||
                 run.psyche != SavedPsyche.Legacy && (run.floorId != RunSnapshot.ChildhoodFirstFloor && !run.IsSecondFloor ||
                     !string.IsNullOrEmpty(run.challengeId) ||

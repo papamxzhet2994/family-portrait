@@ -8,7 +8,7 @@ namespace FamilyPortrait.Saving
     public sealed class RunBuildStats
     {
         public float health, maxHealth, damage, fireRate, moveSpeed, projectileSpeed, range, radius,
-            spread, knockback, invulnerability;
+            spread, knockback, invulnerability, effectChance;
         public int coins, impulses;
         public bool giftSpent;
 
@@ -30,6 +30,7 @@ namespace FamilyPortrait.Saving
         public bool bossDefeated, partialHistory, seedRecipe, practice;
         public int routeVersion, roomFormatVersion, initialModifiers, challengeRevision;
         public int encounterVersion;
+        public int itemRecipeVersion;
         public int floorIndex; // Zero-based; old histories implicitly belong to CHILDHOOD I.
         // Cumulative totals from all floors before floorIndex.
         public int priorFloorVisited, priorFloorCleared, priorFloorCombatClears;

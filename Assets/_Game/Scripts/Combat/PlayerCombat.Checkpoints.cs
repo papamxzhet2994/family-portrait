@@ -38,6 +38,7 @@ namespace FamilyPortrait.Combat
             if (!string.IsNullOrEmpty(saved.activeItemId) &&
                 (active == null || saved.activeCharges < 0 || saved.activeCharges > active.Capacity))
                 return false;
+            trial.Configure(buildCatalog);
             var basis = ChallengeBase();
             var resolved = trial.Resolve(basis, default, ItemContext);
             float cap = Mathf.Max(1f, ChallengeMaximum(resolved.MaxHealth) - paid);

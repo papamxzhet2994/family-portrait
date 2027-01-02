@@ -13,7 +13,7 @@ namespace FamilyPortrait.Floors
 #if FAMILY_PORTRAIT_CHILDHOOD_DEMO
             0;
 #else
-            challenge != null || replayRecipe != null || run.DailyRecipe != null || run.IsDemoCampaign ? 0 : (IsSecondFloor || IsThirdFloor ? 2 : 1);
+            challenge != null || (replayRecipe != null && replayRecipe.itemRecipeVersion == 0) || run.DailyRecipe != null || run.IsDemoCampaign ? 0 : (IsSecondFloor || IsThirdFloor ? 2 : 1);
 #endif
 
         private bool UseCampaignRewardPolicy => ExpansionRewardTier > 0 &&
@@ -25,6 +25,13 @@ namespace FamilyPortrait.Floors
                 (HasModifier(FloorModifier.LuckyChildhood) ? 40 : 0) +
                 (HasModifier(FloorModifier.FamilyPressure) && room.Depth >= 3 ? 15 : 0);
             int tier = ExpansionRewardTier;
+            if (UseBuildRecipe)
+            {
+                var category = CampaignRewardPolicy.Select(Layout.Seed, room.ContentSeed, treasure, tier,
+                    TacticalEncounter ? configuration.ProceduralEncounters.tacticalRareRewardChance : configuration.CampaignRareRewardChance, modifierBonus);
+                bool rare = category == CampaignRewardPolicy.Pool.BaseRare || category == CampaignRewardPolicy.Pool.ExpansionRare;
+                return DrawBuildPassive(room, 0x419A0F63u, treasure ? BuildPool.Treasure : BuildPool.Combat, rare);
+            }
             if (UseCampaignRewardPolicy)
                 return PickCampaignReward(room, treasure, tier, modifierBonus);
 

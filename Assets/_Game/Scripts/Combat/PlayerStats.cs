@@ -17,6 +17,7 @@ namespace FamilyPortrait.Combat
         [Range(0f, 60f)] public float Spread;
         [Min(0f)] public float Knockback;
         [Min(0f)] public float Invulnerability;
+        [Range(0f,1f)] public float EffectChance;
 
         public static PlayerStatValues Defaults => new PlayerStatValues
         {
@@ -35,9 +36,13 @@ namespace FamilyPortrait.Combat
         public float RadiusRatio;
         public float AddedRange;
         public int ExtraImpulses;
+        public float ProjectileSpeedRatio, KnockbackRatio, EffectChanceBonus;
 
         public PlayerStatValues Apply(PlayerStatValues value)
         {
+            value.ProjectileSpeed = Mathf.Max(.1f, value.ProjectileSpeed * (1f + ProjectileSpeedRatio));
+            value.Knockback = Mathf.Max(0f, value.Knockback * (1f + KnockbackRatio));
+            value.EffectChance = Mathf.Clamp01(value.EffectChance + EffectChanceBonus);
             value.MaxHealth = Mathf.Max(.1f, value.MaxHealth + BonusMaximumHealth);
             value.MoveSpeed = Mathf.Max(.1f, value.MoveSpeed * (1f + MoveSpeedRatio));
             value.Damage = Mathf.Max(.1f, value.Damage * (1f + DamageRatio));

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FamilyPortrait.Childhood;
 
 namespace FamilyPortrait.Combat
 {
@@ -60,8 +61,10 @@ namespace FamilyPortrait.Combat
         internal readonly PedalBoard Board = new();
         private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
         private int voiceUpgrades;
+        private ItemRewardCatalog statsCatalog;
+        internal void Configure(ItemRewardCatalog catalog) => statsCatalog = catalog;
         internal bool HasStockVoice => voiceUpgrades == 0;
-        internal float TacticalVolleyPenalty => Math.Max(0f, 1f - .25f * voiceUpgrades);
+        internal float TacticalVolleyPenalty => Math.Max(statsCatalog != null ? .50f : 0f, 1f - .25f * voiceUpgrades);
 
         private static bool ChangesScream(string id) => id is DeepBreath or Microphone or Silenced or Feedback or Delay or
             Chorus or SecondVoice or Distortion or Overdrive or Octaver or Resonance or BrokenSpeaker or
@@ -87,6 +90,20 @@ namespace FamilyPortrait.Combat
         }
 
         internal bool Has(string id) => equipped.Contains(id);
+        private int traitRevision = -1;
+        private ItemRewardCatalog traitCatalog;
+        private BuildAttackTrait traits;
+        internal bool HasTrait(ItemRewardCatalog catalog, BuildAttackTrait trait)
+        {
+            if (traitRevision != Revision || traitCatalog != catalog)
+            {
+                traits = 0;
+                traitCatalog = catalog;
+                traitRevision = Revision;
+                foreach (string id in equipped) traits |= catalog.Rule(id)?.attackTraits ?? BuildAttackTrait.None;
+            }
+            return (traits & trait) != 0;
+        }
         internal bool TryEquip(string id)
         {
             if (!IsKnownPassive(id) || !equipped.Add(id))
@@ -131,7 +148,7 @@ namespace FamilyPortrait.Combat
         {
             // Phase out the starter reduction as voice effects stack. Keep the original
             // four-effect output, including challenge scaling, before applying item ratios.
-            if (voiceUpgrades >= 3)
+            if (statsCatalog == null && voiceUpgrades >= 3)
             {
                 float weight = voiceUpgrades == 3 ? .5f : 1f;
                 var stock = PlayerStatValues.Defaults;
@@ -140,6 +157,8 @@ namespace FamilyPortrait.Combat
                 basis.Radius *= 1f + weight * (.33f / stock.Radius - 1f);
                 basis.Knockback *= 1f + weight * (3.1f / stock.Knockback - 1f);
             }
+
+            if (statsCatalog != null) return ResolveConfigured(basis, temporary, context);
 
             // Sum the item's rates within the permanent layer; multiply independent temporary rates.
             // Clamp exactly once after both layers, so a temporary effect cannot depend on equip order.
@@ -181,6 +200,45 @@ namespace FamilyPortrait.Combat
                 result.Spread = Math.Max(13f, result.Spread);
             if (Has(BrokenGlasses))
                 result.Spread += 3.5f;
+            return result;
+        }
+
+        // Permanent additive values, independent multipliers, then run conditions and temporary
+        // effects. Sorted equipped IDs keep floating-point accumulation deterministic.
+        private PlayerStatValues ResolveConfigured(PlayerStatValues basis, StatModifiers temporary, RunItemContext context)
+        {
+            float damage = 0, radius = 0, rateAdd = 0, range = 0, health = 0, spread = 0, minSpread = 0, proc = 0;
+            float move = 1, rate = 1, rangeRatio = 1, knockback = 1, velocity = 1;
+            int impulses = 0;
+            foreach (string id in equipped)
+            {
+                var rule = statsCatalog.Rule(id);
+                if (rule == null) continue;
+                var s = rule.stats;
+                damage += s.damage; radius += s.radius; rateAdd += s.rateAdd; range += s.range;
+                health += s.health; spread += s.spread; minSpread = Math.Max(minSpread, s.minSpread);
+                impulses += s.impulses; proc += s.procChance;
+                move *= 1f + s.move; rate *= 1f + s.rate; rangeRatio *= 1f + s.rangeRatio;
+                knockback *= 1f + s.knockback; velocity *= 1f + s.velocity;
+            }
+            int clears = Has(Independence) ? Math.Clamp(context.IndependentClears, 0, 4) : 0;
+            bool solo = context.Solo && Has(EmptyChair), birthday = Has(HappyBirthday);
+            damage += .025f * clears + (context.LowHealth ? .18f : 0f) + (birthday && context.Birthday == 1 ? .12f : 0f);
+            move *= 1f + .015f * clears + (solo ? .05f : 0f);
+            rate *= (context.LowHealth ? 1.08f : 1f) * (context.PerfectClear ? 1.12f : 1f) *
+                (1f + rateAdd + (solo ? .10f : 0f) + (birthday && context.Birthday == 2 ? .12f : 0f));
+            temporary.BonusMaximumHealth += health + (birthday && context.Birthday == 0 ? 1f : 0f);
+            temporary.AddedRange = (basis.Range + temporary.AddedRange + range) * rangeRatio - basis.Range;
+            temporary.DamageRatio = (1f + damage) * (1f + temporary.DamageRatio) - 1f;
+            temporary.RadiusRatio = (1f + radius) * (1f + temporary.RadiusRatio) - 1f;
+            temporary.MoveSpeedRatio = move * (1f + temporary.MoveSpeedRatio) - 1f;
+            temporary.FireRateRatio = rate * (1f + temporary.FireRateRatio) - 1f;
+            temporary.KnockbackRatio = knockback * (1f + temporary.KnockbackRatio) - 1f;
+            temporary.ProjectileSpeedRatio = velocity * (1f + temporary.ProjectileSpeedRatio) - 1f;
+            temporary.EffectChanceBonus += proc;
+            temporary.ExtraImpulses += impulses;
+            var result = temporary.Apply(basis);
+            result.Spread = Math.Max(minSpread, result.Spread) + spread;
             return result;
         }
 

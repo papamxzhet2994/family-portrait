@@ -6,7 +6,7 @@ using FamilyPortrait.Combat;
 namespace FamilyPortrait.Childhood
 {
     [CreateAssetMenu(menuName = "Family Portrait/Items/Childhood reward catalog")]
-    public sealed class ItemRewardCatalog : ScriptableObject
+    public sealed partial class ItemRewardCatalog : ScriptableObject
     {
         public const string ResourcePath = "ChildhoodRewards/ItemRewardCatalog";
 

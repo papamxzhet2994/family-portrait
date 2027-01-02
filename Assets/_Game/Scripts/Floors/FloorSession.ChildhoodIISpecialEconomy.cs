@@ -69,6 +69,10 @@ namespace FamilyPortrait.Floors
             if (catalog == null || Layout == null || room == null || run?.Player == null)
                 return null;
 
+            if (UseBuildRecipe && !ownedTrade)
+                return DrawBuildPassive(room, salt, room.Kind == RoomKind.Secret ? BuildPool.Secret : BuildPool.Special, rare,
+                    id => id != except && (!excludeHealthBoost || (id != RunItemLoadout.LastCookie && id != RunItemLoadout.HappyBirthday)), strictRare);
+
             CatalogPickup best = null;
             uint bestRank = 0;
             bool bestRarity = false;

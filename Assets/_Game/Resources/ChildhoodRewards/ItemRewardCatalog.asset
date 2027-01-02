@@ -230,3 +230,1223 @@ MonoBehaviour:
     duration: 7
     power: 0.55
     radius: 6.8
+  buildRules:
+  - id: broken_microphone
+    quality: 2
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0.12
+      radius: 0.1
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "+12% к урону, +10% к радиусу."
+    activePower: 0
+    activeDuration: 0
+    weights: 0000000000000000000000000000000000000000000000000000000000000000
+  - id: silenced
+    quality: 2
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0.15
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "+15% к базовому урону крика."
+    activePower: 0
+    activeDuration: 0
+    weights: 0000000000000000000000000000000000000000000000000000000000000000
+  - id: feedback
+    quality: 3
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 0900000005000000080000000c000000180000000a000000090000000d000000
+  - id: delay
+    quality: 3
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Повторяет крик через 0,21 с с 36% урона; учитывает порядок педалей."
+    activePower: 0
+    activeDuration: 0
+    weights: 0b000000070000000c0000000d00000010000000100000000a0000000f000000
+  - id: chorus
+    quality: 3
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 13
+      velocity: 0
+      procChance: 0
+      impulses: 2
+    descriptionOverride: "Три волны по 43% урона вместо одной."
+    activePower: 0
+    activeDuration: 0
+    weights: 0800000004000000090000000e0000000c0000000c0000000d0000000e000000
+  - id: second_voice
+    quality: 2
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Обратная волна с 55% урона."
+    activePower: 0
+    activeDuration: 0
+    weights: 1800000014000000110000000e00000009000000100000000c00000012000000
+  - id: distortion
+    quality: 2
+    roles: 133
+    attackTraits: 0
+    stats:
+      damage: 0.08
+      radius: 0.14
+      move: 0
+      rate: -0.06
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "+8% урона, +14% радиуса, −6% темпа. Заряженный клиппинг пробивает цель."
+    activePower: 0
+    activeDuration: 0
+    weights: 180000001800000016000000120000000e000000140000001200000011000000
+  - id: overdrive
+    quality: 2
+    roles: 133
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: -0.08
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Темп −8%. Заряд крика увеличивает урон на 35% и радиус."
+    activePower: 0
+    activeDuration: 0
+    weights: 0d0000000c0000000a000000140000001200000010000000170000000c000000
+  - id: sister_gift
+    quality: 3
+    roles: 9
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 09000000050000000f0000000a000000080000000e0000000000000015000000
+  - id: last_cookie
+    quality: 2
+    roles: 9
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 1
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 1400000016000000180000000c00000007000000080000000000000013000000
+  - id: octaver
+    quality: 2
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Вторая короткая низкая волна: 30% урона и сильный отброс."
+    activePower: 0
+    activeDuration: 0
+    weights: 1600000014000000120000000e0000000f0000000c0000000b0000000e000000
+  - id: resonance
+    quality: 3
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "32% нанесённого криком урона передаются соседней цели."
+    activePower: 0
+    activeDuration: 0
+    weights: 0a000000070000000c000000120000000e000000110000000e0000000e000000
+  - id: broken_speaker
+    quality: 3
+    roles: 5
+    attackTraits: 2
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Ранит соседей на 22% урона. Убийство — до трёх затухающих вспышек (38%, 25%, 16%)."
+    activePower: 0
+    activeDuration: 0
+    weights: 0a000000070000000c000000110000001000000013000000130000000c000000
+  - id: mothers_sweater
+    quality: 2
+    roles: 137
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: -0.09
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 1400000011000000190000000c000000080000000a0000000400000017000000
+  - id: old_backpack
+    quality: 3
+    roles: 41
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 09000000070000001a0000000d000000090000000e000000000000001a000000
+  - id: loose_tooth
+    quality: 1
+    roles: 69
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 1f00000023000000190000000900000007000000120000000e00000010000000
+  - id: fuzz
+    quality: 2
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0.08
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "+8% к урону; волны меняют размер и слегка отклоняются."
+    activePower: 0
+    activeDuration: 0
+    weights: 1900000019000000120000000e0000001000000010000000140000000c000000
+  - id: mute
+    quality: 2
+    roles: 133
+    attackTraits: 0
+    stats:
+      damage: 0.5
+      radius: 0
+      move: 0
+      rate: -0.38
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0.18
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "+50% к урону и +18% к отбросу, но темп ниже на 38%."
+    activePower: 0
+    activeDuration: 0
+    weights: 0a000000070000000800000012000000140000000d0000001a0000000a000000
+  - id: broken_jaw
+    quality: 1
+    roles: 133
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0.35
+      move: 0
+      rate: -0.08
+      rateAdd: 0
+      range: 0
+      rangeRatio: -0.42
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Крик шире на 35%, но дальность ниже на 42%, темп ниже на 8%."
+    activePower: 0
+    activeDuration: 0
+    weights: 1a000000190000000c0000000f0000000c00000011000000180000000c000000
+  - id: unstable_frequency
+    quality: 0
+    roles: 197
+    attackTraits: 0
+    stats:
+      damage: -0.22
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 5
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Урон −22%, разброс +5°. Волна петляет и даёт боковые импульсы при первой стене."
+    activePower: 0
+    activeDuration: 0
+    weights: 260000001e000000110000000e000000100000000f000000160000000c000000
+  - id: unsent_message
+    quality: 0
+    roles: 197
+    attackTraits: 0
+    stats:
+      damage: -0.12
+      radius: 0
+      move: 0
+      rate: -0.25
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Урон −12%, темп −25%. После 1,1 с тишины следующий крик на 35% сильнее."
+    activePower: 0
+    activeDuration: 0
+    weights: 230000002c00000012000000080000000a0000000e0000001200000015000000
+  - id: not_good_enough
+    quality: 2
+    roles: 69
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "При трети здоровья или ниже +18% к урону и +8% к темпу."
+    activePower: 0
+    activeDuration: 0
+    weights: 16000000140000000c0000000e0000000c000000150000001c0000000e000000
+  - id: white_noise
+    quality: 3
+    roles: 69
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Каждые 4,5 с боя — 6 коротких импульсов по 18% урона."
+    activePower: 0
+    activeDuration: 0
+    weights: 0b000000090000000d0000000e0000001400000011000000120000000c000000
+  - id: screaming_inside
+    quality: 3
+    roles: 69
+    attackTraits: 4
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "За потерянное ОЗ +15% к следующему крику (до +45%). Ранение вызывает шесть коротких волн по 18%."
+    activePower: 0
+    activeDuration: 0
+    weights: 08000000070000000a00000014000000140000000f0000001e0000000f000000
+  - id: tinnitus
+    quality: 1
+    roles: 197
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: -0.1
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Темп −10%; каждые 3,8 с боя две орбитальные волны по 30% урона."
+    activePower: 0
+    activeDuration: 0
+    weights: 1d0000001d0000000f0000000e0000000c00000011000000170000000c000000
+  - id: family_portrait
+    quality: 3
+    roles: 133
+    attackTraits: 0
+    stats:
+      damage: 0.08
+      radius: 0.07
+      move: -0.1
+      rate: 0
+      rateAdd: 0.06
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "+8% урона, +7% радиуса, +6% темпа, −10% скорости ходьбы."
+    activePower: 0
+    activeDuration: 0
+    weights: 06000000050000000a000000120000000c0000000c000000070000001e000000
+  - id: perfect_child
+    quality: 2
+    roles: 69
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Чистая зачистка: +12% к темпу атаки на 12 с."
+    activePower: 0
+    activeDuration: 0
+    weights: 190000001c000000100000000e000000060000001a0000000800000014000000
+  - id: empty_chair
+    quality: 2
+    roles: 85
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Без спутников +10% темпа и +5% скорости ходьбы."
+    activePower: 0
+    activeDuration: 0
+    weights: 1600000018000000120000000a0000000f000000140000001800000016000000
+  - id: broken_glasses
+    quality: 3
+    roles: 5
+    attackTraits: 1
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 2
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 3.5
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 0a000000090000000c0000001300000016000000120000000f0000000e000000
+  - id: independence
+    quality: 3
+    roles: 85
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "За каждую обычную зачистку +2,5% урона и +1,5% скорости ходьбы, до четырёх."
+    activePower: 0
+    activeDuration: 0
+    weights: 0a000000080000000c0000001600000009000000160000000900000011000000
+  - id: happy_birthday
+    quality: 2
+    roles: 65
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 1800000011000000100000000e0000000a0000000f000000050000001f000000
+  - id: childhood_photograph
+    quality: 1
+    roles: 65
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 170000000f0000000f00000009000000100000000c000000000000001e000000
+  - id: sound_collapse
+    quality: 4
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 0300000002000000030000000c0000000e000000090000000a00000007000000
+  - id: screaming_mirror
+    quality: 3
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 0700000006000000070000001400000016000000100000001800000010000000
+  - id: broken_frequency
+    quality: 2
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 18000000160000000e0000000e0000001200000010000000100000000d000000
+  - id: nervous_system
+    quality: 3
+    roles: 133
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "За 8 криков темп растёт до +28%, дальность снижается на 35%; передышка снимает оба эффекта."
+    activePower: 0
+    activeDuration: 0
+    weights: 09000000080000000a000000120000000e00000011000000180000000d000000
+  - id: dead_channel
+    quality: 2
+    roles: 69
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 120000000e000000090000001400000014000000110000001300000010000000
+  - id: inner_demons
+    quality: 4
+    roles: 69
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 0300000002000000030000000f00000012000000080000000f00000008000000
+  - id: pressure_point
+    quality: 3
+    roles: 69
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "До трёх ступеней +8,5% урона по одной цели, по 5% против босса."
+    activePower: 0
+    activeDuration: 0
+    weights: 0a0000000a0000000e000000160000000e000000150000000d0000000f000000
+  - id: damaged_eardrum
+    quality: 3
+    roles: 133
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "До +38% урона в упор и −25% после 7,7 м."
+    activePower: 0
+    activeDuration: 0
+    weights: 0a00000009000000080000001400000011000000120000001a0000000d000000
+  - id: aftershock
+    quality: 3
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Через 0,39 с после попадания взрыв радиусом 1,34 м. Урон 0,5 + 30% попадания, максимум 5,5."
+    activePower: 0
+    activeDuration: 0
+    weights: 090000000800000009000000150000001700000015000000150000000e000000
+  - id: uncontrolled_anger
+    quality: 2
+    roles: 69
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "После ранения +15% урона, +10% темпа, короткие боковые волны на 3,4 с."
+    activePower: 0
+    activeDuration: 0
+    weights: 17000000140000000c000000110000000d000000150000001d0000000d000000
+  - id: deep_breath
+    quality: 4
+    roles: 5
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Удерживай крик и отпусти: поток до первой стены, полностью заряженный урон до ×2,85."
+    activePower: 0
+    activeDuration: 0
+    weights: 0300000002000000030000000e0000000b000000080000000c00000007000000
+  - id: panic-button
+    quality: 2
+    roles: 14
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Гасит снаряды в радиусе 4,8 м; видимые враги получают 2,8 урона."
+    activePower: 2.8
+    activeDuration: 0
+    weights: 160000000f000000190000000000000000000000000000000000000000000000
+  - id: broken-megaphone
+    quality: 2
+    roles: 6
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "На 4,5 с +35% к урону и +12% к радиусу."
+    activePower: 0.35
+    activeDuration: 4.5
+    weights: 1900000019000000140000000000000000000000000000000000000000000000
+  - id: cassette-rewind
+    quality: 3
+    roles: 26
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 110000000a0000000f0000000000000000000000000000000000000000000000
+  - id: dead-silence
+    quality: 3
+    roles: 10
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "На 4,5 с замедляет врагов и снаряды на 30%; боссы слабее."
+    activePower: 0.3
+    activeDuration: 4.5
+    weights: 0d0000000c000000120000000000000000000000000000000000000000000000
+  - id: comfort-blanket
+    quality: 3
+    roles: 10
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 0f0000000c0000001c0000000000000000000000000000000000000000000000
+  - id: emergency-battery
+    quality: 1
+    roles: 6
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "На 4 с ускоряет крик на 45%. Два применения от полного заряда."
+    activePower: 0.45
+    activeDuration: 4
+    weights: 180000001c0000001e0000000000000000000000000000000000000000000000
+  - id: old-photograph
+    quality: 2
+    roles: 42
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "Лечение 1,5 ОЗ и снятие проклятия; при полном здоровье заряд не тратится."
+    activePower: 1.5
+    activeDuration: 0
+    weights: 1800000014000000140000000000000000000000000000000000000000000000
+  - id: faulty-speaker
+    quality: 3
+    roles: 6
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: "На 5,5 с устанавливает колонку, атакующую ближайшего видимого противника."
+    activePower: 0.45
+    activeDuration: 5.5
+    weights: 0f00000012000000100000000000000000000000000000000000000000000000
+  - id: dead_pixels
+    quality: 3
+    roles: 10
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 0f0000000a0000000c0000000000000000000000000000000000000000000000
+  - id: memory_loss
+    quality: 4
+    roles: 34
+    attackTraits: 0
+    stats:
+      damage: 0
+      radius: 0
+      move: 0
+      rate: 0
+      rateAdd: 0
+      range: 0
+      rangeRatio: 0
+      health: 0
+      knockback: 0
+      spread: 0
+      minSpread: 0
+      velocity: 0
+      procChance: 0
+      impulses: 0
+    descriptionOverride: ""
+    activePower: 0
+    activeDuration: 0
+    weights: 0500000004000000080000000000000000000000000000000000000000000000

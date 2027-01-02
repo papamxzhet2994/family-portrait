@@ -25,11 +25,37 @@ namespace FamilyPortrait.Combat
         }
         private readonly ImpactRecipient[] impactRecipients = new ImpactRecipient[48];
         private readonly Collider[] impactColliders = new Collider[48];
+        private readonly Health[] cascadeSources = new Health[3];
+        private readonly Vector3[] cascadeOrigins = new Vector3[3];
+        private readonly Health[] cascadeHits = new Health[48];
         private readonly RaycastHit[] impactPathHits = new RaycastHit[32];
         private CombatProjectile[] projectiles, expansionProjectiles;
         private Material temporaryMaterial, friendlyRibbonMaterial;
         private Light pickupGlow;
         private int cursor, expansionCursor;
+        private const int HostileReserve = 8;
+        private bool keepHostileReserve, reserveInitialized;
+        internal void PrepareBuildCapacity(bool enabled)
+        {
+            keepHostileReserve = enabled;
+            if (!enabled || reserveInitialized || projectiles == null) return;
+            var extra = BuildPool(HostileReserve, "Threat reserve");
+            int old = projectiles.Length;
+            System.Array.Resize(ref projectiles, old + extra.Length);
+            System.Array.Copy(extra, 0, projectiles, old, extra.Length);
+            reserveInitialized = true;
+        }
+        private CombatProjectile RentFriendly()
+        {
+            if (keepHostileReserve && projectiles != null)
+            {
+                int free = 0;
+                foreach (var slot in projectiles)
+                    if (!slot.gameObject.activeSelf && ++free > HostileReserve) return Rent();
+                return null;
+            }
+            return Rent();
+        }
 
         internal CombatProjectile.DrawingBuffer Geometry { get; } = new();
         internal Material ActiveItemRibbonMaterial => friendlyRibbonMaterial != null ? friendlyRibbonMaterial : ribbonMaterial;
@@ -132,7 +158,7 @@ namespace FamilyPortrait.Combat
             bool overloaded, LayerMask mask, int wallBounces = 0, bool distorted = false, bool subPulse = false,
             bool resonates = false, bool speaker = false, bool tooth = false, bool wavering = false)
         {
-            var slot = Rent();
+            var slot = RentFriendly();
             if (slot != null)
                 slot.Launch(origin, direction, owner, values.Damage, values.ProjectileSpeed, values.Range,
                     values.Radius, values.Knockback, false, overloaded, blockingMask.value & mask.value,
@@ -144,7 +170,7 @@ namespace FamilyPortrait.Combat
             bool overloaded, LayerMask mask, PedalVoice voice, int bounces, bool bass = false, bool primary = false,
             bool resonance = false, bool speaker = false, bool tooth = false, bool wavering = false)
         {
-            var slot = Rent();
+            var slot = RentFriendly();
             if (slot == null) return;
             slot.SetExpansionLaunchMode(primary, false);
             slot.SetPedalVoice(voice);
@@ -158,7 +184,7 @@ namespace FamilyPortrait.Combat
             bool overloaded, LayerMask mask, int wallBounces, bool distorted, bool resonates, bool speaker,
             bool tooth, bool wavering)
         {
-            var slot = Rent();
+            var slot = RentFriendly();
             if (slot == null)
                 return;
             // Only the lead pulse of actual player input has these new hit procs. Echoes,
@@ -210,7 +236,7 @@ namespace FamilyPortrait.Combat
         {
             for (int i = 0; i < 2; i++)
             {
-                var slot = Rent();
+                var slot = RentFriendly();
                 if (slot != null)
                     slot.LaunchOrbit(owner, damage, blockingMask.value & mask.value, i * Mathf.PI, fuzzy);
             }
@@ -226,18 +252,20 @@ namespace FamilyPortrait.Combat
         }
 
         internal void ResolveScreamImpact(Health original, Vector3 start, GameObject owner, float damage,
-            int mask, bool resonance, bool speaker, bool bankLink = false)
+            int mask, bool resonance, bool speaker, bool bankLink = false, bool cascade = false)
         {
             if (owner == null || !(damage > 0) || original.GetComponent<Stage02Enemy>() == null)
                 return;
 
             if (speaker)
             {
-                Effects?.Play(EnemyAttackFx.SpeakerBurst, owner, start, Vector3.forward, SpeakerReach);
+                Effects?.Play(EnemyAttackFx.SpeakerBurst, owner, start, Vector3.forward, cascade ? 2.05f : SpeakerReach);
                 Stage02Audio.Active?.PlaySpeakerBurst(start);
             }
 
-            float reach = resonance ? ResonanceReach + (bankLink ? 1.15f : 0f) : SpeakerReach;
+            bool build = owner.TryGetComponent<PlayerCombat>(out var hero) && hero.BuildRecipeEnabled;
+            float burstReach = cascade ? 2.05f : SpeakerReach;
+            float reach = resonance ? Mathf.Max(burstReach, ResonanceReach + (bankLink ? 1.15f : 0f)) : burstReach;
             int count = CollectImpactRecipients(original, start, reach, mask);
             int linked = -1;
             float best = reach * reach;
@@ -256,13 +284,16 @@ namespace FamilyPortrait.Combat
                 }
             }
 
+            int cascadeCount = 0;
+            // The first (lethal) impact is the stronger burst itself. Only secondary deaths
+            // are queued, so the first recipient cannot take both hits in the same frame.
             for (int i = 0; i < count; i++)
             {
                 var recipient = impactRecipients[i];
                 impactRecipients[i] = default;
-                bool inBurst = speaker && recipient.Offset.sqrMagnitude <= SpeakerReach * SpeakerReach;
+                bool inBurst = speaker && recipient.Offset.sqrMagnitude <= burstReach * burstReach;
                 bool link = i == linked;
-                float fraction = (inBurst ? .30f : 0f) + (link ? .45f : 0f);
+                float fraction = (inBurst ? (cascade ? (build ? .38f : .50f) : (build ? .22f : .30f)) : 0f) + (link ? (build ? .32f : .45f) : 0f);
                 if (fraction <= 0f || recipient.Health == null)
                     continue;
 
@@ -271,12 +302,54 @@ namespace FamilyPortrait.Combat
                 Vector3 direction = recipient.Offset.normalized;
                 bool damaged = recipient.Health.ApplyDirectedDamage(damage * fraction,
                     direction * (inBurst ? 1f : .65f), owner, direction);
+                if (damaged && cascade && speaker && recipient.Health.IsDead && cascadeCount < cascadeSources.Length - 1)
+                {
+                    cascadeSources[cascadeCount] = recipient.Health;
+                    cascadeOrigins[cascadeCount++] = start + recipient.Offset;
+                }
                 if (damaged && link)
                 {
                     Effects?.Play(EnemyAttackFx.ResonanceLink, owner, start, direction, recipient.Offset.magnitude);
                     Stage02Audio.Active?.PedalContact(start, true);
                 }
             }
+            if (cascadeCount > 0) ResolveDeathCascade(owner, damage, mask, cascadeCount);
+        }
+
+        // Death bursts use a fixed-size queue: at most three sources and 48 distinct
+        // recipients per primary. No secondary is a primary attack or emits another event.
+        private void ResolveDeathCascade(GameObject owner, float damage, int mask, int count)
+        {
+            int hitCount = 0;
+            for (int wave = 0; wave < count; wave++)
+            {
+                Health source = cascadeSources[wave];
+                Vector3 center = cascadeOrigins[wave];
+                if (source == null) continue;
+                Effects?.Play(EnemyAttackFx.SpeakerBurst, owner, center, Vector3.forward, SpeakerReach);
+                Stage02Audio.Active?.PlaySpeakerBurst(center);
+                int candidates = CollectImpactRecipients(source, center, SpeakerReach, mask);
+                for (int i = 0; i < candidates; i++)
+                {
+                    var recipient = impactRecipients[i];
+                    impactRecipients[i] = default;
+                    bool duplicate = false;
+                    for (int j = 0; j < hitCount; j++) if (cascadeHits[j] == recipient.Health) { duplicate = true; break; }
+                    if (duplicate || hitCount >= cascadeHits.Length || recipient.Health == null) continue;
+                    cascadeHits[hitCount++] = recipient.Health;
+                    bool build = owner.TryGetComponent<PlayerCombat>(out var hero) && hero.BuildRecipeEnabled;
+                    float power = damage * (wave == 0 ? (build ? .25f : .32f) : (build ? .16f : .22f));
+                    Vector3 direction = recipient.Offset.normalized;
+                    if (recipient.Health.ApplyDirectedDamage(power, direction * .7f, owner, direction) &&
+                        recipient.Health.IsDead && count < cascadeSources.Length - 1)
+                    {
+                        cascadeSources[count] = recipient.Health;
+                        cascadeOrigins[count++] = center + recipient.Offset;
+                    }
+                }
+            }
+            System.Array.Clear(cascadeSources, 0, cascadeSources.Length);
+            System.Array.Clear(cascadeHits, 0, hitCount);
         }
 
         private int CollectImpactRecipients(Health original, Vector3 start, float reach, int mask)
@@ -443,7 +516,7 @@ namespace FamilyPortrait.Combat
 
         public void PlayPickupSurge(Vector3 position)
         {
-            var slot = Rent();
+            var slot = RentFriendly();
             if (slot != null)
                 slot.Surge(position, pickupGlow, pickupGlowIntensity);
         }

@@ -34,7 +34,7 @@ namespace FamilyPortrait.Combat
 
             uint key = DemonIdentity(room.ExpansionEncounterSeed, enemy.transform, room.transform,
                 (int)enemy.EnemyType);
-            if (!DemonRoll(key))
+            if (key % 100u >= Mathf.RoundToInt(Stats.EffectChance * 100f))
                 return;
 
             for (int i = 0; i < expansionDemons.Length; i++)

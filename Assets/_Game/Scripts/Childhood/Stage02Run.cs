@@ -72,13 +72,18 @@ namespace FamilyPortrait.Childhood
         private RunPickup CurrentPickup => Floor == null ? microphone :
             current?.Boss != null ? current.Boss.Reward : floor.CurrentReward;
         public bool CanTakeItem => started && !storyLocked && !Paused && !Dead && !Completed &&
-            CurrentPickup != null && CurrentPickup.InRange(player.transform);
+            CurrentPickup != null && CurrentPickup.InRange(player.transform) && (Floor?.PassiveShopPreferred(CurrentPickup) != false);
         internal Camera MemoryExitCamera => frame != null ? frame.GetComponent<Camera>() : null;
         internal bool CanFinishFloor => started && !storyLocked && !leaving && !Paused && !Dead && !Completed &&
             current?.Boss?.NearExit == true;
-        internal string NearbyItemName => !CanTakeItem ? string.Empty :
-            CurrentPickup is CatalogPickup prize && FloorModifierIcons.Conceal(Floor, prize.ItemId)
-                ? "Неизвестный предмет" : CurrentPickup.ItemName;
+        internal string NearbyItemName => !CanTakeItem ? string.Empty : NearbyItemLabel(CurrentPickup);
+        private string NearbyItemLabel(RunPickup pickup)
+        {
+            string label = pickup is CatalogPickup prize && FloorModifierIcons.Conceal(Floor, prize.ItemId)
+                ? "Неизвестный предмет" : pickup.ItemName;
+            int cost = Floor?.PassiveShopPrice(pickup) ?? 0;
+            return cost > 0 ? (combat.Coins < cost ? $"{label} · нужно {cost} мон." : $"{label} · {cost} мон.") : label;
+        }
         private ChildhoodTelevision NearbyTelevision => started && !leaving && !Paused && !Dead && !Completed
             ? Floor?.NearbyTelevision(player.transform.position) : null;
         internal string NearbyPropAction => !started || storyLocked || leaving || Paused || Dead || Completed
@@ -431,8 +436,10 @@ namespace FamilyPortrait.Childhood
             if (!interact)
                 return;
             RunPickup item = CurrentPickup;
-            if (CanTakeItem && item.Take(combat))
+            int passivePrice = Floor?.PassiveShopPrice(item) ?? 0;
+            if (CanTakeItem && combat.Coins >= passivePrice && item.Take(combat))
             {
+                if (passivePrice > 0) combat.AddCoins(-passivePrice);
                 // The actual model transfer replaces, rather than stacks with,
                 // the older pickup flash/decorative marks.
                 if (!item.TransferredVisual && CombatVisuals.Density > .01f)
@@ -444,8 +451,13 @@ namespace FamilyPortrait.Childhood
                         projectiles?.PlayPickupSurge(player.transform.position);
                 }
                 frame.Shake(.087f);
-                string body = item is CatalogPickup catalogItem
-                    ? combat.PickupEffect(catalogItem.ItemId, item.Effect) : item.Effect;
+                string body = item switch
+                {
+                    CatalogPickup catalogItem => combat.PickupEffect(catalogItem.ItemId, item.Effect),
+                    BrokenMicrophone => combat.PickupEffect("broken_microphone", item.Effect),
+                    SilencedPickup => combat.PickupEffect("silenced", item.Effect),
+                    _ => item.Effect
+                };
                 if (Floor == null)
                     body += "\nФрагмент CHILDHOOD I пройден";
                 hud.Pickup(item, body, item is CatalogPickup reward && Floor?.IsRareRoomReward(reward) == true);
@@ -487,7 +499,7 @@ namespace FamilyPortrait.Childhood
                 if (!floor.ActiveVisualTransferred && CombatVisuals.Density > .01f)
                     projectiles?.PlayPickupSurge(player.transform.position);
                 stageAudio?.PlayPickup(player.transform.position);
-                hud.Reward(taken.Title, taken.Description, 3.8f, taken.Icon,
+                hud.Reward(taken.Title, combat.PickupEffect(taken.Id, taken.Description) + (combat.BuildRecipeEnabled ? $" · Q{Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath)?.Quality(taken.Id) ?? 0}" : ""), 3.8f, taken.Icon,
                     taken.Kind == ActiveItemKind.OldPhotograph ? Stage02Hud.Mood.Memory : Stage02Hud.Mood.Everyday, taken.Id);
                 MarkCheckpointDirty();
                 SaveStableCheckpoint();

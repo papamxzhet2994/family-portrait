@@ -214,7 +214,7 @@ namespace FamilyPortrait.Childhood
                 psychePreview = preview;
                 if (preview != null)
                 {
-                    Reward(preview.ItemName, preview.Effect, 6f, preview.Icon,
+                    Reward(preview.ItemName, run.Player.PickupEffect(preview.ItemId, preview.Effect), 6f, preview.Icon,
                         run.Floor.CurrentSpecialRoom == ChildhoodIISpecialRoomKind.Consolation ? Mood.Memory : Mood.Curse);
                     showingPsychePreview = true;
                 }

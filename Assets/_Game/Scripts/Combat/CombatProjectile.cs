@@ -58,6 +58,9 @@ namespace FamilyPortrait.Combat
         private PedalVoice voice, nextVoice;
         private Health clippedEnemy;
         private bool reflected, spentClip;
+        private readonly Health[] pierced = new Health[2];
+        private int pierceCount;
+        private bool buildPierce;
 
         internal void SetPedalVoice(PedalVoice value) => nextVoice = value;
         internal bool BelongsToExpansionExtra(GameObject owner) => expansionExtra && source == owner;
@@ -98,8 +101,13 @@ namespace FamilyPortrait.Combat
             voice = enemy ? default : nextVoice;
             nextVoice = default;
             clippedEnemy = null;
+            pierced[0] = pierced[1] = null;
+            pierceCount = 0;
+            buildPierce = false;
             reflected = spentClip = false;
             expansionPrimary = !enemy && nextExpansionPrimary;
+            buildPierce = expansionPrimary && owner != null && owner.TryGetComponent<PlayerCombat>(out var buildHero) &&
+                buildHero.HasBuildTrait(BuildAttackTrait.Pierce);
             expansionExtra = !enemy && nextExpansionExtra;
             nextExpansionPrimary = nextExpansionExtra = false;
             forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
@@ -188,6 +196,9 @@ namespace FamilyPortrait.Combat
             source = null;
             voice = nextVoice = default;
             clippedEnemy = null;
+            pierced[0] = pierced[1] = null;
+            pierceCount = 0;
+            buildPierce = false;
             reflected = spentClip = false;
             expansionPrimary = expansionExtra = nextExpansionPrimary = nextExpansionExtra = false;
             ResetDeadPixels();
@@ -480,8 +491,19 @@ namespace FamilyPortrait.Combat
             if (toothTarget && source != null && source.TryGetComponent<PlayerCombat>(out var player))
                 player.TryQueueToothPulse(target, start, dealt);
             if ((resonates || speakerBurst) && pool != null)
-                pool.ResolveScreamImpact(target, start, source, dealt, surfaces, resonates, speakerBurst,
-                    reflected && voice.Signal.BankLink);
+            {
+                bool cascade = hero != null && target.IsDead && hero.HasBuildTrait(BuildAttackTrait.Cascade);
+                pool.ResolveScreamImpact(target, start, source, cascade ? Mathf.Max(dealt, hitPower * .85f) : dealt,
+                    surfaces, resonates, speakerBurst, reflected && voice.Signal.BankLink, cascade);
+            }
+            // A piercing primary can hit at most three distinct enemies, never cover or a boss twice.
+            if (buildPierce && dealt > 0f && pierceCount < pierced.Length && target.TryGetComponent<Stage02Enemy>(out _) &&
+                travel + .1f < range && gameObject.activeSelf)
+            {
+                pierced[pierceCount++] = target;
+                ContinueClippedWave(target, .78f);
+                return;
+            }
             if (hero != null && dealt > 0f && voice.Signal.Has(Pedal.Distortion) && !spentClip &&
                 (target.IsDead || voice.StrongClip) && target.TryGetComponent<Stage02Enemy>(out _) &&
                 travel + .1f < range && gameObject.activeSelf)
@@ -490,11 +512,11 @@ namespace FamilyPortrait.Combat
 
         // A clipped primary may continue through just one enemy. Keep the same swept
         // collision position and remaining range, so it cannot jump over a nearby wall.
-        private void ContinueClippedWave(Health target)
+        private void ContinueClippedWave(Health target, float retention = .60f)
         {
             clippedEnemy = target;
             spentClip = true;
-            power *= .60f;
+            power *= retention;
             phase = flightAge;
             motion = Motion.Flight;
             hitBody = balancedBodyContact = defeatAccent = false;
@@ -517,7 +539,7 @@ namespace FamilyPortrait.Combat
 
             target = collider.GetComponentInParent<Health>();
             if (target != null)
-                return target != clippedEnemy && !target.IsDead && (target.GetComponent<PlayerCombat>() != null) == hostile;
+                return target != clippedEnemy && target != pierced[0] && target != pierced[1] && !target.IsDead && (target.GetComponent<PlayerCombat>() != null) == hostile;
             return !collider.isTrigger;
         }
 

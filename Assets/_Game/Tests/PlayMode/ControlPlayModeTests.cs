@@ -679,6 +679,16 @@ namespace FamilyPortrait.Tests
             hadSettings = PlayerPrefs.HasKey(PrefsKey);
             previousSettings = PlayerPrefs.GetString(PrefsKey);
             CallControls("ResetDefaults");
+            SetAimMode("Analog"); // Existing analogue-specific tests choose the optional profile explicitly.
+        }
+
+        [Test]
+        public void FreshDefaultsUseFourFaceButtonDirectionsWithAnOptionalAnalogProfile()
+        {
+            CallControls("ResetDefaults");
+            Assert.That(Controls.GetProperty("AimMode").GetValue(null).ToString(),Is.EqualTo("FaceButtons"));
+            SetAimMode("Analog");
+            Assert.That(Controls.GetProperty("AimMode").GetValue(null).ToString(),Is.EqualTo("Analog"));
         }
 
         private void RestoreSettings()

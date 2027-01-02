@@ -1,4 +1,5 @@
 using UnityEngine;
+using FamilyPortrait.Childhood;
 
 namespace FamilyPortrait.Combat
 {
@@ -9,11 +10,12 @@ namespace FamilyPortrait.Combat
         private const int WhiteNoiseWaveCount = 6;
         private bool roomFight;
         private float noiseClock, storedScream;
+        private float nextHurtPulse;
 
         internal bool LastShotWhiteNoise { get; private set; }
         internal float LastShotStoredScream { get; private set; }
         internal float WhiteNoiseCharge => noiseClock / WhiteNoisePeriod;
-        internal float StoredScreamCharge => storedScream / StoredScreamLimit;
+        internal float StoredScreamCharge => storedScream / (BuildRecipeEnabled ? .45f : StoredScreamLimit);
 
         private void ClearExpansionRoomEffects()
         {
@@ -37,6 +39,7 @@ namespace FamilyPortrait.Combat
                 return;
             roomFight = active;
             noiseClock = storedScream = tinnitusClock = 0f;
+            nextHurtPulse = 0f;
             if (!active)
                 projectilePool?.ClearOrbits(gameObject);
         }
@@ -50,7 +53,27 @@ namespace FamilyPortrait.Combat
         private void StoreScream(DamageHit hit)
         {
             if (roomFight && CanControl && loadout.Has(RunItemLoadout.ScreamingInside))
-                storedScream = Mathf.Min(StoredScreamLimit, storedScream + StoredScreamPerHealth * hit.Amount);
+            {
+                storedScream = Mathf.Min(BuildRecipeEnabled ? .45f : StoredScreamLimit, storedScream + (BuildRecipeEnabled ? .15f : StoredScreamPerHealth) * hit.Amount);
+                if (HasBuildTrait(BuildAttackTrait.HurtPulse) && projectilePool != null && !Health.IsDead && Time.time >= nextHurtPulse)
+                {
+                    nextHurtPulse = Time.time + 1.2f;
+                    FamilyPortrait.Audio.Stage02Audio.Active?.PlayWhiteNoiseBurst(transform.position, .30f);
+                    var pulse = Stats;
+                    // On-hit reactions cannot create echoes or procs. The stored scream remains
+                    // available for the player's next attack, including the White Noise synergy.
+                    pulse.Damage *= BuildRecipeEnabled ? .18f : .24f;
+                    pulse.Range = Mathf.Min(pulse.Range, 2.45f);
+                    pulse.Radius *= .55f;
+                    pulse.Knockback *= .35f;
+                    Vector3 center = transform.position + Vector3.up * .86f;
+                    for (int i = 0; i < WhiteNoiseWaveCount; i++)
+                    {
+                        var direction = Quaternion.Euler(0, i * 60f, 0) * transform.forward;
+                        projectilePool.SpawnPlayer(center + direction * .11f, direction, gameObject, pulse, false, blockingMask, distorted: true);
+                    }
+                }
+            }
         }
 
         private void TakeStoredScream(ref PlayerStatValues wave, ref float primaryDamage)
@@ -74,7 +97,7 @@ namespace FamilyPortrait.Combat
 
             // These are supplemental short pulses, not six new scream events.
             // They use the normal pool and collision masks, without chaining on hit.
-            wave.Damage *= .24f;
+            wave.Damage *= BuildRecipeEnabled ? .18f : .24f;
             wave.Range = Mathf.Min(wave.Range, 2.7f);
             wave.Radius *= .50f;
             wave.ProjectileSpeed *= .83f;

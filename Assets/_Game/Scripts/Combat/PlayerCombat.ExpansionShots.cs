@@ -36,15 +36,15 @@ namespace FamilyPortrait.Combat
             bool angry = ExpansionAngerActive;
             if (nerves <= 0f && !angry)
                 return value;
-            value.FireRate = Mathf.Clamp(value.FireRate * (1f + nerves * ExpansionNerveRateBonus) *
-                (angry ? 1.16f : 1f), .1f, 20f);
-            value.Range = Mathf.Max(.2f, value.Range * (1f - .30f * nerves));
+            value.FireRate = Mathf.Clamp(value.FireRate * (1f + nerves * (BuildRecipeEnabled ? .28f : ExpansionNerveRateBonus)) *
+                (angry ? (BuildRecipeEnabled ? 1.10f : 1.16f) : 1f), .1f, 20f);
+            value.Range = Mathf.Max(.2f, value.Range * (1f - (BuildRecipeEnabled ? .35f : .30f) * nerves));
             if (angry)
             {
-                value.Damage *= 1.23f;
-                value.MoveSpeed *= 1.10f;
-                value.Radius *= 1.14f;
-                value.Knockback *= 1.20f;
+                value.Damage *= BuildRecipeEnabled ? 1.15f : 1.23f;
+                value.MoveSpeed *= BuildRecipeEnabled ? 1.05f : 1.10f;
+                value.Radius *= BuildRecipeEnabled ? 1.07f : 1.14f;
+                value.Knockback *= BuildRecipeEnabled ? 1.10f : 1.20f;
             }
             return value;
         }

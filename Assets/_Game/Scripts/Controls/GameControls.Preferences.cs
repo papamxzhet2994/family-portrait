@@ -18,7 +18,7 @@ namespace FamilyPortrait.Controls
         {
             public string[] paths = new string[Count * Slots];
             public string[] facePaths = new string[Count];
-            public int padAimMode;
+            public int padAimMode = (int)PadAimMode.FaceButtons;
             public float moveDeadzone = DefaultMoveDeadzone;
             public float aimDeadzone = DefaultAimDeadzone;
             public float aimSensitivity = DefaultAimSensitivity;

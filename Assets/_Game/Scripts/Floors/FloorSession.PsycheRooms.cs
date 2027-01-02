@@ -199,6 +199,9 @@ namespace FamilyPortrait.Floors
 
             CatalogPickup Pick(string[] pool, uint salt, CatalogPickup skip)
             {
+                if (UseBuildRecipe)
+                    return DrawBuildPassive(psychePlan.Site, salt, BuildPool.Special, null,
+                        id => id != skip?.ItemId && System.Array.IndexOf(pool, id) >= 0);
                 int start = (int)(RouteRoll(psychePlan.Site, salt) % pool.Length);
                 for (int i = 0; i < pool.Length; i++)
                 {

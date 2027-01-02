@@ -49,9 +49,10 @@ namespace FamilyPortrait.Combat
                 return damage;
 
             if (eardrum)
-                damage *= EardrumMultiplier(traveled);
+                damage *= BuildRecipeEnabled ? Mathf.Lerp(1.38f,.75f,Mathf.InverseLerp(.60f,7.7f,traveled)) : EardrumMultiplier(traveled);
             if (pressure)
-                damage *= PressureMultiplier(pressureStacks, !IsExpansionEnemy(target));
+                damage *= BuildRecipeEnabled ? 1f + Mathf.Clamp(pressureStacks,0,PressureMaximum) * (IsExpansionEnemy(target) ? .085f : .05f) :
+                    PressureMultiplier(pressureStacks, !IsExpansionEnemy(target));
             return damage;
         }
 
@@ -142,7 +143,7 @@ namespace FamilyPortrait.Combat
                     Center = center,
                     Room = room,
                     Wave = room != null ? room.ChallengeWave : 0,
-                    Damage = Mathf.Clamp(.58f + .38f * actualDamage, .86f, 7f)
+                    Damage = BuildRecipeEnabled ? Mathf.Clamp(.50f + .30f * actualDamage,.75f,5.5f) : Mathf.Clamp(.58f + .38f * actualDamage, .86f, 7f)
                 };
                 if (collapse)
                 {

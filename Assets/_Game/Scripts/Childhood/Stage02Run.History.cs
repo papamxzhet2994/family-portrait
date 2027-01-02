@@ -120,7 +120,7 @@ namespace FamilyPortrait.Childhood
                 coins = actor.coins, giftSpent = combat.SisterGiftSpent,
                 damage = stats.Damage, fireRate = stats.FireRate, moveSpeed = stats.MoveSpeed,
                 projectileSpeed = stats.ProjectileSpeed, range = stats.Range, radius = stats.Radius,
-                spread = stats.Spread, knockback = stats.Knockback, invulnerability = stats.Invulnerability,
+                spread = stats.Spread, knockback = stats.Knockback, invulnerability = stats.Invulnerability, effectChance = stats.EffectChance,
                 impulses = stats.Impulses
             };
             return stamp;

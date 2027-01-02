@@ -32,8 +32,10 @@ namespace FamilyPortrait.Floors
                 return false;
 
             string otherId = PickupId(swapBonus ? room.Reward : room.Bonus);
-            CatalogPickup result = SelectMemoryLossReward(catalog.Entries(), Current, current.ItemId, otherId,
-                hero, ExpansionRewardTier);
+            CatalogPickup result = UseBuildRecipe
+                ? DrawBuildPassive(Current, 0xDCE2E4B7u, Current.Kind == RoomKind.Treasure ? BuildPool.Treasure : BuildPool.Combat,
+                    null, id => id != current.ItemId && id != otherId)
+                : SelectMemoryLossReward(catalog.Entries(), Current, current.ItemId, otherId, hero, ExpansionRewardTier);
             if (result == null)
                 return false;
 

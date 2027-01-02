@@ -83,6 +83,9 @@ namespace FamilyPortrait.Floors
                 campaignSeed = IsSecondFloor || IsThirdFloor ? OriginalSeed : 0,
                 roomFormatVersion = roomFormatVersion,
                 encounterVersion = encounterVersion,
+                itemRecipeVersion = itemRecipeVersion,
+                itemHistory = BuildHistory(),
+                itemDraws = BuildDraws(),
                 hazardVersion = hazardVersion,
                 routeVersion = routeVersion,
                 specialRoomVersion = specialRoomVersion,
@@ -165,7 +168,7 @@ namespace FamilyPortrait.Floors
             pendingCheckpoint = null;
             if (saved == null || saved.HasFloorHandoff || Layout == null || saved.floorId != CheckpointFloorId ||
                 saved.seed != Layout.Seed || saved.RootSeed != OriginalSeed ||
-                saved.encounterVersion != encounterVersion || saved.roomFormatVersion != roomFormatVersion || saved.hazardVersion != hazardVersion ||
+                saved.itemRecipeVersion != itemRecipeVersion || (itemRecipeVersion != 0 && !UseBuildRecipe) || saved.encounterVersion != encounterVersion || saved.roomFormatVersion != roomFormatVersion || saved.hazardVersion != hazardVersion ||
                 saved.routeVersion != routeVersion || saved.specialRoomVersion != specialRoomVersion || !MatchesModifierCheckpoint(saved) ||
                 saved.rooms.Length != Layout.Rooms.Count || !run.Player.CanRestoreCheckpoint(saved.player))
                 return false;

@@ -49,16 +49,19 @@ namespace FamilyPortrait.Floors
                 rememberedSources |= ActiveOfferSource(Layout.Rooms[pair.Key].Kind);
             }
 
-            Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Treasure), ActiveItemSource.Treasure);
+            Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Treasure &&
+                (!UseBuildRecipe || IsBuildTreasureActive(r))), ActiveItemSource.Treasure);
             Assign(Layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Shop && SpecialKind(r) == ChildhoodIISpecialRoomKind.None), ActiveItemSource.Shop);
-            Assign(Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Id != bonusCombatId)
-                .OrderByDescending(r => r.Depth).ThenBy(r => r.Id).FirstOrDefault(), ActiveItemSource.Combat);
+            if (!UseBuildRecipe)
+                Assign(Layout.Rooms.Where(r => r.Kind == RoomKind.Combat && r.Id != bonusCombatId)
+                    .OrderByDescending(r => r.Depth).ThenBy(r => r.Id).FirstOrDefault(), ActiveItemSource.Combat);
 
             void Assign(FloorRoom room, ActiveItemSource source)
             {
                 if (room == null || (rememberedSources & source) != 0)
                     return;
-                var item = catalog.PickActiveExpansion(Layout.Seed, room.ContentSeed, source, excluded, ExpansionRewardTier);
+                var item = UseBuildRecipe ? DrawBuildActive(room, source, excluded) :
+                    catalog.PickActiveExpansion(Layout.Seed, room.ContentSeed, source, excluded, ExpansionRewardTier);
                 if (item != null && excluded.Add(item.Id))
                     activeOffers.Add(room.Id, item);
             }
@@ -132,17 +135,20 @@ namespace FamilyPortrait.Floors
             if (!activeOffers.TryGetValue(room.Id, out var item))
                 return;
             Vector3 reward = RoomPoint(room, room.Template.RewardPoint);
-            Vector3 first = entry.Reward != null ? entry.Reward.transform.localPosition : reward;
-            Vector3 second = entry.Bonus != null ? entry.Bonus.transform.localPosition : reward;
+            Vector3 unused = UseBuildRecipe && room.Kind == RoomKind.Treasure ? new Vector3(1000f,0f,1000f) : reward;
+            Vector3 first = entry.Reward != null ? entry.Reward.transform.localPosition : unused;
+            Vector3 second = entry.Bonus != null ? entry.Bonus.transform.localPosition : unused;
             var space = entry.SpawnSpace ?? new EncounterSpace(entry.Root.transform, room);
             space.ExcludeCutouts(RoomCutouts(room));
-            var position = space.ItemLocation(entryIndex, reward + new Vector3(-1.6f, 0, -.55f), first, second);
+            var position = space.ItemLocation(entryIndex, UseBuildRecipe && room.Kind == RoomKind.Treasure ? reward :
+                reward + new Vector3(-1.6f, 0, -.55f), first, second);
             // Do not block a path or put an offer inside a solid prop.
             if (!position.HasValue)
                 return;
             if (!rememberedActiveOffers.TryGetValue(room.Id, out var terms))
             {
                 int price = room.Kind != RoomKind.Shop ? 0 :
+                    UseBuildRecipe ? Mathf.Min(12, item.Price + 3 + difficulty.TacticalShopSurcharge) :
                     UseCampaignRewardPolicy
                         ? CampaignRewardPolicy.ActiveShopPrice(item.Price, TacticalEncounter ? difficulty.TacticalShopSurcharge : difficulty.ShopSurcharge)
                         : item.Price + (TacticalEncounter ? difficulty.TacticalShopSurcharge : difficulty.ShopSurcharge);

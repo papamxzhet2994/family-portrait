@@ -68,6 +68,10 @@ namespace FamilyPortrait.Combat
         }
 
         internal string PickupEffect(string id, string fallback) =>
+            id != RunItemLoadout.HappyBirthday && BuildRecipeEnabled && !string.IsNullOrEmpty(buildCatalog.Rule(id)?.descriptionOverride) ? buildCatalog.Rule(id).descriptionOverride :
+            BuildRecipeEnabled && id == RunItemLoadout.BrokenGlasses ? "Дальность +2 м, разброс +3,5°. Основная волна пронзает до двух врагов, сохраняя 78% урона за пробитие." :
+            BuildRecipeEnabled && id == RunItemLoadout.BrokenSpeaker ? "Волна ранит соседей; убийства вызывают затухающую цепь из максимум трёх звуковых вспышек." :
+            BuildRecipeEnabled && id == RunItemLoadout.ScreamingInside ? "Полученный урон выпускает шесть коротких волн и заряжает следующий крик." :
             TacticalBalance && id == RunItemLoadout.LastCookie ? "+1 к максимальному здоровью, лечение на 1 ОЗ" :
             TacticalBalance && id == RunItemLoadout.SisterGift ? "Один раз спасает от смерти и оставляет 1,5 ОЗ" :
             TacticalBalance && id == RunItemLoadout.OldBackpack ? $"Лечит на 0,5 ОЗ каждые {difficulty?.TacticalBackpackEvery ?? 2} зачищенные боевые комнаты" :
@@ -75,7 +79,7 @@ namespace FamilyPortrait.Combat
                 ? "Нажми атаку для вдоха. Нажми снова, чтобы выпустить поток сквозь врагов до первой стены."
             : id == RunItemLoadout.HappyBirthday
             ? (birthday switch { 0 => "+1 к максимальному здоровью и лечение на 1 ОЗ",
-                1 => "+20% к базовому урону крика", _ => "+18% к частоте атаки" })
+                1 => BuildRecipeEnabled ? "+12% к базовому урону крика" : "+20% к базовому урону крика", _ => BuildRecipeEnabled ? "+12% к частоте атаки" : "+18% к частоте атаки" })
             : fallback;
 
         private void TickTinnitus(float delta)
@@ -87,7 +91,7 @@ namespace FamilyPortrait.Combat
                 return;
             tinnitusClock = 0f;
             bool fuzzy = loadout.Has(RunItemLoadout.Fuzz);
-            projectilePool.SpawnTinnitus(gameObject, Stats.Damage * .42f, blockingMask, fuzzy);
+            projectilePool.SpawnTinnitus(gameObject, Stats.Damage * (BuildRecipeEnabled ? .30f : .42f), blockingMask, fuzzy);
         }
 
         private static uint MixKeepsakeSeed(uint x)

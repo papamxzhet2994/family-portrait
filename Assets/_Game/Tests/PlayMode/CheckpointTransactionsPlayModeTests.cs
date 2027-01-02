@@ -41,8 +41,11 @@ namespace FamilyPortrait.Tests
             public SavedRoom[] rooms;
             public int seed, campaignSeed, psyche, specialRoomVersion, hazardVersion, difficulty, handoffCombatClears;
             public bool advanceToSecondFloor, advanceToThirdFloor;
-            public int initialModifierFlags, activeModifierFlags;
+            public int initialModifierFlags, activeModifierFlags, itemRecipeVersion;
+            public string[] itemHistory;
+            public BuildDraw[] itemDraws;
         }
+        [Serializable] private sealed class BuildDraw { public string key, itemId; }
         [Serializable] private sealed class SavedRoom { public string roomId; public int status; }
         [Serializable] private sealed class BossSlot
         {
@@ -124,6 +127,97 @@ namespace FamilyPortrait.Tests
             Assert.That(Prop<int>(player, "Coins"), Is.EqualTo(1), "The spent shop offer cannot be bought again.");
             Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(2.5f));
         }
+
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ModernShopPassiveIsPricedDeterministicAndPurchasedOnlyOnce()
+        {
+            yield return StartRun(RoomKind.Shop, modern:true);
+            Assert.That(ReadSlot().itemRecipeVersion,Is.EqualTo(1));
+            FloorRoom shop=Enter(RoomKind.Shop);
+            yield return WaitUntil(()=>Prop<bool>(player,"CanControl"));
+            var pickup=Prop<Component>(floor,"CurrentReward");
+            Assert.That(pickup,Is.Not.Null);
+            string id=Prop<string>(pickup,"ItemId");
+            int price=(int)Call(floor,"PassiveShopPrice",pickup);
+            Assert.That(price,Is.InRange(7,12));
+            var activeOffer=Prop<Component>(run,"CurrentRoom").GetComponentInChildren(Type.GetType("FamilyPortrait.Childhood.ActiveItemPickup, Assembly-CSharp",true));
+            Assert.That(activeOffer,Is.Not.Null);
+            Assert.That(price+Prop<int>(activeOffer,"Price"),Is.GreaterThan(12),"Even a full wallet cannot buy both offers.");
+            yield return CaptureSchoolRoom("items-shop-offers.png", .35f);
+            Place(pickup.transform.position);
+            yield return Tap();
+            Assert.That(Call(player,"OwnsItem",id),Is.False,"A shop item is not free.");
+            Call(player,"AddCoins",12);
+            Call(run,"SetPaused",true);
+            Call(run,"SetPaused",false);
+            var prior=ReadSlot();
+            Assert.That(prior.itemDraws.Select(d=>d.itemId).Distinct().Count(),Is.EqualTo(prior.itemDraws.Length));
+            Assert.That(prior.itemDraws.Any(d=>d.itemId==id),Is.True);
+            yield return Tap();
+            Assert.That(Call(player,"OwnsItem",id),Is.True);
+            Assert.That(ReadSlot().player.coins,Is.EqualTo(12-price));
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id,Is.EqualTo(shop.Id));
+            Assert.That(Call(player,"OwnsItem",id),Is.True);
+            Assert.That(ReadSlot().player.coins,Is.EqualTo(12-price));
+            Assert.That(Prop<Component>(floor,"CurrentReward"),Is.Null);
+            Assert.That(ReadSlot().itemDraws.Select(d=>d.itemId),Is.EquivalentTo(prior.itemDraws.Select(d=>d.itemId)));
+        }
+
+
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ModernTreasureActiveAndMicrophoneAreAlternativesNotFreeStacks()
+        {
+            yield return StartRun(RoomKind.Treasure, fixedSeed:TreasureVariantSeed(0,16), modern:true);
+            Enter(RoomKind.Treasure);
+            yield return WaitUntil(()=>Prop<bool>(player,"CanControl"));
+            var room=Prop<Component>(run,"CurrentRoom");
+            var passive=room.GetComponentsInChildren(Type.GetType("FamilyPortrait.Childhood.RunPickup, Assembly-CSharp",true));
+            var active=room.GetComponentsInChildren(Type.GetType("FamilyPortrait.Childhood.ActiveItemPickup, Assembly-CSharp",true));
+            Assert.That(passive.Length+active.Length,Is.EqualTo(1),"An active treasure replaces, not supplements, its passive.");
+            Assert.That(active.Length,Is.EqualTo(1));
+            Assert.That(Prop<int>(active[0],"Price"),Is.Zero);
+            Assert.That(ReadSlot().itemDraws.Select(d=>d.itemId).Distinct().Count(),Is.EqualTo(ReadSlot().itemDraws.Length));
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator ModernMemoryLossReservesAUniqueReplacementAndPreservesItOnContinue()
+        {
+            yield return StartRun(RoomKind.Treasure, fixedSeed: PassiveTreasureSeed(), modern:true);
+            var catalog=Resources.Load("ChildhoodRewards/ItemRewardCatalog",Type.GetType("FamilyPortrait.Childhood.ItemRewardCatalog, Assembly-CSharp",true));
+            var active=Call(catalog,"FindActive","memory_loss");
+            Call(player,"EquipActiveItem",active,3);
+            FloorRoom treasure=Enter(RoomKind.Treasure);
+            yield return WaitUntil(()=>Prop<bool>(player,"CanControl"));
+            var pickupType=Type.GetType("FamilyPortrait.Childhood.CatalogPickup, Assembly-CSharp",true);
+            var room=Prop<Component>(run,"CurrentRoom");
+            var previous=room.GetComponentInChildren(pickupType);
+            Assert.That(previous,Is.Not.Null);
+            Assert.That(room.GetComponentsInChildren(Type.GetType("FamilyPortrait.Childhood.RunPickup, Assembly-CSharp",true)).Length,Is.EqualTo(1),"Treasure offers exactly one free item.");
+            Assert.That(room.GetComponentsInChildren(Type.GetType("FamilyPortrait.Childhood.ActiveItemPickup, Assembly-CSharp",true)).Length,Is.Zero);
+            string original=Prop<string>(previous,"ItemId");
+            var reserved=new HashSet<string>(ReadSlot().itemDraws.Select(d=>d.itemId));
+            Place(previous.transform.position);
+            Assert.That(Call(run,"TryActivateEquippedItem"),Is.True);
+            Assert.That(Prop<int>(player,"ActiveCharges"),Is.Zero);
+            var replacement=room.GetComponentInChildren(pickupType);
+            string replacementId=Prop<string>(replacement,"ItemId");
+            Assert.That(replacementId,Is.Not.EqualTo(original));
+            Assert.That(reserved.Contains(replacementId),Is.False);
+            Assert.That(ReadSlot().itemDraws.Select(d=>d.itemId).Distinct().Count(),Is.EqualTo(ReadSlot().itemDraws.Length));
+            Assert.That(ReadSlot().itemDraws.Any(d=>d.itemId==replacementId),Is.True);
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id,Is.EqualTo(treasure.Id));
+            Assert.That(Prop<int>(player,"ActiveCharges"),Is.Zero);
+            replacement=Prop<Component>(run,"CurrentRoom").GetComponentInChildren(pickupType);
+            Assert.That(Prop<string>(replacement,"ItemId"),Is.EqualTo(replacementId));
+            Call(player,"EquipActiveItem",active,3);
+            Assert.That(Call(run,"TryActivateEquippedItem"),Is.False);
+            Assert.That(Prop<int>(player,"ActiveCharges"),Is.EqualTo(3));
+        }
+
 
         [UnityTest, Timeout(120000)]
         public IEnumerator TacticalCoinSurvivesActualContinueAndPaysExactlyOnce()
@@ -469,6 +563,10 @@ namespace FamilyPortrait.Tests
             Assert.That(landed.player.health, Is.EqualTo(marker.player.health));
             Assert.That(landed.player.maxHealth, Is.EqualTo(3f));
             Assert.That(landed.player.coins, Is.EqualTo(marker.player.coins));
+            Assert.That(landed.itemRecipeVersion, Is.EqualTo(1));
+            Assert.That(landed.itemHistory, Does.Contain("distortion"));
+            Assert.That(landed.itemHistory, Does.Contain("old-photograph"));
+            Assert.That(landed.itemDraws.Select(d=>d.itemId).Intersect(landed.itemHistory),Is.Empty);
             Assert.That(landed.player.itemIds, Does.Contain("distortion"));
             Assert.That(landed.player.itemIds, Is.EqualTo(marker.player.itemIds));
             Assert.That(landed.player.activeItemId, Is.EqualTo("old-photograph"));
@@ -530,6 +628,7 @@ namespace FamilyPortrait.Tests
             Assert.That(ReadSlot().boss.rewardClaimed, Is.True);
             Assert.That(ReadSlot().player.itemIds, Does.Contain(prizeId));
             Assert.That(pendingPrize.gameObject.activeSelf, Is.False);
+            float expectedCap = ReadSlot().player.maxHealth;
 
             Place(((GameObject)lastBoss.GetType().GetField("exit", Members).GetValue(lastBoss)).transform.position);
             yield return Tap();
@@ -540,7 +639,9 @@ namespace FamilyPortrait.Tests
             Bind();
             yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
             Assert.That(Prop<bool>(run, "IsThirdFloor"), Is.True);
-            Assert.That(Prop<float>(Health,"Max"),Is.EqualTo(3f));
+            Assert.That(Prop<float>(Health,"Max"),Is.EqualTo(expectedCap));
+            Assert.That(ReadSlot().itemHistory,Does.Contain(prizeId));
+            Assert.That(ReadSlot().itemDraws.Select(d=>d.itemId).Intersect(ReadSlot().itemHistory),Is.Empty);
             AssertActiveRoomGrade("Blue Hour School I");
             Assert.That(ReadSlot().history.priorFloorCombatClears, Is.GreaterThanOrEqualTo(1));
             Assert.That(Call(player, "OwnsItem", prizeId), Is.True);
@@ -921,6 +1022,16 @@ namespace FamilyPortrait.Tests
         private Slot ReadSlot() => JsonUtility.FromJson<Slot>(File.ReadAllText(SlotPath));
         private static string Id(FloorRoom room) => room.Id.ToString(CultureInfo.InvariantCulture);
 
+        private static int PassiveTreasureSeed() => TreasureVariantSeed(28,100);
+        private static int TreasureVariantSeed(int min,int max)
+        {
+            var config=AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            var roll=Type.GetType("FamilyPortrait.Floors.FloorSession, Assembly-CSharp",true).GetMethod("TreasureRewardRoll", BindingFlags.Static|BindingFlags.NonPublic);
+            bool Suitable(FloorLayout plan)=>plan.Rooms.Any(r=>r.Kind==RoomKind.Treasure && (int)roll.Invoke(null,new object[]{plan.Seed,r.ContentSeed}) is int result && result>=min && result<max);
+            return Enumerable.Range(1,400).First(seed=>Suitable(FloorGenerator.Generate(config,seed,null,FloorModifier.None,true)) &&
+                Suitable(FloorGenerator.Generate(config,seed,t=>t.Identifier is not ("no-signal-arena" or "mr-cuddles-arena"),FloorModifier.None,true)));
+        }
+
         private IEnumerator StartRun(RoomKind needed, Func<FloorModifier, bool> filter = null, int? fixedSeed = null, bool modern = false)
         {
             var config = AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
@@ -1005,7 +1116,9 @@ namespace FamilyPortrait.Tests
         private IEnumerator Tap()
         {
             pad.MakeCurrent();
-            InputSystem.QueueStateEvent(pad, new GamepadState(GamepadButton.South));
+            var controls=Type.GetType("FamilyPortrait.Controls.GameControls, Assembly-CSharp",true);
+            bool faces=controls.GetProperty("AimMode").GetValue(null).ToString()=="FaceButtons";
+            InputSystem.QueueStateEvent(pad, new GamepadState(faces ? GamepadButton.RightShoulder : GamepadButton.South));
             yield return new WaitForSecondsRealtime(.06f);
             InputSystem.QueueStateEvent(pad, default(GamepadState));
             yield return new WaitForSecondsRealtime(.08f);

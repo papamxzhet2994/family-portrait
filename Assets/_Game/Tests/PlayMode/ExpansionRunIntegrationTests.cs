@@ -372,6 +372,188 @@ namespace FamilyPortrait.Tests
             Assert.That(refusal.Invoke(null, new object[] { memory, 0, 3, false, true }), Is.EqualTo("Уже использовано"));
         }
 
+
+        [UnityTest]
+        public IEnumerator ConfiguredPiercingPrimaryHitsExactlyThreeEnemiesAndStopsAtCover()
+        {
+            var catalog = Resources.Load("ChildhoodRewards/ItemRewardCatalog", Game("Childhood.ItemRewardCatalog"));
+            var player=Player("Piercing build",Vector3.zero);
+            var pool=Place("Pool",Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            Call(player,"ConfigureStage",pool,null);
+            Call(player,"SetBuildRecipe",catalog);
+            Call(player,"EquipItem","broken_glasses");
+            Call(player,"SetRoomBattle",true);
+            Component Target(float z)
+            {
+                var actor=Place("Enemy",Vector3.forward*z).AddComponent(Game("Enemies.Stage02Enemy"));
+                var health=(Component)Property(actor,"EnemyHealth");
+                Call(health,"Configure",50f,0f);
+                return health;
+            }
+            var first=Target(1.6f); var second=Target(3.0f); var third=Target(4.4f); var fourth=Target(5.8f);
+            var wall=Place("Cover",Vector3.forward*6.8f);
+            wall.AddComponent<BoxCollider>().size=new Vector3(3f,3f,.16f);
+            var hidden=Target(7.6f);
+            Physics.SyncTransforms();
+            var stats=Property(player,"Stats");
+            Call(pool,"SpawnExpansionPrimary",player.transform.position+Vector3.up*.86f,Vector3.forward,player.gameObject,stats,false,(LayerMask)(~0),
+                0,false,false,false,false,false);
+            yield return Until(()=>(float)Property(third,"Current")<50f);
+            float firstDamage=50f-(float)Property(first,"Current");
+            float secondDamage=50f-(float)Property(second,"Current");
+            float thirdDamage=50f-(float)Property(third,"Current");
+            Assert.That(firstDamage,Is.GreaterThan(0f));
+            Assert.That(secondDamage,Is.EqualTo(firstDamage*.78f).Within(.03f));
+            Assert.That(thirdDamage,Is.EqualTo(secondDamage*.78f).Within(.03f));
+            yield return new WaitForSeconds(.4f);
+            Assert.That(Property(fourth,"Current"),Is.EqualTo(50f));
+            Assert.That(Property(hidden,"Current"),Is.EqualTo(50f));
+        }
+
+        [Test]
+        public void ConfiguredRecipeRestoresStatsAndActiveChargesExactlyOnce()
+        {
+            var catalog=Resources.Load("ChildhoodRewards/ItemRewardCatalog",Game("Childhood.ItemRewardCatalog"));
+            var before=Player("Before",Vector3.left*3);
+            var after=Player("After",Vector3.right*3);
+            foreach(var player in new[]{before,after})
+            {
+                Call(player,"SetBuildRecipe",catalog);
+                Call(player,"SetTacticalBalance",true);
+            }
+            foreach(var id in new[]{"broken_glasses","broken_speaker","screaming_inside","chorus","delay","last_cookie","mute","family_portrait"})
+                Assert.That(Call(before,"EquipItem",id),Is.True);
+            var item=Call(catalog,"FindActive","memory_loss");
+            Call(before,"EquipActiveItem",item,1);
+            object saved=Call(before,"CaptureCheckpoint");
+            Assert.That(Call(after,"CanRestoreCheckpoint",saved),Is.True);
+            Call(after,"RestoreCheckpoint",saved);
+            object a=Property(before,"Stats"),b=Property(after,"Stats");
+            foreach(var field in a.GetType().GetFields())Assert.That(field.GetValue(b),Is.EqualTo(field.GetValue(a)),field.Name);
+            Assert.That(Property(after,"ActiveCharges"),Is.EqualTo(1));
+            Call(after,"RestoreCheckpoint",saved);
+            Assert.That(Property(after,"Stats"),Is.EqualTo(b));
+        }
+
+
+        [Test]
+        public void DeathCascadeHasTwoSecondaryHopsAndRespectsWalls()
+        {
+            var player=Player("Cascade build",Vector3.zero);
+            Call(player,"SetBuildRecipe",Resources.Load("ChildhoodRewards/ItemRewardCatalog",Game("Childhood.ItemRewardCatalog")));
+            var pool=Place("Pool",Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            Component Target(Vector3 point,float hp)
+            {
+                var enemy=Place("Enemy",point).AddComponent(Game("Enemies.Stage02Enemy"));
+                var health=(Component)Property(enemy,"EnemyHealth");
+                Call(health,"Configure",hp,0f);
+                return health;
+            }
+            var origin=Target(Vector3.forward*3,1f);
+            var first=Target(Vector3.forward*4.8f,1f);
+            var second=Target(Vector3.forward*6.15f,1f);
+            var third=Target(Vector3.forward*7.5f,1f);
+            var fourth=Target(Vector3.forward*8.9f,8f);
+            var wall=Place("Wall",new Vector3(.9f,0f,3));
+            wall.AddComponent<BoxCollider>().size=new Vector3(.15f,3f,1.7f);
+            var protectedEnemy=Target(new Vector3(1.7f,0f,3),8f);
+            Physics.SyncTransforms();
+            Call(origin,"ApplyDamage",1f,Vector3.zero,player.gameObject);
+            Call(pool,"ResolveScreamImpact",origin,origin.transform.position+Vector3.up*.74f,player.gameObject,10f,~0,false,true,false,true);
+            Assert.That(Property(first,"IsDead"),Is.True);
+            Assert.That(Property(second,"IsDead"),Is.True);
+            Assert.That(Property(third,"IsDead"),Is.True);
+            Assert.That(Property(fourth,"Current"),Is.EqualTo(8f));
+            Assert.That(Property(protectedEnemy,"Current"),Is.EqualTo(8f));
+        }
+
+        [Test]
+        public void HurtReactionEmitsSixNonPrimaryPulsesAndDoesNotTriggerOnHealthPayment()
+        {
+            var player=Player("Hurt build",Vector3.zero);
+            var pool=Place("Pool",Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            var catalog=Resources.Load("ChildhoodRewards/ItemRewardCatalog",Game("Childhood.ItemRewardCatalog"));
+            Call(player,"ConfigureStage",pool,null);
+            Call(player,"SetBuildRecipe",catalog);
+            Call(player,"EquipItem","screaming_inside");
+            Call(player,"EquipItem","not_good_enough");
+            Call(player,"SetRoomBattle",true);
+            var slots=(Array)Field(pool,"projectiles");
+            var health=Property(player,"Health");
+            Assert.That(Call(health,"TrySpendHealth",1f,1f),Is.True);
+            Assert.That(Active(slots),Is.Zero);
+            Assert.That(Call(health,"ApplyDamage",1f,Vector3.zero,null),Is.True);
+            Assert.That(Active(slots),Is.EqualTo(6));
+            Assert.That(Call(health,"ApplyDamage",1f,Vector3.zero,null),Is.False);
+            Assert.That(Active(slots),Is.EqualTo(6));
+            foreach(Component wave in slots)
+                if(wave.gameObject.activeSelf)Assert.That(Field(wave,"expansionPrimary"),Is.False);
+            Assert.That(Property(player,"StoredScreamCharge"),Is.GreaterThan(0f));
+        }
+
+
+        [Test]
+        public void FullFriendlyPoolKeepsEightRealHostileSlotsAndClearsThem()
+        {
+            var player=Player("Maximal build",Vector3.zero);
+            var pool=Place("Pool",Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            var catalog=Resources.Load("ChildhoodRewards/ItemRewardCatalog",Game("Childhood.ItemRewardCatalog"));
+            Call(player,"ConfigureStage",pool,null);
+            int baseCapacity=((Array)Field(pool,"projectiles")).Length;
+            Call(player,"SetBuildRecipe",catalog);
+            foreach(string id in new[]{"chorus","delay","feedback","distortion","broken_speaker","broken_glasses","resonance","fuzz","uncontrolled_anger","nervous_system"})
+                Call(player,"EquipItem",id);
+            var slots=(Array)Field(pool,"projectiles");
+            Assert.That(slots.Length,Is.EqualTo(baseCapacity+8));
+            var stats=Property(player,"Stats");
+            for(int i=0;i<baseCapacity*3;i++)
+                Call(pool,"SpawnPlayer",player.transform.position+Vector3.up*.86f,Vector3.forward,player.gameObject,stats,false,(LayerMask)(~0),
+                    2,true,false,false,false,false,false);
+            Assert.That(Active(slots),Is.EqualTo(baseCapacity));
+            var foe=Place("Enemy",Vector3.right*12f);
+            var kind=Enum.Parse(Game("Combat.HostileShot"),"Shard");
+            for(int i=0;i<8;i++)
+                Call(pool,"SpawnEnemy",foe.transform.position+Vector3.up*.85f,Vector3.forward,foe,1f,4f,8f,1f,kind,.18f,0f);
+            Assert.That(Active(slots),Is.EqualTo(baseCapacity+8));
+            Assert.That(Call(pool,"TryFreezeHostileProjectiles",1f),Is.True);
+            Call(pool,"ClearHostile",foe);
+            Assert.That(Active(slots),Is.EqualTo(baseCapacity));
+            Call(pool,"Clear",false);
+            Assert.That(Active(slots),Is.Zero);
+        }
+
+
+        [UnityTest]
+        public IEnumerator FastChorusEchoSnapshotsAllThreeWavesAndCannotRecurse()
+        {
+            var player=Player("Fast echo build",Vector3.zero);
+            var pool=Place("Pool",Vector3.zero).AddComponent(Game("Combat.ProjectilePool"));
+            var catalog=Resources.Load("ChildhoodRewards/ItemRewardCatalog",Game("Childhood.ItemRewardCatalog"));
+            Call(player,"ConfigureStage",pool,null);
+            Call(player,"SetBuildRecipe",catalog);
+            Call(player,"EquipItem","chorus");
+            Call(player,"EquipItem","delay");
+            Call(player,"SetControlEnabled",true);
+            Call(player,"SetRoomBattle",true);
+            yield return null;
+            var queue=Field(player,"pendingEchoes");
+            // Synthetic burst deliberately exceeds normal input cadence to exercise the finite queue.
+            for(int i=0;i<7;i++)
+            {
+                player.GetType().GetField("shotPending",Members).SetValue(player,true);
+                player.GetType().GetField("releaseAt",Members).SetValue(player,Time.time-.01f);
+                Call(player,"LateUpdate");
+            }
+            Assert.That(Property(queue,"Count"),Is.EqualTo(6));
+            var echo=Call(queue,"Peek");
+            Assert.That(Field(Field(echo,"Values"),"Impulses"),Is.EqualTo(3));
+            Assert.That(Property(player,"PrimaryShotSerial"),Is.EqualTo(7u));
+            yield return Until(()=>(int)Property(queue,"Count")==0);
+            Assert.That(Property(player,"PrimaryShotSerial"),Is.EqualTo(7u),"An echo cannot become another primary.");
+            Call(player,"CancelPendingShot");
+            Assert.That(Property(queue,"Count"),Is.Zero);
+        }
+
         private static int Active(Array values)
         {
             int n = 0;

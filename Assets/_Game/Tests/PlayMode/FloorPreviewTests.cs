@@ -31,11 +31,15 @@ namespace FamilyPortrait.Tests
         private FloorLayout layout;
         private InputSettings.BackgroundBehavior previousBackgroundBehavior;
         private int previousCaptureFramerate;
+        private object previousAimMode;
+        private static Type ControlType => Type.GetType("FamilyPortrait.Controls.GameControls, Assembly-CSharp",true);
 
         [SetUp]
         public void RouteInputToTheGame()
         {
             previousCaptureFramerate = Time.captureFramerate;
+            previousAimMode = ControlType.GetProperty("AimMode").GetValue(null);
+            ControlType.GetMethod("SetPadAimMode").Invoke(null,new[]{Enum.Parse(previousAimMode.GetType(),"Analog")});
             previousBackgroundBehavior = InputSystem.settings.backgroundBehavior;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
         }
@@ -49,6 +53,7 @@ namespace FamilyPortrait.Tests
             SessionState.EraseInt(EncounterVersionKey);
             SessionState.EraseInt(ChildhoodBossPool.PreviewOverrideKey);
             Time.captureFramerate = previousCaptureFramerate;
+            if(previousAimMode!=null)ControlType.GetMethod("SetPadAimMode").Invoke(null,new[]{previousAimMode});
             InputSystem.settings.backgroundBehavior = previousBackgroundBehavior;
             if (pad != null)
                 InputSystem.RemoveDevice(pad);

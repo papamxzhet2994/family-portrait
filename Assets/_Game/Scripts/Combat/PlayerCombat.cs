@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using FamilyPortrait.Characters;
+using FamilyPortrait.Childhood;
 using FamilyPortrait.Controls;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -24,22 +26,26 @@ namespace FamilyPortrait.Combat
         private StatModifiers temporary;
         private float exchangeHealthSpent;
         private const float EchoDelay = .21f;
-        private float echoAt = -1f, echoOffset;
-        private Vector3 echoDirection;
+        private const int EchoQueueLimit = 6;
+        private readonly Queue<EchoSnapshot> pendingEchoes = new(EchoQueueLimit);
+        private struct EchoSnapshot
+        {
+            public float At, Offset, BassDamage;
+            public Vector3 Direction;
+            public PlayerStatValues Values;
+            public int Bounces;
+            public uint FuzzSeed;
+            public bool Overloaded, RearVoice, Charged, Wavering;
+            public PedalSignal Signal, Bass;
+        }
         private const float ToothDelay = .15f;
         private int toothHits;
         private float toothAt = -1f, toothDamage;
         private Health toothTarget;
         private Vector3 toothPoint;
-        private PlayerStatValues echoValues;
-        private int echoBounces;
-        private uint echoFuzzSeed;
         private const float ChargeSeconds = 1.15f;
         private const float SilenceSeconds = 1.10f;
         private float chargeTime, silenceTime;
-        private bool echoOverloaded, echoRearVoice, echoCharged, echoWavering;
-        private PedalSignal echoSignal, echoBass;
-        private float echoBassDamage;
         private Vector3 aim, stickAim;
         private InputDevice lastAimPad;
         private PadAimMode lastAimMode;
@@ -71,12 +77,24 @@ namespace FamilyPortrait.Combat
             Health.UnwantedAttention = unwantedAttention;
         }
 
+        private ItemRewardCatalog buildCatalog;
+        internal void SetBuildRecipe(ItemRewardCatalog catalog)
+        {
+            buildCatalog = catalog;
+            loadout.Configure(catalog);
+            projectilePool?.PrepareBuildCapacity(catalog != null);
+        }
+        internal bool HasBuildTrait(BuildAttackTrait trait) => buildCatalog != null && loadout.HasTrait(buildCatalog, trait);
+        internal bool BuildRecipeEnabled => buildCatalog != null;
         public Health Health => health != null ? health : GetComponent<Health>();
         public PlayerStatValues Stats
         {
             get
             {
-                var value = loadout.Resolve(ChallengeBase(),
+                var basis = ChallengeBase();
+                // The verified chance is specifically the Inner Demons primary-kill proc.
+                basis.EffectChance = loadout.Has("inner_demons") ? .40f : 0f;
+                var value = loadout.Resolve(basis,
                     temporary, ItemContext);
                 if ((TacticalBalance || loadout.HasStockVoice) && ContinuingVolley)
                 {
@@ -196,7 +214,7 @@ namespace FamilyPortrait.Combat
             shotsFromOrigin = 0;
             ResetAttackToggle();
             CancelScreamWindup();
-            echoAt = -1f;
+            pendingEchoes.Clear();
             ResetToothPulse();
         }
 
@@ -253,6 +271,7 @@ namespace FamilyPortrait.Combat
         public void ConfigureStage(ProjectilePool pool, Camera view)
         {
             projectilePool = pool;
+            projectilePool?.PrepareBuildCapacity(BuildRecipeEnabled);
             aimCamera = view;
         }
 
@@ -393,16 +412,16 @@ namespace FamilyPortrait.Combat
             if (Time.deltaTime > 0f)
                 TickBreath();
             ReleaseToothPulse();
-            if (echoAt >= 0f && Time.time >= echoAt && Time.deltaTime > 0f)
+            while (pendingEchoes.Count > 0 && Time.time >= pendingEchoes.Peek().At && Time.deltaTime > 0f)
             {
-                echoAt = -1f;
+                var echo = pendingEchoes.Dequeue();
                 if (CanControl && projectilePool != null)
                 {
                     Vector3 echoOrigin = MouthOrigin();
-                    SpawnAttack(echoOrigin, echoDirection, echoOffset, echoValues, echoOverloaded,
-                        echoBounces, echoRearVoice, echoSignal, echoFuzzSeed, echoWavering, true, echoCharged);
-                    if (echoSignal.Has(Pedal.Octaver))
-                        SpawnSubPulse(echoOrigin, echoDirection, echoValues, echoBassDamage, echoBass, true);
+                    SpawnAttack(echoOrigin, echo.Direction, echo.Offset, echo.Values, echo.Overloaded,
+                        echo.Bounces, echo.RearVoice, echo.Signal, echo.FuzzSeed, echo.Wavering, true, echo.Charged);
+                    if (echo.Signal.Has(Pedal.Octaver))
+                        SpawnSubPulse(echoOrigin, echo.Direction, echo.Values, echo.BassDamage, echo.Bass, true);
                     Echoed?.Invoke(echoOrigin);
                 }
             }
@@ -440,14 +459,14 @@ namespace FamilyPortrait.Combat
             int bounces = WallBounceBudget;
             float primaryDamage = values.Damage;
             if (loadout.Fans)
-                values.Damage *= HasDeepBreath ? .84f : .50f;
+                values.Damage *= HasDeepBreath ? (BuildRecipeEnabled ? .78f : .84f) : (BuildRecipeEnabled ? .43f : .50f);
             bool rearVoice = loadout.RearVoice;
             LastShotCharged = HasOverdrive && (HasDeepBreath ? BreathCharge >= 1f : chargeTime >= ChargeSeconds && IsScreamHeld);
             if (LastShotCharged)
             {
                 chargeTime = 0f;
-                values.Damage *= 1.55f;
-                primaryDamage *= 1.55f;
+                values.Damage *= BuildRecipeEnabled ? 1.35f : 1.55f;
+                primaryDamage *= BuildRecipeEnabled ? 1.35f : 1.55f;
                 values.Radius *= 1.28f;
                 values.Knockback *= 1.22f;
             }
@@ -455,8 +474,8 @@ namespace FamilyPortrait.Combat
             silenceTime = 0f;
             if (LastShotAfterSilence)
             {
-                values.Damage *= 1.55f;
-                primaryDamage *= 1.55f;
+                values.Damage *= BuildRecipeEnabled ? 1.35f : 1.55f;
+                primaryDamage *= BuildRecipeEnabled ? 1.35f : 1.55f;
                 values.Radius *= 1.12f;
             }
             TakeStoredScream(ref values, ref primaryDamage);
@@ -473,38 +492,38 @@ namespace FamilyPortrait.Combat
             if (loadout.Has(RunItemLoadout.Octaver))
                 SpawnSubPulse(origin, direct, values, primaryDamage, Board.Bass, false);
 
-            // One bounded echo. It uses the original attack snapshot and never queues another attack.
-            if (loadout.Echo && echoAt < 0f)
+            // Snapshot every legal primary at the time of its release. Fast builds can
+            // queue overlapping echoes without overwriting an earlier shot or creating a loop.
+            if (loadout.Echo && pendingEchoes.Count < (BuildRecipeEnabled ? EchoQueueLimit : 1))
             {
-                echoAt = Time.time + EchoDelay;
-                echoDirection = direct;
-                echoOffset = offset;
-                echoSignal = Board.Echo;
-                echoBass = Board.Bass;
-                echoBounces = (RoomAmplifierOn ? 1 : 0) + (echoSignal.Has(Pedal.Feedback) ? 2 : 0);
-                echoFuzzSeed = fuzzSeed;
-                echoWavering = wavering;
-                echoCharged = LastShotCharged && echoSignal.Has(Pedal.Overdrive);
-                echoOverloaded = vivid && (!LastShotCharged || echoCharged);
-                echoRearVoice = rearVoice;
-                echoValues = values;
-                if (loadout.Fans && !echoSignal.Has(Pedal.Chorus))
+                var echo = new EchoSnapshot
                 {
-                    echoValues.Impulses = Mathf.Max(1, values.Impulses - 2);
-                    echoValues.Damage = primaryDamage;
+                    At = Time.time + EchoDelay, Direction = direct, Offset = offset, Signal = Board.Echo,
+                    Bass = Board.Bass, FuzzSeed = fuzzSeed, Wavering = wavering, RearVoice = rearVoice,
+                    Values = values
+                };
+                echo.Bounces = (RoomAmplifierOn ? 1 : 0) + (echo.Signal.Has(Pedal.Feedback) ? 2 : 0);
+                echo.Charged = LastShotCharged && echo.Signal.Has(Pedal.Overdrive);
+                echo.Overloaded = vivid && (!LastShotCharged || echo.Charged);
+                if (loadout.Fans && !echo.Signal.Has(Pedal.Chorus))
+                {
+                    echo.Values.Impulses = Mathf.Max(1, values.Impulses - 2);
+                    echo.Values.Damage = primaryDamage;
                 }
                 float recordedDamage = primaryDamage;
-                if (LastShotCharged && !echoCharged)
+                if (LastShotCharged && !echo.Charged)
                 {
-                    echoValues.Damage /= 1.55f;
-                    recordedDamage /= 1.55f;
-                    echoValues.Radius /= 1.28f;
-                    echoValues.Knockback /= 1.22f;
+                    echo.Values.Damage /= BuildRecipeEnabled ? 1.35f : 1.55f;
+                    recordedDamage /= BuildRecipeEnabled ? 1.35f : 1.55f;
+                    echo.Values.Radius /= 1.28f;
+                    echo.Values.Knockback /= 1.22f;
                 }
-                echoBassDamage = recordedDamage * .48f;
-                echoValues.Damage *= .48f;
-                echoValues.Knockback *= .50f;
-                echoValues.Radius *= .86f;
+                float echoPower = BuildRecipeEnabled ? .36f : .48f;
+                echo.BassDamage = recordedDamage * echoPower;
+                echo.Values.Damage *= echoPower;
+                echo.Values.Knockback *= .50f;
+                echo.Values.Radius *= .86f;
+                pendingEchoes.Enqueue(echo);
             }
 
             ReleaseWhiteNoise(direct, noiseValues);
@@ -557,7 +576,7 @@ namespace FamilyPortrait.Combat
         {
             // One low voice at the octave tap, regardless of fan size. Only a downstream
             // delay can record it. Neither the low band nor the recording emits children.
-            values.Damage = mainDamage * .38f;
+            values.Damage = mainDamage * (BuildRecipeEnabled ? .30f : .38f);
             values.ProjectileSpeed *= .68f;
             values.Range *= .62f;
             values.Radius *= input.Has(Pedal.Chorus) ? 1.64f : 1.32f;
@@ -577,7 +596,7 @@ namespace FamilyPortrait.Combat
             SpawnBurst(origin, direction, singleOffset, values, overloaded, bounces, signal, fuzzSeed, wavering,
                 echo, charged, false);
             if (!rearVoice) return;
-            values.Damage *= .70f;
+            values.Damage *= BuildRecipeEnabled ? .55f : .70f;
             values.Knockback *= .58f;
             values.Radius *= .86f;
             SpawnBurst(origin, -direction, -singleOffset, values, overloaded, bounces, signal,
