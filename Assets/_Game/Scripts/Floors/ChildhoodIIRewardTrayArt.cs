@@ -67,6 +67,19 @@ namespace FamilyPortrait.Floors
                 foreach (var collider in art.GetComponentsInChildren<Collider>(true))
                     collider.enabled = false;
                 baseRenderer.enabled = coverRenderer.enabled = false;
+                // A restrained local warm pool, attached to the pickup rather
+                // than the rotated FBX. No emission plate, shadows or animation.
+                var glow = new GameObject("Reward tray soft glow");
+                glow.transform.SetParent(root, false);
+                glow.transform.localPosition = new Vector3(0f, .43f, 0f);
+                var light = glow.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = new Color(1f, .82f, .59f);
+                light.intensity = .22f;
+                light.range = 1.15f;
+                light.shadows = LightShadows.None;
+                light.bounceIntensity = 0f;
+                light.renderMode = LightRenderMode.Auto;
                 return true;
             }
             return false;

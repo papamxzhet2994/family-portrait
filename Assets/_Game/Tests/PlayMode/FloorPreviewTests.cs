@@ -150,6 +150,16 @@ namespace FamilyPortrait.Tests
                 Place(world);yield return new WaitForSecondsRealtime(.6f);
                 Assert.That(Camera.main.transform.eulerAngles.x,Is.EqualTo(52f).Within(.15f));
                 if(!string.IsNullOrEmpty(directory))CaptureMinorRoom(directory,id+"-close");
+                var glow=pickup.GetComponentsInChildren<Light>(true).Single(l=>l.name=="Reward tray soft glow");
+                Assert.That(glow.isActiveAndEnabled,Is.True);
+                Assert.That(glow.shadows,Is.EqualTo(LightShadows.None));
+                if(!string.IsNullOrEmpty(directory))
+                {
+                    CaptureMinorRoom(directory,id+"-glow-on");
+                    glow.enabled=false;
+                    CaptureMinorRoom(directory,id+"-glow-off");
+                    glow.enabled=true;
+                }
                 Debug.Log($"FP_CH2_REWARD_TRAY actual {id} item={Prop<object>(pickup,"ItemId")} routes=true");
                 // Collect via the existing gameplay interaction; the tray disappears with its pickup.
                 world=pickup.transform.position;world.y=player.transform.position.y;
@@ -158,6 +168,7 @@ namespace FamilyPortrait.Tests
                 Assert.That((bool)Call(pickup,"Take",player),Is.True);
                 Assert.That(pickup.gameObject.activeSelf,Is.False);
                 Assert.That(tray.gameObject.activeInHierarchy,Is.False);
+                Assert.That(glow.gameObject.activeInHierarchy,Is.False);
             }
         }
 

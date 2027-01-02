@@ -71,6 +71,15 @@ namespace FamilyPortrait.Tests
                 Assert.That(Install(catalog),Is.True,"Idempotent");
                 Assert.That(Enumerable.Range(0,pickup.transform.childCount).Count(i=>pickup.transform.GetChild(i).name==Installed),Is.EqualTo(1));
                 var tray=pickup.transform.Find(Installed);
+                var glow=pickup.GetComponentsInChildren<Light>(true).Single(l=>l.name=="Reward tray soft glow");
+                Assert.That(glow.transform.parent,Is.EqualTo(pickup.transform));
+                Assert.That(glow.type,Is.EqualTo(LightType.Point));
+                Assert.That(glow.color,Is.EqualTo(new Color(1f,.82f,.59f)));
+                Assert.That(glow.range,Is.EqualTo(1.15f).Within(.0001f));
+                Assert.That(glow.intensity,Is.EqualTo(.22f).Within(.0001f));
+                Assert.That(glow.shadows,Is.EqualTo(LightShadows.None));
+                Assert.That(glow.transform.localPosition.y,Is.EqualTo(.43f).Within(.0001f));
+                Assert.That(prefab.GetComponentsInChildren<Light>(true).Any(l=>l.name=="Reward tray soft glow"),Is.False);
                 Assert.That(tray.GetComponentsInChildren<MeshRenderer>(true).All(r=>r.sharedMaterials.All(m=>m.mainTexture)),Is.True);
                 Assert.That(original.Count(v=>!v.enabled),Is.EqualTo(2),name);
                 Assert.That(original.Where(v=>!v.enabled).All(v=>v.transform.parent==pickup.transform),Is.True);
