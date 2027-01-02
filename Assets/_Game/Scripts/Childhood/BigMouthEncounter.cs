@@ -68,6 +68,7 @@ namespace FamilyPortrait.Childhood
             introducing = true;
             fightAt = Time.time + introDuration;
             boss.HardPatterns = HardPatterns;
+            boss.TacticalRecovery = TacticalRecovery;
             boss.BeginIntro(player, projectiles, room, seed);
         }
 

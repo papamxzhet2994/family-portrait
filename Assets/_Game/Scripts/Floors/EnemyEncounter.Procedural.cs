@@ -9,7 +9,8 @@ namespace FamilyPortrait.Floors
 {
     internal static partial class EnemyEncounter
     {
-        internal const int CurrentProceduralVersion = 6;
+        internal const int TacticalProceduralVersion = 8;
+        internal const int CurrentProceduralVersion = TacticalProceduralVersion;
         internal const int ChildhoodIIProceduralVersion = 7;
         private const int VariantPrice = 1;
         private const int ElitePrice = 2;
@@ -18,10 +19,12 @@ namespace FamilyPortrait.Floors
         {
             internal readonly Kind Kind;
             internal readonly ProceduralEncounterTuning.Actor Rule;
-            private readonly bool balanced;
-            internal Pick(Kind kind, ProceduralEncounterTuning.Actor rule, bool balanced)
-            { Kind = kind; Rule = rule; this.balanced = balanced; }
-            internal int Cost => Mathf.Clamp(balanced && Rule.balancedThreat > 0 ? Rule.balancedThreat : Rule.threat, 1, 16);
+            private readonly bool balanced, tactical;
+            internal Pick(Kind kind, ProceduralEncounterTuning.Actor rule, bool balanced, bool tactical = false)
+            { Kind = kind; Rule = rule; this.balanced = balanced; this.tactical = tactical; }
+            internal int Cost => tactical
+                ? Mathf.Clamp(Rule.tacticalThreat > 0 ? Rule.tacticalThreat : TacticalThreat(Kind), 1, 6)
+                : Mathf.Clamp(balanced && Rule.balancedThreat > 0 ? Rule.balancedThreat : Rule.threat, 1, 16);
             internal int Weight(bool raid, bool refresh) => raid ? Rule.invasionWeight :
                 balanced && Rule.weight > 0 && Rule.balancedWeight >= 0 ? Rule.balancedWeight :
                 refresh && Rule.weight > 0 && Rule.refreshedWeight >= 0 ? Rule.refreshedWeight : Rule.weight;
@@ -40,6 +43,7 @@ namespace FamilyPortrait.Floors
         {
             if (rules?.actors == null)
                 return legacy;
+            bool tactical = version >= TacticalProceduralVersion;
             bool balanced = !second && version >= 6;
             bool secondMinors = second && version >= ChildhoodIIProceduralVersion;
             var pool = new List<Pick>(rules.actors.Length);
@@ -48,7 +52,7 @@ namespace FamilyPortrait.Floors
                 if (actor != null && Enum.TryParse(actor.id, out Kind kind) && Enum.IsDefined(typeof(Kind), kind) &&
                     kind is not (Kind.Twins or Kind.SplitterWhelp or Kind.SeamScrap) &&
                     (!IsSecondMinor(kind) || secondMinors) && actor.sinceVersion <= version && available(kind) && registered.Add(kind))
-                    pool.Add(new Pick(kind, actor, balanced));
+                    pool.Add(new Pick(kind, actor, balanced, tactical));
             if (pool.Count == 0)
                 return legacy;
 
@@ -85,7 +89,49 @@ namespace FamilyPortrait.Floors
 
                 Plan plan = old;
                 bool linkedTwins = old.Roster.Length == 2 && old.Roster[0] == Kind.Twins && old.Roster[1] == Kind.Twins;
-                if (room.Depth > 1 && !linkedTwins)
+                if (tactical)
+                {
+                    int min = Mathf.Clamp(rules.tacticalMinBudget, 1, 23);
+                    int max = Mathf.Clamp(rules.tacticalMaxBudget, min, 23);
+                    int cramped = Mathf.Clamp(rules.tacticalCrampedBudget, min, max);
+                    bool hard = difficulty?.EarlierMixedGroups == true;
+                    // Independent deterministic room tiers; progression increases the chance of a hard room,
+                    // not every room's size. Hard shifts the distribution without exceeding authored safety caps.
+                    int roll = (int)(Mix(seed ^ 0x1B973C17u) % 100);
+                    int tier = roll < (hard ? 18 : 34) ? 0 : roll < (hard ? 61 : 79) ? 1 : 2;
+                    if (room.Depth <= 2 && !danger) tier = Mathf.Min(tier, 1);
+                    int budget = tier == 0 ? min : tier == 1 ? (min + max) / 2 : max;
+                    if (hard && tier != 0) budget = Mathf.Min(max, budget + 1);
+                    if ((modifiers & FloorModifier.FamilyPressure) != 0 && room.Depth >= 3)
+                        budget = Mathf.Min(max, budget + 1);
+                    if (danger) budget = max;
+                    if (restricted || quiet) budget = Mathf.Min(budget, cramped);
+                    int cap = Mathf.Min(seats, restricted ? 3 : second ? 5 : 4);
+                    if (quiet) cap = Mathf.Min(cap, 2);
+                    if (linkedTwins || room.Depth == 1)
+                    {
+                        // Keep the authored first tutorial and linked Twins intact.
+                        plan = new Plan { Budget = Mathf.Max(min, linkedTwins ? 6 : min),
+                            Roster = old.Roster, Style = linkedTwins ? EncounterStyle.Group : old.Style, Variants = linkedTwins ? new EnemyVariant[old.Roster.Length] : old.Variants };
+                    }
+                    else
+                    {
+                        var style = old.Style;
+                        if (style == EncounterStyle.Elite && (budget < 6 || restricted || quiet))
+                            style = EncounterStyle.Group;
+                        if (style is EncounterStyle.Waves or EncounterStyle.Ambush) cap = Mathf.Min(cap, 3);
+                        plan = Compose(pool, room, area, rules, style, cap, budget, seed, second,
+                            strange, quiet, used, adjacent, hard, refresh, balanced, restricted, secondMinors, true);
+                        if (plan == null)
+                            plan = Compose(pool, room, area, rules, EncounterStyle.Group, cap, budget, seed ^ 331u, second,
+                                strange, quiet, used, adjacent, hard, refresh, balanced, restricted, secondMinors, true);
+                        // Geometry/availability can exclude all other types. Keep a safe authored fight,
+                        // but never introduce a new arbitrary large raid into a narrow room.
+                        plan ??= new Plan { Budget = budget, Style = EncounterStyle.Group,
+                            Roster = new[] { old.Roster[0] }, Variants = new EnemyVariant[1] };
+                    }
+                }
+                else if (room.Depth > 1 && !linkedTwins)
                 {
                     int budget = old.Budget + (!quiet && !confined && room.Depth >= 3
                         ? Mathf.Clamp(rules.lateBudgetBonus, 0, 3) : 0);
@@ -167,22 +213,28 @@ namespace FamilyPortrait.Floors
 
         private static Plan Compose(List<Pick> pool, FloorRoom room, float area, ProceduralEncounterTuning rules,
             EncounterStyle style, int cap, int budget, uint seed, bool second, bool strange, bool quiet,
-            Dictionary<string, int> used, HashSet<string> adjacent, bool preferMixed, bool refresh, bool balanced, bool restricted, bool secondMinors)
+            Dictionary<string, int> used, HashSet<string> adjacent, bool preferMixed, bool refresh, bool balanced, bool restricted, bool secondMinors, bool tactical = false)
         {
             int minCount = style is EncounterStyle.Waves or EncounterStyle.Ambush ? 2 : 1;
             if (style == EncounterStyle.Elite)
                 cap = 1;
-            int reserve = style == EncounterStyle.Elite ? ElitePrice : 0;
+            int reserve = style == EncounterStyle.Elite ? (tactical ? 0 : ElitePrice) : 0;
             if (style == EncounterStyle.Elite)
                 pool = pool.FindAll(p => p.Rule.sinceVersion <= 1); // No buffed one-hit pests pretending to be elites.
             int rangedLimit = Mathf.Clamp(rules.rangedLimit, 0, 3);
             // Draw several independent weighted samples, preferring diversity without
             // dropping the selected room size merely to avoid a repeated combination.
-            for (int target = ChooseSize(rules, minCount, cap, seed, balanced, room.Depth, preferMixed); target >= minCount; target--)
+            int chosenSize = tactical ? Mathf.Clamp((budget + 1) / 2 + (preferMixed && budget >= 7 ? 1 : 0), minCount, cap)
+                : ChooseSize(rules, minCount, cap, seed, balanced, room.Depth, preferMixed);
+            // High-budget encounters need not always be the largest crowd; prefer a smaller
+            // combination of costly roles on some seeds, especially the upper Hard tier.
+            if (tactical && budget >= 8 && chosenSize >= 4 && Mix(seed ^ 0xA745123Du) % 100u < 40u)
+                chosenSize--;
+            for (int target = chosenSize; target >= minCount; target--)
             {
                 Plan best = null;
                 int score = int.MinValue;
-                for (int sample = 0; sample < 16; sample++)
+                for (int sample = 0; sample < (tactical ? 48 : 16); sample++)
                 {
                     uint salt = Mix(unchecked(seed + 0x9e3779b9u * (uint)(sample + 1)));
                     var roster = Draw(pool, room, area, target, budget - reserve, rangedLimit, salt, second, 1f, false, refresh);
@@ -222,6 +274,13 @@ namespace FamilyPortrait.Floors
                         if (small > 0 && small < target)
                             ranking += 12;
                     }
+                    if (tactical)
+                    {
+                        ranking += cost * 16;
+                        if (mixedRoles) ranking += 20;
+                        if (target > 1 && Array.TrueForAll(roster, k => k == roster[0])) ranking -= 24;
+                        if (style == EncounterStyle.Elite && cost > 4) continue;
+                    }
                     if (ranking <= score)
                         continue;
                     score = ranking;
@@ -229,11 +288,11 @@ namespace FamilyPortrait.Floors
                     if (style == EncounterStyle.Elite)
                         variants[0] = EnemyVariant.Elite;
                     else if (!quiet && style == EncounterStyle.Group && room.Depth >= 3 && budget >= cost + VariantPrice &&
-                        Mix(salt ^ 0x4E7u) % 100 < (strange ? 35 : 16))
+                        Mix(salt ^ 0x4E7u) % 100 < (strange ? 35 : tactical ? (preferMixed ? 18 : 10) : 16))
                     {
                         int slot = (int)(Mix(salt ^ 0x81au) % (uint)target);
                         if (roster[slot] < Kind.Mite)
-                            variants[slot] = roster[slot] == Kind.Grudge ? EnemyVariant.Armored : EnemyVariant.Aggressive;
+                            variants[slot] = roster[slot] == Kind.Grudge && !tactical ? EnemyVariant.Armored : EnemyVariant.Aggressive;
                     }
                     best = new Plan { Budget = budget, Style = style, Roster = roster, Variants = variants };
                 }
@@ -427,6 +486,15 @@ namespace FamilyPortrait.Floors
             }
             return result;
         }
+
+        internal static int TacticalThreat(Kind kind) => kind switch
+        {
+            Kind.Mite or Kind.Fly or Kind.Dustling or Kind.ButtonEye => 1,
+            Kind.Whisper or Kind.Puppet => 2,
+            Kind.Splitter or Kind.SeamDoll or Kind.PullCord => 4,
+            Kind.SplitterWhelp or Kind.SeamScrap => 1,
+            _ => 3
+        };
 
         private static bool IsSecondMinor(Kind kind) => kind is Kind.ButtonEye or Kind.JackSpring or Kind.TinSkate
             or Kind.Viewfinder or Kind.SeamDoll or Kind.PullCord;

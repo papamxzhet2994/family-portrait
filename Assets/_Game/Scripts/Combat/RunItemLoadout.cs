@@ -61,6 +61,7 @@ namespace FamilyPortrait.Combat
         private readonly SortedSet<string> equipped = new(StringComparer.Ordinal);
         private int voiceUpgrades;
         internal bool HasStockVoice => voiceUpgrades == 0;
+        internal float TacticalVolleyPenalty => Math.Max(0f, 1f - .25f * voiceUpgrades);
 
         private static bool ChangesScream(string id) => id is DeepBreath or Microphone or Silenced or Feedback or Delay or
             Chorus or SecondVoice or Distortion or Overdrive or Octaver or Resonance or BrokenSpeaker or

@@ -499,6 +499,119 @@ namespace FamilyPortrait.Tests
                 $"Average threat: {(float)earlyThreat / early:F2} at depth 2, {(float)lateThreat / late:F2} at depth 4+ (open rooms).");
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TacticalRecipeAuditAcross200Seeds(bool second)
+        {
+            var cfg = Configuration(second);
+            var rules = cfg.ProceduralEncounters;
+            var actors = FirstFloorPrefabs();
+            var allowed = Expression.Lambda(Expression.Constant(true),
+                Expression.Parameter(Enemy.GetNestedType("Archetype"), "actor")).Compile();
+            var planner = Planner.GetMethod("PlanProceduralWithVersion", Methods);
+            var threat = Planner.GetMethod("TacticalThreat", Methods);
+            int Cost(string id) => (int)threat.Invoke(null, new[] { Enum.Parse(Enemy.GetNestedType("Archetype"), id) });
+            var costs = new Dictionary<string, int>();
+            foreach (var actor in rules.actors) costs[actor.id] = actor.tacticalThreat > 0 ? actor.tacticalThreat : Cost(actor.id);
+            costs["Twins"] = 3;
+            var counts = new int[2, 6];
+            var budgets = new int[2, 24];
+            var total = new int[2];
+            var allSpent = new int[2];
+            var priorSizes = new int[2,13];
+            var loot = new[] { new Dictionary<string,int>(), new Dictionary<string,int>() };
+            var distinct = new[] { new HashSet<string>(), new HashSet<string>() };
+            for (int seed = -100; seed < 100; seed++)
+            {
+                var layout = FloorGenerator.Generate(cfg, seed, null, FloorModifier.None, true);
+                var formats = RoomFormatPlan.Select(layout, RoomFormatPlan.CurrentVersion);
+                Vector2 Size(FloorRoom room) => RoomFormatPlan.Size(formats[room.Id], room.Template.RoomSize);
+                // Connectivity of the generated graph; physical clearance is covered by separate PlayMode tests.
+                var visited = new HashSet<int> { 0 };
+                var queue = new Queue<FloorRoom>();
+                queue.Enqueue(layout.Rooms[0]);
+                while (queue.Count > 0)
+                {
+                    var room = queue.Dequeue();
+                    for (int side = 0; side < 4; side++)
+                        if (layout.TryGetNeighbor(room, FloorGrid.Direction(side), out var next) && visited.Add(next.Id))
+                            queue.Enqueue(next);
+                }
+                Assert.That(layout.Rooms.Where(room => room.Kind is RoomKind.Combat or RoomKind.Boss).All(room => visited.Contains(room.Id)), Is.True);
+                for (int mode = 0; mode < 2; mode++)
+                {
+                    var difficulty = Resources.Load("Difficulties/" + (mode == 0 ? "Normal" : "Hard"));
+                    var lootRoll = difficulty.GetType().GetMethod("RollClearReward", Fields);
+                    var legacy = Baseline(layout, cfg, actors, difficulty, Size, second, FloorModifier.None);
+                    object[] args = { layout, legacy, cfg.Encounters, rules, FloorModifier.None,
+                        (Func<FloorRoom, Vector2>)Size, difficulty, second, allowed, 8 };
+                    var plans = (Array)planner.Invoke(null, args);
+                    var repeat = (Array)planner.Invoke(null, args);
+                    var oldArgs = (object[])args.Clone();
+                    oldArgs[oldArgs.Length-1] = second ? 7 : 6;
+                    var prior = (Array)planner.Invoke(null,oldArgs);
+                    foreach (var room in layout.Rooms.Where(r => r.Kind == RoomKind.Combat))
+                    {
+                        var plan = plans.GetValue(room.Id);
+                        var group = Names(plan, "Roster");
+                        var variants = Names(plan, "Variants");
+                        var other = repeat.GetValue(room.Id);
+                        int budget = Field<int>(plan, "Budget");
+                        string where = $"F{(second ? 2 : 1)} mode {mode} seed {seed} room {room.Id}";
+                        Assert.That(group, Is.EqualTo(Names(other, "Roster")), where);
+                        Assert.That(variants, Is.EqualTo(Names(other, "Variants")), where);
+                        Assert.That(budget, Is.EqualTo(Field<int>(other, "Budget")), where);
+                        Assert.That(budget, Is.InRange(rules.tacticalMinBudget, rules.tacticalMaxBudget), where);
+                        Assert.That(group.Length, Is.InRange(1, 5), where);
+                        Assert.That(Field<int>(plan, "FirstWaveSize"), Is.Zero, where);
+                        Assert.That(Field<float>(plan, "HealthScale"), Is.EqualTo(1f), where);
+                        int spent = variants.Contains("Elite") ? 6 : group.Sum(x => costs[x]) + variants.Count(x=>x!="None");
+                        Assert.That(spent, Is.LessThanOrEqualTo(budget), where);
+                        Assert.That(group.Count(x => x is "Watcher" or "Mockery" or "Spitter" or "Hollow" or "Reflection" or "Viewfinder"), Is.LessThanOrEqualTo(1), where);
+                        string drop = lootRoll.Invoke(difficulty, new object[] {
+                            FloorRoutePlan.RollForRoom(layout.Seed, room.ContentSeed, 0x7DF512B3u) }).ToString();
+                        loot[mode].TryGetValue(drop, out int seen);
+                        loot[mode][drop] = seen + 1;
+                        if (room.Depth == 1) continue; // Authored introduction.
+                        priorSizes[mode, Names(prior.GetValue(room.Id),"Roster").Length]++;
+                        counts[mode, group.Length]++;
+                        budgets[mode, budget]++;
+                        total[mode]++;
+                        allSpent[mode] += spent;
+                        distinct[mode].Add(string.Join(",", group.OrderBy(x => x)));
+                    }
+                }
+            }
+            for (int mode = 0; mode < 2; mode++)
+            {
+                Assert.That(distinct[mode].Count, Is.GreaterThan(15));
+                Assert.That(counts[mode, 2] + counts[mode, 3] + counts[mode, 4] + counts[mode, 5], Is.GreaterThan(total[mode] / 2));
+                TestContext.WriteLine($"F{(second ? 2 : 1)} {(mode == 0 ? "Normal" : "Hard")}: {total[mode]} non-tutorial fights, " +
+                    $"{distinct[mode].Count} compositions; group sizes {string.Join(",", Enumerable.Range(1,5).Select(i => counts[mode,i]))}; " +
+                    $"budget {string.Join(",", Enumerable.Range(rules.tacticalMinBudget,rules.tacticalMaxBudget-rules.tacticalMinBudget+1).Select(i => $"{i}:{budgets[mode,i]}"))}; " +
+                    $"previous group sizes {string.Join(",", Enumerable.Range(1,12).Select(i=>priorSizes[mode,i]))}; " +
+                    $"mean spent {(float)allSpent[mode]/total[mode]:F2}; seeded loot {string.Join(",", loot[mode].OrderBy(p=>p.Key).Select(p=>$"{p.Key}:{p.Value}"))}.");
+                int lootTotal = loot[mode].Values.Sum();
+                float healing = (float)(loot[mode].GetValueOrDefault("HalfHeart") + loot[mode].GetValueOrDefault("Heart")) / lootTotal;
+                Assert.That(healing, Is.InRange(mode == 0 ? .07f : .03f, mode == 0 ? .15f : .10f));
+            }
+            Assert.That((float)allSpent[1]/total[1], Is.GreaterThan((float)allSpent[0]/total[0]));
+        }
+
+        [Test]
+        public void TacticalEconomyTableMatchesConfiguredOddsExactly()
+        {
+            foreach (string mode in new[] { "Normal", "Hard" })
+            {
+                var difficulty = Resources.Load("Difficulties/" + mode);
+                var roll = difficulty.GetType().GetMethod("RollClearReward", Fields);
+                var counts = Enumerable.Range(0,100).Select(i => roll.Invoke(difficulty, new object[] {(uint)i}).ToString())
+                    .GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
+                var expected = mode == "Normal" ? new[] {52,37,8,3} : new[] {65,29,5,1};
+                Assert.That(new[] {counts["None"],counts["Coin"],counts["HalfHeart"],counts["Heart"]}, Is.EqualTo(expected));
+            }
+        }
+
         private static FloorConfiguration Configuration(bool second) => second
             ? Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor")
             : AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");

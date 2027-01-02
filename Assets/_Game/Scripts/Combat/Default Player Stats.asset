@@ -24,3 +24,15 @@ MonoBehaviour:
     Spread: 1.2
     Knockback: 2.1
     Invulnerability: 0.8
+  tacticalValues:
+    MaxHealth: 3
+    MoveSpeed: 3.4
+    Damage: 2.9
+    FireRate: 1.65
+    ProjectileSpeed: 10
+    Range: 6.8
+    Impulses: 1
+    Radius: 0.25
+    Spread: 1.2
+    Knockback: 1.65
+    Invulnerability: 0.85

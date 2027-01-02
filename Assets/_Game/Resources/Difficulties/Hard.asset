@@ -30,3 +30,16 @@ MonoBehaviour:
   chestTrapChance: 54
   earlyHazardGrace: 0.37
   hazardReactionSeconds: 0.30
+  clearCoinChance: 29
+  clearHalfHeartChance: 5
+  clearHeartChance: 1
+  tacticalBackpackEvery: 3
+  tacticalWardrobeChance: 40
+  tacticalDemandingRewardChance: 30
+  tacticalShopSurcharge: 2
+  tacticalRegularDamage: 0.5
+  tacticalHeavyDamage: 1
+  tacticalEnemyPace: 1.1
+  tacticalEnemyRecovery: 0.91
+  tacticalBossHealth: 0.84
+  tacticalBossRecovery: 0.88

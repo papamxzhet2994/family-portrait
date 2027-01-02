@@ -1,4 +1,6 @@
 using UnityEngine;
+using FamilyPortrait.Difficulty;
+using FamilyPortrait.Floors;
 
 namespace FamilyPortrait.Enemies
 {
@@ -88,6 +90,46 @@ namespace FamilyPortrait.Enemies
             profile.shotSpeed *= 1.08f;
             profile.recovery *= IsMinorEnemy ? .66f : UsesFirstFloorPressure || IsChildhoodII ? .73f : .58f;
             profile.releaseDelay *= CombatBackline ? .74f : .68f;
+        }
+
+        private DifficultyDefinition tacticalDifficulty;
+        private ProceduralEncounterTuning.Actor tacticalActor;
+        internal void EnableTacticalBalance(DifficultyDefinition rules, ProceduralEncounterTuning.Actor actor)
+        {
+            if (!activated)
+            {
+                tacticalDifficulty = rules;
+                tacticalActor = actor;
+            }
+        }
+
+        private void TuneTacticalBalance()
+        {
+            if (tacticalDifficulty == null) return;
+            float old = profile.health;
+            // Apply this recipe even to the earlier classic prefabs with serialized tuning overrides.
+            // Earlier runs, School, previews and authored challenge encounters keep their original values.
+            float hp = tacticalActor != null && tacticalActor.tacticalHealth > 0f ? tacticalActor.tacticalHealth : old;
+            profile.health = hp;
+            health.Configure(Mathf.Max(1f, health.Max * hp / old), .05f);
+            bool heavy = tacticalActor != null ? tacticalActor.tacticalHeavy :
+                archetype is Archetype.Toy or Archetype.Tantrum or Archetype.Popper or Archetype.Grudge or Archetype.BrokenDoll;
+            profile.damage = heavy || variant == EnemyVariant.Elite ? tacticalDifficulty.TacticalHeavyDamage : tacticalDifficulty.TacticalRegularDamage;
+            profile.move *= tacticalDifficulty.TacticalEnemyPace * (tacticalActor?.tacticalMoveMultiplier ?? 1f);
+            if (overrideTuning && archetype <= Archetype.Tantrum)
+            {
+                // The old classic prefab override bypassed both room pace and the recipe-6 balance.
+                // Keep its animation/weapon reach and readable tell, but reduce passive recovery.
+                profile.warning *= .94f;
+                profile.recovery *= .84f;
+                profile.releaseDelay *= .90f;
+                receivedImpulseScale = FirstFloorTuning(archetype).resistance;
+            }
+            profile.recovery *= tacticalDifficulty.TacticalEnemyRecovery;
+            profile.releaseDelay *= tacticalDifficulty.TacticalEnemyRecovery;
+            // Preserve the actor's telegraph, and prevent easy infinite stagger by stock scream.
+            profile.warning = Mathf.Max(.40f, profile.warning);
+            receivedImpulseScale *= .90f;
         }
 
         private float receivedImpulseScale = 1f;

@@ -21,6 +21,7 @@ namespace FamilyPortrait.Floors
         private const string TelephoneAction = "telephone", WardrobeAction = "wardrobe-stash";
         private const string ToyChestAction = "toy-chest", AlbumAction = "old-photo-album";
         private const string CassetteAction = "cassette-memory";
+        private const string ClearResourceAction = "clear-resource";
         private const string ParanoiaAction = "paranoia-seen";
         private RunSnapshot pendingCheckpoint;
         private string checkpointSignature;
@@ -128,6 +129,7 @@ namespace FamilyPortrait.Floors
                 AddAction(actions, AlbumAction, RoomActionFlags.MemoryCollected, instance.Album?.Read == true);
                 AddAction(actions, ParanoiaAction, RoomActionFlags.Consumed, instance.ParanoiaSeen);
                 AddAction(actions, CassetteAction, RoomActionFlags.MemoryCollected, instance.Amplifier?.MemoryHeard == true);
+                AddAction(actions, ClearResourceAction, RoomActionFlags.Consumed, instance.ClearResourceTaken);
                 foreach (ChildhoodTelevision television in instance.Televisions)
                     if (television != null && television.IsOn)
                         AddAction(actions, TelevisionActionPrefix + StableNodeId(instance, television),
@@ -251,6 +253,7 @@ namespace FamilyPortrait.Floors
                 RestoreCheckpointRewards(room, entry, state);
                 RestoreActiveOffer(room, entry, state);
                 entry.State = state.status == SavedRoomStatus.Cleared ? Visit.Cleared : Visit.Visited;
+                if (entry.State == Visit.Cleared) SpawnTacticalClearResource(room, entry);
                 entry.Root.SetActive(room.Id == destination.Id);
             }
 
@@ -307,6 +310,9 @@ namespace FamilyPortrait.Floors
                         (room.Kind == RoomKind.Treasure || state.status == SavedRoomStatus.Cleared) ||
                     action.actionId == ParanoiaAction && room.Kind == RoomKind.Combat &&
                         state.status == SavedRoomStatus.Cleared && action.flags == RoomActionFlags.Consumed ||
+                    action.actionId == ClearResourceAction && TacticalEncounter && room.Kind == RoomKind.Combat &&
+                        state.status == SavedRoomStatus.Cleared && action.flags == RoomActionFlags.Consumed &&
+                        TacticalClearReward(room) != Difficulty.DifficultyDefinition.ClearReward.None ||
                     action.actionId == CassetteAction && entry.Amplifier != null && state.status == SavedRoomStatus.Cleared &&
                         action.flags == RoomActionFlags.MemoryCollected ||
                     action.flags == RoomActionFlags.SwitchOn && entry.Televisions.Any(tv =>
@@ -385,6 +391,8 @@ namespace FamilyPortrait.Floors
                     entry.ToyChest.RestoreOpened(action.flags == RoomActionFlags.Consumed);
                 else if (action.actionId == AlbumAction)
                     entry.Album.RestoreRead();
+                else if (action.actionId == ClearResourceAction)
+                    entry.ClearResourceTaken = true;
                 else if (action.actionId == CassetteAction)
                     entry.Amplifier.MarkMemoryHeard();
                 else

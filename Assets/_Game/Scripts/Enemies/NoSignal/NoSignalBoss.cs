@@ -46,6 +46,7 @@ namespace FamilyPortrait.Enemies
         private bool staticEchoPending, staticEcho;
         private int staticAttacks;
         internal bool HardPatterns { get; set; }
+        internal float TacticalRecovery { get; set; } = 1f;
         private bool flip;
 
         public Health Health => health != null ? health : GetComponent<Health>();
@@ -254,9 +255,9 @@ namespace FamilyPortrait.Enemies
                         }
                         cue?.Clear();
                         SetRecoveryPoint();
-                        Go(State.Recover, staticEcho ? 1.47f :
+                        Go(State.Recover, (staticEcho ? 1.47f :
                             mode == NoSignalAttack.Cable ? (Channel == 3 ? 1.32f : 1.53f) :
-                            (Channel == 3 ? 1.03f : 1.19f));
+                            (Channel == 3 ? 1.03f : 1.19f)) * TacticalRecovery);
                     }
                     break;
                 case State.Switching:
@@ -365,7 +366,7 @@ namespace FamilyPortrait.Enemies
 
             cue?.Clear();
             SetRecoveryPoint();
-            Go(State.Recover, NoSignalPattern.RasterRest);
+            Go(State.Recover, NoSignalPattern.RasterRest * TacticalRecovery);
             Play(powerOff, .42f, 1.15f);
         }
 

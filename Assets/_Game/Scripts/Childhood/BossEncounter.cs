@@ -27,6 +27,16 @@ namespace FamilyPortrait.Childhood
              MemoryExit != null && MemoryExit.BesideProjector(actor));
 
         internal void SetHardPatterns(bool hard) => HardPatterns = hard;
+        protected float TacticalRecovery { get; private set; } = 1f;
+        private bool tacticalApplied;
+        internal void SetTacticalBalance(FamilyPortrait.Difficulty.DifficultyDefinition rules)
+        {
+            if (rules == null || Cleared || Health == null || Health.IsDead || tacticalApplied) return;
+            tacticalApplied = true;
+            TacticalRecovery = rules.TacticalBossRecovery;
+            // Reduced base DPS should mean more decisions, not a long health sponge.
+            Health.SetMaximum(Mathf.Round(Health.Max * rules.TacticalBossHealth));
+        }
         internal abstract void RestoreCheckpoint(Transform player, bool rewardTaken);
         public abstract Health Health { get; }
         public abstract RunPickup Reward { get; }

@@ -32,8 +32,8 @@ namespace FamilyPortrait.Childhood
             return kind switch
             {
                 RoomKind.Event => "Посмотреть диапозитив",
-                RoomKind.Sonya => player.Health.Current < player.Health.Max ? "Взять пластырь: +2 ОЗ" : "Пластырь можно оставить на потом",
-                RoomKind.Shop when player.CanBuyBandage => $"Потратить {player.BandagePrice} монеты: +2 ОЗ",
+                RoomKind.Sonya => player.Health.Current < player.Health.Max ? $"Взять пластырь: +{(player.TacticalBalance ? 1f : 2f):0.#} ОЗ" : "Пластырь можно оставить на потом",
+                RoomKind.Shop when player.CanBuyBandage => $"Потратить {player.BandagePrice} монеты: +{player.BandageHealing:0.#} ОЗ",
                 RoomKind.Shop => player.CanExchangeHealth ? "−1 макс. ОЗ → лечение на 3" : "Лечение сейчас невыгодно",
                 RoomKind.Abandoned => "Заглянуть за коробки",
                 RoomKind.Secret => "Открыть чемодан",
@@ -56,7 +56,7 @@ namespace FamilyPortrait.Childhood
                 case RoomKind.Sonya:
                     if (player.Health.Current >= player.Health.Max)
                         return false;
-                    player.Health.Heal(2f);
+                    player.Health.Heal(player.TacticalBalance ? 1f : 2f);
                     title = "Сонин пластырь";
                     body = "У подушки оставлена записка: «Этот большой. Не экономь».";
                     break;

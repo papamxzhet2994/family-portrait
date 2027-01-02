@@ -43,6 +43,7 @@ namespace FamilyPortrait.Tests
             string slot = Path.Combine(folder, "childhood-i-run.json");
             yield return WaitFor(() => (run = Run()) != null && File.Exists(slot));
             Assert.That(Read(run, "Difficulty").ToString(), Is.EqualTo("Hard"));
+            Assert.That(Read(Read(run, "Health"), "Max"), Is.EqualTo(3f));
             var store = Call(Saving("RunSaveStore"), null, "ForCurrentProfile");
             object saved = Read(Call(store.GetType(), store, "Load", (object)null), "Snapshot");
             Assert.That(saved.GetType().GetField("difficulty", Members).GetValue(saved).ToString(), Is.EqualTo("Hard"));
@@ -51,6 +52,7 @@ namespace FamilyPortrait.Tests
             yield return SceneManager.LoadSceneAsync("Childhood");
             yield return WaitFor(() => (run = Run()) != null && Read(run, "Floor") != null && Read(run, "Player") != null);
             Assert.That(Read(run, "Difficulty").ToString(), Is.EqualTo("Hard"), "The saved mode wins over the new-game choice.");
+            Assert.That(Read(Read(run, "Health"), "Max"), Is.EqualTo(3f), "Recipe 8 restores the same health cap.");
             var floor = Read(run, "Floor");
             Assert.That((bool)Call(floor.GetType(), floor, "PreviewEnterBoss", false), Is.True);
             var boss = Read(Read(run, "CurrentRoom"), "Boss");

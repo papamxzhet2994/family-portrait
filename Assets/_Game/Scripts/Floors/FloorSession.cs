@@ -25,6 +25,9 @@ namespace FamilyPortrait.Floors
             public EncounterSpace SpawnSpace;
             public List<HazardSite> PreparedHazardSites;
             public RunPickup Reward, Bonus;
+            public Transform ClearResource;
+            public Difficulty.DifficultyDefinition.ClearReward ClearResourceKind;
+            public bool ClearResourceTaken;
             public ActiveItemPickup ActivePickup;
             public bool ParanoiaSeen;
             public int ActivePickupState;
@@ -453,7 +456,7 @@ namespace FamilyPortrait.Floors
                     encounterVersion = previewVersion;
             }
 #endif
-            if (IsSecondFloor && encounterVersion == EnemyEncounter.ChildhoodIIProceduralVersion)
+            if (IsSecondFloor && encounterVersion >= EnemyEncounter.ChildhoodIIProceduralVersion)
                 LoadSecondMinorEnemies();
             if (IsChildhoodStart && encounterVersion >= 2)
                 LoadMinorEnemies();
@@ -497,7 +500,7 @@ namespace FamilyPortrait.Floors
             shots = pool;
             rewardSource = reward;
             stashRoomId = SelectStashRoom();
-            if (stashRoomId >= 0 && RouteRoll(Layout.Rooms[stashRoomId], 0xD60E42DBu) % 100u >= difficulty.WardrobeChance)
+            if (stashRoomId >= 0 && RouteRoll(Layout.Rooms[stashRoomId], 0xD60E42DBu) % 100u >= (TacticalEncounter ? difficulty.TacticalWardrobeChance : difficulty.WardrobeChance))
                 stashRoomId = -1;
             catalog = Resources.Load<ItemRewardCatalog>(ItemRewardCatalog.ResourcePath);
             if (catalog != null && catalog.Ready)
@@ -606,6 +609,7 @@ namespace FamilyPortrait.Floors
             if (Time.time < enterAfter || run.CrossingDoor)
                 return;
 
+            TickTacticalClearResource(current);
             TickRouteCue();
             TickSpecialEntranceCue(current);
             Vector3 position = motor.transform.position;
@@ -672,6 +676,7 @@ namespace FamilyPortrait.Floors
                 active.Bonus.gameObject.SetActive(true);
             if (active.ActivePickup != null && active.ActivePickupState == 0)
                 active.ActivePickup.gameObject.SetActive(true);
+            SpawnTacticalClearResource(Current, active);
             Changed?.Invoke();
             return true;
         }
@@ -1441,7 +1446,12 @@ namespace FamilyPortrait.Floors
             var route = (Func<Vector3, Vector3, Vector3>)entry.SpawnSpace.NextPursuitDirection;
             var gate = (Func<bool>)entry.Combat.EnemyActionsReady;
             for (int i = 0; i < actors.Length; i++)
+            {
+                if (TacticalEncounter && room.Kind == RoomKind.Combat)
+                    actors[i].EnableTacticalBalance(difficulty, configuration.ProceduralEncounters.actors
+                        .FirstOrDefault(rule => rule != null && rule.id == actors[i].EnemyType.ToString()));
                 actors[i].SetCrowdContext(actors, i, room.ContentSeed, route, gate);
+            }
         }
 
         private void ConfigureChallenge(FloorRoom room, RoomInstance result, Transform root, GameObject environment)
@@ -1484,13 +1494,14 @@ namespace FamilyPortrait.Floors
         }
 
         internal static int SecondFloorReplayVersion(int previous) => previous == 0 ? 0 :
-            previous == EnemyEncounter.ChildhoodIIProceduralVersion ? previous : 1;
+            previous >= EnemyEncounter.ChildhoodIIProceduralVersion ? previous : 1;
 
         internal static int SecondFloorHandoffVersion(int? previous) => previous switch
         {
             0 => 0,
             >= 1 and < 6 => 1,
-            _ => EnemyEncounter.ChildhoodIIProceduralVersion
+            6 or 7 => EnemyEncounter.ChildhoodIIProceduralVersion,
+            _ => EnemyEncounter.TacticalProceduralVersion
         };
 
         private void LoadSecondMinorEnemies()
@@ -1679,7 +1690,7 @@ namespace FamilyPortrait.Floors
                 enemy.transform.localPosition = positions[i];
                 enemy.SetProjectilePool(shots);
                 int waveIndex = plan.FirstWaveSize > 0 && i >= plan.FirstWaveSize ? i - plan.FirstWaveSize : i;
-                enemy.SetOpeningAttackDelay(plan.IsMinorPack ? .12f + .26f * waveIndex :
+                enemy.SetOpeningAttackDelay(TacticalEncounter ? .70f + .26f * waveIndex : plan.IsMinorPack ? .12f + .26f * waveIndex :
                     waveIndex == 0 ? .08f : .52f + .30f * waveIndex);
                 result[i] = enemy;
             }

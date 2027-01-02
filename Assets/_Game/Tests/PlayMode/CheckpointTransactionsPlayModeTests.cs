@@ -97,9 +97,10 @@ namespace FamilyPortrait.Tests
         [UnityTest]
         public IEnumerator ShopSpendsCoinsOnceAndKeepsThePurchaseOnContinue()
         {
-            yield return StartRun(RoomKind.Shop);
+            yield return StartRun(RoomKind.Shop, modern: true);
+            Assert.That(Prop<float>(Health,"Max"),Is.EqualTo(3f));
             Call(player, "AddCoins", 4);
-            Assert.That(Call(Health, "ApplyDamage", 3f, Vector3.zero, null), Is.True);
+            Assert.That(Call(Health, "ApplyDamage", 1.5f, Vector3.zero, null), Is.True);
             FloorRoom shop = Enter(RoomKind.Shop);
             Call(run, "SetPaused", true); // Same frame as entry; the outgoing room still renders.
             Assert.That(ReadSlot().currentRoomId, Is.EqualTo(Id(shop)));
@@ -107,21 +108,73 @@ namespace FamilyPortrait.Tests
             Transform table = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren<Transform>()
                 .First(t => t.name == "KitchenRoundTable");
             Place(table.position);
-            Assert.That(Prop<string>(floor, "NearbyQuietAction"), Does.Contain("2 монеты"));
+            Assert.That(Prop<string>(floor, "NearbyQuietAction"), Does.Contain("3 монеты"));
             yield return Tap();
-            Assert.That(ReadSlot().player.coins, Is.EqualTo(2));
-            Assert.That(ReadSlot().player.health, Is.EqualTo(5f));
+            Assert.That(ReadSlot().player.coins, Is.EqualTo(1));
+            Assert.That(ReadSlot().player.health, Is.EqualTo(2.5f));
 
             yield return ContinueThroughMainMenu();
             Assert.That(Current.Id, Is.EqualTo(shop.Id));
-            Assert.That(Prop<int>(player, "Coins"), Is.EqualTo(2));
-            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(5f));
+            Assert.That(Prop<int>(player, "Coins"), Is.EqualTo(1));
+            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(2.5f));
             table = Prop<Component>(run, "CurrentRoom").GetComponentsInChildren<Transform>()
                 .First(t => t.name == "KitchenRoundTable");
             Place(table.position);
             yield return Tap();
-            Assert.That(Prop<int>(player, "Coins"), Is.EqualTo(2), "The spent shop offer cannot be bought again.");
-            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(5f));
+            Assert.That(Prop<int>(player, "Coins"), Is.EqualTo(1), "The spent shop offer cannot be bought again.");
+            Assert.That(Prop<float>(Health, "Current"), Is.EqualTo(2.5f));
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator TacticalCoinSurvivesActualContinueAndPaysExactlyOnce()
+        {
+            var config=AssetDatabase.LoadAssetAtPath<FloorConfiguration>("Assets/_Game/Settings/Childhood I Floor.asset");
+            bool HasCoin(FloorLayout plan) => plan.Rooms.Any(r=>r.Kind==RoomKind.Combat &&
+                FloorRoutePlan.RollForRoom(plan.Seed,r.ContentSeed,0x7DF512B3u)%100u is >=11u and <48u);
+            // Pick a reproducible coin-bearing seed, regardless of optional unlocked first-floor bosses.
+            int seed=Enumerable.Range(1,400).First(value=>HasCoin(FloorGenerator.Generate(config,value,null,FloorModifier.None,true)) &&
+                HasCoin(FloorGenerator.Generate(config,value,t=>t.Identifier is not ("no-signal-arena" or "mr-cuddles-arena"),FloorModifier.None,true)));
+            yield return StartRun(RoomKind.Combat, fixedSeed: seed, modern: true);
+            var layout = Prop<FloorLayout>(floor,"Layout");
+            var room = layout.Rooms.FirstOrDefault(r=>r.Kind==RoomKind.Combat &&
+                FloorRoutePlan.RollForRoom(layout.Seed,r.ContentSeed,0x7DF512B3u)%100u is >=11u and <48u);
+            Assert.That(room,Is.Not.Null);
+            var roomId=room.Id;
+            var side=Enumerable.Range(0,4).Select(FloorGrid.Direction)
+                .First(s=>layout.TryGetNeighbor(room,s,out var neighbor)&&neighbor.Kind!=RoomKind.Secret);
+            Call(floor,"Enter",room,FloorGrid.Opposite(side));
+            Type enemyType=Type.GetType("FamilyPortrait.Enemies.Stage02Enemy, Assembly-CSharp",true);
+            var combatRoom=Prop<Component>(run,"CurrentRoom");
+            yield return WaitUntil(()=>{
+                if(Prop<object>(combatRoom,"State").ToString()=="Cleared") return true;
+                foreach(Component actor in combatRoom.GetComponentsInChildren(enemyType,false))
+                {
+                    var hp=Prop<Component>(actor,"EnemyHealth");
+                    if(!Prop<bool>(hp,"IsDead")) Call(hp,"ApplyDamage",1000f,Vector3.zero,player.gameObject);
+                }
+                return false;
+            });
+            Transform Resource()=>Prop<Component>(run,"CurrentRoom").GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(t=>t.name=="Clear resource / Coin");
+            var token=Resource();
+            Assert.That(token,Is.Not.Null);
+            Assert.That(token.gameObject.activeSelf,Is.True);
+            Assert.That(token.GetComponentsInChildren<MeshRenderer>().Length,Is.EqualTo(1));
+            int before=Prop<int>(player,"Coins");
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id,Is.EqualTo(roomId));
+            token=Resource();
+            Assert.That(token,Is.Not.Null);
+            Assert.That(token.gameObject.activeSelf,Is.True);
+            Assert.That(Prop<int>(player,"Coins"),Is.EqualTo(before));
+            yield return WaitUntil(()=>Prop<bool>(player,"CanControl"));
+            Place(token.position);
+            yield return WaitUntil(()=>Prop<int>(player,"Coins")==before+1);
+            Assert.That(token.gameObject.activeSelf,Is.False);
+            yield return ContinueThroughMainMenu();
+            Assert.That(Current.Id,Is.EqualTo(roomId));
+            Assert.That(Prop<int>(player,"Coins"),Is.EqualTo(before+1));
+            Assert.That(Resource(),Is.Null,"Consumed coin must not respawn from its deterministic seed.");
         }
 
         [UnityTest]
@@ -369,7 +422,8 @@ namespace FamilyPortrait.Tests
         public IEnumerator SecondFloorPersistsBossRewardThenSchoolDeathRestartsOnFirstFloor()
         {
             using var book = new ChildhoodIIStoryPlayModeTests.IsolatedBook();
-            yield return StartRun(RoomKind.Boss);
+            yield return StartRun(RoomKind.Boss, modern: true);
+            Assert.That(Prop<float>(Health,"Max"),Is.EqualTo(3f));
             var before = ReadSlot();
             Call(player, "EquipItem", "distortion");
             Call(player, "AddCoins", 4);
@@ -413,6 +467,7 @@ namespace FamilyPortrait.Tests
             Assert.That(landed.history.floorIndex, Is.EqualTo(1));
             Assert.That(landed.history.visited, Is.GreaterThan(marker.history.visited));
             Assert.That(landed.player.health, Is.EqualTo(marker.player.health));
+            Assert.That(landed.player.maxHealth, Is.EqualTo(3f));
             Assert.That(landed.player.coins, Is.EqualTo(marker.player.coins));
             Assert.That(landed.player.itemIds, Does.Contain("distortion"));
             Assert.That(landed.player.itemIds, Is.EqualTo(marker.player.itemIds));
@@ -485,6 +540,7 @@ namespace FamilyPortrait.Tests
             Bind();
             yield return WaitUntil(() => Prop<bool>(player, "CanControl"));
             Assert.That(Prop<bool>(run, "IsThirdFloor"), Is.True);
+            Assert.That(Prop<float>(Health,"Max"),Is.EqualTo(3f));
             AssertActiveRoomGrade("Blue Hour School I");
             Assert.That(ReadSlot().history.priorFloorCombatClears, Is.GreaterThanOrEqualTo(1));
             Assert.That(Call(player, "OwnsItem", prizeId), Is.True);

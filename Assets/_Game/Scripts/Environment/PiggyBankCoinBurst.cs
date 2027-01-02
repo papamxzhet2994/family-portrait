@@ -170,6 +170,14 @@ namespace FamilyPortrait.Environment
                 Quaternion.Euler(0f, 25f + 71f * index, 0f);
         }
 
+        internal static bool AttachCollectibleCoin(GameObject token)
+        {
+            if (!EnsureArt()) return false;
+            token.AddComponent<MeshFilter>().sharedMesh = coinMesh;
+            token.AddComponent<MeshRenderer>().sharedMaterials = coinMaterials;
+            return true;
+        }
+
         private static bool EnsureArt()
         {
             if (coinMesh != null && coinMaterials != null && coinMaterials.Length == 3 && coinMaterials[0] && coinMaterials[1] && coinMaterials[2])

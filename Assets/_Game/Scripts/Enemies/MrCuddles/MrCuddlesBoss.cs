@@ -40,6 +40,7 @@ namespace FamilyPortrait.Enemies
         private int leapCount;
 
         internal bool HardPatterns { get; set; }
+        internal float TacticalRecovery { get; set; } = 1f;
         internal float EffectClockScale => target != null ? Mathf.Clamp01(target.BossClockScale) : 1f;
 
         public Health Health => health != null ? health : GetComponent<Health>();
@@ -498,8 +499,8 @@ namespace FamilyPortrait.Enemies
             }
             cue?.Clear();
             PlayMotion("Stagger", .83f);
-            Go(State.Rest, reboundQueued ? .83f : rebound ? 1.48f :
-                move == CuddlesAttack.Leap ? 1.37f : move == CuddlesAttack.Stomp ? 1.30f : 1.18f);
+            Go(State.Rest, (reboundQueued ? .83f : rebound ? 1.48f :
+                move == CuddlesAttack.Leap ? 1.37f : move == CuddlesAttack.Stomp ? 1.30f : 1.18f) * TacticalRecovery);
         }
 
         private void Impact(Vector3 position, float magnitude, EnemyAttackFx effect, float size)

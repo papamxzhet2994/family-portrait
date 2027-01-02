@@ -165,7 +165,7 @@ namespace FamilyPortrait.Childhood
                 if (progress >= 1f && !rushing && !threadLive)
                 {
                     attack = -1;
-                    nextAttack = clock + RecoveryWindow(variant, phase, HardPatterns);
+                    nextAttack = clock + Mathf.Max(.70f, RecoveryWindow(variant, phase, HardPatterns) * TacticalRecovery);
                 }
             }
             else

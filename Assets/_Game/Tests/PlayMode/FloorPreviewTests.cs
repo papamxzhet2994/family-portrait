@@ -4323,7 +4323,7 @@ namespace FamilyPortrait.Tests
                 Bind();
                 Assert.That(Prop<bool>(run, "IsSecondFloor"), Is.True);
                 yield return WaitFor(() => Prop<bool>(player, "CanControl"));
-                Assert.That(session.GetType().GetField("encounterVersion", f).GetValue(session), Is.EqualTo(7));
+                Assert.That(session.GetType().GetField("encounterVersion", f).GetValue(session), Is.EqualTo(8));
                 var plans = (Array)session.GetType().GetField("encounterPlans", f).GetValue(session);
                 var targets = layout.Rooms.Where(r => r.Kind == RoomKind.Combat)
                     .Select(r => (room: r, plan: plans.GetValue(r.Id)))
@@ -4776,6 +4776,141 @@ namespace FamilyPortrait.Tests
                 Time.captureFramerate = oldRate;
                 if (Prop<bool>(run, "Paused")) Call(run, "SetPaused", false);
             }
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator TacticalChildhoodIIStartsFairAndRealScreamsHurtTheActualFoe()
+        {
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+            yield return OpenPreview(41,false,8);
+            Assert.That(Prop<bool>(run,"IsSecondFloor"),Is.True);
+            var hp = Prop<Component>(player,"Health");
+            Assert.That(Prop<float>(hp,"Max"),Is.EqualTo(3f));
+            Assert.That((bool)Call(session,"PreviewEnterCombat"),Is.True);
+            var room=Prop<Component>(run,"CurrentRoom");
+            var actors=room.GetComponentsInChildren<MonoBehaviour>().Where(e=>e.GetType().Name=="Stage02Enemy").ToArray();
+            Assert.That(actors.Length,Is.InRange(1,5));
+            float before=Prop<float>(hp,"Current");
+            var enemies=actors.Select(e=>Prop<Component>(e,"EnemyHealth")).ToArray();
+            var initial=enemies.Select(e=>Prop<float>(e,"Current")).ToArray();
+            float limit=Time.time+.75f;
+            while(Time.time<limit)
+            {
+                Assert.That(Prop<float>(hp,"Current"),Is.EqualTo(before));
+                yield return null;
+            }
+            int shots=0;
+            Action<bool> count=_=>shots++;
+            var fired=player.GetType().GetEvent("Fired");
+            fired.AddEventHandler(player,count);
+            float until=Time.realtimeSinceStartup+22f;
+            while(Time.realtimeSinceStartup<until && !Prop<bool>(run,"Dead") && Progress(Current)=="Active")
+            {
+                var target=actors.Where(e=>e!=null && !Prop<bool>(e,"IsDefeated"))
+                    .OrderBy(e=>(e.transform.position-player.transform.position).sqrMagnitude).FirstOrDefault();
+                if(target==null) break;
+                Vector3 delta=Vector3.ProjectOnPlane(target.transform.position-player.transform.position,Vector3.up);
+                Vector3 dir=delta.normalized;
+                Vector3 right=Vector3.ProjectOnPlane(Camera.main.transform.right,Vector3.up).normalized;
+                Vector3 forward=Vector3.ProjectOnPlane(Camera.main.transform.forward,Vector3.up).normalized;
+                Vector2 aim=new Vector2(Vector3.Dot(dir,right),Vector3.Dot(dir,forward));
+                Vector2 step=delta.magnitude>5.3f?aim*.8f:delta.magnitude<2.8f?-aim*.9f:new Vector2(-aim.y,aim.x)*.5f;
+                Send(new GamepadState{leftStick=step,rightStick=aim,rightTrigger=.96f});
+                if(enemies.Where((e,i)=>e!=null && Prop<float>(e,"Current")<initial[i]-.05f).Any() && shots>=3) break;
+                yield return null;
+            }
+            Send(default);
+            fired.RemoveEventHandler(player,count);
+            Assert.That(shots,Is.GreaterThanOrEqualTo(3));
+            Assert.That(enemies.Where((e,i)=>e!=null && Prop<float>(e,"Current")<initial[i]-.05f).Any(),Is.True,"Actual projectile must reduce hostile health.");
+            TestContext.WriteLine($"Second floor actual input: {shots} screams; Adam HP {before:F1} -> {Prop<float>(hp,"Current"):F1}; " +
+                string.Join(",",actors.Select(e=>Prop<object>(e,"EnemyType"))));
+        }
+
+        [UnityTest, Timeout(90000)]
+        public IEnumerator TacticalMedicineCanWaitOnTheFloorAndIsSavedOnlyOnce()
+        {
+            yield return OpenPreview(41,false,8);
+            FloorRoom medicine = layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Combat &&
+                FloorRoutePlan.RollForRoom(layout.Seed,r.ContentSeed,0x7DF512B3u)%100u < 11u);
+            for (int seed = 42; medicine == null && seed < 54; seed++)
+            {
+                InputSystem.RemoveDevice(pad); pad = null;
+                yield return OpenPreview(seed,false,8);
+                medicine = layout.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Combat &&
+                    FloorRoutePlan.RollForRoom(layout.Seed,r.ContentSeed,0x7DF512B3u)%100u < 11u);
+            }
+            Assert.That(medicine, Is.Not.Null);
+            int side = Enumerable.Range(0,4).First(s=>(medicine.Exits & FloorGrid.Direction(s)) != 0);
+            CallPrivate(session,"Enter",medicine,FloorGrid.Opposite(FloorGrid.Direction(side)));
+            yield return ClearCombat();
+            yield return WaitFor(() => Prop<bool>(player,"CanControl"));
+            var room = Prop<Component>(run,"CurrentRoom");
+            var token = room.GetComponentsInChildren<Transform>(true).Single(t=>t.name.StartsWith("Clear resource /"));
+            Assert.That(token.GetComponentsInChildren<MeshRenderer>().Length, Is.InRange(1,2));
+            Assert.That(token.GetComponentsInChildren<Collider>().Length, Is.Zero);
+            float amount=token.name.EndsWith("HalfHeart") ? .5f : 1f;
+            var hp=Prop<Component>(player,"Health");
+            Call(hp,"Heal",10f);
+            Place(token.position);
+            yield return new WaitForSeconds(.85f);
+            Assert.That(token.gameObject.activeSelf, Is.True, "Full health should not waste the resource.");
+            Call(hp,"ApplyDamage",1f,Vector3.zero,null);
+            yield return WaitFor(()=>!token.gameObject.activeSelf);
+            Assert.That(Prop<float>(hp,"Current"), Is.EqualTo(2f+amount).Within(.001f));
+            var saved = CallPrivate(session,"CaptureCheckpoint",0f,false);
+            var states = (Array)saved.GetType().GetField("rooms").GetValue(saved);
+            var state=states.GetValue(medicine.Id);
+            var actions=(Array)state.GetType().GetField("actions").GetValue(state);
+            Assert.That(actions.Cast<object>().Count(a => (string)a.GetType().GetField("actionId").GetValue(a)=="clear-resource"), Is.EqualTo(1));
+            float after=Prop<float>(hp,"Current");
+            yield return new WaitForSeconds(.4f);
+            Assert.That(Prop<float>(hp,"Current"), Is.EqualTo(after));
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator TacticalAdamWinsTheTutorialWithRealGamepadScreams()
+        {
+            yield return OpenPreview(41, false, 8);
+            var hp = Prop<Component>(player, "Health");
+            Assert.That(Prop<float>(hp, "Max"), Is.EqualTo(3f));
+            var stats = Prop<object>(player, "Stats");
+            Assert.That((float)stats.GetType().GetField("Damage").GetValue(stats), Is.EqualTo(2.9f));
+            Assert.That((float)stats.GetType().GetField("MoveSpeed").GetValue(stats), Is.EqualTo(3.4f));
+            var initial = Current;
+            yield return WalkTo(new Vector3(9.27f, 0f, -.28f));
+            yield return WalkTo(new Vector3(8.15f, 0f, -.1f), () => Current != initial);
+            Assert.That(Current.Template.Identifier, Is.EqualTo("hall-shoes"));
+            var room = Prop<Component>(run, "CurrentRoom");
+            var actors = room.GetComponentsInChildren<MonoBehaviour>().Where(e => e.GetType().Name == "Stage02Enemy").ToArray();
+            Assert.That(actors.Length, Is.EqualTo(1));
+            var foe = actors[0];
+            float before = Prop<float>(hp, "Current");
+            var fired = player.GetType().GetEvent("Fired");
+            int shots = 0;
+            Action<bool> count = _ => shots++;
+            fired.AddEventHandler(player, count);
+            float until = Time.realtimeSinceStartup + 24f;
+            while (Progress(Current) == "Active" && Time.realtimeSinceStartup < until && !Prop<bool>(run, "Dead"))
+            {
+                if (foe != null && !Prop<bool>(foe,"IsDefeated"))
+                {
+                    Vector3 delta = Vector3.ProjectOnPlane(foe.transform.position - player.transform.position, Vector3.up);
+                    Vector3 heading = delta.normalized;
+                    Vector3 right = Vector3.ProjectOnPlane(Camera.main.transform.right,Vector3.up).normalized;
+                    Vector3 forward = Vector3.ProjectOnPlane(Camera.main.transform.forward,Vector3.up).normalized;
+                    Vector2 aim = new Vector2(Vector3.Dot(heading,right),Vector3.Dot(heading,forward));
+                    Vector2 step = delta.magnitude < 2.7f ? -aim * .75f : Vector2.zero;
+                    Send(new GamepadState { leftStick = step, rightStick = aim, rightTrigger = .96f });
+                }
+                yield return null;
+            }
+            Send(default);
+            fired.RemoveEventHandler(player, count);
+            Assert.That(Progress(Current), Is.EqualTo("Cleared"), $"Real shots: {shots}, Adam HP: {Prop<float>(hp,"Current")}");
+            Assert.That(shots, Is.GreaterThanOrEqualTo(3));
+            Assert.That(Prop<bool>(run,"Dead"), Is.False);
+            TestContext.WriteLine($"Actual input-driven tutorial: {shots} screams; health {before:F1} -> {Prop<float>(hp,"Current"):F1}.");
         }
 
         [UnityTest]

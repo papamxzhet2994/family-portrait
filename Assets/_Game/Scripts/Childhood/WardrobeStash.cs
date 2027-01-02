@@ -30,7 +30,7 @@ namespace FamilyPortrait.Childhood
 
             Health health = player.Health;
             float before = health.Current;
-            health.Heal(HealAmount);
+            health.Heal(player.TacticalBalance ? 1f : HealAmount);
             float recovered = health.Current - before;
             if (recovered <= 0f)
                 return 0f;

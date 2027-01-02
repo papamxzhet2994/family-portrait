@@ -41,6 +41,10 @@ MonoBehaviour:
   proceduralEncounters:
     actors:
     - id: Puppet
+      tacticalThreat: 2
+      tacticalHealth: 11.6
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 2
       weight: 25
       invasionWeight: 24
@@ -48,6 +52,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 4
     - id: Hollow
+      tacticalThreat: 3
+      tacticalHealth: 11.6
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 3
       weight: 15
       invasionWeight: 0
@@ -55,6 +63,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 1
     - id: Reflection
+      tacticalThreat: 3
+      tacticalHealth: 15.5
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 3
       weight: 14
       invasionWeight: 0
@@ -62,6 +74,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 1
     - id: BrokenDoll
+      tacticalThreat: 3
+      tacticalHealth: 14.5
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 1
       threat: 3
       weight: 23
       invasionWeight: 21
@@ -69,6 +85,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 3
     - id: Grudge
+      tacticalThreat: 3
+      tacticalHealth: 22.8
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 1
       threat: 4
       weight: 15
       invasionWeight: 0
@@ -76,6 +96,10 @@ MonoBehaviour:
       minArea: 147
       maxCopies: 2
     - id: Whisper
+      tacticalThreat: 2
+      tacticalHealth: 6.6
+      tacticalMoveMultiplier: 1.08
+      tacticalHeavy: 0
       threat: 1
       weight: 2
       invasionWeight: 0
@@ -83,6 +107,10 @@ MonoBehaviour:
       minArea: 162
       maxCopies: 2
     - id: Watcher
+      tacticalThreat: 3
+      tacticalHealth: 9
+      tacticalMoveMultiplier: 1.08
+      tacticalHeavy: 0
       threat: 2
       weight: 2
       invasionWeight: 0
@@ -90,6 +118,10 @@ MonoBehaviour:
       minArea: 162
       maxCopies: 1
     - id: ButtonEye
+      tacticalThreat: 1
+      tacticalHealth: 4.2
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 2
       weight: 27
       invasionWeight: 0
@@ -98,6 +130,10 @@ MonoBehaviour:
       maxCopies: 2
       sinceVersion: 7
     - id: JackSpring
+      tacticalThreat: 3
+      tacticalHealth: 6.7
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 3
       weight: 17
       invasionWeight: 0
@@ -106,6 +142,10 @@ MonoBehaviour:
       maxCopies: 1
       sinceVersion: 7
     - id: TinSkate
+      tacticalThreat: 3
+      tacticalHealth: 6.4
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 3
       weight: 15
       invasionWeight: 0
@@ -114,6 +154,10 @@ MonoBehaviour:
       maxCopies: 1
       sinceVersion: 7
     - id: Viewfinder
+      tacticalThreat: 3
+      tacticalHealth: 6.8
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 3
       weight: 18
       invasionWeight: 0
@@ -122,6 +166,10 @@ MonoBehaviour:
       maxCopies: 1
       sinceVersion: 7
     - id: SeamDoll
+      tacticalThreat: 4
+      tacticalHealth: 6.1
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 3
       weight: 17
       invasionWeight: 0
@@ -130,6 +178,10 @@ MonoBehaviour:
       maxCopies: 1
       sinceVersion: 7
     - id: PullCord
+      tacticalThreat: 4
+      tacticalHealth: 5.5
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 2
       weight: 18
       invasionWeight: 0
@@ -138,6 +190,10 @@ MonoBehaviour:
       maxCopies: 1
       sinceVersion: 7
     sizeWeights: 1a0000001b000000180000000e00000009000000
+    tacticalMinBudget: 5
+    tacticalMaxBudget: 11
+    tacticalCrampedBudget: 6
+    tacticalRareRewardChance: 20
     earlyCount: 3
     confinedCount: 3
     rangedLimit: 1

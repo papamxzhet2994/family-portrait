@@ -19,6 +19,11 @@ namespace FamilyPortrait.Floors
             [Range(-1, 100)] public int refreshedWeight = -1;
             [Tooltip("Recipe 6 ordinary threat/weight overrides; old saved runs use the original fields.")]
             [Range(0, 16)] public int balancedThreat;
+            [Tooltip("Tactical recipe: 1 small, 2 ordinary, 3 ranged/charge, 4 summon/support.")]
+            [Range(0, 6)] public int tacticalThreat;
+            [Min(0)] public float tacticalHealth;
+            [Range(.75f, 1.35f)] public float tacticalMoveMultiplier = 1f;
+            public bool tacticalHeavy;
             [Range(-1, 100)] public int balancedWeight = -1;
             [Range(0, 100)] public int invasionWeight;
             [Range(1, 10)] public int firstDepth = 1;
@@ -33,6 +38,10 @@ namespace FamilyPortrait.Floors
         public int[] balancedNormalSizes = { 15, 36, 34, 12, 3 };
         public int[] balancedHardSizes = { 10, 29, 38, 17, 6 };
         [Range(3, 8)] public int balancedOpeningBudget = 4;
+        [Range(1, 23)] public int tacticalMinBudget = 3;
+        [Range(1, 23)] public int tacticalMaxBudget = 7;
+        [Range(1, 23)] public int tacticalCrampedBudget = 4;
+        [Range(0, 100)] public int tacticalRareRewardChance = 12;
         [Range(1, 5)] public int earlyCount = 3;
         [Range(1, 5)] public int confinedCount = 3;
         [Range(0, 3)] public int rangedLimit = 1;

@@ -54,6 +54,15 @@ namespace FamilyPortrait.Combat
     {
         [SerializeField] private PlayerStatValues values = PlayerStatValues.Defaults;
 
+        [SerializeField] private PlayerStatValues tacticalValues = TacticalDefaults;
+
         public PlayerStatValues Values => values;
+        public PlayerStatValues TacticalValues => tacticalValues.MaxHealth > 0 ? tacticalValues : TacticalDefaults;
+        public static PlayerStatValues TacticalDefaults => new PlayerStatValues
+        {
+            MaxHealth = 3f, MoveSpeed = 3.4f, Damage = 2.9f, FireRate = 1.65f,
+            ProjectileSpeed = 10f, Range = 6.8f, Impulses = 1, Radius = .25f,
+            Spread = 1.2f, Knockback = 1.65f, Invulnerability = .85f
+        };
     }
 }

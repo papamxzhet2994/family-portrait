@@ -48,7 +48,7 @@ namespace FamilyPortrait.Saving
         public int difficultyRevision;
         public bool hardRewardUnlock;
         public int roomFormatVersion;
-        public int encounterVersion; // 0: legacy, 1: weighted, 2: minor enemies, 3: packs, 4: second wave, 5: refreshed first-floor roster, 6: first-floor balance, 7: second-floor small opponents.
+        public int encounterVersion; // 0: legacy, 1: weighted, 2: minor enemies, 3: packs, 4: second wave, 5: refreshed first-floor roster, 6: first-floor balance, 7: second-floor small opponents, 8: tactical campaign.
         public int hazardVersion; // 0: legacy encounters; 1: CHILDHOOD II environmental encounters.
         public int routeVersion;
         public SavedPsyche psyche;
@@ -126,6 +126,7 @@ namespace FamilyPortrait.Saving
         public int activeCharges;
         public float health;
         public float maxHealth;
+        public int balanceRevision; // 0 legacy stats, 1 tactical campaign stats (including later floor handoffs).
         public string[] itemIds = Array.Empty<string>();
         public string[] spentGiftIds = Array.Empty<string>();
         public SavedStatExchange[] statExchanges = Array.Empty<SavedStatExchange>();
@@ -243,7 +244,7 @@ namespace FamilyPortrait.Saving
                     !string.IsNullOrEmpty(run.challengeId) ||
                     run.routeVersion == 0 || run.roomFormatVersion == 0 || run.IsSecondFloor && run.specialRoomVersion == 0) ||
                 run.specialRoomVersion is < 0 or > 1 || run.specialRoomVersion != 0 && !run.IsSecondFloor ||
-                run.encounterVersion is < 0 or > 7 || run.encounterVersion != 0 && run.IsThirdFloor ||
+                run.encounterVersion is < 0 or > 8 || run.encounterVersion != 0 && run.IsThirdFloor ||
                 run.encounterVersion == 7 && !run.IsSecondFloor ||
                 run.encounterVersion is > 1 and < 7 && run.IsSecondFloor ||
                 run.hazardVersion is < 0 or > 1 || run.hazardVersion != 0 && !run.IsSecondFloor ||
@@ -252,6 +253,7 @@ namespace FamilyPortrait.Saving
                 !IsId(run.currentRoomId) || (!string.IsNullOrEmpty(run.checkpointAnchorId) && !IsId(run.checkpointAnchorId)) ||
                 !IsSignature(run.layoutSignature) || !IsFinite(run.elapsedSeconds) ||
                 run.elapsedSeconds < 0 || !ValidatePlayer(run.player) || !ValidateBoss(run.boss) ||
+                !run.IsThirdFloor && (run.encounterVersion == 8) != (run.player.balanceRevision == 1) ||
                 !Unique(run.rooms, room => room?.roomId, MaxRooms) || run.rooms.Length == 0)
                 return false;
 
@@ -368,7 +370,7 @@ namespace FamilyPortrait.Saving
         private static bool ValidatePlayer(PlayerSnapshot player)
         {
             // Item IDs deliberately allow duplicates: separate copies may stack.
-            if (player == null || !IsFinite(player.health) || !IsFinite(player.maxHealth) ||
+            if (player == null || player.balanceRevision is < 0 or > 1 || !IsFinite(player.health) || !IsFinite(player.maxHealth) ||
                 player.health <= 0 || player.maxHealth < player.health || player.coins < 0 || player.coins > PlayerSnapshot.CoinLimit ||
                 player.activeCharges < 0 || player.activeCharges > 16 ||
                 (string.IsNullOrEmpty(player.activeItemId) ? player.activeCharges != 0 : !IsId(player.activeItemId)) ||

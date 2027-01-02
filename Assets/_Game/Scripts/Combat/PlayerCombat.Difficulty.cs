@@ -6,6 +6,7 @@ namespace FamilyPortrait.Combat
     {
         private DifficultyDefinition difficulty;
         internal void SetDifficultyRules(DifficultyDefinition rules) => difficulty = rules;
-        internal int BandagePrice => 2 + (difficulty?.ShopSurcharge ?? 0);
+        internal int BandagePrice => 2 + (TacticalBalance ? difficulty?.TacticalShopSurcharge ?? 1 : difficulty?.ShopSurcharge ?? 0);
+        internal float BandageHealing => TacticalBalance ? 1f : 2f;
     }
 }

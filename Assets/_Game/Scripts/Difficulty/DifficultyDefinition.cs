@@ -26,6 +26,44 @@ namespace FamilyPortrait.Difficulty
         [SerializeField, Range(0f, 1.5f)] private float earlyHazardGrace = .65f;
         [SerializeField, Range(.22f, .5f)] private float hazardReactionSeconds = .34f;
 
+        [Header("Tactical campaign (recipe 8)")]
+        [SerializeField, Range(0, 100)] private int clearCoinChance = 37;
+        [SerializeField, Range(0, 100)] private int clearHalfHeartChance = 8;
+        [SerializeField, Range(0, 100)] private int clearHeartChance = 3;
+        [SerializeField, Range(1, 5)] private int tacticalBackpackEvery = 2;
+        [SerializeField, Range(0, 100)] private int tacticalWardrobeChance = 65;
+        [SerializeField, Range(0, 100)] private int tacticalDemandingRewardChance = 22;
+        [SerializeField, Range(0, 3)] private int tacticalShopSurcharge = 1;
+        [SerializeField, Range(.25f, 1f)] private float tacticalRegularDamage = .5f;
+        [SerializeField, Range(.5f, 1.5f)] private float tacticalHeavyDamage = 1f;
+        [SerializeField, Range(.8f, 1.25f)] private float tacticalEnemyPace = 1.04f;
+        [SerializeField, Range(.6f, 1.1f)] private float tacticalEnemyRecovery = .94f;
+        [SerializeField, Range(.6f, 1.1f)] private float tacticalBossHealth = .84f;
+        [SerializeField, Range(.6f, 1.1f)] private float tacticalBossRecovery = .92f;
+
+        public int TacticalBackpackEvery => Mathf.Max(1, tacticalBackpackEvery);
+        public int TacticalWardrobeChance => tacticalWardrobeChance;
+        public int TacticalDemandingRewardChance => tacticalDemandingRewardChance;
+        public int TacticalShopSurcharge => tacticalShopSurcharge;
+        public float TacticalRegularDamage => tacticalRegularDamage;
+        public float TacticalHeavyDamage => tacticalHeavyDamage;
+        public float TacticalEnemyPace => tacticalEnemyPace;
+        public float TacticalEnemyRecovery => tacticalEnemyRecovery;
+        public float TacticalBossHealth => tacticalBossHealth;
+        public float TacticalBossRecovery => tacticalBossRecovery;
+
+        internal enum ClearReward { None, Coin, HalfHeart, Heart }
+        internal ClearReward RollClearReward(uint roll)
+        {
+            int value = (int)(roll % 100u);
+            // No keys/bombs are implemented; their share is distributed to coins and no drop.
+            if (value < clearHeartChance) return ClearReward.Heart;
+            value -= clearHeartChance;
+            if (value < clearHalfHeartChance) return ClearReward.HalfHeart;
+            value -= clearHalfHeartChance;
+            return value < clearCoinChance ? ClearReward.Coin : ClearReward.None;
+        }
+
         public RunDifficulty Mode => mode;
         public int Revision => revision;
         public int CurseChance => Mathf.Clamp(curseChance, 0, 100);
@@ -82,6 +120,16 @@ namespace FamilyPortrait.Difficulty
                 fallback.chestTrapChance = 54;
                 fallback.earlyHazardGrace = .37f;
                 fallback.hazardReactionSeconds = .30f;
+                fallback.clearCoinChance = 29;
+                fallback.clearHalfHeartChance = 5;
+                fallback.clearHeartChance = 1;
+                fallback.tacticalBackpackEvery = 3;
+                fallback.tacticalWardrobeChance = 40;
+                fallback.tacticalDemandingRewardChance = 30;
+                fallback.tacticalShopSurcharge = 2;
+                fallback.tacticalEnemyPace = 1.10f;
+                fallback.tacticalEnemyRecovery = .91f;
+                fallback.tacticalBossRecovery = .88f;
             }
             return fallback;
         }

@@ -144,8 +144,8 @@ namespace FamilyPortrait.Floors
             {
                 int price = room.Kind != RoomKind.Shop ? 0 :
                     UseCampaignRewardPolicy
-                        ? CampaignRewardPolicy.ActiveShopPrice(item.Price, difficulty.ShopSurcharge)
-                        : item.Price + difficulty.ShopSurcharge;
+                        ? CampaignRewardPolicy.ActiveShopPrice(item.Price, TacticalEncounter ? difficulty.TacticalShopSurcharge : difficulty.ShopSurcharge)
+                        : item.Price + (TacticalEncounter ? difficulty.TacticalShopSurcharge : difficulty.ShopSurcharge);
                 terms = new ActiveOfferTerms(item, item.StartingCharges, price);
                 rememberedActiveOffers.Add(room.Id, terms);
             }

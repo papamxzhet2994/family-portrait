@@ -127,7 +127,11 @@ namespace FamilyPortrait.Childhood
                 return;
             }
             if (generated)
+            {
+                combat.SetTacticalBalance(floor.TacticalEncounter ||
+                    (requestedCheckpoint?.player?.balanceRevision ?? floorHandoff?.player?.balanceRevision ?? 0) == 1);
                 extension.SetActive(false);
+            }
             else if (Challenge == null && ReplayRecipe == null)
                 BeginFixedRooms();
             passageEnd.SetActive(false);
@@ -270,6 +274,8 @@ namespace FamilyPortrait.Childhood
             }
             room.Boss?.SetCameraFeedback(frame);
             room.Boss?.SetHardPatterns(DifficultyRules.ExtraBossPatterns);
+            if (Floor?.TacticalEncounter == true)
+                room.Boss?.SetTacticalBalance(DifficultyRules);
             room.Enter(player.transform);
             Floor?.StartRouteTrial(room);
             Floor?.ArmSecretPassages(room);
@@ -895,11 +901,19 @@ namespace FamilyPortrait.Childhood
             RoomCleared(room);
         }
 
+        internal void ShowTacticalResourceReward(string value)
+        {
+            hud.Announce("Награда за комнату", value, 1.6f);
+            MarkCheckpointDirty();
+            SaveStableCheckpoint();
+        }
+
         private void ResupplyFromBackpack()
         {
             if (Dead || health.IsDead || !combat.OwnsItem(RunItemLoadout.OldBackpack))
                 return;
-            if (Floor.CountRegularClears() % DifficultyRules.BackpackEvery != 0)
+            int every = Floor.TacticalEncounter ? DifficultyRules.TacticalBackpackEvery : DifficultyRules.BackpackEvery;
+            if (Floor.CountRegularClears() % every != 0)
                 return;
             float before = health.Current;
             health.Heal(.5f);

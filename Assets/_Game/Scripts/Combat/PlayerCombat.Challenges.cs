@@ -6,6 +6,14 @@ namespace FamilyPortrait.Combat
     public sealed partial class PlayerCombat
     {
         private ChallengeDefinition challenge;
+        internal bool TacticalBalance { get; private set; }
+
+        internal void SetTacticalBalance(bool enabled)
+        {
+            TacticalBalance = enabled && challenge == null;
+            var value = Stats;
+            Health.RestoreCheckpoint(value.MaxHealth, value.Invulnerability, value.MaxHealth);
+        }
         private bool ScreamDisabled => challenge?.SuppressScream == true;
         internal bool CanEarnCoins => challenge?.NoCoinEarnings != true;
 
@@ -23,7 +31,9 @@ namespace FamilyPortrait.Combat
 
         private PlayerStatValues ChallengeBase()
         {
-            var basis = stats != null ? stats.Values : PlayerStatValues.Defaults;
+            var basis = TacticalBalance
+                ? (stats != null ? stats.TacticalValues : PlayerStats.TacticalDefaults)
+                : (stats != null ? stats.Values : PlayerStatValues.Defaults);
             if (challenge == null)
                 return basis;
             if (challenge.MaximumHealth > 0f)

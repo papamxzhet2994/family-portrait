@@ -15,6 +15,7 @@ namespace FamilyPortrait.Combat
             activeItemId = ActiveItem?.Id,
             activeCharges = ActiveCharges,
             maxHealth = Health.Max,
+            balanceRevision = TacticalBalance ? 1 : 0,
             itemIds = loadout.ItemIds(),
             spentGiftIds = SisterGiftSpent ? new[] { RunItemLoadout.SisterGift } : Array.Empty<string>(),
             statExchanges = exchangeHealthSpent > 0f ? new[]
@@ -31,7 +32,7 @@ namespace FamilyPortrait.Combat
         // Validate the entire loadout and computed HP cap before changing gameplay state.
         internal bool CanRestoreCheckpoint(PlayerSnapshot saved)
         {
-            if (saved == null || (!CanEarnCoins && saved.coins != 0) || !TryReadSavedLoadout(saved, out RunItemLoadout trial, out float paid))
+            if (saved == null || saved.balanceRevision != (TacticalBalance ? 1 : 0) || (!CanEarnCoins && saved.coins != 0) || !TryReadSavedLoadout(saved, out RunItemLoadout trial, out float paid))
                 return false;
             var active = SavedActiveDefinition(saved);
             if (!string.IsNullOrEmpty(saved.activeItemId) &&

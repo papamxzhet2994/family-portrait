@@ -78,12 +78,13 @@ namespace FamilyPortrait.Combat
             {
                 var value = loadout.Resolve(ChallengeBase(),
                     temporary, ItemContext);
-                if (loadout.HasStockVoice && ContinuingVolley)
+                if ((TacticalBalance || loadout.HasStockVoice) && ContinuingVolley)
                 {
                     float fade = Mathf.InverseLerp(2, 6, shotsFromOrigin);
-                    value.Damage *= 1f - .5f * fade;
-                    value.Range *= 1f - .5f * fade;
-                    value.Radius *= 1f - .25f * fade;
+                    float penalty = TacticalBalance ? loadout.TacticalVolleyPenalty : 1f;
+                    value.Damage *= 1f - (TacticalBalance ? .35f : .5f) * fade * penalty;
+                    value.Range *= 1f - (TacticalBalance ? .35f : .5f) * fade * penalty;
+                    value.Radius *= 1f - .25f * fade * penalty;
                 }
                 value = ApplyActiveItemModifiers(value);
                 value = ApplyExpansionShotStats(value);
@@ -284,7 +285,7 @@ namespace FamilyPortrait.Combat
                 CancelPendingShot();
             Health.SetMaximum(Stats.MaxHealth);
             if (id == RunItemLoadout.LastCookie)
-                Health.Heal(2f);
+                Health.Heal(TacticalBalance ? 1f : 2f);
             if (id == RunItemLoadout.HappyBirthday && birthday == 0)
                 Health.Heal(1f);
             RefreshRunLook();
@@ -292,7 +293,7 @@ namespace FamilyPortrait.Combat
 
         private float ScaleIncomingHit(DamageHit _) => loadout.Has(RunItemLoadout.MothersSweater) ? .78f : 1f;
 
-        private float UseLethalReserve() => loadout.TrySpendGift() ? 2f : 0f;
+        private float UseLethalReserve() => loadout.TrySpendGift() ? (TacticalBalance ? 1.5f : 2f) : 0f;
 
         private void RefreshAfterSave(Health _) => RefreshRunLook();
 
@@ -423,7 +424,7 @@ namespace FamilyPortrait.Combat
             PrimaryShotSerial = unchecked(PrimaryShotSerial + 1u);
 
             PlayerStatValues values = Stats;
-            if (loadout.HasStockVoice)
+            if (TacticalBalance || loadout.HasStockVoice)
             {
                 if (!ContinuingVolley)
                 {

@@ -89,7 +89,7 @@ namespace FamilyPortrait.Childhood
             }
             if (age<attackDuration) return;
             attack=-1;
-            nextAttack=clock+RecoveryWindow(variant,phase,HardPatterns);
+            nextAttack=clock+Mathf.Max(.70f,RecoveryWindow(variant,phase,HardPatterns)*TacticalRecovery);
         }
 
         private void SweepKey(float start,float end)

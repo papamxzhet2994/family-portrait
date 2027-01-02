@@ -43,7 +43,7 @@ namespace FamilyPortrait.Combat
             if (!CanBuyBandage)
                 return 0f;
             float before = Health.Current;
-            Health.Heal(2f);
+            Health.Heal(BandageHealing);
             float gain = Health.Current - before;
             if (gain > 0f)
                 Coins -= BandagePrice;
@@ -68,6 +68,9 @@ namespace FamilyPortrait.Combat
         }
 
         internal string PickupEffect(string id, string fallback) =>
+            TacticalBalance && id == RunItemLoadout.LastCookie ? "+1 к максимальному здоровью, лечение на 1 ОЗ" :
+            TacticalBalance && id == RunItemLoadout.SisterGift ? "Один раз спасает от смерти и оставляет 1,5 ОЗ" :
+            TacticalBalance && id == RunItemLoadout.OldBackpack ? $"Лечит на 0,5 ОЗ каждые {difficulty?.TacticalBackpackEvery ?? 2} зачищенные боевые комнаты" :
             id == RunItemLoadout.DeepBreath && AccessibilitySettings.ToggleAttack
                 ? "Нажми атаку для вдоха. Нажми снова, чтобы выпустить поток сквозь врагов до первой стены."
             : id == RunItemLoadout.HappyBirthday

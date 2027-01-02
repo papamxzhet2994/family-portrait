@@ -186,7 +186,7 @@ namespace FamilyPortrait.Childhood
             if (t<1f) return;
             if (attack==FlyingDolls) foreach (var doll in minions) doll?.Hide();
             attack=-1;
-            nextAttack=clock+RecoveryWindow(variant,phase,HardPatterns);
+            nextAttack=clock+Mathf.Max(.70f,RecoveryWindow(variant,phase,HardPatterns)*TacticalRecovery);
         }
 
         private void DrawPuppet()

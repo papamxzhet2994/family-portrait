@@ -89,6 +89,7 @@ namespace FamilyPortrait.Enemies
         public BigMouthAttack CurrentAttack { get; private set; }
         public bool IsFollowUp => followingUp;
         internal bool HardPatterns { get; set; }
+        internal float TacticalRecovery { get; set; } = 1f;
         private bool Counterbeat => HardPatterns && Phase >= 2 && CurrentAttack == BigMouthAttack.Outburst;
         private int SlamWaves => Counterbeat ? 3 : slamWaves;
         private float SlamInterval => Counterbeat ? CounterbeatPause : slamInterval;
@@ -374,7 +375,7 @@ namespace FamilyPortrait.Enemies
                 nextAttack = followUp;
                 recovery = Mathf.Max(.51f, recovery * .61f);
             }
-            Enter(State.Recovery, "Recovery", recovery, .86f);
+            Enter(State.Recovery, "Recovery", inhaled ? recovery : Mathf.Max(.51f, recovery * TacticalRecovery), .86f);
         }
 
         private void FinishRecovery()

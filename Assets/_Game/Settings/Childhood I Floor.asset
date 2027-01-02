@@ -40,6 +40,10 @@ MonoBehaviour:
   proceduralEncounters:
     actors:
     - id: Whisper
+      tacticalThreat: 2
+      tacticalHealth: 6.6
+      tacticalMoveMultiplier: 1.08
+      tacticalHeavy: 0
       threat: 1
       weight: 22
       refreshedWeight: 20
@@ -50,6 +54,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 4
     - id: Watcher
+      tacticalThreat: 3
+      tacticalHealth: 9
+      tacticalMoveMultiplier: 1.08
+      tacticalHeavy: 0
       threat: 2
       weight: 13
       refreshedWeight: 16
@@ -60,6 +68,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 1
     - id: Toy
+      tacticalThreat: 3
+      tacticalHealth: 12.2
+      tacticalMoveMultiplier: 1.1
+      tacticalHeavy: 1
       threat: 2
       weight: 16
       refreshedWeight: 17
@@ -70,6 +82,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 3
     - id: Crawler
+      tacticalThreat: 3
+      tacticalHealth: 5.7
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       threat: 2
       weight: 20
       refreshedWeight: 17
@@ -80,6 +96,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 3
     - id: Mockery
+      tacticalThreat: 3
+      tacticalHealth: 10.4
+      tacticalMoveMultiplier: 1.18
+      tacticalHeavy: 0
       threat: 3
       weight: 10
       refreshedWeight: 10
@@ -90,6 +110,10 @@ MonoBehaviour:
       minArea: 155
       maxCopies: 1
     - id: Tantrum
+      tacticalThreat: 3
+      tacticalHealth: 13.5
+      tacticalMoveMultiplier: 1.2
+      tacticalHeavy: 1
       threat: 3
       weight: 13
       refreshedWeight: 10
@@ -100,6 +124,10 @@ MonoBehaviour:
       minArea: 130
       maxCopies: 2
     - id: Mite
+      tacticalThreat: 1
+      tacticalHealth: 3.2
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       sinceVersion: 2
       threat: 1
       weight: 22
@@ -110,6 +138,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 3
     - id: Fly
+      tacticalThreat: 1
+      tacticalHealth: 3.85
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       sinceVersion: 2
       threat: 2
       weight: 13
@@ -120,6 +152,10 @@ MonoBehaviour:
       minArea: 130
       maxCopies: 2
     - id: Dustling
+      tacticalThreat: 1
+      tacticalHealth: 3.5
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       sinceVersion: 2
       threat: 1
       weight: 15
@@ -130,6 +166,10 @@ MonoBehaviour:
       minArea: 0
       maxCopies: 2
     - id: WindUp
+      tacticalThreat: 3
+      tacticalHealth: 6.2
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       sinceVersion: 2
       threat: 2
       weight: 13
@@ -140,6 +180,10 @@ MonoBehaviour:
       minArea: 140
       maxCopies: 2
     - id: Tick
+      tacticalThreat: 3
+      tacticalHealth: 5.35
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       sinceVersion: 4
       threat: 2
       weight: 18
@@ -150,6 +194,10 @@ MonoBehaviour:
       minArea: 126
       maxCopies: 2
     - id: Spitter
+      tacticalThreat: 3
+      tacticalHealth: 5.45
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       sinceVersion: 4
       threat: 2
       weight: 16
@@ -160,6 +208,10 @@ MonoBehaviour:
       minArea: 138
       maxCopies: 1
     - id: Popper
+      tacticalThreat: 3
+      tacticalHealth: 4.65
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 1
       sinceVersion: 4
       threat: 2
       weight: 17
@@ -170,6 +222,10 @@ MonoBehaviour:
       minArea: 123
       maxCopies: 2
     - id: Splitter
+      tacticalThreat: 4
+      tacticalHealth: 4.9
+      tacticalMoveMultiplier: 1
+      tacticalHeavy: 0
       sinceVersion: 4
       threat: 3
       weight: 19
@@ -184,6 +240,10 @@ MonoBehaviour:
     balancedNormalSizes: 0f00000024000000220000000c00000003000000
     balancedHardSizes: 0a0000001d000000260000001100000006000000
     balancedOpeningBudget: 4
+    tacticalMinBudget: 3
+    tacticalMaxBudget: 7
+    tacticalCrampedBudget: 4
+    tacticalRareRewardChance: 12
     earlyCount: 3
     confinedCount: 3
     rangedLimit: 1

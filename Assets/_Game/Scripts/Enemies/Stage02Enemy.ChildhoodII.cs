@@ -46,7 +46,8 @@ namespace FamilyPortrait.Enemies
                 return;
             secondRoomPeers = peers;
             secondRoomSlot = slot;
-            openingAttackDelay = Mathf.Min(openingAttackDelay, .27f + .08f * (slot % 3));
+            if (tacticalDifficulty == null)
+                openingAttackDelay = Mathf.Min(openingAttackDelay, .27f + .08f * (slot % 3));
         }
         public float Aggression => rage;
         public bool TwinEnraged => linkedTwin && (twin == null || twin.IsDefeated);

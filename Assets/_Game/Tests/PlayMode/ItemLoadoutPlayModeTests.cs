@@ -262,17 +262,17 @@ namespace FamilyPortrait.Tests
             var health = (Component)Read(player,"Health");
 
             Assert.That(Call(player,"EquipItem","sister_gift"),Is.EqualTo(true));
-            Assert.That(Call(health,"ApplyDamage",3f,Vector3.zero,null),Is.EqualTo(true));
-            Assert.That(Read(health,"Current"),Is.EqualTo(3f), "Non-lethal damage must not spend the gift.");
+            Assert.That(Call(health,"ApplyDamage",1.5f,Vector3.zero,null),Is.EqualTo(true));
+            Assert.That(Read(health,"Current"),Is.EqualTo(1.5f), "Non-lethal damage must not spend the gift.");
             Assert.That(Call(player,"EquipItem","last_cookie"),Is.EqualTo(true));
-            Assert.That(Read(health,"Max"),Is.EqualTo(7f));
-            Assert.That(Read(health,"Current"),Is.EqualTo(5f));
+            Assert.That(Read(health,"Max"),Is.EqualTo(4f));
+            Assert.That(Read(health,"Current"),Is.EqualTo(2.5f));
             Assert.That(Call(player,"EquipItem","last_cookie"),Is.EqualTo(false));
-            Assert.That(Read(health,"Current"),Is.EqualTo(5f));
+            Assert.That(Read(health,"Current"),Is.EqualTo(2.5f));
 
             yield return WaitVulnerable(health);
             Assert.That(Call(health,"ApplyDamage",999f,Vector3.zero,null),Is.EqualTo(true));
-            Assert.That(Read(health,"Current"),Is.EqualTo(2f));
+            Assert.That(Read(health,"Current"),Is.EqualTo(1.5f));
             Assert.That(Read(run,"Dead"),Is.EqualTo(false));
             Assert.That(Read(player,"CanControl"),Is.EqualTo(true));
             Assert.That(Call(health,"ApplyDamage",999f,Vector3.zero,null),Is.EqualTo(false),
@@ -290,8 +290,8 @@ namespace FamilyPortrait.Tests
             yield return SceneManager.LoadSceneAsync("Childhood");
             player = Find("FamilyPortrait.Combat.PlayerCombat");
             health = (Component)Read(player,"Health");
-            Assert.That(Read(health,"Max"),Is.EqualTo(6f));
-            Assert.That(Read(health,"Current"),Is.EqualTo(6f));
+            Assert.That(Read(health,"Max"),Is.EqualTo(3f));
+            Assert.That(Read(health,"Current"),Is.EqualTo(3f));
             Assert.That(Call(player,"EquipItem","sister_gift"),Is.EqualTo(true));
         }
 

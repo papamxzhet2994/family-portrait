@@ -333,6 +333,7 @@ namespace FamilyPortrait.Enemies
             player = playerHealth != null ? playerHealth.transform : target;
             body.Track(player);
             if (continuousCombat) TuneRoomPace();
+            TuneTacticalBalance();
             lastPlayerPosition = player.position;
             activated = true;
             entryActivatedAt = Time.time;

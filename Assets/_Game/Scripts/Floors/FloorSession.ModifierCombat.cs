@@ -9,6 +9,7 @@ namespace FamilyPortrait.Floors
         private FloorModifier cachedEncounterModifiers;
         private int cachedPressure = -1;
         private int encounterVersion;
+        internal bool TacticalEncounter => encounterVersion >= EnemyEncounter.TacticalProceduralVersion;
         private EnemyEncounter.Plan[] modifierEncounterPlans;
 
         private EnemyEncounter.Plan[] MakeEncounterPlans(FloorModifier modifiers,int pressure)

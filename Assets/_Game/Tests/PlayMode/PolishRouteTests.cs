@@ -437,7 +437,7 @@ namespace FamilyPortrait.Tests
             Assert.That(Invoke(player, "EquipBrokenMicrophone"), Is.EqualTo(false));
             var health = (Component)player.GetType().GetProperty("Health").GetValue(player);
             Invoke(health, "ApplyDamage", 1f, Vector3.zero, null);
-            Assert.That(health.GetType().GetProperty("Current").GetValue(health), Is.EqualTo(5f));
+            Assert.That(health.GetType().GetProperty("Current").GetValue(health), Is.EqualTo(2f));
 
             var run = Find("FamilyPortrait.Childhood.Stage02Run");
             var floor = run.GetType().GetProperty("Floor").GetValue(run);
@@ -448,7 +448,7 @@ namespace FamilyPortrait.Tests
             Assert.That(player, Is.Not.Null);
             Assert.That(player.GetType().GetProperty("Overloaded").GetValue(player), Is.EqualTo(false));
             health = (Component)player.GetType().GetProperty("Health").GetValue(player);
-            Assert.That(health.GetType().GetProperty("Current").GetValue(health), Is.EqualTo(6f));
+            Assert.That(health.GetType().GetProperty("Current").GetValue(health), Is.EqualTo(3f));
             var newRun = Find("FamilyPortrait.Childhood.Stage02Run");
             Assert.That(newRun.GetType().GetProperty("Floor").GetValue(newRun), Is.Not.SameAs(floor));
             Assert.That(Time.timeScale, Is.EqualTo(1f));

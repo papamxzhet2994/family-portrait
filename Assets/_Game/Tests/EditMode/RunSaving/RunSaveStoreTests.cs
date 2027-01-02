@@ -106,11 +106,18 @@ namespace FamilyPortrait.Tests
         [TestCase(0, RunSaveStatus.Saved)]
         [TestCase(1, RunSaveStatus.Saved)]
         [TestCase(7, RunSaveStatus.Saved)]
-        [TestCase(8, RunSaveStatus.InvalidSnapshot)]
+        [TestCase(8, RunSaveStatus.Saved)]
+        [TestCase(9, RunSaveStatus.InvalidSnapshot)]
         public void SecondFloorMinorRecipeDoesNotReplaceOldSecondFloorSaves(int recipe, RunSaveStatus result)
         {
             RunSnapshot second = SecondFloor(9514, 7219);
             second.encounterVersion = recipe;
+            if (recipe == 8)
+            {
+                second.player.balanceRevision = 1;
+                second.player.maxHealth = 3f;
+                second.player.health = Math.Min(3f, second.player.health);
+            }
             Assert.AreEqual(result, store.Save(second).Status);
             if (result == RunSaveStatus.Saved)
                 Assert.AreEqual(recipe, store.Load().Snapshot.encounterVersion);

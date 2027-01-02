@@ -240,7 +240,7 @@ namespace FamilyPortrait.Tests
             Assert.That(hud.transform.Find("Charge count").GetComponent<Text>().text, Does.StartWith($"{starting}/"));
             yield return Tap(Key.Q);
             Assert.That(Charges, Is.EqualTo(starting), "Full-health healing does not spend a charge.");
-            Assert.That(Call(Health, "ApplyDamage", 3f, Vector3.zero, null), Is.True);
+            Assert.That(Call(Health, "ApplyDamage", 2f, Vector3.zero, null), Is.True);
             float low = Prop<float>(Health, "Current");
             Call(run, "SetPaused", true);
             yield return Tap(Key.Q);
