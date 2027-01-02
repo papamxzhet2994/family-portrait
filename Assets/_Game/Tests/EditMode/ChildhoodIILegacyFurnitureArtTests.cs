@@ -35,6 +35,34 @@ namespace FamilyPortrait.Tests
             _=>null
         };
 
+        [TestCase("ch2-disconnected-room", "IronChildBed", .925f)]
+        [TestCase("ch2-supply-counter", "KitchenRoundTable", .79f)]
+        [TestCase("ch2-folded-luggage", "HardshellSuitcase", .552f)]
+        [TestCase("ch2-negative-darkroom", "HardshellSuitcase", .552f)]
+        public void QuietFurnitureRestsOnItsBaseAndRetainsInteraction(string id, string name, float height)
+        {
+            var config = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
+            var room = Object.Instantiate(config.Templates.Single(t => t.Identifier == id).Environment);
+            try
+            {
+                var anchor = room.GetComponentsInChildren<Transform>(true).Single(t => t.name == name);
+                var box = anchor.GetComponent<BoxCollider>();
+                var before = (anchor.position, anchor.rotation, box.center, box.size);
+                Assert.That(Vector3.Dot(anchor.forward, Vector3.up), Is.GreaterThan(.999f));
+                Assert.That(Install(room.transform, id), Is.EqualTo(1));
+                Assert.That(Install(room.transform, id), Is.EqualTo(1));
+                Assert.That((anchor.position, anchor.rotation, box.center, box.size), Is.EqualTo(before));
+                Assert.That(anchor.GetComponentsInChildren<Collider>(true), Is.EquivalentTo(new[] { box }));
+                Assert.That(anchor.GetComponent<MeshRenderer>().enabled, Is.False);
+                var bounds = BoundsOf(anchor);
+                Assert.That(anchor.TransformPoint(bounds.min).y, Is.EqualTo(0f).Within(.002f));
+                Assert.That(bounds.size.z, Is.EqualTo(height).Within(.002f));
+                Assert.That(Vector3.Distance(bounds.size, box.size), Is.LessThan(.002f));
+                Assert.That(Vector3.Distance(bounds.center, box.center), Is.LessThan(.002f));
+            }
+            finally { Object.DestroyImmediate(room); }
+        }
+
         [TestCase("ch2-landing",1)]
         [TestCase("ch2-crooked-gallery",1)]
         [TestCase("ch2-nursery-after",1)]

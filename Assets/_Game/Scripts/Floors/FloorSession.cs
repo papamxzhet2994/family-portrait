@@ -838,8 +838,11 @@ namespace FamilyPortrait.Floors
                 ChildhoodIILegacyFurnitureArt.Install(environment.transform, room.Template.Identifier);
             if (IsSecondFloor)
                 ChildhoodIILegacyPropsArt.Install(environment.transform, room.Template.Identifier);
-            if (IsSecondFloor && original && room.Template.Identifier == ChildhoodIIFadedProjectorArt.RoomId)
-                ChildhoodIIFadedProjectorArt.Install(environment.transform, room.Template.Identifier);
+            if (IsSecondFloor && room.Template.Identifier == ChildhoodIIFadedProjectorArt.RoomId)
+            {
+                if (original) ChildhoodIIFadedProjectorArt.Install(environment.transform, room.Template.Identifier);
+                else ChildhoodIIFadedProjectorArt.InstallUnlit(environment.transform, room.Template.Identifier);
+            }
             if (IsChildhoodStart && original && room.Kind != RoomKind.Start && dressing != null)
                 dressing.InstallChildhoodITelevisions();
             if (IsChildhoodStart && original && room.Kind != RoomKind.Start &&

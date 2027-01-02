@@ -17,15 +17,8 @@ namespace FamilyPortrait.Editor
         private const string GroupName = "Childhood II – traces of use";
         private static readonly Dictionary<string, GameObject> Props = new();
         private static readonly Dictionary<string, Material> Surfaces = new();
-        private static Mesh chip;
         private static Material Wood => Mat("RoomSurfaces/Washed ash veneer");
         private static Material Metal => Mat("Materials/Cold cast iron");
-        private static Material Rust => Mat("Materials/Rust under paint");
-        private static Material Paper => Mat("RoomSurfaces/School paper and chalk");
-        private static Material Fabric => Mat("RoomSurfaces/Threadbare green fabric");
-        private static Material Enamel => Mat("RoomSurfaces/Chipped enamel");
-        private static Material Glass => Mat("Materials/Window silver");
-        private static Material Soot => Mat("Materials/Tarnished black");
         private static Material Wrap => Mat("SetDressing/Silver nitrate contact sheet");
 
         [MenuItem("Family Portrait/CHILDHOOD II/Bake environmental tableaux")]
@@ -33,14 +26,16 @@ namespace FamilyPortrait.Editor
         {
             if (!AssetDatabase.IsValidFolder(Sets.TrimEnd('/')))
                 AssetDatabase.CreateFolder(Root.TrimEnd('/'), "Tableaux");
-            chip = ChippedPrism();
-            BakeProps();
             var active = Resources.Load<FloorConfiguration>("ChildhoodII/ChildhoodIIFloor");
             var authored = Plan();
-            if (active == null || !active.Templates.Select(t => t.Identifier).ToHashSet().SetEquals(authored.Keys))
-                throw new InvalidOperationException("The authored dressing pass must account for every active second-floor room.");
+            if (active == null || authored.Keys.Except(active.Templates.Select(t => t.Identifier)).Any() ||
+                active.Templates.Any(t => !authored.ContainsKey(t.Identifier) && t.RoomKinds != RoomKind.Boss))
+                throw new InvalidOperationException("The tableau plan doesn't match the second-floor catalog.");
+            // The newer boss arenas supply their own dressing.
+            BakeProps();
             foreach (var template in active.Templates)
-                BakeRoom(AssetDatabase.GetAssetPath(template.Environment), authored[template.Identifier]);
+                if (authored.TryGetValue(template.Identifier, out var recipe))
+                    BakeRoom(AssetDatabase.GetAssetPath(template.Environment), recipe);
             AssetDatabase.SaveAssets();
             Debug.Log($"CHILDHOOD II tableaux: {authored.Count} rooms, {Props.Count} reusable sets.");
         }
@@ -79,17 +74,17 @@ namespace FamilyPortrait.Editor
             return new()
             {
                 ["ch2-landing"]=R(tube,-3.9f,3.8f,
-                    P("Service shutters",-3.15f,4.9f,0,1.02f),P("Rail and keys",4.25f,2.8f,0,.93f),
+                    P("Service shutters",-3.15f,4.9f,0,1.02f),P("Rail and keys",2.55f,3.33f,0,.93f),
                     P("Water path",2.84f,-1.7f,138,1.36f),P("Torn insulation",-5.2f,-1.95f,15f,1.07f)),
                 ["ch2-crooked-gallery"]=R(evening,3.4f,3.3f,
                     P("Pressing boards",4.5f,4.1f,0,1.14f),P("Drying negatives",-3.45f,4.78f,0,.93f),
                     P("Folded floorcloth",3.32f,-2.16f,-28,1.27f),P("Torn insulation",-3.1f,-2.04f,73,.88f)),
                 ["ch2-linen-canyon"]=R(worn,-3.25f,3.36f,
                     P("Laundry frame",-2.8f,4.55f,0,1.06f),P("Laundry frame",2.8f,-3.3f,0,.84f),
-                    P("Folded floorcloth",-3.07f,-2.1f,53,1.19f),P("Loose cabinet fronts",3.8f,1.85f,-25f,.88f)),
+                    P("Folded floorcloth",-3.31f,-.89f,53,.86f),P("Loose cabinet fronts",3.8f,1.85f,-25f,.88f)),
                 ["ch2-nursery-after"]=R(tungsten,3.9f,2.95f,
                     P("Collapsed puppet booth",3.15f,4.7f,0,.95f),P("Spool railway",-3.26f,-2.43f,-16,1.22f),
-                    P("Folded floorcloth",3.25f,-2.15f,0,.99f),P("School wall pieces",-3.3f,5.05f,0,.82f)),
+                    P("Folded floorcloth",2.96f,-1.96f,0,.99f),P("School wall pieces",-2.59f,4.35f,0,.82f)),
                 ["ch2-sideways-kitchen"]=R(tube,3.95f,3.68f,
                     P("Open plumbing",4.8f,4.85f,0,1.07f),P("Laundry frame",-4.5f,-2.72f,33,.81f),
                     P("Loose cabinet fronts",3.15f,-3.45f,0,1.05f),P("Water path",-2.87f,2.23f,101,.92f)),
@@ -106,7 +101,7 @@ namespace FamilyPortrait.Editor
                     P("Pressing boards",-3.6f,2.6f,0,.87f),P("Loose cabinet fronts",4.6f,1.65f,7f,1.15f),
                     P("Folded floorcloth",-3.22f,-2.03f,62,1.02f),P("Rail and keys",3.98f,-2.31f,-35,.7f)),
                 ["ch2-negative-darkroom"]=R(tube,3.6f,3.10f,
-                    P("Drying negatives",3.38f,3.64f,7,1.24f),P("Pressing boards",-3.95f,3.17f,-8,.85f),
+                    P("Drying negatives",3.38f,2.19f,7,1.24f),P("Pressing boards",-3.95f,3.17f,-8,.85f),
                     P("Letter remnants",3.18f,-1.96f,112,1.04f),P("Water path",-3.25f,-1.93f,-34,1.13f)),
                 ["ch2-faded-projection"]=R(worn,3.49f,3.19f,
                     P("Drying negatives",6.15f,2.25f,0,.91f),P("Reel shelves",-4.15f,3.62f,-6,1.09f),
@@ -130,25 +125,25 @@ namespace FamilyPortrait.Editor
                     P("Open plumbing",-2.9f,4.95f,0,1.04f),P("Supply workshop",4.65f,-2.7f,0,.89f),
                     P("Water path",-4.45f,1.45f,90f,1.27f),P("Folded floorcloth",4.9f,2.25f,4f,.85f)),
                 ["ch2-double-bedroom"]=R(evening,-3.70f,3.11f,
-                    P("Laundry frame",4.3f,-3.05f,0,1.21f),P("School wall pieces",-2.85f,5.05f,0,.95f),
+                    P("Laundry frame",4.3f,-3.05f,0,1.21f),P("School wall pieces",-2.65f,4.46f,0,.95f),
                     P("Ribbon crate",-5.6f,-1.9f,-10f,.97f),P("Letter remnants",4.2f,-2.1f,43f,.78f)),
                 ["ch2-overgrown-frames"]=R(worn,-3.34f,3.04f,
                     P("Drying negatives",4.85f,3.1f,0,1.0f),P("Mirror repair stall",-3.9f,-2.8f,0,.76f),
                     P("Pressing boards",3.3f,-3.15f,0,.8f),P("Letter remnants",-3.45f,-1.6f,-53f,1.18f)),
                 ["ch2-stretched-hall"]=R(tube,3.31f,3.35f,
                     P("Service shutters",3f,4.1f,0,.80f),P("Rail and keys",-4f,3f,0,1.1f),
-                    P("Torn insulation",-3.09f,-2.07f,42,1.08f),P("Water path",2.95f,-1.82f,101,1.17f)),
+                    P("Torn insulation",-5.72f,-1.84f,42,1.08f),P("Water path",2.95f,-1.82f,101,1.17f)),
                 ["ch2-turning-table"]=R(worn,-3.1f,2.78f,
                     P("Loose cabinet fronts",-4.45f,4.65f,0,1.14f),P("Laundry frame",4.7f,-3.3f,0,.8f),
                     P("Pressing boards",3f,-3.15f,0,.81f),P("Folded floorcloth",-4.3f,1f,-29f,.94f)),
                 ["ch2-drawing-wall"]=R(worn,3.11f,3.22f,
                     P("School wall pieces",4.5f,3.55f,0,1.19f),P("Letter remnants",-3.45f,1.5f,12f,1.38f),
-                    P("Spool railway",-3.68f,-2.49f,17,1.03f),P("Folded floorcloth",4.75f,-2.65f,16f,.94f)),
+                    P("Spool railway",-3.68f,-2.49f,17,1.03f),P("Folded floorcloth",3.47f,-2.61f,16f,.94f)),
                 ["ch2-crooked-clockwall"]=R(evening,-3.35f,3.43f,
                     P("Clockmaker bench",-3.8f,3f,0,1.09f),P("Mirror repair stall",3.51f,3.63f,-9,.91f),
                     P("Letter remnants",-3.3f,-2.14f,76,.82f),P("Rail and keys",5.2f,-3f,0,.75f)),
                 ["ch2-unwound-toyroom"]=R(tungsten,3.76f,3.17f,
-                    P("Collapsed puppet booth",4.65f,4.65f,0,.81f),P("Spool railway",-3.35f,2.2f,0,1.4f),
+                    P("Collapsed puppet booth",4.65f,4.65f,0,.81f),P("Spool railway",-2.6f,2.33f,0,1.24f),
                     P("Ribbon crate",-4.9f,-4.35f,-16f,.92f),P("Loose cabinet fronts",3.72f,-2.2f,-50,.74f)),
             };
         }
@@ -156,19 +151,6 @@ namespace FamilyPortrait.Editor
         private static void BakeProps()
         {
             MakeFittedNativeTableau("Service shutters", "ServiceShutters");
-            Make("Open plumbing",p =>
-            {
-                for(int i=0;i<3;i++)
-                {
-                    float x=-.85f+i*.48f;
-                    Tube(p,"Exposed supply line",i==1?Rust:Metal,.047f,new(x,.04f,.11f),new(x,.65f,.11f),
-                        new(x+.27f,.85f,.10f),new(x+.35f,1.13f,.10f),new(x+.35f,1.42f,.02f));
-                    for(int t=0;t<3;t++)
-                        Part(p,"Pipe clamp",x,.30f+t*.18f,.12f,.13f,.064f,.14f,Enamel);
-                }
-                Tube(p,"Cut drain pipe",Metal,.076f,new(-1.19f,.17f,-.14f),new(-.13f,.22f,-.14f),
-                    new(.26f,.18f,-.43f),new(.94f,.18f,-.45f));
-            });
             MakeLaundryFrame();
             MakeRepairCart();
             // Keep the approved five-renderer workshop; baking must not recreate its old prism art.
@@ -252,97 +234,22 @@ namespace FamilyPortrait.Editor
 
             MakeFittedNativeTableau("Pressing boards", "PressingBoards");
             MakeCollapsedBooth();
-            Make("School wall pieces",p =>
-            {
-                Part(p,"Bent schoolboard",-0.02f,.24f,0f,1.93f,1.22f,.096f,Wood,-7);
-                for(int i=0;i<7;i++)
-                {
-                    float x=-.82f+i*.269f; float y=.50f+i%3*.14f;
-                    Part(p,"Paper pinned to bent board",x,y,-.066f,.32f,.47f+i%2*.15f,.031f,i%4==0?Wrap:Paper, i*9-29);
-                    Tube(p,"Loose pin",Metal,.008f,new(x,y+.34f,-.09f),new(x+.035f,y+.41f,-.10f));
-                }
-                Part(p,"Low bowed ledge",.04f,.38f,-.15f,1.57f,.10f,.29f,Enamel,4);
-            });
-            Make("Rail and keys",p =>
-            {
-                Tube(p,"Incomplete rail",Metal,.031f,new(-.94f,.02f,.04f),new(-.90f,.83f,.02f),new(-.70f,.97f,.04f),
-                    new(.64f,.98f,.03f),new(.86f,.86f,.02f),new(.83f,.51f,.02f));
-                for(int i=0;i<5;i++)
-                {
-                    var x=-.55f+i*.27f;
-                    Tube(p,"Wire hook",Rust,.013f,new(x,.96f,.03f),new(x,.91f,-.07f),new(x+.03f,.71f-i%2*.083f,-.095f),
-                        new(x+.095f,.69f-i%2*.083f,-.092f));
-                    Part(p,"Loose stamped tab",x+.027f,.59f-i%2*.083f,-.093f,.092f,.145f,.018f,Paper,5+i*10);
-                }
-                Part(p,"Shoe rack support",0,.023f,.12f,1.35f,.078f,.36f,Wood);
-            });
             MakeRibbonCrate();
-            Make("Loose cabinet fronts",p =>
+
+            // These editable prefabs contain the authored meshes, floor stain and fitted wiring.
+            // Rebuilding a room must not replace them with generated placeholder geometry.
+            foreach (string name in new[]
             {
-                for(int i=0;i<4;i++)
-                {
-                    float x=-.82f+i*.48f;
-                    Part(p,"Half removed front",x,.01f+i%2*.019f,.027f*i,.51f,.079f,.67f+i%3*.12f,
-                        i%2==0?Enamel:Wood,i*16-27);
-                    Tube(p,"Bent drawer pull",Metal,.014f,new(x-.12f,.096f,-.05f),new(x+.025f,.15f,-.06f),
-                        new(x+.13f,.10f,-.05f));
-                }
-            });
-            Make("Spool railway",p =>
+                "Rail and keys", "School wall pieces", "Spool railway", "Loose cabinet fronts",
+                "Open plumbing", "Folded floorcloth", "Letter remnants", "Torn insulation",
+                "Water path", "Signal bundle"
+            })
             {
-                for(int i=0;i<8;i++)
-                {
-                    float x=-.98f+i*.27f,z=.35f*Mathf.Sin(i*.49f);
-                    Part(p,"Bent wooden sleeper",x,.013f,z,.18f,.048f,.41f,Wood,i*7-10);
-                    if (i%2==0) Part(p,"Split spool",x,.05f,z+.14f,.13f,.098f,.14f,Rust,i*15);
-                }
-                Tube(p,"Raised rail",Metal,.014f,new(-.99f,.058f,-.12f),new(-.63f,.065f,.07f),new(-.07f,.077f,.20f),new(.48f,.04f,.05f),new(.99f,.064f,-.09f));
-                Tube(p,"Broken inner rail",Metal,.013f,new(-.97f,.065f,.19f),new(-.50f,.079f,.38f),new(.14f,.062f,.43f),new(.28f,.036f,.38f));
-            });
-            Make("Signal bundle",p =>
-            {
-                for (int i=0;i<3;i++)
-                {
-                    float ofs=i*.11f;
-                    Tube(p,"Snaked antenna lead",i==1?Metal:Soot,.019f,new(-1.32f,.02f,-.39f+ofs),
-                        new(-.79f,.033f,-.27f+ofs),new(-.52f,.018f,.12f+ofs),new(.03f,.034f,.24f+ofs),
-                        new(.32f,.025f,-.12f+ofs),new(.77f,.024f,-.03f+ofs),new(1.21f,.025f,.40f+ofs));
-                }
-                Part(p,"Ceramic junction cover",-.51f,.02f,.11f,.32f,.083f,.28f,Enamel,12);
-                Part(p,"Loose black terminal",1.17f,.021f,.43f,.23f,.075f,.15f,Metal,7);
-            });
-            Make("Torn insulation",p =>
-            {
-                for(int i=0;i<5;i++)
-                    Part(p,"Twisted veneer offcut",-.57f+i*.27f,.013f,i%3*.16f,.21f+i%2*.16f,.022f,
-                        .32f+i%3*.14f,i%2==0?Wood:Enamel,i*19-33);
-            });
-            Make("Folded floorcloth",p =>
-            {
-                Patch(p,"Uneven cloth outline",Fabric,new(0f,.020f,0f),
-                    new(-.88f,-.48f),new(-.33f,-.58f),new(.62f,-.47f),new(.79f,-.31f),
-                    new(.87f,.30f),new(.33f,.51f),new(-.55f,.49f),new(-.82f,.21f));
-                for (int i=0;i<5;i++)
-                    Part(p,"Bunched hem",-.68f+i*.28f,.018f,-.44f,.225f,.038f,.098f,Fabric,i*7-15);
-            });
-            Make("Letter remnants",p =>
-            {
-                for(int i=0;i<7;i++)
-                {
-                    float x=-.74f+i*.24f, z=.23f*Mathf.Sin(i*2.7f);
-                    Part(p,"Loose contact card",x,.012f+i%2*.009f,z,.22f+i%3*.067f,.026f,.37f,
-                        i%3==0?Wrap:Paper,i*24-18);
-                }
-            });
-            Make("Water path",p =>
-            {
-                // Dark stain at ground height; it cannot be confused with a bright combat telegraph.
-                Patch(p,"Old tide trace",Mat("Materials/Watermarked parquet"),new(0,.011f,0),
-                    new(-1.19f,-.24f),new(-.61f,-.45f),new(.08f,-.32f),new(.69f,-.15f),
-                    new(1.29f,.19f),new(.91f,.38f),new(.20f,.25f),new(-.68f,.13f));
-                Tube(p,"Split edge of lifted floor",Soot,.011f,new(-1.19f,.022f,-.22f),new(-.60f,.020f,-.42f),
-                    new(.12f,.023f,-.25f),new(.68f,.024f,-.15f),new(1.25f,.021f,.18f));
-            });
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Sets + name + ".prefab");
+                if (!prefab || !prefab.GetComponentInChildren<MeshFilter>(true))
+                    throw new InvalidOperationException("Missing authored tableau: " + name);
+                Props[name] = prefab;
+            }
         }
 
         private static void BakeRoom(string path, Recipe recipe)
@@ -636,18 +543,6 @@ namespace FamilyPortrait.Editor
             finally { Object.DestroyImmediate(obj); }
         }
 
-        private static void Make(string name,Action<Transform> author)
-        {
-            var obj=new GameObject(name);
-            try
-            {
-                author(obj.transform);
-                Consolidate(obj.transform,name);
-                AddFootprint(obj,name);
-                Props[name]=PrefabUtility.SaveAsPrefabAsset(obj,Sets+name+".prefab");
-            }
-            finally{Object.DestroyImmediate(obj);}
-        }
         // Preserve the established solid footprint; authored FBX supplies only the visual.
         private static void MakeRepairCart()
         {
@@ -688,37 +583,6 @@ namespace FamilyPortrait.Editor
             var collider=obj.AddComponent<BoxCollider>();
             collider.center=new Vector3(0,.35f,0);collider.size=new Vector3(size.x,.70f,size.y);
         }
-        private static void Consolidate(Transform root,string name)
-        {
-            var sources=root.GetComponentsInChildren<MeshRenderer>().ToArray();
-            foreach (var surfaces in sources.GroupBy(r=>r.sharedMaterial))
-            {
-                var material=surfaces.Key;
-                string path=Sets+name+"-"+material.name+".asset";
-                var mesh=new Mesh{name=name+" / "+material.name};
-                mesh.CombineMeshes(surfaces.Select(r=>new CombineInstance {
-                    mesh=r.GetComponent<MeshFilter>().sharedMesh,subMeshIndex=0,transform=root.worldToLocalMatrix*r.localToWorldMatrix
-                }).ToArray(),true,true);
-                // The shared parquet uses a tangent-space normal map. This one
-                // consolidated mesh needs tangents just like the imported shell.
-                if (material.name == "Watermarked parquet") mesh.RecalculateTangents();
-                mesh.RecalculateBounds();
-                var stored=AssetDatabase.LoadAssetAtPath<Mesh>(path);
-                if(stored==null){AssetDatabase.CreateAsset(mesh,path);stored=mesh;}
-                else { EditorUtility.CopySerialized(mesh,stored); Object.DestroyImmediate(mesh); }
-                var obj=new GameObject(material.name);
-                obj.transform.SetParent(root,false);
-                obj.AddComponent<MeshFilter>().sharedMesh=stored;
-                var render=obj.AddComponent<MeshRenderer>();render.sharedMaterial=material;
-                render.shadowCastingMode=ShadowCastingMode.Off;
-            }
-            foreach(var source in sources)
-            {
-                var mesh=source.GetComponent<MeshFilter>().sharedMesh;
-                Object.DestroyImmediate(source.gameObject);
-                if(mesh!=null && !AssetDatabase.Contains(mesh))Object.DestroyImmediate(mesh);
-            }
-        }
 
         private static Material Mat(string path)
         {
@@ -729,118 +593,6 @@ namespace FamilyPortrait.Editor
                 Surfaces[path]=material;
             }
             return material;
-        }
-
-        private static void Rack(Transform p,float w,float h,float z,Material frame,Material board)
-        {
-            for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
-                Part(p,"Buckled upright",i*w*.42f,0,j*z*.39f,.075f,h,.080f,frame,i*j*13);
-            Part(p,"Upper warped board",0,h*.85f,0,w,.079f,z,board,-3);
-            Part(p,"Lower off-centre shelf",.032f,.16f,0,w*.89f,.073f,z*.93f,board,3);
-        }
-        private static void Part(Transform p,string name,float x,float y,float z,float sx,float sy,float sz,Material m,float yaw=0)
-        {
-            var go=Geometry(p,name,chip,m);
-            go.localPosition=new(x,y,z);go.localScale=new(sx,sy,sz);go.localRotation=Quaternion.Euler(0,yaw,0);
-        }
-        private static Transform Geometry(Transform parent,string name,Mesh mesh,Material mat)
-        {
-            var o=new GameObject(name);o.transform.SetParent(parent,false);
-            o.AddComponent<MeshFilter>().sharedMesh=mesh;
-            o.AddComponent<MeshRenderer>().sharedMaterial=mat;
-            return o.transform;
-        }
-        private static Mesh ChippedPrism()
-        {
-            string path=Sets+"Chipped joint profile.asset";
-            var found=AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if(found!=null)return found;
-            var loop=new Vector2[]{new(-.50f,-.39f),new(-.43f,-.50f),new(.42f,-.47f),new(.50f,-.33f),
-                new(.48f,.38f),new(.34f,.49f),new(-.39f,.49f),new(-.48f,.32f)};
-            var v=new List<Vector3>();var uv=new List<Vector2>();var ix=new List<int>();
-            Vector3 Pt(int i,int h)
-            {
-                var pt=loop[i];float s=h==0?.93f:h==1?1f:.94f;
-                return new(pt.x*s+h*.022f, h==0?0:h==1?.10f:1f+i%3*.023f,pt.y*s);
-            }
-            for(int h=0;h<2;h++) for(int i=0;i<8;i++)
-            {
-                int n=(i+1)%8,b=v.Count;
-                v.AddRange(new[]{Pt(i,h),Pt(i,h+1),Pt(n,h+1),Pt(n,h)});
-                uv.AddRange(new Vector2[]{new(0,0),new(0,1),new(1,1),new(1,0)});
-                ix.AddRange(new[]{b,b+1,b+3,b+3,b+1,b+2});
-            }
-            for(int h=0;h<=2;h+=2)
-            {
-                var o=v.Count;v.Add(new(0,h==0?0f:1f,0));uv.Add(new(.5f,.5f));
-                for(int i=0;i<8;i++){var pt=Pt(i,h);v.Add(pt);uv.Add(new(pt.x+.5f,pt.z+.5f));}
-                for(int i=0;i<8;i++)
-                {
-                    int a=o+1+i,b=o+1+(i+1)%8;
-                    ix.AddRange(h==0?new[]{o,a,b}:new[]{o,b,a});
-                }
-            }
-            var mesh=MeshOf("Chipped joint profile",v,uv,ix);
-            AssetDatabase.CreateAsset(mesh,path);
-            return mesh;
-        }
-        private static void Tube(Transform p,string name,Material mat,float radius,params Vector3[] line)
-        {
-            const int N=7;
-            var v=new List<Vector3>();var uv=new List<Vector2>();var ix=new List<int>();
-            for(int i=0;i<line.Length;i++)
-            {
-                var forward=(line[Math.Min(i+1,line.Length-1)]-line[Math.Max(i-1,0)]).normalized;
-                var tangent=Vector3.ProjectOnPlane(Mathf.Abs(forward.y)>.9f?Vector3.right:Vector3.up,forward).normalized;
-                var cross=Vector3.Cross(forward,tangent).normalized;
-                for(int s=0;s<=N;s++)
-                {
-                    float theta=s*Mathf.PI*2/N;
-                    v.Add(line[i]+radius*(Mathf.Cos(theta)*tangent+Mathf.Sin(theta)*cross));
-                    uv.Add(new((float)s/N,(float)i/(line.Length-1)));
-                    if(i==0 || s==0)continue;
-                    int d=v.Count-1,b=d-(N+1),a=b-1,c=d-1;
-                    ix.AddRange(new[]{a,b,c,b,d,c});
-                }
-            }
-            Geometry(p,name,MeshOf(name,v,uv,ix),mat);
-        }
-        private static void Cloth(Transform p,string name,Vector3 start,float width,float height,Material mat,float yaw)
-        {
-            var v=new List<Vector3>();var uv=new List<Vector2>();var ix=new List<int>();
-            const int w=7,h=4;
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
-            {
-                float u=(float)x/(w-1),k=(float)y/(h-1);
-                v.Add(new((u-.48f)*width-.06f*k,-height*k+.06f*k*Mathf.Sin(10*u),.065f*Mathf.Cos(13*u+.8f*k)*k));
-                uv.Add(new(u,1-k));
-                if(x==0||y==0)continue;
-                int d=v.Count-1,c=d-1,b=d-w,a=b-1;
-                ix.AddRange(new[]{a,b,c,b,d,c});
-            }
-            // Separate normals for the two faces, so old cloth still picks up the room light.
-            int front=v.Count;
-            var backVertices=v.ToArray();var backUv=uv.ToArray();var faces=ix.ToArray();
-            v.AddRange(backVertices);uv.AddRange(backUv);
-            for (int i=0;i<faces.Length;i+=3)
-                ix.AddRange(new[]{front+faces[i+2],front+faces[i+1],front+faces[i]});
-            var o=Geometry(p,name,MeshOf(name,v,uv,ix),mat);
-            o.SetLocalPositionAndRotation(start,Quaternion.Euler(0,yaw,0));
-        }
-        private static void Patch(Transform p,string name,Material material,Vector3 at,params Vector2[] edge)
-        {
-            var v=new List<Vector3>{Vector3.zero};var uv=new List<Vector2>{new(.5f,.5f)};var ix=new List<int>();
-            for(int i=0;i<edge.Length;i++)
-            {
-                var e=edge[i]; v.Add(new(e.x,.004f*(i%3),e.y));uv.Add(new(.5f+e.x*.36f,.5f+e.y*.72f));
-                ix.AddRange(new[]{0, (i+1)%edge.Length+1,i+1});
-            }
-            Geometry(p,name,MeshOf(name,v,uv,ix),material).localPosition=at;
-        }
-        private static Mesh MeshOf(string name,List<Vector3> coords,List<Vector2> uv,List<int> faces)
-        {
-            var mesh=new Mesh{name=name};mesh.SetVertices(coords);mesh.SetUVs(0,uv);mesh.SetTriangles(faces,0);
-            mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
         }
     }
 }

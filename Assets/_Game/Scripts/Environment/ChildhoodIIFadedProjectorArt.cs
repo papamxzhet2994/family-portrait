@@ -17,7 +17,12 @@ namespace FamilyPortrait.Environment
         private static readonly Vector3 OldSize=new(.69f,.533f,1.0053467f), OldCenter=new(0f,-.0115f,.50332665f);
         internal static readonly Vector3 UprightSize=new(.69f,1.0053467f,.533f), UprightCenter=new(0f,.50332665f,.0115f);
 
-        internal static bool Install(Transform environment, string roomId)
+        internal static bool Install(Transform environment, string roomId) => Fit(environment, roomId, true);
+
+        // Special rooms inherit the cart but do not play the slide event.
+        internal static bool InstallUnlit(Transform environment, string roomId) => Fit(environment, roomId, false);
+
+        private static bool Fit(Transform environment, string roomId, bool projection)
         {
             if (!environment || roomId!=RoomId) return false;
             Transform cart=null,screen=null;
@@ -27,7 +32,7 @@ namespace FamilyPortrait.Environment
                 else if (t.name=="Blank projection patch") { if (screen) return false;screen=t; }
             }
             if (!cart || !screen || !cart.gameObject.activeSelf || !screen.gameObject.activeSelf) return false;
-            if (cart.Find(VisualName)) return environment.Find(BeamName)!=null;
+            if (cart.Find(VisualName)) return (environment.Find(BeamName)!=null)==projection;
             if (!cart.TryGetComponent(out MeshRenderer previous) || !previous.enabled ||
                 !cart.TryGetComponent(out BoxCollider box) || !box.enabled || box.isTrigger ||
                 !cart.TryGetComponent(out MeshFilter oldMesh) || !oldMesh.sharedMesh ||
@@ -55,7 +60,7 @@ namespace FamilyPortrait.Environment
             AddPart(holder.transform,"OpticalHead",headMesh,material,previous);
             var lip=new GameObject("Optical lens lip");lip.transform.SetParent(holder.transform,false);lip.transform.localPosition=LensLip;
             lip.transform.localRotation=Quaternion.LookRotation(LensDirection,Vector3.up);
-            if (!FamilySlideProjectorLight.InstallFadedProjection(environment,BeamName,from,ray,across,up))
+            if (projection && !FamilySlideProjectorLight.InstallFadedProjection(environment,BeamName,from,ray,across,up))
             {
                 holder.SetActive(false);
                 if(Application.isPlaying) Object.Destroy(holder);else Object.DestroyImmediate(holder);

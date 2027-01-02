@@ -203,6 +203,12 @@ namespace FamilyPortrait.Editor
                     arena.GetMethod("Dress", BindingFlags.Static | BindingFlags.NonPublic)
                         .Invoke(null, new object[] { model.transform, id, template.RoomSize, template.RewardPoint });
                 }
+                if (second && id is "ch2-folded-luggage" or "ch2-negative-darkroom" or "ch2-supply-counter" or "ch2-disconnected-room")
+                {
+                    var furniture = typeof(FloorSession).Assembly.GetType("FamilyPortrait.Environment.ChildhoodIILegacyFurnitureArt", true);
+                    furniture.GetMethod("Install", BindingFlags.Static | BindingFlags.NonPublic)
+                        .Invoke(null, new object[] { model.transform, id });
+                }
                 var fill = new GameObject("Room fill").AddComponent<Light>();
                 fill.transform.SetParent(room.transform, false);
                 fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);
@@ -220,6 +226,21 @@ namespace FamilyPortrait.Editor
                 SetCamera(frame, camera);
                 WriteFrame(id, sample, kind, exits, boss ? "boss-tracked-center" : "tracked-center",
                     camera, target, texture, output, manifest);
+                // The live route uses the shape variants and the current three boss arenas.
+                // Inspect the four alternate prefabs with the same lens and tracking limits.
+                if (second && System.Environment.GetCommandLineArgs().Contains("-fp-review-alternates") &&
+                    id is "ch2-nursery-stage" or "ch2-static-archive" or "ch2-stretched-hall" or "ch2-unwound-toyroom")
+                {
+                    foreach (int x in new[] { -1, 1 })
+                    foreach (int z in new[] { -1, 1 })
+                    {
+                        follow.localPosition = new Vector3(x * template.RoomSize.x * .28f, 0, z * template.RoomSize.y * .28f);
+                        SetCamera(frame, camera);
+                        var view = (x < 0 ? "W" : "E") + (z < 0 ? "S" : "N");
+                        WriteFrame(id + "-" + view, sample, kind, exits, "tracked-" + view,
+                            camera, target, texture, output, manifest);
+                    }
+                }
             }
             finally
             {

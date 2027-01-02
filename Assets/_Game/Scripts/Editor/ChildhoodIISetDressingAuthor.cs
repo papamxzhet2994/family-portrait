@@ -137,7 +137,7 @@ namespace FamilyPortrait.Editor
                 var caseCopy=Object.Instantiate(oldCase.gameObject, group, false);
                 caseCopy.name=oldCase.name;
                 caseCopy.transform.localPosition=new Vector3(3.4f,0f,-2.62f);
-                caseCopy.transform.localRotation=Quaternion.Euler(0, -22f, 0);
+                caseCopy.transform.localRotation=Quaternion.Euler(-90f, -22f, 0);
                 for(int i=0;i<3;i++)
                 {
                     float x=-4.6f+i*.77f;
@@ -156,6 +156,7 @@ namespace FamilyPortrait.Editor
                 for(int i=0;i<6;i++)
                     Sheet(group,"Dropped silver nitrate print",Paper,new(-2.2f+i*.78f,.011f,2.21f+i%3*.36f),
                         new(.39f-i*.01f,.56f),18+i*19,true);
+                ChildhoodIIPrintWorkshopAuthor.Apply(group);
                 var lamp=new GameObject("Cold safelight").AddComponent<Light>();
                 lamp.transform.SetParent(group,false);
                 lamp.transform.localPosition=new Vector3(-3.64f,1.71f,-3.99f);
@@ -259,7 +260,9 @@ namespace FamilyPortrait.Editor
             {
                 var old=prefab.transform.Find(groupName);
                 if(old!=null)Object.DestroyImmediate(old.gameObject);
-                edit(Group(prefab.transform,groupName));
+                var group = Group(prefab.transform,groupName);
+                edit(group);
+                ChildhoodIIPrintWorkshopAuthor.Apply(group);
                 if(id=="ch2-supply-counter")ChildhoodIIStaticFootprintAuthor.Configure(prefab,id,true);
                 PrefabUtility.SaveAsPrefabAsset(prefab,path);
             }

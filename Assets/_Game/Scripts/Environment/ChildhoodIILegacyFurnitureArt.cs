@@ -4,8 +4,7 @@ using Object = UnityEngine.Object;
 
 namespace FamilyPortrait.Environment
 {
-    // Only the old hand-placed CHILDHOOD II Props prefabs, not the detailed kit,
-    // hazard actors, interactive furniture, or shared source prefabs.
+    // Hand-placed CHILDHOOD II props and the four original Stage04 interaction anchors.
     internal static class ChildhoodIILegacyFurnitureArt
     {
         internal const string VisualName = "Childhood II approved furniture visual";
@@ -16,6 +15,18 @@ namespace FamilyPortrait.Environment
         internal static int Install(Transform environment, string roomId)
         {
             if (!environment) return 0;
+            string path = roomId switch
+            {
+                "ch2-disconnected-room" => "Authored set/IronChildBed",
+                "ch2-supply-counter" => "Authored set/KitchenRoundTable",
+                "ch2-folded-luggage" => "Authored set/HardshellSuitcase",
+                "ch2-negative-darkroom" => "Silver nitrate darkroom/HardshellSuitcase",
+                _ => null
+            };
+            // These roots retain their Z-up geometry and now carry the same import
+            // rotation as the approved first-floor models. Keep their interaction IDs.
+            if (path != null && environment.Find(path) is Transform anchor)
+                return ChildhoodIFurnitureArt.TryInstall(anchor.gameObject) ? 1 : 0;
             Transform group = environment.Find(GroupName);
             if (!group) return 0;
             int installed = 0;

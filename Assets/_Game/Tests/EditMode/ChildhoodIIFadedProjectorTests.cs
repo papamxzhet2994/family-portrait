@@ -110,6 +110,24 @@ namespace FamilyPortrait.Tests
         }
 
         [Test]
+        public void SpecialRoomCartStandsOnWheelsWithoutEventProjection()
+        {
+            var room = Object.Instantiate(Template.Environment);
+            try
+            {
+                var fit = Art.GetMethod("InstallUnlit", Members);
+                for (int i = 0; i < 2; i++)
+                    Assert.That(fit.Invoke(null, new object[] {room.transform, Id}), Is.True);
+                var cart = Named(room, "SlideProjectorCart");
+                Assert.That(cart.GetComponent<MeshRenderer>().enabled, Is.False);
+                Assert.That(cart.Find(Visual + "/Cart").GetComponent<MeshRenderer>().bounds.min.y, Is.EqualTo(0).Within(.002f));
+                Assert.That(cart.GetComponent<BoxCollider>().size.y, Is.EqualTo(1.0053467f).Within(.001f));
+                Assert.That(room.transform.Find(Beam), Is.Null);
+            }
+            finally {Object.DestroyImmediate(room);}
+        }
+
+        [Test]
         public void EveryEventDoorMaskRetainsRealRouteAndRewardAccessAfterColliderCorrection()
         {
             var template=Template;

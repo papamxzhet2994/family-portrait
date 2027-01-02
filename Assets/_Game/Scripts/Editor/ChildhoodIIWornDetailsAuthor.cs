@@ -70,7 +70,9 @@ namespace FamilyPortrait.Editor
             for(int i=0;i<points.Count;i++)
             {
                 Vector2 d=(points[Math.Min(i+1,points.Count-1)]-points[Math.Max(0,i-1)]).normalized;
-                Vector2 n=new(-d.y,d.x);
+                // Floor strips are metres long but only centimetres across. In this normalized
+                // space oblique offsets fold the feather over adjacent spans and multiply it twice.
+                Vector2 n = vertical ? new Vector2(-d.y, d.x) : Vector2.up;
                 float t=(float)i/(points.Count-1);
                 float taper=Mathf.Lerp(.12f,1f,Mathf.Sin(Mathf.PI*t));
                 if(i==0||i==points.Count-1)taper=.10f;
@@ -90,15 +92,23 @@ namespace FamilyPortrait.Editor
                 g.Quad(slot,a,b,d,c);
             }
         }
+        [MenuItem("Family Portrait/CHILDHOOD II/Обновить швы паркета")]
+        public static void BakeParquetSplits()
+        {
+            for (int i = 0; i < 3; i++)
+                Save(Seam(i));
+            AssetDatabase.SaveAssets();
+        }
+
         static Mesh Seam(int variant)
         {
             var g=new Geometry();var rng=new System.Random(2027+variant*13);var p=new List<Vector2>();
             for(int i=0;i<25;i++)
             {
-                float t=i/24f;float z=i==0||i==24?0:((float)rng.NextDouble()-.5f)*.34f;
+                float t=i/24f;float z=i==0||i==24?0:((float)rng.NextDouble()-.5f)*.65f;
                 p.Add(new Vector2(t-.5f,z));
             }
-            Ribbon(g,p,.34f,.78f,false,variant+3);
+            Ribbon(g,p,.30f,.55f,false,variant+3);
             // Short split grain branches with narrower tips, not extra full-length lines.
             foreach(int k in new[]{5,11,18})
             {
