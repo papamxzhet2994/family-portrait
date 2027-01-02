@@ -44,6 +44,7 @@ namespace FamilyPortrait.Childhood
             }
             else
                 StableVisual = RewardModelArt.TryInstall(itemId, Visual);
+            FamilyPortrait.Floors.ChildhoodIIRewardTrayArt.Install(this);
         }
 
         public string ItemId => itemId;

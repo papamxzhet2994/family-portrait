@@ -101,6 +101,66 @@ namespace FamilyPortrait.Tests
             yield return OpenLaterFloor(2, "school1-", "SCHOOL I");
         }
 
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ChildhoodIIRewardTraysAppearInActualClearedRooms()
+        {
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            string directory=System.Environment.GetEnvironmentVariable("FP_CH2_REWARD_TRAY_PROOF");
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+            yield return OpenPreview(13,false);
+            Assert.That(Prop<bool>(run,"IsSecondFloor"),Is.True);
+            foreach(var id in new[]{"ch2-missing-water","ch2-folded-luggage"})
+            {
+                var room=layout.Rooms.Single(r=>r.Template.Identifier==id&&layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>(room.Exits&x)!=0);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                Assert.That(Current,Is.SameAs(room));
+                yield return new WaitForSecondsRealtime(1.35f);
+                if(Progress(Current)=="Active")yield return ClearCombat();
+                yield return new WaitForSecondsRealtime(.8f);
+                var root=Prop<Component>(run,"CurrentRoom");
+                var pickup=root.GetComponentsInChildren<MonoBehaviour>(false)
+                    .Single(c=>c.GetType().Name=="CatalogPickup"&&c.transform.Find("Childhood II worn reward tray"));
+                var tray=pickup.transform.Find("Childhood II worn reward tray");
+                Assert.That(tray.GetComponentsInChildren<Renderer>(false).All(v=>v.enabled&&v.sharedMaterials.All(m=>m&&m.mainTexture)),Is.True);
+                Assert.That(tray.GetComponentsInChildren<Collider>(true).All(c=>!c.enabled),Is.True);
+                Assert.That((string)Prop<object>(pickup,"ItemId"),Is.EqualTo(id=="ch2-missing-water"?"childhood_photograph":"chorus"));
+                var instance=((Array)session.GetType().GetField("instances",f).GetValue(session)).GetValue(room.Id);
+                var grid=CallPrivate(session,"BuildSpawnSpace",room,instance);
+                var gt=grid.GetType();
+                Assert.That((bool)gt.GetMethod("HasUsableDoorRoutes",f).Invoke(grid,Array.Empty<object>()),Is.True);
+                int entrySide=Enumerable.Range(0,4).First(i=>(room.Exits&FloorGrid.Direction(i))!=0);
+                Vector3 entry=(Vector3)gt.GetMethod("PlayerEntry",f).Invoke(grid,new object[]{entrySide});
+                var reach=(bool[])gt.GetMethod("ReachableFrom",f).Invoke(grid,new object[]{entry});
+                var point=gt.GetMethod("Point",f);
+                var points=Enumerable.Range(0,reach.Length).Where(i=>reach[i])
+                    .Select(i=>(Vector3)point.Invoke(grid,new object[]{i})).ToArray();
+                var dims=(Vector2)CallPrivate(session,"RoomDimensions",room);
+                var target=id=="ch2-missing-water"?new Vector3(dims.x*.28f,0,dims.y*.28f):
+                    new Vector3(-dims.x*.28f,0,dims.y*.28f);
+                Vector3 world=root.transform.TransformPoint(points.OrderBy(v=>(v-target).sqrMagnitude).First());
+                world.y=player.transform.position.y;
+                Place(world);yield return new WaitForSecondsRealtime(.6f);
+                if(!string.IsNullOrEmpty(directory))CaptureMinorRoom(directory,id+"-comparison");
+                // Real 52 degree camera close-up, not a detached showroom render.
+                var local=root.transform.InverseTransformPoint(pickup.transform.position);
+                var close=points.OrderBy(v=>(v-(local+new Vector3(1.0f,0,-1.25f))).sqrMagnitude).First();
+                world=root.transform.TransformPoint(close);world.y=player.transform.position.y;
+                Place(world);yield return new WaitForSecondsRealtime(.6f);
+                Assert.That(Camera.main.transform.eulerAngles.x,Is.EqualTo(52f).Within(.15f));
+                if(!string.IsNullOrEmpty(directory))CaptureMinorRoom(directory,id+"-close");
+                Debug.Log($"FP_CH2_REWARD_TRAY actual {id} item={Prop<object>(pickup,"ItemId")} routes=true");
+                // Collect via the existing gameplay interaction; the tray disappears with its pickup.
+                world=pickup.transform.position;world.y=player.transform.position.y;
+                Place(world);yield return null;
+                Assert.That((bool)Call(pickup,"InRange",player.transform),Is.True);
+                Assert.That((bool)Call(pickup,"Take",player),Is.True);
+                Assert.That(pickup.gameObject.activeSelf,Is.False);
+                Assert.That(tray.gameObject.activeInHierarchy,Is.False);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ChildhoodIIShapedRoomWallJunctionsUseMitresInActualGameplay()
         {
