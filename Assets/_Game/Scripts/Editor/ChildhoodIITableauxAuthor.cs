@@ -321,6 +321,7 @@ namespace FamilyPortrait.Editor
                 throw new InvalidOperationException("Bake approved runner mesh and material first: " + path);
             parts[0].sharedMesh = model;
             parts[0].GetComponent<MeshRenderer>().sharedMaterial = mat;
+            ChildhoodIIFinalSurfaceAuthor.HideObsoleteFringe(room);
         }
 
         internal static void ApplyNurserySplitToyBlocks(GameObject room)

@@ -102,6 +102,88 @@ namespace FamilyPortrait.Tests
         }
 
         [UnityTest]
+        public IEnumerator ChildhoodIIShapedRoomWallJunctionsUseMitresInActualGameplay()
+        {
+            const System.Reflection.BindingFlags f=System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            string directory=System.Environment.GetEnvironmentVariable("FP_CH2_SHAPE_PROOF_DIR");
+            if(!string.IsNullOrEmpty(directory))System.IO.Directory.CreateDirectory(directory);
+            // Seed 13 provides both authored shaped rooms without special-room overrides.
+            SessionState.SetInt("FamilyPortrait.FloorPreview.CampaignFloor",1);
+            yield return OpenPreview(13,false);
+            Assert.That(Prop<bool>(run,"IsSecondFloor"),Is.True);
+            int junctions=0;
+            foreach(string id in new[]{"ch2-stretched-hall","ch2-unwound-toyroom"})
+            {
+                var room=layout.Rooms.Single(r=>r.Template.Identifier==id&&
+                    layout.SpecialRooms.KindFor(r.Id)==ChildhoodIISpecialRoomKind.None);
+                CallPrivate(session,"DiscardEnvironmentWarmup");
+                session.GetType().GetField("roomFormatVersion",f).SetValue(session,RoomFormatPlan.ShapeVersion);
+                var formats=(RoomFormat[])session.GetType().GetField("roomFormats",f).GetValue(session);
+                formats[room.Id]=RoomFormat.Standard;
+                var side=Enumerable.Range(0,4).Select(FloorGrid.Direction).First(x=>
+                    layout.TryGetNeighbor(room,x,out var other)&&other.Kind!=RoomKind.Secret);
+                CallPrivate(session,"Enter",room,FloorGrid.Opposite(side));
+                Assert.That(Current,Is.SameAs(room));
+                if(Progress(Current)=="Active")yield return ClearCombat();
+                yield return new WaitForSecondsRealtime(1.35f);
+                var root=Prop<Component>(run,"CurrentRoom");
+                Assert.That(root.GetComponentsInChildren<Transform>(false).Any(t=>t.name=="Shaped floor collision"),Is.True,id);
+                Assert.That(root.GetComponentsInChildren<MonoBehaviour>(true)
+                    .Any(c=>c&&c.GetType().Name=="RoomShapeJunctionVisuals"),Is.True,id+" missing rendered mitre pass");
+                var meshes=root.GetComponentsInChildren<MeshFilter>(true).Where(m=>m.sharedMesh&&
+                    m.sharedMesh.name.EndsWith("mitred junction",StringComparison.Ordinal)).ToArray();
+                Assert.That(meshes.Length,Is.GreaterThanOrEqualTo(room.Template.ShapeCutouts.Length*10),id);
+                var instance=((Array)session.GetType().GetField("instances",f).GetValue(session)).GetValue(room.Id);
+                var grid=CallPrivate(session,"BuildSpawnSpace",room,instance);
+                var gt=grid.GetType();
+                Assert.That((bool)gt.GetMethod("HasUsableDoorRoutes",f).Invoke(grid,Array.Empty<object>()),Is.True,id);
+                int entrySide=Enumerable.Range(0,4).First(i=>(room.Exits&FloorGrid.Direction(i))!=0);
+                Vector3 entry=(Vector3)gt.GetMethod("PlayerEntry",f).Invoke(grid,new object[]{entrySide});
+                var reach=(bool[])gt.GetMethod("ReachableFrom",f).Invoke(grid,new object[]{entry});
+                var point=gt.GetMethod("Point",f);
+                var points=Enumerable.Range(0,reach.Length).Where(i=>reach[i])
+                    .Select(i=>(Vector3)point.Invoke(grid,new object[]{i})).ToArray();
+                Assert.That(points,Is.Not.Empty,id);
+                var saved=player.transform.position;
+                var controller=player.GetComponent<CharacterController>();
+                var cuts=room.Template.ShapeCutouts.ToArray();
+                foreach(Vector4 cut in cuts)
+                {
+                    bool west=cut.x<0f,north=cut.y>0f;
+                    float innerX=(west?cut.z:cut.x),innerZ=(north?cut.y:cut.w);
+                    var name=(west?"W":"E")+(north?"N":"S");
+                    var joints=new[]{new Vector3(innerX,0,innerZ),
+                        new Vector3(west?-8f:8f,0,innerZ),
+                        new Vector3(innerX,0,north?6f:-6f)};
+                    for(int i=0;i<joints.Length;i++)
+                    {
+                        Vector3 target=joints[i];
+                        bool positioned=false;
+                        foreach(var p in points.OrderBy(v=>(v-target).sqrMagnitude))
+                        {
+                            Vector3 world=root.transform.TransformPoint(p);world.y=saved.y;
+                            Vector3 center=world+player.transform.TransformVector(controller.center);
+                            float radius=controller.radius*.95f,axis=Mathf.Max(0,controller.height*.5f-radius);
+                            if(Physics.CheckCapsule(center+Vector3.up*axis,center-Vector3.up*axis,radius,
+                                LayerMask.GetMask("EnvironmentSolid"),QueryTriggerInteraction.Ignore))continue;
+                            Place(world);positioned=true;break;
+                        }
+                        Assert.That(positioned,Is.True,id+" "+name+" joint "+i+" not reachable");
+                        yield return new WaitForSecondsRealtime(.55f);
+                        Assert.That(Camera.main.transform.eulerAngles.x,Is.EqualTo(52f).Within(.15f));
+                        if(!string.IsNullOrEmpty(directory))CaptureMinorRoom(directory,id+"-"+name+"-join"+i);
+                        junctions++;
+                    }
+                }
+                Place(saved);
+                Debug.Log($"FP_CH2_SHAPED_MITRES {id} cuts={cuts.Length} meshes={meshes.Length} routes=true");
+            }
+            Assert.That(junctions,Is.EqualTo(18));
+        }
+
+
+        [UnityTest]
         public IEnumerator DirectChildhoodIIPreviewStartsInRealSecondFloorWithoutACheckpoint()
         {
             yield return OpenLaterFloor(1, "ch2-", "CHILDHOOD II");

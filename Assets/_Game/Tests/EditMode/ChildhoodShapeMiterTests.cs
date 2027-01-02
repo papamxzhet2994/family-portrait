@@ -24,9 +24,12 @@ namespace FamilyPortrait.Tests
         private static bool Finite(Vector3 v)=>!float.IsNaN(v.x)&&!float.IsInfinity(v.x)&&!float.IsNaN(v.y)&&!float.IsInfinity(v.y)&&!float.IsNaN(v.z)&&!float.IsInfinity(v.z);
         [TestCase("hall-shoes")]
         [TestCase("hall-clock")]
+        [TestCase("ch2-stretched-hall")]
+        [TestCase("ch2-unwound-toyroom")]
         public void MiteredVisibleEndsJoinWithoutChangingPhysicsOrUv(string id)
         {
-            var template=AssetDatabase.LoadAssetAtPath<RoomTemplate>($"Assets/_Game/Floors/ChildhoodI/Layout/{id}.asset");
+            string chapter=id.StartsWith("ch2-",StringComparison.Ordinal)?"ChildhoodII":"ChildhoodI";
+            var template=AssetDatabase.LoadAssetAtPath<RoomTemplate>($"Assets/_Game/Floors/{chapter}/Layout/{id}.asset");
             var before=Object.Instantiate(template.ShapeEnvironment);
             var after=Object.Instantiate(template.ShapeEnvironment);
             try

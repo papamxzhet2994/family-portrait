@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace FamilyPortrait.Floors
 {
-    // Geometry-only join treatment for CHILDHOOD I shaped rooms. The original
+    // Geometry-only join treatment for CHILDHOOD I and II shaped rooms. The original
     // modular colliders intentionally overlap for a continuous physical boundary.
     // Only the rendered terminal cross-sections are mitred, leaving the transforms,
     // doors, frame, room footprint, floor, and collision unchanged.
