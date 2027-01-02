@@ -166,7 +166,7 @@ namespace FamilyPortrait.Tests
                             }).ToArray();
                             Assert.That(surface.Length,Is.Positive,"Actual fitted quilt beneath the truck");
                             float gap=truckVertices.Min(v=>v.y)-surface.Max(v=>v.y);
-                            Assert.That(gap,Is.InRange(.025f,.085f),"The tilted memory toy has a small real hover over the quilt, not a headboard or floor AABB.");
+                            Assert.That(gap,Is.InRange(-.010f,.049f),"The tilted toy now rests on the actual quilt, not a headboard or floor AABB.");
                             Debug.Log($"FP_CH2_TRUCK_QUILT_GAP {gap:F4}");
                         }
                         else if(grounded)

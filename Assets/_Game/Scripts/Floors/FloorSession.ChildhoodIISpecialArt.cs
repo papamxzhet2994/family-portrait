@@ -179,6 +179,13 @@ namespace FamilyPortrait.Floors
                     if (!DefersToActivePoints(foot) || OccursInAuthoredArt(foot))
                         continue;
                     float score = (p - ideal).sqrMagnitude;
+                    // Large scenic stations belong by the actual perimeter rather than
+                    // in the playing field. Preserve existing readable/route-safe fallbacks.
+                    if (solidBody.HasValue)
+                    {
+                        float wallGap = Mathf.Min(half.x - Mathf.Abs(x) - ex, half.y - Mathf.Abs(z) - ez);
+                        score += Mathf.Max(0f, wallGap - .35f) * 5f;
+                    }
                     if (solidBody.HasValue && Navigation != null)
                     {
                         if (score >= best && (!preferReadable || score >= bestClear)) continue;

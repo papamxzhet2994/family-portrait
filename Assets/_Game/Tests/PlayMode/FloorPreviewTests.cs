@@ -534,6 +534,7 @@ namespace FamilyPortrait.Tests
                 if(prior==pending.Count)break;
             }
             Assert.That(pending,Is.Empty,"Not actually visited: "+string.Join(",",pending));
+            Assert.That(issues,Is.Empty,string.Join("\n",issues));
         }
 
         [UnityTest, Timeout(240000)]

@@ -15,6 +15,57 @@ namespace FamilyPortrait.Environment
         internal bool ReplaceChildhoodServiceRiser { get; set; }
         internal Vector3? ServiceRiserPosition { get; private set; }
 
+        internal static int SeedForRoom(string id)
+        {
+            int seed=17;
+            unchecked { foreach(char c in id) seed=seed*31+c; }
+            return seed;
+        }
+
+        private static float NorthExtent(int side,float x,float z,System.ReadOnlySpan<Vector4> holes)
+        {
+            float extent=x-.24f;
+            foreach(var hole in holes)
+            {
+                float edge=side>0?hole.x:-hole.z,far=side>0?hole.z:-hole.x;
+                if(far>0 && hole.w>z-.96f)extent=Mathf.Min(extent,edge-.26f);
+            }
+            return extent;
+        }
+
+        private static bool RecessSpan(int side,float start,float extent,int variant,out float center,out float width)
+        {
+            float available=extent-start-.68f;
+            width=Mathf.Min(available,.98f+.24f*variant);
+            center=side*(start+.52f+width*.5f+(available-width)*.74f);
+            return width>=1.15f;
+        }
+
+        // Keep wall-mounted art away from the protruding jambs and the inset
+        // aperture. These are the same dimensions and seeded bay decisions as
+        // Build/Recess, not guesses about the decorative wall's silhouette.
+        internal static Bounds[] SecondFloorWallArtKeepouts(string id,Vector2 size,Vector4[] holes)
+        {
+            if(!id.StartsWith("ch2-",System.StringComparison.Ordinal))return System.Array.Empty<Bounds>();
+            int seed=SeedForRoom(id);
+            float x=size.x*.5f,z=size.y*.5f;
+            var bounds=new List<Bounds>();
+            for(int side=-1;side<=1;side+=2)
+            {
+                float extent=NorthExtent(side,x,z,holes);
+                if(extent<=2.45f)continue;
+                int variant=(seed>>(side>0?3:7))&3;
+                float start=1.50f+variant*.09f;
+                bool service=side==((seed&1)==0?1:-1);
+                bounds.Add(new Bounds(new Vector3(side*(extent-.20f),1.39f,z-.31f),new Vector3(.42f,2.78f,.66f)));
+                if(service)
+                    bounds.Add(new Bounds(new Vector3(side*start,1.39f,z-.31f),new Vector3(.70f,2.78f,.72f)));
+                else if(extent-start>=2.65f && RecessSpan(side,start,extent,variant,out float center,out float width))
+                    bounds.Add(new Bounds(new Vector3(center,(1.13f+2.37f)*.5f,z-.36f),new Vector3(width+.22f,1.42f,.80f)));
+            }
+            return bounds.ToArray();
+        }
+
         internal void Build(Mesh mesh, Vector2 size, System.ReadOnlySpan<Vector4> holes, int seed, int floor)
         {
             ServiceRiserPosition = null;
@@ -25,13 +76,12 @@ namespace FamilyPortrait.Environment
             float x = size.x * .5f, z = size.y * .5f;
             for (int side = -1; side <= 1; side += 2)
             {
-                float extent = x - .24f, front = x - .22f;
+                float extent = NorthExtent(side,x,z,holes), front = x - .22f;
                 foreach (var hole in holes)
                 {
                     float edge = side > 0 ? hole.x : -hole.z;
                     float far = side > 0 ? hole.z : -hole.x;
                     if (far <= 0) continue;
-                    if (hole.w > z - .96f) extent = Mathf.Min(extent, edge - .26f);
                     if (hole.y < -z + .54f) front = Mathf.Min(front, edge - .16f);
                 }
                 int variant = (seed >> (side > 0 ? 3 : 7)) & 3;
@@ -186,10 +236,7 @@ namespace FamilyPortrait.Environment
         // existing solid wall remains at the back; no new collider or doorway.
         void Recess(int side, float start, float extent, float depth, int variant, int floor)
         {
-            float available = extent-start-.68f;
-            float width = Mathf.Min(available,.98f + .24f*variant);
-            if (width < 1.15f) return;
-            float center = side*(start+.52f + width*.5f + (available-width)*.74f);
+            if(!RecessSpan(side,start,extent,variant,out float center,out float width))return;
             float left = center-width*.5f, right = center+width*.5f;
             float yBottom = floor==3 ? 1.21f : 1.13f;
             const float top = 2.37f;

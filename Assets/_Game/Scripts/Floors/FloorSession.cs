@@ -927,6 +927,18 @@ namespace FamilyPortrait.Floors
                 activeDoors.Add(opening.Door);
             }
 
+            if (IsSecondFloor)
+            {
+                var protectedPoints = new List<Vector3>(EntryPointsFor(room))
+                {
+                    RoomPoint(room, room.Template.RewardPoint),
+                    RoomPoint(room, CombatRewardPoint(room.Template))
+                };
+                ChildhoodIIPlacement.Apply(environment.transform, room.Template.Identifier,
+                    RoomDimensions(room), RoomCutouts(room).ToArray(), protectedPoints.ToArray(),
+                    () => BuildSpawnSpace(room, result).HasUsableDoorRoutes());
+            }
+
             if (PsycheRoomPlan.IsPsyche(special))
                 DressPsycheDoor(result, room, psychePlan.Host, false);
             else if (room == psychePlan?.Host && PsycheRoomPlan.IsPsyche(psycheKind))

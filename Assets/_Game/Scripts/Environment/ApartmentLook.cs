@@ -225,6 +225,7 @@ namespace FamilyPortrait.Environment
             float depth = size.y * .5f;
             float half = size.x * .5f;
             float side = scheme.source.x > 0 ? -1 : 1;
+            var reliefSpans = RoomRelief.SecondFloorWallArtKeepouts(scheme.room,size,Array.Empty<Vector4>());
             for (int i = -1; i <= 1; i += 2)
             {
                 var rail = Detail(room, cornice);
@@ -246,7 +247,12 @@ namespace FamilyPortrait.Environment
             for (float x = 2.2f; x < half-.96f; x += .55f)
             {
                 Vector3 point = new(side*x, 2.52f, depth-.1f);
-                var space = new Bounds(room.TransformPoint(point + Vector3.down*.5f), new Vector3(1.82f,1.33f,.32f));
+                var localSpace = new Bounds(point + Vector3.down*.5f, new Vector3(1.82f,1.33f,.32f));
+                // The original first-fit hanging remains, but not on top of a second-floor niche.
+                bool reliefConflict=false;
+                foreach(var span in reliefSpans)if(span.Intersects(localSpace)){reliefConflict=true;break;}
+                if(reliefConflict)continue;
+                var space = new Bounds(room.TransformPoint(localSpace.center), localSpace.size);
                 bool occupied = false;
                 foreach (Bounds bounds in occupiedBounds)
                 {

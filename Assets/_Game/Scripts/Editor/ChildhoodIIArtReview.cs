@@ -209,6 +209,18 @@ namespace FamilyPortrait.Editor
                     furniture.GetMethod("Install", BindingFlags.Static | BindingFlags.NonPublic)
                         .Invoke(null, new object[] { model.transform, id });
                 }
+                if (second)
+                {
+                    var gameAssembly=typeof(FloorSession).Assembly;
+                    foreach(string type in new[]{"FamilyPortrait.Environment.ChildhoodIILegacyFurnitureArt",
+                        "FamilyPortrait.Environment.ChildhoodIILegacyPropsArt"})
+                        gameAssembly.GetType(type,true).GetMethod("Install",BindingFlags.Static|BindingFlags.NonPublic)
+                            .Invoke(null,new object[]{model.transform,id});
+                    gameAssembly.GetType("FamilyPortrait.Floors.ChildhoodIIPlacement",true)
+                        .GetMethod("Apply",BindingFlags.Static|BindingFlags.NonPublic)
+                        .Invoke(null,new object[]{model.transform,id,template.RoomSize,Array.Empty<Vector4>(),
+                            template.EntryPoints.ToArray().Concat(new[]{template.RewardPoint}).ToArray(),(Func<bool>)(()=>true)});
+                }
                 var fill = new GameObject("Room fill").AddComponent<Light>();
                 fill.transform.SetParent(room.transform, false);
                 fill.transform.localPosition = new Vector3(.3f, 5.8f, -.6f);

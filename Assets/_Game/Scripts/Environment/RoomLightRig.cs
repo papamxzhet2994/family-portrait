@@ -44,8 +44,7 @@ namespace FamilyPortrait.Environment
                 node.GetComponent<MeshRenderer>().sharedMaterials = new[] { timber, fittings };
                 openings = transform.parent.GetComponentsInChildren<RoomOpening>(true);
             }
-            int seed = 17;
-            unchecked { foreach (char c in id) seed = seed*31+c; }
+            int seed = RoomRelief.SeedForRoom(id);
             int floor = id.StartsWith("school1-",System.StringComparison.Ordinal) ? 3 :
                 id.StartsWith("ch2-",System.StringComparison.Ordinal) ? 2 : 1;
             staging = new Vector4(size.x,size.y,(seed & 255)/255f,floor);

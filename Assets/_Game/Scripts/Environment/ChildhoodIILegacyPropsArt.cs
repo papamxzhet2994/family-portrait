@@ -128,9 +128,9 @@ namespace FamilyPortrait.Environment
                     return false;
 
                 // Real furniture contacts, not merely the old enclosing silhouette.
-                // Preserve the deliberately tilted story roots and small labelled hover.
+                // Preserve the deliberately tilted story roots, but seat all supported toys.
                 if (stand && (prop.name == "Truck whose wheels don't touch"
-                    ? !HoverAboveQuilt(prop,holder.transform,stand,visual)
+                    ? !SeatOnQuilt(prop,holder.transform,stand,visual)
                     : !SeatOnDesk(prop,holder.transform,stand,visual,kind))) return false;
                 if (kind == Kind.Rabbit && (prop.name is "Rag rabbit fallen over" or "Face to the wall"))
                     if (!GroundTiltedRabbit(prop,holder.transform,visual,prop.name=="Rag rabbit fallen over")) return false;
@@ -286,8 +286,8 @@ namespace FamilyPortrait.Environment
         // this exact old bed/truck placement. Blender vertical rays across all truck
         // triangles and all four room formats reached 0.6181 of the fitted height;
         // the conservative enclosed-vertex ceiling was .61976. Keep the labelled
-        // broken-memory truck hovering 4cm above the blanket, not buried in it.
-        private static bool HoverAboveQuilt(Transform prop, Transform holder, Transform bed, Bounds visual)
+        // truck resting on the blanket with millimetres of clearance, not buried in it.
+        private static bool SeatOnQuilt(Transform prop, Transform holder, Transform bed, Bounds visual)
         {
             if (!bed.Find(ChildhoodIILegacyFurnitureArt.VisualName) ||
                 Vector3.Dot(bed.up,Vector3.up)<.999f ||
@@ -305,7 +305,7 @@ namespace FamilyPortrait.Environment
                 if(x<.18f||x>.86f||z<.25f||z>.60f)return false;
                 lowest=Mathf.Min(lowest,world.y);
             }
-            float lift=top+.040f-lowest;
+            float lift=top+.004f-lowest;
             if(!Finite(lift)||lift<.20f||lift>.75f)return false;
             // Pure world vertical offset expressed in holder-local coordinates. The
             // authored root is tilted: local-Y-only would slide the wheels sideways.
